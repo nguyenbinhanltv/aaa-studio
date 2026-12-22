@@ -149,6 +149,7 @@ run node tools/test/project-boundary.mjs --self-test # the seeded wrong import, 
 q node tests/independent.mjs
 q node tests/independent.mjs "$DIST"
 run node tools/test/deadcode.mjs
+run node tools/test/words.mjs # every t() has its Vietnamese, and no new Vietnamese text in the code
 run node tools/test/projects.mjs # per installed project: manifest, catalog, projects/<id>/tests, its integration tests (project-server, combat-assets, huyet-hoa for studio-demo)
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
@@ -179,6 +180,7 @@ q node tests/studio-ui.mjs "$DIST" baseline
 q node tests/studio-ui.mjs "$DIST" keys
 q node tests/studio-ui.mjs "$DIST" tokens # the light theme
 q node tests/studio-ui.mjs "$DIST" tokens dark
+q node tests/studio-ui.mjs "$DIST" language # languages L1: the switch, the same frame after it, English without vi.json
 q node tests/studio-ui.mjs "$DIST" theme # UX2: first paint, the switch, following the computer
 q node tests/studio-ui.mjs "$DIST" shell # Studio v2 L4: the docked shell
 q node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes and Compare row

@@ -13,6 +13,7 @@ import { vfxThumbs } from './tools/vite-vfx-thumbs' // Studio v2 V4: their thumb
 import { studioAvatars } from './tools/vite-avatars' // Xưởng nhân vật: the avatar engine's routes per project
 import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
 import { studioAssets } from './tools/vite-studio-assets' // Studio v2 A2: asset manifest and budgets, dev only
+import { LANG_BOOT } from './apps/studio/lang/setting'
 import { THEME_BOOT } from './apps/studio/ui/theme'
 import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundles, dev and preview only
 
@@ -74,11 +75,11 @@ function studioRoute(): Plugin {
   }
 }
 
-// The interface theme (UX2): first in every page's <head>, so nothing is painted in the other theme.
+// The interface theme (UX2) and language (L1): first in every page's <head>, so nothing shows in the other one.
 function studioTheme(): Plugin {
   return {
     name: 'studio-theme',
-    transformIndexHtml: () => [{ tag: 'script', children: THEME_BOOT, injectTo: 'head-prepend' }],
+    transformIndexHtml: () => [THEME_BOOT, LANG_BOOT].map((children) => ({ tag: 'script', children, injectTo: 'head-prepend' })),
   }
 }
 
@@ -149,6 +150,8 @@ export default defineConfig({
     include: ['three/addons/postprocessing/Pass.js'],
   }, // scan only the app, not worktrees or work/
   build: {
+    // The Vietnamese words stay a file of their own, however small: an English page never carries them.
+    assetsInlineLimit: (file) => (file.endsWith('/lang/vi.json') ? false : undefined),
     copyPublicDir: false,
     rollupOptions: {
       input: { home: 'index.html', editor: 'editor.html', ...entries, ...(front && { front: front.slice(1) }) },

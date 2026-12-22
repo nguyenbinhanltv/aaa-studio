@@ -22,6 +22,7 @@ import { keyText } from "./keymap";
 import { icon } from "./icons";
 import { kbd } from "./bits";
 import { tabs } from "./tabs";
+import { langButton } from "../lang/switch";
 import { themeButton } from "./theme-switch";
 import { splitter } from "./splitter";
 import { commands } from "./commands";
@@ -160,14 +161,14 @@ export function studioShell(o: {
   if (o.offers) for (const w of WORKSPACES) if (!o.offers(w.id)) railTabs.root.querySelector<HTMLElement>(`[data-ui="ws:${w.id}"]`)?.setAttribute("hidden", "");
   for (const g of RAIL) railTabs.tab(g.items[0])!.before(h("div", { class: "sh-rail-group", "aria-hidden": "true" }, h("span", { class: "sh-rail-label" }, g.label)));
   const project = button({ variant: "bare", cmd: "project.edit", label: "Dự án", attrs: { class: "project-menu sh-rail-row", title: "Dự án · " + (o.project ?? "chưa chọn"), "aria-haspopup": "dialog" } }, icon("folder"), h("span", { class: "sh-rail-label" }, "Dự án"));
-  // The foot: the guide, and the interface theme (UX2).
+  // The foot: the guide, the language (L1), and the interface theme (UX2).
   const foot = h("div", { class: "sh-rail-foot" });
   if (help) {
     help.className = "sh-rail-row";
     help.replaceChildren(icon("help"), h("span", { class: "sh-rail-label" }, "Hướng dẫn"));
     foot.append(help);
   }
-  foot.append(themeButton());
+  foot.append(langButton(), themeButton());
   rail.append(project, railTabs.root, foot);
 
   // Browser: sections stacked in one column; each is a part the workspaces that want it name in their contract.

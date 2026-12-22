@@ -1,0 +1,105 @@
+// The interface's words in two languages (docs/planning/languages.md, apps/studio/lang/index.ts). Reads the code's syntax
+// tree; needs no build and no browser.
+//   node tools/test/words.mjs            every check; exit 1 when one fails
+//   node tools/test/words.mjs --write    then keep today's lower counts of Vietnamese left in the code (never higher ones)
+//   node tools/test/words.mjs --list <folder>   the Vietnamese texts still in the code there
+// Checks:
+//   - every t() and tn() is given literal texts, and vi.json has each of them with the same {values};
+//   - vi.json has no entry that nothing uses, and the same English in two blocks says the same Vietnamese;
+//   - an English text holds no Vietnamese letter;
+//   - the Vietnamese texts left outside vi.json, counted per folder, never grow (tools/test/words.json): a new text goes
+//     through t(). Names stay where they are: a line ending in `words: name` is not counted.
+import { execFileSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
+import ts from 'typescript'
+
+const VI = 'apps/studio/lang/vi.json'
+const LEFT = 'tools/test/words.json'
+const LETTER = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i
+const args = process.argv.slice(2)
+const problems = []
+const fail = (text) => problems.push(text)
+
+// What a person sees: the Studio, its pages, the installed projects' interface and content. Pipelines print to a terminal.
+const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'apps', 'packages', 'projects', 'index.html', 'editor.html'], { encoding: 'utf8', maxBuffer: 1e8 })
+  .split('\n')
+  .filter((f) => /\.(ts|html)$/.test(f) && !/\/(tests?|pipelines|node_modules)\/|\.d\.ts$/.test(f))
+const folder = (f) => {
+  const p = f.split('/')
+  if (p.length === 1) return '.'
+  return p.slice(0, Math.min(p.length - 1, p[0] === 'projects' ? 4 : 3)).join('/')
+}
+
+const used = new Map() // the entry's name in vi.json → where it is used first
+const left = {}
+const listed = []
+const valuesOf = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join()
+for (const f of files) {
+  const text = readFileSync(f, 'utf8')
+  const lines = text.split(/\r?\n/)
+  const count = (at, what) => {
+    if (!LETTER.test(what) || /words: name\s*(-->|\*\/)?\s*$/.test(lines[at])) return
+    left[folder(f)] = (left[folder(f)] ?? 0) + 1
+    listed.push(`${f}:${at + 1}  ${what.replace(/\s+/g, ' ').trim().slice(0, 140)}`)
+  }
+  if (f.endsWith('.html')) {
+    lines.forEach((line, i) => count(i, line))
+    continue
+  }
+  const source = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true)
+  const where = (node) => source.getLineAndCharacterOfPosition(node.getStart()).line
+  const speaks = /from\s*["'][./\w]*\/lang(\/index)?["']/.test(text) || (f.startsWith('apps/studio/lang/') && /from\s*["']\.\/index["']/.test(text)) // t is the Studio's, not a callback's argument
+  const literal = (node) => (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : null)
+  const walk = (node) => {
+    if (speaks && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && /^tn?$/.test(node.expression.text) && !shadowed(node, node.expression.text)) {
+      const place = `${f}:${where(node) + 1}`
+      const many = node.expression.text === 'tn'
+      const texts = (many ? [node.arguments[0], node.arguments[1]] : [node.arguments[0]]).map(literal)
+      if (texts.includes(null)) fail(`${place}: ${node.expression.text}() needs its text written out`)
+      else {
+        const meaning = many ? null : literal(node.arguments[1])
+        for (const english of texts) if (LETTER.test(english)) fail(`${place}: the English text has Vietnamese letters: ${english}`)
+        const key = texts.at(-1) + (meaning === null ? '' : ' @' + meaning)
+        if (!used.has(key)) used.set(key, place)
+      }
+    }
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) count(where(node), node.text)
+    else if (ts.isTemplateExpression(node)) count(where(node), [node.head, ...node.templateSpans.map((s) => s.literal)].map((x) => x.text).join('…'))
+    ts.forEachChild(node, walk)
+  }
+  walk(source)
+}
+/** A parameter or a variable of the same name closer than the import: (t) => …, for (const t of …). */
+function shadowed(node, name) {
+  for (let n = node.parent; n; n = n.parent) {
+    if (n.parameters?.some((p) => p.name.getText() === name)) return true
+    const list = ts.isForOfStatement(n) || ts.isForStatement(n) || ts.isForInStatement(n) ? [n.initializer] : ts.isBlock(n) ? n.statements.filter(ts.isVariableStatement).map((s) => s.declarationList) : []
+    if (list.some((l) => l && ts.isVariableDeclarationList(l) && l.declarations.some((d) => d.name.getText() === name))) return true
+  }
+  return false
+}
+
+const blocks = JSON.parse(readFileSync(VI, 'utf8'))
+const entries = new Map()
+for (const [block, words] of Object.entries(blocks))
+  for (const [english, vietnamese] of Object.entries(words)) {
+    if (entries.has(english) && entries.get(english) !== vietnamese) fail(`${VI}: "${english}" has two translations; give one of them a meaning ("${english} @…")`)
+    entries.set(english, vietnamese)
+    if (!vietnamese.trim()) fail(`${VI} ${block}: "${english}" is empty`)
+    if (!used.has(english)) fail(`${VI} ${block}: nothing uses "${english}"`)
+    if (valuesOf(english) !== valuesOf(vietnamese)) fail(`${VI} ${block}: "${english}" and its translation hold other values`)
+  }
+for (const [english, place] of used) if (!entries.has(english)) fail(`${place}: ${VI} has no "${english}"`)
+
+const known = JSON.parse(readFileSync(LEFT, 'utf8'))
+for (const [at, n] of Object.entries(left)) if (n > (known.left[at] ?? 0)) fail(`${at}: ${n} Vietnamese texts in the code, ${known.left[at] ?? 0} allowed; write the English in t() and the Vietnamese in ${VI} (node tools/test/words.mjs --list ${at})`)
+
+if (args[0] === '--list') console.log(listed.filter((l) => !args[1] || folder(l.split(':')[0]) === args[1]).join('\n'))
+const total = Object.values(left).reduce((a, b) => a + b, 0)
+if (args.includes('--write')) {
+  const next = Object.fromEntries(Object.entries(left).filter(([at]) => (known.left[at] ?? 0) > 0 || known.fresh).map(([at, n]) => [at, known.fresh ? n : Math.min(n, known.left[at])]).sort(([a], [b]) => (a < b ? -1 : 1)))
+  writeFileSync(LEFT, JSON.stringify({ _about: known._about, left: next }, null, 2) + '\n')
+}
+for (const p of problems) console.error(p)
+console.log(`${used.size} texts in two languages, ${total} still only in Vietnamese, ${problems.length} problems`)
+process.exitCode = problems.length ? 1 : 0

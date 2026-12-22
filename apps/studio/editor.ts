@@ -18,6 +18,8 @@ import { commands } from './ui/commands'
 import { keymap } from './ui/keymap'
 import { button } from './ui/button'
 import { signal } from './ui/store'
+import { num } from './lang'
+import { langButton } from './lang/switch'
 import { themeButton, themeCommands } from './ui/theme-switch'
 import { avatarStage } from './avatar/stage'
 import { avatarRoutes, errorWords, fileBytes, httpAvatarApi } from './avatar/api'
@@ -211,7 +213,7 @@ async function start() {
       const dt = document.createElement('dt'),
         dd = document.createElement('dd')
       dt.textContent = title
-      dd.textContent = value.toLocaleString('vi')
+      dd.textContent = num(value)
       el('dl').append(dt, dd)
     }
     tl.reset()
@@ -306,6 +308,7 @@ async function start() {
     toggle,
     button({ cmd: 'stage.mode', variant: 'ghost' }, 'Đổi nền'),
     button({ cmd: 'stage.frame', variant: 'ghost' }, 'Đặt lại góc nhìn'),
+    langButton(true),
     themeButton(true),
     button({ cmd: 'project.edit', variant: 'default' }, 'Tài nguyên'),
   )

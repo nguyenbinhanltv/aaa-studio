@@ -1,0 +1,10 @@
+{
+  "language": {
+    "Choose the language": "Chọn ngôn ngữ",
+    "Interface": "Giao diện",
+    "Language: {name}": "Ngôn ngữ: {name}",
+    "Language: {name}. Click for {other}.": "Ngôn ngữ: {name}. Bấm để đổi sang {other}.",
+    "Switch between English and Vietnamese": "Đổi giữa tiếng Anh và tiếng Việt",
+    "This browser keeps no settings, so the language cannot change.": "Trình duyệt này không lưu cài đặt nên chưa đổi được ngôn ngữ."
+  }
+}

@@ -18,6 +18,7 @@
 // The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
 // `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`. Steps 1-3 (A4) are
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
+import { when } from "../lang";
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
 import { keyText } from "../ui/keymap";
@@ -129,7 +130,7 @@ export function avatarWorkshop(o: {
   /** Thông tin VRM names an author: Xuất VRM needs one (U0.5). */
   const hasAuthor = computed(() => !!info()?.author?.trim());
 
-  const note = (line: string) => log.set([{ at: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }), text: line }, ...log.peek()].slice(0, LOG_KEEP));
+  const note = (line: string) => log.set([{ at: when(new Date(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }), text: line }, ...log.peek()].slice(0, LOG_KEEP));
   const nameOf = (id: string) => list.peek().find((c) => c.id === id)?.name ?? id;
   async function attempt<T>(what: string, fn: () => Promise<T>): Promise<T | undefined> {
     try {

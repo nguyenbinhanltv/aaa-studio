@@ -11,6 +11,7 @@
 // Commands: avatar.stop (Shift+X), avatar.recopy, avatar.closeRequest, avatar.freeSkill, avatar.freeAttach.
 // The kit's behaviour the screen keeps: one request at a time; Rút lại on a copied request takes it back without
 // asking; stopping a working request puts the character back as it was at begin; a failure stays until it is closed.
+import { when } from "../lang";
 import { progress } from "../ui/bits";
 import { h } from "../ui/dom";
 import { keyText } from "../ui/keymap";
@@ -46,7 +47,7 @@ export interface RequestContext {
 const put = (el: HTMLElement, s: string) => {
   if (el.textContent !== s) el.textContent = s;
 };
-const clock = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "");
+const clock = (iso: string | null | undefined) => (iso ? when(iso, { hour: "2-digit", minute: "2-digit" }) : "");
 /** The time limit in minutes, from the server's two times. */
 const limitOf = (r: Request) => (r.seenAt && r.staleAt ? Math.round((Date.parse(r.staleAt) - Date.parse(r.seenAt)) / 60000) : 0);
 

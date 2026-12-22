@@ -10,6 +10,7 @@
 // and wyrm-art.mjs, moved byte for byte into packages/vfx/library/. The quality tier sets the core's sphere and the flecks; the
 // pixel ratio is the room's (the screen's, at most 1.5), where the lab's tier set it too.
 // The library's pages: .agents/skills/aaa-combat-vfx/references/wyrm.md.
+import { num } from "../../lang";
 import * as T from "three";
 import { shrine } from "../../../../packages/vfx/library/wyrm-stage.mjs";
 import { graphDefault, type Graph, type Quality } from "../../../../packages/vfx/library/wyrm-art.mjs";
@@ -118,7 +119,7 @@ export function wyrmRoom(): LabHost {
         pose();
         view.draw();
         const r = gl.info.render,
-          line = `${view.canvas.width} × ${view.canvas.height} · ${r.calls} lệnh vẽ · ${r.triangles.toLocaleString("vi")} △`;
+          line = `${view.canvas.width} × ${view.canvas.height} · ${r.calls} lệnh vẽ · ${num(r.triangles)} △`;
         if (line !== said) stats.value = said = line;
       };
       settle(scene, () => fx.seek(OPENING, { camera, aspect: camera.aspect, hit: true, layers: now.layers, motion: !look.fixed, quality: look.quality }));

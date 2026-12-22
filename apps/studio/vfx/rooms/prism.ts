@@ -9,6 +9,7 @@
 // in this browser like apps/studio/shaderlab.ts's presets (localStorage, at most 24) and go out and in as the lab's JSON;
 // the JSON of Cẩm Lý, Tam Ấn or Long Ấn gives its colours through adaptPalette(). The library's pages:
 // .agents/skills/aaa-combat-vfx/references/studio.md.
+import { num } from "../../lang";
 import * as T from "three";
 import { recipes, validate, adaptPalette, budget, caster, horizon, element, type Recipe } from "../../../../packages/vfx/library/prism.mjs";
 import { paintBrush } from "../../../../packages/vfx/library/brushes.mjs";
@@ -170,7 +171,7 @@ export function prismRoom(): LabHost {
         pose();
         view.draw();
         const r = gl.info.render;
-        stats.value = `${active} / ${look.limit} hạt · ${r.calls} lệnh vẽ · ${r.triangles.toLocaleString("vi")} △`;
+        stats.value = `${active} / ${look.limit} hạt · ${r.calls} lệnh vẽ · ${num(r.triangles)} △`;
       };
       settle(scene, pose);
       view.set({ scene, bloom, toneMapping: T.ACESFilmicToneMapping, resize: pose });
