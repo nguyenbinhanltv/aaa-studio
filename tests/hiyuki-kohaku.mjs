@@ -55,7 +55,7 @@ try {
   assert.equal(takes.length, 0)
   await page.waitForFunction(() => __studio.tl.pick('ue_katana_iai'), null, { timeout: 120000, polling: 500 })
   const result = await page.evaluate(async () => {
-    const { combatAudio } = await import('/projects/studio-demo/studio/audio/combatAudioEngine.ts')
+    const { combatAudio } = await import('/projects/studio-demo/runtime/audio/combatAudioEngine.ts')
     const tl = __studio.tl
     const wait = ms => new Promise(r => setTimeout(r, ms))
     async function until(ok) {

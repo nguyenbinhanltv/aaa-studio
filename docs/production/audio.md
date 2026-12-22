@@ -10,11 +10,11 @@ Agents check by measurement; the user decides by ear. The Studio must be silent 
 |---|---|
 | DSP toolkit | `packages/audio/dsp.ts` |
 | Recipe for each sound | `projects/studio-demo/content/audio/sfxSynth.ts` |
-| Building sounds in a worker at load time | `projects/studio-demo/studio/audio/sfxSynth.worker.ts`. If a worker cannot be opened, the engine builds in slices |
-| Playback, voice limits, reverb | `projects/studio-demo/studio/audio/combatAudioEngine.ts` |
-| Audio commands for the Studio | `projects/studio-demo/studio/audio/sound.ts` |
+| Building sounds in a worker at load time | `projects/studio-demo/runtime/audio/sfxSynth.worker.ts`. If a worker cannot be opened, the engine builds in slices |
+| Playback, voice limits, reverb | `projects/studio-demo/runtime/audio/combatAudioEngine.ts` |
+| Sound calls for the game and the Studio | `projects/studio-demo/runtime/audio/sound.ts` |
 | Foley model (contact point, contact pulse, material resonance) | `packages/audio/foley.ts` |
-| Mixing recordings with synthesized layers | `projects/studio-demo/studio/audio/recordings.ts` |
+| Mixing recordings with synthesized layers | `projects/studio-demo/runtime/audio/recordings.ts` |
 | 27 slots and slot gains | `projects/studio-demo/content/audio/combatAudioSlots.ts` |
 | Foley bank and index | `projects/studio-demo/content/audio/foley-bank.wav`, `projects/studio-demo/content/audio/foley-index.json` |
 | Iai cues | `projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts`, `projects/studio-demo/content/characters/hiyuki-katana/sfx.ts` |

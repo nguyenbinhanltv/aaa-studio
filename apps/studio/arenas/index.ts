@@ -3,7 +3,7 @@
 // the Studio mounts and compiled (renderer.compileAsync, into the target the game draws to, each arena as it stands when
 // shown, its backgrounds drawn once) before the first switch, and again once the first item is fully on stage if it
 // brought a light of its own, so switching arenas or the stage's mode links no shader program. They share the game's
-// environment probe, baked from the Torii sanctuary (projects/studio-demo/studio/arena/world.ts): reflections on the grid carry Torii's
+// environment probe, baked from the Torii sanctuary (projects/studio-demo/runtime/world/world.ts): reflections on the grid carry Torii's
 // colours, which keeps the baseline pictures comparable.
 // Studio v3 N1: arena 1 is the shared stage (apps/studio/stagekit/), where every item opens; the ink-wash stage and the
 // old arena are test backdrops the Phòng tập picks (apps/studio/studio.ts).

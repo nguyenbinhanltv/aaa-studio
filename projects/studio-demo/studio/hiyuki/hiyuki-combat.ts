@@ -1,10 +1,16 @@
-import { h } from "../../../../../packages/project-api/elements";
-import {studio} from "../../../studio/services";
-import { gate, kit } from "../../effects/hiyuki-combat/kit.mjs";
+// HIYUKI's combat kit as the Studio loads it, in one chunk the first time she is chosen: the kit from content and the
+// panel that drives it. The kit only reads the controls; the Studio commands stay here.
+import { h } from "../../../../packages/project-api/elements";
+import {studio} from "../services";
+import { gate, kit } from "../../content/effects/hiyuki-combat/kit.mjs";
+import { MANUAL } from "../../content/characters/hiyuki-combat/score";
+import type { CombatPanel } from "../../content/characters/hiyuki-combat";
 import "./panel.css";
 
-export const MANUAL = "HYK_LINK";
-export function panel(refresh: (reset: boolean) => void, queue: (to: string) => void) {
+export { combat } from "../../content/characters/hiyuki-combat";
+
+/** HIYUKI's combat tools under the clip list. */
+export const combatPanel: CombatPanel = (refresh, queue) => {
   const select = (label: string, options: Record<string, string>) =>
     h("select", { "aria-label": label }, Object.entries(options).map(([value, text]) => h("option", { value }, text)));
   const mode = select("Bia tập", { none: "Không bia", hit: "Trong tầm", guard: "Đỡ kiếm", miss: "Ngoài tầm" });
@@ -48,4 +54,4 @@ export function panel(refresh: (reset: boolean) => void, queue: (to: string) => 
     }
   }
   return { tools: { panel: root, revision: 0 }, view, mode, fx, inspect, show };
-}
+};

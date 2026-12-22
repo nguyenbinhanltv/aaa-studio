@@ -1,5 +1,5 @@
 import * as T from "three";
-import { combatAudio, type AudioVoiceHandle } from "../../../studio/audio/combatAudioEngine";
+import { combatAudio, type AudioVoiceHandle } from "../../../runtime/audio/combatAudioEngine";
 
 // VOICEVOX:九州そら, style 16. Local recordings trimmed to the consonant onset.
 const sources = {

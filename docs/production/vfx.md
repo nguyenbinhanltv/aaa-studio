@@ -6,10 +6,10 @@ Every in-fight effect uses a pool, is built once and is compiled after the loadi
 
 | System | What it draws |
 |---|---|
-| `projects/studio-demo/studio/effects/impact.ts` | The baked kit: flipbook slashes, ink, shock domes, debris, floor marks, funnels. One material, `FlipbookVFXMaterial`, picks the shape with `mode`, so everything shares one shader program. A dark layer under the bright layer, plus a refraction layer |
+| `projects/studio-demo/runtime/effects/impact.ts` | The baked kit: flipbook slashes, ink, shock domes, debris, floor marks, funnels. One material, `FlipbookVFXMaterial`, picks the shape with `mode`, so everything shares one shader program. A dark layer under the bright layer, plus a refraction layer |
 | `packages/vfx/curl.ts` | GPU particles driven by curl noise |
 | `projects/studio-demo/content/vfx/havoc.ts` | Space cuts and tears, seals and floor cracks, pillars, spheres, shards, light motes |
-| `projects/studio-demo/studio/effects/fx.ts` | Blade ribbons, rings, sparks, damage numbers |
+| `projects/studio-demo/runtime/effects/fx.ts` | Blade ribbons, rings, sparks, damage numbers |
 | `projects/studio-demo/content/practice/actors.ts` | The dummy's hit flash, afterimages, Echo's ghosts |
 | `packages/renderer/render.ts` | Screen-space distortion, impact frames, the ultimate's color grading, bloom |
 

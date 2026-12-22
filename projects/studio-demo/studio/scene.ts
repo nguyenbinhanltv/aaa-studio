@@ -3,8 +3,8 @@ import {legacyGameArena} from "./arena/environment"
 import {FX} from "./effects/moves"
 import {ROOMS,SHOCK,POOL,BASE,sets,clips} from "./effects/catalog"
 import {casts} from "./effects/casts"
-import {unlock,combatAudio} from "./audio/sound"
-import {loadBank} from "./audio/recordings"
+import {unlock,combatAudio} from "../runtime/audio/sound"
+import {loadBank} from "../runtime/audio/recordings"
 // Entry for an opened Studio Demo. The initial shell lives in projects/studio-demo/index.html and the
 // top bar's #mute (projects/studio-demo/studio/audio/audio-ui.ts). It loads the stage (picture, cast, arena, effects), builds the stage's frame on
 // it (fight/frame.ts), warms everything up under the loading screen, then starts the frame loop and mounts the Studio,
@@ -13,13 +13,13 @@ import {loadBank} from "./audio/recordings"
 // Studio v3 B2: the fight (fight/runtime.ts) is a chunk of its own, in an item slot (projects/studio-demo/content/items.ts):
 // built here only when the page's set has it, else loaded in the page when the Studio needs it.
 
-import { impactKit } from "./effects/impact";
+import { impactKit } from "../runtime/effects/impact";
 import { renderer } from "../../../packages/renderer/render";
 import { actors } from "../content/practice/actors";
 import { havoc } from "../content/vfx/havoc";
-import { world } from "./arena/world";
-import { effects } from "./effects/fx";
-import { warmAudio } from "./audio/sound";
+import { world } from "../runtime/world/world";
+import { effects } from "../runtime/effects/fx";
+import { warmAudio } from "../runtime/audio/sound";
 import { audioUi } from "./audio/audio-ui";
 import { stageFrame } from "./arena/fight/frame";
 import type { Fight } from "./arena/fight/runtime";

@@ -20,17 +20,17 @@ export const ROOMS: RoomInfo[] = [
 /** The shockwave objects by name: an object's name, or for the impact kit's pool (meshes named "impact_pool" that
  *  take a shape's geometry when spawned) the geometry's. The workshop's test checks every name is still found. */
 export const SHOCK: readonly { name: string; kind: "object" | "geometry"; file: string }[] = [
-  { name: "fx_ring", kind: "object", file: "projects/studio-demo/studio/effects/fx.ts" },
+  { name: "fx_ring", kind: "object", file: "projects/studio-demo/runtime/effects/fx.ts" },
   { name: "havoc_ripples", kind: "object", file: "projects/studio-demo/content/vfx/havoc.ts" },
-  { name: "vfx_shockwave_ring", kind: "geometry", file: "projects/studio-demo/studio/effects/impact.ts" },
-  { name: "vfx_shockwave_dome", kind: "geometry", file: "projects/studio-demo/studio/effects/impact.ts" },
+  { name: "vfx_shockwave_ring", kind: "geometry", file: "projects/studio-demo/runtime/effects/impact.ts" },
+  { name: "vfx_shockwave_dome", kind: "geometry", file: "projects/studio-demo/runtime/effects/impact.ts" },
 ];
 export const POOL = "impact_pool";
 
 export const BASE: { id: string; name: string; hint: string }[] = [
   { id: "blade", name: "Kiếm", hint: "Thân kiếm vẽ bằng BladeStyleConfig: ink, qi, erosion" },
-  { id: "trail", name: "Vệt", hint: "Dải vệt lưỡi kiếm của effects() (projects/studio-demo/studio/effects/fx.ts)" },
-  { id: "shockwave", name: "Sóng xung kích", hint: "Vòng và vòm của projects/studio-demo/studio/effects/fx.ts, projects/studio-demo/content/vfx/havoc.ts, projects/studio-demo/studio/effects/impact.ts theo bảng tên" },
+  { id: "trail", name: "Vệt", hint: "Dải vệt lưỡi kiếm của effects() (projects/studio-demo/runtime/effects/fx.ts)" },
+  { id: "shockwave", name: "Sóng xung kích", hint: "Vòng và vòm của projects/studio-demo/runtime/effects/fx.ts, projects/studio-demo/content/vfx/havoc.ts, projects/studio-demo/runtime/effects/impact.ts theo bảng tên" },
   { id: "shake", name: "Rung camera", hint: "Hệ số rung camera khi trúng đòn (0 đến 1)" },
 ];
 export const sets = [

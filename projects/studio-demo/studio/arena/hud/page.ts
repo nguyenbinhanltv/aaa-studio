@@ -4,7 +4,7 @@
 //   ?qa         from start-up (projects/studio-demo/studio/scene.ts), under the loading screen, as before
 //   the Studio  only in the Phòng tập (apps/studio/studio.ts calls hudOnPage); the Studio takes the controls it uses out
 //               of #panel first (Bloom, Độ nét, Giảm chớp, the Audio Mix, the fight's buttons) and drops the rest.
-//               During the start-up warm-up only its damage labels (projects/studio-demo/studio/effects/fx.ts) are in the page, under the loading
+//               During the start-up warm-up only its damage labels (projects/studio-demo/runtime/effects/fx.ts) are in the page, under the loading
 //               screen (hudWarming): Chrome compiles the pipelines that draw them there, not in the first fight.
 // hud.ts draws the gauges, names the fighter and, for Tạ Hồi Yến, shows her cut in #cut; hud.css is how it all looks.
 import { adopt } from "../../../../../packages/core/dom";

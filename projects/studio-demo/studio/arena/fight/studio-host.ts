@@ -8,10 +8,10 @@ import type { actors } from "../../../content/practice/actors";
 import type { cameraRig } from "../camera-rig";
 import type { LightRig } from "../../../../../packages/core/lights";
 import type { ItemSlot, SlotId } from "../../../content/items";
-import type { Action, FightState } from "../fightstate";
+import type { Action, FightState } from "../../../runtime/combat/fightstate";
 import type { Fight } from "./runtime";
 import type { StandIn } from "../../../content/practice/stand-in";
-import type { Key } from "../fightstate";
+import type { Key } from "../../../runtime/combat/fightstate";
 import { Mv } from "./flags";
 import type { studioControl } from "./studio-ctl";
 

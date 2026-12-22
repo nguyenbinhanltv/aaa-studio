@@ -1,6 +1,6 @@
 import * as T from "three";
-import { noise } from "../arena/world";
-import { disturb, leafTexture, petal } from "../arena/grove";
+import { noise } from "../world/world";
+import { disturb, leafTexture, petal } from "../world/grove";
 import { theme } from "../../../../packages/renderer/theme";
 import { viewSize } from "../../../../packages/core/view-size";
 import { $ } from "../../../../packages/core/dom";

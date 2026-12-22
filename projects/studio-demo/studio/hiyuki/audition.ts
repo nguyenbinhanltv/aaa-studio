@@ -1,7 +1,7 @@
 // Optional local audition. The baked file lives outside Git and is never a build asset.
-import { CUES } from "./sfx-cues";
-import { h } from "../../../../../packages/project-api/elements";
-import {studio} from "../../../studio/services";
+import { CUES } from "../../content/characters/hiyuki-katana/sfx-cues";
+import { h } from "../../../../packages/project-api/elements";
+import {studio} from "../services";
 
 const labels = { vote: "Theo phiếu", explore: "Explore", original: "Gốc" };
 type Mode = keyof typeof labels;

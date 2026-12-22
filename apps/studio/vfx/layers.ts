@@ -4,7 +4,7 @@
 //               read and written, its uProgress read and held through the Shader tab's hold() (apps/studio/shaderlab.ts).
 //               The old fighter's swords were the only ones; since 2026-12-21 (the stand-in fighter) none is in the scene.
 //               Her sword rig's own layer ("sword-rig") went with her.
-//   trail       the blade ribbon of effects() (projects/studio-demo/studio/effects/fx.ts)
+//   trail       the blade ribbon of effects() (projects/studio-demo/runtime/effects/fx.ts)
 //   shockwave   the rings and domes in SHOCK below, by name
 //   shake       the camera shake's gain (studioCtl.shake, A5's field)
 //   shader:<k>  each uniform held in the Shader tab, "<material key>|<uniform>": off gives it back to the game

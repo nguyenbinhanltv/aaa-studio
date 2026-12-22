@@ -36,7 +36,7 @@ const total = text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
 const SECTIONS = [
   [/^import /, 0, 'Imports and module constants', 'imports, `staged`, `V`, `clamp`, `turn`, `ARENA`, `FLOOR`', 'split among the new modules · G8'],
   [/^const query = new URLSearchParams/, 1, 'Page flags and stage load', '`query`, `studioPage`, `withRin`, `audioUi()`, `renderer()`, `actors()`, `stringblade()`, `world()`, `effects()`, `havoc()`, `foxBoss()`, `impactKit()`', 'projects/studio-demo/studio/scene.ts · G8.7'],
-  [/^const S: FightState/, 2, 'Fight state', '`S` (the shape of `projects/studio-demo/studio/arena/fightstate.ts`), `stopFor`', 'fight/runtime.ts · G8.6'],
+  [/^const S: FightState/, 2, 'Fight state', '`S` (the shape of `projects/studio-demo/runtime/combat/fightstate.ts`), `stopFor`', 'fight/runtime.ts · G8.6'],
   [/^const stopFor/, 2],
   [/^const director = cutsceneDirector/, 3, 'Cutscene director, scratch vectors', '`director`, `cut`, `keyLight`, `pos`, `target`, 12 scratch vectors', 'fight/fight.ts · G8.4'],
   [/^const pos = hero\.position/, 3],

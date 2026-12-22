@@ -1,5 +1,5 @@
 // Procedural layers double as a complete fallback when recorded Foley is unavailable.
-import { mixFoley, type Bank } from '../../studio/audio/recordings'
+import { mixFoley, type Bank } from '../../runtime/audio/recordings'
 //
 // Each sound is layered the way a recorded one is cut together: a transient
 // (the first few milliseconds), a body (resonance of the thing that was hit or

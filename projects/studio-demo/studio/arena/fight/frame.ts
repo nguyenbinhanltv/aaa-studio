@@ -15,14 +15,14 @@ import type { LightRig } from "../../../../../packages/core/lights";
 import { $, colors, notice } from "../../../../../packages/core/dom";
 import type { ItemSlot } from "../../../content/items";
 import { warmObject, warmUp } from "../warm";
-import { type FightState, type Key, fightState } from "../fightstate";
-import type { effects } from "../../effects/fx";
+import { type FightState, type Key, fightState } from "../../../runtime/combat/fightstate";
+import type { effects } from "../../../runtime/effects/fx";
 import type { havoc } from "../../../content/vfx/havoc";
-import type { impactKit } from "../../effects/impact";
+import type { impactKit } from "../../../runtime/effects/impact";
 import type { renderer } from "../../../../../packages/renderer/render";
-import { playSlot, unlock } from "../../audio/sound";
+import { playSlot, unlock } from "../../../runtime/audio/sound";
 import { standIn } from "../../../content/practice/stand-in";
-import type { world } from "../world";
+import type { world } from "../../../runtime/world/world";
 import { previews } from "./fight";
 import { In, Mv } from "./flags";
 import type { Fight, FightCore } from "./runtime";
@@ -73,7 +73,7 @@ export function stageFrame(st: Stage): StageFrame {
   const fightNow = () => slots.fight.value;
   const { camera, scene, canvas, render, quality, warmup, waves, device } = r;
   const { hero, enemy, animate, rewind, phantom, warm, hilt } = cast;
-  // Shared state of the fight (projects/studio-demo/studio/arena/fightstate.ts): the modules split out of start() read and write it.
+  // Shared state of the fight (projects/studio-demo/runtime/combat/fightstate.ts): the modules split out of start() read and write it.
   const S: FightState = fightState();
   const pos = hero.position,
     target = enemy.position;
