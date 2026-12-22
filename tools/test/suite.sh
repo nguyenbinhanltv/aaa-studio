@@ -206,6 +206,7 @@ q node tests/studio-avatar-steps57.mjs "$DIST" # Round A6: steps 5-7 and Đã xo
 q node tests/studio-avatar-project.mjs "$DIST" # Round A8: a character finished in the workshop opens in Nhân vật and Hoạt ảnh; versions 1 and 2, going back to 1; U2.7 one VRM look
 q node tests/studio-project-models.mjs "$DIST" # U2.3, U2.6: models saved through Tài nguyên are tree items after a reload; a VRM's walk, a GLB's own clips in Hoạt ảnh
 q node tests/studio-avatar-requests.mjs "$DIST" # Round A7: the request dialog, lock, progress, stop, fail, time limit, free request with the view's picture, error words, on the real routes with a simulated agent
+q node tests/studio-undo.mjs "$DIST" # U4.4: scoped undo: Ctrl+Z in Nhân vật cannot undo a workshop field, notices, workspace steps across items, per-character steps, redo per scope
 q node tests/studio-avatar-client.mjs "$DIST" # U4.9: the one /avatars client: every error code in Vietnamese words (no code, status or English in a toast), single-flight polling, abort on leave
 q node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
 q node tests/studio-character.mjs "$DIST" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
