@@ -16,6 +16,7 @@
 // The parts are built on entering the step and every geometry and texture is given back on leaving it.
 import "./proportion.css";
 import * as T from "three";
+import { renderHooks } from "../../renderhooks";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { h } from "../../ui/dom";
 import { keyText } from "../../ui/keymap";
@@ -826,11 +827,9 @@ export function proportionStep(o: {
     return out.set(p.bodyOff.x, p.bodyOff.y, p.bodyOff.z).add(spot());
   };
   const gizmoOn = () => !!gizmo && !!fit && !!prop.peek() && ready.peek() && !ro.peek() && !!mainCam && !!canvasRect;
-  const beforeRender = scene.onBeforeRender;
-  scene.onBeforeRender = function (...a) {
-    beforeRender.apply(this, a);
+  const hooks = renderHooks(scene);
+  hooks.before("proportion.gizmo", (renderer, _scene, camera) => {
     if (!own || drawing) return;
-    const [renderer, , camera] = a as unknown as [T.WebGLRenderer, T.Scene, T.Camera];
     if (!canvas) {
       canvas = renderer.domElement;
       watch.observe(canvas);
@@ -854,13 +853,10 @@ export function proportionStep(o: {
         m.scale.setScalar(hotKey === hd.key ? 1.15 : 1);
       }
     gizmo.group.updateMatrixWorld(true);
-  };
-  const afterRender = scene.onAfterRender;
+  });
   const saved = { viewport: new T.Vector4(), scissor: new T.Vector4() };
-  scene.onAfterRender = function (...a) {
-    afterRender.apply(this, a);
+  hooks.after("proportion.views", (renderer) => {
     if (!own || !fit || drawing || !shares || status.peek() !== "ready") return;
-    const renderer = a[0] as T.WebGLRenderer;
     drawing = true;
     const rt = renderer.getRenderTarget();
     const parent = holder.parent,
@@ -923,7 +919,7 @@ export function proportionStep(o: {
       }
       drawing = false;
     }
-  };
+  });
 
   /* ---------- pointer: the gizmo's handles, a click on a part ---------- */
   const ray = new T.Raycaster();

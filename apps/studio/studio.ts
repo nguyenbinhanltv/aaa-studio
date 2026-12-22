@@ -89,6 +89,7 @@ import type { ProjectSession } from "./project/lifecycle";
 import { emptyStand, shellHost, type ShellHost } from "./project/host";
 import { workspaceAccess } from "./project/capabilities";
 import { projectLink } from "./project/links";
+import { renderHooks } from "./renderhooks";
 export type StudioHost = ShellHost;
 type ItemId = string;
 type SlotId = "fight";
@@ -98,6 +99,10 @@ type SlotId = "fight";
  *  or rooms; without audio no Thư viện SFX; without characters one row for the stage. */
 export function mount(session: ProjectSession) {
   const host = shellHost(session);
+  // U4.1: every hook on the scene's draws goes through its registry, in the declared order (apps/studio/renderhooks.ts);
+  // the registry leaves with the session and gives the scene its callbacks back.
+  const hooks = renderHooks(host.scene);
+  session.own(() => hooks.dispose());
   const { characters, practice, effects, environment, audio: sounds } = session.caps;
   // The project's own settings and buttons (its controls capability, apps/studio/controls.ts): elements built here,
   // commands with the project's ids, read again whenever the project says they changed.
@@ -2577,6 +2582,9 @@ export function mount(session: ProjectSession) {
   Object.assign((window as unknown as { __studio: object }).__studio, { qa });
   // ---- U1.1 and U1.3: the error channel's and the messages' test handles (docs/development/studio-hooks.md) -----------
   Object.assign((window as unknown as { __studio: object }).__studio, {
+    /** U4.1: the scene's render hooks in the order they run, with how many each id holds, and whether the scene's two
+     *  callbacks are still the registry's. */
+    renderHooks: () => ({ intact: hooks.intact(), rows: hooks.rows() }),
     /** Show a message as the Studio does (apps/studio/toast.ts); `action` is the label of a button that only closes it. */
     toast: (text: string, o: { error?: boolean; action?: string; ms?: number } = {}) =>
       void toast(text, { error: o.error, ms: o.ms, action: o.action ? { label: o.action, run: () => {} } : undefined }),
