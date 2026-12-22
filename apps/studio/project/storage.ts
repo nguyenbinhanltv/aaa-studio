@@ -28,6 +28,9 @@ const CONTENT = {
   palette: 'vesper_studio_palette_v1',
   practice: 'vesper_studio_practice_v1',
   avatar: 'vesper_avatar_v1',
+  // U4.5 (session.ts): what this browser's presets started from, and the view a page went away with unsaved.
+  synced: 'vesper_studio_synced_v1',
+  left: 'vesper_studio_left_v1',
 } as const
 /** IndexedDB content: golden baselines per item and move (apps/studio/compare.ts, tools/studio/golden.mjs). */
 const DATABASES = { baselines: 'studio-baselines' } as const

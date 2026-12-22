@@ -1,7 +1,18 @@
 import { resources } from './installed'
-import { activeProject } from './storage'
-import { captureParts, openParts, type Parts, type Refusal } from './extensions'
+import { activeProject, projectKey } from './storage'
+import { captureParts, extensions, openParts, readPart, type DocumentExtension, type Parts, type Refusal } from './extensions'
 import { savingFrom } from './parts'
+import { differences, rebase, rebasePart, same, type Choices, type Conflict, type Names } from './rebase'
+import { placeKey, samePlace } from './place'
+import { announceSave, joinWindows } from './windows'
+
+// The page's one copy of the project's working document, and what of the Studio is not in it yet (U4.5):
+//   current   the document the store holds, as last read or saved
+//   origin    what this window's unsaved work started from: `current`, but for a part or a view both this window and the
+//             store changed, which keeps the older one until a save asks (rebase.ts)
+//   place     the view as it was when the project opened or was last saved (trackPlace)
+// saveDocument() is the one way to save: it joins this window's edits with what another window saved meanwhile and asks
+// about a field both changed. A save tells the other windows of this browser (windows.ts); followWindows() hears theirs.
 
 export type Model = { id: string; label: string; rev: number }
 /** The shared working document. Each tool's data is a part of `extensions` (extensions.ts), never a field here. */
@@ -32,22 +43,30 @@ type Api = {
 export function studio() {
   return (window as unknown as { __studio?: Api }).__studio
 }
-export async function request<T = DocumentState>(body?: unknown): Promise<T> {
+async function request<T = DocumentState>(body?: unknown): Promise<T> {
   if (oldServer && body && typeof body === 'object' && 'state' in body)
     body = { ...body, state: toFormat1((body as { state: Workspace }).state) }
-  const response = await fetch(`/__studio/projects/${activeProject()}/editor`, {
-    method: body ? 'POST' : 'GET',
-    cache: 'no-store',
-    redirect: 'error',
-    headers: { 'X-Studio': '1', 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(30000),
-  })
-  const result = await response.json()
-  if (!response.ok) throw Error(result.code)
+  let ok: boolean, result
+  try {
+    const response = await fetch(`/__studio/projects/${activeProject()}/editor`, {
+      method: body ? 'POST' : 'GET',
+      cache: 'no-store',
+      redirect: 'error',
+      headers: { 'X-Studio': '1', 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(30000),
+    })
+    ok = response.ok
+    result = await response.json()
+  } catch (e) {
+    // Nothing answered, or something that is not the store did; the words are in errors.ts.
+    throw Error((e as Error).name === 'TimeoutError' ? 'SLOW_ANSWER' : 'NO_ANSWER', { cause: e })
+  }
+  if (!ok) throw Error(result.code)
   return result
 }
 let current: DocumentState | undefined
+let origin: Workspace | undefined
 /** The document whose parts the Studio's tools received (openParts). */
 let applied: DocumentState | undefined
 savingFrom(() => current?.revision ?? 0)
@@ -86,22 +105,69 @@ export function watchDocument(fn: (doc: DocumentState) => void) {
   if (current) fn(current)
   return () => void watchers.delete(fn)
 }
-export function accept(doc: DocumentState) {
+/** What unsaved data started from: the tools' parts, and the view where this page has one of its own. */
+type Start = { extensions: Parts; view?: string }
+/** Take a document as the project's. What is not saved here, told by `from`, stays on top of it; 'replace' gives every
+ *  tool the document's own data (a reset, a restore). */
+function accept(doc: DocumentState, from: Start | 'replace' = remembered()) {
   if (doc.project !== activeProject()) throw Error('WRONG_PROJECT')
   fromServer(doc.state)
   current = doc
+  origin = doc.state
+  if (doc.revision) firstParts = undefined
+  // Every registered part receives its data: cue levels reach the project's mixer, presets this project's browser keys.
+  if (studio()) deliver(doc, from)
   for (const fn of watchers)
     try {
       fn(doc)
     } catch (e) {
       console.warn('document watcher', e)
     }
-  // Every registered part receives its data: cue levels reach the project's mixer, presets this project's browser keys.
-  if (studio()) {
-    applied = doc
-    openParts(doc.state.extensions, doc.revision)
-  }
   return doc
+}
+/** The tool holds other data than the part it started from. captureParts() leaves a refused part as it was given. */
+const changedPart = (e: DocumentExtension, now: Parts, given: Parts, start: Parts) =>
+  !!e.capture && now[e.id] !== given[e.id] && !same(now[e.id]?.data, readPart(e, start[e.id]))
+function deliver(doc: DocumentState, from: Start | 'replace') {
+  applied = doc
+  const saved = doc.state.extensions
+  const parts: Parts = { ...saved },
+    start: Parts = { ...saved }
+  let { view } = doc.state
+  if (from !== 'replace') {
+    const { parts: here } = captureParts(saved)
+    for (const e of extensions()) {
+      const { id } = e
+      if (!Object.hasOwn(from.extensions, id) || !changedPart(e, here, saved, from.extensions)) continue
+      const { part, conflicts } = rebasePart(id, from.extensions[id], here[id], saved[id])
+      if (!part) continue
+      if (conflicts.length) start[id] = from.extensions[id] // both changed it: the next save asks
+      parts[id] = part
+    }
+    if (from.view !== undefined && placeMoved()) ({ view } = from)
+  }
+  origin = { ...doc.state, view, extensions: start }
+  openParts(parts, doc.revision)
+  remember(doc.revision, start)
+}
+// What this browser's kept data (extensions.ts `kept`: the presets) started from, so a page that closed without saving,
+// or a second window opening, does not take a preset away: accept() finds the unsaved part by it.
+function remember(revision: number, parts: Parts) {
+  if (revision <= 0) return
+  const kept = Object.fromEntries(extensions().flatMap(({ id, kept }) => (kept && parts[id] ? [[id, parts[id]]] : [])))
+  try {
+    localStorage.setItem(projectKey('synced'), JSON.stringify(kept))
+  } catch {
+    // No room for the copy: without it the next page takes the document's presets, as before.
+    localStorage.removeItem(projectKey('synced'))
+  }
+}
+function remembered(): Start {
+  try {
+    return { extensions: JSON.parse(localStorage.getItem(projectKey('synced')) ?? '{}') }
+  } catch {
+    return { extensions: {} }
+  }
 }
 export function connect() {
   if (current) return Promise.resolve(current)
@@ -111,13 +177,216 @@ export function connect() {
       inFlight = undefined
     }))
 }
+/** The most characters the saved view may take (apps/api/editor.ts `view`). */
+const VIEW_LIMIT = 16000
 /** Before a save: every registered tool's part, and in the Studio the view. Returns the parts kept at their saved value. */
-export function capture(state: Workspace): Refusal[] {
+function capture(state: Workspace): Refusal[] {
   const { parts, refused } = captureParts(state.extensions)
   state.extensions = parts
   const api = studio()
-  if (api) state.view = JSON.stringify(api.snapshot())
+  if (api) {
+    const view = JSON.stringify(api.snapshot())
+    if (view.length <= VIEW_LIMIT) state.view = view
+    else
+      refused.push({
+        id: 'view',
+        code: 'VIEW_LIMIT',
+        message: `Góc nhìn dài ${Math.ceil(view.length / 1000)} nghìn ký tự, quá 16 nghìn, nên giữ góc nhìn đã lưu trước. Bỏ giữ bớt giá trị trong tab Shader rồi lưu lại. Phần còn lại của dự án vẫn được lưu.`,
+      })
+  }
   return refused
+}
+
+// ---- What is not saved yet (U4.5) -----------------------------------------------------------------------------------
+/** Work of one tool that a save would lose: levels moved in the Thư viện SFX, not yet in the document. */
+export interface UnsavedWork {
+  /** What a person calls it: "Mức âm thanh dự án". */
+  label: string
+  changed(): boolean
+  /** Write it into the document about to be edited or saved. */
+  into(state: Workspace): void
+  discard(): void
+}
+const works = new Set<UnsavedWork>()
+export function trackUnsaved(work: UnsavedWork) {
+  works.add(work)
+  return () => void works.delete(work)
+}
+/** The page's view: `read()` gives it as a save would, `name` says one in words; `turning`: the camera goes round by
+ *  itself now, so where it looks from is no change. */
+interface Place {
+  read(): unknown
+  name(view: unknown): string
+  turning?(): boolean
+}
+let place: (Place & { seen: unknown }) | undefined
+/** A copy: a tool may go on changing the lists it gave. */
+const onScreen = (p: Place): unknown => JSON.parse(JSON.stringify(p.read()))
+/** From now on a view other than the one on screen is unsaved; called once the page has opened on its view. A page that
+ *  goes away with an unsaved view leaves it for leftPlace(), so closing the tab loses nothing. */
+export function trackPlace(p: Place) {
+  place = { ...p, seen: onScreen(p) }
+  addEventListener('pagehide', leavePlace) // a page kept in the back-forward cache may never come back
+  return () => {
+    // The page is going for good: the session's cleanups run before this listener would.
+    leavePlace()
+    removeEventListener('pagehide', leavePlace)
+    place = undefined
+  }
+}
+function placeMoved() {
+  if (!place) return false
+  const turning = place.turning?.()
+  return placeKey(place.read(), turning) !== placeKey(place.seen, turning)
+}
+/** `view` (by default the one on screen), as the page reads it, is what the project has now. */
+function settlePlace(view: unknown = place && onScreen(place)) {
+  if (place) place.seen = view
+  localStorage.removeItem(projectKey('left'))
+}
+function leavePlace() {
+  if (!placeMoved()) return
+  try {
+    localStorage.setItem(projectKey('left'), JSON.stringify(place!.read()))
+  } catch {
+    // No room: the view alone is lost, as a closed tab always lost it.
+  }
+}
+/** The view a page of this browser went away with unsaved, once; undefined when it is the one on screen. */
+export function leftPlace(): { view: unknown; name: string } | undefined {
+  const key = projectKey('left')
+  try {
+    const view: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
+    localStorage.removeItem(key)
+    if (view && place && placeKey(view) !== placeKey(place.read())) return { view, name: place.name(view) }
+  } catch {
+    // Not a view: nothing to offer.
+  }
+}
+const viewWords = (view: string) => {
+  try {
+    return view ? (place?.name(JSON.parse(view)) ?? 'Góc nhìn khác') : 'Chưa có'
+  } catch {
+    return 'Góc nhìn khác'
+  }
+}
+/** A project never saved has no parts, while this browser may hold presets from before: what it held when it opened. */
+let firstParts: Parts | undefined
+const changedParts = () => {
+  const start = origin!.extensions
+  return extensions().filter((e) => changedPart(e, captureParts(start).parts, start, firstParts ?? start))
+}
+/** What this window holds that the project does not, in words, for the question before it closes: the view, each tool's
+ *  part and each tool's own unsaved work. Empty before the page has opened. */
+export function unsaved(): string[] {
+  if (!origin || !studio()) return []
+  return [...(placeMoved() ? ['Góc nhìn'] : []), ...changedParts().map((e) => e.label), ...[...works].filter((w) => w.changed()).map((w) => w.label)]
+}
+/** Leave the view and the tools' data as the project has them. */
+export function discardUnsaved() {
+  for (const w of works) w.discard()
+  if (current && studio()) deliver(current, 'replace')
+  settlePlace()
+}
+/** The document to edit: the store's, with the tools' own unsaved work in it, and what it started from. */
+export function draft(): { from: Workspace; state: Workspace } {
+  const state = structuredClone(current!.state)
+  for (const w of works) if (w.changed()) w.into(state)
+  return { from: structuredClone(origin!), state }
+}
+
+// ---- Saving, and the other windows (U4.5) ---------------------------------------------------------------------------
+let saving: Promise<unknown> = Promise.resolve()
+/** Save `state`, whose edits started from `from`. What another window saved meanwhile is joined field by field; where
+ *  both changed one field `ask` decides (null stops the save and leaves everything as it was). `joined` names what came
+ *  from the other window. `id` stays the same on a retry, so an answer that was lost does not write twice. */
+export function saveDocument(o: {
+  from: Workspace
+  state: Workspace
+  id: string
+  upload?: { label: string; base64: string; replace?: string }
+  names?: Names
+  ask(conflicts: Conflict[]): Promise<Choices | null>
+}): Promise<{ doc: DocumentState; refused: Refusal[]; joined: string[] }> {
+  const run = async () => {
+    const refused = capture(o.state)
+    const seen = place && onScreen(place),
+      options = { viewTouched: placeMoved(), sameView: samePlace, names: { view: viewWords, ...o.names } }
+    let { from, state, id } = o
+    let head = current!
+    const joined = new Set<string>()
+    for (let tries = 0; ; tries++) {
+      let next = rebase(from, state, head.state, options)
+      if (next.conflicts.length) {
+        const choices = await o.ask(next.conflicts)
+        if (!choices) throw Error('SAVE_STOPPED')
+        next = rebase(from, state, head.state, { ...options, choices })
+      }
+      for (const name of differences(state, next.state, samePlace)) joined.add(name)
+      // Thay tệp of a model another window deleted: the file comes in as a model of its own.
+      const upload = o.upload && { ...o.upload, replace: next.state.models.some((m) => m.id === o.upload!.replace) ? o.upload.replace : undefined }
+      try {
+        const doc = await request({ action: 'save', base: head.revision, request: id, state: next.state, upload })
+        announceSave(doc.revision)
+        // The tools' data may have moved on while the save ran: what was captured is what it started from.
+        accept(doc, { extensions: o.state.extensions, view: next.state.view })
+        if (studio() && !refused.some((r) => r.id === 'view')) settlePlace(seen)
+        return { doc, refused, joined: [...joined] }
+      } catch (e) {
+        if ((e as Error).message !== 'STALE_BASE' || tries >= 4) throw e
+        const newer = await request()
+        fromServer(newer.state)
+        ;({ state } = next)
+        from = head.state
+        head = newer
+        id = crypto.randomUUID()
+      }
+    }
+  }
+  const done = run()
+  saving = done.catch(() => {})
+  return done
+}
+/** Reset the project, or bring a backup back: every tool takes the document's data. */
+export function replaceDocument(action: 'reset' | 'restore', id: string, revision?: number) {
+  const done = request({ action, base: current!.revision, request: id, revision }).then((doc) => {
+    announceSave(doc.revision)
+    accept(doc, 'replace')
+    if (studio()) settlePlace()
+    return doc
+  })
+  saving = done.catch(() => {})
+  return done
+}
+/** Read the store again and take a newer document, with this window's unsaved work on top. */
+export async function catchUp() {
+  const before = current
+  const doc = await request()
+  if (!before || !current || doc.revision <= current.revision) return
+  const start = origin!,
+    viewTouched = placeMoved(),
+    { parts } = captureParts(start.extensions)
+  accept(doc, start)
+  const mine: Workspace = { ...start, extensions: parts, view: viewTouched ? JSON.stringify(place!.read()) : start.view }
+  const { conflicts } = rebase(start, mine, doc.state, { viewTouched, sameView: samePlace })
+  return { changed: differences(before.state, doc.state, samePlace), clash: conflicts.map((c) => c.label) }
+}
+export type News = { changed: string[]; clash: string[] } | { error: unknown }
+/** Another window of this browser saved the project: its document is read at once and what it changed is told (a save
+ *  that changed nothing is not). The returned function stops. */
+export function followWindows(told: (news: News) => void): () => void {
+  return joinWindows(async (revision) => {
+    await saving // a save running here joins the two by itself
+    await inFlight?.catch(() => {}) // the page is still reading the document, maybe the older one
+    if (!current || revision <= current.revision) return
+    try {
+      const news = await catchUp()
+      if (news?.changed.length) told(news)
+    } catch (error) {
+      // Coming back from the back-forward cache is no news by itself.
+      if (revision !== Infinity) told({ error })
+    }
+  })
 }
 export async function modelBytes(id: string) {
   const res = await request<{ base64: string }>({ action: 'model', id })
@@ -152,21 +421,29 @@ export async function showModel(item: Model) {
     new File([bytes], item.label.replace(/\.(glb|vrm)$/i, '') + '.glb', { type: 'model/gltf-binary' }),
   )
 }
-export async function resumeProject() {
+/** The page's tools are there: a document read before them (a pinned model at boot, the data-only editor) reaches them
+ *  now. Returns the tools whose unsaved data from an earlier page of this browser is still here. */
+export function openTools(): string[] {
+  if (!current) return []
+  if (applied !== current) deliver(current, remembered())
+  if (current.revision) return changedParts().map((e) => e.label)
+  firstParts = captureParts(current.state.extensions).parts
+  return []
+}
+/** Bring the project's document to the page that just opened. `bare`: the address asked for nothing but the project, so
+ *  it opened on the saved view; `kept` as openTools() says. */
+export async function resumeProject(): Promise<{ bare: boolean; kept: string[] } | undefined> {
   const saved = await connect()
   const api = studio()
   if (!api) return
   await resources()
   if (saved!==current) return
-  // A document read before the Studio existed (a pinned model at boot) reaches the tools now.
-  if (applied !== saved) {
-    applied = saved
-    openParts(saved.state.extensions, saved.revision)
-  }
+  const kept = openTools()
   const q = initialQuery
+  const bare = [...q.keys()].every((k) => k === 'project')
   const model = saved.state.models.find((m) => m.id === q.get('model'))
   if (model) await showModel(model)
-  else if (saved.state.view && [...q.keys()].every((k) => k === 'project'))
-    await api.restore(JSON.parse(saved.state.view))
+  else if (saved.state.view && bare) await api.restore(JSON.parse(saved.state.view))
+  return { bare, kept }
 }
 const initialQuery = new URLSearchParams(location.search)

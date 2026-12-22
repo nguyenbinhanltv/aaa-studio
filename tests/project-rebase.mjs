@@ -1,0 +1,137 @@
+// U4.5: joining two windows' edits of one project (apps/studio/project/rebase.ts) and when a view counts as another
+// place (place.ts), in Node with no browser or build: the modules are bundled in memory by esbuild.
+//   node tests/project-rebase.mjs
+// Proves, field by field: a change on one side is kept, whichever side; the same change on both is no question; two
+// different changes of one field are named with what each side has and never settled without a choice; the choice given
+// is the one kept; the joined document only holds models the store holds, at its revision; a view nobody moved never
+// speaks against the other window's; what plays by itself moves no place.
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+const out = await build({
+  stdin: {
+    contents: [
+      "export { rebase, differences, rebasePart, canonical } from './apps/studio/project/rebase.ts'",
+      "export { placeKey, samePlace } from './apps/studio/project/place.ts'",
+      "export { registerExtension } from './apps/studio/project/extensions.ts'",
+    ].join('\n'),
+    resolveDir: process.cwd(),
+    loader: 'ts',
+  },
+  bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error',
+})
+const { rebase, differences, rebasePart, canonical, placeKey, samePlace, registerExtension } = await import(
+  'data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64')
+)
+
+const text = { version: 1, limit: 1e5, empty: () => '', valid: (d) => typeof d === 'string' }
+registerExtension({ ...text, id: 'test.presets', label: 'Preset thử', entries: true })
+registerExtension({ ...text, id: 'test.list', label: 'Danh sách thử' })
+registerExtension({ id: 'test.levels', label: 'Mức thử', version: 1, limit: 1e5, empty: () => ({}), valid: () => true, entries: true, words: (v) => v * 100 + '%' })
+
+const part = (data, version = 1) => ({ version, data })
+const base = {
+  note: 'gốc',
+  labels: { a: 'A' },
+  removed: ['r1'],
+  view: '{"item":"x"}',
+  models: [{ id: 'm1', label: 'Một', rev: 1 }, { id: 'm2', label: 'Hai', rev: 1 }],
+  extensions: { 'test.presets': part('{"p":{"n":1}}'), 'test.list': part('[1]'), 'test.levels': part({ hit: 1 }), 'gone.tool': part({ any: true }) },
+}
+const doc = (change = {}) => ({ ...structuredClone(base), ...change })
+const ext = (change) => ({ extensions: { ...structuredClone(base.extensions), ...change } })
+const join = (mine, theirs, o) => rebase(base, doc(mine), doc(theirs), o)
+const fields = (r) => r.conflicts.map((c) => c.field)
+
+// ---- one side, the other side, both alike, nobody
+assert.deepEqual(join({}, {}), { state: base, conflicts: [] }, 'nothing changed gives the same document')
+assert.equal(join({ note: 'mới' }, {}).state.note, 'mới')
+assert.equal(join({}, { note: 'mới' }).state.note, 'mới')
+assert.deepEqual(join({ note: 'như nhau' }, { note: 'như nhau' }).conflicts, [])
+{
+  const r = join({ note: 'của tôi', labels: { a: 'A', b: 'B' } }, { labels: { a: 'A2' }, removed: ['r1', 'r2'] })
+  assert.deepEqual(r.conflicts, [])
+  assert.deepEqual(r.state.labels, { a: 'A2', b: 'B' }, 'names of different assets are both kept')
+  assert.equal(r.state.note, 'của tôi')
+  assert.deepEqual(r.state.removed, ['r1', 'r2'])
+}
+assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed, ['r2'], 'one put back here, another taken out there')
+
+// ---- both changed one field: named, never settled without a choice
+{
+  const mine = { note: 'của tôi' }, theirs = { note: 'của họ' }
+  const r = join(mine, theirs)
+  assert.deepEqual(r.conflicts, [{ field: 'note', label: 'Ghi chú dự án', mine: 'của tôi', theirs: 'của họ' }])
+  assert.equal(join(mine, theirs, { choices: { note: 'theirs' } }).state.note, 'của họ')
+  assert.equal(join(mine, theirs, { choices: { note: 'mine' } }).state.note, 'của tôi')
+  assert.deepEqual(join(mine, theirs, { choices: { note: 'mine' } }).conflicts, [])
+  assert.equal(join({ note: '' }, theirs).conflicts[0].mine, 'Để trống')
+}
+{
+  const r = join({ labels: {} }, { labels: { a: 'A2' } }, { names: { asset: () => 'a.glb' } })
+  assert.deepEqual(r.conflicts, [{ field: 'labels.a', label: 'Tên của a.glb', mine: 'a.glb', theirs: 'A2' }], 'a name taken back here and changed there')
+}
+
+// ---- models: the store's list, less what was deleted here, with the names given here
+{
+  const [m1, m2] = base.models
+  const r = join({ models: [{ ...m1, label: 'Một mới' }] }, { models: [m1, m2, { id: 'm3', label: 'Ba', rev: 1 }] })
+  assert.deepEqual(r.conflicts, [])
+  assert.deepEqual(r.state.models, [{ ...m1, label: 'Một mới' }, { id: 'm3', label: 'Ba', rev: 1 }], 'renamed and deleted here, added there')
+  const swapped = join({ models: [{ ...m1, label: 'Một mới' }, m2] }, { models: [m2, { ...m1, rev: 2 }] })
+  assert.deepEqual(swapped.conflicts, [])
+  assert.deepEqual(swapped.state.models, [m2, { ...m1, label: 'Một mới', rev: 2 }], 'the new file with the name given here, at the revision the store has')
+  const deleted = join({ models: [m2] }, { models: [m2, { ...m1, rev: 2 }] })
+  assert.deepEqual(deleted.conflicts, [{ field: 'models.m1', label: 'Model Một', mine: 'Xóa', theirs: 'Thay tệp' }], 'deleted here, a new file there')
+  assert.deepEqual(join({ models: [m2] }, { models: [m2, { ...m1, rev: 2 }] }, { choices: { 'models.m1': 'mine' } }).state.models, [m2])
+  assert.deepEqual(join({ models: [m2] }, { models: [m2, { ...m1, rev: 2 }] }, { choices: { 'models.m1': 'theirs' } }).state.models, [m2, { ...m1, rev: 2 }])
+  const lost = join({ models: [{ ...m1, label: 'Một mới' }, m2] }, { models: [m2] })
+  assert.equal(lost.conflicts[0].only, 'theirs', 'the file is gone: said, with only their side to take')
+  assert.deepEqual(join({ models: [{ ...m1, label: 'Một mới' }, m2] }, { models: [m2] }, { choices: { 'models.m1': 'theirs' } }), { state: doc({ models: [m2] }), conflicts: [] })
+  assert.deepEqual(join({ models: [m2] }, { models: [m2] }).conflicts, [], 'deleted on both sides')
+}
+
+// ---- tools' parts: entry by entry where the tool says so, else as one value
+{
+  const r = join(ext({ 'test.presets': part('{"p":{"n":1},"mine":2}') }), ext({ 'test.presets': part('{"p":{"n":5}}') }))
+  assert.deepEqual(r.conflicts, [])
+  assert.deepEqual(JSON.parse(r.state.extensions['test.presets'].data), { p: { n: 5 }, mine: 2 })
+  const both = join(ext({ 'test.presets': part('{"p":{"n":2}}') }), ext({ 'test.presets': part('') }))
+  assert.deepEqual(both.conflicts, [{ field: 'extensions.test.presets.p', label: 'Preset thử “p”', mine: 'Đã sửa', theirs: 'Đã xóa' }])
+  assert.equal(join(ext({ 'test.presets': part('{"p":{"n":2}}') }), ext({ 'test.presets': part('') }), { choices: { 'extensions.test.presets.p': 'theirs' } }).state.extensions['test.presets'].data, '', 'no entry left is the empty text')
+  assert.deepEqual(join(ext({ 'test.presets': part('{"p":{"n":2}}') }), ext({ 'test.presets': part('{"p":{"n":2}, "q":1}') })).conflicts, [], 'the same entry on both sides')
+  assert.deepEqual(join(ext({ 'test.levels': part({ hit: 0.5 }) }), ext({ 'test.levels': part({ hit: 0.8 }) }), { names: { entry: () => 'Trúng' } }).conflicts, [
+    { field: 'extensions.test.levels.hit', label: 'Mức thử “Trúng”', mine: '50%', theirs: '80%' },
+  ])
+  assert.deepEqual(fields(join(ext({ 'test.list': part('[1,2]') }), ext({ 'test.list': part('[1,3]') }))), ['extensions.test.list'], 'a list is one value')
+  assert.deepEqual(fields(join(ext({ 'test.levels': part({ hit: 0.5 }) }), ext({ 'test.levels': part({ hit: 1 }, 2) }))), ['extensions.test.levels'], 'another version is one value')
+  assert.deepEqual(join({}, ext({ 'gone.tool': part({ any: false }), 'new.tool': part(1) })).state.extensions['new.tool'], part(1), 'parts of tools this page does not have come from the store')
+  assert.deepEqual(rebasePart('test.presets', part(''), part('{"a":1}'), part('{"b":2}')).conflicts, [])
+}
+
+// ---- the view: every save captures it, so only one moved here speaks against theirs
+{
+  const mine = { view: '{"item":"mine"}' }, theirs = { view: '{"item":"theirs"}' }
+  assert.equal(join(mine, theirs).state.view, theirs.view, 'not moved here: theirs stays')
+  assert.equal(join(mine, {}).state.view, mine.view, 'nobody else saved one: the captured one is kept')
+  assert.deepEqual(fields(join(mine, theirs, { viewTouched: true })), ['view'])
+  assert.equal(join(mine, theirs, { viewTouched: true, choices: { view: 'theirs' } }).state.view, theirs.view)
+  const played = { view: '{"v":2,"item":"x","clip":"c","t":3,"run":true}' }
+  assert.deepEqual(rebase(doc({ view: '{"v":2,"item":"x","clip":"c"}' }), doc(mine), doc(played), { viewTouched: true, sameView: samePlace }).conflicts, [], 'their clip only played on')
+}
+
+// ---- what a window is told
+assert.deepEqual(differences(base, doc({ note: 'x', ...ext({ 'test.presets': part('') }) })), ['Ghi chú dự án', 'Preset thử'])
+assert.deepEqual(differences(base, doc({ removed: ['r1'], labels: { a: 'A' } })), [])
+assert.equal(canonical({ b: 1, a: { d: 1, c: 2 } }), canonical({ a: { c: 2, d: 1 }, b: 1 }), 'the order of keys is no change')
+
+// ---- a place
+const view = { v: 2, ws: 'animation', item: 'x', arena: 'neutral-grid', clip: 'idle', t: 1, run: true, fps: 30, speed: 1, loop: true, still: false, shot: 'full', cam: [0, 0, 1], pal: '', bloom: true, q: 'auto', dummy: false }
+const at = placeKey(view)
+assert.equal(placeKey({ ...view, t: 2.5, tab: 'Rig', dock: 'LOD', fps: 60 }), at, 'time that runs and the tabs are no place')
+assert.equal(placeKey({ ...view, run: undefined, t: 0 }), at, 'a clip that stands at its start neither')
+for (const change of [{ item: 'y' }, { ws: 'vfx' }, { clip: 'walk' }, { cam: [0.1, 0, 1] }, { arena: 'studio' }, { fx: 'E' }, { run: undefined, t: 1 }, { held: { 'a|b': 1 } }, { room: { id: 'r' } }])
+  assert.notEqual(placeKey({ ...view, ...change }), at, JSON.stringify(change))
+assert.equal(placeKey({ ...view, cam: [2, 0, 1] }, true), placeKey(view, true), 'a camera going round by itself')
+assert.ok(samePlace('', '') && !samePlace('', '{"item":"x"}') && samePlace('{"item":"a","t":1}', '{"item":"a","t":2}'))
+console.log('project-rebase: every field joins by itself, a field both changed waits for a choice, and playing moves no place')

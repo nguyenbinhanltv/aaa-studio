@@ -28,7 +28,8 @@ import { lodPanel, materialPanel } from "./characters/materials";
 import { PROJECT_ITEM, projectCharacters } from "./characters/project";
 import { isModelItem, savedModels } from "./characters/saved";
 import { studioLook } from "./characters/vrm";
-import { connect, modelBytes, watchDocument, type Model } from "./project/session";
+import { connect, followWindows, leftPlace, modelBytes, resumeProject, trackPlace, watchDocument, type Model } from "./project/session";
+import { projectErrorWords } from "./project/errors";
 import { resources } from "./project/installed";
 import { vrmStand } from "./vrm-stand";
 import { studioGuide } from "./guide";
@@ -572,7 +573,7 @@ export function mount(session: ProjectSession) {
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
       (sounds ? Promise.all([import("./sfx/panel"), sounds.sounds()]) : Promise.reject(new Error("dự án không có âm thanh"))).then(([m, library]) =>
-        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx" }),
+        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: session.own }),
       ),
   });
   const fxHead = h("div", { class: "chips st-fxhead" }),
@@ -2433,14 +2434,40 @@ export function mount(session: ProjectSession) {
     void applied.then(() => practiceApi.enter());
   }
   else if (first?.startsWith("skill:")) skills?.show(first.slice(6));
+  const openAssets = { label: "Mở Dự án", run: () => void commands.run("project.edit") };
+  /** U4.5: the project is open on its view: from now on another view is unsaved work (Đóng dự án asks), what another
+   *  window saves is told at once, and what an earlier page of this browser left unsaved is said. */
+  function followProject(resumed: { bare: boolean; kept: string[] } | void) {
+    session.own(
+      trackPlace({
+        read,
+        name(view) {
+          const s = view as Partial<StudioState>,
+            w = s.ws && workspaceOf(s.ws);
+          return [ITEMS.find((i) => i.id === s.item)?.name ?? s.item, w && workspace(w).label].filter(Boolean).join(" · ");
+        },
+        turning: () => cam.spin,
+      }),
+    );
+    // One message at a time: the next save's takes the place of the last one's.
+    let close = () => {};
+    session.own(
+      followWindows((news) => {
+        close();
+        if ("error" in news) return void (close = toast(`Dự án vừa được lưu ở cửa sổ khác nhưng chưa đọc được bản mới. ${projectErrorWords(news.error)}`, { error: true, action: openAssets }));
+        close = toast(`Dự án vừa được lưu ở cửa sổ khác: ${news.changed.join(", ")}. ${news.clash.length ? `Trùng với phần bạn chưa lưu: ${news.clash.join(", ")}; lúc lưu Studio sẽ hỏi giữ bản nào.` : "Cửa sổ này đã nạp bản mới."}`);
+      }),
+    );
+    if (resumed?.kept.length) toast(`Chưa lưu vào dự án: ${resumed.kept.join(", ")}. Bản của lần trước vẫn còn ở đây.`, { action: openAssets });
+    const left = resumed?.bare ? leftPlace() : undefined;
+    if (left) toast(`Lần trước bạn rời dự án khi chưa lưu, ở ${left.name}.`, { action: { label: "Về chỗ đó", run: () => void stateApi.restore(left.view as Partial<StudioState>) } });
+  }
   // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
   const ready = Promise.all([applied, initialAvatar]).then(async () => {
     markOpened(activeProject());
-    try {
-      await (await import("./project/session")).resumeProject()
-      if (opened.has("manage")) await (await import("./project/panel")).openProject(true)
-    }
-    catch { toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại.") }
+    const resumed = await resumeProject().catch((e) => void toast(`Chưa nạp được dữ liệu của dự án. ${projectErrorWords(e)}`, { action: openAssets }));
+    followProject(resumed);
+    if (opened.has("manage")) await (await import("./project/panel")).openProject(true).catch((e) => report("Dự án", e));
   }).then(() => ({ item: item.id, set: { ...host.items } }));
   /** U2.3: Tài nguyên's Xem 3D and ?model=: the saved model on stage, in Nhân vật unless Hoạt ảnh shows. False for a
    *  model the project pins (it opens as its character) or one not in the document. */
