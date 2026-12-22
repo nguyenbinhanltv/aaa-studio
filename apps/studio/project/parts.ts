@@ -22,6 +22,8 @@ export const cueLevels: DocumentExtension<Record<string, number>> = {
     typeof d === 'object' &&
     !Array.isArray(d) &&
     Object.entries(d).every(([k, v]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(k) && typeof v === 'number' && v >= 0 && v <= 2),
+  entries: true,
+  words: (v) => Math.round(Number(v) * 100) + '%',
   apply(levels) {
     if (studioPage()) void resources().then((r) => r.levels?.(levels))
   },
@@ -47,6 +49,9 @@ for (const [id, label, name] of MIRRORED) {
     limit: 500000,
     empty: () => '',
     valid: (d): d is string => typeof d === 'string',
+    // The two preset lists are maps by name; the Prism room's is a list in the order it was made, so one value.
+    entries: name === 'prismPresets' ? undefined : true,
+    kept: true,
     apply(data, revision) {
       if (revision <= 0 || !studioPage()) return
       if (data) localStorage.setItem(key(), data)

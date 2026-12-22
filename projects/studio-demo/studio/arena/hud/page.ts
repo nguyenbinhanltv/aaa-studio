@@ -9,6 +9,7 @@
 //               screen (hudWarming): Chrome compiles the pipelines that draw them there, not in the first fight.
 // hud.ts draws the gauges, names the fighter and, for Tạ Hồi Yến, shows her cut in #cut; hud.css is how it all looks.
 import { adopt } from "../../../runtime/hud/dom";
+import { TACET } from "../../../content/practice/tacet.data";
 import "./hud.css";
 import { studio } from "../../services";
 
@@ -41,7 +42,7 @@ const MARKUP = `
   </details>
 </section>
 <div id="target">
-  <small>Cấp 80</small> Tacet Construct
+  <small>Cấp 80</small> ${TACET.name}
   <div><i id="life"></i></div>
   <div><i id="vib"></i></div>
   <em></em>

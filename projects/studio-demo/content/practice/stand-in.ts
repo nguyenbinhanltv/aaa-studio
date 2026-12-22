@@ -2,12 +2,12 @@
 // swords left the Studio demo). The fight layer (the Phòng tập, the HUD, the construct, the camera rig, ?qa) stays, and
 // this stands where the fighter stood: a plain grey mannequin, about 1.7 m, in the hero group. WASD walks it, Shift runs;
 // it eases its speed and turns to face where it goes. The construct can hit it (a short flinch). It has no attacks,
-// skills, clips or gauges: every press but the run key is refused.
+// skills, clips or gauges: every action but running is refused.
 // Studio upgrade U4.6: it is a PracticeFighter (packages/project-api/practice.ts) like every fighter, so the fight, the
 // HUD, the Studio's host and __qa read it through that contract alone. Its numbers and words are stand-in.data.ts.
 import * as T from "three";
 import { notice } from "../../runtime/hud/dom";
-import type { Action, FightState } from "../../runtime/combat/fightstate";
+import type { FightState } from "../../runtime/combat/fightstate";
 import type { FighterInput, PracticeFighter, PressResult } from "../../../../packages/project-api/practice";
 import { STAND_IN } from "./stand-in.data";
 
@@ -17,7 +17,7 @@ const FLINCH = STAND_IN.flinch;
 const turnAngle = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 /** The stand-in: the contract's fighter, and the frame's own two calls on the mannequin (show it, its anchors). */
-export interface StandIn extends PracticeFighter<Action, FightState> {
+export interface StandIn extends PracticeFighter<FightState> {
   /** Hidden while another fighter stands in the hero group instead (fight/frame.ts reset()). */
   show(on: boolean): void;
 }
@@ -60,16 +60,16 @@ export function standIn(hero: T.Group): StandIn {
     flinch = FLINCH;
     clip = "Hurt";
   }
-  /** Every press but the run key (Shift) says so once per press: there is no move to make. */
-  function press(k: Action): PressResult {
-    if (k !== "Shift") notice(STAND_IN.refused);
+  /** Every action but running says so once per press: there is no move to make. */
+  function press(action: string): PressResult {
+    if (action !== "run") notice(STAND_IN.refused);
     return "no";
   }
-  function tick(dt: number, { move, sprint }: FighterInput) {
+  function tick(dt: number, { move, held }: FighterInput) {
     flinch = Math.max(0, flinch - dt);
     const moving = move.lengthSq() > 0.001 && !flinch;
     if (moving) travel.copy(move).setY(0).normalize();
-    speed += ((moving ? (sprint ? RUN : WALK) : 0) - speed) * (1 - Math.exp(-8 * dt));
+    speed += ((moving ? (held("run") ? RUN : WALK) : 0) - speed) * (1 - Math.exp(-8 * dt));
     if (speed < 0.01 && !moving) speed = 0;
     pos.addScaledVector(travel, speed * dt);
     if (speed > 0.05) hero.rotation.y += turnAngle(hero.rotation.y, Math.atan2(travel.x, travel.z)) * (1 - Math.exp(-12 * dt));
