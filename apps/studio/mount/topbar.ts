@@ -65,7 +65,7 @@ export function topBar(o: {
   const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: t("Note on this frame (N)") } }, icon("pencil"), t("Notes"));
   // Studio v2 L6: undo and redo (apps/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
   const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: t("Undo"), attrs: { title: keyText(t("Undo (Ctrl+Z)")) } }, icon("undo"));
-  const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: t("Go back"), attrs: { title: keyText(t("Redo (Ctrl+Shift+Z)")) } }, icon("redo"));
+  const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: t("Redo"), attrs: { title: keyText(t("Redo (Ctrl+Shift+Z)")) } }, icon("redo"));
   // U4.4: both read the scope now; off while it has nothing, the title naming where the other steps wait.
   const historyButtons = () => {
     const u = history.next("undo"),

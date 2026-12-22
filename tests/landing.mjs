@@ -1,6 +1,7 @@
 // The front page of `/` (docs/planning/landing.md), projects/studio-demo/landing/. Headless and muted.
-//   node tests/landing.mjs <build> [list|page|loops|links]   every part, or one
+//   node tests/landing.mjs <build> [list|dev|page|loops|links]   every part, or one
 //   list    page.html says the same as works.json in both languages, and every picture and loop is there
+//   dev     on the development server too (`npm run dev`, no build read) `/` has its styles, pictures and script
 //   page    addresses, first screen, widths, bytes, one loop at a time, the button that stops them, reduced motion, both
 //           languages and both themes with axe, English without scripts
 //   loops   no loop flashes more than three times in a second, its restart counted
@@ -14,7 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/landing.mjs <build> [list|page|loops|links]', true)
+const outDir = buildDir('node tests/landing.mjs <build> [list|dev|page|loops|links]', true)
 const part = process.argv[3]
 const does = (name) => !part || part === name
 const folder = 'projects/studio-demo/landing/'
@@ -48,8 +49,9 @@ if (does('list')) {
   const said = (l) => [...html.matchAll(new RegExp(`<(\\w+) data-l="${l}"`, 'g'))].filter((m) => m[1] !== 'small').length
   assert.equal(said('en'), said('vi'), 'a text stands in one language only')
   for (const w of works.moves) check(w, moves.get(w.id)[3], moves.get(w.id)[2], moves.get(w.id)[5], moves.get(w.id)[4])
-  for (const s of works.screens) for (const t of ['light', 'dark']) assert(fs.existsSync(media(`man-${s.id}-${t}.jpg`)), s.id + ' ' + t)
-  const known = new Set([...works.works, ...works.moves].flatMap((w) => [w.id + '.jpg', w.id + '.mp4']).concat(works.screens.flatMap((s) => [`man-${s.id}-light.jpg`, `man-${s.id}-dark.jpg`])))
+  const shots = works.screens.flatMap((s) => ['en', 'vi'].flatMap((l) => ['light', 'dark'].map((t) => `man-${s.id}-${l}-${t}.jpg`)))
+  for (const f of shots) assert(fs.existsSync(media(f)) && html.includes('media/' + f), f)
+  const known = new Set([...works.works, ...works.moves].flatMap((w) => [w.id + '.jpg', w.id + '.mp4']).concat(shots))
   assert.deepEqual(fs.readdirSync(folder + 'media').filter((f) => !known.has(f)), [], 'media/ holds files no work names')
   console.log('list ok:', links.size, 'works,', moves.size, 'moves,', works.screens.length, 'screens')
 }
@@ -57,14 +59,43 @@ if (part === 'list') process.exit(0)
 
 process.env.AAA_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-home-'))
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-notes-'))
-const { preview } = await import('vite')
+const { createServer, preview } = await import('vite')
+
+if (does('dev')) {
+  const dev = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 14331 } })
+  await dev.listen()
+  const browser = await launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, studioLang: 'en' })).newPage()
+    const lost = []
+    // A file that is not there comes back as a page: Vite's answer to an address it does not know.
+    page.on('response', (r) => {
+      const { pathname } = new URL(r.url())
+      if (r.status() >= 400 || (/\.\w+$/.test(pathname) && /text\/html/.test(r.headers()['content-type'] ?? ''))) lost.push(r.status() + ' ' + pathname)
+    })
+    await page.goto(dev.resolvedUrls.local[0])
+    assert.deepEqual(lost, [], 'files the front page asks for and does not get in development')
+    await page.evaluate(() => document.querySelectorAll('img').forEach((i) => (i.loading = 'eager')))
+    await page.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 20000 })
+    assert.deepEqual(lost, [], 'and further down')
+    assert.equal(await page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).length), 0, 'broken pictures')
+    assert.match(await page.evaluate(() => getComputedStyle(document.body).fontFamily), /Be Vietnam Pro/, 'its styles')
+    await page.locator('.tile:has(img[src*="long-an"])').hover()
+    await page.waitForSelector('.tile.playing video[src*="long-an"]', { timeout: 10000 }) // its script runs
+    console.log('dev ok:', await page.evaluate(() => document.images.length), 'pictures')
+  } finally {
+    await browser.close()
+    await dev.close()
+  }
+}
+if (part === 'dev') process.exit(0)
+
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: Number(process.env.LANDING_PORT) || 14330 } })
 const base = server.resolvedUrls.local[0]
 const browser = await launch()
 const errors = []
 async function open(url = base, { lang, ...options } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', ...options })
-  if (lang) await context.addInitScript((l) => localStorage.setItem('aaa_studio_lang_v1', l), lang)
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', studioLang: lang ?? null, ...options })
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
@@ -143,8 +174,8 @@ try {
       await page.waitForTimeout(300)
       const bad = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target + ' ' + (n.any[0]?.message ?? ''))))
       assert.deepEqual(bad, [], lang + ' ' + theme)
-      const shot = await page.evaluate(() => [...document.querySelectorAll('.shot')].filter((i) => i.checkVisibility()).map((i) => /light|dark/.exec(i.src)[0]))
-      assert.deepEqual(shot, [theme], 'the Studio picture of the other theme')
+      const shot = await page.evaluate(() => [...document.querySelectorAll('.shot')].filter((i) => i.checkVisibility()).map((i) => /(en|vi)-(light|dark)/.exec(i.src)[0]))
+      assert.deepEqual(shot, [lang + '-' + theme], 'the Studio picture of another language or theme')
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; scrollTo(0, 0) })
     await page.click('.bar [data-page-theme]')
@@ -175,7 +206,7 @@ try {
       if (width === 1280) {
         await p.waitForTimeout(1500)
         assert.deepEqual([await playing(p), await p.textContent('#hold')], [[], lang === 'vi' ? 'Cho chạy' : 'Play pictures'])
-        const words = await p.evaluate(() => [document.querySelector('.bar .go').innerText, document.querySelector('.bar [data-page-lang]').textContent, document.querySelector('.shot').alt.slice(0, 10), getComputedStyle(document.querySelector('.tile small')).display])
+        const words = await p.evaluate(() => [document.querySelector('.bar .go').innerText, document.querySelector('.bar [data-page-lang]').textContent, [...document.querySelectorAll('.shot')].find((i) => i.checkVisibility()).alt.slice(0, 10), getComputedStyle(document.querySelector('.tile small')).display])
         assert.deepEqual(words, lang === 'vi' ? ['Vào Studio', 'Tiếng Việt', 'Màn Hoạt ả', 'none'] : ['Open the Studio', 'English', 'The Studio', 'block'])
       }
       await p.context().close()

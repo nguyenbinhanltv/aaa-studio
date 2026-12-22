@@ -125,7 +125,7 @@ export function lodPanel(pane: HTMLElement, o: Common) {
         table.set(m.lods.flatMap((l) => l.levels.map((v, i) => ({ ...v, lod: l.name, level: i }))));
       } else {
         hint.textContent = t("This model has no LOD: one level, drawn in full at every distance.");
-        table.set([{ lod: t("Full"), level: 0, distance: 0, triangles: m.triangles, meshes: m.meshes }]);
+        table.set([{ lod: t("Original"), level: 0, distance: 0, triangles: m.triangles, meshes: m.meshes }]);
       }
     },
   );

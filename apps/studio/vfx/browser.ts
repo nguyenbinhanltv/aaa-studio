@@ -24,7 +24,7 @@ const TAKE =
 const VERSION =
   "vx-take inline-flex h-6 min-h-6 w-auto cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2 py-0 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-[current]:border-edge aria-[current]:bg-tint aria-[current]:font-semibold aria-[current]:text-accent";
 const PARTS =
-  "inline-flex h-7 min-h-7 w-auto flex-none cursor-pointer items-center gap-1 rounded-pill border-0 bg-transparent px-2 py-0 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus [&>svg]:size-3.5 [&>svg]:transition-transform aria-expanded:[&>svg]:rotate-180";
+  "inline-flex h-7 min-h-7 w-auto flex-none cursor-pointer items-center gap-0.5 rounded-pill border-0 bg-transparent px-1 py-0 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus [&>svg]:size-3.5 [&>svg]:transition-transform aria-expanded:[&>svg]:rotate-180";
 
 /** A row's words: its name without the length the clip's own name carries ("Iai katana (9,9 s)"): the row has it. */
 const nameOf = (c: Clip) => (c.label ?? c.name).replace(/\s*\([\d.,]+ s\)$/, "");
@@ -108,9 +108,11 @@ export function takeBrowser() {
   function row(avatar: Takes, c: Clip, look = TAKE, words?: string) {
     const id = "clip:" + avatar.item + ":" + c.name;
     const title = [c.group, c.label, c.name].join(" · ");
+    // A name that carries its meaning, "Hồng Nguyệt (Crimson Moon)", shows it on a second line.
+    const [, name, meaning] = /^(.+?) \(([^()]+)\)$/.exec(nameOf(c)) ?? [, nameOf(c)];
     const b = button(
       { variant: "bare", cmd: "vfx.pick", args: id, label: words ? `${words}: ${nameOf(c)}, ${measure(c.dur, 1, "s")}` : undefined, attrs: { class: look, data: { hook: "take", src: id }, title } },
-      h("span", { class: words ? undefined : "min-w-0 truncate" }, words ?? nameOf(c)),
+      words ?? h("span", { class: "flex min-w-0 flex-col" }, h("span", { class: "truncate" }, name), meaning && h("small", { class: "truncate text-xs font-normal text-dim" }, meaning)),
       ...(words ? [] : [h("small", { class: "flex-none text-xs font-normal text-dim tabular-nums" }, measure(c.dur, 1, "s"))]),
     );
     rows.set(id, b);
@@ -158,7 +160,7 @@ export function takeBrowser() {
       find.value = "";
       if (!avatar || !takes.length) return;
       const { moves, groups } = sort(takes, (name) => avatar.complete(name));
-      if (moves.length) list.append(group(t("Move"), moves.length, true, moves.map((m) => moveRow(avatar, m))));
+      if (moves.length) list.append(group(t("Moves"), moves.length, true, moves.map((m) => moveRow(avatar, m))));
       for (const [title, clips] of groups) list.append(group(title, clips.length, true, clips.map((c) => row(avatar, c))));
       filter();
     },

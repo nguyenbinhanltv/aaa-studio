@@ -218,8 +218,10 @@ export async function keyboard({ open, outDir, errors }) {
   report.singleOff = { ...report.singleOff, rDidNothing: r0 === r1, paletteOpens }
   assert.deepEqual(report.singleOff, { saved: false, checked: 'true', rDidNothing: true, paletteOpens: true }, 'single-character shortcuts off: ' + JSON.stringify(report.singleOff))
 
-  // The key table of docs/studio/guide.md is the guide's.
-  const want = await guideTable(page), have = docTable()
+  // The key table of docs/studio/guide.md is the English guide's.
+  const english = await open(1366, 768, '', { studioLang: 'en' })
+  const want = await guideTable(english), have = docTable()
+  await english.close()
   report.docTable = { rows: want.length - 2, same: JSON.stringify(want) === JSON.stringify(have) }
   assert(report.docTable.same, 'docs/studio/guide.md key table differs from the guide: node tools/studio/keys-doc.mjs <build> --write')
 

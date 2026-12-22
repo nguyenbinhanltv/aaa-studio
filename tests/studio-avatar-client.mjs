@@ -108,10 +108,9 @@ try {
   report.words = words
 
   // ---- english: the same refusals on an English page, in English
-  const other = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage()
+  const other = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })).newPage()
   other.on('pageerror', (e) => errors.push(e.message))
   await other.addInitScript(() => {
-    localStorage.setItem('aaa_studio_lang_v1', 'en')
     window.__toasts = []
     new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.matches('[data-hook="toast"]')) window.__toasts.push(n.textContent) }).observe(document, { childList: true, subtree: true })
   })

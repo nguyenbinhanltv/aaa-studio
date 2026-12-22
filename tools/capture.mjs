@@ -4,6 +4,7 @@
 // (said on stderr). Frames go to work/<id>/capture unless an out dir is given.
 // Frames are written as <scenario>_NN.jpg; stitch them with pipelines/blender/stitch.py
 // or any contact-sheet tool. Uses the ?rate= debug switch in src/main.ts.
+import '../tests/lib/vietnamese.mjs';
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { mkdirSync } from "node:fs";

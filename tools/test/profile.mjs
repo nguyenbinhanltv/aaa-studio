@@ -2,6 +2,7 @@
 //   node tools/test/profile.mjs [url=http://localhost:5173/] [seconds=10]
 // Prints self time by source file and the top functions, plus WebGL draw calls per frame.
 import { demoURL } from '../../tests/lib/demo-url.mjs'
+import '../../tests/lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
 const url = process.argv[2] || 'http://localhost:5173/'
 const secs = +(process.argv[3] || 10)

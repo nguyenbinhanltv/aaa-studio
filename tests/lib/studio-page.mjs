@@ -11,6 +11,7 @@
 //   mutations(page)     start counting DOM mutations under #studio; returns stop() resolving to the count
 //   closeLayers(page)   (L4) close the floating layers (Cảnh, Âm thanh), as Esc would
 //   requests(page)      (L4) record what the page asks the server for from now on; of(kind) gives the paths of a kind
+import './vietnamese.mjs'
 import { chromium } from 'playwright-core'
 
 /** A headless, muted Chrome. */
@@ -41,6 +42,13 @@ export const closeLayers = (page) => page.evaluate(async () => {
 
 /** The inspector's tab ids, in order (__studio.ui.list(): "tab:<id>"). */
 export const drawers = (page) => page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('tab:')).map((id) => id.slice(4)))
+
+/** Until what fades or moves has arrived (at most 5 s): colours measured before are half-way ones. A pause of 200 ms is
+ *  not enough on a busy computer. */
+export const still = (page) => page.evaluate(() => {
+  const moving = document.getAnimations().filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
+  return Promise.race([Promise.allSettled(moving.map((a) => a.finished)), new Promise((r) => setTimeout(r, 5000))]).then(() => undefined)
+})
 
 export async function metrics(page) {
   const cdp = await page.context().newCDPSession(page)

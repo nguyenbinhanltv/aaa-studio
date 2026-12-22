@@ -27,8 +27,8 @@
     { "id": "xuong", "name": "Xưởng nhân vật", "query": "ws=charakuru&item=hiyuki" },
     { "id": "hoat-anh", "name": "Hoạt ảnh", "query": "ws=animation&item=hiyuki&clip=Hiyuki_Rose&t=2.45" },
     { "id": "ky-nang", "name": "Kỹ năng VFX", "query": "ws=vfx&item=hiyuki&clip=Hiyuki_Jade&t=10.5" },
-    { "id": "sfx", "name": "Thư viện SFX", "query": "ws=sfx&item=hiyuki", "click": "Đỡ đòn (keng)" },
+    { "id": "sfx", "name": "Thư viện SFX", "query": "ws=sfx&item=hiyuki", "press": "[data-sfx$=sfx_parry_clang]" },
     { "id": "vfx", "name": "Thư viện VFX", "query": "ws=library&item=hiyuki&room=wyrm&clip=lib:wyrm&src=lib:wyrm&t=2.2" },
-    { "id": "phong-tap", "name": "Phòng tập", "query": "ws=arena&item=hiyuki&arena=ink-wash-stage&cam=0.5,0.12,3", "crop": [0.2, 0.05, 0.6, 0.8] }
+    { "id": "phong-tap", "name": "Phòng tập", "query": "ws=arena&item=hiyuki&arena=ink-wash-stage&cam=0.5,0.12,3", "crop": [0.21, 0.06, 0.56, 0.78] }
   ]
 }
