@@ -1,6 +1,6 @@
 ---
 name: studio-ui
-description: How to build and change the interface of Vesper Studio (apps/studio, the Three.js studio of this game) so it stays one consistent tool - Vietnamese labels from the glossary, the kit in apps/studio/ui written with Tailwind CSS v4, tokens instead of colours, every action a command with a key and a palette row, data-* hooks tests rely on, the window.__studio contract, accessibility (axe, keyboard only) and the studio-ui tests. Use this skill whenever you add or change anything a person sees or clicks in the Studio - a panel, tab, button, field, table, dialog, key, command, workspace, VFX room UI, label or message - or rename a hook or a __studio member, or fix an accessibility, contrast, focus or wording problem there, even if the request only says "add a slider", "show X in the inspector" or "the button is too small". Not for the game's own HUD (?qa), the VRM workshop's copied look (apps/studio/vrm), 3D content, animation or effects themselves.
+description: How to build and change the interface of Vesper Studio (apps/studio, the Three.js studio of this game) so it stays one consistent tool - labels in English and Vietnamese from the glossary, the kit in apps/studio/ui written with Tailwind CSS v4, tokens instead of colours, every action a command with a key and a palette row, data-* hooks tests rely on, the window.__studio contract, accessibility (axe, keyboard only) and the studio-ui tests. Use this skill whenever you add or change anything a person sees or clicks in the Studio - a panel, tab, button, field, table, dialog, key, command, workspace, VFX room UI, label or message - or rename a hook or a __studio member, or fix an accessibility, contrast, focus or wording problem there, even if the request only says "add a slider", "show X in the inspector" or "the button is too small". Not for the game's own HUD (?qa), the VRM workshop's copied look (apps/studio/vrm), 3D content, animation or effects themselves.
 ---
 
 # Vesper Studio interface
@@ -11,7 +11,7 @@ Vesper Studio (`index.html`, `apps/studio/`) is the project's one desktop tool: 
 the user (a single game developer, Vietnamese speaking, working with keyboard and mouse at 1366x768 up to ultra-wide)
 looks at characters, rigs, clips, skills, effects and sounds, measures them and writes notes for the agents that build
 them. Agents (Claude, Codex) drive it too, through `window.__studio` and headless tests. So every piece of interface has
-two users: a person who reads Vietnamese and an agent that needs stable hooks.
+two users: a person who reads English or Vietnamese and an agent that needs stable hooks.
 
 Seven workspaces on the rail, Alt+1..7: Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX,
 Phòng tập. Each one names the browser parts, inspector tabs, dock tabs, stage mode and item kinds it shows, and
@@ -23,12 +23,16 @@ whether it has the transport row (`apps/studio/workspaces.ts`). The regions are 
 
 These come from the user's standing decisions and from rounds that had to undo the opposite.
 
-- **Vietnamese interface.** Labels, titles, toasts, errors and aria names are Vietnamese, in sentence case, from the
-  glossary (`references/terms.md`). Proper names stay as they are: HIYUKI, Tạ Hồi Yến, Tacet Construct, move names, clip codes.
-  Mark a clip code `translate="no"` and an English move name `lang="en"` (`langOf` in `apps/studio/words.ts`).
-- **Two languages.** Write a new text in English through `t("…")` (`apps/studio/lang/index.ts`) and put its Vietnamese in
-  `apps/studio/lang/vi.json`; `node tools/test/words.mjs` fails on a text without one, and on new Vietnamese text in the
-  code. Older texts move over screen by screen (`docs/planning/languages.md`). Whole sentences only: never join two `t()`.
+- **Two languages, English by default** (user, 2026-12-22). Every label, title, toast, error and aria name is written in
+  English through `t("…")` (`apps/studio/lang/index.ts`), with its Vietnamese in `apps/studio/lang/vi.json`; a project's own
+  labels use `say(english, vietnamese)` (`packages/project-api/words.ts`). `node tools/test/words.mjs` fails on a text
+  without its Vietnamese and on Vietnamese in the code. Whole sentences only: never join two `t()`. Both languages use
+  sentence case and the words of the glossary (`references/terms.md`), and both must fit: `studio-ui.mjs screens` finds
+  text that is cut off or left in the other language.
+- **Names and ids.** Proper names stay as they are: HIYUKI, Tạ Hồi Yến, Tacet Construct, move names, clip codes; in English a
+  Vietnamese move name carries its meaning, "Hồng Nguyệt (Crimson Moon)". Mark a clip code `translate="no"` and an English
+  move name `lang="en"` (`langOf` in `apps/studio/words.ts`). Address a tab, a dock tab or a workspace by its id
+  (`apps/studio/tabnames.ts`, `workspaces.ts`), never by the name on screen. An error in our own words is a `SaidError`.
 - **Silent tests.** The user works beside these sessions. Browser tests run headless with `--mute-audio`
   (`launch()` in `tests/lib/studio-page.mjs`); never open a visible tab of the game unmuted, close what you open, stop
   the servers you start. Never change the default audio mix.
