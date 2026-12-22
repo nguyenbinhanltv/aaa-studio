@@ -243,7 +243,8 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   } | null = null;
   let time = 0,
     speed = 1,
-    wall = 0;
+    wall = 0,
+    over = false;
   let report: AttachReport | null = null;
 
   function check(ref: ClipRef, to: string): { report: AttachReport; top?: T.Object3D; names?: Map<string, T.Object3D>; tracks?: T.KeyframeTrack[] } {
@@ -313,6 +314,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       before,
     };
     time = 0;
+    over = false;
     // The game's clock stands still while the Studio's mixer has the bones.
     host.rate(0);
     tl.pick(attached.clip.name);
@@ -738,11 +740,12 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   return {
     rated,
     /** For the timeline host (apps/studio/mount/playback.ts): the attached clip stands in for the game's while it is on. */
-    now: () => (attached ? { name: attached.clip.name, t: time, dur: attached.clip.dur } : null),
+    now: () => (!attached ? null : over ? { name: "" } : { name: attached.clip.name, t: time, dur: attached.clip.dur }),
     play(name: string) {
       if (!attached) return false;
       if (name === attached.clip.name) {
         time = 0;
+        over = false;
         return true;
       }
       // Another clip from the list: the game's clock and bones come back first.
@@ -752,6 +755,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     seekTime(t: number) {
       if (!attached) return false;
       time = Math.min(Math.max(0, t), attached.clip.dur - 1e-3);
+      over = false;
       return true;
     },
     rate(r?: number) {
@@ -770,8 +774,11 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       if (attached) {
         if (host.key() !== attached.key) detach(false, false);
         else {
-          time += real * speed;
-          if (time >= attached.clip.dur) time = tl.loop ? time % attached.clip.dur : attached.clip.dur - 1e-3;
+          // With Lặp off it holds its last frame, and once that frame was shown it reads as ended, as a stand's clip does.
+          const last = attached.clip.dur - 1e-3;
+          if (time === last && speed && !tl.loop) over = true;
+          else time += real * speed;
+          if (time >= attached.clip.dur) time = tl.loop ? time % attached.clip.dur : last;
           if (host.rate() !== 0) host.rate(0);
         }
       }
