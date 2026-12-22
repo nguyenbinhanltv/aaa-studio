@@ -11,8 +11,7 @@ import "./styles/tailwind.css";
 import "./studio.css";
 import { icon } from "./ui/icons";
 import { studioCamera, type Shot, type Subject } from "./camera";
-import { isStageKey, studioStage, type Backdrop } from "./stage";
-import { modeLabel, type StageMode } from "./stagekit";
+import { studioStage, type Backdrop } from "./stage";
 import { SHOTS, SPIN, shotOf } from "./stagekit/shots";
 import { studioNotes, type Note } from "./notes";
 import { timeline } from "./timeline";
@@ -81,7 +80,7 @@ import { startTask, taskInfo, type Task } from "./ui/tasks";
 import { lockWhileBusy, taskBadge, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
 import { pressed } from "./ui/field";
-import { fixedArena, studioState, type StudioState } from "./state";
+import { studioState, type StudioState } from "./state";
 import { offer, palette } from "./ui/palette";
 import { finder } from "./finder";
 import { fixedFrame, viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
@@ -94,6 +93,7 @@ import { emptyStand, shellHost, type ShellHost } from "./project/host";
 import { workspaceAccess } from "./project/capabilities";
 import { renderHooks } from "./renderhooks";
 import { pageLoader } from "./mount/loading";
+import { stageModes } from "./mount/stagemode";
 import { targets } from "./mount/targets";
 export type StudioHost = ShellHost;
 type ItemId = string;
@@ -584,22 +584,10 @@ export function mount(session: ProjectSession) {
   fx.append(fxHead,fxList);
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the camera's bar on the picture, the second from the top bar.
   const scene = paneOf("Cảnh");
-  // Studio v2 A1: the three arenas (apps/studio/arenas/), keys 1 2 3. Their commands: arena.neutral, arena.ink, arena.legacy.
-  // Studio v3 N1: a test backdrop is the Phòng tập's; everywhere the shared stage's two modes, Sáng and Tối (command
-  // arena.ground), remembered per workspace. Studio v3 W7: the arena row is in the Phòng tập's browser (below).
-  const arenaCommand = (id: string) => "arena." + id.split("-")[0];
-  const backdrop = h("div", { class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
-  for (const a of stage.book.list) {
-    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", null, a.key)));
-  }
-  const stageMode = h("div", { class: "chips st-stagemode", role: "group", "aria-label": "Sân chung" });
-  const modeButtons = new Map<StageMode, HTMLButtonElement>();
-  for (const m of ["light", "dark"] as const) {
-    const b = button({ variant: "bare", cmd: "arena.ground", args: m, attrs: { data: { ground: m }, title: `Sân chung: ${modeLabel(m)}` } }, modeLabel(m));
-    modeButtons.set(m, b);
-    stageMode.append(b);
-  }
-  scene.append(stageMode);
+  // The stage's mode in every workspace and the Phòng tập's test backdrops (apps/studio/mount/stagemode.ts).
+  const modes = stageModes({ stage, ws: () => sh.ws.peek(), clean, sync });
+  const { setArena, stageFor, allowedKey, remember, sharedStage } = modes;
+  scene.append(modes.modeRow);
   // The project's scene controls (Studio Demo: Bloom, Độ nét, Giảm chớp), the buttons in a row of chips.
   scene.append(...ctl.place("scene", { chips: true }));
   // ---- Studio v3 W7: the Phòng tập's browser (apps/studio/arenas/practice-panel.ts) ----------------------------------
@@ -638,7 +626,7 @@ export function mount(session: ProjectSession) {
       hud: hudShown,
       picture: (id) => pictures.of(id),
       shown: computed(() => sh.ws() === "arena"),
-      backdrop,
+      backdrop: modes.backdrop,
       fight: ctl.place("practice"),
     }).root,
     "practice",
@@ -1376,9 +1364,7 @@ export function mount(session: ProjectSession) {
     tree.select(item.id);
     if (shotSelect.value !== cam.shot) shotSelect.value = cam.shot;
     pressed(spin, cam.spin);
-    for (const b of backdrop.querySelectorAll<HTMLElement>("[data-arena]")) pressed(b, b.dataset.arena === stage.arena);
-    stageMode.hidden = stage.arena !== "neutral-grid";
-    for (const [m, b] of modeButtons) pressed(b, stage.book.groundOf === m);
+    modes.draw();
     root.dataset.studioItem = item.id;
     onStage.set(item.id);
     root.dataset.studioShot = cam.shot;
@@ -1469,51 +1455,6 @@ export function mount(session: ProjectSession) {
     clean();
     cam.cut();
   }
-  /** An arena by its id, its old name ("studio", "arena") or a note's key (apps/studio/stage.ts); false if unknown. */
-  function setArena(to: string) {
-    if (!stage.set(to)) return false;
-    clean();
-    sync();
-    return true;
-  }
-  /** The same, by hand (a button, a key, a command): the history takes it back to the arena before (Studio v2 L6). */
-  function pickArena(to: string) {
-    const was = stage.key;
-    if (!setArena(to)) return false;
-    const now = stage.key;
-    if (now !== was) history.push({ label: `Sân ${stage.book.current.label}`, undo: () => setArena(was), redo: () => setArena(now) });
-    remember();
-    return true;
-  }
-  // ---- Studio v3 N1: the shared stage in every workspace (apps/studio/stagekit/) ---------------------------------------
-  // Every item opens on the shared stage, in the mode its workspace last had (Sáng, or Tối for the VFX library at first).
-  // Only the Phòng tập picks another backdrop (Sân thủy mặc, Đấu trường cũ); leaving it brings the stage back.
-  const STAGE_MEMORY = projectKey("stage");
-  const stageMemory: Partial<Record<WorkspaceId, string>> = (() => {
-    try {
-      return JSON.parse(localStorage.getItem(STAGE_MEMORY) ?? "{}") ?? {};
-    } catch {
-      return {};
-    }
-  })();
-  const knownKey = (k: string) => k === "studio" || k === "arena" || stage.ids.includes(k.split(":")[0]);
-  /** The key a workspace opens on. */
-  function stageFor(ws: WorkspaceId) {
-    const k = stageMemory[ws];
-    if (k && (ws === "arena" ? knownKey(k) : isStageKey(k))) return k;
-    return fixedArena(ws);
-  }
-  /** What `to` may be here: anything in the Phòng tập, else the stage (in the mode `to` asks, if any). */
-  const allowedKey = (to: string) => (sh.ws.peek() === "arena" || isStageKey(to) ? to : stageFor(sh.ws.peek()));
-  /** Keep what this workspace shows. */
-  function remember() {
-    stageMemory[sh.ws.peek()] = stage.key;
-    try {
-      localStorage.setItem(STAGE_MEMORY, JSON.stringify(stageMemory));
-    } catch {
-      // A page without storage forgets on reload.
-    }
-  }
   /** Another workspace, and its stage. */
   function toWs(id: WorkspaceId) {
     if (id !== sh.ws.peek()) remember();
@@ -1524,11 +1465,6 @@ export function mount(session: ProjectSession) {
     const k = stageFor(id);
     if (stage.key !== k) setArena(k);
   }
-  /** Outside the Phòng tập an item stands on the shared stage (choose() cleans up after). */
-  function sharedStage() {
-    if (sh.ws.peek() !== "arena" && stage.arena !== "neutral-grid") stage.set(stageFor(sh.ws.peek()));
-  }
-  // ---- end of N1's block ------------------------------------------------------------------------------------------------
   // Loading an item or the fight in the page, behind a cover over the viewport (apps/studio/mount/loading.ts).
   const { loaded, bring, needFight, fightFirst } = pageLoader({ host, box: () => sh.box(), waits: () => [tree.root, picker, anim, tbar, fxList], apart: () => apart() });
   // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
@@ -1942,25 +1878,7 @@ export function mount(session: ProjectSession) {
     { id: "vfx.cast.close", title: "Đóng phòng VFX", group: "VFX", run: () => vfx?.api.close() },
     { id: "vfx.vendor", title: "98 hiệu ứng tham khảo của 00GameDevs trong khung phòng", group: "VFX", enabled: () => session.declares("vfx-library"), why: () => "dự án không dùng thư viện VFX tham khảo", run: () => vfx?.api.open("vendor") },
     { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
-    // Studio U0.7: the old name goes through the same rule as a note or a link, so "arena" (Đấu trường cũ) is only taken
-    // in the Phòng tập; elsewhere it gives the workspace's stage.
-    { id: "scene.backdrop", title: "Nền studio hoặc đấu trường (tên cũ của sân)", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && pickArena(allowedKey(b)) },
-    // Studio v3 N1: a test backdrop is the Phòng tập's; elsewhere every item stands on the shared stage.
-    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: "Sân " + a.label, group: "Sân", keys: [a.key], enabled: () => sh.ws.peek() === "arena", why: () => "phông thử chỉ chọn trong Phòng tập", run: () => pickArena(a.id) })),
-    {
-      id: "arena.ground",
-      title: "Sân chung: Sáng hoặc Tối",
-      group: "Sân",
-      enabled: () => stage.arena === "neutral-grid",
-      why: () => "chỉ sân chung có hai chế độ",
-      run(g) {
-        const was = stage.book.groundOf,
-          now = g === "light" || g === "dark" ? g : was === "dark" ? "light" : "dark";
-        const set = (to: typeof now) => (stage.ground(to), remember(), sync());
-        set(now);
-        if (now !== was) history.push({ label: "Sân " + modeLabel(now), undo: () => set(was), redo: () => set(now) });
-      },
-    },
+    ...modes.commands,
     { id: "practice.enter", title: "Vào trận (điều khiển trực tiếp)", group: "Phòng tập", enabled: () => !!practice, why: () => access.why("arena"), run: () => practiceApi.enter() },
     // Studio v3 W7: the opponent is kept from the Phòng tập's browser to the fight; with the controls the fight's, it
     // faces the fight at once (the captured bar's chips run this too). Choosing it loads nothing.
@@ -2352,7 +2270,7 @@ export function mount(session: ProjectSession) {
           turntable: kit.turntable.on && kit.turntable.plinth.visible,
           legacy,
           palette: kit.palette,
-          memory: { ...stageMemory },
+          memory: modes.memory(),
         };
       },
       // U2.1: the subject the timeline and the measuring tools take (apps/studio/subject.ts); U2.8: where the floor stands.
