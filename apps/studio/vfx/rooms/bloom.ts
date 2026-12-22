@@ -7,6 +7,7 @@
 // for byte into packages/vfx/library/. The pass sits after the bloom and the renderer tone-maps with ACES, as in the lab.
 // A note keeps the element, the threshold and the camera switch, not what was painted.
 // The library's pages: .agents/skills/aaa-combat-vfx/references/bloom.md.
+import { t } from "../../lang";
 import * as T from "three";
 import { ink, palettes, type Element } from "../../../../packages/vfx/library/bloom.mjs";
 import { regalia } from "../../../../packages/vfx/library/bloom-stage.mjs";
@@ -23,16 +24,16 @@ const FPS = 60,
   OPENING = 1.34;
 // The lab's seven buttons with their hints, in the order of regalia()'s `layers`.
 const LAYERS = [
-  { id: "warp", name: "14 Biến dạng", hint: "So độ cong và chiều sâu của 12 dải khi tắt biến dạng." },
-  { id: "dissolve", name: "15 Tan biến", hint: "Tua tới 2.200 ms rồi thay đổi ngưỡng để xem đường viền tan biến." },
-  { id: "motes", name: "16 Hạt nguyên tố", hint: "So đốm lửa bay lên, giọt nước rơi, tinh thể và vệt gió xoắn." },
-  { id: "aura", name: "17 Hào quang", hint: "Quan sát đường sáng đi từ gấu áo tới đỉnh đầu." },
-  { id: "fracture", name: "18 Vỡ địa hình", hint: "Đổi sang trượt để giữ vòng đá nguyên vẹn." },
-  { id: "grade", name: "19 Chỉnh màu", hint: "So màu bóng tối và vùng sáng. Bloom vẫn chạy khi tắt chỉnh màu." },
-  { id: "camera", name: "20 Góc máy", hint: "Tua từ 900 tới 1.600 ms để xem máy tiến và trả khung." },
+  { id: "warp", name: t("14 Deformation"), hint: t("Compare the curve and depth of the 12 strips with deformation off.") },
+  { id: "dissolve", name: t("15 Dissolve"), hint: t("Go to 2,200 ms, then change the threshold to see the dissolving edge.") },
+  { id: "motes", name: t("16 Element particles"), hint: t("Compare rising embers, falling drops, crystals and twisting streaks of wind.") },
+  { id: "aura", name: t("17 Aura"), hint: t("Watch the line of light go from the hem of the robe to the top of the head.") },
+  { id: "fracture", name: t("18 Broken ground"), hint: t("Change to a miss to keep the ring of stone whole.") },
+  { id: "grade", name: t("19 Colour grade"), hint: t("Compare the colours of the shadows and the lights. Bloom still runs with the grade off.") },
+  { id: "camera", name: t("20 Camera"), hint: t("Go from 900 to 1,600 ms to see the camera push in and come back.") },
 ];
 const ELEMENTS = Object.keys(palettes) as Element[];
-const NAMES = ["Lửa", "Nước", "Băng", "Gió"];
+const NAMES = [t("Fire"), t("Water"), t("Ice"), t("Wind")];
 /** A note's state: the element, the dissolve threshold (-25..78, hundredths) and whether camera and actor are fixed. */
 export interface BloomState {
   element: Element;
@@ -47,7 +48,7 @@ export function bloomRoom(): LabHost {
   const look: BloomState = { element: "fire", cut: 0, fixed: false };
   return {
     id: "bloom",
-    title: "Tứ Linh",
+    title: "Tứ Linh", // words: name
     async mount(_el, ctx) {
       const view = ctx.view,
         camera = view.camera;
@@ -90,7 +91,7 @@ export function bloomRoom(): LabHost {
       view.set({ scene, bloom: { strength: 0.23, radius: 0.18, threshold: 0.73 }, grade: fx.pass, toneMapping: T.ACESFilmicToneMapping, resize: pose });
       source = stageSource({
         id: "lib:bloom",
-        name: "Tứ Linh",
+        name: "Tứ Linh", // words: name
         fps: FPS,
         seconds: SECONDS,
         loop: true,
@@ -134,7 +135,7 @@ export function bloomRoom(): LabHost {
             elements.forEach((e, j) => mark(e, j === i));
             redraw();
           },
-          "Nguyên tố của áo choàng, hạt và hào quang",
+          t("The element of the robe, particles and aura"),
         );
         b.dataset.element = name;
         mark(b, name === look.element);
@@ -142,34 +143,34 @@ export function bloomRoom(): LabHost {
       });
       ctx.toggle(
         "room.motion",
-        "Cố định camera và nhân vật",
+        t("Fixed camera and figure"),
         look.fixed,
         (on) => {
           look.fixed = on;
           redraw();
         },
-        "Máy quay không tiến, nhân vật không nhấc lên",
+        t("The camera does not push in and the figure does not rise"),
       );
       ctx.slider(
         "room.cut",
-        "Ngưỡng tan biến",
+        t("Dissolve threshold"),
         { min: -25, max: 78, value: look.cut },
         (v) => {
           look.cut = v;
           redraw();
         },
-        "Cộng vào ngưỡng tan biến của áo choàng (phần trăm); tắt lớp 15 thì không dùng",
+        t("Added to the robe's dissolve threshold (percent); not used with layer 15 off"),
       );
-      note("00 Tụ lực · 1.120 ms Khai ấn · 1.880 ms Tan biến.");
+      note(t("00 Charge · 1,120 ms Seal opens · 1,880 ms Dissolve."));
       const board = (pad = paintPad(ctx, {
         changed() {
           texture.needsUpdate = true;
           redraw();
         },
       }));
-      board.attach({ canvas: texture.image as HTMLCanvasElement, erase: "black", file: "vesper-mask.png", name: "Mặt nạ nét cọ" });
+      board.attach({ canvas: texture.image as HTMLCanvasElement, erase: "black", file: "vesper-mask.png", name: t("Brush mask") });
       ctx.panel.append(board.root);
-      note("Vẽ trực tiếp lên mặt nạ. Nét sáng tồn tại lâu hơn khi áo choàng tan biến. Tua tới 2.200 ms để xem phần còn lại.");
+      note(t("Draw straight on the mask. Bright strokes last longer while the robe dissolves. Go to 2,200 ms to see what is left."));
 
       unmount = () => {
         board.dispose();

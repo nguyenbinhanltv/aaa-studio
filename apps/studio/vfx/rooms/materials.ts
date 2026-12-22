@@ -8,7 +8,7 @@
 // The lab's controls, as commands: the filter and search over names, ids, families and categories without Vietnamese
 // diacritics, the view (the shader alone, the scene before it, both split), the animation of a creature, the main
 // colour, the distortion sample's backdrop, the camera back to its framing. A drag orbits.
-import { num } from "../../lang";
+import { num, t } from "../../lang";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { base, catalog } from "virtual:vfx-materials";
@@ -19,47 +19,49 @@ import type { LabHost } from "../labhost";
 const entries = catalog as MaterialEntry[];
 /** What to look at, by family (the lab's notes). */
 const LESSONS: [string, string][] = [
-  ["smear sweep spatialSweep trail", "Kiếm · So đường lưỡi với phần đuôi khi đổi hướng. Lấy hai đầu vệt sau khi đã cập nhật tư thế vũ khí."],
-  ["spellIndicator ground sigil relicCracks arcaneCracks fireAftermath", "Mặt sân · Giữ mép cảnh báo rõ trên nền sáng và tối. Tách thời gian báo đòn khỏi vết nứt lưu lại sau va chạm."],
-  ["beam projectile lightning electricArrow arcaneArrow", "Đạn và tia · Giữ trục chính rõ ở tốc độ thật. Tách tín hiệu bay khỏi sự kiện trúng đích."],
-  ["impact burst particles arcaneContactSparks glow", "Va chạm · So lõi sáng với mảnh văng. Chỉ phát lớp trúng đích khi game xác nhận va chạm."],
-  ["inkAura goldenChain darkchain goldenRipple", "Xích và mực · Giữ nhịp mắt xích khi thay đổi chiều dài. Tách vòng lan khỏi đường dẫn tới mục tiêu."],
-  ["lensing distortion accretion vortex", "Xoáy và khúc xạ · Kiểm tra tâm, độ cong và phần che khuất. Giới hạn biến dạng bên trong hiệu ứng để giữ rõ vùng né."],
-  ["aura shield healingWave healingSmoke", "Hồi phục và khiên · Nhìn từ cạnh và phía sau. Giữ mặt nhân vật và đường bao khiên tách biệt."],
-  ["fire groundSmoke cloud", "Lửa và khói · So màu chân lửa với phần tan. Kiểm tra ranh giới khi cắt qua mặt đất và chi phí lớp trong suốt."],
-  ["grass flowers painterly-vegetation", "Cỏ hoa · Ghim gốc, tăng biên độ gió về ngọn. Khi nhân bản nhiều cụm cần đo chi phí và kiểm tra nhịp lặp."],
-  ["watercolor toon", "Vật liệu · So mảng sáng tối và vân màu khi xoay. Kiểm tra dưới ánh sáng game trước khi áp dụng lên đạo cụ."],
-  ["pixel-outline", "Viền pixel · Mẫu dành cho vật thể cứng, đục. Kênh alpha chứa độ sáng. Tách khỏi nhân vật có xương, biểu cảm và lụa trong suốt."],
-  ["oil-paint", "Sơn dầu · Thử trên cảnh HDR trước OutputPass. So độ rõ của cạnh và vệt cọ khi xoay máy. HUD được vẽ sau hiệu ứng."],
+  ["smear sweep spatialSweep trail", t("Sword · Compare the line of the blade with the tail when it changes direction. Read the trail's two ends after the weapon's pose is updated.")],
+  ["spellIndicator ground sigil relicCracks arcaneCracks fireAftermath", t("Ground · Keep the warning's edge clear on light and dark ground. Keep the telegraph's timing apart from the cracks left after the impact.")],
+  ["beam projectile lightning electricArrow arcaneArrow", t("Projectiles and beams · Keep the main axis clear at real speed. Keep the signal in flight apart from the event of the hit.")],
+  ["impact burst particles arcaneContactSparks glow", t("Impact · Compare the bright core with the flying pieces. Play the hit layer only when the game confirms the impact.")],
+  ["inkAura goldenChain darkchain goldenRipple", t("Chains and ink · Keep the rhythm of the links when the length changes. Keep the spreading ring apart from the line to the target.")],
+  ["lensing distortion accretion vortex", t("Vortex and refraction · Check the centre, the curve and what is covered. Keep the distortion inside the effect so the area to dodge stays clear.")],
+  ["aura shield healingWave healingSmoke", t("Healing and shields · Look from the side and from behind. Keep the character's face apart from the outline of the shield.")],
+  ["fire groundSmoke cloud", t("Fire and smoke · Compare the colour at the foot of the flame with the part that fades. Check the edge where it cuts the ground, and the cost of the transparent layers.")],
+  ["grass flowers painterly-vegetation", t("Grass and flowers · Pin the root and let the wind grow toward the tip. With many copies, measure the cost and look for a repeating rhythm.")],
+  ["watercolor toon", t("Materials · Compare the light, the dark and the pattern while it turns. Check it under the game's light before using it on a prop.")],
+  ["pixel-outline", t("Pixel outline · A sample for hard, opaque objects. The alpha channel holds the brightness. Keep it apart from characters with bones, expressions and see-through silk.")],
+  ["oil-paint", t("Oil paint · Try it on an HDR scene before OutputPass. Compare how clear the edges and brush marks are while the camera turns. The HUD is drawn after the effect.")],
 ];
 function lesson(a: MaterialEntry) {
   if (a.kind === "shader") return LESSONS.find(([ids]) => ids.split(" ").includes(a.id.replace(/^custom-/, "")))![1];
-  if (a.animations?.length) return (a.id.includes("dragon") ? "Rồng · " : "Quái · ") + "Đổi động tác để xem điểm phát và thời điểm ra đòn. Sự kiện hoạt ảnh chỉ gợi ý thời điểm phát VFX.";
-  if (a.id === "lightweight-sword") return "Kiếm nhẹ · Gốc ở đáy chuôi. Trục +X đi về mũi. Mẫu thử vệt kiếm dùng đoạn từ 0,65 đến 3 m theo trục này.";
-  if (a.origin === "grip") return "Vũ khí · Gốc tại tay cầm. Đối chiếu hướng và chiều dài từng mẫu trước khi gắn vệt hoặc khiên.";
-  if (a.category === "plants") return "Cây cỏ · Kiểm tra chân cây, chuyển động gió và độ phủ lá. Tránh che đường báo đòn của boss.";
-  if (a.id === "scout-drone") return "Mục tiêu tập · Kiểm tra độ rõ của vệt đạn và điểm va chạm khi mục tiêu lơ lửng.";
-  return "Đạo cụ · Gốc ở giữa đáy. Kiểm tra tiếp xúc với nền, kích thước và bảng màu trước khi đặt trong đấu trường.";
+  if (a.animations?.length) return a.id.includes("dragon")
+      ? t("Dragon · Change the motion to see where and when the attack comes out. The animation's events only suggest when to play the VFX.")
+      : t("Monster · Change the motion to see where and when the attack comes out. The animation's events only suggest when to play the VFX.");
+  if (a.id === "lightweight-sword") return t("Light sword · The origin is at the foot of the hilt. The +X axis goes to the tip. The trial trail uses the part from 0.65 to 3 m along this axis.");
+  if (a.origin === "grip") return t("Weapons · The origin is at the grip. Check each sample's direction and length before you attach a trail or a shield.");
+  if (a.category === "plants") return t("Plants · Check the foot of the plant, its motion in the wind and how much the leaves cover. Do not hide the boss's telegraph.");
+  if (a.id === "scout-drone") return t("Practice targets · Check how clear the projectile's trail and the point of impact are while the target floats.");
+  return t("Props · The origin is at the middle of the base. Check the contact with the ground, the size and the colours before you place it in an arena.");
 }
 const CATEGORIES: Record<string, string> = {
-  creatures: "Sinh vật",
-  plants: "Thực vật",
-  nature: "Tự nhiên",
-  building: "Kiến trúc",
-  weapons: "Vũ khí",
-  pickups: "Vật phẩm",
-  "sci-fi": "Cơ giới",
-  turrets: "Trụ",
+  creatures: t("Creatures"),
+  plants: t("Plants"),
+  nature: t("Nature"),
+  building: t("Buildings"),
+  weapons: t("Weapons"),
+  pickups: t("Items", "to pick up"),
+  "sci-fi": t("Machines"),
+  turrets: t("Turrets"),
 };
 const FILTERS: { kind: "" | "shader" | "object"; label: string }[] = [
-  { kind: "", label: "Tất cả" },
+  { kind: "", label: t("All") },
   { kind: "shader", label: "Shader" },
   { kind: "object", label: "Object" },
 ];
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d"); // words: name
 /** The words a sample is found by: its name, id, family, the lab's lesson heading and category. */
 function words(a: MaterialEntry) {
-  const label = lesson(a).split(" · ")[0] + (a.id === "sword" ? " kiếm" : a.id === "custom-fire" ? " lửa" : a.id.includes("shield") ? " khiên" : "");
+  const label = lesson(a).split(" · ")[0] + " " + (a.id === "sword" ? t("sword", "search word") : a.id === "custom-fire" ? t("fire", "search word") : a.id.includes("shield") ? t("shield", "search word") : "");
   return norm([a.name, a.id, a.sourceEffect ?? "", label, CATEGORIES[a.category ?? ""] ?? ""].join(" "));
 }
 /** The lab's transmission backdrop for the distortion sample: an opaque pattern behind the cut. */
@@ -115,7 +117,7 @@ export function materialsRoom(): MaterialsRoom {
   const loaded: string[] = [];
   return {
     id: "materials",
-    title: "Mẫu vật liệu",
+    title: t("Material Samples"),
     async mount(_el, ctx) {
       const gl = ctx.view.gl;
       let orbit: OrbitControls | null = null,
@@ -128,7 +130,7 @@ export function materialsRoom(): MaterialsRoom {
         draw: () => {
           source?.study.render(view);
           const r = gl.info.render;
-          status.value = `${r.calls} lệnh vẽ · ${num(r.triangles)} tam giác`;
+          status.value = t("{calls} draw calls · {triangles} triangles", { calls: r.calls, triangles: num(r.triangles) });
         },
         resize(w, hgt) {
           if (!source) return;
@@ -141,9 +143,9 @@ export function materialsRoom(): MaterialsRoom {
       // ---- The heading: what is shown, the reference label, the original page.
       const kind = h("small", { class: "vx-note" }),
         title = h("strong", { class: "vx-head" }),
-        page = h("a", { target: "_blank", rel: "noopener noreferrer" }, "Trang gốc ↗");
+        page = h("a", { target: "_blank", rel: "noopener noreferrer" }, t("Original page ↗"));
       ctx.panel.append(kind, title, h("em", { class: "vx-note vx-reference" }, REFERENCE), page);
-      const status = h("output", { class: "vx-note vx-stats" }, "Đang tải…");
+      const status = h("output", { class: "vx-note vx-stats" }, t("Loading…"));
       const event = h("output", { class: "vx-note vx-event", "aria-live": "polite" });
       const tip = h("em", { class: "vx-note" }),
         info = h("small", { class: "vx-note" });
@@ -152,22 +154,22 @@ export function materialsRoom(): MaterialsRoom {
       // ---- The sample's own controls.
       ctx.command(
         "room.again",
-        "Xem lại",
+        t("Play again"),
         () => {
           event.value = "";
           ctx.seek(0);
         },
-        "Về đầu: đặt lại mẫu rồi chạy lại từ 0",
+        t("To the start: set the sample up again and run from 0"),
       );
-      ctx.command("room.center", "Đặt lại góc", () => orbit?.reset(), "Máy quay về góc mở của mẫu");
+      ctx.command("room.center", t("Reset the view", "sample"), () => orbit?.reset(), t("Turn the camera back to the sample's opening view"));
       const VIEWS = [
-        { value: "after", label: "Shader riêng" },
-        { value: "before", label: "Cảnh gốc" },
-        { value: "split", label: "So sánh" },
+        { value: "after", label: t("Own shader") },
+        { value: "before", label: t("Original scene") },
+        { value: "split", label: t("Compare") },
       ];
       const views = ctx.choice(
         "room.view",
-        "Lớp",
+        t("Layers"),
         VIEWS,
         view,
         (v) => {
@@ -176,14 +178,14 @@ export function materialsRoom(): MaterialsRoom {
           views.set(view);
           draw();
         },
-        "Shader riêng, cảnh trước shader, hay cả hai chia đôi",
+        t("Its own shader, the scene before the shader, or both side by side"),
       );
       const viewSelect = views.root.querySelector("select")!;
       // The animations of the creature shown: the list's options change with the sample.
       const animations: { value: string; label: string }[] = [];
       const anim = ctx.choice(
         "room.anim",
-        "Động tác",
+        t("Motion", "creature"),
         animations,
         "",
         (name) => {
@@ -192,39 +194,39 @@ export function materialsRoom(): MaterialsRoom {
           ctx.refresh();
           ctx.seek(0);
         },
-        "Động tác của sinh vật; sự kiện hoạt ảnh hiện bên dưới",
+        t("The creature's motion; the animation's events show below"),
       );
       const animSelect = anim.root.querySelector("select")!;
       let colorKey: string | null = null;
       const tint = ctx.color(
         "room.tint",
-        "Màu chính",
+        t("Main colour"),
         "#ffffff",
         (v) => {
           if (!colorKey || !source) return;
           source.study.setOptions({ [colorKey]: v });
           draw();
         },
-        "Màu chính của mẫu (khi mẫu có)",
+        t("The sample's main colour (when it has one)"),
       );
       const grid = ctx.toggle(
         "room.backdrop",
-        "Hiện hiệu ứng",
+        t("Show the effect"),
         true,
         (on) => {
           for (const m of source?.study.selected ?? []) m.visible = on;
           draw();
         },
-        "Ẩn hiệu ứng khúc xạ để so với nền phía sau",
+        t("Hide the refraction to compare with the background"),
       );
 
       // ---- The list: filter, search, one button per sample.
       const filters = FILTERS.map((f) => {
-        const b = ctx.command("room.filter", f.label, () => pickFilter(f.kind), `${f.label}: ${entries.filter((a) => !f.kind || a.kind === f.kind).length} mẫu`);
+        const b = ctx.command("room.filter", f.label, () => pickFilter(f.kind), t("{label}: {n} samples", { label: f.label, n: entries.filter((a) => !f.kind || a.kind === f.kind).length }));
         b.append(h("span", { class: "vx-count" }, " " + entries.filter((a) => !f.kind || a.kind === f.kind).length));
         return b;
       });
-      ctx.text("room.find", "Tìm", "", (v) => ((query = norm(v.trim())), list()), "Tên, mã, kiếm, rồng, lửa…");
+      ctx.text("room.find", t("Search"), "", (v) => ((query = norm(v.trim())), list()), t("Name, id, sword, dragon, fire…"));
       const shelf = h("div", { class: "vx-samples" });
       ctx.panel.append(shelf);
       const buttons = entries.map((a, i) => {
@@ -233,7 +235,7 @@ export function materialsRoom(): MaterialsRoom {
         b.prepend(h("span", { class: "vx-count" }, String(i + 1).padStart(2, "0") + " "));
         return b;
       });
-      const empty = h("em", { class: "vx-note" }, "Không tìm thấy mẫu.");
+      const empty = h("em", { class: "vx-note" }, t("No samples found."));
       shelf.append(...buttons, empty);
       const mark = (b: HTMLElement, on: boolean) => {
         b.classList.toggle("on", on);
@@ -264,9 +266,9 @@ export function materialsRoom(): MaterialsRoom {
       };
       select = async (id) => {
         const a = entries.find((e) => e.id === id);
-        if (!a) throw Error("Không có mẫu vật liệu " + id);
+        if (!a) throw Error(t("There is no material sample {id}", { id }));
         const current = ++epoch;
-        ctx.progress("Đang tải " + a.name + "…");
+        ctx.progress(t("Loading {name}…", { name: a.name }));
         let study: Study, mod: SampleModule;
         try {
           mod = await fetchModule(a.id);
@@ -310,10 +312,10 @@ export function materialsRoom(): MaterialsRoom {
         views.root.hidden = a.kind !== "shader";
         view = "after";
         views.set("after");
-        viewSelect.options[0].textContent = a.id === "oil-paint" ? "Sơn dầu" : "Shader riêng";
+        viewSelect.options[0].textContent = a.id === "oil-paint" ? t("Oil paint") : t("Own shader");
         viewSelect.options[2].disabled = a.id === "oil-paint";
         const sockets = Object.keys(study.obj?.sockets ?? {});
-        info.textContent = sockets.length ? "Điểm gắn · " + sockets.join(", ") : a.sourceEffect ? "Mẫu nguồn · " + a.sourceEffect + " / " + a.version : "Kéo để xoay · Cuộn để thu phóng";
+        info.textContent = sockets.length ? t("Sockets · {sockets}", { sockets: sockets.join(", ") }) : a.sourceEffect ? t("Source sample · {sourceEffect} / {version}", { sourceEffect: a.sourceEffect, version: a.version ?? "" }) : t("Drag to turn · Scroll to zoom");
         list();
         // The demo takes the drawing buffer's size now; the viewport sends it again when the cell changes.
         study.resize(ctx.view.canvas.width, ctx.view.canvas.height);

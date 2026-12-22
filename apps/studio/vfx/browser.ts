@@ -14,7 +14,7 @@ import type { EffectsCapability } from "../../../packages/project-api/effects";
 import { emptyState, glyph } from "../ui/bits";
 import type { Clip } from "../timeline";
 
-const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d"); // words: name
 
 /** One item whose takes the list shows (the project's effects capability, `takes`). */
 export type Takes = NonNullable<EffectsCapability["takes"]>[number];

@@ -7,7 +7,7 @@
 // The six brush masks (42) are painted on the paint pad in grey on alpha, as in the lab. 50: three moments compared,
 // and the lab's 30-frame measure (render plus a one-pixel read, three frames to warm) as one row of the room's table:
 // median, p95, draw calls and triangles. The library's pages: .agents/skills/aaa-combat-vfx/references/trinity.md.
-import { num } from "../../lang";
+import { num, t } from "../../lang";
 import * as T from "three";
 import { library, presets, validate, type Preset } from "../../../../packages/vfx/library/trinity-art.mjs";
 import { signature, type Signature } from "../../../../packages/vfx/library/trinity-stage.mjs";
@@ -21,39 +21,39 @@ const FPS = 60,
   SECONDS = 3.8;
 // The lab's six buttons: five layers of signature().seek and the bloom pass.
 const LAYERS = [
-  { id: "form", name: "Dáng chính", hint: "Hai tầng cánh vẽ từ mặt nạ cọ (42)." },
-  { id: "elements", name: "Hạt & nguyên tố", hint: "Tia lửa, khói của Hỏa Điệp, nhánh sét của Lôi Vũ." },
-  { id: "cracks", name: "Vết nứt", hint: "Vết nứt dưới chân và mảnh vỡ khi trúng đòn." },
-  { id: "light", name: "Ánh sáng", hint: "Đèn điểm theo màu điểm sáng của chiêu." },
-  { id: "camera", name: "Góc máy", hint: "So ở 935 ms: tắt thì máy đứng ở góc mở." },
-  { id: "bloom", name: "Bloom", hint: "Quầng sáng của cả khung hình." },
+  { id: "form", name: t("Main shape"), hint: t("Two rows of petals drawn from the brush masks (42).") },
+  { id: "elements", name: t("Particles and elements"), hint: t("Fire Butterfly's sparks and smoke, Thunder Feather's branches of lightning.") },
+  { id: "cracks", name: t("Cracks"), hint: t("The cracks under the feet and the pieces that fly on a hit.") },
+  { id: "light", name: t("Light", "lamp"), hint: t("A point light in the move's highlight colour.") },
+  { id: "camera", name: t("Camera", "layer"), hint: t("Compare at 935 ms: with it off the camera stays on the opening view.") },
+  { id: "bloom", name: "Bloom", hint: t("The glow of the whole picture.") },
 ];
 const MASKS: { value: string; label: string }[] = [
-  { value: "wing", label: "Cánh trên" },
-  { value: "tail", label: "Cánh dưới" },
-  { value: "petal", label: "Cánh sen" },
-  { value: "feather", label: "Lông vũ" },
-  { value: "flame", label: "Ngọn lửa" },
-  { value: "spark", label: "Tia sáng" },
+  { value: "wing", label: t("Upper wing") },
+  { value: "tail", label: t("Lower wing") },
+  { value: "petal", label: t("Lotus petal") },
+  { value: "feather", label: t("Feather") },
+  { value: "flame", label: t("Flame") },
+  { value: "spark", label: t("Ray", "shape") },
 ];
 // The mask a preset opens on, and what to look at (the lab's hints).
 const OPENS = ["wing", "petal", "feather"];
 const HINTS = [
-  "Quan sát khoảng hở giữa hai tầng cánh và những đốm lửa bay lên.",
-  "So viền cánh sen với các tinh thể mọc từ sàn. Quan sát đường sáng dưới chân.",
-  "Tua đến 200 ms trước lúc chạm để xem nhánh sét hình thành.",
+  t("Watch the gap between the two rows of wings, and the embers that rise."),
+  t("Compare the edge of the lotus petals with the crystals growing from the floor. Watch the lines of light under the feet."),
+  t("Go to 200 ms before the hit to see the branches of lightning form."),
 ];
 /** 49: the preset's four settings. Each goes through validate() before the stage sees it. */
 const FIELDS: ({ key: "tint" | "accent"; kind: "color"; label: string; title: string } | { key: "strike" | "spread"; kind: "slider"; label: string; title: string; min: number; max: number; step: number })[] = [
-  { key: "tint", kind: "color", label: "Màu", title: "Màu chính của cánh và vết nứt" },
-  { key: "accent", kind: "color", label: "Điểm sáng", title: "Màu tia sáng, đèn và mép cánh" },
-  { key: "strike", kind: "slider", label: "Chạm (s)", title: "Lúc chạm, giây (0,8 đến 2)", min: 0.8, max: 2, step: 0.01 },
-  { key: "spread", kind: "slider", label: "Độ mở", title: "Độ mở của cánh (0,6 đến 1,25)", min: 0.6, max: 1.25, step: 0.01 },
+  { key: "tint", kind: "color", label: t("Colour"), title: t("The main colour of the petals and the cracks") },
+  { key: "accent", kind: "color", label: t("Highlight"), title: t("The colour of the rays, the light and the edge of the petals") },
+  { key: "strike", kind: "slider", label: t("Hit (s)"), title: t("The moment of the hit, in seconds (0.8 to 2)"), min: 0.8, max: 2, step: 0.01 },
+  { key: "spread", kind: "slider", label: t("Spread"), title: t("How wide the petals open (0.6 to 1.25)"), min: 0.6, max: 1.25, step: 0.01 },
 ];
 /** The room's switches: Khóa máy reaches the stage, Thang xám only the canvas (a CSS filter: the picture read is not grey). */
 const CHECKS: { id: string; key: "fixed" | "gray"; label: string; title: string }[] = [
-  { id: "room.motion", key: "fixed", label: "Khóa máy", title: "Máy quay không đẩy vào theo lực tụ" },
-  { id: "room.gray", key: "gray", label: "Thang xám", title: "Xem khung hình ở thang xám để so độ sáng" },
+  { id: "room.motion", key: "fixed", label: t("Lock the camera"), title: t("The camera does not push in with the charge") },
+  { id: "room.gray", key: "gray", label: t("Greyscale"), title: t("See the picture in greyscale to compare the brightness") },
 ];
 /** A note's state: the three presets as edited, which one is shown, the mask on the pad and the view's settings. */
 export interface TrinityState {
@@ -82,7 +82,7 @@ export function trinityRoom(): LabHost {
   const look: TrinityState = { preset: 0, presets: presets.map((p) => ({ ...p })), mask: OPENS[0], fixed: false, gray: false };
   return {
     id: "trinity",
-    title: "Tam Ấn",
+    title: "Tam Ấn", // words: name
     async mount(_el, ctx) {
       const view = ctx.view,
         camera = view.camera,
@@ -124,7 +124,8 @@ export function trinityRoom(): LabHost {
       function pose() {
         const q = fx.seek(now.t, { camera, aspect: camera.aspect, hit: now.hit, layers: now.layers.slice(0, 5), locked: look.fixed });
         bloom.on = now.layers[5];
-        const name = "Giai đoạn: " + (q.age < 0 ? "Tụ lực" : q.age < 0.65 ? "Khai ấn" : "Tan biến");
+        const stage = q.age < 0 ? t("Charge") : q.age < 0.65 ? t("Seal opens") : t("Dissolve", "phase"),
+          name = t("Phase: {stage}", { stage });
         if (phase.textContent !== name) phase.textContent = name;
       }
       const redraw = () => {
@@ -153,7 +154,7 @@ export function trinityRoom(): LabHost {
       view.set({ scene, bloom, toneMapping: T.ACESFilmicToneMapping, resize: pose });
       source = stageSource({
         id: "lib:trinity",
-        name: "Tam Ấn",
+        name: "Tam Ấn", // words: name
         fps: FPS,
         seconds: SECONDS,
         loop: true,
@@ -183,9 +184,9 @@ export function trinityRoom(): LabHost {
       const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head" }, text));
       const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note" }, text));
       const hint = h("em", { class: "vx-note" });
-      head("49 Cấu hình chiêu");
+      head(t("49 Move settings"));
       const names = presets.map((p, i) =>
-        ctx.command("room.preset", p.title, () => pick(i), `${p.title}: tới ${Math.round((p.strike + 0.26) * 1000)} ms sau lúc chạm và vẽ mặt nạ của nó`),
+        ctx.command("room.preset", p.title, () => pick(i), t("{title}: go to {strike} ms after the hit and draw its mask", { title: p.title, strike: Math.round((p.strike + 0.26) * 1000) })),
       );
       ctx.panel.append(hint);
       const form = {} as Record<(typeof FIELDS)[number]["key"], { set(v: never): void }>;
@@ -212,7 +213,7 @@ export function trinityRoom(): LabHost {
         try {
           p = validate({ ...look.presets[index], ...next });
         } catch {
-          ctx.toast("Cấu hình không hợp lệ.");
+          ctx.toast(t("The settings are not valid."));
           show();
           return false;
         }
@@ -236,29 +237,29 @@ export function trinityRoom(): LabHost {
       }
       ctx.command(
         "room.presetSave",
-        "Tải JSON",
+        t("Download JSON"),
         () => download(preset().style + ".json", new Blob([JSON.stringify(preset(), null, 2)], { type: "application/json" })),
-        "Lưu cấu hình của chiêu đang xem thành tệp JSON",
+        t("Save the settings of the move on show as a JSON file"),
       );
       ctx.file(
         "room.presetLoad",
-        "Nạp JSON",
+        t("Load JSON"),
         ".json,application/json",
         async (file) => {
           let data: Partial<Preset>;
           try {
             data = JSON.parse(await file.text());
           } catch {
-            return ctx.toast("Cấu hình không hợp lệ.");
+            return ctx.toast(t("The settings are not valid."));
           }
           const index = presets.findIndex((p) => p.style === data?.style);
-          if (index < 0) return ctx.toast("Cấu hình không hợp lệ.");
+          if (index < 0) return ctx.toast(t("The settings are not valid."));
           if (edit(data, index)) {
             ctx.seek(opening() * FPS);
-            ctx.toast("Đã nạp " + file.name);
+            ctx.toast(t("Loaded {name}", { name: file.name }));
           }
         },
-        "Thay cấu hình một chiêu bằng tệp JSON; chiêu theo trường style",
+        t("Replace a move's settings with a JSON file; the move is told by the style field"),
       );
 
       // ---- The view: Khóa máy, Thang xám (the background is the shared stage's Sáng or Tối, N2).
@@ -276,7 +277,7 @@ export function trinityRoom(): LabHost {
         );
 
       // ---- 42: the six brush masks on the paint pad, grey ink kept in alpha.
-      head("42 Thư viện nét cọ");
+      head(t("42 Brush library"));
       const board = (pad = paintPad(ctx, {
         changed() {
           kit.maps[look.mask].needsUpdate = true;
@@ -289,15 +290,15 @@ export function trinityRoom(): LabHost {
         look.mask = name;
         board.attach({ canvas: kit.maps[name].image as HTMLCanvasElement, erase: "clear", ink: "grey", file: name + ".png", name: MASKS.find((m) => m.value === name)!.label });
       };
-      const masks = ctx.choice("room.mask", "Mặt nạ", MASKS, look.mask, mask, "Mặt nạ cọ đang vẽ");
+      const masks = ctx.choice("room.mask", t("Mask"), MASKS, look.mask, mask, t("The brush mask being drawn"));
       ctx.panel.append(board.root);
       mask(look.mask);
-      note("Vẽ thẳng lên mặt nạ hiệu ứng đang đọc. Tải PNG để giữ nét vẽ; JSON chỉ lưu thông số.");
+      note(t("Draw straight on the mask the effect reads. Download the PNG to keep the drawing; the JSON keeps the settings only."));
 
       // ---- 50: three moments compared, and the 30-frame measure as a row of the room's table.
-      head("50 Đánh giá");
-      const report = ctx.panel.appendChild(h("output", { class: "vx-note" }, "Chọn một phép đo để xem số liệu ở kích thước hiện tại."));
-      const table = h("table", { class: "vx-bench" }, h("thead", null, h("tr", null, ...["Chiêu", "Trung vị", "p95", "Lệnh vẽ", "△"].map((c) => h("th", null, c)))));
+      head(t("50 Measures"));
+      const report = ctx.panel.appendChild(h("output", { class: "vx-note" }, t("Choose a measurement to see its numbers at the size of the picture now.")));
+      const table = h("table", { class: "vx-bench" }, h("thead", null, h("tr", null, ...[t("Move"), t("Median"), "p95", t("Draw calls"), "△"].map((c) => h("th", null, c)))));
       const rows = h("tbody");
       table.append(rows);
       let result: Record<string, unknown> | null = null;
@@ -337,7 +338,7 @@ export function trinityRoom(): LabHost {
         });
         frame(was);
         result = { ...base, samples };
-        report.value = p.title + " · Tỉ lệ điểm sáng ≥ 245/255 · " + samples.map((s) => s.ms + " ms → " + s.brightPercent + "%").join("  /  ");
+        report.value = t("{title} · Share of bright pixels ≥ 245/255 · {samples}", { title: p.title, samples: samples.map((s) => s.ms + " ms → " + s.brightPercent + "%").join("  /  ") });
       }
       function bench() {
         const was = now.t,
@@ -360,23 +361,23 @@ export function trinityRoom(): LabHost {
         const sorted = [...times].sort((a, b) => a - b);
         const row: TrinityBench = { preset: p.title, size: base.size, method: "render + synchronous readPixels, ms", median: (sorted[14] + sorted[15]) / 2, p95: sorted[28], draws, triangles, times };
         result = { ...base, ...row, preset: { ...p } };
-        report.value = `${p.title} · 30 khung gồm đọc GPU · trung vị ${row.median.toFixed(1)} ms · p95 ${row.p95.toFixed(1)} ms`;
+        report.value = t("{title} · 30 frames, reading from the GPU included · median {median} ms · p95 {p95} ms", { title: p.title, median: row.median.toFixed(1), p95: row.p95.toFixed(1) });
         rows.prepend(h("tr", { data: { preset: p.style } }, ...[row.preset, row.median.toFixed(1) + " ms", row.p95.toFixed(1) + " ms", String(row.draws), num(row.triangles)].map((c) => h("td", null, c))));
         while (rows.children.length > 6) rows.lastElementChild!.remove();
         if (!table.isConnected) report.after(table);
       }
-      ctx.command("room.review", "So 3 mốc", review, "Đo tỉ lệ điểm sáng ở lúc tụ lực, sau lúc chạm và lúc tan");
-      ctx.command("room.bench", "Đo 30 khung", bench, "30 khung khắp 3,8 giây, mỗi khung vẽ và đọc một điểm ảnh; ba khung đầu để làm nóng");
+      ctx.command("room.review", t("Compare 3 marks"), review, t("Measure the share of bright pixels at the charge, after the hit and at the fade"));
+      ctx.command("room.bench", t("Measure 30 frames"), bench, t("30 frames across the 3.8 seconds, each drawn and read at one pixel; the first three warm it up"));
       ctx.command(
         "room.report",
-        "Tải báo cáo",
+        t("Download the report"),
         () => {
           if (!result) review();
           const r = result!,
             style = (r.preset as Preset).style;
           download(style + ("times" in r ? "-timing.json" : "-review.json"), new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }));
         },
-        "Lưu phép đo cuối thành tệp JSON",
+        t("Save the last measurement as a JSON file"),
       );
       show();
 

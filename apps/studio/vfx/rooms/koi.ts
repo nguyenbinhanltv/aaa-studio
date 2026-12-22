@@ -7,7 +7,7 @@
 // MOMENTS below). 51: the flow map is painted on the paint pad, the ink the stroke's direction. 52: the blade's two
 // sockets are recorded with recordSockets() and shown at the six moments as a table.
 // The library's pages: .agents/skills/aaa-combat-vfx/references/koi.md.
-import { num } from "../../lang";
+import { num, t } from "../../lang";
 import * as T from "three";
 import { catalog, markers, recordSockets, validate, type Variant } from "../../../../packages/vfx/library/koi-runtime.mjs";
 import { tide } from "../../../../packages/vfx/library/koi-stage.mjs";
@@ -24,29 +24,29 @@ const FPS = 60,
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 // The lab's six buttons, in the order of tide()'s `layers`.
 const LAYERS = [
-  { id: "trail", name: "52 Vệt kiếm", hint: "Dải vệt đọc hai socket của lưỡi kiếm và bản đồ dòng chảy (51)." },
-  { id: "sparks", name: "54 Tia lửa", hint: "Chỉ khi trúng: một suất từ kho ba suất va chạm." },
-  { id: "refraction", name: "55 Khúc xạ", hint: "Vòng khúc xạ trên cả khung hình sau lúc chạm.", motion: true },
-  { id: "camera", name: "56 Máy quay", hint: "So ở 750 ms: tắt thì máy đứng yên.", motion: true },
-  { id: "spirit", name: "57 Linh thú", hint: "Cá chép bảy xương bơi quanh người." },
-  { id: "transform", name: "58 Biến đổi", hint: "Thân và lưỡi kiếm sáng lên theo linh thú." },
+  { id: "trail", name: t("52 Blade trail"), hint: t("The trail reads the blade's two sockets and the flow map (51).") },
+  { id: "sparks", name: t("54 Sparks"), hint: t("Only on a hit: one of the three impacts kept ready.") },
+  { id: "refraction", name: t("55 Refraction"), hint: t("A refracting ring over the whole picture after the hit."), motion: true },
+  { id: "camera", name: t("56 Camera"), hint: t("Compare at 750 ms: with it off the camera stands still."), motion: true },
+  { id: "spirit", name: t("57 Spirit beast"), hint: t("A koi with seven bones swims round the figure.") },
+  { id: "transform", name: t("58 Transformation"), hint: t("The body and blade light up with the spirit beast.") },
 ];
 /** The lab's six moments. */
 const MOMENTS: [string, number][] = [
-  ["Tụ lực", 330],
-  ["Mở vệt", 690],
-  ["Hủy đòn", 830],
-  ["Chạm", 1060],
-  ["Hậu chấn", 1150],
-  ["Thu kiếm", 1760],
+  [t("Charge"), 330],
+  [t("Trail opens"), 690],
+  [t("Cancel", "move"), 830],
+  [t("Hit", "moment"), 1060],
+  [t("Aftershock"), 1150],
+  [t("Sword away"), 1760],
 ];
 /** 60: a variant's five values. Each goes through validate() before the stage sees it. */
 const FIELDS: ({ key: "tint" | "edge"; kind: "color"; label: string; title: string } | { key: "history" | "flow" | "force"; kind: "slider"; label: string; title: string; min: number; max: number; step: number })[] = [
-  { key: "tint", kind: "color", label: "Thân", title: "Màu thân vệt và linh thú" },
-  { key: "edge", kind: "color", label: "Viền", title: "Màu mép vệt và lưỡi kiếm" },
-  { key: "history", kind: "slider", label: "Độ dài", title: "Vệt giữ bao lâu, giây (0,15 đến 0,65)", min: 0.15, max: 0.65, step: 0.01 },
-  { key: "flow", kind: "slider", label: "Dòng chảy", title: "Bản đồ dòng chảy kéo vệt tới đâu (0 đến 1)", min: 0, max: 1, step: 0.01 },
-  { key: "force", kind: "slider", label: "Khúc xạ", title: "Sức bẻ của vòng khúc xạ (0 đến 0,08)", min: 0, max: 0.08, step: 0.001 },
+  { key: "tint", kind: "color", label: t("Body"), title: t("The colour of the trail's body and the spirit beast") },
+  { key: "edge", kind: "color", label: t("Edge"), title: t("The colour of the trail's edge and the blade") },
+  { key: "history", kind: "slider", label: t("Trail length"), title: t("How long the trail stays, in seconds (0.15 to 0.65)"), min: 0.15, max: 0.65, step: 0.01 },
+  { key: "flow", kind: "slider", label: t("Flow"), title: t("How far the flow map pulls the trail (0 to 1)"), min: 0, max: 1, step: 0.01 },
+  { key: "force", kind: "slider", label: t("Refraction"), title: t("How strongly the ring bends the picture (0 to 0.08)"), min: 0, max: 0.08, step: 0.001 },
 ];
 /** A note's state: the variants as edited and which one is shown. Not the flow map painted. */
 export interface KoiState {
@@ -61,7 +61,7 @@ export function koiRoom(): LabHost {
   const look: KoiState = { variant: 0, variants: catalog.map((p) => ({ ...p })) };
   return {
     id: "koi",
-    title: "Cẩm Lý",
+    title: "Cẩm Lý", // words: name
     async mount(_el, ctx) {
       const view = ctx.view,
         camera = view.camera,
@@ -103,14 +103,14 @@ export function koiRoom(): LabHost {
         const q = pose();
         view.draw();
         const r = gl.info.render,
-          line = `Va chạm ${q.active}/3 · ${r.calls} lệnh vẽ · ${num(r.triangles)} △`;
+          line = t("Impacts {active}/3 · {calls} draw calls · {triangles} △", { active: q.active, calls: r.calls, triangles: num(r.triangles) });
         if (line !== said) stats.value = said = line;
       };
       settle(scene, () => fx.seek(OPENING, variant(), { camera, aspect: camera.aspect, mode: "hit", layers: now.layers }));
       view.set({ scene, pass: fx.distort, bloom: { strength: 0.25, radius: 0.25, threshold: 0.67 }, toneMapping: T.ACESFilmicToneMapping, resize: pose });
       source = stageSource({
         id: "lib:koi",
-        name: "Cẩm Lý",
+        name: "Cẩm Lý", // words: name
         fps: FPS,
         seconds: SECONDS,
         loop: true,
@@ -140,18 +140,18 @@ export function koiRoom(): LabHost {
       // ---- The six moments.
       const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head" }, text));
       const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note" }, text));
-      for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), `Tới ${num(ms)} ms`);
+      for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), t("Go to {ms} ms", { ms: num(ms) }));
       ctx.panel.append(stats);
 
       // ---- 60: the variants, a search over their names, their five values and files. Every change goes through validate().
-      head("60 Thư viện chiêu");
-      ctx.text("room.find", "Tìm", "", (text) => {
+      head(t("60 Move library"));
+      ctx.text("room.find", t("Search"), "", (text) => {
         const q = text.trim().toLowerCase();
         // A style, not `hidden`: the buttons' own display would win over the attribute.
         names.forEach(({ b }, i) => (b.style.display = look.variants[i].name.toLowerCase().includes(q) ? "" : "none"));
-      }, "Tìm chiêu theo tên");
+      }, t("Find a move by name"));
       const names = look.variants.map((p, i) => {
-        const b = ctx.command("room.variant", p.name, () => choose(i), `${p.name}: xem và chỉnh chiêu này`);
+        const b = ctx.command("room.variant", p.name, () => choose(i), t("{name}: see and edit this move", { name: p.name }));
         const c = document.createElement("canvas");
         c.width = 156;
         c.height = 68;
@@ -195,7 +195,7 @@ export function koiRoom(): LabHost {
         try {
           p = validate({ ...look.variants[index], ...next });
         } catch {
-          ctx.toast("Cần preset hợp lệ.");
+          ctx.toast(t("It needs a valid preset."));
           show();
           return false;
         }
@@ -211,34 +211,34 @@ export function koiRoom(): LabHost {
         show();
         redraw();
       }
-      ctx.command("room.variantReset", "Đặt lại", () => edit({ ...catalog[look.variant] }), "Đưa chiêu đang xem về giá trị gốc của thư viện");
+      ctx.command("room.variantReset", t("Reset"), () => edit({ ...catalog[look.variant] }), t("Give the move on show the library's own values again"));
       ctx.command(
         "room.variantSave",
-        "Tải JSON",
+        t("Download JSON"),
         () => download(variant().id + ".json", new Blob([JSON.stringify(variant())], { type: "application/json" })),
-        "Lưu chiêu đang xem thành tệp JSON",
+        t("Save the move on show as a JSON file"),
       );
       ctx.file(
         "room.variantLoad",
-        "Nạp JSON",
+        t("Load JSON"),
         ".json,application/json",
         async (file) => {
           let data: Partial<Variant>;
           try {
             data = JSON.parse(await file.text());
           } catch {
-            return ctx.toast("Cần preset hợp lệ.");
+            return ctx.toast(t("It needs a valid preset."));
           }
           const index = catalog.findIndex((p) => p.id === data?.id);
-          if (index >= 0 && edit(data, index)) ctx.toast("Đã nạp " + file.name);
-          else if (index < 0) ctx.toast("Cần preset hợp lệ.");
+          if (index >= 0 && edit(data, index)) ctx.toast(t("Loaded {name}", { name: file.name }));
+          else if (index < 0) ctx.toast(t("It needs a valid preset."));
         },
-        "Thay một chiêu bằng tệp JSON; chiêu theo trường id",
+        t("Replace a move with a JSON file; the move is told by the id field"),
       );
       look.variants.forEach((_, i) => icon(i));
 
       // ---- 51: the flow map on the paint pad: drag in the direction the trail should be pulled.
-      head("51 Bản đồ dòng chảy");
+      head(t("51 Flow map"));
       const board = (pad = paintPad(ctx, {
         changed() {
           fx.map.needsUpdate = true;
@@ -246,13 +246,13 @@ export function koiRoom(): LabHost {
         },
         size: 29,
       }));
-      board.attach({ canvas: fx.map.image as HTMLCanvasElement, erase: "rgb(128,128,0)", ink: "flow", file: "flow.png", name: "Bản đồ dòng chảy" });
+      board.attach({ canvas: fx.map.image as HTMLCanvasElement, erase: "rgb(128,128,0)", ink: "flow", file: "flow.png", name: t("Flow map") });
       ctx.panel.append(board.root);
-      note("Kéo cọ theo hướng dòng: đỏ là ngang, lục là dọc, 128 là đứng yên. Tẩy đưa về đứng yên. PNG dùng chung cho ba chiêu, lưu riêng với JSON.");
+      note(t("Drag the brush along the flow: red is across, green is up and down, 128 is still. The eraser makes it still again. One PNG serves all three moves and is saved apart from the JSON."));
 
       // ---- 52: the blade's sockets at the six moments, recorded from the stage with recordSockets().
-      head("52 Socket lưỡi kiếm");
-      const sockets = h("table", { class: "vx-bench vx-sockets" }, h("thead", null, h("tr", null, ...["Mốc", "Chuôi x, y, z", "Mũi x, y, z"].map((c) => h("th", null, c)))));
+      head(t("52 Blade sockets"));
+      const sockets = h("table", { class: "vx-bench vx-sockets" }, h("thead", null, h("tr", null, ...[t("Mark"), t("Hilt x, y, z"), t("Tip x, y, z")].map((c) => h("th", null, c)))));
       const rows = h("tbody");
       sockets.append(rows);
       function record() {
@@ -280,7 +280,7 @@ export function koiRoom(): LabHost {
         if (!sockets.isConnected) recorder.after(sockets);
         redraw();
       }
-      const recorder = ctx.command("room.sockets", "Ghi socket", record, "Ghi chuôi và mũi kiếm 200 lần mỗi giây trên cả 2,4 giây, xem ở sáu mốc");
+      const recorder = ctx.command("room.sockets", "Ghi socket", record, t("Record the hilt and tip of the sword 200 times a second over the whole 2.4 seconds, shown at six marks"));
       show();
 
       unmount = () => {

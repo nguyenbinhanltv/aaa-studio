@@ -5,6 +5,7 @@
 // New in the Studio: the ink being shown can be painted on (paintpad.ts), since its canvas is the texture's image,
 // and so can the two sheets of impact drawings; the pad's PNG export replaces the old test's mask export.
 // A note keeps the ink chosen, not what was painted. The library's pages: .agents/skills/aaa-combat-vfx/references/brush.md.
+import { t } from "../../lang";
 import * as T from "three";
 import { makeBrushSet, brushes } from "../../../../packages/vfx/library/brushes.mjs";
 import { swing } from "../../../../packages/vfx/library/brush-fx.mjs";
@@ -20,21 +21,21 @@ const FPS = 60,
   CANCEL = 210;
 // The lab's names and hints, in the order of brushes.mjs.
 const INKS = [
-  ["Lụa", "Lụa giữ một đường cong liền mạch. Quan sát vùng rỗng giữa thân và sợi sáng."],
-  ["Bút", "Đầu bút xẻ nhánh tạo cảm giác khô và sắc. Kiểm tra độ rõ khi thu nhỏ."],
-  ["Lửa", "Các lưỡi lửa lệch nhịp tạo biên mềm. So sánh với nét Mảnh."],
-  ["Mảnh", "Khoảng trống giữa các mảnh làm rõ hướng bay. Thử tắt vệt phụ."],
+  [t("Silk"), t("Silk keeps one unbroken curve. Watch the empty area between the body and the bright threads.")],
+  [t("Brush"), t("The brush tip splits into branches, for a dry, sharp feel. Check that it stays clear when small.")],
+  [t("Fire"), t("The tongues of flame are out of step, for a soft edge. Compare with the Shards stroke.")],
+  [t("Shards"), t("The gaps between the shards make the direction clear. Try it with the second trails off.")],
 ];
 const SHEETS = [
-  ["cuts", "Vẽ tấm cắt"],
-  ["rings", "Vẽ tấm vòng"],
+  ["cuts", t("Draw the slash sheet")],
+  ["rings", t("Draw the ring sheet")],
 ];
 const LAYERS = [
-  { id: "echo", name: "Vệt phụ", hint: "Hai vệt theo sau vệt chính." },
-  { id: "glow", name: "Quầng sáng", hint: "Tắt để so đường nét khi không có bloom." },
-  { id: "burst", name: "Tia & vòng", hint: "Tám hình va chạm ở 30 hình/giây và các tia lửa." },
-  { id: "freeze", name: "Giữ vệt 48 ms", hint: "Vệt chém đứng lại 48 ms khi đòn trúng." },
-  { id: "shake", name: "Rung", hint: "Máy quay giật ngang khi đòn trúng.", on: false },
+  { id: "echo", name: t("Second trails"), hint: t("Two trails that follow the main one.") },
+  { id: "glow", name: t("Glow"), hint: t("Turn it off to compare the strokes without bloom.") },
+  { id: "burst", name: t("Rays and rings"), hint: t("Eight impact drawings at 30 a second, and the sparks.") },
+  { id: "freeze", name: t("Hold the trail 48 ms"), hint: t("The slash stands still for 48 ms on a hit.") },
+  { id: "shake", name: t("Shake"), hint: t("The camera jolts sideways on a hit."), on: false },
 ];
 type Mode = "hit" | "miss" | "cancel";
 /** A note's state: the ink shown. */
@@ -49,7 +50,7 @@ export function brushRoom(): LabHost {
   let brush = brushes[0];
   return {
     id: "brush",
-    title: "Nét chém",
+    title: t("Slash Strokes"),
     async mount(_el, ctx) {
       const view = ctx.view,
         camera = view.camera;
@@ -108,7 +109,7 @@ export function brushRoom(): LabHost {
       });
       source = stageSource({
         id: "lib:brush",
-        name: "Nét chém",
+        name: t("Slash Strokes"),
         fps: FPS,
         seconds: MS / 1000,
         loop: true,
@@ -156,7 +157,7 @@ export function brushRoom(): LabHost {
         b.prepend(c);
         return c.getContext("2d")!;
       };
-      head("Nét cọ");
+      head(t("Brush strokes"));
       const thumbs = new Map<string, CanvasRenderingContext2D>();
       const inks = brushes.map((name, i) => {
         const b = ctx.command("room.brush", INKS[i][0], () => choose(name), INKS[i][1]);
@@ -171,7 +172,7 @@ export function brushRoom(): LabHost {
       };
       brushes.forEach(sketch);
       const tip = note("");
-      head("Hình va chạm");
+      head(t("Impact drawings"));
       const tileThumbs: CanvasRenderingContext2D[] = [];
       tiles = Array.from({ length: 8 }, (_, i) => {
         // The middle of the drawing's two frames: 30 drawings a second on a clock of 60.
@@ -183,7 +184,7 @@ export function brushRoom(): LabHost {
             ctx.layer("burst", true);
             ctx.seek((CONTACT / 1000) * FPS + 1 + i * 2);
           },
-          "Tới hình va chạm thứ " + (i + 1) + ", đòn trúng",
+          t("Go to impact drawing {i}, on a hit", { i: i + 1 }),
         );
         tileThumbs.push(thumb(b, 128, 128));
         return b;
@@ -194,10 +195,10 @@ export function brushRoom(): LabHost {
           for (const name of ["rings", "cuts"]) g.drawImage(set.maps[name].image as HTMLCanvasElement, (i % 4) * 256, Math.floor(i / 4) * 256, 256, 256, 0, 0, 128, 128);
         });
       drawings();
-      note("Chọn một ô để xem cú đánh ở 30 hình/giây. Tắt quầng sáng và vệt phụ để so sánh đường nét tại cùng thời điểm.");
+      note(t("Choose a cell to see the hit at 30 drawings a second. Turn off the glow and second trails to compare the strokes at the same moment."));
       // The pad paints the ink shown, or one of the two sheets of eight drawings (4 x 2 cells, top left first).
       const sheets = SHEETS.map(([name, label]) => {
-        const b = ctx.command("room.sheet", label, () => onPad(name, label.slice(3)), "Đặt tấm tám hình va chạm lên bảng vẽ: bốn cột, hai hàng, ô trên trái là hình 1");
+        const b = ctx.command("room.sheet", label, () => onPad(name, label.slice(3)), t("Put the sheet of eight impact drawings on the drawing pad: four columns, two rows, the top left cell is drawing 1"));
         b.dataset.sheet = name;
         return b;
       });
@@ -211,7 +212,7 @@ export function brushRoom(): LabHost {
         },
       }));
       ctx.panel.append(board.root);
-      note("Vẽ thẳng lên mặt nạ của nét đang chọn: trái là đuôi, phải là mũi. Vệt chém đổi theo từng nét vẽ.");
+      note(t("Draw straight on the mask of the chosen stroke: the left is the tail, the right is the tip. The slash changes with every stroke you draw."));
       function onPad(name: string, label: string) {
         painted = name;
         sheets.forEach((b) => mark(b, b.dataset.sheet === name));

@@ -2,6 +2,7 @@
 // Two scenes (the duel and the original "Quỹ đạo lam" orbit), four particle families, outcomes hit, miss and cancel
 // (cancel from 0.61 s), a 2.2 s loop. Drawing is lab.mjs's own, line for line, on the room's renderer; the shared
 // modules are the ones moved byte for byte into packages/vfx/library/. The library's pages: .agents/skills/aaa-combat-vfx/references/eclipse.md.
+import { t } from "../../lang";
 import * as T from "three";
 import { duel, type DuelLayers } from "../../../../packages/vfx/library/duel.mjs";
 import { textures } from "../../../../packages/vfx/library/textures.mjs";
@@ -16,18 +17,18 @@ import type { EffectSource, SeekState } from "../source";
 
 type Scene = "duel" | "orbit";
 const LAYERS: [keyof DuelLayers, string, string][] = [
-  ["energy", "Năng lượng", "Vòng ấn"],
-  ["slash", "Vệt kiếm", "Vệt kiếm"],
-  ["dust", "Hạt nền", "Hạt nền"],
-  ["hit", "Va chạm", "Va chạm"],
-  ["post", "Không gian", "Không gian"],
+  ["energy", t("Energy"), t("Seal rings")],
+  ["slash", t("Blade trail"), t("Blade trail")],
+  ["dust", t("Dust"), t("Dust")],
+  ["hit", t("Impact"), t("Impact")],
+  ["post", t("Space", "effect"), t("Space", "effect")],
 ];
 // The lab's order: Xoáy first (its default), Tia lửa last.
 const VARIANTS: [number, string][] = [
-  [3, "Xoáy"],
-  [2, "Tinh thể"],
-  [1, "Tàn lửa"],
-  [0, "Tia lửa"],
+  [3, t("Vortex")],
+  [2, t("Crystals")],
+  [1, t("Embers")],
+  [0, t("Sparks")],
 ];
 const SECONDS = 2.2;
 export interface EclipseState {
@@ -57,7 +58,7 @@ export function eclipseRoom(): LabHost {
   };
   const room: LabHost = {
     id: "eclipse",
-    title: "Nhật thực",
+    title: t("Eclipse"),
     async mount(_el, ctx) {
       restore(ctx.initial);
       const view = ctx.view,
@@ -104,29 +105,29 @@ export function eclipseRoom(): LabHost {
         origin = new T.Vector2();
       const angle = (s: number) => 0.1 + Math.min(0.3, s - 0.77) * 9.6 + 0.17;
       const on = Object.fromEntries(LAYERS.map(([k]) => [k, { checked: true }])) as DuelLayers;
-      let t = 0,
+      let clock = 0,
         mode = "hit";
       // lab.mjs draw(), with the page's controls as plain values.
       function draw() {
-        const cancel = mode === "cancel" && t >= 0.61,
-          age = t - 0.77,
+        const cancel = mode === "cancel" && clock >= 0.61,
+          age = clock - 0.77,
           confirmed = mode === "hit" && on.hit.checked;
-        const charge = smooth(t, 0, 0.45) * (1 - smooth(t, 1.25, 2.15)) * (mode === "cancel" ? 1 - smooth(t, 0.61, 0.89) : 1);
+        const charge = smooth(clock, 0, 0.45) * (1 - smooth(clock, 1.25, 2.15)) * (mode === "cancel" ? 1 - smooth(clock, 0.61, 0.89) : 1);
         if (look.scene === "duel") {
-          showcase.render(renderer, target, post, camera, t, mode, on);
+          showcase.render(renderer, target, post, camera, clock, mode, on);
         } else {
-          core.rotation.set(0.14, t * 1.9, 0.12);
+          core.rotation.set(0.14, clock * 1.9, 0.12);
           core.visible = on.energy.checked;
           core.material.uniforms.cut.value = 0.84 - charge * 0.99;
-          core.material.uniforms.age.value = t;
+          core.material.uniforms.age.value = clock;
           dust.mesh.material.uniforms.kind.value = look.variant;
-          dust.seek(t - 0.09);
+          dust.seek(clock - 0.09);
           dust.mesh.visible &&= on.dust.checked && !cancel;
-          cut.mesh.visible = on.slash.checked && !cancel && t > 0.45 && t < 1.4;
+          cut.mesh.visible = on.slash.checked && !cancel && clock > 0.45 && clock < 1.4;
           if (cut.mesh.visible) {
-            cut.arc(angle(t), 0.1 + 4.35 * smooth(t, 0.45, 0.81), 2.47, 0.79);
-            cut.mesh.material.uniforms.age.value = t;
-            cut.mesh.material.uniforms.gain.value = 1 - smooth(t, 1.04, 1.4);
+            cut.arc(angle(clock), 0.1 + 4.35 * smooth(clock, 0.45, 0.81), 2.47, 0.79);
+            cut.mesh.material.uniforms.age.value = clock;
+            cut.mesh.material.uniforms.gain.value = 1 - smooth(clock, 1.04, 1.4);
           }
           hit.mesh.position.set(Math.cos(0.1) * 2.29, Math.sin(0.1) * 2.29, 0).applyEuler(tilt.rotation);
           hit.seek(age, confirmed);
@@ -150,7 +151,7 @@ export function eclipseRoom(): LabHost {
       });
       const stage = {
         id: "lib:eclipse",
-        name: "Nhật thực",
+        name: t("Eclipse"),
         fps: 60,
         seconds: SECONDS,
         loop: true,
@@ -162,7 +163,7 @@ export function eclipseRoom(): LabHost {
         ],
         layers: () => LAYERS.map(([id, orbitName, duelName]) => ({ id, name: look.scene === "duel" ? duelName : orbitName })),
         draw(at: number, state: SeekState, off: (id: string) => boolean) {
-          t = Math.min(Math.max(0, at), SECONDS);
+          clock = Math.min(Math.max(0, at), SECONDS);
           mode = state.outcome === "block" ? "hit" : state.outcome;
           for (const [k] of LAYERS) on[k].checked = !off(k);
           view.draw();
@@ -170,18 +171,18 @@ export function eclipseRoom(): LabHost {
         async warm() {
           // Both scenes, every outcome, every layer on, at the beats where each layer shows.
           const keep = { ...look },
-            was = { t, mode };
+            was = { t: clock, mode };
           for (const s of ["duel", "orbit"] as Scene[])
             for (const m of ["hit", "miss", "cancel"])
               for (const at of [0.3, 0.6, 0.817, 0.9, 1.1]) {
                 look.scene = s;
-                t = at;
+                clock = at;
                 mode = m;
                 for (const [k] of LAYERS) on[k].checked = true;
                 view.draw();
               }
           Object.assign(look, keep);
-          t = was.t;
+          clock = was.t;
           mode = was.mode;
           view.draw();
         },
@@ -194,8 +195,8 @@ export function eclipseRoom(): LabHost {
       };
       // The room's own controls: the scene, and the particle family of the orbit.
       for (const [s, label] of [
-        ["duel", "Nhật thực"],
-        ["orbit", "Quỹ đạo lam"],
+        ["duel", t("Eclipse")],
+        ["orbit", t("Blue Orbit")],
       ] as [Scene, string][]) {
         const b = ctx.command("room.scene", label, () => {
           look.scene = s;
@@ -209,7 +210,7 @@ export function eclipseRoom(): LabHost {
         const b = ctx.command("room.variant", label, () => {
           look.variant = v;
           redraw();
-        }, "Loại hạt của Quỹ đạo lam");
+        }, t("The kind of particle in Blue Orbit"));
         b.dataset.variant = String(v);
         buttons.push(b);
       }
