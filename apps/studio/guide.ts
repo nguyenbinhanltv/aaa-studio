@@ -82,6 +82,13 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
       filter();
     },
   });
+  // The guide opens with the focus here, so "?", which opened it, still closes it while nothing is typed.
+  find.addEventListener("keydown", (e) => {
+    if (e.key !== "?" || find.value || !singleKeys()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    commands.run("guide.close");
+  });
   const here = button({ variant: "outline", size: "sm", cmd: "guide.here" }, ""),
     whole = button({ variant: "outline", size: "sm", cmd: "guide.all" }, "Mọi phím");
   const head = h("div", { class: "flex flex-wrap items-center gap-2" }, find, h("div", { class: "flex gap-1", role: "group", "aria-label": "Phím hiện ra" }, here, whole));
