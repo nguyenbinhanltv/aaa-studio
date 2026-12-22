@@ -66,6 +66,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Upgrading the animation skill from Gait Motion](planning/gait-motion.md)
 - [Researching posts on X to upgrade the animation skill](planning/animation-research.md)
 - [Xưởng nhân vật (character workshop): turning Charakuru into a Studio feature](planning/charakuru.md)
+- [Character sources: Tripo, Meshy and the agent-built route](planning/character-sources.md)
 - [Testing speed: why the gate is slow and the plan](planning/testing.md)
 - [Studio deep dive and upgrade plan](planning/studio-upgrade.md)
 - [Studio interface redesign: light and dark](planning/studio-redesign.md)
