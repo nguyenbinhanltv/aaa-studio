@@ -34,6 +34,9 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". |
 | Lớp nổi | `Popover`, `Ngăn kéo` | Cảnh, Âm thanh: đè lên viewport, Esc đóng. |
 | Ghi chú | `Notes`, `Note` | |
+| Về chỗ ghi chú | `Go to note`, `Mở ghi chú` | Nút đầu của mỗi thẻ ghi chú (lệnh `notes.go`, U1.5): về đúng mục, clip, frame, camera lúc ghi. |
+| Viết tiếp, Bỏ ghi chú | `Keep editing`, `Discard` | Hộp hỏi khi đóng một ghi chú đang viết dở (U1.5). |
+| Đã sửa, chờ bạn xem | `Fixed`, `Chờ duyệt` | Trạng thái `fixed` sau khi agent sửa; bộ lọc ghi tắt "Chờ bạn xem". |
 | Hiệu năng | `Perf`, `Performance` | Tab dock. |
 | Hoàn tác, Làm lại | `Undo`, `Redo` | Ctrl+Z, Ctrl+Shift+Z. |
 | Bảng lệnh | `Command palette`, `Palette` | Ctrl+K. |
