@@ -26,23 +26,6 @@
 #studio .ch-table td:first-child {
   min-width: 14ch;
 }
-/* Studio v3 W2: "Trong sổ", the items of the book by group. */
-#studio .ch-group {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 12px;
-  align-items: baseline;
-  margin: 4px 0;
-}
-#studio .ch-group-name {
-  min-width: 11ch;
-  color: var(--muted-foreground);
-  font-size: var(--st-text-xs);
-  white-space: nowrap;
-}
-#studio .ch-group .chips {
-  margin: 0;
-}
 /* Studio v3 W2: the Vật liệu tab (apps/studio/characters/materials.ts). */
 #studio .ch-material {
   display: grid;
@@ -82,7 +65,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-#studio .ch-files,
 #studio .ch-hint {
   margin: 4px 0;
   color: var(--muted-foreground);
@@ -90,37 +72,12 @@
   line-height: var(--st-leading-xs);
   overflow-wrap: anywhere;
 }
-#studio .ch-spine {
-  box-sizing: border-box;
-  width: 100%;
-  resize: vertical;
-  border: 1px solid var(--border);
-  border-radius: var(--st-radius-sm);
-  background: var(--st-surface-0);
-  color: var(--foreground);
-  font: inherit;
-  font-size: var(--st-text-xs);
-}
-#studio .ch-table td.ch-over,
-#studio .ch-model .ch-over {
+#studio .ch-table td.ch-over {
   color: var(--destructive);
   font-weight: 600;
 }
 #studio .ch-table td.ch-over {
   background: color-mix(in oklab, var(--destructive) 14%, transparent);
-}
-#studio .ch-model {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 2px 6px;
-  align-items: center;
-  margin: 6px 0;
-}
-#studio .ch-model small {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  color: var(--muted-foreground);
-  font-size: var(--st-text-xs);
 }
 #studio .rig-modes button[aria-pressed="true"] {
   border-color: var(--ring);

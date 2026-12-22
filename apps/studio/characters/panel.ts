@@ -4,16 +4,18 @@ import {projectTool} from "../project/storage"
 // in red), and the models opened from this machine. The asset numbers come from the dev server (/__studio/assets,
 // tools/vite-studio-assets.ts); a build has no server, so there the table holds only what the scene says (`__studio.rig`)
 // and the command that writes the manifest.
-// Studio v3 W2: the book gathers every item of the Nhân vật workspace (characters, bosses, weapons as equipment, models
-// from this machine) in "Trong sổ"; "Model trên sân" says what the item on stage draws (triangles, bones, textures,
-// materials, LOD levels), read from the loaded objects (./model.ts) by the caller's `model()`, again each second while
-// the tab shows until it settles (a VRM file or a local model may still be loading). The label column fits its words.
-// Round A8: the characters finished in Xưởng nhân vật (./project.ts) are in the book too; their entry has a row
-// "Phiên bản" with a button per finished version, the one in use pressed (char.version picks another).
+// UX7: first the item's name and its four key numbers (triangles, bones, textures, materials), then its versions and
+// equipment, then the models from this machine; everything technical (rig root, sockets, files, budget, Spine) folds into
+// "Kỹ thuật". The list "Trong sổ" went: the grid beside the stage (apps/studio/tree.ts) has the same items.
+// Studio v3 W2: the numbers say what the item on stage draws, read from the loaded objects (./model.ts) by the caller's
+// `model()`, again each second while the tab shows until it settles (a VRM file or a local model may still be loading).
+// Round A8: a character finished in Xưởng nhân vật (./project.ts) has "Phiên bản" with a button per finished version and
+// its date, the one in use pressed (char.version picks another).
 import "./characters.css";
 import { commands } from "../ui/commands";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
+import { icon } from "../ui/icons";
 import { effect, every, type Read } from "../ui/store";
 import { toast } from "../toast";
 import { pressed } from "../ui/field";
@@ -48,16 +50,21 @@ interface Assets {
 
 const MB = (b: number) => (b / 1048576).toFixed(1) + " MB";
 const num = int;
-/** The kinds of the book, in its order, with their group's name. */
+/** The kinds of the book, in its order, with their name. */
 const KINDS: [CharacterEntry["kind"], string][] = [
   ["character", "Nhân vật"],
   ["boss", "Boss"],
-  ["weapon", "Trang bị"],
+  ["weapon", "Vũ khí"],
   ["local", "Model từ máy"],
 ];
 const kindName = (k: CharacterEntry["kind"]) => KINDS.find(([x]) => x === k)![1];
 
 const SPINE_DOC = "docs/research/spine.md";
+const HEAD = "m-0 text-sm font-semibold text-fg";
+const HINT = "ch-hint m-0 text-xs text-dim [overflow-wrap:anywhere]";
+// One label and one value a row: the labels' column fits its longest word and never breaks it (audit 15).
+const ROWS = "ch-entry m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-xs [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:tabular-nums [&_dd]:[overflow-wrap:anywhere] [&_dt]:whitespace-nowrap [&_dt]:text-dim";
+const PART = "flex flex-col gap-2";
 
 export function characterPanel(
   pane: HTMLElement,
@@ -78,21 +85,52 @@ export function characterPanel(
     project: ReturnType<typeof projectCharacters>;
   },
 ) {
-  const index = h("div", { class: "ch-index", role: "group", "aria-label": "Các mục trong sổ" });
-  const about = h("div", { class: "ch-about" });
-  const stats = h("div", { class: "ch-stats" });
-  const spine = h("textarea", { class: "ch-spine", readonly: true, rows: 3, "aria-label": "Ghi chú Spine 4.1 (chỉ đọc)" });
+  const about = h("div", { class: "ch-about flex flex-col gap-1" });
+  const figures = h("dl", { class: "ch-figures m-0 grid grid-cols-2 gap-2" });
+  const versions = h("div", { class: PART, hidden: true });
+  const gear = h("div", { class: PART, hidden: true });
+  const rows = h("dl", { class: ROWS });
+  const stats = h("dl", { class: ROWS });
+  const files = h("p", { class: HINT });
+  const spine = h("textarea", { class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": "Ghi chú Spine 4.1 (chỉ đọc)" });
   const table = h("div", { class: "lab-scroll" });
-  const hint = h("p", { class: "ch-hint" });
+  const hint = h("p", { class: HINT });
   const file = h("input", { type: "file", accept: ".glb,.gltf,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": "Chọn model GLB hoặc GLTF" });
-  const localList = h("div", { class: "ch-local" });
+  const localList = h("div", { class: "ch-local flex flex-col gap-2 empty:hidden" });
+  const part = (title: string, ...body: Node[]) => h("section", { class: PART }, h("h4", { class: HEAD }, title), ...body);
   pane.append(
-    h("div", { class: "lab-section" }, h("h4", null, "Trong sổ"), index),
-    h("div", { class: "lab-section" }, about),
-    h("div", { class: "lab-section" }, h("h4", null, "Model trên sân"), stats),
-    h("div", { class: "lab-section" }, h("h4", null, "Spine 4.1 · tham chiếu"), spine, h("p", { class: "ch-hint" }, `Chỉ là ghi chú: không có runtime Spine, không có dependency. Bảng đối chiếu trong ${SPINE_DOC}.`)),
-    h("div", { class: "lab-section" }, h("h4", null, "Ngân sách model"), hint, table),
-    h("div", { class: "lab-section" }, h("h4", null, "Model từ máy"), button({ variant: "bare", cmd: "char.open", attrs: { title: "Mở một file .glb hoặc .gltf tự chứa trên máy này: không tải lên, không chép vào dự án" } }, "Mở model từ máy…"), file, localList),
+    h(
+      "div",
+      { class: "flex flex-col gap-5 pt-1" },
+      about,
+      figures,
+      versions,
+      gear,
+      part(
+        "Model từ máy",
+        localList,
+        h(
+          "div",
+          null,
+          button({ variant: "secondary", size: "sm", cmd: "char.open", attrs: { title: "Mở một file .glb hoặc .gltf tự chứa trên máy này: không tải lên, không chép vào dự án; mất khi tải lại trang" } }, icon("folder"), "Mở model từ máy…"),
+          file,
+        ),
+      ),
+      h(
+        "details",
+        { data: { fold: "tech" } },
+        h("summary", null, "Kỹ thuật"),
+        h(
+          "div",
+          { class: "mt-2 flex flex-col gap-5" },
+          rows,
+          stats,
+          files,
+          part("Ngân sách model", hint, table),
+          part("Spine 4.1 · tham chiếu", spine, h("p", { class: HINT }, `Chỉ là ghi chú: không có runtime Spine, không có dependency. Bảng đối chiếu trong ${SPINE_DOC}.`)),
+        ),
+      ),
+    ),
   );
 
   let assets: Assets | null = null;
@@ -116,56 +154,57 @@ export function characterPanel(
   const entryNow = () => entries().find((e) => e.item === o.item());
   const nameOf = (item: string) => entries().find((e) => e.item === item)?.name ?? item;
   /** A button that puts an item of the book on stage. */
-  const goTo = (item: string, label = nameOf(item)) => button({ variant: "bare", cmd: "item.choose", args: item, attrs: { data: { item } } }, label);
-
-  function drawIndex() {
-    const all = entries();
-    index.replaceChildren(
-      ...KINDS.map(([kind, label]) => [kind, label, all.filter((e) => e.kind === kind && e.item)] as const)
-        .filter(([, , list]) => list.length)
-        .map(([kind, label, list]) => h("div", { class: "ch-group", data: { kind } }, h("span", { class: "ch-group-name" }, label), h("div", { class: "chips" }, ...list.map((e) => goTo(e.item!))))),
-    );
-    for (const b of index.querySelectorAll<HTMLElement>("button[data-item]")) pressed(b, b.dataset.item === o.item());
-  }
+  const goTo = (item: string, label = nameOf(item)) => button({ variant: "secondary", size: "sm", cmd: "item.choose", args: item, attrs: { data: { item } } }, label);
+  /** Fill a section that is there only with something in it. */
+  const fill = (box: HTMLElement, title: string, ...body: Node[]) => {
+    box.hidden = !body.length;
+    box.replaceChildren(...(body.length ? [h("h4", { class: HEAD }, title), ...body] : []));
+  };
+  const row = (dl: HTMLElement, k: string, v: string, stat?: string, title?: string) => dl.append(h("dt", null, k), h("dd", { data: { stat }, title }, v));
 
   function drawAbout() {
     const e = entryNow();
-    about.replaceChildren();
+    rows.replaceChildren();
     if (!e) {
-      about.append(h("p", { class: "ch-hint" }, "Mục này không có trong sổ nhân vật."));
-      spine.value = "";
+      about.replaceChildren(h("p", { class: HINT }, "Mục này không có trong sổ nhân vật."));
+      fill(versions, "");
+      fill(gear, "");
+      files.textContent = spine.value = "";
       return;
     }
-    const dl = h("dl", { class: "lab-now ch-entry" });
-    const add = (k: string, ...v: (string | Node)[]) => dl.append(h("dt", null, k), h("dd", null, ...v));
-    add("Tên", e.name);
-    add("Loại", kindName(e.kind));
-    add("Nguồn", e.origin === "local" ? "máy này (mất khi tải lại trang)" : e.origin === "project" ? "Xưởng nhân vật của dự án" : "dự án");
+    const from = e.origin === "local" ? "máy này, mất khi tải lại trang" : e.origin === "project" ? "Xưởng nhân vật của dự án" : "dự án";
+    about.replaceChildren(h("h3", { class: "m-0 text-lg font-semibold text-fg [overflow-wrap:anywhere]" }, e.name), h("p", { class: HINT }, `${kindName(e.kind)} · ${from}`));
+    if (e.notes) about.append(h("p", { class: HINT }, e.notes));
     const made = e.origin === "project" ? o.project.character(e.item!) : undefined;
-    if (made)
-      add(
-        "Phiên bản",
-        h(
-          "span",
-          { class: "chips", role: "group", "aria-label": "Các bản của " + e.name, data: { versions: e.item! } },
-          ...made.versions.map((v) => {
-            const b = button({ variant: "bare", cmd: "char.version", args: { item: e.item, version: v.version }, attrs: { data: { version: String(v.version) }, title: `Bản ${v.version}, ${new Date(v.created).toLocaleString("vi")}` } }, `Bản ${v.version}`);
-            pressed(b, v.version === made.current);
-            return b;
-          }),
-        ),
-      );
-    if (e.kind === "weapon") {
-      if (e.owner) add("Của", goTo(e.owner));
-    } else {
-      add("Gốc rig", e.rigRoot ?? "không có");
-      add("Điểm gắn", e.sockets?.join(", ") || "theo tên xương");
-      add("Hướng nhìn", e.gaze ? [e.gaze.head, e.gaze.neck, ...(e.gaze.eyes ?? [])].filter(Boolean).join(", ") : "không có");
+    fill(
+      versions,
+      "Phiên bản",
+      ...(made
+        ? [
+            h(
+              "div",
+              { class: "flex flex-col gap-1", role: "group", "aria-label": "Các bản của " + e.name, data: { versions: e.item! } },
+              ...made.versions.map((v) => {
+                const b = button(
+                  { variant: "outline", size: "sm", cmd: "char.version", args: { item: e.item, version: v.version }, attrs: { class: "w-full", data: { version: String(v.version) } } },
+                  h("span", { class: "flex-1 text-left" }, `Bản ${v.version}`),
+                  h("span", { class: "font-normal tabular-nums" }, new Date(v.created).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })),
+                );
+                pressed(b, v.version === made.current);
+                return b;
+              }),
+            ),
+          ]
+        : []),
+    );
+    const linked = e.kind === "weapon" ? (e.owner ? [e.owner] : []) : (e.equipment ?? []);
+    fill(gear, e.kind === "weapon" ? "Của" : "Trang bị", ...(linked.length ? [h("div", { class: "flex flex-wrap gap-1.5" }, ...linked.map((w) => goTo(w)))] : []));
+    if (e.kind !== "weapon") {
+      row(rows, "Gốc rig", e.rigRoot ?? "không có");
+      row(rows, "Điểm gắn", e.sockets?.join(", ") || "theo tên xương");
+      row(rows, "Hướng nhìn", e.gaze ? [e.gaze.head, e.gaze.neck, ...(e.gaze.eyes ?? [])].filter(Boolean).join(", ") : "không có");
     }
-    if (e.equipment?.length) add("Trang bị", h("span", { class: "chips" }, ...e.equipment.map((w) => goTo(w))));
-    about.append(dl);
-    if (e.files.length) about.append(h("p", { class: "ch-files" }, e.files.join(" · ")));
-    if (e.notes) about.append(h("p", { class: "ch-hint" }, e.notes));
+    files.textContent = e.files.join(" · ");
     spine.value = e.spine ? `Spine ${e.spine.version}: ${e.spine.notes}` : "Chưa có ghi chú Spine cho mục này.";
   }
 
@@ -176,22 +215,26 @@ export function characterPanel(
     const key = [o.item(), m.meshes, m.triangles, m.bones, m.textures.length, m.materials.length, lodLevels(m)].join("|");
     if (key === statsKey) return m;
     statsKey = key;
+    const tile = (stat: string, k: string, v: string, title?: string) =>
+      h("div", { class: "flex flex-col gap-0.5 rounded-xl bg-inset px-3 py-2" }, h("dt", { class: "text-xs text-dim" }, k), h("dd", { class: "m-0 text-lg font-semibold tabular-nums", data: { stat }, title }, v));
+    stats.replaceChildren();
+    // The same four places while a file is still on its way.
+    const n = (v: number) => (m.meshes ? num(v) : "–");
+    figures.replaceChildren(
+      tile("triangles", "Tam giác", n(m.triangles)),
+      tile("bones", "Xương", n(m.bones), m.skeletons.map((s) => `${s.root}: ${s.joints}`).join(" · ") || undefined),
+      tile("textures", "Texture", n(m.textures.length)),
+      tile("materials", "Vật liệu", n(m.materials.length)),
+    );
     if (!m.meshes) {
-      stats.replaceChildren(h("p", { class: "ch-hint", data: { stat: "none" } }, "Chưa có model trên sân: file của mục này đang tải hoặc không có trên máy (dựng lại theo docs/production/assets.md)."));
+      row(stats, "Model", "đang tải, hoặc file không có trên máy (docs/production/assets.md)", "none");
       return m;
     }
-    const dl = h("dl", { class: "lab-now ch-entry ch-numbers" });
-    const add = (stat: string, k: string, v: string, title?: string) => dl.append(h("dt", null, k), h("dd", { data: { stat }, title }, v));
-    const tex = largestTexture(m);
-    add("triangles", "Tam giác", num(m.triangles));
-    add("vertices", "Đỉnh", num(m.vertices));
-    add("meshes", "Mesh", num(m.meshes));
-    add("bones", "Xương", num(m.bones), m.skeletons.map((s) => `${s.root}: ${s.joints}`).join(" · ") || undefined);
-    add("textures", "Texture", m.textures.length ? `${num(m.textures.length)} · lớn nhất ${num(tex)} px` : "0");
-    add("materials", "Vật liệu", num(m.materials.length));
-    add("lod", "Mức LOD", m.lods.length ? num(lodLevels(m)) : "1 (không có LOD)");
-    if (m.morphs) add("morphs", "Blendshape", num(m.morphs));
-    stats.replaceChildren(dl, h("p", { class: "ch-hint" }, "Đọc từ các đối tượng đang vẽ trên sân. Chi tiết ở tab Vật liệu và bảng LOD."));
+    row(stats, "Đỉnh", num(m.vertices), "vertices");
+    row(stats, "Mesh", num(m.meshes), "meshes");
+    if (m.textures.length) row(stats, "Texture lớn nhất", num(largestTexture(m)) + " px", "largest");
+    row(stats, "Mức LOD", m.lods.length ? num(lodLevels(m)) : "1 (không có LOD)", "lod");
+    if (m.morphs) row(stats, "Blendshape", num(m.morphs), "morphs");
     return m;
   }
 
@@ -205,7 +248,7 @@ export function characterPanel(
       const rows = r.skeletons.map((s) => h("tr", null, h("td", null, s.root), h("td", null, num(s.joints)), h("td", null, num(r.meshes.filter((m) => s.meshes.includes(m.name)).reduce((n, m) => n + m.triangles, 0)))));
       if (!rows.length) rows.push(h("tr", null, h("td", { colspan: 3 }, "Mục này không có bộ xương trên sân.")));
       table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "scene" } }, h("tr", null, h("th", null, "Bộ xương"), h("th", null, "Xương"), h("th", null, "Tam giác")), ...rows));
-      if (assets) table.append(button({ variant: "bare", cmd: "char.assets", args: true }, "Đọc lại"));
+      if (assets) table.append(button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, "Đọc lại"));
       return;
     }
     const { manifest, budgets } = assets;
@@ -235,7 +278,7 @@ export function characterPanel(
           ),
         );
       }
-    table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "manifest" } }, head, ...rows), button({ variant: "bare", cmd: "char.assets", args: true }, "Đọc lại"));
+    table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "manifest" } }, head, ...rows), button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, "Đọc lại"));
   }
 
   function drawLocal() {
@@ -244,24 +287,23 @@ export function characterPanel(
       ...list.map((m) =>
         h(
           "div",
-          { class: "ch-model", data: { id: m.entry.id } },
-          h("span", null, m.entry.name),
+          { class: "ch-model flex flex-wrap items-center gap-1.5 rounded-xl bg-inset p-3", data: { id: m.entry.id } },
+          h("span", { class: "min-w-0 flex-1 truncate text-sm font-medium", title: m.entry.name }, m.entry.name),
+          button({ variant: "outline", size: "sm", cmd: "item.choose", args: m.entry.id }, "Xem"),
+          button({ variant: "ghost", size: "sm", cmd: "char.drop", args: m.entry.id, attrs: { title: "Bỏ model này và trả lại bộ nhớ GPU của nó" } }, "Bỏ"),
           h(
             "small",
-            null,
+            { class: "w-full text-xs text-dim" },
             `${MB(m.stats.bytes)} · ${num(m.stats.triangles)} tam giác · ${m.stats.joints} xương · ${m.stats.texture || "-"} px`,
-            m.over.length ? h("b", { class: "ch-over" }, ` vượt ngân sách default: ${m.over.map((x) => (x === "bytes" ? "byte" : "texture")).join(", ")}`) : "",
+            m.over.length ? h("b", { class: "ch-over font-semibold text-danger" }, ` vượt ngân sách default: ${m.over.map((x) => (x === "bytes" ? "byte" : "texture")).join(", ")}`) : "",
             m.scale !== 1 ? ` · thu phóng ${m.scale.toFixed(3)}` : "",
           ),
-          button({ variant: "bare", cmd: "item.choose", args: m.entry.id }, "Xem"),
-          button({ variant: "bare", cmd: "char.drop", args: m.entry.id, attrs: { title: "Bỏ model này và trả lại bộ nhớ GPU của nó" } }, "Bỏ"),
         ),
       ),
     );
   }
 
   function draw() {
-    drawIndex();
     drawAbout();
     statsKey = "";
     drawStats();
@@ -274,7 +316,6 @@ export function characterPanel(
     try {
       const m = await o.stand.open(f);
       drawLocal();
-      drawIndex();
       o.opened(m);
       return m;
     } catch (e) {
@@ -292,7 +333,6 @@ export function characterPanel(
     o.dropping(id);
     const ok = o.stand.drop(id);
     drawLocal();
-    drawIndex();
     return ok;
   }
 
@@ -321,7 +361,7 @@ export function characterPanel(
     /** What the item on stage draws, read now (apps/studio/characters/model.ts). */
     model: () => o.model(),
     /** The numbers the tab shows, by stat (data-stat), as written. */
-    shown: () => Object.fromEntries([...stats.querySelectorAll<HTMLElement>("dd[data-stat]")].map((d) => [d.dataset.stat!, d.textContent ?? ""])),
+    shown: () => Object.fromEntries([...pane.querySelectorAll<HTMLElement>("dd[data-stat]")].map((d) => [d.dataset.stat!, d.textContent ?? ""])),
     local: () => o.stand.list(),
     open,
     drop,
