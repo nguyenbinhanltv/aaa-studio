@@ -59,6 +59,8 @@ Read on 2026-12-22: the posts and threads themselves, plus frames of the videos 
 
 **The other side.** [Fini Yang](https://x.com/FiniYang/status/2097527014375002196) (September), [Semichenko](https://x.com/semichenkko/status/2125607927939551327) (November) and [Lumen](https://x.com/lumenxbt/status/2130103290490765788) (8 December) all say to take characters from a mesh service and leave only hard objects to code. All three wrote before Astra 6.3.
 
+**What the plugin adds.** The [SVG & 3D Design plugin](https://chatgpt.com/plugins/Plugin_13c5903473e081919917a1070fad1dd1) is a short written guide, not a modelling tool. For 3D it says to prefer Blender, start from the outline and proportions, compare at the same framing, check a second angle, keep the last good render, and reopen the export. It adds no server or background service, and has no steps for faces, hair, bones or VRM. So the good result above comes mostly from the model and the author's corrections. The Codex head in the pilot uses the plugin; the rules of this plan still decide.
+
 **Looked at and not used:**
 
 - Fitting clay to an existing model: it needs the model first, and remeshing destroys the face loops.
@@ -138,7 +140,7 @@ Meshy's terms allow training on user data unless the user opts out, while its AP
 
 | Round | Work | Done when |
 |---|---|---|
-| 0 · Unblock | Installed on the Mac on 2026-12-22: [VRM Add-on 4.10.6](https://github.com/saturday06/VRM-Addon-for-Blender/releases/tag/v4.10.6) in Blender 5.3.1, and Pillow and NumPy in `~/.venvs/aaa-studio` for the comparison script. Left: run the trial to the end, and add the SVG & 3D Design plugin to Codex if the user agrees | The scripted test model opens in Chạy thử as a VRM with springs and expressions |
+| 0 · Unblock | Installed on the Mac on 2026-12-22: [VRM Add-on 4.10.6](https://github.com/saturday06/VRM-Addon-for-Blender/releases/tag/v4.10.6) in Blender 5.3.1, and Pillow and NumPy in `~/.venvs/aaa-studio` for the comparison script. OpenAI's SVG & 3D Design plugin 0.1.2 in Codex, same day. Left: run the trial to the end | The scripted test model opens in Chạy thử as a VRM with springs and expressions |
 | 1a · Head | One character that is not private, in a temporary folder. Codex and Claude Code each build the head from the same pictures. Limit for each: 6 passes or 5 hours of agent time. No change to the Studio | The user picks a head without being told who made it, from the front, the side, 45°, 45° from above, and the back. Eyes, nose, mouth and chin within 1% of head height from the front. If neither head is good enough, stop here |
 | 1b · Body | The chosen agent builds hair, clothes and body, then textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left |
 | Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop |
@@ -152,16 +154,14 @@ Round 4 does not depend on the pilot and can run beside it. Round 3 touches `app
 ## Decisions for the user
 
 1. **Start of round 0:** the tools are installed; the user has not asked to run it yet.
-2. **OpenAI's [SVG & 3D Design plugin](https://chatgpt.com/plugins/Plugin_13c5903473e081919917a1070fad1dd1) for Codex:** the best result found used it. Not installed. The route works without it, but the Codex head should be tested with it.
-3. **Pilot character:** a source picture that may be sent to the image tool.
-4. **Where the agent stops.** Proposed: only at Kiểm mesh, Tỉ lệ and Chạy thử, with a self-check in between. The `aaa-character-3d` skill asks for approval at every one of its 13 steps, so this route needs an exception.
-5. **Blender by script in free edits:** the `avatar-free-edit` rules ask for Computer Use. The agent-built route runs scripts in the background, so later edits of these characters should be allowed to do the same.
-6. **Tuyết Ly's build log:** reading it on the Windows machine would show the real cost of this route. It does not bring the character back.
+2. **Pilot character:** a source picture that may be sent to the image tool.
+3. **Where the agent stops.** Proposed: only at Kiểm mesh, Tỉ lệ and Chạy thử, with a self-check in between. The `aaa-character-3d` skill asks for approval at every one of its 13 steps, so this route needs an exception.
+4. **Blender by script in free edits:** the `avatar-free-edit` rules ask for Computer Use. The agent-built route runs scripts in the background, so later edits of these characters should be allowed to do the same.
+5. **Tuyết Ly's build log:** reading it on the Windows machine would show the real cost of this route. It does not bring the character back.
 
 ## Not checked
 
 - Likeness with the kit's own scripts and base. The reports on X used other setups.
-- What the SVG & 3D Design plugin does inside, which files it exports, and whether it is free on the user's plan. OpenAI's pages do not say.
 - The pass marks of round 1 (90%, 1%, 6 passes, 5 hours) are starting values taken from the reports.
 - Weights, springs, expressions and export for a scripted mesh.
 - Whether Codex's image tool also works when Codex is started from a script (Kokushin reports using Codex CLI for the pictures), and its usage limits.
