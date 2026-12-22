@@ -12,6 +12,8 @@
 //   show      __studio.characters.show(model) puts a saved model on stage
 //   reload    a new page with ?ws=animation&item=model:<vrm> opens on the VRM with its walk; a plain reload lists both
 //   removed   a model taken out of the document is no row after a reload
+//   deleted   the model on stage deleted in Tài nguyên and saved: the panel says saved, now and opened again, the saved
+//             view is empty, and the project opens again without a message
 // No page error. Writes <buildDir>/studio-project-models.json.
 //   node tests/studio-project-models.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -163,6 +165,29 @@ try {
   same(await v((b) => window.__studio.characters.saved.list().includes(b), GLB), false, 'removed: the GLB taken out is no item')
   await ws('character')
   same(await row('browser', GLB), false, 'removed: no row')
+
+  // ---- deleted on stage: the stage goes to another item by itself, which is nothing to save, and the project keeps no
+  //      view of a model it no longer has.
+  await onStage(VRM, 'vrm')
+  const D = '[data-dialog="project"]'
+  const status = () => v((d) => document.querySelector(d + ' [data-status]').textContent, D)
+  await v(() => window.__studio.commands.run('project.edit'))
+  await page.waitForSelector(D)
+  await page.locator(`${D} [data-asset="${vrmModel.id}"]`).click()
+  await page.locator(`${D} [data-remove]`).click()
+  await page.locator(`${D} [data-save]`).click()
+  await page.waitForFunction((i) => window.__studio.state().item !== i, VRM, { timeout: 20000 })
+  await page.waitForFunction((d) => /máy|Chưa lưu:/.test(document.querySelector(d + ' [data-status]').textContent), D, { timeout: 20000 })
+  await page.waitForTimeout(1200)
+  report.deleted = { status: await status(), view: (await localEditor()).state.view }
+  same(report.deleted, { status: 'Đã lưu trên máy', view: '' }, 'deleted: the panel calls the view unsaved, or the project keeps a view of the model')
+  await page.keyboard.press('Escape')
+  await v(() => window.__studio.commands.run('project.edit'))
+  await page.waitForSelector(D)
+  same(await status(), 'Đã lưu trên máy', 'deleted: opened again, the panel calls the view unsaved')
+  await open()
+  await page.waitForTimeout(1200)
+  same(await v(() => [...document.querySelectorAll('[data-hook="toast"]')].map((t) => t.textContent)), [], 'deleted: the project opens with a message about the model')
   await page.close()
   same(errors, [], 'no page error')
 } finally {

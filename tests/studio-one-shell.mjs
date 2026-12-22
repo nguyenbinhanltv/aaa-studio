@@ -95,11 +95,10 @@ try {
     await page.click('#studio [data-ui="rail"] [data-cmd="project.edit"]')
     await el('note').waitFor({ timeout: 15000 })
   }
-  /** `moved`: the save takes the clip or the item on stage away, so the view is no longer the saved one and the panel
-   *  says so in place of "Đã lưu trên máy". */
-  const save = async (moved = false) => {
+  /** Saved also when the save takes the clip or the item on stage away: where the stage goes then is nothing to save. */
+  const save = async () => {
     await el('save').click()
-    await wait((s) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === s, moved ? 'Chưa lưu: Góc nhìn' : 'Đã lưu trên máy', 'saved')
+    await wait((s) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === s, 'Đã lưu trên máy', 'saved')
   }
   const items = () => v(() => [...document.querySelectorAll('[data-hook="tree"] [data-item]')].map((e) => e.dataset.item))
   const onStage = () => v(() => window.__studio.state().item)
@@ -308,7 +307,7 @@ try {
   await el('replace').click()
   const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
   await (await chooser).setFiles([{ name: 'mau.vrm', mimeType: 'model/gltf-binary', buffer: Buffer.from(sampleVRM({ name: 'Mẫu' })) }])
-  await save(true)
+  await save()
   await el('done').click()
   await wait((id) => ((p) => p?.kind === 'vrm' && p.loaded && p.label === 'mau.vrm')(window.__studio.characters.saved.probe(id)), BOX, 'the new file on stage')
   await panel()
@@ -317,7 +316,7 @@ try {
   await save()
   same(await v((id) => document.querySelector(`[data-hook="tree"] [data-item="${id}"]`).textContent, BOX), 'Mẫu của tôiVRM · Tài nguyên', 'models: the new file and the new name')
   await el('remove').click()
-  await save(true)
+  await save()
   await el('done').click()
   await wait(() => window.__studio.state().item === 'stage', null, 'back to the stage')
   same([await items(), await page.isVisible('[data-ui="stage-empty"]')], [['stage'], true], 'models: Xóa leaves the empty stage')

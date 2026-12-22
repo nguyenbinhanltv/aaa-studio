@@ -255,8 +255,21 @@ export function trackPlace(p: Place) {
     place = undefined
   }
 }
+let follows = 0
+/** The stage moves with a document by itself: the model on it was deleted (Xóa) or has another file (Thay tệp). Where that
+ *  leaves it is the project's doing, not a view the user has yet to save. */
+export function stageFollows(move: () => Promise<unknown>) {
+  if (placeMoved()) return void move()
+  follows++
+  void move()
+    .catch(() => {})
+    .then(() => {
+      follows--
+      settlePlace()
+    })
+}
 function placeMoved() {
-  if (!place) return false
+  if (!place || follows) return false
   const turning = place.turning?.()
   return placeKey(place.read(), turning) !== placeKey(place.seen, turning)
 }
@@ -282,6 +295,15 @@ export function leftPlace(): { view: unknown; name: string } | undefined {
     if (view && place && placeKey(view) !== placeKey(place.read())) return { view, name: place.name(view) }
   } catch {
     // Not a view: nothing to offer.
+  }
+}
+/** The view stands on a model this same save takes out: opening the project there could only fail, so it keeps none. */
+function viewGone({ view, models }: Workspace) {
+  try {
+    const item: unknown = JSON.parse(view || 'null')?.item
+    return typeof item === 'string' && item.startsWith(MODEL_ITEM) && !models.some((m) => MODEL_ITEM + m.id === item)
+  } catch {
+    return false
   }
 }
 const viewWords = (view: string) => {
@@ -345,6 +367,7 @@ export function saveDocument(o: {
         next = rebase(from, state, head.state, { ...options, choices })
       }
       for (const name of differences(state, next.state, samePlace)) joined.add(name)
+      if (viewGone(next.state)) next.state.view = ''
       // Thay tệp of a model another window deleted: the file comes in as a model of its own.
       const upload = o.upload && { ...o.upload, replace: next.state.models.some((m) => m.id === o.upload!.replace) ? o.upload.replace : undefined }
       try {
