@@ -1,22 +1,23 @@
 // The Studio's effect player (docs/roadmap.md loop V1): one frame clock for every effect source (source.ts). It is
 // ticked from studio.ts each(), right after replay.step(), so in fixed-step mode it moves exactly 1/60 s a frame. Pure and
 // resim sources not tied to a fighter's clip show on the timeline as a clip of their own; game moves are live and can only
-// be played again; clips with effects are scrubbed through the timeline as before. Until the docked shell (L4) the
-// sources and their controls live at the top of the VFX drawer and in window.__studio.vfx. Rooms (labhost.ts, V2) draw in
-// their own viewport and hand the player their sources; while one is open the game stands still and the timeline's
-// play, pause and speed drive the room's clock instead.
+// be played again; clips with effects are scrubbed through the timeline as before. The active source and its controls are
+// in Kỹ năng VFX's Danh mục and in window.__studio.vfx. Rooms (labhost.ts, V2) draw in the viewport with a renderer of
+// their own and hand the player their sources; while one is open the game stands still and the timeline's play, pause
+// and speed drive the room's clock instead.
 import * as T from "three";
 import "./vfx.css";
-import type { Cast, CastRoom, EffectsCapability, Fx, RoomInfo } from "../../../packages/project-api/effects";
+import type { Cast, EffectsCapability, Fx } from "../../../packages/project-api/effects";
 import type { Clip } from "../timeline";
 import type { Frame } from "../replay";
-import type { EffectSource, Layer, Outcome, Scrub, SeekState } from "./source";
-import { gameSources } from "./adapters/game";
+import type { EffectSource, Outcome, Scrub, SeekState } from "./source";
+import { gameSources, type GameHost } from "./adapters/game";
 import { refusal } from "./sources";
-import { clipSources } from "./adapters/clip";
+import { clipSources, type ClipHost } from "./adapters/clip";
 import { takeBrowser } from "./browser";
 import { sample } from "./adapters/frame";
-import { labShell, type LabHost } from "./labhost";
+import { labShell, type LabHost, type RoomHost } from "./labhost";
+import type { PlaceHost } from "./place";
 import { bind, commands } from "../ui/commands";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
@@ -28,63 +29,34 @@ import type { EffectCost } from "../perf";
 interface Timeline {
   pick(name: string): boolean;
   seek(t: number): void;
-  reset(): void;
-  readonly clip: string | null;
-  readonly stopped: boolean;
 }
-export interface VfxHost {
-  scene: T.Scene;
-  /** The project's rooms and the rooms it supplies (its effects capability), and the items whose takes the take list
-   *  shows. */
-  rooms: readonly RoomInfo[];
-  castRoom?(id: string): Promise<CastRoom | undefined>;
-  takes?: EffectsCapability["takes"];
-  /** The project declares the reference library ("vfx-library"). */
-  library?: boolean;
+/** The slice of the fixed-step replay the player uses (apps/studio/replay.ts): letting a held move go, and the pictures
+ *  the tests compare. */
+interface Replay {
+  /** Fixed steps left before the hold, while one runs. */
+  readonly remaining: number | null;
+  release(): void;
+  grab(): Promise<Frame>;
+  compare(a: Frame, b: Frame): { mean: number; changed: number };
+}
+/** What the Studio gives the effect player (U4.3): the stage, the item on it and its bar. What the test rooms need of the
+ *  Studio is RoomHost (labhost.ts). At most ten members each; a group is one concern, typed by the module that uses it
+ *  (tests/studio-vfx-hosts.mjs). */
+export interface PlayerHost {
+  /** The stage a scene source is put on, and what a placed reference effect follows on it (place.ts). */
+  stage: PlaceHost;
   /** The item on the stage. */
   item(): string;
-  /** Its VFX drawer entries. */
-  fx(): Fx[];
-  /** The fighter's clips whose effects run on the clip's time. */
-  clips(): Clip[];
-  run(f: Fx): void;
-  /** Play `f` again in fixed steps and hold after `frames` (apps/studio/replay.ts holdAt). */
-  hold(f: Fx, frames: number): Promise<void>;
-  /** Fixed steps left before the hold, while one runs. */
-  holding(): number | null;
-  release(): void;
-  playClip(name: string): void;
-  seekClip(t: number): void;
-  /** Where the subject stands: a scene source is put there. */
-  at(): T.Vector3;
+  /** Its VFX drawer entries, and how the fight plays them (adapters/game.ts). */
+  moves: GameHost & { list(): Fx[] };
+  /** Its clips whose effects run on the clip's time, and how one is played and moved (adapters/clip.ts). */
+  clips: ClipHost & { list(): Clip[] };
+  /** The items whose takes the take list shows (the project's effects capability). */
+  takes?: EffectsCapability["takes"];
+  replay: Replay;
   timeline(): Timeline | null;
-  /** The main renderer and the camera of its last frame (apps/studio/perf.ts). */
-  device(): { gl: T.WebGLRenderer; camera: T.Camera } | null;
-  grab(): Promise<Frame>;
-  /** The game's playback rate (0 stops time); without an argument, just read it. */
-  rate(r?: number): number;
-  /** The stage area left free by the panels, where a room shows until the docked shell (L4). */
-  safe(): { left: number; top: number; right: number; bottom: number };
-  /** Sample a room's frames in the Lab's cost meter (apps/studio/perf.ts watch); returns the undo. */
-  watch(scene: T.Scene): () => void;
-  compare(a: Frame, b: Frame): { mean: number; changed: number };
-  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): void;
-  // Studio v2 V4: the anchors of "Đặt vào cảnh" (apps/studio/vfx/place.ts) and the cost meter (apps/studio/perf.ts cost()).
-  /** The fight's weapon point (first three numbers) and head. */
-  tip?(): number[];
-  /** The active fighter's sword hilt, world position. */
-  hilt?(): number[];
-  /** The subject's bones (apps/studio/rig.ts bones()). */
-  bones?(): T.Object3D[];
-  /** The clip on the timeline: seconds in. */
-  now?(): { t: number } | null;
-  /** What `root` adds to the frame on screen; with null, the whole frame's numbers. */
+  /** What `root` adds to the frame on screen; with null, the whole frame's numbers (apps/studio/perf.ts cost()). */
   cost?(root: T.Object3D | null): EffectCost | null;
-  /** Studio v2 A4: the layers of the game's moves (apps/studio/vfx/layers.ts). */
-  layers?(): Layer[];
-  setLayer?(id: string, on: boolean): void;
-  /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */
-  toRoom?(): void;
   /** U1.7: the Kỹ năng VFX workspace is on screen. A "back to frame N" hold ends when it closes. */
   shown?: Read<boolean>;
   /** U2.2: a scrubbable source (a take, the sample, a room's) starts from its first frame (apps/studio/vfx/sources.ts). */
@@ -122,7 +94,7 @@ const describe = (s: EffectSource) => ({
   licence: s.licence,
 });
 
-export function studioVfx(host: VfxHost) {
+export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
   let active: EffectSource | null = null,
     time = 0,
     shown = -1,
@@ -164,7 +136,7 @@ export function studioVfx(host: VfxHost) {
   // The replay's own promise of the hold the game adapter just asked for (gameSources' hold, below).
   let asked: Promise<void> | null = null;
   const release = () => {
-    if (heldAt.peek() !== null) host.release();
+    if (heldAt.peek() !== null) host.replay.release();
     heldAt.set(null);
     landed.set(false);
     holds++;
@@ -311,15 +283,13 @@ export function studioVfx(host: VfxHost) {
     item = now;
     // A source drawn on the stage belongs to the item it was opened on.
     if (active && active.stage === "scene" && own(active) && !extra.has(active)) leave();
-    game = gameSources(item, host.fx(), {
-      run: host.run,
+    game = gameSources(item, host.moves.list(), {
+      ...host.moves,
       // The replay's promise is kept: seek() counts down until the hold has truly landed (not before the fight loads).
-      hold: (f, n) => (asked = host.hold(f, n)),
-      layers: host.layers,
-      setLayer: host.setLayer,
+      hold: (f, n) => (asked = host.moves.hold(f, n)),
     });
-    const takes = host.clips();
-    clips = clipSources(item, takes, { playClip: host.playClip, seek: host.seekClip });
+    const takes = host.clips.list();
+    clips = clipSources(item, takes, host.clips);
     const owner = host.takes?.find((t) => t.item === item);
     swords.populate(owner, owner ? takes : []);
     if (active && !own(active) && !extra.has(active)) active = null;
@@ -342,13 +312,13 @@ export function studioVfx(host: VfxHost) {
     release();
     if (active !== s) leave();
     if (s.stage === "scene" && s.root) {
-      s.root.position.copy(host.at());
-      host.scene.add(s.root);
+      s.root.position.copy(host.stage.at());
+      host.stage.scene.add(s.root);
     }
     // A room's source warms on the room's renderer; a scene source on the main pass, once it has drawn a frame.
-    const d = host.device();
+    const d = host.stage.device();
     if (!warmed.has(s) && (d || s.stage === "room")) {
-      await s.warm(d?.gl as T.WebGLRenderer, d?.camera as T.Camera, host.scene);
+      await s.warm(d?.gl as T.WebGLRenderer, d?.camera as T.Camera, host.stage.scene);
       warmed.add(s);
     }
     active = s;
@@ -368,8 +338,8 @@ export function studioVfx(host: VfxHost) {
     if (!s) return false;
     if (s.stage === "scene" && shell.room) await shell.close();
     if (s.scrub === "live") {
-      const f = host.fx().find((x) => `game:${item}:${x.id}` === id);
-      if (f) host.run(f);
+      const f = host.moves.list().find((x) => `game:${item}:${x.id}` === id);
+      if (f) host.moves.run(f);
     } else if (s.id.startsWith("clip:")) host.timeline()?.pick(s.id.slice(`clip:${item}:`.length));
     else await activate(s);
     return true;
@@ -418,7 +388,7 @@ export function studioVfx(host: VfxHost) {
       // count stays at 0 and waits for the hold itself (it used to end at once and resolve before the hold began).
       const look = () => {
         if (ticket !== holds) return;
-        const left = host.holding();
+        const left = host.replay.remaining;
         say(`${left ? frame - left : settled ? frame : 0}/${frame}`);
         if (!settled) requestAnimationFrame(look);
       };
@@ -433,7 +403,7 @@ export function studioVfx(host: VfxHost) {
       if (ticket !== holds) {
         // Let go while the steps still ran (Tiếp, another workspace or item): the replay ignores a release until the
         // hold has landed, so it is let go now, unless a newer hold has taken over.
-        if (heldAt.peek() === null) host.release();
+        if (heldAt.peek() === null) host.replay.release();
         return;
       }
       if (frame > 0) landed.set(true);
@@ -444,15 +414,8 @@ export function studioVfx(host: VfxHost) {
   }
 
   // ---- Rooms -----------------------------------------------------------------------
-  const shell = labShell({
-    rooms: host.rooms,
-    castRoom: host.castRoom,
-    library: host.library,
-    safe: host.safe,
+  const shell = labShell(roomHost, {
     panel: rooms,
-    rate: host.rate,
-    toast: host.toast,
-    watch: host.watch,
     add: (s) => player.add(s),
     remove: (s) => player.remove(s),
     activate,
@@ -474,7 +437,7 @@ export function studioVfx(host: VfxHost) {
   async function openRoom(id: string, state?: unknown) {
     coming++;
     try {
-      host.toRoom?.();
+      roomHost.toRoom?.();
       await shell.open(id, state);
     } finally {
       coming--;
@@ -542,7 +505,6 @@ export function studioVfx(host: VfxHost) {
   // ---- The card grid of the "Thư viện VFX" workspace (V4) -----------------------------
   /** Called every frame with the frame's time: a placed reference effect's own clock. */
   const tickers = new Set<(raw: number) => void>();
-  const placeHost = { scene: host.scene, device: host.device, at: host.at, tip: host.tip, hilt: host.hilt, bones: host.bones, now: host.now };
   let page: ReturnType<(typeof import("./library"))["libraryPanel"]> | null = null;
   /** The active source's own cost, measured where it is drawn (a room's renderer, or the Studio's); a room draws again. */
   function cost() {
@@ -602,7 +564,7 @@ export function studioVfx(host: VfxHost) {
     /** The timeline starts `name`: true when it is the own-clip source (from its first frame) or another source id. */
     play(name: string) {
       // A live move's own strike starts its clip while its fixed steps run ("back to frame N"): that keeps the hold.
-      if (!host.holding()) release();
+      if (!host.replay.remaining) release();
       if (active && own(active) && active.id === name) {
         if (active.transport) wall = performance.now();
         time = 0;
@@ -647,7 +609,7 @@ export function studioVfx(host: VfxHost) {
     restore,
     /** A VFX drawer entry was played (studio.ts runFx). */
     ran(f: Fx) {
-      if (!host.holding()) release();
+      if (!host.replay.remaining) release();
       refresh();
       leave();
       active = game.find((g) => g.id === `game:${item}:${f.id}`) ?? null;
@@ -698,12 +660,12 @@ export function studioVfx(host: VfxHost) {
             main: o.main,
             browser: o.browser,
             inspector: o.inspector,
-            rooms: host.rooms,
+            rooms: roomHost.rooms,
             casts: o.casts,
             reference: o.reference,
             room: () => shell.room?.id ?? null,
             stage: o.stage,
-            place: placeHost,
+            place: host.stage,
             shelf: async (id) => void (await shelf(id)),
             closeRoom: async () => void (shell.room?.id === "vendor" && (await shell.close())),
             roomCost: cost,
@@ -712,7 +674,7 @@ export function studioVfx(host: VfxHost) {
               tickers.add(fn);
               return () => void tickers.delete(fn);
             },
-            toast: host.toast,
+            toast: roomHost.toast,
           });
         }),
       });
@@ -738,13 +700,13 @@ export function studioVfx(host: VfxHost) {
         return s?.seekCheck ? s.seekCheck() : null;
       },
       /** Shader programs the main renderer has linked. */
-      programs: () => host.device()?.gl.info.programs?.length ?? 0,
+      programs: () => host.stage.device()?.gl.info.programs?.length ?? 0,
       /** Take the picture on screen now; returns its index for diff(). */
       async shot() {
-        frames.push(await host.grab());
+        frames.push(await host.replay.grab());
         return frames.length - 1;
       },
-      diff: (a: number, b: number) => host.compare(frames[a], frames[b]),
+      diff: (a: number, b: number) => host.replay.compare(frames[a], frames[b]),
       forget: () => {
         frames.length = 0;
         warmed = new WeakSet();
@@ -759,7 +721,7 @@ export function studioVfx(host: VfxHost) {
        *  source, which has no root of its own. */
       cost,
       /** One reference effect put in the Studio's scene, warmed and played twice (tests/vfx-vendor-all.mjs). */
-      sceneCheck: async (id: string) => (await import("./library")).sceneCheck(id, placeHost),
+      sceneCheck: async (id: string) => (await import("./library")).sceneCheck(id, host.stage),
       /** For the tests, in the reference room: whether the effect's group is the app's own Object3D, and the hash of
        *  the room drawn without it. */
       vendor: () => {
@@ -771,7 +733,7 @@ export function studioVfx(host: VfxHost) {
         return { ...r.own(), empty };
       },
       /** The library's rooms (apps/studio/vfx/rooms.ts, loaded on first call). */
-      rooms: async () => host.rooms,
+      rooms: async () => roomHost.rooms,
       /** Open a room ("eclipse"), optionally with its saved state. */
       open: async (id: string, state?: unknown) => {
         await openRoom(id, state);
@@ -786,7 +748,7 @@ export function studioVfx(host: VfxHost) {
       left: () => shell.left(),
       /** The game's own playback rate (read only): 0 while a room is open, back to what it was once none is, even when
        *  the room failed to open (tests/vfx-prism.mjs part fail). */
-      gameRate: () => host.rate(),
+      gameRate: () => roomHost.rate(),
       /** The comparison with the sealed labs (tests/vfx-rooms-frozen.mjs): rooms opened while it is on are drawn on
        *  their lab's own backdrop instead of the shared stage, so only their content differs. */
       frozen: (on: boolean) => shell.frozen(on),
@@ -828,7 +790,7 @@ export function studioVfx(host: VfxHost) {
         now.height = theirs.naturalHeight;
         now.getContext("2d")!.drawImage(canvas, 0, 0, now.width, now.height);
         const ours = await load(now.toDataURL("image/jpeg", 0.85));
-        return host.compare(small(ours), small(theirs));
+        return host.replay.compare(small(ours), small(theirs));
       },
     },
   };

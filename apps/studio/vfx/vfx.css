@@ -42,20 +42,6 @@
 #studio .vx-hold-text {
   font-variant-numeric: tabular-nums;
 }
-/* The room viewport sits over the stage area until the docked shell has a [data-ui="viewport"] region (L4). */
-.vx-stage {
-  position: fixed;
-  z-index: 1;
-  overflow: hidden;
-  background: var(--background);
-}
-.vx-stage > canvas.vx-view {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
 /* A room's own controls (scene, particle family, the reference shelf's ◀ ▶) under the player's header. */
 #studio .vx-rooms:empty {
   display: none;
