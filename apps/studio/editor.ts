@@ -12,8 +12,8 @@ import { timeline } from './timeline'
 import { activeProject } from './project/storage'
 import { markOpened } from './project/opened'
 import { localProjects } from './project/installed'
-import { connect, followWindows, lastSaved, leftPlace, modelBytes, openTools, trackPlace, type Model } from './project/session'
-import { projectErrorWords } from './project/errors'
+import { connect, lastSaved, modelBytes, openTools, type Model } from './project/session'
+import { followProject } from './project/follow'
 import { openProject } from './project/panel'
 import { commands } from './ui/commands'
 import { keymap } from './ui/keymap'
@@ -326,28 +326,7 @@ async function start() {
       focus()
     }
   }
-  // U4.5, as the packaged Studio (apps/studio/studio.ts followProject): another view is unsaved work from now on, what
-  // another window saves is told at once, and the view an earlier page left unsaved can be had back.
   const stops: (() => void)[] = []
-  function followProject() {
-    openTools()
-    stops.push(
-      trackPlace({
-        // The clip plays by itself: only one held at a moment says where.
-        read: () => ({ ...snapshot(), v: 1, run: !tl.stopped }),
-        name(view) {
-          const { item, clip } = view as { item?: string; clip?: string }
-          return [models().find((m) => m.id === item)?.label ?? versions.get(item ?? '')?.name ?? 'sân trống', clip].filter(Boolean).join(' · ')
-        },
-      }),
-      followWindows((news) => {
-        if ('error' in news) return status('Dự án vừa được lưu ở cửa sổ khác nhưng chưa đọc được bản mới. ' + projectErrorWords(news.error))
-        status('Dự án vừa được lưu ở cửa sổ khác: ' + news.changed.join(', ') + '. ' + (news.clash.length ? 'Trùng với phần bạn chưa lưu; lúc lưu Studio sẽ hỏi giữ bản nào.' : 'Cửa sổ này đã nạp bản mới.'))
-      }),
-    )
-    const left = leftPlace()
-    if (left) toast(`Lần trước bạn rời dự án khi chưa lưu, ở ${left.name}.`, { action: { label: 'Về chỗ đó', run: () => void restore(left.view as ReturnType<typeof snapshot>) } })
-  }
   const q = new URLSearchParams(location.search)
   let revision = saved.revision
   const ready = (async () => {
@@ -355,7 +334,22 @@ async function start() {
     await refresh().catch(() => status('Chưa kết nối được Xưởng nhân vật.'))
     if (q.has('model')) await choose(q.get('model')!)
     else if (saved.state.view) await restore(JSON.parse(saved.state.view))
-    followProject()
+    // U4.5: from now on another view is unsaved work, and what another window saves is told at once.
+    followProject({
+      place: {
+        // The clip plays by itself: only one held at a moment says where.
+        read: () => ({ ...snapshot(), v: 1, run: !tl.stopped }),
+        name(view) {
+          const { item, clip } = view as { item?: string; clip?: string }
+          return [models().find((m) => m.id === item)?.label ?? versions.get(item ?? '')?.name ?? 'sân trống', clip].filter(Boolean).join(' · ')
+        },
+      },
+      restore: (view) => restore(view as ReturnType<typeof snapshot>),
+      own: (stop) => stops.push(stop),
+      toast,
+      kept: openTools(),
+      bare: true,
+    })
     if (q.has('manage')) await openProject(true)
     status('Sẵn sàng')
     return { item: selected }

@@ -214,7 +214,7 @@ export function trackUnsaved(work: UnsavedWork) {
 }
 /** The page's view: `read()` gives it as a save would, `name` says one in words; `turning`: the camera goes round by
  *  itself now, so where it looks from is no change. */
-interface Place {
+export interface Place {
   read(): unknown
   name(view: unknown): string
   turning?(): boolean
