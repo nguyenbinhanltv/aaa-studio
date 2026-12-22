@@ -370,7 +370,7 @@ async function character() {
   await wait(300)
   r.slider = await ev(async () => {
     const box = document.querySelector('#st-inspector')
-    const d = box.querySelector('.lab-section details')
+    const d = box.querySelector('[data-pane="Rig"] details')
     d.open = true
     await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
     const groups = [...d.querySelectorAll('.rig-group')].map((g) => g.dataset.group)

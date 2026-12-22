@@ -6,8 +6,8 @@
 //
 // 1. Contract: in Nhân vật the browser shows the item tree and no clip list; the inspector's tabs are Sổ nhân vật, Rig,
 //    Vật liệu, Ghi chú and the dock's Hiệu năng, LOD (apps/studio/workspaces.ts).
-// 2. The book gathers the workspace: "Trong sổ" has a button for every row of its tree (characters, bosses, weapons),
-//    each under its group, and __studio.characters.list() an entry for each; Tạ Hồi Yến's entry lists Xuyên Vũ as
+// 2. The book gathers the workspace: __studio.characters.list() has an entry for every item of its tree (characters,
+//    bosses, weapons); Tạ Hồi Yến's entry lists Xuyên Vũ as
 //    equipment and the weapon names her.
 // 3. Every item in turn (HIYUKI, Tạ Hồi Yến when AAA_HOI_YEN_VRM gives her file, Tacet Construct, w:xuyen-vu): the
 //    right model is on stage (a weapon on the turntable, nothing on the turntable otherwise; the model's root or mesh
@@ -17,10 +17,13 @@
 //    is the files' largest image. The Sổ nhân vật, Vật liệu and LOD tabs show those numbers: triangles, bones, texture
 //    and material counts, one material card per material, one texture row per texture, one LOD row (no model here has a
 //    T.LOD) with the model's triangles. A file not on this machine (the models of 5 MB or more) is reported and skipped.
-// 4. Labels (audit 15): at 1366x768 and 1920x1080, no label of the book (the entry's and the numbers' label column, the
-//    group names of "Trong sổ") breaks over two lines, and no several-word cell of the asset table breaks a line a word.
-// 5. A model from this machine (public/assets/dummy.glb through the file field): a button under "Model từ máy" in
-//    "Trong sổ", and its triangles and bones as the file has them; "Bỏ" takes the button away.
+// 4. Labels (audit 15): at 1366x768 and 1920x1080, no label of the sheet breaks over two lines, and no several-word cell
+//    of the asset table breaks a line a word. The four key numbers are on the picture without scrolling.
+// 5. A model from this machine (public/assets/dummy.glb through the file field): a row under "Model từ máy" and an item
+//    in the tree, and its triangles and bones as the file has them; "Bỏ" takes both away.
+// 6. UX7: the grid of pictures (each item shown has its own picture, kept over a reload; the list is remembered; ↑ ↓ ← →
+//    follow the cards), Khung xương and Wireframe on the stage (there for a skeleton only, following the item and the
+//    Rig tab), the item's cost in Hiệu năng in place of the moves' table, and no inert button in the workspace.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -51,6 +54,7 @@ const browser = await launch()
 const errors = []
 const report = { items: {}, labels: {} }
 const say = (...a) => console.log(' ', ...a)
+const ev2 = (page, fn) => page.evaluate(fn)
 const digits = (s) => Number(String(s ?? '').replace(/\D/g, ''))
 
 /** Triangles of the meshes under the node called `name` in a GLB (the parts the game hides). */
@@ -104,7 +108,7 @@ const broken = (page) => page.evaluate(() => {
     r.selectNodeContents(el)
     return new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size
   }
-  const labels = [...pane.querySelectorAll('.ch-entry dt, .ch-group-name')].filter((e) => e.checkVisibility())
+  const labels = [...pane.querySelectorAll('.ch-entry dt, .ch-figures dt')].filter((e) => e.checkVisibility())
   const cells = [...pane.querySelectorAll('.ch-table td:first-child')].filter((e) => e.checkVisibility() && e.textContent.trim().split(/\s+/).length > 1)
   return {
     labels: labels.length,
@@ -141,14 +145,11 @@ try {
   // ---- 2. the book ----
   const book = await ev(() => ({
     list: window.__studio.characters.list().map((e) => [e.item, e.kind, e.equipment ?? null, e.owner ?? null]),
-    index: [...document.querySelectorAll('#studio [data-pane="Sổ nhân vật"] .ch-group')].map((g) => [g.dataset.kind, [...g.querySelectorAll('button[data-item]')].map((b) => b.dataset.item)]),
   }))
   report.book = book
-  say('book', JSON.stringify(book.index))
-  const listed = book.index.flatMap(([, ids]) => ids)
-  assert.deepEqual([...listed].sort(), [...look.rows].sort(), '"Trong sổ" does not hold exactly the tree rows of Nhân vật')
+  say('book', JSON.stringify(book.list))
+  assert.deepEqual(book.list.map(([i]) => i).sort(), [...look.rows].sort(), 'the book does not hold exactly the tree rows of Nhân vật')
   for (const id of look.rows) assert(book.list.some(([i]) => i === id), id + ' has no entry in the book')
-  assert.deepEqual(book.index.map(([k]) => k), ['character', 'boss', 'weapon'], 'the groups of "Trong sổ"')
   assert(book.list.some(([i, kind]) => i === 'ta-hoi-yen' && kind === 'character'))
   assert.deepEqual(book.list.find(([i]) => i === 'ta-hoi-yen')[2], ['w:xuyen-vu'])
   assert.equal(book.list.find(([i]) => i === 'w:xuyen-vu')[3], 'ta-hoi-yen')
@@ -218,8 +219,8 @@ try {
     assert.equal(digits(book1.triangles), m.triangles, `${id}: Sổ nhân vật shows ${book1.triangles} triangles`)
     assert.equal(digits(book1.bones), m.bones, `${id}: Sổ nhân vật shows ${book1.bones} bones`)
     assert.equal(digits(book1.materials), m.materials.length, `${id}: Sổ nhân vật shows ${book1.materials} materials`)
-    assert.equal(Number(String(book1.textures).split('·')[0].replace(/\D/g, '')), m.textures.length, `${id}: Sổ nhân vật shows ${book1.textures} textures`)
-    if (m.textures.length) assert.equal(digits(String(book1.textures).split('·')[1]), r.largest, `${id}: largest texture shown ${book1.textures}`)
+    assert.equal(digits(book1.textures), m.textures.length, `${id}: Sổ nhân vật shows ${book1.textures} textures`)
+    if (m.textures.length) assert.equal(digits(book1.largest), r.largest, `${id}: largest texture shown ${book1.largest}`)
     assert.equal(tabs.cards, m.materials.length, `${id}: ${tabs.cards} material cards for ${m.materials.length} materials`)
     assert(tabs.typed, id + ': a material card without its type')
     assert.equal(digits(tabs.materials), m.materials.length, id + ': the Vật liệu count')
@@ -274,19 +275,87 @@ try {
   await page.waitForTimeout(1500)
   const local = await ev(() => {
     const m = window.__studio.characters.model(), id = window.__studio.characters.local()[0].entry.id
-    const g = document.querySelector('#studio [data-pane="Sổ nhân vật"] .ch-group[data-kind="local"]')
-    return { id, item: window.__studio.state().item, triangles: m.triangles, bones: m.bones, roots: m.roots, button: !!g?.querySelector(`button[data-item="${id}"]`), shown: window.__studio.characters.shown().triangles }
+    return { id, item: window.__studio.state().item, triangles: m.triangles, bones: m.bones, roots: m.roots, button: !!document.querySelector(`#studio .ch-model[data-id="${id}"]`) && !!document.querySelector(`#studio .st-item[data-item="${id}"]`), shown: window.__studio.characters.shown().triangles }
   })
   report.local = { ...local, file: { triangles: file.triangles, joints: file.joints } }
   say('local', JSON.stringify(report.local))
   assert.equal(local.item, local.id, 'the local model is not on stage')
-  assert(local.button, 'no button for the local model under Model từ máy')
+  assert(local.button, 'the local model is not under Model từ máy and in the tree')
   assert.equal(local.triangles, file.triangles, 'local triangles')
   assert.equal(local.bones, file.joints, 'local bones')
   assert.equal(digits(local.shown), file.triangles, 'local triangles shown')
   await page.click(`#studio .ch-model[data-id="${local.id}"] [data-cmd="char.drop"]`)
   await page.waitForTimeout(800)
-  assert(!(await ev(() => !!document.querySelector('#studio .ch-group[data-kind="local"]'))), 'the Model từ máy group stays after Bỏ')
+  assert(!(await ev((id) => !!document.querySelector(`#studio .ch-model, #studio .st-item[data-item="${id}"]`), local.id)), 'the local model stays after Bỏ')
+
+  // ---- 6. the grid, the stage's switches, the cost, no inert button ----
+  await pick(page, 'hiyuki')
+  await page.waitForTimeout(2500) // a second unchanged in the whole-body shot, then the picture
+  const cards = () => ev(() => {
+    const tree = document.querySelector('#studio .st-tree')
+    return { view: tree.dataset.view, pictures: Object.fromEntries([...tree.querySelectorAll('.st-item')].filter((b) => b.checkVisibility()).map((b) => [b.dataset.item, b.querySelector('.st-pic img')?.src.length ?? 0])) }
+  })
+  const grid = await cards()
+  assert.equal(grid.view, 'grid', 'Nhân vật opens as a grid')
+  for (const id of ['hiyuki', 'tacet', 'w:xuyen-vu']) if (!report.items[id].skipped) assert(grid.pictures[id] > 2000, `${id}: no picture in the grid ` + JSON.stringify(grid))
+  assert.equal(new Set(Object.values(grid.pictures).filter(Boolean)).size, Object.values(grid.pictures).filter(Boolean).length, 'two items with one picture')
+  const focus = () => ev(() => document.activeElement?.dataset.item ?? document.activeElement?.textContent.trim())
+  await page.focus('#studio .st-item[data-item="hiyuki"]')
+  const walk = []
+  for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp']) { await page.keyboard.press(k); walk.push(await focus()) }
+  assert.deepEqual(walk, ['ta-hoi-yen', 'hiyuki', 'Boss', 'tacet', 'Boss', 'hiyuki'], 'the arrows of the grid')
+  await page.click('#studio [data-cmd="tree.view"]')
+  assert.equal((await cards()).view, 'list')
+  await page.reload()
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await ev(() => window.__studio.ready)
+  await tab(page, 'ws:character')
+  const back = await cards()
+  assert.equal(back.view, 'list', 'the list is not remembered')
+  assert(back.pictures.tacet > 2000, 'the pictures are not kept over a reload')
+  await tab(page, 'ws:vfx')
+  assert.equal((await cards()).view, 'rows', 'Kỹ năng VFX has the plain rows')
+  await tab(page, 'ws:character')
+  await page.click('#studio [data-cmd="tree.view"]')
+
+  const bar = () => ev(() => { const b = document.querySelector('#studio .sh-rig'); return [b.checkVisibility(), ...[...b.querySelectorAll('button')].map((x) => x.getAttribute('aria-pressed'))] })
+  const stageBar = {}
+  await pick(page, 'w:xuyen-vu'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
+  await tab(page, 'tab:Rig')
+  stageBar.weaponRig = await ev(() => [...document.querySelectorAll('#studio [data-pane="Rig"] .chips button')].filter((b) => !b.disabled).map((b) => b.dataset.cmd))
+  await pick(page, 'hiyuki'); await page.waitForTimeout(1200); stageBar.off = await bar()
+  await page.click('#studio .sh-rig [data-cmd="rig.skeleton"]'); await page.click('#studio .sh-rig [data-cmd="rig.wire"]'); stageBar.on = await bar()
+  stageBar.added = await ev(() => window.__studio.rig.added())
+  await tab(page, 'ws:animation'); stageBar.elsewhere = await bar()
+  await tab(page, 'ws:character')
+  await pick(page, 'tacet'); stageBar.next = await bar()
+  report.stageBar = stageBar
+  say('stage bar', JSON.stringify(stageBar))
+  assert.equal(stageBar.weapon[0], false, 'the rig switches show on a weapon')
+  assert.deepEqual(stageBar.weaponRig, ['rig.reread'], 'the Rig tab has a switch that does nothing on a weapon')
+  assert.deepEqual([stageBar.off, stageBar.on], [[true, 'false', 'false'], [true, 'true', 'true']], 'the rig switches on HIYUKI')
+  assert(stageBar.added > 0, 'Khung xương draws nothing')
+  assert.equal(stageBar.elsewhere[0], true, 'an overlay left on has no switch in Hoạt ảnh')
+  assert.deepEqual(stageBar.next.slice(1), ['false', 'false'], 'the switches do not follow a new item')
+
+  await pick(page, 'hiyuki')
+  await tab(page, 'dock:Hiệu năng')
+  await page.waitForTimeout(2600)
+  const cost = await ev(() => ({
+    title: document.querySelector('#studio .ch-cost h4')?.textContent,
+    tiles: Object.fromEntries([...document.querySelectorAll('#studio .ch-cost dd')].map((d) => [d.dataset.cost, d.textContent])),
+    buttons: [...document.querySelectorAll('#studio [data-pane="Hiệu năng"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd),
+    table: document.querySelector('#studio [data-pane="Hiệu năng"] table')?.checkVisibility() ?? false,
+    again: window.__studio.perf.item(),
+  }))
+  report.cost = cost
+  say('cost', JSON.stringify(cost))
+  assert.equal(cost.title, 'Chi phí của HIYUKI')
+  assert(digits(cost.tiles.calls) > 0 && digits(cost.tiles.triangles) > 1000 && cost.again.calls === digits(cost.tiles.calls), 'the item cost')
+  assert.equal(cost.table, false, "the moves' table shows in Nhân vật")
+  assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
+  await tab(page, 'ws:vfx'); await tab(page, 'dock:Hiệu năng')
+  assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio .ch-cost').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
   await page.close()
 
   // ---- 4. labels, and the pictures ----
@@ -294,12 +363,18 @@ try {
     page = await open(w, h)
     await tab(page, 'panel:browser')
     await tab(page, 'tab:Sổ nhân vật')
+    const seen = await ev2(page, () => {
+      const box = document.querySelector('#studio [data-ui="inspector"]').getBoundingClientRect()
+      return [...document.querySelectorAll('#studio .ch-figures dd')].map((d) => { const r = d.getBoundingClientRect(); return d.textContent !== '' && r.top >= box.top && r.bottom <= box.bottom })
+    })
+    assert.deepEqual(seen, [true, true, true, true], `${w}x${h}: the four key numbers need scrolling`)
+    await ev2(page, () => { document.querySelector('#studio [data-fold="tech"]').open = true })
     const out = {}
     for (const id of ['hiyuki', 'w:xuyen-vu']) {
       await pick(page, id)
       await page.waitForTimeout(400)
       out[id] = await broken(page)
-      assert(out[id].labels >= 8, `${w}x${h} ${id}: only ${out[id].labels} labels`)
+      assert(out[id].labels >= 7, `${w}x${h} ${id}: only ${out[id].labels} labels`)
       assert.deepEqual(out[id].bad, [], `${w}x${h} ${id}: labels that break over lines`)
     }
     report.labels[`${w}x${h}`] = out

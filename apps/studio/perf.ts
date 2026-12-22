@@ -6,7 +6,7 @@ import "./lab.css";
 import { commands } from "./ui/commands";
 import { job } from "./ui/tasks";
 import { h } from "./ui/dom";
-import { signal, text, type Read } from "./ui/store";
+import { computed, effect, every, signal, text, type Read } from "./ui/store";
 import { button } from "./ui/button";
 import { dataTable, int, measure } from "./ui/table";
 import { isStudio } from "./characters/model";
@@ -181,25 +181,27 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   let target: T.WebGLRenderTarget | null = null;
   /** What `root` adds to the frame on screen: the scene drawn twice now, `root` hidden then shown (Studio v2 V4). The
    *  frame of a watched room is measured in the room. With no root, the numbers of the whole last frame. */
-  function cost(root: T.Object3D | null): EffectCost | null {
+  function cost(root: T.Object3D | T.Object3D[] | null): EffectCost | null {
+    const all = Array.isArray(root) ? root : root ? [root] : [];
     const gl = watched ? watched.renderer : device,
       cam = watched ? watched.camera : eye;
     // The scene root is drawn in: a room's own scene (the watched one is only its meter), or the Studio's.
-    let sc: T.Object3D = root ?? (watched ? watched.scene : scene);
+    let sc: T.Object3D = all[0] ?? (watched ? watched.scene : scene);
     while (sc.parent) sc = sc.parent;
     if (!gl || !cam) return null;
     const info = gl.info;
-    if (!root) {
+    if (!all.length) {
       const s = recent[recent.length - 1];
       return { whole: true, calls: s?.calls ?? info.render.calls, triangles: s?.triangles ?? info.render.triangles, programs: info.programs?.length ?? 0, linked: 0 };
     }
     const kept = { ...info.render },
       programs = info.programs?.length ?? 0,
-      shown = root.visible,
+      shown = all.map((r) => r.visible),
       before = gl.getRenderTarget();
     target ??= new T.WebGLRenderTarget(16, 16);
     const draw = (on: boolean) => {
-      root.visible = on;
+      // Off hides them all; on brings back what was there.
+      all.forEach((r, i) => (r.visible = on && (shown[i] || all.length === 1)));
       info.reset();
       gl.setRenderTarget(watched ? null : target);
       gl.render(sc, cam);
@@ -210,7 +212,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       const off = draw(false),
         on = draw(true);
       const used = new Set<unknown>();
-      root.traverseVisible((o) => {
+      for (const r of all) if (r.visible) r.traverseVisible((o) => {
         const m = (o as T.Mesh).material;
         if (m) for (const x of Array.isArray(m) ? m : [m]) used.add((gl.properties.get(x) as { currentProgram?: unknown }).currentProgram);
       });
@@ -218,7 +220,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       return { whole: false, calls: on.calls - off.calls, triangles: on.triangles - off.triangles, programs: used.size, linked: (info.programs?.length ?? 0) - programs };
     } finally {
       measuring = false;
-      root.visible = shown;
+      all.forEach((r, i) => (r.visible = shown[i]));
       gl.setRenderTarget(before);
       Object.assign(info.render, kept);
     }
@@ -371,7 +373,9 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     title: (c) => `${c.label}: ${c.frames} khung, ${c.seconds} s, p50 ${c.ms.p50} ms, lệnh vẽ trung bình ${int(c.calls.mean)}`,
   });
   const foot = h("p", { class: "st-soon" }, "Bấm một chiêu trong danh sách chiêu (workspace Kỹ năng VFX) hoặc Đo tất cả: số đo hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.");
-  pane.append(head, now, table.root, foot);
+  const moves = h("div", null, table.root, foot);
+  const itemBox = h("section", { class: "ch-cost flex flex-col gap-2 py-2", hidden: true });
+  pane.append(head, itemBox, now, moves);
   // The seven live numbers: fixed nodes, each a text effect on its own signal.
   const meters = (
     [
@@ -399,7 +403,46 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     head.append(b);
     return b;
   };
-  const draw = () => table.set(costs);
+  const ofMoves: HTMLButtonElement[] = [];
+  const draw = () => {
+    table.set(costs);
+    for (const b of ofMoves) b.disabled = !costs.length;
+  };
+  /** UX7 (U3.10): in a workspace that plays no move, the cost of the item on stage in place of the moves' table: the
+   *  same frame drawn with it and without it (cost()), again when the item changes. */
+  function itemCost(o: { on: Read<boolean>; now(): { key: string; name: string; roots: T.Object3D[]; bytes: number } | null; hide: HTMLElement[] }) {
+    const title = h("h4", { class: "m-0 text-sm font-semibold text-fg" }, "Chi phí của mục"),
+      list = h("dl", { class: "m-0 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2" });
+    itemBox.append(title, list, h("p", { class: "m-0 text-xs text-dim" }, "So cùng một khung hình khi có và không có mục này, gồm cả lượt vẽ bóng. Đo lại mỗi khi mục đổi, lúc Khung xương và chế độ Rig đang tắt. Muốn đo từng chiêu, mở Kỹ năng VFX."));
+    let done = "",
+      last = "";
+    function measureItem() {
+      const n = o.now(),
+        c = n && cost(n.roots);
+      if (!n || !c) return null;
+      done = n.key;
+      title.textContent = "Chi phí của " + n.name;
+      const tile = (stat: string, k: string, v: string) =>
+        h("div", { class: "flex flex-col gap-0.5 rounded-xl bg-inset px-3 py-2" }, h("dt", { class: "text-xs text-dim" }, k), h("dd", { class: "m-0 text-md font-semibold tabular-nums", data: { cost: stat } }, v));
+      list.replaceChildren(tile("calls", "Lệnh vẽ", int(c.calls)), tile("triangles", "Tam giác mỗi khung", int(c.triangles)), tile("programs", "Shader", int(c.programs)), tile("bytes", "Texture trên GPU", measure(n.bytes / 1048576, 1, "MB")));
+      return c;
+    }
+    effect(() => {
+      const on = o.on();
+      itemBox.hidden = !on;
+      for (const n of [moves, ...o.hide]) n.hidden = on;
+    });
+    // Once the item has stood unchanged for a second; nothing runs while the tab is closed.
+    every(
+      computed(() => o.on() && shown()),
+      () => {
+        const key = o.now()?.key ?? "";
+        if (key && key === last && key !== done) measureItem();
+        last = key;
+      },
+    );
+    return measureItem;
+  }
   return {
     begin,
     live,
@@ -411,6 +454,12 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     },
     watch,
     cost,
+    itemCost,
+    /** Buttons that act on the records: off while there is none. */
+    onRecords(...list: HTMLButtonElement[]) {
+      ofMoves.push(...list);
+      draw();
+    },
     memory,
     /** Studio v2 A5: hear every sampled frame (the Perf HUD); returns the undo. */
     listen(fn: (s: Sample) => void) {

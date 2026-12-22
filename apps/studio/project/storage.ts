@@ -17,6 +17,7 @@
 const CONTENT = {
   notes: 'vesper_studio_notes_v1',
   tree: 'vesper_studio_tree_v1',
+  itemPictures: 'vesper_studio_item_pictures_v1',
   refVideo: 'studio-ref-v1',
   shaderPresets: 'studio_shader_presets_v1',
   skillPresets: 'studio_skill_presets_v1',

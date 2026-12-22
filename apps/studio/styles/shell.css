@@ -407,8 +407,8 @@ html.studio-practice #studio .sh-capture {
 @layer base {
   html.studio-practice #studio [data-ui="transport"] > :not(.st-practice),
   html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside)),
-  html.studio-practice #studio .sh-camera,
-  #studio > [data-ui="viewport"]:has(> canvas.vx-view) > .sh-camera,
+  html.studio-practice #studio :is(.sh-camera, .sh-rig),
+  #studio > [data-ui="viewport"]:has(> canvas.vx-view) > :is(.sh-camera, .sh-rig),
   html.studio-practice #studio .sh-pop {
     display: none !important;
   }

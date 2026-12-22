@@ -13,7 +13,7 @@ import { icon } from "./ui/icons";
 import { studioCamera, type Shot, type Subject } from "./camera";
 import { isStageKey, studioStage, type Backdrop } from "./stage";
 import { modeLabel, type StageMode } from "./stagekit";
-import { SHOTS, SPIN } from "./stagekit/shots";
+import { SHOTS, SPIN, shotOf } from "./stagekit/shots";
 import { studioNotes, type Note } from "./notes";
 import { timeline } from "./timeline";
 import { timelineLanes } from "./ui/lanes";
@@ -23,6 +23,7 @@ import { characterBook } from "./characters/registry";
 import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
 import { readModel } from "./characters/model";
+import { itemPictures } from "./characters/pictures";
 import { lodPanel, materialPanel } from "./characters/materials";
 import { PROJECT_ITEM, projectCharacters } from "./characters/project";
 import { vrmStand } from "./vrm-stand";
@@ -71,7 +72,7 @@ import { themeCommands } from "./ui/theme-switch";
 import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button, TOOL } from "./ui/button";
 import { emptyState } from "./ui/bits";
-import { computed, effect, signal } from "./ui/store";
+import { computed, effect, every, signal } from "./ui/store";
 import { lazyPart } from "./ui/lazy";
 import { startTask, taskInfo, type Task } from "./ui/tasks";
 import { lockWhileBusy, taskBadge, taskPanel } from "./ui/progress";
@@ -186,6 +187,8 @@ export function mount(session: ProjectSession) {
   // the subject the camera frames and the item is put away (the effect after the shell).
   const workshopSpot = avatarStage(host.scene);
   let inWorkshop = false;
+  /** The target dummy stands in front of the subject (setDummy()). Up here: the Rig tab may ask where the subject is while the Studio still starts. */
+  let dummyOn = false;
   const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? null);
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
@@ -350,12 +353,31 @@ export function mount(session: ProjectSession) {
   const shell = sh.root;
   const { name: titleName, sub: titleSub } = sh.title;
 
+  // UX7: the item on stage as Nhân vật's grid shows it: the whole body, seen as the shot has it, with no rig overlay.
+  const inCharacter = computed(() => sh.ws() === "character");
+  const pictures = itemPictures({
+    canvas: host.canvas,
+    on: inCharacter,
+    now() {
+      const c = cam.state(),
+        full = shotOf("full");
+      if (rig.added() || replay.fixed || c.shot !== "full" || c.zoom !== 1 || Math.abs(c.yaw - full.yaw) > 0.05 || Math.abs(c.pitch - full.pitch) > 0.05) return null;
+      const m = modelNow();
+      // A model that has just loaded stands in its rest pose until its clip starts: the picture is taken again then.
+      return m.meshes ? { id: item.id, key: [item.id, m.triangles, m.textures.length, nowOf().name ? "moves" : "rests"].join("|") } : null;
+    },
+    show: (id, url) => tree.picture(id, url),
+  });
   // Each row has a kind and a workspace lists only its own kinds (apps/studio/workspaces.ts).
   const tree = itemTree([...ITEMS, ...skillRows(effects?.videos)], (id) => {
     if (id.startsWith("skill:")) return skills?.show(id.slice(6));
     choose(ITEMS.find((i) => i.id === id)!);
-  }, (id) => kindOf(id, BOSSES.includes(id as ItemId)));
-  effect(() => tree.only(workspace(sh.ws()).items));
+  }, (id) => kindOf(id, BOSSES.includes(id as ItemId)), (id) => pictures.of(id));
+  // UX7: the grid of pictures where the tree has the browser to itself (Nhân vật).
+  effect(() => {
+    const w = workspace(sh.ws());
+    tree.only(w.items, w.browser.length === 1);
+  });
   // Round A3: the Xưởng nhân vật workspace (id `charakuru`, apps/studio/avatar/). Its regions are the shell's (the
   // browser part `charakuru`, the inspector's Bước and Thông tin VRM, the dock's Tiến trình) and its 3D is a spot of the
   // shared stage drawn by this renderer: entering the workspace puts the item away, rests the stage and frames the
@@ -558,11 +580,25 @@ export function mount(session: ProjectSession) {
   // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),
   // the boss group (the construct), else the fighter's root.
   const floors = new Set<T.Object3D>([avatar.holder, ...vrmStands.map((s) => s.holder), local.holder]);
-  const modelNow = () => {
+  const modelRoots = () => {
     const currentStand = own();
-    const roots = weaponOf() ? [stand.holder] : currentStand ? [currentStand.holder] : localOn() ? [local.holder] : isBoss() ? [host.enemy] : [host.hero];
-    return readModel(roots, (o) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry");
+    return weaponOf() ? [stand.holder] : currentStand ? [currentStand.holder] : localOn() ? [local.holder] : isBoss() ? [host.enemy] : [host.hero];
   };
+  const isDisc = (o: T.Object3D) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry";
+  const modelNow = () => readModel(modelRoots(), isDisc);
+  // UX7: Khung xương and Wireframe on the picture in Nhân vật, while the item there has a skeleton; in another workspace
+  // too when one was left on, so there is always a way to turn it off.
+  sh.viewport.append(rig.bar);
+  const rigBar = () => {
+    const off = !(inCharacter.peek() || rig.on()) || !modelNow().bones;
+    if (rig.bar.hidden !== off) rig.bar.hidden = off;
+  };
+  effect(() => {
+    inCharacter();
+    onStage();
+    rigBar();
+  });
+  every(inCharacter, rigBar);
   materialPanel(sh.tabs.inspector.pane("Vật liệu"), { stage: onStage, shown: shownSection("Vật liệu"), model: modelNow });
   lodPanel(sh.tabs.dock.pane("LOD"), { stage: onStage, shown: shownSection("LOD"), model: modelNow });
   // Studio v2 A2: the book of characters, the asset table and the models opened from this machine.
@@ -849,7 +885,6 @@ export function mount(session: ProjectSession) {
   let lastFx: Fx | null = null,
     // U2.2: the scrubbable source that started last (the player's began).
     begun = "",
-    dummyOn = false,
     // The user's own choice; an entry that needs the target brings it out for itself.
     wanted = false,
     // The entry that plays again and again.
@@ -946,6 +981,11 @@ export function mount(session: ProjectSession) {
   }, true);
   measureButton.prepend(icon("play"));
   lockWhileBusy(measureButton);
+  // UX7: no move, nothing to measure; Nhân vật plays none and shows the item's own cost instead (below).
+  effect(() => {
+    onStage();
+    measureButton.disabled = !fxOf().length;
+  });
   /** A run for the replay check and the baselines: the camera cuts to its framing, so no run inherits the last one's. */
   function fresh(f: Fx) {
     void runFx(f);
@@ -1013,8 +1053,19 @@ export function mount(session: ProjectSession) {
     state: () => read(),
     heldAt: (id) => sources.heldAt(id),
   });
-  perf.button("perf.clear", "Xóa", "Xóa bảng số đo", () => perf.clear());
-  perf.button("perf.save", "Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
+  const clearCosts = perf.button("perf.clear", "Xóa", "Xóa bảng số đo", () => perf.clear());
+  const saveCosts = perf.button("perf.save", "Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
+  perf.onRecords(clearCosts, saveCosts);
+  const measureItem = perf.itemCost({
+    on: inCharacter,
+    now() {
+      const m = modelNow();
+      const roots = modelRoots().flatMap((r) => (floors.has(r) ? r.children.filter((o) => !isDisc(o)) : [r]));
+      // A Rig mode draws in the body's place: the cost is the item's own, so it waits until the mode is off.
+      return m.meshes && !rig.added() ? { key: [item.id, m.triangles, m.textures.length].join("|"), name: item.name, roots, bytes: m.textureBytes } : null;
+    },
+    hide: [measureButton, clearCosts, saveCosts],
+  });
   function drawFx() {
     fxList.replaceChildren();
     for (const f of fxOf()) {
@@ -2235,7 +2286,7 @@ export function mount(session: ProjectSession) {
       tl,
       now: nowOf,
       looped: () => looped?.id ?? null,
-      perf: { live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
+      perf: { item: measureItem, live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
       rig,
       // Studio v2 A2: the book of characters (apps/studio/characters/).
       // Round A8: .project, the characters finished in Xưởng nhân vật (refresh, pick, list, probe).
