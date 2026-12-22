@@ -169,9 +169,10 @@ export function keymap(opts: {
     { id: "list.prev", title: "Dòng trước trong danh sách", group: "Điều hướng", keys: ["ArrowUp", "ArrowLeft"], scope: "list", repeat: true, run: () => move(-1) },
   );
 
-  // A pointer click (detail > 0) on a button or the scrub bar: the focus goes back to the stage. Keyboard presses keep it.
+  // A pointer click (detail > 0) on a button, the scrub bar or the lanes' scrub (U3.3): the focus goes back to the stage.
+  // Keyboard presses keep it.
   opts.shell.addEventListener("click", (e) => {
-    const b = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, .st-scrub");
+    const b = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, .st-scrub, .ui-lanes-scrub");
     if (e.detail > 0 && b && document.activeElement === b) b.blur();
   });
 }

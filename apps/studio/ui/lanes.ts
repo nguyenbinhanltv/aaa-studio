@@ -8,10 +8,16 @@
 // Studio v2 A3 adds two lanes that show only when they have marks: "Khóa chân", the planted stretches the inspector's
 // foot-lock markers measured (apps/studio/inspect.ts), and "Khóa khai báo", the plants a clip declares (its
 // footLocks); each a span on the left foot's half of the lane (blue) or the right's (orange, dashed).
+// Studio U3.3: the ruler and the lanes scrub. One range input in frames lies over the ruler and the tracks, under the
+// marks: a press anywhere off a mark goes to that frame, a drag scrubs (one seek per animation frame), and with the
+// focus on it the arrows step one frame (Shift ten, Home and End the ends). It is the timeline's one Tab stop; the
+// marks on the lanes take no Tab (the table below has a button per mark). A clip with no combat mark (an idle, a walk)
+// shows no empty combat lanes: only the lanes that have marks, and one line when none has.
 import "../styles/dock.css";
 import { h } from "./dom";
 import { button } from "./button";
 import { kbd } from "./bits";
+import { slider } from "./slider";
 import { commands } from "./commands";
 import type { Read } from "./store";
 import { dataTable, int, measure } from "./table";
@@ -45,8 +51,10 @@ const LANES: [MarkKind, string][] = [
   ["lock", "Khóa chân"],
   ["declared", "Khóa khai báo"],
 ];
-/** Lanes that show only when the clip has marks of their kind. */
-const OPTIONAL: MarkKind[] = ["phase", "lock", "declared"];
+/** The lanes of a fight move (U3.3): with one of the combat kinds the six named lanes show, empty or not, so one move
+ *  reads like the next; a clip with none of them (an idle, a walk, an expression) shows only the lanes that have marks. */
+const COMBAT: MarkKind[] = ["hit", "swing", "stop", "cancel", "cut"];
+const CORE: MarkKind[] = [...COMBAT, "note"];
 const FOOT = ["trái", "phải"];
 const NAME = Object.fromEntries(LANES) as Record<MarkKind, string>;
 
@@ -102,7 +110,35 @@ export function timelineLanes(
     return h("div", { class: "ui-lane", role: "group", "aria-label": label, data: { kind } }, h("span", { class: "ui-lane-label" }, h("i", { class: "ui-lane-key", data: { kind } }), label), track);
   });
   const playhead = h("div", { class: "ui-playhead", "aria-hidden": "true" });
-  const grid = h("div", { class: "ui-lanes" }, h("div", { class: "ui-lane ui-lane-ruler" }, h("span", { class: "ui-lane-label" }, "Giây · frame"), ruler), rows, h("div", { class: "ui-lanes-over" }, playhead));
+  // U3.3: the scrub, in frames, over the ruler and the tracks (under the marks, styles/dock.css). A drag sends many
+  // input events between two frames: only the last is sought, once, in the next animation frame.
+  let pending = -1;
+  const scrub = slider({
+    label: "Thời điểm trên dòng thời gian (frame)",
+    look: "native",
+    min: 0,
+    max: 1,
+    step: 1,
+    attrs: { class: "ui-lanes-scrub", data: { act: "lane-scrub" }, title: "Bấm hoặc kéo để tua; ← → từng frame" },
+    onInput: (f) => {
+      if (pending < 0)
+        requestAnimationFrame(() => {
+          const at = pending;
+          pending = -1;
+          if (clip) host.seek(at / fps());
+        });
+      pending = f;
+    },
+  });
+  const grid = h(
+    "div",
+    { class: "ui-lanes" },
+    h("div", { class: "ui-lane ui-lane-ruler" }, h("span", { class: "ui-lane-label" }, "Giây · frame"), ruler),
+    rows,
+    scrub.root,
+    h("div", { class: "ui-lanes-over" }, playhead),
+  );
+  const none = h("p", { class: "ui-lanes-none" }, "Clip này không có mốc nào: kéo trên thước để tua.");
   const table = dataTable<Mark>({
     id: "marks",
     label: "Các mốc của clip",
@@ -121,8 +157,17 @@ export function timelineLanes(
     current: (m) => m.i === cursor,
   });
   const empty = h("p", { class: "st-soon" }, "Chọn một clip ở danh sách clip, hoặc một chiêu: các mốc của nó hiện ở đây.");
-  const hint = h("p", { class: "ui-lanes-hint" }, kbd("Ctrl", "←"), kbd("Ctrl", "→"), " mốc trước, mốc sau (khi tiêu điểm ở khung hình) · bấm một mốc để tới đó");
-  pane.append(head, empty, grid, hint, table.root);
+  const hint = h(
+    "p",
+    { class: "ui-lanes-hint" },
+    kbd("Ctrl", "←"),
+    kbd("Ctrl", "→"),
+    " mốc trước, mốc sau (khi tiêu điểm ở khung hình) · bấm một mốc để tới đó · bấm hoặc kéo trên thước và các dòng để tua, ",
+    kbd("←"),
+    kbd("→"),
+    " từng frame khi tiêu điểm ở thước",
+  );
+  pane.append(head, empty, grid, none, hint, table.root);
 
   const frameOf = (t: number) => Math.round(t * fps());
 
@@ -131,12 +176,14 @@ export function timelineLanes(
     const c = clip;
     pane.dataset.state = c ? "ready" : "empty";
     empty.hidden = !!c;
-    grid.hidden = hint.hidden = table.root.hidden = !c;
+    grid.hidden = hint.hidden = !c;
     for (const t of tracks.values()) t.replaceChildren();
     ruler.replaceChildren();
     list = c ? marksOf(c, notes, feet) : [];
     cursor = -1;
     shownFrame = -2;
+    none.hidden = !c || list.length > 0;
+    table.root.hidden = !c || !list.length;
     if (!c) {
       head.textContent = "";
       table.set([]);
@@ -144,15 +191,17 @@ export function timelineLanes(
     }
     const f = fps(),
       frames = Math.max(1, Math.round(c.dur * f));
+    scrub.range(0, frames, 1);
     head.textContent = `${c.label ?? c.name.replace(/_/g, " ")} · ${measure(c.dur, 2, "s")} · ${int(frames)} frame ở ${f} fps · ${list.length} mốc`;
     const step = STEPS.find((n) => frames / n <= 8) ?? STEPS[STEPS.length - 1];
     for (let n = 0; n <= frames; n += step) {
       const at = n / f;
       ruler.append(h("span", { class: "ui-tick", style: `--at: ${at / c.dur}` }, h("b", null, measure(at, 2, "s")), h("small", null, "f" + n)));
     }
-    // The six lanes always show, empty or not; Nhịp only for a long move that has beats, the two foot-lock
-    // lanes only when there are locks.
-    LANES.forEach(([kind], k) => OPTIONAL.includes(kind) && (rows[k].hidden = !list.some((m) => m.kind === kind)));
+    // A fight move shows the six named lanes, empty or not; Nhịp, the two foot-lock lanes, and every lane of a clip
+    // with no combat mark, only when they have marks (U3.3: an idle shows no empty combat lanes).
+    const combat = list.some((m) => COMBAT.includes(m.kind));
+    LANES.forEach(([kind], k) => (rows[k].hidden = !(combat && CORE.includes(kind)) && !list.some((m) => m.kind === kind)));
     for (const m of list) {
       const b = button(
         {
@@ -166,12 +215,15 @@ export function timelineLanes(
         m.kind === "phase" ? String(m.detail.split(".")[0]) : "",
       );
       b.title = b.getAttribute("aria-label")!;
+      // One Tab stop per mark is the table's button; the lane's is for the pointer (U3.3).
+      b.tabIndex = -1;
       tracks.get(m.kind)!.append(b);
     }
     table.set(list);
   }
 
-  // The playhead: one CSS variable, written only while the tab is on screen and only when the frame changes.
+  // The playhead: one CSS variable and the scrub's value (a property), written only while the tab is on screen and only
+  // when the frame changes; the value waits while a drag's seek is pending.
   let shownFrame = -2;
   function frame() {
     const now = host.feet?.() ?? null;
@@ -186,6 +238,7 @@ export function timelineLanes(
     if (f === shownFrame) return;
     shownFrame = f;
     playhead.style.setProperty("--at", String(Math.min(1, t / clip.dur)));
+    if (pending < 0) scrub.root.value = String(f);
   }
 
   /** Go to mark `i`: hold the clip there and mark the table's row. */
