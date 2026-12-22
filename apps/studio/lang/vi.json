@@ -336,6 +336,7 @@
     "The project was just saved in another window{what}. This panel now shows the new version.": "Dự án vừa được lưu ở cửa sổ khác{what}. Bảng này đã nạp bản mới.",
     "The project was just saved in another window{what}. Your changes are still here; when you save, the Studio joins the two and asks where they clash.": "Dự án vừa được lưu ở cửa sổ khác{what}. Thay đổi của bạn vẫn còn; lúc lưu, Studio ghép hai bản và hỏi nếu trùng.",
     "The project was not created. Check the store on this machine and try again.": "Chưa tạo được dự án. Kiểm tra kho trên máy rồi thử lại.",
+    "There is already a project named “{name}”. Give this one another name.": "Đã có dự án tên “{name}”. Đặt tên khác cho dự án này.",
     "The project's data is not valid.": "Dữ liệu của dự án không hợp lệ.",
     "The project's id is not valid.": "Mã dự án không hợp lệ.",
     "The project's key is missing: open the Studio again from the project's server.": "Thiếu khóa của dự án: mở lại Studio từ server của dự án.",

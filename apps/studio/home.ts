@@ -72,8 +72,12 @@ function row(p: Row) {
   }
   return card
 }
+/** The names on the page: a new project may not take one, or its card could not be told from the other's. */
+let names: string[] = []
+const plain = (name: string) => name.trim().normalize('NFC').toLocaleLowerCase('vi')
 /** All cards, the last opened first; one main button on the page: open that project, or make the first one. */
 function show(projects: Row[]) {
+  names = projects.map((p) => plain(p.name))
   const cards = projects
     .map((p, i) => ({ p, i }))
     .sort((a, b) => (opened[b.p.id] ?? 0) - (opened[a.p.id] ?? 0) || a.i - b.i)
@@ -86,6 +90,14 @@ function show(projects: Row[]) {
 const form = document.querySelector<HTMLFormElement>('#create-project')!
 const nameField = form.querySelector('input')!
 const submit = form.querySelector('button')!
+/** What is wrong with the new project, said under its name; '' for nothing. */
+const problem = form.querySelector<HTMLElement>('#create-problem')!
+function say(text: string) {
+  problem.textContent = text
+  problem.hidden = !text
+  nameField.setAttribute('aria-invalid', String(!!text))
+}
+nameField.oninput = () => say('')
 document.title = t('Projects') + ' · AAA Studio'
 show(installed)
 if (params.has('project')) message.textContent = t('That project is not on this machine. Choose one from the list.')
@@ -110,13 +122,20 @@ directory()
   })
 form.onsubmit = async (event) => {
   event.preventDefault()
-  if (!nameField.value.trim() || submit.disabled) return
+  const name = nameField.value.trim()
+  if (!name || submit.disabled) return
+  if (names.includes(plain(name))) {
+    say(t('There is already a project named “{name}”. Give this one another name.', { name }))
+    nameField.select()
+    return
+  }
+  say('')
   submit.disabled = true
   try {
-    const { id } = await directory(nameField.value.trim())
+    const { id } = await directory(name)
     location.assign('/editor.html?project=' + encodeURIComponent(id))
   } catch {
-    message.textContent = t('The project was not created. Check the store on this machine and try again.')
+    say(t('The project was not created. Check the store on this machine and try again.'))
     submit.disabled = false
   }
 }

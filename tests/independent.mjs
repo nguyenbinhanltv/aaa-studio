@@ -163,6 +163,16 @@ try {
   await p.waitForFunction(() => document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
   await p.click('[data-home]')
   await p.waitForURL(base + 'studio')
+  // A name in use makes no second project: the form says so under the name, and typing takes the words away.
+  await p.goto(base + 'studio')
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-project] h2')].some((e) => e.textContent === 'Sân A'))
+  await p.fill('#project-name', '  sân a ')
+  await p.press('#project-name', 'Enter')
+  const refused = () => p.evaluate(() => { const e = document.querySelector('#create-problem'); return { says: e.checkVisibility() ? e.textContent : '', invalid: document.querySelector('#project-name').getAttribute('aria-invalid'), cards: document.querySelectorAll('[data-project]').length, at: location.pathname } })
+  const cards = standalone ? 1 : 2
+  assert.deepEqual(await refused(), { says: 'Đã có dự án tên “sân a”. Đặt tên khác cho dự án này.', invalid: 'true', cards, at: '/studio' })
+  await p.fill('#project-name', 'sân ab')
+  assert.deepEqual(await refused(), { says: '', invalid: 'false', cards, at: '/studio' })
   const b = await create('Sân B')
   assert.notEqual(a, b)
   function notes(url) {

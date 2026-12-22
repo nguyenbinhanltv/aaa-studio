@@ -22,7 +22,8 @@
         <form id="create-project" class="flex min-h-64 flex-col justify-center gap-3 rounded-2xl border border-dashed border-edge p-5">
           <h2 class="m-0 text-md font-semibold"><span data-l="en">New project</span><span data-l="vi">Dự án mới</span></h2>
           <label for="project-name" class="text-dim"><span data-l="en">Name of the new project</span><span data-l="vi">Tên dự án mới</span></label>
-          <input id="project-name" required maxlength="80" pattern=".*\S.*" autocomplete="off" placeholder="My project" data-vi="Dự án của tôi" class="h-10 w-full min-w-0 rounded-pill border border-edge bg-panel px-4 font-sans text-sm text-fg placeholder:text-dim hover:border-fg focus-visible:outline-2 focus-visible:outline-focus">
+          <input id="project-name" aria-describedby="create-problem" required maxlength="80" pattern=".*\S.*" autocomplete="off" placeholder="My project" data-vi="Dự án của tôi" class="h-10 w-full min-w-0 rounded-pill border border-edge bg-panel px-4 font-sans text-sm text-fg placeholder:text-dim hover:border-fg focus-visible:outline-2 focus-visible:outline-focus">
+          <p id="create-problem" role="alert" class="m-0 text-danger" hidden></p>
           <button type="submit" class="h-10 cursor-pointer rounded-pill border border-edge bg-transparent px-6 font-sans text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-50 data-[main=true]:border-transparent data-[main=true]:bg-fill data-[main=true]:text-fill-text data-[main=true]:hover:bg-fill-hover"><span data-l="en">Create an empty project</span><span data-l="vi">Tạo dự án trống</span></button>
         </form>
       </div>
