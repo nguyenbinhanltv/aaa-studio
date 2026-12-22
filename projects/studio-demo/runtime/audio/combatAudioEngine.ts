@@ -5,10 +5,14 @@ import { loadBank, type Bank } from './recordings'
 import {
   ALL_COMBAT_AUDIO_SLOTS,
   COMBAT_AUDIO_SLOTS,
+  POOLS,
+  rowOf,
   type AudioSlotSpec,
+  type ExtraRow,
+  type ExtraSound,
   type SfxSlot,
-} from '../../content/audio/combatAudioSlots'
-import { STEPS, synthJobs, type SynthMsg } from '../../content/audio/sfxSynth'
+} from '../../content/audio/registry'
+import { synthJobs, type SynthMsg } from '../../content/audio/sfxSynth'
 import type { Pcm } from '../../../../packages/audio/dsp'
 
 
@@ -42,9 +46,17 @@ export type AudioVoiceHandle = {
 }
 
 const SILENT_VOICE: AudioVoiceHandle = { stop() {} }
+// The project's level of each sound by its registry key (the "cue-levels" part of the working document): every play
+// path multiplies it in, so a level set in the Studio is heard wherever the sound plays. 1 when unset.
 let projectLevels: Readonly<Record<string, number>> = {}
+const levelled = new Set<{ key: string; gain: GainNode }>()
 export function setProjectLevels(levels: Readonly<Record<string, number>>) {
   projectLevels = { ...levels }
+  for (const l of levelled) l.gain.gain.value = levelOf(l.key)
+}
+/** The project's level of a sound (registry key), 1 when unset or for no key. */
+export function levelOf(key: string | undefined): number {
+  return key === undefined ? 1 : projectLevels[key] ?? 1
 }
 
 export type AudioMixState = {
@@ -69,27 +81,10 @@ type ActiveVoice = {
   stopped: boolean
 }
 
-// How much of each sound goes to the shared reverb (the arena's stone court):
-// index into REVERB_SENDS. UI sounds stay dry; big hits get the most air.
+// How much of each sound goes to the shared reverb (the arena's stone court): a row's `reverb` indexes these
+// (content/audio/registry.ts). UI sounds stay dry; big hits get the most air.
 const REVERB_SENDS = [0, 0.1, 0.2, 0.34] as const
 const REVERB_RETURN = 0.9
-const REVERB: Record<SfxSlot, 0 | 1 | 2 | 3> = {
-  sfx_dodge_whoosh: 1,
-  sfx_perfect_dodge_slowmo: 3,
-  sfx_parry_clang: 3,
-  sfx_hit_light: 1,
-  sfx_hit_heavy: 2,
-  sfx_hit_crit_spark: 2,
-  sfx_stagger_break: 3,
-  sfx_player_hurt: 1,
-  sfx_quick_swap_burst: 2,
-  sfx_boss_telegraph_parry: 2,
-  sfx_boss_telegraph_dodge: 1,
-  sfx_env_tile_shift: 2,
-  sfx_env_grapple_hook: 1,
-  sfx_ui_click_confirm: 0,
-  sfx_ui_skill_ready: 0,
-}
 
 export class CombatAudioEngine {
   private ctx: AudioContext | null = null
@@ -97,7 +92,8 @@ export class CombatAudioEngine {
   private masterGain: GainNode | null = null
   private sfxBus: GainNode | null = null
   private detailBus: GainNode | null = null
-  private stepIndex = -1
+  /** The member of each pool played last. */
+  private poolIndex = new Map<string, number>()
   private loopBus: GainNode | null = null
   private voiceBus: GainNode | null = null
   private reverb: ConvolverNode | null = null
@@ -220,15 +216,29 @@ export class CombatAudioEngine {
     return this.prepare()
   }
 
-  /** Route synchronized Studio soundtracks through the existing SFX and master controls. */
-  attachStudioAudio(element: HTMLMediaElement) {
+  /** Route synchronized Studio soundtracks through the existing SFX and master controls, at the project's level of
+   *  the track it plays (a registry key). Returns the setter for an element that changes track. */
+  attachStudioAudio(element: HTMLMediaElement, sound?: string): (sound: string) => void {
     const context = this.prepare()
-    context.createMediaElementSource(element).connect(this.sfxBus!)
+    return this.levelled(context.createMediaElementSource(element), sound)
   }
 
+  /** A room's own soundtrack node, into the SFX bus (the cast rooms' synthesized tracks have no registry row yet). */
   connectStudioSfx(node: AudioNode) {
     this.prepare()
     node.connect(this.sfxBus!)
+  }
+
+  /** node -> the project's level of `sound` -> the SFX bus. */
+  private levelled(node: AudioNode, sound?: string) {
+    const entry = { key: sound ?? '', gain: this.ctx!.createGain() }
+    entry.gain.gain.value = levelOf(sound)
+    node.connect(entry.gain).connect(this.sfxBus!)
+    levelled.add(entry)
+    return (key: string) => {
+      entry.key = key
+      entry.gain.gain.value = levelOf(key)
+    }
   }
 
   get isMuted(): boolean {
@@ -363,7 +373,7 @@ export class CombatAudioEngine {
 
   /** Play any typed combat SFX slot with anti-fatigue pitch/gain spread, cooldown and voice cap. */
   play(slot: SfxSlot, rate = 1, gain = 1, opts: PlayOptions = {}): AudioVoiceHandle {
-    gain *= projectLevels[slot] ?? 1
+    gain *= levelOf(slot)
     if (gain === 0) return SILENT_VOICE
     const spec: AudioSlotSpec | undefined = COMBAT_AUDIO_SLOTS[slot]
     if (!spec || !this.live || this.mix.muted || !this.ctx || !this.sfxBus) return SILENT_VOICE
@@ -397,34 +407,46 @@ export class CombatAudioEngine {
       wet.setTargetAtTime(1, t + .085, (spec.duckReleaseSec ?? .3) / 3)
     }
     const far = Math.min(1, Math.max(0, ((opts.distance ?? 2) - 2) / 9))
-    const send = REVERB[slot]
-    const detail = slot === 'sfx_hit_crit_spark' || slot === 'sfx_env_tile_shift'
+    const send = spec.reverb
     return this.scheduleVoice(slot, buf, finalRate, finalGain * (1 - .34 * far), spec.maxVoices,
-      detail ? 'detail' : spec.bus, far > .55 && send === 1 ? 2 : send, 0,
+      spec.bus, far > .55 && send === 1 ? 2 : send, 0,
       this.ctx.currentTime + (opts.delay ?? 0), opts.direction, far, opts.stroke)
   }
 
-  playExtra(name: 'step' | 'rise' | 'land' | 'skid', rate = 1, gain = 1): AudioVoiceHandle {
-    if (!this.live || this.mix.muted || !this.ctx) return SILENT_VOICE
-    if (name === 'step') this.stepIndex = (this.stepIndex + 1 + Math.floor(Math.random() * 3)) % STEPS.length
-    const buf = name === 'step'
-      ? this.extraBuffers.get(STEPS[this.stepIndex]) ?? this.extraBuffers.get('step')
-      : this.extraBuffers.get(name)
-    if (!buf) return SILENT_VOICE
-    const spread = name === 'step' ? .045 : 0
-    return this.scheduleVoice('extra:' + name, buf, rate * (1 + (Math.random() * 2 - 1) * spread),
-      gain, name === 'step' ? 3 : 2, name === 'rise' ? 'sfx' : 'detail', 1)
+  /** An extra sound by its registry key; a pool's name ("step") plays its members in turn. The row sets its bus, send,
+   *  voice cap and pitch spread; the project's level is the asked name's. */
+  playExtra(name: ExtraSound, rate = 1, gain = 1): AudioVoiceHandle {
+    gain *= levelOf(name)
+    if (!this.live || this.mix.muted || !this.ctx || gain === 0) return SILENT_VOICE
+    // A pool skips ahead one to three members each time, never repeating the last.
+    const pool = POOLS[name]
+    let pick: string = name
+    if (pool) {
+      const i = ((this.poolIndex.get(name) ?? -1) + 1 + Math.floor(Math.random() * 3)) % pool.length
+      this.poolIndex.set(name, i)
+      pick = pool[i]
+    }
+    const buf = this.extraBuffers.get(pick) ?? this.extraBuffers.get(name)
+    const row = rowOf(name) as ExtraRow | undefined
+    if (!buf || !row) return SILENT_VOICE
+    return this.scheduleVoice('extra:' + name, buf, rate * (1 + (Math.random() * 2 - 1) * row.spread),
+      gain, row.maxVoices, row.bus, row.reverb)
   }
 
-  playBuffer(buffer: AudioBuffer, rate = 1, gain = 1, maxVoices = 4, tag = 'ext', when = 0, stroke?: StrokeMix): AudioVoiceHandle {
-    if (!this.live || this.mix.muted || !this.ctx) return SILENT_VOICE
-    return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', 1, 0, when, undefined, 0, stroke)
+  /** A rendered buffer (a clip's cue, the library's take). `sound`, its registry or cue key, brings the project's level
+   *  and, for a registry row, its reverb send (1 otherwise). */
+  playBuffer(buffer: AudioBuffer, rate = 1, gain = 1, maxVoices = 4, tag = 'ext', when = 0, stroke?: StrokeMix, sound?: string): AudioVoiceHandle {
+    gain *= levelOf(sound)
+    if (!this.live || this.mix.muted || !this.ctx || gain === 0) return SILENT_VOICE
+    const row = sound === undefined ? undefined : rowOf(sound)
+    return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', row?.reverb ?? 1, 0, when, undefined, 0, stroke)
   }
 
-  /** Dry dialogue follows the voice and master controls, with its own single voice. */
-  playDialogue(buffer: AudioBuffer, gain: number, offset: number): AudioVoiceHandle {
-    if (!this.live || this.mix.muted || !this.ctx || offset >= buffer.duration) return SILENT_VOICE
-    return this.scheduleVoice('dialogue', buffer, 1, gain, 1, 'voice', 0, offset)
+  /** Dry dialogue follows the voice and master controls, with its own single voice; `sound` is the line's registry key. */
+  playDialogue(buffer: AudioBuffer, gain: number, offset: number, sound?: string): AudioVoiceHandle {
+    gain *= levelOf(sound)
+    if (!this.live || this.mix.muted || !this.ctx || offset >= buffer.duration || gain === 0) return SILENT_VOICE
+    return this.scheduleVoice('dialogue', buffer, 1, gain, 1, 'voice', rowOf(sound ?? '')?.reverb ?? 0, offset)
   }
 
   private scheduleVoice(

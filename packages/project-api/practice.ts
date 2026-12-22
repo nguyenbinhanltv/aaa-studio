@@ -37,6 +37,18 @@ export interface FighterData {
   speeds?: Readonly<Record<string, number>>
   /** A fighter the person picks in the Phòng tập: how the Phòng tập offers it. */
   pick?: FighterPick
+  /** Its move cues' sounds, by the cue its module asks for (tick's `sound`); a cue without one is silent. */
+  sounds?: Readonly<Partial<Record<FighterCue, FighterSound>>>
+}
+/** The cues a fighter's module asks the fight to sound. */
+export type FighterCue = 'dash' | 'swing' | 'heavy'
+/** What one cue plays: a sound of the project's registry by key, at this rate and gain; `blade` lets it follow the
+ *  weapon across the screen (side and tip speed). */
+export interface FighterSound {
+  sound: string
+  rate: number
+  gain: number
+  blade?: boolean
 }
 /** How the Phòng tập offers a fighter the person picks: its command ("practice.<name>"), weapon and help line. */
 export interface FighterPick {
@@ -70,7 +82,7 @@ export interface PracticeFighter<Action = string, FightState = unknown> {
     input: FighterInput,
     state: FightState,
     strike: (power: number, shred: number, heavy: boolean, stop: number, at: T.Vector3) => void,
-    sound: (cue: 'dash' | 'swing' | 'heavy') => void,
+    sound: (cue: FighterCue) => void,
   ): void
   /** Off stage: the character it borrowed goes back. */
   release(): void
