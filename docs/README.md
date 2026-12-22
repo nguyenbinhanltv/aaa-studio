@@ -66,6 +66,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Researching posts on X to upgrade the animation skill](planning/animation-research.md)
 - [Xưởng nhân vật (character workshop): turning Charakuru into a Studio feature](planning/charakuru.md)
 - [Testing speed: why the gate is slow and the plan](planning/testing.md)
+- [Studio deep dive and upgrade plan](planning/studio-upgrade.md)
 - [Cloud · On hold](planning/cloud.md)
 
 ## Research
@@ -74,3 +75,4 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [HIYUKI swordplay reference videos](research/hiyuki-references.md)
 - [Startup and workspace review](research/studio-audit.md)
 - [Feasibility of moving to WebGPU](research/webgpu.md)
+- [Studio feature deep dive: findings per feature](research/studio-features.md)
