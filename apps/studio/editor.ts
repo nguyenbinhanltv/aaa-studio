@@ -89,7 +89,7 @@ async function start() {
     selectedRev = 0,
     still = true
   // Freeze horizontal root motion only. Keep the original take, vertical motion and all joint tracks.
-  let rootMotion: { node: T.Object3D; origin: T.Vector3 } | undefined
+  let rootMotion: { node: T.Object3D; origin: T.Vector3; keys: T.KeyframeTrack } | undefined
   function pose(delta: number) {
     mixer?.update(delta)
     if (still && rootMotion) {
@@ -106,6 +106,25 @@ async function start() {
     if (!shown() && subject) {
       const bounds = new T.Box3().setFromObject(subject)
       if (!bounds.isEmpty()) {
+        // Keep the full root translation in frame while scrubbing a jump or moving prop.
+        // Offsets are local to the moving node. Cubic spline keys also contain two tangents.
+        if (rootMotion) {
+          const { node, keys } = rootMotion
+          const stride = keys.getValueSize()
+          const travel = new T.Box3().expandByPoint(new T.Vector3())
+          const delta = new T.Vector3()
+          const basis = new T.Matrix3()
+          if (node.parent) basis.setFromMatrix4(node.parent.matrixWorld)
+          if (stride === 3 || stride === 9) {
+            for (let i = stride === 9 ? 3 : 0; i < keys.values.length; i += stride) {
+              delta.fromArray(keys.values, i).sub(node.position)
+              if (still) delta.x = delta.z = 0
+              travel.expandByPoint(delta.applyMatrix3(basis))
+            }
+            bounds.min.add(travel.min)
+            bounds.max.add(travel.max)
+          }
+        }
         bounds.getCenter(controls.target)
         const size = bounds.getSize(new T.Vector3())
         h = Math.max(0.1, size.y, size.z, size.x / camera.aspect)
@@ -127,22 +146,24 @@ async function start() {
         if (!clip || !mixer) return
         mixer.stopAllAction()
         rootMotion = undefined
-        const track = clip.tracks
-          .filter((t) => t.name.endsWith('.position'))
-          .map((t) => {
-            const { nodeName } = T.PropertyBinding.parseTrackName(t.name)
-            return T.PropertyBinding.findNode(subject!, nodeName) as T.Object3D | null
-          })
-          .find(
-            (n) =>
-              n &&
-              (n === subject ||
-                n.parent === subject ||
-                (n instanceof T.Bone && !(n.parent instanceof T.Bone))),
-          )
-        if (track) rootMotion = { node: track, origin: track.position.clone() }
+        for (const keys of clip.tracks) {
+          if (!keys.name.endsWith('.position')) continue
+          const { nodeName } = T.PropertyBinding.parseTrackName(keys.name)
+          const node = T.PropertyBinding.findNode(subject!, nodeName) as T.Object3D | null
+          if (
+            node &&
+            (node === subject ||
+              node.parent === subject ||
+              (node instanceof T.Bone && !(node.parent instanceof T.Bone)))
+          ) {
+            rootMotion = { node, origin: node.position.clone(), keys }
+            break
+          }
+        }
         current = mixer.clipAction(clip).reset().play()
         current.clampWhenFinished = true
+        pose(0)
+        focus()
       },
       now: () => ({
         name: current?.getClip().name ?? '',
@@ -164,6 +185,7 @@ async function start() {
       inPlace(on) {
         still = on
         pose(0)
+        if (rootMotion) focus()
       },
     },
     el('.st-clips'),
@@ -233,7 +255,7 @@ async function start() {
     mixer = new T.AnimationMixer(subject)
     tl.reset()
     if (clips.length) tl.pick(clips[0].name)
-    focus()
+    else focus()
     list()
     status(label)
   }
@@ -259,8 +281,8 @@ async function start() {
     const rows = [...models().map((m) => [m.id, m.label]), ...[...versions].map(([id, v]) => [id, v.name])]
     el('#entries').replaceChildren(
       ...rows.map(([id, name]) => {
-        const row=button({ cmd: 'item.choose', args: id, variant: 'ghost' }, name)
-        row.setAttribute('aria-current',String(id===selected))
+        const row = button({ cmd: 'item.choose', args: id, variant: 'ghost' }, name)
+        row.setAttribute('aria-current', String(id === selected))
         return row
       }),
     )
