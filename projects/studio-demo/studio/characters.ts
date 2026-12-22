@@ -69,9 +69,9 @@ export const EQUIPMENT: readonly CharacterEntry[] = WEAPONS.map((w) => ({
 }));
 export const ALL: SceneItem[] = [
   // A VRM avatar on a spot of her own (projects/studio-demo/studio/avatar.ts): not in the squad, with her own animation and katana clips.
-  { id: AVATAR.id, group: say("Character", "Nhân vật"), name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
+  { id: AVATAR.id, group: say("Characters", "Nhân vật"), name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
   // A pinned VRM character on a spot of her own (apps/studio/vrm-stand.ts).
-  { id: TA_HOI_YEN.id, group: say("Character", "Nhân vật"), name: TA_HOI_YEN.name, sub: TA_HOI_YEN.sub, box: [0, 1.67, 1.45] },
+  { id: TA_HOI_YEN.id, group: say("Characters", "Nhân vật"), name: TA_HOI_YEN.name, sub: TA_HOI_YEN.sub, box: [0, 1.67, 1.45] },
   { id: TACET.id, group: "Boss", name: TACET.name, sub: say("2 attacks", "2 đòn"), box: [0.2, 2.4, 2.2] },
 ];
 for (const w of WEAPONS) ALL.push({ id: `w:${w.id}`, group: say("Weapons", "Vũ khí"), name: w.name, sub: w.sub, box: [0, 1, 0.5] });

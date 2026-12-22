@@ -2,6 +2,7 @@
 // who stands on its stage, and the way into the fight and back.
 // The Cảnh layer is the stage's only (Sáng / Tối and the project's scene controls): the project's practice controls
 // (Studio Demo: Cho boss đánh, Đặt lại trận đấu), the way in, the opponent and the arena row are the Phòng tập's.
+import { t } from "../lang";
 import { mode as control } from "../arenas/mode";
 import type { PracticeCtx } from "../arenas/practice";
 import { isOpponent, practicePanel, type Opponent } from "../arenas/practice-panel";
@@ -73,7 +74,7 @@ export function practiceRoom(o: {
     practicePanel({
       // The stand-in (projects/studio-demo/content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
       // as herself when she is on stage.
-      standIn: practice?.standIn ?? { name: "Đấu thủ tạm", sub: "Chưa có chiêu" },
+      standIn: practice?.standIn ?? { name: t("Stand-in fighter"), sub: t("No moves yet") },
       fighters: practice?.fighters ?? [],
       opponents: OPPONENTS,
       fighter: roomFighter,
@@ -132,7 +133,7 @@ export function practiceRoom(o: {
           const {entry,stand,fighter: duel} = fighter
           const [ok,build] = await Promise.all([stand.load(),duel.build()])
           if (!ok) {
-            toast("Trong Dự án, nhập đúng "+entry.file+", lưu rồi mở lại "+entry.name+".")
+            toast(t("In Project, import exactly {file}, save, then open {name} again.", { file: entry.file ?? "", name: entry.name }))
             return null
           }
           return () => {
@@ -162,17 +163,17 @@ export function practiceRoom(o: {
   const keys: Command[] = [
     // The Phòng tập (G5): every key is the fight's but Esc (and M, C).
     // T in the fight: the next opponent (Studio Demo: stands still, or fights back). The card and the key are one choice.
-    { id: "practice.swap", title: "Đổi đối thủ trong trận", group: "Phòng tập", keys: ["T"], scope: "captured", enabled: () => control.captured && OPPONENTS.length > 1, run: () => void fire("practice.opponent", OPPONENTS[(OPPONENTS.findIndex(([id]) => id === against.peek()) + 1) % OPPONENTS.length][0]) },
-    { id: "practice.leave", title: "Thoát điều khiển", group: "Phòng tập", keys: ["Escape"], scope: "captured", enabled: () => control.captured, run: () => api.leave() },
+    { id: "practice.swap", title: t("Change the opponent in the fight"), group: t("Training room"), keys: ["T"], scope: "captured", enabled: () => control.captured && OPPONENTS.length > 1, run: () => void fire("practice.opponent", OPPONENTS[(OPPONENTS.findIndex(([id]) => id === against.peek()) + 1) % OPPONENTS.length][0]) },
+    { id: "practice.leave", title: t("Leave control"), group: t("Training room"), keys: ["Escape"], scope: "captured", enabled: () => control.captured, run: () => api.leave() },
   ];
   const list: Command[] = [
-    { id: "practice.enter", title: "Vào trận (điều khiển trực tiếp)", group: "Phòng tập", enabled: () => !!practice, why: () => o.open.why(), run: () => api.enter() },
+    { id: "practice.enter", title: t("Enter the fight (direct control)"), group: t("Training room"), enabled: () => !!practice, why: () => o.open.why(), run: () => api.enter() },
     // Studio v3 W7: the opponent is kept from the Phòng tập's browser to the fight; with the controls the fight's, it
     // faces the fight at once (the captured bar's chips run this too). Choosing it loads nothing.
     {
       id: "practice.opponent",
-      title: "Chọn đối thủ trong Phòng tập",
-      group: "Phòng tập",
+      title: t("Choose the opponent in the Training room"),
+      group: t("Training room"),
       run(kind) {
         if (!isOpponent(OPPONENTS, kind)) return;
         against.set(kind);
@@ -182,16 +183,16 @@ export function practiceRoom(o: {
     },
     {
       id: "practice.hud",
-      title: "Hiện hoặc ẩn HUD trận đấu trong Phòng tập",
-      group: "Phòng tập",
+      title: t("Show or hide the fight HUD in the Training room"),
+      group: t("Training room"),
       run(on) {
         const now = typeof on === "boolean" ? on : !hudShown.peek();
         hudShown.set(now);
         keepRoom();
       },
     },
-    ...(practice?.fighters ?? []).map(f=>({id:f.command,title:"Đưa "+f.name+" lên sân",group:"Phòng tập",run:()=>{standIn.set(false);o.open.choose(cast.find(f.id)!)}})),
-    { id: "practice.standIn", title: "Đưa đấu thủ tạm lên sân", group: "Phòng tập", enabled: () => !!practice, why: () => o.open.why(), run: () => (standIn.set(true), sh.ws.peek() === "arena" ? dress() : o.open.workspace("arena")) },
+    ...(practice?.fighters ?? []).map(f=>({id:f.command,title:t("Put {name} on stage", { name: f.name }),group:t("Training room"),run:()=>{standIn.set(false);o.open.choose(cast.find(f.id)!)}})),
+    { id: "practice.standIn", title: t("Put the stand-in fighter on stage"), group: t("Training room"), enabled: () => !!practice, why: () => o.open.why(), run: () => (standIn.set(true), sh.ws.peek() === "arena" ? dress() : o.open.workspace("arena")) },
   ];
   return {
     /** The stand-in has the stage and the item is put away. */

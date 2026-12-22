@@ -1,5 +1,6 @@
 // Ctrl+K (apps/studio/ui/palette.ts): the choices of the commands that take an argument, and what it finds by name
 // (apps/studio/finder.ts); taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import type { EffectsCapability } from "../../../packages/project-api/effects";
 import type { PracticeCapability } from "../../../packages/project-api/practice";
 import { finder } from "../finder";
@@ -45,13 +46,13 @@ export function paletteRows(o: {
   offer("task.cancel", () => taskInfo().map((t) => ({ args: t.id, label: t.label })));
   offer("ui.show", o.opens.uiChoices);
   offer("ui.toggle", o.opens.uiChoices);
-  offer("panel.toggle", choicesOf([["browser", "Danh mục"], ["inspector", "Thuộc tính"], ["dock", "Bảng dưới"]]));
+  offer("panel.toggle", choicesOf([["browser", t("Browser")], ["inspector", t("Inspector")], ["dock", t("Bottom panel")]]));
   offer("fx.play", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.loop", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.slow", () => moves.of().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
-  offer("scene.backdrop", () => [{ args: "studio", label: "Sân chung" }, ...(sh.ws.peek() === "arena" ? [{ args: "arena", label: "Đấu trường cũ" }] : [])]);
+  offer("scene.backdrop", () => [{ args: "studio", label: t("Shared stage") }, ...(sh.ws.peek() === "arena" ? [{ args: "arena", label: t("Old arena") }] : [])]);
   offer("practice.opponent", () => o.opponents.map(([args, label]) => ({ args, label })));
-  offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
+  offer("practice.hud", choicesOf([[true, t("Fight HUD: shown")], [false, t("Fight HUD: hidden")]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
   offer("clip.play", () => (weaponOf() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : isBoss() ? (host.boss?.clips ?? []) : host.clips()).map((c) => ({ args: c.name, label: c.name })));
   finder({

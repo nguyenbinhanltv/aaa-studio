@@ -1,5 +1,6 @@
 // Nhân vật: the rig and its overlays, what the item on stage draws (Sổ nhân vật, Vật liệu, LOD) and the book of
 // characters; taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import type * as T from "three";
 import type { Subject } from "../camera";
 import { lodPanel, materialPanel } from "../characters/materials";
@@ -80,7 +81,7 @@ export function characterWorkspace(o: {
     project: { ...made, rev: bookRev, entries: () => [...made.entries(), ...saved.entries()] },
     book,
     opened(m) {
-      const it: Item = { id: m.entry.id, group: "Model từ máy", name: m.entry.name, sub: "Trên máy này", box: [0, 1.8, 1.2] };
+      const it: Item = { id: m.entry.id, group: t("Models from this machine"), name: m.entry.name, sub: t("On this computer"), box: [0, 1.8, 1.2] };
       ITEMS.push(it);
       o.rows.add(it);
       o.choose(it);

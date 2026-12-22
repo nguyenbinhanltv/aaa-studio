@@ -1,5 +1,6 @@
 // U4.4 scoped undo in the shell (apps/studio/ui/history.ts): which place a step belongs to, and Ctrl+Z and Ctrl+Shift+Z
 // with their messages.
+import { t } from "../lang";
 import type { avatarWorkshop } from "../avatar/workspace";
 import { toast } from "../toast";
 import type { Command } from "../ui/commands";
@@ -21,31 +22,31 @@ export function undoScope(o: {
 }) {
   const { sh, cast, workshop } = o;
   const itemName = (s: { ws: string; item: string }) =>
-    (s.ws === "charakuru" ? workshop.state().characters.find((c) => c.id === s.item)?.name : cast.find(s.item)?.name) ?? "mục khác";
+    (s.ws === "charakuru" ? workshop.state().characters.find((c) => c.id === s.item)?.name : cast.find(s.item)?.name) ?? t("another item");
   history.scope(
     () => {
       const ws = sh.ws.peek();
       return { project: o.project, ws, item: ws === "charakuru" ? (workshop.chosenId() ?? "") : cast.item.id };
     },
-    (s, here) => (s.project !== here.project ? "dự án " + s.project : s.ws !== here.ws ? (workspaceOf(s.ws) ? workspace(workspaceOf(s.ws)!).label : s.ws) : itemName(s)),
+    (s, here) => (s.project !== here.project ? t("the project {project}", { project: s.project }) : s.ws !== here.ws ? (workspaceOf(s.ws) ? workspace(workspaceOf(s.ws)!).label : s.ws) : itemName(s)),
   );
   effect(() => (sh.ws(), history.moved()));
 }
 
 /** "2 bước ở Xưởng nhân vật": the steps of other places a press of Ctrl+Z leaves where they are. */
-export const elsewhere = (n: { skipped: number; places: string[] }) => `${n.skipped} bước ở ${n.places.slice(0, 2).join(", ")}${n.places.length > 2 ? "…" : ""}`;
+export const elsewhere = (n: { skipped: number; places: string[] }) => t("{skipped} steps in {places}{x}", { skipped: n.skipped, places: n.places.slice(0, 2).join(", "), x: n.places.length > 2 ? "…" : "" });
 
 /** Ctrl+Z or Ctrl+Shift+Z in the scope now (U4.4), with the message: what was taken back, and the newer steps of
  *  other places it left; with nothing here, where the steps are. */
 function step(way: "undo" | "redo") {
   const n = history.next(way),
-    verb = way === "undo" ? "hoàn tác" : "làm lại";
+    back = way === "undo";
   if (!n.label) {
-    if (n.skipped) toast(`Ở đây không còn gì để ${verb}: ${elsewhere(n)}`);
+    if (n.skipped) toast(back ? t("Nothing left to undo here: {n}", { n: elsewhere(n) }) : t("Nothing left to redo here: {n}", { n: elsewhere(n) }));
     return false;
   }
   const ok = way === "undo" ? history.undo() : history.redo();
-  if (ok) toast(`Đã ${verb}: ${n.label}` + (n.skipped ? ` · giữ nguyên ${elsewhere(n)}` : ""));
+  if (ok) toast((back ? t("Undone: {label}", { label: n.label }) : t("Redone: {label}", { label: n.label })) + (n.skipped ? t(" · {n} left as they are", { n: elsewhere(n) }) : ""));
   return ok;
 }
 
@@ -54,22 +55,22 @@ export const undoCommands: Command[] = [
   // U4.4: they take the newest step of this workspace and item; steps made elsewhere stay, and the message says so.
   {
     id: "history.undo",
-    title: "Hoàn tác",
-    group: "Sửa",
+    title: t("Undo"),
+    group: t("Edit"),
     keys: ["Ctrl+Z"],
     untouched: true,
     enabled: () => history.next("undo").label !== null || history.next("undo").skipped > 0,
-    why: () => "chưa có gì để hoàn tác",
+    why: () => t("nothing to undo yet"),
     run: () => step("undo"),
   },
   {
     id: "history.redo",
-    title: "Làm lại",
-    group: "Sửa",
+    title: t("Go back"),
+    group: t("Edit"),
     keys: ["Ctrl+Shift+Z", "Ctrl+Y"],
     untouched: true,
     enabled: () => history.next("redo").label !== null || history.next("redo").skipped > 0,
-    why: () => "chưa có gì để làm lại",
+    why: () => t("nothing to redo yet"),
     run: () => step("redo"),
   },
 ];

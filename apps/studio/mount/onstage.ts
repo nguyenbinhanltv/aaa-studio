@@ -1,5 +1,6 @@
 // Putting an item on stage: its stand, its clips and moves, the camera, and what the shell says of it; taken out of
 // apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import { mode as control } from "../arenas/mode";
 import type { ShellHost } from "../project/host";
 import type { studioNotes } from "../notes";
@@ -135,9 +136,9 @@ export function itemStage(o: {
         if (who)
           void who.load().then((ok) => {
             if (own() !== who || control.captured) return;
-            if (!ok && playable.has(it.id)) return toast("Không tải được "+it.name+". Trong Dự án, nhập đúng "+playable.get(it.id)!.entry.file+", lưu rồi mở lại.");
-            if (!ok && (made.has(it.id) || saved.has(it.id))) return toast(`Không tải được VRM của ${it.name}: ${who.error}`, { error: true });
-            if (!ok) return toast(`Chưa có file ${AVATAR?.url ?? it.name}: dựng lại theo docs/production/assets.md`);
+            if (!ok && playable.has(it.id)) return toast(t("Could not load {name}. In Project, import exactly {file}, save, then open it again.", { name: it.name, file: playable.get(it.id)!.entry.file ?? "" }));
+            if (!ok && (made.has(it.id) || saved.has(it.id))) return toast(t("Could not load the VRM of {name}: {error}", { name: it.name, error: who.error }), { error: true });
+            if (!ok) return toast(t("The file {url} is missing: rebuild it by docs/production/assets.md", { url: AVATAR?.url ?? it.name }));
             if (who === avatar) {
               o.vfx()?.clipsReady();
               o.sourcesRev.set(o.sourcesRev.peek() + 1);

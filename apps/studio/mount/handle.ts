@@ -1,6 +1,7 @@
 // window.__studio, for tests and tools: the members that read or move the stage, the panels by id, and the test handles;
 // taken out of apps/studio/studio.ts (U4.2). mount() joins them with the parts' own (tests/contracts/studio-api.json,
 // apps/studio/api.ts).
+import { t } from "../lang";
 import * as T from "three";
 import type { StudioUi } from "../api";
 import type { Shot, Subject } from "../camera";
@@ -158,7 +159,7 @@ export function testHandle(o: { hooks: Pick<RenderHooks, "intact" | "rows">; fau
           let beside = false;
           const stops = [
             effect(() => {
-              if (go()) throw new Error("Lỗi thử trong một effect");
+              if (go()) throw new Error(t("A test error in an effect"));
             }),
             effect(() => void (go() && (beside = true))),
           ];

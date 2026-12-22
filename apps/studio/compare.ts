@@ -14,6 +14,7 @@
 // U2.2: the entries are every effect source of the item, grouped: its game moves and the pure or resim sources (HIYUKI's
 // takes, the frame-contract sample; apps/studio/vfx/sources.ts). A source is played from its first frame on the bar, its
 // steps are its marks and its length, and "Thêm khung này" takes the frame the stopped bar stands at.
+import { t } from "./lang";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -36,7 +37,7 @@ const DB = projectDatabase("baselines"),
 // The steps baselines had before L7, in their key.
 const OLD_STEPS = [15, 30, 45, 60],
   // U2.2: the picker's empty state and the reason its commands are off.
-  NOTHING = "Mục này không có chiêu hay nguồn hiệu ứng để so",
+  NOTHING = t("This item has no move or effect source to compare"),
   REST = 1500,
   // Under this share of pixels changed, a step is the same as its baseline (tests/studio-lab.mjs, part compare).
   SAME = 0.02;
@@ -92,7 +93,7 @@ function openDb(): Promise<IDBDatabase> {
 let adopted: Promise<void> | undefined;
 async function open(): Promise<IDBDatabase> {
   const db = await openDb();
-  await (adopted ??= adoptDatabase("baselines", STORE, db).catch((e) => console.warn("Chưa nhận được ảnh mốc cũ:", e)));
+  await (adopted ??= adoptDatabase("baselines", STORE, db).catch((e) => console.warn(t("The old baseline has not arrived:"), e)));
   return db;
 }
 async function put(b: Baseline) {
@@ -121,31 +122,31 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   const head = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" });
   /** The user picked an entry by hand on this item: the picker stops following the source on the bar. */
   let byHand = "";
-  const pickField = selectField({ label: "Nguồn hiệu ứng", class: "ui-numfield lab-body", options: [], onChange: () => (byHand = host.item()) });
+  const pickField = selectField({ label: t("Effect sources"), class: "ui-numfield lab-body", options: [], onChange: () => (byHand = host.item()) });
   const pick = pickField.select;
   const status = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite" });
   // UX10: one step at a time, the baseline and now in one picture with a divider to drag (keys: arrows), the difference
   // on a button; the steps in a list beside it with how much each changed, the numbers folded below.
   const view = h("div", { data: { hook: "compare-view" }, class: "lab-view min-w-0 flex-none", hidden: true });
-  const stepList = h("div", { data: { hook: "compare-steps" }, class: "lab-steps flex max-h-44 min-w-40 flex-1 flex-col gap-0.5 overflow-y-auto", role: "group", "aria-label": "Các bước" });
-  const diffB = button({ variant: "secondary", size: "sm", cmd: "compare.diff", attrs: { title: "Chỗ khác nhau, sáng gấp 4", "aria-pressed": "false" } }, "Chỗ khác nhau"),
-    zoomB = button({ variant: "secondary", size: "sm", cmd: "compare.zoom", attrs: { title: "Xem bước này cỡ lớn" } }, icon("zoomIn"), "Phóng to");
+  const stepList = h("div", { data: { hook: "compare-steps" }, class: "lab-steps flex max-h-44 min-w-40 flex-1 flex-col gap-0.5 overflow-y-auto", role: "group", "aria-label": t("Steps") });
+  const diffB = button({ variant: "secondary", size: "sm", cmd: "compare.diff", attrs: { title: t("Differences, 4 times brighter"), "aria-pressed": "false" } }, t("Differences")),
+    zoomB = button({ variant: "secondary", size: "sm", cmd: "compare.zoom", attrs: { title: t("See this step large") } }, icon("zoomIn"), t("Enlarge"));
   const side = h("div", { class: "flex min-w-40 flex-1 flex-col gap-2" }, stepList, h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, diffB, zoomB));
   const grid = h("div", { data: { hook: "compare" }, class: "lab-compare flex min-w-0 flex-wrap gap-3", hidden: true }, view, side);
   const table = dataTable<{ step: number; changed: number; mean: number }>({
     id: "compare",
-    label: "Khác biệt so với ảnh mốc theo bước",
+    label: t("Difference from the baseline by step"),
     class: "lab-table",
-    empty: "Chưa so. Bấm Lưu ảnh mốc, sửa, rồi So với ảnh mốc.",
+    empty: t("Not compared yet. Press Save baseline, make your change, then Compare with baseline."),
     columns: [
-      { id: "step", label: "Bước", title: "Bước cố định 1/60 s từ lúc chiêu bắt đầu", num: true, value: (r) => r.step, cell: (r) => String(r.step) },
-      { id: "t", label: "Thời điểm", title: "Giây từ lúc chiêu bắt đầu", num: true, value: (r) => r.step, cell: (r) => measure(r.step / 60, 2, "s") },
-      { id: "changed", label: "Điểm ảnh đổi", title: "Phần điểm ảnh khác ảnh mốc hơn 8/255 ở một kênh, %", num: true, value: (r) => r.changed, cell: (r) => measure(r.changed * 100, 1, "%") },
-      { id: "mean", label: "Lệch trung bình", title: "Độ lệch trung bình trên mọi kênh, 0 đến 255", num: true, value: (r) => r.mean, cell: (r) => r.mean.toFixed(2) },
+      { id: "step", label: t("Step"), title: t("Fixed 1/60 s steps since the move began"), num: true, value: (r) => r.step, cell: (r) => String(r.step) },
+      { id: "t", label: t("Time"), title: t("Seconds since the move began"), num: true, value: (r) => r.step, cell: (r) => measure(r.step / 60, 2, "s") },
+      { id: "changed", label: t("Changed pixels"), title: t("Share of pixels more than 8/255 from the baseline in one channel, %"), num: true, value: (r) => r.changed, cell: (r) => measure(r.changed * 100, 1, "%") },
+      { id: "mean", label: t("Mean difference"), title: t("Mean difference over all channels, 0 to 255"), num: true, value: (r) => r.mean, cell: (r) => r.mean.toFixed(2) },
     ],
-    flag: (r) => (r.changed > SAME ? `khác ảnh mốc ${measure(r.changed * 100, 1, "%")}` : null),
+    flag: (r) => (r.changed > SAME ? t("{measure} from the baseline", { measure: measure(r.changed * 100, 1, "%") }) : null),
   });
-  const numbers = h("details", { class: "basis-full", data: { fold: "compare" }, hidden: true }, h("summary", null, "Bảng số"), table.root);
+  const numbers = h("details", { class: "basis-full", data: { fold: "compare" }, hidden: true }, h("summary", null, t("Table of numbers")), table.root);
   pane.append(h("div", { class: "flex flex-wrap items-start gap-4" }, h("div", { class: "flex w-56 flex-none flex-col gap-2" }, pickField.root, head, status), h("div", { class: "min-w-0 flex-1" }, grid), numbers));
   const key = (id: string) => `${host.item()}|${id}|r${REV}`;
   /** The baseline of a move: this version's, else one saved before L7 (old: shown, not compared). */
@@ -160,7 +161,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     commands.add(job({
       id,
       title,
-      group: "So sánh",
+      group: t("Compare"),
       // U2.2: off for an item with nothing to compare (a weapon, a VRM character without takes), saying why.
       enabled: () => host.entries().length > 0,
       why: () => NOTHING,
@@ -189,9 +190,9 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   };
   const buttons: HTMLButtonElement[] = [];
   /** A stop between two items: says so and ends the job. */
-  const stopped = (t?: Task) => {
-    if (t?.signal.aborted) status.textContent = "Đã dừng.";
-    return !!t?.signal.aborted;
+  const stopped = (job?: Task) => {
+    if (job?.signal.aborted) status.textContent = t("Stopped.");
+    return !!job?.signal.aborted;
   };
 
   function entries() {
@@ -230,83 +231,83 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   }
   const rest = (t?: Task) => new Promise((r) => setTimeout(r, REST)).then(() => !stopped(t));
   /** From rest, as the two runs of "Phát hai lần": a run never starts inside the tail of the last one. */
-  async function shoot(id: string, steps: number[], t?: Task) {
+  async function shoot(id: string, steps: number[], job?: Task) {
     select(id);
-    status.textContent = `Đang phát ${name(id)}…`;
+    status.textContent = t("Playing {id}…", { id: name(id) });
     await host.ready?.(id);
-    if (!(await rest(t))) return null;
+    if (!(await rest(job))) return null;
     const frames = await replay.captureMany(() => host.run(id), steps);
-    t?.step();
+    job?.step();
     return frames;
   }
   const raw = (f: Frame) => ({ width: f.width, height: f.height, data: f.data.slice().buffer });
   const frameOf = (f: Baseline["frames"][number]): Frame => ({ width: f.width, height: f.height, data: new Uint8ClampedArray(f.data) });
 
-  async function save(id: string, t?: Task) {
+  async function save(id: string, job?: Task) {
     select(id);
-    status.textContent = `Đang tìm các frame của ${name(id)}…`;
-    if (!(await rest(t))) return null;
+    status.textContent = t("Finding the frames of {id}…", { id: name(id) });
+    if (!(await rest(job))) return null;
     const steps = await host.plan(id);
-    if (stopped(t)) return null;
+    if (stopped(job)) return null;
     // The state as the move was picked; the steps are its own, so the state's own frame is left out.
     const state = { ...host.state(), clip: undefined, t: undefined, step: undefined, fx: id };
-    const frames = await shoot(id, steps, t);
-    if (!frames || stopped(t)) return null;
+    const frames = await shoot(id, steps, job);
+    if (!frames || stopped(job)) return null;
     await put({ key: key(id), at: new Date().toISOString(), steps, frames: frames.map(raw), rev: REV, size: [frames[0].width, frames[0].height], state });
-    status.textContent = `${name(id)}: đã lưu ảnh mốc, ${frames.length} khung (bước ${steps.join(", ")}).`;
-    t?.step();
+    status.textContent = t("{id}: baseline saved, {n} frames (steps {steps}).", { id: name(id), n: frames.length, steps: steps.join(", ") });
+    job?.step();
     draw(steps, frames.map((f) => [f, null, null]));
     table.set([]);
     return frames.length;
   }
-  async function against(id: string, t?: Task) {
+  async function against(id: string, job?: Task) {
     select(id);
     const base = await find(id);
-    t?.step();
+    job?.step();
     if (!base) {
-      status.textContent = `${name(id)}: chưa có ảnh mốc, bấm Lưu ảnh mốc trước khi sửa.`;
+      status.textContent = t("{id}: no baseline yet, press Save baseline before you change anything.", { id: name(id) });
       return null;
     }
     if (old(base)) {
-      status.textContent = `${name(id)}: ảnh mốc cũ lưu lúc ${when(base)}, chụp theo khung trước đây nên không so được. Bấm Lưu ảnh mốc để lưu lại.`;
-      draw(base.steps, base.frames.map((f) => [frameOf(f), null, null]), "Ảnh mốc cũ");
+      status.textContent = t("{id}: the old baseline of {base} was taken with the earlier frames, so it cannot be compared. Press Save baseline to save it again.", { id: name(id), base: when(base) });
+      draw(base.steps, base.frames.map((f) => [frameOf(f), null, null]), t("Old baseline"));
       table.set([]);
       return null;
     }
-    if (stopped(t)) return null;
-    const now = await shoot(id, base.steps, t);
-    if (!now || stopped(t)) return null;
+    if (stopped(job)) return null;
+    const now = await shoot(id, base.steps, job);
+    if (!now || stopped(job)) return null;
     const was = base.frames.map(frameOf);
     const diffs = now.map((f, i) => replay.compare(was[i], f));
-    status.textContent = `${name(id)} so với ảnh mốc lưu lúc ${when(base)}.`;
+    status.textContent = t("{id} against the baseline saved {base}.", { id: name(id), base: when(base) });
     draw(base.steps, now.map((f, i) => [was[i], f, diffs[i]]));
     table.set(diffs.map((d, i) => ({ step: base.steps[i], ...d })));
-    t?.step();
+    job?.step();
     return diffs.map((d, i) => ({ step: base.steps[i], ...d }));
   }
   /** "Thêm khung này": the step the move is held at joins its baseline, with its picture. */
-  async function addFrame(id: string, t?: Task) {
+  async function addFrame(id: string, job?: Task) {
     select(id);
     const step = host.heldAt(id);
     if (step === null || step < 1) {
-      status.textContent = `Dừng ${name(id)} ở một frame trước (Về khung với chiêu trận đấu, dừng thanh thời gian với nguồn tua được, hoặc một liên kết có step), rồi bấm Thêm frame này.`;
+      status.textContent = t("Stop {id} at a frame first (Go to frame for a fight move, stop the time bar for a source that scrubs, or a link with step), then press Add this frame.", { id: name(id) });
       return null;
     }
     const base = await find(id);
     if (!base || old(base)) {
-      status.textContent = `${name(id)}: ${base ? "ảnh mốc cũ không thêm được khung" : "chưa có ảnh mốc"}, bấm Lưu ảnh mốc trước.`;
+      status.textContent = t("{id}: {x}, press Save baseline first.", { id: name(id), x: base ? t("the old baseline cannot take more frames") : t("there is no baseline yet") });
       return null;
     }
-    t?.step();
+    job?.step();
     if (base.steps.includes(step)) {
-      status.textContent = `${name(id)}: ảnh mốc đã có bước ${step}.`;
+      status.textContent = t("{id}: the baseline already has step {step}.", { id: name(id), step });
       return base.steps.length;
     }
-    const frames = await shoot(id, [step], t);
-    if (!frames || stopped(t)) return null;
+    const frames = await shoot(id, [step], job);
+    if (!frames || stopped(job)) return null;
     const rows = base.steps.map((s, i) => [s, base.frames[i]] as const).concat([[step, raw(frames[0])]]).sort((a, b) => a[0] - b[0]);
     await put({ ...base, steps: rows.map((r) => r[0]), frames: rows.map((r) => r[1]) });
-    status.textContent = `${name(id)}: đã thêm bước ${step} vào ảnh mốc (${rows.length} bước).`;
+    status.textContent = t("{id}: step {step} is added to the baseline ({n} steps).", { id: name(id), step, n: rows.length });
     draw(rows.map((r) => r[0]), rows.map((r) => [frameOf(r[1]), null, null]));
     table.set([]);
     return rows.length;
@@ -316,13 +317,13 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     const b = await find(id);
     return b ? { key: b.key, steps: b.steps, rev: b.rev ?? 1, at: b.at, size: b.size ?? [b.frames[0]?.width, b.frames[0]?.height], old: old(b), state: b.state ?? null } : null;
   }
-  async function twice(id: string, t?: Task) {
+  async function twice(id: string, job?: Task) {
     select(id);
-    status.textContent = `Đang phát ${name(id)} hai lần…`;
-    const r = await host.twice(id, t);
-    if (stopped(t) || !r) return null;
+    status.textContent = t("Playing {id} twice…", { id: name(id) });
+    const r = await host.twice(id, job);
+    if (stopped(job) || !r) return null;
     const floor = Math.max(...r.still.map((s) => s.changed));
-    status.textContent = `${name(id)}: hai lần phát khác nhau ${(r.runs.changed * 100).toFixed(2)}% điểm ảnh (khung đứng yên tự đổi ${(floor * 100).toFixed(2)}%): ${r.runs.changed <= 2 * floor + 0.002 ? "giống nhau" : "không giống nhau"}.`;
+    status.textContent = t("{id}: the two plays differ in {changed}% of the pixels (a still frame changes by {floor}% on its own): {x}.", { id: name(id), changed: (r.runs.changed * 100).toFixed(2), floor: (floor * 100).toFixed(2), x: r.runs.changed <= 2 * floor + 0.002 ? t("the same") : t("not the same") });
     return r;
   }
   /** Before "Lưu ảnh mốc" over a baseline: a dialog with the old one's date. Yes keeps the old one as the one before. */
@@ -339,23 +340,23 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
       const when = new Date(old.at).toLocaleString("vi-VN");
       const d = dialog({
         kind: "alert",
-        title: "Ghi đè ảnh mốc?",
-        description: `${name(id)} đã có ảnh mốc lưu lúc ${when}. Lưu ảnh mới sẽ thay ảnh đó; ảnh cũ được giữ lại làm bản trước.`,
+        title: t("Replace the baseline?"),
+        description: t("{id} already has a baseline saved {when}. A new one replaces it; the old one is kept as the version before.", { id: name(id), when }),
         name: "baseline-overwrite",
         className: "lab-overwrite",
         footer: [
-          button({ variant: "outline", onClick: () => say(false) }, "Hủy"),
-          button({ variant: "destructive", onClick: () => void put({ ...old, key: key(id) + "|trước" }).then(() => say(true)) }, "Ghi đè"),
+          button({ variant: "outline", onClick: () => say(false) }, t("Cancel")),
+          button({ variant: "destructive", onClick: () => void put({ ...old, key: key(id) + "|trước" }).then(() => say(true)) }, t("Replace")),
         ],
         onClose: () => said || answer(false),
       });
       d.open();
     });
   }
-  add("compare.save", "Lưu ảnh mốc", "Phát chiêu theo bước cố định và lưu ảnh ở các frame trúng đòn, các mốc và các bước cách đều tới hết chiêu", 2, (t) => save(pick.value, t), () => overwrite(pick.value));
-  add("compare.against", "So với ảnh mốc", "Phát lại và so với ảnh mốc đã lưu", 3, (t) => against(pick.value, t));
-  add("compare.twice", "Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", 2, (t) => twice(pick.value, t));
-  add("compare.addFrame", "Thêm khung này", "Thêm vào ảnh mốc khung mà chiêu đang dừng ở đó", 2, (t) => addFrame(pick.value, t));
+  add("compare.save", t("Save baseline"), t("Play the move in fixed steps and save pictures at the hit frames, the marks and evenly spaced steps to its end"), 2, (t) => save(pick.value, t), () => overwrite(pick.value));
+  add("compare.against", t("Compare with baseline"), t("Play again and compare with the saved baseline"), 3, (t) => against(pick.value, t));
+  add("compare.twice", t("Play twice"), t("Play twice in a row and compare: is the move the same each time?"), 2, (t) => twice(pick.value, t));
+  add("compare.addFrame", t("Add this frame"), t("Add the frame the move is stopped at to the baseline"), 2, (t) => addFrame(pick.value, t));
 
   /** A frame on a canvas of its own size, over the whole of its box. */
   function paint(f: Frame) {
@@ -369,7 +370,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   let groups: { step: number; caption: string; was: Frame; now: Frame | null; diff: Frame | null }[] = [];
   let at = 0,
     differ = false,
-    first = "Ảnh mốc",
+    first = t("Baseline"),
     split = 50;
   /** One step's picture: the baseline left of the divider, now right of it; or the difference; or the baseline alone. */
   function picture(i: number, cls: string) {
@@ -377,7 +378,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     const tag = (text: string, side: string) => h("span", { class: "pointer-events-none absolute top-2 rounded-pill bg-panel px-2 py-0.5 text-xs text-fg " + side }, text);
     const box = h("div", { class: "relative aspect-video overflow-hidden rounded-lg border border-solid border-line bg-inset focus-within:outline-2 focus-within:outline-focus " + cls, data: { compare: differ && g.now ? "diff" : g.now ? "split" : "one" } });
     if (!g.now) box.append(paint(g.was), tag(first, "left-2"));
-    else if (differ) box.append(paint((g.diff ??= diff(g.was, g.now))), tag("Chỗ khác nhau", "left-2"));
+    else if (differ) box.append(paint((g.diff ??= diff(g.was, g.now))), tag(t("Differences"), "left-2"));
     else {
       const now = paint(g.now),
         line = h("span", { class: "pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-fill shadow-mark" });
@@ -386,8 +387,8 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
         now.style.clipPath = `inset(0 0 0 ${v}%)`;
         line.style.left = v + "%";
       };
-      const bar = slider({ label: "Vạch chia: ảnh mốc bên trái, bây giờ bên phải", look: "native", min: 0, max: 100, step: 1, value: split, onInput: move, attrs: { class: "absolute inset-0 m-0 size-full cursor-ew-resize opacity-0", data: { act: "split" } } });
-      box.append(paint(g.was), now, line, tag(first, "left-2"), tag("Bây giờ", "right-2"), bar.root);
+      const bar = slider({ label: t("Divider: the baseline on the left, now on the right"), look: "native", min: 0, max: 100, step: 1, value: split, onInput: move, attrs: { class: "absolute inset-0 m-0 size-full cursor-ew-resize opacity-0", data: { act: "split" } } });
+      box.append(paint(g.was), now, line, tag(first, "left-2"), tag(t("Now"), "right-2"), bar.root);
       move(split);
     }
     return box;
@@ -403,16 +404,16 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     pressed(diffB, differ && !diffB.disabled);
   }
   /** The steps of a baseline, with now beside each when there is one. Opens on the step that changed most. */
-  function draw(steps: number[], rows: [Frame, Frame | null, Difference | null][], name = "Ảnh mốc") {
+  function draw(steps: number[], rows: [Frame, Frame | null, Difference | null][], name = t("Baseline")) {
     first = name;
-    groups = rows.map(([was, now, d], i) => ({ step: steps[i], caption: `Bước ${steps[i]}${d ? ` · khác ${measure(d.changed * 100, 1, "%")}` : ""}`, was, now, diff: null }));
+    groups = rows.map(([was, now, d], i) => ({ step: steps[i], caption: t("Step {steps}{x}", { steps: steps[i], x: d ? t(" · {measure} different", { measure: measure(d.changed * 100, 1, "%") }) : "" }), was, now, diff: null }));
     const most = rows.reduce((best, [, , d], i) => ((d?.changed ?? 0) > (rows[best][2]?.changed ?? 0) ? i : best), 0);
     stepList.replaceChildren(
       ...rows.map(([, , d], i) =>
         button(
           { variant: "bare", cmd: "compare.step", args: i, attrs: { class: STEP, data: { step: steps[i] } } },
-          h("span", null, `Bước ${steps[i]}`),
-          h("small", { class: d && d.changed > SAME ? "text-xs text-danger" : "text-xs text-dim" }, d ? (d.changed > SAME ? `khác ${measure(d.changed * 100, 1, "%")}` : "giống") : measure(steps[i] / 60, 2, "s")),
+          h("span", null, t("Step {steps}", { steps: steps[i] })),
+          h("small", { class: d && d.changed > SAME ? "text-xs text-danger" : "text-xs text-dim" }, d ? (d.changed > SAME ? t("{measure} different", { measure: measure(d.changed * 100, 1, "%") }) : t("same")) : measure(steps[i] / 60, 2, "s")),
         ),
       ),
     );
@@ -420,13 +421,13 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     show(most);
   }
   commands.add(
-    { id: "compare.step", title: "Xem một bước trong So sánh", group: "So sánh", enabled: () => groups.length > 0, why: () => "chưa có ảnh nào", run: (i) => show(typeof i === "number" ? i : at + 1 < groups.length ? at + 1 : 0) },
+    { id: "compare.step", title: t("See a step in Compare"), group: t("Compare"), enabled: () => groups.length > 0, why: () => t("there are no pictures yet"), run: (i) => show(typeof i === "number" ? i : at + 1 < groups.length ? at + 1 : 0) },
     {
       id: "compare.diff",
-      title: "Xem chỗ khác nhau giữa ảnh mốc và bây giờ",
-      group: "So sánh",
+      title: t("See the differences between the baseline and now"),
+      group: t("Compare"),
       enabled: () => !!groups[at]?.now,
-      why: () => "chưa so với ảnh mốc",
+      why: () => t("not compared with a baseline yet"),
       run() {
         differ = !differ;
         show(at);
@@ -434,10 +435,10 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     },
     {
       id: "compare.zoom",
-      title: "Phóng to bước đang xem trong So sánh",
-      group: "So sánh",
+      title: t("Enlarge the step on view in Compare"),
+      group: t("Compare"),
       enabled: () => groups.length > 0,
-      why: () => "chưa có ảnh nào",
+      why: () => t("there are no pictures yet"),
       run() {
         if (!groups.length) return false;
         // Wide as the window lets it, and never taller than it.

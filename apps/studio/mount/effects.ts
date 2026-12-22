@@ -1,5 +1,6 @@
 // Kỹ năng VFX in the shell: the effect player with its two hosts (apps/studio/vfx/player.ts, U4.3), a move's layers, the
 // Kỹ năng tab and Hồ sơ; taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import type * as T from "three";
 import type { Subject } from "../camera";
 import type { EffectsCapability } from "../../../packages/project-api/effects";
@@ -157,9 +158,9 @@ export function effectPlayer(o: {
     lazyPart({
       pane: sh.tabs.dock.pane("Hồ sơ"),
       shown: dossierShown,
-      what: "Hồ sơ",
+      what: t("Dossier"),
       cmd: "dossier.load",
-      group: "Hồ sơ VFX",
+      group: t("VFX dossier"),
       load: () => import("../vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
         shown: dossierShown, item: () => cast.item.id, source: () => vfx.active, player: vfx.api, hold: () => o.tl()?.stop(true), draws: () => perf.live(1).calls, perf,
         canvas: () => vfx.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,

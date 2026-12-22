@@ -5,6 +5,7 @@
 // start-up, through the warm gate (projects/studio-demo/studio/arena/warm.ts warmObject); the item row, the timeline and the effect list wait
 // until it is done. Nothing here navigates. If the load fails the item is refused as in G9b, with a message whose
 // button opens the page on it.
+import { t } from "../lang";
 import type { ShellHost } from "../project/host";
 import { projectLink } from "../project/links";
 import { toast } from "../toast";
@@ -25,8 +26,8 @@ export function pageLoader(o: {
   const { host } = o;
   /** This page can show the item now: what it needs is loaded (a local model needs nothing). */
   const loaded = (id: string) => !host.needsFight(id) || host.items.fight;
-  function refuse(it: Item, url = projectLink({ item: it.id }), why = "chưa nạp ở trang này") {
-    toast(`${it.name}${it.group === "Nhân vật" ? "" : " · " + it.sub} ${why}`, { action: { label: "Mở trang có mục này", run: () => location.assign(url) } });
+  function refuse(it: Item, url = projectLink({ item: it.id }), why = t("is not loaded on this page")) {
+    toast(`${it.name}${it.group === t("Characters") ? "" : " · " + it.sub} ${why}`, { action: { label: t("Open the page with this item"), run: () => location.assign(url) } });
     return new Error(`item ${it.id} is not loaded on this page; open ${url}`);
   }
   /** What the item needs that the page has not loaded. */
@@ -60,13 +61,13 @@ export function pageLoader(o: {
       if (!left.length) return;
       const box = o.box();
       Object.assign(cover.style, { left: box.left + "px", top: box.top + "px", width: box.right - box.left + "px", height: box.bottom - box.top + "px" });
-      cover.textContent = `Đang nạp ${label}… 0%`;
+      cover.textContent = t("Loading {label}… 0%", { label });
       showCover(true);
       for (const el of o.waits()) el.inert = true, el.setAttribute("aria-busy", "true");
       try {
         for (const [i, id] of left.entries())
           await host.load(id, (done, total) => {
-            cover.textContent = `Đang nạp ${label}… ${Math.round(((i + done / total) / left.length) * 100)}%`;
+            cover.textContent = t("Loading {label}… {i}%", { label, i: Math.round(((i + done / total) / left.length) * 100) });
           });
         await under?.();
       } finally {
@@ -86,7 +87,7 @@ export function pageLoader(o: {
     if (!missing(it.id).length) return Promise.resolve();
     return loadSlots(() => missing(it.id), it.name).catch((e) => {
       console.warn("in-page load", it.id, e);
-      throw refuse(it, url, "không nạp được ở trang này");
+      throw refuse(it, url, t("could not be loaded on this page"));
     });
   }
   // Studio v3 B2: the fight (projects/studio-demo/studio/arena/fight/runtime.ts) is a slot too. A page opened on an item
@@ -95,9 +96,9 @@ export function pageLoader(o: {
   /** Load the fight in the page if it is not in; `under` runs while the cover is still up (only when it had to load). */
   function needFight(under?: () => Promise<void>): Promise<void> {
     if (host.items.fight) return Promise.resolve();
-    return loadSlots(() => (host.items.fight ? [] : ["fight"]), "trận đấu", under).catch((e) => {
+    return loadSlots(() => (host.items.fight ? [] : ["fight"]), t("the fight"), under).catch((e) => {
       console.warn("in-page load", "fight", e);
-      toast("Không nạp được trận đấu ở trang này", { action: { label: "Tải lại trang", run: () => location.reload() } });
+      toast(t("The fight could not be loaded on this page"), { action: { label: t("Reload the page"), run: () => location.reload() } });
       throw e;
     });
   }
