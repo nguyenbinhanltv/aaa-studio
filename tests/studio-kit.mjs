@@ -400,7 +400,12 @@ try {
   assert(report.stopMs < 650, 'stop took ' + report.stopMs + ' ms')
   assert.match(await outText(page, 'tasks'), /^Đã dừng ở \d+ \/ 12$/)
   assert.equal(await attr(page, lock, 'aria-disabled'), null)
-  ok('task bar 1..N, lock, stop', `stop in ${report.stopMs} ms`)
+  // U1.4: a background task has its bar and Dừng, and locks nothing.
+  await page.click(`${sel('tasks')} [data-kit-background]`)
+  await page.waitForSelector(`${sel('tasks')} [role=progressbar]`)
+  assert.equal(await attr(page, lock, 'aria-disabled'), null, 'a background task locked a button')
+  await page.waitForSelector(`${sel('tasks')} [role=progressbar]`, { state: 'detached', timeout: 3000 })
+  ok('task bar 1..N, lock, stop; a background task locks nothing', `stop in ${report.stopMs} ms`)
 
   // ---- Store: 50 writes in one go redraw the text once, in the next frame
   await page.evaluate(() => {

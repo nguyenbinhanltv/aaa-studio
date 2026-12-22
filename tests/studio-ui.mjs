@@ -11,6 +11,8 @@
 //   node tests/studio-ui.mjs <buildDir> a11y           (v3 F2) axe in 11 states and the old game's words in tests/lib/studio-ui-a11y.mjs
 //   node tests/studio-ui.mjs <buildDir> keyboard       (v3 F2) the main tasks with the keyboard only in tests/lib/studio-ui-keyboard.mjs
 //   node tests/studio-ui.mjs <buildDir> errors         (U1.1, U1.3) the error channel and the messages, with axe, in tests/lib/studio-ui-errors.mjs
+//   node tests/studio-ui.mjs <buildDir> tasks          (U1.4, U1.7) exclusive tasks, the top-bar task, the hold's end in tests/lib/studio-ui-tasks.mjs
+//   node tests/studio-ui.mjs <buildDir> palette        (U3.12) Ctrl+K ranked with marks, Vừa dùng by argument, guarded storage, focus in tests/lib/studio-ui-palette.mjs
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
 // For three moves (the construct's two strikes, HIYUKI's clip Hiyuki_Loi_Giang looped): DOM mutations per second and CDP layout and style counts per
@@ -31,10 +33,12 @@ import { workspaces } from './lib/studio-ui-workspaces.mjs'
 import { a11y } from './lib/studio-ui-a11y.mjs'
 import { keyboard } from './lib/studio-ui-keyboard.mjs'
 import { errors as errorsPart } from './lib/studio-ui-errors.mjs'
+import { tasks as tasksPart } from './lib/studio-ui-tasks.mjs'
+import { palette as palettePart } from './lib/studio-ui-palette.mjs'
 
-const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors]', true)
+const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks]', true)
 const part = process.argv[3] || 'baseline'
-if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard', 'errors'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors]'); process.exit(2) }
+if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard', 'errors', 'tasks', 'palette'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks|palette]'); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
@@ -57,7 +61,8 @@ async function open(w, h, query = '') {
 // ---- Part keys (Studio v2 L1): commands, the key table and the __studio v2 contract ----
 // 0 version 1 members missing against tests/contracts/studio-api.json; 0 shown buttons in #studio without data-cmd or
 // naming no command (every drawer, Lab section, the shader list after a scan, and the Phòng tập bar); M flips
-// vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; C is
+// vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; no two
+// commands share a key where both work (U3.12, __studio.commands.conflicts(), which catches a planted pair); C is
 // no key (Studio v3 W7: "Bảng màu" went); one Tab round passes 20 or more controls and comes back, Shift+Tab goes the other way; Space on
 // [data-act="loop"] focused by keyboard toggles the loop, not the timeline; #reduceFlash shows in the Studio and is
 // the command scene.reduceFlash. The fight keys outside the Phòng tập are tests/practice.mjs's (the one leak test).
@@ -105,6 +110,23 @@ async function keys() {
   await page.waitForFunction(() => !window.__studio.practice.captured)
   report.buttons = { unbound: [...bad], commandsOnButtons: seenCmds.size }
   assert.deepEqual(report.buttons.unbound, [], 'buttons without a command')
+  // U3.12: no two commands one key press could both reach, with every workspace's commands registered (the scan above
+  // showed them all); and the check itself catches a planted pair (the same key in places both reach, spelt apart).
+  report.conflicts = await ev(() => {
+    const c = window.__studio.commands
+    return {
+      live: c.conflicts(),
+      planted: c.conflicts([
+        { id: 'a', keys: ['Ctrl+Shift+Z'], scope: ['global'] },
+        { id: 'b', keys: ['Shift+Ctrl+Z'], scope: ['list'] },
+        { id: 'c', keys: ['Ctrl+Shift+Z'], scope: ['captured'] },
+        { id: 'd', keys: ['?'], scope: ['viewport'] },
+        { id: 'e', keys: ['Shift+?'], scope: ['global'] },
+      ]).map((k) => `${k.key} ${k.ids.join('+')} ${k.where.join(',')}`),
+    }
+  })
+  assert.deepEqual(report.conflicts.live, [], 'commands sharing a key: ' + JSON.stringify(report.conflicts.live))
+  assert.deepEqual(report.conflicts.planted, ['Ctrl+Shift+Z a+b list', '? d+e viewport'], 'the key conflict check: ' + JSON.stringify(report.conflicts.planted))
   // Close the floating layers the scan opened (Cảnh, Âm thanh), as Esc would.
   await closeLayers(page)
 
@@ -200,6 +222,8 @@ try {
   else if (part === 'keyboard') await keyboard({ open, outDir, errors })
   // Its forced errors are page errors on purpose: the part checks its page's errors itself (only the forced ones).
   else if (part === 'errors') await errorsPart({ open, outDir })
+  else if (part === 'tasks') await tasksPart({ open, outDir })
+  else if (part === 'palette') await palettePart({ open, outDir })
   else if (part === 'tokens') {
     await tokens({ open, outDir })
     assert.deepEqual(errors, [], 'page errors')

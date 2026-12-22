@@ -24,7 +24,7 @@ Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the 
 | characters | Nhân vật readouts and Xưởng nhân vật safety | U0.1, U0.5 | merged | 2 | #15 |
 | vfx-rooms | Thư viện VFX room open and close | U0.4 | merged | 1 | #14 |
 | errors | Error channel, lazy-load error states, toasts | U1.1, U1.2, U1.3 | merged | 4 | #18 |
-| tasks | Long tasks and the hold safety | U1.4, U1.7 | todo | | |
+| tasks | Long tasks and the hold safety | U1.4, U1.7 | merged | 6 | #21 |
 | notes | Notes freshness and keyboard | U1.5 | merged | 7 | #20 |
 | links | Deep link hygiene | U1.6 | todo | | |
 | subject | Subject adapter for the measuring tools | U2.1, U2.8 | todo | | |
@@ -38,7 +38,7 @@ Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the 
 | vfx-library | Thư viện VFX layout | U3.8 | todo | | |
 | assets | Tài nguyên and the project panel on the kit | U3.9 | todo | | |
 | character-sheet | Sổ nhân vật and Hiệu năng | U3.10 | todo | | |
-| palette | Command palette quality | U3.12 | todo | | |
+| palette | Command palette quality | U3.12 | merged | 9 | #22 |
 | render-hooks | Render-hook registry | U4.1 | todo | | |
 | studio-split | Split `apps/studio/studio.ts`, split the VFX host | U4.2, U4.3 | todo | | |
 | undo | Scoped undo | U4.4 | todo | | |
@@ -55,11 +55,15 @@ The plan's U0.8 (two docs check errors) was fixed on `main` by PR #11 and #12 be
 
 - **avatar-client** (round 2): the server route behind Xuất VRM (`apps/api/avatar/server-late.mjs`) still writes an empty author when called directly; only the Studio's button and command are guarded.
 
+- **tasks** (round 6): no standard end toast for a task yet (A Tasks L3); the agent task's Dừng stops at once while Shift+X asks first (UI 2); the direct `__studio` APIs (`compare.save`, `qa.sequence`, `motion.scan`) are not gated, only the commands; the top bar is hidden while the Phòng tập has the controls, so a task started there has no indicator; the Về khung field is still a raw number input, not `numberField` with a `max` (D Player UI 1), outcomes and layers are hand-built (UI 2), `.st-scrub` is still selected by class (L3), `tick()` wraps non-looping own-clock sources (L4). On `main` after PR #20, `check-ui.mjs` reported one `terms` finding: "Chờ duyệt" in `apps/studio/vfx/dossier.ts` (a glossary row PR #20 added); round 9 fixed it (**Chờ bạn duyệt**).
+
 - **notes** (round 7): the shots route (`tools/vite-studio-notes.ts`) sends `Cache-Control: no-store` although each picture URL carries the note's update time, so a recreated card or a reload fetches every picture again; `where()` in Xưởng nhân vật and the libraries still records the put-away item (A Notes L3); a note's text cannot be edited or deleted (UI 4); `tools/studio-note.mjs` writes the notes file in place, not atomically (the panel keeps its list when a read catches it half written); the top bar's open count refreshes only while Ghi chú shows.
 
 - **transport** (round 8): U2.1 will let the transport and the lanes ask the subject for `now`, `seek` and `rate` instead of the six-way branch in `studio.ts` (`nowOf`, the timeline host); with Lặp off the bar still jumps back to frame 0 at the clip's end and shows Dừng (research Transport logic 1; holding the last frame needs a Phòng tập guard); the bar's ticks are still bare `<i>` with `onclick`, not commands (logic 3); the transport scrub seeks on every input event (the lanes' scrub seeks once per frame); the notes key string in `studio.ts` is still rebuilt every frame (Lanes logic 3); choosing the shot you are on no longer resets the orbit from the select (the palette's **Góc máy** still does), a camera reset command belongs to the camera round.
 
-- **errors** (round 4): localStorage writes are unguarded (`ui/shell.ts` `open()` saves before `layout()`, `ui/palette.ts`), so a quota error leaves the layout half applied; Thử lại leaves focus on the page body; the tree's keyboard step in `studio-ui fields` is flaky under parallel load.
+- **palette** (round 9): the row label still comes from the first `[data-cmd]` button's text (`buttonName()`), which can change with the button's state (A Palette L5); keys show Ctrl on macOS although ⌘ works (UI 3); `keys.single` in `ui/keymap.ts` still writes localStorage unguarded; a room's commands registered after a room opens are checked for key conflicts only in a dev build's warning, not by the keys part.
+
+- **errors** (round 4): localStorage writes are unguarded (`ui/shell.ts` `open()` saves before `layout()`; `ui/palette.ts` guarded in round 9), so a quota error leaves the layout half applied; Thử lại leaves focus on the page body; the tree's keyboard step in `studio-ui fields` is flaky under parallel load.
 
 ## Round log
 
@@ -69,5 +73,7 @@ The plan's U0.8 (two docs check errors) was fixed on `main` by PR #11 and #12 be
 | 2 | 2026-12-22 | characters | `feat/studio-characters-2` | Rig overlays carry `userData.studio` and leave Sổ nhân vật, Vật liệu and the GPU memory unchanged; Xuất VRM needs an author, Hoàn tất asks first, Chép lời nhờ copies only an accepted request |
 | 3 | 2026-12-22 | animation | `feat/studio-animation-3` | Clip list groups once and its search ignores marks; Tham khảo reads the clip's own frame rate and writes no DOM while held; the Hit-stop lane name shows; `scene.backdrop` goes through the Phòng tập rule |
 | 4 | 2026-12-22 | errors | `feat/studio-errors-4` | One error channel with Chép chi tiết for commands, keys, effects, restore parts and unhandled rejections; lazy parts show Không mở được with Thử lại; toasts in one live region with timers that pause and last by length |
+| 6 | 2026-12-22 | tasks | `feat/studio-tasks-6` | Tasks are `exclusive` or `background`: the stage jobs (Đo tất cả, Quét tất cả, Đo clip này, Lấy mọi frame, Chuỗi frame, So sánh) are off while another runs, from any button, key or Ctrl+K, naming it; the agent's request locks nothing; the top bar shows the task while the bottom panel is closed; a Về khung hold ends on leaving Kỹ năng VFX or changing item, with the transport chip "Đang giữ khung N · Tiếp"; `tests/studio-ui.mjs` part `tasks` |
 | 7 | 2026-12-22 | notes | `feat/studio-notes-7` | Ghi chú reads the list every 4 s while shown and at once on show, nothing while hidden, no DOM writes when unchanged; an agent's fix or close is told with Xem; cards are rows (`notes.go`, arrows by `data-rows`, focus kept through redraws); closing a typed note asks; offline pictures in IndexedDB per project; `tests/studio-notes.mjs` |
 | 8 | 2026-12-22 | transport | `feat/studio-transport-8` | The scrub takes 314 of the 766 px transport row at 1366x768 (41%, about 115 px before); one shot select, speed, Lặp and Tại chỗ in one group, the readout opens a typed frame field (`time.goto`); Dòng thời gian scrubs from the ruler and the lanes (pointer, ← →, one seek per frame), the lane marks left the Tab order, an idle clip shows no empty combat lane; `tests/studio-ui.mjs` part `dock` |
+| 9 | 2026-12-22 | palette | `feat/studio-palette-9` | Typing ranks Ctrl+K in one Khớp nhất list (prefix, word start, initials, inside, keywords; recent a little higher; locked last) with the matched letters marked, rows moved only when the order changes; Vừa dùng keyed by the choice's argument (`camera.shot#portrait`), stored as `{ v: 2, rows }`, its write guarded; `__studio.commands.conflicts()` and the keys part fail on two commands sharing a key where both work; "Chờ duyệt" in Hồ sơ became Chờ bạn duyệt (check-ui 0); `tests/studio-ui.mjs` part `palette` |

@@ -3,7 +3,7 @@
 // L3b adds `tasks` (the long jobs of apps/studio/ui/tasks.ts); L6 adds `history` (undo and redo); L7 adds `snapshot`,
 // `restore` and `link` (apps/studio/state.ts) and `palette` (Ctrl+K). Version 3 (Studio v3 F2, v2's L8) drops one
 // version 1 member, `safe` (the viewport cell: `ui.viewport()`), and the old drawers' ids of `ui`.
-import { commands, type CommandInfo } from "./ui/commands";
+import { commands, keyConflicts, type CommandInfo, type KeyConflict } from "./ui/commands";
 import { cancelTask, taskInfo } from "./ui/tasks";
 import { history } from "./ui/history";
 import type { StudioState } from "./state";
@@ -28,7 +28,9 @@ export interface StudioUi {
 }
 export interface StudioApi {
   version: "3.0.0";
-  commands: { list(): CommandInfo[]; has(id: string): boolean; run(id: string, args?: unknown): Promise<unknown> };
+  /** U3.12: `conflicts()` lists the pairs of commands one key press could both reach (none, or the keys test fails);
+   *  given a table of its own (`list()` rows with keys added), it checks that one instead. */
+  commands: { list(): CommandInfo[]; has(id: string): boolean; run(id: string, args?: unknown): Promise<unknown>; conflicts(list?: Pick<CommandInfo, "id" | "keys" | "scope">[]): KeyConflict[] };
   ui: StudioUi;
   /** Long jobs running now ("Đo tất cả", "Quét tất cả", the Compare buttons): n of N done, and their stop. */
   tasks: { list(): { id: string; label: string; done: number; total: number }[]; cancel(id: string): void };
@@ -40,8 +42,9 @@ export interface StudioApi {
   snapshot(): StudioState;
   restore(s: Partial<StudioState>): Promise<{ applied: string[]; skipped: string[] }>;
   link(s?: StudioState): string;
-  /** The Ctrl+K palette: open, close, and type in it (the rows that show). `run(id)` runs a row by the id find() gives
-   *  ("camera.shot#1", a choice with its argument), open or not, and settles when the command does (Studio v3 F1). */
+  /** The Ctrl+K palette: open, close, and type in it (the rows that show, best match first since U3.12). `run(id)` runs
+   *  a row by the id find() gives ("camera.shot#portrait": a choice, by its argument since U3.12), open or not, and
+   *  settles when the command does (Studio v3 F1). */
   palette: { open(): void; close(): void; readonly shown: boolean; find(text: string): { id: string; label: string; disabled: boolean }[]; run(id: string): Promise<unknown> };
 }
 export type StateApi = Pick<StudioApi, "snapshot" | "restore" | "link" | "palette">;
@@ -51,7 +54,7 @@ export function studioApi<V extends object>(v1: V, ui: StudioUi, state: StateApi
   const v2: StudioApi = {
     ...state,
     version: "3.0.0",
-    commands: { list: () => commands.list(), has: (id) => commands.has(id), run: (id, args) => commands.run(id, args) },
+    commands: { list: () => commands.list(), has: (id) => commands.has(id), run: (id, args) => commands.run(id, args), conflicts: (list) => (list ? keyConflicts(list) : commands.conflicts()) },
     ui,
     tasks: { list: taskInfo, cancel: cancelTask },
     history: { undo: () => history.undo(), redo: () => history.redo(), list: () => history.list() },

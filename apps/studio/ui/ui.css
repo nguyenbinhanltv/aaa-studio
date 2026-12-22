@@ -897,6 +897,14 @@
 .ui-command-item[data-selected="true"] .ui-command-hint {
   color: inherit;
 }
+/* U3.12: the letters a ranked list matched, by weight and an underline, not by colour alone. */
+.ui-command-match {
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .ui-palette .ui-command-list {
   max-height: min(420px, 60vh);
 }
@@ -1128,6 +1136,29 @@
 }
 .ui-task-count {
   color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+/* U1.4: the running task in the top bar while the bottom panel is closed (progress.ts taskBadge) */
+.ui-taskbadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.ui-taskbadge[hidden] {
+  display: none;
+}
+.ui-taskbadge-open {
+  gap: 0.5rem;
+  min-width: 0;
+}
+.ui-taskbadge-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 11rem;
+}
+.ui-taskbadge-count {
+  color: var(--foreground);
   font-variant-numeric: tabular-nums;
 }
 

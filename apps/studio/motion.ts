@@ -7,7 +7,7 @@ import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
-import { startTask } from "./ui/tasks";
+import { job, startTask } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
 import { dataTable, measure as unit } from "./ui/table";
 import { history } from "./ui/history";
@@ -351,8 +351,10 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   );
   pane.append(head, graph, table.root, foot);
   /** A button in the drawer's head, as a command (Studio v2 L1). */
-  const add = (id: string, text: string, title: string, act: () => void) => {
-    commands.add({ id, title, group: "Chuyển động", run: act });
+  const add = (id: string, text: string, title: string, act: () => void, exclusive = false) => {
+    // U1.4: the two that play clips on the stage are exclusive jobs: off while another runs.
+    const c = { id, title, group: "Chuyển động", run: act };
+    commands.add(exclusive ? job(c) : c);
     const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
     head.append(b);
     return b;
@@ -364,12 +366,12 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       busy = true;
       void record(c).finally(() => (busy = false));
     }
-  });
+  }, true);
   const scanAll = add("motion.scanAll", "▶ Quét tất cả", "Đo lần lượt mọi clip của mục này", () => {
     if (busy) return;
     busy = true;
     void scan().finally(() => (busy = false));
-  });
+  }, true);
   for (const b of [record1, scanAll]) lockWhileBusy(b);
   const trailButton = add("motion.trail", "Vết", "Vẽ đường đi của gốc và các khung chân chạm đất", () => {
     trailOn = !trailOn;

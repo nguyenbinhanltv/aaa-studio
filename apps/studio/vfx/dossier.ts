@@ -81,7 +81,7 @@ export interface DossierHost {
 
 const API = projectTool("vfx");
 const FIELDS = ["id", "character", "clip", "route", "fps", "frames", "reference", "hero", "beats", "accents", "camera", "unit", "palette", "layers", "markers", "budget"];
-const STATE: Record<StepRow["state"], string> = { approved: "Đã duyệt", self: "Tự duyệt", pending: "Chờ duyệt", stopped: "Dừng", none: "Chưa" };
+const STATE: Record<StepRow["state"], string> = { approved: "Đã duyệt", self: "Tự duyệt", pending: "Chờ bạn duyệt", stopped: "Dừng", none: "Chưa" };
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 const KEY = projectKey("dossier");
 const frames = (n: number) => new Promise<void>((r) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : r()); go(); });
