@@ -62,7 +62,7 @@ export function clipBar(o: {
     clip: () => tl.current ?? null,
     t: () => {
       const n = measured.now();
-      return tl.clip === n.name ? n.t : undefined;
+      return tl.ended ? tl.current!.dur : tl.clip === n.name ? n.t : undefined;
     },
     seek: (t) => tl.seek(t),
     shown: o.panes.shown("timeline"),

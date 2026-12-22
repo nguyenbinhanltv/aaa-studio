@@ -13,7 +13,8 @@
 //             (one select that runs and follows play.speed), Lặp and Tại chỗ are one group, a click
 //             on the readout opens the typed frame field (20, Enter: frame 20, held); a click on the lanes' ruler seeks
 //             there, a drag over a lane's empty track scrubs, ← and Shift+← on the lanes' scrub step 1 and 10 frames, no
-//             lane mark is a Tab stop; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
+//             lane mark is a Tab stop; with Lặp off a clip that runs out leaves the bar and the lanes at its last frame
+//             with Chạy on the button, ← steps back from it and Space plays it again; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
 //   (since 2026-12-21 the construct's two strikes are the only moves: the cost rows are eight runs of them; the motion
 //             table is checked for its columns only, as no item left has feet the motion lab finds)
 //   compare   at 1366x768 with the dock at 260 px: after Lưu ảnh mốc and So với ảnh mốc one step shows, the
@@ -204,6 +205,29 @@ export async function dock({ open, browser, outDir, errors }) {
   report.typed = await readout()
   assert.match(report.typed, /frame 20\//, 'typing 20 and Enter does not go to frame 20: ' + report.typed)
   assert.deepEqual(await ev(() => ({ field: document.querySelector('#studio [data-act="frame-field"]').checkVisibility(), readout: document.querySelector('#studio [data-cmd="time.goto"]').checkVisibility(), stopped: window.__studio.tl.stopped })), { field: false, readout: true, stopped: true }, 'the field does not give the readout back')
+
+  // With Lặp off a clip that runs out leaves the bar and the lanes at its last frame, with Chạy on the button; ← steps
+  // back from there, and Space plays the clip again from its start.
+  const bar = () => ev(() => ({ frame: +document.querySelector('#studio [data-cmd="time.goto"]').textContent.match(/frame (\d+)\//)[1], button: document.querySelector('#studio [data-act="play"]').getAttribute('aria-label'), lanes: +document.querySelector('#studio [data-act="lane-scrub"]').value }))
+  const last = await ev(() => Math.round(window.__studio.tl.current.dur * window.__studio.tl.fps))
+  const runOut = async () => {
+    await ev(() => window.__studio.commands.run('clip.play', 'Strike_Parry'))
+    await page.waitForFunction(() => window.__studio.now().t === undefined, null, { timeout: 8000 })
+    await wait(300)
+    await ev(() => document.activeElement?.blur())
+  }
+  await ev(() => window.__studio.commands.run('play.loop'))
+  await runOut()
+  report.ranOut = { last, end: await bar() }
+  await page.keyboard.press('Space'); await wait(300)
+  report.ranOut.space = await bar()
+  await runOut()
+  await page.keyboard.press('ArrowLeft'); await wait(200)
+  report.ranOut.back = await bar()
+  await ev(() => window.__studio.commands.run('play.loop'))
+  assert.deepEqual(report.ranOut.end, { frame: last, button: 'Chạy', lanes: last }, 'a clip that ran out does not stay at its end: ' + JSON.stringify(report.ranOut))
+  assert(report.ranOut.space.button === 'Dừng' && report.ranOut.space.frame > 0 && report.ranOut.space.frame < last - 5, 'Space does not play a clip that ran out again: ' + JSON.stringify(report.ranOut))
+  assert(report.ranOut.back.button === 'Chạy' && report.ranOut.back.frame < last && report.ranOut.back.frame > last / 2, '← does not step back from the end: ' + JSON.stringify(report.ranOut))
 
   // The ruler seeks where it is clicked; a drag over a lane's empty track scrubs; with the focus on the scrub, → steps
   // one frame and Shift+→ ten.

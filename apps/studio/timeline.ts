@@ -49,6 +49,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     loop = true,
     still = true,
     filter = "";
+  // With Lặp off a clip runs out: the bar then stays at the clip's end with Play on its button, and Play starts it
+  // again. Only the bar holds this: the measuring jobs and the moves read the end from the host's now().
+  let ran = false,
+    ended = false;
 
   // ---- Clip list ------------------------------------------------------------
   const search = h("input", { class: "st-search" });
@@ -188,7 +192,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
   function pick(c: Clip) {
     clip = c;
-    stopped = false;
+    stopped = ran = ended = false;
     host.play(c.name);
     updateTools();
     host.rate(speed);
@@ -206,7 +210,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
   /** Play or pause; a clip that has run out starts again. */
   function toggle() {
-    if (clip && !stopped && host.now().name !== clip.name) pick(clip);
+    if (clip && (ended || (!stopped && host.now().name !== clip.name))) pick(clip);
     else stop(!stopped);
   }
   function stop(on: boolean) {
@@ -218,12 +222,13 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (!clip) return;
     if (!stopped) stop(true);
     const n = host.now(),
-      t = n.name === clip.name && n.t !== undefined ? n.t : 0;
+      t = n.name === clip.name && n.t !== undefined ? n.t : ended ? clip.dur : 0;
     seek(t + frames / fpsOf(clip));
   }
   function seek(t: number) {
     if (!clip) return;
     t = Math.min(Math.max(0, t), clip.dur - 1e-3);
+    ran = ended = false;
     if (host.now().name !== clip.name) host.play(clip.name);
     host.seek(t);
     sync();
@@ -314,7 +319,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (scrub.root.disabled !== !clip) scrub.root.disabled = !clip;
     attr(label, "title", clip ? t("Type a frame number to go to it (Enter)") : t("Choose a clip in the Animation panel"));
     if (!clip) closeFrame();
-    setIcon(play, stopped ? "play" : "pause", stopped ? t("Play", "button") : t("Pause"));
+    setIcon(play, stopped || ended ? "play" : "pause", stopped || ended ? t("Play", "button") : t("Pause"));
     if (speeds.select.value !== String(speed)) speeds.select.value = String(speed);
     loopB.classList.toggle("on", loop);
     attr(loopB, "aria-pressed", String(loop));
@@ -333,7 +338,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   /** Each frame (and after sync): the scrub's value and the time, only when the rounded frame changed. */
   function drawTime(force = false) {
     const n = host.now(),
-      at = clip && n.name === clip.name && n.t !== undefined ? n.t : 0,
+      at = clip && n.name === clip.name && n.t !== undefined ? n.t : ended ? clip!.dur : 0,
       f = clip ? Math.round(at * fpsOf(clip)) : -1;
     if (f === shownFrame && !force) return;
     const stamp = Number(document.timeline.currentTime ?? -1);
@@ -384,7 +389,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     reset() {
       clip = null;
       updateTools();
-      stopped = false;
+      stopped = ran = ended = false;
       host.rate(speed);
       drawList();
       ticks();
@@ -401,6 +406,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       }
       // The game ends a clip by going back to its idle: start it again.
       if (n.name !== clip.name && loop && !stopped) host.play(clip.name);
+      if (n.name === clip.name && n.t !== undefined) (ran = true), (ended = false);
+      else ended = ran && !loop && !stopped;
       sync();
     },
     pick: (name: string) => {
@@ -450,6 +457,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     },
     get stopped() {
       return stopped;
+    },
+    /** The clip ran out with Lặp off: the bar stands at its end. */
+    get ended() {
+      return ended;
     },
     /** "Tại chỗ": the fighter is held where the clip started. */
     get still() {
