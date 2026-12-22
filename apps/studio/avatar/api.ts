@@ -231,18 +231,16 @@ const ERROR_WORDS: Record<string, string> = {
   DISK_FULL: "Ổ đĩa đã đầy.",
   BUSY: "Server của dự án đang bận. Thử lại sau giây lát.",
   INTERNAL: "Server của dự án gặp lỗi. Thử lại.",
-  // The project registry's answers (apps/api/registry.ts, tools/vite-project.ts, tools/project-scope.ts).
+  // The project registry's answers (apps/api/registry.ts, tools/vite-project.ts, tools/project-scope.ts, packages/project-api).
+  // They may come in either case; wordsOf() finds them both ways.
   BAD_PROJECT_ID: "Mã dự án không hợp lệ.",
-  PROJECT_NOT_FOUND: "Không có dự án này trên máy.",
-  PROJECT_NOT_AUTHORIZED: "Dự án có trên máy nhưng không nằm trong danh sách được mở (AAA_PROJECTS).",
-  PROJECT_NOT_OPEN_IN_API: "Server của Studio chưa mở dự án này.",
-  PROJECT_UNSUPPORTED: "Dự án chưa có phần tích hợp Studio.",
-  PROJECT_INVALID: "project.json của dự án sai quy tắc.",
-  NOT_EDITABLE: "Dự án chỉ có dữ liệu, không sửa được trong Studio.",
-  CAPABILITY_MISSING: "Dự án chưa khai báo tính năng này trong project.json.",
-  project_not_found: "Không có dự án này trên máy.",
-  project_not_authorized: "Dự án không nằm trong danh sách được mở (AAA_PROJECTS).",
-  project_not_open_in_api: "Server của Studio chưa mở dự án này.",
+  PROJECT_NOT_FOUND: "Không tìm thấy dự án này.",
+  PROJECT_NOT_AUTHORIZED: "Studio chưa được phép dùng dự án này: mở lại Studio từ server của dự án.",
+  PROJECT_NOT_OPEN_IN_API: "Dự án chưa mở trên server của dự án: mở dự án ở đó rồi thử lại.",
+  PROJECT_UNSUPPORTED: "Studio này chưa hỗ trợ kiểu dự án này.",
+  PROJECT_INVALID: "Dữ liệu của dự án không hợp lệ.",
+  NOT_EDITABLE: "Dự án này chỉ xem được, không sửa được.",
+  CAPABILITY_MISSING: "Dự án này không có phần cần cho thao tác này.",
 };
 /** The words of a code: its own row, else the same code in the other case (the registry's codes come in both). */
 const wordsOf = (code: string): string | undefined => ERROR_WORDS[code] ?? ERROR_WORDS[code.toUpperCase()] ?? ERROR_WORDS[code.toLowerCase()];

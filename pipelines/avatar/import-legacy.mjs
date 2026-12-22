@@ -15,11 +15,23 @@ import path from 'node:path';
 import {characterFolder,importCharacter,listCharacters} from '../../apps/api/avatar/store/characters.mjs';
 import {readProject,readProjectBytes,writeKit} from '../../apps/api/avatar/store/project-folder.mjs';
 import {validId} from '../../apps/api/avatar/store/paths.mjs';
-import {cliProject,orExit} from '../../tools/project-cli.mjs';
-import {avatarRoot,localIndex,syncIndex} from '../../apps/api/avatar/studio.mjs';
+import {cliProject,orExit,projectArg,ProjectChoiceError} from '../../tools/project-cli.mjs';
+import {avatarRoot,localIndex,projectAccess,syncIndex} from '../../apps/api/avatar/studio.mjs';
 
 const USAGE='Usage: node pipelines/avatar/import-legacy.mjs [--project <id>] [--from <kit data folder>] [--dry-run] c_xxxxxxxx ...';
-const picked=orExit(()=>cliProject({tool:'import-legacy',fallback:'legacy',local:true}));
+// The project: --project, AAA_PROJECT or the legacy package, accepted when the avatar routes accept it (projectAccess:
+// installed packages, projects made in this editor, and the stores AAA_PROJECTS lists), so the copy lands where the
+// Studio will list it.
+const picked=orExit(()=>{
+ try{return cliProject({tool:'import-legacy',fallback:'legacy',local:true});}
+ catch(e){
+  if(!(e instanceof ProjectChoiceError))throw e;
+  const {id,rest}=projectArg();
+  const access=id?projectAccess(id):null;
+  if(access?.status==='available')return {id,args:rest};
+  throw e;
+ }
+});
 const args=picked.args,ids=[];
 const project=picked.id;
 let from=path.join(process.env.APPDATA||path.join(process.env.USERPROFILE||'.','AppData','Roaming'),'Charakuru'),dry=false;
