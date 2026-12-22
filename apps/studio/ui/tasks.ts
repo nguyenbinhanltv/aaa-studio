@@ -1,14 +1,20 @@
 // Studio v2 L3a: long jobs ("Đo tất cả", "Quét tất cả", the Compare buttons in loop L3b) as tasks with a count
-// and a stop. A task is { id, label, done, total, cancel() }; its AbortSignal is checked by the job between items.
+// and a stop. A task is { id, label, kind, done, total, cancel() }; its AbortSignal is checked by the job between items.
 //   const t = startTask("Đo tất cả", n); for (...) { if (t.signal.aborted) break; ...; t.step() } t.end()
 // `tasks` is the signal of running tasks: the progress bars (progress.ts) read it; `__studio.tasks` (apps/studio/api.ts)
 // lists and cancels them.
-import { signal, type Read, type Signal } from "./store";
-import { commands } from "./commands";
+// U1.4 (docs/planning/studio-upgrade.md): a task has a kind. An `exclusive` job drives the stage or the timeline (Đo tất
+// cả, Quét tất cả, Lấy mọi frame, Chuỗi frame, So sánh): one at a time, and while one runs every other exclusive job's
+// command is off (`job()`) and its button locked (progress.ts lockWhileBusy). A `background` task only reports work done
+// elsewhere (the agent's request in Xưởng nhân vật, which may run for many minutes): it shows a bar and Dừng, locks nothing.
+import { computed, signal, type Read, type Signal } from "./store";
+import { commands, type Command } from "./commands";
 
+export type TaskKind = "exclusive" | "background";
 export interface Task {
   id: string;
   label: string;
+  kind: TaskKind;
   total: number;
   /** Items finished so far: a signal, so bars redraw at most once a frame. */
   done: Read<number>;
@@ -21,14 +27,19 @@ export interface Task {
 
 const list: Signal<Task[]> = signal<Task[]>([]);
 export const tasks: Read<Task[]> = list;
+/** U1.4: the exclusive job running now, or null. Exclusive commands (`job()`) and locked buttons follow it. */
+export const busy: Read<Task | null> = computed(() => list().find((t) => t.kind === "exclusive") ?? null);
+/** Why an exclusive job cannot start now, in a few words (a command's `why`, a locked button's title). */
+export const busyWhy = (t = busy()) => (t ? `Đang chạy ${t.label}: chờ xong hoặc bấm Dừng.` : undefined);
 
 let next = 0;
-export function startTask(label: string, total: number): Task {
+export function startTask(label: string, total: number, kind: TaskKind = "exclusive"): Task {
   const ctl = new AbortController();
   const done = signal(0);
   const t: Task = {
     id: `task-${++next}`,
     label,
+    kind,
     total,
     done,
     signal: ctl.signal,
@@ -40,8 +51,14 @@ export function startTask(label: string, total: number): Task {
   return t;
 }
 
+/** U1.4: a command that starts an exclusive job. It is off while another exclusive job runs (its key passes on, the
+ *  palette shows it locked with the reason), whatever runs it: a button, a key, Ctrl+K or `__studio.commands.run`. */
+export function job(c: Command): Command {
+  return { ...c, enabled: () => !busy() && (c.enabled?.() ?? true), why: () => busyWhy() ?? c.why?.() };
+}
+
 /** What `__studio.tasks.list()` gives: plain numbers, no signals. */
-export const taskInfo = () => list.peek().map((t) => ({ id: t.id, label: t.label, done: t.done.peek(), total: t.total }));
+export const taskInfo = () => list.peek().map((t) => ({ id: t.id, label: t.label, kind: t.kind, done: t.done.peek(), total: t.total }));
 /** Stop a task by id (its "Dừng" button, `__studio.tasks.cancel`). */
 export const cancelTask = (id: string) => list.peek().find((t) => t.id === id)?.cancel();
 commands.add({ id: "task.cancel", title: "Dừng việc đang chạy", group: "Việc dài", run: (id) => cancelTask(String(id)) });

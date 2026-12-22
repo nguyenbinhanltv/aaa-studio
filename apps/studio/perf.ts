@@ -4,6 +4,7 @@
 import * as T from "three";
 import "./lab.css";
 import { commands } from "./ui/commands";
+import { job } from "./ui/tasks";
 import { h } from "./ui/dom";
 import { signal, text, type Read } from "./ui/store";
 import { button } from "./ui/button";
@@ -390,8 +391,10 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     return [k, sig] as const;
   });
   /** A button in the drawer's head, as a command (Studio v2 L1). */
-  const add = (id: string, text: string, title: string, act: () => void) => {
-    commands.add({ id, title, group: "Hiệu năng", run: act });
+  /** `exclusive`: the command starts an exclusive job (U1.4, ui/tasks.ts job()): off while another one runs. */
+  const add = (id: string, text: string, title: string, act: () => void, exclusive = false) => {
+    const c = { id, title, group: "Hiệu năng", run: act };
+    commands.add(exclusive ? job(c) : c);
     const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
     head.append(b);
     return b;
