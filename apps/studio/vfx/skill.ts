@@ -6,6 +6,9 @@
 // Studio hands the fight (studio.ts): in real time the frame's time is multiplied by the rate; in fixed steps the curve
 // is turned into whole 1/60 s steps (preset.ts stepper), so two runs take the same steps and give the same pictures.
 // Nothing here is written from the frame loop: the fields change when a hand, an undo or a preset changes them.
+// U2.2: the source is any source on the bar (a move, a take, the sample), its length in fixed steps; the curve runs over
+// it when it starts (studio.ts). U2.5: the Lớp section (move layers and the shake) shows only for the fight's items and
+// the tuned shader's section (studio-demo: Kiếm, with the sword rig's uProgress) only once that shader is in the scene.
 import "./skill.css";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
@@ -38,8 +41,10 @@ export interface SkillHost {
   /** The fixed steps' seed (apps/studio/replay.ts). */
   replay: { seed: number };
   shader: { heldValues(): Record<string, number | number[] | string>; replaceHeld(v: Record<string, number | number[] | string>): boolean };
-  /** The game move on stage, as an effect source: its id, name and length in steps; null when none. */
+  /** The effect source on the bar: its id, name and length in fixed 1/60 s steps; null when none. */
   source(): { id: string; name: string; frames: number } | null;
+  /** U2.5: the move layers and the camera shake act on the item on stage (the fight's items; true when not given). */
+  gameLayers?(): boolean;
   /** The player's layer rows changed. */
   changed(): void;
   toast(text: string): void;
@@ -240,10 +245,14 @@ export function skillWorkshop(host: SkillHost) {
     add("skill.open", "Mở tệp", "Mở một preset từ tệp JSON (phiên bản 1)"),
   );
   const section = (title: string, ...kids: (Node | null)[]) => h("section", { class: "sk-section" }, h("h3", null, title), ...kids);
+  const layerSection = section("Lớp", layerRows, L.shakes ? gainField.root : null),
+    tuneSection = tune ? section(tune.title, bladeNote, ...tuneFields.map((x) => x.root), holdField?.root ?? null) : null,
+    fightNote = h("p", { class: "st-soon sk-none", hidden: true }, "Lớp và rung camera thuộc các chiêu của trận đấu, mục này không có. Seed và đường tốc độ áp vào nguồn đang mở.");
   pane.append(
     head,
-    section("Lớp", layerRows, L.shakes ? gainField.root : null),
-    ...(tune ? [section(tune.title, bladeNote, ...tuneFields.map((x) => x.root), holdField?.root ?? null)] : []),
+    fightNote,
+    layerSection,
+    ...(tuneSection ? [tuneSection] : []),
     section("Seed", seedField.root),
     section("Đường tốc độ", plot, rampField.root, h("div", { class: "chips" }, add("skill.rampReset", "Phẳng", "Về tốc độ thường (rate 1 suốt chiêu)"), steps)),
     section("Preset", tools, presetList, files),
@@ -350,8 +359,13 @@ export function skillWorkshop(host: SkillHost) {
 
   /** The fields show the values now (after an undo, a preset, another item). Writes only values, no nodes. */
   function sync() {
-    const b = L.blade();
+    const b = L.blade(),
+      fight = host.gameLayers?.() ?? true;
+    if (layerSection.hidden === fight) layerSection.hidden = !fight;
+    if (fightNote.hidden !== fight) fightNote.hidden = fight;
+    if (tuneSection && tuneSection.hidden === !!b) tuneSection.hidden = !b;
     bladeNote.hidden = !!b;
+    if (holdField) holdField.number.disabled = !b;
     for (const x of tuneFields) {
       for (const box of x.boxes) box.disabled = !b;
       if (b) x.set(b[x.key]);

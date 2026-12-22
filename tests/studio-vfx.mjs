@@ -1483,6 +1483,21 @@ try {
     assert.match(perfMd, /Programs linked after warm\(\):\*\* 0/)
     assert.equal(perfMd.split('\n').filter((l) => /^\| (Tắt|Lớp lõi|Đủ)/.test(l)).length, 12)
     await page.waitForSelector(T + ' .vx-dz-job[data-step="20"] .vx-dz-md[data-rows="12"]', { state: 'attached', timeout: 20000 })
+    // U2.2: step 20 takes every pure or resim source. A HIYUKI take has no layers of its own: it is measured whole, one
+    // mode ("Đủ lớp"), a cold run and three repeats, and perf.md says so.
+    const take = 'clip:hiyuki:HYK_CHAIN_1'
+    await v(() => window.__studio.choose('hiyuki'))
+    await page.waitForFunction((id) => window.__studio.vfx.sources('clip').some((s) => s.id === id), take, { timeout: 60000 })
+    await v((id) => window.__studio.vfx.pick(id), take)
+    await page.waitForTimeout(300)
+    const takePerf = await v(() => Promise.race([window.__studio.commands.run('dossier.perf'), new Promise((_, no) => setTimeout(() => no(Error('dossier.perf on the take did not end in 180 s')), 180000))]))
+    say('step 20 on a take', JSON.stringify({ added: takePerf?.added, runs: takePerf?.runs.map((r) => `${r.mode}/${r.run}: ${r.frames} frames, calls ${r.calls}`) }))
+    assert(takePerf, 'step 20 refused the take')
+    assert.deepEqual(takePerf.runs.map((r) => r.mode + '/' + r.run), ['full/nguội', 'full/lặp 1', 'full/lặp 2', 'full/lặp 3'])
+    assert(takePerf.runs.every((r) => r.frames > 0 && r.calls > 0), 'a run of the take drew nothing')
+    const takeMd = fs.readFileSync(path.join(jobsDir, 'perf.md'), 'utf8')
+    assert.match(takeMd, /`clip:hiyuki:HYK_CHAIN_1`/)
+    assert.match(takeMd, /no layers of its own/)
     assert.equal(await v(() => document.querySelectorAll('[data-cmd*="approve" i]').length), 0)
     delete process.env.STUDIO_VFX_LOCK
     report.jobs = { audit: audit.text, compare: shown.cells.length, perf: { added: perf.added, programs: perf.programs, p95: perf.runs.map((r) => r.p95) }, why }

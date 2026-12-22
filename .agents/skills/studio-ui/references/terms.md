@@ -56,6 +56,7 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Sân chung, Sáng, Tối | `Studio backdrop`, `Nền studio` | Sân nền của mọi workspace (`apps/studio/stagekit/`). |
 | Phông thử | `Arena` | Sân chung, Sân thủy mặc, Đấu trường cũ: chỉ trong Phòng tập. |
 | Chiêu | `Move`, `Skill` | Một đòn trong danh sách chiêu (`data-fx`). |
+| Nguồn hiệu ứng | `Effect source` | Thứ các công cụ VFX nhận (U2.2, `apps/studio/vfx/sources.ts`): chiêu trận đấu, đoạn có hiệu ứng (take), nguồn thử. Tua tự do, Mô phỏng lại, chạy bằng trận đấu là ba kiểu tua của nó. |
 | Clip | `Animation clip` | Mã clip giữ nguyên, gắn `translate="no"`. |
 | Frame | `Khung` | "tới 1 frame", "frame đầu". |
 | Mốc | `Marker` | Trúng đòn, vung, hit-stop, hủy đòn, cắt máy, ghi chú trên thanh thời gian. |
