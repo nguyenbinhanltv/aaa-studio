@@ -263,7 +263,7 @@ try {
   else if (part === 'tasks') await tasksPart({ open, outDir })
   else if (part === 'palette') await palettePart({ open, outDir })
   else if (part === 'theme') await themePart({ open, browser, base, outDir, errors })
-  else if (part === 'language') report.language = await languagePart({ browser, base, errors })
+  else if (part === 'language') await languagePart({ browser, base, errors })
   else if (part === 'links') await linksPart({ open, browser, base, outDir, errors })
   else if (part === 'tokens') {
     await tokens({ open, outDir, colorScheme })

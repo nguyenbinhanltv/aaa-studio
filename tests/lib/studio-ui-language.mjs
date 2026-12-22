@@ -11,7 +11,6 @@ import { demoURL } from './demo-url.mjs'
 const KEY = 'aaa_studio_lang_v1'
 
 export async function language({ browser, base, errors }) {
-  const report = {}
   const fresh = async (options = {}) => {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, ...options })
     const page = await context.newPage()
@@ -40,24 +39,22 @@ export async function language({ browser, base, errors }) {
   assert.deepEqual(await face(page), ['vi', 'Tiếng Việt', 'Ngôn ngữ: Tiếng Việt'])
 
   // ---- switch
-  const model = await page.evaluate(() => window.__studio.tl.clips?.length ?? document.querySelectorAll('[data-clip]').length)
+  const model = await page.waitForSelector('[data-clip]', { state: 'attached', timeout: 20000 }).then(() => true, () => false)
   if (model) {
-    const clip = await page.evaluate(() => document.querySelector('[data-clip]').dataset.clip)
-    await page.evaluate((c) => { window.__studio.tl.pick(c); window.__studio.tl.stop(true); window.__studio.tl.seek(0.5) }, clip)
+    await page.evaluate(() => { const s = window.__studio; s.tl.pick(document.querySelector('[data-clip]').dataset.clip); s.tl.stop(); s.tl.seek(0.5) })
     await page.waitForTimeout(500)
   } else console.log('No clip on stage (HIYUKI.glb is not installed): the frame is not checked')
-  const place = () => page.evaluate(() => {
-    const s = window.__studio.state()
-    return { item: s.item, ws: s.ws, clip: s.clip, t: s.t, run: s.run, cam: s.cam }
-  })
+  const place = () => page.evaluate(() => window.__studio.snapshot())
   const before = await place()
+  if (model) assert(before.clip && Math.abs(before.t - 0.5) < 0.05, 'the clip is not held at 0.5 s: ' + JSON.stringify(before))
   await Promise.all([page.waitForEvent('load'), page.click('#studio [data-ui="rail"] [data-cmd="lang.next"]')])
   await ready(page)
+  if (model) await page.waitForFunction((c) => window.__studio.snapshot().clip === c, before.clip, { timeout: 30000 })
   await page.waitForTimeout(500)
   assert.deepEqual(await face(page), ['en', 'English', 'Language: English'])
   assert.deepEqual(await place(), before, 'the other language opened another place')
   assert.deepEqual(await page.evaluate(() => window.__langs), ['en'], 'the first frame had the other language')
-  report.place = before
+  console.log('switch ok', JSON.stringify({ clip: before.clip, t: before.t, fps: before.fps }))
 
   // ---- words
   page.asked.length = 0
@@ -69,21 +66,25 @@ export async function language({ browser, base, errors }) {
   assert.equal(await page.textContent('[data-page-lang]'), 'Tiếng Việt')
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), KEY), 'vi')
 
-  // ---- fits
-  for (const lang of ['vi', 'en']) {
-    await page.evaluate(([k, l]) => localStorage.setItem(k, l), [KEY, lang])
+  await page.context().close()
+
+  // ---- fits: one page a language, side by side
+  await Promise.all(['vi', 'en'].map(async (lang) => {
+    const p = await fresh()
+    await p.addInitScript(([k, l]) => localStorage.setItem(k, l), [KEY, lang])
+    await p.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
+    await ready(p)
     for (const [width, height] of [[1024, 700], [1366, 768], [1920, 1080]]) {
-      await page.setViewportSize({ width, height })
-      await page.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
-      await ready(page)
-      const box = await page.evaluate(() => {
+      await p.setViewportSize({ width, height })
+      await p.waitForTimeout(400)
+      const box = await p.evaluate(() => {
         const rail = document.querySelector('#studio [data-ui="rail"]'), b = rail.querySelector('[data-cmd="lang.next"]'), r = b.getBoundingClientRect()
         return { cut: b.scrollWidth > b.clientWidth + 1, rail: rail.scrollHeight - rail.clientHeight, inside: r.bottom <= innerHeight && r.height >= 24 }
       })
       assert.deepEqual(box, { cut: false, rail: 0, inside: true }, `${lang} at ${width}x${height}`)
     }
-  }
-  await page.context().close()
+    await p.context().close()
+  }))
 
   const without = await fresh()
   await without.route(/\/vi(-[\w-]+)?\.json/, (r) => r.abort())
@@ -91,5 +92,5 @@ export async function language({ browser, base, errors }) {
   await ready(without)
   assert.equal((await face(without))[2], 'Language: Tiếng Việt', 'a missing translation did not show its English')
   await without.context().close()
-  return report
+  console.log('language ok')
 }
