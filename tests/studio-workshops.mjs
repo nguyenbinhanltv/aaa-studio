@@ -35,9 +35,9 @@
 //
 // Part inspect (A3): every clip of hiyuki in __studio.inspect.clips() has its own fps; the table goes to the log. One
 // frame forward on HIYUKI's HYK_A1 moves exactly 1/60 s, on her 30 fps ue_katana_iai exactly 1/30 s. Her jog on the
-// spot, every frame stepped through with the bone and foot markers on: every frame sampled and the crosses drawn (the
-// foot-lock comparison with __studio.motion.locks() went with Qingxiao on 2026-12-21: the motion lab finds no feet in
-// HIYUKI's footL/footR bones). The jog playing with bone and foot markers on: 0 childList records in the
+// spot, every frame stepped through with the bone and foot markers on: every frame sampled and the crosses drawn, foot-lock
+// spans on each foot (U2.1: the markers read HIYUKI's stand through apps/studio/subject.ts, not the hidden fighter) equal to
+// __studio.motion.locks() of the same samples, and a carry above 0.3 m/s (the jog's travel the spot leaves out). The jog playing with bone and foot markers on: 0 childList records in the
 // browser, the inspector and the dock over one second; dragging the scrub
 // bar (five input events between frames) writes the frame box at most once per frame. The idle of her own HIYUKI.glb
 // attached to hiyuki: ok, the share of matched bones logged; the same clip on the Tacet Construct (no skeleton): refused.
@@ -517,7 +517,7 @@ async function inspect() {
     const s = window.__studio, i = s.inspect
     i.markers({ bones, feet: true })
     const samples = await i.bake()
-    return { samples: samples.length, still: s.tl.still, frames: Math.round(s.tl.current.dur * 60), bones: samples.every((x) => x.bones?.length === bones.length), locks: i.locks(), drawn: i.drawn(), lane: document.querySelectorAll('#studio .ui-lane-mark[data-kind="lock"]').length, rows: document.querySelectorAll('#studio [data-table="footlocks"] tbody tr:not(.ui-table-empty)').length }
+    return { samples: samples.length, still: s.tl.still, frames: Math.round(s.tl.current.dur * 60), bones: samples.every((x) => x.bones?.length === bones.length), locks: i.locks(), motion: s.motion.locks(samples).map((l) => l.length), carry: s.motion.carry(samples), drawn: i.drawn(), lane: document.querySelectorAll('#studio .ui-lane-mark[data-kind="lock"]').length, rows: document.querySelectorAll('#studio [data-table="footlocks"] tbody tr:not(.ui-table-empty)').length }
   }, BONES)
   console.log('walk', JSON.stringify(r.walk))
   assert(r.walk.still, 'the jog is not on the spot')
@@ -525,6 +525,9 @@ async function inspect() {
   assert(r.walk.bones, 'a sample without its three bones')
   assert(Array.isArray(r.walk.locks), 'the markers never held every frame of the jog')
   const spans = r.walk.locks.flat().length
+  assert(r.walk.locks.every((l) => l.length > 0), 'no foot-lock span on a foot of the jog: ' + JSON.stringify(r.walk.locks.map((l) => l.length)))
+  assert.deepEqual(r.walk.locks.map((l) => l.length), r.walk.motion, 'the markers and the motion lab count other spans')
+  assert(r.walk.carry > 0.3, 'no carry on the jog on the spot: ' + r.walk.carry)
   assert.equal(r.walk.lane, spans, 'the Khóa chân lane')
   assert.equal(r.walk.rows, spans, 'the foot-lock table')
   assert(r.walk.drawn.visible && r.walk.drawn.vertices > 0 && r.walk.drawn.frames >= r.walk.frames, 'no markers drawn ' + JSON.stringify(r.walk.drawn))

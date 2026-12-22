@@ -36,6 +36,7 @@ import { perfHud } from "./perfhud";
 import { studioQa } from "./qa";
 import { studioRig } from "./rig";
 import { studioMotion } from "./motion";
+import { floorFollow, subjects, type Now, type SubjectKind } from "./subject";
 import { studioInspect } from "./inspect";
 import { studioShaderLab } from "./shaderlab";
 import { SEED, studioReplay } from "./replay";
@@ -205,6 +206,10 @@ export function mount(host: StudioHost) {
   // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (apps/studio/replay.ts).
   const cam = studioCamera(host.canvas, subject, () => fixedFrame() ?? viewSize()),
     stage = studioStage(host.scene, host.arena, host.lights);
+  // U2.8: the stage floor under a stand whose clip travels (Tại chỗ off, or a recording of Chuyển động); clean() says
+  // where it put the floor, each frame moves it after the root (apps/studio/subject.ts).
+  const floorAt = new T.Vector3();
+  const follow = floorFollow((at) => stage.book.kit.place(at, -0.004));
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
   // Studio v2 L5: the dock's lanes of the clip's marks (apps/studio/ui/lanes.ts).
@@ -237,6 +242,7 @@ export function mount(host: StudioHost) {
     for (const stand of vrmStands) stand.tick(authored.has(stand) ? wall : raw, avatarRate);
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
+    follow.frame(measured.travels() ? measured.root(floorAt) : null);
     insp?.tick();
     tl?.frame();
     lanes?.frame();
@@ -553,19 +559,102 @@ export function mount(host: StudioHost) {
       tree.remove(id);
     },
   });
-  const motion = studioMotion(host.scene, labSection("Chuyển động"), {
-    pos: host.pos,
-    now: () => nowOf(),
-    play: (name) => !!tl?.pick(name),
-    inPlace: host.inPlace,
-    still: () => tl?.still ?? true,
-    // The fighters only: a boss's clips run on its own clock.
-    clips: () => (isBoss() || apart() ? [] : host.clips()),
-    bones: () => rig.bones(),
+  // ---- U2.1: the subject of the timeline and the measuring tools (apps/studio/subject.ts) ------------------------
+  // One kind per item kind, first match wins: a prop on its spot (a weapon, a local model), a VRM stand (HIYUKI, Tạ Hồi
+  // Yến, avatar:*), the boss, the fighter. An attached clip (Soi clip) and an effect's own clip borrow the bar in front.
+  const IDLE: Now = { name: "" };
+  // The construct's strike playing, for the timeline.
+  let strike = "";
+  /** A clip picked on the bar ends the move playing again and again. */
+  const unloop = () => {
+    if (!looped) return;
+    looped = null;
+    drawFx();
+  };
+  const propKind: SubjectKind = {
+    kind: "prop",
+    on: () => !!weaponOf() || localOn(),
+    root: (out) => out.copy(weaponOf() ? stand.at : local.at),
+    travels: false,
+    clips: () => [],
+    now: () => IDLE,
+    play() {},
+    seek() {},
+    inPlace() {},
+    settle() {},
+  };
+  const standKind: SubjectKind = {
+    kind: "stand",
+    on: () => !!own(),
+    root: (out) => out.copy(own()!.at),
+    travels: true,
+    clips: () => own()!.clips(),
+    now: () => own()!.now(),
+    play: (name) => void own()!.play(name),
+    seek: (t) => own()!.seek(t),
+    inPlace(on) {
+      avatar.inPlace(on);
+      for (const s of vrmStands) s.inPlace(on);
+    },
+    // Each play starts a stand's clip from its first frame; Tạ Hồi Yến's sword player goes back to her stance.
+    settle() {
+      const o = own();
+      if (o && "rest" in o) o.rest();
+    },
+  };
+  const bossKind: SubjectKind = {
+    kind: "boss",
+    on: () => isBoss(),
+    root: (out) => out.copy(host.target),
+    travels: false,
+    clips: () => STRIKES,
+    now() {
+      const c = host.clock;
+      return c >= 2 ? { name: strike, t: c - 2, dur: 1.25 } : { name: strike || "Idle" };
+    },
+    play(name) {
+      unloop();
+      strike = name;
+      host.attack(name === "Strike_Parry");
+    },
+    seek(t) {
+      host.clock = 2 + Math.min(t, 1.13);
+    },
+    inPlace() {},
+    settle() {},
+  };
+  const fighterKind: SubjectKind = {
+    kind: "fighter",
+    on: () => true,
+    root: (out) => out.copy(host.pos),
+    // The fighters stand in the middle of the stage, which keeps its floor.
+    travels: false,
+    clips: () => insp?.rated(item.id, host.clips()) ?? host.clips(),
+    now: () => host.clip(),
+    play(name) {
+      unloop();
+      host.playClip(name);
+    },
+    seek: (t) => host.seek(t),
+    inPlace(on) {
+      if (!isBoss()) host.inPlace(on);
+    },
     settle() {
       host.preview("idle");
       host.settle();
     },
+  };
+  const measured = subjects({ kinds: [propKind, standKind, bossKind, fighterKind], clocks: [() => insp, () => vfx], rate: host.rate, bones: () => rig.bones() });
+  const nowOf = (): Now => measured.now();
+  const motion = studioMotion(host.scene, labSection("Chuyển động"), {
+    root: (out) => measured.root(out),
+    feet: () => measured.feet(),
+    now: nowOf,
+    play: (name) => !!tl?.pick(name),
+    inPlace: (on) => measured.inPlace(on),
+    still: () => tl?.still ?? true,
+    clips: () => measured.clips(),
+    settle: () => measured.settle(),
   });
   const shader = studioShaderLab(host.scene, labSection("Shader"));
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).
@@ -619,21 +708,6 @@ export function mount(host: StudioHost) {
   else noteButton.before(audioButton);
   sh.popover({ id: "audio", label: "Âm thanh", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
   sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, "Ctrl+\\ ẩn hoặc hiện các bảng")));
-  // The construct's strike playing, for the timeline.
-  let strike = "";
-  const nowOf = (): { name: string; t?: number; dur?: number } => {
-    const a = insp?.now();
-    if (a) return a;
-    const v = vfx?.now();
-    if (v) return v;
-    if (weaponOf() || localOn()) return { name: "" };
-    if (own()) return own()!.now();
-    if (isBoss()) {
-      const c = host.clock;
-      return c >= 2 ? { name: strike, t: c - 2, dur: 1.25 } : { name: strike || "Idle" };
-    }
-    return host.clip();
-  };
   insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
     scene: host.scene,
     tl: () => tl!,
@@ -647,50 +721,16 @@ export function mount(host: StudioHost) {
     motion,
     shown: shownSection("Soi clip"),
   });
+  // U2.1: the subject answers the bar (apps/studio/subject.ts), the six-way branch on the item kind is gone.
   tl = timeline(
     {
-      clips: () => {
-        if (weaponOf() || localOn()) return [];
-        if (own()) return own()!.clips();
-        if (isBoss()) return STRIKES;
-        return insp!.rated(item.id, host.clips());
-      },
-      hidden: (name: string) =>
-        insp?.clip(name) ??
-        vfx?.clip(name) ??
-        (own() ? own()!.clips().find((c) => c.name === name) : isBoss() || weaponOf() || localOn() ? undefined : host.clips().find((c) => c.name === name)),
-      play: (name: string) => {
-        if (insp?.play(name)) return;
-        if (vfx?.play(name)) return;
-        if (weaponOf() || localOn()) return;
-        if (own()) {
-          own()!.play(name);
-          return;
-        }
-        if (looped) {
-          looped = null;
-          drawFx();
-        }
-        if (isBoss()) {
-          strike = name;
-          host.attack(name === "Strike_Parry");
-        } else host.playClip(name);
-      },
+      clips: () => measured.clips(),
+      hidden: (name: string) => measured.hidden(name),
+      play: (name: string) => measured.play(name),
       now: nowOf,
-      seek: (t: number) => {
-        if (insp?.seekTime(t)) return;
-        if (vfx?.seekTime(t)) return;
-        if (weaponOf() || localOn()) return;
-        if (own()) return own()!.seek(t);
-        if (isBoss()) host.clock = 2 + Math.min(t, 1.13);
-        else host.seek(t);
-      },
-      rate: (r?: number) => insp?.rate(r) ?? vfx?.rate(r) ?? host.rate(r),
-      inPlace: (on: boolean) => {
-        avatar.inPlace(on);
-        for (const stand of vrmStands) stand.inPlace(on);
-        if (!isBoss()) host.inPlace(on);
-      },
+      seek: (t: number) => measured.seek(t),
+      rate: (r?: number) => measured.rate(r),
+      inPlace: (on: boolean) => measured.inPlace(on),
     },
     anim,
     tbar,
@@ -1057,6 +1097,7 @@ export function mount(host: StudioHost) {
   function clean() {
     if (control.captured && playable.has(item.id)) {
       stage.spot(null, 0, null, stand.size.wide);
+      follow.reset(null);
       return;
     }
     const bare = stage.mode === "studio",
@@ -1066,6 +1107,7 @@ export function mount(host: StudioHost) {
       workshopSpot.lift(bare ? 300 : 0);
       stage.spot(workshopSpot.at, -0.004, null, workshopSpot.size.wide);
       workshopSpot.ground(!stage.book.current.ownGround);
+      follow.reset(null);
       return;
     }
     host.solo((bare && !isBoss() && !dummyOn) || (bare && w));
@@ -1082,6 +1124,8 @@ export function mount(host: StudioHost) {
     // middle. The stage's floor is dark in both modes.
     const disc = !!own() || localOn();
     stage.spot(w ? subject.at : null, disc ? -0.004 : 0, weaponOf() ? stand.holder : null, stand.size.wide);
+    // U2.8: from here the floor follows a stand's root while its clip travels.
+    follow.reset(disc ? subject.at : null);
     const darkFloor = !stage.book.current.ownGround;
     avatar.ground(darkFloor);
     for (const stand of vrmStands) stand.ground(darkFloor);
@@ -2091,6 +2135,18 @@ export function mount(host: StudioHost) {
           legacy,
           palette: kit.palette,
           memory: { ...stageMemory },
+        };
+      },
+      // U2.1: the subject the timeline and the measuring tools take (apps/studio/subject.ts); U2.8: where the floor stands.
+      subject: () => {
+        const root = measured.root(new T.Vector3());
+        return {
+          kind: measured.kind(),
+          root: root.toArray(),
+          travels: measured.travels(),
+          clips: measured.clips().length,
+          feet: measured.feet()?.map((s) => s.map((b) => b.name)) ?? null,
+          floor: stage.book.kit.root.position.toArray(),
         };
       },
       notes,
