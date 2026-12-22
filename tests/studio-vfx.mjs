@@ -359,7 +359,7 @@ try {
     assert.equal(await v(() => window.__studio.vfx.room()), null)
     // Back to the note: the room opens again on the same picture.
     await show(page, 'Ghi chú')
-    await page.click(`[data-note="${note.id}"]`)
+    await page.click(`[data-note="${note.id}"] [data-cmd="notes.go"]`)
     await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse', null, { timeout: 15000 })
     await page.waitForTimeout(600)
     const again = await v((u) => window.__studio.vfx.against(u), shotUrl)

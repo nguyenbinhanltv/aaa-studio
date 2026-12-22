@@ -316,7 +316,7 @@ try {
   const filter = async (f) => { await page.click(`[data-filter="${f}"]`); return page.locator('.st-notecard').count() }
   assert.deepEqual([await filter('new'), await filter('item'), await filter('all')], [1, 0, 1], 'note filters')
   assert(!(await seen(page, '[data-filter="done"]')), 'a filter for a state no note is in')
-  await filter('open'); await page.click(`[data-note="${note.id}"]`); await wait(900)
+  await filter('open'); await page.click(`[data-note="${note.id}"] [data-cmd="notes.go"]`); await wait(900)
   const back = await state()
   assert(back.item === 'hiyuki' && Math.abs(back.cam.yaw - view.yaw) < 1e-3 && /frame 30\//.test((await line()).label), 'the note does not lead back: ' + JSON.stringify(back))
   execFileSync('node', ['tools/studio-note.mjs', 'set', note.id, 'fixed', 'xong'], { env: process.env })
@@ -330,7 +330,7 @@ try {
   await page.evaluate(() => window.__studio.notes.reload()); await wait(400)
   assert.deepEqual([await filter('open'), await page.textContent('.st-notegroup')], [1, 'Mục đã bỏ khỏi Studio'], 'a note about a removed item')
   const here0 = (await state()).item
-  await page.click('[data-note="n20261218-000000-gon"]'); await wait(300)
+  await page.click('[data-note="n20261218-000000-gon"] [data-cmd="notes.go"]'); await wait(300)
   assert.equal((await state()).item, here0, 'a note about a removed item leads somewhere')
   await page.click('[data-note="n20261218-000000-gon"] .st-notecard-act button'); await wait(400)
   assert.equal(saved().find((n) => n.id === 'n20261218-000000-gon').status, 'done', 'a note about a removed item does not close')

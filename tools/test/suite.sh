@@ -180,6 +180,7 @@ q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspac
 q node tests/studio-ui.mjs "$DIST" a11y # Studio v3 F2: axe on 11 states, 0 serious or critical, no old English words
 q node tests/studio-ui.mjs "$DIST" keyboard # Studio v3 F2: the main tasks by keyboard only, the key count, docs key table
 q node tests/studio-ui.mjs "$DIST" errors # U1.1, U1.3: forced throws show error messages; the messages' live region, timers and axe
+q node tests/studio-notes.mjs "$DIST" # U1.5: notes read again while shown, agent fixes told, cards by keyboard, discard asks, offline pictures in IndexedDB
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
 q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
