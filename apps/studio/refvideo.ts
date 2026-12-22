@@ -17,6 +17,8 @@ interface RefHost {
   /** The timeline is held (paused or stepping). */
   stopped(): boolean;
   speed(): number;
+  /** The frame rate of the clip on the timeline (Studio U0.3: the readout's clip frame is the transport's frame). */
+  fps(): number;
   /** The canvas's box in window px (Studio v2 L9: the viewport cell, between the panels). */
   safe(): { left: number; top: number; right: number; bottom: number };
 }
@@ -148,6 +150,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     { id: "ref.step", title: "Video lùi hoặc tới 1 frame", group, run: (by) => stepVideo(Number(by) < 0 ? -1 : 1) },
   );
   const ownOut = h("output");
+  // Studio U0.3 (rule "No per-frame DOM writes"): frame() runs every frame, so each readout is one fixed text node,
+  // written only when its text changes; a held video writes nothing.
+  const ownText = ownOut.appendChild(document.createTextNode(""));
   own.append(h("label", null, "Tua video"), scrub, ownOut);
   sync.append(back, fwd);
 
@@ -167,6 +172,10 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   rateRow.append(h("label", null, "FPS video"), rate);
 
   const readout = h("p", { class: "st-soon" });
+  const readText = readout.appendChild(document.createTextNode(""));
+  const put = (t: Text, s: string) => {
+    if (t.data !== s) t.data = s;
+  };
   pane.append(top, modes, opacityRow, sizeRow, sync, own, rateRow, readout);
 
   // ---- State ----
@@ -251,16 +260,23 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     draw();
   }
 
+  /** The video's box last written: Cạnh places it every frame, so the style is touched only when the box moves. */
+  let box = "";
   function place() {
     const s = host.safe();
+    let b: { left: number; top: number; width: number; height: number };
     if (saved.mode === "over") {
       // Over the picture: the canvas's box (Studio v2 L9).
-      Object.assign(video.style, { left: s.left + "px", top: s.top + "px", width: s.right - s.left + "px", height: s.bottom - s.top + "px" });
+      b = { left: s.left, top: s.top, width: s.right - s.left, height: s.bottom - s.top };
     } else {
       const w = Math.max(80, (s.right - s.left) * saved.size),
         h = video.videoWidth ? (w * video.videoHeight) / video.videoWidth : (w * 9) / 16;
-      Object.assign(video.style, { left: s.left + "px", top: s.top + 8 + "px", width: w + "px", height: h + "px" });
+      b = { left: s.left, top: s.top + 8, width: w, height: h };
     }
+    const key = `${b.left} ${b.top} ${b.width} ${b.height}`;
+    if (key === box) return;
+    box = key;
+    Object.assign(video.style, { left: b.left + "px", top: b.top + "px", width: b.width + "px", height: b.height + "px" });
   }
   function draw() {
     name.textContent = loaded ? fileName : fileName ? "Đang mở…" : "Chưa có video";
@@ -281,20 +297,22 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     say();
   }
   function say() {
-    ownOut.textContent = loaded ? String(frameAt(video.currentTime)) : "";
+    put(ownText, loaded ? String(frameAt(video.currentTime)) : "");
     if (!loaded) {
-      readout.textContent = "Nạp video gốc để so kích thước, độ phủ và thời lượng hiệu ứng 1:1.";
+      put(readText, "Nạp video gốc để so kích thước, độ phủ và thời lượng hiệu ứng 1:1.");
       return;
     }
     const t = clipT(),
       v = frameAt(video.currentTime),
       lead = Math.round(offset * fps);
-    readout.textContent =
+    put(
+      readText,
       `Video ${video.currentTime.toFixed(2)} s · frame ${v}/${Math.round(video.duration * fps)}` +
-      (t !== undefined ? ` · clip frame ${Math.round(t * 30)}` : "") +
+      (t !== undefined ? ` · clip frame ${Math.round(t * host.fps())}` : "") +
       ` · lệch ${lead >= 0 ? "+" : ""}${lead}f` +
       (tall ? ` · 1 H = ${tall} px` : "") +
-      (follow ? "" : " · đang tự tua");
+      (follow ? "" : " · đang tự tua"),
+    );
   }
 
   /** Each frame, from the studio's loop: hold the video on the clip's frame, or let it play at the clip's speed. */

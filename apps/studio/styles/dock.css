@@ -245,9 +245,12 @@
   border-radius: 3px;
   background: var(--st-tick-swing);
 }
+/* Studio U0.6: only the mark spans its hit-stop; the key keeps its 10 px swatch so the lane's name stays readable. */
+#studio [data-kind="stop"]:is(.ui-lane-mark)::before {
+  width: 100%;
+}
 #studio [data-kind="stop"]:is(.ui-lane-mark)::before,
 #studio .ui-lane-key[data-kind="stop"] {
-  width: 100%;
   height: 10px;
   background: repeating-linear-gradient(135deg, var(--st-tick-stop) 0 3px, transparent 3px 5px);
   border: 1px solid var(--st-tick-stop);

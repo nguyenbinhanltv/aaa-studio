@@ -316,7 +316,8 @@ export async function start(s: Store, projects: string[], n = port()) {
 export function configuredProjects(s?: Store) {
   const explicit = process.env.AAA_PROJECTS || process.env.AAA_PROJECT
   if (explicit) return [...new Set(explicit.split(',').map((x) => id.parse(x.trim())))]
-  const locals = s?.all('select project from editor_projects').map((row) => id.parse(row.project)) ?? []
+  const locals =
+    s?.all('select project from editor_projects order by rowid').map((row) => id.parse(row.project)) ?? []
   return [...(legacyProject ? [legacyProject] : []), ...locals]
 }
 if (import.meta.main) {

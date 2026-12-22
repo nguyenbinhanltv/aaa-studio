@@ -761,6 +761,7 @@ export function mount(host: StudioHost) {
     now: () => nowOf(),
     stopped: () => tl?.stopped ?? true,
     speed: () => tl?.speed ?? 1,
+    fps: () => tl?.fps ?? 30,
     safe: () => safe,
   });
 
@@ -1640,7 +1641,9 @@ export function mount(host: StudioHost) {
     { id: "vfx.cast.close", title: "Đóng phòng VFX", group: "VFX", run: () => vfx?.api.close() },
     { id: "vfx.vendor", title: "98 hiệu ứng tham khảo của 00GameDevs trong khung phòng", group: "VFX", run: () => vfx?.api.open("vendor") },
     { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
-    { id: "scene.backdrop", title: "Nền studio hoặc đấu trường (tên cũ của sân)", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && pickArena(b) },
+    // Studio U0.7: the old name goes through the same rule as a note or a link, so "arena" (Đấu trường cũ) is only taken
+    // in the Phòng tập; elsewhere it gives the workspace's stage.
+    { id: "scene.backdrop", title: "Nền studio hoặc đấu trường (tên cũ của sân)", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && pickArena(allowedKey(b)) },
     // Studio v3 N1: a test backdrop is the Phòng tập's; elsewhere every item stands on the shared stage.
     ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: "Sân " + a.label, group: "Sân", keys: [a.key], enabled: () => sh.ws.peek() === "arena", why: () => "phông thử chỉ chọn trong Phòng tập", run: () => pickArena(a.id) })),
     {
@@ -1946,7 +1949,7 @@ export function mount(host: StudioHost) {
   offer("fx.play", () => moves().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.loop", () => moves().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.slow", () => moves().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
-  offer("scene.backdrop", choicesOf([["studio", "Sân chung"], ["arena", "Đấu trường cũ"]]));
+  offer("scene.backdrop", () => [{ args: "studio", label: "Sân chung" }, ...(sh.ws.peek() === "arena" ? [{ args: "arena", label: "Đấu trường cũ" }] : [])]);
   offer("practice.opponent", () => OPPONENTS.map(([args, label]) => ({ args, label })));
   offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));

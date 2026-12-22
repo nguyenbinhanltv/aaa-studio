@@ -231,6 +231,16 @@ try {
   for (const id of ['hiyuki', 'tacet']) {
     await choose(id); const g = await groups()
     if (id === 'hiyuki') assert(g.length >= 4, id + ' groups: ' + g)
+    // Studio U0.2: each group heads the list once, and the clip search ignores marks ("bieu cam" finds Biểu cảm).
+    assert.equal(new Set(g).size, g.length, id + ' repeats a group header: ' + g)
+    if (id === 'hiyuki') {
+      assert.equal(g.filter((s) => s === 'Biểu cảm').length, 1, 'Biểu cảm heads the list once: ' + g)
+      const search = page.getByPlaceholder('Tìm clip…', { exact: true })
+      await search.fill('bieu cam'); await wait(100)
+      const found = await groups(), rows = (await names0()).length
+      await search.fill(''); await wait(100)
+      assert(found.includes('Biểu cảm') && rows > 0, '"bieu cam" finds no Biểu cảm clip: ' + found + ', ' + rows + ' rows')
+    }
     await page.evaluate((c) => window.__studio.tl.pick(c), { hiyuki: CLIP, tacet: 'Strike_Parry' }[id]); await wait(150)
     assert.equal(await page.locator('.st-tl-hit').count(), id === 'tacet' ? 1 : 3, id + ' hit ticks')
   }

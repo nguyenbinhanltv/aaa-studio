@@ -368,6 +368,20 @@ try {
     say('ref playing', JSON.stringify({ rate: playing.rate, paused: playing.paused, drift: +drift.toFixed(2) }))
     assert(!playing.paused && playing.rate === 0.5 && drift <= 2, 'playing at ½: ' + JSON.stringify(playing))
     await page.evaluate(() => { const tl = window.__studio.tl; tl.stop(true); tl.setSpeed(1) })
+    // Studio U0.3: on HIYUKI's 60 fps clip the readout's clip frame is the transport's frame, and a held video writes
+    // nothing into the drawer (the readout is written only when its text changes).
+    await page.evaluate(() => window.__studio.tl.seek(0.5)); await wait(400)
+    const readout = await page.evaluate(() => ({ ref: document.querySelector('#studio [data-pane="Tham khảo"] > p.st-soon').textContent, bar: document.querySelector('#studio .st-tl-time').textContent, fps: window.__studio.tl.fps }))
+    const clipFrame = +readout.ref.match(/clip frame (\d+)/)?.[1], barFrame = +readout.bar.match(/frame (\d+)\//)?.[1]
+    const quiet = await page.evaluate(() => new Promise((ok) => {
+      const seen = { childList: 0, all: 0 }
+      const o = new MutationObserver((list) => { for (const r of list) { seen.all++; if (r.type === 'childList') seen.childList++ } })
+      o.observe(document.querySelector('#studio [data-pane="Tham khảo"]'), { childList: true, subtree: true, characterData: true, attributes: true })
+      setTimeout(() => { o.disconnect(); ok(seen) }, 1000)
+    }))
+    say('ref readout', JSON.stringify({ ...readout, quiet }))
+    assert(readout.fps === 60 && clipFrame === barFrame && clipFrame === 30, 'the readout\'s clip frame is not the transport\'s: ' + JSON.stringify(readout))
+    assert.equal(quiet.childList, 0, 'a held reference video writes into the drawer: ' + JSON.stringify(quiet))
     // Beside the stage inside the free rectangle; over the picture; hidden.
     const box = () => page.evaluate(() => { const v = window.__studio.ref.video, r = v.getBoundingClientRect(); return { hidden: v.hidden, x: r.x, y: r.y, w: r.width, h: r.height, o: +v.style.opacity, safe: (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(window.__studio.ui.viewport()) } })
     const side = await box()
