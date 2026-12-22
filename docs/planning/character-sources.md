@@ -141,15 +141,15 @@ Meshy's terms allow training on user data unless the user opts out, while its AP
 | Round | Work | Done when |
 |---|---|---|
 | 0 · Unblock | Installed on the Mac on 2026-12-22: [VRM Add-on 4.10.6](https://github.com/saturday06/VRM-Addon-for-Blender/releases/tag/v4.10.6) in Blender 5.3.1, and Pillow and NumPy in `~/.venvs/aaa-studio` for the comparison script. OpenAI's SVG & 3D Design plugin 0.1.2 in Codex, same day. Left: run the trial to the end | The scripted test model opens in Chạy thử as a VRM with springs and expressions |
-| 1a · Head | One character that is not private, in a temporary folder. Codex and Claude Code each build the head from the same pictures. Limit for each: 6 passes or 5 hours of agent time. No change to the Studio | The user picks a head without being told who made it, from the front, the side, 45°, 45° from above, and the back. Eyes, nose, mouth and chin within 1% of head height from the front. If neither head is good enough, stop here |
-| 1b · Body | The chosen agent builds hair, clothes and body, then textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left |
+| 1a · Head | One character that is not private, in a temporary folder. Codex and Claude Code each build the head, with its hair and a first colour pass, from the same pictures. Limit for each: 6 passes or 5 hours of agent time. No change to the Studio | The user picks a head without being told who made it, from the front, the side, 45°, 45° from above, and the back. Eyes, nose, mouth and chin within 1% of head height from the front. If neither head is good enough, stop here |
+| 1b · Body | The chosen agent builds the body and clothes, then the final textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left |
 | Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop |
 | 2 · Skill | Turn the pilot into a skill in `.agents/skills` and scripts in `pipelines/avatar`, with the recipe format | A second character passes with a new recipe and no script edits |
 | 3 · Source choice | A source choice in Ảnh (Tripo, agent-built, FBX file), an upload for FBX files, and requests that do not assume Tripo | Each source reaches Tỉ lệ in the workshop tests; the Tripo path behaves as before |
 | 4 · Shared ending | LOD, GLB and check table for a finished character; LOD levels shown in Nhân vật | The table passes, and the LOD tab lists three levels |
 | 5 · Meshy | One test character through the FBX source, then the API if it passes | The user approves the mesh and the cost |
 
-Round 4 does not depend on the pilot and can run beside it. Round 3 touches `apps/studio/avatar/`, so it starts after the two-language interface branch is merged.
+Round 4 does not depend on the pilot and can run beside it. Round 3 touches `apps/studio/avatar/`. The two-language interface it had to wait for reached `main` with [nguyenbinhanltv/aaa-studio#62](https://github.com/nguyenbinhanltv/aaa-studio/pull/62), so round 3 starts from the new `main`.
 
 ## Decisions for the user
 
