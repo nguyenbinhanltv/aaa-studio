@@ -92,12 +92,11 @@ import type { SceneItem as Item } from "../../packages/project-api/scene";
 import type { ProjectSession } from "./project/lifecycle";
 import { emptyStand, shellHost, type ShellHost } from "./project/host";
 import { workspaceAccess } from "./project/capabilities";
-import { projectLink } from "./project/links";
 import { renderHooks } from "./renderhooks";
+import { pageLoader } from "./mount/loading";
 import { targets } from "./mount/targets";
 export type StudioHost = ShellHost;
 type ItemId = string;
-type SlotId = "fight";
 
 /** The shell, on the session's stage (apps/studio/boot.ts). What it offers follows the project's contributions
  *  (docs/architecture/overview.md#project-api): without practice no Phòng tập, fighter or boss; without effects no moves
@@ -1530,95 +1529,8 @@ export function mount(session: ProjectSession) {
     if (sh.ws.peek() !== "arena" && stage.arena !== "neutral-grid") stage.set(stageFor(sh.ws.peek()));
   }
   // ---- end of N1's block ------------------------------------------------------------------------------------------------
-  // ---- Studio v2 G9b and G9c: the page's item set (projects/studio-demo/content/items.ts), and loading an item in the page ----------------
-  // The page loaded the fight only if the item it opened on needed it (G9b). Choosing an item outside that set
-  // loads what it needs in the page (G9c): behind a cover over the viewport ("Đang nạp <tên>… n%"), into the slot made at
-  // start-up, through the warm gate (projects/studio-demo/studio/arena/warm.ts warmObject); the item row, the timeline and the effect list wait
-  // until it is done. Nothing here navigates. If the load fails the item is refused as in G9b, with a message whose
-  // button opens the page on it.
-  /** This page can show the item now: what it needs is loaded (a local model needs nothing). */
-  const loaded = (id: string) => !host.needsFight(id) || host.items.fight;
-  function refuse(it: Item, url = projectLink({ item: it.id }), why = "chưa nạp ở trang này") {
-    toast(`${it.name}${it.group === "Nhân vật" ? "" : " · " + it.sub} ${why}`, { action: { label: "Mở trang có mục này", run: () => location.assign(url) } });
-    return new Error(`item ${it.id} is not loaded on this page; open ${url}`);
-  }
-  /** What the item needs that the page has not loaded. */
-  const missing = (id: string): SlotId[] => (host.needsFight(id) && !host.items.fight ? ["fight"] : []);
-  const cover = h("div", { class: "st-loadcover", role: "status", "aria-live": "polite", hidden: true });
-  // Its display is written with `hidden` (an inline display would show it through the hidden attribute).
-  const showCover = (on: boolean) => {
-    cover.hidden = !on;
-    cover.style.display = on ? "grid" : "none";
-  };
-  Object.assign(cover.style, {
-    position: "fixed",
-    zIndex: "40",
-    display: "none",
-    placeItems: "center",
-    background: "var(--background)",
-    color: "var(--foreground)",
-    font: "500 14px/1.4 var(--st-font, system-ui)",
-    pointerEvents: "auto",
-    // Not quite opaque, as the loading screen (apps/studio/boot-screen.ts): what is under it is still composited, so
-    // Chrome rasters a layer that shows up behind it (the fight's HUD) before the cover goes, not in the frame after.
-    opacity: "0.996",
-  });
-  document.body.append(cover);
-  /** The rows, the timeline and the effect list: inert (no click, no focus, no key) while an item loads. */
-  const waits = () => [tree.root, picker, anim, tbar, fxList];
-  let bringing: Promise<void> | null = null;
-  /** Load the slots `want()` names (asked again when this load's turn comes) behind the cover, `label` on it, then run
-   *  `under` while the cover is still up. One load at a time: a second waits. */
-  function loadSlots(want: () => SlotId[], label: string, under?: () => Promise<void>): Promise<void> {
-    const run = async () => {
-      const left = want();
-      if (!left.length) return;
-      const box = sh.box();
-      Object.assign(cover.style, { left: box.left + "px", top: box.top + "px", width: box.right - box.left + "px", height: box.bottom - box.top + "px" });
-      cover.textContent = `Đang nạp ${label}… 0%`;
-      showCover(true);
-      for (const el of waits()) el.inert = true, el.setAttribute("aria-busy", "true");
-      try {
-        for (const [i, id] of left.entries())
-          await host.load(id, (done, total) => {
-            cover.textContent = `Đang nạp ${label}… ${Math.round(((i + done / total) / left.length) * 100)}%`;
-          });
-        await under?.();
-      } finally {
-        showCover(false);
-        for (const el of waits()) el.inert = false, el.removeAttribute("aria-busy");
-      }
-    };
-    const job = (bringing ?? Promise.resolve()).then(run);
-    const settled: Promise<void> = job.catch(() => {}).finally(() => {
-      if (bringing === settled) bringing = null;
-    });
-    bringing = settled;
-    return job;
-  }
-  /** Load what `it` needs in the page; resolves once it passed the warm gate. */
-  function bring(it: Item, url?: string): Promise<void> {
-    if (!missing(it.id).length) return Promise.resolve();
-    return loadSlots(() => missing(it.id), it.name).catch((e) => {
-      console.warn("in-page load", it.id, e);
-      throw refuse(it, url, "không nạp được ở trang này");
-    });
-  }
-  // Studio v3 B2: the fight (projects/studio-demo/studio/arena/fight/runtime.ts) is a slot too. A page opened on an item
-  // that does not need it (/?item=hiyuki) has not loaded it: the Phòng tập, a fighter's move and a boss load it first,
-  // behind the same cover ("Đang nạp trận đấu… n%"), through its warm gate. Once in, it stays.
-  /** Load the fight in the page if it is not in; `under` runs while the cover is still up (only when it had to load). */
-  function needFight(under?: () => Promise<void>): Promise<void> {
-    if (host.items.fight) return Promise.resolve();
-    return loadSlots(() => (host.items.fight ? [] : ["fight"]), "trận đấu", under).catch((e) => {
-      console.warn("in-page load", "fight", e);
-      toast("Không nạp được trận đấu ở trang này", { action: { label: "Tải lại trang", run: () => location.reload() } });
-      throw e;
-    });
-  }
-  /** Before a move of the item on stage: a fighter's moves run on the fight; a weapon, a VRM character or a local
-   *  model's do not. Never rejects (a failed load said so already). */
-  const fightFirst = (): Promise<void> => (apart() || host.items.fight ? Promise.resolve() : needFight().catch(() => {}));
+  // Loading an item or the fight in the page, behind a cover over the viewport (apps/studio/mount/loading.ts).
+  const { loaded, bring, needFight, fightFirst } = pageLoader({ host, box: () => sh.box(), waits: () => [tree.root, picker, anim, tbar, fxList], apart: () => apart() });
   // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
   effect(() => {
     const ws = sh.ws();
