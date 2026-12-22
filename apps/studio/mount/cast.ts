@@ -1,0 +1,210 @@
+// The items of the tree, the one on stage and what each kind stands on, taken out of apps/studio/studio.ts (U4.2): a
+// weapon's stand, the showcase, a VRM stand each for the project's characters, the workshop's finished ones and the saved
+// VRMs, and the spot of the models from this machine; the fighter and the boss have none (they are the practice host's).
+// show(), lift(), ground() and tick() are the one stand interface: a caller never names the kinds one by one.
+import type * as T from "three";
+import { localStand } from "../characters/local";
+import { projectCharacters } from "../characters/project";
+import { savedModels } from "../characters/saved";
+import { emptyStand, type ShellHost } from "../project/host";
+import type { ProjectSession } from "../project/lifecycle";
+import { resources } from "../project/installed";
+import { connect, modelBytes, watchDocument, type Model } from "../project/session";
+import { activeProject } from "../project/storage";
+import { toast } from "../toast";
+import { vrmStand } from "../vrm-stand";
+import { weaponStand } from "../weapons";
+import type { Item } from "./parts";
+
+export type Cast = ReturnType<typeof stageCast>;
+
+export function stageCast(o: {
+  session: Pick<ProjectSession, "project" | "caps">;
+  host: Pick<ShellHost, "scene" | "lights" | "bosses">;
+  /** Put an item on stage (apps/studio/studio.ts choose()). */
+  choose(it: Item): void;
+  /** The tree's rows. */
+  rows: { add(it: Item): void; remove(id: string): void };
+  /** The workshop is on the project's routes, not on the in-browser mock. */
+  live(): boolean;
+}) {
+  const { session, host } = o;
+  const { characters, practice } = session.caps;
+  const scene = host.scene,
+    key = host.lights.light("stand")!;
+  const AVATAR = characters?.showcase;
+  const WEAPONS = characters?.equipment?.models ?? [];
+  // The tree's rows: the project's, or one row for its stage when it lists none.
+  const ITEMS: Item[] = [...(characters?.items ?? [])];
+  if (!ITEMS.length) ITEMS.push({ id: "stage", group: "Sân", name: session.project.name, sub: "Sân trống", box: [0, 1.7, 2.4] });
+  let item = ITEMS[0];
+  const isBoss = (it = item) => host.bosses.includes(it.id);
+  const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
+  const stand = weaponStand(scene, key, WEAPONS);
+  const avatar = AVATAR ? AVATAR.stand(scene, key) : emptyStand();
+  // The project's VRM characters, each on a stand of its own; one that fights in the Phòng tập carries its fighter.
+  const fighterOf = new Map((practice?.fighters ?? []).map((f) => [f.id, f]));
+  const playable = new Map((characters?.vrms ?? []).map((entry) => [entry.id, { entry, fighter: fighterOf.get(entry.id), stand: vrmStand(scene, key, entry) }]));
+  const vrmStands = [...playable.values()].map(f=>f.stand)
+  const authored = new Set(vrmStands)
+  /** The clip a VRM character stands in: its rig's idle or the clip it opens on (the project's names), else "idle". */
+  const restClip = (id: string) => {
+    const e = playable.get(id)?.entry;
+    return e?.rig?.idle ?? e?.first ?? "idle";
+  };
+  // Round A8: the characters finished in Xưởng nhân vật, each on a VRM stand of its own once it has a version, and an
+  // item of the list beside ALL (read when Nhân vật or Hoạt ảnh opens; the project's routes only, never the mock).
+  const projectItem = (id: string, name: string): Item => ({ id, group: "Nhân vật", name, sub: "VRM · Xưởng nhân vật", box: [0, 1.7, 1.2] });
+  /** A project item the address asked for before the list came. */
+  let wantedItem: string | null = null;
+  const made = projectCharacters({
+    project: activeProject(),
+    // The workshop is on the project's routes (the default since round A7), not on the in-browser mock with its simulated
+    // agent (`?avatars=mock`).
+    live: o.live,
+    stand(c) {
+      const s = vrmStand(scene, key, c);
+      vrmStands.push(s);
+      floors.add(s.holder);
+      return s;
+    },
+    added({ id, name }) {
+      const at = ITEMS.findIndex((i) => i.id === id);
+      if (at >= 0) {
+        ITEMS[at].name = name;
+        o.rows.remove(id);
+      } else ITEMS.push(projectItem(id, name));
+      o.rows.add(ITEMS.find((i) => i.id === id)!);
+      if (wantedItem === id) {
+        wantedItem = null;
+        o.choose(ITEMS.find((i) => i.id === id)!);
+      }
+    },
+    removed(id) {
+      if (item.id === id) o.choose(ITEMS[0]);
+      ITEMS.splice(ITEMS.findIndex((i) => i.id === id), 1);
+      o.rows.remove(id);
+    },
+    swapped(id) {
+      if (item.id === id) o.choose(item);
+    },
+    toast,
+  });
+  const avatarOn = (it = item) => !!AVATAR && it.id === AVATAR.id;
+  // Studio v2 A2: models opened from this machine, on a spot of their own.
+  const local = localStand(scene, key);
+  /** The floor discs of the stands: not part of the model (apps/studio/characters/model.ts). */
+  const floors = new Set<T.Object3D>([avatar.holder, ...vrmStands.map((s) => s.holder), local.holder]);
+  // U2.3: the models saved through Tài nguyên, items `model:<id>` (apps/studio/characters/saved.ts): a VRM on a stand of
+  // its own, a GLB on the local models' spot with its clips. They come with the project's document (followDocument()).
+  const savedItem = (id: string, name: string, sub: string): Item => ({ id, group: "Model của dự án", name, sub, box: [0, 1.8, 1.2] });
+  const saved = savedModels({
+    bytes: (id) => modelBytes(id).then((b) => b.buffer as ArrayBuffer),
+    stand(c) {
+      const s = vrmStand(scene, key, c);
+      vrmStands.push(s);
+      floors.add(s.holder);
+      return s;
+    },
+    open: (file, id) => local.open(file, id),
+    drop: (id) => void local.drop(id),
+    added({ id, name, sub }) {
+      const at = ITEMS.findIndex((i) => i.id === id);
+      if (at >= 0) {
+        Object.assign(ITEMS[at], { name, sub });
+        o.rows.remove(id);
+      } else ITEMS.push(savedItem(id, name, sub));
+      o.rows.add(ITEMS.find((i) => i.id === id)!);
+    },
+    removed(id) {
+      if (item.id === id) o.choose(ITEMS[0]);
+      const at = ITEMS.findIndex((i) => i.id === id);
+      if (at >= 0) ITEMS.splice(at, 1);
+      o.rows.remove(id);
+    },
+    changed(id) {
+      if (item.id === id) queueMicrotask(() => item.id === id && o.choose(item));
+    },
+    toast,
+  });
+  const localOn = (it = item) => it.id.startsWith("local:") || saved.glb(it.id);
+  const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? saved.stand(it.id) ?? null);
+  /** An item with a spot of its own, away from the fighters: a weapon on its stand, a VRM character or a local model. */
+  const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
+  /** The project's document read (once) and the saved models' items brought up to date with the latest one. */
+  const documentNow = () =>
+    connect().then(
+      () => synced,
+      () => {},
+    );
+  /** The saved models' items, the pinned ones left out (a character of the project, found by its SHA-256). */
+  async function syncSaved(doc: { state: { models: Model[] }; modelHashes?: Record<string, string> }) {
+    const { pins } = await resources();
+    saved.sync(doc.state.models.filter((m) => !(doc.modelHashes?.[m.id] && pins[doc.modelHashes[m.id]])));
+  }
+  let synced: Promise<void> = Promise.resolve();
+  return {
+    /** Every item, the ones that came later at the end. */
+    items: ITEMS,
+    /** The item on stage. */
+    get item() {
+      return item;
+    },
+    /** `it` is the item on stage from now on; show() puts its stand there. */
+    put(it: Item) {
+      item = it;
+    },
+    find: (id: unknown) => ITEMS.find((i) => i.id === id),
+    isBoss,
+    weaponOf,
+    avatarOn,
+    localOn,
+    own,
+    apart,
+    /** Show the stand of `it` and put every other away (null: all of them). */
+    show(it: Item | null) {
+      stand.show((it && weaponOf(it)) ?? null);
+      avatar.show(!!it && avatarOn(it));
+      for (const s of vrmStands) s.show(!!it && own(it) === s);
+      local.show(it && localOn(it) ? it.id : null);
+    },
+    /** Every spot at this height. */
+    lift(y: number) {
+      stand.lift(y);
+      avatar.lift(y);
+      for (const s of vrmStands) s.lift(y);
+      local.lift(y);
+    },
+    /** The discs under the characters and the models, dark or light. */
+    ground(dark: boolean) {
+      avatar.ground(dark);
+      for (const s of vrmStands) s.ground(dark);
+      local.ground(dark);
+    },
+    /** Each frame. The showcase and the project's own characters run on wall time at the fight's rate; the characters
+     *  finished in Xưởng nhân vật and U2.6's GLB clips take the fight's step. */
+    tick(raw: number, wall: number, rate: number) {
+      avatar.tick(wall, rate);
+      for (const s of vrmStands) s.tick(authored.has(s) ? wall : raw, rate);
+      local.tick(raw, rate);
+    },
+    showcase: AVATAR,
+    stand,
+    avatar,
+    fighterOf,
+    playable,
+    vrmStands,
+    restClip,
+    made,
+    saved,
+    local,
+    floors,
+    /** A project item the address asked for before the list came: on stage once it does. */
+    want(id: string) {
+      wantedItem = id;
+    },
+    documentNow,
+    /** The saved models' items follow the project's document; gives the way to stop. */
+    followDocument: () => watchDocument((doc) => void (synced = syncSaved(doc).catch((e) => console.warn("saved models", e)))),
+  };
+}

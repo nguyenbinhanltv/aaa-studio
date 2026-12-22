@@ -1,0 +1,165 @@
+// Studio upgrade U4.4, scoped undo (apps/studio/ui/history.ts, apps/studio/studio.ts's history.undo and history.redo),
+// on a build served by vite preview (headless, muted, port 14319) with the workshop's in-browser mock. Checks:
+//   field     Đặc điểm cần giữ saved in Xưởng nhân vật is a step of that workspace and character only (rows())
+//   nhân vật  Ctrl+Z in Nhân vật takes back Nhân vật's stage step and then cannot undo the workshop field: it stays
+//             saved, history.undo() answers false, and the message says where the step waits ("1 bước ở Xưởng nhân
+//             vật"); the top bar's Hoàn tác is off with that title
+//   newer     a newer workshop step left by Ctrl+Z in Nhân vật is named in the message ("giữ nguyên 1 bước ở …")
+//   item      a stage step of Nhân vật follows the workspace onto another item
+//   character another character of the workshop cannot undo the first one's field; the message names that character
+//   redo      back on the first character, Ctrl+Z undoes its two steps in order; an edit in Nhân vật leaves its redo,
+//             and Ctrl+Shift+Z there gives the field back
+// Writes <buildDir>/studio-undo.json.
+//   node tests/studio-undo.mjs <buildDir>
+import { demoURL } from './lib/demo-url.mjs'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { buildDir, launch } from './lib/studio-page.mjs'
+
+const outDir = buildDir('node tests/studio-undo.mjs <buildDir>', true)
+const say = (...a) => console.log('[studio-undo]', ...a)
+const report = {}
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14319, strictPort: true }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+const errors = []
+try {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(demoURL(base + '?ws=character&avatars=mock'))
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
+  await page.waitForTimeout(600)
+  const v = (fn, arg) => page.evaluate(fn, arg)
+  const run = (id, args) => v(([i, a]) => window.__studio.commands.run(i, a), [id, args])
+  const st = () => v(() => window.__studio.avatar.state())
+  const frames = () => v(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const list = () => v(() => window.__studio.history.list())
+  const ground = () => v(() => window.__studio.arena().key)
+  // The newest message's words, cleared before each press so a message is the press's own.
+  const clearToasts = () => v(() => document.querySelectorAll('[data-hook="toast"]').forEach((n) => n.remove()))
+  const lastToast = () => v(() => [...document.querySelectorAll('[data-hook="toast"] span')].at(-1)?.textContent ?? '')
+  const key = async (k) => {
+    await v(() => document.activeElement?.blur())
+    await clearToasts()
+    await page.keyboard.press(k)
+    await page.waitForTimeout(250)
+    return lastToast()
+  }
+  const ws = async (id) => {
+    await v((i) => window.__studio.ui.show(i), 'ws:' + id)
+    await page.waitForTimeout(300)
+    await frames()
+  }
+
+  // ---- field ----
+  await ws('charakuru')
+  await page.waitForFunction(() => window.__studio.avatar.state().loaded && window.__studio.avatar.state().chosen, null, { timeout: 15000 })
+  const byName = async (name) => (await st()).characters.find((c) => c.name === name)
+  const a = await byName('Nhân vật mẫu A'),
+    b = await byName('Nhân vật mẫu B')
+  assert(a && b, 'the mock characters A and B')
+  await run('avatar.pick', a.id)
+  await v(() => window.__studio.ui.show('tab:Bước'))
+  await page.waitForTimeout(200)
+  const features = () => v((id) => window.__studio.avatar.api.getEarly(id).then((e) => e.features), a.id)
+  const setFeatures = async (text) => {
+    await v((t) => { const e = document.querySelector('#studio [data-field="features"]'); e.value = t; e.dispatchEvent(new Event('change')) }, text)
+    await page.waitForFunction((t) => window.__studio.history.list().undo.at(-1) === 'Đặc điểm cần giữ' && document.querySelector('#studio [data-field="features"]').value === t, text, { timeout: 5000 })
+    await page.waitForTimeout(150)
+  }
+  const start = await features()
+  await setFeatures('Tóc bạc')
+  assert.equal(await features(), 'Tóc bạc', 'the field is not saved')
+  const row = (await v(() => window.__studio.history.rows())).undo.at(-1)
+  report.field = row
+  assert.deepEqual([row.label, row.ws, row.item, row.by, row.here, row.project], ['Đặc điểm cần giữ', 'charakuru', a.id, 'item', true, 'studio-demo'], 'the workshop step\'s scope: ' + JSON.stringify(row))
+  say('field: saved, a step of', row.ws, row.item)
+
+  // ---- nhân vật ----
+  await ws('character')
+  assert(!(await list()).undo.includes('Đặc điểm cần giữ'), 'Nhân vật lists the workshop step')
+  const g0 = await ground()
+  await run('arena.ground')
+  const g1 = await ground()
+  assert.notEqual(g1, g0, 'arena.ground did not change the stage')
+  const t1 = await key('Control+z')
+  assert.equal(await ground(), g0, 'Ctrl+Z in Nhân vật did not take the stage back')
+  assert(/^Đã hoàn tác: Sân /.test(t1) && !/giữ nguyên/.test(t1), 'the message of an undo with nothing newer elsewhere: ' + t1)
+  const t2 = await key('Control+z')
+  await page.waitForTimeout(200)
+  const button = await v(() => { const b = document.querySelector('#studio [data-cmd="history.undo"]'); return { disabled: b.disabled, title: b.title } })
+  report.nhanVat = { first: t1, second: t2, button, features: await features(), api: await v(() => window.__studio.history.undo()) }
+  say('nhân vật:', JSON.stringify(report.nhanVat))
+  assert.equal(report.nhanVat.features, 'Tóc bạc', 'Ctrl+Z in Nhân vật undid a field of Xưởng nhân vật')
+  assert.equal(report.nhanVat.api, false, '__studio.history.undo() in Nhân vật reached the workshop step')
+  assert.equal(t2, 'Ở đây không còn gì để hoàn tác: 1 bước ở Xưởng nhân vật', 'the notice with nothing here')
+  assert(button.disabled && button.title === 'Ở đây không còn gì để hoàn tác (1 bước ở Xưởng nhân vật)', 'the top bar\'s Hoàn tác: ' + JSON.stringify(button))
+
+  // ---- newer ----
+  await run('arena.ground')
+  await ws('charakuru')
+  await run('avatar.pick', a.id)
+  await setFeatures('Mắt xanh')
+  await ws('character')
+  const t3 = await key('Control+z')
+  report.newer = t3
+  assert.equal(await ground(), g0, 'Ctrl+Z did not take the second stage step back')
+  assert(/^Đã hoàn tác: Sân .+ · giữ nguyên 1 bước ở Xưởng nhân vật$/.test(t3), 'the message names the newer workshop step: ' + t3)
+  assert.equal(await features(), 'Mắt xanh')
+
+  // ---- item ----
+  await run('arena.ground')
+  const other = await v(() => window.__studio.ui.workspace().items.includes('weapon') && window.__studio.snapshot().item)
+  await v(() => window.__studio.choose('w:xuyen-vu'))
+  await page.waitForTimeout(1200)
+  const onItem = await v(() => window.__studio.snapshot().item)
+  const t4 = await key('Control+z')
+  report.item = { from: other, to: onItem, message: t4 }
+  assert(onItem !== other, 'the item did not change: ' + JSON.stringify(report.item))
+  assert.equal(await ground(), g0, 'a stage step did not follow the workspace onto another item')
+
+  // ---- character ----
+  await ws('charakuru')
+  await run('avatar.pick', b.id)
+  await page.waitForTimeout(300)
+  assert.deepEqual((await list()).undo, [], 'character B lists A\'s steps')
+  const t5 = await key('Control+z')
+  report.character = t5
+  assert.equal(await features(), 'Mắt xanh', 'character B undid A\'s field')
+  assert.equal(t5, 'Ở đây không còn gì để hoàn tác: 2 bước ở Nhân vật mẫu A', 'the notice names the other character')
+
+  // ---- redo ----
+  await run('avatar.pick', a.id)
+  await page.waitForTimeout(300)
+  await key('Control+z')
+  assert.equal(await features(), 'Tóc bạc', 'Ctrl+Z on A: the newer field first')
+  await key('Control+z')
+  assert.equal(await features(), start, 'Ctrl+Z on A: then the first one')
+  await ws('character')
+  await run('arena.ground')
+  await ws('charakuru')
+  await run('avatar.pick', a.id)
+  await page.waitForTimeout(300)
+  report.redo = await list()
+  assert.deepEqual(report.redo.redo, ['Mắt xanh', 'Tóc bạc'].map(() => 'Đặc điểm cần giữ'), 'an edit in Nhân vật cleared the workshop\'s redo: ' + JSON.stringify(report.redo))
+  const t6 = await key('Control+Shift+z')
+  assert.equal(await features(), 'Tóc bạc', 'Ctrl+Shift+Z did not give the field back')
+  assert.equal(t6, 'Đã làm lại: Đặc điểm cần giữ', 'the redo message: ' + t6)
+  // Leave the stage as it was.
+  await ws('character')
+  await key('Control+z')
+  say('newer, item, character, redo: ok')
+
+  assert.deepEqual(errors, [], 'page errors: ' + errors.join(' | '))
+  report.ok = true
+} finally {
+  fs.writeFileSync(path.join(outDir, 'studio-undo.json'), JSON.stringify({ ...report, errors }, null, 2))
+  await browser.close()
+  await new Promise((r) => server.httpServer.close(r))
+}
+say('ok')

@@ -1,0 +1,221 @@
+// What the Studio is and how each part of a state is applied, taken out of apps/studio/studio.ts (U4.2).
+// apps/studio/state.ts: what the Studio is (read) and how each part of a state is applied, in its order. The URL, the
+// notes, the baselines and the Phòng tập all go through it.
+import type { Fx } from "../../../packages/project-api/effects";
+import { isModelItem } from "../characters/saved";
+import { SEED } from "../replay";
+import { studioState, type StudioState } from "../state";
+import type { Now } from "../subject";
+import { toast } from "../toast";
+import { report } from "../ui/errors";
+import { workspaceOf, type WorkspaceId } from "../workspaces";
+import type { Cast } from "./cast";
+import type { Camera, Controls, Item, Player, Replay, Shader, Shell, Skill, Stage, Timeline } from "./parts";
+
+export function stateHost(o: {
+  sh: Pick<Shell, "ws" | "seen" | "tabs">;
+  cam: Pick<Camera, "state" | "shot" | "setShot" | "restore" | "cut">;
+  stage: Pick<Stage, "key">;
+  tl: Pick<Timeline, "clip" | "speed" | "loop" | "still" | "fps" | "stopped" | "pick" | "seek" | "stop" | "setSpeed" | "setLoop" | "setStill">;
+  vfx: Pick<Player, "state" | "restore" | "api">;
+  skill: Pick<Skill, "sync">;
+  shader: Pick<Shader, "heldValues" | "holdValues" | "missed">;
+  replay: Pick<Replay, "heldAt" | "seed">;
+  /** The project's controls that carry a link field (bloom, q). */
+  ctl: Pick<Controls, "read" | "write">;
+  cast: Pick<Cast, "items" | "item" | "put" | "isBoss" | "apart" | "own" | "saved" | "documentNow">;
+  dummy: { readonly on: boolean };
+  /** The project's one palette, by name. */
+  palette(): string;
+  now(): Now;
+  /** Whether the page can show an item now, and loading what it needs (apps/studio/mount/loading.ts). */
+  loaded(id: string): boolean;
+  bring(it: Item, url?: string): Promise<void>;
+  /** The Phòng tập has the controls: the address stays as it was. */
+  captured(): boolean;
+  moves: {
+    find(id: unknown): Fx | undefined;
+    /** Play a move once, the fight loaded first. */
+    start(f: Fx): Promise<void>;
+    wantDummy(on: boolean): void;
+  };
+  go: {
+    workspace(id: WorkspaceId): void;
+    choose(it: Item): void;
+    pick(it: Item): Promise<void>;
+    arena(key: string): boolean;
+    allowedKey(key: string): string;
+    tab(where: "inspector" | "dock", id: string | undefined): boolean;
+    sync(): void;
+  };
+}) {
+  const { sh, cam, stage, tl, vfx, skill, shader, replay, ctl, cast, dummy, moves, go, loaded, bring } = o;
+  const items = cast.items;
+  // The link fields bloom and q, from the project's controls that carry them; their defaults without one.
+  const qualityOf = () => String(ctl.read("q") ?? "auto");
+  const bloomOn = () => ctl.read("bloom") !== false;
+  function read(): StudioState {
+    const v = vfx.state() ?? null,
+      mine = `game:${cast.item.id}:`,
+      move = v?.src.startsWith(mine) ? v.src.slice(mine.length) : null,
+      n = o.now(),
+      c = cam.state(),
+      clip = !move && tl.clip ? tl.clip : undefined;
+    const s: StudioState = {
+      v: 2,
+      ws: sh.ws.peek(),
+      item: cast.item.id,
+      arena: stage.key,
+      speed: tl.speed,
+      loop: tl.loop,
+      still: tl.still,
+      shot: cam.shot,
+      cam: [c.yaw, c.pitch, c.zoom],
+      // Studio v3 W7: no palette to pick any more (Bảng màu went); the field stays for links and QA bundles.
+      pal: o.palette(),
+      bloom: bloomOn(),
+      q: qualityOf(),
+      dummy: dummy.on,
+    };
+    if (clip) {
+      s.clip = clip;
+      if (n.name === clip && n.t !== undefined) {
+        s.t = +n.t.toFixed(4);
+        s.fps = tl.fps;
+        if (!tl.stopped) s.run = true;
+      }
+    }
+    if (move) {
+      s.fx = move;
+      if (replay.heldAt !== null) s.step = replay.heldAt;
+    } else if (v && !/^(clip|game):/.test(v.src)) {
+      // A source of its own (a spec, a library room's, a reference): its frame is the clip's `t` above.
+      s.src = v.src;
+      if (v.outcome !== "hit") s.outcome = v.outcome;
+      if (v.cancelAt) s.cancelAt = v.cancelAt;
+      if (v.off.length) s.layers = v.off;
+    }
+    if (v?.room) s.room = { id: v.room.id, state: v.room.state ?? undefined };
+    if (sh.seen("inspector").peek()) s.tab = sh.tabs.inspector.value();
+    if (sh.seen("dock").peek()) s.dock = sh.tabs.dock.value();
+    const held = shader.heldValues();
+    if (Object.keys(held).length) s.held = held;
+    // Studio v2 A4: the fixed steps' seed, when it is not the default.
+    if (replay.seed !== SEED) s.seed = replay.seed;
+    return s;
+  }
+  /** The parts of a state, in the words of the guide's link table, for the message naming what a restore skipped. */
+  const PART_NAMES: Record<string, string> = {
+    ws: "workspace", item: "mục", arena: "sân", pal: "bảng màu", bloom: "Bloom", q: "Độ nét", dummy: "Hình nộm",
+    src: "nguồn hiệu ứng", clip: "clip", speed: "tốc độ", loop: "Lặp", still: "Tại chỗ", fx: "chiêu", shot: "góc máy",
+    cam: "máy quay", tab: "tab Thuộc tính", dock: "tab bảng dưới", held: "giá trị shader đang giữ", seed: "seed",
+  };
+  const stateApi = studioState({
+    read,
+    follow: () => !o.captured(),
+    // U1.1: a link, a note or __studio.restore() that could not be applied whole says which parts it left out; a part
+    // that threw makes it an error message with "Chép chi tiết".
+    skipped(parts, errors) {
+      // U2.4: the held uniforms name the "<material key>|<uniform>" that found nothing (apps/studio/shaderlab.ts).
+      const missed = shader.missed();
+      const name = (p: string) => (p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? ` và ${missed.length - 3} nữa` : ""})` : PART_NAMES[p] ?? p);
+      const text = "Không khôi phục được " + parts.map(name).join(", ");
+      if (errors.length) report(text, errors[0]);
+      else toast(text + ".");
+    },
+    apply: {
+      ws(s) {
+        const w = workspaceOf(s.ws);
+        return !!w && (go.workspace(w), true);
+      },
+      async item(s) {
+        // U2.3: a saved model's item comes with the project's document.
+        if (s.item && isModelItem(s.item) && !items.some((i) => i.id === s.item)) await cast.documentNow();
+        const it = items.find((i) => i.id === s.item);
+        if (!it) return false;
+        if (cast.saved.has(it.id)) {
+          if (it !== cast.item || !cast.saved.ready(it.id)) await go.pick(it).catch(() => {});
+          if (!cast.saved.ready(it.id)) return false;
+          const o = cast.own(it);
+          return o ? await o.load() : true;
+        }
+        // An item the page has not loaded (Studio v2 G9c): it loads in the page first. If it cannot, the rest of the
+        // state is skipped and the message's button opens the whole state on a page that has it; the page itself stays.
+        if (!loaded(it.id))
+          try {
+            await bring(it, stateApi.link({ ...read(), ...s } as StudioState));
+          } catch {
+            return "reload";
+          }
+        // U1.6: a state of Xưởng nhân vật (`ws` comes after `item`) changes the item behind the workshop without leaving
+        // it; the item comes on stage on the way out, as any item put away there does.
+        if (it !== cast.item && sh.ws.peek() === "charakuru" && workspaceOf(s.ws ?? "") === "charakuru") {
+          cast.put(it);
+          go.sync();
+          return true;
+        }
+        if (it !== cast.item) go.choose(it);
+        const o = cast.own(it);
+        return o ? await o.load() : true;
+      },
+      arena: (s) => go.arena(go.allowedKey(s.arena!)),
+      // Studio v3 W7: the project keeps one palette (its effects capability names it); an old link's name changes nothing.
+      pal: () => true,
+      bloom: (s) => ctl.write("bloom", !!s.bloom, true),
+      q: (s) => ctl.write("q", s.q ?? "auto", "auto"),
+      dummy(s) {
+        if (cast.isBoss() || cast.apart()) return !s.dummy;
+        moves.wantDummy(!!s.dummy);
+        return true;
+      },
+      async src(s) {
+        if (!s.src) return s.room ? vfx.api.open(s.room.id, s.room.state) : true;
+        return vfx.restore({ src: s.src, frame: null, outcome: s.outcome ?? "hit", cancelAt: s.cancelAt ?? 0, off: s.layers ?? [], room: s.room ? { id: s.room.id, state: s.room.state ?? null } : null });
+      },
+      clip(s) {
+        if (!s.clip || !tl.pick(s.clip)) return false;
+        if (s.t !== undefined) {
+          tl.seek(s.t);
+          if (s.run) tl.stop(false);
+        }
+        return true;
+      },
+      speed: (s) => [1, 0.5, 0.25].includes(s.speed!) && (tl.setSpeed(s.speed!), true),
+      loop: (s) => (tl.setLoop(!!s.loop), true),
+      still: (s) => (tl.setStill(!!s.still), true),
+      async fx(s) {
+        const f = moves.find(s.fx);
+        if (!f) return false;
+        await moves.start(f);
+        if (s.step === undefined) return true;
+        // "Back to frame N" of the move's source: plays it again in fixed steps and holds there (apps/studio/vfx).
+        await vfx.api.seek(s.step);
+        return replay.heldAt === s.step;
+      },
+      shot: (s) => (cam.setShot(s.shot!), go.sync(), true),
+      cam(s) {
+        const [yaw, pitch, zoom] = s.cam!;
+        cam.restore({ shot: cam.shot, yaw, pitch, zoom });
+        cam.cut();
+        return true;
+      },
+      tab: (s) => go.tab("inspector", s.tab),
+      dock: (s) => go.tab("dock", s.dock),
+      held: (s) => shader.holdValues(s.held!),
+      // Studio v2 A4: the seed of the fixed steps (apps/studio/replay.ts), as the Kỹ năng tab sets it.
+      seed: (s) => Number.isInteger(s.seed) && s.seed! >= 0 && ((replay.seed = s.seed!), skill.sync(), true),
+    },
+  });
+  /** The address of a state (now by default) to the clipboard; said in a message either way. */
+  async function copyLink(s?: StudioState) {
+    const url = stateApi.link(s);
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Đã sao chép liên kết");
+    } catch {
+      toast("Liên kết: " + url);
+    }
+    return url;
+  }
+  return { read, stateApi, copyLink };
+}

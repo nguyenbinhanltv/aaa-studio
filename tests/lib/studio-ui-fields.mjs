@@ -6,9 +6,10 @@
 //             groups open); every toggle button (shots, Xoay, arenas, ground, hình nộm, speeds, ½ ¼, loop rows, Lặp,
 //             Tại chỗ, note filters) carries aria-pressed, and every shown button with `.on` says why (0 missing)
 //   number    0.4321 typed into a uniform's number box and Enter: __studio.shader.value() within 1e-6
-//   undo      five edits (uniform number, uniform colour, blendshape, stage mode, speed by click), five Ctrl+Z give
-//             back every first value, five Ctrl+Shift+Z apply them again; 60 input events of one drag are 1 entry;
-//             Ctrl+Z in a text field is the field's own
+//   undo      five edits (uniform number and colour in Kỹ năng VFX; blendshape, stage mode, speed by click in Nhân vật);
+//             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
+//             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
+//             each in its workspace; 60 input events of one drag are 1 entry; Ctrl+Z in a text field is the field's own
 //   toasts    "Trả hết" and deleting a preset come back from the message's "Hoàn tác" (Chuyển động's "Xóa"
 //             is no longer checked: since 2026-12-21 no item left has feet the motion lab finds, so its table stays empty)
 //             (Hiệu năng's "Xóa" is reported, not asserted: its table lives in perf.ts, which another round holds)
@@ -29,6 +30,8 @@ export async function fields({ open, outDir, errors }) {
   const say = (...a) => console.log('  fields', ...a)
   const choose = async (id) => { await ev((i) => window.__studio.choose(i), id); await wait(1200) }
   const stack = () => ev(() => window.__studio.history.list())
+  // U4.4: every entry of both stacks, with its workspace (list() is the scope now's only).
+  const rows = () => ev(() => window.__studio.history.rows())
   await page.addScriptTag({ path: path.resolve('node_modules/axe-core/axe.min.js') })
 
   // The item with blendshapes for the rig rows (HIYUKI's face; else the first that has any).
@@ -115,7 +118,7 @@ export async function fields({ open, outDir, errors }) {
     return { num: s.shader.value(num.key, num.name), col: s.shader.value(col.key, col.name), shape: s.rig.value(morph.mesh, morph.shape), arena: s.arena().key, speed: s.tl.speed }
   }, [num, col, morph])
   const first = await read()
-  const depth0 = (await stack()).undo.length
+  const depth0 = (await rows()).undo.length
   // (1) the number, typed in its box
   await ev(() => window.__studio.ui.show('tab:Shader'))
   await pickMaterial(num.key)
@@ -152,22 +155,37 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => document.activeElement?.blur())
   await wait(200)
   const edited = await read()
-  const labels = (await stack()).undo.slice(depth0)
-  say('edits', JSON.stringify(labels), JSON.stringify(edited))
+  const made = (await rows()).undo.slice(depth0)
+  const labels = made.map((r) => r.label)
+  say('edits', JSON.stringify(made.map((r) => r.label + '@' + r.ws)), JSON.stringify(edited))
   assert.equal(dragEntries, 1, 'one drag of 60 input events makes ' + dragEntries + ' entries')
   assert.equal(labels.length, 5, 'five edits, five entries: ' + JSON.stringify(labels))
+  assert.deepEqual(made.map((r) => r.ws), ['vfx', 'vfx', 'character', 'character', 'character'], 'the five entries\' workspaces')
   assert(Math.abs(edited.num - numTo) < 1e-6 && edited.col === colTo && Math.abs(edited.shape - shapeTo) < 1e-6 && edited.arena !== first.arena && edited.speed === +speedTo, 'the five edits did not take: ' + JSON.stringify({ first, edited }))
-  for (let i = 0; i < 5; i++) { await page.keyboard.press('Control+z'); await wait(120) }
-  await wait(300)
-  const undone = await read()
-  for (let i = 0; i < 5; i++) { await page.keyboard.press('Control+Shift+z'); await wait(120) }
-  await wait(300)
-  const redone = await read()
-  report.undo = { num, col, morph, first, edited, undone, redone, labels, dragEntries }
-  say('undone', JSON.stringify(undone), 'redone', JSON.stringify(redone))
   const near = (a, b) => (typeof a === 'number' ? Math.abs(a - b) < 1e-6 : a === b)
-  for (const k of Object.keys(first)) assert(near(undone[k], first[k]), `Ctrl+Z x5: ${k} is ${undone[k]}, was ${first[k]}`)
-  for (const k of Object.keys(first)) assert(near(redone[k], edited[k]), `Ctrl+Shift+Z x5: ${k} is ${redone[k]}, edited ${edited[k]}`)
+  const keys = async (k, n) => { for (let i = 0; i < n; i++) { await page.keyboard.press(k); await wait(120) } await wait(300) }
+  const NV = ['shape', 'arena', 'speed'], VFX = ['num', 'col']
+  // U4.4: Ctrl+Z in Nhân vật takes back Nhân vật's three steps only; the uniforms wait for Kỹ năng VFX.
+  await keys('Control+z', 5)
+  const undoneHere = await read()
+  for (const k of NV) assert(near(undoneHere[k], first[k]), `Ctrl+Z x5 in Nhân vật: ${k} is ${undoneHere[k]}, was ${first[k]}`)
+  for (const k of VFX) assert(near(undoneHere[k], edited[k]), `Ctrl+Z x5 in Nhân vật undid ${k} of Kỹ năng VFX: ${undoneHere[k]}`)
+  await ev(() => window.__studio.ui.show('tab:Shader'))
+  await ev(() => document.activeElement?.blur())
+  await keys('Control+z', 2)
+  const undone = await read()
+  await keys('Control+Shift+z', 2)
+  const redoneVfx = await read()
+  await ev(() => window.__studio.ui.show('tab:Rig'))
+  await ev(() => document.activeElement?.blur())
+  await keys('Control+Shift+z', 3)
+  const redone = await read()
+  report.undo = { num, col, morph, first, edited, undoneHere, undone, redoneVfx, redone, labels, dragEntries }
+  say('undone', JSON.stringify(undone), 'redone', JSON.stringify(redone))
+  for (const k of Object.keys(first)) assert(near(undone[k], first[k]), `Ctrl+Z, then Ctrl+Z in Kỹ năng VFX: ${k} is ${undone[k]}, was ${first[k]}`)
+  for (const k of VFX) assert(near(redoneVfx[k], edited[k]), `Ctrl+Shift+Z x2 in Kỹ năng VFX: ${k} is ${redoneVfx[k]}, edited ${edited[k]}`)
+  for (const k of NV) assert(near(redoneVfx[k], first[k]), `Ctrl+Shift+Z in Kỹ năng VFX redid ${k} of Nhân vật`)
+  for (const k of Object.keys(first)) assert(near(redone[k], edited[k]), `Ctrl+Shift+Z x3 in Nhân vật: ${k} is ${redone[k]}, edited ${edited[k]}`)
   // Ctrl+Y redoes too, Ctrl+Z in a text field is the field's.
   await page.keyboard.press('Control+z'); await wait(100)
   await page.keyboard.press('Control+y'); await wait(100)

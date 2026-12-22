@@ -197,6 +197,8 @@ export function avatarWorkshop(o: {
   function choose(id: string | null) {
     if (chosenId.peek() === id) return;
     chosenId.set(id);
+    // U4.4: the history's scope here is the chosen character: the top bar's undo reads it again.
+    history.moved();
     viewing.set(null);
     info.set(null);
     features.set("");
@@ -407,11 +409,14 @@ export function avatarWorkshop(o: {
     if (next === before) return;
     features.set(next);
     const id = c.id;
+    // U4.4: the step belongs where the edit began, not where the page is when the save answers.
+    const scope = history.here();
     const ok = await attempt("Không lưu được đặc điểm", () => api.patchEarly(id, { features: next }));
     if (!ok) return void features.set(before);
     if (record)
       history.push({
         label: "Đặc điểm cần giữ",
+        scope,
         undo: () => chosenId.peek() === id && void saveFeatures(before, false),
         redo: () => chosenId.peek() === id && void saveFeatures(next, false),
       });
@@ -422,6 +427,7 @@ export function avatarWorkshop(o: {
     if (!c || !now || locked.peek() || now[key] === value) return;
     const before = now[key];
     const id = c.id;
+    const scope = history.here();
     info.set({ ...now, [key]: value } as Info);
     const done = await attempt("Không lưu được thông tin VRM", () => api.patchInfo(id, { [key]: value }));
     if (!done) return void info.set(now);
@@ -430,6 +436,7 @@ export function avatarWorkshop(o: {
     if (record)
       history.push({
         label: "Thông tin VRM: " + INFO_TEXT.concat(INFO_SELECT as never).find(([k]) => k === key)![1],
+        scope,
         undo: () => chosenId.peek() === id && void saveInfo(key, before, false),
         redo: () => chosenId.peek() === id && void saveInfo(key, value, false),
       });
@@ -881,6 +888,8 @@ export function avatarWorkshop(o: {
     },
     api,
     refresh,
+    /** The id of the character chosen (U4.4: the item of the history's scope in this workspace). */
+    chosenId: () => chosenId.peek(),
     /** What the workspace shows, plain values (for tests and agents). */
     state: () => ({
       api: api.kind,

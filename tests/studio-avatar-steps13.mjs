@@ -221,8 +221,11 @@ try {
   assert.equal(await run('avatar.whole'), true)
   e = await early()
   assert.equal(e.marks.filter((m) => m.type === 'whole').length, 1, 'more than one whole mark on an image')
-  // Undo and redo (Ctrl+Z on the stage).
-  await v(() => document.activeElement?.blur())
+  // Undo and redo. U4.4: the new whole mark's note box takes the focus a frame later (it used to race a blur() here,
+  // failing 2 of 5 runs: Ctrl+Z then went to the empty box); a box nobody typed in passes Ctrl+Z to the history.
+  await frames()
+  const wholeId = e.marks.find((m) => m.type === 'whole').id
+  assert.equal(await v(() => document.activeElement?.dataset.note), wholeId, 'the whole mark\'s note box does not have the focus')
   await page.keyboard.press('Control+z')
   await frames()
   assert.equal((await early()).marks.filter((m) => m.type === 'whole').length, 0, 'Ctrl+Z does not take the whole mark back')

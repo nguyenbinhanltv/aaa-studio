@@ -98,7 +98,8 @@ export function projectControls(cap: ControlsCapability | undefined) {
   }
 
   const step = (c: { undo?: string }, undo: () => void, redo: () => void) => {
-    if (c.undo) history.push({ label: c.undo, undo: () => (undo(), paint()), redo: () => (redo(), paint()) });
+    // U4.4: a project setting is the workspace's whatever the item; it is set back to its value, not pressed again.
+    if (c.undo) history.push({ label: c.undo, by: "workspace", undo: () => (undo(), paint()), redo: () => (redo(), paint()) });
   };
   /** The controls' commands: run(true/false) sets a switch, run(value) a choice; with no argument they step. */
   const commands: Command[] = list.flatMap((c): Command[] => {
