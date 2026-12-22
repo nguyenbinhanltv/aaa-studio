@@ -1,5 +1,5 @@
 // UX2 (docs/planning/studio-redesign.md): the `theme` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> theme).
-//   first     with nothing chosen, the project page, the Studio and the blank editor have the computer's theme before their
+//   first     with nothing chosen, the project page, the Studio and editor.html have the computer's theme before their
 //             <body> exists, light and dark: nothing is painted in the other one; a choice made earlier wins over the computer
 //   switch    theme.set changes the panels' colours without a reload or a request; the item, the clip, the playhead, the
 //             camera and the link stay as they were, and the 3D picture is the same (the "Phông" is the stage's own)

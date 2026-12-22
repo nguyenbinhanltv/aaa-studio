@@ -3,6 +3,7 @@
 // notes, the baselines and the Phòng tập all go through it.
 import { t } from "../lang";
 import type { Fx } from "../../../packages/project-api/effects";
+import { PROJECT_ITEM } from "../characters/project";
 import { isModelItem } from "../characters/saved";
 import { SEED } from "../replay";
 import { studioState, type StudioState } from "../state";
@@ -24,7 +25,7 @@ export function stateHost(o: {
   replay: Pick<Replay, "heldAt" | "seed">;
   /** The project's controls that carry a link field (bloom, q). */
   ctl: Pick<Controls, "read" | "write">;
-  cast: Pick<Cast, "items" | "item" | "put" | "isBoss" | "apart" | "own" | "saved" | "documentNow">;
+  cast: Pick<Cast, "items" | "item" | "put" | "isBoss" | "apart" | "own" | "saved" | "made" | "documentNow">;
   dummy: { readonly on: boolean };
   /** The project's one palette, by name. */
   palette(): string;
@@ -132,6 +133,8 @@ export function stateHost(o: {
       async item(s) {
         // U2.3: a saved model's item comes with the project's document.
         if (s.item && isModelItem(s.item) && !items.some((i) => i.id === s.item)) await cast.documentNow();
+        // U4.8: a character finished in Xưởng nhân vật comes with the project's list of them.
+        if (s.item?.startsWith(PROJECT_ITEM) && !items.some((i) => i.id === s.item)) await cast.made.refresh();
         const it = items.find((i) => i.id === s.item);
         if (!it) return false;
         if (cast.saved.has(it.id)) {

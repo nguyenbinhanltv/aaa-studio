@@ -39,7 +39,6 @@ const CONTENT = {
   'avatar/stage.ts': 'materials of the workshop stand: its floor, the grey placeholder models and cards',
   'avatar/steps/marks.ts': 'the ink of the marks: saved with each mark (data-color) and drawn into the picture the agent gets',
   'avatar/steps/sample.ts': 'the sample character of the mock: pictures and textures',
-  'editor.ts': 'the local editor: scene lights',
   'project/neutral.ts': 'the neutral stage of a project that brings none: lights and ground',
   'stagekit/palette.ts': 'the stage: tests/studio-stagekit.mjs checks it equals the --st-stage-* tokens',
   'vfx/adapters/': 'effects: lights and a sample material',

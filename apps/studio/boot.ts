@@ -1,6 +1,8 @@
-// The entry of every installed project's page (its own index.html or the one the Studio supplies): the Studio builds
-// its frame, finds the project, and runs the session's lifecycle (apps/studio/project/lifecycle.ts):
-//   register  the registry's metadata (STUDIO_PACKAGES) and the integration's module
+// The entry of every project's page (an installed one's own index.html or the one the Studio supplies, editor.html for
+// a project made in the Studio): the Studio builds its frame, finds the project, and runs the session's lifecycle
+// (apps/studio/project/lifecycle.ts):
+//   register  the registry's metadata (STUDIO_PACKAGES) and the integration's module; a project made in the Studio has
+//             data only, so its row in the local store and no module (U4.8)
 //   activate  start(services): the project builds its picture and may mount a stage of its own
 //   mount     the shell (apps/studio/studio.ts) on that stage, or on the Studio's neutral stage when the project gave
 //             none; a project that called services.standalone() keeps its page (the ?qa test page)
@@ -10,7 +12,7 @@ import { t } from './lang'
 import './style.css'
 import { bootScreen } from './boot-screen'
 import { activeProject } from './project/storage'
-import { integration } from './project/installed'
+import { integration, localProject } from './project/installed'
 import { pinnedModel } from './project/session'
 import { projectSession, type ProjectSession } from './project/lifecycle'
 import { commands } from './ui/commands'
@@ -38,17 +40,18 @@ async function shell(session: ProjectSession) {
 
 async function open() {
   if (!id) throw Error(t('This page names no project. Open the project list and choose one.'))
-  const load = meta && integration(id)
-  if (!load) throw Error(t('There is no project "{id}" in this build of the Studio.', { id }))
-  const project = await load
-  const session = projectSession(meta)
+  const info = meta ?? (await localProject(id))
+  if (!info) throw Error(t('There is no project "{id}" on this computer.', { id }))
+  boot.opening(info.name)
+  const project = await integration(id)
+  const session = projectSession(info)
   addEventListener('pagehide', (e) => (e.persisted ? session.suspend() : session.dispose()))
   addEventListener('pageshow', (e) => e.persisted && session.resume())
   let mounted = false,
     standalone = false
   session.activate()
-  await project.start({
-    project: meta,
+  await project?.start({
+    project: info,
     canvas,
     // The project's part of the loading screen: its steps; the frame itself goes when the shell is in the page.
     boot: { step: boot.step, handOver: boot.handOver, done() {} },

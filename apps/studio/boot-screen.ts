@@ -5,6 +5,7 @@ import type {Project} from "../../packages/project-api"
 // Studio v3 B1: the Studio's loading screen and error screen: the Studio's frame (top bar, a neutral rail, empty panels
 // and the five steps in the viewport cell). The Studio builds it itself (round 5): a project's page holds none of it.
 //   const boot = bootScreen(name)  build the frame, count the bytes the page fetches, catch start-up errors
+//   boot.opening(name)         the project's name, once the local store gave it
 //   boot.step(id)              a step begins (gpu, cast, stage, warm, studio); the ones before it are done
 //   boot.fail(error)           the loading screen becomes the error screen: the step that broke, the message, "Tải lại",
 //                              "Chép chi tiết" (stack, browser, GPU) and a link to a light ?item=
@@ -40,6 +41,7 @@ function gpu() {
 }
 
 const STEP_NAMES: Record<BootStep, string> = { gpu: t("Start the graphics"), cast: t("Load the characters"), stage: t("Build the stage"), warm: t("Warm up the shaders"), studio: t("Open the Studio", "step") };
+const openingWords = (name?: string) => (name ? t("Opening {name}…", { name }) : t("Opening…"));
 /** The frame, as the page painted it before round 5, or built now; `name` is the project's. */
 function buildFrame(name?: string) {
   const have = document.querySelector<HTMLElement>(".st-boot");
@@ -48,7 +50,7 @@ function buildFrame(name?: string) {
   const frame = h(
     "div",
     { id: "studio", class: "st-boot", data: { boot: "gpu" } },
-    h("header", { data: { hook: "boot-top" }, class: "bt-top" }, h("i", { class: "bt-mark" }), h("b", null, "Vesper Studio"), h("span", null, name ? t("Opening {name}…", { name }) : t("Opening…"))),
+    h("header", { data: { hook: "boot-top" }, class: "bt-top" }, h("i", { class: "bt-mark" }), h("b", null, "Vesper Studio"), h("span", null, openingWords(name))),
     blank("bt-rail", { hook: "boot-rail" }),
     blank("bt-side"),
     h(
@@ -126,6 +128,10 @@ export function bootScreen(name?: string) {
   const onRejection = (e: PromiseRejectionEvent) => fail(e.reason);
   addEventListener("error", onError);
   addEventListener("unhandledrejection", onRejection);
+
+  function opening(name: string) {
+    if (!failed && !over) frame.querySelector(".bt-top span")!.textContent = openingWords(name);
+  }
 
   function step(id: BootStep) {
     if (failed || over) return;
@@ -211,5 +217,5 @@ export function bootScreen(name?: string) {
     mount();
   }
 
-  return { step, fail, done, handOver };
+  return { opening, step, fail, done, handOver };
 }

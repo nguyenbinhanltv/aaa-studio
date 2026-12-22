@@ -36,7 +36,7 @@ import {
 
 // Tài nguyên (UX6, U3.9): the project's assets as a filtered grid with the chosen one's details beside it, models to
 // add (picked or dropped, several at once), the project's note and sound levels, and its dated backups. Opened from the
-// project page and from both editors, on the kit's dialog. Nothing is written before "Lưu trên máy".
+// project page and from the Studio, on the kit's dialog. Nothing is written before "Lưu trên máy".
 // U4.5: Đóng dự án asks when the Studio holds something the project does not (session.ts unsaved()), another window's
 // save shows here at once, and a save joins the two, asking about a field both changed (conflicts.ts).
 
@@ -580,7 +580,7 @@ export async function openProject(inStudio: boolean) {
   save.onclick = () => void write('save')
   refresh()
   // Another window saved: with no edits here the panel takes the new document, with some they stay as they are and the
-  // save joins the two. In the Studio the page itself follows the other windows (apps/studio/mount/startup.ts, editor.ts).
+  // save joins the two. In the Studio the page itself follows the other windows (apps/studio/mount/startup.ts).
   stops.push(
     watchDocument((doc) => {
       if (busy || doc.revision === at) return

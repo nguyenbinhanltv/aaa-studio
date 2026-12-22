@@ -26,6 +26,9 @@ export interface Command {
   /** U4.4: the key also works in a text field nobody has typed in since it took the focus (a new mark's note box),
    *  whose own undo has nothing to take back. */
   untouched?: boolean;
+  /** The name of a command that went, kept for scripts (docs/development/studio-hooks.md, "Changing the contract"): has()
+   *  and run() know it, no list, palette or guide shows it. */
+  old?: boolean;
 }
 export interface CommandInfo {
   id: string;
@@ -98,10 +101,10 @@ export const commands = {
     };
   },
   has: (id: string) => all.has(id),
-  all: () => all.values(),
+  all: () => [...all.values()].filter((c) => !c.old),
   scopes,
   list: (): CommandInfo[] =>
-    [...all.values()].map((c) => ({ id: c.id, title: c.title, group: c.group, keys: c.keys ?? [], scope: scopes(c), enabled: c.enabled?.() ?? true })),
+    commands.all().map((c) => ({ id: c.id, title: c.title, group: c.group, keys: c.keys ?? [], scope: scopes(c), enabled: c.enabled?.() ?? true })),
   /** U3.12: the key conflicts of the table as it is now (a workspace or a room that registers later counts once it has). */
   conflicts: () => keyConflicts([...all.values()].map((c) => ({ id: c.id, keys: c.keys ?? [], scope: scopes(c) }))),
   /** Runs at once (up to its first await), so a click's effects are there when it returns. */

@@ -36,11 +36,12 @@ export function neutralStage(): ProjectStage {
     lens = { fov: camera.fov };
   function tick(now: number) {
     loop = requestAnimationFrame(tick);
-    const raw = last ? Math.min(1 / 24, (now - last) / 1000) : 0;
+    const wall = last ? Math.min(1 / 24, (now - last) / 1000) : 0;
     last = now;
-    const dt = each(raw * rate) ?? raw * rate;
+    each(wall * rate);
     if (frame) {
-      frame(dt, eye, look, lens);
+      // On the wall's time: the camera still turns while a clip is held or the workshop rests the stage (rate 0).
+      frame(wall, eye, look, lens);
       camera.position.copy(eye);
       camera.lookAt(look);
       if (camera.fov !== lens.fov) {

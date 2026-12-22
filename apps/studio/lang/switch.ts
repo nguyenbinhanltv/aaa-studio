@@ -1,4 +1,4 @@
-// The language's button and commands (docs/planning/languages.md, L1): the foot of the rail and the blank editor's bar.
+// The language's button and commands (docs/planning/languages.md, L1): the foot of the rail.
 // The button brings its commands, one button to a page. It always says the languages by their own names, so whoever
 // lands in the wrong one finds the way out.
 import { toast } from '../toast'
@@ -15,8 +15,8 @@ function change(l: Lang) {
   if (!setLang(l)) toast(t('This browser keeps no settings, so the language cannot change.'))
 }
 
-/** The rail's: an icon over the language's name. `bar`: a kit button in one line. */
-export function langButton(bar = false) {
+/** The rail's: an icon over the language's name. */
+export function langButton() {
   const group = t('Interface')
   commands.add(
     { id: 'lang.next', title: t('Switch between English and Vietnamese'), group, run: () => change(other()) },
@@ -33,9 +33,9 @@ export function langButton(bar = false) {
   )
   offer('lang.set', () => (Object.entries(LANG_NAMES) as [Lang, string][]).map(([args, label]) => ({ args, label })))
   const name = LANG_NAMES[langNow()]
-  const label = h('span', bar ? null : { class: 'sh-rail-label' }, name)
+  const label = h('span', { class: 'sh-rail-label' }, name)
   const b = button(
-    bar ? { variant: 'outline', cmd: 'lang.next' } : { variant: 'bare', cmd: 'lang.next', attrs: { class: 'sh-lang sh-rail-row' } },
+    { variant: 'bare', cmd: 'lang.next', attrs: { class: 'sh-lang sh-rail-row' } },
     icon('languages'),
     label,
   )

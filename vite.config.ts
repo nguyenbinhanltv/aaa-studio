@@ -51,6 +51,10 @@ function studioRoute(): Plugin {
       else if (project?.startsWith('local-')) req.url = '/editor.html' + url.search
       else if (front && !m && !url.search) req.url = front
       else req.url = list + url.search
+    } else if (url.pathname === '/editor.html') {
+      // The page of the projects made in the Studio: an installed one has its own.
+      const pack = installed.find((p) => p.id === project)
+      if (pack) req.url = pack.entry + url.search
     }
     next()
   }
