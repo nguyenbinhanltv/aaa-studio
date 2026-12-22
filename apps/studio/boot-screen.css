@@ -98,8 +98,9 @@
   width: min(100%, 380px);
   padding: var(--st-space-7);
   border: 1px solid var(--border);
-  border-radius: var(--st-radius-lg);
+  border-radius: 16px;
   background: var(--card);
+  box-shadow: var(--st-float);
 }
 .bt-head {
   display: block;
@@ -199,7 +200,7 @@
   height: 36px;
   padding: 0 var(--st-space-6);
   border: 1px solid transparent;
-  border-radius: var(--st-radius-md);
+  border-radius: var(--st-radius-pill);
   background: var(--st-accent-fill);
   color: var(--st-accent-fill-text);
   font: 500 var(--st-text-md) / 1 var(--st-font);
@@ -211,12 +212,13 @@
   background: var(--st-accent-fill-hover);
 }
 .st-boot .bt-btn[data-variant="outline"] {
-  border-color: var(--input);
-  background: color-mix(in oklab, var(--input) 30%, transparent);
+  border-color: var(--st-border-strong);
+  background: transparent;
   color: var(--foreground);
 }
 .st-boot .bt-btn[data-variant="outline"]:hover {
-  background: color-mix(in oklab, var(--input) 50%, transparent);
+  color: var(--foreground);
+  background: var(--accent);
 }
 .bt-error a {
   display: inline-block;
@@ -263,10 +265,10 @@
   width: var(--st-control-md);
   height: var(--st-control-md);
   margin-left: var(--st-space-2);
-  border: 1px solid var(--st-border-strong);
-  border-radius: var(--st-radius-md);
-  background: var(--st-surface-2);
-  color: var(--foreground);
+  border: 0;
+  border-radius: var(--st-radius-pill);
+  background: transparent;
+  color: var(--muted-foreground);
   font-size: var(--st-text-md);
 }
 .st-boot ~ aside svg {

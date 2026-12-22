@@ -3,7 +3,7 @@ own, in Tailwind CSS v4 (MIT, a build tool; its notice is in the package). What 
 some CSS variables in apps/studio/styles/tokens.css. No shadcn/ui, Radix, cmdk or react-resizable-panels code is
 included and none of them is a dependency; the keyboard behaviour of the components is modelled on the Radix UI
 primitives, cmdk and react-resizable-panels, which follow the WAI-ARIA Authoring Practices. All are MIT-licensed;
-shadcn/ui's notice follows until the last borrowed names are gone (docs/planning/studio-redesign.md, UX15).
+shadcn/ui's notice follows for those names.
 
 ------------------------------------------------------------------------------
 shadcn/ui  https://github.com/shadcn-ui/ui
