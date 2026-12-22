@@ -19,7 +19,8 @@ import { sample } from "./adapters/frame";
 import { labShell, type LabHost } from "./labhost";
 import { bind, commands } from "../ui/commands";
 import { h } from "../ui/dom";
-import { effect, type Read } from "../ui/store";
+import type { Read } from "../ui/store";
+import { lazyPart } from "../ui/lazy";
 import type { EffectCost } from "../perf";
 
 /** The slice of the timeline the player drives (apps/studio/timeline.ts). */
@@ -59,7 +60,7 @@ export interface VfxHost {
   /** Sample a room's frames in the Lab's cost meter (apps/studio/perf.ts watch); returns the undo. */
   watch(scene: T.Scene): () => void;
   compare(a: Frame, b: Frame): { mean: number; changed: number };
-  toast(text: string): void;
+  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): void;
   // Studio v2 V4: the anchors of "Đặt vào cảnh" (apps/studio/vfx/place.ts) and the cost meter (apps/studio/perf.ts cost()).
   /** The fight's weapon point (first three numbers) and head. */
   tip?(): number[];
@@ -581,13 +582,16 @@ export function studioVfx(host: VfxHost) {
       return active;
     },
     /** Studio v2 V4: the card grid in `dock` and the picked card in `inspector`, built (with its chunk loaded) the first
-     *  time `shown` is true, so a Studio that never opens the "Thư viện VFX" workspace asks for none of it. */
+     *  time `shown` is true, so a Studio that never opens the "Thư viện VFX" workspace asks for none of it. U1.2: a chunk
+     *  that does not load says so in the dock, with Thử lại (command lib.load, apps/studio/ui/lazy.ts). */
     library(dock: HTMLElement, inspector: HTMLElement, shown: Read<boolean>) {
-      let asked = false;
-      const stop = effect(() => {
-        if (!shown() || asked) return;
-        asked = true;
-        void import("./library").then((m) => {
+      lazyPart({
+        pane: dock,
+        shown,
+        what: "lưới hiệu ứng tham khảo",
+        cmd: "lib.load",
+        group: "Thư viện VFX",
+        load: () => import("./library").then((m) => {
           library = m.libraryPanel({
             dock,
             inspector,
@@ -602,8 +606,7 @@ export function studioVfx(host: VfxHost) {
             },
             toast: host.toast,
           }).api;
-          queueMicrotask(stop);
-        });
+        }),
       });
     },
     api: {

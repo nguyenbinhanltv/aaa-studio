@@ -69,6 +69,7 @@ import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./
 import { button } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
 import { startTask, taskInfo, type Task } from "./ui/tasks";
+import { lazyPart } from "./ui/lazy";
 import { lockWhileBusy, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
 import { pressed } from "./ui/field";
@@ -408,15 +409,16 @@ export function mount(host: StudioHost) {
   sh.section(roomBrowser(libSlot), "rooms");
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(avatarSection, "charakuru");
-  // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens.
-  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }, h("p", null, "Đang mở thư viện âm…")), "sfx");
-  let sfxLoad: Promise<void> | undefined;
-  effect(() => {
-    if (sh.ws() !== "sfx" || sfxLoad) return;
-    sfxLoad = import("./sfx/panel").then(
-      (m) => m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), dock: sh.tabs.dock.pane("Đo âm") }),
-      (e) => void sfxPane.replaceChildren(h("p", null, "Không mở được thư viện âm: " + (e as Error).message)),
-    );
+  // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
+  // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
+  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }), "sfx");
+  lazyPart({
+    pane: sfxPane,
+    shown: computed(() => sh.ws() === "sfx"),
+    what: "thư viện âm",
+    cmd: "sfx.load",
+    group: "Thư viện SFX",
+    load: () => import("./sfx/panel").then((m) => m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), dock: sh.tabs.dock.pane("Đo âm") })),
   });
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
@@ -982,17 +984,25 @@ export function mount(host: StudioHost) {
     effect(() => void (ks() && skill?.sync()));
   }
   vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
-  // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows.
+  // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows;
+  // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
   const dossierShown = shownSection("Hồ sơ");
   const stopDossier = effect(() => {
     if (!dossierShown() || !vfx) return;
     queueMicrotask(() => stopDossier());
     const v = vfx;
-    void import("./vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
-      shown: dossierShown, item: () => item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls, perf,
-      canvas: () => v.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
-    }));
-  });
+    lazyPart({
+      pane: sh.tabs.dock.pane("Hồ sơ"),
+      shown: dossierShown,
+      what: "Hồ sơ",
+      cmd: "dossier.load",
+      group: "Hồ sơ VFX",
+      load: () => import("./vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
+        shown: dossierShown, item: () => item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls, perf,
+        canvas: () => v.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
+      })),
+    });
+  }
 
   // ---- State ----------------------------------------------------------------
   function sync() {
