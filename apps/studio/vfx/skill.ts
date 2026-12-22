@@ -10,6 +10,7 @@
 // it when it starts (studio.ts). U2.5: the Lớp section (move layers and the shake) shows only for the fight's items and
 // the tuned shader's section (studio-demo: Kiếm, with the sword rig's uProgress) only once that shader is in the scene.
 import { t } from "../lang";
+import { toast } from "../toast";
 import { button, TOOL } from "../ui/button";
 import { commands } from "../ui/commands";
 import { dialog } from "../ui/dialog";
@@ -17,7 +18,7 @@ import { h } from "../ui/dom";
 import { field, input, numberField, numbersField, pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
-import { FLAT, POINTS, RATE, SCHEMA, flat, keep, rampFault, rampSteps, rateAt, stepper, stored, validate, type Ramp, type SkillPreset } from "./preset";
+import { FLAT, POINTS, RATE, SCHEMA, flat, keep, own, rampFault, rampSteps, rateAt, stepper, stored, validate, type Ramp, type SkillPreset } from "./preset";
 import type { skillLayers } from "./layers";
 import { onTheme } from "../ui/theme";
 import { tokenColour } from "../ui/token-colour";
@@ -411,23 +412,34 @@ export function skillWorkshop(host: SkillHost) {
       if (!old) presetList.append(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
     }
   }
+  /** Save as a preset. One of that name (any move's) is replaced, and the history can put it back. */
   function save(name: string) {
-    const p = current();
-    keep(name, p);
-    drawPresets();
+    const p = current(),
+      was = own(name),
+      put = (v: SkillPreset) => (keep(name, v), drawPresets());
+    put(p);
+    return { p, entry: was ? history.push({ label: t("Replace the preset {name}", { name }), undo: () => put(was), redo: () => put(p) }) : null };
+  }
+  /** Save from the page: a preset that was replaced is told, with "Hoàn tác" (as the Shader tab does). */
+  function saveAs(name: string) {
+    const { p, entry } = save(name);
+    if (entry) toast(t("Replaced the preset \"{name}\"", { name }), { action: { label: t("Undo"), run: () => history.take(entry) } });
     return p;
   }
   function askName() {
-    const box = input({ value: t("skill {n}", { n: stored("").filter((s) => !s.old).length + 1 }) });
+    // The next name nobody has: counting the presets offered one in use after a delete.
+    let free = 1;
+    while (own(t("skill {n}", { n: free }))) free++;
+    const box = input({ value: t("skill {n}", { n: free }) });
     const f = field({ label: t("Preset name"), control: box, hint: tune ? t("Save the layers, seed, speed curve, {title} and held uniforms under this name.", { title: tune.title.toLowerCase() }) : t("Save the layers, seed, speed curve and held uniforms under this name.") });
     const ok = () => {
       const n = box.value.trim();
       if (!n) return f.error(t("It needs a name."));
       d.close();
-      save(n);
+      saveAs(n);
     };
     box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
-    const d = dialog({ title: t("Save a skill preset"), body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
+    const d = dialog({ title: t("Save a skill preset"), name: "skill-preset", body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
     d.open();
     box.select();
   }
@@ -467,7 +479,7 @@ export function skillWorkshop(host: SkillHost) {
       group,
       // A name saves at once (scripts, tests); without one a dialog asks for it.
       run(name) {
-        if (typeof name === "string") return name ? save(name) : false;
+        if (typeof name === "string") return name ? saveAs(name) : false;
         askName();
       },
     },
@@ -529,7 +541,7 @@ export function skillWorkshop(host: SkillHost) {
       /** The curve on the move playing: whether it runs, its steps done of all, and the frames the last one took. */
       running: () => (run ? { steps: run.steps, done: run.s.done, frames: run.frames } : null),
       lastFrames: () => lastFrames,
-      save,
+      save: (name: string) => save(name).p,
       presets: () => stored(current().source).map((s) => s.name),
       remove: (name: string) => commands.run("skill.removePreset", name),
       apply: (name: string) => commands.run("skill.preset", name),
