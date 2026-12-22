@@ -1,22 +1,25 @@
-import { TA_HOI_YEN } from "../characters/ta-hoi-yen";
+// Tạ Hồi Yến's fighter module (Studio upgrade U4.6: one fighter contract). Her numbers (health, the dummy's distance,
+// the three cuts' power, shred and hit-stop, her run speed) are her data file, data.ts beside this.
 import { MathUtils, Vector3, type Object3D } from "three";
-import { BUFFER, type Action, type FightState } from "../../runtime/combat/fightstate";
-import { yenTakes, yenTravel, type createYenMotion } from "../characters/ta-hoi-yen-motion";
+import { BUFFER, type Action, type FightState } from "../../../../runtime/combat/fightstate";
+import { yenTakes, yenTravel, type createYenMotion } from "../../../characters/ta-hoi-yen-motion";
+import type { FighterData, FighterInput, PracticeFighter } from "../../../../../../packages/project-api/practice";
+import type { LentRig } from "../../../../../../packages/project-api/characters";
 
 type Motion = ReturnType<typeof createYenMotion>;
-const attacks = [
-  { power: 900, shred: 8, stop: .05 },
-  { power: 1100, shred: 10, stop: .055 },
-  { power: 1800, shred: 18, stop: .08 },
-];
 const take = (name: string) => yenTakes.find(c => c.name === name)!;
 const idle = take("idle"), run = take("run"), dash = take("dash");
-const cuts = attacks.map((_, i) => take("atk" + (i + 1)));
 type Strike = (power: number, shred: number, heavy: boolean, stop: number, at: Vector3) => void;
 
 // One owner of the action clock. A queued click commits one more stroke.
 // Holding through a cut connects to the next, never to a second full combo.
-export function yenFighter(hero: Object3D, target: Vector3, motion: Motion, release: () => void) {
+/** Her fighter on the fighter's root `hero` (her lent body is already under it), facing `target`. */
+export function fighter({ hero, target, rig, data }: { hero: Object3D; target: Vector3; rig: LentRig; data: FighterData }): PracticeFighter<Action, FightState> {
+  const motion = rig.player as Motion, release = rig.give;
+  // Her cuts in combo order, from her move table.
+  const attacks = Object.values(data.moves);
+  const cuts = Object.keys(data.moves).map(take);
+  const runSpeed = data.speeds?.run ?? 0;
   const { sword, head } = motion;
   const base = sword.getObjectByName("Socket_Weapon_Base")!;
   const tip = sword.getObjectByName("Socket_Weapon_Tip")!;
@@ -79,12 +82,12 @@ export function yenFighter(hero: Object3D, target: Vector3, motion: Motion, rele
     delta.subVectors(point, target);
     if (delta.y < .3 || delta.y > 2.35 || delta.x ** 2 + delta.z ** 2 > .56 ** 2) return;
     const before = S.life, hit = attacks[index];
-    strike(hit.power, hit.shred, index === 2, hit.stop, point);
+    strike(hit.power, hit.shred, !!hit.heavy, hit.stop, point);
     damage = before - S.life;
     total += damage;
   }
 
-  function tick(dt: number, move: Vector3, held: boolean, S: FightState, strike: Strike,
+  function tick(dt: number, { move, held }: FighterInput, S: FightState, strike: Strike,
                 sound: (cue: "dash" | "swing" | "heavy") => void) {
     if (dt <= 0) return;
     const moving = move.lengthSq() > .001;
@@ -146,13 +149,12 @@ export function yenFighter(hero: Object3D, target: Vector3, motion: Motion, rele
   }
 
   return {
-    id: TA_HOI_YEN.id, name: TA_HOI_YEN.name,
-    reset, hurt, press, tick, release, tip, base, head, dummyGap: 1.55,
-    get speed() { return clip === run ? 3.2 * step : 0; },
+    id: data.id, name: data.name, data,
+    reset, hurt, press, tick, release, tip, base, head,
+    get speed() { return clip === run ? runSpeed * step : 0; },
     get label() { return stun ? "Trúng đòn" : clip.label; },
     get damage() { return index >= 0 ? damage : 0; },
     get total() { return total; },
     now: () => ({ name: clip.name, t: time, dur: clip.dur }),
   };
 }
-export type YenFighter = ReturnType<typeof yenFighter>;

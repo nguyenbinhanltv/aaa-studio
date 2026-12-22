@@ -1,8 +1,10 @@
 import {studio} from "../../services"
 // Studio v2 G7: the Studio's side of the fight, out of src/main.ts: the StudioHost object apps/studio/ drives the stage
 // through (built when the shell mounts). What the host sets is kept in `studioCtl`
-// (fight/studio-ctl.ts) and read by the fight's frame through its hooks. Since 2026-12-21 the fighter is the stand-in
-// (projects/studio-demo/content/practice/stand-in.ts): no clips, no gauges to fill, no entrance.
+// (fight/studio-ctl.ts) and read by the fight's frame through its hooks. Studio upgrade U4.6: the fighter on stage is
+// read only as a PracticeFighter (studioCtl.fighter): the stand-in (projects/studio-demo/content/practice/stand-in.ts,
+// no clips, no gauges to fill, no entrance) or the one the Phòng tập put on. The construct's numbers are its data
+// (content/practice/tacet.data.ts).
 import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
 import type { cameraRig } from "../camera-rig";
@@ -15,6 +17,7 @@ import type { Action, FightState } from "../../../runtime/combat/fightstate";
 import type { Fight } from "./runtime";
 import type { StandIn } from "../../../content/practice/stand-in";
 import type { Key } from "../../../runtime/combat/fightstate";
+import { TACET } from "../../../content/practice/tacet.data";
 import { Mv } from "./flags";
 import type { studioControl } from "./studio-ctl";
 
@@ -48,10 +51,8 @@ export function studioHost(ctx: {
   hero: Cast["hero"];
   enemy: Cast["enemy"];
   rewind: Cast["rewind"];
-  /** The fighter's head and right-hand anchors. */
-  head: T.Object3D;
-  handHilt: T.Object3D;
-  party: StandIn;
+  /** The project's stand-in, on stage until the Phòng tập puts another fighter on. */
+  standIn: StandIn;
   /** Studio v3 B2: the fight's item slot (projects/studio-demo/content/items.ts), read each time, as it may load later
    *  (fight/frame.ts). */
   slots: { fight: ItemSlot<Fight> };
@@ -63,17 +64,18 @@ export function studioHost(ctx: {
   reset(): void;
   press(a: Action): void;
 }) {
-  const { scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, head, handHilt, party, slots, fx, vfx, kit, toggleTest, preview, press } = ctx;
+  const { scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, standIn, slots, fx, vfx, kit, toggleTest, preview, press } = ctx;
   const { kickX, kickY, fovKick } = rig,
     // Scratch: each use writes it before reading it.
     tmp = new T.Vector3();
   /** Studio v2 G5, Phòng tập: who stands opposite. "dummy" the construct 2.6 m ahead that never falls or answers,
    *  "tacet" the construct fighting back; null the Studio's quiet stage again. */
   function opponent(kind: "dummy" | "tacet" | null) {
-    if (studioCtl.activeFighter) {
-      studioCtl.activeFighter.reset();
+    const fighter = studioCtl.fighter;
+    if (fighter !== standIn) {
+      fighter.reset();
       S.stop = S.invincible = S.attackTime = S.cd.Shift = 0;
-      S.vib = 100;
+      S.vib = TACET.stagger;
     }
     studioCtl.boss = false;
     if (studioCtl.dummy) target.copy(studioCtl.home);
@@ -82,18 +84,18 @@ export function studioHost(ctx: {
     if (kind === "dummy") {
       studioCtl.home.copy(target);
       const r = hero.rotation.y;
-      const gap = studioCtl.activeFighter?.dummyGap ?? 2.6;
+      const gap = fighter.data.dummyGap;
       target.set(pos.x + Math.sin(r) * gap, 0, pos.z + Math.cos(r) * gap);
     }
-    S.life = 100000;
+    S.life = TACET.life;
     // A strike the Studio was playing on the construct does not go on into the fight.
     S.broken = S.attackTime = 0;
     if (S.test !== (kind === "tacet")) toggleTest();
   }
   /** A fighter of the project on the fighter's root, or none (the stand-in fights). */
   function setFighter(next: PracticeFighter | null) {
-    studioCtl.activeFighter?.release();
-    studioCtl.activeFighter = next;
+    studioCtl.fighter.release();
+    studioCtl.fighter = next ?? standIn;
     ctx.reset();
   }
   /** A game input ready to use: its cooldown refilled. */
@@ -110,19 +112,19 @@ export function studioHost(ctx: {
     const practiceHost: PracticeCapability["host"] = {
           pos,
           hero,
-          head: () => head,
+          head: () => studioCtl.fighter.head,
           // studio-7: the fighter stands there clean: no entrance's burst, no form or flight left from the last move.
           settle() {
-            party.settle();
+            studioCtl.fighter.reset();
             fx.clear();
             vfx.clear();
             kit.clear();
             // As a fight starts: the construct's stagger gauge full. Each hit drains it, so a few counters in, the
             // construct broke and slumped in the middle of the move.
-            S.vib = 100;
+            S.vib = TACET.stagger;
             S.broken = 0;
             // Full health for the construct every move hits, and no lock-on left from the last entry.
-            S.life = 100000;
+            S.life = TACET.life;
             S.locked = false;
             // Home, as a new fight starts: walking or a clip with travel leaves the fighter elsewhere.
             pos.set(0, 0, 3.4);
@@ -143,31 +145,20 @@ export function studioHost(ctx: {
           // Studio v2 A5: hit-stop and the shake's gain, read by the fight each frame.
           tuning: studioCtl,
           tip: () => {
-            (studioCtl.activeFighter?.head ?? head).getWorldPosition(tmp);
+            studioCtl.fighter.head.getWorldPosition(tmp);
             return [...tipNow.toArray(), ...tmp.toArray()];
           },
-          // Studio v2 V4: Tạ Hồi Yến's hilt is her blade's base socket; the stand-in's is an anchor at its right hand.
-          hilt: () => (studioCtl.activeFighter?.base ?? handHilt).getWorldPosition(tmp).toArray(),
+          // Studio v2 V4: the fighter's base: Tạ Hồi Yến's blade's base socket, the stand-in's anchor at its right hand.
+          hilt: () => studioCtl.fighter.base.getWorldPosition(tmp).toArray(),
           // The camera's place and lens, for the QA bundle.
           lens: () => [...camera.position.toArray(), camera.fov],
-          clip() {
-            // studio-4: the fighter's own action clock, when it is acting (the stand-in never is: its state's name).
-            const q = party.action;
-            return q ? { name: q.clip, t: q.t, dur: q.duration } : { name: party.s.clip };
-          },
-          // The stand-in has no clips.
+          // studio-4: what the fighter plays, with its clock when it has one (the stand-in: its state's name, no clock).
+          clip: () => studioCtl.fighter.now(),
+          // No fighter plays clips through the fight's host: a picked fighter's play on its character's stand, the
+          // stand-in has none. The timeline's replay by name and its seek leave the fight alone.
           clips: () => [],
-          playClip(name: string) {
-            // The timeline replays its clip by name each frame: a name the fighter has no clip for is left alone.
-            if (party.previewClip(name)) studioCtl.anchor.copy(pos);
-          },
-          seek(t: number) {
-            // As that frame alone: with time stopped, a blend from the clip before would never end.
-            if (party.action) {
-              party.action.t = t;
-              party.snap();
-            }
-          },
+          playClip() {},
+          seek() {},
           inPlace(on: boolean) {
             studioCtl.still = on;
             studioCtl.anchor.copy(pos);
@@ -181,15 +172,18 @@ export function studioHost(ctx: {
             studioCtl.solo = !on;
             if (on) {
               const r = hero.rotation.y;
-              target.set(pos.x + Math.sin(r) * 2.6, 0, pos.z + Math.cos(r) * 2.6);
-              S.life = 100000;
+              const gap = studioCtl.fighter.data.dummyGap;
+              target.set(pos.x + Math.sin(r) * gap, 0, pos.z + Math.cos(r) * gap);
+              S.life = TACET.life;
             }
           },
           solo(on: boolean) {
             studioCtl.solo = on;
           },
     };
-    // studio-6: the boss. Its clips are its fight clock: an attack starts at 2.0 s, its telegraph runs 2.25 s .. 3.14 s.
+    // studio-6: the boss. Its clips are its fight clock (TACET.strike): an attack starts at `start`, its telegraph runs
+    // from `warn` to `blow` seconds into the clip.
+    const { windup, start, blow, end } = TACET.strike;
     const boss: NonNullable<PracticeCapability["boss"]> = {
           ids: bossParts.ids,
           clips: bossParts.clips,
@@ -202,7 +196,7 @@ export function studioHost(ctx: {
               studioCtl.solo = false;
               if (!S.test) toggleTest();
               S.attackTime = 0;
-              S.life = 100000;
+              S.life = TACET.life;
               S.broken = 0;
               // Twelve metres in front of it: out of the shot, out of reach.
               const d = tmp.subVectors(pos, target).setY(0);
@@ -216,16 +210,17 @@ export function studioHost(ctx: {
           play(clip: string) {
             strike = clip;
             S.parry = clip === "Strike_Parry";
-            S.attackTime = 2.0;
+            S.attackTime = start;
           },
           now() {
             const c = S.attackTime;
-            return c >= 2 ? { name: strike, t: c - 2, dur: 1.25 } : { name: strike || "Idle" };
+            return c >= start ? { name: strike, t: c - start, dur: end } : { name: strike || "Idle" };
           },
+          // Up to a hundredth before the blow: seeking never lands it.
           seek(t: number) {
-            S.attackTime = 2 + Math.min(t, 1.13);
+            S.attackTime = start + Math.min(t, blow - 0.01);
           },
-          busy: () => S.attackTime >= 1.9,
+          busy: () => S.attackTime >= windup,
           group: enemy,
     };
     void studio

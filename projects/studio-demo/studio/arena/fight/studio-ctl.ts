@@ -3,14 +3,17 @@
 // fight's frame reads it only through the three hooks made beside it: studioBefore(raw), studioHold(dt) and
 // studioHide(). The "studio-N" tags name the feature each field or hook serves.
 import * as T from "three";
-import type { FightState } from "../../../runtime/combat/fightstate";
+import type { Action, FightState } from "../../../runtime/combat/fightstate";
 import type { PracticeFighter } from "../../../../../packages/project-api/practice";
+import { TACET } from "../../../content/practice/tacet.data";
 
 const V = T.Vector3;
 
 export function studioControl(ctx: {
   /** The fight's shared state. */
   S: FightState;
+  /** The fighter on stage until the Studio puts another on: the project's stand-in. */
+  standIn: PracticeFighter<Action, FightState>;
   /** The active fighter's ground position. */
   pos: T.Vector3;
   /** The boss's group. */
@@ -24,7 +27,8 @@ export function studioControl(ctx: {
 }) {
   const { S, pos, enemy, eye, focus, gameView, lens } = ctx;
   const studioCtl = {
-    activeFighter: null as PracticeFighter | null,
+    /** The fighter on stage (packages/project-api/practice.ts): the stand-in, or the one the Phòng tập put on. */
+    fighter: ctx.standIn,
     /** studio-2: the studio shell drives the camera, once a frame after the game's. It returns true on a cut. */
     view: null as ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => boolean | void) | null,
     /** studio-2: the boss is hidden. */
@@ -55,10 +59,10 @@ export function studioControl(ctx: {
   function studioHold(dt: number) {
     const c = studioCtl;
     if (c.still) pos.set(c.anchor.x, pos.y, c.anchor.z);
-    if (c.dummy && S.life < 50000) S.life = 100000;
+    if (c.dummy && S.life < TACET.life / 2) S.life = TACET.life;
     if (c.boss) {
-      if (S.attackTime < 1.9) S.attackTime = 0;
-      S.life = Math.max(S.life, 50000);
+      if (S.attackTime < TACET.strike.windup) S.attackTime = 0;
+      S.life = Math.max(S.life, TACET.life / 2);
       S.invincible = Math.max(S.invincible, 0.5);
       pos.set(c.spot.x, pos.y, c.spot.z);
     }

@@ -7,7 +7,6 @@ import { freeLook, type FreeLook } from "../../../../../packages/renderer/freelo
 import type { cameraRig } from "../camera-rig";
 import { $, notice } from "../../../runtime/hud/dom";
 import type { Action, FightState, Key } from "../../../runtime/combat/fightstate";
-import type { StandIn } from "../../../content/practice/stand-in";
 import { unlock } from "../../../runtime/audio/sound";
 import { In } from "./flags";
 import * as T from "three";
@@ -18,9 +17,7 @@ export interface InputCtx {
   canvas: HTMLCanvasElement;
   S: FightState;
   rig: ReturnType<typeof cameraRig>;
-  party: StandIn;
-  warning(): boolean;
-  activeFighter(): boolean;
+  /** Every press goes to the fighter on stage (fight/runtime.ts press()). */
   press(a: Action): void;
   /** T on the bare test page; null in the Studio, where T is its own command (practice.swap, the opponent picked). */
   toggleTest: (() => void) | null;
@@ -35,7 +32,7 @@ export interface FightInput {
 }
 
 export function fightInput(c: InputCtx): FightInput {
-  const { canvas, S, rig, party, warning, press, toggleTest, reset } = c;
+  const { canvas, S, rig, press, toggleTest, reset } = c;
   let look: FreeLook | null = null;
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.code === "Tab") e.preventDefault();
@@ -53,7 +50,7 @@ export function fightInput(c: InputCtx): FightInput {
     // Space: the fighter's jump (the stand-in has none and says so).
     if (e.code === "Space") {
       e.preventDefault();
-      if (!c.activeFighter()) party.input("Space");
+      press("jump");
     }
     if (e.code === "KeyM") $("mute").click();
   };
@@ -75,17 +72,12 @@ export function fightInput(c: InputCtx): FightInput {
     if (e.button === 2) press("Shift");
     if (e.button === 0) {
       In.held = true;
-      In.hold = 0;
-      In.delayed = !c.activeFighter() && party.ready() && !warning();
-      if (!In.delayed) press("attack");
+      press("attack");
     }
   };
   const onUp = (e: PointerEvent) => {
     In.dragging = false;
-    if (e.button === 0) {
-      if (In.held && In.delayed && In.hold < 0.32) press("attack");
-      In.held = false;
-    }
+    if (e.button === 0) In.held = false;
   };
   const onMove = (e: PointerEvent) => {
     if (look!.active) return; // free-look

@@ -6,7 +6,7 @@ You can edit and save straight into studio-demo itself on your machine, without 
 
 ## Tạ Hồi Yến
 
-The [project entry](content/characters/ta-hoi-yen.ts) uses the private VRM saved in Studio Demo. Follow [model setup](../../docs/production/assets.md) once on each machine. The project supplies [Xuyên Vũ](content/weapons/xuyen-vu.ts), [seven clips](content/characters/ta-hoi-yen-motion.ts) and [practice combat](content/practice/ta-hoi-yen.ts). Open `?project=studio-demo&practice&item=ta-hoi-yen` for direct control or see the [guide](../../docs/studio/guide.md) for the character and animation views.
+The [project entry](content/characters/ta-hoi-yen.ts) uses the private VRM saved in Studio Demo. Follow [model setup](../../docs/production/assets.md) once on each machine. The project supplies [Xuyên Vũ](content/weapons/xuyen-vu.ts), [seven clips](content/characters/ta-hoi-yen-motion.ts) and [practice combat](content/practice/fighters/ta-hoi-yen/fighter.ts). Open `?project=studio-demo&practice&item=ta-hoi-yen` for direct control or see the [guide](../../docs/studio/guide.md) for the character and animation views.
 
 ## Integration
 

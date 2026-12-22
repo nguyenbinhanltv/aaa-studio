@@ -5,11 +5,8 @@
 export const In = {
   /** Codes of the keys held down. */
   keys: new Set<string>(),
-  /** The attack button is down, and for how long (seconds of real time). */
+  /** The attack button is down (a fighter's hold-to-chain reads it, FighterInput.held). */
   held: false,
-  hold: 0,
-  /** That press waits for its release: with the gauge full a tap attacks on release and a hold is F. */
-  delayed: false,
   /** A pointer button is down on the canvas: the mouse turns the camera. */
   dragging: false,
   /** Seconds left in which the buffered press may still start (BUFFER, projects/studio-demo/runtime/combat/fightstate.ts). */
@@ -19,7 +16,7 @@ export const In = {
 export const Mv = {
   /** Seconds the camera still frames the pair as under lock-on. Nothing sets it today; view() only counts it down. */
   follow: 0,
-  /** How fast the fighter goes (projects/studio-demo/content/practice/stand-in.ts), for the camera's arm. */
+  /** How fast the fighter on stage goes (PracticeFighter.speed), for the camera's arm. */
   speed: 0,
   /** The fighter's own time step in the last tick. */
   heroDt: 0,

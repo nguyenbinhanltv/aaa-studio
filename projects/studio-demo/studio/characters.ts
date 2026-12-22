@@ -1,9 +1,10 @@
 import type { Clip, SceneItem } from "../../../packages/project-api/scene"
 import type { CharacterEntry, EquipmentModel as Weapon, LentRig, VrmCharacter } from "../../../packages/project-api/characters"
-import type { FighterEntry, PracticeFighter } from "../../../packages/project-api/practice"
+import type { FighterData, FighterEntry, PracticeFighter } from "../../../packages/project-api/practice"
 import type { Object3D, Vector3 } from "three"
 import { AVATAR } from "./avatar"
 import { TA_HOI_YEN } from "../content/characters/ta-hoi-yen"
+import { TACET } from "../content/practice/tacet.data"
 import { xuyenVu } from "../content/weapons/xuyen-vu"
 
 export const WEAPONS: Weapon[] = [{
@@ -70,16 +71,13 @@ export const ALL: SceneItem[] = [
   { id: AVATAR.id, group: "Nhân vật", name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
   // A pinned VRM character on a spot of her own (apps/studio/vrm-stand.ts).
   { id: TA_HOI_YEN.id, group: "Nhân vật", name: TA_HOI_YEN.name, sub: TA_HOI_YEN.sub, box: [0, 1.67, 1.45] },
-  { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "2 đòn", box: [0.2, 2.4, 2.2] },
+  { id: TACET.id, group: "Boss", name: TACET.name, sub: "2 đòn", box: [0.2, 2.4, 2.2] },
 ];
 for (const w of WEAPONS) ALL.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
-export const BOSSES: string[] = ["tacet"];
-// The construct's two strikes, as clips of its fight clock.
-export const STRIKES: Clip[] = [
-  // The warning from 0.25 s, the blow at 1.14 s.
-  { name: "Strike_Parry", dur: 1.25, hits: [1.14], swings: [[0.25, 1.14]] },
-  { name: "Strike_Dodge", dur: 1.25, hits: [1.14], swings: [[0.25, 1.14]] },
-];
+export const BOSSES: string[] = [TACET.id];
+// The construct's two strikes, as clips of its fight clock: the warning, the blow and the end are its data's.
+const { warn, blow, end } = TACET.strike
+export const STRIKES: Clip[] = ["Strike_Parry", "Strike_Dodge"].map((name) => ({ name, dur: end, hits: [blow], swings: [[warn, blow]] }));
 
 
 export const opponents: readonly (readonly [string,string,string])[] = [
@@ -114,26 +112,40 @@ export function vrms(pinned: (pin:typeof TA_HOI_YEN)=>Promise<ArrayBuffer>): Vrm
   }]
 }
 
-type YenMotion = ReturnType<typeof import("../content/characters/ta-hoi-yen-motion").createYenMotion>
+/** A fighter's module (content/practice/fighters/<id>/fighter.ts): it makes the fighter on the fighter's root `hero`
+ *  (the lent body is already under it), facing `target`, from the character the Studio lends and its data file. */
+interface FighterModule {
+  fighter(o: { hero: Object3D; target: Vector3; rig: LentRig; data: FighterData }): PracticeFighter
+}
 /** A fighter before the stage exists: its builder also takes the fighter's root and the target, which the practice
  *  room's stage gives it (arena/fight/studio-host.ts), so the Studio never hands either over. */
 export interface StageFighter extends Omit<FighterEntry, "build"> {
   build(): Promise<(hero: Object3D, target: Vector3, rig: LentRig) => PracticeFighter>
 }
-/** Who fights in the Phòng tập (the practice capability): Tạ Hồi Yến, on her VRM's stand, with her own motion. */
+// Studio upgrade U4.6: each folder of content/practice/fighters/ is one fighter of the Phòng tập, its data file
+// (data.ts, with the page: the Phòng tập lists it) and its module (fighter.ts, loaded the first time it fights). Nothing
+// else names a fighter: a new one is a new folder (its character, the VRM it fights as, is the characters capability's).
+const fighterData = import.meta.glob<FighterData>("../content/practice/fighters/*/data.ts", { eager: true, import: "data" })
+const fighterModules = import.meta.glob<FighterModule>("../content/practice/fighters/*/fighter.ts")
+/** Who fights in the Phòng tập (the practice capability), each on its VRM's stand, with its own motion. */
 export function fighters(): StageFighter[] {
-  return [{
-    id:TA_HOI_YEN.id,name:TA_HOI_YEN.name,
-    command:"practice.hoiYen",weapon:"Kiếm Xuyên Vũ",
-    help:"WASD để chạy, Shift để lướt. Bấm chuột trái từng nhát hoặc giữ để chém liên tiếp 3 nhát.",
-    // The player the stand lends is her motion (vrms() above): the same object, with its sword. Her body joins the
-    // fighter's root; giving it back is the fighter's release.
-    build:async()=> {
-      const {yenFighter}=await import("../content/practice/ta-hoi-yen")
-      return (hero,target,rig)=>{
-        hero.add(rig.body)
-        return yenFighter(hero,target,rig.player as YenMotion,rig.give)
-      }
+  return Object.entries(fighterData).flatMap(([file, data]) => {
+    const load = fighterModules[file.replace(/data\.ts$/, "fighter.ts")]
+    if (!data.pick || !load) {
+      console.warn(`${file}: a fighter needs a pick (command, weapon, help) and a fighter.ts beside it`)
+      return []
     }
-  }]
+    return [{
+      id: data.id, name: data.name, ...data.pick,
+      // The player the stand lends is its motion (vrms() above): the same object, with its weapon. Its body joins the
+      // fighter's root; giving it back is the fighter's release.
+      build: async () => {
+        const { fighter } = await load()
+        return (hero, target, rig) => {
+          hero.add(rig.body)
+          return fighter({ hero, target, rig, data })
+        }
+      },
+    }]
+  })
 }

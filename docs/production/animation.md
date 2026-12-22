@@ -5,7 +5,7 @@ This document covers Tạ Hồi Yến and the fight's stand-in. HIYUKI's clips a
 ## How the fight plays clips
 
 - Tạ Hồi Yến's [Xuyên Vũ motion](../../projects/studio-demo/content/characters/ta-hoi-yen-motion.ts) uses the approved v2 VRM. Idle and Run loop. Run covers 1.92 m in 36 frames and Dash covers 2.35 m in 42 frames. The three attacks share the 120-frame combo, split at frames 30 and 58. All clips use 60 fps.
-- The [practice controller](../../projects/studio-demo/content/practice/ta-hoi-yen.ts) checks the segment between the weapon base and tip against the opponent on frames 17, 43 and 82. Each contact deals 900, 1,100 or 1,800 base damage with 50, 55 or 80 ms of hit-stop respectively. The shared break bonus applies. The preview timeline deals no damage. Dash grants 340 ms of invulnerability and can chain into an attack after frame 31. A hit from an opponent interrupts the chain.
+- The [practice controller](../../projects/studio-demo/content/practice/fighters/ta-hoi-yen/fighter.ts) checks the segment between the weapon base and tip against the opponent on frames 17, 43 and 82. Each contact deals 900, 1,100 or 1,800 base damage with 50, 55 or 80 ms of hit-stop respectively. The shared break bonus applies. The preview timeline deals no damage. Dash grants 340 ms of invulnerability and can chain into an attack after frame 31. A hit from an opponent interrupts the chain.
 - Any other item fights as a stand-in (`projects/studio-demo/content/practice/stand-in.ts`): a grey mannequin that walks, runs and flinches procedurally, with no clips and no moves, until a new fighter is chosen. Qingxiao, the default fighter until then, was removed on 2026-12-21 with her controller, rig and events (git tag `before-xiao-removal`).
 
 Rules learned so far:

@@ -4,7 +4,7 @@ The Studio has the following entries. The **Sổ nhân vật** (character book; 
 
 | Entry | Type | Code | Notes |
 |---|---|---|---|
-| Tạ Hồi Yến | Fighter with a private VRM | `projects/studio-demo/content/practice/ta-hoi-yen.ts` | [Xuyên Vũ motions](animation.md) and [setup](assets.md) |
+| Tạ Hồi Yến | Fighter with a private VRM | `projects/studio-demo/content/practice/fighters/ta-hoi-yen/fighter.ts` | [Xuyên Vũ motions](animation.md) and [setup](assets.md) |
 | Stand-in | Placeholder fighter | `projects/studio-demo/content/practice/stand-in.ts` | Fights for every item but Tạ Hồi Yến. See below |
 | HIYUKI | VRM avatar, Studio only | `projects/studio-demo/studio/avatar.ts` | [Own page](character/hiyuki.md) |
 | Tacet Construct | Dummy | `public/assets/dummy.glb` | |
@@ -13,7 +13,7 @@ HIYUKI is not a fighter: no fight code knows about her. She stands in her own sp
 
 ## Tạ Hồi Yến
 
-The [controller](../../projects/studio-demo/content/practice/ta-hoi-yen.ts) uses the [local VRM](assets.md) and the same [motions](animation.md) as the timeline. WASD runs, Shift or right click dashes in the input direction or forward, and a left click starts a cut. Click again during a cut to queue the next one or hold for the three-hit chain. Dash travels 2.35 m in open space, grants 340 ms of invulnerability and can chain to an attack after frame 31. A hit from the opponent interrupts the chain.
+The [controller](../../projects/studio-demo/content/practice/fighters/ta-hoi-yen/fighter.ts) uses the [local VRM](assets.md) and the same [motions](animation.md) as the timeline. WASD runs, Shift or right click dashes in the input direction or forward, and a left click starts a cut. Click again during a cut to queue the next one or hold for the three-hit chain. Dash travels 2.35 m in open space, grants 340 ms of invulnerability and can chain to an attack after frame 31. A hit from the opponent interrupts the chain.
 
 ## Stand-in
 
