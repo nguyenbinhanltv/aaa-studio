@@ -1,19 +1,29 @@
 # Tokens
 
 Every colour, size and timing of the Studio's interface is a CSS variable of `apps/studio/styles/tokens.css`. Read that
-file for the values; this page says which one to reach for. A hex colour, a `backdrop-filter`, a font under 12 px or
+file for the values; this page says which one to reach for. A colour written there in any way (hex, `rgb()`, `oklch()`, `white`), a `backdrop-filter`, a font under 12 px or
 uppercase or letter-spaced text anywhere else under `apps/studio` fails `scripts/check-ui.mjs` (the old game page is left out, see
 the script).
 
 ## The theme
 
-One neutral dark theme, shadcn/ui v4 "neutral" (`.dark` block) in oklch, set on `:root`. The names are shadcn's
-(`--background`, `--foreground`, `--card`, `--muted-foreground`, `--border`, `--ring`, `--destructive`, `--chart-1..5`),
-so a shadcn recipe maps one to one. Studio-only tokens carry `--st-` and are written in terms of those where they can.
+Two themes, light and dark, each a whole set of values under the same names. `apps/studio/ui/theme.ts` puts
+`data-theme="light"` or `"dark"` on `<html>` (Giao diện: Sáng, Tối, Theo máy) before the first paint. The names are
+shadcn/ui's (`--background`, `--foreground`, `--card`, `--muted-foreground`, `--border`, `--ring`, `--destructive`), so a
+shadcn recipe maps one to one. Studio-only tokens carry `--st-`.
 
-Grey does the work; colour carries meaning. The one cool accent, `--st-highlight`, is for range thumbs and the play head,
-never for text. Chart colours mark states (notes: `--st-note-working`, `--st-note-fixed`, `--st-note-reopened`) and
-`--destructive` marks errors. Never use colour alone: a tick, a flag or a state also has a shape, an icon or words.
+- A colour token stands in **both** blocks, also when it is only another token (`var(--card)`): it is worked out where it
+  is declared. So any part can stay dark in a light Studio with `data-theme="dark"` on it.
+- The theme is not the stage. "Phông" (Sáng, Tối) is the 3D ground's own setting and `--st-stage-*` does not change.
+- Over the 3D picture or under an effect's thumbnail use `--st-gaze` and `--st-picture`: one value, whatever the theme.
+- A canvas has no CSS: read the token with `getComputedStyle(canvas).getPropertyValue("--…")` each time it draws, and
+  draw again with `onTheme(draw)`. A canvas drawn every frame needs only the first half.
+- Mix a colour with `transparent` in **oklab**. In oklch the hue drifts towards pink.
+
+Neutral surfaces do the work; colour carries meaning. The red accent, `--st-accent`, is the bar and the words of what is
+selected, nothing else. `--st-highlight` is for range thumbs, the play head and a sound's wave, never for text.
+`--destructive` is crimson, apart from the accent, and marks errors; `--st-ok` and `--st-warn` are states. Never use
+colour alone: a tick, a flag or a state also has a shape, an icon or words.
 
 ## Which token
 
@@ -21,8 +31,13 @@ never for text. Chart colours mark states (notes: `--st-note-working`, `--st-not
 |---|---|
 | Page and rail, status bar | `--st-surface-0` (= `--background`) |
 | A panel's body | `--st-surface-1` (= `--card`) |
-| Inputs, panel heads, hover | `--st-surface-2` (= `--secondary`) |
-| The selected row | `--st-surface-3` (= `--accent`) |
+| Inputs, panel heads | `--st-surface-2` (= `--secondary`) |
+| Hover | `--accent` |
+| The selected row | `--st-surface-3`, with `inset 2px 0 0 var(--st-accent)` |
+| Under white words (delete, an error badge) | `--st-danger-fill` |
+| Error, passed, warning | `--destructive`, `--st-ok`, `--st-warn` (4.5:1 as words) |
+| Note states | `--st-note-working`, `--st-note-fixed`, `--st-note-reopened` |
+| A shadow | `color-mix(in oklab, var(--st-shadow) 10%, transparent)` |
 | Dim a layer under a dialog | `--st-overlay` |
 | Body text, secondary text | `--foreground`, `--muted-foreground` (4.5:1 on every surface) |
 | Disabled text | `--st-text-disabled` (with the reason in the control's name or title) |
@@ -43,6 +58,7 @@ never for text. Chart colours mark states (notes: `--st-note-working`, `--st-not
 - No `text-transform: uppercase` and no letter-spacing on Vietnamese labels: stacked marks (ệ, ữ) collide and read badly.
   A 24 px button and a table row must fit those marks (`tests/studio-ui.mjs` part `tokens` measures it).
 - Solid surfaces: no `backdrop-filter`, no glass. A floating layer is `--popover` with a border.
-- A new token goes into `tokens.css` with a comment saying what it is for and what contrast it meets; then use it.
-- Check: `node .agents/skills/studio-ui/scripts/check-ui.mjs`, then `node tests/studio-ui.mjs <build> tokens`
+- A new token goes into `tokens.css` with a comment saying what it is for and what contrast it meets, a colour in both
+  blocks; then use it.
+- Check: `node .agents/skills/studio-ui/scripts/check-ui.mjs`, then `node tests/studio-ui.mjs <build> tokens` and `tokens dark`
   (axe `color-contrast` on every tab and backdrop, focus rings, the smallest font).

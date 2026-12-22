@@ -98,6 +98,8 @@ Small fixes for wrong output. Each is effort S.
 
 ### U3 · Interface pass per workspace
 
+Replaced by the rounds of the [interface redesign](studio-redesign.md) (approved 2026-12-22), which take these tasks over; the table stays as their source.
+
 | # | Task | Done when | Effort | From |
 |---|---|---|---|---|
 | U3.1 | **Workspace-aware controls and empty states**: the workspace contract also names which transport and panel controls apply; the transport hides in an empty Xưởng nhân vật; Thư viện VFX with no room and Hiệu ứng with nothing chosen get one empty state each; the stage clears the character where the workspace has its own subject | Screenshots G3, G4, G6, C1 and L4 are fixed; a sweep check fails on a visible control whose command is disabled without a reason | M | B-X8, shots G3–G6 |

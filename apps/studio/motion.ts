@@ -13,13 +13,14 @@ import { dataTable, measure as unit } from "./ui/table";
 import { history } from "./ui/history";
 import { toast } from "./toast";
 import type { Feet, Now } from "./subject";
+import { onTheme } from "./ui/theme";
 
 const PLANT = 0.025,
   STILL = 0.3,
   // A planted ankle or toe is this close to the fighter's ground point.
   FLOOR = 0.2;
 /** The graph's line for the left and the right foot (Studio v2 L5): blue and orange, apart for colour-blind eyes. */
-const FOOT = ["#6b9eff", "#ff9f43"];
+const FOOT = ["--st-foot-l", "--st-foot-r"];
 
 export interface Sample {
   t: number;
@@ -394,6 +395,8 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   });
 
   function plot() {
+    const css = getComputedStyle(graph),
+      ink = (name: string) => css.getPropertyValue(name).trim();
     const g = graph.getContext("2d")!,
       W = graph.width,
       H = graph.height;
@@ -409,17 +412,17 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     // The plant band, then each foot's height; slides faster than STILL as red marks under the band.
     // Studio v2 L5: the two feet in blue and orange, a pair that stays apart for red-green colour blindness, and the
     // right foot dashed as well, so the lines differ by more than their colour.
-    g.fillStyle = "#ffffff14";
+    g.fillStyle = ink("--border");
     g.fillRect(0, Y(PLANT), W, Y(0) - Y(PLANT));
     [0, 1].forEach((f) => {
-      g.strokeStyle = FOOT[f];
+      g.strokeStyle = ink(FOOT[f]);
       g.lineWidth = 2;
       g.setLineDash(f ? [8, 5] : []);
       g.beginPath();
       s.forEach((x, i) => (i ? g.lineTo : g.moveTo).call(g, X(x.t), Y(x.feet[f][1] - lows[f])));
       g.stroke();
       g.setLineDash([]);
-      g.fillStyle = "#ff8266";
+      g.fillStyle = ink("--destructive");
       for (let i = 1; i < s.length; i++) {
         const a = s[i - 1].feet[f],
           b = s[i].feet[f],
@@ -427,7 +430,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         if (dt > 0 && a[1] - lows[f] < PLANT && b[1] - lows[f] < PLANT && Math.hypot(b[0] - a[0], b[2] - a[2]) / dt > STILL) g.fillRect(X(s[i].t) - 1.5, Y(0) + 3, 3, 6);
       }
     });
-    g.fillStyle = "#ededed";
+    g.fillStyle = ink("--foreground");
     g.font = "18px system-ui";
     g.fillText(`${results[0]?.clip ?? ""}  ·  trái: xanh dương, nét liền · phải: cam, nét đứt · cao ${Math.round(top * 100)} cm`, 10, 20);
   }
@@ -435,6 +438,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     plot();
     table.set(results);
   }
+  onTheme(plot);
 
   return {
     record,

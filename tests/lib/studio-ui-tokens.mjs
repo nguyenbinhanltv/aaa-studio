@@ -1,7 +1,7 @@
 // Studio v2, loop L2: the `tokens` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> tokens).
-// Checks the one neutral dark theme: no hex colour or backdrop-filter left in studio.css and lab.css; axe-core
+// Checks the theme that shows (light, or dark with `dark` after the part's name): no hex colour or backdrop-filter left in studio.css and lab.css; axe-core
 // `color-contrast` gives 0 violations and 0 incomplete (overlap cases recorded) inside #studio with every drawer and every Lab section open,
-// on each backdrop; the theme's control borders, focus ring (--ring) and timeline ticks reach 3:1; every control reached with Tab
+// on each backdrop; the theme's control borders, focus ring (--ring) and timeline ticks reach 3:1, and the words' colours 4.5:1 on the page, the panels, the inputs and the selected row; every control reached with Tab
 // shows a ring of at least 2 px; the smallest computed font size is 12 px; no Vietnamese label is uppercased or
 // letter-spaced; Vietnamese stacked marks fit in a 24 px button and a table cell; play and step-one-frame differ,
 // and every icon-only button has a name. Also counts all WCAG 2.x A/AA axe violations, for the record only.
@@ -53,7 +53,7 @@ const contrast = (page) =>
     return { violations: pick(r.violations), incomplete: pick(r.incomplete), passes: r.passes.reduce((n, v) => n + v.nodes.length, 0) }
   })
 
-export async function tokens({ open, outDir }) {
+export async function tokens({ open, outDir, colorScheme }) {
   const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, unresolved: [], examples: [] }
   for (const f of ['apps/studio/studio.css', 'apps/studio/lab.css', 'apps/studio/arenas/arenas.css', 'apps/studio/arenas/index.css', 'apps/studio/skill-viewer.css', 'apps/studio/vfx/vfx.css', 'apps/studio/ui/ui.css', 'apps/studio/ui/kit.css', 'apps/studio/styles/shell.css']) report.css[f] = cssDebt(f)
 
@@ -123,6 +123,7 @@ export async function tokens({ open, outDir }) {
   // Tokens are oklch (shadcn/ui names); a canvas turns each into the sRGB it paints.
   report.pairs = await page.evaluate(() => {
     const s = getComputedStyle(document.querySelector('#studio'))
+    const theme = document.documentElement.dataset.theme
     const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
     const hex = (name) => {
       g.clearRect(0, 0, 1, 1)
@@ -132,6 +133,10 @@ export async function tokens({ open, outDir }) {
       return '#' + [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((x) => x.toString(16).padStart(2, '0')).join('')
     }
     return {
+      theme,
+      text: ['--foreground', '--muted-foreground', '--st-accent', '--destructive', '--st-ok', '--st-warn'].map(hex),
+      grounds: ['--st-surface-0', '--st-surface-1', '--st-surface-2', '--st-surface-3'].map(hex),
+      feet: ['--st-foot-l', '--st-foot-r'].map(hex),
       surfaces: ['--st-surface-1', '--st-surface-2', '--st-surface-3'].map(hex),
       borderStrong: hex('--st-border-strong'),
       focus: hex('--st-focus'),
@@ -145,7 +150,10 @@ export async function tokens({ open, outDir }) {
     focus: +ratio(report.pairs.focus, s1).toFixed(2),
     focusOnSelected: +ratio(report.pairs.focus, s3).toFixed(2),
     ticks: report.pairs.ticks.map((t) => +ratio(t, s2).toFixed(2)),
+    feet: report.pairs.feet.map((t) => +ratio(t, s1).toFixed(2)),
   }
+  // Each word colour's worst ground.
+  report.textRatios = report.pairs.text.map((t) => +Math.min(...report.pairs.grounds.map((g) => ratio(t, g))).toFixed(2))
 
   // Tab through the page from the top: every control reached shows a ring of 2 px or more.
   await page.evaluate(() => document.activeElement?.blur())
@@ -215,12 +223,14 @@ export async function tokens({ open, outDir }) {
   console.log('studio-ui tokens', JSON.stringify({ ...report, examples: undefined, states: undefined }, null, 1))
   if (report.examples.length) console.log('  contrast examples:\n   ' + report.examples.join('\n   '))
   console.log('  states [violations, incomplete, passes]:', JSON.stringify(report.states))
-  fs.writeFileSync(`${outDir}/studio-ui-tokens.json`, JSON.stringify(report, null, 2))
+  fs.writeFileSync(`${outDir}/studio-ui-tokens${colorScheme === 'dark' ? '-dark' : ''}.json`, JSON.stringify(report, null, 2))
 
   for (const [f, d] of Object.entries(report.css)) assert.deepEqual(d, { hex: 0, backdropFilter: 0 }, f + ' still has hex colours or backdrop-filter')
   assert(report.contrastChecked > 200, 'axe checked only ' + report.contrastChecked + ' text nodes')
   assert.equal(report.contrastViolations, 0, 'color-contrast violations')
   assert.equal(report.contrastIncomplete - report.contrastOverlap, 0, 'color-contrast incomplete (other than overlap): ' + report.unresolved.join(' | '))
+  assert.equal(report.pairs.theme, colorScheme, 'the theme on the page')
+  for (const x of report.textRatios) assert(x >= 4.5, 'a word colour under 4.5:1: ' + report.textRatios.join(' '))
   for (const [k, r] of Object.entries(report.ratios)) for (const x of [r].flat()) assert(x >= 3, `${k} under 3:1: ${x}`)
   assert(report.focus.reached >= 20, 'Tab reached only ' + report.focus.reached)
   assert.deepEqual(report.focus.thin, [], 'controls without a 2 px focus ring')
