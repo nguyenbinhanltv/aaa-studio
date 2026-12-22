@@ -17,7 +17,55 @@ Run it from the worktree root; you do not need to hold a lock. The command type-
 - **Running failed steps again.** The failed steps are listed in `work/logs/<name>.failed`. `bash tools/test/suite.sh <name> nobuild --failed` runs only those on the build already there; `--only <text>` runs only the steps whose command contains the text (repeatable). Both add to the log and keep the earlier failures they did not run in the list. Without `nobuild` they build again first, which is what a code fix needs.
 - **The build goes when the gate passes.** Once every step has passed, the build in `work/<name>` is deleted; the reports and screenshots beside it stay. Use `--keep` when you need the build afterwards, for a golden baseline or a look in the browser. A run with `--only`, or with `nobuild` and no `--failed`, leaves the build alone.
 
-`npm test` runs only the part that needs no build: `tsc --noEmit`, `npm run check:layout` (docs, layout, deadcode, catalog), `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`. The API, MCP and worker part runs with `npm run local:check`; see [local operations](../operations/local.md).
+`npm test` runs everything that needs no build and applies to this checkout: `npm run test:studio`, then `npm run test:project`. The API, MCP and worker part runs with `npm run local:check`; see [local operations](../operations/local.md).
+
+| Command | Runs | Needs |
+|---|---|---|
+| `npm run test:studio` | `tsc --noEmit`, `tools/test/docs.mjs`, `tools/test/layout.mjs`, `tools/test/project-boundary.mjs` and its `--self-test`, `tools/test/deadcode.mjs` | Nothing but the Studio: it passes with no `projects/`, `integrations/` or `public/` |
+| `npm run test:project` | `tools/test/projects.mjs`: for each package the registry finds, its manifest, its catalog (`tools/studio/project-catalog.mjs --project <id>`), its own `projects/<id>/tests/*.mjs`, and the root tests written for it (for studio-demo: `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`) | The installed projects; with none it passes and says so |
+| `npm run check:layout` | docs, layout, project-boundary, deadcode, and `tools/test/projects.mjs --no-tests` (per project: manifest, catalog and its own `projects/<id>/tests/boundary*.mjs`, which run in Node with no browser) | — |
+| `npm run test:matrix` | `tests/projects-matrix.mjs`: the checks above, a production build and the editor in three physical copies (no project, the minimal fixture, alpha and beta); see [the project matrix](#the-project-matrix) | A few minutes, one headless Chrome |
+
+## Project boundaries
+
+`tools/test/project-boundary.mjs` decides which way every dependency points. It reads imports (type-only ones too), workers, `new URL`, globs, HTML and CSS references, path strings, DOM lookups and `packages/project-api`'s interfaces, in `apps/`, `packages/`, `projects/`, `integrations/`, `tools/` (not `tools/test`) and the root pages. `--report` prints a count per rule and class, `--json` the whole result, `--root <dir>` checks another tree.
+
+| Rule | A violation |
+|---|---|
+| `studio-to-project` | Studio, backend, build or a shared tool imports or names a file of one project |
+| `package-to-project`, `package-to-app` | A shared package imports a project, or `apps/` |
+| `project-to-studio`, `project-to-app` | A project or connector imports `apps/studio`, or the backend's internals |
+| `content-to-studio`, `runtime-to-studio` | `projects/<id>/content` or `runtime` reaches `projects/<id>/studio` (CSS included) |
+| `cross-project` | One project (or connector) reaches another |
+| `to-skills` | Code imports `.agents/skills`; Studio, packages or a project's page code read a path in it; a build plugin runs skill scripts without a declared capability switching it on. A project's `pipelines/` may use the skills |
+| `shared-literal` | A string (not a comment) in shared code names an installed project: its id or name, its public asset files, its characters, weapons or effects. A single word counts only as a whole string or between code separators, so a project called alpha does not flag "kênh alpha" |
+| `optional-extension` | Studio imports `vendor/` or `integrations/`, or `vite.config.ts` switches on a plugin that needs them by anything but a declared capability (`apps/api/registry.ts` `CAPABILITIES`) |
+| `studio-dom` | Page code of a project uses an id or class that the Studio's CSS or shell HTML owns and the project does not |
+| `game-dom` | The Studio looks up an id or class only a project creates |
+| `optional-api` | `packages/project-api` requires a combat member (hero, fighter, boss, sword, combatAudio…) outside a combat interface, or a fixture project in `tests/fixtures/projects/` does not type-check against it |
+| `manifest` | The registry refuses a `project.json` (installed or fixture), or an integration registers a capability its `project.json` does not declare |
+
+Each hit is classed runtime, type-only or fixture (backend tests). Runtime and type-only fail. `tools/test/boundary-exceptions.json` may reclass one hit as compatibility-migration or registration: each entry names the rule, the file and a text the hit contains, with the reason, the owner and how it goes away. An entry that matches nothing fails. Do not add one for a coupling that is still being removed. Comments that name a project are counted as doc and do not fail.
+
+`--self-test` runs the seeded trees in `tests/fixtures/boundary/`: a wrong import (code and CSS), a project using the Studio's DOM, a project without combat against a contract that requires a fighter, a manifest missing a capability, one hit for every other rule, and two clean trees that must report nothing.
+
+**Dead code and the public API.** `tools/test/deadcode.mjs` starts from the real entry points (home, editor, host, each installed project's `studio/index.ts`, the avatar engine's Node users) and scans `apps/studio`, `packages` and each project's `studio/`, `runtime/` and `content/`. Package files and exports that only projects use are the packages' public API, listed in `tools/test/public-api.json`. In the git checkout that list must equal what the installed projects alone keep alive, both ways; a copy without those projects trusts it. After moving code between a project and a package, run `node tools/test/deadcode.mjs --write-api` and review the diff.
+
+## The project matrix
+
+```sh
+LOCK_NAME=matrix bash tools/test/queued.sh node tests/projects-matrix.mjs [A] [B] [C] [--keep] [--no-browser]
+```
+
+Each configuration is a physical copy of the checkout's tracked and unignored files without `projects/`, `integrations/` and `public/`, with `node_modules` linked, a fresh `AAA_HOME` outside the copy, and only the fixtures it names from `tests/fixtures/projects/` installed. Copies go to `MATRIX_TMP` (default the system temp folder) and are deleted unless `--keep`. The result is in `work/logs/projects-matrix.json`.
+
+| Config | Projects | Checks |
+|---|---|---|
+| A | none | type-check, docs, layout, deadcode, per-project checks, boundary and self-test, production build, no project name in the output; `tests/independent.mjs` on that build: launcher, empty project, GLB import, inspector figures, camera drag, playback, timeline, save, workshop, notes per project, reopen |
+| B | `minimal`: a manifest, an integration and one model; no combat, HUD, avatar, audio, VFX or page of its own | The same static checks and build; the registry accepts it, it opens to ready with timeline and state hooks, has a working document and asks for nothing of another project |
+| C | `alpha` and `beta` | The editor document and avatar list of each with the local API off, on by default, on with `AAA_PROJECTS=alpha,beta` and with `AAA_PROJECTS=alpha` (beta 403); with the API off and on, each saves a note, presets, settings and a model, then a revision, a reset (backup) and a restore (recovery), reads its model back and keeps a Studio note; every route of each (editor, notes, QA, assets, avatars) holds nothing of the other; files under `AAA_HOME/projects/<id>/` and database rows with `project=<id>` hold only that project's data; two tabs at once, each running its own integration and asking for nothing of the other; localStorage and IndexedDB keep each project's data under its own key; one tab switching between them |
+
+It prints what it does not cover yet (worker jobs and their outputs, QA bundles from a run, VFX jobs, presets edited in the panels). Each failure says what leaked or broke and where.
 
 ## The browser test queue
 
@@ -53,11 +101,13 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `npx vite build --outDir work/<name>` | — | The build used by the later steps. Without a build the gate stops |
 | `tools/test/docs.mjs` | — | Every path, link, URL switch, npm run command and clip and triangle count written in the docs (README, AGENTS, `docs/`, skills, pipelines, projects, integrations, LICENSES) is real |
 | `tools/test/layout.mjs` | — | The tree follows the standard: no stray docs at the root, no old folders, no names with version suffixes, no docs duplicated or missing from the index, no broken links, no relative imports of files that do not exist. `--data <thư mục>` also checks the production sources; see [data](../operations/data.md) |
-| `tools/test/deadcode.mjs` | — | Reachability from the home page, editor, host, registered package entries and avatar tools, including type-only modules and Vite assets |
-| `tools/test/project-boundary.mjs` | — | Rejects direct imports between Studio and projects, between projects and from shared packages into an app or project |
-| `tests/independent.mjs` | slot | Creates two projects in a temporary store. Checks a real GLB, timeline, workshop, scoped notes, save and reopen in both a standalone and a package-enabled build |
-| `tools/studio/project-catalog.mjs` | — | The studio-demo catalog matches the files on disk (59 assets). `--check` never rewrites the catalog |
-| `tests/project-server.mjs` | — | No browser needed: local dev routes, the owner-key bridge, stale state, two windows saving the same revision (exactly one 200, one 412), the API refuses an unknown Origin; the `VITE_EDITOR_ONLY=1` build contains editor JS and copies nothing from `public/` |
+| `tools/test/deadcode.mjs` | — | Reachability from the home page, editor, host, registered package entries and avatar tools, including type-only modules and Vite assets; the packages' public API for projects (`tools/test/public-api.json`) proven both ways |
+| `tools/test/project-boundary.mjs` | — | Every dependency points the allowed way: the rules in [project boundaries](#project-boundaries) |
+| `tools/test/project-boundary.mjs --self-test` | — | The seeded cases in `tests/fixtures/boundary/` are each caught, and the clean ones report nothing |
+| `projects/studio-demo/tests/boundary.mjs` | — | Studio Demo's own layers: nothing in `runtime/` or `content/` reaches `studio/` (imports, type imports, workers, CSS), names `__studio`, `#studio`, a Studio command or a Studio control; the HIYUKI combat take table and the fight state run in Node with no DOM |
+| `tests/independent.mjs` | slot | Creates two projects in a temporary store. Checks a real GLB, the inspector's figures, a camera drag, timeline, workshop, scoped notes, save and reopen in both a standalone and a package-enabled build |
+| `tools/test/projects.mjs` | — | Per installed project: the registry accepts its manifest; its catalog matches the files on disk (studio-demo: 59 assets, `tools/studio/project-catalog.mjs --project <id>`, which never rewrites the catalog); `projects/<id>/tests/*.mjs`; its root integration tests. For studio-demo these are `projects/studio-demo/tests/boundary.mjs`, `tests/project-server.mjs` (no browser: local dev routes, the owner-key bridge, stale state, two windows saving the same revision, exactly one 200 and one 412, an unknown Origin refused, the `VITE_EDITOR_ONLY=1` build holds editor JS and copies nothing from `public/`), `tests/combat-assets.mjs` and `tests/huyet-hoa.mjs` (below) |
+| `tests/projects-matrix.mjs` | slot | [The project matrix](#the-project-matrix): no project, the minimal fixture, alpha and beta, each in its own copy |
 | `tests/avatar-workflow.mjs` | — | The **Xưởng nhân vật** (character workshop) workflow in `tests/fixtures/avatar-workflow.json`: 7 steps and **Đã xong** (Finished), 9 request kinds, the request lifecycle, remake and the save rules, each with its kit source. Every source is a release file of [LICENSES/charakuru.md](../../LICENSES/charakuru.md) and every step and kind is in the [plan](../planning/charakuru.md). When the Charakuru kit is on the machine (`CHARAKURU_KIT`, default `D:\METAGRIT\charakuru`), also checks the quoted code, the kit's own tables and limits, and runs its request store, remake and save in a temporary data root; without the kit those checks are skipped |
 | `tests/project.mjs` | slot | The project page and studio-demo: a 5-second cold start that loads no game, WebGL or audio; exactly one card; offline, API off, two windows, GLB import and removal, editing a VFX preset and an SFX cue, reset, failed backup, restore, closing the session, 10 cancelled loads |
 | `tests/project-storage.mjs` | slot | Per-project browser data (`apps/studio/project/storage.ts`): keys carry the project prefix; old data is copied into studio-demo exactly once, existing keys win; app-wide options are not copied; the old reference-image IndexedDB is copied over, no empty DB is created |

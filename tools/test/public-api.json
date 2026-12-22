@@ -1,0 +1,30 @@
+{
+  "about": "Package files and exports that only installed projects use: the shared packages' public API for projects. Written by node tools/test/deadcode.mjs --write-api; checked both ways whenever a project is installed (docs/development/testing.md).",
+  "files": [
+    "packages/animation/motion.ts",
+    "packages/audio/foley.ts",
+    "packages/core/sceneLens.ts",
+    "packages/renderer/freelook.ts",
+    "packages/renderer/render.ts",
+    "packages/vfx/curl.ts"
+  ],
+  "exports": [
+    "packages/animation/motion.ts:Recoil",
+    "packages/animation/motion.ts:Spring",
+    "packages/audio/dsp.ts:chord",
+    "packages/audio/dsp.ts:grainModes",
+    "packages/audio/dsp.ts:highNoise",
+    "packages/audio/dsp.ts:lowNoise",
+    "packages/audio/dsp.ts:metalModes",
+    "packages/audio/dsp.ts:mul",
+    "packages/audio/dsp.ts:osc",
+    "packages/audio/dsp.ts:reverbIR",
+    "packages/audio/foley.ts:bladeAir",
+    "packages/audio/foley.ts:footstep",
+    "packages/core/lights.ts:lightRig",
+    "packages/project-api/scene.ts:installScene",
+    "packages/renderer/freelook.ts:freeLook",
+    "packages/renderer/render.ts:renderer",
+    "packages/vfx/curl.ts:curlField"
+  ]
+}
