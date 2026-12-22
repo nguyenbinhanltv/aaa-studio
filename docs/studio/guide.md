@@ -162,7 +162,7 @@ Example: `?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30` opens Tacet C
 
 | Parameter | Meaning |
 |---|---|
-| `project=studio-demo` | project; without it, `/` opens the project list |
+| `project=studio-demo` | project; without any parameter `/` is the landing page, and `/studio` is the project list |
 | `ws=vfx` | workspace: `character`, `charakuru`, `animation`, `vfx`, `sfx`, `library`, `arena` |
 | `item=hiyuki` | item: `hiyuki`, `ta-hoi-yen`, `tacet`, `w:xuyen-vu`, `local:…`, `skill:umbra`… |
 | `arena=neutral-grid:dark` | stage: `neutral-grid` (shared stage, **Sáng**), `neutral-grid:dark` (**Tối**), `ink-wash-stage`, `legacy-game-arena`; outside **Phòng tập** only the shared stage is accepted |

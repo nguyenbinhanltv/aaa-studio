@@ -107,7 +107,7 @@ try {
     await p.evaluate(() => window.__studio.ready)
   }
   async function create(name) {
-    await p.goto(base)
+    await p.goto(base + 'studio')
     await p.fill('#project-name', name)
     await p.click('#create-project button')
     await p.waitForURL('**/editor.html?project=*')
@@ -149,7 +149,7 @@ try {
   await p.click('[data-save]')
   await p.waitForFunction(() => document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
   await p.click('[data-home]')
-  await p.waitForURL(base)
+  await p.waitForURL(base + 'studio')
   const b = await create('Sân B')
   assert.notEqual(a, b)
   function notes(url) {

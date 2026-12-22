@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="description" content="Làm nhân vật, dựng chiêu và đánh thử ngay trong trình duyệt.">
+    <link rel="icon" href="data:,">
+    <title>AAA Studio</title>
+    <!-- studio front -->
+    <link rel="stylesheet" href="./page.css">
+  </head>
+  <body>
+    <!-- The front page (docs/planning/landing.md). Every picture opens the Studio on its own frame; the pictures, their
+         clips and times are landing/works.json, made again by pipelines/landing/capture.mjs, and tests/landing.mjs keeps
+         this page and that list the same. -->
+    <a class="skip" href="#noi-dung">Bỏ qua lưới hình</a>
+    <header class="bar">
+      <strong class="brand">AAA Studio</strong>
+      <button class="soft" id="hold" type="button" hidden>Dừng hình</button>
+      <button class="soft wide" data-page-theme type="button"></button>
+      <a class="go wide" href="/studio">Vào Studio</a>
+    </header>
+    <main>
+      <div class="wall">
+        <div class="mid">
+          <h1><span>Làm nhân vật.</span> <span>Dựng chiêu.</span> <span>Đánh thử.</span></h1>
+          <p>Xưởng 3D chạy ngay trong trình duyệt của bạn.</p>
+          <a class="go" href="/studio">Vào Studio</a>
+          <small class="narrow">Studio cần màn hình rộng, nên mở trên máy tính.</small>
+        </div>
+        <a class="tile" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=guard_idle&amp;t=1&amp;shot=portrait" style="--area:1/1/5/4;--at:50% 20%">
+          <img src="media/hiyuki.jpg" alt="">
+          <span>HIYUKI</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=Hiyuki_Jade&amp;t=10.5" data-from="10" style="--area:1/4/3/7;--at:55% 40%">
+          <img src="media/ngoc-liet.jpg" alt="">
+          <video src="media/ngoc-liet.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Ngọc Liệt</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=Hiyuki_Rose&amp;t=2.45" data-from="2" style="--area:1/7/3/10;--at:60% 45%">
+          <img src="media/hong-tinh.jpg" alt="">
+          <video src="media/hong-tinh.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Hồng Tinh</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=Hiyuki_Loi_Giang&amp;t=4.05" data-from="4" style="--area:1/10/4/13;--at:50% 60%">
+          <img src="media/loi-giang.jpg" alt="">
+          <video src="media/loi-giang.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Lôi Giáng</span>
+        </a>
+        <a class="tile big" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=Hiyuki_Moon&amp;t=1.4667" data-from="1" style="--area:6/4/10/10;--at:40% 55%">
+          <img src="media/hong-nguyet.jpg" alt="">
+          <video src="media/hong-nguyet.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Hồng Nguyệt</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=Hiyuki_Hoa_Luan&amp;t=1.35" data-from="1.2" style="--area:5/1/8/4;--at:50% 60%">
+          <img src="media/hoa-luan.jpg" alt="">
+          <video src="media/hoa-luan.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Hỏa Luân</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=Hiyuki_Star&amp;t=2.2" data-from="1.75" style="--area:4/10/7/13;--at:50% 30%">
+          <img src="media/tinh-lien.jpg" alt="">
+          <video src="media/tinh-lien.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Tinh Liên</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=library&amp;item=hiyuki&amp;room=wyrm&amp;clip=lib:wyrm&amp;src=lib:wyrm&amp;t=2.2" data-from="1.5" style="--area:7/10/10/13;--at:55% 50%">
+          <img src="media/long-an.jpg" alt="" loading="lazy">
+          <video src="media/long-an.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Long Ấn</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=Hiyuki_Water&amp;t=5.9" data-from="5" style="--area:8/1/13/4;--at:35% 50%">
+          <img src="media/thuy-tram.jpg" alt="" loading="lazy">
+          <video src="media/thuy-tram.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Thủy Trảm</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=library&amp;item=hiyuki&amp;room=moon&amp;clip=lib:moon&amp;src=lib:moon&amp;t=1.4" data-from="0.9" style="--area:10/4/13/7;--at:40% 50%">
+          <img src="media/nguyet-mon.jpg" alt="" loading="lazy">
+          <video src="media/nguyet-mon.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Nguyệt Môn</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=library&amp;item=hiyuki&amp;room=bloom&amp;clip=lib:bloom&amp;src=lib:bloom&amp;t=1.05" data-from="0.7" style="--area:10/7/13/10;--at:50% 45%">
+          <img src="media/tu-linh.jpg" alt="" loading="lazy">
+          <video src="media/tu-linh.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Tứ Linh</span>
+        </a>
+        <a class="tile" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=Hiyuki_Lightning&amp;t=2.7" data-from="2.6" style="--area:10/10/13/13;--at:60% 40%">
+          <img src="media/loi-tram.jpg" alt="" loading="lazy">
+          <video src="media/loi-tram.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+          <span>Lôi Trảm</span>
+        </a>
+      </div>
+
+      <section id="noi-dung" tabindex="-1">
+        <div class="lead">
+          <h2>Bấm một hình, chỉnh đúng khung đó.</h2>
+          <div>
+            <p>Studio mở đúng chiêu, dừng đúng khung bạn vừa thấy. Đây là Hồng Nguyệt ở khung 96, cùng dòng thời gian và các mốc trúng đòn của nó.</p>
+            <a class="text" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=Hiyuki_Moon&amp;t=1.6&amp;dock=Dòng+thời+gian">Mở khung này trong Studio</a>
+          </div>
+        </div>
+        <img class="shot on-light" src="media/man-khung-light.jpg" width="1280" height="800" loading="lazy" alt="Màn Hoạt ảnh của Studio dừng ở khung 96 của Hồng Nguyệt, giao diện sáng">
+        <img class="shot on-dark" src="media/man-khung-dark.jpg" width="1280" height="800" loading="lazy" alt="Màn Hoạt ảnh của Studio dừng ở khung 96 của Hồng Nguyệt, giao diện tối">
+      </section>
+
+      <section class="hero-of">
+        <a class="stage" id="stage" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=listen&amp;t=0.2&amp;shot=portrait" aria-label="Mở động tác này của HIYUKI trong Studio">
+          <div class="clip" data-clip="bieu-cam"><img src="media/bieu-cam.jpg" alt="" loading="lazy"><video src="media/bieu-cam.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video></div>
+          <div class="clip" data-clip="di-chuyen" hidden><img src="media/di-chuyen.jpg" alt="" loading="lazy"><video src="media/di-chuyen.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video></div>
+          <div class="clip" data-clip="kiem" hidden><img src="media/kiem.jpg" alt="" loading="lazy"><video src="media/kiem.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video></div>
+          <div class="clip" data-clip="phoi-hop" hidden><img src="media/phoi-hop.jpg" alt="" loading="lazy"><video src="media/phoi-hop.mp4" preload="none" muted loop playsinline aria-hidden="true" tabindex="-1"></video></div>
+        </a>
+        <div>
+          <h2>Một nhân vật, hơn một trăm động tác.</h2>
+          <p>HIYUKI là nhân vật mẫu của Studio. Chọn một nhóm để xem.</p>
+          <ul class="moves">
+          <li><button type="button" data-move="bieu-cam" data-from="0" data-href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=listen&amp;t=0.2&amp;shot=portrait" aria-pressed="true">Biểu cảm</button></li>
+          <li><button type="button" data-move="di-chuyen" data-from="0.4" data-href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=jog&amp;t=1&amp;shot=portrait" aria-pressed="false">Di chuyển</button></li>
+          <li><button type="button" data-move="kiem" data-from="0" data-href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=HYK_H1&amp;t=0.8" aria-pressed="false">Kiếm</button></li>
+          <li><button type="button" data-move="phoi-hop" data-from="0" data-href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=HYK_CHAIN_1&amp;t=1.25" aria-pressed="false">Phối hợp</button></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="rooms">
+        <h2>Mỗi việc một màn.</h2>
+        <ul id="rooms">
+          <li><a href="/?project=studio-demo&amp;ws=character" data-screen="nhan-vat"><strong>Nhân vật</strong> <span>Xem model, khung xương và vật liệu.</span></a></li>
+          <li><a href="/?project=studio-demo&amp;ws=charakuru" data-screen="xuong"><strong>Xưởng nhân vật</strong> <span>Từ một ảnh vẽ tới nhân vật cử động được, qua bảy bước.</span></a></li>
+          <li><a href="/?project=studio-demo&amp;ws=animation" data-screen="hoat-anh"><strong>Hoạt ảnh</strong> <span>Tua từng khung, soi xương và chân chạm đất.</span></a></li>
+          <li><a href="/?project=studio-demo&amp;ws=vfx" data-screen="ky-nang"><strong>Kỹ năng VFX</strong> <span>Dừng chiêu và chỉnh shader ngay trên hình.</span></a></li>
+          <li><a href="/?project=studio-demo&amp;ws=arena" data-screen="phong-tap"><strong>Phòng tập</strong> <span>Vào sân và đánh thử.</span></a></li>
+          <li><a href="/?project=studio-demo&amp;ws=sfx" data-screen="sfx"><strong>Thư viện SFX</strong> <span>Nghe, xem dạng sóng và số đo của từng âm.</span></a></li>
+          <li><a href="/?project=studio-demo&amp;ws=library" data-screen="vfx"><strong>Thư viện VFX</strong> <span>Mười lăm phòng thử hiệu ứng.</span></a></li>
+        </ul>
+        <div class="screen" aria-hidden="true">
+          <div data-shown="nhan-vat"><img class="on-light" src="media/man-nhan-vat-light.jpg" alt="" loading="lazy"><img class="on-dark" src="media/man-nhan-vat-dark.jpg" alt="" loading="lazy"></div>
+          <div data-shown="xuong" hidden><img class="on-light" src="media/man-xuong-light.jpg" alt="" loading="lazy"><img class="on-dark" src="media/man-xuong-dark.jpg" alt="" loading="lazy"></div>
+          <div data-shown="hoat-anh" hidden><img class="on-light" src="media/man-hoat-anh-light.jpg" alt="" loading="lazy"><img class="on-dark" src="media/man-hoat-anh-dark.jpg" alt="" loading="lazy"></div>
+          <div data-shown="ky-nang" hidden><img class="on-light" src="media/man-ky-nang-light.jpg" alt="" loading="lazy"><img class="on-dark" src="media/man-ky-nang-dark.jpg" alt="" loading="lazy"></div>
+          <div data-shown="phong-tap" hidden><img class="on-light" src="media/man-phong-tap-light.jpg" alt="" loading="lazy"><img class="on-dark" src="media/man-phong-tap-dark.jpg" alt="" loading="lazy"></div>
+          <div data-shown="sfx" hidden><img class="on-light" src="media/man-sfx-light.jpg" alt="" loading="lazy"><img class="on-dark" src="media/man-sfx-dark.jpg" alt="" loading="lazy"></div>
+          <div data-shown="vfx" hidden><img class="on-light" src="media/man-vfx-light.jpg" alt="" loading="lazy"><img class="on-dark" src="media/man-vfx-dark.jpg" alt="" loading="lazy"></div>
+        </div>
+      </section>
+
+      <section class="last">
+        <h2>Tới lượt chiêu của bạn.</h2>
+        <a class="go" href="/studio">Vào Studio</a>
+        <div class="setup">
+          <h3>Cài trên máy mới</h3>
+          <pre tabindex="0" aria-label="Ba lệnh cài và chạy Studio"><code>npm ci
+npm --prefix apps ci --ignore-scripts
+npm run dev</code></pre>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <strong class="brand">AAA Studio</strong>
+      <a href="https://github.com/nguyenbinhanltv/aaa-studio/tree/main/docs">Tài liệu</a>
+      <a href="https://github.com/nguyenbinhanltv/aaa-studio/tree/main/LICENSES">Giấy phép</a>
+      <button class="soft narrow" data-page-theme type="button"></button>
+    </footer>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>

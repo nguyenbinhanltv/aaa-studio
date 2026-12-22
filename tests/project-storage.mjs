@@ -28,7 +28,7 @@ try {
     const p = await ctx.newPage()
     p.on('pageerror', (e) => errors.push(e.message))
     // The home page does not load the Studio, so nothing is adopted while the old data is put in.
-    await p.goto(base)
+    await p.goto(base + 'studio')
     return p
   }
   const studio = async (p) => {

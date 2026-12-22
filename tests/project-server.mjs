@@ -21,7 +21,11 @@ try{
   const base=server.resolvedUrls.local[0]
   const editor=base+'__studio/projects/studio-demo/editor'
   const headers={'X-Studio':'1','Content-Type':'application/json'}
-  for(const path of ['', 'studio','studio/?item=ta-hoi-yen','?project=other','projects/studio-demo/index.html?project=other']){
+  // `/` alone is the front page (tests/landing.mjs); the project list is at /studio and wherever a query names no project.
+  const front=await (await fetch(base)).text()
+  assert.match(front,/href="\/studio"/)
+  assert.doesNotMatch(front,/id="open-project"|<canvas/)
+  for(const path of ['?item=ta-hoi-yen', 'studio','studio/?item=ta-hoi-yen','?project=other','projects/studio-demo/index.html?project=other']){
     const text=await (await fetch(base+path)).text()
     assert.match(text,/id="open-project"/)
     assert.doesNotMatch(text,/rel="preload"|<canvas/)

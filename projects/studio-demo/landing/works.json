@@ -1,0 +1,34 @@
+{
+  "clip": "ws=animation&item=hiyuki&clip=",
+  "room": "ws=library&item=hiyuki&room=",
+  "works": [
+    { "id": "hiyuki", "name": "HIYUKI", "clip": "guard_idle", "at": 1, "shot": "portrait", "crop": [0.3, 0.02, 0.4, 0.86] },
+    { "id": "ngoc-liet", "name": "Ngọc Liệt", "clip": "Hiyuki_Jade", "from": 10, "seconds": 1.2, "at": 10.5 },
+    { "id": "hong-tinh", "name": "Hồng Tinh", "clip": "Hiyuki_Rose", "from": 2, "seconds": 1.5, "at": 2.45 },
+    { "id": "loi-giang", "name": "Lôi Giáng", "clip": "Hiyuki_Loi_Giang", "from": 4, "seconds": 1.8, "at": 4.05, "crop": [0.15, 0.1, 0.8, 0.9] },
+    { "id": "hong-nguyet", "name": "Hồng Nguyệt", "clip": "Hiyuki_Moon", "from": 1, "seconds": 2.4, "at": 1.4667, "fps": 15 },
+    { "id": "hoa-luan", "name": "Hỏa Luân", "clip": "Hiyuki_Hoa_Luan", "from": 1.2, "seconds": 1.8, "at": 1.35 },
+    { "id": "tinh-lien", "name": "Tinh Liên", "clip": "Hiyuki_Star", "from": 1.75, "seconds": 0.7, "at": 2.2, "crop": [0.22, 0, 0.515, 0.66] },
+    { "id": "thuy-tram", "name": "Thủy Trảm", "clip": "Hiyuki_Water", "from": 5, "seconds": 1.8, "at": 5.9, "crop": [0.26, 0.27, 0.66, 0.72] },
+    { "id": "loi-tram", "name": "Lôi Trảm", "clip": "Hiyuki_Lightning", "from": 2.6, "seconds": 1.5, "at": 2.7, "crop": [0, 0.05, 0.85, 0.9] },
+    { "id": "long-an", "name": "Long Ấn", "room": "wyrm", "from": 1.5, "seconds": 1.8, "at": 2.2, "crop": [0, 0.08, 1, 0.8] },
+    { "id": "nguyet-mon", "name": "Nguyệt Môn", "room": "moon", "from": 0.9, "seconds": 1.4, "at": 1.4, "crop": [0, 0.1, 1, 0.8] },
+    { "id": "tu-linh", "name": "Tứ Linh", "room": "bloom", "from": 0.7, "seconds": 1.3, "at": 1.05, "crop": [0, 0.1, 1, 0.8] }
+  ],
+  "moves": [
+    { "id": "bieu-cam", "name": "Biểu cảm", "clip": "listen", "from": 0, "seconds": 2, "at": 0.2, "shot": "portrait", "crop": [0.27, 0, 0.46, 0.92] },
+    { "id": "di-chuyen", "name": "Di chuyển", "clip": "jog", "from": 0.4, "seconds": 1.4, "at": 1, "shot": "portrait", "crop": [0.27, 0, 0.46, 0.92] },
+    { "id": "kiem", "name": "Kiếm", "clip": "HYK_H1", "from": 0, "seconds": 1.3, "at": 0.8, "crop": [0.27, 0, 0.46, 0.92] },
+    { "id": "phoi-hop", "name": "Phối hợp", "clip": "HYK_CHAIN_1", "from": 0, "seconds": 1.8, "at": 1.25, "crop": [0.27, 0, 0.46, 0.92] }
+  ],
+  "screens": [
+    { "id": "khung", "name": "Hồng Nguyệt trong màn Hoạt ảnh", "query": "ws=animation&item=hiyuki&clip=Hiyuki_Moon&t=1.6&dock=Dòng thời gian" },
+    { "id": "nhan-vat", "name": "Nhân vật", "query": "ws=character&item=hiyuki&shot=portrait", "crop": [0.2, 0.05, 0.8, 0.8] },
+    { "id": "xuong", "name": "Xưởng nhân vật", "query": "ws=charakuru&item=hiyuki" },
+    { "id": "hoat-anh", "name": "Hoạt ảnh", "query": "ws=animation&item=hiyuki&clip=Hiyuki_Rose&t=2.45" },
+    { "id": "ky-nang", "name": "Kỹ năng VFX", "query": "ws=vfx&item=hiyuki&clip=Hiyuki_Jade&t=10.5" },
+    { "id": "sfx", "name": "Thư viện SFX", "query": "ws=sfx&item=hiyuki", "click": "Đỡ đòn (keng)" },
+    { "id": "vfx", "name": "Thư viện VFX", "query": "ws=library&item=hiyuki&room=wyrm&clip=lib:wyrm&src=lib:wyrm&t=2.2" },
+    { "id": "phong-tap", "name": "Phòng tập", "query": "ws=arena&item=hiyuki&arena=ink-wash-stage&cam=0.5,0.12,3", "crop": [0.2, 0.05, 0.6, 0.8] }
+  ]
+}

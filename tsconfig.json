@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["apps/studio", "packages", "projects/*/content", "projects/*/runtime", "projects/*/studio"]
+  "include": ["apps/studio", "packages", "projects/*/content", "projects/*/landing", "projects/*/runtime", "projects/*/studio"]
 }

@@ -5,6 +5,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 ## Studio
 
 - **Studio v3 is complete** (PR #3 on GitHub, merged 2026-12-21). The Studio is the default page; there is no standalone game any more.
+- **Landing page.** `/` shows a wall of works made in the Studio (concept approved by the user, 2026-12-22); **Vào Studio** and `/studio` open the project list. Local start page only: a build published on the web must not contain HIYUKI's model. See [the page's plan](../planning/landing.md).
 - **Independent editor.** The project list opens before any scene. A new project has a neutral stage, local models, a timeline and Xưởng nhân vật. The bundled sample registers its scene through `projects/studio-demo/studio/index.ts`. Its default item defers combat. Project data, workshop versions, annotations and backups are scoped by ID. See [ownership and verification](../planning/studio-demo.md).
 - **Folder layout:** `apps/` (studio, api, mcp, worker), `packages/` (core, renderer, animation, audio, vfx, project-api), `projects/studio-demo/`, `integrations/tutien3d/`, `pipelines/`, `tools/`, `tests/`. See the [architecture](../architecture/overview.md).
 - **Interface:** seven workspaces (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX, Phòng tập) on one shared stage with a light and a dark mode (Sáng, Tối). Every action is a command, reachable from the Ctrl+K command palette. All the main tasks can be done with the keyboard alone. Axe reports 0 serious violations. See the [Studio guide](../studio/guide.md).
@@ -19,6 +20,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 | Changes to main | Only through a GitHub PR that the user merges (user, 2026-12-21; replaces the old "merge when the gate is green"). Each piece of work goes on its own branch and worktree, passes the gate, then the branch is pushed and a PR opened. Agents never merge into or push `main` themselves, except the Studio upgrade loop, which merges its own PRs when the checks pass and there is no conflict (user, 2026-12-22; rules in [the loop state](../studio-loop-state.md)). |
 | Build | Never build into `dist/` unless the user says so. Build trials into `work/<name>`. |
 | `public/` | Writing or deleting files there needs approval each time. |
+| Landing page | Of the characters only HIYUKI may appear, as pictures and short loops, never the model file; not Tạ Hồi Yến or Tacet Construct (user, 2026-12-22). |
 | Large models | Models of 5 MB or more stay out of Git and are rebuilt from their pipeline. See [assets](../production/assets.md). |
 | Paid services | Ask before each run of Tripo, Dreamina or fal.ai. The Tripo plan was bought again on 2026-12-20. |
 | Game sound while testing | Always muted. The rule is in `AGENTS.md`. |

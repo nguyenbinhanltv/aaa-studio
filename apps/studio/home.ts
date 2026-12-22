@@ -1,18 +1,10 @@
 import './styles/home.css'
 import type { Project } from '../../packages/project-api'
-import { nextTheme, onTheme, THEME_NAMES, themeSetting } from './ui/theme'
+import './ui/page-theme'
 import { lastOpened, whenOpened } from './project/opened'
 
 // The project page (UX6): a card per project, the last opened one first, and the card that makes a new one. It loads
 // nothing of the Studio; the panel Tài nguyên comes when it is asked for.
-// The interface theme (UX2). This page loads without the kit, so its button is its own.
-const theme = document.querySelector<HTMLButtonElement>('#home-theme')!
-const showTheme = () => {
-  theme.textContent = 'Giao diện: ' + THEME_NAMES[themeSetting()]
-}
-theme.onclick = () => void nextTheme()
-onTheme(showTheme)
-showTheme()
 
 type Row = Project & { models?: number }
 const installed: Project[] = import.meta.env.STUDIO_PACKAGES

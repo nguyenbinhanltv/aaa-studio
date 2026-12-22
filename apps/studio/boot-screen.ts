@@ -184,7 +184,7 @@ export function bootScreen(name?: string) {
         h("code", { class: "bt-msg" }, error.message || "Lỗi không rõ"),
         h("div", { class: "bt-actions" }, reload, copy),
         light ? h("a", { href: projectLink({ item: fallback! }) }, "Mở với mục nhẹ (?item="+fallback+")") : null,
-        h("a", { href: "/" }, "Quay về danh sách dự án"),
+        h("a", { href: "/studio" }, "Quay về danh sách dự án"),
         more,
       ),
     );
