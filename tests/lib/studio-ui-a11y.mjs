@@ -83,8 +83,8 @@ export async function a11y({ open, outDir, errors, colorScheme }) {
   const wait = (ms) => page.waitForTimeout(ms)
   await page.addScriptTag({ path: AXE })
   await ev(() => {
-    // One-character text (a note count) is checked like any other instead of coming back "incomplete".
-    window.axe.configure({ checks: [{ id: 'color-contrast', options: { ...window.axe._audit.checks['color-contrast'].options, ignoreLength: true } }] })
+    // One-character text (a note count) and signs alone (a key cap's ←, ⌘) are checked like any other instead of coming back "incomplete".
+    window.axe.configure({ checks: [{ id: 'color-contrast', options: { ...window.axe._audit.checks['color-contrast'].options, ignoreLength: true, ignoreUnicode: false } }] })
   })
   const closeAll = async () => {
     await ev(async () => {

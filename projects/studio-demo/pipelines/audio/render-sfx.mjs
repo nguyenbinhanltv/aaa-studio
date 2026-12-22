@@ -19,7 +19,7 @@ const bundle = join(out, '_synth.mjs')
 await build({
   stdin: {
     contents:
-      "export { mixFoley, unpack } from './projects/studio-demo/runtime/audio/recordings.ts'\nexport * from './projects/studio-demo/content/audio/sfxSynth.ts'\nexport { COMBAT_AUDIO_SLOTS } from './projects/studio-demo/content/audio/combatAudioSlots.ts'\n",
+      "export { mixFoley, unpack } from './projects/studio-demo/runtime/audio/recordings.ts'\nexport * from './projects/studio-demo/content/audio/sfxSynth.ts'\nexport { SLOT_ROWS, EXTRA_ROWS } from './projects/studio-demo/content/audio/registry.ts'\n",
     resolveDir: process.cwd(),
     loader: 'ts',
   },
@@ -30,7 +30,7 @@ await build({
   logLevel: 'error',
 })
 const synth = await import(pathToFileURL(bundle).href + '?t=' + Date.now())
-const { COMBAT_AUDIO_SLOTS, mixFoley, unpack } = synth
+const { SLOT_ROWS, EXTRA_ROWS, mixFoley, unpack } = synth
 const bank = unpack(Uint8Array.from(readFileSync('projects/studio-demo/content/audio/foley-bank.wav')).buffer)
 
 function wav(pcm) {
@@ -103,12 +103,12 @@ const add = (name, make) => {
   rows.push({ name, ms, ...stats(pcm) })
 }
 
-for (const id of synth.SFX_SLOTS) {
-  for (let v = 0; v < COMBAT_AUDIO_SLOTS[id].variants; v++) {
+for (const { key: id, variants } of SLOT_ROWS) {
+  for (let v = 0; v < variants; v++) {
     add(`${id}_${v + 1}`, () => mixFoley(synth.synthSfx(id, v), bank, id, v))
   }
 }
-for (const name of synth.EXTRAS) add('extra_' + name, () => mixFoley(synth.synthExtra(name), bank, name))
+for (const { key: name } of EXTRA_ROWS) add('extra_' + name, () => mixFoley(synth.synthExtra(name), bank, name))
 
 const db = (x) => (20 * Math.log10(Math.max(x, 1e-9))).toFixed(1).padStart(6)
 console.log('sound'.padEnd(36), '   sec     ms   peak  rmsdB loud100  corr')

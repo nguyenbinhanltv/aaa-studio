@@ -1,29 +1,33 @@
-// Studio v3 W5: every sound of the Thư viện SFX, read from the code that makes them (packages/audio/*, read only):
-//   the procedural slots (COMBAT_AUDIO_SLOTS, synthesized by projects/studio-demo/content/audio/sfxSynth.ts and mixed with the Foley bank as the
-//   engine bakes them), the extra sounds (footsteps, landing, skid, riser), the 53 regions of the Foley bank
-//   (projects/studio-demo/content/audio/foley-index.json over foley-bank.wav) and HIYUKI's katana cues (projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts).
-// Nothing is written anywhere: a sound is rendered into memory when it is heard or measured. Rin's slots (category
-// "rin") are skipped by their category, so their removal (round R0) needs no change here; a slot added later is listed
-// under its own id until it gets a name.
-import { COMBAT_AUDIO_SLOTS, SLOT_NAMES, type SfxSlot } from "../../content/audio/combatAudioSlots";
-import { EXTRAS, synthExtra, synthSfx, type ExtraSound } from "../../content/audio/sfxSynth";
+// Studio v3 W5, U4.7: every sound of the Thư viện SFX, read from the project's sound registry
+// (projects/studio-demo/content/audio/registry.ts): its procedural slots and extras (synthesized by sfxSynth.ts and mixed
+// with the Foley bank as the engine bakes them), its recorded files, the cue tables it joins in (HIYUKI's katana cues,
+// characters/hiyuki-katana/sfx-cues.ts), plus the 53 regions of the Foley bank (foley-index.json over foley-bank.wav)
+// as the samples other sounds mix in. A row's typed fields (its level, a cue's frame, who plays it) reach the Studio as
+// they are; nothing is parsed back out of a display label. Nothing is written anywhere: a sound is rendered into memory
+// when it is heard or measured.
+import { CUE_TABLES, EXTRA_ROWS, RECORDED_ROWS, SLOT_ROWS, type ExtraSound, type SfxSlot } from "../../content/audio/registry";
+import { synthExtra, synthSfx } from "../../content/audio/sfxSynth";
 import { mixFoley, type Bank } from "../../runtime/audio/recordings";
 import { render, SR, type Pcm } from "../../../../packages/audio/dsp";
 import regions from "../../content/audio/foley-index.json";
-import { CUES } from "../../content/characters/hiyuki-katana/sfx-cues";
+import type { Cue } from "../../content/characters/hiyuki-katana/sfx-cues";
+import type { FighterCue, FighterData } from "../../../../packages/project-api/practice";
 
-import type {Sound, Param} from "../../../../packages/project-api/audio"
-/** The four sources of the library (library.ts maps them onto the Studio's contract). */
-type Source = "slot" | "extra" | "foley" | "cue";
-export const SOURCES: Record<Source, string> = {
+import type { Sound, Param } from "../../../../packages/project-api/audio";
+/** The library's sources (sounds.ts maps them onto the Studio's contract). */
+type Source = "slot" | "extra" | "foley" | "cue" | "recorded";
+/** The cue tables, loaded (their recipes render the cues). */
+export type CueTables = { owner: string; group: string; gain: number; cues: readonly Cue[] }[];
+export const loadCueTables = (): Promise<CueTables> =>
+  Promise.all(CUE_TABLES.map(async (t) => ({ owner: t.owner, group: t.group, ...(await t.load()) })));
+export const sources = (tables: CueTables): Record<Source, string> => ({
   slot: "Khe âm tổng hợp",
   extra: "Âm phụ tổng hợp",
   foley: "Kho foley",
-  cue: "Cue HIYUKI · Kiếm Iai",
-};
+  cue: "Cue " + tables.map((t) => `${t.owner} · ${t.group}`).join(", "),
+  recorded: "Âm thu sẵn",
+});
 
-const CATEGORIES: Record<string, string> = { core: "Chiến đấu chung", boss_env_ui: "Boss, môi trường, giao diện" };
-const EXTRA_NAMES: Record<string, string> = { step: "Bước chân 1", stepB: "Bước chân 2", stepC: "Bước chân 3", stepD: "Bước chân 4", land: "Tiếp đất", skid: "Trượt chân", rise: "Âm dâng" };
 const FAMILIES: Record<string, string> = {
   wind: "Gió",
   blade: "Lưỡi kiếm",
@@ -45,10 +49,7 @@ const ms = (n: number) => `${Math.round(n * 1000)} ms`;
 const num = (n: number, d = 2) => (Number.isInteger(n) ? String(n) : n.toFixed(d));
 
 function slots(): Sound[] {
-  const out: Sound[] = [];
-  for (const spec of Object.values(COMBAT_AUDIO_SLOTS)) {
-    // Rin's own slots are not the Studio's any more (round R0): compared as a string, so the line compiles after.
-    if ((spec.category as string) === "rin") continue;
+  return SLOT_ROWS.map((spec) => {
     const params: Param[] = [
       ["Kênh", spec.bus === "loop" ? "lặp" : "sfx"],
       ["Âm lượng", num(spec.gain)],
@@ -60,28 +61,43 @@ function slots(): Sound[] {
     ];
     if (spec.duckDb !== undefined) params.push(["Nén nền", `${spec.duckDb} dB, nhả ${ms(spec.duckReleaseSec ?? 0.3)}`]);
     if (spec.loop) params.push(["Lặp", "có"]);
-    out.push({
-      id: "slot:" + spec.id,
-      key: spec.id,
+    return {
+      id: "slot:" + spec.key,
+      key: spec.key,
+      short: spec.key.replace(/^sfx_/, ""),
       source: "slot",
-      group: CATEGORIES[spec.category] ?? spec.category,
-      label: SLOT_NAMES[spec.id] ?? spec.id,
+      group: spec.group,
+      label: spec.label,
       variants: spec.variants,
       params,
-    });
-  }
-  return out;
+      gain: spec.gain,
+    };
+  });
 }
 
 const extras = (): Sound[] =>
-  EXTRAS.map((name) => ({
-    id: "extra:" + name,
-    key: name,
+  EXTRA_ROWS.map((r) => ({
+    id: "extra:" + r.key,
+    key: r.key,
     source: "extra" as const,
-    group: name.startsWith("step") ? "Bước chân" : "Âm phụ",
-    label: EXTRA_NAMES[name] ?? name,
+    group: r.group,
+    label: r.label,
     variants: 1,
-    params: [["Trộn foley", name === "rise" ? "không" : "có"]],
+    params: [["Trộn foley", r.foley ? "có" : "không"]],
+  }));
+
+const recorded = (): Sound[] =>
+  RECORDED_ROWS.map((r) => ({
+    id: "recorded:" + r.key,
+    key: r.key,
+    source: "recorded" as const,
+    group: r.group,
+    label: r.label,
+    variants: 1,
+    params: [
+      ["Loại", r.kind === "line" ? "lời thoại" : "nhạc của clip"],
+      ["Tệp", r.file],
+    ],
   }));
 
 function foley(): Sound[] {
@@ -95,6 +111,7 @@ function foley(): Sound[] {
       group: FAMILIES[family] ?? family,
       label: (FAMILIES[family] ?? family) + (n ? " " + n : ""),
       variants: 1,
+      sample: true,
       params: [
         ["Độ dài", ms(length / SR)],
         ["Vị trí trong kho", `mẫu ${offset}`],
@@ -104,44 +121,71 @@ function foley(): Sound[] {
   });
 }
 
-const cues = (): Sound[] =>
-  CUES.map((c) => {
-    const params: Param[] = [
-      ["Khung trong clip", num(c.f, 1) + " (30 khung/s)"],
-      ["Độ dài", ms(c.sec)],
-    ];
-    if (c.o.loud !== undefined) params.push(["Độ to đặt", `${num(c.o.loud)} dB`]);
-    if (c.o.width !== undefined) params.push(["Độ rộng stereo", num(c.o.width)]);
-    if (c.o.drive !== undefined) params.push(["Bão hòa", num(c.o.drive)]);
-    if (c.followSpeed) params.push(["Theo tốc độ clip", "có"]);
-    return {
-      id: "cue:" + c.id,
-      key: c.id,
-      source: "cue" as const,
-      group: c.id.endsWith("-air") ? "Gió của nhát chém" : c.id.startsWith("space-cut") || c.id.startsWith("dome-cut") ? "Nhát cắt" : "Cue",
-      label: c.id,
-      variants: 1,
-      params,
-    };
-  });
+const cues = (tables: CueTables): Sound[] =>
+  tables.flatMap((t) =>
+    t.cues.map((c) => {
+      const params: Param[] = [
+        ["Khung trong clip", num(c.f, 1) + " (30 khung/s)"],
+        ["Độ dài", ms(c.sec)],
+      ];
+      if (c.o.loud !== undefined) params.push(["Độ to đặt", `${num(c.o.loud)} dB`]);
+      if (c.o.width !== undefined) params.push(["Độ rộng stereo", num(c.o.width)]);
+      if (c.o.drive !== undefined) params.push(["Bão hòa", num(c.o.drive)]);
+      if (c.followSpeed) params.push(["Theo tốc độ clip", "có"]);
+      return {
+        id: "cue:" + c.id,
+        key: c.id,
+        source: "cue" as const,
+        group: c.id.endsWith("-air") ? "Gió của nhát chém" : c.id.startsWith("space-cut") || c.id.startsWith("dome-cut") ? "Nhát cắt" : "Cue",
+        label: c.id,
+        variants: 1,
+        params,
+        cue: { owner: t.owner, group: t.group, frame: num(c.f, 1) },
+        gain: t.gain,
+      };
+    }),
+  );
+
+const CUE_MOVES: Record<FighterCue, string> = { dash: "Lướt né trong Phòng tập", swing: "Nhát chém", heavy: "Nhát chém nặng" };
+type Use = { who: string; move: string; file: string };
+/** The sounds this Studio layer plays itself (the registry, being content, does not name Studio files). */
+export const STUDIO_USES: Readonly<Record<string, readonly Use[]>> = {
+  sfx_ui_click_confirm: [
+    { who: "Giao diện", move: "Bấm nút có tiếng", file: "projects/studio-demo/studio/audio/audio-ui.ts" },
+    { who: "Giao diện", move: "Bấm nút của bảng Phòng tập", file: "projects/studio-demo/studio/arena/fight/frame.ts" },
+  ],
+};
+/** The uses the fighters' data add (FighterData.sounds), by sound key: `data` by the path of each fighter's data file. */
+export function fighterUses(data: Record<string, FighterData>): Map<string, Use[]> {
+  const out = new Map<string, Use[]>();
+  for (const [file, d] of Object.entries(data))
+    for (const [cue, s] of Object.entries(d.sounds ?? {}) as [FighterCue, { sound: string }][]) {
+      const list = out.get(s.sound) ?? [];
+      list.push({ who: d.name, move: CUE_MOVES[cue] ?? cue, file });
+      out.set(s.sound, list);
+    }
+  return out;
+}
 
 /** Every sound, in the order of the sources. */
-export function catalogue(): Sound[] {
-  return [...slots(), ...extras(), ...foley(), ...cues()];
+export function catalogue(tables: CueTables): Sound[] {
+  return [...slots(), ...extras(), ...foley(), ...cues(tables), ...recorded()];
 }
 
 /** The sound rendered into memory, as the Studio plays it: a slot or a cue mixed with the Foley bank like the engine
- *  (projects/studio-demo/content/audio/sfxSynth.ts synthJobs) and the katana's worker do; a region of the bank as it is stored (mono). */
-export function renderSound(s: Sound, bank: Bank, variant = 0): Pcm {
+ *  (projects/studio-demo/content/audio/sfxSynth.ts synthJobs) and the katana's worker do; a region of the bank as it is
+ *  stored (mono). A recorded file is decoded by the caller (sounds.ts). */
+export function renderSound(s: Sound, bank: Bank, tables: CueTables, variant = 0): Pcm {
   if (s.source === "slot") return mixFoley(synthSfx(s.key as SfxSlot, variant), bank, s.key, variant);
   if (s.source === "extra") {
     const name = s.key as ExtraSound;
-    return name === "rise" ? synthExtra(name) : mixFoley(synthExtra(name), bank, name);
+    return mixFoley(synthExtra(name), bank, name);
   }
   if (s.source === "cue") {
-    const c = CUES.find((x) => x.id === s.key)!;
+    const c = tables.flatMap((t) => t.cues).find((x) => x.id === s.key)!;
     return mixFoley(render(c.sec, c.make, c.o), bank, c.id);
   }
+  if (s.source !== "foley") throw new Error("không tự tạo được âm này: " + s.id);
   if (!bank) throw new Error("kho foley chưa tải được");
   const [offset, length] = index[s.key];
   const l = new Float32Array(length);

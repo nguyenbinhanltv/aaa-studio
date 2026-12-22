@@ -17,6 +17,7 @@ import "../styles/dock.css";
 import { h } from "./dom";
 import { button } from "./button";
 import { emptyState, kbd } from "./bits";
+import { keyText } from "./keymap";
 import { icon } from "./icons";
 import { slider } from "./slider";
 import { commands } from "./commands";
@@ -161,8 +162,8 @@ export function timelineLanes(
   const hint = h(
     "p",
     { class: "ui-lanes-hint" },
-    kbd("Ctrl", "←"),
-    kbd("Ctrl", "→"),
+    kbd(keyText("Ctrl+←")),
+    kbd(keyText("Ctrl+→")),
     " mốc trước, mốc sau (khi tiêu điểm ở khung hình) · bấm một mốc để tới đó · bấm hoặc kéo trên thước và các dòng để tua, ",
     kbd("←"),
     kbd("→"),

@@ -4,13 +4,14 @@ import { TA_HOI_YEN } from '../content/characters/ta-hoi-yen'
 
 export const integration: Integration = {
   async resources() {
-    const [{default: catalog}, {COMBAT_AUDIO_SLOTS, SLOT_NAMES}] = await Promise.all([
-      import('../catalog/assets.json'), import('../content/audio/combatAudioSlots')
+    // The sound registry names every sound a project level may set (content/audio/registry.ts).
+    const [{default: catalog}, {levelKeys}] = await Promise.all([
+      import('../catalog/assets.json'), import('../content/audio/registry')
     ])
     return {
       levels(cues) { void import("../runtime/audio/combatAudioEngine").then(m=>m.setProjectLevels(cues)) },
       assets: catalog.assets,
-      cues: Object.fromEntries(Object.keys(COMBAT_AUDIO_SLOTS).map(key => [key, SLOT_NAMES[key] ?? key])),
+      cues: await levelKeys(),
       pins: {[TA_HOI_YEN.sha256]: TA_HOI_YEN.id},
     }
   },

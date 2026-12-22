@@ -6,6 +6,8 @@ import { bladeAir, contact } from "../../../../../packages/audio/foley";
 import { CUT_BORN, DOME_SWEEPS } from "./timing";
 
 export type Cue = { followSpeed?: boolean; id: string; f: number; sec: number; o: RenderOpts; make: (ch: Ch) => Gen };
+/** The gain sfx.ts plays every cue at (the Thư viện SFX plays them at it too). */
+export const CUE_GAIN = 0.9;
 
 // Let air stretch with the motion, but keep the blade and target at natural pitch.
 function slash(id: string, f: number, lead: number, pitch: number, dir: number, seed: number, loud: number, ring = 1): Cue[] {
