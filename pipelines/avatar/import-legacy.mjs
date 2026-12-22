@@ -15,15 +15,17 @@ import path from 'node:path';
 import {characterFolder,importCharacter,listCharacters} from '../../apps/api/avatar/store/characters.mjs';
 import {readProject,readProjectBytes,writeKit} from '../../apps/api/avatar/store/project-folder.mjs';
 import {validId} from '../../apps/api/avatar/store/paths.mjs';
+import {cliProject,orExit} from '../../tools/project-cli.mjs';
 import {avatarRoot,localIndex,syncIndex} from '../../apps/api/avatar/studio.mjs';
 
-const USAGE='Usage: node pipelines/avatar/import-legacy.mjs [--project studio-demo] [--from <kit data folder>] [--dry-run] c_xxxxxxxx ...';
-const args=process.argv.slice(2),ids=[];
-let project='studio-demo',from=path.join(process.env.APPDATA||path.join(process.env.USERPROFILE||'.','AppData','Roaming'),'Charakuru'),dry=false;
+const USAGE='Usage: node pipelines/avatar/import-legacy.mjs [--project <id>] [--from <kit data folder>] [--dry-run] c_xxxxxxxx ...';
+const picked=orExit(()=>cliProject({tool:'import-legacy',fallback:'legacy',local:true}));
+const args=picked.args,ids=[];
+const project=picked.id;
+let from=path.join(process.env.APPDATA||path.join(process.env.USERPROFILE||'.','AppData','Roaming'),'Charakuru'),dry=false;
 for(let i=0;i<args.length;i++){
  const a=args[i];
- if(a==='--project')project=args[++i];
- else if(a==='--from')from=args[++i];
+ if(a==='--from')from=args[++i];
  else if(a==='--dry-run')dry=true;
  else if(validId(a))ids.push(a);
  else{console.error(USAGE);process.exit(1);}
