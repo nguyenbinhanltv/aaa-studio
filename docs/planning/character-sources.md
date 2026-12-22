@@ -1,0 +1,180 @@
+# Character sources: Tripo, Meshy and the agent-built route
+
+**Plan · round 0 passed and its loader fault fixed on 2026-12-23, round 1 not started.** Xưởng nhân vật (character workshop) makes its meshes with Tripo only. This plan adds two more sources and one shared ending:
+
+- **Agent-built:** Claude Code or Codex, with an image tool, does every step from the source picture to the final 3D model.
+- **Meshy:** a second mesh service, tried after the agent-built route.
+- **Shared ending:** LODs, a compressed GLB for Three.js and a budget check, for every source.
+
+The user removed hand sculpting in Blender from the options (2026-12-22). Blender stays as the engine the agent runs in the background with `bpy` scripts. The user reviews and approves; no step needs the user to model, paint or rig.
+
+The seven steps of the workshop stay as they are. See the [workshop plan](charakuru.md) and the [Studio guide](../studio/guide.md).
+
+## What is true today
+
+| Fact | Where |
+|---|---|
+| The intake takes local FBX files for head, body, split parts and textured groups, not only Tripo downloads | `pipelines/avatar/tripo-receive.mjs`, `pipelines/avatar/tripo-project.mjs` |
+| The rig step reads only the joints of an FBX, and accepts one from another source (`--fbx`, `--orientation 0,0,0`) | `pipelines/avatar/rig.mjs` |
+| The kit ships a rigged female base: body, head with eyes, lashes, brows and mouth parts, 55 bones, 38,833 triangles, 1.74 m tall without hair | `packages/avatar/assets/donor/weighted-body.blend`, rights in the [kit record](../../LICENSES/charakuru.md) |
+| Scripts exist for landmark fitting, hair locks, garment shells, contact checks, comparison sheets and LOD trials | [`aaa-character-3d`](../../.agents/skills/aaa-character-3d/SKILL.md) |
+| Codex draws with its built-in image tool. The default for Claude Code is Tripo Studio's image page, which uses Tripo credits | [`character-images`](../../.agents/skills/character-images/SKILL.md) |
+| Nothing in the interface chooses a source, and the mesh and material requests are written for Tripo | `apps/api/avatar/requests/kinds/models.mjs`, `apps/api/avatar/requests/kinds/materials.mjs` |
+| No model has LODs. The Studio already shows LOD levels and a model budget table | [Studio guide](../studio/guide.md) |
+
+**A character was made this way before.** Tuyết Ly was built in Blender from a concept, without Tripo or the kit: a VRM 1.0 with MToon, 23 spring chains, expressions and 109,121 triangles. She was removed on 2026-12-21 at the user's word. Her build log and scripts are in the archive on the Windows machine, so this plan has not read them: how long she took, how many corrections she needed and why she was removed are unknown.
+
+## Round 0: the scripted test model
+
+A script built a head (kit head plus 22 hair locks) and a body (kit body plus a shirt shell and a skirt), and the workshop's own commands processed them in a temporary folder on the Mac with Blender 5.3.1 (2026-12-22 and 23). No Tripo, no credit, nothing written to the repo.
+
+| Stage | Result |
+|---|---|
+| Receive head and body | Passed: 21,157 and 33,809 triangles |
+| Split into parts | Passed after removing 2 loose edges of the kit head: 50 parts, 2 of them fragments. The Tripo skill records 551 parts with 499 fragments for one character |
+| Classify, export texture groups | Passed, no warnings |
+| UV and a 4096 px texture per group from a script | Passed: all four groups matched the original geometry |
+| Assemble | Passed, no warnings, once the VRM Add-on was installed |
+| Tỉ lệ | Broken in round 0: the model was drawn 100 times too small and could not be seen (head 0.3 cm). With the fix below it stands at 1.75 m |
+| Joints from the kit skeleton | 17 of 17 required bones, 55 in all. The command itself needed a workaround in round 0: same fault |
+| Weights | Passed, no warnings, every finger weighted |
+| Springs | Passed: 22 hair chains and 10 skirt chains, 19 colliders, every chain moves |
+| Expressions and gaze | Passed: 26 shapes, 31 VRM expressions, eyes turn 12° out and 8° in. No limit of the tools was loosened |
+| VRM | 55,484 triangles, 177 joints in the largest skin, 11.4 MB. Before the expressions it was 3.2 MB, so the shapes are most of the file |
+| Biểu cảm and Chạy thử in the Studio | Passed in a headless, muted browser on a temporary data folder: expressions show, the walk and the idle play, no page errors |
+
+**A fault in the workshop, for every source, fixed on 2026-12-23** (branch `fix/avatar-fbx-units`, not merged yet). The kit came with its own copy of three.js's FBX loader, which adds an option to skip textures and passes on the file's unit settings. The Studio uses the copy from npm (three 0.180), which has neither. `packages/avatar/models.mjs` and `apps/studio/avatar/steps/proportion.ts` relied on both. The assemble step writes every file with a unit of 100, for Tripo characters too, so Tỉ lệ showed them 100 times too small, and `rig.mjs bones` stopped with `window is not defined` on a file with embedded textures. Round 0 got past it with a temporary patch outside the repo. The fix reads both from the file. Joints and weights of the test model then ran with no patch. The tests had missed it because their sample model did not come from the assemble step; two now use such a file.
+
+Round 0 proves the file path, not the look. The face is the kit's own, the hair is a plain row of locks, the colours are flat, the shirt cuts into the skirt at the waist, and nothing was fitted to a picture. The commands were run by hand, not through the workshop's requests. **Likeness is the open risk of this route**, and round 1 exists to answer it. The reports below lower that risk; they do not remove it.
+
+## What builders report on X
+
+Read on 2026-12-22: the posts and threads themselves, plus frames of the videos for the rows marked †. Every result is the author's own claim. No model file was opened, so topology, weights and expressions are unknown unless stated. GPT-6.3 Astra came out on 2026-12-11, so its evidence is under two weeks old.
+
+| Report | What happened | What it means here |
+|---|---|---|
+| Hajime Tsui, 2026-12-11, [VRM from one artwork](https://x.com/hajimetwi3/status/2131531270819844483) † | Codex with Astra 6.3, OpenAI's SVG & 3D Design plugin and Blender. The author says no Tripo or TRELLIS. An anime girl with layered clothes, bows and twin tails that holds up from the front, the back and above | The closest match to this route, and the best result found |
+| Hajime Tsui, 2026-12-13 and 14, two avatars in C++ | Astra 6.3 writing C++, no Blender. On the [first](https://x.com/hajimetwi3/status/2132131703481360391), a loose request to polish the face for over two hours [made parts of it worse](https://x.com/hajimetwi3/status/2132230693589757973). On the [second](https://x.com/hajimetwi3/status/2132300395330580546) †, the front face took 4 prompts, and [6 prompts took 4–5 hours](https://x.com/hajimetwi3/status/2132329432807592019) | Short passes on a named fault. Always keep the best version |
+| Hajime Tsui, 2026-12-13, [repair notes](https://x.com/hajimetwi3/status/2132072769601094064) | The front looks right while the cheeks look hollow at an angle or from above. A general review did not fix it. A picture drawn from that exact angle did | Check from above, and draw the missing angle |
+| アリス, 2026-12-13, [head from one illustration](https://x.com/AIiswonder/status/2132037140984860883) † | Astra 6.3 through Codex and Blender 5.3.1. The first head was too dense to animate. Edge loops around the eyes and mouth took it from 24,428 to 5,210 vertices, with 11 separate eye, brow, cheek and mouth meshes. A person directed the shape and density. Head only, no rig | Face loops come first. The kit head already has them |
+| posi_posi8, 2026-09-05, [build log](https://x.com/posi_posi8/status/2096190894403952869) | An earlier Astra, from one angled picture. Fitting that view alone gave a thin head and legs that were wrong from the side. A 45% overlay of the picture showed where the cheeks were off | Overlay every view. One view never decides |
+| Soya, 2026-11-22, [anime rider](https://x.com/soya_da_yoot/status/2124325913147908383) | Astra 6.2, three subagents on one measuring system. Outline overlap of the finished figure: 90.8% front, 93.0% left, 89.8% right. A seam in the hair showed only from the top | A realistic pass mark, and a top camera |
+| Superior, 2026-12-12, [texture recipe](https://x.com/andreysuperior/status/2131893138352423210) | Ten clay renders, each painted by the image tool, projected back, blended by how directly the surface faces the camera, baked to one 4096 px texture | The same method as this plan, with cameras from above and below added |
+| Kokushin, 2026-10-26, [the kit with Claude Code](https://x.com/kokushing/status/2114643697975648673) | Claude Code did nearly every step and Codex CLI only drew. 500 Tripo credits. The post is marked as promotion | The two agents can share the work, and the Tripo route has a known cost |
+
+**Opus 5.6 has weaker evidence for this job.** The widely shared [Astra 6.3 against Opus 5.6 test](https://x.com/meent0/status/2132477523631948176) † shows Opus far ahead, but its reference turns through 360° like a 3D model, and the step labels match a [prompt that fits clay onto an existing GLB](https://x.com/semichenkko/status/2127108014154920206). That is copying a model, not building one from a picture. From a single picture, the clearest Opus 5.6 case found is a [cave creature](https://x.com/andreysuperior/status/2128619717061677384) † made in 30 minutes; the author scored a run of that prompt 5.5 out of 10. No post was found of Opus 5.6 building an anime face from pictures alone.
+
+**The other side.** [Fini Yang](https://x.com/FiniYang/status/2097527014375002196) (September), [Semichenko](https://x.com/semichenkko/status/2125607927939551327) (November) and [Lumen](https://x.com/lumenxbt/status/2130103290490765788) (8 December) all say to take characters from a mesh service and leave only hard objects to code. All three wrote before Astra 6.3.
+
+**What the plugin adds.** The [SVG & 3D Design plugin](https://chatgpt.com/plugins/Plugin_13c5903473e081919917a1070fad1dd1) is a short written guide, not a modelling tool. For 3D it says to prefer Blender, start from the outline and proportions, compare at the same framing, check a second angle, keep the last good render, and reopen the export. It adds no server or background service, and has no steps for faces, hair, bones or VRM. So the good result above comes mostly from the model and the author's corrections. The Codex head in the pilot uses the plugin; the rules of this plan still decide.
+
+**Looked at and not used:**
+
+- Fitting clay to an existing model: it needs the model first, and remeshing destroys the face loops.
+- C++ instead of Blender: good results, but it would bypass the workshop's scripts. Keep it as a fallback for hair and face surfaces.
+- [Anyone3D](https://github.com/CharlieDreemur/Anyone3D) (MIT): realistic heads, and it recommends a Tripo mesh. Its test for flipped triangles across expression combinations is worth copying.
+- [blender-skills](https://github.com/EL4CTEO/blender-skills) (MIT, 28 skills): only the hair, clothing, face and toon skills were skimmed. The workshop has its own versions; the clothing check during motion is a useful idea.
+
+## Choosing a source
+
+| Situation | Source |
+|---|---|
+| A new anime character, needed soon | Tripo |
+| Clean parts, a fixed face topology, no mesh credits, or many characters in one style | Agent-built, once round 1 passes |
+| Tripo keeps getting one part wrong (hair, a garment, an accessory) | Agent-built for that part first; Meshy if the shape is too organic for a script |
+| Hard props and weapons | Agent-built |
+| A private character | None by default. Every source sends pictures to an outside service: ask the user first |
+
+Limits of the agent-built route: the kit has one adult female base, so other body types need a second base. Heavy folds, fur and very ornate clothing are the hardest shapes to script.
+
+## Agent-built route, step by step
+
+Codex draws the pictures. In the pilot, Codex (Astra 6.3) and Claude Code (Opus 5.6) each build the same head. The one the user prefers builds the rest and the other reviews it. Both run Blender in the background, work in the character's folder and report through the workshop's requests, one request at a time.
+
+| Workshop step | What the agent does | Output |
+|---|---|---|
+| 1 Nguồn | Reads the source picture and the features to keep | Feature list |
+| 2 Ảnh | Draws the usual 8 images and 3 full-body views. Adds a large close-up of the face, the head at 30°, 45° and 60°, and the head from 35° above. One of the angled views is kept aside for checking only. When pictures disagree, the source picture wins | Images on one scale |
+| 3 Kiểm mesh, numbers | Measures the pictures before any modelling: crown to sole is one unit; belt, knees, eyes, nose, mouth and chin are fractions of it | Table of landmarks, shared by every part |
+| 3 Kiểm mesh, shape | Head first, body only after the head passes. Fits the kit base to the pictures: limb lengths, then the face by landmarks, keeping the face topology. Builds hair from guide curves with the locks joined at the root, clothes from body shells and lofted panels, accessories as hard parts. Removes skin hidden under clothes | Head FBX, body FBX, and a recipe file with every measurement |
+| 3 Kiểm mesh, self-check | Renders the same views as the pictures, plus 45° to each side from 35° above and straight down. Compares outline, landmarks and a half-transparent overlay, in clay and in colour. Fixes the worst view, repeats | Comparison sheet: picture, best version, new version |
+| 3 Kiểm mesh, review | The other agent gets only the pictures and the renders, not the builder's opinion. It names at most five faults, each with the angle, the place and a number | Fault list |
+| 3 → 4 materials | Names the parts itself, so nothing has to be guessed. Unwraps UVs in Blender. Renders ten views in clay, has the image tool paint them, projects the paint back weighted by how directly each surface faces the camera, and bakes one 4096 px texture per group | Assembled model with MToon |
+| 4 Tỉ lệ | Nothing: the user sizes and places the head and body | Approved proportions |
+| 5 Rig | Exports the fitted base skeleton as the joint source. The file must also hold the character's own dressed meshes, without the hair: the command lines the joints up by the outer size, and a bare skeleton put them 2 cm off and left two fingers without weights. The existing commands then do weights, hair bones and springs | Review VRM |
+| 6 Biểu cảm | Runs the existing expression step | 26 expressions |
+| 7 Chạy thử | Runs the automatic checks; the user plays the motions and presses Hoàn tất | Final VRM |
+| Ending | Makes the LODs, the GLB and the budget table | Files for Three.js |
+
+**Rules the trial and the code set:**
+
+- No loose edges or vertices, no skeleton and no shape keys in the mesh files. Orientation `[0,0,0]`.
+- Head, upper body and lower body each need at least one part. Cut the body at a covered seam so skin goes to the right group.
+- One square base colour image per group. Below 1024 px is refused; other than 4096 px gives a warning.
+- The textured file must keep the vertices and faces of the untextured one.
+- The eye surface, iris, pupil, lashes and brows are separate parts of the head, each with its own colour. The kit head has the eye surface joined to the skin: the blink then stops on its accuracy check, and the gaze has nothing to turn. Leave about 5 mm between the iris and the eye white, or the iris sinks in when the eyes turn.
+- The mouth needs a real slit with a cavity behind it. The kit head has one.
+
+**Correction rules.**
+
+- One pass fixes one named fault. Never ask for "better quality" in general.
+- Keep the best version of the face, the hair and the body. A pass that makes another view worse is dropped. The comparison script `.agents/skills/aaa-character-3d/scripts/review_pack.py` already compares picture, best and new, and warns when the outline gets worse.
+- If one angle stays wrong, draw that angle from the source picture and fit to it.
+- The face must look right with textures and hair hidden. No picture pasted on the front to hide the shape.
+- Stop and report after three corrections of the same fault without improvement. The comparison sheet always shows the worst angle.
+
+## Meshy route
+
+1. Reuse the 8 images. Build the head and the body, export FBX (credit, ask first).
+2. The user checks the meshes in Kiểm mesh.
+3. The agent splits the parts in Blender. Hair, clothes and skin that came out fused have to be cut or rebuilt with the agent-built tools.
+4. UV and textures as in the agent-built route, or with Meshy's retexture (credit, ask first).
+5. From Tỉ lệ on, the same as every source.
+
+Meshy's terms allow training on user data unless the user opts out, while its API page says the opposite (read on 2026-12-22, not checked again). Use only a character that is not private until this is clear.
+
+## Shared ending: LOD, GLB, budget
+
+| Level | Triangles | Notes |
+|---|---|---|
+| LOD0, close-ups | 60,000–100,000 | The finished VRM. HIYUKI has 82,766 |
+| LOD1, play distance | 25,000–45,000 | Same skeleton and expression names |
+| LOD2, far | 10,000–20,000 | Fewer spring chains, only blink and mouth shapes |
+
+- **Face:** the existing trial script leaves meshes with expressions unreduced. For agent-built characters the head topology never changes, so a lighter head can be made once and refitted to each character. Other sources need a reduced head per character.
+- **Files:** one GLB per level in the character's folder. Nothing goes to `public/` without approval. Compress with `tools/glb-meshopt-lossless.mjs`, which changes no value.
+- **Check table:** triangles, bones, draw calls, texture size, bytes, weights that sum to 1, expression names, and the outline against LOD0 from 8 cameras.
+
+## Rounds
+
+| Round | Work | Done when |
+|---|---|---|
+| 0 · Unblock | Installed on the Mac on 2026-12-22: [VRM Add-on 4.10.6](https://github.com/saturday06/VRM-Addon-for-Blender/releases/tag/v4.10.6) in Blender 5.3.1, and Pillow and NumPy in `~/.venvs/aaa-studio` for the comparison script. OpenAI's SVG & 3D Design plugin 0.1.2 in Codex, same day. **Passed on 2026-12-23**, with a temporary patch for the loader fault | The scripted test model opens in Chạy thử as a VRM with springs and expressions |
+| 0b · Loader fault | Read the unit settings and skip textures again in the two places that need it, with a test that uses a file from the assemble step. **Done on 2026-12-23**, waiting for its pull request | The assembled model has its real size in Tỉ lệ, and `rig.mjs bones` runs with no patch |
+| 1a · Head | One character that is not private, in a temporary folder. Codex and Claude Code each build the head, with its hair and a first colour pass, from the same pictures. Limit for each: 6 passes or 5 hours of agent time. No change to the Studio | The user picks a head without being told who made it, from the front, the side, 45°, 45° from above, and the back. Eyes, nose, mouth and chin within 1% of head height from the front. If neither head is good enough, stop here |
+| 1b · Body | The chosen agent builds the body and clothes, then the final textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left |
+| Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop |
+| 2 · Skill | Turn the pilot into a skill in `.agents/skills` and scripts in `pipelines/avatar`, with the recipe format | A second character passes with a new recipe and no script edits |
+| 3 · Source choice | A source choice in Ảnh (Tripo, agent-built, FBX file), an upload for FBX files, and requests that do not assume Tripo | Each source reaches Tỉ lệ in the workshop tests; the Tripo path behaves as before |
+| 4 · Shared ending | LOD, GLB and check table for a finished character; LOD levels shown in Nhân vật | The table passes, and the LOD tab lists three levels |
+| 5 · Meshy | One test character through the FBX source, then the API if it passes | The user approves the mesh and the cost |
+
+Round 4 does not depend on the pilot and can run beside it. Round 3 touches `apps/studio/avatar/`. The two-language interface it had to wait for reached `main` with [nguyenbinhanltv/aaa-studio#62](https://github.com/nguyenbinhanltv/aaa-studio/pull/62), so round 3 starts from the new `main`.
+
+## Decisions for the user
+
+1. **Merge the loader fix (round 0b).** Round 1b and every new Tripo character need it.
+2. **Pilot character:** a source picture that may be sent to the image tool.
+3. **Where the agent stops.** Proposed: only at Kiểm mesh, Tỉ lệ and Chạy thử, with a self-check in between. The `aaa-character-3d` skill asks for approval at every one of its 13 steps, so this route needs an exception.
+4. **Blender by script in free edits:** the `avatar-free-edit` rules ask for Computer Use. The agent-built route runs scripts in the background, so later edits of these characters should be allowed to do the same.
+5. **Tuyết Ly's build log:** reading it on the Windows machine would show the real cost of this route. It does not bring the character back.
+
+## Not checked
+
+- Likeness with the kit's own scripts and base. The reports on X used other setups.
+- The pass marks of round 1 (90%, 1%, 6 passes, 5 hours) are starting values taken from the reports.
+- Tỉ lệ and `rig.mjs bones` with a real Tripo character on this Mac.
+- The workshop's own requests (Nhờ agent) for a scripted model; round 0 called the commands directly.
+- Whether Codex's image tool also works when Codex is started from a script (Kokushin reports using Codex CLI for the pictures), and its usage limits.
+- Whether one image tool keeps a face steady across the added head angles.
+- Prices and terms of Tripo Studio; Meshy's quality in the user's style.
