@@ -5,6 +5,9 @@
 // Studio hands the fight (studio.ts): in real time the frame's time is multiplied by the rate; in fixed steps the curve
 // is turned into whole 1/60 s steps (preset.ts stepper), so two runs take the same steps and give the same pictures.
 // Nothing here is written from the frame loop: the fields change when a hand, an undo or a preset changes them.
+// U2.2: the source is any source on the bar (a move, a take, the sample), its length in fixed steps; the curve runs over
+// it when it starts (studio.ts). U2.5: the Lớp section (move layers and the shake) shows only for the fight's items and
+// the Kiếm section (with the sword rig's uProgress) only once a blade style is in the scene.
 import "./skill.css";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
@@ -37,8 +40,10 @@ export interface SkillHost {
   /** The fixed steps' seed (apps/studio/replay.ts). */
   replay: { seed: number };
   shader: { heldValues(): Record<string, number | number[] | string>; replaceHeld(v: Record<string, number | number[] | string>): boolean };
-  /** The game move on stage, as an effect source: its id, name and length in steps; null when none. */
+  /** The effect source on the bar: its id, name and length in fixed 1/60 s steps; null when none. */
   source(): { id: string; name: string; frames: number } | null;
+  /** U2.5: the move layers and the camera shake act on the item on stage (the fight's items; true when not given). */
+  gameLayers?(): boolean;
   /** The player's layer rows changed. */
   changed(): void;
   toast(text: string): void;
@@ -184,7 +189,6 @@ export function skillWorkshop(host: SkillHost) {
     onInput: (v) => L.hold(v),
     onCommit: history.seal,
   });
-  const bladeNote = h("p", { class: "st-soon sk-none", hidden: true }, "Không có kiếm BladeStyleConfig trong cảnh.");
   // Seed.
   const seedBox = input({ type: "number", min: "0", max: "4294967295", step: "1", inputmode: "numeric", data: { skill: "seed" } });
   const seedField = field({ label: "Seed", control: seedBox, hint: "Math.random khi chạy bước cố định (so lần chạy, về khung N, mốc)." });
@@ -232,10 +236,14 @@ export function skillWorkshop(host: SkillHost) {
     add("skill.open", "Mở tệp", "Mở một preset từ tệp JSON (phiên bản 1)"),
   );
   const section = (title: string, ...kids: (Node | null)[]) => h("section", { class: "sk-section" }, h("h3", null, title), ...kids);
+  const layerSection = section("Lớp", layerRows, gainField.root),
+    bladeSection = section("Kiếm", inkField.root, qiField.root, erosionField.root, holdField.root),
+    fightNote = h("p", { class: "st-soon sk-none", hidden: true }, "Lớp và rung camera thuộc các chiêu của trận đấu, mục này không có. Seed và đường tốc độ áp vào nguồn đang mở.");
   pane.append(
     head,
-    section("Lớp", layerRows, gainField.root),
-    section("Kiếm", bladeNote, inkField.root, qiField.root, erosionField.root, holdField.root),
+    fightNote,
+    layerSection,
+    bladeSection,
     section("Seed", seedField.root),
     section("Đường tốc độ", plot, rampField.root, h("div", { class: "chips" }, add("skill.rampReset", "Phẳng", "Về tốc độ thường (rate 1 suốt chiêu)"), steps)),
     section("Preset", tools, presetList, files),
@@ -342,10 +350,14 @@ export function skillWorkshop(host: SkillHost) {
 
   /** The fields show the values now (after an undo, a preset, another item). Writes only values, no nodes. */
   function sync() {
-    const b = L.blade();
-    bladeNote.hidden = !!b;
+    const b = L.blade(),
+      fight = host.gameLayers?.() ?? true;
+    if (layerSection.hidden === fight) layerSection.hidden = !fight;
+    if (fightNote.hidden !== fight) fightNote.hidden = fight;
+    if (bladeSection.hidden === !!b) bladeSection.hidden = !b;
     for (const f of [inkField.boxes, qiField.boxes].flat()) f.disabled = !b;
     erosionField.number.disabled = !b;
+    holdField.number.disabled = !b;
     if (b) {
       inkField.set(b.ink);
       qiField.set(b.qi);
