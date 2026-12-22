@@ -27,13 +27,15 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | Hook | What it is |
 |---|---|
 | `[data-cmd="<id>"]` | Every Studio button that runs a command from `apps/studio/ui/commands.ts`; the attribute is the command id (`play.toggle`, `perf.measureAll`). The `keys` part of `tests/studio-ui.mjs` reports an error when a visible button lacks it. |
-| `[data-act="<việc>"]` | A bar button whose command takes no item: `play`, `back`, `fwd`, `loop`, `still`, `spin`, `dummy`, `again`, `hud`, `single-keys`, `practice` (enter **Phòng tập**, the practice room), `leave` (leave control), `place` (**Đặt vào cảnh**, place in scene), `measure-run`, `measure-set-tall`, `ref-file`, `ref-follow`, `ref-match`, `ref-diff`. |
+| `[data-act="<việc>"]` | A bar button whose command takes no item: `play`, `back`, `fwd`, `loop`, `still`, `spin`, `frame` (the transport's readout, `.st-tl-time`, command `time.goto`; U3.2), `dummy`, `again`, `hud`, `single-keys`, `practice` (enter **Phòng tập**, the practice room), `leave` (leave control), `place` (**Đặt vào cảnh**, place in scene), `measure-run`, `measure-set-tall`, `ref-file`, `ref-follow`, `ref-match`, `ref-diff`. |
 | `[data-item="<id>"]`, `[data-kind="<loại>"]` | A row of the item tree (`hiyuki`, `tacet`, `w:xuyen-vu`…) and its kind. A character finished in **Xưởng nhân vật** is `avatar:<c_id>` (round A8), of kind `character`. |
 | `[data-versions="<item>"] [data-version="<n>"]` | **Sổ nhân vật**, the **Phiên bản** row of a character finished in Xưởng nhân vật (round A8): one button per finished VRM version, newest first, running `char.version` with `{item, version}`; `aria-pressed="true"` the version in use. |
 | `[data-clip="<tên>"]` | A row of the clip list; the text is the clip id, with `translate="no"`. |
 | `[data-fx="<id>"]` | A row of the move list (`E`, `R`, `chain`); `[data-slow]`, `[data-loop]` are the row's small buttons. |
 | `[data-cmd="practice.hoiYen"]` | Bring Tạ Hồi Yến onto the stage before taking direct control (any other item fights as the stand-in). |
-| `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera angle, speed, test backdrop, **Sáng** and **Tối** (light and dark) of the shared stage, the **Phòng tập** opponent. |
+| `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera angle, speed, test backdrop, **Sáng** and **Tối** (light and dark) of the shared stage, the **Phòng tập** opponent. Since U3.2 `[data-shot]` is on the `<option>`s of the one shot select, `select[data-act="shot"]` (choose with `selectOption`, read its `value`); `[data-speed]` stays a button, in the group `.st-tl-rate` with `[data-act="loop"]` and `[data-act="still"]`. |
+| `[data-act="frame-field"]` | U3.2: the typed frame field that takes the readout's place (Enter holds the clip on that frame). |
+| `[data-act="lane-scrub"]` | U3.3: the range input in frames over the ruler and the lanes of **Dòng thời gian** (`.ui-lanes-scrub`; a press or drag seeks, arrows step). |
 | `[data-uniform="<tên>"]` | A uniform row in the Shader tab; its number field is `input[type=number]`. |
 | `[data-table="<id>"]`, `th[data-col]` | A table of the component set (`apps/studio/ui/table.ts`): `perf`, `marks`, `compare`, `footlocks`…; sortable column headers. |
 | `[data-stat="<tên>"]` | A number in the **Sổ nhân vật** (character sheet) (`triangles`, `bones`, `meshes`…), exactly as shown. |

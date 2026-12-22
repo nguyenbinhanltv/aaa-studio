@@ -52,7 +52,8 @@ import type { PracticeCtx } from "./arenas/practice";
 import { OPPONENTS, isOpponent, practicePanel, type Opponent } from "./arenas/practice-panel";
 import { byId } from "../../packages/core/dom";
 import { theme } from "../../packages/renderer/theme";
-import { bind, commands, type Command } from "./ui/commands";
+import { bind, commands, fire, type Command } from "./ui/commands";
+import { select } from "./ui/select";
 import { report } from "./ui/errors";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
@@ -370,16 +371,19 @@ export function mount(host: StudioHost) {
   }
 
   const bar = h("div", { class: "st-bar" });
-  // Each with a short name for a narrow transport row (styles/shell.css picks one by the row's width).
-  // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts).
-  const shotButtons = new Map<Shot, HTMLButtonElement>();
-  for (const { id: s, label, short } of SHOTS) {
-    // No aria-label: the name is the words that show (the long or the short one), the title the full name (Studio v3 F2,
-    // axe label-content-name-mismatch: "Mặt" is not in "Chân dung").
-    const b = button({ variant: "bare", cmd: "camera.shot", args: s, attrs: { data: { shot: s }, title: label } }, h("span", { class: "st-long" }, label), h("span", { class: "st-short" }, short));
-    shotButtons.set(s, b);
-    bar.append(b);
-  }
+  // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts). Studio U3.2: one select (camera.shot),
+  // each option still [data-shot]; a choice made with the mouse gives the focus back to the stage, as a button's click does.
+  const shots = select({ size: "sm", label: "Góc máy", options: SHOTS.map((s) => ({ value: s.id, label: s.label })), onChange: (s) => void fire("camera.shot", s) });
+  const shotSelect = shots.select;
+  shotSelect.dataset.act = "shot";
+  shotSelect.title = "Góc máy";
+  for (const o of shotSelect.options) o.dataset.shot = o.value;
+  let shotByPointer = false;
+  shotSelect.addEventListener("pointerdown", () => (shotByPointer = true));
+  shotSelect.addEventListener("keydown", () => (shotByPointer = false));
+  shotSelect.addEventListener("change", () => shotByPointer && shotSelect.blur());
+  shots.root.classList.add("st-shot");
+  bar.append(shots.root);
   const spin = button({ variant: "bare", cmd: "camera.spin", label: SPIN.label, attrs: { data: { act: "spin" }, title: SPIN.title } }, icon("rotateCw"), h("span", { class: "st-word" }, SPIN.label));
   bar.append(spin);
 
@@ -1021,7 +1025,7 @@ export function mount(host: StudioHost) {
     }
     document.title = `Vesper Studio · ${item.name}`; // Studio v3 B1: index.html's title until an item is open
     tree.select(item.id);
-    for (const [s, b] of shotButtons) pressed(b, s === cam.shot);
+    if (shotSelect.value !== cam.shot) shotSelect.value = cam.shot;
     pressed(spin, cam.spin);
     for (const b of backdrop.querySelectorAll<HTMLElement>("[data-arena]")) pressed(b, b.dataset.arena === stage.arena);
     stageMode.hidden = stage.arena !== "neutral-grid";
