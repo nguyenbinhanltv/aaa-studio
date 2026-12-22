@@ -29,6 +29,8 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Khẩu hình | `Viseme`, `Nguyên âm` | A I U E O của bước Biểu cảm. |
 | Độ xoay mắt | `Gaze range`, `Tầm nhìn` | Mắt xoay xa bao nhiêu (50–250 %), lưu cùng nhân vật và ghi vào lookAt của VRM xuất. |
 | Chuyển động | `Motion`, `Hoạt cảnh` | Bước Chạy thử: Đi bộ, Đứng chờ, Đứng yên và VRMA người dùng thêm. |
+| Giao diện | `Theme`, `Chủ đề` | Màu của các bảng: **Sáng**, **Tối**, **Theo máy** (lệnh `theme.set`, `theme.next`, UX2). Khác **Phông**, nền của sân 3D. |
+| Theo máy | `System`, `Hệ thống` | Giao diện theo cài đặt sáng tối của máy tính. |
 | Danh mục | `Browser` | Bảng trái (`data-ui="browser"`). |
 | Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). |
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". |

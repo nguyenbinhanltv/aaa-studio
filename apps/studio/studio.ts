@@ -67,6 +67,8 @@ import { ROOMS } from "./vfx/room-list";
 
 import { h } from "./ui/dom";
 import { studioShell, type PanelId } from "./ui/shell";
+import { THEME_NAMES } from "./ui/theme";
+import { themeCommands } from "./ui/theme-switch";
 import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
@@ -696,6 +698,7 @@ export function mount(host: StudioHost) {
   });
   document.body.append(shell);
   sh.layout();
+  themeCommands();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
   keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
@@ -1940,6 +1943,7 @@ export function mount(host: StudioHost) {
   const commandPalette = palette();
   const choicesOf = (list: readonly (readonly [unknown, string])[]) => () => list.map(([args, label]) => ({ args, label }));
   offer("camera.shot", choicesOf(SHOTS.map((s) => [s.id, s.label] as const)));
+  offer("theme.set", choicesOf(Object.entries(THEME_NAMES)));
   offer("ws.show", choicesOf(WORKSPACES.map((w) => [w.id, w.label] as const)));
   // Studio v3 F2: the two commands the keyboard could not reach from Ctrl+K, choosing an item and stopping a long job
   // ("Đo tất cả"), with a row per choice.

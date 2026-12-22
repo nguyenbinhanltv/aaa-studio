@@ -1,4 +1,4 @@
-/* The studio's measuring drawers (perf, rig, motion, shader lab). Same theme as studio.css (styles/tokens.css). */
+/* The studio's measuring drawers (perf, rig, motion, shader lab). Same themes as studio.css (styles/tokens.css). */
 #studio .lab-now {
   display: grid;
   grid-template-columns: repeat(4, auto);

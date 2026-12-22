@@ -52,7 +52,7 @@
   font-weight: 500;
 }
 #studio .sh-panel button.st-pp-enter:hover {
-  background: color-mix(in oklch, var(--primary) 90%, transparent);
+  background: color-mix(in oklab, var(--primary) 90%, transparent);
 }
 #studio .sh-panel .st-pp-opponents {
   margin: 0;
@@ -81,7 +81,7 @@
   height: 1.15rem;
   padding: 0;
   border-radius: 9999px;
-  background: color-mix(in oklch, var(--input) 80%, transparent);
+  background: color-mix(in oklab, var(--input) 80%, transparent);
 }
 #studio .sh-panel .st-pp-switch button.ui-switch[data-state="checked"] {
   background: var(--primary);

@@ -20,6 +20,7 @@ import { searchField, selectField } from "../ui/field";
 import { effect, signal } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
+import { onTheme } from "../ui/theme";
 
 import {sceneTools} from "../../../packages/project-api/scene"
 const {combatAudio,loadBank,catalogue,foleyOf,renderSound,SOURCES,usesOf,cueOwner,cueGroup} = await sceneTools().sounds()
@@ -217,7 +218,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     const m = last;
     {
       const { g, w, h: H } = sized(wave);
-      g.fillStyle = css("--chart-1");
+      g.fillStyle = css("--st-highlight");
       const n = m.wave.max.length;
       for (let i = 0; i < n; i++) {
         const x = (i / n) * w,
@@ -231,7 +232,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     {
       const { g, w, h: H, k } = sized(spec);
       const n = m.spectrum.length;
-      g.fillStyle = css("--chart-2");
+      g.fillStyle = css("--st-ok");
       for (let i = 0; i < n; i++) {
         const v = Math.max(0, 1 + m.spectrum[i] / 60);
         g.fillRect((i / n) * w, H - v * H, Math.max(1, w / n - 1), v * H);
@@ -247,6 +248,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     }
   }
   new ResizeObserver(draw).observe(o.dock);
+  onTheme(draw);
   const dbText = (x: number, unit: string) => (Number.isFinite(x) ? measureMeters(x, 1, unit) : "im lặng");
   function showNumbers(s: Sound, v: number, m: Measurement) {
     last = m;

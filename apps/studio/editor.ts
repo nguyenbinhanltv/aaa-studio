@@ -16,6 +16,7 @@ import { commands } from './ui/commands'
 import { keymap } from './ui/keymap'
 import { button } from './ui/button'
 import { signal } from './ui/store'
+import { themeButton, themeCommands } from './ui/theme-switch'
 import { avatarStage } from './avatar/stage'
 import { avatarRoutes, errorWords, fileBytes, httpAvatarApi } from './avatar/api'
 import { avatarWorkshop } from './avatar/workspace'
@@ -339,11 +340,13 @@ async function start() {
     },
     { id: 'stage.frame', group: 'Sân', title: 'Đặt lại góc nhìn', run: focus },
   )
+  themeCommands()
   const toggle = button({ cmd: 'editor.workshop' }, 'Xưởng nhân vật')
   el('nav').append(
     toggle,
     button({ cmd: 'stage.mode' }, 'Đổi nền'),
     button({ cmd: 'stage.frame' }, 'Đặt lại góc nhìn'),
+    themeButton(true),
     button({ cmd: 'project.edit', variant: 'default' }, 'Tài nguyên'),
   )
   keymap({

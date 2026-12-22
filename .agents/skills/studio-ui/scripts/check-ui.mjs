@@ -4,6 +4,8 @@
 //   node .agents/skills/studio-ui/scripts/check-ui.mjs --json   the same as JSON
 // Rules, on the Studio's own interface code (apps/studio, less the parts named in SKIP):
 //   hex             a hex colour in a stylesheet's declarations outside apps/studio/styles/tokens.css (use a token)
+//   colour          a colour written any other way there: rgb(), hsl(), oklch() and the like, white, black (use a token, or
+//                   color-mix() of tokens; each theme gives the token its own value)
 //   backdropFilter  backdrop-filter in CSS, or backdropFilter in code (the theme is solid surfaces)
 //   smallFont       a font-size under 12 px (px, or rem/em under 0.75) in CSS
 //   shouty          text-transform: uppercase or a positive letter-spacing in CSS (Vietnamese marks collide)
@@ -56,7 +58,7 @@ for (const line of terms.split('\n')) {
   }
 }
 
-const found = { hex: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
+const found = { hex: [], colour: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
 const ok = (line) => /check-ui: ok\b/.test(line)
 for (const p of mine) {
   const r = rel(p)
@@ -72,6 +74,8 @@ for (const p of mine) {
       depth += (l.match(/\{/g) || []).length - (l.match(/\}/g) || []).length
       const decl = inside ? l.replace(/^[^{]*\{/, '') : ''
       if (r !== TOKENS && /#[0-9a-fA-F]{3,8}\b/.test(decl)) found.hex.push(`${r}:${i + 1}: ${l.trim()}`)
+      // `in oklch` of color-mix() has no bracket after it; a var(--white-x) name is not the word on its own.
+      if (r !== TOKENS && /(?<![\w-])(?:(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|(?:white|black)(?![\w-]))/.test(decl.replace(/^\s*white-space\b/, ''))) found.colour.push(`${r}:${i + 1}: ${l.trim()}`)
       if (/backdrop-filter/.test(decl)) found.backdropFilter.push(`${r}:${i + 1}: ${l.trim()}`)
       const f = /font-size:\s*([0-9.]+)(px|rem|em)\b/.exec(decl)
       if (f && ((f[2] === 'px' && +f[1] < 12) || (f[2] !== 'px' && +f[1] < 0.75))) found.smallFont.push(`${r}:${i + 1}: ${l.trim()}`)
