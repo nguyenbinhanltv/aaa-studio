@@ -82,11 +82,11 @@ Arena: `blender -b --python-exit-code 1 -P projects/studio-demo/pipelines/blende
 
 ## Pipeline inputs kept in `work/`
 
-To slim down the folder of a finished milestone (drop EXR, caches and frame sequences, keep `.blend`, GLB, ZIP, movies and review sheets): `node tools/work-prune.mjs <thư mục>` (`<thư mục>` = the folder) lists what will be deleted, and `--apply` deletes it permanently.
+To slim down the folder of a finished milestone (drop EXR, caches, raw `.rgb` video and frame sequences, keep `.blend`, GLB, ZIP, movies and review sheets): `node tools/work-prune.mjs <thư mục>` (`<thư mục>` = the folder) lists what will be deleted, and `--apply` deletes it permanently.
 
 `work/` is a workspace outside git, but the following items are inputs. Do not delete them when cleaning up:
 
 - `work/weapons/`: the weapon sources
 - The Xiao, Tuyết Ly and Suhsin folders (xiao-kit, xiao-rig, xiao-anim, xueli, boss_fox and the rest) left `work/` on 2026-12-21 for `D:\claude-archive\xiao-removed`.
 - `work/kit/backup-cleanup-2/`: textures before the switch to WebP
-- Rin's folders: `work/rin04-m04`, `work/rin04-m05`, `work/rin04-m08`, `work/rin04-m08a1`, `work/rin03-eclipse08G`, `work/rin-chain`, `work/rin-pure`, `work/rin-pose` and `work/rin-niji-material05` (locked). The user decided to keep them (2026-12-18), even after Rin was removed from the Studio.
+- Rin's folders were deleted on 2026-12-22 at the user's word. See the [cleanup record](../planning/work-cleanup.md).

@@ -40,7 +40,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 | Split `apps/studio/studio.ts` (2,243 lines) | One module per workspace or function; golden images and the gate unchanged |
 | Stop using `packages/core` as a catch-all | Its code moves to the right packages; no import cycles between packages |
 | One shared GPU lock | `queued.sh` and `work/.perf-lock` share one lock |
-| Organize `work/` | Each pipeline has one input folder with an owner; folders nobody reads any more are listed for the user to decide. See the [cleanup plan](planning/work-cleanup.md) |
+| Organize `work/` | Each pipeline has one input folder with an owner; the cleanup of 2026-12-22 and what is left are in the [record](planning/work-cleanup.md) |
 
 Suggested order: debt first, then P7. P8 and P9 come after P7. P10 needs P7–P9. P11 comes last.
 
