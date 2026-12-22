@@ -55,7 +55,7 @@ function given(text) {
 }
 /** The page's own lists: `data-x` anywhere, and the values in the first column of the table under each list's heading. */
 function documented(page, installed = () => true) {
-  const names = new Set([...page.matchAll(/data-[a-z][a-z0-9-]*[a-z0-9]/g)].map((m) => m[0]))
+  const names = new Set([...page.matchAll(/data-[a-z](?:[a-z0-9-]*[a-z0-9])?/g)].map((m) => m[0]))
   const values = {}
   for (const list of ['data-hook', 'data-dialog', 'data-tick']) {
     const at = page.search(new RegExp(`^##+ .*\`${list}\``, 'm'))
