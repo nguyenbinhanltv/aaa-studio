@@ -1,0 +1,103 @@
+// Every screen in both languages (docs/planning/languages.md), for tests/studio-ui.mjs: the seven workspaces with each
+// tab of the inspector and the dock, and the rooms of the Thư viện VFX.
+//   English     no Vietnamese in a text, a title, a name for screen readers or a placeholder, but for names, nor in a
+//               command's name or a room's, and axe finds nothing serious in any workspace
+//   both        no text is cut off by its box (one that ends in an ellipsis has its whole text in a title or a name),
+//               and the page does not scroll sideways
+// Sizes: English at 1024x700 and 1366x768, Vietnamese at 1024x700; STUDIO_SIZES=1920x1080 gives others to both.
+import assert from 'node:assert/strict'
+import { demoURL } from './demo-url.mjs'
+import { axe, loadAxe, WORKSPACE_IDS } from './studio-ui-a11y.mjs'
+
+// Names of characters, moves and collections stay as they are in every language.
+const NAMES = 'Tạ Hồi Yến|Tuyết Mai|Xuyên Vũ|Tử Đoạn|Hồng Nguyệt|Tinh Liên|Hồng Tinh|Ngọc Liệt|Lôi Trảm|Thủy Trảm|Lôi Giáng|Ảnh Liệt|Hỏa Luân|Huyết Hoa|Thiên Lôi|Tứ Linh|Nguyệt Môn|Long Ấn|Tam Ấn|Cẩm Lý|Tiếng Việt'
+// A name with its meaning after it, "Hỏa Điệp (Fire Butterfly)", is right in English too.
+const MEANT = '[\\p{Lu}][\\p{L} ]+ \\([A-Z][A-Za-z\' ]+\\)'
+const MARKED = '[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđăâêôơưàáãèéìíòóõùúý]'
+const PLAIN = '(?<![\\w./#-])(sau|xem|soi|theo|khung|trong|xong|nghe|xoay|khi|tua|vung)(?![\\w./-])'
+const ROOMS = ['huyet-hoa', 'eclipse', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'prism', 'materials']
+
+export async function screens({ browser, base, errors, colorScheme }) {
+  const given = process.env.STUDIO_SIZES?.split(/[ ,]+/)
+  const run = async (lang, sizes, rooms) => {
+    const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme, studioLang: lang })).newPage()
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto(demoURL(base + 'studio?item=hiyuki&ws=animation'))
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
+    await page.evaluate(() => window.__studio.ready)
+    if (lang === 'en') await loadAxe(page)
+    const foreign = new Map(), cut = new Map(), barred = []
+    let views = 0
+    const vietnamese = (text) => new RegExp(MARKED + '|' + PLAIN, 'iu').test(text.replace(new RegExp(NAMES + '|' + MEANT, 'gu'), ''))
+    const look = async (at) => {
+      views++
+      const seen = await page.evaluate(() => {
+        const texts = [], cuts = []
+        for (const e of document.querySelectorAll('body *')) {
+          if (['SCRIPT', 'STYLE'].includes(e.tagName)) continue
+          const own = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim())
+          for (const n of own) texts.push(n.data.trim())
+          for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (e.getAttribute(a)) texts.push(a + ': ' + e.getAttribute(a))
+          if (!own.length || !e.closest('#studio, .ui-dialog') || e.clientWidth <= 1 || /sr-only/.test(e.className) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+          const range = document.createRange()
+          range.selectNodeContents(e)
+          const box = range.getBoundingClientRect()
+          if (!box.width) continue
+          for (let a = e; a && a.id !== 'studio' && a !== document.body; a = a.parentElement) {
+            const s = getComputedStyle(a), over = s.overflowX + s.overflowY
+            if (!/hidden|clip/.test(over)) { if (/auto|scroll/.test(over)) break; continue }
+            const k = a.getBoundingClientRect()
+            const wide = /hidden|clip/.test(s.overflowX) && box.right > k.right + 1.5, tall = /hidden|clip/.test(s.overflowY) && box.bottom > k.bottom + 3 && box.top < k.bottom - 1
+            if (!wide && !tall) continue
+            const dots = s.textOverflow === 'ellipsis' || +s.webkitLineClamp > 0 || getComputedStyle(e).textOverflow === 'ellipsis'
+            if (!dots || !e.closest('[title], [data-tip], [aria-label]')) cuts.push(`${e.tagName}.${String(e.className).slice(0, 30)}: ${e.textContent.trim().slice(0, 70)}`)
+            break
+          }
+        }
+        if (document.documentElement.scrollWidth > innerWidth) cuts.push('the page is wider than the window: ' + document.documentElement.scrollWidth)
+        return { texts: [...new Set(texts)], cuts }
+      })
+      if (lang === 'en') for (const t of seen.texts) if (vietnamese(t) && !foreign.has(t)) foreign.set(t, at)
+      for (const c of seen.cuts) if (!cut.has(c)) cut.set(c, at)
+    }
+    const tabs = async (at, region) => {
+      const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
+      for (let i = 0, n = await all.count(); i < n; i++) {
+        await all.nth(i).click({ timeout: 3000 })
+        await page.waitForTimeout(200)
+        await look(`${at}, ${region} tab ${i + 1}`)
+      }
+    }
+    for (const size of sizes) {
+      const [width, height] = size.split('x').map(Number)
+      await page.setViewportSize({ width, height })
+      for (const ws of WORKSPACE_IDS) {
+        await page.evaluate((id) => window.__studio.ui.show('ws:' + id), ws)
+        await page.waitForTimeout(500)
+        await look(`${size} ${ws}`)
+        if (lang === 'en' && size === sizes.at(-1)) barred.push(...(await axe(page)).bad.map((v) => `${size} ${ws}: ${v.id}: ${v.nodes[0]}`))
+        await tabs(`${size} ${ws}`, 'inspector')
+        await page.evaluate(() => window.__studio.ui.show('panel:dock')).catch(() => {}) // a workspace without a dock
+        await page.waitForTimeout(200)
+        await tabs(`${size} ${ws}`, 'dock')
+      }
+    }
+    if (rooms) {
+      await page.evaluate(() => window.__studio.ui.show('ws:library'))
+      for (const id of ROOMS) {
+        await page.evaluate((r) => window.__studio.commands.run('vfx.room.open', r), id)
+        await page.waitForTimeout(700)
+        await look('room ' + id)
+      }
+      await page.evaluate(() => window.__studio.commands.run('vfx.cast.close')).catch(() => {}) // the last one is a page, not a room
+      for (const [id, title] of await page.evaluate(() => window.__studio.commands.list().map((c) => [c.id, c.title + ' | ' + c.group]))) if (vietnamese(title)) foreign.set(title, 'the command ' + id)
+    }
+    const list = (map) => [...map].map(([text, at]) => `${at}: ${text}`)
+    assert.deepEqual(list(foreign), [], 'Vietnamese on an English screen')
+    assert.deepEqual(list(cut), [], `text cut off in "${lang}"`)
+    assert.deepEqual(barred, [], 'axe on the English screens')
+    console.log(`screens ok: ${lang}, ${sizes.join(', ')}, ${views} views`)
+    await page.context().close()
+  }
+  await Promise.all([run('en', given ?? ['1024x700', '1366x768'], true), run('vi', given ?? ['1024x700'], false)])
+}

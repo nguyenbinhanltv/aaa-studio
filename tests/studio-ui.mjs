@@ -14,6 +14,7 @@
 //   node tests/studio-ui.mjs <buildDir> tasks          (U1.4, U1.7) exclusive tasks, the top-bar task, the hold's end in tests/lib/studio-ui-tasks.mjs
 //   node tests/studio-ui.mjs <buildDir> theme          (UX2) the interface theme's switch, first paint and memory in tests/lib/studio-ui-theme.mjs
 //   node tests/studio-ui.mjs <buildDir> language       (languages L1) the switch, the same frame after it, English without vi.json in tests/lib/studio-ui-language.mjs
+//   node tests/studio-ui.mjs <buildDir> screens        (languages L8) every screen in both languages: no Vietnamese in English, no cut-off text, in tests/lib/studio-ui-screens.mjs
 //   node tests/studio-ui.mjs <buildDir> palette        (U3.12) Ctrl+K ranked with marks, Vừa dùng by argument, guarded storage, focus in tests/lib/studio-ui-palette.mjs
 //   node tests/studio-ui.mjs <buildDir> links          (U1.6) link hygiene: portable stage mode, kept parameters, project, item before ws in tests/lib/studio-ui-links.mjs
 // Every part runs in the light theme (a headless Chrome's computer is light, and the Studio follows the computer); with
@@ -43,11 +44,12 @@ import { palette as palettePart } from './lib/studio-ui-palette.mjs'
 import { theme as themePart } from './lib/studio-ui-theme.mjs'
 import { language as languagePart } from './lib/studio-ui-language.mjs'
 import { links as linksPart } from './lib/studio-ui-links.mjs'
+import { screens as screensPart } from './lib/studio-ui-screens.mjs'
 
 const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks]', true)
 const part = process.argv[3] || 'baseline'
 const colorScheme = process.argv[4] === 'dark' ? 'dark' : 'light'
-if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard', 'errors', 'tasks', 'palette', 'theme', 'links', 'language'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks|palette|theme|links] [dark]'); process.exit(2) }
+if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard', 'errors', 'tasks', 'palette', 'theme', 'links', 'language', 'screens'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks|palette|theme|links] [dark]'); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
@@ -264,6 +266,7 @@ try {
   else if (part === 'palette') await palettePart({ open, outDir })
   else if (part === 'theme') await themePart({ open, browser, base, outDir, errors })
   else if (part === 'language') await languagePart({ browser, base, errors })
+  else if (part === 'screens') await screensPart({ browser, base, errors, colorScheme })
   else if (part === 'links') await linksPart({ open, browser, base, outDir, errors })
   else if (part === 'tokens') {
     await tokens({ open, outDir, colorScheme })

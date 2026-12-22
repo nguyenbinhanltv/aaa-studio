@@ -11,6 +11,7 @@
 //   mutations(page)     start counting DOM mutations under #studio; returns stop() resolving to the count
 //   closeLayers(page)   (L4) close the floating layers (Cảnh, Âm thanh), as Esc would
 //   requests(page)      (L4) record what the page asks the server for from now on; of(kind) gives the paths of a kind
+import './vietnamese.mjs'
 import { chromium } from 'playwright-core'
 
 /** A headless, muted Chrome. */

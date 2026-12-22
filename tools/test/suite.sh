@@ -185,6 +185,8 @@ q node tests/studio-ui.mjs "$DIST" keys
 q node tests/studio-ui.mjs "$DIST" tokens # the light theme
 q node tests/studio-ui.mjs "$DIST" tokens dark
 q node tests/studio-ui.mjs "$DIST" language # languages L1: the switch, the same frame after it, English without vi.json
+q node tests/studio-ui.mjs "$DIST" screens # languages L8: every screen in English and Vietnamese, no foreign or cut-off text
+q node tests/studio-ui.mjs "$DIST" screens dark
 q node tests/studio-ui.mjs "$DIST" theme # UX2: first paint, the switch, following the computer
 q node tests/studio-ui.mjs "$DIST" shell # Studio v2 L4: the docked shell
 q node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes and Compare row

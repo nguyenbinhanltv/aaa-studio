@@ -8,8 +8,8 @@
 export type Lang = 'en' | 'vi'
 
 const KEY = 'aaa_studio_lang_v1'
-/** Vietnamese until every screen is translated; round L8 makes it English. */
-export const DEFAULT_LANG: Lang = 'vi'
+/** What a browser speaks until someone chooses (the user, 2026-12-22). */
+export const DEFAULT_LANG: Lang = 'en'
 /** Each language by its own name, whatever the page speaks. */
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', vi: 'Tiếng Việt' } // words: name
 export const isLang = (v: unknown): v is Lang => v === 'en' || v === 'vi'

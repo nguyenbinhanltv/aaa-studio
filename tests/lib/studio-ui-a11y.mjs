@@ -43,7 +43,16 @@ const oldWords = (page) =>
     return [...out]
   }, OLD_WORDS)
 
-const axe = (page, panels) =>
+/** axe-core on the page, ready for axe(): one-character text (a note count) and signs alone (a key cap's ←, ⌘) are
+ *  checked like any other instead of coming back "incomplete". */
+export async function loadAxe(page) {
+  await page.addScriptTag({ path: AXE })
+  await page.evaluate(() => {
+    window.axe.configure({ checks: [{ id: 'color-contrast', options: { ...window.axe._audit.checks['color-contrast'].options, ignoreLength: true, ignoreUnicode: false } }] })
+  })
+}
+
+export const axe = (page, panels = PANELS) =>
   page.evaluate(
     async ({ tags, panels }) => {
       // Lists start at the top, as a person opening a panel sees them (a sticky head over a scrolled row is an overlap axe cannot resolve).
@@ -81,11 +90,7 @@ export async function a11y({ open, outDir, errors, colorScheme }) {
   const page = await open(1366, 768)
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const wait = (ms) => page.waitForTimeout(ms)
-  await page.addScriptTag({ path: AXE })
-  await ev(() => {
-    // One-character text (a note count) and signs alone (a key cap's ←, ⌘) are checked like any other instead of coming back "incomplete".
-    window.axe.configure({ checks: [{ id: 'color-contrast', options: { ...window.axe._audit.checks['color-contrast'].options, ignoreLength: true, ignoreUnicode: false } }] })
-  })
+  await loadAxe(page)
   const closeAll = async () => {
     await ev(async () => {
       const s = window.__studio

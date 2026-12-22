@@ -63,8 +63,7 @@ const base = server.resolvedUrls.local[0]
 const browser = await launch()
 const errors = []
 async function open(url = base, { lang, ...options } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', ...options })
-  if (lang) await context.addInitScript((l) => localStorage.setItem('aaa_studio_lang_v1', l), lang)
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', studioLang: lang ?? null, ...options })
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
