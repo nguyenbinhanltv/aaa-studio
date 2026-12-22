@@ -59,7 +59,7 @@ gắn `lang="en"` (hàm `langOf` của `apps/studio/words.ts`); tên trộn ("Ch
 
 ## Chữ của game cũ
 
-Nhãn tiếng Anh của trang game cũ. Trang `?qa` vẫn giữ chúng (thư mục `apps/studio/arenas/legacy-game-arena/`); trong
+Nhãn tiếng Anh của trang game cũ. Trang `?qa` vẫn giữ chúng (thư mục `projects/studio-demo/studio/arena/`); trong
 Studio, `apps/studio/words.ts` dịch các nút được dời vào. Không viết lại chúng ở chỗ khác.
 
 | Chữ | Thay bằng |
