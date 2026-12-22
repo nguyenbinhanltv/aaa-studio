@@ -11,8 +11,9 @@ using tmp = mkdtempDisposableSync(join(tmpdir(), "studio-demo-e2e-"));
 process.env.AAA_HOME = join(tmp.path, "store");
 process.env.STUDIO_NOTES_DIR = join(tmp.path, "notes");
 const { preview } = await import("vite");
+const outDir = buildDir("node tests/project.mjs <buildDir>", true);
 const server = await preview({
-  build: { outDir: buildDir("node tests/project.mjs <buildDir>", true) },
+  build: { outDir },
   preview: { host: "127.0.0.1", port: 14271 },
 });
 const base = server.resolvedUrls.local[0];
@@ -124,9 +125,11 @@ try {
     assert.equal(await p.locator("canvas,#studio").count(), 0);
     assert.equal(await p.locator("[data-project]:visible").count(), 1);
   }
+  // Rollup names the chunk of the words and the import helper after apps/studio/lang/index.ts: known by what it holds.
+  const words = (x) => /^assets\/index-[\w-]+\.js$/.test(x) && ((js) => js.length < 4096 && js.includes("studioWords"))(readFileSync(join(outDir, x), "utf8"));
   assert.deepEqual(
     requests.filter(
-      (x) => !/^($|studio$|\?|__studio\/projects$|assets\/(home-|theme-|page-theme-|opened-|setting-|vi-|preload-helper-|modulepreload-polyfill-))/.test(x),
+      (x) => !words(x) && !/^($|studio$|\?|__studio\/projects$|assets\/(home-|theme-|page-theme-|opened-|setting-|vi-|preload-helper-|modulepreload-polyfill-))/.test(x),
     ),
     [],
   );
