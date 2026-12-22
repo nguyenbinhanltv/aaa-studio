@@ -1,4 +1,4 @@
-// Step 01. Run tools/audit/ta-hoi-yen.mjs first with AAA_HOI_YEN_VRM set.
+// Step 01. Run projects/studio-demo/pipelines/ta-hoi-yen/audit.mjs first with AAA_HOI_YEN_VRM set.
 // This emits a control specification only. The VRM, its bind hierarchy and the sword stay read-only.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'

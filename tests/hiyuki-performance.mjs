@@ -47,6 +47,10 @@ try{
   await page.goto(server.resolvedUrls.local[0]+'stand.html')
   page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,160))})
   const results=await page.evaluate(async ({names,words})=>{
+    const {connect}=await import('/projects/studio-demo/studio/services.ts')
+    const {button}=await import('/apps/studio/ui/button.ts')
+    const {commands}=await import('/apps/studio/ui/commands.ts')
+    connect({button,commands})
     const {avatarStand}=await import('/projects/studio-demo/studio/avatar.ts')
     const {combatAudio}=await import('/projects/studio-demo/studio/audio/combatAudioEngine.ts')
     const {CUES}=await import('/projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts')

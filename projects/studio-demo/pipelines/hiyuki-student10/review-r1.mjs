@@ -20,7 +20,7 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   // Instrument the test response only, using the same rig as tests/hiyuki-r1.mjs.
-  await page.route(/\/apps\/studio\/avatar\.ts(\?|$)/,async route=>{
+  await page.route(/\/projects\/studio-demo\/studio\/avatar\.ts(\?|$)/,async route=>{
     const response=await route.fetch()
     await route.fulfill({response,body:(await response.text()).replace('body.add(model);','body.add(model); window.rig = model;')})
   })

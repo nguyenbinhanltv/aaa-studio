@@ -28,7 +28,7 @@ try {
   let requests = 0
   page.on('pageerror', e => errors.push(e.message))
   page.on('request', r => { if (r.url().endsWith('/iai/mix.bin')) requests++ })
-  await page.route(/\/apps\/studio\/avatar\.ts(\?|$)/, async route => {
+  await page.route(/\/projects\/studio-demo\/studio\/avatar\.ts(\?|$)/, async route => {
     const response = await route.fetch()
     const body = (await response.text()).replace('body.add(model);', 'body.add(model); window.__rig = model;')
     await route.fulfill({ response, body })

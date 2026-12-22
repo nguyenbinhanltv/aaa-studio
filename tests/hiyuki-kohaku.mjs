@@ -18,7 +18,7 @@ try {
   const page = await browser.newPage()
   const errors = [], takes = []
   // Read the actual mesh in the isolated test page, without exposing it in Studio.
-  await page.route(/\/apps\/studio\/avatar\.ts(\?|$)/, async route => {
+  await page.route(/\/projects\/studio-demo\/studio\/avatar\.ts(\?|$)/, async route => {
     const response = await route.fetch()
     const body = (await response.text()).replace('body.add(model);', 'body.add(model); window.__rig = model;')
     await route.fulfill({ response, body })

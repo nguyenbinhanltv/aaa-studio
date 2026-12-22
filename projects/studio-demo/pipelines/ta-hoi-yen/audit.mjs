@@ -1,17 +1,17 @@
 /** From the repository root, set AAA_HOI_YEN_VRM to the private v2 file and run
- * node tools/audit/ta-hoi-yen.mjs. Only the isolated page sees the model. */
+ * node projects/studio-demo/pipelines/ta-hoi-yen/audit.mjs. Only the isolated page sees the model. */
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
-import { launch } from '../../tests/lib/studio-page.mjs'
-import { TA_HOI_YEN } from '../../projects/studio-demo/content/characters/ta-hoi-yen.ts'
+import { launch } from '../../../../tests/lib/studio-page.mjs'
+import { TA_HOI_YEN } from '../../content/characters/ta-hoi-yen.ts'
 
 const path = process.env.AAA_HOI_YEN_VRM
 if (!path) throw Error('Set AAA_HOI_YEN_VRM to ' + TA_HOI_YEN.file)
 const bytes = readFileSync(path)
 const hash = data => createHash('sha256').update(data).digest('hex')
 if (hash(bytes) !== TA_HOI_YEN.sha256) throw Error('Unexpected VRM revision')
-const out = 'work/ta-hoi-yen/00'
+const out = process.argv[2] || 'work/ta-hoi-yen/00'
 mkdirSync(out, { recursive: true })
 const bundle = await build({
   stdin: { resolveDir: process.cwd(), contents: `

@@ -1,11 +1,11 @@
-// node tools/studio/export-xuyen-vu.mjs <output folder> (Node 24)
+// node projects/studio-demo/pipelines/ta-hoi-yen/export-xuyen-vu.mjs <output folder> (Node 24)
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Box3, Vector3 } from 'three'
 import assert from 'node:assert/strict'
-import { xuyenVu } from '../../projects/studio-demo/content/weapons/xuyen-vu.ts'
+import { xuyenVu } from '../../content/weapons/xuyen-vu.ts'
 
 const out = process.argv[2]
 if (!out) throw Error('Supply the output folder')

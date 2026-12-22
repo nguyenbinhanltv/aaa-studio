@@ -26,7 +26,7 @@ try {
   })
   const urls = []
   page.on('request', r => urls.push(r.url()))
-  await page.route(/\/apps\/studio\/avatar\.ts(\?|$)/, async route => {
+  await page.route(/\/projects\/studio-demo\/studio\/avatar\.ts(\?|$)/, async route => {
     const response = await route.fetch()
     const source = (await response.text())
       .replace('body.add(model);', 'body.add(model); window.rig = model; window.avatarHolder = holder;')
