@@ -6,6 +6,7 @@
 // stays out of list() (Sổ nhân vật's "Model từ máy" and its Bỏ are for the models of this page only).
 // U2.6: the model's own clips play on the editor's mixer (./mixer.ts), so Hoạt ảnh lists, plays and scrubs them; the
 // item's subject kind (apps/studio/subject.ts) asks clips(), now(), play(), seek(), inPlace(), settle() and root().
+import { t } from "../lang";
 import * as T from "three";
 import { renderHooks } from "../renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -95,8 +96,8 @@ export function localStand(scene: T.Scene, key: T.Light) {
   /** Read, place, compile; resolves with the new model, hidden until show(). `item` opens it under that project item
    *  (a model saved through Tài nguyên) in place of a new `local:<n>`. */
   async function open(file: File, item?: string): Promise<LocalModel> {
-    if (!/\.(glb|gltf)$/i.test(file.name)) throw new Error("chỉ nhận .glb hoặc .gltf tự chứa");
-    if (item && models.has(item)) throw new Error(item + " đã mở");
+    if (!/\.(glb|gltf)$/i.test(file.name)) throw new Error(t("only a self-contained .glb or .gltf is accepted"));
+    if (item && models.has(item)) throw new Error(t("{item} is already open", { item }));
     const url = URL.createObjectURL(file);
     let gltf;
     try {

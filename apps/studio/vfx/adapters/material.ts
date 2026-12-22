@@ -5,6 +5,7 @@
 // their own clock and a reset, so the source steps 1/60 s at a time from the reset: going back resets and steps
 // forward again (resim), and a frame is a function of its number. Reference only: "Tham khảo, không phải hiệu ứng
 // của Vesper", never attached to a character's kit, no "Đặt vào cảnh" (tools/studio/vfx-scene-ok.json lists none).
+import { t } from "../../lang";
 import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -13,7 +14,7 @@ import type { Pass } from "three/addons/postprocessing/Pass.js";
 import type { EffectSource } from "../source";
 import type { RoomStage } from "../labhost";
 
-export const REFERENCE = "Tham khảo, không phải hiệu ứng của Vesper";
+export const REFERENCE = t("Reference, not an effect of Vesper");
 export type View = "after" | "before" | "split";
 export interface MaterialEntry {
   id: string;
@@ -123,7 +124,7 @@ export function objectStudy(mod: SampleModule, gl: T.WebGLRenderer, stage: RoomS
   const sphere = box.getBoundingSphere(new T.Sphere());
   const radius = sphere.radius,
     center = sphere.center.clone();
-  if (!(radius > 0 && Number.isFinite(radius))) throw Error("Phạm vi vật thể không hợp lệ");
+  if (!(radius > 0 && Number.isFinite(radius))) throw Error(t("The range of objects is not valid"));
   // The floor under the object's lowest point.
   const dressing = stage.dress(scene, { ground: box.min.y });
   // The composer keeps the renderer's pixel ratio of its making: 1, as the demos draw in device pixels.

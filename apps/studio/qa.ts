@@ -198,7 +198,7 @@ export function studioQa(c: QaCtx) {
 
   // ---- Hit-stop and shake --------------------------------------------------------------------------------------------
   const stopButton = button({ variant: "bare", cmd: "arena.hitstop", attrs: { class: "[&.on]:text-fg", title: t("Hit-stop: on a hit the fight pauses for a moment. Turn it off to see a move without the break.") } }, "Hit-stop");
-  const shakeButton = button({ variant: "bare", cmd: "arena.shake", attrs: { class: "[&.on]:text-fg", title: t("Camera shake on a hit: on (1) or off (0)") } }, "Rung");
+  const shakeButton = button({ variant: "bare", cmd: "arena.shake", attrs: { class: "[&.on]:text-fg", title: t("Camera shake on a hit: on (1) or off (0)") } }, t("Shake"));
   const shakeField = numberField({
     label: "Rung camera",
     min: 0,

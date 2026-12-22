@@ -5,6 +5,7 @@
 // (`studio_shader_presets_v1`, held uniforms only) are read as presets of this kind.
 //   rateAt(ramp, u)     the speed curve's rate at u (0 to 1 over the move), the points joined by straight lines
 //   rampSteps(ramp, n)  the frames a fixed-step run of a move `n` steps long takes under that curve
+import { t } from "../lang";
 import { SEED } from "../replay";
 import { projectKey } from "../project/storage";
 
@@ -94,43 +95,43 @@ const held = (x: unknown): x is Held =>
 
 /** A speed curve's fault, or null. */
 export function rampFault(r: unknown): string | null {
-  if (!Array.isArray(r) || r.length < POINTS.min || r.length > POINTS.max) return `đường tốc độ cần ${POINTS.min} đến ${POINTS.max} điểm`;
+  if (!Array.isArray(r) || r.length < POINTS.min || r.length > POINTS.max) return t("the speed curve needs {min} to {max} points", { min: POINTS.min, max: POINTS.max });
   for (let i = 0; i < r.length; i++) {
     const p = r[i];
-    if (!Array.isArray(p) || p.length !== 2 || !num(p[0]) || !num(p[1])) return `điểm ${i + 1} của đường tốc độ không phải [t, rate]`;
-    if (p[1] < RATE.min || p[1] > RATE.max) return `rate ${p[1]} ngoài ${RATE.min} đến ${RATE.max}`;
-    if (i && p[0] <= r[i - 1][0]) return "t của đường tốc độ phải tăng dần";
+    if (!Array.isArray(p) || p.length !== 2 || !num(p[0]) || !num(p[1])) return t("point {i} of the speed curve is not [t, rate]", { i: i + 1 });
+    if (p[1] < RATE.min || p[1] > RATE.max) return t("rate {p} is outside {min} to {max}", { p: p[1], min: RATE.min, max: RATE.max });
+    if (i && p[0] <= r[i - 1][0]) return t("the speed curve's t must go up");
   }
-  if (r[0][0] !== 0 || r[r.length - 1][0] !== 1) return "đường tốc độ phải đi từ t = 0 đến t = 1";
+  if (r[0][0] !== 0 || r[r.length - 1][0] !== 1) return t("the speed curve must go from t = 0 to t = 1");
   return null;
 }
 
 /** A preset read from a file or the browser, or the reason it is refused. Nothing is changed either way. */
 export function validate(v: unknown): { ok: true; preset: SkillPreset } | { ok: false; reason: string } {
   const no = (reason: string) => ({ ok: false as const, reason });
-  if (!v || typeof v !== "object" || Array.isArray(v)) return no("tệp không phải một đối tượng JSON");
+  if (!v || typeof v !== "object" || Array.isArray(v)) return no(t("the file is not a JSON object"));
   const p = v as Record<string, unknown>;
-  if (p.schema !== SCHEMA) return no(`schema "${String(p.schema)}" không phải "${SCHEMA}"`);
-  if (p.version !== 1) return no(`phiên bản ${String(p.version)} không đọc được: Studio này chỉ đọc phiên bản 1`);
-  if (typeof p.source !== "string") return no("thiếu source (id nguồn hiệu ứng)");
-  if (!Number.isInteger(p.seed) || (p.seed as number) < 0 || (p.seed as number) > 0xffffffff) return no("seed phải là số nguyên từ 0 đến 4294967295");
+  if (p.schema !== SCHEMA) return no(t("the schema \"{schema}\" is not \"{SCHEMA}\"", { schema: String(p.schema), SCHEMA }));
+  if (p.version !== 1) return no(t("version {version} cannot be read: this Studio reads version 1 only", { version: String(p.version) }));
+  if (typeof p.source !== "string") return no(t("the source is missing (the id of the effect's source)"));
+  if (!Number.isInteger(p.seed) || (p.seed as number) < 0 || (p.seed as number) > 0xffffffff) return no(t("the seed must be a whole number from 0 to 4294967295"));
   const fault = rampFault(p.ramp);
   if (fault) return no(fault);
-  if (!p.layers || typeof p.layers !== "object" || Array.isArray(p.layers)) return no("thiếu layers");
+  if (!p.layers || typeof p.layers !== "object" || Array.isArray(p.layers)) return no(t("the layers are missing"));
   for (const [id, l] of Object.entries(p.layers as Record<string, unknown>)) {
     const x = l as { on?: unknown; gain?: unknown } | null;
-    if (!x || typeof x.on !== "boolean") return no(`lớp ${id}: thiếu on`);
-    if (x.gain !== undefined && (!num(x.gain) || x.gain < 0 || x.gain > 1)) return no(`lớp ${id}: gain phải từ 0 đến 1`);
+    if (!x || typeof x.on !== "boolean") return no(t("layer {id}: on is missing", { id }));
+    if (x.gain !== undefined && (!num(x.gain) || x.gain < 0 || x.gain > 1)) return no(t("layer {id}: gain must be from 0 to 1", { id }));
   }
   if (p.blade !== undefined) {
     const b = p.blade as Record<string, unknown> | null;
-    if (!b || typeof b !== "object" || Array.isArray(b) || !Object.values(b).every((x) => num(x) || rgb(x))) return no("blade cần các giá trị số hoặc [r, g, b]");
+    if (!b || typeof b !== "object" || Array.isArray(b) || !Object.values(b).every((x) => num(x) || rgb(x))) return no(t("blade needs numbers or [r, g, b]"));
   }
   if (p.uniforms !== undefined) {
-    if (!p.uniforms || typeof p.uniforms !== "object" || Array.isArray(p.uniforms)) return no("uniforms không phải một đối tượng");
+    if (!p.uniforms || typeof p.uniforms !== "object" || Array.isArray(p.uniforms)) return no(t("uniforms is not an object"));
     for (const [k, x] of Object.entries(p.uniforms as Record<string, unknown>)) {
-      if (!k.includes("|")) return no(`uniform "${k}" không có dạng <vật liệu>|<uniform>`);
-      if (!held(x)) return no(`uniform "${k}": giá trị không đọc được`);
+      if (!k.includes("|")) return no(t("the uniform \"{k}\" is not written <material>|<uniform>", { k }));
+      if (!held(x)) return no(t("the uniform \"{k}\": its value cannot be read", { k }));
     }
   }
   return { ok: true, preset: p as unknown as SkillPreset };

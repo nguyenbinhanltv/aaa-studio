@@ -25,7 +25,7 @@ const OTHER: [string, [string, string][]][] = [
   [
     t("Mouse"),
     [
-      [t("Drag on the picture"), "Xoay quanh"],
+      [t("Drag on the picture"), t("Turn the view round")],
       [t("Scroll"), "Zoom"],
       [t("Drag a panel's edge"), t("Resize the panel; with the edge focused, the arrow keys move it by 8 px (Shift: 32 px)")],
       [t("Drag on a note's picture"), t("Circle what needs fixing")],

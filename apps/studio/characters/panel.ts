@@ -1,4 +1,4 @@
-import { when } from "../lang";
+import { when, t } from "../lang";
 import {activeProject, projectTool} from "../project/storage"
 // Studio v2 A2: the "Nhân vật" tab of the Character workspace. The book entry of the item on stage (files, rig root,
 // sockets, gaze bones, the Spine 4.1 notes read-only), the asset table against catalog/budgets.json (cells over budget
@@ -53,10 +53,10 @@ const MB = (b: number) => (b / 1048576).toFixed(1) + " MB";
 const num = int;
 /** The kinds of the book, in its order, with their name. */
 const KINDS: [CharacterEntry["kind"], string][] = [
-  ["character", "Nhân vật"],
+  ["character", t("Characters")],
   ["boss", "Boss"],
-  ["weapon", "Vũ khí"],
-  ["local", "Model từ máy"],
+  ["weapon", t("Weapons")],
+  ["local", t("Models from this machine")],
 ];
 const kindName = (k: CharacterEntry["kind"]) => KINDS.find(([x]) => x === k)![1];
 
@@ -96,10 +96,10 @@ export function characterPanel(
   const rows = h("dl", { class: ROWS });
   const stats = h("dl", { class: ROWS });
   const files = h("p", { class: HINT });
-  const spine = h("textarea", { class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": "Ghi chú Spine 4.1 (chỉ đọc)" });
+  const spine = h("textarea", { class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": t("Spine 4.1 notes (read only)") });
   const table = h("div", { class: "lab-scroll" });
   const hint = h("p", { class: HINT });
-  const file = h("input", { type: "file", accept: ".glb,.gltf,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": "Chọn model GLB hoặc GLTF" });
+  const file = h("input", { type: "file", accept: ".glb,.gltf,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": t("Choose a GLB or GLTF model") });
   const localList = h("div", { class: "ch-local flex flex-col gap-2 empty:hidden" });
   const part = (title: string, ...body: Node[]) => h("section", { class: PART }, h("h4", { class: HEAD }, title), ...body);
   pane.append(
@@ -111,27 +111,27 @@ export function characterPanel(
       versions,
       gear,
       part(
-        "Model từ máy",
+        t("Models from this machine"),
         localList,
         h(
           "div",
           null,
-          button({ variant: "secondary", size: "sm", cmd: "char.open", attrs: { title: "Mở một file .glb hoặc .gltf tự chứa trên máy này: không tải lên, không chép vào dự án; mất khi tải lại trang" } }, icon("folder"), "Mở model từ máy…"),
+          button({ variant: "secondary", size: "sm", cmd: "char.open", attrs: { title: t("Open a self-contained .glb or .gltf file on this machine: it is not uploaded or copied into the project, and goes when the page reloads") } }, icon("folder"), t("Open a model from this machine…")),
           file,
         ),
       ),
       h(
         "details",
         { data: { fold: "tech" } },
-        h("summary", null, "Kỹ thuật"),
+        h("summary", null, t("Technical")),
         h(
           "div",
           { class: "mt-2 flex flex-col gap-5" },
           rows,
           stats,
           files,
-          part("Ngân sách model", hint, table),
-          part("Spine 4.1 · tham chiếu", spine, h("p", { class: HINT }, `Chỉ là ghi chú: không có runtime Spine, không có dependency. Bảng đối chiếu trong ${SPINE_DOC}.`)),
+          part(t("Model budgets"), hint, table),
+          part(t("Spine 4.1 · reference"), spine, h("p", { class: HINT }, t("Notes only: there is no Spine runtime and no dependency. The comparison table is in {SPINE_DOC}.", { SPINE_DOC }))),
         ),
       ),
     ),
@@ -170,28 +170,28 @@ export function characterPanel(
     const e = entryNow();
     rows.replaceChildren();
     if (!e) {
-      about.replaceChildren(h("p", { class: HINT }, "Mục này không có trong sổ nhân vật."));
+      about.replaceChildren(h("p", { class: HINT }, t("This item is not in the character book.")));
       fill(versions, "");
       fill(gear, "");
       files.textContent = spine.value = "";
       return;
     }
-    const from = e.origin === "local" ? "máy này, mất khi tải lại trang" : e.origin === "project" ? "Xưởng nhân vật của dự án" : "dự án";
+    const from = e.origin === "local" ? t("this machine, gone when the page reloads") : e.origin === "project" ? t("the project's Character workshop") : t("project");
     about.replaceChildren(h("h3", { class: "m-0 text-lg font-semibold text-fg [overflow-wrap:anywhere]" }, e.name), h("p", { class: HINT }, `${kindName(e.kind)} · ${from}`));
     if (e.notes) about.append(h("p", { class: HINT }, e.notes));
     const made = e.origin === "project" ? o.project.character(e.item!) : undefined;
     fill(
       versions,
-      "Phiên bản",
+      t("Version"),
       ...(made
         ? [
             h(
               "div",
-              { class: "flex flex-col gap-1", role: "group", "aria-label": "Các bản của " + e.name, data: { versions: e.item! } },
+              { class: "flex flex-col gap-1", role: "group", "aria-label": t("Versions of {name}", { name: e.name }), data: { versions: e.item! } },
               ...made.versions.map((v) => {
                 const b = button(
                   { variant: "outline", size: "sm", cmd: "char.version", args: { item: e.item, version: v.version }, attrs: { class: "w-full", data: { version: String(v.version) } } },
-                  h("span", { class: "flex-1 text-left" }, `Bản ${v.version}`),
+                  h("span", { class: "flex-1 text-left" }, t("Version {version}", { version: v.version })),
                   h("span", { class: "font-normal tabular-nums" }, when(v.created, { dateStyle: "short", timeStyle: "short" })),
                 );
                 pressed(b, v.version === made.current);
@@ -202,14 +202,14 @@ export function characterPanel(
         : []),
     );
     const linked = e.kind === "weapon" ? (e.owner ? [e.owner] : []) : (e.equipment ?? []);
-    fill(gear, e.kind === "weapon" ? "Của" : "Trang bị", ...(linked.length ? [h("div", { class: "flex flex-wrap gap-1.5" }, ...linked.map((w) => goTo(w)))] : []));
+    fill(gear, e.kind === "weapon" ? t("Belongs to") : t("Equipment"), ...(linked.length ? [h("div", { class: "flex flex-wrap gap-1.5" }, ...linked.map((w) => goTo(w)))] : []));
     if (e.kind !== "weapon") {
-      row(rows, "Gốc rig", e.rigRoot ?? "không có");
-      row(rows, "Điểm gắn", e.sockets?.join(", ") || "theo tên xương");
-      row(rows, "Hướng nhìn", e.gaze ? [e.gaze.head, e.gaze.neck, ...(e.gaze.eyes ?? [])].filter(Boolean).join(", ") : "không có");
+      row(rows, t("Rig root"), e.rigRoot ?? t("none"));
+      row(rows, t("Attachment points"), e.sockets?.join(", ") || t("by bone name"));
+      row(rows, t("Facing"), e.gaze ? [e.gaze.head, e.gaze.neck, ...(e.gaze.eyes ?? [])].filter(Boolean).join(", ") : t("none"));
     }
     files.textContent = e.files.join(" · ");
-    spine.value = e.spine ? `Spine ${e.spine.version}: ${e.spine.notes}` : "Chưa có ghi chú Spine cho mục này.";
+    spine.value = e.spine ? `Spine ${e.spine.version}: ${e.spine.notes}` : t("No Spine notes for this item yet.");
   }
 
   // What the model on stage draws, written only when it changed.
@@ -225,19 +225,19 @@ export function characterPanel(
     // The same four places while a file is still on its way.
     const n = (v: number) => (m.meshes ? num(v) : "–");
     figures.replaceChildren(
-      tile("triangles", "Tam giác", n(m.triangles)),
-      tile("bones", "Xương", n(m.bones), m.skeletons.map((s) => `${s.root}: ${s.joints}`).join(" · ") || undefined),
+      tile("triangles", t("Triangles"), n(m.triangles)),
+      tile("bones", t("Bones"), n(m.bones), m.skeletons.map((s) => `${s.root}: ${s.joints}`).join(" · ") || undefined),
       tile("textures", "Texture", n(m.textures.length)),
-      tile("materials", "Vật liệu", n(m.materials.length)),
+      tile("materials", t("Materials"), n(m.materials.length)),
     );
     if (!m.meshes) {
-      row(stats, "Model", "đang tải, hoặc file không có trên máy (docs/production/assets.md)", "none");
+      row(stats, "Model", t("loading, or the file is not on this machine (docs/production/assets.md)"), "none");
       return m;
     }
-    row(stats, "Đỉnh", num(m.vertices), "vertices");
+    row(stats, t("Vertices"), num(m.vertices), "vertices");
     row(stats, "Mesh", num(m.meshes), "meshes");
-    if (m.textures.length) row(stats, "Texture lớn nhất", num(largestTexture(m)) + " px", "largest");
-    row(stats, "Mức LOD", m.lods.length ? num(lodLevels(m)) : "1 (không có LOD)", "lod");
+    if (m.textures.length) row(stats, t("Largest texture"), num(largestTexture(m)) + " px", "largest");
+    row(stats, t("LOD levels"), m.lods.length ? num(lodLevels(m)) : t("1 (no LOD)"), "lod");
     if (m.morphs) row(stats, "Blendshape", num(m.morphs), "morphs");
     return m;
   }
@@ -247,17 +247,17 @@ export function characterPanel(
       // No server (a build) or no manifest yet: what the scene says about the item on stage, and how to get the rest.
       const r = o.rig();
       hint.textContent = assets
-        ? `Chưa có work/${activeProject()}/asset-manifest.json: chạy npm run studio:assets rồi bấm Đọc lại.`
-        : "Bản build không có số của file: chạy npm run studio:assets ở bản chạy trên máy (npm run dev). Dưới đây là số đọc từ cảnh.";
+        ? t("work/{activeProject}/asset-manifest.json is missing: run npm run studio:assets, then press Read again.", { activeProject: activeProject() })
+        : t("A build has no file numbers: run npm run studio:assets in the copy that runs on this machine (npm run dev). Below are the numbers read from the scene.");
       const rows = r.skeletons.map((s) => h("tr", null, h("td", null, s.root), h("td", null, num(s.joints)), h("td", null, num(r.meshes.filter((m) => s.meshes.includes(m.name)).reduce((n, m) => n + m.triangles, 0)))));
-      if (!rows.length) rows.push(h("tr", null, h("td", { colspan: 3 }, "Mục này không có bộ xương trên sân.")));
-      table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "scene" } }, h("tr", null, h("th", null, "Bộ xương"), h("th", null, "Xương"), h("th", null, "Tam giác")), ...rows));
-      if (assets) table.append(button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, "Đọc lại"));
+      if (!rows.length) rows.push(h("tr", null, h("td", { colspan: 3 }, t("This item has no skeleton on stage."))));
+      table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "scene" } }, h("tr", null, h("th", null, t("Skeleton")), h("th", null, t("Bones")), h("th", null, t("Triangles"))), ...rows));
+      if (assets) table.append(button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, t("Read again")));
       return;
     }
     const { manifest, budgets } = assets;
-    hint.textContent = `Từ ${manifest.schema}, ghi lúc ${when(manifest.written)}. Ô đỏ: vượt ngân sách trong catalog/budgets.json.`;
-    const head = h("tr", null, ...["Mục", "Byte", "Tam giác", "Xương", "Texture"].map((t) => h("th", null, t)));
+    hint.textContent = t("From {schema}, written {written}. A red cell is over the budget in catalog/budgets.json.", { schema: manifest.schema, written: when(manifest.written) });
+    const head = h("tr", null, ...[t("Items"), "Byte", t("Triangles"), t("Bones"), "Texture"].map((t) => h("th", null, t)));
     const rows: HTMLElement[] = [];
     for (const e of CHARACTERS)
       for (const path of e.files) {
@@ -265,7 +265,7 @@ export function characterPanel(
         const b = budgets.assets[path] ?? budgets.default;
         const label = `${e.name} · ${path.split("/").pop()}`;
         if (!a || a.missing) {
-          rows.push(h("tr", { data: { path } }, h("td", null, label), h("td", { colspan: 4 }, "không có trên máy")));
+          rows.push(h("tr", { data: { path } }, h("td", null, label), h("td", { colspan: 4 }, t("not on this machine"))));
           continue;
         }
         const tex = Math.max(0, ...(a.images ?? []).map((i) => (i.size ? Math.max(...i.size) : 0)));
@@ -275,14 +275,14 @@ export function characterPanel(
             "tr",
             { data: { path } },
             h("td", null, label),
-            cell(MB(a.bytes ?? 0), b.maxBytes !== undefined && (a.bytes ?? 0) > b.maxBytes, `trên ${MB(b.maxBytes ?? 0)}`),
-            cell(num(a.triangles ?? 0), b.maxTriangles !== undefined && (a.triangles ?? 0) > b.maxTriangles, `trên ${num(b.maxTriangles ?? 0)}`),
-            cell(num(a.joints ?? 0), (b.joints !== undefined && a.joints !== b.joints) || (b.maxJoints !== undefined && (a.joints ?? 0) > b.maxJoints), b.joints !== undefined ? `ngân sách ghi đúng ${b.joints}` : `trên ${b.maxJoints}`),
-            cell(tex ? tex + " px" : "-", b.maxTexture !== undefined && tex > b.maxTexture, `trên ${b.maxTexture} px`),
+            cell(MB(a.bytes ?? 0), b.maxBytes !== undefined && (a.bytes ?? 0) > b.maxBytes, t("over {maxBytes}", { maxBytes: MB(b.maxBytes ?? 0) })),
+            cell(num(a.triangles ?? 0), b.maxTriangles !== undefined && (a.triangles ?? 0) > b.maxTriangles, t("over {maxTriangles}", { maxTriangles: num(b.maxTriangles ?? 0) })),
+            cell(num(a.joints ?? 0), (b.joints !== undefined && a.joints !== b.joints) || (b.maxJoints !== undefined && (a.joints ?? 0) > b.maxJoints), b.joints !== undefined ? t("the budget says exactly {joints}", { joints: b.joints }) : t("over {maxJoints}", { maxJoints: b.maxJoints ?? 0 })),
+            cell(tex ? tex + " px" : "-", b.maxTexture !== undefined && tex > b.maxTexture, t("over {maxTexture} px", { maxTexture: b.maxTexture ?? 0 })),
           ),
         );
       }
-    table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "manifest" } }, head, ...rows), button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, "Đọc lại"));
+    table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "manifest" } }, head, ...rows), button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, t("Read again")));
   }
 
   function drawLocal() {
@@ -293,14 +293,14 @@ export function characterPanel(
           "div",
           { class: "ch-model flex flex-wrap items-center gap-1.5 rounded-xl bg-inset p-3", data: { id: m.entry.id } },
           h("span", { class: "min-w-0 flex-1 truncate text-sm font-medium", title: m.entry.name }, m.entry.name),
-          button({ variant: "outline", size: "sm", cmd: "item.choose", args: m.entry.id }, "Xem"),
-          button({ variant: "ghost", size: "sm", cmd: "char.drop", args: m.entry.id, attrs: { title: "Bỏ model này và trả lại bộ nhớ GPU của nó" } }, "Bỏ"),
+          button({ variant: "outline", size: "sm", cmd: "item.choose", args: m.entry.id }, t("See")),
+          button({ variant: "ghost", size: "sm", cmd: "char.drop", args: m.entry.id, attrs: { title: t("Remove this model and give its GPU memory back") } }, t("Remove")),
           h(
             "small",
             { class: "w-full text-xs text-dim" },
-            `${MB(m.stats.bytes)} · ${num(m.stats.triangles)} tam giác · ${m.stats.joints} xương · ${m.stats.texture || "-"} px`,
-            m.over.length ? h("b", { class: "ch-over font-semibold text-danger" }, ` vượt ngân sách default: ${m.over.map((x) => (x === "bytes" ? "byte" : "texture")).join(", ")}`) : "",
-            m.scale !== 1 ? ` · thu phóng ${m.scale.toFixed(3)}` : "",
+            t("{bytes} · {triangles} triangles · {joints} bones · {texture} px", { bytes: MB(m.stats.bytes), triangles: num(m.stats.triangles), joints: m.stats.joints, texture: m.stats.texture || "-" }),
+            m.over.length ? h("b", { class: "ch-over font-semibold text-danger" }, t(" over the default budget: {over}", { over: m.over.map((x) => (x === "bytes" ? "byte" : "texture")).join(", ") })) : "",
+            m.scale !== 1 ? t(" · scaled {scale}", { scale: m.scale.toFixed(3) }) : "",
           ),
         ),
       ),
@@ -316,14 +316,14 @@ export function characterPanel(
   }
 
   async function open(f: File) {
-    if (f.size > HEAVY_BYTES) toast(`${f.name}: ${MB(f.size)}, trên 40 MB, có thể nặng`, { error: true });
+    if (f.size > HEAVY_BYTES) toast(t("{name}: {n}, over 40 MB, it may be heavy", { name: f.name, n: MB(f.size) }), { error: true });
     try {
       const m = await o.stand.open(f);
       drawLocal();
       o.opened(m);
       return m;
     } catch (e) {
-      toast(`Không mở được ${f.name}: ${(e as Error).message}`, { error: true });
+      toast(t("Could not open {name}: {error}", { name: f.name, error: (e as Error).message }), { error: true });
       throw e;
     }
   }
@@ -341,9 +341,9 @@ export function characterPanel(
   }
 
   commands.add(
-    { id: "char.open", title: "Mở model từ máy (.glb, .gltf)", group: "Nhân vật", run: () => file.click() },
-    { id: "char.drop", title: "Bỏ một model mở từ máy", group: "Nhân vật", run: (id) => typeof id === "string" && drop(id) },
-    { id: "char.assets", title: "Đọc lại số model và ngân sách", group: "Nhân vật", run: (fresh) => fetchAssets(fresh === true) },
+    { id: "char.open", title: t("Open a model from this machine (.glb, .gltf)"), group: t("Characters"), run: () => file.click() },
+    { id: "char.drop", title: t("Remove a model opened from this machine"), group: t("Characters"), run: (id) => typeof id === "string" && drop(id) },
+    { id: "char.assets", title: t("Read the model numbers and budgets again"), group: t("Characters"), run: (fresh) => fetchAssets(fresh === true) },
   );
 
   effect(() => {

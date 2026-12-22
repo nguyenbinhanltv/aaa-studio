@@ -10,6 +10,7 @@
 // view does, through stagekit's `look` (ownStage): the grade, the vignette and ACES of the main view's post chain, which
 // a room's renderer does not have, so the backdrop and the floor read as in every workspace. For the comparison with the sealed labs (tests/vfx-rooms-frozen.mjs) a test turns `frozen` on: the room
 // is then dressed in its lab's own backdrop (./frozen.ts) instead, so its content can be compared pixel for pixel.
+import { t } from "../lang";
 import * as T from "three";
 import { lookColour, ownStage, modeLabel, type StageMode } from "../stagekit";
 import type { EffectSource, Outcome } from "./source";
@@ -35,7 +36,7 @@ const roomRun = (cmd: string, label: unknown) => {
   (label === undefined && runs?.size === 1 ? [...runs.values()][0] : runs?.get(String(label)))?.();
 };
 const roomCommand = (cmd: string, title: string) => {
-  if (!commands.has(cmd)) commands.add({ id: cmd, title, group: "Phòng", enabled: () => roomRuns.has(cmd) || roomValues.has(cmd), run: (l) => roomRun(cmd, l) });
+  if (!commands.has(cmd)) commands.add({ id: cmd, title, group: t("Rooms"), enabled: () => roomRuns.has(cmd) || roomValues.has(cmd), run: (l) => roomRun(cmd, l) });
 };
 
 /** Save `data` as a file called `name` (a room's JSON or PNG export). */
@@ -224,31 +225,31 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
    *  undoes everything done so far, leaves no room open, toasts the reason and throws it on. */
   async function openRoom(id: string, state?: unknown) {
     await closeRoom();
-    const t: Opened = { id, room: null, view: null, panel: null, rate: null, unwatch: null, dressings: new Set(), infos: new Map(), added: false };
+    const job: Opened = { id, room: null, view: null, panel: null, rate: null, unwatch: null, dressings: new Set(), infos: new Map(), added: false };
     try {
-      const done = await mountRoom(t, state);
+      const done = await mountRoom(job, state);
       player.changed?.(id);
       return done;
     } catch (e) {
-      if (open === t) open = null;
+      if (open === job) open = null;
       // The reason to show is this throw; what undoing a half-mounted room may throw is left out.
-      teardown(t);
+      teardown(job);
       // U1.2: the message offers the same open again (a chunk or a file that did not load may load now). The command
       // that asked for the room rejects with the same error, already shown (apps/studio/ui/errors.ts).
-      host.toast(`Không mở được phòng ${t.room ? t.room.title : `"${id}"`}: ${reason(e)}`, { error: true, action: { label: "Thử lại", run: () => void openQueued(id, state).catch(() => {}) } });
+      host.toast(t("Could not open the room {x}: {e}", { x: job.room ? job.room.title : `"${id}"`, e: reason(e) }), { error: true, action: { label: t("Try again"), run: () => void openQueued(id, state).catch(() => {}) } });
       throw reported(e);
     }
   }
-  async function mountRoom(t: Opened, state: unknown) {
-    const id = t.id;
+  async function mountRoom(job: Opened, state: unknown) {
+    const id = job.id;
     const [{ room: factory }, { roomViewport }] = await Promise.all([import("./rooms"), import("./viewport")]);
     const make = await factory(id, host.rooms, host.castRoom, host.library);
-    const view = (t.view = roomViewport(host.viewport));
-    const room = (t.room = make());
+    const view = (job.view = roomViewport(host.viewport));
+    const room = (job.room = make());
     const lab = frozen ? await import("./frozen") : null;
-    const dressings = t.dressings;
+    const dressings = job.dressings;
     /** What each dressing is, for __studio.vfx.roomStage(). */
-    const infos = t.infos;
+    const infos = job.infos;
     /** Each stage dressed, by the mode it follows. */
     const kits = new Set<(m: StageMode) => void>();
     const stageOf: RoomStage = {
@@ -316,8 +317,8 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     const panel = h("div", { class: "chips vx-roompanel" });
     panel.dataset.room = id;
     player.panel.append(panel);
-    t.panel = panel;
-    t.rate = host.rate();
+    job.panel = panel;
+    job.rate = host.rate();
     host.rate(0);
     const progress = h("output", { class: "vx-progress" });
     progress.hidden = true;
@@ -458,14 +459,14 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         choice.select.value = String(to);
         set(String(to));
       });
-      roomCommand("room.stage", "Sân chung: Sáng hay Tối");
-      const choice = select({ options: modes.map((m) => ({ value: m, label: modeLabel(m) })), value: roomMode, size: "sm", label: "Sân", onChange: (to) => void commands.run("room.stage", to) });
+      roomCommand("room.stage", t("Shared stage: Light or Dark"));
+      const choice = select({ options: modes.map((m) => ({ value: m, label: modeLabel(m) })), value: roomMode, size: "sm", label: t("Stage"), onChange: (to) => void commands.run("room.stage", to) });
       choice.select.dataset.cmd = "room.stage";
-      const row = h("label", { class: "vx-row", title: "Sân chung: Sáng hay Tối" }, h("span", null, "Sân"), choice.root);
+      const row = h("label", { class: "vx-row", title: t("Shared stage: Light or Dark") }, h("span", null, t("Stage")), choice.root);
       panel.prepend(row);
     }
-    t.unwatch = host.watch(view.meter);
-    open = Object.assign(t, { room, view, panel, added: true });
+    job.unwatch = host.watch(view.meter);
+    open = Object.assign(job, { room, view, panel, added: true });
     for (const s of room.sources()) player.add(s);
     const first = room.sources()[0];
     if (first && player.current() !== first) await player.activate(first);
@@ -505,7 +506,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     player.changed?.(null);
     if (e === null) return;
     console.error(e);
-    host.toast(`Phòng ${o.room.title} đóng chưa sạch: ${reason(e)}`, { error: true });
+    host.toast(t("The room {title} did not close cleanly: {e}", { title: o.room.title, e: reason(e) }), { error: true });
   }
   // One open or close at a time.
   const queued = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => (...a: A) => {

@@ -10,6 +10,7 @@
 // Only `visible` and uniforms change, never a material. A layer switched off is hidden for the draw alone: hidden before
 // the scene is drawn and shown again after (render hooks layers.hide and layers.show, apps/studio/renderhooks.ts), so the
 // game's own state (which slot of a pool is live) is never touched and switching back on mid-move shows what is there.
+import { t } from "../lang";
 import type * as T from "three";
 import { renderHooks } from "../renderhooks";
 import type { Layer } from "./source";
@@ -161,7 +162,7 @@ export function skillLayers(host: LayerHost) {
     const held = [...new Set([...Object.keys(host.shader.heldValues()), ...stash.keys()])];
     return [
       ...LIST.map((l) => ({ id: l.id, name: l.name, hint: l.hint, on: !off.has(l.id) })),
-      ...held.map((k) => ({ id: "shader:" + k, name: "Uniform " + k.replace("|", " · "), hint: "Giá trị đang giữ ở thẻ Shader; tắt là trả cho game", on: !stash.has(k) })),
+      ...held.map((k) => ({ id: "shader:" + k, name: "Uniform " + k.replace("|", " · "), hint: t("The value held on the Shader card; off gives it back to the game"), on: !stash.has(k) })),
     ];
   }
   function set(id: string, on: boolean) {

@@ -3,6 +3,7 @@
 // none of this, nor packages/vfx/library/, until then. The library is an optional part: a project opens one of its rooms
 // only when it lists the room in its effects capability or declares "vfx-library" in project.json; the rooms a project
 // supplies itself (castRoom) come first.
+import { t } from "../lang";
 import type { LabHost } from "./labhost";
 import type { CastRoom, RoomInfo } from "../../../packages/project-api/effects";
 
@@ -32,6 +33,6 @@ export async function room(id: string, rooms: readonly RoomInfo[], castRoom?: (i
   const r = rooms.find((x) => x.id === id);
   const load = Object.hasOwn(REFERENCE, id) ? REFERENCE[id] : undefined;
   if (load && (r || library)) return load();
-  if (load) throw Error(`Dự án không dùng thư viện VFX tham khảo: phòng "${id}" không mở được`);
-  throw Error(r ? `Phòng "${r.title}" chưa vào Studio (vòng ${r.loop})` : `Không có phòng "${id}"`);
+  if (load) throw Error(t("The project does not use the reference VFX library: the room \"{id}\" cannot open", { id }));
+  throw Error(r ? t("The room \"{title}\" is not in the Studio yet (round {loop})", { title: r.title, loop: r.loop }) : t("There is no room \"{id}\"", { id }));
 }

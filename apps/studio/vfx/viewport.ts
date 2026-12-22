@@ -1,6 +1,7 @@
 // A room's own WebGL renderer (docs/studio/guide.md): a second canvas, .vx-view, over the stage
 // area, with the room's lights and post chain, so the Studio scene gains no light and compiles no shader for it.
 // Drawn on demand (a new frame, a resize), never while hidden; leaving the room loses the context on purpose.
+import { t } from "../lang";
 import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -18,7 +19,7 @@ export function roomViewport(cell: HTMLElement): RoomView {
   // Headless Chrome on a busy machine can refuse a second GPU context: say so instead of drawing nothing.
   if (!canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true })) {
     canvas.remove();
-    throw Error("Không mở được ngữ cảnh WebGL thứ hai cho phòng thử (trình duyệt từ chối)");
+    throw Error(t("A second WebGL context for the test room could not be opened (the browser refused)"));
   }
   // The drawing buffer is kept, so notes and the replay check can read the picture at any moment.
   const gl = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });

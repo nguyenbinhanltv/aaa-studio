@@ -9,6 +9,7 @@
 // U2.2: the source is any source on the bar (a move, a take, the sample), its length in fixed steps; the curve runs over
 // it when it starts (studio.ts). U2.5: the Lớp section (move layers and the shake) shows only for the fight's items and
 // the tuned shader's section (studio-demo: Kiếm, with the sword rig's uProgress) only once that shader is in the scene.
+import { t } from "../lang";
 import { button, TOOL } from "../ui/button";
 import { commands } from "../ui/commands";
 import { dialog } from "../ui/dialog";
@@ -29,7 +30,7 @@ function parseRamp(text: string): Ramp | string {
   const r: Ramp = [];
   for (const p of parts) {
     const [a, b] = p.split(":").map((x) => parseFloat(x));
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return `"${p}" không có dạng t:rate`;
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return t("\"{p}\" is not written t:rate", { p });
     r.push([a, b]);
   }
   return rampFault(r) ?? r;
@@ -53,10 +54,10 @@ export interface SkillHost {
 const NOTE = "m-0 text-xs text-dim";
 /** Named speed curves: [name, its points (none: flat), what it does]. */
 const SHAPES: readonly [string, Ramp | undefined, string][] = [
-  ["Đều", undefined, "Tốc độ thường suốt chiêu"],
-  ["Chậm giữa", [[0, 1], [0.35, 1], [0.45, 0.3], [0.6, 0.3], [0.7, 1], [1, 1]], "Chậm lại ở giữa chiêu, chỗ thường trúng đòn"],
-  ["Nhanh dần", [[0, 0.5], [1, 1.5]], "Bắt đầu chậm, kết thúc nhanh"],
-  ["Chậm dần", [[0, 1.5], [1, 0.5]], "Bắt đầu nhanh, kết thúc chậm"],
+  [t("Even"), undefined, t("Normal speed through the whole move")],
+  [t("Slow middle"), [[0, 1], [0.35, 1], [0.45, 0.3], [0.6, 0.3], [0.7, 1], [1, 1]], t("Slows down in the middle of the move, where the hit usually is")],
+  [t("Speeding up"), [[0, 0.5], [1, 1.5]], t("Starts slow, ends fast")],
+  [t("Slowing down"), [[0, 1.5], [1, 0.5]], t("Starts fast, ends slow")],
 ];
 
 export function skillWorkshop(host: SkillHost) {
@@ -125,11 +126,11 @@ export function skillWorkshop(host: SkillHost) {
     try {
       v = JSON.parse(text);
     } catch {
-      return { ok: false, reason: "tệp không phải JSON" };
+      return { ok: false, reason: t("the file is not JSON") };
     }
     const r = validate(v);
     if (!r.ok) return r;
-    apply(r.preset, "Mở preset từ tệp");
+    apply(r.preset, t("Open a preset from a file"));
     return { ok: true };
   }
   /** One change of the workshop as an entry of the history: `set` takes the value to put, `get` reads it now. */
@@ -140,16 +141,16 @@ export function skillWorkshop(host: SkillHost) {
   }
 
   // ---- The tab ----------------------------------------------------------------------------------------------------------
-  const group = "Kỹ năng VFX";
+  const group = t("Skill VFX");
   // UX10: what a move is tuned by first is on top (its layers, the speed curve, the presets); the seed, the points as text,
   // the tuned shader and the JSON file fold under "Nâng cao".
   const pane = host.pane;
   pane.classList.add("sk-pane", "flex", "flex-col", "gap-4", "*:flex-none");
-  const sourceText = document.createTextNode("Chưa chọn chiêu");
-  const head = h("p", { class: "sk-source m-0 text-sm" }, h("span", { class: "text-dim" }, "Nguồn: "), h("strong", null, sourceText));
+  const sourceText = document.createTextNode(t("No move chosen"));
+  const head = h("p", { class: "sk-source m-0 text-sm" }, h("span", { class: "text-dim" }, t("Source: ")), h("strong", null, sourceText));
   // Layers.
   const boxes = new Map<string, HTMLInputElement>();
-  const layerRows = h("div", { class: "sk-layers grid grid-cols-2 gap-x-3 gap-y-1", role: "group", "aria-label": "Lớp" });
+  const layerRows = h("div", { class: "sk-layers grid grid-cols-2 gap-x-3 gap-y-1", role: "group", "aria-label": t("Layers") });
   for (const l of L.layers().filter((x) => !x.id.startsWith("shader:"))) {
     const box = h("input", { type: "checkbox", checked: l.on, data: { cmd: "skill.layer", layer: l.id } });
     box.addEventListener("change", () => void commands.run("skill.layer", { id: l.id, on: box.checked }));
@@ -157,14 +158,14 @@ export function skillWorkshop(host: SkillHost) {
     layerRows.append(h("label", { class: "sk-layer flex min-h-6 min-w-0 cursor-pointer items-center gap-2 text-sm", title: l.hint ?? "", data: { layer: l.id } }, box, " " + l.name));
   }
   const gainField = numberField({
-    label: "Hệ số rung",
+    label: t("Shake factor"),
     min: 0,
     max: 1,
     step: 0.05,
     value: L.gain,
     attrs: { data: { skill: "gain" } },
-    reset: { label: "Về 1", cmd: "skill.gain", args: 1 },
-    onInput: (v) => change("Hệ số rung", () => L.gain, (x) => L.setGain(x), v, "skill.gain"),
+    reset: { label: t("Back to 1"), cmd: "skill.gain", args: 1 },
+    onInput: (v) => change(t("Shake factor"), () => L.gain, (x) => L.setGain(x), v, "skill.gain"),
     onCommit: history.seal,
   });
   // The tuned shader (the project's ShaderTune): one field per declared uniform, and its held uniform's slider.
@@ -210,10 +211,10 @@ export function skillWorkshop(host: SkillHost) {
   const bladeNote = h("p", { class: NOTE, hidden: true }, tune?.none ?? "");
   // Seed.
   const seedBox = input({ type: "number", min: "0", max: "4294967295", step: "1", inputmode: "numeric", data: { skill: "seed" } });
-  const seedField = field({ label: "Seed", control: seedBox, hint: "Math.random khi chạy bước cố định (so lần chạy, về khung N, mốc)." });
+  const seedField = field({ label: "Seed", control: seedBox, hint: t("Math.random during fixed-step runs (compare runs, back to frame N, marks).") });
   const commitSeed = () => {
     const v = Number(seedBox.value);
-    if (!Number.isInteger(v) || v < 0 || v > 0xffffffff) return seedField.error("Seed là số nguyên từ 0 đến 4294967295.");
+    if (!Number.isInteger(v) || v < 0 || v > 0xffffffff) return seedField.error(t("The seed is a whole number from 0 to 4294967295."));
     seedField.error(null);
     void commands.run("skill.seed", v);
   };
@@ -222,9 +223,9 @@ export function skillWorkshop(host: SkillHost) {
   // The speed curve: a small plot, and its points as text.
   const W = 240,
     H = 96;
-  const plot = h("canvas", { class: "sk-ramp static inset-auto block h-24 w-60 max-w-full cursor-crosshair touch-none rounded-lg border border-solid border-line bg-ground", width: W * 2, height: H * 2, tabIndex: -1, "aria-hidden": "true", title: "Kéo điểm; bấm chỗ trống để thêm (tối đa 8); bấm đúp một điểm giữa để bỏ" });
+  const plot = h("canvas", { class: "sk-ramp static inset-auto block h-24 w-60 max-w-full cursor-crosshair touch-none rounded-lg border border-solid border-line bg-ground", width: W * 2, height: H * 2, tabIndex: -1, "aria-hidden": "true", title: t("Drag a point; click an empty place to add one (8 at most); double-click a middle point to remove it") });
   const rampBox = input({ data: { skill: "ramp" }, spellcheck: "false", autocomplete: "off" });
-  const rampField = field({ label: "Đường tốc độ (t:rate)", control: rampBox, hint: `${POINTS.min} đến ${POINTS.max} điểm, t từ 0 đến 1, rate từ ${RATE.min} đến ${RATE.max}.` });
+  const rampField = field({ label: t("Speed curve (t:rate)"), control: rampBox, hint: t("{min} to {max} points, t from 0 to 1, rate from {min2} to {max2}.", { min: POINTS.min, max: POINTS.max, min2: RATE.min, max2: RATE.max }) });
   const steps = h("output", { class: "sk-steps text-xs text-dim tabular-nums", data: { skill: "steps" } });
   const commitRamp = () => {
     const r = parseRamp(rampBox.value);
@@ -241,7 +242,7 @@ export function skillWorkshop(host: SkillHost) {
     files.value = "";
     if (!f) return;
     const r = open(await f.text());
-    host.toast(r.ok ? `Đã mở preset ${f.name}` : `Không mở được ${f.name}: ${r.reason}`);
+    host.toast(r.ok ? t("Opened the preset {name}", { name: f.name }) : t("Could not open {name}: {reason}", { name: f.name, reason: r.reason ?? "" }));
     lastOpen = r;
   });
   let lastOpen: { ok: boolean; reason?: string } | null = null;
@@ -249,28 +250,28 @@ export function skillWorkshop(host: SkillHost) {
   const add = (id: string, text: string, title: string, args?: unknown) => button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
   const section = (title: string, ...kids: (Node | null)[]) => h("section", { class: "sk-section flex flex-col gap-2" }, h("h3", { class: "m-0 text-xs font-semibold text-dim" }, title), ...kids);
   const CHIPS = "flex flex-wrap gap-2 [&>button]:w-auto";
-  const layerSection = section("Lớp", layerRows, L.shakes ? gainField.root : null),
+  const layerSection = section(t("Layers"), layerRows, L.shakes ? gainField.root : null),
     tuneSection = tune ? section(tune.title, bladeNote, ...tuneFields.map((x) => x.root), holdField?.root ?? null) : null,
-    fightNote = h("p", { class: "sk-none " + NOTE, hidden: true }, "Lớp và rung camera thuộc các chiêu của trận đấu, mục này không có. Seed và đường tốc độ áp vào nguồn đang mở.");
+    fightNote = h("p", { class: "sk-none " + NOTE, hidden: true }, t("Layers and camera shake belong to the fight's moves; this item has none. The seed and the speed curve apply to the open source."));
   // The curves asked for most, one click each; the plot and the points change them from there.
   const shapes = SHAPES.map(([name, points, title]) => ({ points, b: button({ variant: "secondary", size: "sm", cmd: points ? "skill.ramp" : "skill.rampReset", args: points, attrs: { title } }, name) }));
   pane.append(
     head,
     fightNote,
     layerSection,
-    section("Đường tốc độ", h("div", { class: CHIPS, role: "group", "aria-label": "Dáng đường tốc độ" }, shapes.map((x) => x.b)), plot, steps),
-    section("Preset", h("div", { class: CHIPS }, add("skill.savePreset", "Lưu preset", "Lưu lớp, seed, đường tốc độ và giá trị vào trình duyệt này")), presetList),
+    section(t("Speed curve"), h("div", { class: CHIPS, role: "group", "aria-label": t("Shape of the speed curve") }, shapes.map((x) => x.b)), plot, steps),
+    section("Preset", h("div", { class: CHIPS }, add("skill.savePreset", t("Save a preset"), t("Save the layers, seed, speed curve and values in this browser"))), presetList),
     h(
       "details",
       { data: { fold: "advanced" } },
-      h("summary", null, "Nâng cao"),
+      h("summary", null, t("Advanced")),
       h(
         "div",
         { class: "flex flex-col gap-4 pt-2" },
-        section("Điểm của đường tốc độ", rampField.root),
+        section(t("Points of the speed curve"), rampField.root),
         ...(tuneSection ? [tuneSection] : []),
         section("Seed", seedField.root),
-        section("Tệp JSON", h("div", { class: CHIPS }, add("skill.download", "Lưu tệp", "Lưu preset hiện tại thành tệp JSON"), add("skill.open", "Mở tệp", "Mở một preset từ tệp JSON (phiên bản 1)")), files),
+        section(t("JSON file"), h("div", { class: CHIPS }, add("skill.download", t("Save a file"), t("Save the current preset as a JSON file")), add("skill.open", t("Open a file"), t("Open a preset from a JSON file (version 1)"))), files),
       ),
     ),
   );
@@ -348,7 +349,7 @@ export function skillWorkshop(host: SkillHost) {
     const was = drag.was,
       now = copyRamp(ramp);
     drag = null;
-    if (rampText(was) !== rampText(now)) history.push({ label: "Đường tốc độ", undo: () => setRamp(was), redo: () => setRamp(now) });
+    if (rampText(was) !== rampText(now)) history.push({ label: t("Speed curve"), undo: () => setRamp(was), redo: () => setRamp(now) });
   };
   plot.addEventListener("pointerup", letGo);
   plot.addEventListener("pointercancel", letGo);
@@ -360,7 +361,7 @@ export function skillWorkshop(host: SkillHost) {
     ramp.splice(i, 1);
     const now = copyRamp(ramp);
     drawRamp();
-    history.push({ label: "Bỏ một điểm tốc độ", undo: () => setRamp(was), redo: () => setRamp(now) });
+    history.push({ label: t("Remove a speed point"), undo: () => setRamp(was), redo: () => setRamp(now) });
   });
   function setRamp(r: Ramp) {
     ramp = copyRamp(r);
@@ -370,7 +371,7 @@ export function skillWorkshop(host: SkillHost) {
     paint();
     if (document.activeElement !== rampBox) rampBox.value = rampText(ramp);
     const s = host.source();
-    const text = s ? `${s.name}: ${rampSteps(ramp, s.frames)} khung cho ${s.frames} bước` : `${rampSteps(ramp, 96)} khung cho 96 bước`;
+    const text = s ? t("{name}: {rampSteps} frames for {frames} steps", { name: s.name, rampSteps: rampSteps(ramp, s.frames), frames: s.frames }) : t("{rampSteps} frames for 96 steps", { rampSteps: rampSteps(ramp, 96) });
     if (steps.value !== text) steps.value = text;
     const at = rampText(ramp);
     for (const x of shapes) pressed(x.b, x.points ? rampText(x.points) === at : flat(ramp));
@@ -398,15 +399,15 @@ export function skillWorkshop(host: SkillHost) {
     gainField.set(L.gain);
     if (document.activeElement !== seedBox) seedBox.value = String(host.replay.seed);
     const s = host.source(),
-      name = s ? s.name : named || "Chưa chọn chiêu";
+      name = s ? s.name : named || t("No move chosen");
     if (sourceText.data !== name) sourceText.data = name;
     drawRamp();
   }
   function drawPresets() {
     presetList.replaceChildren();
     for (const { name, old } of stored(current().source)) {
-      presetList.append(add("skill.preset", name, "Áp preset này", name));
-      if (!old) presetList.append(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: `Xóa preset ${name}`, attrs: { class: TOOL, title: `Xóa preset ${name}` } }, icon("trash")));
+      presetList.append(add("skill.preset", name, t("Apply this preset"), name));
+      if (!old) presetList.append(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
     }
   }
   function save(name: string) {
@@ -416,16 +417,16 @@ export function skillWorkshop(host: SkillHost) {
     return p;
   }
   function askName() {
-    const box = input({ value: `kỹ năng ${stored("").filter((s) => !s.old).length + 1}` });
-    const f = field({ label: "Tên preset", control: box, hint: `Lưu lớp, seed, đường tốc độ${tune ? ", " + tune.title.toLowerCase() : ""} và uniform đang giữ dưới tên này.` });
+    const box = input({ value: t("skill {n}", { n: stored("").filter((s) => !s.old).length + 1 }) });
+    const f = field({ label: t("Preset name"), control: box, hint: tune ? t("Save the layers, seed, speed curve, {title} and held uniforms under this name.", { title: tune.title.toLowerCase() }) : t("Save the layers, seed, speed curve and held uniforms under this name.") });
     const ok = () => {
       const n = box.value.trim();
-      if (!n) return f.error("Cần một tên.");
+      if (!n) return f.error(t("It needs a name."));
       d.close();
       save(n);
     };
     box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
-    const d = dialog({ title: "Lưu preset kỹ năng", body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: ok }, "Lưu")] });
+    const d = dialog({ title: t("Save a skill preset"), body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
     d.open();
     box.select();
   }
@@ -444,24 +445,24 @@ export function skillWorkshop(host: SkillHost) {
   }
 
   commands.add(
-    { id: "skill.layer", title: "Bật hoặc tắt một lớp của chiêu", group, run: (a) => setLayer((a as { id: string }).id, !!(a as { on: boolean }).on) },
-    { id: "skill.gain", title: "Hệ số rung camera của chiêu", group, run: (v) => (change("Hệ số rung", () => L.gain, (x) => L.setGain(x), Number(v ?? 1)), sync()) },
-    { id: "skill.hold", title: tune?.hold?.title ?? "Giữ uniform của shader đang chỉnh (null: trả cho game)", group, run: (v) => (L.hold(typeof v === "number" ? v : null), sync()) },
-    { id: "skill.seed", title: "Đặt seed của các lượt chạy bước cố định", group, run: (v) => Number.isInteger(v) && (change("Seed", () => host.replay.seed, (x) => (host.replay.seed = x), Number(v) >>> 0), sync(), true) },
+    { id: "skill.layer", title: t("Turn a layer of the move on or off"), group, run: (a) => setLayer((a as { id: string }).id, !!(a as { on: boolean }).on) },
+    { id: "skill.gain", title: t("The move's camera shake factor"), group, run: (v) => (change(t("Shake factor"), () => L.gain, (x) => L.setGain(x), Number(v ?? 1)), sync()) },
+    { id: "skill.hold", title: tune?.hold?.title ?? t("Hold the uniform of the shader being edited (null: give it back to the game)"), group, run: (v) => (L.hold(typeof v === "number" ? v : null), sync()) },
+    { id: "skill.seed", title: t("Set the seed of the fixed-step runs"), group, run: (v) => Number.isInteger(v) && (change("Seed", () => host.replay.seed, (x) => (host.replay.seed = x), Number(v) >>> 0), sync(), true) },
     {
       id: "skill.ramp",
-      title: "Đặt đường tốc độ của chiêu",
+      title: t("Set the move's speed curve"),
       group,
       run(r) {
         if (rampFault(r)) return false;
-        change("Đường tốc độ", () => copyRamp(ramp), setRamp, copyRamp(r as Ramp));
+        change(t("Speed curve"), () => copyRamp(ramp), setRamp, copyRamp(r as Ramp));
         return true;
       },
     },
-    { id: "skill.rampReset", title: "Đường tốc độ phẳng (rate 1)", group, run: () => !flat(ramp) && (change("Đường tốc độ phẳng", () => copyRamp(ramp), setRamp, copyRamp(FLAT)), true) },
+    { id: "skill.rampReset", title: t("Flat speed curve (rate 1)"), group, run: () => !flat(ramp) && (change(t("Flat speed curve"), () => copyRamp(ramp), setRamp, copyRamp(FLAT)), true) },
     {
       id: "skill.savePreset",
-      title: "Lưu preset kỹ năng",
+      title: t("Save a skill preset"),
       group,
       // A name saves at once (scripts, tests); without one a dialog asks for it.
       run(name) {
@@ -471,18 +472,18 @@ export function skillWorkshop(host: SkillHost) {
     },
     {
       id: "skill.preset",
-      title: "Áp preset kỹ năng",
+      title: t("Apply a skill preset"),
       group,
       run(name) {
         const s = stored(current().source).find((x) => x.name === name);
         if (!s) return false;
-        apply(s.preset, `Áp preset ${name}`);
+        apply(s.preset, t("Apply the preset {name}", { name: s.name }));
         return true;
       },
     },
     {
       id: "skill.removePreset",
-      title: "Xóa preset kỹ năng",
+      title: t("Delete a skill preset"),
       group,
       run(name) {
         const p = stored("").find((x) => x.name === name && !x.old)?.preset;
@@ -490,12 +491,12 @@ export function skillWorkshop(host: SkillHost) {
         const n = String(name);
         keep(n, null);
         drawPresets();
-        history.push({ label: `Xóa preset ${n}`, undo: () => (keep(n, p), drawPresets()), redo: () => (keep(n, null), drawPresets()) });
+        history.push({ label: t("Delete the preset {n}", { n }), undo: () => (keep(n, p), drawPresets()), redo: () => (keep(n, null), drawPresets()) });
         return true;
       },
     },
-    { id: "skill.download", title: "Lưu preset kỹ năng thành tệp JSON", group, run: download },
-    { id: "skill.open", title: "Mở preset kỹ năng từ tệp JSON", group, run: () => files.click() },
+    { id: "skill.download", title: t("Save the skill preset as a JSON file"), group, run: download },
+    { id: "skill.open", title: t("Open a skill preset from a JSON file"), group, run: () => files.click() },
   );
   history.watch(() => sync());
   sync();
