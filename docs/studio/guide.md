@@ -37,6 +37,8 @@ The Studio is a grid of fixed regions: no region covers another, and the page do
 - Windows narrower than 1280 px: Danh mục becomes a 240 px floating layer, closed by default; the button in the top bar opens it, **Esc** closes it.
 - When the viewport is about to get smaller than 560 x 360, panels give way in this order: the bottom panel, Danh mục, Thuộc tính, then the rail labels. When a panel has no room to open, the Studio says so.
 - **Cảnh** and **Bảng âm lượng** are floating layers: they sit over the viewport, push nothing, and close when you click the button again or press **Esc**.
+- **Messages** (`apps/studio/toast.ts`) appear at the top of the viewport, at most three, also over an open card or the command palette. A message stays 4 to 12 seconds depending on its length (at least 8 seconds for an error or a message with a button), and waits while the mouse is over it or the focus is in it. A message with a button (**Hoàn tác**) is never pushed out by a plain one. Screen readers hear each message as it comes; an error is read at once.
+- **Errors after start-up** show as an error message saying where and why: a button, key or palette command that fails, a part of a panel that fails to update ("Giao diện: …"), or any other error ("Có lỗi: …"). **Chép chi tiết** (Copy details) copies where, the message, the address, the time, the browser and the stack, for a note or an agent. The same message shows at most once in 10 seconds; the error still goes to the browser console.
 
 ## The seven workspaces
 
@@ -166,11 +168,13 @@ Example: `?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30` opens Tacet C
 
 Parameters equal to the default (**Hoạt ảnh**, shared stage **Sáng**, speed 1, **Lặp** on…) are dropped to keep the link short; unknown parameters (`?teamQA`, `?rate`) are kept. HIYUKI and Tạ Hồi Yến load their files the first time they are selected: the address waits for the file before going to the clip and time.
 
+A link, a note or `__studio.restore()` that cannot be applied whole says which parts it left out, for example "Không khôi phục được clip, máy quay." (Could not restore: clip, camera). A part that failed with an error makes it an error message with **Chép chi tiết**. An item this page cannot load is not listed: its own message offers the page that has it.
+
 ## Undo and redo
 
 **Ctrl+Z**, **Ctrl+Shift+Z** (or **Ctrl+Y**) and the two buttons in the top bar walk a history 100 steps deep (`apps/studio/ui/history.ts`). What goes into history: holding a uniform or blendshape, **Trả hết** (Release all), applying and deleting presets, changing the backdrop and **Sáng**/**Tối**, Bloom, **Độ nét** (Sharpness), speed, **Lặp**, **Tại chỗ**, the dummy, layers and parameters of the Kỹ năng tab, Soi clip's traces and clip attachment, hit-stop and shake, **Xóa** in the Chuyển động table. One slider drag is one step; typing a number and pressing **Enter** is also one step. For the Cảnh buttons, undo is the opposite command (clicking Bloom again), not the internal state.
 
-Deletions that can be undone run at once and show a notice with a **Hoàn tác** button for 8 seconds (**Trả hết**, deleting a preset, **Xóa** in the Chuyển động table). Overwriting a So sánh baseline asks first. **Xóa** in the Hiệu năng table cannot be undone.
+Deletions that can be undone run at once and show a notice with a **Hoàn tác** button for at least 8 seconds (longer while the mouse is over it or it has the focus) (**Trả hết**, deleting a preset, **Xóa** in the Chuyển động table). Overwriting a So sánh baseline asks first. **Xóa** in the Hiệu năng table cannot be undone.
 
 ## Selecting an item
 
@@ -289,6 +293,7 @@ Danh mục lists the test rooms (Huyết Hoa, Nhật thực, Lục thức, Nét 
 - Selecting a card loads exactly its file and shows it in the room view (no tone mapping, no bloom). The **Hiệu ứng** tab shows the license, original page, sha256, three version and its own cost (draw calls, triangles, programs).
 - **Đặt vào cảnh** (Place in scene) exists only for effects in `tools/studio/vfx-scene-ok.json`: it creates an instance of the effect in the Studio scene, hides its lights, anchors it at **Vị trí nhân vật** (Character position), **Mũi kiếm** (Sword tip), **Chuôi** (Hilt) or **Điểm gắn**, plus an offset and scale; it plays on the time of the selected clip. This is reference material: it is not attached to the moveset.
 - The 00GameDevs files are served through the dev or preview server.
+- **When something does not load:** the card grid, **Hồ sơ** and **Thư viện SFX** each come in their own file; one that does not load shows "Không mở được …" with the reason and **Thử lại** (Retry; commands `lib.load`, `dossier.load`, `sfx.load`, which exist once that part has failed). A room that does not open says why, with **Thử lại**, and leaves the stage as it was. A card whose file does not load says so in **Hiệu ứng**, with **Thử lại**. Picking cards quickly always ends on the last card picked.
 
 ## Phòng tập
 
