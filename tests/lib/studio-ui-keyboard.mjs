@@ -174,6 +174,20 @@ export async function keyboard({ open, outDir, errors }) {
   at = keys
   await press('Shift+Slash')
   await page.waitForSelector('.st-guide', { state: 'visible', timeout: 5000 })
+  // UX15: it opens on the keys that work here, with the focus in its search; a search looks through all of them, accents
+  // or not; key names are this computer's, and data-key keeps the documents' name.
+  const guideRows = () => ev(() => [...document.querySelectorAll('.st-guide dt')].filter((d) => d.checkVisibility()).map((d) => d.dataset.key))
+  const guide = { focus: await ev(() => !!document.activeElement?.closest('.st-guide input[type=search]')), here: await guideRows() }
+  await page.keyboard.type('hoan tac')
+  guide.found = await guideRows()
+  guide.shown = await ev(() => [...document.querySelectorAll('.st-guide dt')].find((d) => d.checkVisibility())?.textContent)
+  await ev(() => window.__studio.commands.run('guide.all'))
+  guide.all = await guideRows()
+  report.guide = guide
+  assert(guide.focus, 'the guide does not open in its search')
+  assert(guide.here.length > 5 && guide.here.length < guide.all.length, `the guide does not open on this screen's keys: ${guide.here.length} of ${guide.all.length}`)
+  assert.deepEqual(guide.found, ['Ctrl+Z'], 'the guide does not find "hoan tac"')
+  assert.equal(guide.shown, (await ev(() => /mac/i.test(navigator.platform))) ? '⌘Z' : 'Ctrl+Z', "the key's name is another computer's")
   await press('Escape')
   await page.waitForSelector('.st-guide', { state: 'hidden', timeout: 5000 })
   step('mở và đóng hướng dẫn', at)

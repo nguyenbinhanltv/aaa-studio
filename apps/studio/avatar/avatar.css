@@ -1,3 +1,4 @@
+@layer studio {
 /* Xưởng nhân vật (round A3, apps/studio/avatar/workspace.ts). Tokens from apps/studio/styles/tokens.css only. */
 
 /* ---- browser ---- */
@@ -283,4 +284,5 @@
   inline-size: 1px;
   block-size: 1px;
   opacity: 0;
+}
 }

@@ -1,3 +1,4 @@
+@layer studio {
 /* Xưởng nhân vật, steps 5-7 and Đã xong (round A6, apps/studio/avatar/steps/late.ts): the tools in the Bước pane and
    the line in the viewport's frame. Tokens only (apps/studio/styles/tokens.css). */
 .avl-tools {
@@ -95,4 +96,5 @@
 .avl-frame-line:empty,
 .avl-frame-line[hidden] {
   display: none;
+}
 }
