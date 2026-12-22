@@ -12,36 +12,25 @@ import "./studio.css";
 import { icon } from "./ui/icons";
 import type { Shot } from "./camera";
 import type { Backdrop } from "./stage";
-import { SHOTS, SPIN, shotOf } from "./stagekit/shots";
+import { SHOTS, SPIN } from "./stagekit/shots";
 import { studioNotes, type Note } from "./notes";
 import { timeline } from "./timeline";
 import { timelineLanes } from "./ui/lanes";
 import { characterBook } from "./characters/registry";
-import { characterPanel } from "./characters/panel";
-import { readModel } from "./characters/model";
-import { itemPictures } from "./characters/pictures";
-import { lodPanel, materialPanel } from "./characters/materials";
 import { PROJECT_ITEM } from "./characters/project";
-import { isModelItem } from "./characters/saved";
 import { studioLook } from "./characters/vrm";
 import type { Model } from "./project/session";
 import { studioGuide } from "./guide";
 import { showFaults, toast } from "./toast";
-import { itemTree } from "./tree";
-import { itemPicker } from "./picker";
 import { projectControls } from "./controls";
 import { studioPerf } from "./perf";
 import { perfHud } from "./perfhud";
 import { studioQa } from "./qa";
-import { studioRig } from "./rig";
-import { studioMotion } from "./motion";
 import type { Now } from "./subject";
 import { studioInspect } from "./inspect";
-import { studioShaderLab } from "./shaderlab";
 import { studioReplay } from "./replay";
 import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
-import { studioMeasure } from "./measure";
 import { avatarStage } from "./avatar/stage";
 import { httpAvatarApi } from "./avatar/api";
 import { mockAvatarApi } from "./avatar/mock";
@@ -62,9 +51,9 @@ import { h } from "./ui/dom";
 import { studioShell } from "./ui/shell";
 import { THEME_NAMES } from "./ui/theme";
 import { themeCommands } from "./ui/theme-switch";
-import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
+import { WORKSPACES, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button, TOOL } from "./ui/button";
-import { computed, effect, every, signal } from "./ui/store";
+import { computed, effect, signal } from "./ui/store";
 import { lazyPart } from "./ui/lazy";
 import { startTask, taskInfo } from "./ui/tasks";
 import { lockWhileBusy, taskBadge, taskPanel } from "./ui/progress";
@@ -89,6 +78,10 @@ import { playback } from "./mount/playback";
 import { practiceRoom } from "./mount/room";
 import { workspaceRouter } from "./mount/router";
 import { workshopWorkspace } from "./mount/workshop";
+import { itemBrowser } from "./mount/browser";
+import { characterWorkspace } from "./mount/character";
+import { labTools } from "./mount/lab";
+import { shellPanes } from "./mount/panes";
 import { stageModes } from "./mount/stagemode";
 import { stateHost } from "./mount/statehost";
 import { staging } from "./mount/staging";
@@ -132,7 +125,7 @@ export function mount(session: ProjectSession) {
     rows: { add: (it) => tree.add(it), remove: (id) => tree.remove(id) },
     live: () => avatarData.agent === null,
   });
-  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, apart, showcase: AVATAR, stand, avatar, playable, restClip, made, saved, local, floors, documentNow } = cast;
+  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, apart, showcase: AVATAR, stand, avatar, playable, restClip, made, saved, local, documentNow } = cast;
   // Round A3: Xưởng nhân vật's spot on the shared stage; while its workspace shows it is the subject the camera frames and
   // the item is put away (apps/studio/mount/workshop.ts).
   const workshopSpot = avatarStage(host.scene, { look: studioLook });
@@ -266,33 +259,20 @@ export function mount(session: ProjectSession) {
   const shell = sh.root;
   const { name: titleName, sub: titleSub } = sh.title;
 
-  // UX7: the item on stage as Nhân vật's grid shows it: the whole body, seen as the shot has it, with no rig overlay.
+  const panes = shellPanes(sh);
+  // The subject on stage, as the rig and the comparison read it.
+  const onStage = signal("");
+  // The items: the tree with its pictures and the one-row picker (apps/studio/mount/browser.ts).
   const inCharacter = computed(() => sh.ws() === "character");
-  const pictures = itemPictures({
-    canvas: host.canvas,
-    on: inCharacter,
-    now() {
-      const c = cam.state(),
-        full = shotOf("full");
-      if (rig.added() || replay.fixed || c.shot !== "full" || c.zoom !== 1 || Math.abs(c.yaw - full.yaw) > 0.05 || Math.abs(c.pitch - full.pitch) > 0.05) return null;
-      const m = modelNow();
-      // A model that has just loaded stands in its rest pose until its clip starts: the picture is taken again then.
-      return m.meshes ? { id: cast.item.id, key: [cast.item.id, m.triangles, m.textures.length, nowOf().name ? "moves" : "rests"].join("|") } : null;
-    },
-    show: (id, url) => tree.picture(id, url),
+  const browser = itemBrowser({
+    sh, host, cast, cam, replay, onStage, inCharacter,
+    skills: { rows: skillRows(effects?.videos), show: (id) => skills?.show(id) },
+    choose: (it) => choose(it),
+    rigged: () => rig.added() > 0,
+    model: () => character.model(),
+    moves: () => !!nowOf().name,
   });
-  // Each row has a kind and a workspace lists only its own kinds (apps/studio/workspaces.ts). U2.3: a saved model is a
-  // model of this machine's kind, in Nhân vật and Hoạt ảnh (a VRM or a GLB, told once its file is read).
-  const itemKind = (id: string) => (isModelItem(id) ? "local" : kindOf(id, host.bosses.includes(id)));
-  const tree = itemTree([...ITEMS, ...skillRows(effects?.videos)], (id) => {
-    if (id.startsWith("skill:")) return skills?.show(id.slice(6));
-    choose(ITEMS.find((i) => i.id === id)!);
-  }, (id) => itemKind(id), (id) => pictures.of(id));
-  // UX7: the grid of pictures where the tree has the browser to itself (Nhân vật).
-  effect(() => {
-    const w = workspace(sh.ws());
-    tree.only(w.items, w.browser.length === 1);
-  });
+  const { tree } = browser;
   // Round A3: the Xưởng nhân vật workspace; its part of the browser is put in the column below, in the parts' order.
   const workshop = workshopWorkspace({ sh, host, cast, spot: workshopSpot, data: avatarData, stage: { clean, cut: () => cam.cut(), rest: moves.drop }, choose: (it) => choose(it), setWorkspace, picture: () => qa.frame() });
   // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts), one select (camera.shot) whose options
@@ -317,26 +297,10 @@ export function mount(session: ProjectSession) {
     sceneButton,
   );
 
-  // What the regions hold. The old panel's sections move in whole, so their ids
-  // and the handlers src/main.ts gave them keep working.
-  const paneOf = (name: string, more = "") => h("section", { class: "sh-panel" + more, data: { pane: name } });
-  // What is on screen, for the Lab tools' store effects (Studio v2 L3b): a tool shows while its panel is open and its
-  // tab is the one selected there.
-  const shownSection = (name: string) => {
-    const where = sh.tabs.inspector.has(name) ? "inspector" : "dock";
-    return computed(() => sh.seen(where)() && sh.tabs[where].now() === name);
-  };
-  // The subject on stage, as the rig and the comparison read it.
-  const onStage = signal("");
   // U2.2: bumped when the item's effect sources change after it is on stage (HIYUKI's takes come once her file is in).
   const sourcesRev = signal(0);
-  // Browser: the tree, then the workspace's own list; each workspace's contract names the parts it shows (Studio v3
-  // W1). All of them stay in the DOM in every workspace.
-  sh.section(tree.root, "tree");
-  // Studio v3 W4: the one-row picker of the same items, where a workspace has it in place of the tree (Hoạt ảnh).
-  const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => itemKind(id), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
-  const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
-  const fx = sh.section(paneOf("VFX"), "moves");
+  const anim = sh.section(panes.part("Hoạt ảnh"), "clips");
+  const fx = sh.section(panes.part("VFX"), "moves");
   const hints = h("div", { class: "st-hints [.pf-open_&]:hidden" });
   for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
     const s = h("span", null, word);
@@ -374,7 +338,7 @@ export function mount(session: ProjectSession) {
   // The move head and the rows of the item's moves (apps/studio/mount/movelist.ts).
   const rows = moveList({ pane: fx, moves, cast, dummy, tl: () => tl, again: () => runs.again(), replay: (id) => runs.replay(id), videos: !!skills });
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the camera's bar on the picture, the second from the top bar.
-  const scene = paneOf("Cảnh");
+  const scene = panes.part("Cảnh");
   // The stage's mode in every workspace and the Phòng tập's test backdrops (apps/studio/mount/stagemode.ts).
   const modes = stageModes({ stage, ws: () => sh.ws.peek(), clean, sync });
   const { setArena, stageFor, allowedKey, sharedStage } = modes;
@@ -385,117 +349,26 @@ export function mount(session: ProjectSession) {
   const room = practiceRoom({
     session, sh, cast, host, dummy, onStage,
     stage: { clean, cut: () => cam.cut(), workshop: inWorkshop },
-    panel: { picture: (id) => pictures.of(id), backdrop: modes.backdrop, fight: ctl.place("practice") },
+    panel: { picture: (id) => browser.pictures.of(id), backdrop: modes.backdrop, fight: ctl.place("practice") },
     open: { choose: (it) => choose(it), workspace: setWorkspace, why: () => access.why("arena"), needFight: (under) => needFight(under) },
     run: () => ({ cam, tl: tl!, frame, each, now: nowOf, looped: () => moves.looped?.id ?? null, loop: moves.resume, sync, snapshot: read, restore: (s) => stateApi.restore(s) }),
   });
-  const audio = paneOf("Âm lượng");
+  const audio = panes.part("Âm lượng");
   audio.append(...ctl.place("audio"));
   const notePane = sh.tabs.inspector.pane("Ghi chú");
   // A video of the original beside the stage or over it, on the clip's frame (plan C1).
   const refPane = sh.tabs.inspector.pane("Tham khảo");
-  // The measuring tools (docs/roadmap.md): a tab each, in the dock or (Rig, Shader) in the inspector.
-  const labSection = (name: string) => (sh.tabs.inspector.has(name) ? sh.tabs.inspector : sh.tabs.dock).pane(name).appendChild(h("div", { class: "lab-section" }));
   // Long jobs of the Lab (Studio v2 L3b): a bar each, n of N, with "Dừng" (apps/studio/ui/progress.ts), over the dock's tabs.
   sh.tabs.dock.list.after(taskPanel());
-  const perf = studioPerf(host.scene, labSection("Hiệu năng"), shownSection("Hiệu năng"));
-  const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => cast.item.id, shownSection("Rig"), onStage, {
-    canvas: host.canvas,
-    facing: () => subject.facing(),
-    entry: () => characterOf(cast.item.id) ?? local.entry(cast.item.id),
-  });
-  // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
-  // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),
-  // the boss group (the construct), else the fighter's root.
-  const modelRoots = () => {
-    const currentStand = own();
-    return weaponOf() ? [stand.holder] : currentStand ? [currentStand.holder] : localOn() ? [local.holder] : isBoss() ? [host.enemy] : [host.hero];
-  };
-  const isDisc = (o: T.Object3D) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry";
-  const modelNow = () => readModel(modelRoots(), isDisc);
-  // UX7: Khung xương and Wireframe on the picture in Nhân vật, while the item there has a skeleton; in another workspace
-  // too when one was left on, so there is always a way to turn it off.
-  sh.viewport.append(rig.bar);
-  const rigBar = () => {
-    const off = !(inCharacter.peek() || rig.on()) || !modelNow().bones;
-    if (rig.bar.hidden !== off) rig.bar.hidden = off;
-  };
-  effect(() => {
-    inCharacter();
-    onStage();
-    rigBar();
-  });
-  every(inCharacter, rigBar);
-  materialPanel(sh.tabs.inspector.pane("Vật liệu"), { stage: onStage, shown: shownSection("Vật liệu"), model: modelNow });
-  lodPanel(sh.tabs.dock.pane("LOD"), { stage: onStage, shown: shownSection("LOD"), model: modelNow });
-  // Studio v2 A2: the book of characters, the asset table and the models opened from this machine.
-  const bookRev = signal(0);
-  effect(() => {
-    made.rev();
-    saved.rev();
-    bookRev.set(bookRev.peek() + 1);
-  });
-  const chars = characterPanel(sh.tabs.inspector.pane("Sổ nhân vật"), {
-    item: () => cast.item.id,
-    shown: shownSection("Sổ nhân vật"),
-    stage: onStage,
-    stand: local,
-    model: modelNow,
-    rig: () => rig.info(),
-    // U2.3: the saved models are in the book too, beside the characters finished in Xưởng nhân vật.
-    project: { ...made, rev: bookRev, entries: () => [...made.entries(), ...saved.entries()] },
-    book,
-    opened(m) {
-      const it: Item = { id: m.entry.id as ItemId, group: "Model từ máy", name: m.entry.name, sub: "Trên máy này", box: [0, 1.8, 1.2] };
-      ITEMS.push(it);
-      tree.add(it);
-      choose(it);
-    },
-    dropping(id) {
-      if (cast.item.id === id) choose(ITEMS[0]);
-      ITEMS.splice(ITEMS.findIndex((i) => i.id === id), 1);
-      tree.remove(id);
-    },
-  });
+  const perf = studioPerf(host.scene, panes.lab("Hiệu năng"), panes.shown("Hiệu năng"));
+  // Nhân vật: the rig, what the item draws, its book (apps/studio/mount/character.ts).
+  const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it) });
+  const { rig } = character;
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
   const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones() });
   const nowOf = (): Now => measured.now();
-  const motion = studioMotion(host.scene, labSection("Chuyển động"), {
-    root: (out) => measured.root(out),
-    feet: () => measured.feet(),
-    now: nowOf,
-    play: (name) => !!tl?.pick(name),
-    inPlace: (on) => measured.inPlace(on),
-    still: () => tl?.still ?? true,
-    clips: () => measured.clips(),
-    settle: () => measured.settle(),
-  });
-  const shader = studioShaderLab(host.scene, labSection("Shader"), {
-    shown: shownSection("Shader"),
-    // Held: the bar is stopped, or "back to frame N" has the fight.
-    held: () => !!tl?.clip && (tl.stopped || vfx?.api.held() !== null),
-    playing: () => !!tl?.clip,
-    where: () => `${cast.item.id}|${tl?.clip}|${nowOf().t?.toFixed(3)}|${vfx?.api.held() ?? ""}`,
-  });
-  // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).
-  const measure = studioMeasure(host.scene, host.canvas, labSection("Số đo"), shell, {
-    at: () => subject.at,
-    key: () => cast.item.id,
-    now: () => nowOf(),
-    again() {
-      if (moves.last) {
-        moves.once();
-        moves.fresh(moves.last);
-        return true;
-      }
-      return !!tl?.clip && tl.pick(tl.clip);
-    },
-    ref: () => ref?.info() ?? null,
-    setRefTall: (px) => ref?.setTall(px),
-    // Studio v3 N1: the shared stage's Tối mode is the dark backdrop the coverage needs (the old arena still counts).
-    dark: () => stage.mode === "arena" || stage.key === "neutral-grid:dark",
-    goDark: () => (stage.arena === "neutral-grid" ? commands.run("arena.ground", "dark") : setArena("neutral-grid:dark")),
-  });
+  // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
+  const { motion, shader, measure } = labTools({ panes, host, cast, stage, subject, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
   for (const n of audio.querySelectorAll("details")) n.open = true;
 
   const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú");
@@ -545,7 +418,7 @@ export function mount(session: ProjectSession) {
     rate: host.rate,
     now: nowOf,
     motion,
-    shown: shownSection("Soi clip"),
+    shown: panes.shown("Soi clip"),
     book: book.characters,
   });
   // U2.1: the subject answers the bar (apps/studio/subject.ts), the six-way branch on the item kind is gone.
@@ -570,7 +443,7 @@ export function mount(session: ProjectSession) {
       return tl?.clip === n.name ? n.t : undefined;
     },
     seek: (t) => tl?.seek(t),
-    shown: shownSection("Dòng thời gian"),
+    shown: panes.shown("Dòng thời gian"),
     feet: () => insp?.feet() ?? null,
   });
   document.body.append(shell);
@@ -681,7 +554,7 @@ export function mount(session: ProjectSession) {
   });
   // Runs in fixed steps for the tools: sources, replays, baselines, seeds, the speed curve (apps/studio/mount/runs.ts).
   const runs = effectRuns({ host, cast, moves, replay, now: nowOf, tl: () => tl, vfx: () => vfx, skill: () => skill, fight: () => fightFirst(), cut: () => cam.cut() });
-  const compare = studioCompare(labSection("So sánh"), shownSection("So sánh"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
+  const compare = studioCompare(panes.lab("So sánh"), panes.shown("So sánh"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
     entries: () => runs.sources.entries().map((e) => ({ id: e.id, name: e.name, group: GROUP_NAMES[e.group] })),
     item: () => cast.item.id,
     now: () => vfx?.api.active()?.id.replace(/^game:[^:]+:/, ""),
@@ -695,16 +568,8 @@ export function mount(session: ProjectSession) {
   const clearCosts = perf.button("perf.clear", "Xóa", "Xóa bảng số đo", () => perf.clear());
   const saveCosts = perf.button("perf.save", "Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
   perf.onRecords(clearCosts, saveCosts);
-  const measureItem = perf.itemCost({
-    on: inCharacter,
-    now() {
-      const m = modelNow();
-      const roots = modelRoots().flatMap((r) => (floors.has(r) ? r.children.filter((o) => !isDisc(o)) : [r]));
-      // A Rig mode draws in the body's place: the cost is the item's own, so it waits until the mode is off.
-      return m.meshes && !rig.added() ? { key: [cast.item.id, m.triangles, m.textures.length].join("|"), name: cast.item.name, roots, bytes: m.textureBytes } : null;
-    },
-    hide: [measureButton, clearCosts, saveCosts],
-  });
+  const measureItem = character.cost(perf, [measureButton, clearCosts, saveCosts]);
+
   // ---- Studio v2 A4: the layers of a move (apps/studio/vfx/layers.ts) ------------------------------------------------
   const moveLayers = skillLayers({
     scene: host.scene,
@@ -789,7 +654,7 @@ export function mount(session: ProjectSession) {
       toast,
       pane: sh.tabs.inspector.pane("Kỹ năng"),
     });
-    const ks = shownSection("Kỹ năng");
+    const ks = panes.shown("Kỹ năng");
     effect(() => {
       onStage();
       sourcesRev();
@@ -808,7 +673,7 @@ export function mount(session: ProjectSession) {
   });
   // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
-  const dossierShown = shownSection("Hồ sơ");
+  const dossierShown = panes.shown("Hồ sơ");
   {
     const v = vfx;
     lazyPart({
@@ -850,7 +715,7 @@ export function mount(session: ProjectSession) {
     lanes?.refresh(times);
   }
   // Loading an item or the fight in the page, behind a cover over the viewport (apps/studio/mount/loading.ts).
-  const { loaded, bring, needFight, fightFirst } = pageLoader({ host, box: () => sh.box(), waits: () => [tree.root, picker, anim, tbar, rows.list], apart: () => apart() });
+  const { loaded, bring, needFight, fightFirst } = pageLoader({ host, box: () => sh.box(), waits: () => [tree.root, browser.picker, anim, tbar, rows.list], apart: () => apart() });
   // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
   effect(() => {
     const ws = sh.ws();
@@ -988,7 +853,7 @@ export function mount(session: ProjectSession) {
         // A note about an item that was removed has no view to go back to.
         if (!it) return;
         // Picked in the list, the list stays open when the note's place is in another workspace.
-        const listed = shownSection("Ghi chú")();
+        const listed = panes.shown("Ghi chú")();
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
         if (n.state)
           return void stateApi.restore(n.state).then(() => {
@@ -1009,7 +874,7 @@ export function mount(session: ProjectSession) {
     // The count of open notes shows on the top bar's button.
     () => noteButton,
     // U1.5: the list is read again only while its tab shows.
-    shownSection("Ghi chú"),
+    panes.shown("Ghi chú"),
   );
   frozenAt = 0;
 
@@ -1287,7 +1152,7 @@ export function mount(session: ProjectSession) {
       // Round A8: .project, the characters finished in Xưởng nhân vật (refresh, pick, list, probe).
       // U2.3: .show(model) puts a saved model on stage (Tài nguyên's Xem 3D, ?model=), false for one the project pins;
       // .saved, the saved models' items (list, probe).
-      characters: Object.assign(chars, { project: made, saved, show: showSaved }),
+      characters: Object.assign(character.chars, { project: made, saved, show: showSaved }),
       motion,
       // Studio v2 A3: clips at their own rate, bone and foot-lock markers, quick attach (apps/studio/inspect.ts).
       inspect: insp.api,
