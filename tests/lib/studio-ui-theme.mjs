@@ -72,7 +72,8 @@ export async function theme({ open, browser, base, outDir, errors }) {
   }, [x, y])
   assert.equal(await shown(), 'light')
   const asked = []
-  const listen = (r) => asked.push(r.url())
+  // The open Ghi chú tab reads its notes every 5 s (U1.5), whatever the theme does.
+  const listen = (r) => /\/notes$/.test(new URL(r.url()).pathname) || asked.push(r.url())
   const a = await facts(), before = await picture()
   await page.waitForTimeout(400)
   const still = await picture()

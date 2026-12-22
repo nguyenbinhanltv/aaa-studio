@@ -1,4 +1,4 @@
-/* What the Studio's panels hold (/studio). Two themes (styles/tokens.css, shadcn/ui names): solid panels
+/* What the Studio's panels hold (/studio). Two themes (styles/tokens.css): solid panels
    around the stage, no blur, the same colours on every backdrop. Where the panels stand: styles/shell.css (L4). */
 /* Studio v3 B3: the fight's HUD is in the page only in the Phòng tập (legacy-game-arena/hud/page.ts); the Studio
    says what happens in a toast, not in the game's banner. */
@@ -73,33 +73,58 @@ html.studio-shell #notice {
   box-sizing: border-box;
   width: auto;
   min-height: var(--st-control-sm);
-  padding: 0 8px;
-  border: 1px solid var(--st-border-strong);
-  border-radius: var(--st-radius-sm);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-surface-2);
   font-size: var(--st-text-xs);
   line-height: var(--st-leading-xs);
 }
 #studio .sh-panel .chips button.on,
 #studio .sh-panel .chips button[aria-pressed="true"] {
-  background: var(--secondary);
-  border-color: var(--primary);
-  color: var(--secondary-foreground);
+  background: var(--st-surface-3);
+  box-shadow: var(--st-glow);
+  color: var(--st-accent);
+}
+#studio .sh-panel .chips button:not(:disabled, .on, [aria-pressed="true"]):hover {
+  background: var(--accent);
 }
 #studio .sh-panel details {
   border-top: 1px solid var(--border);
   padding-top: 4px;
 }
+/* A section that folds: its name, and a chevron at the right that turns when it opens. */
 #studio .sh-panel summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0;
   cursor: pointer;
-  color: var(--muted-foreground);
+  color: var(--foreground);
   font-size: var(--st-text-xs);
   font-weight: 600;
   letter-spacing: normal;
   text-transform: none;
-  padding: 4px 0;
+  list-style: none;
+}
+#studio .sh-panel summary::-webkit-details-marker {
+  display: none;
 }
 #studio .sh-panel summary::after {
-  color: var(--muted-foreground);
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border: solid var(--muted-foreground);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+  transition: rotate var(--st-motion-fast);
+}
+#studio .sh-panel details[open] > summary::after {
+  rotate: 225deg;
 }
 /* The old panel's key hints: the studio has the buttons. */
 #studio .sh-panel kbd {
@@ -139,13 +164,6 @@ html.studio-shell #notice {
 }
 
 /* ---- Notes (step 3) ---- */
-#studio .st-primary {
-  background: var(--primary);
-  color: var(--primary-foreground) !important;
-  border-radius: var(--st-radius-md);
-  padding: 6px 12px;
-  justify-content: center;
-}
 #studio .st-notes-head {
   display: flex;
   flex-direction: column;
@@ -346,8 +364,8 @@ html.studio-shell #notice {
 
 /* ---- Timeline and clip list (step 4) ---- */
 #studio .st-timeline button.on {
-  background: var(--primary);
-  color: var(--primary-foreground) !important;
+  background: var(--st-surface-3);
+  color: var(--st-accent) !important;
 }
 #studio .st-track {
   position: relative;
@@ -412,7 +430,7 @@ html.studio-shell #notice {
 }
 #studio .sh-panel button.st-clip.on {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--st-accent);
+  box-shadow: var(--st-mark);
   font-weight: 600;
 }
 
@@ -421,8 +439,8 @@ html.studio-shell #notice {
   width: auto;
 }
 #studio .st-fxhead button.on {
-  background: var(--secondary);
-  border-color: var(--primary);
+  background: var(--st-surface-3);
+  border-color: var(--st-accent);
 }
 #studio .st-fxlist {
   display: flex;
@@ -522,7 +540,7 @@ html.studio-shell #notice {
 }
 #studio .st-item.on {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--st-accent);
+  box-shadow: var(--st-mark);
   color: var(--accent-foreground) !important;
   font-weight: 600;
 }
@@ -535,11 +553,6 @@ html.studio-shell #notice {
   font-size: var(--st-text-xs);
   font-weight: 400;
 }
-#studio .st-none {
-  margin: 8px;
-  color: var(--muted-foreground);
-}
-
 /* ---- One bar under the stage: shots, then the timeline ---- */
 #studio .st-bar {
   display: flex;
@@ -714,9 +727,9 @@ html.studio-shell #notice {
   height: 14px;
 }
 #studio .sh-panel button.st-mini[aria-pressed="true"] {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-foreground) !important;
+  background: var(--st-surface-3);
+  border-color: var(--st-accent);
+  color: var(--st-accent) !important;
 }
 #studio .st-n {
   margin-left: 5px;

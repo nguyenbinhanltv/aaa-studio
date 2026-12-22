@@ -9,7 +9,6 @@
 #studio .sfx-row-key,
 #studio .sfx-row-n,
 #studio .sfx-note,
-#studio .sfx-empty,
 #studio .sfx-file {
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
@@ -57,7 +56,7 @@
 }
 #studio .sh-panel button.sfx-row[aria-pressed="true"] {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--st-accent);
+  box-shadow: var(--st-mark);
   color: var(--secondary-foreground);
 }
 #studio .sfx-row-label {

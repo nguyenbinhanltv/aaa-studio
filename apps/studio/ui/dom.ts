@@ -5,7 +5,7 @@
 //   uid(prefix)                  an id unique in the page, for aria-labelledby, aria-controls and label[for]
 //   layer({ el, dismiss })       put a popup on the layer stack: Esc and a press outside close only the top one
 //   tabbables(root)              the elements Tab reaches inside root, in order
-// No framework: the look and keyboard behaviour follow shadcn/ui and Radix (both MIT, LICENSES/shadcn-ui.txt).
+// No framework: the look is ui.css in Tailwind; the keyboard behaviour follows Radix (MIT, LICENSES/shadcn-ui.txt).
 
 import {h} from "../../../packages/project-api/elements"
 export {h,type Props} from "../../../packages/project-api/elements"

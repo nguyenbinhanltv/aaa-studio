@@ -1,4 +1,4 @@
-// Studio v2 L3a: Resizable panels in the look of shadcn/ui (react-resizable-panels, MIT), keyed as the WAI-ARIA
+// Studio v2 L3a: Resizable panels (behaviour after react-resizable-panels, MIT), keyed as the WAI-ARIA
 // window splitter pattern (LICENSES/shadcn-ui.txt). The shell of loop L4 is built with it.
 //   handle: role=separator, aria-orientation, aria-valuenow (the size of the panel before it, in %), aria-valuemin,
 //   aria-valuemax, aria-controls; one Tab stop each; arrows move it by `step` % (Shift: 4x), Home and End to the

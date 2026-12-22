@@ -18,7 +18,7 @@
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
-import { badge, progress } from "../ui/bits";
+import { badge, emptyState, progress } from "../ui/bits";
 import { button } from "../ui/button";
 import { commands, type Command } from "../ui/commands";
 import { dialog } from "../ui/dialog";
@@ -545,7 +545,7 @@ export function avatarWorkshop(o: {
   );
   const toolButtons = [...tools.querySelectorAll<HTMLButtonElement>("button")];
   const rows = h("div", { class: "av-list", role: "group", "aria-label": "Nhân vật của dự án" });
-  const empty = h("p", { class: "av-empty", hidden: true }, "Chưa có nhân vật. Tạo mới hoặc nhập tệp .charakit.");
+  const empty = emptyState({ icon: icon("user"), class: "av-empty", hidden: true, say: "Chưa có nhân vật. Tạo mới hoặc nhập tệp .charakit." });
   const broken = h("p", { class: "av-empty", role: "alert", hidden: true });
   o.browser.replaceChildren(h("div", { class: "av-head" }, h("strong", null, "Nhân vật"), count), tools, broken, empty, rows, picker);
 
@@ -711,7 +711,7 @@ export function avatarWorkshop(o: {
     featuresBox.disabled = lock || !here;
     redoField.root.hidden = !here || now !== "expressions";
     flow.freePanel.hidden = !here || now !== "finished";
-    keyed(agentButtons, here ? stepOf(now!).kinds.filter((k) => !askGate[k]?.().hidden) : [], (k) => k, (k) => button({ variant: "bare", cmd: "avatar.ask", args: k, attrs: { class: "st-primary", data: { ask: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
+    keyed(agentButtons, here ? stepOf(now!).kinds.filter((k) => !askGate[k]?.().hidden) : [], (k) => k, (k) => button({ cmd: "avatar.ask", args: k, attrs: { data: { ask: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
     for (const b of agentButtons.querySelectorAll<HTMLButtonElement>("button")) {
       const k = b.dataset.ask as KindId,
         g = askGate[k]?.();

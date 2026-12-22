@@ -1,5 +1,5 @@
-/* The Studio's two themes (docs/planning/studio-redesign.md, UX1). Names follow shadcn/ui's CSS variable set; Studio-only
-   tokens carry the `--st-` prefix. apps/studio/ui/theme.ts puts `data-theme` on <html> before the first paint; without
+/* The Studio's two themes (docs/planning/studio-redesign.md, UX1). styles/tailwind.css gives them their Tailwind names
+   (`bg-panel`, `text-dim`); the older sheets read the variables themselves. apps/studio/ui/theme.ts puts `data-theme` on <html> before the first paint; without
    it the page is dark. Every colour stands in both blocks, the ones made from others too: a variable is worked out where
    it is declared, so a part that must stay dark inside a light Studio only needs `data-theme="dark"` on it.
    Text is 4.5:1 or more on all three surfaces and on the selected row; control borders, the focus ring and the timeline
@@ -36,7 +36,16 @@
   --st-surface-3: #3a1a11;
   /* The accent: the bar and the words of what is selected. Never an error, never on its own. */
   --st-accent: #ff7a57;
+  /* Under white words: the one main button of a region (UX3), and that button under the pointer. */
+  --st-accent-fill: #cf3a14;
+  --st-accent-fill-hover: #b8320f;
+  --st-accent-fill-text: #ffffff;
+  /* What is selected: a hairline of the accent round its tint; a pill also glows a little (UX3, after niji・journey). */
+  --st-mark: inset 0 0 0 1px color-mix(in oklab, var(--st-accent) 24%, transparent);
+  --st-glow: var(--st-mark), 0 10px 15px -3px color-mix(in oklab, var(--st-accent) 10%, transparent), 0 4px 6px -4px color-mix(in oklab, var(--st-accent) 10%, transparent);
   --st-overlay: #00000099;
+  /* Under what floats: a dialog, a menu, the search box. */
+  --st-float: 0 7px 21px 0 #00000059, 0 1px 3px 0 #00000040;
   /* What a shadow is mixed from. */
   --st-shadow: #000000;
   /* Under white words: a button that deletes, an error badge. */
@@ -69,7 +78,7 @@
 }
 [data-theme="light"] {
   color-scheme: light;
-  --background: #f3f3f6;
+  --background: #fcfcfd;
   --foreground: #22242b;
   --card: #ffffff;
   --card-foreground: #22242b;
@@ -94,7 +103,14 @@
   --st-surface-2: var(--secondary);
   --st-surface-3: #fdeae4;
   --st-accent: #c42a08;
+  --st-accent-fill: #d3300b;
+  --st-accent-fill-hover: #b52807;
+  --st-accent-fill-text: #ffffff;
+  /* What is selected: a hairline of the accent round its tint; a pill also glows a little (UX3, after niji・journey). */
+  --st-mark: inset 0 0 0 1px color-mix(in oklab, var(--st-accent) 24%, transparent);
+  --st-glow: var(--st-mark), 0 10px 15px -3px color-mix(in oklab, var(--st-accent) 8%, transparent), 0 4px 6px -4px color-mix(in oklab, var(--st-accent) 8%, transparent);
   --st-overlay: #1a1c2866;
+  --st-float: 0 7px 21px 0 #1a1c281f, 0 1px 3px 0 #1a1c2814;
   --st-shadow: #1a1c28;
   --st-danger-fill: #a80f4c;
   --st-border-strong: #7d8292;
@@ -119,7 +135,8 @@
 }
 /* The same in both themes. */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.625rem;
+  --st-radius-pill: 999px;
   --st-focus-width: 2px;
   --st-focus-offset: 1px;
   /* Over the 3D picture or under an effect's picture, whatever the theme: a gaze handle, a thumbnail's ground. */

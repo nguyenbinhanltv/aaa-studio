@@ -61,7 +61,7 @@
 }
 #studio .sh-panel button.av-row[aria-pressed="true"] {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--st-accent);
+  box-shadow: var(--st-mark);
 }
 #studio .av-thumb {
   display: grid;

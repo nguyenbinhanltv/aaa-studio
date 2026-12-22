@@ -191,15 +191,15 @@
   padding: 0 var(--st-space-6);
   border: 1px solid transparent;
   border-radius: var(--st-radius-md);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--st-accent-fill);
+  color: var(--st-accent-fill-text);
   font: 500 var(--st-text-md) / 1 var(--st-font);
   text-shadow: none;
 }
 .st-boot .bt-btn:hover {
   filter: none;
-  color: var(--primary-foreground);
-  background: color-mix(in oklab, var(--primary) 90%, transparent);
+  color: var(--st-accent-fill-text);
+  background: var(--st-accent-fill-hover);
 }
 .st-boot .bt-btn[data-variant="outline"] {
   border-color: var(--input);

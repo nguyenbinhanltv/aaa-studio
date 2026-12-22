@@ -1,4 +1,4 @@
-// Studio v2 L3a: Switch, Checkbox, Toggle and Toggle Group in the look of shadcn/ui, with the roles and keys of
+// Studio v2 L3a: Switch, Checkbox, Toggle and Toggle Group, with the roles and keys of
 // the Radix primitives they copy (both MIT, LICENSES/shadcn-ui.txt). All are native buttons, so Space presses them.
 //   switchControl  role=switch, aria-checked; Enter and Space flip it
 //   checkbox       role=checkbox, aria-checked true | false | mixed; Space flips it, Enter does not (WAI-ARIA)
@@ -74,7 +74,7 @@ export function toggleGroup(o: {
       "button",
       {
         type: "button",
-        class: "ui-toggle ui-toggle-item",
+        class: "ui-toggle",
         role: single ? "radio" : undefined,
         "aria-label": it.content ? it.label : undefined,
         disabled: it.disabled,
