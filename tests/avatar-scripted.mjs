@@ -109,9 +109,11 @@ print('COUNT', json.dumps(dict(head=o and [len(o.data.vertices), len(o.data.poly
   const p = read(C, 'project.json')
   same(Object.keys(p.expressionAuthoring.keys).length, 26, '26 expressions')
   same(fs.readFileSync(path.join(C, p.reviewVRM.path)).subarray(0, 4).toString(), 'glTF', 'a review VRM')
-  const vrm = fs.readFileSync(path.join(C, p.reviewVRM.path)), sway = JSON.parse(vrm.subarray(20, 20 + vrm.readUInt32LE(12))).extensions.VRMC_springBone
+  const vrm = fs.readFileSync(path.join(C, p.reviewVRM.path)), { VRMC_springBone: sway, VRMC_vrm: { humanoid } } = JSON.parse(vrm.subarray(20, 20 + vrm.readUInt32LE(12))).extensions
   same(sway.colliders.filter((c) => c.shape.capsule).length, 2, 'a capsule in each thigh')
-  same(sway.springs.filter((q) => q.colliderGroups?.some((g) => sway.colliderGroups[g].colliders.some((c) => sway.colliders[c].shape.capsule))).length, 8, 'the legs push all eight chains of the skirt')
+  // The side chains meet the capsules, the front and back ones a wall on each thigh. A lock of hair meets neither.
+  const thighs = ['leftUpperLeg', 'rightUpperLeg'].map((b) => humanoid.humanBones[b].node)
+  same(sway.springs.filter((q) => q.colliderGroups?.some((g) => sway.colliderGroups[g].colliders.some((c) => thighs.includes(sway.colliders[c].node)))).length, 8, 'the legs push all eight chains of the skirt')
 }
 fs.rmSync(tmp, { recursive: true, force: true })
 say(`${checks} checks passed`)
