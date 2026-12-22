@@ -1,4 +1,4 @@
-// Studio v3 F2 (v2 L8): the key table of docs/studio/guide.md, made from the guide card, which is made from the command
+// Studio v3 F2 (v2 L8): the key table of docs/studio/guide.md, made from the guide card in English, which is made from the command
 // table (apps/studio/guide.ts). One source, so the card and the document cannot drift apart.
 //   node tools/studio/keys-doc.mjs <buildDir>           compare: exit 1 and print both when docs/studio/guide.md differs
 //   node tools/studio/keys-doc.mjs <buildDir> --write   write the table between the two markers of docs/studio/guide.md
@@ -23,7 +23,7 @@ export async function guideTable(page) {
   )
   await page.evaluate(() => window.__studio.commands.run('guide.close'))
   const cell = (t) => t.replace(/\|/g, '\\|')
-  return ['| Phím | Làm gì | Nhóm |', '|---|---|---|', ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`)]
+  return ['| Key | What it does | Group |', '|---|---|---|', ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`)]
 }
 
 /** The table docs/studio/guide.md has now, as lines; null without the markers. */
@@ -47,13 +47,14 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     console.error('usage: node tools/studio/keys-doc.mjs <buildDir> [--write]')
     process.exit(2)
   }
+  await import('../../tests/lib/vietnamese.mjs') // for studioLang
   const { chromium } = await import('playwright-core')
   const { preview } = await import('vite')
   const server = await preview({ build: { outDir: dir }, preview: { host: '127.0.0.1', port: 14264 } })
   const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
   let code = 0
   try {
-    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })
     await page.goto(demoURL(server.resolvedUrls.local[0]))
     await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await page.waitForFunction(() => window.__studio)

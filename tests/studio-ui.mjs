@@ -59,8 +59,8 @@ const errors = []
 const report = { sizes: {}, moves: {} }
 
 // query: e.g. '?avatars=mock', Xưởng nhân vật on its in-browser mock (the project's routes are the default since round A7).
-async function open(w, h, query = '') {
-  const page = await browser.newPage({ viewport: { width: w, height: h }, colorScheme })
+async function open(w, h, query = '', options = {}) {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, colorScheme, ...options })
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(demoURL(base + 'studio' + query))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
