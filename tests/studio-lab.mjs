@@ -271,6 +271,26 @@ try {
       return { says: s.selectedOptions[0]?.textContent ?? '', off: s.disabled, buttons: ['shader.savePreset', 'shader.releaseAll'].map((c) => p.querySelector(`[data-cmd="${c}"]`).disabled) }
     })
     assert.deepEqual(start, { says: 'Dừng hình để tìm', off: true, buttons: [true, true] }, 'the Shader tab before its first scan: ' + JSON.stringify(start))
+    // A move held midway: the tab opens on the move's own material, not on the shadow under the feet that it opened on
+    // while the fighter only stood there; one picked by hand stays.
+    const opened = await fresh.evaluate(async () => {
+      const s = window.__studio, pick = document.querySelector('#studio [data-pane="shader"] select'), rest = (ms) => new Promise((r) => setTimeout(r, ms))
+      const now = () => pick.selectedOptions[0]
+      const out = {}
+      await s.choose('hiyuki'); await rest(1500)
+      s.tl.stop(true); await rest(900)
+      out.standing = now().value
+      await s.commands.run('vfx.pick', 'clip:hiyuki:Hiyuki_Hoa_Luan'); await rest(1900)
+      s.tl.stop(true); await rest(900)
+      out.move = now().value; out.says = now().textContent
+      out.type = [...pick.options].filter((o) => o.textContent.includes('ShaderMaterial')).length
+      const other = [...pick.querySelector('optgroup').children].at(-1).value
+      pick.value = other; pick.dispatchEvent(new Event('change', { bubbles: true }))
+      s.shader.scan(); out.kept = now().value === other
+      return out
+    })
+    assert(!opened.standing.includes('/Hiyuki_Hoa_Luan_fx/') && opened.move.includes('/Hiyuki_Hoa_Luan_fx/') && opened.says.endsWith('· Hiyuki_Hoa_Luan_fx') && opened.type === 0 && opened.kept, 'the material the Shader tab opens on: ' + JSON.stringify(opened))
+    say('shader: a held move opens on', opened.says)
     await fresh.close()
     // Mid-way through the parried strike: its warning is on stage.
     await page.evaluate(() => window.__studio.fx('parry'))

@@ -24,7 +24,7 @@ import { toast } from "./toast";
 import { icon } from "./ui/icons";
 import { every, type Read } from "./ui/store";
 import { projectKey } from "./project/storage";
-import { findEntry, scanMaterials, type MaterialEntry } from "./shaderkeys";
+import { findEntry, placeOf, scanMaterials, titleOf, type MaterialEntry } from "./shaderkeys";
 
 const STORE = projectKey("shaderPresets");
 export interface UniformView {
@@ -282,8 +282,10 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const line = document.createTextNode("");
   const stop = button({ size: "sm", cmd: "play.toggle", attrs: { title: t("Hold the picture on this frame (Space)") } }, icon("pause"), t("Hold the picture"));
   const state = h("div", { class: "flex flex-wrap items-center justify-between gap-2 text-xs text-dim [&>button]:w-auto" }, h("span", { class: "min-w-0 flex-1", "aria-live": "polite" }, line), stop);
-  const pickField = selectField({ label: t("Material"), class: "ui-numfield lab-body", options: [], onChange: () => drawUniforms() });
+  const pickField = selectField({ label: t("Material"), class: "ui-numfield lab-body", options: [], onChange: () => ((picked = pick.value), drawUniforms()) });
   const pick = pickField.select;
+  /** The key the user picked in the list; one the tab opened on by itself gives way to the next move's. */
+  let picked = "";
   const list = h("div");
   const others = h("div"),
     othersName = document.createTextNode(""),
@@ -392,26 +394,23 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
 
   function draw() {
     const was = pick.value;
-    // A key reads as its last two names; the whole of it is the option's tooltip. The Studio's own floor comes last.
-    const floor = (e: MaterialEntry) => +e.material.name.startsWith("studio-");
-    const option = (e: MaterialEntry) => {
-      const words = e.key.split("/").slice(1).slice(-2).join(" / ");
-      return h("option", { value: e.key, title: e.key }, e.objects > 1 ? `${words} (${e.objects})` : words);
-    };
+    // The whole key is the option's tooltip.
+    const sorted = entries.slice().sort((a, b) => placeOf(a) - placeOf(b));
+    const option = (e: MaterialEntry) => h("option", { value: e.key, title: e.key }, e.objects > 1 ? `${titleOf(e)} (${e.objects})` : titleOf(e));
     const part = (label: string, on: boolean) => {
-      const list = entries.filter((e) => e.visible === on).sort((a, b) => floor(a) - floor(b));
+      const list = sorted.filter((e) => e.visible === on);
       return list.length ? [h("optgroup", { label }, list.map(option))] : [];
     };
     pick.replaceChildren(...(entries.length ? [...part(t("Showing"), true), ...part(t("Hidden", "effect"), false)] : [h("option", { value: "" }, t("Hold the picture first"))]));
     pick.disabled = !entries.length;
-    // The one picked before stays while it shows, or while nothing shows (another item on stage hides it).
+    // The one the user picked, or holds a value of, stays while it shows, or while nothing shows (another item on stage hides it).
     const kept = entries.find((e) => e.key === was);
-    if (kept && (kept.visible || !entries.some((e) => e.visible))) pick.value = was;
+    if (kept && (was === picked || held.has(kept.material)) && (kept.visible || !entries.some((e) => e.visible))) pick.value = was;
     else {
       // Open on the first one an effect's life can be scrubbed on, among those that show (Studio v3 W6: a pooled
       // material of a fighter not on stage is not the item's own); else the first that shows.
-      const scrub = (on: boolean) => entries.find((e) => e.visible === on && "uProgress" in e.material.uniforms);
-      const first = scrub(true) ?? entries.find((e) => e.visible && !floor(e)) ?? entries.find((e) => e.visible) ?? scrub(false);
+      const scrub = (on: boolean) => sorted.find((e) => e.visible === on && "uProgress" in e.material.uniforms);
+      const first = scrub(true) ?? sorted.find((e) => e.visible) ?? scrub(false);
       if (first) pick.value = first.key;
     }
     drawUniforms();

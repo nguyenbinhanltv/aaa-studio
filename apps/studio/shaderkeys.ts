@@ -21,8 +21,21 @@ export interface MaterialEntry {
   visible: boolean;
 }
 
-/** The material's own label: its name, else its type and first uniform that is not a clock. */
-const label = (m: T.ShaderMaterial) => m.name || m.type + ":" + (Object.keys(m.uniforms).find((u) => u !== "time" && u !== "uTime") ?? "");
+/** The first uniform that is not a clock. */
+const first = (m: T.ShaderMaterial) => Object.keys(m.uniforms).find((u) => u !== "time" && u !== "uTime") ?? "";
+/** The material's own label: its name, else its type and first uniform. */
+const label = (m: T.ShaderMaterial) => m.name || m.type + ":" + first(m);
+/** What a list calls it: "hue #13 · Hiyuki_Violet_fx". What tells two apart comes first, because a closed select shows
+ *  some 20 letters; a type every row shares and an id no one reads are left out. The key itself stays as it is. */
+export function titleOf(e: MaterialEntry): string {
+  const n = /#(\d+)$/.exec(e.key.slice(e.key.lastIndexOf("/") + 1 + (e.material.name || label(e.material)).length));
+  const what = (e.material.name || first(e.material) || Object.keys(e.material.uniforms)[0]) + (n ? " #" + n[1] : "");
+  const where = e.owner.replace(/[-_ ]?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "");
+  return where && where !== e.material.name ? `${what} · ${where}` : what;
+}
+/** Where a list puts it: an effect's or an object's own first, then the unnamed ones of the whole scene (the shadows
+ *  under the feet), the Studio's floor last. */
+export const placeOf = (e: MaterialEntry) => (e.material.name.startsWith("studio-") || e.owner.startsWith("stage:") ? 2 : e.owner ? 0 : 1);
 
 /** Gives each entry `base`'s name plus "#n" from the second of a name on, in the entries' order. */
 function number(list: MaterialEntry[], base: (e: MaterialEntry) => string, put: (e: MaterialEntry, key: string) => void) {
