@@ -62,6 +62,7 @@ import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { skillLayers } from "./vfx/layers";
 import { skillWorkshop } from "./vfx/skill";
+import { baselineSteps, effectSources, GROUP_NAMES, stepsOf } from "./vfx/sources";
 import { roomBrowser } from "./vfx/browser";
 
 import { h } from "./ui/dom";
@@ -470,6 +471,8 @@ export function mount(session: ProjectSession) {
   };
   // The subject on stage, as the rig and the comparison read it.
   const onStage = signal("");
+  // U2.2: bumped when the item's effect sources change after it is on stage (HIYUKI's takes come once her file is in).
+  const sourcesRev = signal(0);
   // Browser: the tree, then the workspace's own list; each workspace's contract names the parts it shows (Studio v3
   // W1). All of them stay in the DOM in every workspace.
   sh.section(tree.root, "tree");
@@ -878,6 +881,8 @@ export function mount(session: ProjectSession) {
 
   // ---- VFX ------------------------------------------------------------------
   let lastFx: Fx | null = null,
+    // U2.2: the scrubbable source that started last (the player's began).
+    begun = "",
     dummyOn = false,
     // The user's own choice; an entry that needs the target brings it out for itself.
     wanted = false,
@@ -985,14 +990,50 @@ export function mount(session: ProjectSession) {
     void runFx(f);
     cam.cut();
   }
+  // ---- U2.2: the tools key on the source kind (apps/studio/vfx/sources.ts) ---------------------------------------------
+  // So sánh, the speed curve, the seed's runs and Phát lại take every entry of the item: its game moves (live) and every
+  // pure or resim source the player knows (HIYUKI's takes, the frame-contract sample, an open room's sources).
+  /** The source a tool asked to run: its speed curve starts with it wherever it runs (a pick of the user's starts the
+   *  curve only in Kỹ năng VFX, so a take played in Hoạt ảnh keeps its own speed). */
+  let curveFor: string | null = null;
+  const sources = effectSources({
+    moves: () => fxOf(),
+    sources: () => vfx?.api.sources("all").filter((s) => s.scrub !== "live") ?? [],
+    runMove(id) {
+      const f = fxOf().find((x) => x.id === id);
+      looped = null;
+      if (f) fresh(f);
+    },
+    runSource(id) {
+      drop();
+      curveFor = id;
+      // A take goes through the timeline (its clip from frame 0), an own-clock source starts at frame 0: both at once,
+      // unless a room has to close first.
+      void vfx?.api.pick(id);
+      cam.cut();
+    },
+    // Studio v3 B2: a move needs the fight; a source is warmed and put on the bar once, so a run starts on its first frame.
+    ready: (e) => (e.kind === "live" ? fightFirst() : vfx && vfx.api.active()?.id !== e.id ? vfx.api.pick(e.id) : Promise.resolve()),
+    scoutMove: (id) => movePlan(id),
+    heldMove: (id) => (lastFx?.id === id ? replay.heldAt : null),
+    stopped() {
+      const a = vfx?.api.active(),
+        n = nowOf();
+      return a && a.scrub !== "live" && tl?.stopped && n.t !== undefined ? { id: a.id, t: n.t } : null;
+    },
+  });
+  /** Phát lại: the scrubbable source on the bar, else the move played last (U2.2). */
+  function againId(): string | null {
+    const a = vfx?.api.active();
+    if (a && a.scrub !== "live") return a.id;
+    return lastFx && fxOf().includes(lastFx) ? lastFx.id : null;
+  }
   /** Play one entry twice in fixed steps and compare the pictures `frames` steps in; `t` (the Compare button's task)
    *  counts the two runs and can stop between them. */
   async function replayCheck(id: string, frames = 45, t?: Task) {
-    const f = fxOf().find((x) => x.id === id);
-    if (!f) return null;
     looped = null;
-    await fightFirst(); // Studio v3 B2
-    const one = () => replay.capture(() => fresh(f), frames);
+    if (!(await sources.ready(id))) return null;
+    const one = () => replay.capture(() => sources.run(id), frames);
     const a = await one();
     t?.step();
     if (t?.signal.aborted) return null;
@@ -1001,18 +1042,15 @@ export function mount(session: ProjectSession) {
     t?.step();
     return { id, frames, runs: replay.compare(a.frame, b.frame), still: [a.still, b.still] };
   }
-  const compare = studioCompare(labSection("So sánh"), shownSection("So sánh"), onStage, replay, {
-    entries: () => fxOf().map((f) => ({ id: f.id, name: f.name })),
+  const compare = studioCompare(labSection("So sánh"), shownSection("So sánh"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
+    entries: () => sources.entries().map((e) => ({ id: e.id, name: e.name, group: GROUP_NAMES[e.group] })),
     item: () => item.id,
-    run: (id) => {
-      const f = fxOf().find((x) => x.id === id);
-      looped = null;
-      if (f) fresh(f);
-    },
+    run: (id) => void sources.run(id),
+    ready: (id) => sources.ready(id),
     twice: (id, t) => replayCheck(id, 45, t),
-    plan: (id) => movePlan(id),
+    plan: (id) => sources.plan(id),
     state: () => read(),
-    heldAt: (id) => (lastFx?.id === id ? replay.heldAt : null),
+    heldAt: (id) => sources.heldAt(id),
   });
   const clearCosts = perf.button("perf.clear", "Xóa", "Xóa bảng số đo", () => perf.clear());
   const saveCosts = perf.button("perf.save", "Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
@@ -1045,9 +1083,18 @@ export function mount(session: ProjectSession) {
     }
     if (!fxList.children.length && !avatarOn(item))
       fxList.append(emptyState({ compact: true, say: "Mục này không có chiêu riêng." }));
-    again.disabled = !lastFx || !fxOf().includes(lastFx);
+    headChips();
+  }
+  /** The move head: Phát lại follows the entry seen last; U2.5: Hình nộm, Hit-stop and Rung act on the fight, so they show
+   *  only for its items (the boss has no Hình nộm), never for a VRM character, a weapon or a local model. */
+  function headChips() {
+    again.disabled = !againId();
+    const fight = !apart();
     pressed(target, dummyOn);
-    target.disabled = isBoss() || apart();
+    target.disabled = isBoss() || !fight;
+    // Written only when it changes: drawFx runs each time a move starts.
+    if (target.hidden !== target.disabled) target.hidden = target.disabled;
+    for (const b of fxHead.querySelectorAll<HTMLElement>('[data-cmd="arena.hitstop"], [data-cmd="arena.shake"]')) if (b.hidden === fight) b.hidden = !fight;
   }
 
   // ---- Studio v2 A4: the layers of a move (apps/studio/vfx/layers.ts) ------------------------------------------------
@@ -1102,8 +1149,18 @@ export function mount(session: ProjectSession) {
       sh.playing(true);
     },
     shown: computed(() => sh.ws() === "vfx"),
+    // U2.2: the speed curve runs over a scrubbable source as over a move; the Kỹ năng tab and Phát lại name it.
+    began(s) {
+      if (curveFor === s.id || sh.ws.peek() === "vfx") skill?.start(stepsOf(s));
+      if (curveFor === s.id) curveFor = null;
+      if (s.id === begun) return;
+      begun = s.id;
+      skill?.sync();
+      headChips();
+    },
   });
-  fx.prepend(vfx.root);
+  // U2.5: the move head first, then the source head and the takes, then the moves.
+  fx.insertBefore(vfx.root, fxList);
   sh.transport.append(vfx.holdChip);
   libSlot.append(vfx.libraryPart);
   {
@@ -1113,16 +1170,23 @@ export function mount(session: ProjectSession) {
       layers: moveLayers,
       replay,
       shader,
+      // U2.2: any source on the bar, its length in fixed steps (a move's frames are steps already).
       source() {
         const a = v.api.active();
-        return a && a.origin === "game" ? { id: a.id, name: a.name, frames: a.frames } : null;
+        return a ? { id: a.id, name: a.name, frames: stepsOf(a) } : null;
       },
+      // U2.5: the move layers, the shake and the blade belong to the fight's items.
+      gameLayers: () => !apart(),
       changed: () => v.layersChanged(),
       toast,
       pane: sh.tabs.inspector.pane("Kỹ năng"),
     });
     const ks = shownSection("Kỹ năng");
-    effect(() => void (ks() && skill?.sync()));
+    effect(() => {
+      onStage();
+      sourcesRev();
+      if (ks()) skill?.sync();
+    });
   }
   // The reference cards are the optional VFX library's: only for a project that declares it.
   const libraryPart = session.declares("vfx-library") ? vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện")) : null;
@@ -1401,8 +1465,9 @@ export function mount(session: ProjectSession) {
     if (!loaded(it.id)) return void pick(it, openIai).catch(() => {});
     // Studio v3 W3: an item asked for in Xưởng nhân vật is looked at in Nhân vật; the workshop closes on the way.
     if (sh.ws.peek() === "charakuru") setWorkspace("character");
-    // A move still being played out belongs to the item before.
+    // A move still being played out belongs to the item before, and so does the speed curve running over it.
     drop();
+    skill?.start(0);
     rig.reset();
     const wasBoss = isBoss();
     sharedStage();
@@ -1434,7 +1499,10 @@ export function mount(session: ProjectSession) {
             if (!ok && playable.has(it.id)) return toast("Không tải được "+it.name+". Trong Dự án, nhập đúng "+playable.get(it.id)!.entry.file+", lưu rồi mở lại.");
             if (!ok && made.has(it.id)) return toast(`Không tải được VRM của ${it.name}: ${o.error}`, { error: true });
             if (!ok) return toast(`Chưa có file ${AVATAR?.url ?? it.name}: dựng lại theo docs/production/assets.md`);
-            if (o === avatar) vfx?.clipsReady();
+            if (o === avatar) {
+              vfx?.clipsReady();
+              sourcesRev.set(sourcesRev.peek() + 1);
+            }
             tl?.reset();
             if (openIai && o === avatar && tl?.pick(showcaseClip)) tl.seek(0);
             else if (!playable.has(it.id) || sh.ws() === "animation" || sh.ws() === "arena") tl?.pick(restClip(it.id));
@@ -1747,13 +1815,25 @@ export function mount(session: ProjectSession) {
         else drawFx();
       },
     },
-    { id: "fx.again", title: "Phát lại chiêu vừa xem", group: "VFX", enabled: () => !!lastFx && fxOf().includes(lastFx), why: () => "chưa phát chiêu nào của mục này", run: () => lastFx && runFx(lastFx) },
+    {
+      id: "fx.again",
+      title: "Phát lại chiêu hoặc nguồn vừa xem",
+      group: "VFX",
+      enabled: () => !!againId(),
+      why: () => "chưa phát chiêu hay nguồn nào của mục này",
+      run() {
+        const id = againId(),
+          f = fxOf().find((x) => x.id === id);
+        if (f) return void runFx(f);
+        return !!id && sources.run(id);
+      },
+    },
     {
       id: "fx.dummy",
       title: "Đặt hoặc cất hình nộm",
       group: "VFX",
       enabled: () => !isBoss() && !apart(),
-      why: () => "chỉ đặt được trước nhân vật",
+      why: () => "chỉ đặt được trước đấu thủ của trận đấu",
       run() {
         const flip = () => {
           wanted = !dummyOn;
@@ -2026,16 +2106,7 @@ export function mount(session: ProjectSession) {
         return n < 8 || quiet < 6;
       },
     );
-    end = Math.max(end, 15);
-    const steps: number[] = [],
-      near = (s: number) => steps.some((x) => Math.abs(x - s) < 4);
-    for (const m of marks.sort((a, b) => a - b)) if (m >= 1 && m <= end && !near(m)) steps.push(m);
-    const even = Math.min(8, Math.max(4, Math.ceil(end / 30)));
-    for (let k = 1; k <= even; k++) {
-      const s = Math.round((end * k) / even);
-      if (!near(s)) steps.push(s);
-    }
-    return steps.sort((a, b) => a - b).slice(0, 14);
+    return baselineSteps(end, marks);
   }
   // Ctrl+K (apps/studio/ui/palette.ts): every command; those that take an argument list their choices here.
   const commandPalette = palette();
@@ -2330,16 +2401,15 @@ export function mount(session: ProjectSession) {
   // ---- Studio v2 A4: the Kỹ năng tab's test handle (apps/studio/vfx/skill.ts) ----------------------------------------
   /** A move played twice in fixed steps, one seed a run, and the pictures `frames` steps in compared. */
   async function seedRuns(id: string, frames: number, seeds: [number, number]) {
-    const f = fxOf().find((x) => x.id === id);
-    if (!f) return null;
     looped = null;
-    await fightFirst(); // Studio v3 B2
+    // U2.2: a move or any scrubbable source (apps/studio/vfx/sources.ts).
+    if (!(await sources.ready(id))) return null;
     const was = replay.seed,
       out: Awaited<ReturnType<typeof replay.capture>>[] = [];
     try {
       for (const n of seeds) {
         replay.seed = n;
-        out.push(await replay.capture(() => fresh(f), frames));
+        out.push(await replay.capture(() => sources.run(id), frames));
         await new Promise((r) => setTimeout(r, 1500));
       }
     } finally {
@@ -2350,13 +2420,14 @@ export function mount(session: ProjectSession) {
   /** A move in fixed steps under the speed curve, held well past its end: the frames the curve took and the count
    *  worked out before (rampSteps), for its `steps` (the source's frames). */
   async function rampRun(id: string) {
-    const f = fxOf().find((x) => x.id === id);
-    if (!f || !skill) return null;
+    // U2.2: a move (its steps from `lasts`) or any scrubbable source (its length in steps).
+    const e = sources.find(id);
+    if (!e || !skill) return null;
     looped = null;
-    const steps = Math.round((f.lasts ?? 1.6) * 60),
+    const steps = e.steps,
       expected = skill.api.rampSteps(skill.api.ramp(), steps);
-    await fightFirst(); // Studio v3 B2
-    await replay.holdAt(() => fresh(f), expected + 20);
+    await sources.ready(id);
+    await replay.holdAt(() => sources.run(id), expected + 20);
     const frames = skill.api.lastFrames();
     replay.release();
     return { id, steps, expected, frames };
