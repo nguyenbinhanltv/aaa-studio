@@ -98,7 +98,8 @@ try {
   const t0 = (await probe()).clip
   const legs = await most('leftUpperLeg', 900)
   const t1 = (await probe()).clip
-  assert(t0 !== null && t1 > t0, `the walk does not run: ${t0} -> ${t1}`)
+  // The walk loops, so it may have come round to an earlier time; its legs below say how far it moved.
+  assert(t0 !== null && t1 !== null && t1 !== t0, `the walk does not run: ${t0} -> ${t1}`)
   assert(legs > 3, 'the legs do not move in the walk: ' + legs)
   const facts = await v(() => Object.fromEntries([...document.querySelectorAll('#studio [data-late="file-facts"] [data-fact]')].map((d) => [d.dataset.fact, d.textContent])))
   assert.equal(facts.expressions, '13', 'Tệp VRM on screen: ' + JSON.stringify(facts))
