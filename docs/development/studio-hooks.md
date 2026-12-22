@@ -112,7 +112,7 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | `guide` | **Hướng dẫn studio** (`?`). |
 | `note`, `note-discard` | The note being written, and the question before it is thrown away. |
 | `shader-preset`, `skill-preset` | The name asked for by **Lưu preset** in the Shader tab and in the Kỹ năng tab. |
-| `request` | **Nhờ agent** in Xưởng nhân vật. |
+| `request`, `request-discard` | **Nhờ agent** in Xưởng nhân vật, and the question before an edited request is thrown away. |
 | `project`, `project-conflicts` | **Tài nguyên**, and the question which window's change to keep. |
 | `baseline-overwrite`, `compare-zoom` | So sánh: the question before a saved baseline is replaced; one step's picture, large. |
 | `skill` | The project's skill videos (`apps/studio/skill-viewer.ts`, dev pages only). |
