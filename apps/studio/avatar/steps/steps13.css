@@ -1,3 +1,4 @@
+@layer studio {
 /* Xưởng nhân vật, round A4: steps 1-3 (apps/studio/avatar/steps/). Tokens from apps/studio/styles/tokens.css only. */
 
 /* ---- the frame: wide for the two picture steps, taking the mouse (the viewport cell lets it through) ---- */
@@ -406,4 +407,5 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
 }

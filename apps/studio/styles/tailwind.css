@@ -1,10 +1,11 @@
 /* The Studio's own look is written with Tailwind CSS v4 (user, 2026-12-22; docs/planning/studio-redesign.md). Utilities
    only: no preflight, since the game's pages share the document. The palette, sizes and fonts are the tokens of
    tokens.css and nothing else, so a class cannot name a colour outside the two themes (`bg-red-500` makes no rule).
-   Utilities are `!important` while older stylesheets with #studio selectors remain: a part moved to utilities wins over
-   what is left of its old rules. Classes are read from the TypeScript below, so write them whole, never joined. */
-@layer theme, base, utilities;
+   Every other stylesheet of the Studio is in the layer `studio`, under the utilities (UX15): a class on an element wins
+   over any rule there, whatever its selector, with no !important. A new stylesheet goes in that layer too: outside one
+   it would win over the utilities. Classes are read from the TypeScript below, so write them whole, never joined. */
+@layer theme, base, studio, utilities;
 @import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities) important source(none);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "./theme.css";
 @source "../**/*.ts";

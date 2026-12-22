@@ -1,3 +1,4 @@
+@layer studio {
 .skill-viewer {
   width: min(1140px, 94vw);
   max-width: 96vw;
@@ -34,4 +35,5 @@
   .skill-layout { display:block; }
   .skill-viewer nav { flex-direction:row; overflow:auto; white-space:nowrap; }
   .skill-viewer video { max-height:max(160px,calc(94dvh - 260px)); }
+}
 }

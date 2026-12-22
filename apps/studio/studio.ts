@@ -482,7 +482,7 @@ export function mount(session: ProjectSession) {
   const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => kindOf(id, BOSSES.includes(id as ItemId)), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
   const fx = sh.section(paneOf("VFX"), "moves");
-  const hints = h("div", { class: "st-hints" });
+  const hints = h("div", { class: "st-hints [.pf-open_&]:hidden" });
   for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
     const s = h("span", null, word);
     s.prepend(icon(pic));
@@ -531,7 +531,7 @@ export function mount(session: ProjectSession) {
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
   const backdrop = h("div", { class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
   for (const a of stage.book.list) {
-    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", null, a.key)));
+    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", { class: "ml-1.5 inline-block px-1 align-[1px] font-mono text-xs text-dim [.on>&]:text-current" }, a.key)));
   }
   const stageMode = h("div", { class: "chips st-stagemode", role: "group", "aria-label": "Sân chung" });
   const modeButtons = new Map<StageMode, HTMLButtonElement>();
