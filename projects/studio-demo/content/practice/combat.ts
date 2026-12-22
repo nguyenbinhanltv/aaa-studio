@@ -10,8 +10,8 @@ import { STOP_LIGHT, STOP_HEAVY } from "../../runtime/combat/fightstate";
 import { type renderer } from "../../../../packages/renderer/render";
 import { type actors } from "./actors";
 import { type effects } from "../../runtime/effects/fx";
-import { theme } from "../../../../packages/renderer/theme";
-import { notice } from "../../../../packages/core/dom";
+import { theme } from "../../runtime/effects/theme";
+import { notice } from "../../runtime/hud/dom";
 import { playSlot } from "../../runtime/audio/sound";
 import { type frequencyRing } from "./parry";
 

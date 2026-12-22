@@ -1,6 +1,8 @@
 // Studio v2 G5: the Phòng tập. Loaded on its first use (the "Phòng tập" button, `?practice`, `__studio.practice.enter()`);
 // enter() hands the keyboard, the mouse and the camera to the fight, leave() (Esc or "Thoát điều khiển") gives the Studio
-// back its item, clip, time, speed, loop, "Tại chỗ", looped VFX row and camera as they were.
+// back its item, clip, time, speed, loop, "Tại chỗ", looped VFX row and camera as they were. What happens in the fight
+// on the way in and out (its stance, who fights, who stands opposite) is the project's: practice.enter() and leave()
+// (packages/project-api/practice.ts). This file keeps the shell's side: its state, its camera, the capture and the bar.
 // Studio v2 L7: what the Studio was is its StudioState (apps/studio/state.ts): snapshot() on the way in, restore() on
 // the way out. Kept beside it: the fighter's ground position (the fight's, not the Studio's) and the VFX row that
 // played again and again.
@@ -61,8 +63,9 @@ export function practice(c: PracticeCtx) {
   bar.append(h("strong", null, "Phòng tập"), chips, out);
   c.shell.append(bar);
 
-  function face(kind: Opponent) {
-    host.opponent(kind);
+  /** Show who stands opposite; `tell` hands it to the fight too (a pick while the controls are the fight's). */
+  function face(kind: Opponent, tell = false) {
+    if (tell) host.opponent(kind);
     for (const b of chips.children) (b as HTMLElement).setAttribute("aria-pressed", String((b as HTMLElement).dataset.opponent === kind));
   }
 
@@ -72,19 +75,18 @@ export function practice(c: PracticeCtx) {
     const start=await c.prepareFighter()
     if (mode.captured || start===null || c.item()!==original) return
     saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray() };
-    // Tạ Hồi Yến fights as herself; any other item hands the controls to the stand-in (since 2026-12-21, which is no
-    // item) whatever is on stage. The opponent below takes the boss out of boss mode.
+    // A fighter of the project's own (a character it can fight with, on stage) or the project's stand-in; the project
+    // stands it clean, puts it on and faces the opponent kept in the browser (which takes a boss out of boss mode).
     c.loop(null);
     tl.setSpeed(1);
     tl.setLoop(false);
     tl.setStill(false);
     tl.reset();
-    host.preview("idle");
-    host.settle();
-    if (start) host.fighter(start());
+    const against = c.against();
+    practice.enter({ fighter: start ?? undefined, opponent: against });
     cam.detach();
     stage.view(null, c.each);
-    face(c.against());
+    face(against);
     mode.set(true);
     // Studio v2 G8: the fight's keys and mouse listen only from here to leave() (fight/input.ts).
     practice.capture(true);
@@ -96,13 +98,11 @@ export function practice(c: PracticeCtx) {
     const s = saved;
     if (!mode.captured || !s) return;
     saved = null;
-    host.fighter(null);
+    practice.leave();
     mode.set(false);
     practice.capture(false);
     root.classList.remove("studio-practice");
     bar.hidden = true;
-    host.opponent(null);
-    host.settle();
     stage.view(c.frame, c.each);
     cam.attach();
     c.choose(s.state.item);
@@ -116,5 +116,5 @@ export function practice(c: PracticeCtx) {
     c.sync();
   }
 
-  return { enter, leave, face };
+  return { enter, leave, face: (kind: Opponent) => face(kind, true) };
 }

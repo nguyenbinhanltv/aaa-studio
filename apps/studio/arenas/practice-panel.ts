@@ -1,9 +1,8 @@
 // Studio v3 W7: the Phòng tập's browser (STUDIO_PLAN_V3.md section 2.4, row 7; audit rows 8 and 19). In place of the
-// item tree: the fighter (Tạ Hồi Yến when she is on stage, else, since 2026-12-21, the stand-in, which is no item, until
-// a new fighter is built), the opponent, the test backdrop (the arena row of Studio v2 A1, which the Cảnh layer had), the
+// item tree: the fighter (one of the project's fighters when it is on stage, else the project's stand-in), the opponent, the test backdrop (the arena row of Studio v2 A1, which the Cảnh layer had), the
 // fight's own buttons (Cho boss đánh and Đặt lại trận đấu, out of the Cảnh layer: the elements
 // projects/studio-demo/studio/arena/fight/frame.ts wires) and the "HUD trận đấu" switch. Every control runs a command
-// of apps/studio/studio.ts: practice.enter, practice.hoiYen, practice.opponent, practice.hud, fight.test, fight.reset,
+// of apps/studio/studio.ts: practice.enter, each fighter's own command, practice.opponent, practice.hud, fight.test, fight.reset,
 // arena.neutral / arena.ink / arena.legacy.
 // The opponent is chosen here before the fight has the controls, and kept: entering faces it (fight/practice.ts, whose
 // bar has the same chips while the controls are the fight's). The fight itself loads with the workspace (Studio v3 B2),

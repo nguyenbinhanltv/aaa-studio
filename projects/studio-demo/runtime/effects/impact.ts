@@ -2,7 +2,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DISTORTION_LAYER } from "../../../../packages/renderer/render";
 import { curlField } from "../../../../packages/vfx/curl";
-import { theme } from "../../../../packages/renderer/theme";
+import { theme } from "./theme";
 
 const names = [
   "slash_arc_wide",
@@ -211,7 +211,7 @@ export async function impactKit(
     mesh.geometry.name = "vfx_" + name;
   }
   const lut = gradient(),
-    particles = curlField(scene);
+    particles = curlField(scene, theme.core);
   const pool = Array.from({ length: 38 }, () => {
     const dark = new T.Mesh(plane, new FlipbookVFXMaterial(lut, false));
     const light = new T.Mesh(plane, new FlipbookVFXMaterial(lut, true));

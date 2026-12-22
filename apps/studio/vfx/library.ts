@@ -74,7 +74,7 @@ export function vendorRoom(): VendorRoom {
       sun.position.set(4, 7, 3);
       scene.add(sky, sun);
       // The gallery's grid stood 4 cm under the ground the effects stand on, and was lines: it hid nothing under the
-      // ground, where the volumes of fire-explosion, energy-burst and shockwave reach (audit row 11).
+      // ground, where the volumes of the vendor's fire-explosion, energy-burst and shock-wave effects reach (audit row 11).
       const stage = ctx.stage.dress(scene, { ground: -0.04, solid: false });
       const look = new T.Vector3();
       function home() {

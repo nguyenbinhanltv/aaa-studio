@@ -1,10 +1,9 @@
 import {inkWashStage} from "./arena/ink"
 import {legacyGameArena} from "./arena/environment"
 import {FX} from "./effects/moves"
-import {ROOMS,SHOCK,POOL,BASE,sets,clips} from "./effects/catalog"
+import {ROOMS,LAYERS,TUNE,wholeTake,sets,clips} from "./effects/catalog"
 import {casts} from "./effects/casts"
-import {unlock,combatAudio} from "../runtime/audio/sound"
-import {loadBank} from "../runtime/audio/recordings"
+import {unlock} from "../runtime/audio/sound"
 // Entry for an opened Studio Demo. Its page (projects/studio-demo/index.html) brings only the frame-rate readout and the
 // top bar's #mute (projects/studio-demo/studio/audio/audio-ui.ts); the Studio makes the canvas, the loading frame and the
 // shell (apps/studio/boot.ts). It loads the stage (picture, cast, arena, effects) on the Studio's canvas, builds the
@@ -17,7 +16,9 @@ import {loadBank} from "../runtime/audio/recordings"
 
 import { impactKit } from "../runtime/effects/impact";
 import { renderer } from "../../../packages/renderer/render";
-import { theme } from "../../../packages/renderer/theme";
+import { theme } from "../runtime/effects/theme";
+import { fightScreen } from "../runtime/effects/screen";
+import { hudControls, lookButtons } from "./arena/hud/controls";
 import { actors } from "../content/practice/actors";
 import { havoc } from "../content/vfx/havoc";
 import { world } from "../runtime/world/world";
@@ -56,8 +57,11 @@ export async function start(services: StudioServices) {
   // The top bar's #mute, the Audio Mix and "Giảm chớp", before any model loads.
   const audio = audioUi();
   const baking = warmAudio();
-  const r = renderer(),
+  // The shared renderer on the Studio's canvas, with the fight's own screen pass (grade, flashes); the old panel's
+  // Bloom and Độ nét buttons (?qa) set its look.
+  const r = renderer({ canvas: services.canvas, screen: fightScreen() }),
     { scene, canvas, camera, device } = r;
+  const paintLook = lookButtons(r.look);
   // Studio v3 B2: the fight's slot, made before the cast so scene.children keeps one order whenever it loads; bound by
   // the stage's frame (fight/frame.ts), which owns what it is built from.
   const fightSlot = itemSlot<Fight>(scene, "fight");
@@ -81,9 +85,11 @@ export async function start(services: StudioServices) {
       },
       effects: {
         moves: FX, rooms: ROOMS, casts, unlockAudio: unlock,
-        // The fight's one palette (packages/renderer/theme.ts), named in notes and links.
+        // The fight's one palette (projects/studio-demo/runtime/effects/theme.ts), named in notes and links.
         palette: () => theme.name,
-        layers: {SHOCK, POOL, BASE},
+        layers: {list: LAYERS, tune: TUNE},
+        // HIYUKI's katana takes, listed in the Kỹ năng VFX when she is on stage.
+        takes: [{item: AVATAR.id, name: AVATAR.name, complete: wholeTake}],
         videos: {sets, clips, chapter: "Eclipse · từng phần", folder: "/assets/studio-skills/"},
         async castRoom(id) {
           if (id === "huyet-hoa") return (await import("./effects/rose")).huyetHoaRoom()
@@ -94,9 +100,7 @@ export async function start(services: StudioServices) {
       },
       audio: {
         async sounds() {
-          const lib = await import("./audio/catalogue")
-          const {usesOf} = await import("./audio/uses")
-          return {...lib, usesOf, loadBank, output: combatAudio, cues: {owner: "HIYUKI", group: "Kiếm Iai"}}
+          return (await import("./audio/library")).soundLibrary()
         },
       },
       environment: {
@@ -104,6 +108,8 @@ export async function start(services: StudioServices) {
         objects: toriiStage,
         names: {"ink-wash-stage": "sân thủy mặc", arena: "đấu trường cũ"},
       },
+      // The old panel's settings and the fight's buttons, as the Studio's own controls (arena/hud/controls.ts).
+      ...(studioPage ? {controls: hudControls(r.look, paintLook)} : {}),
     },
     practice: {
       fighters: fighters(), opponents,

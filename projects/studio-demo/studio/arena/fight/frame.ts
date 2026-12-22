@@ -12,7 +12,7 @@ import type { actors } from "../../../content/practice/actors";
 import { cameraRig, fightView } from "../camera-rig";
 import type { audioUi } from "../../audio/audio-ui";
 import type { LightRig } from "../../../../../packages/core/lights";
-import { $, colors, notice } from "../../../../../packages/core/dom";
+import { $, colors, notice } from "../../../runtime/hud/dom";
 import type { ItemSlot } from "../../../content/items";
 import { warmObject, warmUp } from "../warm";
 import { type FightState, type Key, fightState } from "../../../runtime/combat/fightstate";
@@ -174,7 +174,7 @@ export function stageFrame(st: Stage): StageFrame {
     reset();
     notice("Reset");
   };
-  // Studio v3 W7: "Bảng màu" (#theme, C) went: the fight keeps one palette (packages/renderer/theme.ts).
+  // Studio v3 W7: "Bảng màu" (#theme, C) went: the fight keeps one palette (projects/studio-demo/runtime/effects/theme.ts).
   colors();
   // The screen layer the renderer applies (no fighter's move dims it now).
   const stageScreen = { dim: 1, flash: [0, 0, 0] as [number, number, number], invert: 0, blur: 0, at: [0.5, 0.5] as [number, number] };

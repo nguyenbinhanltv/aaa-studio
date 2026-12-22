@@ -62,7 +62,9 @@ async function open(w, h, query = '') {
 // vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; C is
 // no key (Studio v3 W7: "Bảng màu" went); one Tab round passes 20 or more controls and comes back, Shift+Tab goes the other way; Space on
 // [data-act="loop"] focused by keyboard toggles the loop, not the timeline; #reduceFlash shows in the Studio and is
-// the command scene.reduceFlash. The fight keys outside the Phòng tập are tests/practice.mjs's (the one leak test).
+// the command scene.reduceFlash; the project's controls (Bloom, Độ nét, the mixer's mute) run as commands with the
+// fight's HUD out of the page, undo to the value before and round-trip as bloom and q. The fight keys outside the
+// Phòng tập are tests/practice.mjs's (the one leak test).
 async function keys() {
   const report = {}
   const page = await open(1366, 768)
@@ -181,6 +183,33 @@ async function keys() {
   report.reduceFlash = { ...box, before: f0, ran: r1, after: f1, restored: await flash() }
   assert(box.inStudio && box.shown && box.cmd === 'scene.reduceFlash', '#reduceFlash: ' + JSON.stringify(box))
   assert(f1 === !f0 && r1 === f1 && !report.reduceFlash.restored, 'scene.reduceFlash: ' + JSON.stringify(report.reduceFlash))
+
+  // The project's controls (packages/project-api/controls.ts, apps/studio/controls.ts): the Studio builds their
+  // elements and calls their typed functions, with the fight's HUD out of the page. Bloom and Độ nét undo to the value
+  // before; snapshot() and restore() carry them as bloom and q; the mixer's mute button says what a press does.
+  report.controls = await ev(async () => {
+    const s = window.__studio, run = (id, a) => s.commands.run(id, a), look = () => (({ bloom, q }) => ({ bloom, q }))(s.snapshot())
+    const el = (id) => document.getElementById(id)
+    const out = { hud: !!el('hud'), start: look() }
+    await run('scene.bloom'); await run('scene.quality'); await run('scene.quality')
+    out.changed = { ...look(), bloom: el('mapBloom').textContent, pressed: el('mapBloom').getAttribute('aria-pressed'), q: el('mapQuality').textContent, state: look() }
+    await run('history.undo'); out.undoQ = look()
+    await run('history.undo'); await run('history.undo'); out.undone = look()
+    out.restored = (await s.restore({ ...s.snapshot(), bloom: false, q: '75' })).skipped
+    out.after = look()
+    await s.restore({ ...s.snapshot(), bloom: true, q: 'auto' })
+    const mute = el('audioMuteBtn'), before = mute?.textContent
+    await run('audio.mixMute'); await new Promise((r) => setTimeout(r, 100))
+    out.mute = { inStudio: !!mute?.closest('#studio'), before, after: mute?.textContent, cmd: mute?.dataset.cmd }
+    await run('audio.mixMute')
+    return out
+  })
+  const c = report.controls
+  assert(!c.hud && c.start.bloom === true && c.start.q === 'auto', 'controls at start: ' + JSON.stringify(c))
+  assert.deepEqual(c.changed, { bloom: 'Bloom: tắt', pressed: 'false', q: 'Độ nét: 75%', state: { bloom: false, q: '75' } }, 'scene.bloom and scene.quality')
+  assert.deepEqual([c.undoQ, c.undone], [{ bloom: false, q: 'full' }, { bloom: true, q: 'auto' }], 'undo of Bloom and Độ nét')
+  assert(!c.restored.some((p) => p === 'bloom' || p === 'q') && c.after.bloom === false && c.after.q === '75', 'restore of bloom and q: ' + JSON.stringify(c))
+  assert(c.mute.inStudio && c.mute.cmd === 'audio.mixMute' && ['Tắt tiếng', 'Bật tiếng'].includes(c.mute.before) && ['Tắt tiếng', 'Bật tiếng'].includes(c.mute.after) && c.mute.before !== c.mute.after, 'audio.mixMute: ' + JSON.stringify(c.mute))
 
   await page.close()
   assert.deepEqual(errors, [], 'page errors')

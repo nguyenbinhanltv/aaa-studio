@@ -109,33 +109,9 @@ html.studio-shell #notice {
   color: var(--muted-foreground);
   margin: 4px 0;
 }
-/* The game's own controls moved into the drawers keep their markup; here they take the theme. */
-#studio #audioMix .mix-row {
-  font-size: var(--st-text-xs);
-  color: var(--foreground);
-}
-#studio #audioMix .mix-row span,
-#studio #audioMix .mix-meta {
-  font-size: var(--st-text-xs);
-  letter-spacing: normal;
-  color: var(--muted-foreground);
-}
+/* The project's controls (sliders, checkboxes, switches) are styled in apps/studio/controls.css. */
 #studio .sh-panel input[type="range"] {
   accent-color: var(--st-highlight);
-}
-#studio #audioMix .mix-row {
-  height: auto;
-  min-height: var(--st-control-sm);
-}
-#studio :is(#test, #inspect) i {
-  background: var(--st-surface-2);
-  box-shadow: 0 0 0 1px var(--st-border-strong);
-}
-#studio :is(#test, #inspect) i::before {
-  background: var(--foreground);
-}
-#studio :is(#test, #inspect).on i {
-  background: var(--st-highlight);
 }
 
 /* ---- Notes (step 3) ---- */

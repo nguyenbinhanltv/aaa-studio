@@ -12,7 +12,9 @@ import { render, SR, type Pcm } from "../../../../packages/audio/dsp";
 import regions from "../../content/audio/foley-index.json";
 import { CUES } from "../../content/characters/hiyuki-katana/sfx-cues";
 
-import type {Source, Sound, Param} from "../../../../packages/project-api/audio"
+import type {Sound, Param} from "../../../../packages/project-api/audio"
+/** The four sources of the library (library.ts maps them onto the Studio's contract). */
+type Source = "slot" | "extra" | "foley" | "cue";
 export const SOURCES: Record<Source, string> = {
   slot: "Khe âm tổng hợp",
   extra: "Âm phụ tổng hợp",

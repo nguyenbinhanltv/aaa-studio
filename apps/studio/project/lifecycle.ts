@@ -59,7 +59,7 @@ export function projectSession(project: Project): ProjectSession {
     mount(given) {
       if (phase !== "active") throw new Error("project session: mount() in phase " + phase);
       stage = given;
-      for (const key of ["characters", "practice", "effects", "audio", "environment"] as const) {
+      for (const key of ["characters", "practice", "effects", "audio", "environment", "controls"] as const) {
         const part = given[key];
         if (!part) continue;
         const need = DECLARED[key];

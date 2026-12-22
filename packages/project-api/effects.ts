@@ -159,6 +159,41 @@ export interface Fx {
   target?: boolean
 }
 
+/** A layer of the game's moves that the Kỹ năng tab can switch off. The Studio hides its objects for the draw alone and
+ *  knows them only by what is declared here; every way of finding them is optional. */
+export interface MoveLayer {
+  id: string
+  name: string
+  hint: string
+  /** Objects it hides, by name. */
+  objects?: readonly string[]
+  /** Objects it hides, by name, each checked to be still in the scene (the name table, __studio.skill.names()). Kind
+   *  "object" is an object's name; kind "geometry" is the geometry a mesh of `pool` takes when spawned. `file` is where
+   *  it is made, for the message when it is gone. */
+  named?: readonly { name: string; kind: 'object' | 'geometry'; file: string }[]
+  /** The name of the pool's meshes, for `named` geometries. */
+  pool?: string
+  /** Meshes whose ShaderMaterial has every one of these uniforms. */
+  uniforms?: readonly string[]
+  /** The layer is the camera shake's gain (0 to 1) rather than objects. */
+  shake?: boolean
+}
+export type TuneField =
+  | { key: string; uniform: string; label: string; kind: 'rgb' }
+  | { key: string; uniform: string; label: string; kind: 'number'; min: number; max: number; step: number }
+/** A shader the Kỹ năng tab tunes: the first material among the meshes of `layer` that has every field's uniform. */
+export interface ShaderTune {
+  layer: string
+  /** The section's heading, and its note while no such material is in the scene. */
+  title: string
+  none: string
+  /** `key` names the value in a preset and in the undo list. */
+  fields: readonly TuneField[]
+  /** A uniform held through the Shader tab with a 0 to 1 slider (null gives it back to the game): its uniform, the
+   *  slider's label, the hold command's title and the reset button's label. */
+  hold?: { uniform: string; label: string; title: string; reset: string }
+}
+
 /** Capability: effects (docs/architecture/overview.md#project-api). Kỹ năng VFX shows only with moves; Thư viện VFX
  *  with rooms, casts or the reference library ("vfx-library" in project.json). */
 export interface EffectsCapability {
@@ -172,12 +207,15 @@ export interface EffectsCapability {
   unlockAudio?(): void
   /** The name of the palette the project's effects draw with, kept in notes, links and QA bundles. */
   palette?(): string
-  /** The scene objects that make the move layers of the Kỹ năng tab (apps/studio/vfx/layers.ts). */
+  /** The move layers of the Kỹ năng tab and the shader it tunes (apps/studio/vfx/layers.ts). Without it the tab lists
+   *  no layer and shows no shader fields. */
   layers?: {
-    SHOCK: readonly { name: string; kind: 'object' | 'geometry'; file: string }[]
-    POOL: string
-    BASE: { id: string; name: string; hint: string }[]
+    list: readonly MoveLayer[]
+    tune?: ShaderTune
   }
+  /** Items whose clips the Kỹ năng VFX lists as takes to pick (the clip sources of apps/studio/vfx/player.ts): the
+   *  item, the name its search box says, and which clips are whole moves rather than pieces of one. */
+  takes?: readonly { item: string; name: string; complete(clip: string): boolean }[]
   /** Exported videos of the project's own skills (dev pages only): sets, clips, the chapter's heading, their folder. */
   videos?: { sets: string[][]; clips: string[][]; chapter: string; folder: string }
 }

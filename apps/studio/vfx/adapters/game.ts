@@ -1,4 +1,4 @@
-// The game's own moves (projects/studio-demo/studio/effects/moves.ts) as effect sources. Live: the fight holds the clock, so a source can only
+// The game's own moves (the project's effects capability, `moves`) as effect sources. Live: the fight holds the clock, so a source can only
 // be played again from the start; "back to frame N" plays it again and runs N fixed steps (apps/studio/replay.ts).
 import type { Fx } from "../../../../packages/project-api/effects";
 import type { EffectSource, Layer } from "../source";

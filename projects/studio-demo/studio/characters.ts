@@ -1,6 +1,7 @@
 import type { Clip, SceneItem } from "../../../packages/project-api/scene"
-import type { CharacterEntry, EquipmentModel as Weapon, VrmCharacter } from "../../../packages/project-api/characters"
-import type { FighterEntry } from "../../../packages/project-api/practice"
+import type { CharacterEntry, EquipmentModel as Weapon, LentRig, VrmCharacter } from "../../../packages/project-api/characters"
+import type { FighterEntry, PracticeFighter } from "../../../packages/project-api/practice"
+import type { Object3D, Vector3 } from "three"
 import { AVATAR } from "./avatar"
 import { TA_HOI_YEN } from "../content/characters/ta-hoi-yen"
 import { xuyenVu } from "../content/weapons/xuyen-vu"
@@ -89,7 +90,8 @@ export const opponents: readonly (readonly [string,string,string])[] = [
 import { fitXuyenVu } from "../content/characters/ta-hoi-yen-fit"
 
 /** The VRM characters (the characters capability): Tạ Hồi Yến, from the model pinned in the project's editor. Her
- *  motion holds Xuyên Vũ in her right hand while a take plays (MotionPlayer.held). */
+ *  motion holds Xuyên Vũ in her right hand (the normalized bone) while a take plays (MotionPlayer.held); with
+ *  ?equip=xuyen-vu her rest pose holds the fitting copy on the raw hand (Rig.fitted, off while a take plays). */
 export function vrms(pinned: (pin:typeof TA_HOI_YEN)=>Promise<ArrayBuffer>): VrmCharacter[] {
   const fitting = new URLSearchParams(location.search).get("equip") === "xuyen-vu"
   return [{
@@ -97,7 +99,7 @@ export function vrms(pinned: (pin:typeof TA_HOI_YEN)=>Promise<ArrayBuffer>): Vrm
     source:()=>pinned(TA_HOI_YEN),rows:[],motion:f=>f,
     size:{tall:1.607,wide:fitting?1.82:1.45},
     rig:{
-      group:"Xuyên Vũ",fps:60,idle:"idle",warm:["run","dash","combo"],attachment:"XuyenVu",
+      group:"Xuyên Vũ",fps:60,idle:"idle",warm:["run","dash","combo"],fitted:["XuyenVu"],
       fit(model){ if(fitting)fitXuyenVu(model) },
       width:name=>name==="idle"?1.95:name==="run"?2.85:3.3,
       height:name=>name==="combo"||name==="atk3"?2.8:name.startsWith("atk")?2.45:1.72,
@@ -105,7 +107,7 @@ export function vrms(pinned: (pin:typeof TA_HOI_YEN)=>Promise<ArrayBuffer>): Vrm
         const m=await import("../content/characters/ta-hoi-yen-motion")
         return {takes:m.yenTakes,travel:m.yenTravel,create:(model)=>{
           const player=m.createYenMotion(model)
-          return Object.assign(player,{held:player.sword})
+          return Object.assign(player,{held:[{prop:player.sword,at:{bone:"rightHand"}}]})
         }}
       }
     },
@@ -113,16 +115,25 @@ export function vrms(pinned: (pin:typeof TA_HOI_YEN)=>Promise<ArrayBuffer>): Vrm
 }
 
 type YenMotion = ReturnType<typeof import("../content/characters/ta-hoi-yen-motion").createYenMotion>
+/** A fighter before the stage exists: its builder also takes the fighter's root and the target, which the practice
+ *  room's stage gives it (arena/fight/studio-host.ts), so the Studio never hands either over. */
+export interface StageFighter extends Omit<FighterEntry, "build"> {
+  build(): Promise<(hero: Object3D, target: Vector3, rig: LentRig) => PracticeFighter>
+}
 /** Who fights in the Phòng tập (the practice capability): Tạ Hồi Yến, on her VRM's stand, with her own motion. */
-export function fighters(): FighterEntry[] {
+export function fighters(): StageFighter[] {
   return [{
     id:TA_HOI_YEN.id,name:TA_HOI_YEN.name,
     command:"practice.hoiYen",weapon:"Kiếm Xuyên Vũ",
     help:"WASD để chạy, Shift để lướt. Bấm chuột trái từng nhát hoặc giữ để chém liên tiếp 3 nhát.",
-    // The player the stand made is her motion (vrms() above): the same object, with its sword.
+    // The player the stand lends is her motion (vrms() above): the same object, with its sword. Her body joins the
+    // fighter's root; giving it back is the fighter's release.
     build:async()=> {
       const {yenFighter}=await import("../content/practice/ta-hoi-yen")
-      return (hero,target,player,release)=>yenFighter(hero,target,player as YenMotion,release)
+      return (hero,target,rig)=>{
+        hero.add(rig.body)
+        return yenFighter(hero,target,rig.player as YenMotion,rig.give)
+      }
     }
   }]
 }

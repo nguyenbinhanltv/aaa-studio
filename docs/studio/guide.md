@@ -174,7 +174,7 @@ A link, a note or `__studio.restore()` that cannot be applied whole says which p
 
 ## Undo and redo
 
-**Ctrl+Z**, **Ctrl+Shift+Z** (or **Ctrl+Y**) and the two buttons in the top bar walk a history 100 steps deep (`apps/studio/ui/history.ts`). What goes into history: holding a uniform or blendshape, **Trả hết** (Release all), applying and deleting presets, changing the backdrop and **Sáng**/**Tối**, Bloom, **Độ nét** (Sharpness), speed, **Lặp**, **Tại chỗ**, the dummy, layers and parameters of the Kỹ năng tab, Soi clip's traces and clip attachment, hit-stop and shake, **Xóa** in the Chuyển động table. One slider drag is one step; typing a number and pressing **Enter** is also one step. For the Cảnh buttons, undo is the opposite command (clicking Bloom again), not the internal state.
+**Ctrl+Z**, **Ctrl+Shift+Z** (or **Ctrl+Y**) and the two buttons in the top bar walk a history 100 steps deep (`apps/studio/ui/history.ts`). What goes into history: holding a uniform or blendshape, **Trả hết** (Release all), applying and deleting presets, changing the backdrop and **Sáng**/**Tối**, Bloom, **Độ nét** (Sharpness), speed, **Lặp**, **Tại chỗ**, the dummy, layers and parameters of the Kỹ năng tab, Soi clip's traces and clip attachment, hit-stop and shake, **Xóa** in the Chuyển động table. One slider drag is one step; typing a number and pressing **Enter** is also one step. For the Cảnh buttons, undo puts back the value before the press (Bloom on or off, the previous **Độ nét**).
 
 Deletions that can be undone run at once and show a notice with a **Hoàn tác** button for at least 8 seconds (longer while the mouse is over it or it has the focus) (**Trả hết**, deleting a preset, **Xóa** in the Chuyển động table). Overwriting a So sánh baseline asks first. **Xóa** in the Hiệu năng table cannot be undone.
 
@@ -206,7 +206,7 @@ The transport row under the viewport.
 
 ## Scene, volume and stage
 
-- **Cảnh** (the picture button at the end of the transport row): **Sáng** and **Tối** of the shared stage, **Bloom**, **Độ nét** (automatic, full, 75%), **Giảm chớp** (Reduce flashes; halves white areas and screen flashes, remembered per browser).
+- **Cảnh** (the picture button at the end of the transport row): **Sáng** and **Tối** of the shared stage, then the project's own scene controls; Studio Demo's are **Bloom**, **Độ nét** (automatic, full, 75%) and **Giảm chớp** (Reduce flashes; halves white areas and screen flashes, remembered per browser).
 - **Bảng âm lượng** (the button next to the speaker): **Tổng** (Master) and **Hiệu ứng** (Effects) levels, **Tắt tiếng** (Mute). The **M** key or the `#mute` speaker button in the top bar mutes in every workspace, including **Phòng tập**. Levels are remembered per browser (`vesper_audio_mix_v1`).
 - **Sân chung** (Shared stage, `apps/studio/stagekit/`): every item opens on the same stage: a neutral grey curved backdrop, a dark floor disc with a faint grid (thin lines every 0.5 m, bold lines every 1 m), character shadows, a fixed light rig, no fog, no sky. **Sáng** (grey backdrop) and **Tối** (near-black backdrop); each workspace remembers its mode. The colors are the `--st-stage-*` tokens in `apps/studio/styles/tokens.css`, with the same values as `apps/studio/stagekit/palette.ts`.
 - **Xưởng nhân vật** draws its steps with the main renderer, on a spot of the shared stage. The room view of **Thư viện VFX** draws with its own renderer but stands on the same stage, with the main scene's color grading baked into the backdrop and floor (`apps/studio/stagekit/look.ts`).

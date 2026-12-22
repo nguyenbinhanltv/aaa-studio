@@ -12,7 +12,7 @@ import { type actors } from "./actors";
 import { type havoc, SPARK, EMBER, INK } from "../vfx/havoc";
 import { type effects } from "../../runtime/effects/fx";
 import { disturb } from "../../runtime/world/grove";
-import { theme } from "../../../../packages/renderer/theme";
+import { theme } from "../../runtime/effects/theme";
 import { sound } from "../../runtime/audio/sound";
 
 /** The spectre's edge as it is summoned, and the mist and slam of its arc. */

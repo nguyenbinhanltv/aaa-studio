@@ -5,7 +5,7 @@ import * as T from "three";
 import type { FightState } from "../../../runtime/combat/fightstate";
 import { SPARK, INK, type havoc } from "../../../content/vfx/havoc";
 import type { StandIn } from "../../../content/practice/stand-in";
-import { theme } from "../../../../../packages/renderer/theme";
+import { theme } from "../../../runtime/effects/theme";
 
 const V = T.Vector3;
 

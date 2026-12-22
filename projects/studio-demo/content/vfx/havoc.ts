@@ -3,7 +3,7 @@
 // Everything is pooled and instanced; nothing allocates or compiles after warm-up.
 import * as T from "three";
 import { noise } from "../../runtime/world/world";
-import { theme } from "../../../../packages/renderer/theme";
+import { theme } from "../../runtime/effects/theme";
 const V = T.Vector3;
 const TAU = Math.PI * 2;
 const lib =

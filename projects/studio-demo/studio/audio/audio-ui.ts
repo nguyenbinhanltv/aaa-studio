@@ -4,7 +4,7 @@
 import { combatAudio, mute, muted, playSlot, unlock } from "../../runtime/audio/sound";
 // Studio v3 B3: the Audio Mix and "Giảm chớp" are built in code (legacy-game-arena/hud/page.ts) and may be out of the
 // page here; `$` and byId() find them.
-import { $, byId } from "../../../../packages/core/dom";
+import { $, byId } from "../../runtime/hud/dom";
 const DISPLAY_KEY = "vesper_display_v1";
 
 /** The speaker glyph on #mute: crossed out when muted. */

@@ -5,7 +5,7 @@
 // It has no attacks, skills, clips or gauges: every press is refused, the entrance and clip previews do nothing.
 // It keeps the members the fight, the Studio's host and the test hook read from the fighter (`party` in fight/frame.ts).
 import * as T from "three";
-import { notice } from "../../../../packages/core/dom";
+import { notice } from "../../runtime/hud/dom";
 import type { Action, Key, Result } from "../../runtime/combat/fightstate";
 
 const WALK = 1.6;

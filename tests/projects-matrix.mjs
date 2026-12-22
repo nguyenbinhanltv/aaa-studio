@@ -270,6 +270,16 @@ async function configB() {
     if (!ready) {
       const api = await page.evaluate(() => ({ timeline: !!window.__studio.timeline, snapshot: typeof window.__studio.snapshot === 'function', project: window.__studio.project }))
       record('B', 'timeline and state hooks without combat', api.timeline && api.snapshot, JSON.stringify(api))
+      // No controls capability: no project control, none of its commands, the link fields at their defaults.
+      const ctl = await page.evaluate(() => {
+        const s = window.__studio, x = s.snapshot()
+        return {
+          commands: ['scene.bloom', 'scene.quality', 'scene.reduceFlash', 'fight.test', 'fight.reset', 'audio.mixMute'].filter((c) => s.commands.has(c)),
+          elements: [...document.querySelectorAll('#studio .st-ctl-range, #studio .st-ctl-check, #studio .st-ctl-switch')].length,
+          bloom: x.bloom, q: x.q,
+        }
+      })
+      record('B', 'no project controls without the capability', !ctl.commands.length && !ctl.elements && ctl.bloom === true && ctl.q === 'auto', JSON.stringify(ctl))
       const res = await page.evaluate(async () => {
         const r = await fetch('/__studio/projects/minimal/editor', { headers: { 'X-Studio': '1' } })
         return r.status

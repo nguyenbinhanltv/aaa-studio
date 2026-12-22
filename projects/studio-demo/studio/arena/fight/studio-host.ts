@@ -9,7 +9,8 @@ import type { cameraRig } from "../camera-rig";
 import type { LightRig } from "../../../../../packages/core/lights";
 import type { ItemSlot } from "../../../content/items";
 import type { Clip, Contributions } from "../../../../../packages/project-api";
-import type { PracticeCapability } from "../../../../../packages/project-api/practice";
+import type { PracticeCapability, PracticeFighter } from "../../../../../packages/project-api/practice";
+import type { StageFighter } from "../../characters";
 import type { Action, FightState } from "../../../runtime/combat/fightstate";
 import type { Fight } from "./runtime";
 import type { StandIn } from "../../../content/practice/stand-in";
@@ -23,7 +24,9 @@ type Cast = Awaited<ReturnType<typeof actors>>;
  *  which is this file's. */
 export interface StageParts {
   contributions: Omit<Contributions, "practice">;
-  practice: Omit<PracticeCapability, "host" | "fight" | "boss"> & {
+  practice: Omit<PracticeCapability, "host" | "fight" | "boss" | "fighters" | "enter" | "leave" | "probe"> & {
+    /** Its fighters, whose builders this file gives the fighter's root and the target. */
+    fighters: StageFighter[];
     /** Does this tree item need the fight in the page? (projects/studio-demo/content/items.ts) */
     needed(item: string): boolean;
     boss: { ids: string[]; clips: Clip[] };
@@ -86,12 +89,23 @@ export function studioHost(ctx: {
     S.broken = 0;
     if (S.test !== (kind === "tacet")) toggleTest();
   }
+  /** A fighter of the project on the fighter's root, or none (the stand-in fights). */
+  function setFighter(next: PracticeFighter | null) {
+    studioCtl.activeFighter?.release();
+    studioCtl.activeFighter = next;
+    ctx.reset();
+  }
+  /** A game input ready to use: its cooldown refilled. */
+  function input(a: Action) {
+    if (a in S.cd) S.cd[a as Key] = 0;
+    press(a);
+  }
   // The construct's strike playing (boss mode), for the Studio's timeline.
   let strike = "";
   // studio-2: the studio shell, loaded on every page but ?qa. `lights`: the fixed lights the warm-up put in the scene;
   // `parts`: what the project contributes beside the practice room built here (projects/studio-demo/studio/scene.ts).
   function mount(lights: LightRig, parts: StageParts) {
-    const { needed, boss: bossParts, ...practiceParts } = parts.practice;
+    const { needed, boss: bossParts, fighters, ...practiceParts } = parts.practice;
     const practiceHost: PracticeCapability["host"] = {
           pos,
           hero,
@@ -123,13 +137,8 @@ export function studioHost(ctx: {
             S.flinch = 0;
             rewind();
           },
-          preview,
+          stance: () => preview("idle"),
           opponent: (kind) => opponent(kind as "dummy" | "tacet" | null),
-          fighter(next) {
-            studioCtl.activeFighter?.release();
-            studioCtl.activeFighter = next;
-            ctx.reset();
-          },
           // Studio v2 A5: hit-stop and the shake's gain, read by the fight each frame.
           tuning: studioCtl,
           tip: () => {
@@ -161,18 +170,6 @@ export function studioHost(ctx: {
           inPlace(on: boolean) {
             studioCtl.still = on;
             studioCtl.anchor.copy(pos);
-          },
-          // studio-5: the player's own inputs, ready to use.
-          press(a: string) {
-            if (a in S.cd) S.cd[a as Key] = 0;
-            // Space as the keyboard has it: the fighter's jump (the stand-in refuses it).
-            if (a === "Space") return void party.input("Space");
-            // studio-7: the attack that answers a perfect dodge.
-            if (a === "counter") {
-              S.counter = 1.6;
-              a = "attack";
-            }
-            press(a as Action);
           },
           target,
           dummy(on: boolean) {
@@ -250,6 +247,29 @@ export function studioHost(ctx: {
           ...practiceParts,
           host: practiceHost,
           boss,
+          // Its fighters build on this stage's root and target, which never leave the project.
+          fighters: fighters.map((f) => ({ ...f, build: async () => { const make = await f.build(); return (rig) => make(hero, target, rig); } })),
+          // The Phòng tập's rules (Studio v2 G5, moved out of apps/studio/arenas/practice.ts): the fighter in its rest
+          // stance and clean, then Tạ Hồi Yến (or the stand-in) on, then the opponent; on the way out the reverse.
+          enter({ fighter, opponent: kind }) {
+            practiceHost.stance();
+            practiceHost.settle();
+            if (fighter) setFighter(fighter());
+            opponent(kind as "dummy" | "tacet");
+          },
+          leave() {
+            setFighter(null);
+            opponent(null);
+            practiceHost.settle();
+          },
+          // The hit-stop and shake check (apps/studio/qa.ts): from a clean stance, the basic attack on the dummy.
+          probe() {
+            practiceHost.stance();
+            practiceHost.settle();
+            practiceHost.dummy(true);
+            input("attack");
+            return { target: true };
+          },
           // Studio v3 B2: the fight (fight/runtime.ts) is a slot, in once its chunk passed the warm gate; it loads in the
           // page through that gate when the Studio needs it (projects/studio-demo/content/items.ts, ../warm.ts).
           fight: {

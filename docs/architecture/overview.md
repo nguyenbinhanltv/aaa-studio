@@ -13,12 +13,12 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 | `apps/worker` | Worker that takes file-check jobs over HTTP |
 | `apps/package.json` | The separate Node package for the three processes above (Node 24, `zod`, MCP SDK). How to run: [AAA Studio local](../operations/local.md) |
 | `packages/project-api` | Project registration, services, scene, audio and effect types shared by the editor and integrations |
-| `packages/renderer` | Shared WebGL renderer, postprocessing, quality, theme and free camera |
+| `packages/renderer` | Shared WebGL renderer: composer, bloom, the refraction field and screen waves, a neutral screen pass a project may replace (`ScreenPass`), the quality preset and bloom switch (`look`), free camera |
 | `packages/animation` | `motion.ts` |
 | `packages/audio` | DSP, decoding and shared audio processing. See [audio](../production/audio.md). |
 | `packages/vfx` | Curl noise and the reusable effect library. See [effects](../production/vfx.md). |
 | `packages/avatar` | The avatar engine's shared domain, used by the backend, the pipelines and the workshop: the project schema and validation (`project.mjs`, `schema.mjs`), the journey and step data (`journey.mjs`, `steps/`), production, review VRM, MToon, spring physics and expression authoring. `assets/` holds the engine's inputs: the donor body `packages/avatar/assets/donor/weighted-body.blend`, the expression poses and the sample walk `packages/avatar/assets/elyth-base-walk.vrma`. `PROVENANCE.json` maps every copied file to its kit path with both SHA-256 |
-| `packages/core` | Shared DOM helpers, lighting and rendering controls |
+| `packages/core` | Lighting, scene lens and the viewport size provider |
 | `projects/studio-demo` | The bundled sample and its `studio/` integration, content, catalog and production scripts |
 | `integrations/tutien3d` | The motion contract `integrations/tutien3d/motion.json` for the Tu Tiên game. Used only when you connect it on purpose: [Tu Tiên](../../integrations/tutien3d/README.md) |
 | `pipelines` | Shared external tools for avatar processing, Blender and voice services |
@@ -75,7 +75,7 @@ Every in-page load goes through the warm gate `warmObject` in `projects/studio-d
 
 The fight's keys and mouse only listen while the Phòng tập holds control (`apps/studio/arenas/mode.ts`). `projects/studio-demo/studio/arena/fight/input.ts` attaches the listeners when the Phòng tập takes control and removes them when it gives control back.
 
-The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns ground travel and facing. The stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`) fights for every item but Tạ Hồi Yến. Tạ Hồi Yến borrows the loaded preview VRM while the Phòng tập holds the controls and returns it on exit. The active rig supplies the blade and head anchors.
+The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns ground travel and facing. The stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`) fights for every item but Tạ Hồi Yến. Tạ Hồi Yến borrows the loaded preview VRM while the Phòng tập holds the controls and returns it on exit: the Studio's stand lends it (`lend()` in `apps/studio/vrm-stand.ts`, a `LentRig`), and the project's fighter builder parents it under its own fighter root (`projects/studio-demo/studio/arena/fight/studio-host.ts`). The active rig supplies the blade and head anchors.
 
 ## Project API
 
@@ -93,11 +93,14 @@ The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns gro
 
 | Capability | Module | What it gives | What the Studio shows with it |
 |---|---|---|---|
-| `characters` | `characters.ts` | tree rows, the book, equipment and their models, VRM characters (`VrmCharacter`, `Rig`, `MotionPlayer` with an optional `held` prop), a showcase stand | the rows and stands; without it one row for the stage |
-| `practice` | `practice.ts` | `PracticeHost` (fighter, target, clips, tuning), the fight slot, fighters, opponents, a boss (`PracticeBoss`: its attack clock as clips), the input capture and HUD switches | **Phòng tập**, fighters' and bosses' clips, `practice.*` commands |
-| `effects` | `effects.ts` | moves per item (`Fx`, whose steps may only `play(clip)`), rooms and casts, move layers, skill videos | **Kỹ năng VFX** (with moves), **Thư viện VFX** (with rooms, casts or `vfx-library`) |
-| `audio` | `audio.ts` | `sounds()`: the sound library (`output` is its mixer, `cues` optional) | **Thư viện SFX** |
+| `characters` | `characters.ts` | tree rows, the book, equipment and their models, VRM characters (`VrmCharacter`, `Rig`, `MotionPlayer`), their props (`Attachment`: none, either hand, a weapon in each, or any named node of a rig with no humanoid; `MotionPlayer.held` while a take plays, `Rig.fitted` at rest), a showcase stand | the rows and stands; without it one row for the stage |
+| `practice` | `practice.ts` | `PracticeHost` (fighter, target, clips, stance, tuning), the fight slot, fighters (built from a `LentRig`), opponents and the default one, a boss (`PracticeBoss`: its attack clock as clips), the rules of entering and leaving (`enter`, `leave`), the hit-stop check's move (`probe`), the input capture and HUD switches | **Phòng tập**, fighters' and bosses' clips, `practice.*` commands |
+| `effects` | `effects.ts` | moves per item (`Fx`, whose steps may only `play(clip)`), rooms and casts, move layers (`MoveLayer`: objects, named objects or pool shapes, uniforms, or the camera shake) and the shader the Kỹ năng tab tunes (`ShaderTune`: its fields and held uniform), items whose takes the take list shows, skill videos | **Kỹ năng VFX** (with moves; its layer and shader sections only from what is declared), **Thư viện VFX** (with rooms, casts or `vfx-library`; the reference library's rooms and its 98 cards open only for a project that lists the room or declares `vfx-library`) |
+| `audio` | `audio.ts` | `sounds()`: the sound library: `SOURCES`, `catalogue()` (a `Sound` may be a `sample` others mix in, a `cue` on a clip with its frame, and carry its `gain`), `usesOf`, `samplesOf`, `render(sound, take)` and `output` (the project's own mixer: mute, unlock, `play(buffer, gain)`) | **Thư viện SFX** |
 | `environment` | `environment.ts` | arenas, the environment's objects, their names in notes | the arena row; without it the shared stage only |
+| `controls` | `controls.ts` | the project's settings and buttons as typed controls (`action`, `toggle`, `choice`, `range`), each with a place (`scene`, `practice`, `audio`), an element id, a command id and title, an optional undo name and link field (`bloom`, `q`); `watch()` says when values change | elements the Studio builds in the Cảnh layer, the Phòng tập's "Trận đấu" row and the Âm thanh layer, and their commands (`apps/studio/controls.ts`); without it none of these and the link fields keep their defaults |
+
+Studio Demo's controls (`projects/studio-demo/studio/arena/hud/controls.ts`) are Bloom, Độ nét and Giảm chớp (`scene.bloom`, `scene.quality`, `scene.reduceFlash`), Cho boss đánh and Đặt lại trận đấu (`fight.test`, `fight.reset`), the two volumes and the mixer's mute (`audio.mixMute`); they act on its own HUD and renderer, and the Studio never reads the project's page for them. The fight's palette (`runtime/effects/theme.ts`) and its screen pass (grade, flashes and impact frames, `runtime/effects/screen.ts`) are the project's too: the shared renderer takes the pass as `renderer({ canvas, screen })`, and the neutral stage draws without one.
 
 `practice` and `audio` must also be declared in `project.json` `capabilities`; a contribution that is not declared is dropped at mount with a warning. **Xưởng nhân vật** needs `avatar` declared. Which workspaces show is decided in `apps/studio/project/capabilities.ts`; a hidden workspace keeps its `Alt+<n>` number, and its command says why it is off.
 

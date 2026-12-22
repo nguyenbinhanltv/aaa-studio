@@ -1,11 +1,12 @@
 // Capability: a Phòng tập (practice room), declared as "practice" in project.json (docs/architecture/overview.md#project-api).
 // Everything a fighting game supplies lives here: the fighter's root and clips, the opponents, a boss's clock, hit-stop
-// and shake, the fight's slot that loads on demand, its keys and its HUD. The Studio shows the Phòng tập workspace, the
-// dummy, the boss rows and the practice commands only when a project registers this; nothing else in the contract
-// names a fighter.
+// and shake, the fight's slot that loads on demand, its keys and its HUD, and the rules of entering, leaving and
+// testing the fight. The Studio shows the Phòng tập workspace, the dummy, the boss rows and the practice commands only
+// when a project registers this; it enters and leaves the room, hands the keys, the mouse and the camera to the project
+// and shows what the project reports. Nothing else in the contract names a fighter.
 import type * as T from 'three'
 import type { Clip } from './scene'
-import type { MotionPlayer } from './characters'
+import type { LentRig } from './characters'
 
 export interface PracticeFighter<Action = string, FightState = unknown> {
   id: string
@@ -32,12 +33,9 @@ export interface PracticeFighter<Action = string, FightState = unknown> {
   total: number
   now(): { name: string; t: number; dur: number }
 }
-export type FighterBuilder = (
-  hero: T.Object3D,
-  target: T.Vector3,
-  player: MotionPlayer,
-  release: () => void,
-) => PracticeFighter
+/** Makes the fighter from the character the Studio lends it: the project parents `rig.body` under its own fighter root
+ *  and calls `rig.give()` when the fighter is released. */
+export type FighterBuilder = (rig: LentRig) => PracticeFighter
 /** A VRM character of the characters capability (same id) that can fight in the Phòng tập. */
 export interface FighterEntry {
   /** The id of its VrmCharacter (CharactersCapability.vrms). */
@@ -60,11 +58,10 @@ export interface PracticeHost {
   head(): T.Object3D
   /** Stand the fighter clean: no effects or flight left from before. */
   settle(): void
-  /** A pose demo by kind ("idle"). */
-  preview(kind: string): void
+  /** The fighter in its rest stance: no move playing. */
+  stance(): void
   /** Who stands opposite in the Phòng tập; null: the Studio's quiet stage. */
   opponent(kind: string | null): void
-  fighter(next: PracticeFighter | null): void
   /** Hit-stop on or off and the camera shake's gain (0 to 1); the fight reads both every frame. */
   tuning: { stop: boolean; shake: number }
   /** The fighter's weapon point and head, for tests. */
@@ -83,8 +80,6 @@ export interface PracticeHost {
   seek(t: number): void
   /** Hold the fighter where it stands (no root motion). */
   inPlace(on: boolean): void
-  /** A game input, cooldown and charge refilled. */
-  press(a: string): void
   /** Stand a target in front of the fighter. */
   dummy(on: boolean): void
   /** Where the opponent stands (the target in front of the fighter, or the boss). */
@@ -122,6 +117,18 @@ export interface PracticeCapability {
   fighters: FighterEntry[]
   /** id, label, title of each opponent the Phòng tập offers. */
   opponents: readonly (readonly [string, string, string])[]
+  /** The opponent faced until the person picks another (an id of `opponents`); the first one when left out. */
+  opponent?: string
+  /** The Phòng tập takes the controls: the fighter in its rest stance and clean, then the fighter `fighter` makes on
+   *  (left out: the stand-in) and `opponent` facing it. The Studio then gives the project its camera and calls
+   *  capture(true). */
+  enter(o: { fighter?: () => PracticeFighter; opponent: string }): void
+  /** The controls go back: the fighter off, nobody opposite, everything clean. The Studio then calls capture(false)
+   *  and takes its camera back. */
+  leave(): void
+  /** The move of the Studio's hit-stop and shake check (Kiểm thử): from a clean stance, the fighter's basic attack on
+   *  a target in front of it. Says whether that target stands, so the Studio frames both. */
+  probe?(): { target: boolean }
   boss?: PracticeBoss
   /** The stand-in fighter's name and line, shown while no fighter of `fighters` is on stage. */
   standIn: { name: string; sub: string }

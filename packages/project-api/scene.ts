@@ -10,6 +10,7 @@ import type { PracticeCapability } from './practice'
 import type { EffectsCapability } from './effects'
 import type { AudioCapability } from './audio'
 import type { EnvironmentCapability } from "./environment"
+import type { ControlsCapability } from "./controls"
 
 export interface Clip {
   name: string
@@ -61,7 +62,7 @@ export interface Contributions {
   effects?: EffectsCapability
   audio?: AudioCapability
   environment?: EnvironmentCapability
-
+  controls?: ControlsCapability
 }
 
 /** The stage a project hands the Studio (StudioServices.mount): its own picture and loop, plus its contributions. A

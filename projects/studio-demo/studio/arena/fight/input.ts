@@ -5,7 +5,7 @@
 // Free-look (packages/renderer/freelook.ts) is made on attach and disposed on detach for the same reason.
 import { freeLook, type FreeLook } from "../../../../../packages/renderer/freelook";
 import type { cameraRig } from "../camera-rig";
-import { $, notice } from "../../../../../packages/core/dom";
+import { $, notice } from "../../../runtime/hud/dom";
 import type { Action, FightState, Key } from "../../../runtime/combat/fightstate";
 import type { StandIn } from "../../../content/practice/stand-in";
 import { unlock } from "../../../runtime/audio/sound";

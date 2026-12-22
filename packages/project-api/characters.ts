@@ -70,11 +70,23 @@ export interface VrmCharacter {
   rig?: Rig
 }
 
+/** Where a prop hangs on a model. A humanoid bone by its VRM name ("rightHand", "leftHand", "hips"…): `raw` for the raw
+ *  bone the skin follows (a fitting pose that turns normalized joints carries it too), else the normalized bone the
+ *  motion drives. Or, for any rig (a creature, a machine, a model with no humanoid), a node of the model's scene by name. */
+export type AttachPoint = { bone: string; raw?: boolean } | { node: string }
+/** A prop on a model and where it hangs; its own position and rotation are its place on that point. */
+export interface Attachment {
+  prop: T.Object3D
+  at: AttachPoint
+}
+
 /** A procedural or authored motion program bound to one VRM. */
 export interface MotionPlayer {
   head: T.Object3D
-  /** A prop the player holds while it plays, parented to the right hand (and taken off at rest). */
-  held?: T.Object3D
+  /** What the player holds while a take plays: nothing (left out or empty), one prop in either hand, one in each, or
+   *  props on any named node. The player puts them on when it is made; the stand takes them off at rest and puts them
+   *  back on the same points when a take plays again. */
+  held?: readonly Attachment[]
   pose(name: string, t: number, weight?: number): void
   capture(): void
 }
@@ -83,13 +95,23 @@ export interface RigMotion {
   travel(name: string, t: number): number
   create(model: VRM): MotionPlayer
 }
+/** A loaded character the Studio lends a project's fighter (practice capability) while the Phòng tập holds the
+ *  controls: its body, to parent under the fighter's own root, the motion player of its rig, and the call that gives
+ *  it back to its stand. Before lending it the Studio poses it in its rig's idle and warms the rig's `warm` takes. */
+export interface LentRig {
+  body: T.Object3D
+  player: MotionPlayer
+  give(): void
+}
+
 export interface Rig {
   group: string
   fps: number
   idle: string
   warm: string[]
-  /** The name of a prop fitted on the model at rest, taken off while a take plays. */
-  attachment?: string
+  /** The names of props fit() put on the model at rest: taken off while a take plays, and back on the node they hung
+   *  from when it rests again. None when left out. */
+  fitted?: readonly string[]
   fit(model: VRM): void
   motion(): Promise<RigMotion>
   width(name: string): number

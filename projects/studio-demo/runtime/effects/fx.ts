@@ -1,9 +1,9 @@
 import * as T from "three";
 import { noise } from "../world/world";
 import { disturb, leafTexture, petal } from "../world/grove";
-import { theme } from "../../../../packages/renderer/theme";
+import { theme } from "./theme";
 import { viewSize } from "../../../../packages/core/view-size";
-import { $ } from "../../../../packages/core/dom";
+import { $ } from "../hud/dom";
 const V = T.Vector3;
 const vertexShader =
   "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";

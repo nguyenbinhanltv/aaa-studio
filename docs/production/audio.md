@@ -48,7 +48,7 @@ python projects/studio-demo/pipelines/hiyuki-twin/studio_foley.py violet moon st
 
 ## Listening and measuring
 
-In the Studio: the **Thư viện SFX** (SFX library) workspace lists 146 sounds (synthesized slots, the Foley bank, HIYUKI cues), plays them through `#mute`, and measures waveform, spectrum and loudness offline. Outside the Studio:
+In the Studio: the **Thư viện SFX** (SFX library) workspace lists 146 sounds (synthesized slots, the Foley bank, HIYUKI cues), plays them through `#mute`, and measures waveform, spectrum and loudness offline. Studio Demo hands the Studio its library in `projects/studio-demo/studio/audio/library.ts`: the catalogue, the Foley regions as samples, the cues' clip and frame, each slot's gain, the bank it renders with and the combat mixer it plays through; the Studio's panel knows none of these. Outside the Studio:
 
 ```powershell
 node projects/studio-demo/pipelines/audio/render-sfx.mjs

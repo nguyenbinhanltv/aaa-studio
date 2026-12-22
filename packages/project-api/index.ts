@@ -65,3 +65,4 @@ export type {PracticeFighter, FighterBuilder, FighterEntry, PracticeHost, Practi
 export type {Arena, ArenaId, Ground, EnvironmentCapability} from "./environment"
 export type {Fx, FxHost, EffectsCapability, Cast, CastRoom, RoomInfo, EffectSource} from "./effects"
 export type {Sound, SoundLibrary, AudioCapability} from "./audio"
+export type {Control, ControlPlace, ActionControl, ToggleControl, ChoiceControl, RangeControl, ControlsCapability} from "./controls"
