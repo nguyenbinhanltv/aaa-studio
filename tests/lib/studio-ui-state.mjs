@@ -266,7 +266,7 @@ export async function state({ open, browser, base, outDir, errors }) {
   await ev(() => window.__studio.commands.run('notes.filter', 'all'))
   const card = page.locator(`#studio .st-notecard[data-note="${note.id}"]`)
   const copyButton = await card.locator('[data-cmd="notes.link"]').count()
-  await card.locator('p').click()
+  await card.locator('[data-cmd="notes.go"]').click()
   await page.waitForFunction((w) => { const s = window.__studio.snapshot(); return s.item === w.item && s.clip === w.clip }, where, { timeout: 20000 })
   await wait(400)
   const atNote = await snap()

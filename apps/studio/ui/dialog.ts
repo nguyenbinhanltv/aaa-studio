@@ -22,13 +22,18 @@ export interface DialogOptions {
   /** The close button's name for assistive technology; "Đóng" by default. */
   closeLabel?: string;
   onClose?: () => void;
+  /** Asked before the X, the overlay or Esc closes it; false keeps it open (a note being written asks first, U1.5).
+   *  close() called from code always closes. */
+  canClose?: () => boolean;
 }
 
 export function dialog(o: DialogOptions) {
   const kind = o.kind ?? "dialog";
   const titleId = uid("dlg-title"),
     descId = o.description ? uid("dlg-desc") : undefined;
-  const close = () => api.close();
+  const close = () => {
+    if (o.canClose?.() !== false) api.close();
+  };
   const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", class: "ui-dialog-x", "aria-label": o.closeLabel ?? "Đóng", on: { click: close } }, glyph("close")) : null;
   const content = h(
     "div",

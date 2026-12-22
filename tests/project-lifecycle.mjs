@@ -6,6 +6,7 @@
 // restarting both the app and the API before reopening studio-demo.
 //   node tests/project-lifecycle.mjs <buildDir>
 // Port 14275, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused.
+import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync } from 'node:fs'

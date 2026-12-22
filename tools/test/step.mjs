@@ -37,9 +37,15 @@ function killTree() {
   if (done || child.pid === undefined) return
   if (win) spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore', windowsHide: true })
   else {
-    try {
-      process.kill(-child.pid, 'SIGKILL')
-    } catch {}
+    // The step's process group, and every descendant by parent: Playwright starts Chrome in a group of its own.
+    const rows = (spawnSync('ps', ['-Ao', 'pid=,ppid='], { encoding: 'utf8' }).stdout ?? '').trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number))
+    const tree = [child.pid]
+    for (const pid of tree) for (const [p, parent] of rows) if (parent === pid) tree.push(p)
+    for (const pid of [-child.pid, ...tree]) {
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch {}
+    }
   }
 }
 

@@ -38,6 +38,8 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-table="<id>"]`, `th[data-col]` | A table of the component set (`apps/studio/ui/table.ts`): `perf`, `marks`, `compare`, `footlocks`…; sortable column headers. |
 | `[data-stat="<tên>"]` | A number in the **Sổ nhân vật** (character sheet) (`triangles`, `bones`, `meshes`…), exactly as shown. |
 | `[data-sfx="<id>"]` | A row of the **Thư viện SFX** (SFX library). |
+| `.st-notes [data-note="<id>"]` | A card of the **Ghi chú** tab (U1.5, `apps/studio/notes.ts`), `data-status` its state (`new`, `working`, `fixed`, `done`, `reopened`). Its first button is the row (`[data-cmd="notes.go"]`, **Về chỗ ghi chú**); then `notes.accept`, `notes.reopen`, `notes.link` or `notes.dismiss` as the state allows. The filters are `[data-filter="<filter>"]`. |
+| `[data-rows="<selector>"]` | On a list the arrows move in (`apps/studio/ui/keymap.ts`): the rows they step between when a row holds more than one button (`.st-notes` sets `.st-notecard-go`). |
 | `[data-value]` | A tab of the Tabs component carries its id here (`apps/studio/ui/tabs.ts`). |
 | `[data-state]` | The open, closed, selected or checked state of the component set (the way Radix writes it). |
 | `.av-row[data-avatar="<id>"]` | A character in **Xưởng nhân vật**'s Danh mục; `data-step` is its step, `data-job` the agent's stage while it has a request (`copied`, `lock`, `run`, `failed`), `aria-pressed="true"` the chosen one. |

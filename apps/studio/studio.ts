@@ -240,7 +240,7 @@ export function mount(host: StudioHost) {
       drawFx();
     }
     // Timeline ticks follow the clip and the notes.
-    const key = (tl?.clip ?? "") + "|" + (notes?.notes ?? []).map((n) => n.id + n.status).join();
+    const key = (tl?.clip ?? "") + "|" + (notes?.rev ?? 0);
     if (key !== markKey) {
       markKey = key;
       marks();
@@ -694,7 +694,7 @@ export function mount(host: StudioHost) {
   sh.layout();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
   const press = (id: string) => document.getElementById(id)?.click();
   commands.add(
     { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
@@ -1376,6 +1376,8 @@ export function mount(host: StudioHost) {
     notePane,
     // The count of open notes shows on the top bar's button.
     () => noteButton,
+    // U1.5: the list is read again only while its tab shows.
+    shownSection("Ghi chú"),
   );
   frozenAt = 0;
 

@@ -44,7 +44,7 @@ mkdir -p work/logs
 PICK=()
 if [ -n "$RERUN_FAILED" ]; then
   [ -s "$FAILED_LIST" ] || { echo "suite.sh: no failed steps recorded in $FAILED_LIST" >&2; exit 2; }
-  mapfile -t PICK < "$FAILED_LIST"
+  while IFS= read -r line; do [ -n "$line" ] && PICK+=("$line"); done < "$FAILED_LIST" # no mapfile in macOS bash 3.2
 fi
 if [ -z "$RERUN_FAILED" ] && [ ${#ONLY[@]} = 0 ]; then
   : > "$LOG"
@@ -67,7 +67,12 @@ wanted() {
   for p in "${ONLY[@]}"; do case "$1" in *"$p"*) return 0 ;; esac; done
   return 1
 }
-now_ms() { date +%s%3N; }
+# macOS date has no %N and leaves a letter in the answer.
+now_ms() {
+  local t
+  t=$(date +%s%3N)
+  case "$t" in *[!0-9]*) node -p 'Date.now()' ;; *) echo "$t" ;; esac
+}
 # runl <label> <kind> <limit s> <command...>: the command is either the step itself or queued.sh around step.mjs.
 runl() {
   local label="$1" kind="$2" limit="$3"
@@ -180,6 +185,7 @@ q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspac
 q node tests/studio-ui.mjs "$DIST" a11y # Studio v3 F2: axe on 11 states, 0 serious or critical, no old English words
 q node tests/studio-ui.mjs "$DIST" keyboard # Studio v3 F2: the main tasks by keyboard only, the key count, docs key table
 q node tests/studio-ui.mjs "$DIST" errors # U1.1, U1.3: forced throws show error messages; the messages' live region, timers and axe
+q node tests/studio-notes.mjs "$DIST" # U1.5: notes read again while shown, agent fixes told, cards by keyboard, discard asks, offline pictures in IndexedDB
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
 q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks

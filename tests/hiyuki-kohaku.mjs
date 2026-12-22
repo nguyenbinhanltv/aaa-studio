@@ -121,7 +121,7 @@ try {
     tl.pick('ue_katana_iai')
     from(295)
     await until(() => lines.length === 5)
-    __studio.choose('tacet')
+    await __studio.choose('tacet') // the line stops when the construct is in
     await wait(150)
     return { paused, seek, skip, muted, switched, lines, hold, frozen, reset, keys, slowE, closed }
   })
