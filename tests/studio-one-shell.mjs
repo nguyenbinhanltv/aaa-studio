@@ -11,7 +11,8 @@
 //              the default; no Bảng âm lượng and no sound key in a project without sound
 //   demo       the page asks for no file or chunk of Studio Demo
 //   stage      an empty project says where a model comes from; Sáng and Tối draw the shared stage's own backdrop (a stage
-//              without the project's arenas stayed near black); Góc máy puts the camera back
+//              without the project's arenas stayed near black), and the page's ground keeps the theme's; Góc máy puts the
+//              camera back
 //   models     a GLB added in Tài nguyên is an item: its figures, its clips (play, speed, scrub, Lặp, Tại chỗ); Thay tệp and a new
 //              name follow, Xóa goes back to the empty stage; closed and opened again, the project is where it was left
 //   old view   a view the data-only editor saved ({ item, clip, t, mode }) opens as the same item, clip, moment and mode
@@ -199,8 +200,11 @@ try {
   }
   await run('arena.ground', 'light')
   const light = await picture()
+  const ground = () => v(() => getComputedStyle(document.body).backgroundColor)
+  const paper = await ground()
   await run('arena.ground', 'dark')
   const dark = await picture()
+  same(await ground(), paper, "stage: the page's ground is the theme's, whatever the stage's mode")
   await run('arena.ground', 'light')
   report.backdrop = { light, dark }
   // Top left and right: the cyclorama's own grey (apps/studio/stagekit/palette.ts BACKDROP), light and dark.
