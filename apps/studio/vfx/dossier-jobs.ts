@@ -8,7 +8,9 @@ import {projectTool} from "../project/storage"
 //                               movie, the accent sheet and the table; on R3 the table and a strip of stills)
 //   20 "Đo hiệu năng"           in the page, not a job: the performance table (apps/studio/perf.ts begin()) on the open
 //                               source with its layers off, its core layers and all of them, a cold run and three repeats
-//                               each, written to perf.md
+//                               each, written to perf.md. U2.2: every pure or resim source (a HIYUKI take, the sample, a
+//                               room's); one with no layers of its own is measured whole ("Đủ lớp" only); a live move
+//                               is refused with its reason (apps/studio/vfx/sources.ts)
 // The command lines are built here from the dossier's folder and its spec.json on disk; the server checks them again. A
 // step whose inputs are missing shows its button with aria-disabled="true" and the reason beside it. capture and
 // measure take the measuring lock on the server and never wait for it: a held lock comes back at once as a sentence.
@@ -21,6 +23,7 @@ import { commands } from "../ui/commands";
 import { check } from "../../../.agents/skills/aaa-combat-vfx/scripts/spec-core.mjs";
 import type { Cost } from "../perf";
 import type { EffectSource } from "./source";
+import { refusal } from "./sources";
 import type { Dossier, DossierHost } from "./dossier";
 
 type Spec = Record<string, unknown>;
@@ -189,8 +192,8 @@ export function dossierJobs(ctx: JobsContext) {
     if (!d) return { why: "Chọn một hồ sơ trước." };
     const s = host.source();
     if (!s) return { why: "Chưa mở nguồn nào: chọn nguồn của hiệu ứng ở khu Kỹ năng VFX." };
-    if (s.scrub === "live") return { why: "Nguồn này chạy bằng trận đấu: đo bằng Đo tất cả ở bảng Hiệu năng." };
-    if (!s.layers().length) return { why: "Nguồn này không có lớp để tắt bật." };
+    const no = refusal("perf", s.scrub);
+    if (no) return { why: no };
     if (job.state === "running") return { why: "Đang có job chạy trên máy: đo khi máy rảnh." };
     return { s };
   }
@@ -295,6 +298,7 @@ export function dossierJobs(ctx: JobsContext) {
     if (id === coreFor) return;
     coreFor = id;
     if (!s || !id) return void coreBox.replaceChildren();
+    if (!s.layers().length) return void coreBox.replaceChildren(h("span", { class: "vx-dz-key" }, "Nguồn này không có lớp riêng: bước 20 chỉ đo kiểu đủ lớp."));
     const set = coreOf(s);
     coreBox.replaceChildren(
       h("span", { class: "vx-dz-key" }, "Lớp lõi:"),
@@ -334,11 +338,15 @@ export function dossierJobs(ctx: JobsContext) {
     const all = s.layers(),
       set = coreOf(s);
     const was = new Map(all.map((l) => [l.id, l.on]));
-    const modes = [
-      { key: "off", label: "Tắt hết lớp", on: new Map(all.map((l) => [l.id, false])) },
-      { key: "core", label: `Lớp lõi (${all.filter((l) => set.has(l.id)).map((l) => l.name).join(", ") || "không lớp nào"})`, on: new Map(all.map((l) => [l.id, set.has(l.id)])) },
-      { key: "full", label: "Đủ lớp", on: new Map(all.map((l) => [l.id, true])) },
-    ];
+    const full = { key: "full", label: "Đủ lớp", on: new Map(all.map((l) => [l.id, true])) };
+    // U2.2: a source with no layers of its own (a take) has one mode, the whole effect.
+    const modes = all.length
+      ? [
+          { key: "off", label: "Tắt hết lớp", on: new Map(all.map((l) => [l.id, false])) },
+          { key: "core", label: `Lớp lõi (${all.filter((l) => set.has(l.id)).map((l) => l.name).join(", ") || "không lớp nào"})`, on: new Map(all.map((l) => [l.id, set.has(l.id)])) },
+          full,
+        ]
+      : [full];
     const rows: { mode: string; label: string; run: string; c: Cost }[] = [];
     chain = true;
     drawButtons();
@@ -360,7 +368,7 @@ export function dossierJobs(ctx: JobsContext) {
     const budget = isObj(d.spec) && isObj(d.spec.budget) && typeof d.spec.budget.drawCalls === "number" ? d.spec.budget.drawCalls : null;
     const steady = (k: string) => rows.filter((r) => r.mode === k && r.run !== "nguội");
     const maxCalls = (k: string) => Math.max(0, ...steady(k).map((r) => r.c.calls.max));
-    const added = maxCalls("full") - maxCalls("off");
+    const added = all.length ? maxCalls("full") - maxCalls("off") : 0;
     const programs = rows.reduce((n, r) => n + r.c.programs, 0);
     const text = [
       `# Performance · ${d.id}`,
@@ -369,7 +377,9 @@ export function dossierJobs(ctx: JobsContext) {
       "",
       `- **Device:** ${dev.gpu} · ${dev.browser}`,
       `- **Resolution:** ${dev.width} × ${dev.height} drawing buffer, DPR ${dev.dpr}`,
-      `- **Budget:** ${budget === null ? "spec.budget.drawCalls not set" : `spec.budget.drawCalls ${budget}`} · measured ${added} draw calls added (most in a frame, full against off, repeats)${budget !== null ? (added <= budget ? ", within" : `, over by ${added - budget}`) : ""}`,
+      all.length
+        ? `- **Budget:** ${budget === null ? "spec.budget.drawCalls not set" : `spec.budget.drawCalls ${budget}`} · measured ${added} draw calls added (most in a frame, full against off, repeats)${budget !== null ? (added <= budget ? ", within" : `, over by ${added - budget}`) : ""}`
+        : `- **Budget:** ${budget === null ? "spec.budget.drawCalls not set" : `spec.budget.drawCalls ${budget}`} · the source has no layers of its own, so nothing is set against "off": ${maxCalls("full")} draw calls in the whole frame (most in a frame, repeats)`,
       `- **Programs linked after warm():** ${programs} in ${rows.length} runs`,
       "",
       "| Mode | Run | Frames | Median ms | p95 ms | Worst ms | Over 17 ms | Draw calls (most) | Draw calls (mean) | Programs |",
