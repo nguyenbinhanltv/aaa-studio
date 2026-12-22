@@ -1,7 +1,10 @@
 // The front page's behaviour (docs/planning/landing.md). Without it the page still has its pictures, words and links.
 //   One picture moves at a time: a calm round over those in view, or the one under the pointer, the finger or the focus.
-//   "Dừng hình" stops them all; with reduced motion they start stopped.
+//   The button in the bar stops them all; with reduced motion they start stopped.
 //   A picture that was playing opens the Studio on the frame just seen.
+const vi = document.documentElement.lang === 'vi'
+if (vi) for (const e of document.querySelectorAll<HTMLElement>('[data-vi]')) e.setAttribute(e.hasAttribute('alt') ? 'alt' : 'aria-label', e.dataset.vi!)
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const hold = $<HTMLButtonElement>('hold')
 const stage = $<HTMLAnchorElement>('stage')
@@ -100,7 +103,7 @@ for (const l of lines) for (const type of ['pointerenter', 'focus']) l.addEventL
 if (lines[0]) show(lines[0])
 
 function say() {
-  hold.textContent = held ? 'Cho chạy' : 'Dừng hình'
+  hold.textContent = held ? (vi ? 'Cho chạy' : 'Play pictures') : vi ? 'Dừng hình' : 'Stop pictures' // words: both
 }
 hold.addEventListener('click', () => {
   held = !held

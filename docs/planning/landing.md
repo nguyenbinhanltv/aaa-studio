@@ -102,4 +102,5 @@ One pull request, a commit for each piece.
 
 - **Decided by the user (2026-12-22):** the wall with Hồng Nguyệt as its largest picture, the landing page at `/` with `/studio` as the daily bookmark, and a local start page first.
 - **Phòng tập's picture shows the stand-in.** The only fighter there is Tạ Hồi Yến, who may not appear on the page.
+- **Two languages** ([plan](languages.md), L7): both stand in `page.html`, `data-l="en"` and `data-l="vi"`, and `page.css` shows the one named by `lang` on `<html>`, English without scripts. A move keeps its name in English, with its meaning under it. The pictures of the Studio's screens still show the Vietnamese interface; they are taken again in both languages in round L8.
 - **Publishing on the web** is separate work: a public build must not contain HIYUKI's model.
