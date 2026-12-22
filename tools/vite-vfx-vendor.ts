@@ -9,6 +9,9 @@
 // Build: no vendor file is copied (the user's answer to question 5: local builds only). Two mask chunks re-export the
 // app's own three and Pass, and an import map at the top of <head> points the files' bare imports at them, so an
 // effect and the Studio share one three (two copies on one renderer would clash on ids).
+// Only when an installed project declares the "vfx-library" capability (project.json, apps/api/registry.ts) does any of
+// this run, checks included. Otherwise the two virtual modules answer with an empty catalogue: the Studio's VFX library
+// shows nothing, no vendor file is read, and a project without VFX builds on a machine without vendor/.
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -85,7 +88,21 @@ export function materialCatalog(root = process.cwd()) {
   return { dir, assets: manifest.assets }
 }
 
-export function vfxVendor(): Plugin {
+/** The catalogues a project without the "vfx-library" capability gets: empty, so nothing under vendor/ is read. */
+function emptyVendor(): Plugin {
+  return {
+    name: 'vfx-vendor',
+    resolveId(id) {
+      if (id === VIRTUAL || id === MATERIALS.virtual) return '\0' + id
+    },
+    load(id) {
+      if (id === '\0' + VIRTUAL || id === '\0' + MATERIALS.virtual) return 'export const base = "";\nexport const catalog = [];\n'
+    },
+  }
+}
+
+export function vfxVendor(enabled = true): Plugin {
+  if (!enabled) return emptyVendor()
   let command: 'serve' | 'build' = 'serve'
   let catalog: ReturnType<typeof vendorCatalog>
   let materials: ReturnType<typeof materialCatalog>

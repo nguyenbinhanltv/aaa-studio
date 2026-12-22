@@ -1,5 +1,6 @@
 // The Studio's asset manifest: what every model in the project holds, and whether it is inside its budget.
-//   node tools/studio/manifest.mjs [--out work/studio/asset-manifest.json] [--project <id>] [--budgets <file>] [--quiet]
+//   node tools/studio/manifest.mjs [--project <id>] [--out work/<id>/asset-manifest.json] [--budgets <file>] [--quiet]
+// The project: --project or AAA_PROJECT (tools/project-cli.mjs); with neither, the legacy package, said on stderr.
 // Reads the selected package’s public sources and content (glTF JSON and image headers only).
 // Writes the manifest (schema studio-manifest/1), prints one line per asset, and exits 1 when a budget is broken.
 // A model that is not on disk (the large ones are rebuilt from their pipeline, docs/production/assets.md) is reported as missing,
@@ -15,8 +16,8 @@ const opt = (name, fallback) => {
   const i = args.indexOf(name)
   return i >= 0 ? args[i + 1] : fallback
 }
-const out = resolve(root, opt('--out', 'work/studio/asset-manifest.json'))
 import {selectedPackage} from './selected-package.mjs'
+import { orExit } from '../project-cli.mjs'
 const quiet = args.includes('--quiet')
 
 const walk = (dir) =>
@@ -111,7 +112,8 @@ export function check(entry, budget) {
 }
 
 function main() {
-  const {base,config}=selectedPackage()
+  const {id,base,config}=selectedPackage()
+  const out = resolve(root, opt('--out', join('work', id, 'asset-manifest.json')))
   const budgetsPath=resolve(root,opt('--budgets',base+'/catalog/budgets.json'))
   const budgets = JSON.parse(readFileSync(budgetsPath, 'utf8'))
   const files = [...config.public.map(p=>join(root,p)),...walk(join(root,base,'content'))].filter(f=>f.endsWith('.glb'))
@@ -149,4 +151,4 @@ function main() {
   process.exitCode = failed ? 1 : 0
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) orExit(main)

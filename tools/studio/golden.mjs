@@ -4,7 +4,10 @@
 // (`__studio.compare.save`, apps/studio/compare.ts over apps/studio/replay.ts: Math.random seeded, 1/60 s a frame, held at
 // steps 15, 30, 45 and 60, read back at 320x180 from IndexedDB). The boss cutscenes it also sought went on 2026-12-20
 // (R0). Frames are written as lossless PNG to work/<name>/golden/ (<name> = the build folder's last part) with golden.json.
-//   node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only tacet]
+//   node tools/studio/golden.mjs <build> [--project <id>] [--compare <otherBuild>] [--threshold 0.02] [--only tacet]
+// The project: --project or AAA_PROJECT (tools/project-cli.mjs); with neither, the legacy package, said on stderr. The
+// items are the project's own list, project.json "qa": {"golden": [...]}, or --only. The legacy package's frames stay
+// at work/<name>/golden/ (older comparisons read them there); another project's go to work/<name>/<id>/golden/.
 // --compare (alias --against) reads work/<other>/golden/ before anything is written, so a build may be compared with
 // its own previous run, then reports per frame the share of pixels `changed` (any channel off by more than 8/255, as
 // in apps/studio/replay.ts and tests/studio-lab.mjs) and exits 1 when one is above the threshold (0.02: the bar
@@ -15,23 +18,30 @@
 // max(threshold, 2 x noise + 0.002), the rule of tests/studio-lab.mjs part `replay`. So, around a G7 or G8 commit:
 //   golden.mjs work/<before>; golden.mjs work/<before> --compare work/<before>; golden.mjs work/<after> --compare work/<before>
 // Port 14214. Run by hand around G7, G8 and G10, inside tools/test/locked.sh; not part of the gate.
-import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
+import { cliProject, orExit } from '../project-cli.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { deflateSync, inflateSync, crc32 } from 'node:zlib'
 
-const args = process.argv.slice(2)
+const project = orExit(() => cliProject({ tool: 'golden', fallback: 'legacy' }))
+const args = project.args
 const opt = (name, alias) => { const i = args.findIndex((a) => a === name || a === alias); return i >= 0 ? args.splice(i, 2)[1] : undefined }
 const against = opt('--compare', '--against')
 const threshold = Number(opt('--threshold') ?? 0.02)
 const only = opt('--only')?.split(',')
+const items = only ?? project.package.qa.golden
+if (!items.length) {
+  console.error(`golden: project ${project.id} lists no items in project.json "qa": {"golden": [...]}; pass --only <item,...>`)
+  process.exit(2)
+}
 const build = args[0]
 if (!build || !fs.existsSync(path.join(build, 'index.html'))) {
   console.error('usage: node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only tacet]\n  <build> must hold index.html (a vite build such as work/<name>)')
   process.exit(2)
 }
-const goldenOf = (dir) => path.join('work', path.basename(path.resolve(dir)), 'golden')
+const goldenOf = (dir) =>
+  path.join('work', path.basename(path.resolve(dir)), ...(project.package.legacy ? [] : [project.id]), 'golden')
 const out = goldenOf(build)
 
 // ---- PNG, 8-bit RGBA, enough for the files this tool writes ----
@@ -108,7 +118,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
-  await page.goto(demoURL(server.resolvedUrls.local[0] + 'studio'))
+  await page.goto(server.resolvedUrls.local[0] + 'studio?project=' + encodeURIComponent(project.id))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   // Studio v2 G9b: a page without ?item loads the fight; __studio.ready settles once the first item is on stage.
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
@@ -119,27 +129,26 @@ try {
     const png = encodePng(f.width, f.height, Buffer.from(f.b64, 'base64'))
     fs.writeFileSync(path.join(out, file), png)
   }
-  const wanted = (id) => !only || only.includes(id)
 
   // ---- Moves: every row of the VFX drawer, from rest, at the baseline's fixed steps ----
-  for (const item of ['tacet'].filter(wanted)) {
+  for (const item of items) {
     await choose(item)
     const moves = await page.$$eval('#studio .st-fx[data-fx]', (b) => b.map((x) => x.dataset.fx).filter((id) => id !== 'hand'))
     for (const fx of moves) {
       const t = Date.now()
-      const got = await page.evaluate(async ([item, fx]) => {
+      const got = await page.evaluate(async ([item, fx, database]) => {
         const c = window.__studio.compare
         const n = await c.save(fx)
         // Since Studio v2 L7 a baseline is keyed item|move|r<rev> and keeps its own steps (the move's hits, marks and
         // even steps to its end): read the record saved just now by its item|move| prefix.
-        // Since P6 the database is studio-demo's own (apps/studio/project/storage.ts projectDatabase).
-        const db = await new Promise((ok, fail) => { const r = indexedDB.open('studio-demo:studio-baselines'); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error) })
+        // Since P6 the database is the project's own (apps/studio/project/storage.ts projectDatabase).
+        const db = await new Promise((ok, fail) => { const r = indexedDB.open(database); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error) })
         const all = await new Promise((ok, fail) => { const r = db.transaction('frames').objectStore('frames').getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error) })
         db.close()
         const base = all.filter((x) => x.key.startsWith(`${item}|${fx}|`)).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]
         const b64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s) }
         return { n, steps: base?.steps ?? [], frames: base ? base.frames.map((f) => ({ width: f.width, height: f.height, b64: b64(f.data) })) : [] }
-      }, [item, fx])
+      }, [item, fx, project.id + ':studio-baselines'])
       if (got.frames.length !== got.steps.length) throw new Error(`${item} ${fx}: ${got.frames.length} frames of ${got.steps.length}`)
       got.frames.forEach((f, i) => {
         const file = `${item}__${fx}__s${got.steps[i]}.png`

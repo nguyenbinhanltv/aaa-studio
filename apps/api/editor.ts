@@ -6,9 +6,10 @@ import { Store, ensure, id, createFile, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
 import { client } from './client.ts'
 
-// Default only for callers of the original single-project API.
+// Default only for callers of the original single-project API: the package whose project.json says "legacy": true
+// (registry.ts). Every newer caller names its project.
 import { legacyProject } from './packages.ts'
-export const demoId = legacyProject ?? ''
+export const demoId = legacyProject() ?? ''
 const stateId = 'studio-editor'
 const positive = z.number().int().positive()
 const short = z.string().trim().min(1).max(120)

@@ -27,6 +27,7 @@ In the diagram: the Studio in the browser calls the Vite plugin, for the working
 
 | Component | File | Role |
 |---|---|---|
+| Project registry | `apps/api/registry.ts` | The one list of projects and the one policy ([Projects](#projects)). Vite, the API, the avatar routes, MCP, the worker and the command line all ask it |
 | Store | `apps/api/db.ts` | Opens `studio.sqlite`, runs migrations, reads and writes the file store. Every write goes through here |
 | HTTP backend | `apps/api/server.ts` | Listens on `127.0.0.1`, port `AAA_PORT` (default 47831). Serves the API and the admin page |
 | Editor | `apps/api/editor.ts` | Working documents of local and installed projects. The `tools/vite-project.ts` plugin calls it in dev and preview |
@@ -37,6 +38,42 @@ In the diagram: the Studio in the browser calls the Vite plugin, for the working
 | Backup | `apps/api/backup.ts` | Snapshot, check, restore. Works while the server is stopped |
 
 **One writer per data folder.** The Store holds an exclusive transaction on `writer.lock`. A second process that opens the same folder gets `WRITER_BUSY`. When the backend is not running, the Vite plugin opens the Store itself for each editor request. When the backend is running, the editor forwards requests to the backend with the owner key. MCP and the worker never open SQLite: they only call HTTP.
+
+## Projects
+
+One registry, `apps/api/registry.ts`, decides which projects exist and which a process may open. It has no dependency beyond Node, so the Vite config bundles it and a clone without `apps/node_modules` still builds. Its users: `tools/project-packages.ts` (Vite: build inputs, optional plugins, `studioRegistry()`), `tools/vite-project.ts` (editor and decision routes), `tools/project-scope.ts` (notes, QA, VFX jobs, asset budgets), `tools/vite-avatars.ts` and `apps/api/avatar/studio.mjs` (characters), `apps/api/packages.ts` and `server.ts` (the API's sessions), `apps/api/client.ts` (MCP and the worker) and `tools/project-cli.mjs` (command-line tools).
+
+| Status | What it is | Opened |
+|---|---|---|
+| installed | `projects/<id>/project.json` with `"integration": "studio/index.ts"`: trusted code checked into the repository | Yes, unless the allow list leaves it out. Has a working document |
+| local | A project made in this editor: `local-<uuid>`, a row of `editor_projects` in `AAA_HOME` | Yes. Data only; has a working document |
+| listed | An id the owner names in `AAA_PROJECTS` that is neither of the above (a game profile such as `tutien3d`, a character store) | Yes, data only: catalog API and characters, no working document (`NOT_EDITABLE` in Vite, `FORBIDDEN` in the API) |
+| not authorized | An installed package the allow list leaves out | No: `403 PROJECT_NOT_AUTHORIZED` on every route |
+| unsupported | `project.json` without an integration | No: `404 PROJECT_UNSUPPORTED` on every route, unless listed |
+| invalid | A manifest that claims an integration but breaks a rule; two packages with `"legacy": true` | No: `422 PROJECT_INVALID`; a build stops on it |
+| missing, bad id | No such project; an id that is not `[a-z0-9][a-z0-9_-]{0,63}` | No: `404 PROJECT_NOT_FOUND`, `400 BAD_PROJECT_ID` |
+
+**Policy.** With no `AAA_PROJECTS` (or `AAA_PROJECT`), every installed package and every local project is opened. When it is set, it is the owner's allow list: only the packages it names, the data-only ids it names, and the local projects (made by the owner through the create capability). Nothing is authorized because a folder appeared in `projects/` or `AAA_HOME`; no module is ever loaded from `AAA_HOME`. The API opens sessions for exactly the projects the Vite routes accept (`backendProjects`), so an installed package works the same with the API off, on with its default, and on with an allow list. When the API holds the Store but has no session for an authorized project (started with another `AAA_PROJECTS`), the editor and character routes answer `503 PROJECT_NOT_OPEN_IN_API` instead of writing around the one writer.
+
+**The manifest.** `projects/<id>/project.json`, checked by `parseManifest`; an unknown field is an error, so a typo does not silently drop a service:
+
+| Field | Rule |
+|---|---|
+| `id`, `name` | The folder's name; a text of 1 to 80 characters |
+| `integration` | `"studio/index.ts"`, which must exist. Without it the folder is unsupported |
+| `entry` | Optional. `"/projects/<id>/index.html"` when the package ships its own page; left out, the Studio supplies a page at that URL (`studioPage()` in `tools/project-packages.ts`: in the build and on the dev server, nothing written into the package) |
+| `capabilities` | Optional, default none: `vfx-library` (the 00GameDevs reference effects and material samples, SHA-256 and MIT licence checked, and their thumbnails), `vfx-jobs` (`/__studio/vfx`), `asset-budgets` (`/__studio/assets`; needs `catalog/sources.json` and `catalog/budgets.json`), `practice` (a Phòng tập: `capture`, `probe`, `trace`), `avatar`, `audio` |
+| `legacy` | `true` for at most one package: old URLs without a project (`/__studio/notes`, `?qa`, `?teamQA`) and old command lines without `--project` mean it |
+| `lightItem`, `storage`, `catalog` | An item id; `"local"`; a JSON file inside the package |
+| `qa.golden` | The items `tools/studio/golden.mjs` films, so the tool names no project content |
+
+**Optional services follow capabilities.** `vite.config.ts` starts the VFX library plugin, its thumbnails, the VFX jobs and the asset budgets only when an installed package declares the capability. Without `vfx-library` the two virtual catalogues are empty and nothing under `vendor/` is read, so a project without VFX builds on a machine without `vendor/00gamedevs`; with it, a missing manifest or a wrong SHA-256 stops the build as before. Notes and QA (Studio's own) open for installed and local projects.
+
+**Routes.** `GET /__studio/projects/<id>` answers the decision (`{id, status, kind, editable, capabilities, code, message}`); `GET /__studio/registry` lists every project known here with its decision; `GET /__studio/projects` still lists only the local projects (`[{id, name}]`). The API's `capabilities` adds `kind`, `editable` and `features` (the declared capabilities).
+
+**Command line.** `tools/project-cli.mjs` `cliProject()` takes `--project <id>` or `AAA_PROJECT`, checks it with the same registry and the capabilities a tool needs, and gives write paths under `work/<id>/`. There is no hidden default project. Tools written before projects keep one documented fallback, the legacy package, and say on stderr which project they took: `tools/capture.mjs`, `tools/probe.mjs`, `tools/trace.mjs` (need `practice`), `tools/studio/golden.mjs`, `tools/studio/manifest.mjs` (and the catalog tools through `tools/studio/selected-package.mjs`), `tools/studio-note.mjs` (also local projects). MCP and the worker have no fallback: `AAA_PROJECT` is required.
+
+Tests: `apps/api/tests/registry.test.ts` (manifest rules, every status, the policy) and `tests/project-registry.mjs` (two non-legacy packages, a manifest-only folder, a wrong id and an excluded package through the Vite editor, character, notes and VFX routes with the API off, on by default and on with allow lists; open, save and reopen per project; a full build of a tree without `vendor/` and with a package without its own page; the VFX library's checks).
 
 ## Store
 
@@ -154,7 +191,7 @@ In `apps/api/jobs.ts`. There is currently only the `verify` runner: it checks th
 
 ## HTTP API
 
-Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates three random keys per project and writes them to `sessions/<project>/`. Projects come from `AAA_PROJECTS` or `AAA_PROJECT`, by default the installed legacy package and all local editor projects. `tutien3d` is registered with the contract `integrations/tutien3d/motion.json`.
+Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates three random keys per project and writes them to `sessions/<project>/`. Projects come from the registry's policy ([Projects](#projects)): every installed package and local project, or the allow list in `AAA_PROJECTS` (or `AAA_PROJECT`) plus the local projects. `tutien3d` is registered with the contract `integrations/tutien3d/motion.json`.
 
 | Key | May call |
 |---|---|
@@ -215,7 +252,7 @@ Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` 
 
 ## MCP
 
-`apps/mcp/index.ts` uses the `read` key of the project in `AAA_PROJECT` (required). Eight tools, all marked read-only: `studio_capabilities`, `asset_search`, `asset_inspect`, `bundle_validate`, `review_get`, `bundle_resolve`, `request_plan`, `job_status`. Errors return the backend's code or `BACKEND_UNAVAILABLE`. There are no tools to write, review, release, submit jobs or run commands.
+`apps/mcp/index.ts` uses the `read` key of the project in `AAA_PROJECT` (required, no default; a project the API did not open says so instead of a file error). Eight tools, all marked read-only: `studio_capabilities`, `asset_search`, `asset_inspect`, `bundle_validate`, `review_get`, `bundle_resolve`, `request_plan`, `job_status`. Errors return the backend's code or `BACKEND_UNAVAILABLE`. There are no tools to write, review, release, submit jobs or run commands.
 
 ## Backup and checks
 

@@ -1,25 +1,16 @@
-import { DatabaseSync } from 'node:sqlite'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { guardPath, home, Store, Fault } from './db.ts'
 import { port } from './client.ts'
 import { register } from './catalog.ts'
+import { localProjectsAt } from './registry.ts'
 
 // Only projects explicitly created in this editor are discoverable. Game profiles and
 // folders copied into AAA_HOME do not grant access through the local browser bridge.
 export function listProjects() {
-  const file = guardPath(join(home(), 'studio.sqlite'))
-  if (!existsSync(file)) return []
-  const db = new DatabaseSync(file, { readOnly: true })
-  try {
-    if (!db.prepare("select 1 from sqlite_master where type='table' and name='editor_projects'").get())
-      return []
-    return db.prepare('select project as id, name from editor_projects order by rowid').all()
-  } finally {
-    db.close()
-  }
+  return localProjectsAt(guardPath(join(home(), 'studio.sqlite')))
 }
 
 export const projectKeyFile = (root: string) => guardPath(join(root, 'sessions', 'create.key'))

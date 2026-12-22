@@ -1,9 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Connect, Plugin } from 'vite'
-import type { Project } from '../packages/project-api'
+import type { Capability } from '../apps/api/registry.ts'
+import type { StudioRegistry } from './project-packages'
 import { fromStudio } from './vite-local-guard'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 // Keep the project attached across awaited file reads, concurrent tabs and job callbacks.
 const scope = new AsyncLocalStorage<{ id: string; legacy: boolean }>()
@@ -13,31 +12,50 @@ export function toolProject() {
   return value
 }
 
-export function projectScope(packs: Project[]): Plugin {
-  const legacy = packs.find((p) => p.legacy)
+/** What each tool needs beyond an open project: a Studio working document, or a capability the package declares. */
+const NEEDS: Record<string, { editable: true } | { capability: Capability }> = {
+  notes: { editable: true },
+  qa: { editable: true },
+  vfx: { capability: 'vfx-jobs' },
+  assets: { capability: 'asset-budgets' },
+}
+
+// /__studio/projects/<id>/<tool> is decided by the one registry (apps/api/registry.ts), as the editor and avatar routes
+// are. The old /__studio/<tool> without a project still means the legacy package (old links keep working; documented
+// in docs/architecture/local.md#projects); with no legacy package it is refused.
+export function projectScope(registry: StudioRegistry): Plugin {
+  const legacy = registry.installed.find((p) => p.legacy)
   const handle: Connect.NextHandleFunction = async (req, res, next) => {
     const m = /^\/__studio\/(?:projects\/([^/]+)\/)?(notes|vfx|assets|qa)(?=[/?]|$)/.exec(req.url ?? '')
     if (!m) return next()
+    const fail = (status: number, code: string, message: string) => {
+      res.statusCode = status
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.end(JSON.stringify({ code, message }))
+    }
     if (!fromStudio(req)) {
       res.statusCode = 403
       res.end()
       return
     }
     const id = m[1] ?? legacy?.id
-    let known = !!id && packs.some((p) => p.id === id)
-    if (id && !known && m[2] === 'notes' && /^local-[a-f0-9-]{36}$/.test(id)) {
-      try {
-        const lib = await import(pathToFileURL(resolve('apps/api/projects.ts')).href)
-        known = lib.listProjects().some((p: Project) => p.id === id)
-      } catch (e) {
-        return next(e)
-      }
+    if (!id) return fail(404, 'PROJECT_NOT_FOUND', 'Chưa chọn dự án.')
+    let decision
+    try {
+      decision = await registry.resolve(id)
+    } catch (e) {
+      return next(e)
     }
-    if (!id || !known) {
-      res.statusCode = 404
-      res.end()
-      return
-    }
+    if (decision.status !== 'available') return fail(decision.http, decision.code, decision.message)
+    const need = NEEDS[m[2]]
+    if ('editable' in need ? !decision.editable : !decision.capabilities.includes(need.capability))
+      return fail(
+        404,
+        'CAPABILITY_MISSING',
+        'editable' in need
+          ? 'Dự án chỉ có dữ liệu, không có không gian Studio.'
+          : `Dự án không khai báo "${need.capability}" trong project.json.`,
+      )
     req.url = '/__studio/' + m[2] + req.url!.slice(m[0].length)
     scope.run({ id, legacy: id === legacy?.id }, () => next())
   }
