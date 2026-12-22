@@ -1,6 +1,6 @@
 # Studio interface redesign: light and dark
 
-The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: approved by the user on 2026-12-22. UX1 to UX9 and UX11 are built; the user asked for the rest to follow in one loop.**
+The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: approved by the user on 2026-12-22. UX1 to UX9, UX11 and UX12 are built; the user asked for the rest to follow in one loop.**
 
 The rounds below replace section U3 of the [upgrade plan](studio-upgrade.md). U1, U2 and U4 (logic and structure) stay as they are.
 

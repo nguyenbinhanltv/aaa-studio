@@ -39,6 +39,10 @@ export interface SoundLibrary {
   samplesOf(key: string, variant?: number): string[]
   /** One take rendered into memory. */
   render(s: Sound, variant?: number): Promise<Pcm>
+  /** Play a sound as the project's own fight does: through its mixer, with the reverb, the pitch and gain spread and the
+   *  project level it has there; null when nothing sounds. Only for sounds `performs` names; both or neither. */
+  performs?(s: Sound): boolean
+  perform?(s: Sound): Promise<AudioVoiceHandle | null>
   /** The project's output, which the library plays through (so its mute silences it). */
   output: {
     isMuted: boolean

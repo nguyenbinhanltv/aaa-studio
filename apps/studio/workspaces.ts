@@ -20,7 +20,7 @@ export type StageMode = "light" | "dark";
 export type TransportMode = "always" | "effect" | "never";
 
 /** UX11: a page of the workspace's own over the picture's cell, shown while no effect plays there. */
-export type MainPage = "library";
+export type MainPage = "library" | "sfx";
 
 export interface Workspace {
   id: WorkspaceId;
@@ -52,7 +52,7 @@ export const WORKSPACES: readonly Workspace[] = [
   // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
   // those are the Thư viện VFX's, and the two share no tab but Ghi chú and Hiệu năng (tests/lib/studio-ui-workspaces.mjs).
   { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Tham khảo", "Ghi chú"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", transport: "always", items: ["character", "boss", "skill"] },
-  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", transport: "never", items: [] },
+  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], main: "sfx", dock: ["Hiệu năng"], stage: "light", transport: "never", items: [] },
   // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
   // the test sources and the reference cards. UX11: the cards and the rooms are one grid in the main region.
   { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], main: "library", inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Hiệu năng"], stage: "dark", transport: "effect", items: [] },

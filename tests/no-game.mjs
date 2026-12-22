@@ -145,7 +145,7 @@ try {
       r.sceneLayer = scene
       for (const [ws, l] of Object.entries(scene)) {
         // UX8, UX11, UX12: the workshop's start cards and the two libraries lie over the stage: no camera bar, no Cảnh.
-        assert(l.open || ['charakuru', 'library'].includes(ws), `the Cảnh layer does not open in ${ws}`)
+        assert(l.open || ['charakuru', 'library', 'sfx'].includes(ws), `the Cảnh layer does not open in ${ws}`)
         assert(!l.controls.length && !l.words.length, `the Cảnh layer has fight controls in ${ws}: ` + JSON.stringify(l))
         assert.deepEqual(l.fightButtons, ['practice', 'practice'], `Cho boss đánh and Đặt lại trận đấu are not in the Phòng tập's browser (${ws})`)
       }

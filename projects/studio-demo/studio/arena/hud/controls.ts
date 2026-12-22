@@ -7,7 +7,8 @@
 import type { Control, ControlsCapability } from "../../../../../packages/project-api";
 import type { renderer } from "../../../../../packages/renderer/render";
 import { $, byId } from "../../../runtime/hud/dom";
-import { muted } from "../../../runtime/audio/sound";
+import { combatAudio } from "../../../runtime/audio/combatAudioEngine";
+import { mute, muted } from "../../../runtime/audio/sound";
 import { hudPage } from "./page";
 
 type Look = ReturnType<typeof renderer>["look"];
@@ -42,19 +43,19 @@ export function lookButtons(look: Look) {
 }
 
 const box = (id: string) => byId(id) as HTMLInputElement;
-const slider = (id: string, label: string): Control => ({
+const slider = (bus: "master" | "sfx" | "voice", id: string, label: string): Control => ({
   kind: "range",
   id,
   place: "audio",
   label,
   min: 0,
   max: 100,
-  get: () => Number(box(id).value),
+  get: () => Math.round(combatAudio.getMixState()[bus] * 100),
   set(value) {
-    box(id).value = String(value);
-    box(id).dispatchEvent(new Event("input"));
+    combatAudio.unlock();
+    combatAudio.setVolume(bus, value / 100);
   },
-  format: (value) => Math.round(value) + "%",
+  unit: "%",
 });
 
 /** What the Studio shows of the game's settings and fight buttons. */
@@ -124,8 +125,9 @@ export function hudControls(look: Look, paint: () => void): ControlsCapability {
         box("reduceFlash").dispatchEvent(new Event("change"));
       },
     },
-    slider("volMaster", "Tổng"),
-    slider("volSfx", "Hiệu ứng"),
+    slider("master", "volMaster", "Tổng"),
+    slider("sfx", "volSfx", "Hiệu ứng"),
+    slider("voice", "volVoice", "Lời thoại"),
     {
       kind: "toggle",
       look: "button",
@@ -135,19 +137,24 @@ export function hudControls(look: Look, paint: () => void): ControlsCapability {
       command: { id: "audio.mixMute", title: "Tắt hoặc bật tiếng (bảng âm lượng)", group: "Âm thanh" },
       get: () => muted,
       set(on) {
-        if (on !== muted) $("audioMuteBtn").click();
+        if (on !== muted) mute();
       },
     },
   ];
   return {
     list,
-    heading: { audio: "Âm lượng" },
-    status: { audio: () => $("audioMeta").textContent ?? "" },
+    status: {
+      audio() {
+        const s = combatAudio.getStatus();
+        return `${s.slotCount} âm chiến đấu, ${!s.warmed ? "chưa dựng" : s.mode === "Hybrid" ? "có mẫu ghi âm" : "chỉ âm tổng hợp"}`;
+      },
+    },
     watch(changed) {
       // The old panel's own elements change with the game (the fight's T and X, the mixer, a press here): watch them.
       const seen = new MutationObserver(() => changed());
       seen.observe($("panel"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "aria-pressed"] });
-      return () => seen.disconnect();
+      const mix = combatAudio.subscribe(() => changed());
+      return () => (seen.disconnect(), mix());
     },
   };
 }

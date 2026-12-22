@@ -328,7 +328,6 @@ export function mount(session: ProjectSession) {
       { id: "Ghi chú" },
     ],
     dock: [
-      { id: "Đo âm" }, // Studio v3 W5: waveform, spectrum and loudness of the sound picked in the Thư viện SFX
       { id: "Dòng thời gian" },
       { id: "Hiệu năng" },
       { id: "Chuyển động" },
@@ -494,6 +493,7 @@ export function mount(session: ProjectSession) {
   // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
   const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }), "sfx");
+  const sfxMain = sh.main("sfx", "Âm đang chọn");
   const sfxPart = lazyPart({
     pane: sfxPane,
     shown: computed(() => sh.ws() === "sfx"),
@@ -503,7 +503,7 @@ export function mount(session: ProjectSession) {
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
       (sounds ? Promise.all([import("./sfx/panel"), sounds.sounds()]) : Promise.reject(new Error("dự án không có âm thanh"))).then(([m, library]) =>
-        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), dock: sh.tabs.dock.pane("Đo âm"), library }),
+        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx" }),
       ),
   });
   const fxHead = h("div", { class: "chips st-fxhead" }),
@@ -563,7 +563,7 @@ export function mount(session: ProjectSession) {
     }).root,
     "practice",
   );
-  const audio = paneOf("Âm thanh");
+  const audio = paneOf("Âm lượng");
   audio.append(...ctl.place("audio"));
   // The fight's HUD is in the page only in the Phòng tập, and there only with "HUD trận đấu" on (W7).
   effect(() => hudOnPage(sh.ws() === "arena" && hudShown()));
@@ -768,7 +768,7 @@ export function mount(session: ProjectSession) {
   const speaker = sh.corner?.querySelector("#mute");
   if (speaker) speaker.after(audioButton);
   else noteButton.before(audioButton);
-  sh.popover({ id: "audio", label: "Âm thanh", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
+  sh.popover({ id: "audio", label: "Âm lượng", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
   sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, "Ctrl+\\ ẩn hoặc hiện các bảng")));
   insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
     scene: host.scene,
@@ -794,6 +794,7 @@ export function mount(session: ProjectSession) {
       seek: (t: number) => measured.seek(t),
       rate: (r?: number) => measured.rate(r),
       inPlace: (on: boolean) => measured.inPlace(on),
+      other: () => (sh.ws.peek() === "sfx" && commands.has("sfx.toggle") ? () => void commands.run("sfx.toggle") : null),
     },
     anim,
     tbar,
@@ -1721,6 +1722,7 @@ export function mount(session: ProjectSession) {
     if (m[1] === "tab") return sh.tabs.inspector.has(name) ? { kind: "tab", panel: "inspector", id: name } : null;
     // UX11: the cards' old dock tab, for links and notes: they are the workspace's page now.
     if (m[1] === "dock" && name === "Thư viện") return { kind: "ws", id: "library" };
+    if (m[1] === "dock" && name === "Đo âm") return { kind: "ws", id: "sfx" };
     if (m[1] === "dock") return sh.tabs.dock.has(name) ? { kind: "tab", panel: "dock", id: name } : null;
     if (name === "browser" || name === "inspector" || name === "dock") return { kind: "panel", id: name };
     return sh.pop(name) ? { kind: "pop", id: name } : null;
@@ -2162,7 +2164,7 @@ export function mount(session: ProjectSession) {
     ...WORKSPACES.map((w) => ({ args: "ws:" + w.id, label: "Workspace " + w.label })),
     ...(["inspector", "dock"] as const).flatMap((p) => [...sh.tabs[p].list.querySelectorAll<HTMLElement>("[data-ui]")].map((t) => ({ args: t.dataset.ui!, label: `Tab ${t.dataset.ui!.slice(p === "inspector" ? 4 : 5)}` }))),
     { args: "panel:scene", label: "Lớp Cảnh" },
-    { args: "panel:audio", label: "Lớp Âm thanh" },
+    { args: "panel:audio", label: "Bảng âm lượng" },
     { args: "panel:layout", label: "Lớp Bố cục bảng" },
   ];
   offer("ui.show", uiChoices);

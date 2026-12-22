@@ -53,7 +53,7 @@ The rail has seven workspaces, keys **Alt+1** to **Alt+7**. Each workspace decid
 | **Xưởng nhân vật** (Character workshop, `charakuru`) | the project's characters; the strip of steps at the top of the viewport | Bước (step), Thông tin VRM (VRM info), Ghi chú | Tiến trình (progress), Hiệu năng |
 | **Hoạt ảnh** (Animation, `animation`, the Studio opens here) | the **Nhân vật** row (a single-row picker) and the item's clip list | Soi clip (clip inspector, open first), Tham khảo (reference), Ghi chú | Dòng thời gian (timeline), Hiệu năng, Chuyển động (motion), Số đo (measurements) |
 | **Kỹ năng VFX** (`vfx`) | item tree (characters, bosses) and move list | Shader, Kỹ năng (skill), Tham khảo, Ghi chú | Dòng thời gian, Hiệu năng, So sánh (compare), Số đo, Hồ sơ |
-| **Thư viện SFX** (SFX library, `sfx`) | sound list | Âm đang chọn (selected sound), Ghi chú | Đo âm (sound meter), Hiệu năng |
+| **Thư viện SFX** (SFX library, `sfx`) | sound list; the picked sound takes the main region | Âm đang chọn (selected sound), Ghi chú | Hiệu năng |
 | **Thư viện VFX** (VFX library, `library`, **Tối** stage) | groups; the grid of effects and test rooms takes the main region | Hiệu ứng (effect), Ghi chú | Hiệu năng |
 | **Phòng tập** (Practice room, `arena`) | fighter, opponent, fight, test backdrop | Kiểm thử (testing), Ghi chú | Hiệu năng |
 
@@ -212,7 +212,7 @@ The camera's bar lies on the picture, bottom right; the transport row under it i
 ## Scene, volume and stage
 
 - **Cảnh** (the picture button of the camera's bar): **Sáng** and **Tối** of the shared stage, then the project's own scene controls; Studio Demo's are **Bloom**, **Độ nét** (automatic, full, 75%), **Giảm chớp** (Reduce flashes; halves white areas and screen flashes, remembered per browser).
-- **Bảng âm lượng** (the button next to the speaker): **Tổng** (Master) and **Hiệu ứng** (Effects) levels, **Tắt tiếng** (Mute). The **M** key or the `#mute` speaker button in the top bar mutes in every workspace, including **Phòng tập**. Levels are remembered per browser (`vesper_audio_mix_v1`).
+- **Bảng âm lượng** (the button next to the speaker): **Tổng** (Master), **Hiệu ứng** (Effects) and **Lời thoại** (Dialogue) levels, each a slider with a number to type, and **Tắt tiếng** (Mute). Changing a level while muted leaves the sound off. The **M** key or the `#mute` speaker button in the top bar mutes in every workspace, including **Phòng tập**. Levels are remembered per browser (`vesper_audio_mix_v1`).
 - **Sân chung** (Shared stage, `apps/studio/stagekit/`): every item opens on the same stage: a neutral grey curved backdrop, a dark floor disc with a faint grid (thin lines every 0.5 m, bold lines every 1 m), character shadows, a fixed light rig, no fog, no sky. **Sáng** (grey backdrop) and **Tối** (near-black backdrop); each workspace remembers its mode. The colors are the `--st-stage-*` tokens in `apps/studio/styles/tokens.css`, with the same values as `apps/studio/stagekit/palette.ts`.
 - **Xưởng nhân vật** draws its steps with the main renderer, on a spot of the shared stage. The room view of **Thư viện VFX** draws with its own renderer but stands on the same stage, with the main scene's color grading baked into the backdrop and floor (`apps/studio/stagekit/look.ts`).
 
@@ -294,8 +294,10 @@ The camera's bar lies on the picture, bottom right; the transport row under it i
 
 A list of every sound (`apps/studio/sfx/`, loaded the first time the workspace opens): synthesized sound slots, extra sounds, the foley bank, the cues of HIYUKI's sword. Search works without diacritics; **Nhóm theo** (Group by) **Nguồn** (Source) or **Ai dùng** (Used by).
 
-- **Âm đang chọn** (Thuộc tính): the parameters as the code sets them (view only), the variants, **Nghe** (Listen), **Dừng**, **Đo** (Measure), which moves call the sound and which foley samples are mixed in. **Nghe** goes through the game's mixer, so **M** mutes it.
-- **Đo âm** (bottom panel): waveform, spectrum 20 Hz – 20 kHz, peak, RMS, loudest 100 ms, LUFS (BS.1770), crest factor, left/right correlation, spectral centroid. Measured in an `OfflineAudioContext`, not played through the speakers.
+- **The picked sound** takes the main region: **Nghe** (Listen; the sample itself), **Nghe như trong trận** (Listen as in the fight; for the combat slots: the mixer's reverb, the pitch and loudness spread and the project's level), **Dừng** (Stop), the variants, a large waveform with the playing position, the spectrum 20 Hz – 20 kHz, and the length, peak, loudness and spectral centroid. **Mọi số đo** (All measurements) unfolds the rest: RMS, loudest 100 ms, LUFS (BS.1770), crest factor, left/right correlation. Measured in an `OfflineAudioContext`, not played through the speakers. Listening goes through the game's mixer, so **M** mutes it.
+- **By keyboard:** in the list **↑ ↓** move, **Enter** chooses, **Space** chooses and plays, and **Space** again stops; Space does the same with the focus on the main region. **Nghe ngay khi chọn** (Play when chosen) plays every sound as it is picked, remembered per browser.
+- **Mức phát** (Play level, 0 to 200 %; combat slots): the project's level of the sound, the same one as in the project panel. A change is heard at once in **Nghe như trong trận** and **Phòng tập**; **Lưu trên máy** (Save on this machine) keeps it in the project.
+- **Âm đang chọn** (Thuộc tính): which moves call the sound and which foley samples are mixed in, the parameters as the code sets them (view only) and the sound's name in the code.
 - Sounds are synthesized in code only (`packages/audio/`); the library writes no files. The timeline has no SFX lane yet.
 
 ## Thư viện VFX
