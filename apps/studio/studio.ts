@@ -1687,8 +1687,14 @@ export function mount(session: ProjectSession) {
         const it = ITEMS.find((i) => i.id === n.item);
         // A note about an item that was removed has no view to go back to.
         if (!it) return;
+        // Picked in the list, the list stays open when the note's place is in another workspace.
+        const listed = shownSection("Ghi chú")();
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
-        if (n.state) return void stateApi.restore(n.state).then(() => toast("Về chỗ ghi chú " + n.id));
+        if (n.state)
+          return void stateApi.restore(n.state).then(() => {
+            if (listed) commands.run("ui.show", "tab:Ghi chú");
+            toast("Về chỗ ghi chú " + n.id);
+          });
         if (it !== item) choose(it);
         if (n.backdrop) setArena(allowedKey(n.backdrop));
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
