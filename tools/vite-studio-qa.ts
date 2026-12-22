@@ -1,5 +1,5 @@
 // Studio v2 A5: the Studio's QA pictures and bundles on the local Vite server (dev and preview). The page posts a PNG
-// (a "P" shot, a frame of a fixed-step run) or a QA bundle's JSON; it is written under work/studio-demo/qa/<date>/ and
+// (a "P" shot, a frame of a fixed-step run) or a QA bundle's JSON; it is written under work/<project id>/qa/<date>/ and
 // nowhere else (STUDIO_QA_DIR moves that folder, for the tests). Only this machine's own Studio page is served
 // (tools/vite-local-guard.ts); a build on a static host has no such route, and the page downloads the files instead.
 import { createHash } from 'node:crypto'

@@ -1,0 +1,6 @@
+{
+  "id": "minimal",
+  "name": "Minimal",
+  "integration": "studio/index.ts",
+  "capabilities": []
+}

@@ -1,0 +1,5 @@
+{
+  "note": "a project named after an ordinary word (alpha) does not flag that word in sentences or longer names",
+  "expect": [],
+  "only": true
+}

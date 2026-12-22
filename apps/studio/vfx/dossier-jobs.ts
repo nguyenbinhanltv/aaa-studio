@@ -20,7 +20,7 @@ import {projectTool} from "../project/storage"
 import { h, uid } from "../ui/dom";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
-import { check } from "../../../.agents/skills/aaa-combat-vfx/scripts/spec-core.mjs";
+import { check } from "../../../packages/vfx/spec.mjs";
 import type { Cost } from "../perf";
 import type { EffectSource } from "./source";
 import { refusal } from "./sources";

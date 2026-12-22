@@ -9,6 +9,7 @@
 // changes: a clip or move that plays leaves `t` and `step` out of it, so playing writes nothing.
 import { workspaceOf, type WorkspaceId } from "./workspaces";
 import type { Shot } from "./camera";
+import { ONE_TIME, projectLink } from "./project/links";
 
 /** Seconds are the measure of time; `step` counts fixed 1/60 s steps from the start of a move. */
 export interface StudioState {
@@ -169,10 +170,9 @@ export function studioState(host: StateHost) {
     put("tab", s.tab);
     put("dock", s.dock);
     if (s.held && Object.keys(s.held).length) put("held", JSON.stringify(s.held));
-    // Anything else the address had stays.
-    for (const [k, v] of new URLSearchParams(location.search)) if (!KEYS.includes(k) && !q.has(k)) q.append(k, v);
-    const text = q.toString().replace(/%2C/g, ",").replace(/%3A/g, ":");
-    return location.origin + location.pathname + (text ? "?" + text : "");
+    // Anything else the address had stays, but a one-time flag (manage, model); the project is always named (U1.6).
+    for (const [k, v] of new URLSearchParams(location.search)) if (!KEYS.includes(k) && !q.has(k) && !(ONE_TIME as readonly string[]).includes(k)) q.append(k, v);
+    return projectLink(q);
   }
 
   /** The state an address asks for: only what it names (restore() leaves the rest as it is). */

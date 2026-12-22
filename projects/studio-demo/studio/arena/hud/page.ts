@@ -1,14 +1,16 @@
 // Studio v3 B3: the fight's HUD and the old panel, built in code (index.html until B3). hudPage() makes them once, at
-// start-up and before anything wires them (projects/studio-demo/studio/audio/audio-ui.ts, packages/renderer/render.ts, the fight), and hands them to adopt()
-// (packages/core/dom.ts) so `$` finds them in or out of the page. They are in the page only where the fight shows:
+// start-up and before anything wires them (projects/studio-demo/studio/audio/audio-ui.ts, hud/controls.ts, the fight), and hands them to adopt()
+// (projects/studio-demo/runtime/hud/dom.ts) so `$` finds them in or out of the page. They are in the page only where the fight shows:
 //   ?qa         from start-up (projects/studio-demo/studio/scene.ts), under the loading screen, as before
-//   the Studio  only in the Phòng tập (apps/studio/studio.ts calls hudOnPage); the Studio takes the controls it uses out
-//               of #panel first (Bloom, Độ nét, Giảm chớp, the Audio Mix, the fight's buttons) and drops the rest.
-//               During the start-up warm-up only its damage labels (projects/studio-demo/studio/effects/fx.ts) are in the page, under the loading
+//   the Studio  only in the Phòng tập (the practice capability's hud(), which the Studio calls); the old panel leaves
+//               the HUD there (hud/controls.ts): the Studio builds its own elements for the controls the project
+//               describes (Bloom, Độ nét, Giảm chớp, the volumes, the fight's buttons), and they act on the panel's.
+//               During the start-up warm-up only its damage labels (projects/studio-demo/runtime/effects/fx.ts) are in the page, under the loading
 //               screen (hudWarming): Chrome compiles the pipelines that draw them there, not in the first fight.
 // hud.ts draws the gauges, names the fighter and, for Tạ Hồi Yến, shows her cut in #cut; hud.css is how it all looks.
-import { adopt } from "../../../../../packages/core/dom";
+import { adopt } from "../../../runtime/hud/dom";
 import "./hud.css";
+import { studio } from "../../services";
 
 const MARKUP = `
 <section id="panel">
@@ -72,7 +74,8 @@ export function hudPage(onPage = false) {
 export function hudOnPage(on: boolean) {
   const el = hudPage();
   if (on === el.isConnected) return;
-  if (on) document.getElementById("field")!.after(el);
+  // Over the viewport's canvas, which the Studio made and handed over (StudioServices.canvas).
+  if (on) studio.canvas.after(el);
   else el.remove();
 }
 

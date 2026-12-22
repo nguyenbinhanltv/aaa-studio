@@ -6,9 +6,9 @@
 // Scripts outside git read these names: a key added, dropped or renamed fails tsc here. Nothing here changes play.
 import type * as T from "three";
 import type { actors } from "../../content/practice/actors";
-import type { Action, FightState } from "./fightstate";
+import type { Action, FightState } from "../../runtime/combat/fightstate";
 import type { renderer } from "../../../../packages/renderer/render";
-import { combatAudio } from "../audio/sound";
+import { combatAudio } from "../../runtime/audio/sound";
 import type { StandIn } from "../../content/practice/stand-in";
 import { Mv } from "./fight/flags";
 

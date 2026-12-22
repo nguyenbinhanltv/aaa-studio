@@ -1,5 +1,5 @@
 import * as T from "three";
-import { combatAudio, type AudioVoiceHandle } from "../../../studio/audio/combatAudioEngine";
+import { combatAudio, type AudioVoiceHandle } from "../../../runtime/audio/combatAudioEngine";
 import { seat } from "../../effects/hiyuki-iai/seat.mjs";
 
 type Cue = { start: number; duration: number; gain: number };

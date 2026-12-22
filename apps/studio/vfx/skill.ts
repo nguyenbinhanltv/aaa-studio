@@ -1,13 +1,14 @@
 // Studio v2 A4: the Kỹ năng tab of the Kỹ năng VFX workshop (docs/studio/guide.md). A game move is an
-// effect source (V1) with layers (layers.ts); here are its layers and the shake's gain, the blade's colours, the sword
-// rig's uProgress held, the seed of the fixed steps, the speed curve and the presets (preset.ts).
+// effect source (V1) with layers (layers.ts); here are its layers and the shake's gain, the fields of the shader the
+// project tunes and its held uniform (its effects capability's ShaderTune; no section without one), the seed of the
+// fixed steps, the speed curve and the presets (preset.ts).
 // The speed curve: points [t, rate] joined by straight lines over the move's length, applied in the each(raw) the
 // Studio hands the fight (studio.ts): in real time the frame's time is multiplied by the rate; in fixed steps the curve
 // is turned into whole 1/60 s steps (preset.ts stepper), so two runs take the same steps and give the same pictures.
 // Nothing here is written from the frame loop: the fields change when a hand, an undo or a preset changes them.
 // U2.2: the source is any source on the bar (a move, a take, the sample), its length in fixed steps; the curve runs over
 // it when it starts (studio.ts). U2.5: the Lớp section (move layers and the shake) shows only for the fight's items and
-// the Kiếm section (with the sword rig's uProgress) only once a blade style is in the scene.
+// the tuned shader's section (studio-demo: Kiếm, with the sword rig's uProgress) only once that shader is in the scene.
 import "./skill.css";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
@@ -87,7 +88,8 @@ export function skillWorkshop(host: SkillHost) {
   function current(): SkillPreset {
     const b = L.blade();
     const p: SkillPreset = { schema: SCHEMA, version: 1, source: host.source()?.id ?? named, seed: host.replay.seed, ramp: copyRamp(ramp), layers: L.state() };
-    if (b) p.blade = { ink: b.ink, qi: b.qi, erosion: b.erosion };
+    // "blade" is the preset's name for the tuned shader's values since version 1.
+    if (b && L.tune) p.blade = Object.fromEntries(L.tune.fields.map((f) => [f.key, b[f.key]]));
     const u = L.held();
     if (Object.keys(u).length) p.uniforms = u;
     return p;
@@ -155,40 +157,47 @@ export function skillWorkshop(host: SkillHost) {
     onInput: (v) => change("Hệ số rung", () => L.gain, (x) => L.setGain(x), v, "skill.gain"),
     onCommit: history.seal,
   });
-  // Blade.
-  const bladeNow = () => L.blade() ?? { ink: [0, 0, 0] as [number, number, number], qi: [0, 0, 0] as [number, number, number], erosion: 0, uProgress: 0 };
-  const inkField = numbersField({
-    label: "ink (r g b)",
-    value: bladeNow().ink,
-    onInput: (v) => change("Kiếm · ink", () => bladeNow().ink, (x) => L.setBlade({ ink: x as [number, number, number] }), v.slice(0, 3) as [number, number, number]),
+  // The tuned shader (the project's ShaderTune): one field per declared uniform, and its held uniform's slider.
+  const tune = L.tune;
+  type Rgb = [number, number, number];
+  const tuneNow = (key: string, rgb: boolean): number | Rgb => L.blade()?.[key] ?? (rgb ? [0, 0, 0] : 0);
+  const tuneFields = (tune?.fields ?? []).map((f) => {
+    const label = `${tune!.title} · ${f.key}`;
+    if (f.kind === "rgb") {
+      const x = numbersField({
+        label: f.label,
+        value: tuneNow(f.key, true) as Rgb,
+        onInput: (v) => change(label, () => tuneNow(f.key, true), (y) => L.setBlade({ [f.key]: y }), v.slice(0, 3) as Rgb),
+      });
+      return { key: f.key, root: x.root, boxes: x.boxes, set: (v: number | Rgb) => x.set(v as Rgb) };
+    }
+    const x = numberField({
+      label: f.label,
+      min: f.min,
+      max: f.max,
+      step: f.step,
+      value: tuneNow(f.key, false) as number,
+      clamp: false,
+      attrs: { data: { skill: f.key } },
+      onInput: (v) => change(label, () => tuneNow(f.key, false), (y) => L.setBlade({ [f.key]: y }), v, "skill." + f.key),
+      onCommit: history.seal,
+    });
+    return { key: f.key, root: x.root, boxes: [x.number], set: (v: number | Rgb) => x.set(v as number) };
   });
-  const qiField = numbersField({
-    label: "qi (r g b)",
-    value: bladeNow().qi,
-    onInput: (v) => change("Kiếm · qi", () => bladeNow().qi, (x) => L.setBlade({ qi: x as [number, number, number] }), v.slice(0, 3) as [number, number, number]),
-  });
-  const erosionField = numberField({
-    label: "erosion",
-    min: 0,
-    max: 0.5,
-    step: 0.005,
-    value: bladeNow().erosion,
-    clamp: false,
-    attrs: { data: { skill: "erosion" } },
-    onInput: (v) => change("Kiếm · erosion", () => bladeNow().erosion, (x) => L.setBlade({ erosion: x }), v, "skill.erosion"),
-    onCommit: history.seal,
-  });
-  const holdField = numberField({
-    label: "uProgress rig kiếm",
-    min: 0,
-    max: 1,
-    step: 0.005,
-    value: 0,
-    attrs: { data: { skill: "hold" } },
-    reset: { label: "Trả uProgress cho game", cmd: "skill.hold", args: null },
-    onInput: (v) => L.hold(v),
-    onCommit: history.seal,
-  });
+  const holdField = tune?.hold
+    ? numberField({
+        label: tune.hold.label,
+        min: 0,
+        max: 1,
+        step: 0.005,
+        value: 0,
+        attrs: { data: { skill: "hold" } },
+        reset: { label: tune.hold.reset, cmd: "skill.hold", args: null },
+        onInput: (v) => L.hold(v),
+        onCommit: history.seal,
+      })
+    : null;
+  const bladeNote = h("p", { class: "st-soon sk-none", hidden: true }, tune?.none ?? "");
   // Seed.
   const seedBox = input({ type: "number", min: "0", max: "4294967295", step: "1", inputmode: "numeric", data: { skill: "seed" } });
   const seedField = field({ label: "Seed", control: seedBox, hint: "Math.random khi chạy bước cố định (so lần chạy, về khung N, mốc)." });
@@ -236,14 +245,14 @@ export function skillWorkshop(host: SkillHost) {
     add("skill.open", "Mở tệp", "Mở một preset từ tệp JSON (phiên bản 1)"),
   );
   const section = (title: string, ...kids: (Node | null)[]) => h("section", { class: "sk-section" }, h("h3", null, title), ...kids);
-  const layerSection = section("Lớp", layerRows, gainField.root),
-    bladeSection = section("Kiếm", inkField.root, qiField.root, erosionField.root, holdField.root),
+  const layerSection = section("Lớp", layerRows, L.shakes ? gainField.root : null),
+    tuneSection = tune ? section(tune.title, bladeNote, ...tuneFields.map((x) => x.root), holdField?.root ?? null) : null,
     fightNote = h("p", { class: "st-soon sk-none", hidden: true }, "Lớp và rung camera thuộc các chiêu của trận đấu, mục này không có. Seed và đường tốc độ áp vào nguồn đang mở.");
   pane.append(
     head,
     fightNote,
     layerSection,
-    bladeSection,
+    ...(tuneSection ? [tuneSection] : []),
     section("Seed", seedField.root),
     section("Đường tốc độ", plot, rampField.root, h("div", { class: "chips" }, add("skill.rampReset", "Phẳng", "Về tốc độ thường (rate 1 suốt chiêu)"), steps)),
     section("Preset", tools, presetList, files),
@@ -354,17 +363,15 @@ export function skillWorkshop(host: SkillHost) {
       fight = host.gameLayers?.() ?? true;
     if (layerSection.hidden === fight) layerSection.hidden = !fight;
     if (fightNote.hidden !== fight) fightNote.hidden = fight;
-    if (bladeSection.hidden === !!b) bladeSection.hidden = !b;
-    for (const f of [inkField.boxes, qiField.boxes].flat()) f.disabled = !b;
-    erosionField.number.disabled = !b;
-    holdField.number.disabled = !b;
-    if (b) {
-      inkField.set(b.ink);
-      qiField.set(b.qi);
-      erosionField.set(b.erosion);
+    if (tuneSection && tuneSection.hidden === !!b) tuneSection.hidden = !b;
+    bladeNote.hidden = !!b;
+    if (holdField) holdField.number.disabled = !b;
+    for (const x of tuneFields) {
+      for (const box of x.boxes) box.disabled = !b;
+      if (b) x.set(b[x.key]);
     }
     const held = L.holding();
-    holdField.set(held ?? b?.uProgress ?? 0);
+    holdField?.set(held ?? (b && tune?.hold ? (b[tune.hold.uniform] as number) : 0));
     for (const l of L.layers()) {
       const box = boxes.get(l.id);
       if (box && box.checked !== l.on) box.checked = l.on;
@@ -391,7 +398,7 @@ export function skillWorkshop(host: SkillHost) {
   }
   function askName() {
     const box = input({ value: `kỹ năng ${stored("").filter((s) => !s.old).length + 1}` });
-    const f = field({ label: "Tên preset", control: box, hint: "Lưu lớp, seed, đường tốc độ, kiếm và uniform đang giữ dưới tên này." });
+    const f = field({ label: "Tên preset", control: box, hint: `Lưu lớp, seed, đường tốc độ${tune ? ", " + tune.title.toLowerCase() : ""} và uniform đang giữ dưới tên này.` });
     const ok = () => {
       const n = box.value.trim();
       if (!n) return f.error("Cần một tên.");
@@ -420,7 +427,7 @@ export function skillWorkshop(host: SkillHost) {
   commands.add(
     { id: "skill.layer", title: "Bật hoặc tắt một lớp của chiêu", group, run: (a) => setLayer((a as { id: string }).id, !!(a as { on: boolean }).on) },
     { id: "skill.gain", title: "Hệ số rung camera của chiêu", group, run: (v) => (change("Hệ số rung", () => L.gain, (x) => L.setGain(x), Number(v ?? 1)), sync()) },
-    { id: "skill.hold", title: "Giữ uProgress của rig kiếm (null: trả cho game)", group, run: (v) => (L.hold(typeof v === "number" ? v : null), sync()) },
+    { id: "skill.hold", title: tune?.hold?.title ?? "Giữ uniform của shader đang chỉnh (null: trả cho game)", group, run: (v) => (L.hold(typeof v === "number" ? v : null), sync()) },
     { id: "skill.seed", title: "Đặt seed của các lượt chạy bước cố định", group, run: (v) => Number.isInteger(v) && (change("Seed", () => host.replay.seed, (x) => (host.replay.seed = x), Number(v) >>> 0), sync(), true) },
     {
       id: "skill.ramp",

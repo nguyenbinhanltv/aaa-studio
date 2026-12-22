@@ -1,5 +1,9 @@
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { cliProject, orExit } from "./project-cli.mjs";
+// The project (tools/project-cli.mjs): --project <id> or AAA_PROJECT, which must declare "practice"; with neither, the
+// legacy package (said on stderr).
+const project = orExit(() => cliProject({ tool: "probe", needs: ["practice"], fallback: "legacy" }));
 const server = await preview({ preview: { host: "127.0.0.1", port: 4184 } });
 const browser = await chromium.launch({ channel: "chrome", args: ["--mute-audio"] });
 try {
@@ -7,7 +11,7 @@ try {
     viewport: { width: 1366, height: 768 },
   });
   await page.goto(
-    server.resolvedUrls.local[0] + (process.env.QUERY || "?practice") + "&project=studio-demo",
+    server.resolvedUrls.local[0] + (process.env.QUERY || "?practice") + "&project=" + project.id,
   );
   await page.waitForSelector("canvas[data-ready]");
   if (process.env.CSS) await page.addStyleTag({ content: process.env.CSS });

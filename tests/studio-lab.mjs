@@ -86,7 +86,7 @@ try {
   // ---- Loop 3: rig inspector ----
   if (want('rig')) {
     assert(await has(page, 'Rig'), 'no rig section')
-    const manifestPath = 'work/studio/asset-manifest.json'
+    const manifestPath = 'work/studio-demo/asset-manifest.json'
     const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null
     const joints = (p) => manifest?.assets.find((a) => a.path === p)?.skins.map((s) => s.joints) ?? null
     report.rig = {}

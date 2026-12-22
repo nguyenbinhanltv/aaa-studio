@@ -1,9 +1,10 @@
 import { resources } from './installed'
 import { activeProject } from './storage'
+import { readPart, writePart } from './extensions'
+import { cueLevels } from './parts'
 import {
   accept,
   capture,
-  capturePresets,
   connect,
   lastSaved,
   request,
@@ -23,6 +24,8 @@ const messages: Record<string, string> = {
   BACKUP_FAILED: 'Sao lưu không thành công. Dự án vẫn nguyên vẹn.',
   NO_BACKUP: 'Không tìm thấy bản sao lưu.',
   BAD_INPUT: 'Kiểm tra tệp và dữ liệu nhập.',
+  EXTENSION_LIMIT: 'Dữ liệu của một công cụ vượt hạn mức lưu. Dự án vẫn giữ bản đã lưu trước.',
+  BAD_EXTENSION: 'Dữ liệu của một công cụ không hợp lệ. Dự án vẫn giữ bản đã lưu trước.',
 }
 function message(error: unknown) {
   return (
@@ -162,8 +165,9 @@ export async function openProject(inStudio: boolean) {
     attempt = undefined
     status.textContent = 'Chưa lưu'
   }
+  const levels = () => readPart(cueLevels, state.extensions[cueLevels.id])
   function showLevel() {
-    gain.value = String(Math.round((state.cues[slot.value] ?? 1) * 100))
+    gain.value = String(Math.round((levels()[slot.value] ?? 1) * 100))
     get('level').textContent = gain.value + '%'
   }
   for (const key of Object.keys(catalog.cues))
@@ -174,9 +178,10 @@ export async function openProject(inStudio: boolean) {
   }
   slot.onchange = showLevel
   gain.oninput = () => {
-    state.cues[slot.value] = Number(gain.value) / 100
+    const refused = writePart(state.extensions, cueLevels, { ...levels(), [slot.value]: Number(gain.value) / 100 })
     showLevel()
-    change()
+    if (refused) status.textContent = refused.message
+    else change()
   }
   note.oninput = () => {
     state.note = note.value
@@ -339,8 +344,8 @@ export async function openProject(inStudio: boolean) {
       const key = action + ':' + (revision ?? '')
       if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
       const upload = file.files?.[0]
-      if (action === 'save' && inStudio) capture(state)
-      if (action === 'save' && !inStudio && base === 0) capturePresets(state)
+      // Each tool's part; one that is too large or invalid keeps its saved value and is named after the save.
+      const refused = action === 'save' ? capture(state) : []
       const data =
         action === 'save'
           ? {
@@ -351,6 +356,7 @@ export async function openProject(inStudio: boolean) {
       accept(await request({ action, base, request: attempt.id, ...data }))
       attempt = undefined
       refresh()
+      if (refused.length) status.textContent += '. ' + refused.map((r) => r.message).join(' ')
       if (closing) leave(closing)
       else if (inStudio && action !== 'save') location.reload()
     } catch (e) {

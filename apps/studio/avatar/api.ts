@@ -231,8 +231,9 @@ const ERROR_WORDS: Record<string, string> = {
   DISK_FULL: "Ổ đĩa đã đầy.",
   BUSY: "Server của dự án đang bận. Thử lại sau giây lát.",
   INTERNAL: "Server của dự án gặp lỗi. Thử lại.",
-  // The project registry behind the routes (packages/project-api): which project, and what it lets the Studio do.
+  // The project registry's answers (apps/api/registry.ts, tools/vite-project.ts, tools/project-scope.ts, packages/project-api).
   // They may come in either case; wordsOf() finds them both ways.
+  BAD_PROJECT_ID: "Mã dự án không hợp lệ.",
   PROJECT_NOT_FOUND: "Không tìm thấy dự án này.",
   PROJECT_NOT_AUTHORIZED: "Studio chưa được phép dùng dự án này: mở lại Studio từ server của dự án.",
   PROJECT_NOT_OPEN_IN_API: "Dự án chưa mở trên server của dự án: mở dự án ở đó rồi thử lại.",

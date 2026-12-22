@@ -1,9 +1,8 @@
 import * as T from "three"
-import {sceneTools, type Weapon} from "../../packages/project-api/scene"
-export const WEAPONS = sceneTools().weapons
+import type {EquipmentModel as Weapon} from "../../packages/project-api/characters"
 /** The stand: one weapon at a time at `at`, lifted clear of the floor. `key` is the light rig's "stand" light
  *  (packages/core/lights.ts): in the scene from before the warm-up, 0 while the stand is empty and 2.2 while it shows one. */
-export function weaponStand(scene: T.Scene, key: T.Light) {
+export function weaponStand(scene: T.Scene, key: T.Light, WEAPONS: readonly Weapon[]) {
   const at = new T.Vector3(0, 0, 70);
   const holder = new T.Group();
   holder.name = "studio_weapon";

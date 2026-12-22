@@ -65,6 +65,10 @@ export function studioShell(o: {
   panelCmd: string;
   /** The viewport cell's box in window px, whenever it changes. */
   viewport(box: DOMRect): void;
+  /** The open project's name, for the project menu's title. */
+  project?: string;
+  /** The workspaces the project can use (apps/studio/project/capabilities.ts); the rail shows only these. */
+  offers?: (id: WorkspaceId) => boolean;
 }) {
   const html = document.documentElement;
   const root = h("div", { id: "studio" });
@@ -151,8 +155,10 @@ export function studioShell(o: {
     // The arrows of the row select as they move: the same command as a click.
     onChange: (id) => void (id !== ws && commands.run(o.wsCmd, id)),
   });
+  // A workspace the project cannot use is not on the rail (its tab stays, hidden, so Alt+<n> keeps its number).
+  if (o.offers) for (const w of WORKSPACES) if (!o.offers(w.id)) railTabs.root.querySelector<HTMLElement>(`[data-ui="ws:${w.id}"]`)?.setAttribute("hidden", "");
   for (const g of RAIL) railTabs.tab(g.items[0])!.before(h("div", { class: "sh-rail-group", "aria-hidden": "true" }, h("span", { class: "sh-rail-label" }, g.label)));
-  const project = button({ variant: "bare", cmd: "project.edit", label: "Dự án", attrs: { class: "project-menu sh-rail-row", title: "Dự án · Studio Demo", "aria-haspopup": "dialog" } }, icon("folder"), h("span", { class: "sh-rail-label" }, "Dự án"));
+  const project = button({ variant: "bare", cmd: "project.edit", label: "Dự án", attrs: { class: "project-menu sh-rail-row", title: "Dự án · " + (o.project ?? "chưa chọn"), "aria-haspopup": "dialog" } }, icon("folder"), h("span", { class: "sh-rail-label" }, "Dự án"));
   // The foot: the guide, and the interface theme (UX2).
   const foot = h("div", { class: "sh-rail-foot" });
   if (help) {

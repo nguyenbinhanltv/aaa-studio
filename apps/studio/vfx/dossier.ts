@@ -18,7 +18,7 @@ import { commands } from "../ui/commands";
 import { input, textarea } from "../ui/field";
 import { select } from "../ui/select";
 import { dataTable, int, measure } from "../ui/table";
-import { check } from "../../../.agents/skills/aaa-combat-vfx/scripts/spec-core.mjs";
+import { check } from "../../../packages/vfx/spec.mjs";
 import { effect, type Read } from "../ui/store";
 import type { Cost } from "../perf";
 import type { EffectSource } from "./source";
@@ -215,8 +215,9 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       { class: "vx-dz-row chips" },
       button({ variant: "secondary", size: "sm", cmd: "dossier.stills", attrs: { title: "Ở mỗi khung nhấn và khung chính: tắt lớp (pose-<f>.png), bật lớp (take-<f>.png); bốn góc quanh khung chính (orbit-<n>.png)" } }, "Chụp ảnh tĩnh"),
       grayB,
-      button({ variant: "outline", size: "sm", cmd: "scene.bloom", attrs: { title: "Bật hoặc tắt Bloom của cảnh" } }, "Bloom"),
-      button({ variant: "outline", size: "sm", cmd: "scene.reduceFlash", attrs: { title: "Giảm chớp" } }, "Giảm chớp"),
+      // Bloom and Giảm chớp are the project's own controls (its controls capability): shown only when it registered them.
+      ...(commands.has("scene.bloom") ? [button({ variant: "outline", size: "sm", cmd: "scene.bloom", attrs: { title: "Bật hoặc tắt Bloom của cảnh" } }, "Bloom")] : []),
+      ...(commands.has("scene.reduceFlash") ? [button({ variant: "outline", size: "sm", cmd: "scene.reduceFlash", attrs: { title: "Giảm chớp" } }, "Giảm chớp")] : []),
     ),
     thumbs,
   );

@@ -1,14 +1,14 @@
 import type { Sound, AudioVoiceHandle } from "../../../packages/project-api/audio"
 // Studio v3 W5: the Thư viện SFX workspace, loaded when the workspace first opens (its own chunk; apps/studio/studio.ts
-// imports it then). Three parts:
-//   browser  every sound of projects/studio-demo/studio/audio/catalogue.ts, searched (accents optional) and grouped by source or by who
+// imports it then), over the project's sound library (its audio capability, packages/project-api/audio.ts). Three parts:
+//   browser  every sound of the library's catalogue, searched (accents optional) and grouped by source or by who
 //            plays it; the arrows move between rows (the keymap's lists)
 //   inspector "Âm đang chọn": its parameters as the code sets them (read only), its takes, Nghe / Dừng / Đo, the moves
-//            that call it (projects/studio-demo/studio/audio/uses.ts) and the Foley regions it mixes in, or, for a region, the sounds using it
+//            that call it and the samples it mixes in, or, for a sample, the sounds using it
 //   dock     "Đo âm": waveform, spectrum and loudness (apps/studio/sfx/measure.ts, an OfflineAudioContext)
-// Listening goes through the game's mixer (combatAudio.playBuffer), so the top bar's #mute silences it; the panel
+// Listening goes through the project's own output (library.output.play), so the top bar's #mute silences it; the panel
 // says so instead of playing. Nothing is saved: editing a sound's parameters is a later step (docs/roadmap.md 1.2).
-// The timeline has no SFX lane yet (apps/studio/ui/lanes.ts): a cue's frame on HIYUKI's clip is shown here instead.
+// The timeline has no SFX lane yet (apps/studio/ui/lanes.ts): a cue's frame on its clip is shown here instead.
 // Commands: sfx.pick (id), sfx.variant (n), sfx.play, sfx.stop, sfx.measure (id or { id, variant }; gives the numbers).
 import "./sfx.css";
 import { h, keyed } from "../ui/dom";
@@ -23,28 +23,29 @@ import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
 import { onTheme } from "../ui/theme";
 
-import {sceneTools} from "../../../packages/project-api/scene"
-const {combatAudio,loadBank,catalogue,foleyOf,renderSound,SOURCES,usesOf,cueOwner,cueGroup} = await sceneTools().sounds()
+import type { SoundLibrary } from "../../../packages/project-api/audio"
 
 type GroupBy = "source" | "who";
 const NO_USE = "Chưa chiêu nào gọi";
 
-export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; dock: HTMLElement }) {
+/** `library`: the project's sound library (its audio capability), loaded by the caller. */
+export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; dock: HTMLElement; library: SoundLibrary }) {
+  const { output, catalogue, samplesOf, render, SOURCES, usesOf } = o.library;
   const sounds = catalogue();
   const byId = new Map(sounds.map((s) => [s.id, s]));
-  const bank = loadBank();
+  const hasSamples = sounds.some((s) => s.sample);
   const query = signal("");
   const groupBy = signal<GroupBy>("source");
   const picked = signal<Sound | null>(null);
   const variant = signal(0);
-  const muted = signal(combatAudio.isMuted);
-  combatAudio.subscribe((m) => muted.set(m.muted));
+  const muted = signal(output.isMuted);
+  output.subscribe((m) => muted.set(m.muted));
 
   const usesText = (s: Sound) => usesOf(s.key).map((u) => `${u.who} ${u.move}`).join(" ");
   const haystack = new Map(sounds.map((s) => [s.id, fold([s.label, s.key, s.group, SOURCES[s.source], usesText(s)].join(" "))]));
   const whoOf = (s: Sound) => {
-    if (s.source === "cue") return [cueOwner+" · "+cueGroup];
-    if (s.source === "foley") return ["Kho foley (nguồn của âm khác)"];
+    if (s.cue) return [s.cue.owner + " · " + s.cue.group];
+    if (s.sample) return [SOURCES[s.source] + " (nguồn của âm khác)"];
     const who = [...new Set(usesOf(s.key).map((u) => u.who))];
     return who.length ? who : [NO_USE];
   };
@@ -73,7 +74,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     button(
       { variant: "bare", cmd: "sfx.pick", args: s.id, attrs: { class: "sfx-row", data: { sfx: s.id, source: s.source }, title: s.key } },
       h("span", { class: "sfx-row-label" }, s.label),
-      h("span", { class: "sfx-row-key" }, s.source === "slot" ? s.key.replace(/^sfx_/, "") : s.key),
+      h("span", { class: "sfx-row-key" }, s.short ?? s.key),
       ...(s.variants > 1 ? [h("span", { class: "sfx-row-n", title: s.variants + " biến thể" }, "×" + s.variants)] : []),
     );
   type Group = { key: string; title: string; items: Sound[] };
@@ -135,21 +136,21 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
   effect(() => (muteNote.textContent = muted() ? "Đang tắt tiếng: Nghe không phát gì. Bật lại bằng phím M hoặc nút loa trên thanh trên." : ""));
 
   let reverse: Map<string, string[]> | null = null;
-  /** Which sounds mix in each Foley region; worked out once, the first time a region is picked. */
-  const usersOfRegion = (name: string) => {
+  /** Which sounds mix in each sample; worked out once, the first time a sample is picked. */
+  const usersOfSample = (id: string) => {
     if (!reverse) {
       reverse = new Map();
       for (const s of sounds) {
-        if (s.source === "foley") continue;
+        if (s.sample) continue;
         for (let v = 0; v < s.variants; v++)
-          for (const r of foleyOf(s.key, v)) {
+          for (const r of samplesOf(s.key, v)) {
             const l = reverse.get(r) ?? [];
             if (!l.includes(s.id)) l.push(s.id);
             reverse.set(r, l);
           }
       }
     }
-    return reverse.get(name) ?? [];
+    return reverse.get(id) ?? [];
   };
   const pickButton = (id: string) => {
     const s = byId.get(id);
@@ -174,24 +175,25 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     params.replaceChildren(...s.params.flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)]));
     const uses = usesOf(s.key);
     const parts: Node[] = [];
-    if (s.source === "foley") {
+    if (s.sample) {
       parts.push(h("h3", null, "Âm dùng mẫu này"));
-      const users = usersOfRegion(s.key);
+      const users = usersOfSample(s.id);
       parts.push(users.length ? h("div", { class: "sfx-links" }, users.map(pickButton)) : h("p", { class: "sfx-note" }, "Chưa âm nào trộn mẫu này."));
     } else {
       parts.push(h("h3", null, "Chiêu dùng âm này"));
-      if (s.source === "cue") parts.push(h("ul", null, h("li", null, h("strong", null, cueOwner), " · "+cueGroup+", khung ", s.params[0][1].split(" ")[0])));
+      if (s.cue) parts.push(h("ul", null, h("li", null, h("strong", null, s.cue.owner), " · " + s.cue.group + ", khung ", s.cue.frame)));
       else if (uses.length) parts.push(h("ul", null, uses.map((u) => h("li", null, h("strong", null, u.who), " · ", u.move, " ", h("code", { class: "sfx-file" }, u.file)))));
       else parts.push(h("p", { class: "sfx-note" }, NO_USE + " trong Studio."));
-      const regions = [...new Set(Array.from({ length: s.variants }, (_, v) => foleyOf(s.key, v)).flat())];
-      parts.push(h("h3", null, "Mẫu foley trộn vào"));
-      parts.push(regions.length ? h("div", { class: "sfx-links" }, regions.map((r) => pickButton("foley:" + r))) : h("p", { class: "sfx-note" }, "Không trộn foley: chỉ âm tổng hợp."));
+      if (hasSamples) {
+        const used = [...new Set(Array.from({ length: s.variants }, (_, v) => samplesOf(s.key, v)).flat())];
+        parts.push(h("h3", null, "Mẫu foley trộn vào"));
+        parts.push(used.length ? h("div", { class: "sfx-links" }, used.map(pickButton)) : h("p", { class: "sfx-note" }, "Không trộn foley: chỉ âm tổng hợp."));
+      }
     }
     usesBox.replaceChildren(...parts);
-    laneNote.textContent =
-      s.source === "cue"
-        ? `Dòng thời gian chưa có làn SFX. Trên clip của ${cueOwner}, cue này bắt đầu ở khung ${s.params[0][1].split(" ")[0]}.`
-        : "Dòng thời gian chưa có làn SFX: chưa đặt âm lên đó được.";
+    laneNote.textContent = s.cue
+      ? `Dòng thời gian chưa có làn SFX. Trên clip của ${s.cue.owner}, cue này bắt đầu ở khung ${s.cue.frame}.`
+      : "Dòng thời gian chưa có làn SFX: chưa đặt âm lên đó được.";
   }
 
   // ---- dock ----
@@ -278,7 +280,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
   async function measureNow(s: Sound, v: number) {
     const token = ++measuring;
     dockTitle.textContent = `Đang đo: ${s.label}…`;
-    const m = await measure(renderSound(s, await bank, v));
+    const m = await measure(await render(s, v));
     if (token === measuring) showNumbers(s, v, m);
     return m;
   }
@@ -328,20 +330,19 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
       why: () => "chưa chọn âm",
       async run() {
         const { s, v } = sourceOf(undefined);
-        combatAudio.unlock();
-        if (combatAudio.isMuted) return false;
+        output.unlock();
+        if (output.isMuted) return false;
         const key = s.id + "#" + v;
         let b = buffers.get(key);
         if (!b) {
-          const p = renderSound(s, await bank, v);
-          b = combatAudio.context().createBuffer(2, p.l.length, p.sr);
+          const p = await render(s, v);
+          b = output.context().createBuffer(2, p.l.length, p.sr);
           b.copyToChannel(p.l as Float32Array<ArrayBuffer>, 0);
           b.copyToChannel(p.r as Float32Array<ArrayBuffer>, 1);
           buffers.set(key, b);
         }
         voice?.stop(0.02);
-        const gain = s.source === "cue" ? 0.9 : Number(s.params.find(([k]) => k === "Âm lượng")?.[1] ?? 1);
-        voice = combatAudio.playBuffer(b, 1, gain, 2, "sfx-library");
+        voice = output.play(b, s.gain ?? 1);
         return true;
       },
     },

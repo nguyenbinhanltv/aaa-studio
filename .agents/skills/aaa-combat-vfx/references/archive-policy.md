@@ -22,7 +22,7 @@ Paths are relative to the skill's assets/library/ folder at the tag. "Removed, s
 | materials/exports/ (66 samples, shared.js, .gitattributes: 68 files), materials/manifest.json, materials/three-r180.json | `vendor/00gamedevs-materials/<same name>`, unchanged (R100) | V9 |
 | materials/lab.mjs, materials/lab.html, materials/build.mjs, materials/check.mjs | Removed, see tag (room Mẫu vật liệu: `apps/studio/vfx/rooms/materials.ts`; checks in `tests/vfx-materials.mjs`) | V9 |
 
-In all: 195 files R100 (25 modules, 170 third-party files) and 43 deleted. The project's Studio imports from this skill only `scripts/spec-core.mjs`, `scripts/seek-core.mjs` and `assets/effect.sample.mjs`.
+In all: 195 files R100 (25 modules, 170 third-party files) and 43 deleted. The project's Studio imported from this skill only `scripts/spec-core.mjs`, `scripts/seek-core.mjs` and `assets/effect.sample.mjs`. That code now lives in the shared package `packages/vfx/` (`spec.mjs`, `seek.mjs`, `frame-sample.mjs`), which the Studio and this skill both import; the three old paths are re-exports of it until the Studio has switched.
 
 ## Boundaries
 

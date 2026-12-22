@@ -6,8 +6,9 @@ A piece of work is handed off only when the commands below have run on the exact
 
 | When you change | Run |
 |---|---|
-| Docs or paths | `node tools/test/docs.mjs` and `node tools/test/layout.mjs` (or `npm run check:layout`, which adds deadcode and catalog) |
-| Studio code, runtime, demo content | `npm test`, then the full gate `bash tools/test/suite.sh <name>`; see [testing](../development/testing.md) |
+| Docs or paths | `node tools/test/docs.mjs` and `node tools/test/layout.mjs` (or `npm run check:layout`, which adds project-boundary, deadcode and each installed project's manifest and catalog) |
+| Studio code, runtime, demo content | `npm test` (`npm run test:studio`, then `npm run test:project` for each installed project), then the full gate `bash tools/test/suite.sh <name>`; see [testing](../development/testing.md) |
+| Project registry, project-api, what a project may depend on, the build's optional services | `node tests/project-registry.mjs` and `npm run local:check` (the registry and its policy on every route), `node tools/test/project-boundary.mjs --report` and `--self-test`, then `npm run test:matrix` (no project, the minimal fixture, alpha and beta, each in its own copy); see [project boundaries](../development/testing.md#project-boundaries) |
 | Move or VFX behavior | Add golden images: `node tools/studio/golden.mjs work/<name> --compare work/<base>`, where `<base>` is a build of main from before the change that has already been compared with itself once to measure noise |
 | API, MCP, worker, backup, Tu Tiên bundles | `npm run local:check` and `npm run local:verify` with a temporary AAA_HOME and `AAA_GAME` pointing at the tutien3d repo; see [local operations](local.md) |
 | Production sources outside the repo | `node tools/test/layout.mjs --data D:/METAGRIT/AAAStudio-Data`; see [data](data.md) |
@@ -67,6 +68,8 @@ Each required test in the [demo plan](../planning/studio-demo.md), part by part,
 | Close and switch fast | 10 rounds of opening to ready then closing from the **Dự án** menu; no RAF, worker, canvas or `__studio` on the home page within 3 s; after GC, document, listener and heap counts return to the home page level | `tests/project-lifecycle.mjs` | Passed |
 | | Close while the model is loading, then open an empty test project; no stale callbacks, no errors | `tests/project-lifecycle.mjs`; `tests/project.mjs` (10 cancelled loads) | Passed |
 | Isolation | Two projects with the same asset id; wrong-project key; cross-project notes, blobs, jobs and leases are refused; a new project has an empty catalog | `apps/api/tests/core.test.ts`, `apps/api/tests/api.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
+| One project registry | Two non-legacy packages, a folder with only `project.json`, a wrong id and a package left out of `AAA_PROJECTS`: the Vite editor, character, notes and VFX routes and the API give the same answer with the API off, on by default and on with an allow list; open, save and reopen keep each project's data; the API opens exactly what Vite opens | `tests/project-registry.mjs` endpoints (59 checks); `apps/api/tests/registry.test.ts` | Passed |
+| | A tree with two packages that declare no VFX and no `vendor/` builds, and a package without its own page gets the Studio's page (build and dev); a package declaring `vfx-library` stops the build when the vendor manifest is missing or a SHA-256 is wrong | `tests/project-registry.mjs` build (10 checks) | Passed |
 | | No test project in a normal install | `apps/api/tests/editor.test.ts` (default `configuredProjects`), `tests/project.mjs` (one card) | Passed |
 | Upgrade and rollback | Back up SQLite, objects, manifests, notes and images; restore into an empty folder, refuse a folder that has data | `apps/api/tests/core.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
 | | New DB and DB with Tu Tiên, reopen without duplicates, Tu Tiên bundle at 30/60/120 FPS, rollback | `npm.cmd run local:verify` (`integrations/tutien3d/verify.ts`, calls local-check in the tutien3d repo) | Passed |

@@ -6,7 +6,7 @@
 // It is arena 1 of the book (apps/studio/arenas/index.ts), under the id it had as Lưới trung tính, "neutral-grid", so old
 // notes and links ("studio", "neutral-grid:dark") open it. The other two arenas are test backdrops of the Phòng tập.
 //
-// Environment: the stage lights with the probe the scene has when the stage is built (projects/studio-demo/studio/arena/world.ts bakes it once), and
+// Environment: the stage lights with the probe the scene has when the stage is built (projects/studio-demo/runtime/world/world.ts bakes it once), and
 // puts back whatever another arena set when it leaves. A neutral probe of its own would change how every character
 // looks; that is a separate decision, not part of N1.
 //

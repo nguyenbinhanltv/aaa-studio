@@ -37,6 +37,8 @@ function row(p: Project) {
       location.assign(url)
       return
     }
+    // In place on the launcher: the panel works on this row's project, named first (no page default since round 5).
+    ;(await import('./project/storage')).manageOnPage(p.id)
     const manager = await import('./project/panel')
     await manager.openProject(false)
   }

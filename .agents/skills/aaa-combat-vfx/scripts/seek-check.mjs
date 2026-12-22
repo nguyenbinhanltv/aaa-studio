@@ -3,9 +3,9 @@
 // Exit 0: consistent, 1: problems found, 2: the module could not be loaded or does not follow the contract.
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { check } from "./seek-core.mjs";
+import { check } from "../../../../packages/vfx/seek.mjs";
 
-export { snapshot, check } from "./seek-core.mjs";
+export { snapshot, check } from "../../../../packages/vfx/seek.mjs";
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {

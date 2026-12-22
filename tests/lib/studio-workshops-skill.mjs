@@ -3,7 +3,7 @@
 //
 // Since 2026-12-21 the stand-in fighter has no moves: the game moves left are the Tacet Construct's two strikes
 // (projects/studio-demo/studio/effects/moves.ts, game:tacet:parry and game:tacet:dodge), and no blade style is in the scene.
-// Names: every object of the shockwave table (layers.ts SHOCK) is found in the scene once both strikes have played (the
+// Names: every object of the shockwave layer's name table (projects/studio-demo/studio/effects/catalog.ts LAYERS) is found in the scene once both strikes have played (the
 // impact kit's shapes, which only Qingxiao's dodge and Echo Slam drew, are logged). Layers: the parry playing, each layer
 // switched off and on again (blade, trail, shockwave, shake): 0 shader programs linked, the lights the same; the shake off
 // keeps its gain. No blade: blade() and progressKey() are null, holding uProgress holds nothing and the blade's fields are

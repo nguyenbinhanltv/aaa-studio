@@ -1,4 +1,4 @@
-import { installedProjects, projectPackages } from './tools/project-packages'
+import { studioRegistry, projectPackages } from './tools/project-packages'
 import { projectScope } from './tools/project-scope'
 import { projectEditor } from './tools/vite-project'
 const editorOnly = process.env.VITE_EDITOR_ONLY === '1'
@@ -16,11 +16,17 @@ import { studioAssets } from './tools/vite-studio-assets' // Studio v2 A2: asset
 import { THEME_BOOT } from './apps/studio/ui/theme'
 import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundles, dev and preview only
 
-const installed = installedProjects(editorOnly)
+// The one project registry (apps/api/registry.ts): which packages are installed and what each declares. Optional
+// services start only for a declared capability, never because some package is installed.
+const registry = studioRegistry(editorOnly)
+const installed = registry.installed
 const legacy = installed.find((p) => p.legacy)
 const entries = Object.fromEntries(installed.map((p) => ['project-' + p.id, p.entry.slice(1)]))
+// The dependency scan reads files: a page the Studio supplies (no "entry" in project.json) has none on disk.
+const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
 
-// Both routes start with an empty session unless given an explicit project or a QA hook.
+// Both routes start with an empty session unless given an explicit project. The one kept default: ?qa or ?teamQA
+// without a project opens the legacy package, for the QA hooks written before projects (docs/architecture/local.md).
 function studioRoute(): Plugin {
   let outDir = ''
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
@@ -80,15 +86,15 @@ export default defineConfig({
     studioRoute(),
     studioTheme(),
     projectPackages(installed),
-    projectEditor(installed.map((p) => p.id)), // studio-1
-    projectScope(installed),
+    projectEditor(registry), // studio-1
+    projectScope(registry),
     studioNotes(), // studio-3
-    studioAvatars(), // Xưởng nhân vật's routes, dev and preview
-    !!installed.length && vfxVendor(),
-    !!installed.length && vfxThumbs(),
-    !!installed.length && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
-    !!installed.length && studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
-    !!installed.length && studioQa(), // Studio v2 A5: /__studio/qa, the testing tools' PNGs and bundles
+    studioAvatars(registry), // Xưởng nhân vật's routes, dev and preview
+    vfxVendor(registry.uses('vfx-library')), // empty catalogues unless a package declares the library
+    registry.uses('vfx-library') && vfxThumbs(),
+    registry.uses('vfx-jobs') && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
+    registry.uses('asset-budgets') && studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
+    studioQa(), // Studio v2 A5: /__studio/qa, the testing tools' PNGs and bundles (installed and local projects)
     {
       name: 'project-assets',
       apply: 'build',
@@ -133,7 +139,7 @@ export default defineConfig({
   optimizeDeps: {
     // The project packages load through a generated import the scan cannot follow, so their code is named here. A library
     // found only once the page is open rebuilds the cache under it: 504, and the Studio does not open.
-    entries: ['index.html', 'editor.html', ...Object.values(entries), ...installed.map((p) => 'projects/' + p.id + '/studio/index.ts')],
+    entries: ['index.html', 'editor.html', ...pages, ...Object.values(entries), ...installed.map((p) => 'projects/' + p.id + '/studio/index.ts')],
     include: ['three/addons/postprocessing/Pass.js'],
   }, // scan only the app, not worktrees or work/
   build: {
