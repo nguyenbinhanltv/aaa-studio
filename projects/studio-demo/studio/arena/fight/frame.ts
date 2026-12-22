@@ -5,8 +5,10 @@
 // the parry ring, the test hooks: fight/runtime.ts practiceRoom()) is a chunk of its own in an item slot
 // (projects/studio-demo/content/items.ts): built at start-up when the page's set has it, else loaded in the page through the warm gate the
 // first time the Studio needs it (the Phòng tập, a move, the construct). tick() calls it at the points its statements had,
-// so the same frame owns movement and hit-stop for either practice fighter: Tạ Hồi Yến when she is on stage, else, since
-// 2026-12-21, a stand-in with no moves until a new fighter is built (Qingxiao, the only one since R0, left the Studio demo).
+// so the same frame owns movement and hit-stop for the fighter on stage. Studio upgrade U4.6: every fighter is a
+// PracticeFighter (packages/project-api/practice.ts), read through that contract alone: the stand-in with no moves
+// until a new fighter is built (Qingxiao, the only one since R0, left the Studio demo on 2026-12-21), or one the Phòng
+// tập puts on (content/practice/fighters/, Tạ Hồi Yến).
 import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
 import { cameraRig, fightView } from "../camera-rig";
@@ -16,12 +18,14 @@ import { $, colors, notice } from "../../../runtime/hud/dom";
 import type { ItemSlot } from "../../../content/items";
 import { warmObject, warmUp } from "../warm";
 import { type FightState, type Key, fightState } from "../../../runtime/combat/fightstate";
+import type { FighterInput } from "../../../../../packages/project-api/practice";
+import { TACET } from "../../../content/practice/tacet.data";
 import type { effects } from "../../../runtime/effects/fx";
 import type { havoc } from "../../../content/vfx/havoc";
 import type { impactKit } from "../../../runtime/effects/impact";
 import type { renderer } from "../../../../../packages/renderer/render";
 import { playSlot, unlock } from "../../../runtime/audio/sound";
-import { standIn } from "../../../content/practice/stand-in";
+import { standIn as makeStandIn } from "../../../content/practice/stand-in";
 import type { world } from "../../../runtime/world/world";
 import { previews } from "./fight";
 import { In, Mv } from "./flags";
@@ -71,8 +75,13 @@ export function stageFrame(st: Stage): StageFrame {
   const fightNow = () => slots.fight.value;
   const { camera, scene, canvas, render, quality, warmup, waves, device } = r;
   const { hero, enemy, animate, rewind, phantom, warm, hilt } = cast;
-  // Shared state of the fight (projects/studio-demo/runtime/combat/fightstate.ts): the modules split out of start() read and write it.
-  const S: FightState = fightState();
+  // The fighter: a stand-in with no moves until a new fighter is built (projects/studio-demo/content/practice/stand-in.ts).
+  // Its head and right-hand anchors stand where the old fighter's head and sword were read.
+  const standIn = makeStandIn(hero);
+  // Shared state of the fight (projects/studio-demo/runtime/combat/fightstate.ts): the modules split out of start() read
+  // and write it. The construct's life and stagger are its data (content/practice/tacet.data.ts), the health the
+  // fighter's.
+  const S: FightState = fightState(TACET, standIn.data.hp);
   const pos = hero.position,
     target = enemy.position;
   const right = new V(),
@@ -99,11 +108,9 @@ export function stageFrame(st: Stage): StageFrame {
   // The live third-person rig.
   const gameView = { eye, look: focus, fov: 52 };
   // The Studio's hold on the fight (plan D3) and the three hooks the fight's frame calls: fight/studio-ctl.ts.
-  const { studioCtl, studioBefore, studioHold, studioHide } = studioControl({ S, pos, enemy, eye, focus, gameView, lens: rig.zoom });
-  // The fighter: a stand-in with no moves until a new fighter is built (projects/studio-demo/content/practice/stand-in.ts).
-  // Its head and right-hand anchors stand where the old fighter's head and sword were read.
-  const party = standIn(hero);
-  const { head, hilt: handHilt, tip: handTip } = party.rig;
+  const { studioCtl, studioBefore, studioHold, studioHide } = studioControl({ S, standIn, pos, enemy, eye, focus, gameView, lens: rig.zoom });
+  /** The fighter on stage. */
+  const fighter = () => studioCtl.fighter;
   // Tạ Hồi Yến's cuts pan with the blade's sideways travel on screen and pitch with the tip's speed.
   let tipSpeed = 0;
   const side = new V();
@@ -117,7 +124,6 @@ export function stageFrame(st: Stage): StageFrame {
   /** A press of the player's: the fight's input gate (projects/studio-demo/content/practice/skills.ts), nothing until the fight is in. */
   const press = (k: Parameters<Fight["press"]>[0]) => fightNow()?.press(k);
   function reset() {
-    party.reset();S.cd=party.cd
     S.locked = false;
     fx.clear();
     vfx.clear();
@@ -132,9 +138,9 @@ export function stageFrame(st: Stage): StageFrame {
     target.set(0, 0, -1.6);
     hero.rotation.y = S.heading = PI;
     enemy.rotation.y = 0;
-    S.life = 100000;
-    S.vib = 100;
-    S.hp = 12000;
+    S.life = TACET.life;
+    S.vib = TACET.stagger;
+    S.hp = fighter().data.hp;
     S.broken =
       S.respawn =
       S.flinch =
@@ -142,17 +148,18 @@ export function stageFrame(st: Stage): StageFrame {
       S.invincible =
       S.echoTime =
       S.counter =
-      In.hold =
       S.slow =
       S.stop =
       S.pulse =
         0;
     S.parry = In.held = false;
-    // The mannequin steps out of sight while Tạ Hồi Yến stands in the hero group (studio-host fighter()).
-    party.show(!studioCtl.activeFighter);
-    if (studioCtl.activeFighter) {
-      studioCtl.activeFighter.reset();
-      if (studioCtl.dummy) target.set(0, 0, pos.z - studioCtl.activeFighter.dummyGap);
+    // The mannequin steps out of sight while another fighter stands in the hero group (studio-host setFighter()).
+    const f = fighter();
+    standIn.show(f === standIn);
+    standIn.reset();
+    if (f !== standIn) {
+      f.reset();
+      if (studioCtl.dummy) target.set(0, 0, pos.z - f.data.dummyGap);
     }
     phantom.visible = false;
     for (const k of Object.keys(S.cd) as Key[]) S.cd[k] = 0;
@@ -166,8 +173,8 @@ export function stageFrame(st: Stage): StageFrame {
     $("test").setAttribute("aria-pressed", String(S.test));
     notice(S.test ? "Dodge the red flash" : "Free training");
   }
-  // preview(kind) (fight/fight.ts): the Echo (the fight's); the stand-in has no moves to preview.
-  const { preview } = previews({ S, party, echo: () => fightNow()?.echo() });
+  // preview(kind) (fight/fight.ts): the Echo (the fight's); no fighter has a move to preview by name.
+  const { preview } = previews({ S, echo: () => fightNow()?.echo() });
   // The construct fights back only through the fight: the button brings it in first.
   $("test").onclick = () => void slots.fight.load().then(toggleTest, (e) => console.warn("fight unavailable", e));
   $("reset").onclick = () => {
@@ -192,11 +199,21 @@ export function stageFrame(st: Stage): StageFrame {
     if (!facing.lengthSq()) facing.copy(forward);
     S.heading = Math.atan2(facing.x, facing.z);
   }
-  const warning = () => S.test && !S.broken && S.life > 0 && S.attackTime > 2.25;
+  const warning = () => S.test && !S.broken && S.life > 0 && S.attackTime - TACET.strike.start > TACET.strike.warn;
   window.addEventListener("pointerdown", unlock, true);
   // The camera's frame (projects/studio-demo/studio/arena/camera-rig.ts) and the HUD's part of it (the fight's, hud/hud.ts).
   const view = fightView(rig, { camera, S, Mv, pos, target, forward, right, focus, eye, gameView, distance, studioHold, shake: () => studioCtl.shake, chrome: () => fightNow()?.chrome() });
 
+  // What the fighter is asked each frame, and what its blows and sounds do: made once, read by whichever fighter is on.
+  const asked: FighterInput = { move, held: false, sprint: false };
+  const strike = (power: number, shred: number, heavy: boolean, stop: number, point: T.Vector3) => {
+    fighter().tip.getWorldPosition(bladeDir).sub(tipPrev).normalize();
+    fightNow()?.hit(power, shred, "", heavy, 0, stop, false, point);
+  };
+  const cue = (c: "dash" | "swing" | "heavy") => {
+    if (c === "dash") playSlot("sfx_dodge_whoosh", 1.06, 0.84);
+    else playSlot("sfx_dodge_whoosh", c === "heavy" ? 0.98 : 1.28, 0.72, bladeSound());
+  };
   // ?rate=0.2 plays the whole game in slow motion, for inspecting animation.
   const rate = Number(new URLSearchParams(location.search).get("rate")) || 1;
   const teamQA = new URLSearchParams(location.search).has("teamQA");
@@ -231,7 +248,7 @@ export function stageFrame(st: Stage): StageFrame {
   // calls it in play; the test hooks (?qa) step it themselves.
   function tick(raw: number) {
     const fight = fightNow();
-    const activeFighter = studioCtl.activeFighter;
+    const f = fighter();
     const real = clamp(raw, 0, 1 / 24);
     // Studio v2 A5: with hit-stop off (studioCtl.stop), whatever a hit asked for ends before this frame moves.
     S.stop = studioCtl.stop ? Math.max(0, S.stop - real) : 0;
@@ -251,9 +268,10 @@ export function stageFrame(st: Stage): StageFrame {
         : real *
           (0.35 + 0.65 * smooth(recovery, 0, 1)) *
           (1 - 0.71 * smooth(S.slowAge, 0, 0.043) * smooth(S.slow, 0, 0.165));
-    // Two clocks: the fighter's, and the world's (construct, summons, arena), which a time-freezing move would slow.
+    // Two clocks: the fighter's, and the world's (construct, summons, arena). They run together now: the move that
+    // froze the world (Qingxiao's ultimate) left with her.
     const dt = base,
-      wdt = base * (party.timeFreeze ? 0.04 : 1);
+      wdt = base;
     Mv.heroDt = dt;
     for (const k in S.cd) S.cd[k as Key] = Math.max(0, S.cd[k as Key] - dt);
     S.invincible = Math.max(0, S.invincible - dt);
@@ -263,14 +281,14 @@ export function stageFrame(st: Stage): StageFrame {
       S.broken -= wdt;
       if (S.broken <= 0) {
         S.broken = 0;
-        S.vib = 100;
+        S.vib = TACET.stagger;
       }
     }
     if (S.respawn > 0) {
       S.respawn -= wdt;
       if (S.respawn <= 0) {
-        S.life = 100000;
-        S.vib = 100;
+        S.life = TACET.life;
+        S.vib = TACET.stagger;
         S.broken = 0;
       }
     }
@@ -283,26 +301,11 @@ export function stageFrame(st: Stage): StageFrame {
       .multiplyScalar(+In.keys.has("KeyW") - +In.keys.has("KeyS"))
       .addScaledVector(right, +In.keys.has("KeyD") - +In.keys.has("KeyA"))
       .normalize();
-    if (In.held && !activeFighter) {
-      In.hold += real;
-      // Holding the button is F too, once the fighter's gauges are full (the stand-in's never are).
-      if (In.hold >= 0.32 && party.ready()) {
-        press("F");
-        In.held = false;
-      }
-    }
     fight?.defend(wdt);
-    const sprinting = In.keys.has("ShiftLeft") || In.keys.has("ShiftRight");
-    if (activeFighter) {
-      activeFighter.tick(dt, move, In.held, S, (power, shred, heavy, stop, point) => {
-        activeFighter.tip.getWorldPosition(bladeDir).sub(tipPrev).normalize();
-        fight?.hit(power, shred, "", heavy, 0, stop, false, point);
-      }, cue => {
-        if (cue === "dash") playSlot("sfx_dodge_whoosh", 1.06, .84);
-        else playSlot("sfx_dodge_whoosh", cue === "heavy" ? .98 : 1.28, .72, bladeSound());
-      });
-    } else party.tick(dt, real, move, false, sprinting);
-    Mv.speed = activeFighter ? activeFighter.speed : party.speed;
+    asked.held = In.held;
+    asked.sprint = In.keys.has("ShiftLeft") || In.keys.has("ShiftRight");
+    f.tick(dt, asked, S, strike, cue);
+    Mv.speed = f.speed;
     S.heading = hero.rotation.y;
     if (pos.length() > 12.25) pos.setLength(12.25);
     if (distance() < 1) pos.sub(target).setLength(1).add(target);
@@ -314,8 +317,7 @@ export function stageFrame(st: Stage): StageFrame {
       !!S.broken,
       wdt,
     );
-    party.visual(dt);
-    (activeFighter?.tip ?? handTip).getWorldPosition(tipNow);
+    f.tip.getWorldPosition(tipNow);
     if (dt > 0) {
       bladeDir.subVectors(tipNow, tipPrev);
       const speed = bladeDir.length() / dt;
@@ -327,14 +329,14 @@ export function stageFrame(st: Stage): StageFrame {
     environment(wdt, 0, eye.distanceTo(focus));
     fx.update(dt,camera,false);
     vfx.update(dt);
-    kit.update(dt,activeFighter?.base ?? handHilt,tipNow);
+    kit.update(dt,f.base,tipNow);
     vfx.distortion(camera, waves);
     if (!studioCtl.unseen) fight?.draw(real); // studio-9
     fight?.roster();
-    // ?teamQA: Tạ Hồi Yến's fight as JSON on the canvas, for tests/practice.mjs (the stand-in has nothing to report).
-    if (teamQA && activeFighter) {
-      const now = activeFighter.now();
-      canvas.dataset.team = JSON.stringify({ fighter: activeFighter.id, clip: now.name, time: now.t, damage: activeFighter.damage, total: activeFighter.total, hp: S.hp, stop: S.stop, life: S.life, cd: S.cd, rate: Mv.slowmo });
+    // ?teamQA: a picked fighter's fight as JSON on the canvas, for tests/practice.mjs (the stand-in has nothing to report).
+    if (teamQA && f !== standIn) {
+      const now = f.now();
+      canvas.dataset.team = JSON.stringify({ fighter: f.id, clip: now.name, time: now.t, damage: f.damage, total: f.total, hp: S.hp, stop: S.stop, life: S.life, cd: S.cd, rate: Mv.slowmo });
     }
     // Impact frames count toward the flash limit; with "Giảm chớp" they last one frame.
     if (S.flash > 0 && !Mv.flashFrame) {
@@ -346,14 +348,14 @@ export function stageFrame(st: Stage): StageFrame {
     if (S.flash > 0) S.flash--;
   }
   // The Studio's host (fight/studio-host.ts): mount(), which loads the shell and hands it the StudioHost.
-  const { mount: mountStudio } = studioHost({ scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, head, handHilt, party, slots, fx, vfx, kit, toggleTest, reset, preview, press });
+  const { mount: mountStudio } = studioHost({ scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, standIn, slots, fx, vfx, kit, toggleTest, reset, preview, press });
 
   // The Studio's fixed lights, once the start-up warm-up made them (none on ?qa).
   let fixed: LightRig | null = null;
   // Studio v3 B2: the fight's slot. Its code is a chunk of its own (fight/runtime.ts); built from what the frame has, its
   // parry ring in the slot's group, and shown to the GPU before it counts as loaded (projects/studio-demo/studio/arena/warm.ts warmObject, under
   // the Studio's cover), so the first strike links no program. The fight is never given back: once in, it stays.
-  const core: FightCore = { studioPage, r, cast, party, S, rig, jolt, studioCtl, fx, vfx, kit, warnLight, pos, target, right, forward, move, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning, tick, preview };
+  const core: FightCore = { studioPage, r, cast, S, standIn, rig, jolt, studioCtl, fx, vfx, kit, warnLight, pos, target, right, forward, move, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning, tick, preview };
   slots.fight.bind(
     async (group, progress) => {
       const m = await import("./runtime");
@@ -378,7 +380,7 @@ export function stageFrame(st: Stage): StageFrame {
     async warm() {
       // The start-up warm-up (projects/studio-demo/studio/arena/warm.ts): every clip, effect pool, HUD layer and arena mesh shown once under the
       // loading screen. It puts the Studio's fixed lights in the scene on the way and returns them.
-      const studioLights = await warmUp({ studioPage, scene, camera, device, animate, warm, hilt, fight: fightNow(), party, kit, tipNow, vfx, fx, environment, warmup, baking, render, view });
+      const studioLights = await warmUp({ studioPage, scene, camera, device, animate, warm, hilt, fight: fightNow(), kit, tipNow, vfx, fx, environment, warmup, baking, render, view });
       fixed = studioLights;
       last = performance.now();
       return studioLights;

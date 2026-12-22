@@ -1,11 +1,12 @@
-// The fight's inputs and the party's Echo, out of src/main.ts start(). Every press goes to the fighter, since 2026-12-21
-// the stand-in (projects/studio-demo/content/practice/stand-in.ts), which refuses them all: it has no moves. Q is the
-// Echo, a violet spectre of the construct that arcs over the target and slams down (summon(), each frame). The parry
-// and the perfect dodge read off the construct's warning went with Qingxiao: they were her moves.
+// The fight's inputs and the Echo, out of src/main.ts start(). Every press goes to the fighter on stage, a
+// PracticeFighter (the stand-in, projects/studio-demo/content/practice/stand-in.ts, refuses them all: it has no moves),
+// except Q beside a fighter whose move table is empty (the stand-in's): that is the Echo, a violet spectre of the
+// construct that arcs over the target and slams down (summon(), each frame). The parry and the perfect dodge read off
+// the construct's warning went with Qingxiao: they were her moves.
 import * as T from "three";
 import type { FightState } from "../../runtime/combat/fightstate";
 import { type impactKit } from "../../runtime/effects/impact";
-import { type StandIn } from "./stand-in";
+import type { PracticeFighter } from "../../../../packages/project-api/practice";
 import { type Action, type Result, BUFFER, cooldowns } from "../../runtime/combat/fightstate";
 import { type combat } from "./combat";
 import { type actors } from "./actors";
@@ -38,15 +39,16 @@ export type SkillsCtx = {
   tmp: T.Vector3;
   vfx: ReturnType<typeof havoc>;
   kit: Awaited<ReturnType<typeof impactKit>>;
-  party: StandIn;
+  /** The fighter on stage. */
+  fighter(): PracticeFighter<Action, FightState>;
   hit: ReturnType<typeof combat>["hit"];
   jolt: (weight: number, sx?: number, sy?: number) => void;
 };
 
 export function skills(ctx: SkillsCtx) {
-  const { S, fx, hero, pos, target, phantom, spectre, right, forward, a, b, tmp, vfx, kit, party, hit, jolt } = ctx;
+  const { S, fx, hero, pos, target, phantom, spectre, right, forward, a, b, tmp, vfx, kit, fighter, hit, jolt } = ctx;
 
-  /** Q: the Echo is a party action and does not interrupt her move. */
+  /** Q: the Echo is the construct's own spectre, beside the fighter: it interrupts no move. */
   function echo(): Result {
     if (S.cd.Q) return S.cd.Q <= BUFFER ? "busy" : "no";
     phantom.visible = true;
@@ -70,7 +72,8 @@ export function skills(ctx: SkillsCtx) {
   // Input buffer: a press that lands while the current move is still committed
   // is held for BUFFER seconds and fires on the first frame it becomes legal.
   function attempt(act: Action): Result {
-    return act === "Q" ? echo() : party.input(act);
+    const f = fighter();
+    return act === "Q" && !Object.keys(f.data.moves).length ? echo() : f.press(act) ?? "ok";
   }
 
   /** The Echo's arc over the target and its slam, on the world's clock. */

@@ -5,7 +5,7 @@
 import * as T from "three";
 import type { FightState } from "../../runtime/combat/fightstate";
 import { type impactKit } from "../../runtime/effects/impact";
-import { type StandIn } from "./stand-in";
+import { TACET } from "./tacet.data";
 import { STOP_LIGHT, STOP_HEAVY } from "../../runtime/combat/fightstate";
 import { type renderer } from "../../../../packages/renderer/render";
 import { type actors } from "./actors";
@@ -21,7 +21,6 @@ const clamp = T.MathUtils.clamp;
 /** What these functions use from main.ts start(), handed over once. */
 export type CombatCtx = {
   S: FightState;
-  party: StandIn;
   impact: T.Vector3;
   target: T.Vector3;
   fx: ReturnType<typeof effects>;
@@ -48,7 +47,7 @@ export type CombatCtx = {
 };
 
 export function combat(ctx: CombatCtx) {
-  const { S, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, nextAttack } = ctx;
+  const { S, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, nextAttack } = ctx;
 
   // swing: -1/1 = blade travel direction on screen, 0 = none (slams, waves).
   function hit(
@@ -60,22 +59,18 @@ export function combat(ctx: CombatCtx) {
     hold?: number,
     /** the heavy impact sound without the heavy number, sparks and shake (a kit's finishing contact) */
     loud = false,
-    /** A measured Xuyên Vũ contact uses its own power, without the fighter's multiplier or reward. */
+    /** A measured contact (a fighter's blade on the construct) lands there, and never crits. */
     contact?: T.Vector3,
   ) {
     if (!S.life) return;
     const crit = !contact && !type && Math.random() < 0.24;
-    if (!contact) {
-      power *= party.multiplier;
-      party.reward();
-    }
-    let n = Math.round(power * (crit ? 1.63 : 1) * (S.broken ? 1.42 : 1));
+    let n = Math.round(power * (crit ? 1.63 : 1) * (S.broken ? TACET.brokenTaken : 1));
     S.life = Math.max(Math.min(S.life, 0), S.life - n);
     S.flinch = 1;
     if (!S.broken) {
       S.vib = Math.max(0, S.vib - shred);
       if (!S.vib) {
-        S.broken = 3.6;
+        S.broken = TACET.brokenFor;
         S.attackTime = 0;
         notice("Vibration break");
         playSlot("sfx_stagger_break", 1, 0.88, { delay: 0.032 });
@@ -95,7 +90,7 @@ export function combat(ctx: CombatCtx) {
     const parried = type === "parry",
       weight = parried ? 0.85 : heavy ? 0.52 : crit ? 0.36 : 0.26;
     S.stop = Math.max(S.stop, hold ?? (heavy ? STOP_HEAVY : STOP_LIGHT));
-    if (!parried && !party.ultimate) {
+    if (!parried) {
       kit.star(impact, heavy ? 2.95 : 1.63);
       kit.particles.emit(
         impact,
@@ -121,14 +116,16 @@ export function combat(ctx: CombatCtx) {
     }
     if (crit) playSlot("sfx_hit_crit_spark", 1, 0.76);
     if (!S.life) {
-      S.respawn = 2;
+      S.respawn = TACET.respawn;
       notice("Target defeated");
       fx.ring(target, 5, 0.7);
     }
   }
 
+  // The construct's strike on its attack clock (S.attackTime), in seconds of that clock.
+  const { start, warn, blow, damage, reach } = TACET.strike;
   function defend(dt: number) {
-    if (!S.test || S.broken || !S.life || party.ultimate) {
+    if (!S.test || S.broken || !S.life) {
       telegraph.visible = false;
       warnLight.intensity = 0;
       return;
@@ -136,8 +133,8 @@ export function combat(ctx: CombatCtx) {
     S.attackTime += dt;
     telegraph.visible = !!warning();
     if (warning()) {
-      const t = clamp((S.attackTime - 2.25) / 0.89, 0, 1);
-      if (dt > 0 && S.attackTime - dt <= 2.25) {
+      const t = clamp((S.attackTime - start - warn) / (blow - warn), 0, 1);
+      if (dt > 0 && S.attackTime - dt - start <= warn) {
         playSlot(S.parry ? "sfx_boss_telegraph_parry" : "sfx_boss_telegraph_dodge", 1, 0.92);
       }
       telegraph.position.copy(target);
@@ -149,10 +146,10 @@ export function combat(ctx: CombatCtx) {
       warnLight.position.z += 1.1;
       warnLight.color.set(S.parry ? 0xffbb33 : 0xff0828).multiplyScalar(3);
       warnLight.intensity = 6 + 4 * sin(t * 25);
-      if (S.attackTime >= 3.14) {
+      if (S.attackTime - start >= blow) {
         fx.ring(target, 8.7, 0.47, S.parry ? "#ffbb33" : "#ff1421");
-        if (!S.invincible && distance() < 7) {
-          S.hp = Math.max(0, S.hp - 1320);
+        if (!S.invincible && distance() < reach) {
+          S.hp = Math.max(0, S.hp - damage);
           aim();
           ctx.hurt();
           S.buffered = null;

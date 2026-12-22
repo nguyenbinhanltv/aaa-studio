@@ -20,6 +20,7 @@ import { theme } from "../runtime/effects/theme";
 import { fightScreen } from "../runtime/effects/screen";
 import { hudControls, lookButtons } from "./arena/hud/controls";
 import { actors } from "../content/practice/actors";
+import { STAND_IN } from "../content/practice/stand-in.data";
 import { havoc } from "../content/vfx/havoc";
 import { world } from "../runtime/world/world";
 import { effects } from "../runtime/effects/fx";
@@ -115,7 +116,7 @@ export async function start(services: StudioServices) {
       fighters: fighters(), opponents,
       // The stand-in (projects/studio-demo/content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
       // as herself when she is on stage.
-      standIn: {name: "Đấu thủ tạm", sub: "Chưa có chiêu"},
+      standIn: {name: STAND_IN.name, sub: STAND_IN.sub ?? ""},
       needed: item => needs(item).fight,
       boss: {ids: BOSSES, clips: STRIKES},
       hud: hudOnPage,

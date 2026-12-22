@@ -3,9 +3,10 @@
 // (fight/frame.ts) loads into an item slot (projects/studio-demo/content/items.ts) when the page's set has it, or in the page the first time
 // the Studio needs it. practiceRoom() builds it on what the frame has: the parry ring, projects/studio-demo/content/practice/combat.ts and projects/studio-demo/content/practice/skills.ts,
 // the HUD (hud/hud.ts), the keys and mouse (fight/input.ts), the old panel's test switch and the test hook (qa.ts).
-// The selected controller owns inputs and interrupts while sharing the same target and combat clock: Tạ Hồi Yến
-// (projects/studio-demo/content/practice/ta-hoi-yen.ts) when she is on stage, else, since 2026-12-21, a stand-in with no
-// moves (projects/studio-demo/content/practice/stand-in.ts), until a new fighter is built.
+// The fighter on stage owns inputs and interrupts while sharing the same target and combat clock. Studio upgrade U4.6:
+// it is read only as a PracticeFighter (packages/project-api/practice.ts), studioCtl.fighter: Tạ Hồi Yến
+// (projects/studio-demo/content/practice/fighters/ta-hoi-yen/) when she is on stage, else, since 2026-12-21, a stand-in
+// with no moves (projects/studio-demo/content/practice/stand-in.ts), until a new fighter is built.
 import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
 import { combat } from "../../../content/practice/combat";
@@ -17,12 +18,12 @@ import type { impactKit } from "../../../runtime/effects/impact";
 import { frequencyRing } from "../../../content/practice/parry";
 import type { renderer } from "../../../../../packages/renderer/render";
 import { skills } from "../../../content/practice/skills";
-import type { StandIn } from "../../../content/practice/stand-in";
 import { exposeQa } from "../qa";
 import { hud, hudChrome } from "../hud/hud";
 import { aimHelpers } from "./fight";
 import { In } from "./flags";
 import { fightInput, type FightInput } from "./input";
+import type { PracticeFighter } from "../../../../../packages/project-api/practice";
 import type { studioControl } from "./studio-ctl";
 
 /** What the fight is built from: the stage's frame (fight/frame.ts) hands it over once. */
@@ -31,7 +32,6 @@ export interface FightCore {
   studioPage: boolean;
   r: ReturnType<typeof renderer>;
   cast: Awaited<ReturnType<typeof actors>>;
-  party: StandIn;
   S: FightState;
   rig: ReturnType<typeof cameraRig>;
   jolt: ReturnType<typeof cameraRig>["jolt"];
@@ -60,6 +60,8 @@ export interface FightCore {
   reset(): void;
   toggleTest(): void;
   warning(): boolean;
+  /** The project's stand-in: the HUD names it, and shows no bars for it on the bare stage. */
+  standIn: PracticeFighter<Action, FightState>;
   /** The frame's tick() and preview() for the ?qa hook. */
   tick(raw: number): void;
   preview(kind: string): void;
@@ -73,14 +75,14 @@ export interface Fight {
   warm(on: boolean): void;
   hit: ReturnType<typeof combat>["hit"];
   press(a: Action): void;
-  /** Q: the party's Echo. */
+  /** Q beside a fighter without moves: the construct's Echo. */
   echo(): unknown;
   /** The frame's hooks, in tick()'s order: the construct's attack, the buffered press, the Echo's spectre, the HUD. */
   defend(wdt: number): void;
   flush(real: number): void;
   summon(wdt: number): void;
   draw(real: number): void;
-  /** The HUD's caption: Tạ Hồi Yến's name and cut while she fights, else the stand-in's name. */
+  /** The HUD's caption: the fighter's name, and its cut and damage when it has moves. */
   roster(): void;
   /** The HUD's part of the camera's frame. */
   chrome(): void;
@@ -89,25 +91,25 @@ export interface Fight {
 }
 
 export function practiceRoom(c: FightCore, group: T.Group): Fight {
-  const { studioPage, r, cast, party, S, rig, jolt, fx, vfx, kit, warnLight, pos, target, right, forward, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning } = c;
+  const { studioPage, r, cast, S, rig, jolt, fx, vfx, kit, warnLight, pos, target, right, forward, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning } = c;
   const { camera, scene, canvas, render, device } = r;
   const { hero, enemy, knock, phantom, spectre } = cast;
   const { telegraph, phase, mode } = frequencyRing();
   group.add(telegraph);
-  // The HUD (hud/hud.ts): the construct's gauges, the fighter's health and name (the stand-in has no skills to show;
-  // Tạ Hồi Yến's cut shows over her health).
+  // The HUD (hud/hud.ts): the construct's gauges, the fighter's health and name, its cut over its health.
   const { draw, roster } = hud();
   const chrome = hudChrome(S);
   // Where a hit lands on screen, its sparks, a screen-plane direction (fight/fight.ts).
   const { screen, spray } = aimHelpers({ camera, vfx, a, bladeDir, facing, impact });
   const push = { x: 0, y: 0 };
   // hit, defend: projects/studio-demo/content/practice/combat.ts.
-  const hurt = () => c.studioCtl.activeFighter ? c.studioCtl.activeFighter.hurt() : party.hurt(false);
-  const { hit, defend } = combat({ S, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, hurt, nextAttack });
-  // The fighter's inputs and the party's Echo: projects/studio-demo/content/practice/skills.ts.
-  const { echo, attempt, summon } = skills({ S, fx, hero, pos, target, phantom, spectre, right, forward, a, b, tmp, vfx, kit, party, hit, jolt });
+  const fighter = () => c.studioCtl.fighter;
+  const hurt = () => fighter().hurt();
+  const { hit, defend } = combat({ S, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, hurt, nextAttack });
+  // The fighter's inputs and the Echo: projects/studio-demo/content/practice/skills.ts.
+  const { echo, attempt, summon } = skills({ S, fx, hero, pos, target, phantom, spectre, right, forward, a, b, tmp, vfx, kit, fighter, hit, jolt });
+  // A press too early for the fighter ("busy") is kept for BUFFER seconds and tried each frame (flush()).
   function press(a: Action) {
-    if (c.studioCtl.activeFighter) return c.studioCtl.activeFighter.press(a);
     S.buffered = attempt(a) === "busy" ? a : null;
     In.bufferLeft = BUFFER;
   }
@@ -124,7 +126,7 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   }
   // The fight's keys and mouse (fight/input.ts): nothing listens until attach(), which the Phòng tập calls as it takes
   // the controls (and detach() as it gives them back); the ?qa test page keeps every key free from the start.
-  const input = fightInput({ canvas, S, rig, party, warning, press, toggleTest, reset, activeFighter: () => !!c.studioCtl.activeFighter });
+  const input = fightInput({ canvas, S, rig, press, toggleTest, reset });
   if (!studioPage) input.attach();
   return {
     telegraph,
@@ -155,13 +157,13 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
               : "",
       );
     },
-    roster: () => roster(c.studioCtl.activeFighter),
+    roster: () => roster(fighter(), c.standIn),
     chrome: () => chrome(),
     input,
     exposeQa() {
       // The test hook: a script steps the game itself, at any frame rate, and reads the rig after every frame. Nothing
       // here changes play.
-      exposeQa({ scene, hero, camera, render, device, party, tick: c.tick, preview: c.preview, fight: S, press }, tipNow);
+      exposeQa({ scene, hero, camera, render, device, fighter, tick: c.tick, preview: c.preview, fight: S, press }, tipNow);
     },
   };
 }
