@@ -60,7 +60,6 @@ import { finder } from "./finder";
 import { viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 import { markOpened } from "./project/opened";
 
-import type { SceneItem as Item } from "../../packages/project-api/scene";
 import type { ProjectSession } from "./project/lifecycle";
 import { shellHost, type ShellHost } from "./project/host";
 import { workspaceAccess } from "./project/capabilities";
@@ -80,6 +79,7 @@ import { labTools } from "./mount/lab";
 import { shellPanes } from "./mount/panes";
 import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
 import { noteHost } from "./mount/notehost";
+import { itemStage } from "./mount/onstage";
 import { cameraBar, topBar } from "./mount/topbar";
 import { stageModes } from "./mount/stagemode";
 import { stateHost } from "./mount/statehost";
@@ -122,7 +122,7 @@ export function mount(session: ProjectSession) {
     rows: { add: (it) => tree.add(it), remove: (id) => tree.remove(id) },
     live: () => avatarData.agent === null,
   });
-  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, apart, showcase: AVATAR, stand, avatar, playable, restClip, made, saved, local, documentNow } = cast;
+  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, apart, showcase: AVATAR, stand, avatar, playable, made, saved, local, documentNow } = cast;
   // Round A3: Xưởng nhân vật's spot on the shared stage; while its workspace shows it is the subject the camera frames and
   // the item is put away (apps/studio/mount/workshop.ts).
   const workshopSpot = avatarStage(host.scene, { look: studioLook });
@@ -254,7 +254,6 @@ export function mount(session: ProjectSession) {
     },
   });
   const shell = sh.root;
-  const { name: titleName, sub: titleSub } = sh.title;
 
   const panes = shellPanes(sh);
   // The subject on stage, as the rig and the comparison read it.
@@ -289,8 +288,8 @@ export function mount(session: ProjectSession) {
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the camera's bar on the picture, the second from the top bar.
   const scene = panes.part("Cảnh");
   // The stage's mode in every workspace and the Phòng tập's test backdrops (apps/studio/mount/stagemode.ts).
-  const modes = stageModes({ stage, ws: () => sh.ws.peek(), clean, sync });
-  const { setArena, stageFor, allowedKey, sharedStage } = modes;
+  const modes = stageModes({ stage, ws: () => sh.ws.peek(), clean, sync: () => sync() });
+  const { setArena, stageFor, allowedKey } = modes;
   scene.append(modes.modeRow);
   // The project's scene controls (Studio Demo: Bloom, Độ nét, Giảm chớp), the buttons in a row of chips.
   scene.append(...ctl.place("scene", { chips: true }));
@@ -593,122 +592,23 @@ export function mount(session: ProjectSession) {
     });
   }
 
-  // ---- State ----------------------------------------------------------------
-  function sync() {
-    // In Xưởng nhân vật the bar names the character being made (apps/studio/avatar/workspace.ts).
-    if (!inWorkshop()) {
-      titleName.textContent = cast.item.name;
-      titleSub.textContent = cast.item.sub;
-    }
-    document.title = `Vesper Studio · ${cast.item.name}`; // Studio v3 B1: index.html's title until an item is open
-    tree.select(cast.item.id);
-    camera.draw(cam);
-    modes.draw();
-    root.dataset.studioItem = cast.item.id;
-    onStage.set(cast.item.id);
-    root.dataset.studioShot = cam.shot;
-    notes?.refresh();
-    marks();
-  }
-  // Ticks on the timeline where this clip has notes.
-  function marks() {
-    const c = tl?.clip;
-    const times = (notes?.notes ?? []).filter((n) => n.item === cast.item.id && n.clip === c && n.t !== undefined && n.status !== "done").map((n) => n.t!);
-    tl?.markers(times);
-    lanes?.refresh(times);
-  }
   // Loading an item or the fight in the page, behind a cover over the viewport (apps/studio/mount/loading.ts).
   const { loaded, bring, needFight, fightFirst } = pageLoader({ host, box: () => sh.box(), waits: () => [tree.root, browser.picker, anim, tbar, rows.list], apart: () => apart() });
-  // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
-  effect(() => {
-    const ws = sh.ws();
-    if (playable.get(cast.item.id)?.stand.ready && !control.captured) {
-      if ((ws === "animation" || ws === "arena") && !tl?.clip) tl?.pick(restClip(cast.item.id));
-      if (ws === "character" && tl?.clip) {
-        playable.get(cast.item.id)?.stand.rest();
-        tl.reset();
-      }
-    }
-    if (ws === "arena") void needFight().catch(() => {});
-    else if (ws === "vfx") void fightFirst();
+  // Putting an item on stage and what the shell says of it (apps/studio/mount/onstage.ts).
+  const onstage = itemStage({
+    sh, host, cast, cam, camera, tree, modes, room, moves, rows, dummy, tl, onStage, sourcesRev,
+    inWorkshop,
+    clean,
+    vfx: () => vfx,
+    skill: () => skill,
+    lanes: () => lanes,
+    notes: () => notes,
+    unrig: () => rig.reset(),
+    page: { loaded, bring, needFight, fightFirst },
+    setWorkspace,
   });
-  /** choose() for callers that wait: resolves once the item is on stage, loading it in the page first if it must. */
-  function pick(it: Item | undefined, openIai = false): Promise<void> {
-    if (!it) return Promise.reject(new Error("no such item"));
-    // U2.3: a saved model's file is fetched and read the first time it is chosen (a failure was told already).
-    if (saved.has(it.id) && !saved.ready(it.id))
-      return saved.prepare(it.id).then((ok) => {
-        if (!ok) throw new Error(`model ${it.id} did not open`);
-        choose(it, openIai);
-      });
-    if (loaded(it.id)) {
-      choose(it, openIai);
-      return Promise.resolve();
-    }
-    return bring(it).then(() => choose(it, openIai));
-  }
-  function choose(it: Item, openIai = false) {
-    if (vfx?.api.room()) void vfx.api.close();
-    // Studio v2 G9c: an item the page has not loaded yet loads in the page first; the page never reloads.
-    if (!loaded(it.id) || (saved.has(it.id) && !saved.ready(it.id))) return void pick(it, openIai).catch(() => {});
-    // Studio v3 W3: an item asked for in Xưởng nhân vật is looked at in Nhân vật; the workshop closes on the way.
-    if (sh.ws.peek() === "charakuru") setWorkspace("character");
-    if (it.id !== cast.item.id) room.own();
-    // A move still being played out belongs to the item before, and so does the speed curve running over it.
-    moves.drop();
-    skill?.start(0);
-    rig.reset();
-    const wasBoss = isBoss();
-    sharedStage();
-    cast.show(it);
-    cam.setShot(cam.shot);
-    cast.put(it);
-    room.dress();
-    if (isBoss(it)) {
-      host.boss?.show(it.id);
-      clean();
-    } else {
-      if (wasBoss) host.boss?.show(null);
-      if (apart(it)) {
-        // The weapon (or a VRM character, or a local model) has the shot to itself; the fighter waits at home.
-        host.stance();
-        clean();
-        moves.forget();
-        tl?.reset();
-        rows.draw();
-        sync();
-        // Her file loads the first time she is chosen: list her clips once it is in.
-        const o = own(it);
-        if (o)
-          void o.load().then((ok) => {
-            if (own() !== o || control.captured) return;
-            if (!ok && playable.has(it.id)) return toast("Không tải được "+it.name+". Trong Dự án, nhập đúng "+playable.get(it.id)!.entry.file+", lưu rồi mở lại.");
-            if (!ok && (made.has(it.id) || saved.has(it.id))) return toast(`Không tải được VRM của ${it.name}: ${o.error}`, { error: true });
-            if (!ok) return toast(`Chưa có file ${AVATAR?.url ?? it.name}: dựng lại theo docs/production/assets.md`);
-            if (o === avatar) {
-              vfx?.clipsReady();
-              sourcesRev.set(sourcesRev.peek() + 1);
-            }
-            // A test room opened while the file loaded: its source keeps the timeline, no clip starts under it.
-            if (vfx?.api.room()) return;
-            tl?.reset();
-            if (openIai && o === avatar && tl?.pick(showcaseClip)) tl.seek(0);
-            else if (!playable.has(it.id) || sh.ws() === "animation" || sh.ws() === "arena") tl?.pick(restClip(it.id));
-          });
-        return;
-      }
-      clean();
-      host.stance();
-      host.settle();
-    }
-    tl?.reset();
-    moves.forget();
-    dummy.follow();
-    clean();
-    rows.draw();
-    cam.setShot(cam.shot === "back" ? "back" : cam.shot);
-    sync();
-  }
+  const { choose, pick, sync, marks } = onstage;
+
   // Ghi chú, written on where the Studio is and going back there (apps/studio/mount/notehost.ts).
   const notes = noteHost({
     host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
