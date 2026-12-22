@@ -14,6 +14,12 @@ declare module "*/packages/avatar/steps/early-data.mjs" {
   export function cleanMarks(m: unknown): { seq: number; items: { id: string; key: string; type: string; color: string; points: number[][]; note: string }[] };
 }
 
+declare module "*/packages/avatar/fbx.mjs" {
+  import type { Group, LoadingManager } from "three";
+  /** three's FBXLoader, with the file's axes and unit in userData.fbxSettings. */
+  export function parseFBX(data: ArrayBuffer | Uint8Array, manager?: LoadingManager, o?: { skipTextures?: boolean }): Group;
+}
+
 declare module "*/packages/avatar/models.mjs" {
   import type { Group, Object3D } from "three";
   /** A binary FBX 7.x read as the kit reads it (its axes and unit, back faces shown); throws on a file it refuses. */

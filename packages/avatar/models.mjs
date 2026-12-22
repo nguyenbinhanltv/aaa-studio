@@ -2,7 +2,7 @@ import {ACTIVE_ROLES} from './workflow.mjs';
 import {previewProject} from './production.mjs';
 import {currentRigGuide,guideModel} from './rig-guide.mjs';
 import * as THREE from 'three';
-import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
+import {parseFBX} from './fbx.mjs';
 import {checkFBX,identity,ROLES} from './project.mjs';
 import {showBackFaces} from './material-preview.mjs';
 export const b2t=p=>new THREE.Vector3(p[0],p[2],-p[1]);
@@ -42,7 +42,7 @@ export async function parseModel(data,{path='model.fbx',resources=[],files=new M
   await new Promise((resolve,reject)=>{
    manager.onLoad=resolve;manager.onError=url=>missing.push(url);
    manager.itemStart('charakit-parse');
-   try{root=new FBXLoader(manager).parse(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'',{skipTextures:ignoreTextures});manager.itemEnd('charakit-parse');}catch(e){reject(e);}
+   try{root=parseFBX(data,manager,{skipTextures:ignoreTextures});manager.itemEnd('charakit-parse');}catch(e){reject(e);}
   });
   if(missing.length)throw Error('テクスチャを読み込めません。FBXと画像を同じZIPにまとめてください: '+missing[0]);
   let meshCount=0;root.traverse(o=>{if(o.isMesh)meshCount++;});if(!meshCount)throw Error('FBXにメッシュがありません。');
