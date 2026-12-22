@@ -20,7 +20,7 @@ What tests, tools and agents hold on to in the Studio page: `data-*` attributes,
 | `[data-fail="<id>"]` | U1.2: in **Hiệu ứng**, the `role="alert"` block of a reference card whose file did not load, with **Thử lại** (`data-cmd="lib.room"`). |
 | `[data-ui="avatar-steps"]`, `[data-ui="avatar-frame"]` | **Xưởng nhân vật**: the strip of steps at the top of the viewport cell and the frame at its foot (`apps/studio/avatar/workspace.ts`). On steps Nguồn and Ảnh the frame fills the viewport under the strip (`data-wide`) and the camera bar goes. |
 | `[data-ui="avatar-start"]` | **Xưởng nhân vật** with no character: the two cards on the viewport (`apps/studio/avatar/start.ts`); `.av-road` is the seven steps in the Bước tab. |
-| `[data-ui="avatar-action"]` | The foot of the Bước tab: the step's main button, `[data-note="step-action"]` the line that says why it is off, and the agent's progress while it works. |
+| `[data-ui="avatar-action"]` | The foot of the Bước tab: the step's main button, `[data-why="step-action"]` the line that says why it is off, and the agent's progress while it works. |
 | `[data-ui="avatar-sheet"]` | The tools of steps 1 to 3 inside the frame (`apps/studio/avatar/steps/`); each step's part is `[data-pane="source"]`, `"images"` or `"candidates"`, here and in the Bước pane (`.av-s13-pane`). |
 
 These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of the old drawers (the drawer and Lab attributes, the old class of the **Thuộc tính** panel, the ids `tab:Lab`, `tab:Cảnh`, `dock:Rig`) have been removed; use `panel:dock`, `panel:scene`, `tab:Rig`.
