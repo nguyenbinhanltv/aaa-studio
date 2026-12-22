@@ -9,21 +9,15 @@ import "./styles/base.css";
 import "./ui/ui.css";
 import "./styles/tailwind.css";
 import "./studio.css";
-import type { Shot } from "./camera";
-import type { Backdrop } from "./stage";
-import { SHOTS } from "./stagekit/shots";
 import { timeline } from "./timeline";
 import { timelineLanes } from "./ui/lanes";
 import { characterBook } from "./characters/registry";
-import { PROJECT_ITEM } from "./characters/project";
 import { studioLook } from "./characters/vrm";
-import type { Model } from "./project/session";
 import { studioGuide } from "./guide";
-import { showFaults, toast } from "./toast";
+import { showFaults } from "./toast";
 import { projectControls } from "./controls";
 import { studioPerf } from "./perf";
 import { perfHud } from "./perfhud";
-import { studioQa } from "./qa";
 import type { Now } from "./subject";
 import { studioInspect } from "./inspect";
 import { studioReplay } from "./replay";
@@ -45,16 +39,11 @@ import { GROUP_NAMES } from "./vfx/sources";
 
 import { h } from "./ui/dom";
 import { studioShell } from "./ui/shell";
-import { THEME_NAMES } from "./ui/theme";
 import { themeCommands } from "./ui/theme-switch";
-import { WORKSPACES, workspace, type WorkspaceId } from "./workspaces";
-import { computed, effect, signal } from "./ui/store";
-import { taskInfo } from "./ui/tasks";
+import { workspace, type WorkspaceId } from "./workspaces";
+import { computed, signal } from "./ui/store";
 import { taskPanel } from "./ui/progress";
-import { offer, palette } from "./ui/palette";
-import { finder } from "./finder";
 import { viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
-import { markOpened } from "./project/opened";
 
 import type { ProjectSession } from "./project/lifecycle";
 import { shellHost, type ShellHost } from "./project/host";
@@ -75,7 +64,11 @@ import { labTools } from "./mount/lab";
 import { shellPanes } from "./mount/panes";
 import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
 import { noteHost } from "./mount/notehost";
+import { stageChecks } from "./mount/checks";
 import { effectPlayer } from "./mount/effects";
+import { sceneHandle, testHandle, uiHandle } from "./mount/handle";
+import { paletteRows } from "./mount/offers";
+import { startUp } from "./mount/startup";
 import { itemStage } from "./mount/onstage";
 import { cameraBar, topBar } from "./mount/topbar";
 import { clipBar } from "./mount/clipbar";
@@ -86,7 +79,6 @@ import { stateHost } from "./mount/statehost";
 import { staging } from "./mount/staging";
 import { targets } from "./mount/targets";
 export type StudioHost = ShellHost;
-type ItemId = string;
 
 /** The shell, on the session's stage (apps/studio/boot.ts). What it offers follows the project's contributions
  *  (docs/architecture/overview.md#project-api): without practice no Phòng tập, fighter or boss; without effects no moves
@@ -103,7 +95,6 @@ export function mount(session: ProjectSession) {
   const ctl = projectControls(session.caps.controls);
   session.own(ctl.watch());
   const access = workspaceAccess(session);
-  const STRIKES = host.boss?.clips ?? [];
   const book = characterBook(characters);
   const root = document.documentElement;
   root.classList.add("studio-shell");
@@ -120,7 +111,6 @@ export function mount(session: ProjectSession) {
     rows: { add: (it) => tree.add(it), remove: (id) => tree.remove(id) },
     live: () => avatarData.agent === null,
   });
-  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, apart, showcase: AVATAR, stand, avatar, playable, made, saved, local, documentNow } = cast;
   // Round A3: Xưởng nhân vật's spot on the shared stage; while its workspace shows it is the subject the camera frames and
   // the item is put away (apps/studio/mount/workshop.ts).
   const workshopSpot = avatarStage(host.scene, { look: studioLook });
@@ -370,7 +360,7 @@ export function mount(session: ProjectSession) {
   player.dossier();
 
   // Loading an item or the fight in the page, behind a cover over the viewport (apps/studio/mount/loading.ts).
-  const { loaded, bring, needFight, fightFirst } = pageLoader({ host, box: () => sh.box(), waits: () => [tree.root, browser.picker, anim, tbar, rows.list], apart: () => apart() });
+  const { loaded, bring, needFight, fightFirst } = pageLoader({ host, box: () => sh.box(), waits: () => [tree.root, browser.picker, anim, tbar, rows.list], apart: () => cast.apart() });
   // Putting an item on stage and what the shell says of it (apps/studio/mount/onstage.ts).
   const onstage = itemStage({
     sh, host, cast, cam, camera, tree, modes, room, moves, rows, dummy, tl, onStage, sourcesRev,
@@ -401,7 +391,7 @@ export function mount(session: ProjectSession) {
   });
 
   // Which workspace shows, and the way back out of the fight (apps/studio/mount/router.ts).
-  const router = workspaceRouter({ sh, access, stage, modes, room, vfx: () => vfx, clean, ownStand: () => playable.has(cast.item.id) });
+  const router = workspaceRouter({ sh, access, stage, modes, room, vfx: () => vfx, clean, ownStand: () => cast.playable.has(cast.item.id) });
   // ---- Commands (Studio v2 L1) -------------------------------------------------
   // Every button of the shell runs one of these (data-cmd); the timeline, notes and Lab tools add their own.
   // The project's controls bring their own commands (apps/studio/controls.ts); #mute is the project page's speaker.
@@ -441,39 +431,14 @@ export function mount(session: ProjectSession) {
     },
     go: { workspace: setWorkspace, choose: (it) => choose(it), pick: (it) => pick(it), arena: setArena, allowedKey, tab: opens.panelTab, sync },
   });
-  // Ctrl+K (apps/studio/ui/palette.ts): every command; those that take an argument list their choices here.
-  const commandPalette = palette();
-  const choicesOf = (list: readonly (readonly [unknown, string])[]) => () => list.map(([args, label]) => ({ args, label }));
-  offer("camera.shot", choicesOf(SHOTS.map((s) => [s.id, s.label] as const)));
-  offer("theme.set", choicesOf(Object.entries(THEME_NAMES)));
-  offer("ws.show", choicesOf(WORKSPACES.map((w) => [w.id, w.label] as const)));
-  // Studio v3 F2: the two commands the keyboard could not reach from Ctrl+K, choosing an item and stopping a long job
-  // ("Đo tất cả"), with a row per choice.
-  offer("item.choose", () => ITEMS.map((i) => ({ args: i.id, label: i.sub ? `${i.name} (${i.sub})` : i.name })));
-  offer("task.cancel", () => taskInfo().map((t) => ({ args: t.id, label: t.label })));
-  offer("ui.show", opens.uiChoices);
-  offer("ui.toggle", opens.uiChoices);
-  offer("panel.toggle", choicesOf([["browser", "Danh mục"], ["inspector", "Thuộc tính"], ["dock", "Bảng dưới"]]));
-  offer("fx.play", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
-  offer("fx.loop", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
-  offer("fx.slow", () => moves.of().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
-  offer("scene.backdrop", () => [{ args: "studio", label: "Sân chung" }, ...(sh.ws.peek() === "arena" ? [{ args: "arena", label: "Đấu trường cũ" }] : [])]);
-  offer("practice.opponent", () => room.opponents.map(([args, label]) => ({ args, label })));
-  offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
-  offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
-  offer("clip.play", () => (weaponOf() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : isBoss() ? STRIKES : host.clips()).map((c) => ({ args: c.name, label: c.name })));
-  finder({
-    // The avatar's moves with their effects, as the Kỹ năng VFX's list has them.
-    sources: () => (avatarOn(cast.item) && AVATAR ? vfx!.api.sources("clip") : []).map((s) => ({ id: s.id, name: s.name, of: AVATAR!.name })),
-    moves: () => ITEMS.flatMap((i) => moves.of(i).map((f) => ({ id: f.id, name: f.name, item: i.id, of: i.name }))),
-    clips: () => (weaponOf() || isBoss() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : host.clips()),
-    rooms: library.rooms.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
-    // A project without the audio capability or the VFX library lists none of them.
-    sounds: async () => (sounds ? (await sounds.sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })) : []),
-    effects: async () => (session.declares("vfx-library") ? (await import("./vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
-    async item(id) {
-      if (cast.item.id !== id) await pick(ITEMS.find((i) => i.id === id));
-    },
+  // Ctrl+K: the rows of the commands that take an argument, and what it finds by name (apps/studio/mount/offers.ts).
+  const commandPalette = paletteRows({
+    session, sh, host, cast, moves,
+    opens,
+    opponents: room.opponents,
+    rooms: library.rooms,
+    sources: () => vfx!.api.sources("clip"),
+    pick: (it) => pick(it),
     async open(ws) {
       setWorkspace(ws);
       if (ws === "sfx") await sfxPart.open();
@@ -482,141 +447,36 @@ export function mount(session: ProjectSession) {
   });
   session.own(commands.add({ id: "link.copy", title: "Sao chép liên kết tới đúng chỗ này", group: "Điều hướng", run: () => copyLink() }));
 
-  // The studio opens on the shared stage (Studio v3 N1), in the mode its workspace had, with the first item.
-  stage.set(stageFor(sh.ws.peek()));
-  host.solo(true);
-  // Studio v2 L7: the address is read through apps/studio/state.ts; what the page shows before it is applied is the
-  // default a link leaves out. The address bar follows the Studio once it is applied, and then drops the one-time
-  // flags (U1.6), so they are read from the address as it was opened.
-  const opened = new URLSearchParams(location.search);
-  const asked = stateApi.address(sh.ws.peek()),
-    first = asked.item ?? null;
-  const openIai = import.meta.env.DEV && !!AVATAR && first === AVATAR.id && opened.has("iai");
-  if (openIai) router.toWs("animation");
-  // Round A8: the project's characters are read each time Nhân vật or Hoạt ảnh opens (a character finished a moment ago
-  // in Xưởng nhân vật is there); one asked for by the address is put on stage when the list comes.
-  if (first?.startsWith(PROJECT_ITEM) && !ITEMS.some((i) => i.id === first)) cast.want(first);
-  effect(() => {
-    const ws = sh.ws();
-    if (ws === "character" || ws === "animation") void made.refresh();
+  // The address applied and the first item on stage (apps/studio/mount/startup.ts).
+  const { ready, showSaved } = startUp({
+    session, sh, host, cast, stage, state: stateApi, read, choose, pick,
+    stageFor,
+    toWs: router.toWs,
+    setWorkspace,
+    enterFight: () => room.api.enter(),
+    skill: (id) => skills?.show(id),
   });
-  // U2.3: the saved models follow the project's document: each one the Studio accepts (read once the address is
-  // applied, saved, reset or replaced in Tài nguyên) brings their items up to date.
-  session.own(cast.followDocument());
-  const opening = ITEMS.find((i) => i.id === first) ?? ITEMS[0];
-  // Studio v2 A1: the other arenas (the old one with the construct it shows), their backgrounds and every weapon of the
-  // stand compiled now, hidden, so no switch links a program; again once HIYUKI, when the page opens on her, has loaded
-  // with her katana light.
-  const initialAvatar = avatarOn(opening) ? avatar.load() : undefined;
-  void stage.book.warm([stand.warm()], { settled: initialAvatar, cast: [host.enemy] });
-  choose(opening, openIai);
-  const defaults = read();
-  const applied = stateApi.restore(openIai ? { ...asked, clip: undefined, t: undefined } : asked).then(() => stateApi.start(defaults));
-  if (practice && opened.has("practice")) {
-    router.toWs("arena");
-    void applied.then(() => room.api.enter());
-  }
-  else if (first?.startsWith("skill:")) skills?.show(first.slice(6));
-  // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
-  const ready = Promise.all([applied, initialAvatar]).then(async () => {
-    markOpened(activeProject());
-    try {
-      await (await import("./project/session")).resumeProject()
-      if (opened.has("manage")) await (await import("./project/panel")).openProject(true)
-    }
-    catch { toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại.") }
-  }).then(() => ({ item: cast.item.id, set: { ...host.items } }));
-  /** U2.3: Tài nguyên's Xem 3D and ?model=: the saved model on stage, in Nhân vật unless Hoạt ảnh shows. False for a
-   *  model the project pins (it opens as its character) or one not in the document. */
-  async function showSaved(model: Model) {
-    await documentNow();
-    const id = saved.itemOf(model);
-    if (!id) return false;
-    const ws = sh.ws.peek();
-    if (ws !== "character" && ws !== "animation") setWorkspace("character");
-    await pick(ITEMS.find((i) => i.id === id));
-    return true;
-  }
   // For tests and tools: version 1 as before but `safe` (tests/contracts/studio-api.json), plus versions 2 and 3 (apps/studio/api.ts).
   Object.assign(window, {
     __studio: studioApi({
       // Studio v2 G9b: a promise, and the page never reloads. Studio v2 G9c: it resolves once the item is on stage,
       // after loading it in the page if it must; it rejects (with the link to a page that has it) if that cannot be done.
-      choose: (id: ItemId) => pick(ITEMS.find((i) => i.id === id)),
+      choose: (id: string) => pick(cast.find(id)),
       ready,
       loaded,
       // Round 5: the open project's id, and the timeline by the name the local editor gives it (apps/studio/editor.ts).
       project: session.project.id,
       timeline: tl,
-      shot: (s: Shot) => (cam.setShot(s), sync()),
-      backdrop: (b: Backdrop) => setArena(b),
-      // Studio v2 A1: with an id (or an old name), switch; always the arena, its lights and the shader program count.
-      arena: Object.assign(
-        (id?: string) => {
-          if (id !== undefined && !setArena(id)) throw new Error("no such arena: " + id);
-          return {
-            id: stage.arena,
-            key: stage.key,
-            ground: stage.book.current.ground,
-            ids: stage.ids,
-            warm: stage.book.warmed,
-            lights: host.lights.types(),
-            levels: host.lights.levels(),
-            programs: stage.book.programs(),
-          };
-        },
-        { draws: () => stage.book.draws() },
-      ),
-      fx: (id: string) => {
-        const f = moves.find(id);
-        if (!f) return false;
-        // Studio v3 B2: when the fight has to load first, a promise that settles once the move started.
-        if (!apart() && !host.items.fight) return fightFirst().then(() => (void moves.run(f), true));
-        void moves.run(f);
-        return true;
-      },
-      dummy: rows.wantDummy,
-      spin: (on: boolean) => ((cam.spin = on), sync()),
-      weapon: () => ({ visible: stand.holder.visible, ...stand.size }),
-      // Studio v3 N1: the shared stage, for tests/studio-stagekit.mjs.
-      stage: () => {
-        const kit = stage.book.kit;
-        let legacy = 0;
-        for (const o of host.arena) if (!(o as T.Light).isLight && o.visible) legacy++;
-        return {
-          arena: stage.arena,
-          mode: kit.mode,
-          at: kit.root.position.toArray(),
-          visible: kit.root.visible,
-          turntable: kit.turntable.on && kit.turntable.plinth.visible,
-          legacy,
-          palette: kit.palette,
-          memory: modes.memory(),
-        };
-      },
-      // U2.1: the subject the timeline and the measuring tools take (apps/studio/subject.ts); U2.8: where the floor stands.
-      subject: () => {
-        const root = measured.root(new T.Vector3());
-        return {
-          kind: measured.kind(),
-          root: root.toArray(),
-          travels: measured.travels(),
-          clips: measured.clips().length,
-          feet: measured.feet()?.map((s) => s.map((b) => b.name)) ?? null,
-          floor: stage.book.kit.root.position.toArray(),
-        };
-      },
+      ...sceneHandle({ host, cast, cam, stage, modes, subject, playback: measured, moves, wantDummy: rows.wantDummy, fight: () => fightFirst(), setArena, sync }),
       notes,
       tl,
-      now: nowOf,
-      looped: () => moves.looped?.id ?? null,
       perf: { item: measureItem, live: perf.live, costs: () => perf.costs, all: costs.all, busy: () => perf.busy },
       rig,
       // Studio v2 A2: the book of characters (apps/studio/characters/).
       // Round A8: .project, the characters finished in Xưởng nhân vật (refresh, pick, list, probe).
       // U2.3: .show(model) puts a saved model on stage (Tài nguyên's Xem 3D, ?model=), false for one the project pins;
       // .saved, the saved models' items (list, probe).
-      characters: Object.assign(character.chars, { project: made, saved, show: showSaved }),
+      characters: Object.assign(character.chars, { project: cast.made, saved: cast.saved, show: showSaved }),
       motion,
       // Studio v2 A3: clips at their own rate, bone and foot-lock markers, quick attach (apps/studio/inspect.ts).
       inspect: insp.api,
@@ -630,36 +490,7 @@ export function mount(session: ProjectSession) {
       // Round A3: Xưởng nhân vật (apps/studio/avatar/workspace.ts).
       avatar: workshop.api,
       practice: room.api,
-      lens: host.lens,
-      tip: host.tip,
-      view: () => ({
-        eye: cam.seen.eye.toArray(),
-        target: cam.seen.target.toArray(),
-        at: subject.at.toArray(),
-        box: subject.box(),
-      }),
-      state: () => ({
-        item: cast.item.id,
-        shot: cam.shot,
-        backdrop: stage.mode,
-        arena: stage.key,
-        // A version 1 member (tests/contracts/studio-api.json): once a number for which fighter was out; since 2026-12-21 the
-        // item on stage, as `item`.
-        active: cast.item.id,
-        cam: cam.state(),
-        pos: [+host.pos.x.toFixed(3), +host.pos.z.toFixed(3)],
-      }),
-    }, {
-      kit: () => import("./ui/kit").then((m) => m.kit()), // L3a: the component kit page, its own chunk
-      show: (id) => commands.run("ui.show", id).then(() => undefined),
-      toggle: (id) => commands.run("ui.toggle", id).then(() => undefined),
-      has: (id) => !!opens.panelOf(id),
-      list: opens.list,
-      /** Show the stage where the workspace has a page of its own over it (UX11), or that page. */
-      stage: (on: boolean) => sh.stage(on),
-      viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),
-      workspace: () => workspace(sh.ws.peek()),
-    }, {
+    }, uiHandle({ sh, opens, safe }), {
       snapshot: () => read(),
       restore: (s) => stateApi.restore(s),
       link: (s) => stateApi.link(s),
@@ -669,71 +500,12 @@ export function mount(session: ProjectSession) {
 
   // ---- Studio v2 A5: the Perf HUD and the testing tools (apps/studio/perfhud.ts, apps/studio/qa.ts) --------------------
   const hud = perfHud(perf, sh.status);
-  const qa = studioQa({
-    host,
-    perf,
-    replay,
-    canvas: () => vfx?.canvas() ?? host.canvas,
-    item: () => cast.item.id,
-    now: nowOf,
-    fps: () => (tl && tl.clip === nowOf().name ? tl.fps : 30),
-    snapshot: () => read(),
-    restore: (s) => stateApi.restore(s),
-    start: () => {
-      moves.once();
-      if (moves.last && moves.of().includes(moves.last)) moves.fresh(moves.last);
-      else if (tl?.clip) tl.pick(tl.clip);
-    },
-    attack: () => void fightFirst().then(() => {
-      moves.once();
-      // The project's own probe move (practice.probe): its stance, its target, its attack.
-      const probe = practice?.probe?.();
-      if (probe?.target) dummy.placed();
-      tl?.reset();
-      cam.cut();
-    }),
-    eye: () => cam.seen.eye.toArray(),
-    stops: (clip) => host.clips().find((c) => c.name === clip)?.stops ?? [],
-    pane: sh.tabs.inspector.pane("Kiểm thử"),
-    beside: rows.head,
-    // Studio v2 A4: the bundle carries the Kỹ năng tab's preset of now and puts it back on.
-    presets: () => (skill ? [skill.current()] : []),
-    loadPresets: (p) => void skill?.open(JSON.stringify(p[0])),
-  });
+  const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
   rows.chips();
   Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });
   Object.assign((window as unknown as { __studio: object }).__studio, { qa });
-  // ---- U1.1 and U1.3: the error channel's and the messages' test handles (docs/development/studio-hooks.md) -----------
-  Object.assign((window as unknown as { __studio: object }).__studio, {
-    /** U4.1: the scene's render hooks in the order they run, with how many each id holds, and whether the scene's two
-     *  callbacks are still the registry's. */
-    renderHooks: () => ({ intact: hooks.intact(), rows: hooks.rows() }),
-    /** Show a message as the Studio does (apps/studio/toast.ts); `action` is the label of a button that only closes it. */
-    toast: (text: string, o: { error?: boolean; action?: string; ms?: number } = {}) =>
-      void toast(text, { error: o.error, ms: o.ms, action: o.action ? { label: o.action, run: () => {} } : undefined }),
-    errors: {
-      /** What the channel showed as messages (the last 20): where, the message, when. */
-      list: () => faults.map((f) => ({ ...f })),
-      /** The next run of command `id` throws before it starts: press its button (or key) to see the message. */
-      failCommand: (id: string) => commands.fault(id),
-      /** Two effects that run in the same frame, the first of which throws: resolves with whether the second ran. */
-      failEffect: () =>
-        new Promise<{ beside: boolean }>((done) => {
-          const go = signal(false);
-          let beside = false;
-          const stops = [
-            effect(() => {
-              if (go()) throw new Error("Lỗi thử trong một effect");
-            }),
-            effect(() => void (go() && (beside = true))),
-          ];
-          go.set(true);
-          requestAnimationFrame(() => requestAnimationFrame(() => (stops.forEach((s) => s()), done({ beside }))));
-        }),
-    },
-  });
-
+  Object.assign((window as unknown as { __studio: object }).__studio, testHandle({ hooks, faults }));
 
   // ---- Studio v2 A4: the Kỹ năng tab's test handle (apps/studio/vfx/skill.ts) ----------------------------------------
   if (skill) Object.assign((window as unknown as { __studio: object }).__studio, { skill: { ...skill.api, runs: runs.seeds, measure: runs.ramp } });
