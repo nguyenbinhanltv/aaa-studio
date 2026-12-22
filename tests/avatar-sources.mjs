@@ -115,6 +115,13 @@ try {
   same([r.plan.input.source, r.plan.steps.length, /without Tripo/.test(r.plan.make)], ['agent', 6, true], 'agent: materials')
   same(await step(A), 'proportion', 'agent: at Tỉ lệ')
   same((await api('PATCH', `/${A}/early`, { meshSource: 'tripo' })).code, 'bad_stage', 'agent: the source is not changed after Ảnh')
+  // Later requests (Rig, Biểu cảm): the bones come with the build, so nobody is sent to Tripo for them
+  const { kindFor } = await import('../apps/api/avatar/requests/kind.mjs')
+  for (const kind of ['rig', 'expressions']) {
+    const K = KINDS[kind], built = K.input(projectOf(A)), kit = K.input(projectOf(T))
+    same([built, kindFor(K, built).skills[0], /with Tripo/.test(kindFor(K, built).make.en)], [{ source: 'agent' }, 'agent-built-character', false], `agent: ${kind}`)
+    same([kit, kindFor(K, kit).skills, kindFor(K, kit).make], [{}, K.skills, K.make], `tripo: ${kind} as in the kit`)
+  }
 
   // ---- file: the user's own FBX
   const F = await atImages('Tệp')

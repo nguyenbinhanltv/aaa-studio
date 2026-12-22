@@ -34,6 +34,8 @@ export const str=(v,max=4000)=>typeof v==='string'?v.replace(/\r\n?/g,'\n').trim
 export const kindFor=(kind,input)=>({...kind,...kind.by(input||{})});
 /** The source as a request's input (nothing for Tripo: that request stays the kit's), and as a line of its text. */
 export const sourceInput=p=>{const source=meshSourceOf(p);return source==='tripo'?{}:{source};};
+/** After Tỉ lệ only the agent's own build changes a request: its bones and its named face parts come with it. */
+export const builtInput=p=>{const given=sourceInput(p);return given.source==='agent'?given:{};};
 const SOURCE={agent:{ja:'メッシュ：スクリプトで作る（Tripo は使わない）',en:'Meshes: built with scripts, without Tripo',ko:'메시: 스크립트로 제작 (Tripo 사용 안 함)','zh-CN':'网格：用脚本制作（不使用 Tripo）'},file:{ja:'メッシュ：ユーザーの FBX ファイル（Tripo は使わない）',en:'Meshes: the user\'s own FBX files, without Tripo',ko:'메시: 사용자의 FBX 파일 (Tripo 사용 안 함)','zh-CN':'网格：用户自己的 FBX 文件（不使用 Tripo）'}};
 export const sourceLines=(input,lang)=>SOURCE[input.source]?[pick(SOURCE[input.source],lang)]:[];
 
