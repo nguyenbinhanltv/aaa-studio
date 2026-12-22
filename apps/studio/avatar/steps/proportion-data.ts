@@ -12,7 +12,7 @@
 //   charakuru/public/image-background.mjs       characterRows (the rows a three-view picture's character takes)
 // Only `three` is imported, so Node runs this file as it is: tests/avatar-proportion.mjs runs the kit's code and this
 // one on the same sample and compares the numbers. No DOM here.
-import { t } from "../../lang";
+import { SaidError, t } from "../../lang";
 import * as T from "three";
 
 export type Part = "head" | "body";
@@ -86,7 +86,7 @@ export function toPlacements(v: Proportion, placements: Placements = {}): { body
 }
 export function cleanPlacement(place: Placement | null | undefined): Placement {
   const vec = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((n) => finite(n) && Math.abs(n) <= 100);
-  if (!place || !vec(place.position) || !vec(place.rotation) || !finite(place.scale) || place.scale <= 0 || place.scale > 100) throw Error(t("The proportion value is not valid."));
+  if (!place || !vec(place.position) || !vec(place.rotation) || !finite(place.scale) || place.scale <= 0 || place.scale > 100) throw new SaidError(t("The proportion value is not valid."));
   return { position: place.position.slice() as Triple, rotation: place.rotation.slice() as Triple, scale: place.scale };
 }
 const validPlacement = (t: Placement) => {
@@ -115,7 +115,7 @@ export function proportionOk(v: unknown): v is Proportion {
 }
 export const defaultThreeView = (): ThreeView => ({ visible: true, opacity: 40, scale: 1, y: 0, x: { front: 0, side: 0 }, base: null });
 export function cleanThreeView(v: Partial<ThreeView> | null | undefined, old: ThreeView = defaultThreeView()): ThreeView {
-  if (!v || typeof v !== "object") throw Error(t("The three-view value is not valid."));
+  if (!v || typeof v !== "object") throw new SaidError(t("The three-view value is not valid."));
   const n = (x: unknown, lo: number, hi: number, d: number) => (finite(x) ? Math.max(lo, Math.min(hi, x)) : d);
   return {
     visible: typeof v.visible === "boolean" ? v.visible : old.visible,

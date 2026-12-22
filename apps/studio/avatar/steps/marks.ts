@@ -3,7 +3,7 @@
 // (make that image again, no points); its points are in a viewBox 1000 wide over the image; its number is its place in
 // the list (all 8 images, in the order the marks were made). The marked pictures sent to the agent (PUT
 // …/early/overlay/<key>) are the image on white with its marks and numbers drawn over it, 1:1 with the kit.
-import { t } from "../../lang";
+import { SaidError, t } from "../../lang";
 import { IMAGE_KEYS } from "../../../../packages/avatar/steps/early-data.mjs";
 
 export { IMAGE_KEYS };
@@ -91,7 +91,7 @@ const loadImage = (url: string) =>
   new Promise<HTMLImageElement>((done, fail) => {
     const i = new Image();
     i.onload = () => done(i);
-    i.onerror = () => fail(new Error(t("The image could not be read")));
+    i.onerror = () => fail(new SaidError(t("The image could not be read")));
     i.src = url;
   });
 
@@ -114,5 +114,5 @@ export async function overlayPng(url: string, marks: { mark: Mark; num: number }
   } finally {
     URL.revokeObjectURL(link);
   }
-  return new Promise<Blob>((done, fail) => cv.toBlob((b) => (b ? done(b) : fail(new Error(t("The marked image could not be drawn")))), "image/png"));
+  return new Promise<Blob>((done, fail) => cv.toBlob((b) => (b ? done(b) : fail(new SaidError(t("The marked image could not be drawn")))), "image/png"));
 }
