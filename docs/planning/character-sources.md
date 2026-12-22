@@ -242,6 +242,7 @@ The skill is [`agent-built-character`](../../.agents/skills/agent-built-characte
 
 ## Not checked
 
+- **22 browser tests that need the private HIYUKI model.** It is not in this checkout, and nothing was copied into `public/`. In the full gate of 2026-12-23 (90 steps) they fail here with the same message at the same line as on an unchanged `main` that also lacks the file; so does the document check. Every workshop test passes. Run these 22 once in a checkout that has the model, before the merge.
 - A user's opinion of the two characters. Every approval in rounds 1 and 2 was taken by the agent, at the user's word.
 - A male, a child or a very different body: the kit has one adult female base.
 - The pilot characters with combat motions. Only the walk, the idle and four stances were seen.
