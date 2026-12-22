@@ -18,7 +18,8 @@ import { button } from "../ui/button";
 import { input, field } from "../ui/field";
 import { select } from "../ui/select";
 import { slider } from "../ui/slider";
-import { badge } from "../ui/bits";
+import { badge, emptyState } from "../ui/bits";
+import { icon } from "../ui/icons";
 import { commands } from "../ui/commands";
 import { int } from "../ui/table";
 
@@ -272,7 +273,7 @@ export function libraryPanel(ctx: LibraryCtx) {
 
   // ---- Inspector: the picked card ----
   const props = h("div", { class: "vx-cardprops" });
-  ctx.inspector.append(props);
+  ctx.inspector.replaceChildren(props);
   const anchorSelect = select({
     label: "Điểm neo",
     size: "sm",
@@ -298,7 +299,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   function drawProps() {
     const c = picked;
     if (!c) {
-      props.replaceChildren(h("p", { class: "st-soon" }, "Chọn một thẻ trong lưới ở bảng dưới để xem giấy phép, chi phí và thử trên sân."));
+      props.replaceChildren(emptyState({ icon: icon("library"), say: "Chọn một thẻ trong lưới ở bảng dưới để xem giấy phép, chi phí và thử trên sân." }));
       return;
     }
     const cost = costs.get(c.id);

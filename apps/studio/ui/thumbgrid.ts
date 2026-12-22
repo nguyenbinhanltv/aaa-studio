@@ -5,6 +5,7 @@
 // scroll bar is the whole list's.
 import "./thumbgrid.css";
 import { h, uid } from "./dom";
+import { emptyState } from "./bits";
 
 export interface ThumbGrid<T> {
   root: HTMLElement;
@@ -34,7 +35,7 @@ export function thumbGrid<T>(o: {
   const gap = o.gap ?? 8,
     rowH = o.cell.height + o.caption + gap;
   const sizer = h("div", { class: "ui-thumbgrid-sizer" }),
-    none = h("p", { class: "ui-thumbgrid-empty", hidden: true }, o.empty);
+    none = emptyState({ compact: true, class: "ui-thumbgrid-empty", hidden: true, say: o.empty });
   const root = h(
     "div",
     { class: "ui-thumbgrid", role: "listbox", tabIndex: 0, "aria-label": o.label, style: `--cell-w: ${o.cell.width}px; --cell-h: ${o.cell.height}px; --caption: ${o.caption}px` },

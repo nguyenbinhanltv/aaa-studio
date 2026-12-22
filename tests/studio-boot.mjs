@@ -131,7 +131,7 @@ try {
         frame: !!document.querySelector('.st-boot'),
         shell: !!document.querySelector('#studio > [data-ui="rail"]'),
         studios: document.querySelectorAll('#studio').length,
-        name: document.querySelector('#st-top strong')?.textContent ?? '',
+        name: document.querySelector('#studio .st-title strong')?.textContent ?? '',
         title: document.title,
         muteInBar: !!document.querySelector('#st-top #mute'),
       }))

@@ -1,4 +1,4 @@
-/* Studio v2 L3a: layout of the "Bộ thành phần" page only (apps/studio/ui/kit.ts); the components' look is ui.css. */
+/* Layout of the "Bộ thành phần" page only (apps/studio/ui/kit.ts); the components' look is ui.css. */
 .ui-kit-root.ui-dialog {
   width: calc(100% - 2rem);
   max-width: 88rem;
@@ -16,6 +16,10 @@
 .ui-kit-grid > .ui-card {
   gap: 1rem;
   padding: 1.25rem 0;
+}
+.ui-kit-grid .ui-tablist {
+  flex-wrap: wrap;
+  height: auto;
 }
 .ui-kit-stack {
   display: grid;
@@ -44,7 +48,7 @@
   display: block;
   min-height: 1.25rem;
   color: var(--muted-foreground);
-  font: 400 0.875rem/1.25rem var(--ui-font);
+  font: 400 0.875rem/1.25rem var(--st-font);
   font-variant-numeric: tabular-nums;
 }
 .ui-kit-area.ui-btn {
@@ -57,7 +61,7 @@
   height: 12rem;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--ui-radius-lg);
+  border-radius: var(--st-radius-lg);
 }
 .ui-kit-pane {
   display: grid;
@@ -65,5 +69,5 @@
   place-items: center;
   padding: 0.5rem;
   color: var(--muted-foreground);
-  font: 500 0.875rem/1.25rem var(--ui-font);
+  font: 500 0.875rem/1.25rem var(--st-font);
 }

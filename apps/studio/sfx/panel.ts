@@ -12,7 +12,8 @@ import type { Sound, AudioVoiceHandle } from "../../../packages/project-api/audi
 // Commands: sfx.pick (id), sfx.variant (n), sfx.play, sfx.stop, sfx.measure (id or { id, variant }; gives the numbers).
 import "./sfx.css";
 import { h, keyed } from "../ui/dom";
-import { badge } from "../ui/bits";
+import { badge, emptyState } from "../ui/bits";
+import { icon } from "../ui/icons";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
 import { fold } from "../ui/command";
@@ -63,7 +64,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     onChange: (v) => groupBy.set(v as GroupBy),
   });
   const list = h("div", { class: "sfx-list", role: "region", "aria-label": "Danh sách âm" });
-  const none = h("p", { class: "sfx-empty", hidden: true }, "Không có âm nào khớp.");
+  const none = emptyState({ compact: true, class: "sfx-empty", hidden: true, say: "Không có âm nào khớp." });
   o.browser.replaceChildren(h("div", { class: "sfx-head" }, h("strong", null, "Thư viện SFX"), count), search, groupSelect.root, none, list);
   const mark = (id: string | undefined) => {
     for (const b of list.querySelectorAll<HTMLElement>(".sfx-row")) b.setAttribute("aria-pressed", String(b.dataset.sfx === id));
@@ -130,7 +131,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
   const usesBox = h("div", { class: "sfx-uses" });
   const laneNote = h("p", { class: "sfx-note" });
   const body = h("div", { class: "sfx-inspector", hidden: true }, title, meta, takes, actions, muteNote, h("h3", null, "Tham số (chỉ xem)"), params, usesBox, h("h3", null, "Làn SFX"), laneNote);
-  const empty = h("p", { class: "sfx-empty" }, "Chọn một âm trong danh mục bên trái.");
+  const empty = emptyState({ icon: icon("audioLines"), class: "sfx-empty", say: "Chọn một âm trong danh mục bên trái." });
   o.inspector.replaceChildren(empty, body);
   effect(() => (muteNote.textContent = muted() ? "Đang tắt tiếng: Nghe không phát gì. Bật lại bằng phím M hoặc nút loa trên thanh trên." : ""));
 

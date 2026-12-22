@@ -14,6 +14,7 @@
 // none, for models, once all 8 images are there.
 import { h, keyed } from "../../ui/dom";
 import { button } from "../../ui/button";
+import { emptyState } from "../../ui/bits";
 import { commands, type Command } from "../../ui/commands";
 import { pressed, textarea } from "../../ui/field";
 import { history } from "../../ui/history";
@@ -332,7 +333,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   });
 
   // ---- the notes, in the Bước pane ------------------------------------------------------------------------------------
-  const empty = h("p", { class: "av-muted av-empty-notes" }, "Mở một ảnh và đánh dấu chỗ cần sửa; mỗi dấu thêm một ô ghi chú có số ở đây.");
+  const empty = emptyState({ compact: true, class: "av-empty-notes", say: "Mở một ảnh và đánh dấu chỗ cần sửa; mỗi dấu thêm một ô ghi chú có số ở đây." });
   const count = h("span", { class: "av-muted" });
   const clear = button({ variant: "outline", size: "sm", cmd: "avatar.marksClear", attrs: { title: "Xóa mọi dấu" } }, "Xóa mọi dấu");
   const noteList = h("ol", { class: "av-notes", "aria-label": "Chỗ cần sửa" });

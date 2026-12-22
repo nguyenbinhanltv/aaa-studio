@@ -6,11 +6,13 @@
   inset: 0;
   z-index: 40;
   display: grid;
-  grid-template: 40px minmax(0, 1fr) 40px 24px / 64px 232px minmax(0, 1fr) 304px;
-  grid-template-areas: "top top top top" "rail side view insp" "rail side trans insp" "status status status status";
+  grid-template: 48px minmax(0, 1fr) 40px 32px / 56px 232px minmax(0, 1fr) 304px;
+  grid-template-areas: "rail top top top" "rail side view insp" "rail side trans insp" "rail status status status";
+  column-gap: 8px;
+  padding-right: 8px;
   /* Not fully opaque: the old HUD under it (?qa) stays composited (see boot-screen.ts), yet shows by less than a level. */
   opacity: 0.996;
-  background: var(--st-surface-1);
+  background: var(--st-surface-0);
   color: var(--foreground);
   font: var(--st-text-sm) / var(--st-leading-sm) var(--st-font);
   pointer-events: auto;
@@ -26,7 +28,6 @@
   align-items: center;
   gap: var(--st-space-4);
   padding: 0 var(--st-space-5);
-  border-bottom-width: 1px;
 }
 .bt-top b {
   font-size: var(--st-text-md);
@@ -45,16 +46,18 @@
 }
 .bt-rail {
   grid-area: rail;
-  background: var(--st-surface-0);
-  border-right-width: 1px;
+  margin-right: -8px;
 }
 .bt-side {
   grid-area: side;
-  border-right-width: 1px;
 }
 .bt-insp {
   grid-area: insp;
-  border-left-width: 1px;
+}
+.st-boot > :is(.bt-side, .bt-insp) {
+  border-width: 1px;
+  border-radius: 16px;
+  background: var(--st-surface-1);
 }
 .bt-side::before,
 .bt-insp::before {
@@ -68,12 +71,14 @@
 }
 .bt-trans {
   grid-area: trans;
-  border-top-width: 1px;
+}
+.st-boot > .bt-trans {
+  border-width: 0 1px 1px;
+  border-radius: 0 0 16px 16px;
+  background: var(--st-surface-1);
 }
 .bt-status {
   grid-area: status;
-  background: var(--st-surface-0);
-  border-top-width: 1px;
 }
 .bt-view {
   grid-area: view;
@@ -81,7 +86,11 @@
   place-items: center;
   padding: var(--st-space-6);
   overflow: auto;
-  background: var(--st-surface-0);
+}
+.st-boot > .bt-view {
+  border-width: 1px;
+  border-radius: 16px 16px 0 0;
+  background: var(--st-surface-2);
 }
 
 /* ---- The card: the steps, then the error */
@@ -191,15 +200,15 @@
   padding: 0 var(--st-space-6);
   border: 1px solid transparent;
   border-radius: var(--st-radius-md);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--st-accent-fill);
+  color: var(--st-accent-fill-text);
   font: 500 var(--st-text-md) / 1 var(--st-font);
   text-shadow: none;
 }
 .st-boot .bt-btn:hover {
   filter: none;
-  color: var(--primary-foreground);
-  background: color-mix(in oklab, var(--primary) 90%, transparent);
+  color: var(--st-accent-fill-text);
+  background: var(--st-accent-fill-hover);
 }
 .st-boot .bt-btn[data-variant="outline"] {
   border-color: var(--input);
@@ -242,7 +251,7 @@
 .st-boot ~ aside {
   position: fixed;
   z-index: 41;
-  top: 6px;
+  top: 8px;
   right: var(--st-space-5);
   gap: var(--st-space-2);
   color: var(--muted-foreground);

@@ -13,7 +13,7 @@ import {projectTool} from "../project/storage"
 import "./dossier.css";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
-import { badge } from "../ui/bits";
+import { badge, emptyState } from "../ui/bits";
 import { commands } from "../ui/commands";
 import { input, textarea } from "../ui/field";
 import { select } from "../ui/select";
@@ -141,7 +141,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const createB = button({ variant: "secondary", size: "sm", cmd: "dossier.create", attrs: { title: "Tạo work/vfx-ref/<nhân vật>/<hiệu ứng>/brief.md từ mẫu brief của skill, điền sẵn từ nguồn đang mở" } }, "Tạo hồ sơ từ hiệu ứng này");
   const make = h("div", { class: "vx-dz-make chips" }, character, h("span", null, "/"), effectName, createB);
   const source = h("section", { class: "vx-dz-part", data: { part: "source" } }, h("h4", null, "Nguồn đang mở"), srcName, make);
-  const empty = h("p", { class: "st-soon vx-dz-empty" }, "Chưa có hồ sơ.");
+  const empty = emptyState({ compact: true, class: "vx-dz-empty", say: "Chưa có hồ sơ." });
 
   const briefArea = textarea({ rows: 10, class: "vx-dz-text", "aria-label": "brief.md", spellcheck: false });
   const brief = h("section", { class: "vx-dz-part", data: { part: "brief" } }, h("h4", null, "Brief (bước 00)"), briefArea, h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.saveBrief", attrs: { title: "Ghi brief.md; bản trước giữ thành brief.r<n>.md" } }, "Lưu brief")));

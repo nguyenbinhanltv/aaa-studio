@@ -35,5 +35,5 @@
 #studio .vx-take small { flex: none; color: var(--muted-foreground); }
 #studio .vx-take[aria-current] {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--st-accent);
+  box-shadow: var(--st-mark);
 }

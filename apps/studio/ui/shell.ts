@@ -1,12 +1,17 @@
 // Studio v2 L4: the docked shell. `#studio` is a CSS grid of solid regions, each hooked by data-ui:
-//   top (40 px) · rail (64, 48 with icons only) · browser · viewport · transport (40) · inspector · dock · status (24)
+//   rail (176 px with labels from 1600 px, else 56 with icons) · top (48) · browser · viewport · transport (40) ·
+//   inspector · dock · status (32)
+// UX4: the rail, the top bar and the status bar lie on the page's ground; the browser, the picture with its transport
+// row, the inspector and the dock are cards 8 px apart (4 px under 1280 px). The top bar has the search in the middle
+// (the palette, ui/palette.ts), the browser's head names the workspace and the item, and a closed dock leaves its tabs
+// as buttons in the status bar.
 // Phase B (L9): the game's canvas is the viewport cell. The cell is empty and lets the mouse through to the canvas
 // under it; a ResizeObserver on it reports its box: the --vp-* variables the canvas and the fight's HUD are placed
 // by (apps/studio/style.css, styles/shell.css), the picture's size for the renderer (packages/core/view-size.ts) and the caller.
 // Sizes follow the window (plan section 6, "Theo cỡ màn hình"); the browser, the inspector and the dock are sized
 // by a splitter (ui/splitter.ts) and opened or closed, and what the user chose is kept in localStorage under
-// vesper_studio_layout_v2. When the viewport would fall under 560 x 360 the dock gives way first, then the
-// browser, the inspector, and last the rail's labels.
+// vesper_studio_layout_v2. When the viewport would fall under 560 x 360 the rail's labels and the dock give way first,
+// then the browser and the inspector.
 // The rail holds the seven workspaces (Studio v3 W1); each one's contract (apps/studio/workspaces.ts) decides which
 // parts of the browser and which tabs of the inspector and the dock show. Everything stays in the DOM in every
 // workspace, hidden when not used.
@@ -14,13 +19,14 @@ import "../styles/shell.css";
 import { h, tabbables } from "./dom";
 import { button } from "./button";
 import { icon } from "./icons";
+import { kbd } from "./bits";
 import { tabs } from "./tabs";
 import { themeButton } from "./theme-switch";
 import { splitter } from "./splitter";
 import { commands } from "./commands";
 import { signal, type Read, type Signal } from "./store";
 import { provideViewSize, windowSize } from "../../../packages/core/view-size";
-import { WORKSPACES, workspace, type BrowserPart, type WorkspaceId } from "../workspaces";
+import { RAIL, WORKSPACES, workspace, type BrowserPart, type WorkspaceId } from "../workspaces";
 
 /** The regions that open, close and take a size. */
 export type PanelId = "browser" | "inspector" | "dock";
@@ -29,9 +35,9 @@ export interface ShellTab {
   id: string;
 }
 
-const TOP = 40,
+const TOP = 48,
   TRANSPORT = 40,
-  STATUS = 24,
+  STATUS = 32,
   MIN_W = 560,
   MIN_H = 360;
 const LIMIT = { browser: [200, 420], inspector: [280, 520], dock: [160, 0.6] } as const;
@@ -41,7 +47,11 @@ interface Saved {
   inspector?: number;
   dock?: number;
   open?: Partial<Record<PanelId, boolean>>;
+  /** The rail with its labels, when the user said which. */
+  labels?: boolean;
 }
+/** A row of Bố cục bảng: pressed while its part shows. */
+const LAYOUT_ROW = "flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm text-fg hover:bg-hover aria-pressed:bg-tint aria-pressed:text-accent focus-visible:outline-2 focus-visible:outline-focus";
 const clamp = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
 
 export function studioShell(o: {
@@ -86,22 +96,45 @@ export function studioShell(o: {
     status = region("footer", "status");
   const panels: Record<PanelId, HTMLElement> = { browser, inspector, dock };
 
-  // Top bar: where you are, the panel switches, then what the page already had (frame rate, #mute, #help).
-  const crumb = h("span", { class: "sh-crumb" }),
-    name = h("strong"),
-    sub = h("span", { class: "sh-sub" });
-  const project = button({ variant: "bare", cmd: "project.edit", attrs: { class: "project-menu", title: "Dự án · " + (o.project ?? "chưa chọn"), "aria-haspopup": "dialog" } }, "Dự án");
-  const title = h("div", { class: "st-title" }, project, crumb, name, sub);
-  const tools = h("div", { class: "sh-tools" });
+  // Top bar: the running task, the search, then the buttons; the page's own corner (#mute) goes among them, its frame
+  // rate to the status bar and its #help to the rail's foot.
+  const lead = h("div", { class: "flex min-w-0 flex-1 items-center" }),
+    tools = h("div", { class: "sh-tools flex flex-1 items-center justify-end gap-1" });
+  const search = button(
+    {
+      variant: "bare",
+      cmd: "palette.open",
+      attrs: {
+        class: "sh-search flex h-9 min-w-40 flex-[0_1_560px] cursor-text items-center gap-3 rounded-xl border border-edge bg-panel px-4 text-left text-md text-dim shadow-float hover:border-accent",
+        title: "Tìm mọi thứ (Ctrl+K)",
+        "aria-haspopup": "dialog",
+      },
+    },
+    icon("search"),
+    h("span", { class: "min-w-0 flex-1 truncate" }, "Tìm clip, chiêu, âm, hiệu ứng hoặc lệnh…"),
+    kbd("Ctrl+K"),
+  );
+  // The browser's head: the workspace, and the item it is about.
+  const crumb = h("h2", { class: "sh-crumb m-0 truncate font-sans text-md font-semibold text-fg" }),
+    name = h("strong", { class: "font-medium text-fg" }),
+    sub = h("span", { class: "sh-sub" }),
+    about = h("p", { class: "m-0 truncate text-xs text-dim" }, name, " ", sub);
+  const link = button({ variant: "ghost", size: "icon", cmd: "link.copy", label: "Sao chép liên kết", attrs: { title: "Sao chép liên kết tới đúng chỗ này: mục, clip, frame, sân, camera" } }, icon("link"));
+  const title = h("div", { class: "st-title flex flex-none items-center gap-2 border-0 border-b border-solid border-line py-1.5 pr-2 pl-4" }, h("div", { class: "min-w-0 flex-1" }, crumb, about), link);
   const switches = {} as Record<PanelId, HTMLButtonElement>;
   for (const [id, pic, label] of [["browser", "panelLeft", "Danh mục"], ["dock", "panelBottom", "Công cụ đo"], ["inspector", "panelRight", "Thuộc tính"]] as const) {
-    const b = button({ variant: "bare", cmd: o.panelCmd, args: id, label: `Hiện hoặc ẩn bảng ${label}`, attrs: { class: "sh-switch", title: `Hiện hoặc ẩn bảng ${label}`, "aria-controls": "st-" + id, data: { ui: "panel:" + id } } }, icon(pic));
-    switches[id] = b;
-    tools.append(b);
+    switches[id] = button({ variant: "bare", cmd: o.panelCmd, args: id, attrs: { class: LAYOUT_ROW, title: `Hiện hoặc ẩn bảng ${label}`, "aria-controls": "st-" + id, data: { ui: "panel:" + id } } }, icon(pic), "Bảng " + label);
   }
+  const labelSwitch = button({ variant: "bare", cmd: "rail.labels", attrs: { class: LAYOUT_ROW, title: "Thanh bên: hiện hoặc ẩn chữ" } }, icon("layout"), "Chữ ở thanh bên");
   const corner = document.querySelector<HTMLElement>("body > aside");
-  top.append(title, tools);
-  if (corner) top.append(corner);
+  const fps = corner?.querySelector("#fps"),
+    help = corner?.querySelector<HTMLElement>("#help");
+  if (fps) {
+    fps.nextSibling?.remove(); // The word after it in the page.
+    status.append(h("span", { class: "order-last tabular-nums" }, fps, " FPS"));
+  }
+  if (corner) tools.append(corner);
+  top.append(lead, search, tools);
 
   // Rail: the workspaces, a vertical tab row.
   let ws: WorkspaceId = "animation";
@@ -112,20 +145,29 @@ export function studioShell(o: {
     class: "sh-rail",
     controls: "st-browser",
     value: ws,
-    items: WORKSPACES.map((w, i) => ({
+    items: RAIL.flatMap((g) => g.items.map(workspace)).map((w) => ({
       id: w.id,
       label: [icon(w.icon), h("span", { class: "sh-rail-label" }, w.label)],
       cmd: o.wsCmd,
       args: w.id,
-      attrs: { title: `${w.label} (Alt+${i + 1})`, "aria-label": w.label, data: { ui: "ws:" + w.id } },
+      attrs: { title: `${w.label} (Alt+${WORKSPACES.indexOf(w) + 1})`, "aria-label": w.label, data: { ui: "ws:" + w.id } },
     })),
     // The arrows of the row select as they move: the same command as a click.
     onChange: (id) => void (id !== ws && commands.run(o.wsCmd, id)),
   });
   // A workspace the project cannot use is not on the rail (its tab stays, hidden, so Alt+<n> keeps its number).
   if (o.offers) for (const w of WORKSPACES) if (!o.offers(w.id)) railTabs.root.querySelector<HTMLElement>(`[data-ui="ws:${w.id}"]`)?.setAttribute("hidden", "");
-  // UX2: the interface theme at the rail's foot.
-  rail.append(railTabs.root, themeButton());
+  for (const g of RAIL) railTabs.tab(g.items[0])!.before(h("div", { class: "sh-rail-group", "aria-hidden": "true" }, h("span", { class: "sh-rail-label" }, g.label)));
+  const project = button({ variant: "bare", cmd: "project.edit", label: "Dự án", attrs: { class: "project-menu sh-rail-row", title: "Dự án · " + (o.project ?? "chưa chọn"), "aria-haspopup": "dialog" } }, icon("folder"), h("span", { class: "sh-rail-label" }, "Dự án"));
+  // The foot: the guide, and the interface theme (UX2).
+  const foot = h("div", { class: "sh-rail-foot" });
+  if (help) {
+    help.className = "sh-rail-row";
+    help.replaceChildren(icon("help"), h("span", { class: "sh-rail-label" }, "Hướng dẫn"));
+    foot.append(help);
+  }
+  foot.append(themeButton());
+  rail.append(project, railTabs.root, foot);
 
   // Browser: sections stacked in one column; each is a part the workspaces that want it name in their contract.
   const column = h("div", { class: "sh-column" });
@@ -205,7 +247,7 @@ export function studioShell(o: {
 
   // ---- Sizes ---------------------------------------------------------------------
   // What shows now, after the window's size, the user's choices and the 560 x 360 rule.
-  const size = { rail: 64, browser: 0, inspector: 0, dock: 0 },
+  const size = { rail: 56, gap: 8, browser: 0, inspector: 0, dock: 0 },
     seen: Record<PanelId, boolean> = { browser: false, inspector: false, dock: false },
     seenNow: Record<PanelId, Signal<boolean>> = { browser: signal(false), inspector: signal(false), dock: signal(false) };
   let float = false,
@@ -221,9 +263,11 @@ export function studioShell(o: {
   /** The user's choice, else the window's: the browser folds away under 1280 px, the dock opens from 1000 px high. */
   const wanted = (p: PanelId) => saved.open?.[p] ?? (p === "browser" ? windowSize().width >= 1280 : p === "dock" ? windowSize().height >= 1000 : true);
   const dockMax = () => Math.max(LIMIT.dock[0], Math.round(windowSize().height * LIMIT.dock[1]));
+  /** An open panel's track: its size and the gap beside it. */
+  const withGap = (px: number) => (px ? px + size.gap : 0);
   /** The room a panel may take with the others as they are and the viewport at its smallest. */
   const roomFor = (p: PanelId) =>
-    p === "dock" ? windowSize().height - TOP - TRANSPORT - STATUS - MIN_H : windowSize().width - size.rail - (p === "browser" ? size.inspector : size.browser) - MIN_W;
+    p === "dock" ? windowSize().height - TOP - TRANSPORT - STATUS - size.gap - MIN_H : windowSize().width - size.rail - 2 * size.gap - withGap(p === "browser" ? size.inspector : size.browser) - MIN_W;
   const limits = (p: PanelId): [number, number] => {
     if (p === "dock") return [LIMIT.dock[0], Math.max(LIMIT.dock[0], Math.min(dockMax(), roomFor(p)))];
     const [lo, hi] = LIMIT[p];
@@ -247,27 +291,31 @@ export function studioShell(o: {
       on = (p: PanelId) => !bare && !captured && wanted(p);
     float = W < 1280;
     cols = W >= 2400 ? 2 : 1;
-    size.rail = W < 1280 ? 48 : 64;
-    const tall = H - TOP - TRANSPORT - STATUS;
+    size.gap = W < 1280 ? 4 : 8;
+    const icons = W < 1280 ? 48 : 56;
+    size.rail = (saved.labels ?? W >= 1600) ? 176 : icons;
     let dk = on("dock") ? clamp(saved.dock ?? d.dock, LIMIT.dock[0], dockMax()) : 0;
+    const tall = H - TOP - TRANSPORT - STATUS - (dk && size.gap);
     if (dk && tall - dk < MIN_H) dk = tall - LIMIT.dock[0] >= MIN_H ? tall - MIN_H : 0;
     let ins = on("inspector") ? cols * clamp(saved.inspector ?? d.inspector, LIMIT.inspector[0], LIMIT.inspector[1]) : 0;
     let br = on("browser") && !float ? clamp(saved.browser ?? d.browser, LIMIT.browser[0], LIMIT.browser[1]) : 0;
-    const wide = () => W - size.rail - br - ins;
+    const wide = () => W - size.rail - size.gap - withGap(br) - withGap(ins);
+    if (wide() < MIN_W) size.rail = icons;
     if (br && wide() < MIN_W) br = wide() + br - LIMIT.browser[0] >= MIN_W ? wide() + br - MIN_W : 0;
     if (ins && wide() < MIN_W) ins = wide() + ins - LIMIT.inspector[0] * cols >= MIN_W ? wide() + ins - MIN_W : 0;
-    if (wide() < MIN_W) size.rail = 48;
     Object.assign(size, { browser: br, inspector: ins, dock: dk });
     seen.browser = float ? on("browser") : br > 0;
     seen.inspector = ins > 0;
     seen.dock = dk > 0;
 
     put(root, "--sh-rail", size.rail + "px");
-    put(root, "--sh-browser", br + "px");
-    put(root, "--sh-inspector", ins + "px");
-    put(root, "--sh-dock", dk + "px");
+    put(root, "--sh-gap", size.gap + "px");
+    put(root, "--sh-browser", withGap(br) + "px");
+    put(root, "--sh-inspector", withGap(ins) + "px");
+    put(root, "--sh-dock", withGap(dk) + "px");
     flag(root, "bp", W < 1280 ? "narrow" : W >= 2400 ? "ultra" : W >= 1800 ? "wide" : "normal");
-    flag(root, "rail", size.rail < 64 ? "icons" : "labels");
+    flag(root, "rail", size.rail === icons ? "icons" : "labels");
+    labelSwitch.setAttribute("aria-pressed", String(size.rail !== icons));
     flag(browser, "float", String(float));
     for (const p of ["browser", "inspector", "dock"] as const) {
       const el = panels[p];
@@ -277,6 +325,7 @@ export function studioShell(o: {
       if (switches[p].getAttribute("aria-pressed") !== pressed) switches[p].setAttribute("aria-pressed", pressed);
       seenNow[p].set(seen[p]);
     }
+    shortcuts.hidden = seen.dock || captured;
     for (const s of Object.values(bars)) s.sync();
     report();
   }
@@ -309,10 +358,15 @@ export function studioShell(o: {
     inspector: splitter({ label: "Độ rộng bảng Thuộc tính", controls: "st-inspector", orientation: "vertical", grows: -1, size: () => size.inspector, min: () => limits("inspector")[0] * cols, max: () => limits("inspector")[1] * cols, set: resize("inspector") }),
     dock: splitter({ label: "Chiều cao bảng Công cụ đo", controls: "st-dock", orientation: "horizontal", grows: -1, size: () => size.dock, min: () => limits("dock")[0], max: () => limits("dock")[1], set: resize("dock") }),
   };
-  browser.append(column, bars.browser.root);
+  // A closed dock's tabs, one press away.
+  const shortcuts = h("div", { class: "sh-shortcuts flex items-center gap-1", role: "group", "aria-label": "Mở công cụ đo" });
+  status.prepend(shortcuts);
+  browser.append(title, column, bars.browser.root);
   inspector.append(bars.inspector.root, inspectorTabs.root);
   dock.append(bars.dock.root, dockTabs.root);
   root.append(top, rail, browser, viewport, transport, inspector, dock, status);
+  const layoutButton = button({ variant: "ghost", size: "icon", cmd: "ui.toggle", args: "panel:layout", label: "Bố cục bảng", attrs: { title: "Bố cục bảng: hiện hoặc ẩn từng bảng" } }, icon("layout"));
+  tools.append(layoutButton);
 
   // ---- Floating layers -----------------------------------------------------------
   // A panel that hangs from a button of the top bar or the transport row. It stays inside #studio, right after
@@ -356,6 +410,13 @@ export function studioShell(o: {
     return false;
   }
 
+  popover(
+    { id: "layout", label: "Bố cục bảng", anchor: layoutButton, side: "below", align: "end" },
+    ...Object.values(switches),
+    labelSwitch,
+    button({ variant: "bare", cmd: "panels.toggle", attrs: { class: LAYOUT_ROW, title: "Ẩn hoặc hiện mọi bảng (Ctrl+\\)" } }, icon("monitor"), "Ẩn mọi bảng", h("span", { class: "ml-auto" }, kbd("Ctrl+\\"))),
+  );
+
   // ---- State ---------------------------------------------------------------------
   function open(p: PanelId, on: boolean) {
     // Asking for a panel brings the panels back.
@@ -373,18 +434,23 @@ export function studioShell(o: {
     for (const s of sections) s.el.hidden = !now.browser.includes(s.part);
     inspectorTabs.enter(id);
     dockTabs.enter(id);
+    shortcuts.replaceChildren(...now.dock.map((t) => button({ variant: "ghost", size: "sm", cmd: o.tabCmd, args: "dock:" + t, attrs: { title: `Mở ${t} ở bảng dưới` } }, t)));
+    // The item's name, where the workspace is about one and has no picker that names it.
+    about.hidden = !now.items.length || now.browser.includes("picker");
     flag(root, "ws", id);
     html.dataset.studioWs = id;
     crumb.textContent = now.label;
     wsNow.set(id);
   }
-  /** F6: the first control of the next region that has one (Shift+F6: the one before). */
+  /** F6: the first control of the next region that has one (Shift+F6: the one before); in the browser and the rail the
+   *  list, not the button of the head before it. */
   function focusRegion(by: 1 | -1) {
     const order = [top, rail, browser, transport, inspector, dock, status].filter((r) => !r.hidden && tabbables(r).length);
     if (!order.length) return;
     const at = order.findIndex((r) => r.contains(document.activeElement));
     const to = at < 0 ? (by > 0 ? 0 : order.length - 1) : (at + by + order.length) % order.length;
-    tabbables(order[to])[0].focus();
+    const stops = tabbables(order[to]);
+    (stops.find((e) => e !== link && e !== project) ?? stops[0]).focus();
   }
 
   setWs(ws);
@@ -404,8 +470,10 @@ export function studioShell(o: {
     status,
     /** The top bar's own places: the item's name and what it is, and the row of buttons. */
     title: { name, sub },
+    /** The top bar's left end (the running task) and its row of buttons. */
+    lead,
     tools,
-    /** The corner index.html brought (frame rate, #mute, #help), now the bar's right end; null on a page without it. */
+    /** The corner index.html brought, with #mute, among those buttons; null on a page without it. */
     corner,
     section,
     tabs: tabsOf,
@@ -418,6 +486,12 @@ export function studioShell(o: {
     /** A panel is on screen now. */
     seen: (p: PanelId) => seenNow[p] as Read<boolean>,
     open,
+    /** The rail with or without its labels; kept. */
+    labels(on = root.dataset.rail === "icons") {
+      saved.labels = on;
+      save();
+      layout();
+    },
     /** Hide every panel, or bring them back as they were. */
     bare(on = !bare) {
       bare = on;

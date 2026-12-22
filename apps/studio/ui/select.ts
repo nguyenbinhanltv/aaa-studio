@@ -1,4 +1,4 @@
-// Studio v2 L3a: Select in the look of shadcn/ui's trigger (MIT, LICENSES/shadcn-ui.txt), on a native <select>:
+// Studio v2 L3a: Select on a native <select>:
 // the keyboard, the popup list and assistive technology behave as the browser's own. Sizes sm (h-8) and default (h-9).
 import { h } from "./dom";
 import { glyph } from "./bits";

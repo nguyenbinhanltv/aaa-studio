@@ -6,6 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 import { studioNotes } from './tools/vite-studio-notes' // studio-3
 import { vfxVendor } from './tools/vite-vfx-vendor' // Studio v2 V3: the 98 reference effects, dev and preview only
 import { vfxThumbs } from './tools/vite-vfx-thumbs' // Studio v2 V4: their thumbnail atlas, preview only
@@ -81,6 +82,7 @@ export default defineConfig({
   publicDir: installed.length ? 'public' : false,
   define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed) },
   plugins: [
+    tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css
     studioRoute(),
     studioTheme(),
     projectPackages(installed),

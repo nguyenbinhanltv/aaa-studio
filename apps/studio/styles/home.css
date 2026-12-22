@@ -114,9 +114,9 @@ body.project-home {
   font-weight: 500;
 }
 .project-row a {
-  color: var(--primary-foreground);
-  background: var(--primary);
-  border-color: var(--primary);
+  color: var(--st-accent-fill-text);
+  background: var(--st-accent-fill);
+  border-color: var(--st-accent-fill);
 }
 .project-row a span {
   margin-left: 12px;

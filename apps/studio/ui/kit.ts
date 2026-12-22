@@ -5,7 +5,7 @@ import "./ui.css";
 import "./kit.css";
 import { h } from "./dom";
 import { computed, effect, signal, text } from "./store";
-import { badge, card, glyph, kbd, progress, scrollArea, separator, skeleton, type BadgeVariant } from "./bits";
+import { badge, card, emptyState, glyph, kbd, progress, scrollArea, separator, skeleton, type BadgeVariant } from "./bits";
 import { button, type ButtonSize, type ButtonVariant } from "./button";
 import { field, input, label, textarea } from "./field";
 import { select } from "./select";
@@ -234,7 +234,7 @@ function commands() {
         heading: "Lệnh",
         items: [
           { id: "shot", label: "Chụp ảnh", shortcut: "P" },
-          { id: "palette", label: "Bảng lệnh", shortcut: "Ctrl K" },
+          { id: "palette", label: "Ô tìm", shortcut: "Ctrl K" },
           { id: "audio.mute", label: "Tắt tiếng", shortcut: "M" },
           { id: "export", label: "Xuất video", disabled: true },
         ],
@@ -253,6 +253,7 @@ function bits() {
     "bits",
     "Mảnh nhỏ",
     "Badge, Card, Separator, Kbd, Skeleton, Scroll Area, Progress.",
+    emptyState({ icon: glyph("search"), say: "Chưa có gì ở đây. Ô trống nói việc cần làm và có nút làm việc đó.", actions: [button({ size: "sm", variant: "outline" }, "Việc cần làm")] }),
     row(...variants.map((v) => badge(v === "default" ? "Mới" : v === "secondary" ? "Clip" : v === "destructive" ? "Lỗi" : "Tham khảo", v))),
     card({ title: "Avatar", description: "34 MB, 92 clip", action: badge("Sẵn sàng", "secondary"), content: h("p", { class: "ui-kit-muted" }, "Thẻ lồng trong thẻ."), footer: button({ size: "sm", variant: "outline" }, "Mở") }),
     row(h("span", null, "Hoạt ảnh"), separator("vertical"), h("span", null, "VFX"), separator("vertical", false), h("span", null, "Thư viện")),
@@ -343,7 +344,7 @@ export function kit() {
   if (!page) {
     page = dialog({
       title: "Bộ thành phần",
-      description: "Thành phần giao diện của Studio theo phong cách shadcn/ui, dựng bằng DOM thuần. Mỗi biến thể một mẫu.",
+      description: "Thành phần giao diện của Studio, dựng bằng DOM thuần và Tailwind CSS. Mỗi biến thể một mẫu.",
       className: "ui-kit-root",
       body: h("div", { class: "ui-kit-grid" }, buttons(), fields(), selects(), sliders(), toggles(), tabsDemo(), tooltips(), dialogs(), menus(), commands(), bits(), panels(), work(), store()),
     });

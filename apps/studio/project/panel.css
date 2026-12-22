@@ -52,8 +52,8 @@
   cursor: default;
 }
 .project-editor :is([data-save], [data-proceed]) {
-  color: var(--primary-foreground);
-  background: var(--primary);
+  color: var(--st-accent-fill-text);
+  background: var(--st-accent-fill);
   border-color: transparent;
   font-weight: 650;
 }

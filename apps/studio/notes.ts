@@ -18,6 +18,8 @@ import { toast } from "./toast";
 import { commands } from "./ui/commands";
 import { h, keyed } from "./ui/dom";
 import { button } from "./ui/button";
+import { emptyState } from "./ui/bits";
+import { icon } from "./ui/icons";
 import { dialog } from "./ui/dialog";
 import { field, pressed, textarea } from "./ui/field";
 import { offer } from "./ui/palette";
@@ -480,7 +482,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   for (const [f, label] of filters) {
     which.append(button({ variant: "bare", cmd: "notes.filter", args: f, attrs: { data: { filter: f } } }, label, h("b", { class: "st-n" })));
   }
-  const write = button({ variant: "bare", cmd: "notes.open", attrs: { class: "st-primary" } }, "✎ Ghi chú mới  [N]");
+  const write = button({ cmd: "notes.open", attrs: { class: "w-full", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú mới");
   head.append(write, which);
   pane.append(head, list, foot);
 
@@ -547,7 +549,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const items: Row[] = [];
     if (!rows.length) {
       const say = notes.length ? (filter === "open" ? "Không còn ghi chú nào chưa xong." : "Không có ghi chú nào ở đây.") : "Chưa có ghi chú. Bấm N khi đang xem để ghi.";
-      items.push({ key: "empty:" + say, make: () => h("p", { class: "st-soon" }, say) });
+      items.push({ key: "empty:" + say, make: () => emptyState({ compact: true, say }) });
     }
     let gone = false;
     for (const n of rows) {

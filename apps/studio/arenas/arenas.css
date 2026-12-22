@@ -20,8 +20,9 @@
   border: 1px solid var(--st-border-strong);
 }
 #studio .st-practice button[aria-pressed="true"] {
-  background: var(--secondary);
-  border-color: var(--primary);
+  background: var(--st-surface-3);
+  border-color: var(--st-accent);
+  color: var(--st-accent);
 }
 #studio .st-practice kbd {
   font: var(--st-text-xs) var(--st-mono);

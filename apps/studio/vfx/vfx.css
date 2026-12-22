@@ -58,9 +58,9 @@
 }
 #studio .vx-sources button.on,
 #studio .vx-outcomes button.on {
-  background: var(--secondary);
-  border-color: var(--primary);
-  color: var(--secondary-foreground);
+  background: var(--st-surface-3);
+  border-color: var(--st-accent);
+  color: var(--st-accent);
 }
 /* A live source cannot be scrubbed: the bar is struck through and takes no pointer. */
 #studio .st-scrub[data-scrub="live"] {
@@ -113,9 +113,9 @@
   margin: 6px 0;
 }
 #studio .vx-roompanel button.on {
-  background: var(--secondary);
-  border-color: var(--primary);
-  color: var(--secondary-foreground);
+  background: var(--st-surface-3);
+  border-color: var(--st-accent);
+  color: var(--st-accent);
 }
 #studio .vx-roompanel .vx-note {
   display: block;

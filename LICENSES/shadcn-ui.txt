@@ -1,8 +1,9 @@
-The Studio's component kit (src/studio/ui/*.ts, src/studio/ui/ui.css) rebuilds on plain DOM the look of shadcn/ui:
-its token names and dark "neutral" values, sizes, radii, shadows and focus ring. No shadcn/ui, Radix, cmdk or
-react-resizable-panels code is included and none of them is a dependency; the keyboard behaviour of the components
-is modelled on the Radix UI primitives, cmdk and react-resizable-panels, which follow the WAI-ARIA Authoring
-Practices. All four projects are MIT-licensed; shadcn/ui's notice follows, as its token values are copied.
+The Studio's component kit (apps/studio/ui/) no longer has the look of shadcn/ui: since 2026-12-22 it is the Studio's
+own, in Tailwind CSS v4 (MIT, a build tool; its notice is in the package). What is left of shadcn/ui are the names of
+some CSS variables in apps/studio/styles/tokens.css. No shadcn/ui, Radix, cmdk or react-resizable-panels code is
+included and none of them is a dependency; the keyboard behaviour of the components is modelled on the Radix UI
+primitives, cmdk and react-resizable-panels, which follow the WAI-ARIA Authoring Practices. All are MIT-licensed;
+shadcn/ui's notice follows until the last borrowed names are gone (docs/planning/studio-redesign.md, UX15).
 
 ------------------------------------------------------------------------------
 shadcn/ui  https://github.com/shadcn-ui/ui

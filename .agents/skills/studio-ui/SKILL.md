@@ -1,6 +1,6 @@
 ---
 name: studio-ui
-description: How to build and change the interface of Vesper Studio (apps/studio, the Three.js studio of this game) so it stays one consistent tool - Vietnamese labels from the glossary, the shadcn-style kit in apps/studio/ui, tokens instead of colours, every action a command with a key and a palette row, data-* hooks tests rely on, the window.__studio contract, accessibility (axe, keyboard only) and the studio-ui tests. Use this skill whenever you add or change anything a person sees or clicks in the Studio - a panel, tab, button, field, table, dialog, key, command, workspace, VFX room UI, label or message - or rename a hook or a __studio member, or fix an accessibility, contrast, focus or wording problem there, even if the request only says "add a slider", "show X in the inspector" or "the button is too small". Not for the game's own HUD (?qa), the VRM workshop's copied look (apps/studio/vrm), 3D content, animation or effects themselves.
+description: How to build and change the interface of Vesper Studio (apps/studio, the Three.js studio of this game) so it stays one consistent tool - Vietnamese labels from the glossary, the kit in apps/studio/ui written with Tailwind CSS v4, tokens instead of colours, every action a command with a key and a palette row, data-* hooks tests rely on, the window.__studio contract, accessibility (axe, keyboard only) and the studio-ui tests. Use this skill whenever you add or change anything a person sees or clicks in the Studio - a panel, tab, button, field, table, dialog, key, command, workspace, VFX room UI, label or message - or rename a hook or a __studio member, or fix an accessibility, contrast, focus or wording problem there, even if the request only says "add a slider", "show X in the inspector" or "the button is too small". Not for the game's own HUD (?qa), the VRM workshop's copied look (apps/studio/vrm), 3D content, animation or effects themselves.
 ---
 
 # Vesper Studio interface
@@ -16,7 +16,8 @@ two users: a person who reads Vietnamese and an agent that needs stable hooks.
 Seven workspaces on the rail, Alt+1..7: Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX,
 Phòng tập. Each one names the browser parts, inspector tabs, dock tabs, stage mode and item kinds it shows
 (`apps/studio/workspaces.ts`). The regions are top, rail, browser (Danh mục), viewport, transport, inspector
-(Thuộc tính), dock (Công cụ đo) and status. `docs/studio/guide.md` is the user's guide; read the part you touch.
+(Thuộc tính), dock (Công cụ đo) and status, laid as cards 8 px apart. The rail shows the workspaces in three groups
+(`RAIL`); Alt+1..7 keep the order of `WORKSPACES`. `docs/studio/guide.md` is the user's guide; read the part you touch.
 
 ## 2. Hard rules
 
@@ -30,7 +31,7 @@ These come from the user's standing decisions and from rounds that had to undo t
   the servers you start. Never change the default audio mix.
 - **System fonts.** `--st-font` is the system stack with full Vietnamese marks; download no font.
 - **Two themes, one accent.** Sáng and Tối are equals (user, 2026-12-22): look at every change in both. Neutral
-  surfaces carry the layout; the red accent marks only what is selected, other colours only mean something (a state, a
+  surfaces carry the layout; the red accent marks what is selected and the one main button of a region, other colours only mean something (a state, a
   tick, an error) and never alone. No colour written outside `apps/studio/styles/tokens.css`, no glass (`backdrop-filter`), no text under
   12 px, no uppercase or letter-spacing on Vietnamese.
 - **No per-frame DOM writes.** Values that change every frame are written by the frame loop into one fixed text node,
@@ -49,20 +50,32 @@ These come from the user's standing decisions and from rounds that had to undo t
 
 ## 3. Tokens
 
-Read `references/tokens.md` before styling anything. In short: shadcn/ui names with a light and a dark value
+Read `references/tokens.md` before styling anything. In short: every colour has a light and a dark value
 (`--background`, `--card`, `--muted-foreground`, `--border`, `--ring`), Studio tokens `--st-surface-0..3`,
 `--accent` for hover, `--st-accent` for the mark of what is selected, `--st-border-strong` for control borders (3:1), `--st-focus` 2 px rings on everything focusable, `--st-text-xs..xl`,
 `--st-space-1..8`, `--st-control-sm|md|lg` (24 px is the smallest target), `--st-motion` (0 under reduced motion).
 
 ## 4. Components
 
-The kit is `apps/studio/ui/` (plain DOM, shadcn/Radix behaviour, one CSS file `ui.css` plus `kit.css`). Build with it;
+The look is the Studio's own, in **Tailwind CSS v4** (user, 2026-12-22): `apps/studio/styles/tailwind.css` turns the tokens
+into utilities (`bg-panel`, `bg-inset`, `bg-tint`, `text-fg`, `text-dim`, `text-accent`, `border-line`, `border-edge`,
+`bg-fill`, `shadow-glow`, `shadow-float`, `rounded-pill`, `text-xs..xl`). Tailwind's own colours, sizes and fonts are off:
+`bg-red-500` or `text-base` makes no rule.
+
+- **New markup carries utilities** in its `class`, each written whole; the build reads the source, so a joined name
+  (`"bg-" + x`) is never found. No arbitrary colours (`bg-[#…]`), no `dark:`: the tokens change with the theme.
+- **A kit part that a screen sizes or places** has its look in `ui/ui.css` with `@apply`, under its `ui-*` class.
+- **Utilities are `!important`** until UX15, so they win over old `#studio` rules. When you move a part, delete its old rules.
+- **What is chosen** is `bg-tint text-accent` with `shadow-glow` (a pill) or `--st-mark` (a row).
+
+The kit is `apps/studio/ui/` (plain DOM; the keyboard and focus behaviour of the WAI-ARIA patterns). Build with it;
 copy its patterns if you need a new one, and add the new one there.
 
 | Need | Use | Notes |
 |---|---|---|
 | Any element | `h(tag, attrs, children)` from `dom.ts` | `data: {...}` sets `data-*`; `class`, `aria-*`, `hidden` |
-| A button | `button({ cmd, label?, icon?, variant?, size? })` (`button.ts`) | sets `data-cmd`; icon-only needs `label` and a title |
+| A button | `button({ cmd, label?, icon?, variant?, size? })` (`button.ts`) | sets `data-cmd`; icon-only needs `label` and a title. `default` is the main button: one a region; the rest `outline`, `secondary` or `ghost` |
+| Nothing to show yet | `emptyState({ icon, say, actions })` (`bits.ts`) | one sentence that says what to do, at most two buttons; `compact` in a list or a table |
 | On/off | `toggle`, `toggleGroup`, `switchControl`, `checkbox` (`toggle.ts`), `pressed(btn, on)` (`field.ts`) | `aria-pressed` / `role=switch` |
 | Text, a number, a colour | `field`, `searchField`, `numberField`, `numbersField`, `colorField` (`field.ts`), `slider` (`slider.ts`) | Enter commits, arrows step, the edit goes into the history |
 | A choice | `select` (`select.ts`), `selectField` (`field.ts`), `dropdown`, `contextMenu` (`menu.ts`) | the Radix keyboard model |
@@ -114,7 +127,8 @@ One capture listener (`keymap.ts`) runs commands by their `keys` and `scope`:
   controls (only M and Esc).
 - Single-character keys (Space, R, N, M, ?, 1 2 3) can be turned off by the user (`keys.single`, the guide's switch,
   WCAG 2.1.4); every action must also be reachable from Ctrl+K. A command whose run takes an argument needs an
-  `offer(id, choices)` in `palette.ts` terms, or it shows locked ("dùng từ nút") in the palette.
+  `offer(id, choices)` in `palette.ts` terms, or it shows locked ("dùng từ nút") in the palette. A long list of names
+  goes in with `find(id, …)` instead (`apps/studio/finder.ts`): listed only while something is typed.
 - Before taking a key, list the existing ones: `node tools/studio/keys-doc.mjs <build>` compares the guide with the
   table in `docs/studio/guide.md`; `--write` rewrites that table after you add or change a key.
 
