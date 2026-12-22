@@ -1,4 +1,4 @@
-// The fight's shared state: the `S` object that fight/runtime.ts (apps/studio/arenas/legacy-game-arena/) owns and the
+// The fight's shared state: the `S` object that fight/runtime.ts (projects/studio-demo/studio/arena/fight/) owns and the
 // modules split out of it (projects/studio-demo/content/practice/skills.ts, projects/studio-demo/content/practice/combat.ts ...) read and write. Fields are the former `let` variables of
 // the old start().
 
