@@ -191,7 +191,7 @@ function grab(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement> {
   );
 }
 
-/** `shown`: the Ghi chú tab is on screen (apps/studio/studio.ts shownSection); the list is read again only then. */
+/** `shown`: the Ghi chú tab is on screen (apps/studio/mount/panes.ts); the list is read again only then. */
 export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLElement | null, shown: Read<boolean>) {
   let notes: Note[] = [],
     online = false,

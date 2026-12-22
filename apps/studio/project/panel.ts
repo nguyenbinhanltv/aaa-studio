@@ -576,7 +576,7 @@ export async function openProject(inStudio: boolean) {
   save.onclick = () => void write('save')
   refresh()
   // Another window saved: with no edits here the panel takes the new document, with some they stay as they are and the
-  // save joins the two. In the Studio the page itself follows the other windows (apps/studio/studio.ts, editor.ts).
+  // save joins the two. In the Studio the page itself follows the other windows (apps/studio/mount/startup.ts, editor.ts).
   stops.push(
     watchDocument((doc) => {
       if (busy || doc.revision === at) return
