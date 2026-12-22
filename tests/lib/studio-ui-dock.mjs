@@ -14,7 +14,8 @@
 //             on the readout opens the typed frame field (20, Enter: frame 20, held); a click on the lanes' ruler seeks
 //             there, a drag over a lane's empty track scrubs, ← and Shift+← on the lanes' scrub step 1 and 10 frames, no
 //             lane mark is a Tab stop; with Lặp off a clip that runs out leaves the bar and the lanes at its last frame
-//             with Chạy on the button, ← steps back from it and Space plays it again; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
+//             with Chạy on the button, ← steps back from it and Space plays it again; with Lặp on the clip goes round (3
+//             rounds or more in 4.5 s) and a move of the move list plays it once; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
 //   (since 2026-12-21 the construct's two strikes are the only moves: the cost rows are eight runs of them; the motion
 //             table is checked for its columns only, as no item left has feet the motion lab finds)
 //   compare   at 1366x768 with the dock at 260 px: after Lưu ảnh mốc and So với ảnh mốc one step shows, the
@@ -228,6 +229,28 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.deepEqual(report.ranOut.end, { frame: last, button: 'Chạy', lanes: last }, 'a clip that ran out does not stay at its end: ' + JSON.stringify(report.ranOut))
   assert(report.ranOut.space.button === 'Dừng' && report.ranOut.space.frame > 0 && report.ranOut.space.frame < last - 5, 'Space does not play a clip that ran out again: ' + JSON.stringify(report.ranOut))
   assert(report.ranOut.back.button === 'Chạy' && report.ranOut.back.frame < last && report.ranOut.back.frame > last / 2, '← does not step back from the end: ' + JSON.stringify(report.ranOut))
+
+  // With Lặp on the boss's clip goes round (its clock stops at the end, its name stays); a move of the move list plays
+  // its clip once whatever Lặp says, or it would never be over.
+  const rounds = (ms) => ev(async (ms) => {
+    const end = performance.now() + ms
+    let last = Infinity, n = 0
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame)
+      const t = window.__studio.now().t ?? Infinity
+      if (t < last - 0.05) n++
+      last = t
+    }
+    return n
+  }, ms)
+  await ev(() => window.__studio.commands.run('clip.play', 'Strike_Parry'))
+  report.looped = { on: await ev(() => window.__studio.tl.loop), clip: await rounds(4500) }
+  await ev(() => void window.__studio.fx('parry')); await wait(100)
+  report.looped.move = await rounds(4500)
+  report.looped.after = (await bar()).button
+  assert(report.looped.on && report.looped.clip >= 3, 'the boss clip does not go round with Lặp on: ' + JSON.stringify(report.looped))
+  assert(report.looped.move <= 1 && report.looped.after === 'Chạy', 'a move of the list goes round with the bar: ' + JSON.stringify(report.looped))
+  await ev(() => window.__studio.commands.run('clip.play', 'Strike_Parry')); await wait(100)
 
   // The ruler seeks where it is clicked; a drag over a lane's empty track scrubs; with the focus on the scrub, → steps
   // one frame and Shift+→ ten.

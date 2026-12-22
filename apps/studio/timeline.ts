@@ -51,8 +51,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     filter = "";
   // With Lặp off a clip runs out: the bar then stays at the clip's end with Play on its button, and Play starts it
   // again. Only the bar holds this: the measuring jobs and the moves read the end from the host's now().
+  // `once`: a move of the move list played this clip, one round whatever Lặp says (the move has its own Lặp).
   let ran = false,
-    ended = false;
+    ended = false,
+    once = false;
 
   // ---- Clip list ------------------------------------------------------------
   const search = h("input", { class: "st-search" });
@@ -190,9 +192,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     }
     revision = clip?.tools?.revision ?? -1;
   }
-  function pick(c: Clip) {
+  function pick(c: Clip, single = false) {
     clip = c;
     stopped = ran = ended = false;
+    once = single;
     host.play(c.name);
     updateTools();
     host.rate(speed);
@@ -404,15 +407,20 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         ticks();
         drawList();
       }
-      // The game ends a clip by going back to its idle: start it again.
-      if (n.name !== clip.name && loop && !stopped) host.play(clip.name);
-      if (n.name === clip.name && n.t !== undefined) (ran = true), (ended = false);
-      else ended = ran && !loop && !stopped;
+      // The game ends a clip by going back to its idle, the boss by stopping the clip's clock: start it again.
+      const going = n.name === clip.name && n.t !== undefined,
+        again = loop && !once && !stopped;
+      if (again && (n.name !== clip.name || (ran && !going))) {
+        ran = false;
+        host.play(clip.name);
+      }
+      if (going) (ran = true), (ended = false);
+      else ended = ran && !again && !stopped;
       sync();
     },
-    pick: (name: string) => {
+    pick: (name: string, single = false) => {
       const c = host.clips().find((x) => x.name === name) ?? host.hidden(name);
-      if (c) pick(c);
+      if (c) pick(c, single);
       return !!c;
     },
     /** The clips on the list now, in its order (Studio v2 A3: the inspector's clip refs). */
