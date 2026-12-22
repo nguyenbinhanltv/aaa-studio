@@ -142,6 +142,20 @@ class Blink {
   }
 }
 
+/** U2.7: the lit colour of each MToon material by name, as drawn (the tests compare it with Nhân vật's stand). */
+function litColours(root: T.Object3D) {
+  const out: Record<string, number[]> = {};
+  root.traverse((o) => {
+    const mesh = o as T.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const mt = m as T.Material & { color?: T.Color; shadeColorFactor?: T.Color };
+      if (mt.color && mt.shadeColorFactor && !(m.name in out)) out[m.name] = mt.color.toArray().map((x) => +x.toFixed(4));
+    }
+  });
+  return out;
+}
+
 /** A short word for a VRMA file name (the motion's id). */
 const vrmaName = (id: string) => (id === "walk" ? "elyth-base-walk.vrma" : id + ".vrma");
 
@@ -189,6 +203,8 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext) {
       const done = await player.loadVRM(new File([bytes], "review.vrm"));
       if (!done || disposed || my !== token || !player.vrm) return;
       const vrm = player.vrm;
+      // U2.7: the look Nhân vật gives the same VRM (the stage says which, apps/studio/characters/vrm.ts).
+      c.stage.look(vrm.scene);
       const n = boneCounts(vrm);
       const ap = vrm.lookAt?.applier as unknown as { rangeMapHorizontalOuter?: { outputScale: number }; rangeMapHorizontalInner: { outputScale: number }; rangeMapVerticalUp: { outputScale: number }; rangeMapVerticalDown: { outputScale: number } } | undefined;
       const maps = ap?.rangeMapHorizontalOuter ? [ap.rangeMapHorizontalOuter, ap.rangeMapHorizontalInner, ap.rangeMapVerticalUp, ap.rangeMapVerticalDown] : null;
@@ -387,6 +403,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext) {
         bonesShown: octa ? octa.std.filter((g) => g.visible).length : 0,
         springsShown: octa ? octa.spr.filter((g) => g.visible).length : 0,
         lookOuter: (vrm.lookAt?.applier as unknown as { rangeMapHorizontalOuter?: { outputScale: number } } | undefined)?.rangeMapHorizontalOuter?.outputScale ?? null,
+        look: litColours(vrm.scene),
       };
     },
   };

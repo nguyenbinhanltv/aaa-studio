@@ -37,8 +37,10 @@ type Stand = ReturnType<typeof vrmStand>;
 
 /** Items of the project's characters are `avatar:<c_id>`. */
 export const PROJECT_ITEM = "avatar:";
-const WALK = new URL("../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
-const ROWS: readonly VrmRow[] = [{ name: "walk", label: "Đi bộ", loop: true, files: ["walk"] }];
+/** The workshop's walk, the clip of every VRM the project made or saved (./saved.ts too). */
+export const WALK = new URL("../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
+export const WALK_ROWS: readonly VrmRow[] = [{ name: "walk", label: "Đi bộ", loop: true, files: ["walk"] }];
+const ROWS = WALK_ROWS;
 
 export function projectCharacters(o: {
   project: string;

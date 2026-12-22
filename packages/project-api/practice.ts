@@ -8,30 +8,85 @@ import type * as T from 'three'
 import type { Clip } from './scene'
 import type { LentRig } from './characters'
 
+/** One row of a fighter's move table (its data file): what the move deals when it connects. */
+export interface FighterMove {
+  /** Taken off the opponent's life. */
+  power: number
+  /** Taken off the opponent's stagger gauge. */
+  shred: number
+  /** Seconds of hit-stop. */
+  stop: number
+  /** Lands as a heavy hit: the heavy impact, its sparks and its shake. */
+  heavy?: boolean
+}
+/** A fighter's data file: its numbers and words, which its module reads instead of constants of its own. Adding a
+ *  fighter is this file and the module that makes a PracticeFighter from it. */
+export interface FighterData {
+  /** A fighter the person picks: the id of its VrmCharacter (CharactersCapability.vrms). */
+  id: string
+  name: string
+  /** The line under its name. */
+  sub?: string
+  /** Its health: what the opponent's blows take off, out of which the HUD shows it. */
+  hp: number
+  /** How far in front of it the target dummy stands (metres). */
+  dummyGap: number
+  /** Its move table by move (clip) name, in combo order; empty for a fighter without moves. */
+  moves: Readonly<Record<string, FighterMove>>
+  /** How fast it travels, by gait (metres a second). */
+  speeds?: Readonly<Record<string, number>>
+  /** A fighter the person picks in the Phòng tập: how the Phòng tập offers it. */
+  pick?: FighterPick
+}
+/** How the Phòng tập offers a fighter the person picks: its command ("practice.<name>"), weapon and help line. */
+export interface FighterPick {
+  command: string
+  weapon: string
+  help: string
+}
+/** What the person asks of the fighter this frame. */
+export interface FighterInput {
+  /** The way to go on the ground, from the camera (length 0 or 1). */
+  move: T.Vector3
+  /** The attack button is held down. */
+  held: boolean
+  /** The run key is held down. */
+  sprint: boolean
+}
+/** What a press came to: acted on, too early (the fight keeps it a moment and tries again), or refused. */
+export type PressResult = 'ok' | 'busy' | 'no'
+/** The one fighter contract: every fighter of the Phòng tập, the project's stand-in included, is one. The fight, its
+ *  HUD, the test hooks and the hit-stop check read the fighter on stage only through these members. */
 export interface PracticeFighter<Action = string, FightState = unknown> {
   id: string
   name: string
+  /** Its data file. */
+  data: FighterData
   reset(): void
   hurt(): void
-  press(action: Action): unknown
+  press(action: Action): PressResult | void
   tick(
     dt: number,
-    move: T.Vector3,
-    held: boolean,
+    input: FighterInput,
     state: FightState,
     strike: (power: number, shred: number, heavy: boolean, stop: number, at: T.Vector3) => void,
     sound: (cue: 'dash' | 'swing' | 'heavy') => void,
   ): void
+  /** Off stage: the character it borrowed goes back. */
   release(): void
+  /** Its weapon's point and base (a hand's anchors without one), and its head. */
   tip: T.Object3D
   base: T.Object3D
   head: T.Object3D
-  dummyGap: number
+  /** How fast it goes now (metres a second), for the camera's arm. */
   speed: number
+  /** What it is doing, in words, for the HUD. */
   label: string
+  /** What the move playing dealt, and the combo so far. */
   damage: number
   total: number
-  now(): { name: string; t: number; dur: number }
+  /** What it plays: the clip's name, and its clock when it has one. */
+  now(): { name: string; t?: number; dur?: number }
 }
 /** Makes the fighter from the character the Studio lends it: the project parents `rig.body` under its own fighter root
  *  and calls `rig.give()` when the fighter is released. */

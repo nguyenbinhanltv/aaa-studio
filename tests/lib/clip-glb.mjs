@@ -1,0 +1,104 @@
+// A small animated GLB made in code (U2.6), so the tests of a model's own clips need no model file in Git:
+//   - node "Root" (a child of the scene) holding node "Body", a box 0.6 x 1.6 x 0.4 standing on the ground;
+//   - clip "Xoay": Body turns a full circle about Y in 1 s;
+//   - clip "Đi": Root walks 2 m along +Z in 2 s (root motion: "Tại chỗ" holds it on the spot), Body bobbing 5 cm.
+// Pure JS. clipGlb() -> Uint8Array (a .glb of about 1.5 KB).
+
+const f32 = (a) => new Uint8Array(new Float32Array(a).buffer)
+const u16 = (a) => new Uint8Array(new Uint16Array(a).buffer)
+
+function boxMesh(w, h, d) {
+  const x = w / 2, z = d / 2
+  const p = [], n = [], idx = []
+  // Each face: normal, then four corners counter-clockwise seen from outside.
+  const faces = [
+    [[0, 0, 1], [[-x, 0, z], [x, 0, z], [x, h, z], [-x, h, z]]],
+    [[0, 0, -1], [[x, 0, -z], [-x, 0, -z], [-x, h, -z], [x, h, -z]]],
+    [[1, 0, 0], [[x, 0, z], [x, 0, -z], [x, h, -z], [x, h, z]]],
+    [[-1, 0, 0], [[-x, 0, -z], [-x, 0, z], [-x, h, z], [-x, h, -z]]],
+    [[0, 1, 0], [[-x, h, z], [x, h, z], [x, h, -z], [-x, h, -z]]],
+    [[0, -1, 0], [[-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z]]],
+  ]
+  for (const [normal, corners] of faces) {
+    const at = p.length / 3
+    for (const c of corners) p.push(...c), n.push(...normal)
+    idx.push(at, at + 1, at + 2, at, at + 2, at + 3)
+  }
+  return { p, n, idx }
+}
+
+export function clipGlb() {
+  const { p, n, idx } = boxMesh(0.6, 1.6, 0.4)
+  const turnT = [0, 0.25, 0.5, 0.75, 1]
+  const s = Math.SQRT1_2
+  // Quaternions about Y: 0°, 90°, 180°, 270°, 360°.
+  const turnQ = [0, 0, 0, 1, 0, s, 0, s, 0, 1, 0, 0, 0, s, 0, -s, 0, 0, 0, -1]
+  const walkT = [0, 2]
+  const walkP = [0, 0, 0, 0, 0, 2]
+  const bobT = [0, 0.5, 1, 1.5, 2]
+  const bobP = [0, 0, 0, 0, 0.05, 0, 0, 0, 0, 0, 0.05, 0, 0, 0, 0]
+  const parts = [f32(p), f32(n), u16(idx), f32(turnT), f32(turnQ), f32(walkT), f32(walkP), f32(bobT), f32(bobP)]
+  const views = []
+  let offset = 0
+  for (const b of parts) {
+    views.push({ buffer: 0, byteOffset: offset, byteLength: b.byteLength })
+    offset += Math.ceil(b.byteLength / 4) * 4
+  }
+  const bin = new Uint8Array(offset)
+  parts.forEach((b, i) => bin.set(b, views[i].byteOffset))
+  const acc = (view, type, count, componentType = 5126, extra = {}) => ({ bufferView: view, componentType, count, type, ...extra })
+  const json = {
+    asset: { version: '2.0', generator: 'aaa-studio tests/lib/clip-glb.mjs' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [
+      { name: 'Root', children: [1] },
+      { name: 'Body', mesh: 0 },
+    ],
+    meshes: [{ name: 'Box', primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }],
+    materials: [{ name: 'Clay', pbrMetallicRoughness: { baseColorFactor: [0.85, 0.42, 0.2, 1], metallicFactor: 0, roughnessFactor: 0.8 } }],
+    accessors: [
+      acc(0, 'VEC3', p.length / 3, 5126, { min: [-0.3, 0, -0.2], max: [0.3, 1.6, 0.2] }),
+      acc(1, 'VEC3', n.length / 3),
+      acc(2, 'SCALAR', idx.length, 5123),
+      acc(3, 'SCALAR', turnT.length, 5126, { min: [0], max: [1] }),
+      acc(4, 'VEC4', turnT.length),
+      acc(5, 'SCALAR', walkT.length, 5126, { min: [0], max: [2] }),
+      acc(6, 'VEC3', walkT.length),
+      acc(7, 'SCALAR', bobT.length, 5126, { min: [0], max: [2] }),
+      acc(8, 'VEC3', bobT.length),
+    ],
+    bufferViews: views,
+    buffers: [{ byteLength: bin.byteLength }],
+    animations: [
+      { name: 'Xoay', samplers: [{ input: 3, output: 4, interpolation: 'LINEAR' }], channels: [{ sampler: 0, target: { node: 1, path: 'rotation' } }] },
+      {
+        name: 'Đi',
+        samplers: [
+          { input: 5, output: 6, interpolation: 'LINEAR' },
+          { input: 7, output: 8, interpolation: 'LINEAR' },
+        ],
+        channels: [
+          { sampler: 0, target: { node: 0, path: 'translation' } },
+          { sampler: 1, target: { node: 1, path: 'translation' } },
+        ],
+      },
+    ],
+  }
+  const text = new TextEncoder().encode(JSON.stringify(json))
+  const jsonLength = Math.ceil(text.length / 4) * 4
+  const total = 12 + 8 + jsonLength + 8 + bin.byteLength
+  const out = new Uint8Array(total)
+  const dv = new DataView(out.buffer)
+  dv.setUint32(0, 0x46546c67, true)
+  dv.setUint32(4, 2, true)
+  dv.setUint32(8, total, true)
+  dv.setUint32(12, jsonLength, true)
+  dv.setUint32(16, 0x4e4f534a, true)
+  out.fill(0x20, 20, 20 + jsonLength)
+  out.set(text, 20)
+  dv.setUint32(20 + jsonLength, bin.byteLength, true)
+  dv.setUint32(24 + jsonLength, 0x004e4942, true)
+  out.set(bin, 28 + jsonLength)
+  return out
+}

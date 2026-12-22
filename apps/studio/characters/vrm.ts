@@ -2,8 +2,9 @@
 // (apps/studio/vrm-stand.ts) and the old VRM workshop's view (removed in round A9). Every VRM
 // character of the project opens through here in Nhân vật and Hoạt ảnh: Tạ Hồi Yến and the characters
 // finished in Xưởng nhân vật (./project.ts). three-vrm reads the file; its VRMA motions bind through
-// three-vrm-animation. (Xưởng nhân vật's own steps 5-7 play the VRM with the engine's player,
-// packages/avatar/preview-avatar.mjs, as the kit does.)
+// three-vrm-animation. The models saved through Tài nguyên open here too (./saved.ts, U2.3). (Xưởng nhân vật's own
+// steps 5-7 play the VRM with the engine's player, packages/avatar/preview-avatar.mjs, as the kit does, and take the
+// Studio's look below.)
 import type * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
@@ -59,6 +60,47 @@ export async function loadVrma(url: string, loader: GLTFLoader = vrmLoader()): P
 
 /** A motion bound to this VRM's bones, ready for an AnimationMixer. */
 export const vrmaClip = (anim: VRMAnimation, vrm: VRM): T.AnimationClip => createVRMAnimationClip(anim, vrm);
+
+/** Whether the bytes of a glTF binary hold a VRM (0.x or 1.0), read from its JSON chunk without parsing the model.
+ *  False for anything that is not a GLB. */
+export function isVrm(bytes: ArrayBuffer | Uint8Array): boolean {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b.byteLength < 20) return false;
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  // "glTF", then the JSON chunk's length and type ("JSON").
+  if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(16, true) !== 0x4e4f534a) return false;
+  const length = view.getUint32(12, true);
+  if (length > b.byteLength - 20) return false;
+  try {
+    const json = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + length))) as { extensionsUsed?: unknown };
+    const used = Array.isArray(json.extensionsUsed) ? json.extensionsUsed : [];
+    return used.includes("VRMC_vrm") || used.includes("VRM");
+  } catch {
+    return false;
+  }
+}
+
+// U2.7: one look for a VRM wherever the Studio draws it. MToon adds up every light, and the Studio's shared stage (sun,
+// sky, fill and the stand key, about 7.6 in all, then ACES) burns it white; half the lit and shade colours bring back the
+// look of the approved shading. The VRM stands of Nhân vật and Hoạt ảnh (apps/studio/vrm-stand.ts) and Xưởng nhân vật's
+// steps 5-7 on the same stage (apps/studio/avatar/steps/vrm-view.ts, through avatarStage's `look`) take it, so what is
+// approved in Đã xong is what Nhân vật shows. The data-only editor lights its own scene and does not take it.
+const LOOK = 0.55;
+const looked = new WeakSet<T.Material>();
+/** Fit every MToon material under `root` to the Studio's light rig, once per material. */
+export function studioLook(root: T.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as T.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const mt = m as T.Material & { color?: T.Color; shadeColorFactor?: T.Color };
+      if (looked.has(m) || !mt.color || !mt.shadeColorFactor) continue;
+      looked.add(m);
+      mt.color.multiplyScalar(LOOK);
+      mt.shadeColorFactor.multiplyScalar(LOOK);
+    }
+  });
+}
 
 /** Take the VRM off the stage and give back its geometries, materials and textures. */
 export function freeVrm(vrm: VRM) {

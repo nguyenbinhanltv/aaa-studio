@@ -4,22 +4,20 @@
 import * as T from "three";
 import type { FightState } from "../../../runtime/combat/fightstate";
 import { SPARK, INK, type havoc } from "../../../content/vfx/havoc";
-import type { StandIn } from "../../../content/practice/stand-in";
 import { theme } from "../../../runtime/effects/theme";
 
 const V = T.Vector3;
 
-/** preview(kind) starts the Echo ("echo"); any other name ("idle", ...) goes to the fighter's previewClip(), which on the
- *  stand-in (projects/studio-demo/content/practice/stand-in.ts) does nothing: it has no clips. */
+/** preview(kind) starts the Echo ("echo"); any other name ("idle", ...) does nothing: no fighter plays a move by name
+ *  here (a picked fighter's clips play on its character's stand, the stand-in has none). */
 export function previews(c: {
   S: FightState;
-  party: StandIn;
-  /** The party's Echo (projects/studio-demo/content/practice/skills.ts). */
+  /** The construct's Echo (projects/studio-demo/content/practice/skills.ts). */
   echo(): unknown;
 }) {
-  const { S, party, echo } = c;
+  const { S, echo } = c;
   function preview(kind: string) {
-    if (kind !== "echo") return void party.previewClip(kind);
+    if (kind !== "echo") return;
     S.cd.Q = 0;
     echo();
   }

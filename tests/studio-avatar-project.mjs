@@ -11,6 +11,9 @@
 //   Hoạt ảnh  the same item lists the walk; clip.play runs it: the clip time goes on and the legs move
 //   back     a click on Bản 1 picks version 1: the index says 1, the stage shows "Mẫu một" (the VRM of version 2 given
 //             back, the renderer's geometries back where they were); Hoạt ảnh shows version 1 and plays the walk on it
+//   look      (U2.7) the same VRM, version 1, in Nhân vật and in the workshop's Đã xong: the same MToon colours, and the
+//             blue cloth's mean colour in the 16:9 frame within 14 of 255 (the file's own colours, the look before, burn
+//             the cloth out of the blue pixels)
 //   reopen    a new page with ?item=avatar:<id> opens on version 1
 // No page error. Writes <buildDir>/studio-avatar-project.json and .png.
 //   node tests/studio-avatar-project.mjs <buildDir>
@@ -189,6 +192,55 @@ try {
   const after = await geometries()
   ok(before === null || after <= before, `back: version 2 given back (geometries ${before} → ${after})`)
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-project.png') })
+
+  // ---- look (U2.7): the same VRM (version 1) in Nhân vật and in Xưởng nhân vật's Đã xong. The MToon colours are the
+  // same (apps/studio/characters/vrm.ts studioLook), and so is the picture: the blue cloth's pixels in the 16:9 frame
+  // (b - r > 30 of 255) average the same colour within LOOK_LIMIT of 255 per channel. Dimming the stand's MToon back
+  // to the file's colours (the look before U2.7 in the workshop) must fail it (the cloth burns out of the blue pixels),
+// so it measures the look.
+  const LOOK_LIMIT = 14
+  const cloth = () =>
+    v(async () => {
+      const f = await window.__studio.replay.grab()
+      let n = 0, r = 0, g = 0, b = 0
+      for (let i = 0; i < f.data.length; i += 4)
+        if (f.data[i + 2] - f.data[i] > 30 && f.data[i + 2] > f.data[i + 1]) n++, (r += f.data[i]), (g += f.data[i + 1]), (b += f.data[i + 2])
+      return n ? { n, rgb: [r / n, g / n, b / n].map((x) => +x.toFixed(1)) } : { n, rgb: [0, 0, 0] }
+    })
+  const standLook = () =>
+    v((i) => {
+      const out = {}
+      window.__studio.characters.project.stand(i)?.vrm?.scene.traverse((o) => {
+        for (const m of [o.material].flat()) if (m?.shadeColorFactor && !(m.name in out)) out[m.name] = m.color.toArray().map((x) => +x.toFixed(4))
+      })
+      return out
+    }, ITEM)
+  const apart = (a, b) => Math.max(...a.rgb.map((x, k) => Math.abs(x - b.rgb[k])))
+  await ws('character')
+  await v((i) => window.__studio.choose(i), ITEM)
+  await showing(1)
+  await page.waitForTimeout(1500)
+  const inCharacter = { colours: await standLook(), cloth: await cloth() }
+  // The look before U2.7, for the measure's own check: the stand's MToon at the file's colours.
+  await v((i) => window.__studio.characters.project.stand(i)?.vrm?.scene.traverse((o) => { for (const m of [o.material].flat()) if (m?.shadeColorFactor) m.color.multiplyScalar(1 / 0.55) }), ITEM)
+  const undimmed = await cloth()
+  await v((i) => window.__studio.characters.project.stand(i)?.vrm?.scene.traverse((o) => { for (const m of [o.material].flat()) if (m?.shadeColorFactor) m.color.multiplyScalar(0.55) }), ITEM)
+  await ws('charakuru')
+  await v(() => window.__studio.avatar.refresh())
+  same(await run('avatar.pick', A), true, 'look: the character chosen in the workshop')
+  await page.waitForFunction(() => {
+    const s = window.__studio.avatar.stage(), pr = window.__studio.avatar.late.probe()
+    return s.place === 'finished' && !s.loading && pr?.place === 'finished' && pr.look
+  }, null, { timeout: 20000 })
+  await page.waitForTimeout(1500)
+  const inWorkshop = { colours: (await v(() => window.__studio.avatar.late.probe())).look, cloth: await cloth() }
+  report.look = { limit: LOOK_LIMIT, inCharacter, inWorkshop, undimmed, apart: apart(inCharacter.cloth, inWorkshop.cloth), undimmedApart: apart(inCharacter.cloth, undimmed) }
+  say('look', JSON.stringify(report.look))
+  same(inWorkshop.colours, inCharacter.colours, 'look: the same MToon colours in Xưởng nhân vật and Nhân vật')
+  ok(inCharacter.cloth.n > 200 && inWorkshop.cloth.n > 200, `look: the cloth shows in both (${inCharacter.cloth.n}, ${inWorkshop.cloth.n} px)`)
+  ok(report.look.apart <= LOOK_LIMIT, `look: the cloth's colour matches within ${LOOK_LIMIT} (${report.look.apart})`)
+  // At the file's colours the cloth burns towards white: it leaves the blue pixels (most of them) or shifts their colour.
+  ok(undimmed.n < inCharacter.cloth.n / 2 || report.look.undimmedApart > LOOK_LIMIT, `look: the measure tells the look before U2.7 (${undimmed.n} of ${inCharacter.cloth.n} blue px, ${report.look.undimmedApart} apart)`)
 
   // ---- reopen: the address opens the item at the version in use.
   await open(`avatars=http&item=${encodeURIComponent(ITEM)}`)

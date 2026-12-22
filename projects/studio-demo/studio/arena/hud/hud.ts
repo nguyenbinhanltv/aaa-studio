@@ -1,18 +1,19 @@
 // Studio v2 G8: the fight's HUD in one module, from src/ui.ts (health, Vibration, the target's mark and the lock).
-// Since 2026-12-21 the fighter is the stand-in (projects/studio-demo/content/practice/stand-in.ts): no skills, so no
-// ability row or cooldowns, and no gauges (Qingxiao's went with her, as src/roster.ts's fighter cards went with the quick
-// swap on 2026-12-20, R0); the caption names it, or Tạ Hồi Yến when she fights. Loading the module touches nothing on the
-// page: hud() returns the two calls the fight's frame makes, draw() and roster(). Studio v3 B3: the elements it fills are
-// page.ts's, found through `$` (projects/studio-demo/runtime/hud/dom.ts) whether the HUD is in the page or not.
+// Studio upgrade U4.6: it reads the fighter on stage as a PracticeFighter (its name, label, damage, and its health out
+// of its data's hp) and the construct's gauges out of its data (content/practice/tacet.data.ts). No ability row,
+// cooldowns or gauges (Qingxiao's went with her, as src/roster.ts's fighter cards went with the quick swap on
+// 2026-12-20, R0). Loading the module touches nothing on the page: hud() returns the two calls the fight's frame makes,
+// draw() and roster(). Studio v3 B3: the elements it fills are page.ts's, found through `$`
+// (projects/studio-demo/runtime/hud/dom.ts) whether the HUD is in the page or not.
 import * as T from "three";
 import { $, note } from "../../../runtime/hud/dom";
 import type { PracticeFighter } from "../../../../../packages/project-api/practice";
 import { h } from "../../../../../packages/project-api/elements";
 import { viewSize } from "../../../../../packages/core/view-size";
+import { TACET } from "../../../content/practice/tacet.data";
+import { STAND_IN } from "../../../content/practice/stand-in.data";
 import "./hud.css";
 
-/** The fighter's name in the HUD's caption. */
-const FIGHTER = "Đấu thủ tạm";
 /** The HUD of the fight. */
 export function hud() {
   const v = new T.Vector3();
@@ -47,7 +48,9 @@ export function hud() {
     g.trail.style.transform = "scaleX(" + g.back + ")";
   }
   const indicator = $("target").querySelector("em")!;
-  let oldHP = -1;
+  let oldHP = -1,
+    /** The fighter's full health, from its data (roster() sets it). */
+    full = STAND_IN.hp;
   const placed: Record<string, string> = {};
   function project(id: string, height: number, enemy: T.Group, camera: T.Camera, locked: boolean) {
     v.copy(enemy.position);
@@ -85,25 +88,27 @@ export function hud() {
     project("target", 2.75, enemy, camera, locked);
     project("lock", 1.43, enemy, camera, locked);
     if (indicator.textContent !== warning) indicator.textContent = warning;
-    bar(0, life / 100000, dt);
-    bar(1, vib / 100, dt);
-    bar(2, hp / 12000, dt);
+    bar(0, life / TACET.life, dt);
+    bar(1, vib / TACET.stagger, dt);
+    bar(2, hp / full, dt);
     if (oldHP !== hp) {
       oldHP = hp;
-      $("health").textContent = hp.toLocaleString("vi-VN") + " / 12.000";
+      $("health").textContent = hp.toLocaleString("vi-VN") + " / " + full.toLocaleString("vi-VN");
     }
   }
-  $("fighter").textContent = FIGHTER;
-  // Tạ Hồi Yến (projects/studio-demo/content/practice/ta-hoi-yen.ts) fights as herself: her name in the caption, and the
-  // cut playing with what it dealt in the line above it.
-  let swordMode = false;
-  function roster(activeFighter: PracticeFighter | null) {
-    if (swordMode !== !!activeFighter) {
-      swordMode = !!activeFighter;
-      $("hud").classList.toggle("xuyen-vu", swordMode);
-      $("fighter").textContent = activeFighter ? activeFighter.name : FIGHTER;
+  $("fighter").textContent = STAND_IN.name;
+  // The fighter on stage by name, and the cut playing with what it dealt in the line above its health. A picked fighter
+  // (Tạ Hồi Yến) shows its bars on the bare stage too (`xuyen-vu`, hud.css); the stand-in has nothing to say there.
+  let shownFighter: PracticeFighter | null = null;
+  function roster(fighter: PracticeFighter, standIn: PracticeFighter) {
+    if (shownFighter !== fighter) {
+      shownFighter = fighter;
+      full = fighter.data.hp;
+      oldHP = -1;
+      $("hud").classList.toggle("xuyen-vu", fighter !== standIn);
+      $("fighter").textContent = fighter.name;
     }
-    const line = activeFighter ? activeFighter.label + (activeFighter.damage ? "  ·  " + activeFighter.damage : "") + (activeFighter.total ? "  ·  Tổng " + activeFighter.total : "") : "";
+    const line = fighter.label + (fighter.damage ? "  ·  " + fighter.damage : "") + (fighter.total ? "  ·  Tổng " + fighter.total : "");
     const cut = $("cut");
     if (cut.textContent !== line) cut.textContent = line;
   }
