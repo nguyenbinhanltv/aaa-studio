@@ -12,7 +12,7 @@
 //   demo       the page asks for no file or chunk of Studio Demo
 //   stage      an empty project says where a model comes from; Sáng and Tối draw the shared stage's own backdrop (a stage
 //              without the project's arenas stayed near black); Góc máy puts the camera back
-//   models     a GLB added in Tài nguyên is an item: its figures, its clips (play, scrub, Lặp, Tại chỗ); Thay tệp and a new
+//   models     a GLB added in Tài nguyên is an item: its figures, its clips (play, speed, scrub, Lặp, Tại chỗ); Thay tệp and a new
 //              name follow, Xóa goes back to the empty stage; closed and opened again, the project is where it was left
 //   old view   a view the data-only editor saved ({ item, clip, t, mode }) opens as the same item, clip, moment and mode
 //   workshop   a character finished in Xưởng nhân vật here is an item of Nhân vật and Hoạt ảnh, and &model=avatar:<id>
@@ -241,6 +241,14 @@ try {
   const t0 = await v(() => window.__studio.now().t)
   await page.waitForTimeout(400)
   ok((await v(() => window.__studio.now().t)) > t0, 'models: the clip plays')
+  await run('play.speed', 0.25)
+  await v(() => (window.__studio.tl.seek(0), window.__studio.tl.stop(false)))
+  const [w0, s0] = await v(() => [performance.now(), window.__studio.now().t])
+  await page.waitForTimeout(800)
+  const [w1, s1] = await v(() => [performance.now(), window.__studio.now().t])
+  const pace = (s1 - s0) / ((w1 - w0) / 1000)
+  ok(pace > 0.05 && pace < 0.35, `models: a quarter of the speed (${pace.toFixed(2)} s a second)`)
+  await run('play.speed', 1)
   // Tại chỗ holds the root, off it walks 2 m in 2 s; Lặp starts it again.
   await v(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1)))
   const root = () => v(() => window.__studio.subject().root)
