@@ -17,19 +17,15 @@ import { studioNotes, type Note } from "./notes";
 import { timeline } from "./timeline";
 import { timelineLanes } from "./ui/lanes";
 import type { Fx, FxHost } from "../../packages/project-api/effects";
-import { weaponStand } from "./weapons";
 import { characterBook } from "./characters/registry";
-import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
 import { readModel } from "./characters/model";
 import { itemPictures } from "./characters/pictures";
 import { lodPanel, materialPanel } from "./characters/materials";
-import { PROJECT_ITEM, projectCharacters } from "./characters/project";
-import { isModelItem, savedModels } from "./characters/saved";
+import { PROJECT_ITEM } from "./characters/project";
+import { isModelItem } from "./characters/saved";
 import { studioLook } from "./characters/vrm";
-import { connect, modelBytes, watchDocument, type Model } from "./project/session";
-import { resources } from "./project/installed";
-import { vrmStand } from "./vrm-stand";
+import type { Model } from "./project/session";
 import { studioGuide } from "./guide";
 import { showFaults, toast } from "./toast";
 import { itemTree } from "./tree";
@@ -89,10 +85,11 @@ import { markOpened } from "./project/opened";
 
 import type { SceneItem as Item } from "../../packages/project-api/scene";
 import type { ProjectSession } from "./project/lifecycle";
-import { emptyStand, shellHost, type ShellHost } from "./project/host";
+import { shellHost, type ShellHost } from "./project/host";
 import { workspaceAccess } from "./project/capabilities";
 import { renderHooks } from "./renderhooks";
 import { pageLoader } from "./mount/loading";
+import { stageCast } from "./mount/cast";
 import { stageModes } from "./mount/stagemode";
 import { targets } from "./mount/targets";
 export type StudioHost = ShellHost;
@@ -114,11 +111,8 @@ export function mount(session: ProjectSession) {
   session.own(ctl.watch());
   const access = workspaceAccess(session);
   const FX: Record<string, Fx[]> = effects?.moves ?? {};
-  const BOSSES = host.bosses;
   const STRIKES = host.boss?.clips ?? [];
-  const AVATAR = characters?.showcase;
-  const showcaseClip = AVATAR?.clip ?? "";
-  const WEAPONS = characters?.equipment?.models ?? [];
+  const showcaseClip = characters?.showcase?.clip ?? "";
   const book = characterBook(characters);
   const characterOf = book.characterOf;
   const OPPONENTS = practice?.opponents ?? [];
@@ -129,111 +123,15 @@ export function mount(session: ProjectSession) {
   root.classList.add("studio-shell");
   // U1.1: errors after start-up show as messages (apps/studio/toast.ts, apps/studio/ui/errors.ts).
   const faults = showFaults();
-  // The tree's rows: the project's, or one row for its stage when it lists none.
-  const ITEMS: Item[] = [...(characters?.items ?? [])];
-  if (!ITEMS.length) ITEMS.push({ id: "stage", group: "Sân", name: session.project.name, sub: "Sân trống", box: [0, 1.7, 2.4] });
-  const headAt = new T.Vector3();
-  let item = ITEMS[0];
-  const between = new T.Vector3();
-  const isBoss = (it = item) => BOSSES.includes(it.id);
-  const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
-  const stand = weaponStand(host.scene, host.lights.light("stand")!, WEAPONS);
-  const avatar = AVATAR ? AVATAR.stand(host.scene, host.lights.light("stand")!) : emptyStand();
-  // The project's VRM characters, each on a stand of its own; one that fights in the Phòng tập carries its fighter.
-  const fighterOf = new Map((practice?.fighters ?? []).map((f) => [f.id, f]));
-  const playable = new Map((characters?.vrms ?? []).map((entry) => [entry.id, { entry, fighter: fighterOf.get(entry.id), stand: vrmStand(host.scene, host.lights.light("stand")!, entry) }]));
-  const vrmStands = [...playable.values()].map(f=>f.stand)
-  const authored = new Set(vrmStands)
-  /** The clip a VRM character stands in: its rig's idle or the clip it opens on (the project's names), else "idle". */
-  const restClip = (id: string) => {
-    const e = playable.get(id)?.entry;
-    return e?.rig?.idle ?? e?.first ?? "idle";
-  };
-  // Round A8: the characters finished in Xưởng nhân vật, each on a VRM stand of its own once it has a version, and an
-  // item of the list beside ALL (read when Nhân vật or Hoạt ảnh opens; the project's routes only, never the mock).
-  const projectItem = (id: string, name: string): Item => ({ id: id as ItemId, group: "Nhân vật", name, sub: "VRM · Xưởng nhân vật", box: [0, 1.7, 1.2] });
-  const made = projectCharacters({
-    project: activeProject(),
-    // The workshop is on the project's routes (the default since round A7), not on the in-browser mock with its simulated
-    // agent (`?avatars=mock`).
+  // The rows of the tree, the item on stage and the stands items show on (apps/studio/mount/cast.ts).
+  const cast = stageCast({
+    session,
+    host,
+    choose: (it) => choose(it),
+    rows: { add: (it) => tree.add(it), remove: (id) => tree.remove(id) },
     live: () => avatarData.agent === null,
-    stand(c) {
-      const s = vrmStand(host.scene, host.lights.light("stand")!, c);
-      vrmStands.push(s);
-      floors.add(s.holder);
-      return s;
-    },
-    added({ id, name }) {
-      const at = ITEMS.findIndex((i) => i.id === id);
-      if (at >= 0) {
-        ITEMS[at].name = name;
-        tree.remove(id);
-      } else ITEMS.push(projectItem(id, name));
-      tree.add(ITEMS.find((i) => i.id === id)!);
-      if (wantedItem === id) {
-        wantedItem = null;
-        choose(ITEMS.find((i) => i.id === id)!);
-      }
-    },
-    removed(id) {
-      if (item.id === id) choose(ITEMS[0]);
-      ITEMS.splice(ITEMS.findIndex((i) => i.id === id), 1);
-      tree.remove(id);
-    },
-    swapped(id) {
-      if (item.id === id) choose(item);
-    },
-    toast,
   });
-  /** A project item the address asked for before the list came. */
-  let wantedItem: string | null = null;
-  const avatarOn = (it = item) => !!AVATAR && it.id === AVATAR.id;
-  // Studio v2 A2: models opened from this machine, on a spot of their own.
-  const local = localStand(host.scene, host.lights.light("stand")!);
-  // U2.3: the models saved through Tài nguyên, items `model:<id>` (apps/studio/characters/saved.ts): a VRM on a stand of
-  // its own, a GLB on the local models' spot with its clips. They come with the project's document (watched below).
-  const savedItem = (id: string, name: string, sub: string): Item => ({ id: id as ItemId, group: "Model của dự án", name, sub, box: [0, 1.8, 1.2] });
-  const saved = savedModels({
-    bytes: (id) => modelBytes(id).then((b) => b.buffer as ArrayBuffer),
-    stand(c) {
-      const s = vrmStand(host.scene, host.lights.light("stand")!, c);
-      vrmStands.push(s);
-      floors.add(s.holder);
-      return s;
-    },
-    open: (file, id) => local.open(file, id),
-    drop: (id) => void local.drop(id),
-    added({ id, name, sub }) {
-      const at = ITEMS.findIndex((i) => i.id === id);
-      if (at >= 0) {
-        Object.assign(ITEMS[at], { name, sub });
-        tree.remove(id);
-      } else ITEMS.push(savedItem(id, name, sub));
-      tree.add(ITEMS.find((i) => i.id === id)!);
-    },
-    removed(id) {
-      if (item.id === id) choose(ITEMS[0]);
-      const at = ITEMS.findIndex((i) => i.id === id);
-      if (at >= 0) ITEMS.splice(at, 1);
-      tree.remove(id);
-    },
-    changed(id) {
-      if (item.id === id) queueMicrotask(() => item.id === id && choose(item));
-    },
-    toast,
-  });
-  /** The project's document read (once) and the saved models' items brought up to date with the latest one. */
-  const documentNow = () =>
-    connect().then(
-      () => synced,
-      () => {},
-    );
-  /** The saved models' items, the pinned ones left out (a character of the project, found by its SHA-256). */
-  async function syncSaved(doc: { state: { models: Model[] }; modelHashes?: Record<string, string> }) {
-    const { pins } = await resources();
-    saved.sync(doc.state.models.filter((m) => !(doc.modelHashes?.[m.id] && pins[doc.modelHashes[m.id]])));
-  }
-  const localOn = (it = item) => it.id.startsWith("local:") || saved.glb(it.id);
+  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, apart, showcase: AVATAR, stand, avatar, fighterOf, playable, vrmStands, restClip, made, saved, local, floors, documentNow } = cast;
   // Round A3: Xưởng nhân vật's spot on the shared stage (apps/studio/avatar/stage.ts); while its workspace shows, it is
   // the subject the camera frames and the item is put away (the effect after the shell).
   // U2.7: the VRM of steps 5-7 takes the look the VRM stands give it (apps/studio/characters/vrm.ts).
@@ -246,10 +144,9 @@ export function mount(session: ProjectSession) {
   const standIn = signal(false);
   /** The target dummy stands in front of the subject (setDummy()). Up here: the Rig tab may ask where the subject is while the Studio still starts. */
   let dummyOn = false;
-  const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? saved.stand(it.id) ?? null);
-  /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
-  const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
-  const fxOf = (it = item): Fx[] => FX[it.id] ?? [];
+  const fxOf = (it = cast.item): Fx[] => FX[it.id] ?? [];
+  const headAt = new T.Vector3();
+  const between = new T.Vector3();
   const subject: Subject = {
     get at() {
       if (inWorkshop) return workshopSpot.at;
@@ -277,7 +174,7 @@ export function mount(session: ProjectSession) {
       const o = own();
       if (o) return { low: o.at.y, high: o.at.y + o.top(), wide: o.size.wide };
       if (localOn()) return { low: local.at.y, high: local.at.y + local.size.tall + 0.05, wide: local.size.wide };
-      const [low, high, wide] = item.box;
+      const [low, high, wide] = cast.item.box;
       // With the target dummy out, stand back to see both.
       return dummyOn && !isBoss() ? { low: low - 0.5, high: high + 0.9, wide: 4.4 } : { low, high, wide };
     },
@@ -332,12 +229,7 @@ export function mount(session: ProjectSession) {
     // replay supplies its own unscaled step.
     const avatarRate = host.rate();
     const wall = !replay.fixed && avatarRate > 0 ? raw / avatarRate : raw;
-    avatar.tick(wall, avatarRate);
-    // Tạ Hồi Yến's sword clips run on wall time like HIYUKI; the characters finished in Xưởng nhân vật take the
-    // fight's step.
-    for (const stand of vrmStands) stand.tick(authored.has(stand) ? wall : raw, avatarRate);
-    // U2.6: the clip of a GLB on the local models' spot, on the fight's step like the characters above.
-    local.tick(raw, avatarRate);
+    cast.tick(raw, wall, avatarRate);
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
     follow.frame(!inRoom && measured.travels() ? measured.root(floorAt) : null);
@@ -426,13 +318,13 @@ export function mount(session: ProjectSession) {
       if (rig.added() || replay.fixed || c.shot !== "full" || c.zoom !== 1 || Math.abs(c.yaw - full.yaw) > 0.05 || Math.abs(c.pitch - full.pitch) > 0.05) return null;
       const m = modelNow();
       // A model that has just loaded stands in its rest pose until its clip starts: the picture is taken again then.
-      return m.meshes ? { id: item.id, key: [item.id, m.triangles, m.textures.length, nowOf().name ? "moves" : "rests"].join("|") } : null;
+      return m.meshes ? { id: cast.item.id, key: [cast.item.id, m.triangles, m.textures.length, nowOf().name ? "moves" : "rests"].join("|") } : null;
     },
     show: (id, url) => tree.picture(id, url),
   });
   // Each row has a kind and a workspace lists only its own kinds (apps/studio/workspaces.ts). U2.3: a saved model is a
   // model of this machine's kind, in Nhân vật and Hoạt ảnh (a VRM or a GLB, told once its file is read).
-  const itemKind = (id: string) => (isModelItem(id) ? "local" : kindOf(id, BOSSES.includes(id as ItemId)));
+  const itemKind = (id: string) => (isModelItem(id) ? "local" : kindOf(id, host.bosses.includes(id)));
   const tree = itemTree([...ITEMS, ...skillRows(effects?.videos)], (id) => {
     if (id.startsWith("skill:")) return skills?.show(id.slice(6));
     choose(ITEMS.find((i) => i.id === id)!);
@@ -480,10 +372,7 @@ export function mount(session: ProjectSession) {
     inWorkshop = on;
     if (on) {
       drop();
-      stand.show(null);
-      avatar.show(false);
-      for (const s of vrmStands) s.show(false);
-      local.show(null);
+      cast.show(null);
       // U2.7: the stand key lights the workshop's VRM as it lights the stands of Nhân vật (one look).
       host.lights.light("stand")!.intensity = 2.2;
       clean();
@@ -493,7 +382,7 @@ export function mount(session: ProjectSession) {
     } else {
       // Any way out of the workspace (the Phòng tập's toWs too): the item comes back.
       host.rate(workshopRate);
-      queueMicrotask(() => choose(item));
+      queueMicrotask(() => choose(cast.item));
       // The workshop's spot is far from the fighters': cut back, do not fly (as clean() does for a weapon's).
       cam.cut();
     }
@@ -643,15 +532,14 @@ export function mount(session: ProjectSession) {
   // Long jobs of the Lab (Studio v2 L3b): a bar each, n of N, with "Dừng" (apps/studio/ui/progress.ts), over the dock's tabs.
   sh.tabs.dock.list.after(taskPanel());
   const perf = studioPerf(host.scene, labSection("Hiệu năng"), shownSection("Hiệu năng"));
-  const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => item.id, shownSection("Rig"), onStage, {
+  const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => cast.item.id, shownSection("Rig"), onStage, {
     canvas: host.canvas,
     facing: () => subject.facing(),
-    entry: () => characterOf(item.id) ?? local.entry(item.id),
+    entry: () => characterOf(cast.item.id) ?? local.entry(cast.item.id),
   });
   // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
   // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),
   // the boss group (the construct), else the fighter's root.
-  const floors = new Set<T.Object3D>([avatar.holder, ...vrmStands.map((s) => s.holder), local.holder]);
   const modelRoots = () => {
     const currentStand = own();
     return weaponOf() ? [stand.holder] : currentStand ? [currentStand.holder] : localOn() ? [local.holder] : isBoss() ? [host.enemy] : [host.hero];
@@ -681,7 +569,7 @@ export function mount(session: ProjectSession) {
     bookRev.set(bookRev.peek() + 1);
   });
   const chars = characterPanel(sh.tabs.inspector.pane("Sổ nhân vật"), {
-    item: () => item.id,
+    item: () => cast.item.id,
     shown: shownSection("Sổ nhân vật"),
     stage: onStage,
     stand: local,
@@ -697,7 +585,7 @@ export function mount(session: ProjectSession) {
       choose(it);
     },
     dropping(id) {
-      if (item.id === id) choose(ITEMS[0]);
+      if (cast.item.id === id) choose(ITEMS[0]);
       ITEMS.splice(ITEMS.findIndex((i) => i.id === id), 1);
       tree.remove(id);
     },
@@ -779,7 +667,7 @@ export function mount(session: ProjectSession) {
     root: (out) => out.copy(host.pos),
     // The fighters stand in the middle of the stage, which keeps its floor.
     travels: false,
-    clips: () => insp?.rated(item.id, host.clips()) ?? host.clips(),
+    clips: () => insp?.rated(cast.item.id, host.clips()) ?? host.clips(),
     now: () => host.clip(),
     play(name) {
       unloop();
@@ -811,12 +699,12 @@ export function mount(session: ProjectSession) {
     // Held: the bar is stopped, or "back to frame N" has the fight.
     held: () => !!tl?.clip && (tl.stopped || vfx?.api.held() !== null),
     playing: () => !!tl?.clip,
-    where: () => `${item.id}|${tl?.clip}|${nowOf().t?.toFixed(3)}|${vfx?.api.held() ?? ""}`,
+    where: () => `${cast.item.id}|${tl?.clip}|${nowOf().t?.toFixed(3)}|${vfx?.api.held() ?? ""}`,
   });
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).
   const measure = studioMeasure(host.scene, host.canvas, labSection("Số đo"), shell, {
     at: () => subject.at,
-    key: () => item.id,
+    key: () => cast.item.id,
     now: () => nowOf(),
     again() {
       if (lastFx) {
@@ -873,9 +761,9 @@ export function mount(session: ProjectSession) {
   insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
     scene: host.scene,
     tl: () => tl!,
-    item: () => item.id,
-    key: () => item.id,
-    entry: () => characterOf(item.id) ?? local.entry(item.id),
+    item: () => cast.item.id,
+    key: () => cast.item.id,
+    entry: () => characterOf(cast.item.id) ?? local.entry(cast.item.id),
     clips: () => tl?.list() ?? [],
     bones: () => rig.bones(),
     rate: host.rate,
@@ -1061,7 +949,7 @@ export function mount(session: ProjectSession) {
     root.dataset.studioFx = f.id;
     drawFx();
     // Measured until the move is over: nothing queued, no clip of its own.
-    return perf.begin(`${item.name} · ${f.name}`, () => !queue.length && (isBoss() ? !host.boss!.busy() : nowOf().t === undefined));
+    return perf.begin(`${cast.item.name} · ${f.name}`, () => !queue.length && (isBoss() ? !host.boss!.busy() : nowOf().t === undefined));
   }
   /** Every entry of the item in turn, each measured to its end; a task (n of N, "Dừng" stops after the move playing). */
   async function measureAll() {
@@ -1152,7 +1040,7 @@ export function mount(session: ProjectSession) {
   }
   const compare = studioCompare(labSection("So sánh"), shownSection("So sánh"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
     entries: () => sources.entries().map((e) => ({ id: e.id, name: e.name, group: GROUP_NAMES[e.group] })),
-    item: () => item.id,
+    item: () => cast.item.id,
     now: () => vfx?.api.active()?.id.replace(/^game:[^:]+:/, ""),
     run: (id) => void sources.run(id),
     ready: (id) => sources.ready(id),
@@ -1170,7 +1058,7 @@ export function mount(session: ProjectSession) {
       const m = modelNow();
       const roots = modelRoots().flatMap((r) => (floors.has(r) ? r.children.filter((o) => !isDisc(o)) : [r]));
       // A Rig mode draws in the body's place: the cost is the item's own, so it waits until the mode is off.
-      return m.meshes && !rig.added() ? { key: [item.id, m.triangles, m.textures.length].join("|"), name: item.name, roots, bytes: m.textureBytes } : null;
+      return m.meshes && !rig.added() ? { key: [cast.item.id, m.triangles, m.textures.length].join("|"), name: cast.item.name, roots, bytes: m.textureBytes } : null;
     },
     hide: [measureButton, clearCosts, saveCosts],
   });
@@ -1179,12 +1067,12 @@ export function mount(session: ProjectSession) {
   const fxTools: (() => void)[] = [];
   function drawFx() {
     const fxs = fxOf(),
-      key = fxs.length || !avatarOn(item) ? [item.id, ...fxs.map((f) => f.id)].join("|") : "";
+      key = fxs.length || !avatarOn(cast.item) ? [cast.item.id, ...fxs.map((f) => f.id)].join("|") : "";
     if (key !== fxKey) {
       fxKey = key;
       fxTools.length = 0;
       fxList.replaceChildren(...fxs.map(fxRow));
-      if (!fxs.length && !avatarOn(item)) fxList.append(emptyState({ compact: true, say: "Mục này không có chiêu riêng." }));
+      if (!fxs.length && !avatarOn(cast.item)) fxList.append(emptyState({ compact: true, say: "Mục này không có chiêu riêng." }));
     }
     for (const f of fxTools) f();
     headChips();
@@ -1251,10 +1139,10 @@ export function mount(session: ProjectSession) {
     castRoom: effects?.castRoom ? (id) => effects.castRoom!(id) : undefined,
     takes: effects?.takes,
     library: session.declares("vfx-library"),
-    item: () => item.id,
+    item: () => cast.item.id,
     fx: () => fxOf(),
     // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
-    clips: () => avatarOn(item) ? avatar.clips().filter(c => c.name === showcaseClip || c.fps === 60 && !!c.hits)
+    clips: () => avatarOn(cast.item) ? avatar.clips().filter(c => c.name === showcaseClip || c.fps === 60 && !!c.hits)
       : isBoss() || apart() ? [] : host.clips().filter((c) => !!c.cues?.length || !!c.stops?.length),
     run: (f) => {
       looped = null;
@@ -1263,8 +1151,8 @@ export function mount(session: ProjectSession) {
     hold: (f, n) => fightFirst().then(() => replay.holdAt(() => ((looped = null), fresh(f)), n)),
     holding: () => replay.remaining,
     release: () => replay.release(),
-    playClip: name => avatarOn(item) ? avatar.play(name) : host.playClip(name),
-    seekClip: t => avatarOn(item) ? avatar.seek(t) : host.seek(t),
+    playClip: name => avatarOn(cast.item) ? avatar.play(name) : host.playClip(name),
+    seekClip: t => avatarOn(cast.item) ? avatar.seek(t) : host.seek(t),
     at: () => subject.at,
     timeline: () => tl,
     device: () => perf.device,
@@ -1347,7 +1235,7 @@ export function mount(session: ProjectSession) {
       cmd: "dossier.load",
       group: "Hồ sơ VFX",
       load: () => import("./vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
-        shown: dossierShown, item: () => item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls, perf,
+        shown: dossierShown, item: () => cast.item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls, perf,
         canvas: () => v.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
       })),
     });
@@ -1357,16 +1245,16 @@ export function mount(session: ProjectSession) {
   function sync() {
     // In Xưởng nhân vật the bar names the character being made (apps/studio/avatar/workspace.ts).
     if (!inWorkshop) {
-      titleName.textContent = item.name;
-      titleSub.textContent = item.sub;
+      titleName.textContent = cast.item.name;
+      titleSub.textContent = cast.item.sub;
     }
-    document.title = `Vesper Studio · ${item.name}`; // Studio v3 B1: index.html's title until an item is open
-    tree.select(item.id);
+    document.title = `Vesper Studio · ${cast.item.name}`; // Studio v3 B1: index.html's title until an item is open
+    tree.select(cast.item.id);
     if (shotSelect.value !== cam.shot) shotSelect.value = cam.shot;
     pressed(spin, cam.spin);
     modes.draw();
-    root.dataset.studioItem = item.id;
-    onStage.set(item.id);
+    root.dataset.studioItem = cast.item.id;
+    onStage.set(cast.item.id);
     root.dataset.studioShot = cam.shot;
     notes?.refresh();
     marks();
@@ -1374,14 +1262,14 @@ export function mount(session: ProjectSession) {
   // Ticks on the timeline where this clip has notes.
   function marks() {
     const c = tl?.clip;
-    const times = (notes?.notes ?? []).filter((n) => n.item === item.id && n.clip === c && n.t !== undefined && n.status !== "done").map((n) => n.t!);
+    const times = (notes?.notes ?? []).filter((n) => n.item === cast.item.id && n.clip === c && n.t !== undefined && n.status !== "done").map((n) => n.t!);
     tl?.markers(times);
     lanes?.refresh(times);
   }
   let weaponShown = false;
   /** Show only what the item needs: nothing else stands in the background. */
   function clean() {
-    if (control.captured && (inRoom || playable.has(item.id))) {
+    if (control.captured && (inRoom || playable.has(cast.item.id))) {
       stage.spot(null, 0, null, stand.size.wide);
       follow.reset(null);
       return;
@@ -1409,10 +1297,7 @@ export function mount(session: ProjectSession) {
     const y = bare ? 300 : 0;
     // A weapon's stage is far from the fighters': cut, do not fly there.
     if (w !== weaponShown || (w && stand.at.y !== y)) cam.cut();
-    if (w) stand.lift(y);
-    if (w) avatar.lift(y);
-    if (w) for (const stand of vrmStands) stand.lift(y);
-    if (w) local.lift(y);
+    if (w) cast.lift(y);
     // Studio v3 N1: the shared stage's floor goes with the subject: a weapon on the turntable, a VRM character or a
     // local model over the disc of its own (4 mm up, so the stage reads the same behind every item); the fighters at the
     // middle. The stage's floor is dark in both modes.
@@ -1420,22 +1305,16 @@ export function mount(session: ProjectSession) {
     stage.spot(w ? subject.at : null, disc ? -0.004 : 0, weaponOf() ? stand.holder : null, stand.size.wide);
     // U2.8: from here the floor follows a stand's root while its clip travels.
     follow.reset(disc ? subject.at : null);
-    const darkFloor = !stage.book.current.ownGround;
-    avatar.ground(darkFloor);
-    for (const stand of vrmStands) stand.ground(darkFloor);
-    local.ground(darkFloor);
+    cast.ground(!stage.book.current.ownGround);
     weaponShown = w;
   }
   /** UX13: who stands on stage in the Phòng tập: the project's fighter that is the item, else the stand-in, with the item
    *  put away until the workspace or the fighter changes. Asked at once on a change of either, since entering the fight
    *  can end in the same task. */
   function dressRoom() {
-    const on = !!practice && sh.ws.peek() === "arena" && !(fighterOf.has(item.id) && !standIn.peek());
+    const on = !!practice && sh.ws.peek() === "arena" && !(fighterOf.has(cast.item.id) && !standIn.peek());
     if (on) {
-      stand.show(null);
-      avatar.show(false);
-      for (const s of vrmStands) s.show(false);
-      local.show(null);
+      cast.show(null);
       // With the controls the fight's, who stands opposite is the fight's.
       if (!control.captured) {
         if (isBoss()) host.boss?.show(null);
@@ -1445,11 +1324,8 @@ export function mount(session: ProjectSession) {
     if (on === inRoom) return;
     inRoom = on;
     if (!on && !inWorkshop) {
-      stand.show(weaponOf() ?? null);
-      avatar.show(avatarOn());
-      for (const s of vrmStands) s.show(own() === s);
-      local.show(localOn() ? item.id : null);
-      if (isBoss()) host.boss?.show(item.id);
+      cast.show(cast.item);
+      if (isBoss()) host.boss?.show(cast.item.id);
       else if (dummyOn) host.dummy(true);
     }
     clean();
@@ -1470,10 +1346,10 @@ export function mount(session: ProjectSession) {
   // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
   effect(() => {
     const ws = sh.ws();
-    if (playable.get(item.id)?.stand.ready && !control.captured) {
-      if ((ws === "animation" || ws === "arena") && !tl?.clip) tl?.pick(restClip(item.id));
+    if (playable.get(cast.item.id)?.stand.ready && !control.captured) {
+      if ((ws === "animation" || ws === "arena") && !tl?.clip) tl?.pick(restClip(cast.item.id));
       if (ws === "character" && tl?.clip) {
-        playable.get(item.id)?.stand.rest();
+        playable.get(cast.item.id)?.stand.rest();
         tl.reset();
       }
     }
@@ -1515,27 +1391,23 @@ export function mount(session: ProjectSession) {
     if (!loaded(it.id) || (saved.has(it.id) && !saved.ready(it.id))) return void pick(it, openIai).catch(() => {});
     // Studio v3 W3: an item asked for in Xưởng nhân vật is looked at in Nhân vật; the workshop closes on the way.
     if (sh.ws.peek() === "charakuru") setWorkspace("character");
-    if (it.id !== item.id) standIn.set(false);
+    if (it.id !== cast.item.id) standIn.set(false);
     // A move still being played out belongs to the item before, and so does the speed curve running over it.
     drop();
     skill?.start(0);
     rig.reset();
     const wasBoss = isBoss();
     sharedStage();
-    const w = weaponOf(it);
-    stand.show(w ?? null);
-    avatar.show(avatarOn(it));
-    for (const stand of vrmStands) stand.show(own(it) === stand);
-    local.show(localOn(it) ? it.id : null);
+    cast.show(it);
     cam.setShot(cam.shot);
-    item = it;
+    cast.put(it);
     dressRoom();
     if (isBoss(it)) {
       host.boss?.show(it.id);
       clean();
     } else {
       if (wasBoss) host.boss?.show(null);
-      if (w || own(it) || localOn(it)) {
+      if (apart(it)) {
         // The weapon (or a VRM character, or a local model) has the shot to itself; the fighter waits at home.
         host.stance();
         clean();
@@ -1590,8 +1462,8 @@ export function mount(session: ProjectSession) {
           // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
           fps = tl?.clip === c.name ? tl.fps : 30;
         return {
-          item: item.id,
-          itemName: item.name + " · " + item.sub,
+          item: cast.item.id,
+          itemName: cast.item.name + " · " + cast.item.sub,
           clip: c.name,
           t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
           frame: c.t !== undefined ? Math.round(c.t * fps) : undefined,
@@ -1630,7 +1502,7 @@ export function mount(session: ProjectSession) {
             if (listed) commands.run("ui.show", "tab:Ghi chú");
             toast("Về chỗ ghi chú " + n.id);
           });
-        if (it !== item) choose(it);
+        if (it !== cast.item) choose(it);
         if (n.backdrop) setArena(allowedKey(n.backdrop));
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
         if (n.clip && n.clip !== "Idle_Graceful" && (n.clip !== "Idle" || n.t !== undefined) && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
@@ -1663,7 +1535,7 @@ export function mount(session: ProjectSession) {
         frame,
         each,
         now: nowOf,
-        item: () => item.id,
+        item: () => cast.item.id,
         choose: (id) => choose(ITEMS.find((i) => i.id === id)!),
         looped: () => looped?.id ?? null,
         loop(id) {
@@ -1683,7 +1555,7 @@ export function mount(session: ProjectSession) {
         // The item on stage fights as itself when the project has a fighter of the same id: its stand lends the
         // loaded character (apps/studio/vrm-stand.ts lend()) and the project's builder makes the fighter of it.
         async prepareFighter() {
-          const fighter = playable.get(item.id)
+          const fighter = playable.get(cast.item.id)
           if (!fighter?.fighter || standIn.peek()) return undefined
           const {entry,stand,fighter: duel} = fighter
           const [ok,build] = await Promise.all([stand.load(),duel.build()])
@@ -1705,7 +1577,7 @@ export function mount(session: ProjectSession) {
     if (on) {
       wsBack = sh.ws.peek();
       toWs("arena");
-      if (playable.has(item.id)) clean();
+      if (playable.has(cast.item.id)) clean();
     } else if (wsBack) toWs(wsBack);
     sh.capture(on);
   });
@@ -1918,7 +1790,7 @@ export function mount(session: ProjectSession) {
   const bloomOn = () => ctl.read("bloom") !== false;
   function read(): StudioState {
     const v = vfx?.state() ?? null,
-      mine = `game:${item.id}:`,
+      mine = `game:${cast.item.id}:`,
       move = v?.src.startsWith(mine) ? v.src.slice(mine.length) : null,
       n = nowOf(),
       c = cam.state(),
@@ -1926,7 +1798,7 @@ export function mount(session: ProjectSession) {
     const s: StudioState = {
       v: 2,
       ws: sh.ws.peek(),
-      item: item.id,
+      item: cast.item.id,
       arena: stage.key,
       speed: tl?.speed ?? 1,
       loop: tl?.loop ?? true,
@@ -1996,7 +1868,7 @@ export function mount(session: ProjectSession) {
         const it = ITEMS.find((i) => i.id === s.item);
         if (!it) return false;
         if (saved.has(it.id)) {
-          if (it !== item || !saved.ready(it.id)) await pick(it).catch(() => {});
+          if (it !== cast.item || !saved.ready(it.id)) await pick(it).catch(() => {});
           if (!saved.ready(it.id)) return false;
           const o = own(it);
           return o ? await o.load() : true;
@@ -2011,12 +1883,12 @@ export function mount(session: ProjectSession) {
           }
         // U1.6: a state of Xưởng nhân vật (`ws` comes after `item`) changes the item behind the workshop without leaving
         // it; the item comes on stage on the way out, as any item put away there does.
-        if (it !== item && sh.ws.peek() === "charakuru" && workspaceOf(s.ws ?? "") === "charakuru") {
-          item = it;
+        if (it !== cast.item && sh.ws.peek() === "charakuru" && workspaceOf(s.ws ?? "") === "charakuru") {
+          cast.put(it);
           sync();
           return true;
         }
-        if (it !== item) choose(it);
+        if (it !== cast.item) choose(it);
         const o = own(it);
         return o ? await o.load() : true;
       },
@@ -2138,7 +2010,7 @@ export function mount(session: ProjectSession) {
   offer("clip.play", () => (weaponOf() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : isBoss() ? STRIKES : host.clips()).map((c) => ({ args: c.name, label: c.name })));
   finder({
     // The avatar's moves with their effects, as the Kỹ năng VFX's list has them.
-    sources: () => (avatarOn(item) && AVATAR ? vfx!.api.sources("clip") : []).map((s) => ({ id: s.id, name: s.name, of: AVATAR!.name })),
+    sources: () => (avatarOn(cast.item) && AVATAR ? vfx!.api.sources("clip") : []).map((s) => ({ id: s.id, name: s.name, of: AVATAR!.name })),
     moves: () => ITEMS.flatMap((i) => fxOf(i).map((f) => ({ id: f.id, name: f.name, item: i.id, of: i.name }))),
     clips: () => (weaponOf() || isBoss() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : host.clips()),
     rooms: ROOMS.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
@@ -2146,7 +2018,7 @@ export function mount(session: ProjectSession) {
     sounds: async () => (sounds ? (await sounds.sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })) : []),
     effects: async () => (session.declares("vfx-library") ? (await import("./vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
     async item(id) {
-      if (item.id !== id) await pick(ITEMS.find((i) => i.id === id));
+      if (cast.item.id !== id) await pick(ITEMS.find((i) => i.id === id));
     },
     async open(ws) {
       setWorkspace(ws);
@@ -2169,15 +2041,14 @@ export function mount(session: ProjectSession) {
   if (openIai) toWs("animation");
   // Round A8: the project's characters are read each time Nhân vật or Hoạt ảnh opens (a character finished a moment ago
   // in Xưởng nhân vật is there); one asked for by the address is put on stage when the list comes.
-  if (first?.startsWith(PROJECT_ITEM) && !ITEMS.some((i) => i.id === first)) wantedItem = first;
+  if (first?.startsWith(PROJECT_ITEM) && !ITEMS.some((i) => i.id === first)) cast.want(first);
   effect(() => {
     const ws = sh.ws();
     if (ws === "character" || ws === "animation") void made.refresh();
   });
   // U2.3: the saved models follow the project's document: each one the Studio accepts (read once the address is
   // applied, saved, reset or replaced in Tài nguyên) brings their items up to date.
-  let synced: Promise<void> = Promise.resolve();
-  session.own(watchDocument((doc) => void (synced = syncSaved(doc).catch((e) => console.warn("saved models", e)))));
+  session.own(cast.followDocument());
   const opening = ITEMS.find((i) => i.id === first) ?? ITEMS[0];
   // Studio v2 A1: the other arenas (the old one with the construct it shows), their backgrounds and every weapon of the
   // stand compiled now, hidden, so no switch links a program; again once HIYUKI, when the page opens on her, has loaded
@@ -2200,7 +2071,7 @@ export function mount(session: ProjectSession) {
       if (opened.has("manage")) await (await import("./project/panel")).openProject(true)
     }
     catch { toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại.") }
-  }).then(() => ({ item: item.id, set: { ...host.items } }));
+  }).then(() => ({ item: cast.item.id, set: { ...host.items } }));
   /** U2.3: Tài nguyên's Xem 3D and ?model=: the saved model on stage, in Nhân vật unless Hoạt ảnh shows. False for a
    *  model the project pins (it opens as its character) or one not in the document. */
   async function showSaved(model: Model) {
@@ -2318,13 +2189,13 @@ export function mount(session: ProjectSession) {
         box: subject.box(),
       }),
       state: () => ({
-        item: item.id,
+        item: cast.item.id,
         shot: cam.shot,
         backdrop: stage.mode,
         arena: stage.key,
         // A version 1 member (tests/contracts/studio-api.json): once a number for which fighter was out; since 2026-12-21 the
         // item on stage, as `item`.
-        active: item.id,
+        active: cast.item.id,
         cam: cam.state(),
         pos: [+host.pos.x.toFixed(3), +host.pos.z.toFixed(3)],
       }),
@@ -2353,7 +2224,7 @@ export function mount(session: ProjectSession) {
     perf,
     replay,
     canvas: () => vfx?.canvas() ?? host.canvas,
-    item: () => item.id,
+    item: () => cast.item.id,
     now: nowOf,
     fps: () => (tl && tl.clip === nowOf().name ? tl.fps : 30),
     snapshot: () => read(),
