@@ -363,21 +363,8 @@ html.studio-shell #notice {
 }
 
 /* ---- Timeline and clip list (step 4) ---- */
-#studio .st-timeline button.on {
-  background: var(--st-surface-3);
-  color: var(--st-accent) !important;
-}
-#studio .st-track {
-  position: relative;
-  flex: 1;
-  min-width: 120px;
-  display: flex;
-  align-items: center;
-}
 #studio .st-scrub {
-  width: 100%;
   accent-color: var(--st-highlight);
-  pointer-events: auto;
 }
 #studio .st-tl-mark {
   position: absolute;
@@ -389,10 +376,6 @@ html.studio-shell #notice {
   border-right: 5px solid transparent;
   border-top: 8px solid var(--st-tick-note);
   transform: translateX(-5px);
-}
-#studio .st-tl-speed {
-  display: flex;
-  gap: 1px;
 }
 #studio .st-search {
   pointer-events: auto;
@@ -553,61 +536,6 @@ html.studio-shell #notice {
   font-size: var(--st-text-xs);
   font-weight: 400;
 }
-/* ---- One bar under the stage: shots, then the timeline ---- */
-#studio .st-bar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding-right: var(--st-space-2);
-  border-right: 1px solid var(--border);
-}
-/* Studio U3.2: the shot select, as narrow as its longest name. */
-#studio .st-shot .ui-select-el {
-  min-width: 0;
-  height: var(--st-control-md);
-  padding: 0 var(--st-space-6) 0 var(--st-space-3);
-  font-size: var(--st-text-xs);
-}
-#studio .st-shot .ui-select-chevron {
-  right: var(--st-space-1);
-}
-/* The readout: seconds over the frame (one text node, two lines); a click turns it into the typed frame field. */
-#studio .st-timeline button.st-tl-time {
-  width: 84px;
-  padding: 0 var(--st-space-2);
-  text-align: center;
-  white-space: pre;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted-foreground);
-  font-size: var(--st-text-xs);
-  line-height: 14px;
-}
-#studio .st-tl-frame {
-  flex: none;
-  box-sizing: border-box;
-  width: 84px;
-  height: var(--st-control-md);
-  padding: 0 var(--st-space-3);
-  font-size: var(--st-text-xs);
-  font-variant-numeric: tabular-nums;
-  pointer-events: auto;
-}
-/* Speed, Lặp and Tại chỗ: one compact group of small cells. */
-#studio .st-tl-rate {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  border: 1px solid var(--border);
-  border-radius: var(--st-radius-md);
-}
-#studio .st-timeline .st-tl-rate button {
-  min-width: var(--st-control-sm);
-  min-height: var(--st-control-sm);
-  padding: 0 var(--st-space-2);
-  border-radius: var(--st-radius-sm);
-}
-
 /* ---- Guide card ---- */
 /* A dialog of the kit (apps/studio/ui/dialog.ts), wider than its default. */
 .ui-dialog.st-guide {
@@ -734,8 +662,4 @@ html.studio-shell #notice {
 #studio .st-n {
   margin-left: 5px;
   font-weight: 600;
-}
-#studio .st-timeline button:disabled {
-  color: var(--st-text-disabled);
-  cursor: default;
 }

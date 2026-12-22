@@ -143,9 +143,9 @@ export async function fields({ open, outDir, errors }) {
   // (4) the shared stage's mode (Studio v3 N1: the arena keys work in the Phòng tập only; Sáng / Tối is the edit here)
   await ev(() => document.activeElement?.blur())
   await ev(() => window.__studio.commands.run('arena.ground'))
-  // (5) the speed, clicked
+  // (5) the speed, chosen
   const speedTo = first.speed === 0.5 ? '0.25' : '0.5'
-  await page.click(`#studio [data-speed="${speedTo}"]`)
+  await page.selectOption('#studio select[data-act="speed"]', speedTo)
   await ev(() => document.activeElement?.blur())
   await wait(200)
   const edited = await read()

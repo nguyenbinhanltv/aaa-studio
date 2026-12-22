@@ -2,7 +2,7 @@
    page's ground, and the browser, the picture with its transport row, the inspector and the dock are cards with a gap
    between them. The game's canvas is placed in the viewport cell (apps/studio/style.css, by --vp-*), and the cell lets
    the mouse through to it. Track sizes are written by shell.ts (--sh-rail; --sh-browser, --sh-inspector and --sh-dock
-   with their gap; a closed panel is 0 px). New parts carry their look in shell.ts (styles/tailwind.css). */
+   with their gap; --sh-bar the transport row; a closed one is 0 px). New parts carry their look in shell.ts (styles/tailwind.css). */
 @reference "./tailwind.css";
 html.studio-shell body {
   background: var(--st-surface-0);
@@ -11,7 +11,7 @@ html.studio-shell body {
   display: grid;
   padding-right: var(--sh-gap, 8px);
   grid-template-columns: var(--sh-rail, 56px) var(--sh-browser, 240px) minmax(0, 1fr) var(--sh-inspector, 312px);
-  grid-template-rows: 48px minmax(0, 1fr) 40px var(--sh-dock, 0px) 32px;
+  grid-template-rows: 48px minmax(0, 1fr) var(--sh-bar, 40px) var(--sh-dock, 0px) 32px;
   grid-template-areas:
     "rail top top top"
     "rail browser viewport inspector"
@@ -52,11 +52,15 @@ html.studio-shell body {
 html.studio-shell #field {
   border-radius: 16px 16px 0 0;
 }
+/* UX5: no transport row under it (the workspace's contract): the picture's card closes itself. */
+html[data-studio-bar="off"] #studio > [data-ui="viewport"],
+html[data-studio-bar="off"].studio-shell #field {
+  border-radius: 16px;
+}
 #studio > [data-ui="transport"] {
   grid-area: transport;
   container: transport / inline-size;
-  /* A tight edge, so the scrub keeps the width (U3.2). */
-  @apply flex items-center gap-1 rounded-b-2xl border border-t-0 border-solid border-line bg-panel px-1;
+  @apply flex items-center gap-2 rounded-b-2xl border border-t-0 border-solid border-line bg-panel px-2;
 }
 #studio > [data-ui="inspector"] {
   grid-area: inspector;
@@ -316,66 +320,6 @@ html.studio-shell #field {
   opacity: 1;
 }
 
-/* ---- Transport: the camera's shots and the clip's timeline on one row; "Cảnh" hangs from its right end ---- */
-#studio [data-ui="transport"] .st-timeline {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--st-space-2);
-}
-#studio [data-ui="transport"] > button,
-#studio .st-timeline button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--st-space-2);
-  flex: none;
-  min-width: var(--st-control-md);
-  min-height: var(--st-control-md);
-  padding: 0 var(--st-space-4);
-  border-radius: var(--st-radius-md);
-  white-space: nowrap;
-}
-#studio [data-ui="transport"] > .sh-tool {
-  color: var(--foreground);
-}
-/* Studio U3.2: the scrub comes first. Icon buttons are the smallest target (24 px), the frame steps sit close round
-   the play button. */
-#studio .st-timeline :is([data-act="back"], [data-act="fwd"]) {
-  min-width: var(--st-control-sm);
-  padding: 0 var(--st-space-2);
-}
-#studio .st-timeline [data-act="play"] {
-  padding: 0 var(--st-space-3);
-}
-/* The row follows its own width (the window's, less the panels the user sized): under 1040 px the switches keep
-   only their icons and the row its tightest spacing (at 1366x768 the scrub then takes 40% of the row and more). */
-@container transport (max-width: 1039px) {
-  #studio .st-word {
-    display: none;
-  }
-  #studio [data-ui="transport"] .st-timeline {
-    gap: var(--st-space-1);
-  }
-  #studio :is(.st-timeline [data-act="spin"], [data-ui="transport"] > .sh-tool) {
-    min-width: var(--st-control-sm);
-    padding: 0 var(--st-space-2);
-  }
-}
-@container transport (max-width: 859px) {
-  #studio .st-track {
-    min-width: 48px;
-  }
-  /* The room the rule after the camera's part takes goes to the scrub. */
-  #studio .st-bar {
-    padding-right: 0;
-    border-right: 0;
-  }
-  #studio .st-shot .ui-select-el {
-    padding-left: var(--st-space-2);
-  }
-}
 /* The way into the Phòng tập: at the foot of the viewport, in its own workspace. */
 #studio .sh-capture {
   position: absolute;
@@ -457,12 +401,14 @@ html.studio-practice #studio .sh-capture {
   display: block;
 }
 
-/* ---- The Phòng tập has the controls: its bar takes the transport row; the panels are folded by shell.ts ---- */
+/* ---- The Phòng tập has the controls: its bar takes the transport row; the panels are folded by shell.ts. The
+   camera on the picture is the stage's: it goes then, and while a room draws there ---- */
 /* In the base layer: an !important there wins over the utilities' (styles/tailwind.css). */
 @layer base {
   html.studio-practice #studio [data-ui="transport"] > :not(.st-practice),
   html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside)),
-  html.studio-practice #studio .sh-tool,
+  html.studio-practice #studio .sh-camera,
+  #studio > [data-ui="viewport"]:has(> canvas.vx-view) > .sh-camera,
   html.studio-practice #studio .sh-pop {
     display: none !important;
   }

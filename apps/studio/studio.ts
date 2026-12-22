@@ -72,7 +72,7 @@ import { studioShell, type PanelId } from "./ui/shell";
 import { THEME_NAMES } from "./ui/theme";
 import { themeCommands } from "./ui/theme-switch";
 import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
-import { button } from "./ui/button";
+import { button, TOOL } from "./ui/button";
 import { emptyState } from "./ui/bits";
 import { computed, effect, signal } from "./ui/store";
 import { lazyPart } from "./ui/lazy";
@@ -230,6 +230,7 @@ export function mount(host: StudioHost) {
     // Studio v2 A4: the speed curve of the move playing (apps/studio/vfx/skill.ts).
     raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
+    sh.playing(!!vfx?.onRow());
     // The fight loop has already applied Mv.slowmo. The Hiyuki stand
     // expects wall seconds plus a rate for animation and audio. Fixed
     // replay supplies its own unscaled step.
@@ -380,22 +381,27 @@ export function mount(host: StudioHost) {
     hints.append(s);
   }
 
-  const bar = h("div", { class: "st-bar" });
-  // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts). Studio U3.2: one select (camera.shot),
-  // each option still [data-shot]; a choice made with the mouse gives the focus back to the stage, as a button's click does.
-  const shots = select({ size: "sm", label: "Góc máy", options: SHOTS.map((s) => ({ value: s.id, label: s.label })), onChange: (s) => void fire("camera.shot", s) });
+  // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts), one select (camera.shot) whose options
+  // carry [data-shot]. UX5: they lie on the picture they move, at its foot, with Xoay and Cảnh; the transport row is the clip's.
+  const shots = select({ size: "sm", label: "Góc máy", look: "min-w-0 rounded-pill pr-7 pl-3", yields: true, options: SHOTS.map((s) => ({ value: s.id, label: s.label })), onChange: (s) => void fire("camera.shot", s) });
   const shotSelect = shots.select;
   shotSelect.dataset.act = "shot";
   shotSelect.title = "Góc máy";
   for (const o of shotSelect.options) o.dataset.shot = o.value;
-  let shotByPointer = false;
-  shotSelect.addEventListener("pointerdown", () => (shotByPointer = true));
-  shotSelect.addEventListener("keydown", () => (shotByPointer = false));
-  shotSelect.addEventListener("change", () => shotByPointer && shotSelect.blur());
-  shots.root.classList.add("st-shot");
-  bar.append(shots.root);
-  const spin = button({ variant: "bare", cmd: "camera.spin", label: SPIN.label, attrs: { data: { act: "spin" }, title: SPIN.title } }, icon("rotateCw"), h("span", { class: "st-word" }, SPIN.label));
-  bar.append(spin);
+  const spin = button({ variant: "bare", cmd: "camera.spin", label: SPIN.label, attrs: { class: TOOL, data: { act: "spin" }, title: SPIN.title } }, icon("rotateCw"));
+  const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: "Cảnh", attrs: { class: TOOL, title: "Cảnh: sân chung Sáng hoặc Tối, Bloom, Độ nét, Giảm chớp" } }, icon("image"));
+  const camera = h(
+    "div",
+    {
+      class: "sh-camera pointer-events-auto absolute right-2 bottom-2 flex items-center gap-1 rounded-pill border border-solid border-line bg-panel p-1 shadow-float",
+      role: "group",
+      "aria-label": "Góc máy và cảnh",
+      data: { ui: "camera" },
+    },
+    shots.root,
+    spin,
+    sceneButton,
+  );
 
   // What the regions hold. The old panel's sections move in whole, so their ids
   // and the handlers src/main.ts gave them keep working.
@@ -446,7 +452,7 @@ export function mount(host: StudioHost) {
   fxHead.append(again, target);
   if (skills) fxHead.prepend(button({ variant: "bare", cmd: "skill.show" }, "Skill của tôi"));
   fx.append(fxHead,fxList);
-  // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the transport row, the second from the top bar.
+  // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the camera's bar on the picture, the second from the top bar.
   const scene = paneOf("Cảnh");
   // Studio v2 A1: the three arenas (apps/studio/arenas/), keys 1 2 3. Their commands: arena.neutral, arena.ink, arena.legacy.
   // Studio v3 N1: a test backdrop is the Phòng tập's; everywhere the shared stage's two modes, Sáng and Tối (command
@@ -690,11 +696,9 @@ export function mount(host: StudioHost) {
   sh.lead.append(taskBadge(sh.seen("dock")));
   sh.tools.prepend(undoButton, redoButton);
   sh.tools.append(noteButton);
-  const tbar = h("div", { class: "st-timeline" });
-  // One row: the camera's shots, then the clip's timeline; "Cảnh" hangs from its end.
-  tbar.append(bar);
-  const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: "Cảnh", attrs: { class: "sh-tool", title: "Cảnh: sân chung Sáng hoặc Tối, Bloom, Độ nét, Giảm chớp" } }, icon("image"), h("span", { class: "st-word" }, "Cảnh"));
-  sh.transport.append(tbar, sceneButton);
+  const tbar = h("div", { class: "st-timeline flex min-w-0 flex-1 items-center gap-1" });
+  sh.transport.append(tbar);
+  sh.viewport.append(camera);
   // The Phòng tập's own way in: in the viewport of its workspace (plan section 6, the table's last row).
   sh.viewport.append(button({ variant: "bare", cmd: "practice.enter", attrs: { class: "sh-capture", title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Điều khiển trực tiếp"));
   sh.popover({ id: "scene", label: "Cảnh", anchor: sceneButton, side: "above", align: "end" }, scene);
@@ -1019,11 +1023,14 @@ export function mount(host: StudioHost) {
     cost: (r) => perf.cost(r),
     layers: moveLayers.layers,
     setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
-    toRoom: () => sh.ws.peek() !== "library" && setWorkspace("library"),
+    toRoom() {
+      if (sh.ws.peek() !== "library") setWorkspace("library");
+      sh.playing(true);
+    },
     shown: computed(() => sh.ws() === "vfx"),
   });
   fx.prepend(vfx.root);
-  sh.transport.insertBefore(vfx.holdChip, sceneButton);
+  sh.transport.append(vfx.holdChip);
   libSlot.append(vfx.libraryPart);
   {
     // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.

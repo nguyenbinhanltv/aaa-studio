@@ -8,6 +8,8 @@
 //             inspector and dock tabs that show are its contract's, and the tree lists every row of its kinds and no
 //             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in Thư viện SFX or VFX); Hoạt ảnh
 //             and Nhân vật do not list the same rows
+//   transport (UX5) the row under the picture shows where the contract says so: not in Xưởng nhân vật and Thư viện SFX, and
+//             in Thư viện VFX only while an effect is on it (the sample on, then a clip)
 //   charakuru Xưởng nhân vật (round A3, docs/planning/charakuru.md) lists the project's characters in the browser,
 //             shows its strip of steps and its frame in the viewport cell and names the chosen character in the top
 //             bar; nothing of the old VRM workshop (.st-vrm*, .st-ck-*) is on the page, and its command vrm.legacy is
@@ -45,6 +47,8 @@ const ORDER = [
   ['library', 'Thư viện VFX'],
   ['arena', 'Phòng tập'],
 ]
+/** UX5: where the transport row shows; "effect" is only while an effect or a room is on it. */
+const TRANSPORT = { character: 'always', charakuru: 'never', animation: 'always', vfx: 'always', sfx: 'never', library: 'effect', arena: 'always' }
 
 export async function workspaces({ open, browser, base, outDir, errors }) {
   const report = { workspaces: {} }
@@ -100,6 +104,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       inspector: tabs('inspector'),
       dock: tabs('dock'),
       crumb: document.querySelector('#studio .sh-crumb')?.textContent,
+      row: shown(document.querySelector('#studio [data-ui="transport"]')),
       coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
       ck: (() => {
         const old = !!document.querySelector('#studio .st-vrm-slot, #studio .st-vrm, #studio .st-ck-panel, #studio .st-ck-dev')
@@ -127,6 +132,9 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     say(id.padEnd(9), 'parts', p.parts.join(','), '· rows', p.rows.length, '· inspector', p.inspector.join(', '), '· dock', p.dock.join(', '), '· stage', c.stage)
     assert.equal(c.id, id, 'ui.workspace() is not ' + id)
     assert.equal(p.crumb, label, 'the browser is not headed ' + label)
+    // UX5: the transport row, by the contract; without it the picture takes its 40 px.
+    assert.equal(c.transport, TRANSPORT[id], id + ': the contract\'s transport')
+    assert.equal(p.row, c.transport === 'always', `${id}: the transport row ${p.row ? 'shows' : 'is hidden'}`)
     assert.deepEqual(p.parts, [...c.browser], id + ': the browser shows other parts than its contract')
     assert.deepEqual(p.inspector, [...c.inspector], id + ': the inspector tabs are not the contract\'s')
     assert.deepEqual(p.dock, [...c.dock], id + ': the dock tabs are not the contract\'s')
@@ -307,6 +315,20 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     if (want) assert(now === want && r.applied.includes('ws'), `restore ws=${name}: ${JSON.stringify(report.restore[name])}`)
     else assert(now === before && r.skipped.includes('ws'), `restore ws=${name} should be skipped: ${JSON.stringify(report.restore[name])}`)
   }
+  // UX5: Thư viện VFX has the transport row while an effect is on the timeline.
+  await ev(() => window.__studio.choose('hiyuki')); await wait(600)
+  await ev(() => window.__studio.ui.show('ws:library')); await wait(200)
+  const row = () => ev(() => { const t = document.querySelector('#studio [data-ui="transport"]'), v = document.querySelector('#studio [data-ui="viewport"]'); return { shown: t.checkVisibility(), cell: Math.round(v.getBoundingClientRect().height) } })
+  const quiet = await row()
+  await ev(() => window.__studio.vfx.pick('spec:sample')); await wait(300)
+  const playing = await row()
+  await ev(() => window.__studio.vfx.pick(window.__studio.vfx.sources('clip')[0].id)); await wait(300)
+  const after = await row()
+  report.transport = { quiet, playing, after }
+  say('transport in the library', JSON.stringify(report.transport))
+  assert.deepEqual([quiet.shown, playing.shown, after.shown], [false, true, false], 'the row in Thư viện VFX: ' + JSON.stringify(report.transport))
+  assert.deepEqual([quiet.cell - playing.cell, after.cell], [40, quiet.cell], 'the picture does not take the row\'s place: ' + JSON.stringify(report.transport))
+
   await ev(() => window.__studio.ui.show('ws:sfx')); await wait(400)
   const sfxLink = await ev(() => window.__studio.link())
   report.links = {}

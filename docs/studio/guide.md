@@ -26,7 +26,8 @@ The Studio is a grid of fixed regions, rounded cards 8 px apart (4 px under 1280
 | Rail | left edge, 176 px with names from 1600 px, else 56 px with icons (48 px under 1280 px) | the **Dự án** (Project) button; seven workspaces in three groups, **Tạo hình** (Make), **Diễn và đánh** (Act and fight), **Thư viện** (Libraries); at the foot **Hướng dẫn** (Guide, ?) and **Giao diện** (Theme) |
 | Danh mục (Catalog) | next to the rail, 232 px (280 px from 1800 px); drag 200–420 px | at its head the workspace, the item on view where the list below does not name it, and **Sao chép liên kết** (Copy link); under it the workspace's parts: item tree, clip list, move list, VFX rooms… |
 | Viewport | in the middle, no smaller than 560 x 360 | the stage |
-| Transport row | under the viewport, 40 px | camera angle, **Xoay** (Spin), timeline, **Cảnh** (Scene) button |
+| Camera | on the picture, bottom right | camera angle, **Xoay** (Spin), **Cảnh** (Scene) |
+| Transport row | under the viewport, 40 px; not in **Xưởng nhân vật** and **Thư viện SFX**, and in **Thư viện VFX** only while an effect or a room plays | play, frame steps, scrub bar, speed, **Lặp**, **Tại chỗ** |
 | Thuộc tính (Properties) | right edge, 304 px (280 px under 1280 px, 360 px from 1800 px, two columns from 2400 px); drag 280–520 px per column | the workspace's tabs |
 | Công cụ đo (Measuring tools, the bottom panel) | under the transport row, 200 px (260 px and open by default when the window is 1000 px tall or more); drag 160 px up to 60% of the height | the workspace's measuring tabs |
 | Status bar | bottom, 32 px | while the bottom panel is closed, a button for each of its tabs; mouse and key hints; FPS; the performance strip when on |
@@ -197,17 +198,17 @@ The page loads only the item set that `?item=` needs (`projects/studio-demo/cont
 
 ## Camera and timeline
 
-The transport row under the viewport.
+The camera's bar lies on the picture, bottom right; the transport row under it is the clip's.
 
-- **Góc máy** (Camera angle), one select at the start of the row: **Toàn thân** (Full body), **Chân dung** (Portrait), **Phía sau** (Back). For a boss the framing follows the boss's size; for a weapon "Chân dung" is a close-up of the hilt. To reset the orbit to the angle you are on, run it again from the command palette (Ctrl+K, **Góc máy**).
+- **Góc máy** (Camera angle), one select: **Toàn thân** (Full body), **Chân dung** (Portrait), **Phía sau** (Back). For a boss the framing follows the boss's size; for a weapon "Chân dung" is a close-up of the hilt. To reset the orbit to the angle you are on, run it again from the command palette (Ctrl+K, **Góc máy**).
 - Drag the mouse on the view to orbit, scroll to zoom. **Xoay** spins automatically (for a weapon the turntable turns and the camera stays still). The character always stays in the middle of the viewport box, even when panels change size.
-- The 1-frame step buttons round the play/stop button, then the scrub bar, which takes the rest of the row (at 1366x768 about 310 px, 40% of the row), then the readout, the seconds over the frame. Click the readout (or run **Tới frame…** from Ctrl+K) to type a frame number; **Enter** holds the clip on that frame, **Esc** or a click elsewhere puts the readout back. Last, one compact group: speed **1x ½ ¼**, **Lặp**, **Tại chỗ** (turn it off to see the character travel with the clip). In a row narrower than 1040 px, **Xoay**, **Lặp**, **Tại chỗ** and **Cảnh** show only icons.
+- The 1-frame step buttons round the play/stop button, then the scrub bar, which takes the rest of the row (at 1366x768 more than 314 px, 40% of the row), then the readout, the seconds over the frame. Click the readout (or run **Tới frame…** from Ctrl+K) to type a frame number; **Enter** holds the clip on that frame, **Esc** or a click elsewhere puts the readout back. Last, the speed (**1x**, **0,5x**, **0,25x**), **Lặp** and **Tại chỗ** (turn it off to see the character travel with the clip). In a row narrower than 720 px, **Lặp** and **Tại chỗ** show only icons.
 - Marks under the bar: orange is a hit, a blue band is a weapon swing, a red band is hit-stop, a green column is a cancel window; click a mark to jump to it. A clip without hit data has no marks.
 - Frame numbers follow the clip's own rate (`Clip.fps`; a clip without it is read from the GLB, 30 by default while waiting): a 60 fps clip steps 1/60 s, a 30 fps clip steps 1/30 s.
 
 ## Scene, volume and stage
 
-- **Cảnh** (the picture button at the end of the transport row): **Sáng** and **Tối** of the shared stage, **Bloom**, **Độ nét** (automatic, full, 75%), **Giảm chớp** (Reduce flashes; halves white areas and screen flashes, remembered per browser).
+- **Cảnh** (the picture button of the camera's bar): **Sáng** and **Tối** of the shared stage, **Bloom**, **Độ nét** (automatic, full, 75%), **Giảm chớp** (Reduce flashes; halves white areas and screen flashes, remembered per browser).
 - **Bảng âm lượng** (the button next to the speaker): **Tổng** (Master) and **Hiệu ứng** (Effects) levels, **Tắt tiếng** (Mute). The **M** key or the `#mute` speaker button in the top bar mutes in every workspace, including **Phòng tập**. Levels are remembered per browser (`vesper_audio_mix_v1`).
 - **Sân chung** (Shared stage, `apps/studio/stagekit/`): every item opens on the same stage: a neutral grey curved backdrop, a dark floor disc with a faint grid (thin lines every 0.5 m, bold lines every 1 m), character shadows, a fixed light rig, no fog, no sky. **Sáng** (grey backdrop) and **Tối** (near-black backdrop); each workspace remembers its mode. The colors are the `--st-stage-*` tokens in `apps/studio/styles/tokens.css`, with the same values as `apps/studio/stagekit/palette.ts`.
 - **Xưởng nhân vật** draws its steps with the main renderer, on a spot of the shared stage. The room view of **Thư viện VFX** draws with its own renderer but stands on the same stage, with the main scene's color grading baked into the backdrop and floor (`apps/studio/stagekit/look.ts`).
