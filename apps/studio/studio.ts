@@ -756,6 +756,7 @@ export function mount(host: StudioHost) {
     now: () => nowOf(),
     stopped: () => tl?.stopped ?? true,
     speed: () => tl?.speed ?? 1,
+    fps: () => tl?.fps ?? 30,
     safe: () => safe,
   });
 
