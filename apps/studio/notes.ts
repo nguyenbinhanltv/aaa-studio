@@ -423,12 +423,18 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       },
     });
     modal.open();
+    // One card is one note: its id is made once, a save on its way is not started again (Ctrl+Enter pressed twice wrote
+    // the note twice), and a save that comes back closes its own card, not one opened since.
+    const card = modal,
+      id = newId();
+    let saving = false;
     const commit = async () => {
+      if (saving) return;
       if (!text.value.trim()) {
         text.focus();
         return;
       }
-      save.disabled = true;
+      saving = save.disabled = true;
       const out = h("canvas");
       out.width = frame.width;
       out.height = frame.height;
@@ -437,7 +443,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       o.drawImage(ink, 0, 0);
       const now = new Date().toISOString(),
         n: Note = {
-          id: newId(),
+          id,
           created: now,
           updated: now,
           status: "new",
@@ -447,10 +453,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         };
       try {
         await put(n, out.toDataURL("image/jpeg", 0.85));
-        modal?.close();
+        card.close();
         toast(t("Note saved{x}", { x: online ? "" : t(" (in the browser)") }));
       } catch (e) {
-        save.disabled = false;
+        saving = save.disabled = false;
         hint.textContent = failure(e);
       }
     };

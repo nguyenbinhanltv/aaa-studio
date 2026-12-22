@@ -13,6 +13,9 @@
 //              the same note through a redraw caused by a change on disk
 //   discard    Esc on a note with text asks (alertdialog .st-note-discard), Esc keeps writing, Bỏ ghi chú closes and
 //              saves nothing; Esc on an empty note closes at once
+//   one card   Ctrl+Enter three times while the server is slow (1.2 s) sends and saves one note; a save still on its way
+//              when its card is dropped leaves the next card open with its text; a save whose answer was lost, saved
+//              again, is still one note
 //   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
 //   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
@@ -263,6 +266,49 @@ try {
   await off.waitForSelector(`${PANE} [data-note="${fresh}"] img`)
   assert((await off.getAttribute(`${PANE} [data-note="${fresh}"] img`, 'src')).startsWith('data:image/jpeg'), 'the new picture does not show')
   await off.close()
+
+  // ---- one card is one note, however the save goes ----
+  const slow = await open()
+  let answer = 'late', posts = 0
+  await slow.route(/\/notes$/, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    posts++
+    if (answer === 'late') await new Promise((ok) => setTimeout(ok, 1200))
+    if (answer !== 'lost') return route.continue()
+    await route.fetch() // the server writes the note, and its answer never comes back
+    return route.abort()
+  })
+  const CARD = '[data-dialog="note"]'
+  const write = async (words) => {
+    await slow.evaluate(() => window.__studio.commands.run('notes.open'))
+    await slow.locator(`${CARD} textarea`).fill(words)
+  }
+  const many = (words) => saved().filter((n) => n.text === words).length
+  const done = () => slow.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 10000 })
+  await write('lưu ba lần')
+  for (let i = 0; i < 3; i++) await slow.keyboard.press('Control+Enter')
+  await done()
+  report.oneNote = { posts, late: many('lưu ba lần') }
+  // A save still on its way does not close the card opened after it.
+  await write('bỏ khi đang lưu')
+  await slow.keyboard.press('Control+Enter')
+  await slow.keyboard.press('Escape')
+  await slow.locator('[data-dialog="note-discard"] button', { hasText: 'Bỏ ghi chú' }).click()
+  await done()
+  await write('ghi chú viết sau')
+  await slow.waitForTimeout(1800)
+  report.oneNote.next = await slow.evaluate((c) => document.querySelector(c + ' textarea')?.value ?? null, CARD)
+  // The answer is lost: the card stays, and saving again writes the same note.
+  answer = 'lost'
+  if (report.oneNote.next === null) await write('ghi chú viết sau')
+  await slow.keyboard.press('Control+Enter')
+  await slow.waitForFunction((c) => !document.querySelector(c + ' [data-cmd="notes.save"]').disabled, CARD, { timeout: 10000 })
+  answer = 'now'
+  await slow.keyboard.press('Control+Enter')
+  await done()
+  report.oneNote.lost = many('ghi chú viết sau')
+  assert.deepEqual(report.oneNote, { posts: 1, late: 1, next: 'ghi chú viết sau', lost: 1 }, 'one card wrote more than one note, or closed another card')
+  await slow.close()
 
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-notes.json'), JSON.stringify(report, null, 2))
