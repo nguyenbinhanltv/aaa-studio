@@ -15,6 +15,7 @@
 //              saves nothing; Esc on an empty note closes at once
 //   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
 //              and a ring drawn over the picture lies where it was drawn
+//   reload     F5 with words on the card asks and, stayed, keeps them; with an empty card, or once saved, it does not
 //   one card   Ctrl+Enter three times while the server is slow (1.2 s) sends and saves one note; a save still on its way
 //              when its card is dropped leaves the next card open with its text; a save whose answer was lost, saved
 //              again, is still one note
@@ -309,6 +310,37 @@ try {
     assert.deepEqual({ ...c, off: c.off < 0.5, ringEnds: c.ringEnds > 0.93 }, { hidden: [], picture: true, scrolls: false, off: true, ratio: true, ringEnds: true }, `the note card at ${size}: ${JSON.stringify(c)}`)
   }
   await fit.close()
+
+  // ---- F5 with a note half written asks; an empty card and a saved note do not ----
+  const half = await open()
+  let asked = 0
+  half.on('dialog', (d) => (asked++, d.dismiss()))
+  const f5 = async () => {
+    asked = 0
+    await half.evaluate(() => { window.__same = true })
+    await half.reload({ timeout: 5000 }).catch(() => {})
+    const stayed = await half.evaluate(() => !!window.__same).catch(() => false)
+    if (!stayed) await half.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    return { asked, stayed, words: await half.evaluate(() => document.querySelector('[data-dialog="note"] textarea')?.value ?? null) }
+  }
+  const card = async (words) => {
+    await half.mouse.click(600, 300) // the browser asks only on a page someone has touched
+    await half.evaluate(() => window.__studio.commands.run('notes.open'))
+    await half.waitForSelector('[data-dialog="note"] textarea')
+    if (words) await half.keyboard.type(words)
+  }
+  await card('')
+  report.reload = { empty: await f5() }
+  await card('viết dở')
+  report.reload.typed = await f5()
+  if (report.reload.typed.stayed) {
+    await half.keyboard.press('Control+Enter')
+    await half.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
+    report.reload.saved = await f5()
+  }
+  const left = { asked: 0, stayed: false, words: null }
+  assert.deepEqual(report.reload, { empty: left, typed: { asked: 1, stayed: true, words: 'viết dở' }, saved: left }, 'F5 while a note is written: ' + JSON.stringify(report.reload))
+  await half.close()
 
   // ---- one card is one note, however the save goes ----
   const slow = await open()

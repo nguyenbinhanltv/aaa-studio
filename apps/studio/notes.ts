@@ -356,6 +356,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     }));
     a.open();
   }
+  /** F5, or closing the tab, asks first while the card has words or a ring (as Tài nguyên does with its own edits). */
+  const keep = (e: BeforeUnloadEvent) => {
+    if (sheet?.typed()) e.preventDefault();
+  };
   async function open() {
     if (modal || opening) return;
     opening = true;
@@ -419,10 +423,12 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         modal = null;
         sheet = null;
         asking?.close();
+        removeEventListener("beforeunload", keep);
         host.freeze(false);
       },
     });
     modal.open();
+    addEventListener("beforeunload", keep);
     // One card is one note: its id is made once, a save on its way is not started again (Ctrl+Enter pressed twice wrote
     // the note twice), and a save that comes back closes its own card, not one opened since.
     const card = modal,
