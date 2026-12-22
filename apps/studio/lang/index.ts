@@ -6,22 +6,16 @@
 //   tn("{n} frame", "{n} frames", n)                one or many; Vietnamese has one form, kept under the second text
 //   num(12.5), when(date, options)                  numbers and dates as the language writes them
 // A text is a literal, so tools/test/words.mjs can check it against vi.json. Write whole sentences: never join two t().
-// A module that imports this one runs after the words are here, so t() also works in a constant at the top of a file.
+// The words are here before any module runs, so t() also works in a constant at the top of a file.
 import { langNow, LONG } from './setting'
 
 export type Values = Record<string, string | number>
 const LOCALE = { en: 'en-US', vi: 'vi-VN' }[langNow()]
 
-let words: Record<string, string> = {}
-if (langNow() === 'vi' && typeof document !== 'undefined') {
-  try {
-    // An asset by address, not an import: an awaited chunk could wait for a chunk that waits for this one.
-    const file = await fetch(new URL('./vi.json', import.meta.url))
-    words = Object.assign({}, ...Object.values((await file.json()) as Record<string, Record<string, string>>))
-  } catch (e) {
-    console.error('The Vietnamese words did not load; the interface stays in English', e)
-  }
-}
+/** vi.json without its blocks, there before the first module (langBoot in setting.ts, studioWords in vite.config.ts). */
+const words = (globalThis as { studioWords?: Record<string, string> }).studioWords ?? {}
+if (langNow() === 'vi' && !('studioWords' in globalThis) && typeof document !== 'undefined')
+  console.error('The Vietnamese words did not load; the interface stays in English')
 
 const put = (text: string, values?: Values) =>
   values ? text.replace(/\{(\w+)\}/g, (whole, k: string) => (k in values ? String(values[k]) : whole)) : text

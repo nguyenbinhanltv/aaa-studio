@@ -1,6 +1,7 @@
 // The interface language (docs/planning/languages.md, L1): English or Vietnamese, this browser's choice for every
 // project. A link, a note or a project never carries it, and the browser's own language is not followed.
-//   LANG_BOOT     the script vite.config.ts puts first in the <head> of every page: `lang` on <html> before anything shows
+//   langBoot(u)   the script vite.config.ts puts first in the <head> of every page: `lang` on <html> before anything
+//                 shows and, on a Vietnamese page, the words (the file at `u`) before any module runs
 //   langNow()     the language of this page, fixed from its load to its end
 //   setLang(l)    keep the choice and load the page again; its address already holds the item, the clip and the frame
 // Loaded by vite.config.ts and by pages without the kit: no kit, no store, nothing touches the page while it loads.
@@ -13,8 +14,11 @@ export const DEFAULT_LANG: Lang = 'vi'
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', vi: 'Tiếng Việt' } // words: name
 export const isLang = (v: unknown): v is Lang => v === 'en' || v === 'vi'
 
-export const LANG_BOOT = `(function(l){try{l=localStorage.getItem("${KEY}")}catch(e){}
-document.documentElement.lang=l==="vi"||l==="en"?l:l==="long"?"en":"${DEFAULT_LANG}"})()`
+// document.write, because nothing else holds the page's modules back: an awaited import would (index.ts), but one
+// top-level await makes Rollup cut the whole Studio into more files.
+export const langBoot = (words?: string) => `(function(d,l){try{l=localStorage.getItem("${KEY}")}catch(e){}
+l=d.documentElement.lang=l==="vi"||l==="en"?l:l==="long"?"en":"${DEFAULT_LANG}";
+${words ? `if(l==="vi")d.write('<script charset="utf-8" src="${words}"><\\/script>')` : ''}})(document)`
 
 function stored(): string | null {
   try {

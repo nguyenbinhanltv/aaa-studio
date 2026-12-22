@@ -3,7 +3,7 @@
 //             <html> is right before the first paint
 //   switch    the rail's button and lang.set load the page again in the other language on the same item, clip and frame,
 //             paused as it was; the next page and the project list keep it
-//   words     nothing asks for vi.json in English; without it the interface still opens, in English
+//   words     nothing asks for the Vietnamese words in English; without them the interface still opens, in English
 //   fits      the button's name is not cut and the rail stays inside the window, in both languages
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
@@ -16,7 +16,7 @@ export async function language({ browser, base, errors }) {
     const page = await context.newPage()
     page.on('pageerror', (e) => errors.push(e.message))
     page.asked = []
-    page.on('request', (r) => /\/vi(-[\w-]+)?\.json/.test(r.url()) && page.asked.push(r.url()))
+    page.on('request', (r) => /\/vi(-[\w-]+)?\.js$/.test(r.url()) && page.asked.push(r.url()))
     return page
   }
   const ready = async (page) => {
@@ -87,7 +87,7 @@ export async function language({ browser, base, errors }) {
   }))
 
   const without = await fresh()
-  await without.route(/\/vi(-[\w-]+)?\.json/, (r) => r.abort())
+  await without.route(/\/vi(-[\w-]+)?\.js$/, (r) => r.abort())
   await without.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
   await ready(without)
   assert.equal((await face(without))[2], 'Language: Tiếng Việt', 'a missing translation did not show its English')
