@@ -492,7 +492,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   });
 
   // ---- Drawer ----------------------------------------------------------------
-  const head0 = h("div", { class: "chips" });
+  const head0 = h("div", { class: "chips", data: { hook: "rig-actions" } });
   const modeRow = h("div", { class: "chips rig-modes", role: "group", "aria-label": "Chế độ vật liệu" });
   const summary = h("dl", { class: "lab-now" });
   const boneField = selectField({ label: "Xương xem trọng số", class: "ui-numfield lab-body", options: [], onChange: (v) => pickBone(v) });
@@ -628,7 +628,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       for (const group of FACE_ORDER) {
         const mine = names.filter(([n]) => faceGroup(n) === group);
         if (!mine.length) continue;
-        d.append(h("p", { class: "rig-group", data: { group } }, `${group} (${mine.length})`));
+        d.append(h("p", { class: "rig-group", data: { hook: "rig-group", group } }, `${group} (${mine.length})`));
         for (const [name, i] of mine) {
           // No element is added or taken out while a slider is dragged: the number box's value changes, nothing else.
           const row = numberField({

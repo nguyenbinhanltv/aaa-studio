@@ -23,7 +23,7 @@ export function itemPicker(o: {
 }) {
   const f = selectField({
     label: "Nhân vật",
-    class: "ui-numfield st-picker",
+    hook: "picker", class: "ui-numfield st-picker",
     options: [],
     onChange: (id) => void commands.run("item.choose", id),
   });

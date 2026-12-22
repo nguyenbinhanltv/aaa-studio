@@ -119,7 +119,7 @@ function read(s: Sample[], area: number | null): Reading | null {
 
 export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: HTMLElement, shell: HTMLElement, host: MeasureHost) {
   // ---- Overlay on the stage, above the picture and the reference video, under the panels ----
-  const over = h("canvas", { class: "lab-overlay" });
+  const over = h("canvas", { data: { hook: "measure-overlay" }, class: "lab-overlay" });
   const og = over.getContext("2d")!;
   const video = shell.querySelector("video.st-ref");
   if (video) video.after(over);

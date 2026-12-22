@@ -103,12 +103,12 @@ export function timelineLanes(
   const fps = () => fpsOf(clip);
 
   const head = h("p", { class: "ui-lanes-head" });
-  const ruler = h("div", { class: "ui-ruler", "aria-hidden": "true" });
+  const ruler = h("div", { data: { hook: "ruler" }, class: "ui-ruler", "aria-hidden": "true" });
   const tracks = new Map<MarkKind, HTMLElement>();
   const rows = LANES.map(([kind, label]) => {
-    const track = h("div", { class: "ui-lane-track" });
+    const track = h("div", { data: { hook: "lane-track" }, class: "ui-lane-track" });
     tracks.set(kind, track);
-    return h("div", { class: "ui-lane", role: "group", "aria-label": label, data: { kind } }, h("span", { class: "ui-lane-label" }, h("i", { class: "ui-lane-key", data: { kind } }), label), track);
+    return h("div", { class: "ui-lane", role: "group", "aria-label": label, data: { hook: "lane", kind } }, h("span", { data: { hook: "lane-label" }, class: "ui-lane-label" }, h("i", { class: "ui-lane-key", data: { hook: "lane-key", kind } }), label), track);
   });
   const playhead = h("div", { class: "ui-playhead", "aria-hidden": "true" });
   // U3.3: the scrub, in frames, over the ruler and the tracks (under the marks, styles/dock.css). A drag sends many
@@ -134,12 +134,12 @@ export function timelineLanes(
   const grid = h(
     "div",
     { class: "ui-lanes" },
-    h("div", { class: "ui-lane ui-lane-ruler" }, h("span", { class: "ui-lane-label" }, "Giây · frame"), ruler),
+    h("div", { data: { hook: "lane-ruler" }, class: "ui-lane ui-lane-ruler" }, h("span", { data: { hook: "lane-label" }, class: "ui-lane-label" }, "Giây · frame"), ruler),
     rows,
     scrub.root,
     h("div", { class: "ui-lanes-over" }, playhead),
   );
-  const none = emptyState({ compact: true, class: "ui-lanes-none", say: "Clip này không có mốc nào: kéo trên thước để tua." });
+  const none = emptyState({ compact: true, hook: "lanes-none", class: "ui-lanes-none", say: "Clip này không có mốc nào: kéo trên thước để tua." });
   const table = dataTable<Mark>({
     id: "marks",
     label: "Các mốc của clip",
@@ -149,7 +149,7 @@ export function timelineLanes(
         id: "kind",
         label: "Mốc",
         value: (m) => LANES.findIndex(([k]) => k === m.kind),
-        cell: (m) => button({ variant: "bare", cmd: "time.mark", args: m.i, attrs: { class: "ui-mark-go", title: `Tới mốc này (${NAME[m.kind]}, frame ${frameOf(m.at)})` } }, h("i", { class: "ui-lane-key", data: { kind: m.kind } }), NAME[m.kind]),
+        cell: (m) => button({ variant: "bare", cmd: "time.mark", args: m.i, attrs: { class: "ui-mark-go", title: `Tới mốc này (${NAME[m.kind]}, frame ${frameOf(m.at)})` } }, h("i", { class: "ui-lane-key", data: { hook: "lane-key", kind: m.kind } }), NAME[m.kind]),
       },
       { id: "frame", label: "Frame", title: "Frame theo tốc độ gốc của clip", num: true, value: (m) => m.at, cell: (m) => int(frameOf(m.at)) },
       { id: "at", label: "Thời điểm", title: "Giây từ đầu clip", num: true, value: (m) => m.at, cell: (m) => measure(m.at, 2, "s") },
@@ -197,7 +197,7 @@ export function timelineLanes(
     const step = STEPS.find((n) => frames / n <= 8) ?? STEPS[STEPS.length - 1];
     for (let n = 0; n <= frames; n += step) {
       const at = n / f;
-      ruler.append(h("span", { class: "ui-tick", style: `--at: ${at / c.dur}` }, h("b", null, measure(at, 2, "s")), h("small", null, "f" + n)));
+      ruler.append(h("span", { data: { hook: "ruler-tick" }, class: "ui-tick", style: `--at: ${at / c.dur}` }, h("b", null, measure(at, 2, "s")), h("small", null, "f" + n)));
     }
     // A fight move shows the six named lanes, empty or not; Nhịp, the two foot-lock lanes, and every lane of a clip
     // with no combat mark, only when they have marks (U3.3: an idle shows no empty combat lanes).
@@ -211,7 +211,7 @@ export function timelineLanes(
           args: m.i,
           label: `${NAME[m.kind]}${m.detail ? " " + m.detail : ""} · frame ${frameOf(m.at)} · ${measure(m.at, 2, "s")}`,
           // Custom properties go in as a style string: set as fields of el.style they are dropped.
-          attrs: { class: "ui-lane-mark", data: { kind: m.kind, foot: m.foot }, style: `--at: ${m.at / c.dur}` + (m.end !== undefined ? `; --long: ${Math.max(0, Math.min(m.end, c.dur) - m.at) / c.dur}` : "") },
+          attrs: { class: "ui-lane-mark", data: { hook: "lane-mark", kind: m.kind, foot: m.foot }, style: `--at: ${m.at / c.dur}` + (m.end !== undefined ? `; --long: ${Math.max(0, Math.min(m.end, c.dur) - m.at) / c.dur}` : "") },
         },
         m.kind === "phase" ? String(m.detail.split(".")[0]) : "",
       );

@@ -186,6 +186,7 @@ export function palette() {
     d = dialog({
       title: "Tìm",
       description: "Clip, chiêu, âm, hiệu ứng và mọi lệnh. ↑ ↓ để chọn, Enter để mở, Esc để đóng.",
+      name: "palette",
       className: "ui-palette",
       body: h("div", { data: { ui: "palette" } }, list.root),
       onClose() {

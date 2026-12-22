@@ -37,7 +37,7 @@ export function soundLevels() {
       note.textContent = "Chưa lưu";
     },
   });
-  const root = h("div", { class: "sfx-level flex flex-wrap items-center gap-3", hidden: true }, h("div", { class: "min-w-64 flex-1" }, level.root), save, note);
+  const root = h("div", { data: { hook: "sfx-level" }, class: "sfx-level flex flex-wrap items-center gap-3", hidden: true }, h("div", { class: "min-w-64 flex-1" }, level.root), save, note);
 
   async function write() {
     const doc = lastSaved();

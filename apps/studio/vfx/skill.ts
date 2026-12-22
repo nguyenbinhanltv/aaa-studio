@@ -145,9 +145,10 @@ export function skillWorkshop(host: SkillHost) {
   // UX10: what a move is tuned by first is on top (its layers, the speed curve, the presets); the seed, the points as text,
   // the tuned shader and the JSON file fold under "Nâng cao".
   const pane = host.pane;
+  pane.dataset.hook = "skill-pane";
   pane.classList.add("sk-pane", "flex", "flex-col", "gap-4", "*:flex-none");
   const sourceText = document.createTextNode("Chưa chọn chiêu");
-  const head = h("p", { class: "sk-source m-0 text-sm" }, h("span", { class: "text-dim" }, "Nguồn: "), h("strong", null, sourceText));
+  const head = h("p", { data: { hook: "skill-source" }, class: "sk-source m-0 text-sm" }, h("span", { class: "text-dim" }, "Nguồn: "), h("strong", null, sourceText));
   // Layers.
   const boxes = new Map<string, HTMLInputElement>();
   const layerRows = h("div", { class: "sk-layers grid grid-cols-2 gap-x-3 gap-y-1", role: "group", "aria-label": "Lớp" });
@@ -248,11 +249,11 @@ export function skillWorkshop(host: SkillHost) {
   let lastOpen: { ok: boolean; reason?: string } | null = null;
   const presetList = h("div", { class: "chips sk-presets" });
   const add = (id: string, text: string, title: string, args?: unknown) => button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
-  const section = (title: string, ...kids: (Node | null)[]) => h("section", { class: "sk-section flex flex-col gap-2" }, h("h3", { class: "m-0 text-xs font-semibold text-dim" }, title), ...kids);
+  const section = (title: string, ...kids: (Node | null)[]) => h("section", { data: { hook: "skill-section" }, class: "sk-section flex flex-col gap-2" }, h("h3", { class: "m-0 text-xs font-semibold text-dim" }, title), ...kids);
   const CHIPS = "flex flex-wrap gap-2 [&>button]:w-auto";
   const layerSection = section("Lớp", layerRows, L.shakes ? gainField.root : null),
     tuneSection = tune ? section(tune.title, bladeNote, ...tuneFields.map((x) => x.root), holdField?.root ?? null) : null,
-    fightNote = h("p", { class: "sk-none " + NOTE, hidden: true }, "Lớp và rung camera thuộc các chiêu của trận đấu, mục này không có. Seed và đường tốc độ áp vào nguồn đang mở.");
+    fightNote = h("p", { data: { hook: "skill-fight-note" }, class: "sk-none " + NOTE, hidden: true }, "Lớp và rung camera thuộc các chiêu của trận đấu, mục này không có. Seed và đường tốc độ áp vào nguồn đang mở.");
   // The curves asked for most, one click each; the plot and the points change them from there.
   const shapes = SHAPES.map(([name, points, title]) => ({ points, b: button({ variant: "secondary", size: "sm", cmd: points ? "skill.ramp" : "skill.rampReset", args: points, attrs: { title } }, name) }));
   pane.append(

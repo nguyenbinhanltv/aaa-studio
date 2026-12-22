@@ -335,6 +335,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       kind: "alert",
       title: "Bỏ ghi chú đang viết?",
       description: "Chữ đã gõ và chỗ đã khoanh trên ảnh sẽ mất.",
+      name: "note-discard",
       className: "st-note-discard",
       footer: [
         button({ variant: "outline", onClick: () => a.close(), attrs: { data: { cancel: "true" } } }, "Viết tiếp"),
@@ -360,7 +361,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const where = host.where(),
       frame = await grab(host.canvas);
     opening = false;
-    const pic = h("div", { class: "st-note-pic" }),
+    const pic = h("div", { data: { hook: "note-picture" }, class: "st-note-pic" }),
       ink = h("canvas");
     ink.width = frame.width;
     ink.height = frame.height;
@@ -402,6 +403,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     modal = dialog({
       title: "Ghi chú",
       description: whereText(where, host.arenas),
+      name: "note",
       className: "st-note",
       body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint)),
       footer: [button({ variant: "outline", cmd: "notes.unmark" }, "Xóa khoanh"), button({ variant: "outline", cmd: "notes.close" }, "Hủy"), save],
@@ -506,10 +508,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     }
     const words = h("span", { class: "st-notecard-text" });
     words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { class: "st-notecard-body" }, n.text), h("small", null, whereText(n, host.arenas)));
-    if (n.reply) words.append(h("small", { class: "st-reply" }, "Đã sửa: " + n.reply.replace(/^Đã sửa:\s*/, "")));
+    if (n.reply) words.append(h("small", { data: { hook: "note-reply" }, class: "st-reply" }, "Đã sửa: " + n.reply.replace(/^Đã sửa:\s*/, "")));
     go.append(words);
     el.append(go);
-    const act = h("div", { class: "st-notecard-act" });
+    const act = h("div", { data: { hook: "note-actions" }, class: "st-notecard-act" });
     if (n.status === "fixed") {
       act.append(button({ variant: "bare", cmd: "notes.accept", args: n.id }, "OK"), button({ variant: "bare", cmd: "notes.reopen", args: n.id }, "Chưa được"));
     }
@@ -556,7 +558,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     for (const n of rows) {
       if (rank(n) === 1 && !gone) {
         gone = true;
-        items.push({ key: "gone", make: () => h("h4", { class: "st-notegroup" }, "Mục đã bỏ khỏi Studio") });
+        items.push({ key: "gone", make: () => h("h4", { data: { hook: "note-group" }, class: "st-notegroup" }, "Mục đã bỏ khỏi Studio") });
       }
       items.push({ key: [n.id, n.updated, n.status, rank(n), pictures.has(n.id)].join("|"), make: () => card(n) });
     }

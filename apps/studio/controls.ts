@@ -46,7 +46,7 @@ export function projectControls(cap: ControlsCapability | undefined) {
       paints.push(() => {
         if (box.checked !== c.get()) box.checked = c.get();
       });
-      return h("label", { class: "st-ctl-check", title: c.hint }, box, text(c, true));
+      return h("label", { data: { hook: "control-check" }, class: "st-ctl-check", title: c.hint }, box, text(c, true));
     }
     if (c.kind === "toggle") {
       const b = button({ ...(c.look === "button" ? { variant: "secondary", size: "sm" } : { variant: "bare" }), cmd: c.command.id, attrs: { id: c.id, title: c.hint } }, text(c, c.get()));
@@ -63,7 +63,7 @@ export function projectControls(cap: ControlsCapability | undefined) {
       return b;
     }
     // UX12: the kit's slider with a number to type.
-    const level = numberField({ label: c.label, min: c.min, max: c.max, step: c.step ?? 1, unit: c.unit, value: c.get(), class: "ui-numfield st-ctl-range", attrs: { title: c.hint, data: { ctl: c.id } }, onInput: (v) => (c.set(v), paint()) });
+    const level = numberField({ label: c.label, min: c.min, max: c.max, step: c.step ?? 1, unit: c.unit, value: c.get(), hook: "control-range", class: "ui-numfield st-ctl-range", attrs: { title: c.hint, data: { ctl: c.id } }, onInput: (v) => (c.set(v), paint()) });
     paints.push(() => {
       const v = c.get();
       if (v !== level.value()) level.set(v);

@@ -378,7 +378,7 @@ export function studioQa(c: QaCtx) {
   lockWhileBusy(sequenceButton);
   const countBox = h("input", { type: "number", class: "ui-input ui-number", min: "1", max: String(MOST), step: "1", value: "60", "aria-label": "Số frame của chuỗi (tối đa 240)" });
   c.pane.append(
-    h("div", { class: "lab-section qa-pane" },
+    h("div", { data: { hook: "qa" }, class: "lab-section qa-pane" },
       h("h3", null, "Trận đấu"),
       h("div", { class: "chips" }, paneStop),
       shakeField.root,

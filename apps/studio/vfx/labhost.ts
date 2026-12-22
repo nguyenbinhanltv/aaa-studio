@@ -336,13 +336,13 @@ export function labShell(host: ShellHost) {
         return d;
       },
     };
-    const panel = h("div", { class: "chips vx-roompanel" });
+    const panel = h("div", { data: { hook: "room-panel" }, class: "chips vx-roompanel" });
     panel.dataset.room = id;
     host.panel.append(panel);
     t.panel = panel;
     t.rate = host.rate();
     host.rate(0);
-    const progress = h("output", { class: "vx-progress" });
+    const progress = h("output", { data: { hook: "progress" }, class: "vx-progress" });
     progress.hidden = true;
     await room.mount(box, {
       panel,

@@ -158,6 +158,7 @@ export async function openProject(inStudio: boolean) {
   const box = dialog({
     title: 'Tài nguyên',
     description: 'Dự án trên máy này',
+    name: 'project',
     className: 'project-editor flex h-[min(760px,calc(100vh-32px))] max-w-[1120px] flex-col gap-4 overflow-hidden p-5',
     closeLabel: 'Đóng bảng',
     body: [status, work],
