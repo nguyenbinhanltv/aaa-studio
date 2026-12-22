@@ -13,6 +13,8 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Hình nộm | `Mục tiêu`, `Dummy` | Tacet Construct đứng yên trước mặt, không đánh trả (lệnh `fx.dummy`, chip của Phòng tập). |
 | Tacet Construct | `Construct` | Tên riêng, giữ tiếng Anh. |
 | Phòng tập | `Practice`, `Luyện tập` | Workspace `arena`; "điều khiển trực tiếp" là lúc Phòng tập giữ phím và chuột. |
+| Vào trận | `Điều khiển trực tiếp` (nhãn nút) | Nút vào Phòng tập (lệnh `practice.enter`). |
+| Né, Đỡ, Phá thế | `DODGE`, `PARRY`, `BREAK` | Báo trước đỏ, báo trước vàng, đối thủ vỡ thế (HUD trận đấu). |
 | Hoạt ảnh | `Animation`, `Hoạt hình` | Workspace `animation`. |
 | Kỹ năng VFX | `Skill VFX` | Workspace `vfx`: chiêu của một nhân vật. |
 | Thư viện VFX | `VFX Library` | Workspace `library`: phòng thử và 98 thẻ tham khảo. |
@@ -23,6 +25,7 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). |
 | Tỉ lệ | `Tỷ lệ`, `Proportion` | Bước 4 của Xưởng nhân vật (vòng A5): cỡ và chỗ của đầu và thân, đo bằng thước. |
 | Ảnh ba mặt | `Three-view`, `Ảnh 3 mặt` | Ảnh chính diện, bên phải, sau lưng của nhân vật, đặt sau mô hình ở khung Chính diện và Bên phải của bước Tỉ lệ. |
+| Ảnh mốc | `Baseline`, `Lưu mốc`, `So với mốc` | Tab So sánh (UX10): ảnh của một chiêu lưu trước khi sửa, để so với bây giờ. "Mốc" một mình là dấu trên dòng thời gian. |
 | Ảnh nguồn | `Ảnh gốc`, `Source` | Bước 1 · Nguồn của Xưởng nhân vật (vòng A4): ảnh agent dựa vào để vẽ 8 ảnh. |
 | Dấu, Chỗ cần sửa | `Annotation` | Bước 2 · Ảnh: bút, khoanh, mũi tên, ghi chú, làm lại cả ảnh; mỗi dấu có một ghi chú có số. |
 | Xương chuẩn, Xương đung đưa | `Humanoid bone`, `Spring bone`, `Xương lò xo` | Bước Rig của Xưởng nhân vật (vòng A6): xương humanoid của VRM và xương tóc, váy... có lò xo. |
@@ -48,7 +51,9 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Khớp nhất, Vừa dùng | `Best match`, `Kết quả tốt nhất`, `Recent` | Nhóm của Ô tìm: các dòng khớp chữ đang gõ, tốt nhất trước (U3.12); các lệnh vừa chạy, khi chưa gõ gì. |
 | Hướng dẫn | `Help`, `Trợ giúp nhanh` | Thẻ của phím ?. Nhóm lệnh vẫn tên "Trợ giúp". |
 | Tắt tiếng, Bật tiếng | `Mute`, `Unmute` | Nút `#mute`, phím M. |
-| Âm lượng, Tổng, Hiệu ứng | `Volume`, `Master` | Lớp nổi Âm thanh. |
+| Âm lượng, Tổng, Hiệu ứng, Lời thoại | `Volume`, `Master`, `Voice` | Lớp nổi của nút Bảng âm lượng. |
+| Nghe, Nghe như trong trận | `Play`, `Nghe mẫu` | Thư viện SFX (UX12): mẫu gốc; qua bộ trộn của trận đấu với Mức phát của dự án. |
+| Mức phát | `Gain`, `Level` | Mức của một âm trong dự án, 0 đến 200 %. |
 | Hiển thị | `Display` | |
 | Giảm chớp | `Reduce flash` | `#reduceFlash`, lệnh `scene.reduceFlash`. |
 | Sân chung, Sáng, Tối | `Studio backdrop`, `Nền studio` | Sân nền của mọi workspace (`apps/studio/stagekit/`). |
@@ -63,6 +68,8 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Về khung, Đang giữ khung, Tiếp | `Hold`, `Resume` | "Về khung N" của chiêu do trận đấu chạy: phát lại theo bước 1/60 s rồi giữ ở bước N; chip ở thanh phát "Đang giữ khung N · Tiếp" (U1.7, lệnh `vfx.resume`). Tên riêng của việc giữ này, ngoài ra vẫn viết "frame". |
 | Hủy | `Cancel` | Nút bỏ qua của hộp thoại (ghi chú đang viết, preset, So sánh). |
 | Thử lại | `Retry` | Mở lại phần không tải được (lưới thẻ, Hồ sơ, Thư viện SFX, phòng, thẻ tham khảo; U1.2). "Tải lại" là tải lại cả trang (màn khởi động). |
+| Phòng thử | `Test room` | Phòng VFX của dự án, là thẻ trong lưới Thư viện VFX (UX11). |
+| Thử trên sân, Về lưới | `Try on the stage`, `Back to the grid` | Xem hiệu ứng thay chỗ lưới, và quay lại lưới (UX11). |
 | Chép chi tiết | `Copy details`, `Sao chép lỗi` | Nút của thông báo lỗi (U1.1) và của màn lỗi khởi động: nơi, lỗi, địa chỉ, giờ, trình duyệt, stack. |
 | Thông báo | `Toast`, `Notification` | Dòng báo ở đầu viewport (`section[data-ui="toasts"]`); lỗi là thông báo lỗi. |
 | Workspace | `Workspace:` | Từ đã dùng từ L4; nhãn rail "Không gian làm việc" chỉ là tên vùng cho trình đọc màn hình. Nhóm lệnh có tên ngắn ở ô tìm ("Workspace Kỹ năng VFX"). |

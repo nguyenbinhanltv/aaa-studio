@@ -15,6 +15,8 @@ export interface Project {
   legacy?: boolean
   lightItem?: string
   capabilities?: Capability[]
+  /** How many assets its catalogue lists; the project page shows it. */
+  assets?: number
   /** QA defaults the shared tools read instead of naming the project's content. */
   qa?: { golden: string[] }
 }

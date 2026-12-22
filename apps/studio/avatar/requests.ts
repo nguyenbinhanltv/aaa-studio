@@ -11,6 +11,7 @@
 // Commands: avatar.stop (Shift+X), avatar.recopy, avatar.closeRequest, avatar.freeSkill, avatar.freeAttach.
 // The kit's behaviour the screen keeps: one request at a time; Rút lại on a copied request takes it back without
 // asking; stopping a working request puts the character back as it was at begin; a failure stays until it is closed.
+import { progress } from "../ui/bits";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { commands, bind } from "../ui/commands";
@@ -20,7 +21,7 @@ import { offer } from "../ui/palette";
 import { effect, signal, type Read } from "../ui/store";
 import { switchControl } from "../ui/toggle";
 import { errorWords, type AvatarApi, type Character, type Request } from "./api";
-import { FREE_SKILLS, kindOf, placeName, RUNNING, type FreeSkill, type KindId, type Place } from "./steps";
+import { FREE_SKILLS, kindOf, placeName, RUNNING, workList, type FreeSkill, type KindId, type Place } from "./steps";
 
 const GROUP = "Xưởng nhân vật";
 /** The widest picture of the view sent with a free request. */
@@ -257,7 +258,11 @@ export function requestFlow(c: RequestContext) {
     const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" }, title: "Kết thúc việc quá hạn, giữ những gì agent đã lưu" } }, "Đóng việc");
     const text = textarea({ rows: 4, readOnly: true, class: "av-request-text", data: { field: "request-copied" } });
     const textField = field({ label: "Lời nhờ đã chép", control: text });
-    const root = h("div", { class: "av-notice", hidden: true, data: { notice: "" } }, say, fault, mine ? null : textField.root, h("div", { class: "av-notice-actions" }, recopyB, stopB, closeB));
+    // UX8: how far the agent is, beside the step's button (Tiến trình has the whole list of its steps).
+    const bar = progress("Tiến độ của agent ở bước này", 100);
+    const at = h("p", { class: "m-0 text-xs text-dim" });
+    const far = mine ? h("div", { class: "flex flex-col gap-1", hidden: true }, bar.root, at) : null;
+    const root = h("div", { class: "av-notice", hidden: true, data: { notice: "" } }, say, far, fault, mine ? null : textField.root, h("div", { class: "av-notice-actions" }, recopyB, stopB, closeB));
     effect(() => {
       const r = c.request(),
         ch = c.chosen();
@@ -277,6 +282,11 @@ export function requestFlow(c: RequestContext) {
               ? `Agent chưa báo gì từ ${clock(r.seenAt)}${who}, quá ${limitOf(r)} phút. Có thể agent đã dừng: rút lại để nhân vật về như trước, hoặc đóng việc để giữ phần đã làm.`
               : `Việc không xong${who}.`,
       );
+      if (far) {
+        far.hidden = !RUNNING.includes(r.stage);
+        bar.set(Math.round(r.progress * 100));
+        put(at, r.index >= 0 && r.steps[r.index] ? `Bước ${r.index + 1}/${r.steps.length}: ${workList(r)[r.index]}` : "Agent đang chuẩn bị");
+      }
       fault.hidden = state !== "failed";
       put(fault, state === "failed" ? `Agent báo lỗi: ${r.error?.message ?? ""}` : "");
       recopyB.hidden = r.stage !== "copied";

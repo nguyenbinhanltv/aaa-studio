@@ -1,21 +1,23 @@
 // The studio's rig inspector: the subject's skins and joints, its blendshapes, a skeleton overlay, sockets, the material
 // modes (Gốc, Wireframe, Trọng số, Xương chi phối) and the gaze. It reads the scene graph and never changes the game's own
 // materials: a mode is a second skinned mesh on the same skeleton, drawn over the body (the weights) or in its place (the
-// wireframe hides the body while it is on). Blendshape overrides are applied in the scene's onBeforeRender, after the game
-// has posed the frame. Every overlay is compiled (renderer.compileAsync) when the subject is first read, so turning one on
+// wireframe hides the body while it is on). Blendshape overrides are applied before each draw (render hook rig.hold,
+// apps/studio/renderhooks.ts), after the game has posed the frame. Every overlay is compiled (renderer.compileAsync) when the subject is first read, so turning one on
 // links no shader program.
 // See docs/studio/guide.md (modes, gaze, blendshape groups, the warm compile).
 // Studio v2 L6: a blendshape row is a apps/studio/ui/field.ts numberField (slider, number box, reset), and every hold goes
 // through the history (apps/studio/ui/history.ts); letting one go writes back the value it had when it was first held.
 import * as T from "three";
+import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, TOOL } from "./ui/button";
 import { numberField, selectField } from "./ui/field";
 import { history } from "./ui/history";
 import { effect, type Read } from "./ui/store";
-import { icon } from "./ui/icons";
+import { int } from "./ui/table";
+import { icon, type IconName } from "./ui/icons";
 import type { CharacterEntry } from "./characters/registry";
 import { isStudio, markStudio } from "./characters/model";
 
@@ -481,15 +483,12 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     });
     return true;
   }
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (...a) {
-    before.apply(this, a);
-    const [r, , camera, into] = a as unknown as [T.WebGLRenderer, T.Scene, T.Camera, T.WebGLRenderTarget | null];
+  renderHooks(scene).before("rig.hold", (r, _scene, camera, into = null) => {
     device = { r, camera, target: into };
     for (const fn of seen.splice(0)) fn();
     for (const [m, h] of held) for (const [i, v] of h) if (m.morphTargetInfluences) m.morphTargetInfluences[i] = v;
     gazeFrame();
-  };
+  });
 
   // ---- Drawer ----------------------------------------------------------------
   const head0 = h("div", { class: "chips" });
@@ -501,7 +500,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const gazeText = document.createTextNode("");
   const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText));
   const shapes = h("div");
-  pane.append(head0, modeRow, summary, weightRow, gazeRow, shapes);
+  pane.append(head0, modeRow, weightRow, gazeRow, shapes, h("details", { data: { fold: "rig" } }, h("summary", null, "Số liệu rig"), summary));
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
     ["rig.skeleton", "Khung xương", "Vẽ khung xương lên trên cơ thể", () => skeletonOn, setSkeleton],
     ["rig.sockets", "Điểm gắn", "Trục ở các xương tay, vũ khí, điểm gắn", () => socketsOn, setSockets],
@@ -558,6 +557,24 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       },
     },
   );
+  // UX7: Khung xương and Wireframe on the picture itself, in Nhân vật (apps/studio/studio.ts shows the bar there while the
+  // item has a skeleton).
+  commands.add({ id: "rig.wire", title: "Bật hoặc tắt Wireframe trên sân", group: "Rig", run: () => (refresh(), setMode(mode === "wire" ? "base" : "wire"), draw()) });
+  const tool = (cmd: string, name: IconName, text: string, title: string) =>
+    button({ variant: "bare", cmd, label: text, attrs: { class: TOOL, title } }, icon(name), h("span", { class: "hidden min-[1280px]:inline" }, text));
+  const boneTool = tool("rig.skeleton", "bone", "Khung xương", toggles[0][2]),
+    wireTool = tool("rig.wire", "box", "Wireframe", MODES[1][2]);
+  const bar = h(
+    "div",
+    { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 flex items-center gap-1 rounded-pill border border-solid border-line bg-panel p-1 shadow-float", role: "group", "aria-label": "Xem rig trên sân", hidden: true, data: { ui: "rig" } },
+    boneTool,
+    wireTool,
+  );
+  function drawBar() {
+    boneTool.setAttribute("aria-pressed", String(skeletonOn));
+    wireTool.setAttribute("aria-pressed", String(mode === "wire"));
+  }
+  drawBar();
   head0.append(button({ variant: "bare", cmd: "rig.reread", attrs: { title: "Tìm lại rig của mục đang xem" } }, icon("refresh"), "Đọc lại"));
 
   function bones() {
@@ -573,14 +590,17 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   function draw() {
     toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
     modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i][0] === mode)));
+    // Nothing to draw on an item with no skin: its switches are off, and the summary says so.
+    for (const b of [...toggleButtons, ...modeButtons]) b.disabled = !skins.length;
     toggleButtons[2].disabled = !head;
+    drawBar();
     const r = info();
     summary.replaceChildren();
     const add = (k: string, v: string | number) => summary.append(h("dt", null, k), h("dd", null, String(v)));
     add("Skin", r.meshes.length);
     add("Bộ xương", r.skeletons.map((s) => `${s.root} ${s.joints}`).join(" · ") || "không có");
-    add("Đỉnh", r.meshes.reduce((n, m) => n + m.vertices, 0).toLocaleString("vi"));
-    add("Tam giác", r.meshes.reduce((n, m) => n + m.triangles, 0).toLocaleString("vi"));
+    add("Đỉnh", int(r.meshes.reduce((n, m) => n + m.vertices, 0)));
+    add("Tam giác", int(r.meshes.reduce((n, m) => n + m.triangles, 0)));
     add("Blendshape", r.meshes.reduce((n, m) => n + m.morphs.length, 0));
     add("Điểm gắn", sockets().length);
     add("Đầu", head?.name ?? "không thấy");
@@ -595,12 +615,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     }
     weightRow.hidden = mode !== "weight";
     gazeRow.hidden = !gazeOn;
+    // What was unfolded stays unfolded when a switch redraws the list.
+    const unfolded = [...shapes.querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.mesh);
     shapes.replaceChildren();
     rows.clear();
     for (const { mesh } of skins) {
       const names = Object.entries(mesh.morphTargetDictionary ?? {});
       if (!names.length) continue;
-      const d = h("details", null, h("summary", null, `${mesh.name || "lưới"}: ${names.length} blendshape`));
+      const d = h("details", { open: unfolded.includes(mesh.name), data: { mesh: mesh.name } }, h("summary", null, `${mesh.name || "lưới"}: ${names.length} blendshape`));
       // Grouped by name (mắt, miệng, mày, khác); every slider still goes through hold().
       for (const group of FACE_ORDER) {
         const mine = names.filter(([n]) => faceGroup(n) === group);
@@ -636,6 +658,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   });
 
   return {
+    /** The switches on the picture (UX7), and whether something they show is on. */
+    bar,
+    on: () => skeletonOn || mode !== "base",
     info: () => (refresh(), info()),
     skeleton: (on: boolean) => (refresh(), setSkeleton(on), draw()),
     sockets: (on: boolean) => (refresh(), setSockets(on), draw(), sockets().map((b) => b.name)),
@@ -689,6 +714,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       held.clear();
       orig.clear();
       seenKey = "";
+      drawBar();
       if (shown.peek()) refresh();
     },
   };

@@ -93,7 +93,7 @@ export function hud() {
     bar(2, hp / full, dt);
     if (oldHP !== hp) {
       oldHP = hp;
-      $("health").textContent = hp.toLocaleString("en-US") + " / " + full.toLocaleString("en-US");
+      $("health").textContent = hp.toLocaleString("vi-VN") + " / " + full.toLocaleString("vi-VN");
     }
   }
   $("fighter").textContent = STAND_IN.name;

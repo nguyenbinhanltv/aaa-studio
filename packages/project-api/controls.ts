@@ -64,7 +64,8 @@ export interface RangeControl extends ControlBase {
   get(): number
   set(value: number): void
   /** The value as the row shows it ("85%"). */
-  format?(value: number): string
+  /** Shown after the number, "%". */
+  unit?: string
 }
 
 export type Control = ActionControl | ToggleControl | ChoiceControl | RangeControl

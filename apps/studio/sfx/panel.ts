@@ -1,15 +1,16 @@
 import type { Sound, AudioVoiceHandle } from "../../../packages/project-api/audio"
 // Studio v3 W5: the Thư viện SFX workspace, loaded when the workspace first opens (its own chunk; apps/studio/studio.ts
 // imports it then), over the project's sound library (its audio capability, packages/project-api/audio.ts). Three parts:
+//   main     UX12: the picked sound in the main region: Nghe, Nghe như trong trận, Dừng, its takes, a large waveform with
+//            the playing position, the spectrum and the numbers (apps/studio/sfx/measure.ts, an OfflineAudioContext)
 //   browser  every sound of the library's catalogue, searched (accents optional) and grouped by source or by who
 //            plays it; the arrows move between rows (the keymap's lists)
-//   inspector "Âm đang chọn": its parameters as the code sets them (read only), its takes, Nghe / Dừng / Đo, the moves
-//            that call it and the samples it mixes in, or, for a sample, the sounds using it
-//   dock     "Đo âm": waveform, spectrum and loudness (apps/studio/sfx/measure.ts, an OfflineAudioContext)
+//   inspector "Âm đang chọn": the moves that call it and the samples it mixes in, or, for a sample, the sounds using
+//            it; its parameters as the code sets them (read only)
 // Listening goes through the project's own output (library.output.play), so the top bar's #mute silences it; the panel
 // says so instead of playing. Nothing is saved: editing a sound's parameters is a later step (docs/roadmap.md 1.2).
 // The timeline has no SFX lane yet (apps/studio/ui/lanes.ts): a cue's frame on its clip is shown here instead.
-// Commands: sfx.pick (id), sfx.variant (n), sfx.play, sfx.stop, sfx.measure (id or { id, variant }; gives the numbers).
+// Commands: sfx.pick (id), sfx.variant (n), sfx.play, sfx.perform, sfx.stop, sfx.toggle (Space), sfx.auto, sfx.measure (id or { id, variant }; gives the numbers).
 import "./sfx.css";
 import { h, keyed } from "../ui/dom";
 import { badge, emptyState } from "../ui/bits";
@@ -23,14 +24,15 @@ import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
 import { onTheme } from "../ui/theme";
 
+import { soundLevels } from "./levels";
 import type { SoundLibrary } from "../../../packages/project-api/audio"
 
 type GroupBy = "source" | "who";
 const NO_USE = "Chưa chiêu nào gọi";
 
 /** `library`: the project's sound library (its audio capability), loaded by the caller. */
-export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; dock: HTMLElement; library: SoundLibrary }) {
-  const { output, catalogue, samplesOf, render, SOURCES, usesOf } = o.library;
+export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; main: HTMLElement; library: SoundLibrary; shown(): boolean }) {
+  const { output, catalogue, samplesOf, render, SOURCES, usesOf, performs, perform } = o.library;
   const sounds = catalogue();
   const byId = new Map(sounds.map((s) => [s.id, s]));
   const hasSamples = sounds.some((s) => s.sample);
@@ -65,16 +67,15 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
   });
   const list = h("div", { class: "sfx-list", role: "region", "aria-label": "Danh sách âm" });
   const none = emptyState({ compact: true, class: "sfx-empty", hidden: true, say: "Không có âm nào khớp." });
-  o.browser.replaceChildren(h("div", { class: "sfx-head" }, h("strong", null, "Thư viện SFX"), count), search, groupSelect.root, none, list);
+  o.browser.replaceChildren(search, groupSelect.root, count, none, list);
   const mark = (id: string | undefined) => {
     for (const b of list.querySelectorAll<HTMLElement>(".sfx-row")) b.setAttribute("aria-pressed", String(b.dataset.sfx === id));
   };
 
   const row = (s: Sound) =>
     button(
-      { variant: "bare", cmd: "sfx.pick", args: s.id, attrs: { class: "sfx-row", data: { sfx: s.id, source: s.source }, title: s.key } },
+      { variant: "bare", cmd: "sfx.pick", args: s.id, attrs: { class: "sfx-row", data: { sfx: s.id, source: s.source }, title: `${s.label} · ${s.short ?? s.key}` } },
       h("span", { class: "sfx-row-label" }, s.label),
-      h("span", { class: "sfx-row-key" }, s.short ?? s.key),
       ...(s.variants > 1 ? [h("span", { class: "sfx-row-n", title: s.variants + " biến thể" }, "×" + s.variants)] : []),
     );
   type Group = { key: string; title: string; items: Sound[] };
@@ -93,7 +94,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     }
     const ordered = [...groups.values()];
     if (groupBy() === "who") ordered.sort((a, b) => +(a.title === NO_USE) - +(b.title === NO_USE));
-    count.textContent = `${shown.length} / ${sounds.length} âm`;
+    count.textContent = shown.length === sounds.length ? `${sounds.length} âm` : `${shown.length} / ${sounds.length} âm`;
     // keyed() runs `fill` on a group it keeps; a new group is filled as it is made.
     const fill = (el: HTMLElement, g: Group) => {
       el.querySelector("h3")!.textContent = `${g.title} (${g.items.length})`;
@@ -116,24 +117,12 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
   effect(() => mark(picked()?.id));
 
   // ---- inspector ----
-  const title = h("h2", { class: "sfx-title" });
-  const meta = h("div", { class: "sfx-meta" });
-  const takes = h("div", { class: "sfx-takes" });
-  const actions = h(
-    "div",
-    { class: "sfx-actions" },
-    button({ cmd: "sfx.play", size: "sm" }, "Nghe"),
-    button({ cmd: "sfx.stop", size: "sm", variant: "outline" }, "Dừng"),
-    button({ cmd: "sfx.measure", size: "sm", variant: "secondary" }, "Đo"),
-  );
-  const muteNote = h("p", { class: "sfx-note", role: "status" });
+  const key = h("code", { class: "sfx-key" });
   const params = h("dl", { class: "sfx-params" });
   const usesBox = h("div", { class: "sfx-uses" });
-  const laneNote = h("p", { class: "sfx-note" });
-  const body = h("div", { class: "sfx-inspector", hidden: true }, title, meta, takes, actions, muteNote, h("h3", null, "Tham số (chỉ xem)"), params, usesBox, h("h3", null, "Làn SFX"), laneNote);
-  const empty = emptyState({ icon: icon("audioLines"), class: "sfx-empty", say: "Chọn một âm trong danh mục bên trái." });
+  const body = h("div", { class: "sfx-inspector", hidden: true }, usesBox, h("h3", null, "Tham số (chỉ xem)"), params, h("h3", null, "Tên trong mã"), key);
+  const empty = emptyState({ compact: true, class: "sfx-empty", say: "Chọn một âm để xem chiêu dùng âm đó và các tham số." });
   o.inspector.replaceChildren(empty, body);
-  effect(() => (muteNote.textContent = muted() ? "Đang tắt tiếng: Nghe không phát gì. Bật lại bằng phím M hoặc nút loa trên thanh trên." : ""));
 
   let reverse: Map<string, string[]> | null = null;
   /** Which sounds mix in each sample; worked out once, the first time a sample is picked. */
@@ -160,15 +149,20 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
   function showPicked(s: Sound) {
     empty.hidden = true;
     body.hidden = false;
+    start.hidden = true;
+    stage.hidden = false;
     title.textContent = s.label;
-    meta.replaceChildren(badge(SOURCES[s.source], "secondary"), badge(s.group, "outline"), h("code", null, s.key));
+    meta.replaceChildren(badge(SOURCES[s.source], "secondary"), badge(s.group, "outline"));
+    key.textContent = s.key;
+    asPlayed.hidden = !performs?.(s);
+    levels.show(performs?.(s) ? s.key : null);
     takes.replaceChildren();
     if (s.variants > 1)
       takes.append(
         selectField({
           label: "Biến thể",
           value: String(variant.peek()),
-          options: Array.from({ length: s.variants }, (_, i) => ({ value: String(i), label: `Biến thể ${i + 1}` })),
+          options: Array.from({ length: s.variants }, (_, i) => ({ value: String(i), label: `${i + 1} / ${s.variants}` })),
           onChange: (v) => void commands.run("sfx.variant", Number(v)),
         }).root,
       );
@@ -191,21 +185,48 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
       }
     }
     usesBox.replaceChildren(...parts);
-    laneNote.textContent = s.cue
-      ? `Dòng thời gian chưa có làn SFX. Trên clip của ${s.cue.owner}, cue này bắt đầu ở khung ${s.cue.frame}.`
-      : "Dòng thời gian chưa có làn SFX: chưa đặt âm lên đó được.";
   }
 
-  // ---- dock ----
-  const dockTitle = h("div", { class: "sfx-dock-title" }, "Chọn một âm để đo.");
-  const wave = h("canvas", { class: "sfx-canvas", "aria-label": "Dạng sóng", role: "img" });
-  const spec = h("canvas", { class: "sfx-canvas", "aria-label": "Phổ", role: "img" });
-  const numbers = h("table", { class: "sfx-numbers" });
-  o.dock.replaceChildren(
-    h("div", { class: "sfx-dock" }, dockTitle, h("div", { class: "sfx-plots" }, h("figure", null, h("figcaption", null, "Dạng sóng"), wave), h("figure", null, h("figcaption", null, "Phổ (20 Hz – 20 kHz)"), spec)), numbers),
+  // ---- main: the picked sound ----
+  const title = h("h2", { class: "sfx-title m-0 truncate text-xl font-semibold text-fg" });
+  const meta = h("div", { class: "sfx-meta" });
+  const takes = h("div", { class: "sfx-takes" });
+  const asPlayed = button({ cmd: "sfx.perform", variant: "secondary", attrs: { title: "Phát qua bộ trộn của trận đấu: vang, lệch cao độ và Mức phát của dự án" } }, "Nghe như trong trận");
+  const actions = h(
+    "div",
+    { class: "sfx-actions flex flex-wrap items-center gap-2" },
+    button({ cmd: "sfx.play", variant: "default", attrs: { title: "Nghe mẫu gốc (Space)" } }, icon("play"), "Nghe"),
+    asPlayed,
+    button({ cmd: "sfx.stop", variant: "outline" }, "Dừng"),
+    takes,
   );
+  const auto = button({ cmd: "sfx.auto", variant: "outline", size: "sm", attrs: { "aria-pressed": "false", title: "Chọn âm nào thì phát luôn âm đó" } }, "Nghe ngay khi chọn");
+  const muteNote = h("p", { class: "sfx-note", role: "status" });
+  effect(() => (muteNote.textContent = muted() ? "Đang tắt tiếng: Nghe không phát gì. Bật lại bằng phím M hoặc nút loa trên thanh trên." : ""));
+  const measured = h("p", { class: "sfx-dock-title m-0 text-xs text-dim" });
+  const wave = h("canvas", { class: "sfx-canvas", "aria-label": "Dạng sóng", role: "img" });
+  const spec = h("canvas", { class: "sfx-canvas sfx-spectrum", "aria-label": "Phổ", role: "img" });
+  const head = h("i", { class: "sfx-playhead", hidden: true, "aria-hidden": "true" });
+  const facts = h("dl", { class: "sfx-facts m-0 grid grid-cols-2 gap-3 @min-[560px]:grid-cols-4" });
+  const numbers = h("table", { class: "sfx-numbers" });
+  const plot = (name: string, ...kids: Node[]) => h("figure", { class: "m-0 flex min-h-0 flex-col gap-1" }, h("figcaption", { class: "text-xs text-dim" }, name), ...kids);
+  const levels = soundLevels();
+  const stage = h(
+    "div",
+    { class: "sfx-stage flex min-h-full flex-col gap-4 p-5", hidden: true },
+    h("div", { class: "flex flex-wrap items-start justify-between gap-3" }, h("div", { class: "flex min-w-0 flex-col gap-2" }, title, meta), auto),
+    actions,
+    muteNote,
+    h("div", { class: "sfx-plots" }, plot("Dạng sóng", h("div", { class: "relative" }, wave, head)), plot("Phổ, 20 Hz đến 20 kHz", spec)),
+    levels.root,
+    facts,
+    h("details", { data: { fold: "numbers" } }, h("summary", null, "Mọi số đo"), numbers),
+    measured,
+  );
+  const start = h("div", { class: "grid h-full place-items-center p-6" }, emptyState({ icon: icon("audioLines"), class: "sfx-empty", say: "Chọn một âm bên trái. Mũi tên để đi giữa các âm, Enter để chọn, Space để nghe." }));
+  o.main.replaceChildren(h("div", { class: "sfx-main @container h-full overflow-auto font-sans" }, start, stage));
   let last: Measurement | null = null;
-  const css = (name: string) => getComputedStyle(o.dock).getPropertyValue(name).trim() || "#888";
+  const css = (name: string) => getComputedStyle(o.main).getPropertyValue(name).trim() || "#888";
   function sized(c: HTMLCanvasElement) {
     const r = c.getBoundingClientRect(),
       k = devicePixelRatio || 1;
@@ -217,7 +238,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     return { g, w, h: hh, k };
   }
   function draw() {
-    if (!last || !o.dock.isConnected || !wave.offsetParent) return;
+    if (!last || !o.main.isConnected || !wave.offsetParent) return;
     const m = last;
     {
       const { g, w, h: H } = sized(wave);
@@ -235,27 +256,29 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     {
       const { g, w, h: H, k } = sized(spec);
       const n = m.spectrum.length;
-      g.fillStyle = css("--st-ok");
+      g.fillStyle = css("--st-highlight");
       for (let i = 0; i < n; i++) {
-        const v = Math.max(0, 1 + m.spectrum[i] / 60);
-        g.fillRect((i / n) * w, H - v * H, Math.max(1, w / n - 1), v * H);
+        // A strip over the bars holds the frequencies.
+        const v = Math.max(0, 1 + m.spectrum[i] / 60) * (H - 18 * k);
+        g.fillRect((i / n) * w, H - v, Math.max(1, w / n - 1), v);
       }
       g.fillStyle = css("--muted-foreground");
-      g.font = `${10 * k}px system-ui, sans-serif`;
+      g.font = `${12 * k}px system-ui, sans-serif`;
       for (const [hz, label] of [
         [100, "100 Hz"],
         [1000, "1 kHz"],
         [10000, "10 kHz"],
       ] as const)
-        g.fillText(label, (Math.log(hz / 20) / Math.log(1000)) * w + 2 * k, 11 * k);
+        g.fillText(label, (Math.log(hz / 20) / Math.log(1000)) * w + 2 * k, 13 * k);
     }
   }
-  new ResizeObserver(draw).observe(o.dock);
+  new ResizeObserver(draw).observe(o.main);
+  new ResizeObserver(draw).observe(wave);
   onTheme(draw);
   const dbText = (x: number, unit: string) => (Number.isFinite(x) ? measureMeters(x, 1, unit) : "im lặng");
   function showNumbers(s: Sound, v: number, m: Measurement) {
     last = m;
-    dockTitle.textContent = `Đo: ${s.label}${s.variants > 1 ? `, biến thể ${v + 1}` : ""} · ${m.sampleRate} Hz`;
+    measured.textContent = `Đo: ${s.label}${s.variants > 1 ? `, biến thể ${v + 1}` : ""} · ${m.sampleRate} Hz. Đo trong bộ nhớ, không qua loa.`;
     const rows: [string, string, string][] = [
       ["Thời lượng", measureMeters(m.seconds, 3, "s"), "seconds"],
       ["Đỉnh", dbText(m.peakDb, "dBFS"), "peakDb"],
@@ -269,7 +292,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
       ["Tần số mạnh nhất", measureMeters(m.dominantHz, 0, "Hz"), "dominantHz"],
       ["85 % năng lượng dưới", measureMeters(m.rolloffHz, 0, "Hz"), "rolloffHz"],
     ];
-    numbers.replaceChildren(h("caption", null, "Số đo"), h("tbody", null, rows.map(([k, val, key]) => h("tr", { data: { m: key } }, h("th", { scope: "row" }, k), h("td", null, val)))));
+    const tile = (name: string, key: string) => h("div", { class: "flex flex-col gap-0.5 rounded-xl bg-inset p-3" }, h("dt", { class: "text-xs text-dim" }, name), h("dd", { class: "m-0 text-md font-semibold text-fg tabular-nums" }, rows.find((r) => r[2] === key)![1]));
+    facts.replaceChildren(tile("Thời lượng", "seconds"), tile("Đỉnh", "peakDb"), tile("Độ to", "lufs"), tile("Trọng tâm phổ", "centroidHz"));
+    numbers.replaceChildren(h("tbody", null, rows.map(([k, val, key]) => h("tr", { data: { m: key } }, h("th", { scope: "row" }, k), h("td", null, val)))));
     draw();
   }
 
@@ -277,9 +302,38 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
   const buffers = new Map<string, AudioBuffer>();
   let voice: AudioVoiceHandle | null = null;
   let measuring = 0;
+  /** The line over the waveform while the take plays; `seconds` is how long it lasts. */
+  let run = 0;
+  function follow(seconds: number) {
+    const id = ++run,
+      from = performance.now();
+    head.hidden = false;
+    const step = () => {
+      const at = (performance.now() - from) / 1000 / seconds;
+      if (id !== run) return;
+      if (at >= 1 || !voice) return void (head.hidden = true);
+      head.style.left = at * 100 + "%";
+      requestAnimationFrame(step);
+    };
+    step();
+  }
+  function stop() {
+    voice?.stop(0.02);
+    voice = null;
+    run++;
+    head.hidden = true;
+  }
+  const AUTO = "vesper_studio_sfx_auto_v1";
+  let autoOn = false;
+  try {
+    autoOn = localStorage.getItem(AUTO) === "1";
+  } catch {
+    // No storage: off.
+  }
+  auto.setAttribute("aria-pressed", String(autoOn));
   async function measureNow(s: Sound, v: number) {
     const token = ++measuring;
-    dockTitle.textContent = `Đang đo: ${s.label}…`;
+    measured.textContent = `Đang đo: ${s.label}…`;
     const m = await measure(await render(s, v));
     if (token === measuring) showNumbers(s, v, m);
     return m;
@@ -293,6 +347,8 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     return { s, v };
   };
   const has = () => !!picked.peek();
+  /** The sound whose row has the focus. */
+  const rowInFocus = () => (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".sfx-row")?.dataset.sfx ?? null;
   commands.add(
     {
       id: "sfx.pick",
@@ -304,8 +360,10 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
         variant.set(0);
         picked.set(s);
         showPicked(s);
-        void measureNow(s, 0).catch((e) => (dockTitle.textContent = "Không đo được: " + (e as Error).message));
+        void measureNow(s, 0).catch((e) => (measured.textContent = "Không đo được: " + (e as Error).message));
         list.querySelector<HTMLElement>(`[data-sfx="${CSS.escape(s.id)}"]`)?.scrollIntoView({ block: "nearest" });
+        stop();
+        if (autoOn && !output.isMuted) void commands.run("sfx.play");
       },
     },
     {
@@ -319,7 +377,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
         const v = Number(n);
         if (!(v >= 0 && v < s.variants)) return;
         variant.set(v);
-        void measureNow(s, v).catch((e) => (dockTitle.textContent = "Không đo được: " + (e as Error).message));
+        void measureNow(s, v).catch((e) => (measured.textContent = "Không đo được: " + (e as Error).message));
       },
     },
     {
@@ -341,8 +399,10 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
           b.copyToChannel(p.r as Float32Array<ArrayBuffer>, 1);
           buffers.set(key, b);
         }
-        voice?.stop(0.02);
+        stop();
         voice = output.play(b, s.gain ?? 1);
+        // The waveform shows the take picked: another one may have been chosen while this one rendered.
+        if (s === picked.peek() && v === variant.peek()) follow(b.duration);
         return true;
       },
     },
@@ -350,9 +410,59 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
       id: "sfx.stop",
       title: "Dừng âm đang nghe",
       group: "Thư viện SFX",
-      run() {
-        voice?.stop(0.02);
-        voice = null;
+      run: stop,
+    },
+    {
+      id: "sfx.perform",
+      title: "Nghe âm đang chọn như trong trận",
+      group: "Thư viện SFX",
+      enabled: () => has() && !!performs?.(picked.peek()!),
+      why: () => (has() ? "trận đấu không gọi thẳng âm này" : "chưa chọn âm"),
+      async run() {
+        const s = picked.peek()!;
+        output.unlock();
+        if (output.isMuted) return false;
+        stop();
+        const v = await perform!(s);
+        // Another sound was chosen while the fight's sounds were made.
+        if (s !== picked.peek()) {
+          v?.stop(0);
+          return false;
+        }
+        voice = v;
+        return !!v;
+      },
+    },
+    {
+      id: "sfx.toggle",
+      title: "Nghe hoặc dừng âm đang chọn",
+      group: "Thư viện SFX",
+      keys: ["Space"],
+      // On the stage Space is play.toggle, which runs this one here (apps/studio/timeline.ts `other`).
+      scope: "list",
+      enabled: () => o.shown() && (has() || !!rowInFocus()),
+      why: () => "chưa chọn âm",
+      async run() {
+        const id = rowInFocus();
+        if (id && id !== picked.peek()?.id) {
+          await commands.run("sfx.pick", id);
+          if (!autoOn) await commands.run("sfx.play");
+        } else await commands.run(head.hidden ? "sfx.play" : "sfx.stop");
+      },
+    },
+    {
+      id: "sfx.auto",
+      title: "Nghe ngay khi chọn âm",
+      group: "Thư viện SFX",
+      run(on) {
+        autoOn = typeof on === "boolean" ? on : !autoOn;
+        auto.setAttribute("aria-pressed", String(autoOn));
+        try {
+          localStorage.setItem(AUTO, autoOn ? "1" : "0");
+        } catch {
+          // The choice lasts the visit.
+        }
+        return autoOn;
       },
     },
     {

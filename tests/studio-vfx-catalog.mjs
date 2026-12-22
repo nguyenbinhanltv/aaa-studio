@@ -24,6 +24,27 @@ try {
   const js = (fn, arg) => page.evaluate(fn, arg)
   const clips = await js(() => __studio.vfx.sources('clip').map(s => s.id))
   assert.equal(await page.locator('.vx-take').count(), clips.length)
+  // UX10: one row per whole move, its other versions as chips, its parts folded under it; the item picker above.
+  const moves = await js(() => {
+    const seen = (e) => e.checkVisibility()
+    const row = (n) => document.querySelector(`.vx-takes [data-move="${n}"]`)
+    return {
+      rows: document.querySelectorAll('.vx-takes [data-move]').length,
+      chips: [...row('Hiyuki_Moon').querySelectorAll('.vx-versions .vx-take')].filter(seen).length,
+      parts: document.querySelectorAll('.vx-parts .vx-take').length,
+      open: [...document.querySelectorAll('.vx-parts .vx-take')].filter(seen).length,
+      picker: seen(document.querySelector('#studio .st-picker')),
+      tree: !!document.querySelector('#studio .st-tree')?.checkVisibility(),
+    }
+  })
+  assert.deepEqual(moves, { rows: 11, chips: 2, parts: moves.parts, open: 0, picker: true, tree: false })
+  assert.ok(moves.parts > 60, 'parts under their moves: ' + moves.parts)
+  const fold = page.locator('.vx-takes [data-cmd="vfx.parts"]').first()
+  await fold.click()
+  assert.equal(await fold.getAttribute('aria-expanded'), 'true')
+  assert.ok(await page.locator('.vx-parts .vx-take').first().isVisible(), 'the parts do not open')
+  await fold.click()
+  assert.ok(!(await page.locator('.vx-parts .vx-take').first().isVisible()), 'the parts do not fold')
   assert.equal(await js(() => __studio.now().t), 11)
   const search = page.locator('.vx-swords input')
   await search.fill('thuy tram')
@@ -38,16 +59,24 @@ try {
     assert.equal(now.name, 'Hiyuki_' + name)
     assert.ok(Math.abs(now.t * 60 - frame) < .01, JSON.stringify(now))
   }
+  // UX10: from the list to a setting of the shader on screen: the move, Dừng hình, and the first row is there to drag.
+  await js(() => __studio.ui.show('tab:Shader'))
+  await page.click('.vx-take[data-src="clip:hiyuki:Hiyuki_Lightning"]')
+  if (await js(() => __studio.tl.stopped)) await js(() => __studio.tl.toggle())
+  await page.waitForFunction(() => __studio.now().t > 2.4, null, { timeout: 20000 })
+  await page.click('#studio [data-ui="inspector"] [data-cmd="play.toggle"]')
+  await page.waitForFunction(() => [...document.querySelectorAll('#studio [data-uniform]')].some((e) => e.checkVisibility()), null, { timeout: 5000 })
   console.log(clips.length, 'HIYUKI entries, 5 impact seeks OK')
   await js(() => __studio.ui.show('ws:library'))
-  assert.equal(await page.locator('.vx-browser .vx-room').count(), 15)
+  await page.click('.vx-group[data-group="rooms"]')
+  assert.equal(await page.locator('.vx-card[data-room]').count(), 15)
   if (process.env.SHOTS) await page.screenshot({ path: 'work/studio/library-test.jpg' })
-  await page.click('.vx-browser [data-cmd="ui.show"]')
-  await page.waitForSelector('.vx-card')
+  await page.click('.vx-group[data-group="all"]')
+  await page.waitForSelector('.vx-card[data-fx]')
   assert.equal(await js(async () => (await __studio.vfx.catalog()).length), 98)
-  await page.fill('.vx-browser input', 'huyet hoa')
-  assert.equal(await page.locator('.vx-room:visible').count(), 1)
-  await page.click('.vx-room[data-room="huyet-hoa"]')
+  await page.fill('.vx-search', 'huyet hoa')
+  assert.equal(await page.locator('.vx-card[data-room]').count(), 1)
+  await page.dblclick('.vx-card[data-room="huyet-hoa"]') // chosen, then opened
   await page.waitForFunction(() => __studio.vfx.active()?.id.startsWith('lib:huyet-hoa:'))
   const pictures = await js(async () => {
     const v = __studio.vfx
@@ -62,12 +91,14 @@ try {
   assert.equal(pictures.length, 10)
   assert.ok(pictures.every(p => p.glError === 0 && p.bright > 0))
   assert.equal(new Set(pictures.map(p => p.hash)).size, 10)
-  await page.click('.vx-roompanel [data-cmd="vfx.cast.close"]')
+  await page.click('[data-cmd="lib.grid"]')
   await page.waitForSelector('canvas.vx-view', { state: 'detached' })
   for (const id of ['prism', 'materials']) {
     await js(() => __studio.ui.show('ws:library'))
-    await page.fill('.vx-browser input', '')
-    await page.click('.vx-room[data-room="' + id + '"]')
+    await page.fill('.vx-search', '')
+    await page.click('.vx-group[data-group="rooms"]')
+    await page.click('.vx-card[data-room="' + id + '"]')
+    await page.click('.vx-cardprops [data-cmd="vfx.room.open"]')
     await page.waitForFunction(id => __studio.vfx.room()?.id === id, id)
     if (id === 'materials') await page.waitForSelector('.vx-roompanel .vx-count:text-is("66")')
     await js(() => __studio.vfx.close())

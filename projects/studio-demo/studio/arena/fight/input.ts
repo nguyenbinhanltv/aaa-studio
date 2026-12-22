@@ -19,7 +19,8 @@ export interface InputCtx {
   rig: ReturnType<typeof cameraRig>;
   /** Every press goes to the fighter on stage (fight/runtime.ts press()). */
   press(a: Action): void;
-  toggleTest(): void;
+  /** T on the bare test page; null in the Studio, where T is its own command (practice.swap, the opponent picked). */
+  toggleTest: (() => void) | null;
   reset(): void;
 }
 
@@ -44,7 +45,7 @@ export function fightInput(c: InputCtx): FightInput {
     if (["KeyE", "KeyQ", "KeyF", "KeyR"].includes(e.code))
       press(e.code.slice(-1) as Key);
     // Practice attacks and reset.
-    if (e.code === "KeyT") toggleTest();
+    if (e.code === "KeyT") toggleTest?.();
     if (e.code === "KeyX") reset();
     // Space: the fighter's jump (the stand-in has none and says so).
     if (e.code === "Space") {

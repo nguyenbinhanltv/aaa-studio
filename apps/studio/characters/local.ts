@@ -3,6 +3,7 @@
 // spot of its own (hidden, beside the weapon stand and HIYUKI's), compiled with renderer.compileAsync, and only then shown.
 // It lives until the page reloads; drop() gives back every geometry, texture and material it brought.
 import * as T from "three";
+import { renderHooks } from "../renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { CharacterEntry } from "./registry";
@@ -68,12 +69,7 @@ export function localStand(scene: T.Scene, key: T.Light) {
   let count = 0;
   // The renderer, camera and target of the last frame, for the compile before the first show.
   let device: { r: T.WebGLRenderer; camera: T.Camera; target: T.WebGLRenderTarget | null } | null = null;
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (...args) {
-    before.apply(this, args);
-    const [r, , camera, target] = args as unknown as [T.WebGLRenderer, T.Scene, T.Camera, T.WebGLRenderTarget | null];
-    device = { r, camera, target };
-  };
+  renderHooks(scene).before("local.device", (r, _scene, camera, target = null) => void (device = { r, camera, target }));
 
   async function compile(o: T.Object3D) {
     if (!device) return;

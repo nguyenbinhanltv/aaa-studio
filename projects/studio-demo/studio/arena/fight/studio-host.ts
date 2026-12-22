@@ -88,7 +88,8 @@ export function studioHost(ctx: {
       target.set(pos.x + Math.sin(r) * gap, 0, pos.z + Math.cos(r) * gap);
     }
     S.life = TACET.life;
-    S.broken = 0;
+    // A strike the Studio was playing on the construct does not go on into the fight.
+    S.broken = S.attackTime = 0;
     if (S.test !== (kind === "tacet")) toggleTest();
   }
   /** A fighter of the project on the fighter's root, or none (the stand-in fights). */

@@ -445,7 +445,7 @@
   @apply relative h-1.5 w-full overflow-hidden rounded-pill bg-hover;
 }
 .ui-progress-bar {
-  @apply size-full rounded-pill bg-play transition-transform duration-150;
+  @apply size-full rounded-pill bg-accent transition-transform duration-150;
 }
 
 /* ---- Resizable */

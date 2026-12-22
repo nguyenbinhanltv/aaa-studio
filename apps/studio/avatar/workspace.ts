@@ -3,9 +3,11 @@
 //   browser    the project's characters (thumbnail, step, request state); Tạo mới, Nhân bản, Đổi tên, Xóa, Nhập .charakit
 //   viewport   the strip of the seven steps and Đã xong at its top (a step already passed opens to review, the steps
 //              ahead are closed, all of them while the agent works), the step's frame at its foot, and the step's content
-//              on the shared stage (apps/studio/avatar/stage.ts, the Studio's one renderer)
-//   inspector  Bước: the step on view, what to do there, Nhờ agent for each request kind made from it, Làm lại từ bước
-//              này on a step already passed; Thông tin VRM: the VRM's information; Ghi chú is the Studio's
+//              on the shared stage (apps/studio/avatar/stage.ts, the Studio's one renderer); with no character, the two
+//              ways to begin (./start.ts)
+//   inspector  Bước: the step on view, what to do there and its tools; at its foot, always on screen, the step's one
+//              main button (Nhờ agent, or the user's own step forward) with the reason it is off, the agent's progress
+//              while it works, and Làm lại từ bước này on a step already passed; Thông tin VRM: the VRM's information; Ghi chú is the Studio's
 //   dock       Tiến trình: the request in progress, the steps the agent reports, a log; Hiệu năng is the Studio's
 // Every action is an `avatar.*` command (palette row, key, data-cmd); edits on screen (Đặc điểm cần giữ, Thông tin VRM)
 // go into the Studio's history (Ctrl+Z); the list and the request are asked for again every 2 s only while the
@@ -18,19 +20,20 @@
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
-import { badge, emptyState, progress } from "../ui/bits";
-import { button } from "../ui/button";
+import { badge, progress } from "../ui/bits";
+import { button, TOOL } from "../ui/button";
 import { commands, type Command } from "../ui/commands";
 import { dialog } from "../ui/dialog";
 import { field, input, textarea } from "../ui/field";
 import { history } from "../ui/history";
-import { icon } from "../ui/icons";
+import { icon, type IconName } from "../ui/icons";
 import { offer } from "../ui/palette";
 import { computed, effect, poll, signal, text, type Read } from "../ui/store";
 import { startTask, type Task } from "../ui/tasks";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Info, type Request } from "./api";
 import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
 import { requestFlow } from "./requests";
+import { road, startCards } from "./start";
 import type { avatarStage } from "./stage";
 import { PROPORTION_NOTE, proportionStep } from "./steps/proportion";
 import { steps13, type AskGate } from "./steps/steps13";
@@ -536,25 +539,30 @@ export function avatarWorkshop(o: {
   text(count, () => (loaded() ? `${list().length} nhân vật` : "Đang tải…"));
   const tools = h(
     "div",
-    { class: "av-tools", role: "toolbar", "aria-label": "Thao tác nhân vật" },
-    button({ variant: "outline", size: "sm", cmd: "avatar.create", attrs: { title: "Tạo nhân vật mới (Shift+N)" } }, "Tạo mới"),
-    button({ variant: "outline", size: "sm", cmd: "avatar.duplicate", attrs: { title: "Nhân bản nhân vật đang chọn (Shift+D)" } }, "Nhân bản"),
-    button({ variant: "outline", size: "sm", cmd: "avatar.rename", attrs: { title: "Đổi tên nhân vật đang chọn (F2)" } }, "Đổi tên"),
-    button({ variant: "outline", size: "sm", cmd: "avatar.delete", attrs: { title: "Xóa nhân vật đang chọn (Shift+Delete)" } }, "Xóa"),
+    { class: "av-tools", role: "toolbar", "aria-label": "Thêm nhân vật" },
+    button({ variant: "secondary", size: "sm", cmd: "avatar.create", attrs: { title: "Tạo nhân vật mới (Shift+N)" } }, icon("plus"), "Tạo mới"),
     button({ variant: "outline", size: "sm", cmd: "avatar.import", attrs: { title: "Nhập tệp .charakit (Shift+I)" } }, "Nhập .charakit"),
   );
-  const toolButtons = [...tools.querySelectorAll<HTMLButtonElement>("button")];
+  // What is done to the chosen character, beside the count.
+  const act = (cmd: string, name: IconName, label: string, key: string) => button({ variant: "bare", cmd, label, attrs: { class: TOOL, title: `${label} nhân vật đang chọn (${key})` } }, icon(name));
+  const chosenTools = h(
+    "div",
+    { class: "av-tools", role: "toolbar", "aria-label": "Nhân vật đang chọn" },
+    act("avatar.duplicate", "copy", "Nhân bản", "Shift+D"),
+    act("avatar.rename", "pencil", "Đổi tên", "F2"),
+    act("avatar.delete", "trash", "Xóa", "Shift+Delete"),
+  );
+  const toolButtons = [tools, chosenTools].flatMap((t) => [...t.querySelectorAll<HTMLButtonElement>("button")]);
   const rows = h("div", { class: "av-list", role: "group", "aria-label": "Nhân vật của dự án" });
-  const empty = emptyState({ icon: icon("user"), class: "av-empty", hidden: true, say: "Chưa có nhân vật. Tạo mới hoặc nhập tệp .charakit." });
   const broken = h("p", { class: "av-empty", role: "alert", hidden: true });
-  o.browser.replaceChildren(h("div", { class: "av-head" }, h("strong", null, "Nhân vật"), count), tools, broken, empty, rows, picker);
+  o.browser.replaceChildren(tools, h("div", { class: "av-head" }, count, chosenTools), broken, rows, picker);
 
   const row = (c: Character) => {
     const thumb = h("span", { class: "av-thumb", "aria-hidden": "true" });
     const name = h("span", { class: "av-name" });
     const step = h("span", { class: "av-step" });
     const state = h("span", { class: "av-state" });
-    const b = button({ variant: "bare", cmd: "avatar.pick", args: c.id, attrs: { class: "av-row", data: { avatar: c.id } } }, thumb, h("span", { class: "av-text" }, name, step), state);
+    const b = button({ variant: "bare", cmd: "avatar.pick", args: c.id, attrs: { class: "av-row", data: { avatar: c.id } } }, thumb, h("span", { class: "av-text" }, name, step, state));
     (b as HTMLButtonElement & { _parts?: unknown })._parts = { thumb, name, step, state };
     fill(b, c);
     return b;
@@ -580,7 +588,8 @@ export function avatarWorkshop(o: {
   effect(() => {
     const items = list();
     keyed(rows, items, (c) => c.id, row, fill);
-    empty.hidden = !loaded() || items.length > 0;
+    // With none, the viewport's cards are the way in (./start.ts).
+    tools.hidden = chosenTools.hidden = loaded() && !items.length;
   });
   effect(() => {
     const id = chosenId();
@@ -604,30 +613,66 @@ export function avatarWorkshop(o: {
   });
 
   // ---- viewport: the strip and the frame -------------------------------------------------------------------------
-  const strip = h("ol", { class: "av-strip" });
+  const strip = h("ol", { class: "av-strip m-0 flex list-none gap-1 overflow-x-auto p-0" });
   const stepButtons = new Map<Place, HTMLButtonElement>();
   for (const s of STEPS) {
-    const b = button({ variant: "bare", cmd: "avatar.step", args: s.id, attrs: { class: "av-stepbtn", data: { step: s.id } } }, h("span", { class: "av-n", "aria-hidden": "true" }, s.n ? String(s.n) : "✓"), h("span", { class: "av-label" }, s.label));
+    // The number of a step ahead, the filled number of the character's own, a tick on one already done.
+    const number = h("span", { class: "group-data-[state=done]:hidden" }, s.n ? String(s.n) : icon("check"));
+    const tick = h("span", { class: "hidden group-data-[state=done]:grid" }, icon("check"));
+    const b = button(
+      {
+        variant: "bare",
+        cmd: "avatar.step",
+        args: s.id,
+        attrs: {
+          class:
+            "group inline-flex h-8 flex-none cursor-pointer items-center gap-2 rounded-pill border-0 bg-transparent px-2 font-sans text-sm whitespace-nowrap text-fg hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:bg-transparent disabled:text-off aria-pressed:bg-tint aria-pressed:text-accent",
+          data: { step: s.id },
+        },
+      },
+      h(
+        "span",
+        {
+          class:
+            "grid size-5 flex-none place-items-center rounded-pill border border-edge text-xs group-data-[state=ahead]:border-line group-data-[state=current]:border-transparent group-data-[state=current]:bg-fill group-data-[state=current]:font-semibold group-data-[state=current]:text-fill-text group-data-[state=done]:border-transparent group-data-[state=done]:bg-tint group-data-[state=done]:text-accent [&_svg]:size-3",
+          "aria-hidden": "true",
+        },
+        number,
+        tick,
+      ),
+      // In a narrow viewport, or beside the lock's words, only the step on view keeps its word on screen; the others
+      // keep it as their name.
+      h("span", { class: "av-label @max-[672px]:group-aria-[pressed=false]:sr-only in-data-[locked]:group-aria-[pressed=false]:sr-only" }, s.label),
+    );
     stepButtons.set(s.id, b);
     strip.append(h("li", null, b));
   }
-  const lockNote = h("span", { class: "av-lock", hidden: true }, "Agent đang làm: các bước tạm khóa");
-  const nav = h("nav", { class: "av-steps", "aria-label": "Các bước của nhân vật", hidden: true, data: { ui: "avatar-steps" } }, strip, lockNote);
+  const lockNote = h("span", { class: "flex-none pr-2 text-xs whitespace-nowrap text-dim", hidden: true }, "Agent đang làm: các bước tạm khóa");
+  const nav = h(
+    "nav",
+    { class: "av-steps pointer-events-none absolute inset-x-2 top-2 @container flex justify-center", "aria-label": "Các bước của nhân vật", hidden: true, data: { ui: "avatar-steps" } },
+    h("div", { class: "pointer-events-auto flex max-w-full items-center gap-2 rounded-pill border border-line bg-panel p-1 shadow-float" }, strip, lockNote),
+  );
   const frameTitle = h("strong", { class: "av-frame-title" });
-  const frameText = h("p", { class: "av-frame-text" });
   const frameNote = h("p", { class: "av-frame-note" });
-  const frame = h("section", { class: "av-frame", "aria-label": "Khung của bước", hidden: true, data: { ui: "avatar-frame" } }, frameTitle, frameText, frameNote);
-  o.viewport.append(nav, frame);
+  const frame = h("section", { class: "av-frame", "aria-label": "Khung của bước", hidden: true, data: { ui: "avatar-frame" } }, frameTitle, frameNote);
+  const start = startCards();
+  o.viewport.append(nav, frame, start);
   effect(() => {
-    const on = o.shown();
+    const on = o.shown(),
+      none = loaded() && !list().length;
     nav.hidden = !on || !chosen();
-    frame.hidden = !on;
+    // What the step is and asks for is in Bước; the frame holds the step's own tools and what is on the stage. Before
+    // the first read it says that the list is on its way; when that read fails, the browser says why.
+    frame.hidden = !on || none || (!chosen() && !!failure());
+    start.hidden = !on || !none;
   });
   effect(() => {
     const now = place(),
       v = view(),
       lock = locked();
     lockNote.hidden = !lock;
+    nav.toggleAttribute("data-locked", lock);
     // While locked every step button is off: the strip itself takes the focus so a keyboard can still scroll it
     // (axe scrollable-region-focusable; the lock note narrows it).
     if (lock) strip.tabIndex = 0;
@@ -650,20 +695,17 @@ export function avatarWorkshop(o: {
   effect(() => {
     const v = view();
     if (!chosen() || !v) {
-      put(frameTitle, loaded() ? "Chưa chọn nhân vật" : "Đang tải nhân vật…");
-      put(frameText, "Chọn một nhân vật ở Danh mục, tạo mới hoặc nhập tệp .charakit.");
+      put(frameTitle, "Đang tải nhân vật…");
       put(frameNote, "");
       return;
     }
-    const s = stepOf(v);
     put(frameTitle, placeName(v));
-    put(frameText, s.does);
-    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : v === "proportion" ? PROPORTION_NOTE : withTools.has(v) || o.stage.has(v) ? "" : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
+    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua." : v === "proportion" ? PROPORTION_NOTE : withTools.has(v) || o.stage.has(v) ? "" : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
   });
 
   // ---- inspector: Bước --------------------------------------------------------------------------------------------
   const stepHead = h("h3", { class: "av-pane-title" });
-  const stepState = h("p", { class: "av-muted" });
+  const stepState = h("span", { class: "flex-none rounded-pill bg-inset px-2 py-0.5 text-xs text-dim data-[state=current]:bg-tint data-[state=current]:text-accent" });
   const stepDoes = h("p");
   const stepDone = h("p", { class: "av-muted" });
   const featuresBox = textarea({ rows: 4, maxLength: 2000, class: "av-features", data: { field: "features" } });
@@ -678,12 +720,20 @@ export function avatarWorkshop(o: {
   const redoField = field({ label: "Cần sửa gì ở biểu cảm", control: redoBox });
   askInput["expressions-redo"] = () => ({ note: redoBox.value.trim() });
   const agentButtons = h("div", { class: "av-actions", role: "group", "aria-label": "Nhờ agent" });
-  const flowButtons = h("div", { class: "av-actions", role: "group", "aria-label": "Chuyển bước" });
-  const remakeButton = button({ variant: "outline", cmd: "avatar.remake", attrs: { title: "Làm lại từ bước đang xem (Shift+R)" } }, "Làm lại từ bước này");
+  const flowButtons = h("div", { class: "flex gap-2 [&>*]:min-w-0 [&>*]:flex-1", role: "group", "aria-label": "Chuyển bước" });
+  const remakeButton = button({ cmd: "avatar.remake", attrs: { title: "Làm lại từ bước đang xem (Shift+R)" } }, "Làm lại từ bước này");
+  // Why the step's main button is off, or what it brings: words on screen, not only the button's title.
+  const doNote = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite", data: { why: "step-action" } });
+  const roadmap = road();
   const stepNotice = flow.notice(true);
   const stepTools = h("div", { class: "av-tools-slot", data: { slot: "step-tools" } });
+  // The step's action stays at the foot of the pane, however long the step's tools are.
+  const freeAsk = h("div", { class: "flex flex-col gap-2", hidden: true });
+  const ownAsk = h("div", { class: "flex flex-col gap-2" });
+  const head = h("div", { class: "flex items-center justify-between gap-3" }, stepHead, stepState);
+  const doing = h("div", { class: "av-doing sticky -bottom-3 z-1 -mb-3 flex flex-col gap-2 border-0 border-t border-solid border-line bg-panel pt-3 pb-3", hidden: true, data: { ui: "avatar-action" } }, stepNotice, flowButtons, ownAsk, remakeButton);
   o.panes.step.replaceChildren(
-    h("div", { class: "av-pane" }, stepHead, stepState, stepDoes, stepDone, stepTools, featuresField.root, redoField.root, flow.freePanel, stepNotice, agentButtons, flowButtons, remakeButton),
+    h("div", { class: "av-pane" }, head, stepDoes, stepDone, roadmap, stepTools, featuresField.root, redoField.root, flow.freePanel, freeAsk, doing),
   );
   // Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh).
   const early = steps13({ api, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
@@ -694,14 +744,12 @@ export function avatarWorkshop(o: {
       lock = locked(),
       busy = running();
     if (!c || !v || !now) {
-      put(stepHead, "Chưa chọn nhân vật");
-      put(stepState, "");
-      put(stepDoes, "Chọn một nhân vật ở Danh mục để xem bước của nó.");
-      put(stepDone, "");
+      for (const el of [stepHead, stepState, stepDoes, stepDone]) put(el, "");
     } else {
       const s = stepOf(v);
       put(stepHead, placeName(v));
-      put(stepState, lock ? "Agent đang làm nhân vật này: mọi thao tác ghi đều tạm khóa." : v === now ? "Bước hiện tại." : "Bước đã qua, đang xem lại.");
+      put(stepState, lock ? "Agent đang làm" : v === now ? "Bước hiện tại" : "Xem lại");
+      stepState.dataset.state = lock || v === now ? "current" : "review";
       put(stepDoes, s.does);
       put(stepDone, s.n ? "Đi tiếp khi: " + s.done : "");
     }
@@ -711,7 +759,11 @@ export function avatarWorkshop(o: {
     featuresBox.disabled = lock || !here;
     redoField.root.hidden = !here || now !== "expressions";
     flow.freePanel.hidden = !here || now !== "finished";
-    keyed(agentButtons, here ? stepOf(now!).kinds.filter((k) => !askGate[k]?.().hidden) : [], (k) => k, (k) => button({ cmd: "avatar.ask", args: k, attrs: { data: { ask: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
+    // One main button a step: the user's own step forward where there is one, else the first request that can be made.
+    const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", "Sang Chạy thử", "Shift+C"]] : here && now === "review" ? [["avatar.finish", "Hoàn tất", "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", "Xuất VRM", "Shift+E"], ["avatar.exportKit", "Xuất .charakit", "Shift+K"]] : [];
+    const kinds = here ? stepOf(now!).kinds.filter((k) => !askGate[k]?.().hidden) : [];
+    const main = flows.length ? null : kinds[0];
+    keyed(agentButtons, kinds, (k) => k + (k === main), (k) => button({ variant: k === main ? "default" : "outline", cmd: "avatar.ask", args: k, attrs: { data: { ask: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
     for (const b of agentButtons.querySelectorAll<HTMLButtonElement>("button")) {
       const k = b.dataset.ask as KindId,
         g = askGate[k]?.();
@@ -721,8 +773,7 @@ export function avatarWorkshop(o: {
       if (b.textContent !== words) b.textContent = words;
       if (b.title !== title) b.title = title;
     }
-    const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", "Sang Chạy thử", "Shift+C"]] : here && now === "review" ? [["avatar.finish", "Hoàn tất", "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", "Xuất VRM", "Shift+E"], ["avatar.exportKit", "Xuất .charakit", "Shift+K"]] : [];
-    keyed(flowButtons, flows, (f) => f[0], ([cmd, words, key]) => button({ variant: "outline", cmd, attrs: { title: `${words} (${key})` } }, words));
+    keyed(flowButtons, flows, (f) => f[0], ([cmd, words, key]) => button({ variant: cmd === "avatar.exportKit" ? "outline" : "default", cmd, attrs: { title: `${words} (${key})` } }, words));
     // Off while locked; Xuất VRM also while Thông tin VRM names no author, with the reason as the title (U0.5).
     const author = hasAuthor();
     for (const b of flowButtons.querySelectorAll<HTMLButtonElement>("button")) {
@@ -734,8 +785,24 @@ export function avatarWorkshop(o: {
     }
     remakeButton.hidden = !c || v === now || v === "finished";
     remakeButton.disabled = lock;
-    agentButtons.hidden = !agentButtons.childElementCount;
-    flowButtons.hidden = !flowButtons.childElementCount;
+    // The note speaks for the first request on offer; while the agent works here, its progress is there instead.
+    const first = kinds[0],
+      off = first && askGate[first]?.().why;
+    put(doNote, lock ? "" : !remakeButton.hidden ? "Các việc sau bước này được hoàn tác. Bản trước được giữ." : !first ? "" : busy ? `Agent đang làm ${nameOf(request()!.characterId)}: mỗi lúc một việc.` : off ? `Chưa nhờ được: ${off}.` : kindOf(first).makes);
+    doNote.hidden = !doNote.textContent;
+    // On Đã xong the request belongs to the free request's own fields above; the foot keeps the two exports.
+    const free = here && now === "finished",
+      home = free ? freeAsk : ownAsk;
+    if (agentButtons.parentElement !== home) home.append(agentButtons, doNote);
+    freeAsk.hidden = !free;
+    // With no character the pane shows the whole road instead.
+    roadmap.hidden = !!c || !loaded();
+    doing.hidden = !c;
+    head.hidden = !c;
+    for (const el of [stepDoes, stepDone]) el.hidden = !el.textContent;
+    // What cannot be done while the agent works here gives its place to the progress.
+    agentButtons.hidden = lock || !agentButtons.childElementCount;
+    flowButtons.hidden = lock || !flowButtons.childElementCount;
   });
 
   // ---- inspector: Thông tin VRM -----------------------------------------------------------------------------------

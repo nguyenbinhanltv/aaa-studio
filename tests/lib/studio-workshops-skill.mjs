@@ -58,6 +58,8 @@ export async function skillPart({ open, base, report }) {
   const showTab = async () => {
     await ev(() => window.__studio.ui.show('ws:vfx'))
     await ev(() => window.__studio.ui.show('tab:Kỹ năng'))
+    // UX10: the seed, the curve's points, the tuned fields and the JSON file are folded under Nâng cao.
+    await ev(() => (document.querySelector('#studio .sk-pane [data-fold="advanced"]').open = true))
     await wait(300)
   }
   await showTab()

@@ -101,6 +101,11 @@ async function analyse(projects) {
     }
     if (fresh.length) for (const p of Object.keys((await bundle(fresh)).metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
   }
+  // Stylesheets are loaded empty above, so follow their own relative @import lines here.
+  for (const p of reached) {
+    if (!p.endsWith('.css') || !existsSync(p)) continue
+    for (const [, to] of readFileSync(p, 'utf8').matchAll(/^\s*@import\s+["'](\.[^"']+)["']/gm)) reached.add(resolve(p, '..', to))
+  }
   const engineEntries = []
   const walkEngine = (d) => {
     if (!existsSync(join(root, d))) return

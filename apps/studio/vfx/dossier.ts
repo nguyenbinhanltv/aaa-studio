@@ -17,6 +17,7 @@ import { badge, emptyState } from "../ui/bits";
 import { commands } from "../ui/commands";
 import { input, textarea } from "../ui/field";
 import { select } from "../ui/select";
+import { tabs } from "../ui/tabs";
 import { dataTable, int, measure } from "../ui/table";
 import { check } from "../../../packages/vfx/spec.mjs";
 import { effect, type Read } from "../ui/store";
@@ -230,7 +231,19 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     setLayers: (s, on) => setLayers(s, on),
     online: () => online,
   });
-  const body = h("div", { class: "vx-dz-body" }, brief, steps, jobs.root, spec, lanes, budget, stills);
+  // UX10: one part at a time, in the order the work goes; the spec has its lanes and its budget beside it.
+  const part = (...parts: HTMLElement[]) => h("div", { class: "flex flex-col gap-4 pt-3" }, parts);
+  const parts = tabs({
+    label: "Các phần của hồ sơ",
+    items: [
+      { id: "brief", label: "Brief", panel: part(brief) },
+      { id: "steps", label: "Các bước", panel: part(steps) },
+      { id: "run", label: "Chạy", panel: part(jobs.root) },
+      { id: "spec", label: "Spec", panel: part(spec, lanes, budget) },
+      { id: "stills", label: "Ảnh tĩnh", panel: part(stills) },
+    ].map((x) => ({ ...x, cmd: "dossier.part", args: x.id })),
+  });
+  const body = h("div", { class: "vx-dz-body" }, parts.root);
   const root = h("div", { class: "vx-dossier", data: { ui: "tab:dossier", state: "loading" } }, head, note, status, source, empty, body);
   pane.append(root);
 
@@ -634,6 +647,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const group = "Hồ sơ VFX";
   commands.add(
     { id: "dossier.refresh", title: "Đọc lại các hồ sơ dưới work/vfx-ref/", group, run: () => once(refresh) },
+    { id: "dossier.part", title: "Xem một phần của hồ sơ", group, enabled: () => !!current, why: () => "chưa mở hồ sơ nào", run: (id) => parts.select(String(id ?? "brief")) },
     { id: "dossier.open", title: "Mở một hồ sơ", group, run: (id) => once(() => (say(""), open(String(id ?? "")))) },
     { id: "dossier.create", title: "Tạo hồ sơ từ hiệu ứng đang mở", group, enabled: () => online, run: () => once(create) },
     { id: "dossier.saveBrief", title: "Lưu brief.md", group, enabled: () => !!current, run: () => once(() => save("brief.md", briefArea.value)) },
