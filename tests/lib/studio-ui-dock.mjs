@@ -13,7 +13,7 @@
 //             (one select that runs and follows play.speed), Lặp and Tại chỗ are one group, a click
 //             on the readout opens the typed frame field (20, Enter: frame 20, held); a click on the lanes' ruler seeks
 //             there, a drag over a lane's empty track scrubs, ← and Shift+← on the lanes' scrub step 1 and 10 frames, no
-//             lane mark is a Tab stop; with Lặp off a clip that runs out leaves the bar and the lanes at its last frame
+//             lane mark is a Tab stop; with no clip chosen the frame steps are off and Space plays the first clip; with Lặp off a clip that runs out leaves the bar and the lanes at its last frame
 //             with Chạy on the button, ← steps back from it and Space plays it again; with Lặp on the clip goes round (3
 //             rounds or more in 4.5 s) and a move of the move list plays it once; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
 //   (since 2026-12-21 the construct's two strikes are the only moves: the cost rows are eight runs of them; the motion
@@ -206,6 +206,20 @@ export async function dock({ open, browser, outDir, errors }) {
   report.typed = await readout()
   assert.match(report.typed, /frame 20\//, 'typing 20 and Enter does not go to frame 20: ' + report.typed)
   assert.deepEqual(await ev(() => ({ field: document.querySelector('#studio [data-act="frame-field"]').checkVisibility(), readout: document.querySelector('#studio [data-cmd="time.goto"]').checkVisibility(), stopped: window.__studio.tl.stopped })), { field: false, readout: true, stopped: true }, 'the field does not give the readout back')
+
+  // Before a clip is chosen nothing on the row looks ready and does nothing: the steps are off, Play starts the first clip.
+  const bare = await open(1366, 768)
+  await bare.evaluate(() => (window.__studio.ui.show('ws:animation'), window.__studio.choose('tacet')))
+  await bare.waitForFunction(() => window.__studio.state().item === 'tacet' && window.__studio.tl.list().length === 2, null, { timeout: 60000 })
+  await bare.waitForTimeout(600)
+  const row = () => bare.evaluate(() => ({ clip: window.__studio.tl.clip, play: document.querySelector('#studio [data-act="play"]').getAttribute('aria-label'), off: ['back', 'play', 'fwd'].filter((a) => document.querySelector(`#studio [data-act="${a}"]`).disabled) }))
+  report.noClip = { start: await row() }
+  await bare.evaluate(() => document.activeElement?.blur())
+  await bare.keyboard.press('Space')
+  await bare.waitForTimeout(300)
+  report.noClip.space = await row()
+  assert.deepEqual(report.noClip, { start: { clip: null, play: 'Chạy', off: ['back', 'fwd'] }, space: { clip: 'Strike_Parry', play: 'Dừng', off: [] } }, 'the transport with no clip chosen: ' + JSON.stringify(report.noClip))
+  await bare.close()
 
   // With Lặp off a clip that runs out leaves the bar and the lanes at its last frame, with Chạy on the button; ← steps
   // back from there, and Space plays the clip again from its start.

@@ -20,7 +20,7 @@ const SPEEDS: readonly (readonly [number, string])[] = [
   [0.25, num(0.25) + "x"],
 ];
 const PLAY =
-  "st-tl-play inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-pill border-0 bg-inset p-0 text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus";
+  "st-tl-play inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-pill border-0 bg-inset p-0 text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:text-off";
 /** The clip's own frame rate: frame numbers, the step of the arrows and the scrub bar follow it (Studio v2 L5). */
 export const fpsOf = (c: Clip | null | undefined) => c?.fps ?? FPS;
 
@@ -66,6 +66,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // The box cleared: the whole list again, at the clip on the bar (the one just found, most often).
     if (!filter) toShow = true;
     drawList();
+    sync();
   };
   // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
   const search = searchField({ label: t("Find a clip"), placeholder: t("Find a clip…"), class: "st-search", onInput: look });
@@ -228,8 +229,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     const at = all.findIndex((c) => c.name === clip?.name);
     pick(all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length]);
   }
-  /** Play or pause; a clip that has run out, or is held on its last frame with Lặp off, starts again. */
+  /** Play or pause; a clip that has run out, or is held on its last frame with Lặp off, starts again. With no clip on the
+   *  bar yet (a boss, a model just added), the first of the list plays. */
   function toggle() {
+    if (!clip) return next(1);
     const n = host.now(),
       frame = (at: number) => Math.round(at * fpsOf(clip)),
       last = !!clip && stopped && !loop && n.name === clip.name && n.t !== undefined && frame(n.t) >= frame(clip.dur);
@@ -265,7 +268,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   // Studio v2 L1: the timeline's keys are commands (apps/studio/ui/keymap.ts), with the stage focused.
   const time = { group: t("Timeline"), scope: "viewport" as const, enabled: () => !!clip };
   commands.add(
-    { id: "play.toggle", title: t("Pause or resume"), group: time.group, scope: time.scope, enabled: () => !!clip || !!host.other?.(), keys: ["Space"], run: () => (host.other?.() ?? toggle)() },
+    { id: "play.toggle", title: t("Pause or resume"), group: time.group, scope: time.scope, enabled: () => !!clip || !!host.other?.() || !!shown().length, keys: ["Space"], run: () => (host.other?.() ?? toggle)() },
     { ...time, id: "time.back", title: t("Back 1 frame"), keys: ["ArrowLeft"], repeat: true, run: () => step(-1) },
     { ...time, id: "time.forward", title: t("Forward 1 frame"), keys: ["ArrowRight"], repeat: true, run: () => step(1) },
     { ...time, id: "time.back10", title: t("Back 10 frames"), keys: ["[", ","], repeat: true, run: () => step(-10) },
@@ -345,7 +348,16 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (scrub.root.disabled !== !clip) scrub.root.disabled = !clip;
     attr(label, "title", clip ? t("Type a frame number to go to it (Enter)") : t("Choose a clip in the Animation panel"));
     if (!clip) closeFrame();
-    setIcon(play, stopped || ended ? "play" : "pause", stopped || ended ? t("Play", "button") : t("Pause"));
+    const waits = !clip || stopped || ended;
+    setIcon(play, waits ? "play" : "pause", waits ? t("Play", "button") : t("Pause"));
+    // With no clip on the bar Play starts the first of the list, and there is no frame to step to.
+    attr(play, "title", clip ? t("Pause or resume (Space)") : t("Play the first clip of the list (Space)"));
+    const dead = !clip && !shown().length;
+    if (play.disabled !== dead) play.disabled = dead;
+    for (const [b, title] of [[back, t("Back 1 frame (←)")], [fwd, t("Forward 1 frame (→)")]] as const) {
+      if (b.disabled !== !clip) b.disabled = !clip;
+      attr(b, "title", clip ? title : t("Choose a clip in the Animation panel"));
+    }
     if (speeds.select.value !== String(speed)) speeds.select.value = String(speed);
     loopB.classList.toggle("on", loop);
     attr(loopB, "aria-pressed", String(loop));
