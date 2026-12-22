@@ -59,7 +59,8 @@ async function open(w, h, query = '') {
 // ---- Part keys (Studio v2 L1): commands, the key table and the __studio v2 contract ----
 // 0 version 1 members missing against tests/contracts/studio-api.json; 0 shown buttons in #studio without data-cmd or
 // naming no command (every drawer, Lab section, the shader list after a scan, and the Phòng tập bar); M flips
-// vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; C is
+// vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; no two
+// commands share a key where both work (U3.12, __studio.commands.conflicts(), which catches a planted pair); C is
 // no key (Studio v3 W7: "Bảng màu" went); one Tab round passes 20 or more controls and comes back, Shift+Tab goes the other way; Space on
 // [data-act="loop"] focused by keyboard toggles the loop, not the timeline; #reduceFlash shows in the Studio and is
 // the command scene.reduceFlash. The fight keys outside the Phòng tập are tests/practice.mjs's (the one leak test).
@@ -107,6 +108,23 @@ async function keys() {
   await page.waitForFunction(() => !window.__studio.practice.captured)
   report.buttons = { unbound: [...bad], commandsOnButtons: seenCmds.size }
   assert.deepEqual(report.buttons.unbound, [], 'buttons without a command')
+  // U3.12: no two commands one key press could both reach, with every workspace's commands registered (the scan above
+  // showed them all); and the check itself catches a planted pair (the same key in places both reach, spelt apart).
+  report.conflicts = await ev(() => {
+    const c = window.__studio.commands
+    return {
+      live: c.conflicts(),
+      planted: c.conflicts([
+        { id: 'a', keys: ['Ctrl+Shift+Z'], scope: ['global'] },
+        { id: 'b', keys: ['Shift+Ctrl+Z'], scope: ['list'] },
+        { id: 'c', keys: ['Ctrl+Shift+Z'], scope: ['captured'] },
+        { id: 'd', keys: ['?'], scope: ['viewport'] },
+        { id: 'e', keys: ['Shift+?'], scope: ['global'] },
+      ]).map((k) => `${k.key} ${k.ids.join('+')} ${k.where.join(',')}`),
+    }
+  })
+  assert.deepEqual(report.conflicts.live, [], 'commands sharing a key: ' + JSON.stringify(report.conflicts.live))
+  assert.deepEqual(report.conflicts.planted, ['Ctrl+Shift+Z a+b list', '? d+e viewport'], 'the key conflict check: ' + JSON.stringify(report.conflicts.planted))
   // Close the floating layers the scan opened (Cảnh, Âm thanh), as Esc would.
   await closeLayers(page)
 
