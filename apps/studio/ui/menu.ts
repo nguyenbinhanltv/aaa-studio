@@ -1,4 +1,4 @@
-// Studio v2 L3a: Dropdown Menu and Context Menu in the look of shadcn/ui, keyed as the Radix menus and the
+// Studio v2 L3a: Dropdown Menu and Context Menu, keyed as the Radix menus and the
 // WAI-ARIA menu pattern (MIT, LICENSES/shadcn-ui.txt):
 //   trigger: aria-haspopup=menu, aria-expanded; Enter, Space or ArrowDown open on the first item, ArrowUp on the last
 //   menu: role=menu, items role=menuitem / menuitemcheckbox; Up/Down move (no wrap, as Radix), Home/End, typing

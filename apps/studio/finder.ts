@@ -1,0 +1,73 @@
+// UX4: what the search in the top bar (Ctrl+K, ui/palette.ts) finds by name beside the commands: moves, clips, test
+// rooms, sounds and reference effects. A row says its kind; choosing it opens the workspace it is worked on in and
+// shows it there. All of them run one command, find.open. The names of the sounds and of the 98 reference effects come
+// in chunks of their own, asked for with the first letter typed, so opening the search loads nothing.
+import type { Clip } from "../../packages/project-api/scene";
+import { commands } from "./ui/commands";
+import { find, type Found } from "./ui/palette";
+import type { WorkspaceId } from "./workspaces";
+
+type Kind = "source" | "move" | "clip" | "room" | "sound" | "effect";
+interface Target {
+  kind: Kind;
+  id: string;
+  /** The item a move is played by. */
+  item?: string;
+}
+interface Named {
+  id: string;
+  name: string;
+  /** Said after the kind: who plays it, or its group. */
+  of?: string;
+}
+
+export function finder(o: {
+  /** Moves of the characters: `source` ids run by vfx.pick, `move` ids by fx.play on their item. */
+  sources(): Named[];
+  moves(): (Named & { item: string })[];
+  /** Clips of the item on stage. */
+  clips(): Clip[];
+  rooms: Named[];
+  sounds(): Promise<Named[]>;
+  effects(): Promise<Named[]>;
+  /** Put an item on stage. */
+  item(id: string): Promise<void>;
+  /** Open a workspace, with its lazily loaded panel in. */
+  open(ws: WorkspaceId): Promise<void>;
+}) {
+  const rows = (kind: Kind, word: string, list: (Named & { item?: string })[]): Found[] =>
+    list.map((x) => ({ label: x.name, hint: x.of ? `${word} · ${x.of}` : word, args: x.item ? { kind, id: x.id, item: x.item } : { kind, id: x.id } }));
+  find("find.open", { now: () => {
+    const sources = o.sources(),
+      taken = new Set(sources.map((s) => s.id.slice(s.id.lastIndexOf(":") + 1)));
+    return [
+      ...rows("source", "Chiêu", sources),
+      ...rows("move", "Chiêu", o.moves()),
+      ...rows("clip", "Clip", o.clips().filter((c) => !taken.has(c.name)).map((c) => ({ id: c.name, name: c.label ?? c.name, of: c.group }))),
+      ...rows("room", "Phòng thử", o.rooms),
+    ];
+  } });
+  find("find.open", { later: async () => rows("sound", "Âm", await o.sounds()) });
+  find("find.open", { later: async () => rows("effect", "Hiệu ứng tham khảo", await o.effects()) });
+
+  const isTarget = (a: unknown): a is Target => !!a && typeof a === "object" && "kind" in a && "id" in a;
+  commands.add({
+    id: "find.open",
+    title: "Mở chiêu, clip, âm hoặc hiệu ứng theo tên",
+    group: "Điều hướng",
+    async run(a) {
+      if (!isTarget(a)) return false;
+      if (a.item) await o.item(a.item);
+      const [ws, cmd] = ({
+        source: ["vfx", "vfx.pick"],
+        move: ["vfx", "fx.play"],
+        clip: ["animation", "clip.play"],
+        room: ["library", "vfx.room.open"],
+        sound: ["sfx", "sfx.pick"],
+        effect: ["library", "lib.pick"],
+      } as const)[a.kind];
+      await o.open(ws);
+      return commands.run(cmd, a.id);
+    },
+  });
+}

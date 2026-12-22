@@ -305,7 +305,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   const title = h("h4");
   const dl = h("dl", { class: "av-kv" }, nums.map(([k, dd]) => [h("dt", null, k === "v" ? "Đỉnh" : k === "t" ? "Tam giác" : "Vật liệu"), dd]));
   const regen = (["head", "body"] as const).map((p) =>
-    button({ variant: "bare", cmd: "avatar.ask", args: { kind: "regenerate", input: { part: p } }, attrs: { class: "st-primary", data: { ask: "regenerate", part: p }, title: `Chỉ dựng lại ${PART_NAMES[p].toLowerCase()} bằng Tripo; phần kia giữ nguyên` } }, `Nhờ agent: Dựng lại ${PART_NAMES[p].toLowerCase()}`),
+    button({ variant: "outline", cmd: "avatar.ask", args: { kind: "regenerate", input: { part: p } }, attrs: { data: { ask: "regenerate", part: p }, title: `Chỉ dựng lại ${PART_NAMES[p].toLowerCase()} bằng Tripo; phần kia giữ nguyên` } }, `Nhờ agent: Dựng lại ${PART_NAMES[p].toLowerCase()}`),
   );
   const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, h("div", { class: "av-actions", role: "group", "aria-label": "Dựng lại" }, regen));
   w.stepTools.append(pane);

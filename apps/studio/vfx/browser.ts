@@ -1,5 +1,6 @@
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
+import { emptyState } from "../ui/bits";
 import { ROOMS } from "./room-list";
 import {sceneTools as roomTools} from "../../../packages/project-api/scene"
 const {casts,avatar} = roomTools()
@@ -13,7 +14,7 @@ const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p
 export function swordBrowser() {
   const filter = h("input", { class: "st-search", type: "search", placeholder: "Tìm chiêu " + avatar.name + "…", "aria-label": "Tìm chiêu " + avatar.name + "" });
   const list = h("div", { class: "vx-takes" });
-  const empty = h("small", { hidden: true }, "Không tìm thấy chiêu phù hợp");
+  const empty = emptyState({ compact: true, hidden: true, say: "Không tìm thấy chiêu phù hợp." });
   const root = h("div", { class: "vx-swords", hidden: true }, filter, list, empty);
   const rows = new Map<string, HTMLButtonElement>();
   let selected: HTMLButtonElement | undefined;
@@ -80,7 +81,7 @@ export function roomBrowser(slot: HTMLElement) {
     list.append(row);
     return { row, text: fold([r.id, r.title, r.range, r.topics].join(" ")) };
   });
-  const empty = h("small", { hidden: true }, "Không tìm thấy phòng phù hợp");
+  const empty = emptyState({ compact: true, hidden: true, say: "Không tìm thấy phòng phù hợp." });
   search.oninput = () => {
     const terms = fold(search.value.trim()).split(/\s+/);
     for (const { row, text } of rows) row.hidden = !terms.every(t => text.includes(t));

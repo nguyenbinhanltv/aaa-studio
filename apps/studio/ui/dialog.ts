@@ -1,4 +1,4 @@
-// Studio v2 L3a: Dialog, Alert Dialog and Sheet in the look of shadcn/ui, behaving as the Radix primitives and the
+// Studio v2 L3a: Dialog, Alert Dialog and Sheet, behaving as the Radix primitives and the
 // WAI-ARIA dialog pattern (MIT, LICENSES/shadcn-ui.txt):
 //   role=dialog (alertdialog for kind "alert"), aria-modal, named by its title, described by its description;
 //   on open, focus goes to the first control (Cancel in an alert) and the rest of the page is made inert;

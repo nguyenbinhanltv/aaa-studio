@@ -9,6 +9,9 @@
 //   recents   a choice run with Enter comes back as "recent:camera.shot#portrait" (its argument, not its place), saved
 //             as { v: 2, rows }; a planted recent whose item went is dropped and one by argument resolves to that
 //             item; the old plain array (by place) is not read
+//   names     (UX4) with nothing typed no name is listed and no sound or effect list is asked for; "hong nguyet" gives the
+//             move first and Enter plays it in Kỹ năng VFX; a clip opens in Hoạt ảnh, a sound in Thư viện SFX, a
+//             reference effect in Thư viện VFX; a move of another item puts that item on stage
 //   storage   with localStorage.setItem throwing, Enter on a row still runs its command
 //   focus     Esc closes the palette and the focus goes back to the control it came from
 // The key conflict check is in the keys part. Writes <buildDir>/studio-ui-palette.json.
@@ -32,7 +35,7 @@ export async function palette({ open, outDir }) {
     await page.waitForFunction(() => !window.__studio.palette.shown)
   }
   const typed = async (text) => {
-    await page.keyboard.press('Control+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Backspace')
     await page.keyboard.type(text, { delay: 10 })
     await wait(80)
@@ -113,6 +116,43 @@ export async function palette({ open, outDir }) {
   assert.deepEqual(planted.ids, ['recent:item.choose#tacet'], 'a recent whose item went, or one by argument: ' + JSON.stringify(planted))
   assert(/Tacet/.test(planted.label ?? ''), 'item.choose#tacet does not name Tacet: ' + planted.label)
   assert.deepEqual(old.ids, [], 'the old list by place is read: ' + JSON.stringify(old))
+
+  // ---- names: moves, clips, sounds and effects by name (apps/studio/finder.ts) ----
+  await ev(() => window.__studio.choose('hiyuki'))
+  await page.waitForFunction(() => window.__studio.state().item === 'hiyuki', null, { timeout: 30000 })
+  await openIt()
+  const idleNames = await ev(() => [...document.querySelectorAll('.ui-palette .ui-command-item:not([hidden])')].filter((e) => /^find\.open#/.test(e.dataset.id)).length)
+  await closeIt()
+  const byName = async (words, want) => {
+    await openIt()
+    await typed(words)
+    // Sounds and effects load with the first letter.
+    await page.waitForFunction((want) => document.querySelector('.ui-palette .ui-command-item:not([hidden])')?.textContent.includes(want), want, { timeout: 15000 }).catch(() => {})
+    const first = await ev(() => { const e = document.querySelector('.ui-palette .ui-command-item:not([hidden])'); return e && [e.querySelector('.ui-command-label')?.textContent, e.textContent] })
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => !window.__studio.palette.shown)
+    await wait(1500)
+    return { first, ...(await ev(() => ({ ws: document.querySelector('#studio').dataset.ws, item: window.__studio.state().item, active: window.__studio.vfx.active()?.name ?? null, sound: document.querySelector('#studio .sfx-row[aria-pressed="true"]')?.dataset.sfx ?? null, room: window.__studio.vfx.room()?.id ?? null }))) }
+  }
+  report.names = {
+    idleNames,
+    move: await byName('hong nguyet', 'Hồng Nguyệt'),
+    clip: await byName('chao don', 'Chào đón'),
+    other: await byName('don do duoc', 'Đòn đỡ được'),
+    effect: await byName('thien tram', 'Thiên trảm'),
+    sound: await byName('rut kiem 1', 'Rút kiếm 1'),
+  }
+  const N = report.names
+  assert.equal(idleNames, 0, 'names are listed with nothing typed')
+  assert(N.move.first?.[0] === 'Hồng Nguyệt' && /Chiêu/.test(N.move.first[1]) && N.move.ws === 'vfx' && N.move.active === 'Hồng Nguyệt', '"hong nguyet": ' + JSON.stringify(N.move))
+  assert(/Clip/.test(N.clip.first?.[1]) && N.clip.ws === 'animation', '"chao don": ' + JSON.stringify(N.clip))
+  assert(N.other.ws === 'vfx' && N.other.item === 'tacet', "a move of another item: " + JSON.stringify(N.other))
+  assert(/Hiệu ứng/.test(N.effect.first?.[1]) && N.effect.ws === 'library' && N.effect.room === 'vendor', '"thien tram": ' + JSON.stringify(N.effect))
+  assert(/Âm/.test(N.sound.first?.[1]) && N.sound.ws === 'sfx' && N.sound.sound, '"rut kiem 1": ' + JSON.stringify(N.sound))
+  await ev(() => window.__studio.choose('tacet'))
+  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
+  await ev(() => window.__studio.ui.show('ws:animation'))
+  await wait(300)
 
   // ---- storage: a write that throws does not stop the command ----
   await ev(() => window.__studio.shot('full'))

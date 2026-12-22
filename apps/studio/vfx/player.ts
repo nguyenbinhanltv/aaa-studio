@@ -20,6 +20,8 @@ import { sample } from "./adapters/frame";
 import { labShell, type LabHost } from "./labhost";
 import { bind, commands } from "../ui/commands";
 import { h } from "../ui/dom";
+import { emptyState } from "../ui/bits";
+import { icon } from "../ui/icons";
 import { button } from "../ui/button";
 import { effect, signal, text, type Read } from "../ui/store";
 import { lazyPart } from "../ui/lazy";
@@ -661,7 +663,14 @@ export function studioVfx(host: VfxHost) {
      *  time `shown` is true, so a Studio that never opens the "Thư viện VFX" workspace asks for none of it. U1.2: a chunk
      *  that does not load says so in the dock, with Thử lại (command lib.load, apps/studio/ui/lazy.ts). */
     library(dock: HTMLElement, inspector: HTMLElement, shown: Read<boolean>) {
-      lazyPart({
+      inspector.append(
+        emptyState({
+          icon: icon("library"),
+          say: "Mở lưới hiệu ứng rồi chọn một thẻ để xem giấy phép, chi phí và thử trên sân.",
+          actions: [button({ variant: "outline", size: "sm", cmd: "ui.show", args: "dock:Thư viện" }, "Mở lưới hiệu ứng")],
+        }),
+      );
+      return lazyPart({
         pane: dock,
         shown,
         what: "lưới hiệu ứng tham khảo",

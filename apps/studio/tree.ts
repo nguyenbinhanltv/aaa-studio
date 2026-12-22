@@ -9,6 +9,7 @@
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
+import { emptyState } from "./ui/bits";
 import { searchField } from "./ui/field";
 import { fold } from "./ui/command";
 import { projectKey } from "./project/storage";
@@ -27,7 +28,7 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
   const root = h("nav", { class: "st-tree", "aria-label": "Nhân vật, boss và vũ khí" }),
     find = searchField({ label: "Tìm mục", placeholder: "Tìm mục…", class: "st-find", onInput: () => draw(), onEnter: (text) => text.trim() && first() && choose(first()!.it.id) }),
     box = h("div", { class: "st-treebox", role: "tree", "aria-label": "Mục" }),
-    none = h("p", { class: "st-none" }, "Không có mục nào khớp.");
+    none = emptyState({ compact: true, class: "st-none", say: "Không có mục nào khớp." });
   // Keys typed in the find box stay there (letters are not the Studio's shortcuts while typing).
   find.addEventListener("keydown", (e) => e.stopPropagation());
   root.append(find, box);

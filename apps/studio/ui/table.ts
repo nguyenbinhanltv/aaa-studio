@@ -9,7 +9,7 @@
 import "../styles/dock.css";
 import { h } from "./dom";
 import { button } from "./button";
-import { badge } from "./bits";
+import { badge, emptyState } from "./bits";
 import { commands } from "./commands";
 import { icon } from "./icons";
 
@@ -100,7 +100,7 @@ export function dataTable<R>(o: {
     heads.forEach((th, i) => th.setAttribute("aria-sort", o.columns[i].id === by ? dir : "none"));
     root.dataset.state = rows.length ? "ready" : "empty";
     if (!rows.length) {
-      body.replaceChildren(h("tr", { class: "ui-table-empty" }, h("td", { colspan: o.columns.length }, o.empty)));
+      body.replaceChildren(h("tr", { class: "ui-table-empty" }, h("td", { colspan: o.columns.length }, emptyState({ compact: true, say: o.empty }))));
       return;
     }
     body.replaceChildren(

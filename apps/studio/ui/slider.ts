@@ -1,4 +1,4 @@
-// Studio v2 L3a: Slider in the look of shadcn/ui (MIT, LICENSES/shadcn-ui.txt) on a native <input type=range>.
+// Studio v2 L3a: Slider on a native <input type=range>.
 // Keys as Radix Slider (MIT): arrows one step, PageUp/PageDown and Shift+arrow ten steps, Home/End the ends.
 // The filled part of the track is a CSS variable written on input, never from the frame loop.
 // Studio v2 L3b: every Studio slider is made here. look "native" keeps the browser's own track (filled in the
@@ -13,7 +13,7 @@ interface SliderOptions {
   step?: number;
   value?: number;
   disabled?: boolean;
-  /** "kit" (default): the shadcn track and thumb; "native": the browser's, styled by the stylesheet around it. */
+  /** "kit" (default): the kit's track and thumb; "native": the browser's, styled by the stylesheet around it. */
   look?: "kit" | "native";
   onInput?: (v: number) => void;
   onChange?: (v: number) => void;

@@ -1,4 +1,4 @@
-// Studio v2 L3a: the filterable list of shadcn/ui's Command (cmdk, MIT, LICENSES/shadcn-ui.txt), on plain DOM.
+// Studio v2 L3a: a filterable list, keyed as cmdk (MIT, LICENSES/shadcn-ui.txt), on plain DOM.
 // Only the list component: the command registry is apps/studio/ui/commands.ts (loop L1) and the Ctrl+K palette that
 // puts this list in a dialog is loop L7.
 //   input role=combobox (aria-controls, aria-activedescendant); list role=listbox; items role=option
@@ -32,6 +32,8 @@ export interface CommandGroup {
   items: CommandItem[];
   /** Shown only while nothing is typed. */
   idle?: boolean;
+  /** Shown only while something is typed: long lists of names (UX4). */
+  typed?: boolean;
 }
 
 /** Lower case, without Vietnamese tone and vowel marks, đ as d: "do tat" finds "Đo tất cả". */
@@ -84,9 +86,9 @@ export function command(o: { label: string; placeholder?: string; empty?: string
     spellcheck: "false",
     placeholder: o.placeholder ?? "Gõ để tìm…",
   });
-  type Row = { el: HTMLElement; item: CommandItem; text: string; group: HTMLElement; idle: boolean; name: HTMLElement; label: Folded | null; keys: string; marked: string; at: number };
+  type Row = { el: HTMLElement; item: CommandItem; text: string; group: HTMLElement; idle: boolean; typed: boolean; name: HTMLElement; label: Folded | null; keys: string; marked: string; at: number };
   const rows: Row[] = [];
-  const groups = o.groups.map((g) => {
+  const build = (g: CommandGroup) => {
     const headId = uid("cmd-group");
     const group = h("div", { class: "ui-command-group", role: "group", "aria-labelledby": headId }, h("div", { class: "ui-command-heading", id: headId, "aria-hidden": "true" }, g.heading));
     for (const item of g.items) {
@@ -105,11 +107,12 @@ export function command(o: { label: string; placeholder?: string; empty?: string
         item.hint ? h("span", { class: "ui-command-text" }, name, h("small", { class: "ui-command-hint" }, item.hint)) : name,
         item.shortcut && h("span", { class: "ui-command-shortcut" }, kbd(item.shortcut)),
       );
-      rows.push({ el, item, text: fold([item.label, ...(item.keywords ?? [])].join(" ")), group, idle: !!g.idle, name, label: null, keys: "", marked: "", at: rows.length });
+      rows.push({ el, item, text: fold([item.label, ...(item.keywords ?? [])].join(" ")), group, idle: !!g.idle, typed: !!g.typed, name, label: null, keys: "", marked: "", at: rows.length });
       group.append(el);
     }
     return group;
-  });
+  };
+  const groups = o.groups.map(build);
   // U3.12: the matches of a ranked list, in score order. After the groups, which hide while it shows, so the first
   // group in the list is still the first heading with nothing typed.
   const bestId = uid("cmd-group");
@@ -174,7 +177,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
         for (const r of rows) r.group.append(r.el);
       }
       for (const r of rows) {
-        const hide = (r.idle && words.length > 0) || !words.every((w) => r.text.includes(w));
+        const hide = (r.idle ? words.length > 0 : r.typed && !words.length) || !words.every((w) => r.text.includes(w));
         if (r.el.hidden !== hide) r.el.hidden = hide;
         if (o.ranked) mark(r, []);
       }
@@ -245,6 +248,17 @@ export function command(o: { label: string; placeholder?: string; empty?: string
       run(rows.find((r) => r.el === active)!.item);
     }
   });
+  /** More rows, that came after the list opened. */
+  function add(more: CommandGroup) {
+    const was = active,
+      moved = was !== shown()[0],
+      group = build(more);
+    groups.push(group);
+    best.before(group);
+    filter(input.value);
+    // Whoever was already walking the list stays on their row.
+    if (moved && was && !was.hidden) activate(was);
+  }
   filter("");
-  return { root, input, filter: (q: string) => ((input.value = q), filter(q)) };
+  return { root, input, add, filter: (q: string) => ((input.value = q), filter(q)) };
 }

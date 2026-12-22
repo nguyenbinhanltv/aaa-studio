@@ -221,11 +221,6 @@
 #studio .ui-lane-track .ui-lane-mark {
   z-index: 2;
 }
-#studio .ui-lanes-none {
-  margin: var(--st-space-3) 0 0;
-  color: var(--muted-foreground);
-  font-size: var(--st-text-xs);
-}
 #studio .ui-playhead {
   position: absolute;
   top: 0;
@@ -331,7 +326,7 @@
   width: 18px;
   margin-left: -9px;
   color: var(--st-tick-phase);
-  font: 700 var(--st-text-xs) / 1 var(--ui-font, inherit);
+  font: 700 var(--st-text-xs) / 1 var(--st-font);
 }
 #studio [data-kind="phase"]:is(.ui-lane-mark)::before,
 #studio .ui-lane-key[data-kind="phase"] {
@@ -407,5 +402,5 @@
   background: var(--st-surface-3);
 }
 #studio .ui-table tr[aria-current="true"] > :first-child {
-  box-shadow: inset 2px 0 0 var(--st-accent);
+  box-shadow: var(--st-mark);
 }

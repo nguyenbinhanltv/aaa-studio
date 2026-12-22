@@ -1,6 +1,6 @@
-// Studio v2 L3a: Button in the look of shadcn/ui (MIT, LICENSES/shadcn-ui.txt), on a native <button>, so Enter
-// and Space press it as in any browser. Variants default, secondary, outline, ghost, destructive, link; sizes sm
-// (h-8), default (h-9), lg (h-10), icon (36 x 36). A button with only an icon must be given `label`.
+// The Studio's button (UX3), in Tailwind utilities on a native <button>, so Enter and Space press it as in any
+// browser. `default` is the main button, one a region; secondary, outline, ghost, destructive and link stand behind it.
+// Sizes sm (28 px), default (32), lg (40), icon (32 x 32). A button with only an icon must be given `label`.
 // Studio v2 L3b: every Studio button is made here. `cmd` runs a command of apps/studio/ui/commands.ts (data-cmd);
 // variant "bare" adds no kit look, for the Studio's drawers and bars, which apps/studio/studio.css still styles
 // on L2's tokens until the docked shell (L4) and the inspector controls (L6) move them onto the kit look.
@@ -9,6 +9,23 @@ import { bind } from "./commands";
 
 export type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "destructive" | "link" | "bare";
 export type ButtonSize = "sm" | "default" | "lg" | "icon";
+
+const BASE =
+  "ui-btn inline-flex flex-none cursor-pointer items-center justify-center rounded-pill border font-sans font-medium whitespace-nowrap no-underline transition-colors duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+const LOOK: Record<Exclude<ButtonVariant, "bare">, string> = {
+  default: "border-transparent bg-fill text-fill-text hover:bg-fill-hover",
+  secondary: "border-transparent bg-inset text-fg hover:bg-hover",
+  outline: "border-edge bg-transparent text-fg hover:bg-hover aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow",
+  ghost: "border-transparent bg-transparent text-dim hover:bg-hover hover:text-fg",
+  destructive: "border-transparent bg-danger-fill text-danger-text hover:opacity-90",
+  link: "border-transparent bg-transparent text-fg underline-offset-4 hover:underline",
+};
+const SIZE: Record<ButtonSize, string> = {
+  sm: "h-7 min-h-7 gap-1.5 px-3 text-xs",
+  default: "h-8 min-h-8 gap-2 px-4 text-sm",
+  lg: "h-10 min-h-10 gap-2 px-6 text-md",
+  icon: "size-8 min-h-8 p-0",
+};
 
 export interface ButtonOptions {
   variant?: ButtonVariant;
@@ -26,14 +43,13 @@ export interface ButtonOptions {
 }
 
 export function button(o: ButtonOptions, ...children: (Node | string)[]) {
-  const bare = o.variant === "bare";
   const b = h(
     "button",
     {
       ...o.attrs,
       type: "button",
-      class: bare ? o.attrs?.class : "ui-btn" + (o.attrs?.class ? " " + o.attrs.class : ""),
-      data: bare ? o.attrs?.data : { ...(o.attrs?.data ?? {}), variant: o.variant ?? "default", size: o.size ?? "default" },
+      class: o.variant === "bare" ? o.attrs?.class : [BASE, LOOK[o.variant ?? "default"], SIZE[o.size ?? "default"]].join(" ") + (o.attrs?.class ? " " + o.attrs.class : ""),
+      data: o.variant === "bare" ? o.attrs?.data : { ...(o.attrs?.data ?? {}), variant: o.variant ?? "default", size: o.size ?? "default" },
       "aria-label": o.label,
       disabled: o.disabled,
       on: { ...(o.attrs?.on ?? {}), ...(o.onClick ? { click: o.onClick } : {}) },

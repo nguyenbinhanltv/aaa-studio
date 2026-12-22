@@ -1,7 +1,9 @@
 // Studio v3, round W1: the `workspaces` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> workspaces).
 // The seven workspaces of the rail and their contracts (apps/studio/workspaces.ts), at 1366x768:
-//   rail      seven tabs in the user's order (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện
-//             VFX, Phòng tap), each with its icon and a label that is not cut; Alt+1..7 open them in that order
+//   rail      seven tabs in three named groups (UX4: Tạo hình, Diễn và đánh, Thư viện), each with its icon and its name:
+//             written beside it once "Chữ ở thanh bên" is on, and not cut; the tooltip's before that. Alt+1..7 open
+//             them in the user's order (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX,
+//             Phòng tập)
 //   contract  in each workspace (__studio.ui.workspace()): the browser shows exactly the parts its contract names, the
 //             inspector and dock tabs that show are its contract's, and the tree lists every row of its kinds and no
 //             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in Thư viện SFX or VFX); Hoạt ảnh
@@ -54,6 +56,11 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   const ws = () => ev(() => document.querySelector('#studio').dataset.ws)
 
   // ---- rail ----
+  const RAIL = [['Tạo hình', 'character', 'charakuru'], ['Diễn và đánh', 'animation', 'vfx', 'arena'], ['Thư viện', 'sfx', 'library']]
+  const bare = await ev(() => [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]')].map((t) => ({ name: t.getAttribute('aria-label'), title: t.title, text: !!t.querySelector('.sh-rail-label')?.checkVisibility() })))
+  report.bareRail = bare
+  assert(bare.every((r) => r.name && r.title.includes(r.name) && !r.text), 'the rail at 1366 px shows no icon only, or an icon without a name: ' + JSON.stringify(bare))
+  await ev(() => window.__studio.commands.run('rail.labels')); await wait(120)
   const rail = await ev(() => {
     const rr = document.querySelector('#studio [data-ui="rail"]').getBoundingClientRect()
     return [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]')].map((t) => {
@@ -66,8 +73,10 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   })
   report.rail = rail
   say('rail', rail.map((r) => r.label).join(' · '))
-  assert.deepEqual(rail.map((r) => [r.id, r.label]), ORDER, 'the rail: ' + JSON.stringify(rail))
+  const nameOf = Object.fromEntries(ORDER)
+  assert.deepEqual(rail.map((r) => [r.id, r.label]), RAIL.flatMap(([, ...ids]) => ids.map((id) => [id, nameOf[id]])), 'the rail: ' + JSON.stringify(rail))
   assert(rail.every((r) => r.icon && r.fits), 'a rail tab without its icon, or a label cut: ' + JSON.stringify(rail))
+  await ev(() => window.__studio.commands.run('rail.labels')); await wait(120)
   await ev(() => document.activeElement?.blur())
   const byAlt = []
   for (let n = 1; n <= 7; n++) { await page.keyboard.press('Alt+' + n); await wait(150); byAlt.push(await ws()) }
@@ -117,7 +126,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     report.workspaces[id] = { parts: p.parts, rows: p.rows.map((r) => r[0]), picker: p.picker, inspector: p.inspector, dock: p.dock, stage: c.stage, items: c.items, coming: p.coming, ck: p.ck }
     say(id.padEnd(9), 'parts', p.parts.join(','), '· rows', p.rows.length, '· inspector', p.inspector.join(', '), '· dock', p.dock.join(', '), '· stage', c.stage)
     assert.equal(c.id, id, 'ui.workspace() is not ' + id)
-    assert.equal(p.crumb, label, 'the top bar does not name ' + label)
+    assert.equal(p.crumb, label, 'the browser is not headed ' + label)
     assert.deepEqual(p.parts, [...c.browser], id + ': the browser shows other parts than its contract')
     assert.deepEqual(p.inspector, [...c.inspector], id + ': the inspector tabs are not the contract\'s')
     assert.deepEqual(p.dock, [...c.dock], id + ': the dock tabs are not the contract\'s')
@@ -182,7 +191,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     const every = (where) => ORDER.map(([id]) => W[id][where]).reduce((a, t) => a.filter((x) => t.includes(x)))
     const common = new Set([...every('inspector'), ...every('dock')])
     const buttons = (scope) => ev((scope) => [...document.querySelectorAll(scope + ' button')]
-      .filter((b) => b.checkVisibility() && !b.closest('.st-tree') && !b.closest('[role="tablist"]'))
+      .filter((b) => b.checkVisibility() && !b.closest('.st-tree') && !b.closest('[role="tablist"]') && !b.closest('.st-title')) // the browser's head is every workspace's (UX4)
       .map((b) => (b.dataset.cmd ?? '') + ' ' + b.textContent.replace(/\s+/g, ' ').trim()), scope)
     const split = {}
     for (const id of ['vfx', 'library']) {

@@ -1,6 +1,6 @@
 # Studio interface redesign: light and dark
 
-The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: approved by the user on 2026-12-22. UX1 and UX2 are built; the others start when the user asks.**
+The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: approved by the user on 2026-12-22. UX1 to UX4 are built; the user asked for the rest to follow in one loop.**
 
 The rounds below replace section U3 of the [upgrade plan](studio-upgrade.md). U1, U2 and U4 (logic and structure) stay as they are.
 
@@ -35,7 +35,7 @@ The names in `tokens.css` stay; each gets a light and a dark value. Text is at l
 
 | Role | Token | Light | Dark |
 |---|---|---|---|
-| Page, rail | `--st-surface-0` | `#f3f3f6` | `#0d0e12` |
+| Page, rail | `--st-surface-0` | `#fcfcfd` | `#0d0e12` |
 | Panel | `--st-surface-1` | `#ffffff` | `#16171d` |
 | Input, inset | `--st-surface-2` | `#eeeff3` | `#21232b` |
 | Selected row | `--st-surface-3` | `#fdeae4` | `#3a1a11` |
@@ -56,6 +56,15 @@ Other accents that pass the same checks: Chàm (light `#3a49bd` on `#e9ebfb`, fi
 
 The vermilion accent is close to a usual error red. Errors therefore use crimson and always carry an icon and words.
 
+### How the look is written
+
+The look is the Studio's own, written with **Tailwind CSS v4** (user, 2026-12-22). It replaces the look of shadcn/ui, which was never a library here: only its variable names, sizes and keyboard patterns were copied into `ui/`.
+
+- **One entry, `styles/tailwind.css`.** Utilities only, without Tailwind's reset, because the game's pages share the document. Tailwind's own palette, sizes and fonts are switched off; the theme names (`bg-panel`, `text-dim`, `bg-fill`, `shadow-glow`…) point at the tokens, so both themes work without `dark:` classes.
+- **No framework.** The parts stay plain TypeScript and DOM. The keyboard and focus behaviour stays: it is what makes the Studio usable without a mouse.
+- **Part by part.** UX3 moves the kit (`ui/*.ts`); each screen round moves its own stylesheet and deletes what it replaced. Utilities are `!important` until UX15, so a moved part wins over older `#studio` rules. UX15 removes that, the last old rules and the shadcn licence note, if no copied code is left.
+- **After niji・journey:** what is chosen is a tinted pill with a hairline and a soft glow of the accent; few border lines; one large rounded input; picture grids with small gaps and rounded outer corners.
+
 ### Rules
 
 - **Three settings:** Sáng, Tối, Theo máy. Kept per browser (`aaa_studio_theme_v1`), never in a link, a project or a snapshot.
@@ -69,7 +78,7 @@ The vermilion accent is close to a usual error red. Errors therefore use crimson
 
 - Regions become rounded cards 8 px apart on the page ground instead of a ruled grid. No region covers another and the page still does not scroll.
 - **Rail:** 176 px with labels from 1600 px, 56 px with icons and tooltips below; the user's choice is remembered. Foot: Hướng dẫn, Giao diện.
-- **Top bar:** search in the middle; undo, redo, volume, **Bố cục bảng** (replaces three buttons) and Ghi chú on the right. The project button moves to the head of the rail; FPS moves to the status bar; copy link moves to the item's menu.
+- **Top bar:** search in the middle; undo, redo, volume, **Bố cục bảng** (replaces three buttons) and Ghi chú on the right. The project button moves to the head of the rail; FPS moves to the status bar; copy link moves to the browser's head.
 - **Item name** shows in the browser's head only, and only in workspaces that use an item.
 - **Closed bottom panel** keeps its row of tabs visible, so its tools stay one click away.
 - **Existing hooks stay.** `data-ui`, `data-cmd` and the `__studio` contract keep their names; what moves keeps an alias for one round.
@@ -82,19 +91,19 @@ One branch and one PR per round. Every round: the `studio-ui.mjs` parts it touch
 |---|---|---|---|---|---|
 | UX1 | **Two sets of tokens.** Light and dark values; the 13 fixed colours become tokens; the old game's `small` and `kbd` rules are scoped to its own page; `check-ui.mjs` also catches `oklch()`, `rgb()`, `hsl()` and named colours | `styles/tokens.css`, `style.css`, `ui/ui.css`, the skill's `check-ui.mjs`, `tokens.md` | `tokens` part passes with either theme forced; the dark theme has no unintended change | | M |
 | UX2 | **Theme switch.** `ui/theme.ts`, first paint, commands, dark islands, canvases | `index.html`, `editor.html`, `vite.config.ts`, `ui/theme.ts`, `ui/theme-switch.ts`, `motion.ts`, `sfx/panel.ts`, `vfx/skill.ts` | Switching keeps the item, clip and playhead, reloads nothing and leaves no old colour on a canvas; no flash on load; the sweep has 0 errors in both themes | UX1 | M |
-| UX3 | **Kit.** Button levels (one main button per region), pill tabs, chips, cards, sections that fold, one empty state | `ui/*.ts`, `ui/ui.css`, `ui/kit.css` | Every empty panel uses the pattern; targets stay at least 24 px; Vietnamese marks fit every control | UX1 | M |
-| UX4 | **Shell and search.** The section above; the palette becomes the search bar, grouped by kind, recents first, locked commands last with the reason; the workspace contract names its transport and main region (U3.1, U3.12) | `ui/shell.ts`, `styles/shell.css`, `ui/palette.ts`, `workspaces.ts` | "hong nguyet" lists the move first and opens Kỹ năng VFX; at 1366 the stage is at most 5% smaller than today; F6 reaches every region | UX2, UX3 | L |
-| UX5 | **Transport and timeline.** What PR #23 left: camera shots move onto the stage; one speed select (1x, 0,5x, 0,25x); the row hides where nothing plays | `timeline.ts`, `camera.ts`, `ui/lanes.ts`, `styles/dock.css` | The scrub is no narrower than the 314 px it has now at 1366x768; no transport shows in a workspace with nothing to play | UX4 | M |
+| UX3 | **Kit, in Tailwind CSS v4.** `styles/tailwind.css`; button levels (one main button per region), pill tabs, chips, cards, sections that fold, one empty state | `styles/tailwind.css`, `vite.config.ts`, `ui/*.ts`, `ui/ui.css`, `ui/kit.css` | No kit part keeps the shadcn look; every empty panel uses the pattern; targets stay at least 24 px; Vietnamese marks fit every control | UX1 | M |
+| UX4 | **Shell and search.** The section above; the palette becomes the search bar, grouped by kind, recents first, locked commands last with the reason; sounds and effects load with the first letter typed (U3.1, U3.12) | `ui/shell.ts`, `styles/shell.css`, `ui/palette.ts`, `finder.ts`, `workspaces.ts` | "hong nguyet" lists the move first and opens Kỹ năng VFX; at 1366 the stage is at most 5% smaller than today; F6 reaches every region | UX2, UX3 | L |
+| UX5 | **Transport and timeline.** What PR #23 left: camera shots move onto the stage; one speed select (1x, 0,5x, 0,25x); the row hides where nothing plays: the workspace contract says whether it has a transport | `workspaces.ts`, `timeline.ts`, `camera.ts`, `ui/lanes.ts`, `styles/dock.css` | The scrub is no narrower than the 314 px it has now at 1366x768; no transport shows in a workspace with nothing to play | UX4 | M |
 | UX6 | **Dự án and Tài nguyên** (U3.9). Project cards with a picture, asset count and last opened; assets as a filtered grid; drop a GLB or VRM to import; dated backups | `home.ts`, `styles/home.css`, `project/` | Create, open, import and restore work by keyboard; no raw control left | UX4 | M–L |
 | UX7 | **Nhân vật** (U3.10). Picture grid with a list option; four key figures first; rig, sockets and files fold into Kỹ thuật; Khung xương and Wireframe on the stage | `tree.ts`, `characters/`, `rig.ts`, `inspect.ts` | Key figures need no scrolling at 1366x768; no inert button | UX4 | M |
 | UX8 | **Xưởng nhân vật.** Two start cards; the strip of seven steps with done, current and locked states; Nhờ agent as each step's main button with progress beside it | `avatar/` | A first character can be created without the guide; the empty message appears once | UX4 | M |
 | UX9 | **Hoạt ảnh** (U3.4). Soi clip opens first; the list shows duration only; Chuyển động and Số đo one click away | `inspect.ts`, `motion.ts`, `measure.ts`, `refvideo.ts` | All four tools open in one action from the default layout at 1366x768 | UX5, U2.1 | M |
 | UX10 | **Kỹ năng VFX** (with U2.5). A one-row character picker; versions of a move grouped; materials scanned when the picture is held; common settings first, JSON under Nâng cao; So sánh as two pictures with a divider | `shaderlab.ts`, `vfx/player.ts`, `vfx/skill.ts`, `compare.ts`, `vfx/dossier.ts` | From choosing a move to moving its first setting takes at most three clicks | UX5, U2.2 | L |
-| UX11 | **Thư viện VFX** (U3.8). The grid in the main region; test rooms as a group in it; Thử trên sân opens the 3D view; Vietnamese names with the original in the details | `vfx/library.ts`, `vfx/browser.ts`, `ui/thumbgrid.ts` | At least 12 cards at 1366x768; scrolling holds 60 FPS | UX4 | M |
+| UX11 | **Thư viện VFX** (U3.8). The grid in the main region (a field of the workspace contract, shared with UX12); test rooms as a group in it; Thử trên sân opens the 3D view; Vietnamese names with the original in the details | `vfx/library.ts`, `vfx/browser.ts`, `ui/thumbgrid.ts` | At least 12 cards at 1366x768; scrolling holds 60 FPS | UX4 | M |
 | UX12 | **Thư viện SFX and volume** (U3.6, U3.11). Waveform and spectrum in the main region; Nghe and Nghe như trong trận; Space plays; the volume layer on the kit | `sfx/`, the volume layer | Pick and hear a sound by keyboard; dragging a level while muted stays muted | UX4 | M |
 | UX13 | **Phòng tập and HUD** (U3.5, U3.7). Fighter and opponent cards; one Vào trận button; the stage shows the chosen fighter; Vietnamese HUD in a dark island | `arenas/`, `projects/studio-demo/studio/arena/hud/` | No English text in Phòng tập; stage and card always agree; `tests/practice.mjs` checks both | UX4 | M |
 | UX14 | **Light floor.** A light grey floor that blends into the light stage; Phông gains Theo giao diện, off by default | `stagekit/` | The user approves pictures before and after; golden images are retaken in the same PR | UX2, approval | M |
-| UX15 | **Everything around.** The guide shows the current workspace's keys, searchable, with Mac or Windows names; dialogs, toasts, start-up and error screens in both themes | `guide.ts`, `toast.ts`, `boot-screen.*`, `notes.ts` | The full sweep has 0 errors and no clipped text in both themes at three sizes | all | M |
+| UX15 | **Everything around.** The last old stylesheets move to utilities and `important` goes; the guide shows the current workspace's keys, searchable, with Mac or Windows names; dialogs, toasts, start-up and error screens in both themes | `guide.ts`, `toast.ts`, `boot-screen.*`, `notes.ts` | The full sweep has 0 errors and no clipped text in both themes at three sizes | all | M |
 
 ### Order
 
@@ -116,3 +125,4 @@ One branch and one PR per round. Every round: the `studio-ui.mjs` parts it touch
 2. **First start:** follow the computer.
 3. **Light floor (UX14):** a light one for the light stage, beside the dark floor approved on 2026-12-20. The user still approves the pictures before it lands.
 4. **Thư viện SFX without the 3D stage.** This answers the same question in the upgrade plan.
+5. **No shadcn/ui; the Studio's own look in Tailwind CSS v4**, as good as or better than niji・journey.

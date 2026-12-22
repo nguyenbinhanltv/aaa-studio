@@ -168,10 +168,11 @@ try {
   assert(page.requests.some(practiceJs), 'the practice chunk was not loaded on enter')
   const ui = {
     tree: await seen('#studio .st-tree'), drawers: await seen('#studio .st-drawers'), timeline: await seen('#studio .st-timeline'),
+    search: await seen('#studio .sh-search'),
     bar: await seen('#studio .st-practice'), mute: await seen('#mute'), muteRight: (await muteShows()) === (await muted()),
   }
   report.captureUi = ui
-  assert(!ui.tree && !ui.drawers && !ui.timeline && ui.bar && ui.mute && ui.muteRight, 'captured UI: ' + JSON.stringify(ui))
+  assert(!ui.tree && !ui.drawers && !ui.timeline && !ui.search && ui.bar && ui.mute && ui.muteRight, 'captured UI: ' + JSON.stringify(ui))
   const still = { looped: await ev(() => window.__studio.looped()), speed: await ev(() => window.__studio.tl.speed) }
   const pos0 = (await state()).pos
   let drift = 0, acting = 0

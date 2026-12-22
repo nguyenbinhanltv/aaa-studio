@@ -29,7 +29,7 @@ const OTHER: [string, [string, string][]][] = [
     [
       ["Cây mục", "↑ ↓ sang dòng, → ← mở hoặc gập nhóm, gõ vài chữ đầu để nhảy tới, Enter hoặc Space để chọn"],
       ["Hàng tab", "Mũi tên sang tab kế và mở luôn; Home, End về đầu, cuối"],
-      ["Bảng lệnh", "Gõ để lọc (không cần dấu), ↑ ↓ chọn, Enter chạy, Esc đóng"],
+      ["Ô tìm", "Gõ tên chiêu, clip, âm, hiệu ứng hoặc lệnh (không cần dấu), ↑ ↓ chọn, Enter mở, Esc đóng"],
       ["Phòng tập", "Phím đánh E Q F Shift, R là chiêu cuối, WASD: chỉ khi Phòng tập giữ điều khiển"],
     ],
   ],
@@ -82,7 +82,7 @@ export function studioGuide() {
     const names = [...groups.keys()].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     cols.replaceChildren(...names.map((g) => section(g, rowsOf(groups.get(g)!), "keymap")), ...OTHER.map(([g, rows]) => section(g, rows, "other")));
   }
-  const card = dialog({ title: "Hướng dẫn studio", className: "st-guide", body: [top, cols], footer: button({ cmd: "guide.close" }, "Đóng") });
+  const card = dialog({ title: "Hướng dẫn studio", className: "st-guide", body: [top, cols], footer: button({ variant: "secondary", cmd: "guide.close" }, "Đóng") });
   const close = () => card.close();
   commands.add({ id: "guide.close", title: "Đóng hướng dẫn", group: "Trợ giúp", dialog: true, enabled: () => card.opened, run: close });
   return {
