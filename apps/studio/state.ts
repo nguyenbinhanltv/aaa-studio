@@ -7,9 +7,14 @@
 // (`ws=library` is Thư viện VFX, `ws=practice` the Phòng tập); a name it does not know is kept and skipped on restore.
 // The address bar follows the Studio with history.replaceState, at most four times a second and only when the link
 // changes: a clip or move that plays leaves `t` and `step` out of it, so playing writes nothing.
+// U1.6 link hygiene: a link leaves out only what every browser shows anyway (fixed defaults, never this browser's
+// memory: the stage mode a workspace last had is per browser, so `arena` is written whenever it differs from the
+// workspace's own mode, and an opened link that names no arena gets that mode); besides its own keys an address keeps
+// only the parameters of project/links.ts KEPT and always names its project; `item` is applied before `ws`.
 import { workspaceOf, type WorkspaceId } from "./workspaces";
 import type { Shot } from "./camera";
-import { ONE_TIME, projectLink } from "./project/links";
+import { KEPT, projectLink } from "./project/links";
+import { every, signal } from "./ui/store";
 
 /** Seconds are the measure of time; `step` counts fixed 1/60 s steps from the start of a move. */
 export interface StudioState {
@@ -53,9 +58,10 @@ export interface StudioState {
   held?: Record<string, number | number[] | string>;
 }
 type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed";
-/** The order restore() applies a state in: the page's frame first, then what stands on stage, then what plays, the
- *  camera, and the panels. A clip's `t` goes with its clip, a move's `step` with its move. */
-export const ORDER: Part[] = ["ws", "item", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed"];
+/** The order restore() applies a state in: what stands on stage, then the page's frame, then what plays, the camera,
+ *  and the panels. A clip's `t` goes with its clip, a move's `step` with its move. `item` comes before `ws` (U1.6):
+ *  choosing an item leaves Xưởng nhân vật, so a state of the workshop that names another item would land in Nhân vật. */
+export const ORDER: Part[] = ["item", "ws", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed"];
 const FIELDS: Record<Part, (keyof StudioState)[]> = {
   ws: ["ws"],
   item: ["item"],
@@ -88,10 +94,14 @@ export interface StateHost {
   skipped(parts: Part[], errors: unknown[]): void;
 }
 
+/** The stage a workspace opens on when this browser remembers none (apps/studio/studio.ts stageFor), and what a link
+ *  that names no `arena` stands for, in every browser: Tối for Thư viện VFX, the studio's Sáng elsewhere. */
+export const fixedArena = (ws: string): string => (ws === "library" ? "neutral-grid:dark" : "studio");
+
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const num = (x: string | null) => (x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
 const flag = (x: string | null) => (x === null ? undefined : x !== "0" && x !== "false");
-/** Keys of a link; the rest of an address (?qa, ?rate) is kept as it was. */
+/** Keys of a link; of the rest of an address only project/links.ts KEPT stays (?qa, ?rate). */
 const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "pal", "bloom", "q", "dummy", "tab", "dock", "held"];
 
 export function studioState(host: StateHost) {
@@ -143,7 +153,7 @@ export function studioState(host: StateHost) {
     };
     put("ws", s.ws, d?.ws === s.ws);
     put("item", s.item);
-    put("arena", s.arena, d?.arena === s.arena);
+    put("arena", s.arena, s.arena === fixedArena(s.ws));
     put("clip", s.clip);
     if (!s.run) put("t", s.t === undefined ? undefined : r3(s.t));
     put("fx", s.fx);
@@ -170,8 +180,8 @@ export function studioState(host: StateHost) {
     put("tab", s.tab);
     put("dock", s.dock);
     if (s.held && Object.keys(s.held).length) put("held", JSON.stringify(s.held));
-    // Anything else the address had stays, but a one-time flag (manage, model); the project is always named (U1.6).
-    for (const [k, v] of new URLSearchParams(location.search)) if (!KEYS.includes(k) && !q.has(k) && !(ONE_TIME as readonly string[]).includes(k)) q.append(k, v);
+    // Of the rest of the address only the kept parameters stay (U1.6); projectLink names the project.
+    for (const [k, v] of new URLSearchParams(location.search)) if ((KEPT as readonly string[]).includes(k) && !q.has(k)) q.append(k, v);
     return projectLink(q);
   }
 
@@ -227,14 +237,23 @@ export function studioState(host: StateHost) {
     return s;
   }
 
+  /** The state the page's own address asks for as it opens: parse(), and for a link (an address naming any of its
+   *  keys) that names no `arena`, the mode of its workspace (`ws`, else the page's `ws` now) rather than the one this
+   *  browser remembers (U1.6). A bare `?project=` asks for nothing. */
+  function address(ws: WorkspaceId, search: string = location.search): Partial<StudioState> {
+    const s = parse(search),
+      p = new URLSearchParams(search);
+    if (s.arena === undefined && KEYS.some((k) => p.has(k))) s.arena = fixedArena(s.ws ?? ws);
+    return s;
+  }
+
   // ---- The address bar ------------------------------------------------------------------------------------------
-  // Looked at every 300 ms (under four times a second, with room for a late frame); written only when the link changed.
-  let last = 0;
-  const writes: number[] = [];
-  function follow(now: number) {
-    requestAnimationFrame(follow);
-    if (now - last < 300 || restoring || !defaults || !host.follow()) return;
-    last = now;
+  // Looked at every 300 ms (under four times a second) while the page shows; written only when the link changed.
+  const writes: number[] = [],
+    following = signal(false);
+  function follow() {
+    if (document.hidden || restoring || !defaults || !host.follow()) return;
+    const now = performance.now();
     const to = link();
     if (to === location.href) return;
     history.replaceState(history.state, "", to);
@@ -247,10 +266,15 @@ export function studioState(host: StateHost) {
     restore,
     link,
     parse,
-    /** Start following: `d` is what the page shows before any address is applied. */
+    address,
+    /** Start following: `d` is what the page shows before any address is applied (its `arena` is not used: the stage
+     *  mode is remembered per browser, see fixedArena). */
     start(d: StudioState) {
       defaults = d;
-      requestAnimationFrame(follow);
+      if (!following.peek()) {
+        following.set(true);
+        every(following, follow, 300);
+      }
     },
     get defaults() {
       return defaults;
