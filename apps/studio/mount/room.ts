@@ -15,8 +15,6 @@ import type { WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Item, Shell } from "./parts";
 
-export type Room = ReturnType<typeof practiceRoom>;
-
 export function practiceRoom(o: {
   session: Pick<ProjectSession, "project" | "stage" | "caps">;
   sh: Pick<Shell, "ws" | "section" | "transport">;
