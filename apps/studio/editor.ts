@@ -18,7 +18,7 @@ import { button } from './ui/button'
 import { signal } from './ui/store'
 import { themeButton, themeCommands } from './ui/theme-switch'
 import { avatarStage } from './avatar/stage'
-import { httpAvatarApi } from './avatar/api'
+import { avatarRoutes, errorWords, fileBytes, httpAvatarApi } from './avatar/api'
 import { avatarWorkshop } from './avatar/workspace'
 import './styles/tokens.css'
 import './styles/base.css'
@@ -273,7 +273,7 @@ async function start() {
       await load(
         id,
         version.name,
-        fetch(version.url).then((r) => r.arrayBuffer()),
+        fileBytes(version.url),
       )
     else return false
     return true
@@ -288,22 +288,25 @@ async function start() {
       }),
     )
   }
+  // The finished characters, through the workshop's one client (U4.9): a refusal shows in words, the list stays.
   async function refresh() {
-    const url = '/studio-api/v1/projects/' + project!.id + '/avatars/versions'
-    const res = await fetch(url, { headers: { 'X-Studio': '1' } })
-    if (res.ok) {
-      const rows: {
-        id: string
-        name: string
-        status: string
-        current: number
-        versions: { version: number; url: string }[]
-      }[] = await res.json()
+    try {
+      const rows = await avatarRoutes(project!.id).call<
+        {
+          id: string
+          name: string
+          status: string
+          current: number
+          versions: { version: number; url: string }[]
+        }[]
+      >('GET', '/versions')
       versions.clear()
       for (const row of rows) {
         const v = row.versions.find((v) => v.version === row.current)
         if (v && row.status !== 'trashed') versions.set('avatar:' + row.id, { name: row.name, url: v.url })
       }
+    } catch (e) {
+      status('Không đọc được danh sách nhân vật: ' + errorWords(e))
     }
     list()
   }

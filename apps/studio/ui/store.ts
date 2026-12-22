@@ -165,3 +165,75 @@ export function every(on: Read<boolean>, fn: () => void, ms = 1000) {
     if (on()) timer = window.setTimeout(tick, ms);
   });
 }
+
+/** Single-flight polling (U4.9): `run` while `on()` is true and the page is visible, never two at once. The next run
+ *  starts `ms` after the last one ended, twice as long after each failure (a throw or `false`) up to `max`, and `ms`
+ *  again after a success. When `on()` turns false the timer stops and the run in flight is aborted through its signal;
+ *  when it turns true a run starts at once. `now()` asks at once: during a run it waits for it and runs once more, so
+ *  what it resolves after was read after the call (a change just saved shows). A run past `timeout` ms is aborted with
+ *  `timeout()` as the signal's reason. */
+export function poll(
+  on: Read<boolean>,
+  run: (signal: AbortSignal) => Promise<boolean | void>,
+  o: { ms?: number; max?: number; timeout?: number; reason?: () => unknown } = {},
+) {
+  const ms = o.ms ?? 1000,
+    max = o.max ?? ms * 8;
+  let timer = 0,
+    wait = ms;
+  let live: Promise<void> | null = null,
+    again: Promise<void> | null = null,
+    ctl: AbortController | null = null;
+  /** For the tests: runs started, the most at once (1), and runs aborted. */
+  const stats = { runs: 0, inFlight: 0, most: 0, aborted: 0 };
+  const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+  const stop = () => {
+    clearTimeout(timer);
+    timer = 0;
+  };
+  const later = () => {
+    stop();
+    if (on.peek() && visible()) timer = window.setTimeout(() => void now(), wait);
+  };
+  function start(): Promise<void> {
+    const c = (ctl = new AbortController());
+    const limit = o.timeout ? window.setTimeout(() => c.abort(o.reason?.()), o.timeout) : 0;
+    stats.runs++;
+    stats.most = Math.max(stats.most, ++stats.inFlight);
+    // Called from a microtask: the effect that starts a run does not track what the run reads.
+    return (live = Promise.resolve()
+      .then(() => run(c.signal))
+      .then(
+        (ok) => void (wait = ok === false ? Math.min(max, wait * 2) : ms),
+        () => void (wait = Math.min(max, wait * 2)),
+      )
+      .finally(() => {
+        clearTimeout(limit);
+        stats.inFlight--;
+        if (c.signal.aborted) stats.aborted++;
+        if (ctl === c) ctl = null;
+        live = null;
+        later();
+      }));
+  }
+  function now(): Promise<void> {
+    stop();
+    if (live) return (again ??= live.then(() => ((again = null), now())));
+    return start();
+  }
+  effect(() => {
+    if (on()) {
+      wait = ms;
+      void now();
+    } else {
+      stop();
+      ctl?.abort();
+    }
+  });
+  if (typeof document !== "undefined")
+    document.addEventListener("visibilitychange", () => {
+      if (!visible()) stop();
+      else if (on.peek() && !live) void now();
+    });
+  return { now, stats };
+}
