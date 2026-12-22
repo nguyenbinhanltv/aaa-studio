@@ -1,6 +1,7 @@
 // Worst case for the VFX pools: Echo, Forte and Liberation fired on top of each
 // other. Reports frame times for that window:  npm run build && node tests/stress.mjs
 import { demoURL } from './lib/demo-url.mjs'
+import './lib/vietnamese.mjs';
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import assert from "node:assert/strict";

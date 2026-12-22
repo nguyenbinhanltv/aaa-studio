@@ -34,7 +34,7 @@ export interface RigInfo {
 /** Gốc (the game's own look), Wireframe, Trọng số (one bone's weights), Xương chi phối (each vertex in its leading bone's colour). */
 export type RigMode = "base" | "wire" | "weight" | "segment";
 const MODES: [RigMode, string, string][] = [
-  ["base", t("Full"), t("The game's materials")],
+  ["base", t("Original"), t("The game's materials")],
   ["wire", "Wireframe", t("Wireframe on the same skeleton; the body itself is hidden")],
   ["weight", t("Weights"), t("Colours one bone's skin weights")],
   ["segment", t("Leading bone"), t("Each vertex has the colour of the bone that leads it")],

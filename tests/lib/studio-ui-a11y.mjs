@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import { still } from './studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -43,12 +44,19 @@ const oldWords = (page) =>
     return [...out]
   }, OLD_WORDS)
 
-const axe = (page, panels) =>
-  page.evaluate(
+/** axe-core on the page, ready for axe(): one-character text (a note count) and signs alone (a key cap's ←, ⌘) are
+ *  checked like any other instead of coming back "incomplete". */
+export async function loadAxe(page) {
+  await page.addScriptTag({ path: AXE })
+  await page.evaluate(() => {
+    window.axe.configure({ checks: [{ id: 'color-contrast', options: { ...window.axe._audit.checks['color-contrast'].options, ignoreLength: true, ignoreUnicode: false } }] })
+  })
+}
+
+export const axe = async (page, panels = PANELS) => {
+  await still(page)
+  return page.evaluate(
     async ({ tags, panels }) => {
-      // What fades in is measured once it has: on a busy computer 200 ms is not enough.
-      const moving = document.getAnimations().filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
-      await Promise.race([Promise.allSettled(moving.map((a) => a.finished)), new Promise((r) => setTimeout(r, 5000))])
       // Lists start at the top, as a person opening a panel sees them (a sticky head over a scrolled row is an overlap axe cannot resolve).
       for (const e of document.querySelectorAll('#studio *')) if (e.scrollTop) e.scrollTop = 0
       const r = await window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations', 'incomplete'] })
@@ -78,17 +86,14 @@ const axe = (page, panels) =>
     },
     { tags: TAGS, panels },
   )
+}
 
 export async function a11y({ open, outDir, errors, colorScheme }) {
   const report = { states: {}, oldWords: {} }
   const page = await open(1366, 768)
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const wait = (ms) => page.waitForTimeout(ms)
-  await page.addScriptTag({ path: AXE })
-  await ev(() => {
-    // One-character text (a note count) and signs alone (a key cap's ←, ⌘) are checked like any other instead of coming back "incomplete".
-    window.axe.configure({ checks: [{ id: 'color-contrast', options: { ...window.axe._audit.checks['color-contrast'].options, ignoreLength: true, ignoreUnicode: false } }] })
-  })
+  await loadAxe(page)
   const closeAll = async () => {
     await ev(async () => {
       const s = window.__studio

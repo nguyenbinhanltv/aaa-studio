@@ -2,8 +2,8 @@
 // landing/works.json on its frame and writes landing/media/. Needs HIYUKI.glb, Chrome and ffmpeg.
 //   node projects/studio-demo/pipelines/landing/capture.mjs <build> [id ...]   every picture, or only those named
 // A work is a still (<id>.jpg, the frame `at`) and, with `seconds`, a silent loop (<id>.mp4) that starts at `from`.
-// `crop` is [x, y, width, height] as parts of the stage (of the window for a screen). A screen is the Studio itself in both
-// themes; `click` chooses a row by its words first. Look at every picture afterwards: no construct, no Tạ Hồi Yến, none of
+// `crop` is [x, y, width, height] as parts of the stage (of the window for a screen). A screen is the Studio itself, in both
+// languages and both themes (man-<id>-<en|vi>-<light|dark>.jpg); `press` first clicks the element of that selector. Look at every picture afterwards: no construct, no Tạ Hồi Yến, none of
 // the 98 reference effects.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
@@ -30,8 +30,9 @@ const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || '
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] })
 mkdirSync(media, { recursive: true })
 
-async function open(query, size, colorScheme) {
+async function open(query, size, colorScheme, lang = 'en') {
   const page = await browser.newPage({ viewport: size, colorScheme })
+  await page.addInitScript((lang) => localStorage.setItem('aaa_studio_lang_v1', lang), lang)
   page.on('pageerror', (e) => console.error('page error: ' + e.message))
   await page.goto(base + query)
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 60000 })
@@ -72,15 +73,15 @@ try {
     await page.close()
   }
   for (const s of list.screens.filter(wanted))
-    for (const theme of ['light', 'dark']) {
-      const page = await open(s.query, { width: 1440, height: 900 }, theme)
-      if (s.click) await page.getByText(s.click, { exact: true }).first().click()
+    for (const [lang, theme] of [['en', 'light'], ['en', 'dark'], ['vi', 'light'], ['vi', 'dark']]) {
+      const page = await open(s.query, { width: 1440, height: 900 }, theme, lang)
+      if (s.press) await page.locator(s.press).first().click()
       await page.waitForTimeout(2000)
       const [x, y, width, height] = s.crop ?? [0, 0, 1, 1]
-      const png = join(tmp, s.id + '-' + theme + '.png')
+      const png = join(tmp, `${s.id}-${lang}-${theme}.png`)
       await page.screenshot({ path: png, clip: { x: x * 1440, y: y * 900, width: width * 1440, height: height * 900 } })
-      ffmpeg('-i', png, '-vf', 'scale=1280:-2:flags=lanczos', '-q:v', '5', join(media, `man-${s.id}-${theme}.jpg`))
-      console.log(s.id, theme)
+      ffmpeg('-i', png, '-vf', 'scale=1280:-2:flags=lanczos', '-q:v', '5', join(media, `man-${s.id}-${lang}-${theme}.jpg`))
+      console.log(s.id, lang, theme)
       await page.close()
     }
 } finally {

@@ -16,7 +16,7 @@ export const port = () =>
 export function project() {
   const selected = process.env.AAA_PROJECT
   if (!validId(selected))
-    throw new Error('Chọn dự án trước khi chạy MCP hoặc worker: đặt AAA_PROJECT=<mã dự án>, ví dụ $env:AAA_PROJECT="my-game"')
+    throw new Error('Choose a project before running MCP or a worker: set AAA_PROJECT=<project id>, for example export AAA_PROJECT="my-game" (PowerShell: $env:AAA_PROJECT="my-game")')
   return selected
 }
 export type Role = 'owner' | 'read' | 'worker'
@@ -33,7 +33,7 @@ function sessionKey(role: Role, p: string) {
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
     const error = new Error(
-      `Không có khóa phiên ${role} cho dự án "${p}". Chạy API trên máy (npm run local) và kiểm tra dự án được mở: dự án đã cài, dự án tạo trong Studio, hoặc có trong AAA_PROJECTS.`,
+      `There is no ${role} session key for the project "${p}". Run the local API (npm run local) and check that the project is open: an installed project, one created in the Studio, or one in AAA_PROJECTS.`,
     )
     throw Object.assign(error, { code: 'PROJECT_NOT_OPEN_IN_API' })
   }

@@ -56,7 +56,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
 
   // ---- browser ----
   const count = h("span", { class: "sfx-count", "aria-live": "polite" });
-  const search = searchField({ label: t("Find a sound"), placeholder: t("Find a sound: name, slot, move…"), hook: "sfx-search", class: "ui-input sfx-search", onInput: (t) => query.set(t) });
+  const search = searchField({ label: t("Find a sound"), placeholder: t("Name, slot or move…"), hook: "sfx-search", class: "ui-input sfx-search", onInput: (t) => query.set(t) });
   const groupSelect = selectField({
     label: t("Group by"),
     hook: "sfx-groupby", class: "sfx-groupby",
@@ -282,7 +282,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     measured.textContent = t("Measured: {label}{x} · {sampleRate} Hz. Measured in memory, not through the speakers.", { label: s.label, x: s.variants > 1 ? t(", variant {v}", { v: v + 1 }) : "", sampleRate: m.sampleRate });
     const rows: [string, string, string][] = [
       [t("Length", "time"), measureMeters(m.seconds, 3, "s"), "seconds"],
-      [t("Vertices"), dbText(m.peakDb, "dBFS"), "peakDb"],
+      [t("Peak"), dbText(m.peakDb, "dBFS"), "peakDb"],
       ["RMS", dbText(m.rmsDb, "dBFS"), "rmsDb"],
       [t("Loudest 100 ms"), dbText(m.loudest100Db, "dBFS"), "loudest100Db"],
       [t("Integrated loudness"), dbText(m.lufs, "LUFS"), "lufs"],
@@ -294,7 +294,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
       [t("85% of the energy below"), measureMeters(m.rolloffHz, 0, "Hz"), "rolloffHz"],
     ];
     const tile = (name: string, key: string) => h("div", { class: "flex flex-col gap-0.5 rounded-xl bg-inset p-3" }, h("dt", { class: "text-xs text-dim" }, name), h("dd", { class: "m-0 text-md font-semibold text-fg tabular-nums" }, rows.find((r) => r[2] === key)![1]));
-    facts.replaceChildren(tile(t("Length", "time"), "seconds"), tile(t("Vertices"), "peakDb"), tile(t("Loudness"), "lufs"), tile(t("Spectral centroid"), "centroidHz"));
+    facts.replaceChildren(tile(t("Length", "time"), "seconds"), tile(t("Peak"), "peakDb"), tile(t("Loudness"), "lufs"), tile(t("Spectral centroid"), "centroidHz"));
     numbers.replaceChildren(h("tbody", null, rows.map(([k, val, key]) => h("tr", { data: { m: key } }, h("th", { scope: "row" }, k), h("td", null, val)))));
     draw();
   }

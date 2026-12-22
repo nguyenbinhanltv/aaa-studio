@@ -276,7 +276,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const line = document.createTextNode("");
   const stop = button({ size: "sm", cmd: "play.toggle", attrs: { title: t("Hold the picture on this frame (Space)") } }, icon("pause"), t("Hold the picture"));
   const state = h("div", { class: "flex flex-wrap items-center justify-between gap-2 text-xs text-dim [&>button]:w-auto" }, h("span", { class: "min-w-0 flex-1", "aria-live": "polite" }, line), stop);
-  const pickField = selectField({ label: t("Materials"), class: "ui-numfield lab-body", options: [], onChange: () => drawUniforms() });
+  const pickField = selectField({ label: t("Material"), class: "ui-numfield lab-body", options: [], onChange: () => drawUniforms() });
   const pick = pickField.select;
   const list = h("div");
   const others = h("div"),

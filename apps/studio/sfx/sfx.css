@@ -23,6 +23,10 @@
 #studio .sfx-groupby > :last-child {
   flex: 1 1 auto;
 }
+/* "1 / 2" and its arrow fit in every language. */
+#studio .sfx-takes select {
+  min-width: 5rem;
+}
 #studio .sfx-groupby select {
   width: 100%;
 }

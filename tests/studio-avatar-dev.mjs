@@ -14,6 +14,7 @@
 //   engine   the files of the engine in the repo are as they were before the test
 //   node tests/studio-avatar-dev.mjs
 import { demoURL } from './lib/demo-url.mjs'
+import './lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

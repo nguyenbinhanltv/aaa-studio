@@ -39,7 +39,7 @@ export function projectScope(registry: StudioRegistry): Plugin {
       return
     }
     const id = m[1] ?? legacy?.id
-    if (!id) return fail(404, 'PROJECT_NOT_FOUND', 'Chưa chọn dự án.')
+    if (!id) return fail(404, 'PROJECT_NOT_FOUND', 'No project is chosen.')
     let decision
     try {
       decision = await registry.resolve(id)
@@ -53,8 +53,8 @@ export function projectScope(registry: StudioRegistry): Plugin {
         404,
         'CAPABILITY_MISSING',
         'editable' in need
-          ? 'Dự án chỉ có dữ liệu, không có không gian Studio.'
-          : `Dự án không khai báo "${need.capability}" trong project.json.`,
+          ? 'The project has data only and no Studio workspace.'
+          : `The project does not declare "${need.capability}" in project.json.`,
       )
     req.url = '/__studio/' + m[2] + req.url!.slice(m[0].length)
     scope.run({ id, legacy: id === legacy?.id }, () => next())

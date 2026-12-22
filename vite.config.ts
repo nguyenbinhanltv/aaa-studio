@@ -66,6 +66,15 @@ function studioRoute(): Plugin {
     configureServer(server) {
       server.middlewares.use(rewrite('/index.html'))
     },
+    // In development the front page answers at `/`, out of its own folder: its relative addresses are written in full.
+    // A build writes its own.
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html, ctx) =>
+        ctx.server && front && ctx.filename.replaceAll('\\', '/').endsWith(front)
+          ? html.replace(/(\s(?:src|href|poster)=")(?:\.\/)?(?![a-z]+:|[/#"])/g, (_, at) => at + front.slice(0, front.lastIndexOf('/') + 1))
+          : html,
+    },
     configurePreviewServer(server) {
       server.middlewares.use(rewrite(front ? '/studio/index.html' : '/index.html'))
     },

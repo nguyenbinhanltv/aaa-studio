@@ -18,6 +18,7 @@
 // max(threshold, 2 x noise + 0.002), the rule of tests/studio-lab.mjs part `replay`. So, around a G7 or G8 commit:
 //   golden.mjs work/<before>; golden.mjs work/<before> --compare work/<before>; golden.mjs work/<after> --compare work/<before>
 // Port 14214. Run by hand around G7, G8 and G10, inside tools/test/locked.sh; not part of the gate.
+import '../../tests/lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
 import { cliProject, orExit } from '../project-cli.mjs'
 import fs from 'node:fs'

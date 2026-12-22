@@ -65,7 +65,7 @@ export const undoCommands: Command[] = [
   },
   {
     id: "history.redo",
-    title: t("Go back"),
+    title: t("Redo"),
     group: t("Edit"),
     keys: ["Ctrl+Shift+Z", "Ctrl+Y"],
     untouched: true,

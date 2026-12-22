@@ -1,6 +1,6 @@
 # AAA Studio
 
-A Three.js editor for characters, motion, VFX and audio. The interface is in Vietnamese, with a **Phòng tập** (training room) to test content in combat. The Studio's inputs are models and data cleared for use.
+A Three.js editor for characters, motion, VFX and audio. The interface is in English or Vietnamese (a button on the left rail switches), with a **Training room** (Phòng tập) to test content in combat. The Studio's inputs are models and data cleared for use.
 
 [Read the docs](docs/README.md) · [Roadmap](docs/roadmap.md) · [Status](docs/overview/current-state.md) · [Agent rules](AGENTS.md)
 

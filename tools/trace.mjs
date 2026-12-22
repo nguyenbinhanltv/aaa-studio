@@ -1,3 +1,4 @@
+import '../tests/lib/vietnamese.mjs';
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { cliProject, orExit } from "./project-cli.mjs";

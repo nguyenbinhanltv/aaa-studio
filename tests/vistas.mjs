@@ -1,4 +1,5 @@
 import { demoURL } from './lib/demo-url.mjs'
+import './lib/vietnamese.mjs';
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { mkdirSync } from "node:fs";

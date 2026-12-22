@@ -208,11 +208,11 @@ export function allowList(env: Env = process.env): string[] | null {
 }
 
 const MESSAGES: Record<Exclude<Status, 'available'>, [number, string, string]> = {
-  'bad-id': [400, 'BAD_PROJECT_ID', 'Mã dự án không hợp lệ.'],
-  missing: [404, 'PROJECT_NOT_FOUND', 'Không có dự án này trên máy.'],
-  unsupported: [404, 'PROJECT_UNSUPPORTED', 'Dự án chỉ có project.json, chưa có phần tích hợp Studio (studio/index.ts).'],
-  invalid: [422, 'PROJECT_INVALID', 'project.json của dự án sai quy tắc.'],
-  'not-authorized': [403, 'PROJECT_NOT_AUTHORIZED', 'Dự án có trên máy nhưng không nằm trong danh sách được mở (AAA_PROJECTS).'],
+  'bad-id': [400, 'BAD_PROJECT_ID', 'The project id is not valid.'],
+  missing: [404, 'PROJECT_NOT_FOUND', 'This project is not on this computer.'],
+  unsupported: [404, 'PROJECT_UNSUPPORTED', 'The project has only project.json; its Studio part (studio/index.ts) is missing.'],
+  invalid: [422, 'PROJECT_INVALID', 'The project.json of this project breaks a rule.'],
+  'not-authorized': [403, 'PROJECT_NOT_AUTHORIZED', 'The project is on this computer but not in the list that may be opened (AAA_PROJECTS).'],
 }
 
 /** Decide one id. Every endpoint that takes a project asks this, so they agree. */

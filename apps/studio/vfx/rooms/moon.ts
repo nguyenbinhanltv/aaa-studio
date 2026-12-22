@@ -44,7 +44,7 @@ const LAYERS = [
 const MOMENTS: [string, number][] = [
   [t("Gate opens"), 810],
   [t("Sword drawn"), 1420],
-  [t("Planted"), 1520],
+  [t("Landing"), 1520],
   [t("Smoke spreads"), 1920],
   [t("Recover"), 2630],
 ];
