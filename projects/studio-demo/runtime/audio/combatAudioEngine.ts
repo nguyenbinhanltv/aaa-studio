@@ -50,6 +50,8 @@ export function setProjectLevels(levels: Readonly<Record<string, number>>) {
 export type AudioMixState = {
   master: number
   sfx: number
+  /** Spoken lines (U3.6). A mix saved before it had one takes the level its lines played at, the effects'. */
+  voice: number
   muted: boolean
 }
 
@@ -97,6 +99,7 @@ export class CombatAudioEngine {
   private detailBus: GainNode | null = null
   private stepIndex = -1
   private loopBus: GainNode | null = null
+  private voiceBus: GainNode | null = null
   private reverb: ConvolverNode | null = null
   private sends: GainNode[] = []
 
@@ -105,7 +108,7 @@ export class CombatAudioEngine {
   private warmed = false
   private warming: Promise<void> | null = null
   private synthMs = 0
-  private mix: AudioMixState = { master: 0.85, sfx: 0.92, muted: false }
+  private mix: AudioMixState = { master: 0.85, sfx: 0.92, voice: 0.92, muted: false }
   private listeners = new Set<(state: AudioMixState, status: AudioEngineStatus) => void>()
 
   private procBuffers = new Map<string, AudioBuffer[]>()
@@ -126,7 +129,8 @@ export class CombatAudioEngine {
       if (!raw) return
       const parsed = JSON.parse(raw) as Partial<AudioMixState>
       if (typeof parsed.master === 'number') this.mix.master = Math.max(0, Math.min(1, parsed.master))
-      if (typeof parsed.sfx === 'number') this.mix.sfx = Math.max(0, Math.min(1, parsed.sfx))
+      if (typeof parsed.sfx === 'number') this.mix.sfx = this.mix.voice = Math.max(0, Math.min(1, parsed.sfx))
+      if (typeof parsed.voice === 'number') this.mix.voice = Math.max(0, Math.min(1, parsed.voice))
       if (typeof parsed.muted === 'boolean') this.mix.muted = parsed.muted
     } catch {
       // Ignore private-browsing storage errors.
@@ -183,6 +187,10 @@ export class CombatAudioEngine {
     loopBus.gain.value = this.mix.sfx
     const detailBus = c.createGain()
     loopBus.connect(filter)
+    const voiceBus = c.createGain()
+    voiceBus.gain.value = this.mix.voice
+    voiceBus.connect(filter)
+    this.voiceBus = voiceBus
     this.detailBus = detailBus
 
     // One reverb for every effect: voices feed it through a few fixed send
@@ -246,11 +254,12 @@ export class CombatAudioEngine {
     this.masterGain.gain.setTargetAtTime(this.mix.muted ? 0 : this.mix.master * MASTER_HEADROOM, t, 0.02)
     this.sfxBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
     this.loopBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
+    this.voiceBus?.gain.setTargetAtTime(this.mix.voice, t, 0.025)
   }
 
-  setVolume(bus: 'master' | 'sfx', value: number) {
+  /** Set a level. Muted stays muted (U3.6): only setMuted() and toggleMute() bring the sound back. */
+  setVolume(bus: 'master' | 'sfx' | 'voice', value: number) {
     this.mix[bus] = Math.max(0, Math.min(1, value))
-    if (bus === 'master' && this.mix.master > 0 && this.mix.muted) this.mix.muted = false
     this.applyBusGains()
     this.persistMix()
     this.notify()
@@ -412,10 +421,10 @@ export class CombatAudioEngine {
     return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', 1, 0, when, undefined, 0, stroke)
   }
 
-  /** Dry dialogue follows the SFX and master controls, with its own single voice. */
+  /** Dry dialogue follows the voice and master controls, with its own single voice. */
   playDialogue(buffer: AudioBuffer, gain: number, offset: number): AudioVoiceHandle {
     if (!this.live || this.mix.muted || !this.ctx || offset >= buffer.duration) return SILENT_VOICE
-    return this.scheduleVoice('dialogue', buffer, 1, gain, 1, 'sfx', 0, offset)
+    return this.scheduleVoice('dialogue', buffer, 1, gain, 1, 'voice', 0, offset)
   }
 
   private scheduleVoice(
@@ -424,7 +433,7 @@ export class CombatAudioEngine {
     rate: number,
     gain: number,
     maxVoices: number,
-    bus: 'sfx' | 'loop' | 'detail',
+    bus: 'sfx' | 'loop' | 'detail' | 'voice',
     send: 0 | 1 | 2 | 3 = 0,
     offset = 0,
     when = 0,
@@ -433,7 +442,7 @@ export class CombatAudioEngine {
     stroke?: StrokeMix,
   ): AudioVoiceHandle {
     const c = this.ctx!
-    const dest = bus === 'detail' ? this.detailBus! : bus === 'loop' ? this.loopBus! : this.sfxBus!
+    const dest = bus === 'detail' ? this.detailBus! : bus === 'loop' ? this.loopBus! : bus === 'voice' ? this.voiceBus! : this.sfxBus!
     let list = this.activeVoices.get(key)
     if (!list) {
       list = []

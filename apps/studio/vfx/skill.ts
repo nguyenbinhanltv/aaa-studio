@@ -9,12 +9,11 @@
 // U2.2: the source is any source on the bar (a move, a take, the sample), its length in fixed steps; the curve runs over
 // it when it starts (studio.ts). U2.5: the Lớp section (move layers and the shake) shows only for the fight's items and
 // the tuned shader's section (studio-demo: Kiếm, with the sword rig's uProgress) only once that shader is in the scene.
-import "./skill.css";
-import { button } from "../ui/button";
+import { button, TOOL } from "../ui/button";
 import { commands } from "../ui/commands";
 import { dialog } from "../ui/dialog";
 import { h } from "../ui/dom";
-import { field, input, numberField, numbersField } from "../ui/field";
+import { field, input, numberField, numbersField, pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { FLAT, POINTS, RATE, SCHEMA, flat, keep, rampFault, rampSteps, rateAt, stepper, stored, validate, type Ramp, type SkillPreset } from "./preset";
@@ -50,6 +49,15 @@ export interface SkillHost {
   toast(text: string): void;
   pane: HTMLElement;
 }
+
+const NOTE = "m-0 text-xs text-dim";
+/** Named speed curves: [name, its points (none: flat), what it does]. */
+const SHAPES: readonly [string, Ramp | undefined, string][] = [
+  ["Đều", undefined, "Tốc độ thường suốt chiêu"],
+  ["Chậm giữa", [[0, 1], [0.35, 1], [0.45, 0.3], [0.6, 0.3], [0.7, 1], [1, 1]], "Chậm lại ở giữa chiêu, chỗ thường trúng đòn"],
+  ["Nhanh dần", [[0, 0.5], [1, 1.5]], "Bắt đầu chậm, kết thúc nhanh"],
+  ["Chậm dần", [[0, 1.5], [1, 0.5]], "Bắt đầu nhanh, kết thúc chậm"],
+];
 
 export function skillWorkshop(host: SkillHost) {
   const L = host.layers;
@@ -133,18 +141,20 @@ export function skillWorkshop(host: SkillHost) {
 
   // ---- The tab ----------------------------------------------------------------------------------------------------------
   const group = "Kỹ năng VFX";
+  // UX10: what a move is tuned by first is on top (its layers, the speed curve, the presets); the seed, the points as text,
+  // the tuned shader and the JSON file fold under "Nâng cao".
   const pane = host.pane;
-  pane.classList.add("sk-pane");
+  pane.classList.add("sk-pane", "flex", "flex-col", "gap-4", "*:flex-none");
   const sourceText = document.createTextNode("Chưa chọn chiêu");
-  const head = h("p", { class: "sk-source" }, h("strong", null, "Nguồn: "), sourceText);
+  const head = h("p", { class: "sk-source m-0 text-sm" }, h("span", { class: "text-dim" }, "Nguồn: "), h("strong", null, sourceText));
   // Layers.
   const boxes = new Map<string, HTMLInputElement>();
-  const layerRows = h("div", { class: "sk-layers", role: "group", "aria-label": "Lớp" });
+  const layerRows = h("div", { class: "sk-layers grid grid-cols-2 gap-x-3 gap-y-1", role: "group", "aria-label": "Lớp" });
   for (const l of L.layers().filter((x) => !x.id.startsWith("shader:"))) {
     const box = h("input", { type: "checkbox", checked: l.on, data: { cmd: "skill.layer", layer: l.id } });
     box.addEventListener("change", () => void commands.run("skill.layer", { id: l.id, on: box.checked }));
     boxes.set(l.id, box);
-    layerRows.append(h("label", { class: "sk-layer", title: l.hint ?? "", data: { layer: l.id } }, box, " " + l.name));
+    layerRows.append(h("label", { class: "sk-layer flex min-h-6 min-w-0 cursor-pointer items-center gap-2 text-sm", title: l.hint ?? "", data: { layer: l.id } }, box, " " + l.name));
   }
   const gainField = numberField({
     label: "Hệ số rung",
@@ -197,7 +207,7 @@ export function skillWorkshop(host: SkillHost) {
         onCommit: history.seal,
       })
     : null;
-  const bladeNote = h("p", { class: "st-soon sk-none", hidden: true }, tune?.none ?? "");
+  const bladeNote = h("p", { class: NOTE, hidden: true }, tune?.none ?? "");
   // Seed.
   const seedBox = input({ type: "number", min: "0", max: "4294967295", step: "1", inputmode: "numeric", data: { skill: "seed" } });
   const seedField = field({ label: "Seed", control: seedBox, hint: "Math.random khi chạy bước cố định (so lần chạy, về khung N, mốc)." });
@@ -212,10 +222,10 @@ export function skillWorkshop(host: SkillHost) {
   // The speed curve: a small plot, and its points as text.
   const W = 240,
     H = 96;
-  const plot = h("canvas", { class: "sk-ramp", width: W * 2, height: H * 2, tabIndex: -1, "aria-hidden": "true", title: "Kéo điểm; bấm chỗ trống để thêm (tối đa 8); bấm đúp một điểm giữa để bỏ" });
+  const plot = h("canvas", { class: "sk-ramp static inset-auto block h-24 w-60 max-w-full cursor-crosshair touch-none rounded-lg border border-solid border-line bg-ground", width: W * 2, height: H * 2, tabIndex: -1, "aria-hidden": "true", title: "Kéo điểm; bấm chỗ trống để thêm (tối đa 8); bấm đúp một điểm giữa để bỏ" });
   const rampBox = input({ data: { skill: "ramp" }, spellcheck: "false", autocomplete: "off" });
   const rampField = field({ label: "Đường tốc độ (t:rate)", control: rampBox, hint: `${POINTS.min} đến ${POINTS.max} điểm, t từ 0 đến 1, rate từ ${RATE.min} đến ${RATE.max}.` });
-  const steps = h("output", { class: "sk-steps", data: { skill: "steps" } });
+  const steps = h("output", { class: "sk-steps text-xs text-dim tabular-nums", data: { skill: "steps" } });
   const commitRamp = () => {
     const r = parseRamp(rampBox.value);
     if (typeof r === "string") return rampField.error(r);
@@ -236,26 +246,33 @@ export function skillWorkshop(host: SkillHost) {
   });
   let lastOpen: { ok: boolean; reason?: string } | null = null;
   const presetList = h("div", { class: "chips sk-presets" });
-  const add = (id: string, text: string, title: string, args?: unknown) => button({ variant: "bare", cmd: id, args, attrs: { title } }, text);
-  const tools = h(
-    "div",
-    { class: "chips" },
-    add("skill.savePreset", "Lưu preset", "Lưu lớp, seed, đường tốc độ và giá trị vào trình duyệt này"),
-    add("skill.download", "Lưu tệp", "Lưu preset hiện tại thành tệp JSON"),
-    add("skill.open", "Mở tệp", "Mở một preset từ tệp JSON (phiên bản 1)"),
-  );
-  const section = (title: string, ...kids: (Node | null)[]) => h("section", { class: "sk-section" }, h("h3", null, title), ...kids);
+  const add = (id: string, text: string, title: string, args?: unknown) => button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
+  const section = (title: string, ...kids: (Node | null)[]) => h("section", { class: "sk-section flex flex-col gap-2" }, h("h3", { class: "m-0 text-xs font-semibold text-dim" }, title), ...kids);
+  const CHIPS = "flex flex-wrap gap-2 [&>button]:w-auto";
   const layerSection = section("Lớp", layerRows, L.shakes ? gainField.root : null),
     tuneSection = tune ? section(tune.title, bladeNote, ...tuneFields.map((x) => x.root), holdField?.root ?? null) : null,
-    fightNote = h("p", { class: "st-soon sk-none", hidden: true }, "Lớp và rung camera thuộc các chiêu của trận đấu, mục này không có. Seed và đường tốc độ áp vào nguồn đang mở.");
+    fightNote = h("p", { class: "sk-none " + NOTE, hidden: true }, "Lớp và rung camera thuộc các chiêu của trận đấu, mục này không có. Seed và đường tốc độ áp vào nguồn đang mở.");
+  // The curves asked for most, one click each; the plot and the points change them from there.
+  const shapes = SHAPES.map(([name, points, title]) => ({ points, b: button({ variant: "secondary", size: "sm", cmd: points ? "skill.ramp" : "skill.rampReset", args: points, attrs: { title } }, name) }));
   pane.append(
     head,
     fightNote,
     layerSection,
-    ...(tuneSection ? [tuneSection] : []),
-    section("Seed", seedField.root),
-    section("Đường tốc độ", plot, rampField.root, h("div", { class: "chips" }, add("skill.rampReset", "Phẳng", "Về tốc độ thường (rate 1 suốt chiêu)"), steps)),
-    section("Preset", tools, presetList, files),
+    section("Đường tốc độ", h("div", { class: CHIPS, role: "group", "aria-label": "Dáng đường tốc độ" }, shapes.map((x) => x.b)), plot, steps),
+    section("Preset", h("div", { class: CHIPS }, add("skill.savePreset", "Lưu preset", "Lưu lớp, seed, đường tốc độ và giá trị vào trình duyệt này")), presetList),
+    h(
+      "details",
+      { data: { fold: "advanced" } },
+      h("summary", null, "Nâng cao"),
+      h(
+        "div",
+        { class: "flex flex-col gap-4 pt-2" },
+        section("Điểm của đường tốc độ", rampField.root),
+        ...(tuneSection ? [tuneSection] : []),
+        section("Seed", seedField.root),
+        section("Tệp JSON", h("div", { class: CHIPS }, add("skill.download", "Lưu tệp", "Lưu preset hiện tại thành tệp JSON"), add("skill.open", "Mở tệp", "Mở một preset từ tệp JSON (phiên bản 1)")), files),
+      ),
+    ),
   );
 
   // ---- The plot -----------------------------------------------------------------------------------------------------
@@ -355,6 +372,8 @@ export function skillWorkshop(host: SkillHost) {
     const s = host.source();
     const text = s ? `${s.name}: ${rampSteps(ramp, s.frames)} khung cho ${s.frames} bước` : `${rampSteps(ramp, 96)} khung cho 96 bước`;
     if (steps.value !== text) steps.value = text;
+    const at = rampText(ramp);
+    for (const x of shapes) pressed(x.b, x.points ? rampText(x.points) === at : flat(ramp));
   }
 
   /** The fields show the values now (after an undo, a preset, another item). Writes only values, no nodes. */
@@ -387,7 +406,7 @@ export function skillWorkshop(host: SkillHost) {
     presetList.replaceChildren();
     for (const { name, old } of stored(current().source)) {
       presetList.append(add("skill.preset", name, "Áp preset này", name));
-      if (!old) presetList.append(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: `Xóa preset ${name}`, attrs: { class: "st-mini", title: `Xóa preset ${name}` } }, icon("trash")));
+      if (!old) presetList.append(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: `Xóa preset ${name}`, attrs: { class: TOOL, title: `Xóa preset ${name}` } }, icon("trash")));
     }
   }
   function save(name: string) {

@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Plugin } from 'vite'
 import {
@@ -17,7 +17,7 @@ import {
 // (apps/api/registry.ts) decides for Vite, the local API, the avatar routes, MCP, the worker and the command line.
 export interface StudioRegistry {
   /** The installed packages this server builds and serves (none on the editor-only server). */
-  installed: Package[]
+  installed: (Package & { assets?: number })[]
   /** Does any installed package declare this capability? Optional services start only then. */
   uses(capability: Capability): boolean
   /** The registry's decision on one id, with the local projects read when the id is one. */
@@ -27,6 +27,10 @@ export interface StudioRegistry {
   /** The local editor projects (apps/api/projects.ts), read from AAA_HOME. */
   locals(): Promise<{ id: string; name: string }[]>
 }
+
+/** For the project page's card: how many assets a package's catalogue lists, if it has one. */
+const countAssets = (file: string): number | undefined =>
+  existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).assets?.length : undefined
 
 /** `editorOnly`: no package is built or opened, and only local projects are (VITE_EDITOR_ONLY=1). A build stops on an
  *  invalid package. `root`: the packages' folder, for a test's fixture; a running Studio always reads projects/. */
@@ -41,7 +45,7 @@ export function studioRegistry(editorOnly: boolean, root = 'projects'): StudioRe
     return { scan, locals: () => rows, env: process.env, listed: !editorOnly }
   }
   return {
-    installed: scan.packages,
+    installed: scan.packages.map((p) => ({ ...p, assets: countAssets(join(scan.root, p.id, 'catalog/assets.json')) })),
     uses: (capability) => scan.packages.some((p) => p.capabilities.includes(capability)),
     resolve: async (id) => resolveProject(id, await context(typeof id === 'string' && id.startsWith('local-'))),
     describe: async () => describeProjects(await context(true)),

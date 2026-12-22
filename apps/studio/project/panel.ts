@@ -1,4 +1,14 @@
-import { resources } from './installed'
+import type { Project } from '../../../packages/project-api'
+import { emptyState } from '../ui/bits'
+import { button } from '../ui/button'
+import { dialog } from '../ui/dialog'
+import { h } from '../ui/dom'
+import { field, input, searchField, textarea } from '../ui/field'
+import { icon, type IconName } from '../ui/icons'
+import { select } from '../ui/select'
+import { slider } from '../ui/slider'
+import { tabs } from '../ui/tabs'
+import { localProjects, resources } from './installed'
 import { activeProject } from './storage'
 import { readPart, writePart } from './extensions'
 import { cueLevels } from './parts'
@@ -10,9 +20,13 @@ import {
   request,
   showModel,
   studio,
+  type DocumentState,
   type Model,
 } from './session'
-import './panel.css'
+
+// Tài nguyên (UX6, U3.9): the project's assets as a filtered grid with the chosen one's details beside it, models to
+// add (picked or dropped, several at once), the project's note and sound levels, and its dated backups. Opened from the
+// project page and from both editors, on the kit's dialog. Nothing is written before "Lưu trên máy".
 
 const messages: Record<string, string> = {
   STALE_BASE: 'Dự án đã thay đổi ở cửa sổ khác. Sao chép phần cần giữ rồi tải lại trang trước khi lưu.',
@@ -27,26 +41,25 @@ const messages: Record<string, string> = {
   EXTENSION_LIMIT: 'Dữ liệu của một công cụ vượt hạn mức lưu. Dự án vẫn giữ bản đã lưu trước.',
   BAD_EXTENSION: 'Dữ liệu của một công cụ không hợp lệ. Dự án vẫn giữ bản đã lưu trước.',
 }
-function message(error: unknown) {
-  return (
-    messages[(error as Error).message] ??
-    'Chưa kết nối được kho trên máy. Kiểm tra dịch vụ local và thử lại.'
-  )
+const message = (error: unknown) =>
+  messages[(error as Error).message] ??
+  'Chưa kết nối được kho trên máy. Kiểm tra dịch vụ local và thử lại.'
+
+const KINDS: Record<string, { label: string; icon: IconName }> = {
+  local: { label: 'Model của bạn', icon: 'user' },
+  models: { label: 'Model', icon: 'shirt' },
+  animations: { label: 'Hoạt ảnh', icon: 'film' },
+  audio: { label: 'Âm thanh', icon: 'audioLines' },
+  vfx: { label: 'VFX', icon: 'sparkles' },
+  environments: { label: 'Môi trường', icon: 'image' },
 }
-const categories: Record<string, string> = {
-  models: 'Model',
-  audio: 'Âm thanh',
-  environments: 'Môi trường',
-  animations: 'Hoạt ảnh',
-  vfx: 'VFX',
-}
-function button(label: string, fn: () => void) {
-  const b = document.createElement('button')
-  b.type = 'button'
-  b.textContent = label
-  b.onclick = fn
-  return b
-}
+const MAX_BYTES = 22 * 1024 ** 2
+const CARD =
+  'pe-item group flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-panel p-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-selected:border-transparent aria-selected:bg-tint aria-selected:shadow-glow'
+const HEAD = 'm-0 text-sm font-semibold text-fg'
+
+type Row = { id: string; name: string; label: string; kind: string; removed: boolean; model?: Model }
+
 function encode(file: File) {
   return new Promise<string>((ok, fail) => {
     const r = new FileReader()
@@ -55,56 +68,121 @@ function encode(file: File) {
     r.readAsDataURL(file)
   })
 }
+const dated = (ms: number) => new Date(ms).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+
+let isOpen = false
 export async function openProject(inStudio: boolean) {
-  if (document.querySelector('.project-editor')) return
-  const catalog = await resources()
-  const el = document.createElement('dialog')
-  el.className = 'project-editor'
-  el.setAttribute('aria-labelledby', 'pe-name')
-  el.innerHTML = `<div class="pe-bar"><div><small>DỰ ÁN TRÊN MÁY</small><h2 id="pe-name">Tài nguyên dự án</h2></div>
-    <button data-done>Đóng bảng</button></div>
-    <div role="status" data-status>Đang mở kho trên máy…</div>
-    <div data-confirm hidden><button data-proceed>Xác nhận</button> <button data-stay>Hủy</button></div>
-    <div class="pe-work" data-work hidden>
-      <div class="pe-col">
-        <h3>Tài nguyên <span data-count></span></h3>
-        <button data-bin hidden></button>
-        <input type="search" aria-label="Tìm tài nguyên" placeholder="Tìm model, clip, âm thanh…" data-filter>
-        <div class="pe-list" data-list></div>
-        <label>Nhập GLB hoặc VRM tự chứa (tối đa 22 MiB)<input type="file" accept=".glb,.vrm" data-file></label>
-        <div data-upload></div>
-      </div>
-      <div class="pe-col">
-        <label>Ghi chú dự án<textarea rows="4" maxlength="16000" placeholder="Ghi chú trên máy này…" data-note></textarea></label>
-        <label>Âm thanh dự án<select data-slot></select></label>
-        <label>Mức phát <output data-level></output><input type="range" min="0" max="200" data-gain></label>
-        <p data-preset></p>
-        <details><summary>Khôi phục dữ liệu</summary>
-          <p>Đặt lại sẽ tạo bản sao lưu rồi đưa tài nguyên và thiết lập về trạng thái ban đầu.</p>
-          <button data-reset>Đặt lại demo</button><div data-restore></div>
-        </details>
-      </div>
-    </div>
-    <div class="pe-bar pe-actions"><button data-home>Đóng dự án</button><button data-discard hidden>Bỏ thay đổi</button>
-      <button data-cancel hidden>Hủy đóng</button><button data-save disabled>Lưu trên máy</button></div>`
-  const get = <T extends HTMLElement = HTMLButtonElement>(name: string) =>
-    el.querySelector<T>('[data-' + name + ']')!
-  const status = get('status'),
-    save = get('save'),
-    done = get('done'),
-    home = get('home')
-  const note = get<HTMLTextAreaElement>('note'),
-    slot = get<HTMLSelectElement>('slot'),
-    gain = get<HTMLInputElement>('gain')
-  const file = get<HTMLInputElement>('file'),
-    filter = get<HTMLInputElement>('filter')
-  document.body.append(el)
-  el.showModal()
-  home.hidden = !inStudio
+  if (isOpen) return
+  isOpen = true
+  const catalog = await resources().catch((e) => {
+    isOpen = false
+    throw e
+  })
+  const data = (name: string) => ({ data: { [name]: '' } })
+
+  // ---- the parts ----
+  const status = h('p', { class: 'm-0 min-w-0 flex-1 text-sm text-dim', role: 'status', ...data('status') }, 'Đang mở kho trên máy…')
+  const save = button({ disabled: true, attrs: data('save') }, 'Lưu trên máy')
+  const home = button({ variant: 'ghost', attrs: { ...data('home'), hidden: !inStudio }, onClick: () => close('project') }, 'Đóng dự án')
+  const discard = button({ variant: 'outline', attrs: { ...data('discard'), hidden: true }, onClick: () => leave(closing ?? 'panel') }, 'Bỏ thay đổi')
+  const cancel = button({ variant: 'outline', attrs: { ...data('cancel'), hidden: true }, onClick: stay }, 'Hủy đóng')
+  const proceed = button({ variant: 'destructive', attrs: data('proceed') }, 'Xác nhận')
+  const no = button({ variant: 'outline', attrs: data('stay') }, 'Hủy')
+  const confirm = h('div', { class: 'flex gap-2', hidden: true, ...data('confirm') }, proceed, no)
+
+  const file = h('input', { type: 'file', accept: '.glb,.vrm', multiple: true, hidden: true, ...data('file') })
+  const pick = (replace?: string) => {
+    replacing = replace
+    file.multiple = !replace
+    file.click()
+  }
+  const filter = searchField({ label: 'Tìm tài nguyên', placeholder: 'Tìm model, clip, âm thanh…', class: 'ui-input min-w-40 flex-1', onInput: () => rows() })
+  filter.dataset.filter = ''
+  const add = button({ variant: 'secondary', attrs: { ...data('add'), title: 'Thêm tệp GLB hoặc VRM tự chứa, tối đa 22 MiB mỗi tệp. Cũng có thể kéo tệp vào bảng này.' }, onClick: () => pick() }, icon('folder'), 'Thêm model')
+  const upload = h('div', { class: 'flex flex-wrap gap-1.5 empty:hidden', ...data('upload') })
+  const kinds = tabs({
+    label: 'Loại tài nguyên',
+    class: 'min-w-0',
+    items: [
+      { id: 'all', label: 'Tất cả' },
+      ...Object.entries(KINDS).map(([id, k]) => ({ id, label: k.label })),
+      { id: 'removed', label: 'Đã gỡ', attrs: data('bin') },
+    ],
+    onChange: () => rows(),
+  })
+  kinds.list.classList.add('flex-wrap', 'h-auto!')
+  const list = h('div', {
+    class: 'grid auto-rows-min grid-cols-[repeat(auto-fill,minmax(128px,1fr))] content-start gap-2 p-0.5',
+    role: 'listbox',
+    'aria-label': 'Tài nguyên',
+    ...data('list'),
+  })
+  const none = emptyState({ compact: true, say: 'Không có tài nguyên nào khớp. Đổi từ khóa hoặc chọn Tất cả.', hidden: true })
+  const detail = h('section', { class: 'flex flex-col gap-3 rounded-xl bg-inset p-3', 'aria-label': 'Tài nguyên đang chọn', ...data('detail') })
+  const note = textarea({ rows: 3, maxLength: 16000, placeholder: 'Ghi chú trên máy này…', ...data('note') })
+  const slot = select({ size: 'sm', options: Object.entries(catalog.cues).map(([value, label]) => ({ value, label: label ?? value })), onChange: () => showLevel() })
+  slot.select.dataset.slot = ''
+  const level = h('output', { class: 'w-10 text-right text-xs text-dim tabular-nums', ...data('level') })
+  const gain = slider({
+    label: 'Mức phát',
+    min: 0,
+    max: 200,
+    value: 100,
+    attrs: data('gain'),
+    onInput: (v) => {
+      const refused = writePart(state.extensions, cueLevels, { ...levels(), [slot.select.value]: v / 100 })
+      showLevel()
+      if (refused) status.textContent = refused.message
+      else change()
+    },
+  })
+  const sounds = h('div', { class: 'flex flex-col gap-2', hidden: !Object.keys(catalog.cues).length }, field({ label: 'Âm thanh dự án', control: slot.select }).root, h('div', { class: 'flex items-center gap-2' }, gain.root, level))
+  const preset = h('p', { class: 'm-0 text-xs text-dim', ...data('preset') })
+  const reset = button({ variant: 'outline', size: 'sm', attrs: data('reset'), onClick: () => void write('reset') }, 'Đặt lại dự án')
+  const restore = h('ul', { class: 'm-0 flex list-none flex-col gap-1 p-0', ...data('restore') })
+  const backups = h(
+    'details',
+    { class: 'text-sm' },
+    h('summary', { class: 'min-h-6 cursor-pointer rounded-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus' }, 'Sao lưu và khôi phục'),
+    h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, 'Đặt lại sẽ tạo bản sao lưu rồi đưa tài nguyên và thiết lập về trạng thái ban đầu.'), reset, restore),
+  )
+  const work = h(
+    'div',
+    { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
+    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap gap-2' }, filter, add, file), kinds.root, upload, h('div', { class: 'min-h-0 flex-1 overflow-auto max-[760px]:max-h-80' }, list, none)),
+    h('div', { class: 'flex min-h-0 flex-col gap-5 overflow-auto p-0.5' }, detail, field({ label: 'Ghi chú dự án', control: note }).root, sounds, preset, backups),
+  )
+  const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, 'Thả tệp GLB hoặc VRM để thêm vào dự án')
+
+  // ---- the dialog ----
+  const box = dialog({
+    title: 'Tài nguyên',
+    description: 'Dự án trên máy này',
+    className: 'project-editor flex h-[min(760px,calc(100vh-32px))] max-w-[1120px] flex-col gap-4 overflow-hidden p-5',
+    closeLabel: 'Đóng bảng',
+    body: [status, work],
+    footer: [home, discard, cancel, confirm, save],
+    canClose: () => (close('panel'), false),
+    onClose: () => {
+      window.removeEventListener('beforeunload', before)
+      isOpen = false
+    },
+  })
+  box.content.querySelector('.ui-dialog-body')!.classList.add('flex', 'min-h-0', 'flex-1', 'flex-col')
+  box.content.querySelector('.ui-dialog-footer')!.prepend(status)
+  box.content.querySelector('.ui-dialog-footer')!.classList.add('items-center')
+  box.content.querySelector<HTMLElement>('.ui-dialog-x')!.dataset.done = ''
+  box.content.append(drop)
+  box.open()
+  void projectName().then((name) => name && box.content.querySelector('.ui-dialog-desc')!.replaceChildren('Dự án ' + name))
+
   let dirty = false,
     busy = false,
     closing: 'panel' | 'project' | null = null
-  let replace: string | undefined
+  /** Files to add at the next save, in order; `replace` is the model whose file it takes the place of. */
+  let queue: { file: File; replace?: string }[] = []
+  let replacing: string | undefined
+  let chosen = ''
   // One id per pending write, kept across retries until it succeeds or the edits change.
   let attempt: { key: string; id: string } | undefined
   const before = (e: BeforeUnloadEvent) => {
@@ -114,14 +192,8 @@ export async function openProject(inStudio: boolean) {
     }
   }
   window.addEventListener('beforeunload', before)
-  el.onclose = () => {
-    window.removeEventListener('beforeunload', before)
-    el.remove()
-  }
-  const leave = (mode: 'project' | 'panel') => {
-    window.removeEventListener('beforeunload', before)
-    el.close()
-    el.remove()
+  function leave(mode: 'project' | 'panel') {
+    box.close()
     if (mode === 'project') location.replace('/')
   }
   function close(mode: 'project' | 'panel') {
@@ -129,22 +201,17 @@ export async function openProject(inStudio: boolean) {
     if (!dirty) return leave(mode)
     closing = mode
     status.textContent = 'Bạn có thay đổi chưa lưu.'
-    get('discard').hidden = get('cancel').hidden = false
+    discard.hidden = cancel.hidden = false
+    cancel.focus()
   }
-  el.oncancel = (e) => {
-    e.preventDefault()
-    close('panel')
-  }
-  el.addEventListener('keydown', (e) => e.stopPropagation())
-  done.onclick = () => close('panel')
-  home.onclick = () => close('project')
-  get('discard').onclick = () => leave(closing ?? 'panel')
-  get('cancel').onclick = () => {
+  function stay() {
     closing = null
-    get('discard').hidden = get('cancel').hidden = true
+    discard.hidden = cancel.hidden = true
     status.textContent = 'Tiếp tục chỉnh sửa.'
+    save.focus()
   }
-  let initial
+
+  let initial: DocumentState
   try {
     initial = await connect()
   } catch (e) {
@@ -157,9 +224,9 @@ export async function openProject(inStudio: boolean) {
     }
     return
   }
-  if (!el.isConnected) return
+  if (!box.opened) return
   let state = structuredClone(initial.state)
-  get('work').hidden = false
+  work.hidden = false
   const change = () => {
     dirty = true
     attempt = undefined
@@ -167,148 +234,237 @@ export async function openProject(inStudio: boolean) {
   }
   const levels = () => readPart(cueLevels, state.extensions[cueLevels.id])
   function showLevel() {
-    gain.value = String(Math.round((levels()[slot.value] ?? 1) * 100))
-    get('level').textContent = gain.value + '%'
-  }
-  for (const key of Object.keys(catalog.cues))
-    slot.add(new Option(catalog.cues[key] ?? key, key))
-  if (!slot.length) {
-    slot.parentElement!.hidden = true
-    gain.parentElement!.hidden = true
-  }
-  slot.onchange = showLevel
-  gain.oninput = () => {
-    const refused = writePart(state.extensions, cueLevels, { ...levels(), [slot.value]: Number(gain.value) / 100 })
-    showLevel()
-    if (refused) status.textContent = refused.message
-    else change()
+    const v = Math.round((levels()[slot.select.value] ?? 1) * 100)
+    gain.set(v)
+    level.textContent = v + '%'
   }
   note.oninput = () => {
     state.note = note.value
     change()
   }
-  let showRemoved = false
-  get('bin').onclick = () => {
-    showRemoved = !showRemoved
-    rows()
-  }
+
+  // ---- the grid ----
+  const all = (): Row[] =>
+    [
+      ...state.models.map((m) => ({ id: m.id, name: m.label, label: m.label, kind: 'local', removed: false, model: m })),
+      ...catalog.assets.map((a) => {
+        const name = a.source.split('/').pop()!
+        return { id: a.id, name, label: state.labels[a.id] ?? name, kind: a.category, removed: state.removed.includes(a.id) }
+      }),
+    ].sort((a, b) => order(a) - order(b))
+  // By kind in the order of the tabs; the catalogue's own order inside a kind.
+  const order = (r: Row) => (Object.keys(KINDS).indexOf(r.kind) + 1 || 99)
+  const options = () => [...list.children] as HTMLElement[]
   function rows() {
-    if (!state.removed.length) showRemoved = false
-    get('bin').hidden = !state.removed.length
-    get('bin').textContent = showRemoved ? 'Về catalog' : 'Đã gỡ (' + state.removed.length + ')'
-    const list = get('list')
-    list.replaceChildren()
+    const every = all(),
+      live = every.filter((r) => !r.removed)
+    const has = (id: string) => (id === 'removed' ? every.length - live.length : id === 'all' ? live.length : live.filter((r) => r.kind === id).length)
+    for (const id of ['all', ...Object.keys(KINDS)]) kinds.tab(id)!.textContent = (KINDS[id]?.label ?? 'Tất cả') + ' ' + has(id)
+    kinds.tab('removed')!.textContent = 'Đã gỡ (' + has('removed') + ')'
+    // Leaving a kind that just became empty calls this again through onChange.
+    const was = kinds.value()
+    kinds.available(['all', ...Object.keys(KINDS), 'removed'].filter((id) => id === 'all' || has(id) > 0))
+    if (kinds.value() !== was) return
     const term = filter.value.trim().toLowerCase()
-    const draw = (id: string, name: string, category: string, model?: Model) => {
-      const removed = state.removed.includes(id)
-      if (removed !== showRemoved) return
-      const label = model?.label ?? state.labels[id] ?? name
-      if (!(label + ' ' + name + ' ' + category).toLowerCase().includes(term)) return
-      const line = document.createElement('div')
-      line.className = 'pe-item'
-      const input = document.createElement('input')
-      input.type = 'text'
-      input.value = label
-      input.maxLength = 120
-      input.disabled = removed
-      input.setAttribute('aria-label', 'Tên ' + name)
-      input.title = name
-      input.oninput = () => {
-        if (model) model.label = input.value
-        else state.labels[id] = input.value
-        change()
-      }
-      const info = document.createElement('small')
-      info.textContent = category
-      const ops = document.createElement('div')
-      ops.append(info)
-      if (model) {
-        ops.append(
-          button('Xem 3D', async () => {
-            if (dirty) {
-              status.textContent = 'Lưu trước khi mở model.'
-              return
-            }
-            try {
-              if (studio()) {
-                await showModel(model)
-                leave('panel')
-              } else
-                location.assign(
-                  '/?project=' + encodeURIComponent(activeProject()) + '&model=' + encodeURIComponent(id),
-                )
-            } catch (e) {
-              status.textContent = message(e)
-            }
-          }),
-          button('Thay tệp', () => {
-            replace = id
-            file.click()
-          }),
-        )
-      }
-      ops.append(
-        button(model ? 'Xóa' : removed ? 'Đưa lại' : 'Gỡ khỏi catalog', () => {
-          if (model) {
-            if (replace === id) {
-              file.value = ''
-              replace = undefined
-              get('upload').textContent = ''
-            }
-            state.models = state.models.filter((m) => m.id !== id)
-          } else state.removed = removed ? state.removed.filter((i) => i !== id) : [...state.removed, id]
-          rows()
-          change()
-        }),
-      )
-      line.append(input, ops)
-      list.append(line)
-    }
-    for (const m of state.models) draw(m.id, m.label, 'Model local', m)
-    for (const entry of catalog.assets)
-      draw(entry.id, entry.source.split('/').pop()!, categories[entry.category])
-    get('count').textContent = String(
-      catalog.assets.filter((a) => !state.removed.includes(a.id)).length + state.models.length,
+    const shown = every.filter(
+      (r) =>
+        r.removed === (was === 'removed') &&
+        (was === 'all' || was === 'removed' || r.kind === was) &&
+        (r.label + ' ' + r.name + ' ' + (KINDS[r.kind]?.label ?? '')).toLowerCase().includes(term),
     )
-    if (!list.childElementCount) list.textContent = 'Không có kết quả.'
+    if (!shown.some((r) => r.id === chosen)) chosen = shown[0]?.id ?? ''
+    const focused = list.contains(document.activeElement)
+    list.replaceChildren(
+      ...shown.map((r) =>
+        h(
+          'div',
+          {
+            class: CARD,
+            role: 'option',
+            title: r.label,
+            tabIndex: r.id === chosen ? 0 : -1,
+            'aria-selected': String(r.id === chosen),
+            data: { asset: r.id, kind: r.kind },
+            on: { click: () => choose(r.id, true), dblclick: () => r.model && void view(r.model) },
+          },
+          h('span', { class: 'grid h-14 place-items-center rounded-lg bg-inset text-dim group-aria-selected:bg-panel group-aria-selected:text-accent [&_svg]:size-5', 'aria-hidden': 'true' }, icon(KINDS[r.kind]?.icon ?? 'folder')),
+          h('span', { class: 'truncate px-1 text-sm text-fg', data: { label: '' } }, r.label),
+          h('span', { class: 'truncate px-1 pb-0.5 text-xs text-dim' }, KINDS[r.kind]?.label ?? r.kind),
+        ),
+      ),
+    )
+    none.hidden = shown.length > 0
+    if (focused) options().find((e) => e.dataset.asset === chosen)?.focus()
+    showDetail()
   }
-  filter.oninput = rows
-  file.oncancel = () => {
-    replace = undefined
+  function choose(id: string, focus = false) {
+    chosen = id
+    for (const e of options()) {
+      const on = e.dataset.asset === id
+      e.setAttribute('aria-selected', String(on))
+      e.tabIndex = on ? 0 : -1
+      if (on && focus) e.focus()
+    }
+    showDetail()
   }
-  file.onchange = () => {
-    const f = file.files?.[0]
-    if (!f) return
-    if (f.size > 22 * 1024 ** 2 || !/\.(glb|vrm)$/i.test(f.name)) {
-      file.value = ''
-      replace = undefined
-      status.textContent = 'Chọn GLB hoặc VRM tối đa 22 MiB.'
+  list.addEventListener('keydown', (e) => {
+    const cards = options(),
+      at = cards.findIndex((c) => c.dataset.asset === chosen)
+    if (at < 0) return
+    const across = Math.max(1, cards.filter((c) => c.offsetTop === cards[0].offsetTop).length)
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: at + across, ArrowUp: at - across, Home: 0, End: cards.length - 1 }[e.key]
+    if (to !== undefined) {
+      e.preventDefault()
+      if (cards[to]) choose(cards[to].dataset.asset!, true)
+    } else if (e.key === 'Enter') {
+      const model = state.models.find((m) => m.id === chosen)
+      if (model) void view(model)
+    }
+  })
+
+  // ---- the chosen asset ----
+  async function view(model: Model) {
+    if (dirty) {
+      status.textContent = 'Lưu trước khi mở model.'
       return
     }
-    get('upload').textContent = (replace ? 'Thay tệp bằng ' : 'Sẽ thêm ') + f.name
-    change()
+    try {
+      if (studio()) {
+        await showModel(model)
+        leave('panel')
+      } else location.assign('/?project=' + encodeURIComponent(activeProject()) + '&model=' + encodeURIComponent(model.id))
+    } catch (e) {
+      status.textContent = message(e)
+    }
   }
+  function showDetail() {
+    const r = all().find((x) => x.id === chosen)
+    detail.hidden = !r
+    if (!r) return
+    const name = input({ value: r.label, maxLength: 120, disabled: r.removed, ...data('name') })
+    name.oninput = () => {
+      if (r.model) r.model.label = name.value
+      else state.labels[r.id] = name.value
+      const card = options().find((e) => e.dataset.asset === r.id)
+      if (card) card.title = card.querySelector('[data-label]')!.textContent = name.value
+      change()
+    }
+    const { model } = r
+    detail.replaceChildren(
+      h('h3', { class: HEAD }, KINDS[r.kind]?.label ?? r.kind),
+      field({ label: 'Tên', control: name, hint: r.name === r.label ? undefined : 'Tệp gốc: ' + r.name }).root,
+      h(
+        'div',
+        { class: 'flex flex-wrap gap-2' },
+        model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model) }, 'Xem 3D'),
+        model && button({ variant: 'outline', size: 'sm', attrs: data('replace'), onClick: () => pick(model.id) }, 'Thay tệp'),
+        button(
+          {
+            variant: 'outline',
+            size: 'sm',
+            attrs: data('remove'),
+            onClick: () => {
+              if (model) {
+                queue = queue.filter((u) => u.replace !== r.id)
+                state.models = state.models.filter((m) => m.id !== r.id)
+                showQueue()
+              } else state.removed = r.removed ? state.removed.filter((i) => i !== r.id) : [...state.removed, r.id]
+              rows()
+              change()
+              ;(detail.querySelector<HTMLElement>('[data-remove]') ?? filter).focus()
+            },
+          },
+          model ? 'Xóa' : r.removed ? 'Đưa lại' : 'Gỡ khỏi catalog',
+        ),
+      ),
+    )
+  }
+
+  // ---- files to add ----
+  function showQueue() {
+    upload.replaceChildren(
+      ...queue.map((u) => {
+        const old = u.replace && state.models.find((m) => m.id === u.replace)?.label
+        const say = old ? `Thay ${old} bằng ${u.file.name}` : 'Sẽ thêm ' + u.file.name
+        return h(
+          'span',
+          { class: 'inline-flex max-w-full items-center gap-1 rounded-pill bg-tint py-0.5 pr-1 pl-3 text-xs text-accent' },
+          h('span', { class: 'truncate' }, say),
+          button({ variant: 'bare', label: 'Bỏ ' + u.file.name, attrs: { class: 'grid size-6 cursor-pointer place-items-center rounded-pill border-0 bg-transparent p-0 text-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus' }, onClick: () => ((queue = queue.filter((x) => x !== u)), showQueue(), add.focus()) }, '×'),
+        )
+      }),
+    )
+  }
+  function take(files: Iterable<File>, replace?: string) {
+    const bad: string[] = []
+    let taken = 0
+    for (const f of files) {
+      if (f.size > MAX_BYTES || !/\.(glb|vrm)$/i.test(f.name)) bad.push(f.name)
+      else {
+        if (replace) queue = queue.filter((u) => u.replace !== replace)
+        queue.push({ file: f, replace })
+        taken++
+      }
+    }
+    if (taken) change()
+    showQueue()
+    if (bad.length) status.textContent = 'Không nhận ' + bad.join(', ') + '. Chọn GLB hoặc VRM tối đa 22 MiB.'
+  }
+  file.onchange = () => {
+    take(file.files ?? [], replacing)
+    replacing = undefined
+    file.value = ''
+  }
+  file.oncancel = () => {
+    replacing = undefined
+  }
+  // Anywhere over the dialog or its shade: a file dropped a little beside must not make the browser leave the page.
+  const carries = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+  box.root.addEventListener('dragover', (e) => {
+    if (!carries(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    drop.hidden = busy || work.inert
+  })
+  box.root.addEventListener('dragleave', (e) => {
+    if (!box.root.contains(e.relatedTarget as Node | null)) drop.hidden = true
+  })
+  box.root.addEventListener('drop', (e) => {
+    if (!carries(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    drop.hidden = true
+    if (!busy && !work.inert) take(e.dataTransfer!.files)
+  })
+
+  // ---- save, reset, restore ----
   function refresh() {
     const doc = lastSaved()!
     state = structuredClone(doc.state)
     dirty = false
     note.value = state.note
     showLevel()
+    queue = []
+    showQueue()
     rows()
-    file.value = ''
-    replace = undefined
-    get('upload').textContent = ''
     status.textContent = doc.revision ? 'Đã lưu trên máy' : 'Sẵn sàng chỉnh sửa'
-    get('preset').textContent = !catalog.assets.length
+    preset.textContent = !catalog.assets.length
       ? 'Lưu kèm mô hình đang chọn, clip và thời điểm trên dòng thời gian.'
       : inStudio
-      ? 'Lưu kèm trạng thái sân và các preset đã tạo trong Kỹ năng VFX.'
-      : 'Gỡ khỏi catalog giữ tệp nguồn cho các chiêu đang dùng. Mở Studio để sửa preset VFX và tư thế.'
-    get('reset').disabled = !doc.revision
-    get('restore').replaceChildren(
-      ...doc.backups.map((revision, i) =>
-        button('Khôi phục bản lưu ' + (doc.backups.length - i), () => void write('restore', revision)),
-      ),
+        ? 'Lưu kèm trạng thái sân và các preset đã tạo trong Kỹ năng VFX.'
+        : 'Gỡ khỏi catalog giữ tệp nguồn cho các chiêu đang dùng. Mở Studio để sửa preset VFX và tư thế.'
+    reset.disabled = !doc.revision
+    restore.replaceChildren(
+      ...doc.backups.map((revision, i) => {
+        const at = doc.backupTimes?.[i]
+        const name = 'Bản lưu ' + (at ? dated(at) : doc.backups.length - i)
+        return h(
+          'li',
+          { class: 'flex items-center gap-2 text-xs' },
+          h('span', { class: 'text-fg tabular-nums' }, name),
+          button({ variant: 'outline', size: 'sm', label: 'Khôi phục ' + name.toLowerCase(), onClick: () => void write('restore', revision) }, 'Khôi phục'),
+        )
+      }),
     )
   }
   async function write(action: 'save' | 'reset' | 'restore', revision?: number, confirmed = false) {
@@ -318,56 +474,72 @@ export async function openProject(inStudio: boolean) {
       return
     }
     if (action !== 'save' && !confirmed) {
-      status.textContent =
-        action === 'reset'
-          ? 'Sao lưu rồi đặt lại dự án trên máy này?'
-          : 'Thay trạng thái hiện tại bằng bản sao lưu?'
-      get('confirm').hidden = false
-      get('work').inert = save.disabled = true
-      get('stay').onclick = () => {
-        get('confirm').hidden = true
-        get('work').inert = save.disabled = false
-        status.textContent = 'Đã hủy.'
+      const opener = document.activeElement
+      status.textContent = action === 'reset' ? 'Sao lưu rồi đặt lại dự án trên máy này?' : 'Thay trạng thái hiện tại bằng bản sao lưu?'
+      confirm.hidden = false
+      save.hidden = true
+      work.inert = true
+      const answered = () => {
+        confirm.hidden = true
+        save.hidden = false
+        work.inert = false
       }
-      get('proceed').onclick = () => {
-        get('confirm').hidden = true
+      no.onclick = () => {
+        answered()
+        status.textContent = 'Đã hủy.'
+        if (opener instanceof HTMLElement) opener.focus()
+      }
+      proceed.onclick = () => {
+        answered()
         void write(action, revision, true)
       }
-      get('stay').focus()
+      no.focus()
       return
     }
     busy = save.disabled = true
-    get('work').inert = true
-    status.textContent = 'Đang lưu…'
+    work.inert = true
+    const total = queue.length
     try {
-      const base = lastSaved()!.revision
-      const key = action + ':' + (revision ?? '')
-      if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
-      const upload = file.files?.[0]
-      // Each tool's part; one that is too large or invalid keeps its saved value and is named after the save.
-      const refused = action === 'save' ? capture(state) : []
-      const data =
-        action === 'save'
-          ? {
-              state,
-              upload: upload ? { label: upload.name, base64: await encode(upload), replace } : undefined,
-            }
-          : { revision }
-      accept(await request({ action, base, request: attempt.id, ...data }))
-      attempt = undefined
+      let refused: ReturnType<typeof capture> = []
+      // One file a request: the first carries the edits, each next one is added to what was just saved.
+      do {
+        const up = action === 'save' ? queue[0] : undefined
+        status.textContent = total > 1 && up ? `Đang lưu ${total - queue.length + 1}/${total}…` : 'Đang lưu…'
+        const base = lastSaved()!.revision
+        const key = action + ':' + (revision ?? '')
+        if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
+        // Each tool's part; one that is too large or invalid keeps its saved value and is named after the save.
+        if (action === 'save') refused = capture(state)
+        const body =
+          action === 'save'
+            ? { state, upload: up ? { label: up.file.name, base64: await encode(up.file), replace: up.replace } : undefined }
+            : { revision }
+        const doc = accept(await request({ action, base, request: attempt.id, ...body }))
+        attempt = undefined
+        state = structuredClone(doc.state)
+        if (up) queue.shift()
+      } while (action === 'save' && queue.length)
       refresh()
       if (refused.length) status.textContent += '. ' + refused.map((r) => r.message).join(' ')
       if (closing) leave(closing)
       else if (inStudio && action !== 'save') location.reload()
     } catch (e) {
       status.textContent = message(e)
+      showQueue()
     } finally {
       busy = save.disabled = false
-      get('work').inert = false
+      work.inert = false
     }
   }
   save.disabled = false
   save.onclick = () => void write('save')
-  get('reset').onclick = () => void write('reset')
   refresh()
+  filter.focus()
+}
+
+/** The open project's name: a packaged one from the build, one made here from the local list. */
+async function projectName() {
+  const packs: Project[] = import.meta.env.STUDIO_PACKAGES
+  const id = activeProject()
+  return packs.find((p) => p.id === id)?.name ?? (await localProjects().catch(() => [])).find((p) => p.id === id)?.name
 }

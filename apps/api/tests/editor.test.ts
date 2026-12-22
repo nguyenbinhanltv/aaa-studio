@@ -58,6 +58,8 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     assert.deepEqual(reset.state, initial.state)
     assert.deepEqual(reset.modelHashes, {})
     assert.deepEqual(reset.backups, [1])
+    assert.equal(reset.backupTimes.length, 1)
+    assert(Math.abs(Date.now() - reset.backupTimes[0]) < 60000)
     assert.throws(() => editor(s, contract, { action: 'model', id }), /NOT_FOUND/)
     createFile(s.file(demoId, 'annotations', 'notes.json'), '[]')
     createFile(s.file(demoId, 'annotations', 'shots', 'n20261221-000123-abc.jpg'), 'fixture')
@@ -105,10 +107,21 @@ test('HTTP editor isolated to demo owner', async () => {
         listProjects().map((row) => row.id),
         [a.id, b.id],
       )
+      assert.deepEqual(
+        listProjects().map((row) => row.models),
+        [0, 0],
+      )
       const empty = await localEditor(undefined, a.id)
       await localEditor({ action: 'save', base: 0, state: { ...empty.state, note: 'private A' } }, a.id)
       assert.equal((await localEditor(undefined, b.id)).state.note, '')
       assert.equal((await localEditor(undefined, a.id)).state.note, 'private A')
+      const glb = readFileSync(join(import.meta.dirname, '../../../public/assets/dummy.glb')).toString('base64')
+      const { state } = await localEditor(undefined, a.id)
+      await localEditor({ action: 'save', base: 1, state, upload: { label: 'dummy.glb', base64: glb } }, a.id)
+      assert.deepEqual(
+        listProjects().map((row) => row.models),
+        [1, 0],
+      )
       const readKey = readFileSync(keyPath('read', a.id, tmp.path), 'utf8')
       const blocked = await fetch('http://127.0.0.1:' + port + '/studio-api/v1/editor-projects', {
         method: 'POST',

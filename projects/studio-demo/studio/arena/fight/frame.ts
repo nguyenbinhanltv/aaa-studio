@@ -164,7 +164,9 @@ export function stageFrame(st: Stage): StageFrame {
     S.parry = false;
     $("test").classList.toggle("on", S.test);
     $("test").setAttribute("aria-pressed", String(S.test));
-    notice(S.test ? "Dodge the red flash" : "Free training");
+    // Whether the opponent fights back, for tests (the old panel's button is not in the Studio's page).
+    $("hud").dataset.boss = S.test ? "fights" : "still";
+    notice(S.test ? "Đỏ thì né, vàng thì đỡ" : "Tập tự do");
   }
   // preview(kind) (fight/fight.ts): the Echo (the fight's); the stand-in has no moves to preview.
   const { preview } = previews({ S, party, echo: () => fightNow()?.echo() });
@@ -172,7 +174,7 @@ export function stageFrame(st: Stage): StageFrame {
   $("test").onclick = () => void slots.fight.load().then(toggleTest, (e) => console.warn("fight unavailable", e));
   $("reset").onclick = () => {
     reset();
-    notice("Reset");
+    notice("Đã đặt lại trận đấu");
   };
   // Studio v3 W7: "Bảng màu" (#theme, C) went: the fight keeps one palette (projects/studio-demo/runtime/effects/theme.ts).
   colors();

@@ -7,10 +7,11 @@
 //   the tune    the first material of one layer's meshes with every field's uniform: its fields read and written, its
 //               held uniform read and held through the Shader tab's hold() (apps/studio/shaderlab.ts)
 //   shader:<k>  each uniform held in the Shader tab, "<material key>|<uniform>": off gives it back to the game
-// Only `visible` and uniforms change, never a material. A layer switched off is hidden for the draw alone: hidden in the
-// scene's onBeforeRender and shown again in its onAfterRender, so the game's own state (which slot of a pool is live)
-// is never touched and switching back on mid-move shows what is there.
+// Only `visible` and uniforms change, never a material. A layer switched off is hidden for the draw alone: hidden before
+// the scene is drawn and shown again after (render hooks layers.hide and layers.show, apps/studio/renderhooks.ts), so the
+// game's own state (which slot of a pool is live) is never touched and switching back on mid-move shows what is there.
 import type * as T from "three";
+import { renderHooks } from "../renderhooks";
 import type { Layer } from "./source";
 
 import type { EffectsCapability, MoveLayer } from "../../../packages/project-api/effects";
@@ -85,10 +86,8 @@ export function skillLayers(host: LayerHost) {
   };
   // ---- Hidden for the draw alone ---------------------------------------------------------------------------------
   const hidden: T.Object3D[] = [];
-  const before = host.scene.onBeforeRender,
-    after = host.scene.onAfterRender;
-  host.scene.onBeforeRender = function (...a) {
-    before.apply(this, a);
+  const hooks = renderHooks(host.scene);
+  hooks.before("layers.hide", () => {
     renders++;
     // Which pool shapes are drawn (the name table's check).
     for (const l of pooled) {
@@ -104,12 +103,11 @@ export function skillLayers(host: LayerHost) {
       const g = geometryOf.get(l.id)!;
       for (const m of pools.get(l.pool) ?? []) if (m.visible && g.has(m.geometry.name)) (m.visible = false), hidden.push(m);
     }
-  };
-  host.scene.onAfterRender = function (...a) {
+  });
+  hooks.after("layers.show", () => {
     for (const o of hidden) o.visible = true;
     hidden.length = 0;
-    after.apply(this, a);
-  };
+  });
   // ---- The tuned shader's uniforms ---------------------------------------------------------------------------------
   const uniforms = () => (TUNE ? (fresh(), style as Uniforms | null) : null);
   const HOLD = TUNE?.hold?.uniform;

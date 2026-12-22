@@ -6,7 +6,9 @@ import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { pressed } from "./ui/field";
-import { button } from "./ui/button";
+import { button, TOOL } from "./ui/button";
+import { emptyState } from "./ui/bits";
+import { icon } from "./ui/icons";
 import { slider } from "./ui/slider";
 import { projectKey } from "./project/storage";
 
@@ -60,10 +62,16 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   file.accept = "video/*";
   file.hidden = true;
   file.dataset.act = "ref-file";
-  const openB = button({ variant: "bare", cmd: "ref.open", attrs: { title: "Chọn một video trên máy. Video chỉ mở trong trình duyệt này, không tải lên đâu và không vào bản build" } }, "Nạp video…");
-  const name = h("span", { class: "st-soon" }, "Chưa có video");
-  const top = h("div", { class: "chips" });
-  top.append(openB, name, file);
+  const openB = button({ variant: "outline", size: "sm", cmd: "ref.open", attrs: { title: "Chọn một video trên máy. Video chỉ mở trong trình duyệt này, không tải lên đâu và không vào bản build" } }, "Đổi video…");
+  const name = h("span", { class: "min-w-0 flex-1 truncate text-sm font-semibold text-fg" });
+  const top = h("div", { class: "flex items-center gap-2 [&>button]:w-auto" }, name, openB);
+  // UX9: until a video is in, the panel is one sentence and one button; its settings come with the video.
+  const said = h("span");
+  const empty = emptyState({
+    icon: icon("video"),
+    say: said,
+    actions: [button({ cmd: "ref.open", attrs: { title: "Chọn một video trên máy. Video chỉ mở trong trình duyệt này, không tải lên đâu" } }, "Nạp video…")],
+  });
 
   const modes = h("div", { class: "chips" });
   for (const [m, text, what] of [
@@ -109,15 +117,14 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   const matchB = button({ variant: "bare", cmd: "ref.match", attrs: { data: { act: "ref-match" }, title: "Frame video đang hiện ứng với frame clip đang hiện (chỉnh độ lệch)" } }, "Khớp frame này");
   const minus = button({ variant: "bare", cmd: "ref.nudge", args: -1, attrs: { title: "Video sớm hơn clip 1 frame" } }, "−1f"),
     plus = button({ variant: "bare", cmd: "ref.nudge", args: 1, attrs: { title: "Video muộn hơn clip 1 frame" } }, "+1f");
-  const sync = h("div", { class: "chips" });
-  sync.append(followB, matchB, minus, plus);
+  const sync = h("div", { class: "chips" }, followB, matchB, minus, plus);
 
   // Free mode: the video's own scrub and frame steps.
-  const own = h("div", { class: "lab-row lab-body" }),
-    back = button({ variant: "bare", cmd: "ref.step", args: -1, attrs: { title: "Video lùi 1 frame" } }, "◀ Video"),
+  const own = h("div", { class: "flex items-center gap-1 [&>button]:w-auto" }),
+    back = button({ variant: "bare", cmd: "ref.step", args: -1, label: "Video lùi 1 frame", attrs: { class: TOOL, title: "Video lùi 1 frame" } }, icon("stepBack")),
     seekBar = slider({ label: "Tua video", look: "native", min: 0, max: 1, step: 0.001, onInput: (v) => seekVideo(v) }),
     scrub = seekBar.root,
-    fwd = button({ variant: "bare", cmd: "ref.step", args: 1, attrs: { title: "Video tới 1 frame" } }, "Video ▶");
+    fwd = button({ variant: "bare", cmd: "ref.step", args: 1, label: "Video tới 1 frame", attrs: { class: TOOL, title: "Video tới 1 frame" } }, icon("stepForward"));
   scrub.addEventListener("keydown", quiet);
   // Studio v2 L1: the drawer's buttons as commands.
   const group = "Tham khảo";
@@ -149,15 +156,15 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     { id: "ref.nudge", title: "Lệch video 1 frame", group, run: (by) => nudge(Number(by) < 0 ? -1 : 1) },
     { id: "ref.step", title: "Video lùi hoặc tới 1 frame", group, run: (by) => stepVideo(Number(by) < 0 ? -1 : 1) },
   );
-  const ownOut = h("output");
+  const ownOut = h("output", { class: "w-10 flex-none text-right text-xs text-dim tabular-nums" });
   // Studio U0.3 (rule "No per-frame DOM writes"): frame() runs every frame, so each readout is one fixed text node,
   // written only when its text changes; a held video writes nothing.
   const ownText = ownOut.appendChild(document.createTextNode(""));
-  own.append(h("label", null, "Tua video"), scrub, ownOut);
-  sync.append(back, fwd);
+  scrub.classList.add("min-w-0", "flex-1");
+  own.append(back, scrub, fwd, ownOut);
 
   const rateRow = h("div", { class: "lab-row lab-body" }),
-    rate = h("input");
+    rate = h("input", { class: "ui-input h-7 w-16 px-2 text-xs tabular-nums", "aria-label": "FPS video" });
   rate.type = "number";
   rate.min = "1";
   rate.max = "240";
@@ -176,12 +183,15 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   const put = (t: Text, s: string) => {
     if (t.data !== s) t.data = s;
   };
-  pane.append(top, modes, opacityRow, sizeRow, sync, own, rateRow, readout);
+  const heading = (text: string) => h("h3", { class: "mt-4 mb-1 text-sm font-semibold text-fg" }, text);
+  const settings = h("div", { hidden: true }, top, heading("Cách xem"), modes, opacityRow, sizeRow, heading("Khớp với clip"), sync, own, rateRow);
+  pane.append(file, empty, settings, readout);
 
   // ---- State ----
   let url = "",
     fileName = "",
     loaded = false,
+    failed = false,
     shown = -1;
   function remember() {
     if (!fileName) return;
@@ -206,8 +216,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     offset = was?.offset ?? 0;
     fps = was?.fps ?? 30;
     tall = was?.tall ?? 0;
-    loaded = false;
+    loaded = failed = false;
     video.src = url;
+    draw();
     video.load();
     return new Promise<boolean>((ok) => {
       video.onloadeddata = () => {
@@ -218,7 +229,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       };
       video.onerror = () => {
         loaded = false;
-        name.textContent = "Không mở được video này";
+        failed = true;
         draw();
         ok(false);
       };
@@ -279,7 +290,12 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     Object.assign(video.style, { left: b.left + "px", top: b.top + "px", width: b.width + "px", height: b.height + "px" });
   }
   function draw() {
-    name.textContent = loaded ? fileName : fileName ? "Đang mở…" : "Chưa có video";
+    name.textContent = name.title = fileName;
+    said.textContent = failed ? `Không mở được ${fileName}. Chọn một video khác.` : fileName ? `Đang mở ${fileName}…` : "Nạp video gốc để so kích thước, độ phủ và thời lượng 1:1 với clip.";
+    empty.hidden = loaded;
+    settings.hidden = readout.hidden = !loaded;
+    opacityRow.hidden = saved.mode !== "over";
+    sizeRow.hidden = saved.mode !== "side";
     // Studio v2 L6: toggles say so with aria-pressed, beside the old class.
     for (const b of modes.querySelectorAll<HTMLElement>("[data-ref-mode]")) pressed(b, b.dataset.refMode === saved.mode);
     pressed(diffB, saved.diff);
@@ -299,7 +315,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   function say() {
     put(ownText, loaded ? String(frameAt(video.currentTime)) : "");
     if (!loaded) {
-      put(readText, "Nạp video gốc để so kích thước, độ phủ và thời lượng hiệu ứng 1:1.");
+      put(readText, "");
       return;
     }
     const t = clipT(),

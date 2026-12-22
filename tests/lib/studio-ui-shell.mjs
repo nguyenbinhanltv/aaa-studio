@@ -7,7 +7,7 @@
 //             too small for every panel;
 //   places    the seven workspaces (Studio v3 W1; their contracts are the workspaces part): the same number of .st-item,
 //             .st-clip and .st-fx in the page in each, what the plan puts
-//             where (Rig, Shader, Ghi chú, the dock tabs, the library browser and its dock), one Tab stop in every tablist, and
+//             where (Rig, Shader, Ghi chú, the dock tabs, the library's groups and its grid), one Tab stop in every tablist, and
 //             #mute shown with its icon and working, in each workspace and while the Phòng tập has the controls;
 //   splitters 8 px a key press, stopping at the smallest and largest size; the layout comes back after a reload;
 //   keys      F6 and Shift+F6 round the regions, Ctrl+\ hides and brings back the panels, Alt+1..7, Esc closes
@@ -224,19 +224,19 @@ export async function shell({ open, browser, base, outDir, errors }) {
   for (const ws of WORKSPACES) assert(W[ws].inspector.includes('Ghi chú') && W[ws].dock.length > 0, ws + ': no Ghi chú tab, or an empty dock')
   const dockTabs = new Set(WORKSPACES.flatMap((ws) => W[ws].dock))
   for (const t of ['Hiệu năng', 'Chuyển động', 'So sánh']) assert(dockTabs.has(t), t + ' is not a dock tab')
-  for (const ws of ['character', 'vfx']) assert(W[ws].browser.tree, 'no tree in the browser of ' + ws)
+  assert(W.character.browser.tree, 'no tree in the browser of character')
   // Studio v3 W7: the Phòng tập's browser is its practice controls, and only there.
   assert(W.arena.browser.practice && !W.arena.browser.tree, 'the Phòng tập: no practice controls, or a tree: ' + JSON.stringify(W.arena.browser))
   for (const ws of WORKSPACES.filter((w) => w !== 'arena')) assert(!W[ws].browser.practice, 'the practice controls show in ' + ws)
-  // Studio v3 W4: Hoạt ảnh picks its item in one row over the clip list.
-  assert(W.animation.browser.picker && !W.animation.browser.tree, 'Hoạt ảnh: no picker, or a tree: ' + JSON.stringify(W.animation.browser))
+  // Studio v3 W4, UX10: Hoạt ảnh and Kỹ năng VFX pick their item in one row over their list.
+  for (const ws of ['animation', 'vfx']) assert(W[ws].browser.picker && !W[ws].browser.tree, ws + ': no picker, or a tree: ' + JSON.stringify(W[ws].browser))
   assert(W.animation.browser.clips && W.vfx.browser.fx && !W.animation.browser.fx && !W.vfx.browser.clips, 'clips belong to animation and moves to vfx: ' + JSON.stringify([W.animation.browser, W.vfx.browser]))
   await ui('show', 'ws:library'); await wait(150)
-  const empty = (await places()).emptyText
-  // The browser keeps the Twin Casts and the way back to Kỹ năng VFX; the 98 reference cards (V4) live in the dock, under the stage.
-  const casts = await ev(() => document.querySelectorAll('#studio [data-ui="browser"] .sh-empty [data-cmd^="vfx.cast."]').length)
-  assert(W.library.browser.empty && !W.library.browser.tree && /Về Kỹ năng VFX/.test(empty) && casts > 0, 'the library browser: ' + JSON.stringify([W.library.browser, empty, casts]))
-  assert(W.library.dock.includes('Thư viện') && W.library.inspector.includes('Hiệu ứng'), 'the library has no Thư viện dock tab or Hiệu ứng inspector tab: ' + JSON.stringify(W.library))
+  // UX11: the browser lists the groups; the cards of the effects and the rooms are the main region's, over the picture.
+  await page.waitForSelector('#studio [data-main="library"] .vx-card')
+  const groups = await ev(() => document.querySelectorAll('#studio [data-ui="browser"] .vx-group').length)
+  assert(!W.library.browser.tree && groups > 2, 'the library browser: ' + JSON.stringify([W.library.browser, groups]))
+  assert(!W.library.dock.includes('Thư viện') && W.library.inspector.includes('Hiệu ứng'), 'the library still has a Thư viện dock tab, or no Hiệu ứng inspector tab: ' + JSON.stringify(W.library))
   await ui('show', 'ws:animation'); await wait(150)
 
   // The Phòng tập: ?practice opens the arena workspace with the fight in control; #mute is still there and works.

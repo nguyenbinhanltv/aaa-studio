@@ -2,9 +2,10 @@
 // with the browser's import() when picked, byte for byte, and drawn in the room's viewport the way the library's
 // gallery drew it, with no tone mapping and no bloom. Reference only: "Tham khảo, không phải hiệu ứng của Vesper".
 // Files are served in dev and preview only (tools/vite-vfx-vendor.ts).
-// Studio v2 V4: the card grid of the "Thư viện VFX" workspace (libraryPanel, below): 98 cards in the dock with their
-// thumbnails (one atlas, tools/studio/vfx-thumbs.mjs), a search that ignores accents, the ten groups of gallery.mjs, the
-// card's licence and cost in the inspector, and "Đặt vào cảnh" (place.ts) for the effects of vfx-scene-ok.json.
+// The page of the "Thư viện VFX" workspace (libraryPanel, below; Studio v2 V4, in the main region since UX11): the 98
+// cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
+// that ignores accents, the groups in the browser, the chosen card's details in the inspector, "Thử trên sân" and "Đặt vào
+// cảnh" (place.ts) for the effects of vfx-scene-ok.json.
 import * as T from "three";
 import { base, catalog, sceneOk } from "virtual:vfx-vendor";
 import { vendorSource, type VendorEntry } from "./adapters/vendor";
@@ -12,13 +13,15 @@ import { GROUPS, shotOf } from "./shots";
 import type { LabHost } from "./labhost";
 import { ANCHORS, lightCount, placeEffect, socketsOf, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
 import type { EffectCost } from "../perf";
+import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
+import { projectKey } from "../project/storage";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
-import { input, field } from "../ui/field";
+import { input, field, searchField } from "../ui/field";
 import { select } from "../ui/select";
 import { slider } from "../ui/slider";
-import { badge, emptyState } from "../ui/bits";
+import { emptyState } from "../ui/bits";
 import { icon } from "../ui/icons";
 import { commands } from "../ui/commands";
 import { int } from "../ui/table";
@@ -50,6 +53,10 @@ export interface VendorRoom extends LabHost {
   /** Draw the room without the effect (on) or with it again (off), to compare with the empty stage. */
   blank(on: boolean): void;
 }
+
+/** The effect the reference room shows, and who follows it (libraryPanel). */
+let shownNow: string | null = null,
+  onShown: ((id: string) => void) | null = null;
 
 export function vendorRoom(): VendorRoom {
   let source: ReturnType<typeof vendorSource> | null = null;
@@ -87,15 +94,6 @@ export function vendorRoom(): VendorRoom {
       }
       view = ctx.view;
       ctx.view.set({ draw: () => source?.render(), resize: home });
-      const name = document.createElement("strong"),
-        note = document.createElement("em"),
-        page = document.createElement("a");
-      note.textContent = REFERENCE;
-      note.className = "vx-note";
-      page.textContent = "Trang gốc ↗";
-      page.target = "_blank";
-      page.rel = "noopener noreferrer";
-      ctx.panel.append(name, note, page);
       const step = (by: number) => {
         const at = entries.findIndex((e) => e.id === source?.entry.id);
         void select(entries[(at + by + entries.length) % entries.length].id);
@@ -135,15 +133,17 @@ export function vendorRoom(): VendorRoom {
         stage.floor(!ink);
         source = vendorSource(entry, make, scene, gl, camera, () => ctx.view.draw());
         home();
-        name.textContent = `${shotOf(entry)[0]} · ${entry.name}`;
-        page.href = entry.page;
         ctx.progress(null);
         await ctx.swap(old, source);
+        // The card's name, page and licence are in Hiệu ứng (libraryPanel).
+        shownNow = id;
+        onShown?.(id);
       };
       await select((ctx.initial as { id?: string } | undefined)?.id ?? entries[0].id);
       leave = () => {
         source?.dispose();
         source = null;
+        shownNow = null;
       };
     },
     unmount() {
@@ -160,7 +160,7 @@ export function vendorRoom(): VendorRoom {
   };
 }
 
-// ---- The card grid (Studio v2 V4) -------------------------------------------------------------------------------------
+// ---- The library's page (Studio v2 V4; UX11: in the main region, with the test rooms) ----------------------------------
 
 /** "nguyệt môn" and "Nguyet Mon" read the same: lower case, no accents, đ as d. */
 const fold = (s: string) =>
@@ -169,9 +169,12 @@ const fold = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[đĐ]/g, "d")
     .toLowerCase();
-type Card = ReturnType<typeof list>[number] & { cell: number; hay: string };
-const CELL = { width: 160, height: 90 },
-  CAPTION = 40;
+type Entry = ReturnType<typeof list>[number];
+/** A card of the grid: a reference effect, or a test room of the project. `key` tells them apart ("room:<id>"). */
+type Card = { key: string; id: string; label: string; group: string; hay: string } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
+const CELL = { width: 164, height: 92 },
+  CAPTION = 44;
+const ROOMS_GROUP = "rooms";
 const OK = new Set<string>(sceneOk.ok);
 const PROJECT_THREE = `0.${T.REVISION}.0`;
 const sha12 = (e: { sha256: string }) => e.sha256.slice(0, 12);
@@ -180,12 +183,23 @@ const costLine = (c: EffectCost) =>
 
 /** What the player lends the panel (apps/studio/vfx/player.ts). */
 export interface LibraryCtx {
-  dock: HTMLElement;
+  /** The main region's page: the search and the grid. */
+  main: HTMLElement;
+  /** The browser: the groups. */
+  browser: HTMLElement;
   inspector: HTMLElement;
+  rooms: readonly RoomInfo[];
+  casts: readonly Cast[];
+  /** The project uses the reference library: its 98 cards are in the grid. */
+  reference: boolean;
   place: PlaceHost;
   /** Open the reference room on one effect, or switch the open one. */
   shelf(id: string): Promise<void>;
   closeRoom(): Promise<void>;
+  /** The open room's id. */
+  room(): string | null;
+  /** Show the stage in place of the grid. */
+  stage(): void;
   /** The active room source's own cost (perf.ts cost()), measured in the room. */
   roomCost(): EffectCost | null;
   /** The cost of an object in the Studio's scene. */
@@ -198,82 +212,130 @@ export interface LibraryCtx {
 const frames = (n: number) => new Promise<void>((r) => (function go(k: number) { requestAnimationFrame(() => (k > 1 ? go(k - 1) : r())); })(n));
 const load = async (id: string) => ((await import(/* @vite-ignore */ base + id + ".js")) as { default: (o: object) => unknown }).default;
 
+const GROUP =
+  "vx-group flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg aria-pressed:bg-tint aria-pressed:font-medium aria-pressed:text-accent";
+const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
+const NOTE = "m-0 text-xs text-dim";
+
 export function libraryPanel(ctx: LibraryCtx) {
   const cells = new Map((thumbs.effects as { id: string; cell: number }[]).map((t) => [t.id, t.cell]));
-  const cards: Card[] = list().map((e) => ({ ...e, cell: cells.get(e.id) ?? -1, hay: fold([e.id, e.name, e.label, e.group, e.category].join(" ")) }));
+  const effects: Card[] = ctx.reference
+    ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, hay: fold([e.id, e.name, e.label, e.group, e.category].join(" ")) }))
+    : [];
+  const rooms: Card[] = ctx.rooms
+    .filter((r) => r.ready)
+    .map((r) => ({
+      key: "room:" + r.id,
+      id: r.id,
+      label: r.title,
+      group: ROOMS_GROUP,
+      room: r,
+      cmd: ctx.casts.some((c) => c.id === r.id) ? "vfx.cast." + r.id : "vfx.room.open",
+      hay: fold(["phong thu", r.id, r.title, r.range, r.topics].join(" ")),
+    }));
+  const cards = [...effects, ...rooms];
   const atlas = base.replace(/00gamedevs\/$/, "thumbs/") + "00gamedevs.webp";
-  const rows = Math.ceil(cards.length / thumbs.columns);
+  const rows = Math.ceil(effects.length / thumbs.columns);
   const costs = new Map<string, EffectCost>();
+  const pictures = roomPictures();
   let query = "",
-    group = "",
+    group = effects.length ? "" : ROOMS_GROUP,
     picked: Card | null = null,
     /** U1.2: the card whose file did not load, and why. */
     failed: { id: string; reason: string } | null = null,
     placed: (Placed & { stop(): void; cost: EffectCost | null }) | null = null;
   const anchor: Anchor = { kind: "tip", offset: [0, 0, 0], scale: 1 };
 
-  // ---- Dock: search, groups, grid ----
-  const metaOf = (c: Card) => [c.group, `${c.seconds} s`, costs.get(c.id) && `${int(costs.get(c.id)!.calls)} lệnh vẽ`].filter(Boolean).join(" · ");
+  // ---- The main region: search and grid ----
+  const metaOf = (c: Card) =>
+    "room" in c ? c.room.topics : [c.fx.group, `${c.fx.seconds} s`, costs.get(c.id) && `${int(costs.get(c.id)!.calls)} lệnh vẽ`].filter(Boolean).join(" · ");
+  const thumbOf = (c: Card) => {
+    const thumb = h("span", { class: "vx-thumb", "aria-hidden": "true" });
+    if ("room" in c) {
+      const url = pictures.get(c.id);
+      thumb.append(url ? h("img", { class: "size-full object-cover", src: url, alt: "" }) : icon("sparkles"));
+    } else if (c.cell >= 0) {
+      thumb.classList.add("has-atlas");
+      const at = (n: number, of: number) => (of > 1 ? (n / (of - 1)) * 100 : 0) + "%";
+      thumb.style.backgroundPosition = `${at(c.cell % thumbs.columns, thumbs.columns)} ${at(Math.floor(c.cell / thumbs.columns), rows)}`;
+    }
+    return thumb;
+  };
   const grid = thumbGrid<Card>({
-    label: "Hiệu ứng tham khảo",
+    label: "Hiệu ứng và phòng thử",
     cell: CELL,
     caption: CAPTION,
-    key: (c) => c.id,
-    empty: "Không có hiệu ứng nào khớp.",
-    card(c) {
-      const thumb = h("span", { class: "vx-thumb", "aria-hidden": "true" });
-      if (c.cell >= 0) thumb.style.backgroundPosition = `${-(c.cell % thumbs.columns) * CELL.width}px ${-Math.floor(c.cell / thumbs.columns) * CELL.height}px`;
-      return h(
+    gap: 12,
+    key: (c) => c.key,
+    empty: "Không có hiệu ứng hoặc phòng nào khớp.",
+    card: (c) =>
+      h(
         "div",
-        { class: "vx-card", data: { fx: c.id, group: c.category }, title: `${c.label} · ${c.name}\n${REFERENCE}` },
-        thumb,
+        { class: "vx-card", data: "room" in c ? { room: c.id } : { fx: c.id, group: c.group }, title: "room" in c ? `${c.label} · ${c.room.topics}` : `${c.label} · ${c.fx.name}\n${REFERENCE}` },
+        thumbOf(c),
         h("span", { class: "vx-cardname" }, c.label),
-        h("span", { class: "vx-cardmeta" }, h("span", { class: "vx-cardgroup" }, metaOf(c)), badge("Tham khảo", "outline")),
-      );
-    },
-    pick: (c) => void commands.run("lib.pick", c.id),
+        h("span", { class: "vx-cardmeta" }, metaOf(c)),
+      ),
+    // A card already chosen opens: a second click, or Enter again.
+    pick: (c) => void (c === picked ? openPicked() : commands.run("lib.pick", c.key)),
   });
   grid.root.style.setProperty("--thumbs", `url("${atlas}")`);
-  grid.root.style.setProperty("--atlas", `${thumbs.columns * CELL.width}px ${rows * CELL.height}px`);
-  const search = input({ type: "search", placeholder: "Tìm theo tên, nhãn hoặc nhóm (không cần dấu)", "aria-label": "Tìm hiệu ứng tham khảo", class: "vx-search" });
-  search.addEventListener("input", () => void commands.run("lib.search", search.value));
-  // The Studio's keys stay out of the search box.
-  search.addEventListener("keydown", (e) => e.stopPropagation());
-  const count = h("output", { class: "vx-count" });
-  const groups = h("div", { class: "chips vx-groups", role: "group", "aria-label": "Lọc theo nhóm" });
-  const groupButtons = new Map<string, HTMLButtonElement>();
-  for (const [id, label] of [["", "Tất cả"], ...Object.entries(GROUPS)] as [string, string][]) {
-    const n = id ? cards.filter((c) => c.category === id).length : cards.length;
-    const b = button({ variant: "bare", cmd: "lib.group", args: id, attrs: { data: { group: id || "all" }, "aria-pressed": "false", title: `${label}: ${n} hiệu ứng` } }, label, h("small", null, " " + n));
-    groupButtons.set(id, b);
-    groups.append(b);
-  }
-  const dockRoot = h(
-    "div",
-    { class: "vx-lib" },
-    h("div", { class: "vx-libbar" }, search, count),
-    groups,
-    h("p", { class: "vx-libnote" }, REFERENCE + ". Chỉ có ở bản chạy trên máy. Chọn một thẻ để xem trong khung phòng."),
-    grid.root,
+  grid.root.style.setProperty("--atlas", `${thumbs.columns * 100}% ${rows * 100}%`);
+  const search = searchField({
+    label: "Tìm hiệu ứng hoặc phòng thử",
+    placeholder: "Tìm tên, nhóm hoặc phòng thử…",
+    class: "ui-input vx-search h-9 w-full max-w-[420px]",
+    onInput: (text) => void commands.run("lib.search", text),
+  });
+  const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
+    count = h("output", { class: "vx-count text-sm text-dim tabular-nums" }),
+    note = h("p", { class: NOTE }, REFERENCE + ". Chỉ có ở bản chạy trên máy.");
+  ctx.main.append(
+    h(
+      "div",
+      { class: "vx-lib flex h-full min-h-0 flex-col gap-3 p-4 font-sans" },
+      h("div", { class: "flex flex-wrap items-center justify-between gap-3" }, h("div", { class: "flex items-baseline gap-2" }, title, count), search),
+      note,
+      grid.root,
+    ),
   );
-  // The pane fills the dock so the grid, not the dock, scrolls (and only the rows in view are built).
-  ctx.dock.classList.add("vx-libpane");
-  ctx.dock.append(dockRoot);
+
+  // ---- The browser: the groups ----
+  const groupButtons = new Map<string, HTMLButtonElement>();
+  const groupButton = (id: string, label: string, n: number) => {
+    const b = button({ variant: "bare", cmd: "lib.group", args: id, attrs: { class: GROUP, data: { group: id || "all" }, "aria-pressed": "false", title: `${label}: ${n}` } }, h("span", { class: "truncate" }, label), h("small", { class: "text-xs tabular-nums" }, String(n)));
+    groupButtons.set(id, b);
+    return b;
+  };
+  const nameOf = (id: string) => (id === ROOMS_GROUP ? "Phòng thử" : id ? GROUPS[id] : "Tất cả hiệu ứng");
+  ctx.browser.append(
+    h(
+      "div",
+      { class: "vx-groups flex flex-col gap-1", role: "group", "aria-label": "Lọc theo nhóm" },
+      rooms.length ? groupButton(ROOMS_GROUP, nameOf(ROOMS_GROUP), rooms.length) : null,
+      effects.length ? h("h3", { class: HEAD + " px-3 pt-3 pb-1" }, "Hiệu ứng tham khảo") : null,
+      effects.length ? groupButton("", nameOf(""), effects.length) : null,
+      ...Object.keys(GROUPS)
+        .map((id) => [id, effects.filter((c) => c.group === id).length] as const)
+        .filter(([, n]) => n > 0)
+        .map(([id, n]) => groupButton(id, nameOf(id), n)),
+    ),
+  );
   function filter() {
     const words = fold(query).split(/\s+/).filter(Boolean);
-    const shown = cards.filter((c) => (!group || c.category === group) && words.every((w) => c.hay.includes(w)));
+    // Without a word, "all" is the effects; a search with no group reads the rooms too.
+    const shown = cards.filter((c) => (group ? c.group === group : words.length || c.group !== ROOMS_GROUP) && words.every((w) => c.hay.includes(w)));
     grid.set(shown);
-    grid.select(picked?.id ?? null);
-    count.textContent = shown.length === cards.length ? `${cards.length} hiệu ứng` : `${shown.length} / ${cards.length}`;
-    for (const [id, b] of groupButtons) {
-      b.classList.toggle("on", id === group);
-      b.setAttribute("aria-pressed", String(id === group));
-    }
+    grid.select(picked?.key ?? null);
+    title.textContent = nameOf(group);
+    count.textContent = words.length ? `${shown.length} kết quả` : String(shown.length);
+    note.hidden = group === ROOMS_GROUP;
+    for (const [id, b] of groupButtons) b.setAttribute("aria-pressed", String(id === group));
   }
 
   // ---- Inspector: the picked card ----
-  const props = h("div", { class: "vx-cardprops" });
-  ctx.inspector.replaceChildren(props);
+  const props = h("div", { class: "vx-cardprops flex flex-col gap-4 font-sans" });
+  ctx.inspector.prepend(props);
   const anchorSelect = select({
     label: "Điểm neo",
     size: "sm",
@@ -296,36 +358,47 @@ export function libraryPanel(ctx: LibraryCtx) {
     boneSelect.root.hidden = anchor.kind !== "socket";
     boneSelect.select.disabled = !names.length;
   }
+  const heading = (c: Card, sub: string) => h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "vx-cardtitle m-0 text-lg font-semibold text-fg" }, c.label), h("p", { class: NOTE }, sub));
   function drawProps() {
     const c = picked;
     if (!c) {
-      props.replaceChildren(emptyState({ icon: icon("library"), say: "Chọn một thẻ trong lưới ở bảng dưới để xem giấy phép, chi phí và thử trên sân." }));
+      props.replaceChildren(emptyState({ icon: icon("library"), say: "Chọn một thẻ để xem chi tiết và thử trên sân." }));
       return;
     }
-    const cost = costs.get(c.id);
-    const dl = h("dl", { class: "vx-facts" });
-    const row = (k: string, v: Node | string, attr?: string) => dl.append(h("dt", null, k), h("dd", attr ? { data: { fact: attr } } : null, v));
-    row("Giấy phép", "MIT · © 2026 00GameDevs", "licence");
-    row("Trang gốc", h("a", { href: c.page, target: "_blank", rel: "noopener noreferrer" }, "00gamedevs.com ↗"), "page");
-    row("sha256", h("code", null, sha12(c)), "sha");
-    row("three", `${thumbs.three} của nhà cung cấp, ${PROJECT_THREE} của dự án`, "three");
-    row("Thời lượng", `${c.seconds} s · ${c.group}`);
-    row("Chi phí riêng", cost ? costLine(cost) : "đang đo trong khung phòng…", "cost");
+    if ("room" in c) {
+      const on = ctx.room() === c.id;
+      props.replaceChildren(
+        heading(c, c.room.summary ? `Phòng thử · ${c.room.summary}` : "Phòng thử"),
+        h("p", { class: "m-0 text-sm text-fg" }, `Trong phòng: ${c.room.topics}.`),
+        ...(on ? [] : [h("div", null, button({ variant: "default", cmd: c.cmd, args: c.id }, "Mở phòng"))]),
+      );
+      return;
+    }
+    const e = c.fx,
+      cost = costs.get(c.id),
+      viewing = ctx.room() === "vendor" && shownNow === c.id;
+    const dl = h("dl", { class: "vx-facts m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" });
+    const row = (k: string, v: Node | string, attr?: string) => dl.append(h("dt", { class: "text-dim" }, k), h("dd", { class: "m-0 min-w-0 wrap-anywhere text-fg", data: attr ? { fact: attr } : {} }, v));
+    row("Tên gốc", e.name, "name");
+    row("Thời lượng", `${e.seconds} s · ${e.group}`);
+    row("Chi phí riêng", cost ? costLine(cost) : viewing ? "đang đo…" : "đo khi thử trên sân", "cost");
     if (placed?.entry.id === c.id) row("Trong cảnh", placed.cost ? costLine(placed.cost) : "đang đo…", "scene-cost");
+    row("Giấy phép", "MIT · © 2026 00GameDevs", "licence");
+    row("Trang gốc", h("a", { href: e.page, target: "_blank", rel: "noopener noreferrer" }, "00gamedevs.com ↗"), "page");
+    row("sha256", h("code", null, sha12(e)), "sha");
+    row("three", `${thumbs.three} của nhà cung cấp, ${PROJECT_THREE} của dự án`, "three");
     const kids: (Node | false)[] = [
-      h("h3", { class: "vx-cardtitle" }, `${c.label} · ${c.name}`),
-      badge(REFERENCE, "secondary"),
+      heading(c, REFERENCE),
       failed?.id === c.id &&
         h(
           "div",
           { class: "st-loadfail", role: "alert", data: { fail: c.id } },
           h("p", null, `Không mở được ${c.label}.`),
           h("code", null, failed.reason),
-          button({ variant: "outline", size: "sm", cmd: "lib.pick", args: c.id }, "Thử lại"),
+          button({ variant: "outline", size: "sm", cmd: "lib.room", args: c.id }, "Thử lại"),
         ),
+      !viewing && h("div", null, button({ variant: "default", cmd: "lib.room", args: c.id }, "Thử trên sân")),
       dl,
-      h("p", { class: "vx-note" }, "Hiệu ứng viết cho cảnh không tone mapping. Trong cảnh Studio nó đi qua ACES và bloom nên màu khác; bản trung thực là khung phòng."),
-      button({ variant: "outline", size: "sm", cmd: "lib.room", args: c.id }, "Xem trong khung phòng"),
     ];
     // "Đặt vào cảnh" exists only for the effects that passed tests/vfx-vendor-all.mjs in the Studio's scene.
     if (OK.has(c.id)) {
@@ -335,28 +408,49 @@ export function libraryPanel(ctx: LibraryCtx) {
       kids.push(
         h(
           "div",
-          { class: "vx-place", role: "group", "aria-label": "Đặt vào cảnh" },
+          { class: "vx-place flex flex-col gap-2", role: "group", "aria-label": "Đặt vào cảnh" },
+          h("h4", { class: HEAD }, "Đặt cạnh nhân vật"),
           field({ label: "Điểm neo", control: anchorSelect.select }).root,
           boneSelect.root,
           h("div", { class: "vx-offsets" }, h("span", { class: "ui-label" }, "Độ lệch (m)"), ...offsets),
-          h("div", { class: "vx-scale" }, h("span", { class: "ui-label" }, "Tỉ lệ"), scale.root, scaleOut),
-          on
-            ? button({ variant: "outline", size: "sm", cmd: "lib.unplace" }, "Gỡ khỏi cảnh")
-            : button({ variant: "default", size: "sm", cmd: "lib.place", attrs: { data: { act: "place" } } }, "Đặt vào cảnh"),
+          h("div", { class: "vx-scale" }, h("span", { class: "ui-label whitespace-nowrap" }, "Tỉ lệ"), scale.root, scaleOut),
+          h(
+            "div",
+            null,
+            on
+              ? button({ variant: "outline", size: "sm", cmd: "lib.unplace" }, "Gỡ khỏi cảnh")
+              : button({ variant: "secondary", size: "sm", cmd: "lib.place", attrs: { data: { act: "place" } } }, "Đặt vào cảnh"),
+          ),
+          h("p", { class: NOTE }, "Trong cảnh Studio, màu khác với khi thử riêng vì có thêm ACES và bloom."),
         ),
       );
-    } else kids.push(h("p", { class: "vx-note" }, "Chỉ xem trong khung phòng: hiệu ứng này chưa qua phép thử trong cảnh Studio (tools/studio/vfx-scene-ok.json)."));
+    } else kids.push(h("p", { class: NOTE }, "Chỉ thử riêng trên sân: hiệu ứng này chưa qua phép thử trong cảnh Studio (tools/studio/vfx-scene-ok.json)."));
     props.replaceChildren(...kids.filter((k): k is Node => !!k));
   }
 
   // ---- Actions ----
-  async function pick(id: string) {
-    const c = cards.find((x) => x.id === id);
-    if (!c) return false;
+  const cardOf = (key: string) => cards.find((x) => x.key === key);
+  function choose(c: Card) {
+    if (picked === c) return;
     picked = c;
     failed = null;
-    grid.select(id);
+    grid.select(c.key);
     drawProps();
+  }
+  /** Choose a card; while the reference room is open it shows the card too. */
+  async function pick(key: string) {
+    const c = cardOf(key);
+    if (!c) return false;
+    choose(c);
+    return "fx" in c && ctx.room() === "vendor" ? view(c.id) : true;
+  }
+  const openPicked = () => picked && ("room" in picked ? commands.run(picked.cmd, picked.id) : commands.run("lib.room", picked.id));
+  /** Show an effect on the stage, in the reference room. */
+  async function view(id: string) {
+    const c = cardOf(id);
+    if (!c || !("fx" in c)) return false;
+    choose(c);
+    failed = null;
     // U1.2: a file or room that does not load says so in Hiệu ứng, with Thử lại (only for the card still picked).
     try {
       await ctx.shelf(id);
@@ -367,6 +461,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       }
       return false;
     }
+    if (picked === c) drawProps();
     // The room draws on demand: its first frame may come a little after the file loads.
     let cost: EffectCost | null = null;
     for (let k = 0; k < 10 && !cost && picked === c; k++) {
@@ -375,8 +470,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     }
     if (cost && picked === c) {
       costs.set(id, cost);
-      const meta = grid.root.querySelector(`.vx-card[data-fx="${id}"] .vx-cardgroup`);
-      if (meta) meta.textContent = metaOf(c);
+      grid.redraw(c.key);
       drawProps();
     }
     return true;
@@ -390,10 +484,11 @@ export function libraryPanel(ctx: LibraryCtx) {
   }
   async function place() {
     const c = picked;
-    if (!c || !OK.has(c.id)) return null;
+    if (!c || !("fx" in c) || !OK.has(c.id)) return null;
     unplace();
+    ctx.stage();
     await ctx.closeRoom();
-    const p = placeEffect(c, await load(c.id), ctx.place, anchor);
+    const p = placeEffect(c.fx, await load(c.id), ctx.place, anchor);
     await p.warm();
     placed = Object.assign(p, { stop: ctx.ticker(p.tick), cost: null as EffectCost | null });
     drawProps();
@@ -402,7 +497,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       placed.cost = ctx.cost(p.group);
       drawProps();
     }
-    ctx.toast(`${c.label} đặt ở ${ANCHORS[anchor.kind]}. Màu khác khung phòng vì cảnh có ACES và bloom.`);
+    ctx.toast(`${c.label} đặt ở ${ANCHORS[anchor.kind]}. Màu khác khi thử riêng vì cảnh có ACES và bloom.`);
     return p;
   }
   function setAnchor(a: { kind?: string; bone?: string; offset?: number; value?: number; scale?: number }) {
@@ -419,26 +514,45 @@ export function libraryPanel(ctx: LibraryCtx) {
   }
   const g = "Thư viện VFX";
   commands.add(
-    { id: "lib.search", title: "Tìm hiệu ứng tham khảo", group: g, run: (q) => ((query = String(q ?? "")), search.value !== query && (search.value = query), filter()) },
-    { id: "lib.group", title: "Lọc hiệu ứng tham khảo theo nhóm", group: g, run: (id) => ((group = String(id ?? "")), filter()) },
-    { id: "lib.pick", title: "Chọn một hiệu ứng tham khảo và xem trong khung phòng", group: g, run: (id) => pick(String(id)) },
-    { id: "lib.room", title: "Xem hiệu ứng đã chọn trong khung phòng", group: g, enabled: () => !!picked, run: () => picked && ctx.shelf(picked.id) },
+    { id: "lib.search", title: "Tìm hiệu ứng tham khảo hoặc phòng thử", group: g, run: (q) => ((query = String(q ?? "")), search.value !== query && (search.value = query), filter()) },
+    { id: "lib.group", title: "Lọc thư viện theo nhóm", group: g, run: (id) => ((group = String(id ?? "")), filter()) },
+    { id: "lib.pick", title: "Chọn một hiệu ứng tham khảo hoặc phòng thử", group: g, run: (id) => pick(String(id)) },
+    { id: "lib.room", title: "Thử hiệu ứng đã chọn trên sân", group: g, enabled: () => effects.length > 0, run: (id) => view(String(id ?? picked?.id)) },
     { id: "lib.place", title: "Đặt hiệu ứng đã chọn vào cảnh, trên nhân vật", group: g, enabled: () => !!picked && OK.has(picked.id), run: place },
     { id: "lib.unplace", title: "Gỡ hiệu ứng khỏi cảnh", group: g, enabled: () => !!placed, run: unplace },
     { id: "lib.anchor", title: "Điểm neo, độ lệch và tỉ lệ của hiệu ứng trong cảnh", group: g, run: (a) => setAnchor((a ?? {}) as Parameters<typeof setAnchor>[0]) },
   );
+  // The reference room moved to another effect by itself (its ◀ ▶, a note): its card is the chosen one.
+  onShown = (id) => {
+    const c = cardOf(id);
+    if (c && c !== picked) choose(c);
+    else drawProps();
+  };
   filter();
   drawProps();
 
   return {
+    /** A room opened or closed: the inspector says so, and a room that closes leaves its last picture on its card. */
+    roomChanged(id: string | null) {
+      const c = id && id !== "vendor" ? cardOf("room:" + id) : undefined;
+      if (c) choose(c);
+      drawProps();
+    },
+    leaving(id: string, canvas: HTMLCanvasElement) {
+      if (cardOf("room:" + id) && pictures.take(id, canvas)) grid.redraw("room:" + id);
+    },
     /** For the tests (window.__studio.vfx.library()). */
     api: {
+      /** How many cards the grid holds now, and which are in the DOM. */
       count: () => grid.count(),
       shown: () => grid.shown(),
       search: (q: string) => commands.run("lib.search", q).then(() => grid.count()),
       group: (id: string) => commands.run("lib.group", id).then(() => grid.count()),
+      /** Choose a card ("fireball", "room:eclipse"). */
       pick: (id: string) => commands.run("lib.pick", id),
-      picked: () => picked?.id ?? null,
+      /** Choose an effect and show it on the stage (Thử trên sân). */
+      view: (id: string) => commands.run("lib.room", id),
+      picked: () => picked?.key ?? null,
       atlas: () => atlas,
       cost: (id: string) => costs.get(id) ?? null,
       sceneOk: () => [...OK],
@@ -458,6 +572,38 @@ export function libraryPanel(ctx: LibraryCtx) {
           cost: placed.cost,
         },
       unplace: () => commands.run("lib.unplace"),
+    },
+  };
+}
+
+/** The pictures of the test rooms: the last frame each showed before it closed, kept in this browser. */
+function roomPictures() {
+  const KEY = projectKey("roomPictures"),
+    W = 336,
+    H = 189;
+  let kept: Record<string, string> = {};
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    if (saved && typeof saved === "object") kept = Object.fromEntries(Object.entries(saved).filter(([, v]) => typeof v === "string" && v.startsWith("data:image/jpeg;")));
+  } catch {
+    // Unreadable: the cards start with the icon.
+  }
+  return {
+    get: (id: string): string | undefined => kept[id],
+    take(id: string, canvas: HTMLCanvasElement) {
+      const { width, height } = canvas,
+        w = Math.min(width, (height * W) / H),
+        t = (w * H) / W;
+      if (!w || !t) return undefined;
+      const c = h("canvas", { width: W, height: H });
+      c.getContext("2d")!.drawImage(canvas, (width - w) / 2, (height - t) / 2, w, t, 0, 0, W, H);
+      kept[id] = c.toDataURL("image/jpeg", 0.8);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(kept));
+      } catch {
+        // No room: the pictures last as long as the page.
+      }
+      return kept[id];
     },
   };
 }

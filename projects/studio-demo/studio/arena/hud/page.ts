@@ -41,7 +41,7 @@ const MARKUP = `
   </details>
 </section>
 <div id="target">
-  <small>Lv. 80</small> Tacet Construct
+  <small>Cấp 80</small> Tacet Construct
   <div><i id="life"></i></div>
   <div><i id="vib"></i></div>
   <em></em>
@@ -52,7 +52,7 @@ const MARKUP = `
   <div id="cut"></div>
   <div id="hp"><i id="hpFill"></i></div>
   <div class="caption">
-    <small>Lv. 90</small> &nbsp; <span id="fighter"></span><span id="health"></span>
+    <small>Cấp 90</small> <span id="fighter"></span><span id="health"></span>
   </div>
 </div>`;
 

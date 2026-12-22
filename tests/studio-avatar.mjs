@@ -15,9 +15,13 @@
 //             character (strip closed, rename refused, a task in ui/tasks.ts); progress shows in Tiến trình; the task's
 //             Dừng puts the character back; asked again and completed, the character moves to the kind's step; a
 //             failure shows its reason until avatar.stop closes it
+//             UX8: the pane's foot has the step's one main button, on screen however long the tools are, and says
+//             why it is off; while the agent works the progress is there in its place
 //   undo      Đặc điểm cần giữ and a field of Thông tin VRM are saved, undone (Ctrl+Z) and redone
 //   remake    "Làm lại từ bước này" from a step already passed moves the character back
 //   poll      the list is asked for again only while the workspace shows; an idle workspace writes no DOM
+//   start     UX8: with no character the page says so once, in the viewport, with two cards (Tạo nhân vật mới, Nhập
+//             tệp .charakit) and the seven steps in Bước; a card makes the first one and its drop zone is there at once
 // Writes <buildDir>/studio-avatar.json and studio-avatar.png.
 //   node tests/studio-avatar.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -183,6 +187,35 @@ try {
   say('browser: create, rename, duplicate, delete (asked), import; bad file:', refused)
 
   // ---- request ----
+  // UX8: the pane's foot. One main button (the kit's default variant), inside the inspector, with its words on screen.
+  const foot = () =>
+    v(() => {
+      const box = document.querySelector('#studio [data-ui="avatar-action"]'),
+        seen = [...box.querySelectorAll('button')].filter((n) => n.checkVisibility()),
+        pane = document.querySelector('#studio [data-ui="inspector"]').getBoundingClientRect(),
+        r = box.getBoundingClientRect(),
+        bar = box.querySelector('[role="progressbar"]'),
+        note = document.querySelector('#studio [data-ui="inspector"] [data-why="step-action"]')
+      return {
+        main: seen.filter((n) => n.dataset.variant === 'default').map((n) => [n.textContent, n.disabled]),
+        inside: r.height > 0 && r.top >= pane.top && r.bottom <= pane.bottom + 1,
+        note: note.checkVisibility() ? note.textContent : '',
+        progress: bar.checkVisibility() ? bar.getAttribute('aria-valuenow') : null,
+        step: document.querySelector('#studio .av-steps [aria-current="step"]')?.dataset.step,
+        camera: document.querySelector('#studio .sh-camera').checkVisibility(),
+      }
+    })
+  report.foot = {}
+  for (const c of (await st()).characters) {
+    await run('avatar.pick', c.id)
+    await page.waitForTimeout(900)
+    const f = (report.foot[c.place] = await foot())
+    assert(f.inside && f.main.length === 1 && f.step === c.place, `${c.place}: the pane's foot ${JSON.stringify(f)}`)
+    // The two picture steps lie over the whole picture: no camera bar on them.
+    assert.equal(f.camera, !['source', 'images'].includes(c.place), `${c.place}: the camera bar`)
+    if (c.place !== 'finished') assert(f.note && (!f.main[0][1] || /^Chưa nhờ được: /.test(f.note)), `${c.place}: the button is off without a word: ${JSON.stringify(f)}`)
+  }
+  say('foot:', JSON.stringify(report.foot))
   await run('avatar.pick', b.id)
   const asked = run('avatar.ask', 'materials')
   await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
@@ -206,6 +239,8 @@ try {
   assert(lockedUi.tasks.some((t) => /Agent: Tách phần/.test(t)), 'no task for the agent: ' + lockedUi.tasks)
   await agent('progress', rid, { step: 2, line: 'đang trải UV' })
   await refresh()
+  const working = await foot()
+  assert(working.progress === '43' && !working.main.length && working.inside, 'the progress beside the step: ' + JSON.stringify(working))
   await v(() => window.__studio.ui.show('dock:Tiến trình'))
   const dock = await v(() => ({ now: document.querySelector('#studio .av-worklist li[data-state="now"]')?.textContent, line: document.querySelector('#studio .av-line')?.textContent, task: window.__studio.tasks.list()[0] }))
   assert(/Trải UV/.test(dock.now) && dock.line === 'đang trải UV' && dock.task.done === 3, 'progress in the dock: ' + JSON.stringify(dock))
@@ -309,6 +344,35 @@ try {
   assert.equal(hiddenPolls, 0, 'the list is asked for while the workspace is hidden')
   assert.equal(idle, 0, 'the idle workspace writes the DOM')
   assert.equal((await v(() => window.__studio.avatar.stage())).visible, false, 'the spot stays on stage after leaving')
+
+  // ---- start ----
+  await v(() => window.__studio.ui.show('ws:charakuru'))
+  await refresh()
+  if ((await st()).request) await run('avatar.stop', true)
+  for (const c of (await st()).characters) {
+    await run('avatar.pick', c.id)
+    assert(await run('avatar.delete', true), 'not deleted: ' + c.name)
+  }
+  await frames()
+  const start = await v(() => {
+    const seen = (n) => !!n && n.checkVisibility(),
+      box = document.querySelector('#studio [data-ui="avatar-start"]')
+    return {
+      shown: seen(box),
+      said: document.querySelector('#studio').innerText.match(/Chưa có nhân vật/g)?.length ?? 0,
+      chosen: /Chưa chọn nhân vật/.test(document.querySelector('#studio').innerText),
+      cards: [...box.querySelectorAll('button')].map((n) => n.dataset.cmd),
+      road: [...document.querySelectorAll('#studio .av-road li')].filter(seen).length,
+      rest: ['.av-steps', '.av-frame', '.av-tools', '.sh-camera', '[data-ui="avatar-action"]'].filter((q) => [...document.querySelectorAll('#studio ' + q)].some(seen)),
+    }
+  })
+  report.start = start
+  assert.deepEqual(start, { shown: true, said: 1, chosen: false, cards: ['avatar.create', 'avatar.import'], road: 7, rest: [] }, 'the first page')
+  await page.click('#studio [data-ui="avatar-start"] [data-cmd="avatar.create"]')
+  await page.waitForFunction(() => window.__studio.avatar.state().characters.length === 1, null, { timeout: 5000 })
+  await page.waitForSelector('#studio .av-drop', { state: 'visible', timeout: 5000 })
+  assert.equal(await v(() => document.querySelector('#studio [data-ui="avatar-start"]').checkVisibility()), false, 'the cards stay after the first character')
+  say('start: one message, two cards, seven steps; a card made the first character')
   await page.close()
   assert.deepEqual(errors, [], 'page errors')
 } finally {

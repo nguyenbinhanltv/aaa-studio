@@ -17,11 +17,13 @@ export interface ThumbGrid<T> {
   shown(): string[];
   /** Mark one item picked (aria-selected), or none. */
   select(key: string | null): void;
+  /** What the card shows has changed: build it again. */
+  redraw(key: string): void;
 }
 
 export function thumbGrid<T>(o: {
   label: string;
-  /** The picture's size in px; the caption sits under it. */
+  /** The picture's least size in px (a row's cards share its width); the caption sits under it. */
   cell: { width: number; height: number };
   caption: number;
   gap?: number;
@@ -32,8 +34,9 @@ export function thumbGrid<T>(o: {
   /** Shown when there is no item. */
   empty: string;
 }): ThumbGrid<T> {
-  const gap = o.gap ?? 8,
-    rowH = o.cell.height + o.caption + gap;
+  const gap = o.gap ?? 8;
+  let rowH = o.cell.height + o.caption + gap,
+    cardW = o.cell.width;
   const sizer = h("div", { class: "ui-thumbgrid-sizer" }),
     none = emptyState({ compact: true, class: "ui-thumbgrid-empty", hidden: true, say: o.empty });
   const root = h(
@@ -65,7 +68,14 @@ export function thumbGrid<T>(o: {
     return el;
   };
   function layout() {
+    // Out of sight (the stage shows in its place): the grid stays as it was for when it comes back.
+    if (!root.clientWidth) return;
     cols = Math.max(1, Math.floor((root.clientWidth + gap) / (o.cell.width + gap)));
+    cardW = Math.max(o.cell.width, Math.floor((root.clientWidth + gap) / cols) - gap);
+    const cardH = Math.round((cardW * o.cell.height) / o.cell.width);
+    rowH = cardH + o.caption + gap;
+    root.style.setProperty("--cell-w", cardW + "px");
+    root.style.setProperty("--cell-h", cardH + "px");
     sizer.style.height = Math.max(0, Math.ceil(items.length / cols) * rowH - gap) + "px";
   }
   function paint() {
@@ -78,7 +88,7 @@ export function thumbGrid<T>(o: {
       const item = items[i],
         k = o.key(item),
         el = cardOf(item);
-      const x = (i % cols) * (o.cell.width + gap),
+      const x = (i % cols) * (cardW + gap),
         y = Math.floor(i / cols) * rowH;
       const at = `translate(${x}px, ${y}px)`;
       if (el.style.transform !== at) el.style.transform = at;
@@ -103,6 +113,7 @@ export function thumbGrid<T>(o: {
   };
   root.addEventListener("scroll", later, { passive: true });
   new ResizeObserver(() => {
+    if (!root.clientWidth) return;
     layout();
     paint();
   }).observe(root);
@@ -141,6 +152,11 @@ export function thumbGrid<T>(o: {
       picked = key;
       const at = key === null ? -1 : items.findIndex((i) => o.key(i) === key);
       if (at >= 0) cursor = at;
+      paint();
+    },
+    redraw(key) {
+      built.get(key)?.remove();
+      built.delete(key);
       paint();
     },
   };

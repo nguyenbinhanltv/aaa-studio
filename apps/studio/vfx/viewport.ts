@@ -75,7 +75,7 @@ export function roomViewport(cell: HTMLElement): RoomView {
     if (glow) glow.enabled = look.bloom?.on !== false;
     if (look.draw) look.draw(gl, camera);
     else composer?.render();
-    // Nothing to draw: it only hands the frame to the meter (its onAfterRender).
+    // Nothing to draw: it only hands the frame to the meter (render hook perf.room).
     const clear = gl.autoClear;
     gl.autoClear = false;
     gl.render(meter, camera);

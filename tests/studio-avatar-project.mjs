@@ -159,13 +159,13 @@ try {
   const book = async () => {
     await page.waitForFunction((i) => document.querySelector(`[data-versions="${i}"] [data-version="1"]`)?.checkVisibility(), ITEM, { timeout: 10000 })
     return v((i) => ({
-      inBook: !!document.querySelector(`.ch-index button[data-item="${i}"]`),
+      inBook: !!document.querySelector(`[data-ui="browser"] .st-item[data-item="${i}"]`),
       versions: [...document.querySelectorAll(`[data-versions="${i}"] [data-version]`)].map((b) => [b.dataset.version, b.getAttribute('aria-pressed')]),
       model: window.__studio.characters.model(),
     }), ITEM)
   }
   let b = await book()
-  same([b.inBook, b.versions], [true, [['2', 'true'], ['1', 'false']]], 'Sổ nhân vật: in "Trong sổ", Bản 2 pressed, Bản 1')
+  same([b.inBook, b.versions], [true, [['2', 'true'], ['1', 'false']]], 'Sổ nhân vật: in the list, Bản 2 pressed, Bản 1')
   ok(b.model.meshes > 0 && b.model.bones > 0 && b.model.morphs > 0, 'Sổ nhân vật: the model numbers come from the VRM ' + JSON.stringify({ meshes: b.model.meshes, bones: b.model.bones, morphs: b.model.morphs }))
   report.character = { version2: p, model: { meshes: b.model.meshes, triangles: b.model.triangles, bones: b.model.bones } }
 

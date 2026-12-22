@@ -8,9 +8,15 @@
 //   search   accents optional ("trung nhe" finds "Trúng nhẹ"); grouping by who plays a sound shows each "who" of uses.ts,
 //            HIYUKI's cues and the moves no row names
 //   measure  one slot measured twice gives the same numbers (waveform, spectrum, loudness), also a cue and a take of a
-//            slot with variants; a Foley region, an extra and a cue measure to finite numbers; the dock draws them
-//   mute     with #mute on, "Nghe" plays nothing and the inspector says why; with it off it plays (Chrome --mute-audio)
-//   disk     `git status` is the same after the run, and the page sent no request other than GET
+//            slot with variants; a Foley region, an extra and a cue measure to finite numbers; the main region draws them (UX12)
+//   mute     with #mute on, "Nghe" plays nothing and the page says why; with it off it plays (Chrome --mute-audio)
+//   keys     (UX12) arrows and Space alone: the next row is picked and heard, Space again stops it; Nghe ngay khi chọn
+//            plays a sound as it is picked; Nghe như trong trận plays a combat slot and is off for a Foley region
+//   volume   (UX12) the layer's sliders and number boxes set the mix; while muted a drag changes the level and the
+//            sound stays off
+//   level    (UX12) Mức phát of a combat slot: typed, kept by Lưu trên máy (the run's only POST, to a throwaway store) and
+//            there after a reload; a Foley region has none
+//   disk     `git status` is the same after the run, and the page sent no request other than GET but that save
 //   node tests/studio-sfx.mjs <buildDir> [baseBuildDir]
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -185,7 +191,7 @@ try {
     assert(Number.isFinite(m.peakDb) && Number.isFinite(m.lufs) && m.seconds > 0, id + ': ' + JSON.stringify({ ...m, wave: undefined, spectrum: undefined }))
     others[id] = { seconds: m.seconds, peakDb: m.peakDb, lufs: m.lufs, centroidHz: m.centroidHz }
   }
-  // The dock shows the last sound picked, drawn.
+  // The main region shows the last sound picked, drawn.
   await page.click('#studio .sfx-row[data-sfx="slot:sfx_parry_clang"]')
   await page.waitForFunction(() => /Đỡ đòn/.test(document.querySelector('#studio .sfx-dock-title')?.textContent ?? ''), null, { timeout: 30000 })
   await page.waitForTimeout(200)
@@ -198,7 +204,7 @@ try {
     }),
   )
   assert(drawn.length === 2 && drawn.every((n) => n > 100), 'the waveform and spectrum are not drawn: ' + drawn)
-  // The plots sit in the dock (the game's full-screen canvas rule must not reach them) and leave the top bar clickable.
+  // The plots sit in their box (the game's full-screen canvas rule must not reach them) and leave the top bar clickable.
   const placed = await v(() => {
     const plots = document.querySelector('#studio .sfx-plots').getBoundingClientRect()
     const inside = [...document.querySelectorAll('#studio .sfx-canvas')].every((c) => {
@@ -208,7 +214,7 @@ try {
     const m = document.querySelector('#mute').getBoundingClientRect()
     return { inside, muteOnTop: document.elementFromPoint(m.x + m.width / 2, m.y + m.height / 2)?.closest('#mute') !== null }
   })
-  assert(placed.inside && placed.muteOnTop, 'the plots leave the dock: ' + JSON.stringify(placed))
+  assert(placed.inside && placed.muteOnTop, 'the plots leave their box: ' + JSON.stringify(placed))
   const rowsShown = await v(() => document.querySelectorAll('#studio .sfx-numbers tr').length)
   assert.equal(rowsShown, 11, 'the numbers table')
   // The foley region shows the sounds that use it.
@@ -221,20 +227,99 @@ try {
 
   // ---- mute ----
   await page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_light"]')
-  const engineMuted = () => v(() => window.__studio.commands.run('sfx.stop').then(() => document.querySelector('#studio .sfx-inspector .sfx-note[role="status"]').textContent))
+  const engineMuted = () => v(() => window.__studio.commands.run('sfx.stop').then(() => document.querySelector('#studio .sfx-stage .sfx-note[role="status"]').textContent))
   const wasMuted = (await engineMuted()) !== ''
   if (!wasMuted) await page.click('#mute')
   await page.waitForTimeout(100)
   assert.equal(await run('sfx.play'), false, 'Nghe played with #mute on')
-  assert.match(await engineMuted(), /tắt tiếng/, 'the inspector does not say the sound is muted')
+  assert.match(await engineMuted(), /tắt tiếng/, 'the page does not say the sound is muted')
   await page.click('#mute')
   await page.waitForTimeout(100)
   assert.equal(await engineMuted(), '', 'the mute note stays after #mute is off')
   assert.equal(await run('sfx.play'), true, 'Nghe did not play with #mute off')
   await run('sfx.stop')
-  if (wasMuted) await page.click('#mute')
+
+  // ---- keys (UX12) ----
+  const playing = () => v(() => !document.querySelector('#studio .sfx-playhead').hidden)
+  const sound = () => v(() => document.querySelector('#studio .sfx-title').textContent)
+  await page.locator('#studio .sfx-row[data-sfx="extra:rise"]').focus()
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => !document.querySelector('#studio .sfx-playhead').hidden, null, { timeout: 10000 })
+  const one = await sound()
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => document.querySelector('#studio .sfx-playhead').hidden, null, { timeout: 5000 })
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await sound(), one, 'an arrow alone changed the picked sound')
+  await page.keyboard.press('Space')
+  await page.waitForFunction((t) => document.querySelector('#studio .sfx-title').textContent !== t, one, { timeout: 10000 })
+  await run('sfx.stop')
+  await run('sfx.auto', true)
+  await page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_heavy"]')
+  await page.waitForFunction(() => !document.querySelector('#studio .sfx-playhead').hidden, null, { timeout: 10000 })
+  await run('sfx.auto', false)
+  await run('sfx.stop')
+  assert.equal(await playing(), false, 'Dừng leaves the playing line')
+  // After a click the stage has the focus: Space is the sound's there too.
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => !document.querySelector('#studio .sfx-playhead').hidden, null, { timeout: 10000 })
+  await run('sfx.stop')
+  assert.equal(await run('sfx.perform'), true, 'Nghe như trong trận did not play sfx_hit_heavy')
+  await run('sfx.stop')
+  await page.click('#studio .sfx-row[data-sfx="foley:punch0"]')
+  assert.equal(await v(() => window.__studio.commands.list().find((c) => c.id === 'sfx.perform').enabled), false, 'Nghe như trong trận is on for a Foley region')
+  assert(await page.locator('#studio [data-cmd="sfx.perform"]').isHidden(), 'Nghe như trong trận shows for a Foley region')
+  say('keys: Space picks, plays and stops from the list and the stage; auto and as in the fight work')
+
+  // ---- volume (UX12) ----
+  const mix = () => v(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}'))
+  const muteTo = async (on) => { if (((await mix()).muted === true) !== on) await page.click('#mute') }
+  await muteTo(true)
+  await v(() => window.__studio.ui.show('panel:audio'))
+  const box = (name) => page.locator(`#studio .st-ctl-range:has(label:text-is("${name}")) input[type="number"]`)
+  const levels = {}
+  for (const [name, bus, value] of [['Tổng', 'master', '61'], ['Hiệu ứng', 'sfx', '52'], ['Lời thoại', 'voice', '43']]) {
+    await box(name).fill(value)
+    await box(name).press('Enter')
+    levels[bus] = (await mix())[bus]
+  }
+  assert.deepEqual(levels, { master: 0.61, sfx: 0.52, voice: 0.43 }, 'the number boxes: ' + JSON.stringify(levels))
+  const range = page.locator('#studio .st-ctl-range input[type="range"]').first()
+  await range.focus()
+  await page.keyboard.press('ArrowRight')
+  const dragged = await mix()
+  assert(dragged.master > 0.61 && dragged.muted === true, 'moving Tổng while muted: ' + JSON.stringify(dragged))
+  report.volume = { levels, dragged }
+  say('volume: three levels by number; moving Tổng while muted leaves it muted')
+  await run('ui.toggle', 'panel:audio')
+  await muteTo(wasMuted)
   report.mute = { wasMuted }
   say('mute: Nghe silent and explained with #mute on, plays with it off (Chrome --mute-audio)')
+
+  // ---- level (UX12) ----
+  assert.deepEqual(methods, [], 'requests other than GET before any save: ' + methods.join(', '))
+  const row = page.locator('#studio .sfx-level')
+  const levelBox = row.locator('input[type="number"]')
+  assert(await row.isHidden(), 'a Foley region has a project level')
+  const pickHeavy = () => page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_heavy"]')
+  await pickHeavy()
+  await row.waitFor({ state: 'visible', timeout: 10000 })
+  assert.equal(await levelBox.inputValue(), '100')
+  await levelBox.fill('140')
+  await levelBox.press('Enter')
+  await row.locator('button').click()
+  await page.waitForFunction(() => /Đã lưu/.test(document.querySelector('#studio .sfx-level [role="status"]').textContent), null, { timeout: 15000 })
+  assert(methods.length === 1 && /^POST .*\/editor$/.test(methods[0]), 'the save: ' + methods.join(', '))
+  await page.reload()
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
+  await v(() => window.__studio.ui.show('ws:sfx'))
+  await page.waitForSelector('#studio .sfx-row', { timeout: 30000 })
+  await pickHeavy()
+  await row.waitFor({ state: 'visible', timeout: 10000 })
+  assert.equal(await levelBox.inputValue(), '140', 'the level after a reload')
+  methods.length = 0
+  report.level = 140
+  say('level: 140 % typed, saved on this machine and there after a reload')
   await page.close()
 } finally {
   await browser.close()
