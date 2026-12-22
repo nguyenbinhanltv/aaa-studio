@@ -120,6 +120,53 @@ assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed,
   assert.deepEqual(rebase(doc({ view: '{"v":2,"item":"x","clip":"c"}' }), doc(mine), doc(played), { viewTouched: true, sameView: samePlace }).conflicts, [], 'their clip only played on')
 }
 
+// ---- nothing is dropped: over seeded random documents, every name, removed asset, model and preset ends as the rule says
+{
+  let seed = 7
+  const rnd = (n) => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff), (seed >> 8) % n)
+  const ids = ['a', 'b', 'c', 'd']
+  const map = () => Object.fromEntries(ids.filter(() => rnd(3)).map((id) => [id, 'v' + rnd(3)]))
+  const make = (models) => ({
+    note: 'n' + rnd(3), view: '', labels: map(), removed: ids.filter(() => rnd(2)), models,
+    extensions: { 'test.presets': part(JSON.stringify(map())) },
+  })
+  const start = ids.map((id) => ({ id, label: 'gốc', rev: 1 }))
+  // This window may rename and delete; the other one also puts new files in and adds models.
+  const edited = (files) => start.filter(() => rnd(4)).map((m) => ({ ...m, label: rnd(2) ? 'tên' + rnd(2) : m.label, rev: files && !rnd(3) ? 2 : 1 }))
+  let asked = 0
+  for (let i = 0; i < 4000; i++) {
+    const b = make(start), m = make(edited(false)), t = make([...edited(true), ...(rnd(2) ? [{ id: 'new', label: 'Mới', rev: 1 }] : [])])
+    const r = rebase(b, m, t)
+    const named = new Set(fields(r))
+    const rule = (field, was, mine, theirs, got) => {
+      const clash = mine !== was && theirs !== was && mine !== theirs
+      assert.equal(named.has(field), clash, field + ' ' + JSON.stringify({ was, mine, theirs }))
+      if (!clash) assert.equal(got, mine !== was ? mine : theirs, field)
+      asked += clash
+    }
+    rule('note', b.note, m.note, t.note, r.state.note)
+    const presets = [b, m, t, r.state].map((d) => JSON.parse(d.extensions['test.presets'].data || '{}'))
+    for (const id of ids) {
+      rule('labels.' + id, b.labels[id], m.labels[id], t.labels[id], r.state.labels[id])
+      rule('extensions.test.presets.' + id, ...presets.map((d) => d[id]))
+      const [was, mine, theirs, got] = [b, m, t, r.state].map((d) => d.removed.includes(id))
+      assert.equal(got, mine !== was ? mine : theirs, 'removed ' + id)
+    }
+    // Whatever the answers, only models the store holds, at its revision; one it alone changed or added is there.
+    for (const side of ['mine', 'theirs']) {
+      const done = rebase(b, m, t, { choices: Object.fromEntries(r.conflicts.map((c) => [c.field, c.only ?? side])) })
+      assert.deepEqual(done.conflicts, [])
+      for (const x of done.state.models) assert.equal(t.models.find((y) => y.id === x.id)?.rev, x.rev)
+      for (const x of t.models) {
+        const mine = m.models.find((y) => y.id === x.id)
+        if (x.id === 'new' || mine) assert.ok(done.state.models.some((y) => y.id === x.id), 'model ' + x.id + ' is lost')
+        else assert.equal(done.state.models.some((y) => y.id === x.id), side === 'theirs' && named.has('models.' + x.id), 'deleted here ' + x.id)
+      }
+    }
+  }
+  assert.ok(asked > 1000, asked + ' fields asked')
+}
+
 // ---- what a window is told
 assert.deepEqual(differences(base, doc({ note: 'x', ...ext({ 'test.presets': part('') }) })), ['Ghi chú dự án', 'Preset thử'])
 assert.deepEqual(differences(base, doc({ removed: ['r1'], labels: { a: 'A' } })), [])

@@ -273,8 +273,9 @@ const viewWords = (view: string) => {
 /** A project never saved has no parts, while this browser may hold presets from before: what it held when it opened. */
 let firstParts: Parts | undefined
 const changedParts = () => {
-  const start = origin!.extensions
-  return extensions().filter((e) => changedPart(e, captureParts(start).parts, start, firstParts ?? start))
+  const start = origin!.extensions,
+    now = captureParts(start).parts
+  return extensions().filter((e) => changedPart(e, now, start, firstParts ?? start))
 }
 /** What this window holds that the project does not, in words, for the question before it closes: the view, each tool's
  *  part and each tool's own unsaved work. Empty before the page has opened. */

@@ -62,7 +62,7 @@ export function soundLevels(own: (cleanup: () => void) => void) {
   own(
     trackUnsaved({
       label: cueLevels.label,
-      changed: () => Object.keys(changed).length > 0,
+      changed: () => Object.entries(changed).some(([k, v]) => (saved()[k] ?? 1) !== v),
       into: (state) => void writePart(state.extensions, cueLevels, { ...readPart(cueLevels, state.extensions[cueLevels.id]), ...changed }),
       discard() {
         changed = {};
