@@ -127,7 +127,7 @@ export function moveList(o: {
         const was = tl.speed,
           now = moves.last === f && tl.speed === rate ? 1 : rate;
         tl.setSpeed(now);
-        if (now !== was) history.push({ label: `Tốc độ ${now}x`, undo: () => tl.setSpeed(was), redo: () => tl.setSpeed(now) });
+        if (now !== was) history.push({ label: `Tốc độ ${now}x`, by: "workspace", undo: () => tl.setSpeed(was), redo: () => tl.setSpeed(now) });
         moves.run(f);
       },
     },
@@ -164,9 +164,10 @@ export function moveList(o: {
       enabled: () => !isBoss() && !apart(),
       why: () => "chỉ đặt được trước đấu thủ của trận đấu",
       run() {
-        const flip = () => wantDummy(!dummy.on);
-        flip();
-        history.push({ label: dummy.on ? "Đặt hình nộm" : "Cất hình nộm", undo: flip, redo: flip });
+        // U4.4: undone to the state before, not pressed again.
+        const was = dummy.on;
+        wantDummy(!was);
+        history.push({ label: dummy.on ? "Đặt hình nộm" : "Cất hình nộm", by: "workspace", undo: () => wantDummy(was), redo: () => wantDummy(!was) });
       },
     },
   ];

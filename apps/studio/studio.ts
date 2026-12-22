@@ -80,6 +80,7 @@ import { startUp } from "./mount/startup";
 import { stateHost } from "./mount/statehost";
 import { targets } from "./mount/targets";
 import { cameraBar, topBar } from "./mount/topbar";
+import { undoScope } from "./mount/undo";
 import { workshopWorkspace } from "./mount/workshop";
 
 export type StudioHost = ShellHost;
@@ -263,6 +264,7 @@ export function mount(session: ProjectSession) {
   const { tree } = browser;
   // Round A3: the Xưởng nhân vật workspace; its part of the browser is put in the column below, in the parts' order.
   const workshop = workshopWorkspace({ sh, host, cast, spot: workshopSpot, data: avatarData, stage: { clean, cut: () => cam.cut(), rest: moves.drop }, choose: (it) => choose(it), setWorkspace, picture: () => qa.frame() });
+  undoScope({ sh, project: session.project.id, cast, workshop: workshop.api }); // U4.4 (apps/studio/mount/undo.ts)
   // The camera's bar on the picture (apps/studio/mount/topbar.ts).
   const camera = cameraBar();
   // U2.2: bumped when the item's effect sources change after it is on stage (HIYUKI's takes come once her file is in).

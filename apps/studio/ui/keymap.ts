@@ -10,11 +10,12 @@
 // its `dialog` commands still run there (Ctrl+Enter saves a note, ? closes the guide), and Esc is always the popup's. A mouse click on a Studio button (or the scrub bar) gives the focus back to the stage, so Space and
 // the arrows reach the timeline again; Enter or Space on a focused button keeps it there.
 // Studio v2 L6: a treeitem with the focus keeps its arrows, Home, End and letters (not M); Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
-// (apps/studio/mount/commands.ts) are "global", so they undo and redo anywhere but in a text field, where the field's own undo runs.
+// (apps/studio/mount/undo.ts) are "global", so they undo and redo anywhere but in a text field, where the field's own undo runs.
+// U4.4: a text field nobody has typed in since it took the focus (a new mark's note box) lets them through (`untouched`).
 // Studio v3 F2 (v2 L8, WCAG 2.1.4): single-character shortcuts (a letter, digit or symbol with no Ctrl or Alt: R, N, M,
 // ?, 1, [) can be turned off with the command keys.single (the switch in the guide), kept in localStorage under
 // vesper_studio_keys_v1; the guide (apps/studio/guide.ts) and the key table of docs/studio/guide.md are made from this table.
-import { commands, fire, type Scope } from "./commands";
+import { commands, fire, type Command, type Scope } from "./commands";
 import { mode } from "../arenas/mode";
 
 const SYMBOL: Record<string, string> = { BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
@@ -76,6 +77,9 @@ export function scopeLabel(s: readonly Scope[]) {
 const TEXT = /^(text|search|number|email|url|password|tel)$/;
 const typing = (n: Element | null) =>
   !!n && (n.tagName === "TEXTAREA" || (n as HTMLElement).isContentEditable || (n.tagName === "INPUT" && TEXT.test((n as HTMLInputElement).type)));
+/** U4.4: text fields typed in since they took the focus. One that is not (a new mark's note box, which takes the focus
+ *  by itself) lets an `untouched` command's key through: Ctrl+Z there undoes the mark, not an empty field. */
+const typed = new WeakSet<EventTarget>();
 
 /** Keys a focused ARIA tree keeps: arrows, Home, End and letters (to jump to a row), with no Ctrl, Alt or Cmd.
  *  The keys that work everywhere, even while the Phòng tập has the controls (M mutes), stay theirs. */
@@ -110,6 +114,10 @@ export function keymap(opts: {
   const hit = (spec: string, e: KeyboardEvent) => (single || !isSingle(spec)) && matches(spec, e);
   const fits = (s: Scope[], here: Scope | "control") =>
     here === "captured" || here === "text" ? s.includes(here) : s.includes("global") || (here !== "control" && s.includes(here));
+  const takes = (c: Command, here: Scope | "control") =>
+    fits(commands.scopes(c), here) || (here === "text" && !!c.untouched && !!document.activeElement && !typed.has(document.activeElement));
+  addEventListener("focusin", (e) => e.target && typed.delete(e.target), true);
+  addEventListener("input", (e) => e.target && typed.add(e.target), true);
 
   addEventListener(
     "keydown",
@@ -135,7 +143,7 @@ export function keymap(opts: {
         return;
       }
       for (const c of commands.all()) {
-        if (!c.keys?.some((k) => hit(k, e)) || !fits(commands.scopes(c), here) || (open && !c.dialog)) continue;
+        if (!c.keys?.some((k) => hit(k, e)) || !takes(c, here) || (open && !c.dialog)) continue;
         if (c.enabled && !c.enabled()) continue;
         e.preventDefault();
         e.stopImmediatePropagation();

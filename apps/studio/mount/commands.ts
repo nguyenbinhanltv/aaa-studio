@@ -3,13 +3,12 @@
 import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
-import { toast } from "../toast";
 import type { Command } from "../ui/commands";
-import { history } from "../ui/history";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
 import type { targets } from "./targets";
+import { undoCommands } from "./undo";
 
 /** Sound, undo and redo, the guide, Esc and R. */
 export function pageCommands(o: {
@@ -26,35 +25,7 @@ export function pageCommands(o: {
   const { sh, guide, tree, moves, tl } = o;
   return [
     { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => document.getElementById("mute")?.click() },
-    // Studio v2 L6: undo and redo outside text fields (a text field keeps its own Ctrl+Z).
-    {
-      id: "history.undo",
-      title: "Hoàn tác",
-      group: "Sửa",
-      keys: ["Ctrl+Z"],
-      enabled: () => history.list().undo.length > 0,
-      why: () => "chưa có gì để hoàn tác",
-      run() {
-        const label = history.list().undo.at(-1);
-        const ok = history.undo();
-        if (ok) toast(`Đã hoàn tác: ${label}`);
-        return ok;
-      },
-    },
-    {
-      id: "history.redo",
-      title: "Làm lại",
-      group: "Sửa",
-      keys: ["Ctrl+Shift+Z", "Ctrl+Y"],
-      enabled: () => history.list().redo.length > 0,
-      why: () => "chưa có gì để làm lại",
-      run() {
-        const label = history.list().redo.at(-1);
-        const ok = history.redo();
-        if (ok) toast(`Đã làm lại: ${label}`);
-        return ok;
-      },
-    },
+    ...undoCommands,
     { id: "guide.toggle", title: "Mở hoặc đóng hướng dẫn", group: "Trợ giúp", keys: ["?", "H"], dialog: true, enabled: () => !o.notes().writing, run: () => guide.toggle() },
     {
       id: "ui.escape",

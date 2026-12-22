@@ -64,7 +64,7 @@ export function stageModes(o: {
     const was = stage.key;
     if (!setArena(to)) return false;
     const now = stage.key;
-    if (now !== was) history.push({ label: `Sân ${stage.book.current.label}`, undo: () => setArena(was), redo: () => setArena(now) });
+    if (now !== was) history.push({ label: `Sân ${stage.book.current.label}`, by: "workspace", undo: () => setArena(was), redo: () => setArena(now) });
     remember();
     return true;
   }
@@ -145,7 +145,7 @@ export function stageModes(o: {
         const followed = follows.peek();
         const set = (to: typeof now, on = false) => (setFollows(on), stage.ground(to), remember(), o.sync());
         set(now);
-        if (now !== was || followed) history.push({ label: "Sân " + modeLabel(now), undo: () => set(was, followed), redo: () => set(now) });
+        if (now !== was || followed) history.push({ label: "Sân " + modeLabel(now), by: "workspace", undo: () => set(was, followed), redo: () => set(now) });
       },
     },
     {
@@ -163,7 +163,7 @@ export function stageModes(o: {
         };
         if (now === follows.peek()) return;
         set(now);
-        history.push({ label: now ? "Phông theo giao diện" : "Phông giữ riêng", undo: () => set(!now), redo: () => set(now) });
+        history.push({ label: now ? "Phông theo giao diện" : "Phông giữ riêng", by: "workspace", undo: () => set(!now), redo: () => set(now) });
       },
     },
   ];

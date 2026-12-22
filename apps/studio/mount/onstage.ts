@@ -4,6 +4,7 @@ import { mode as control } from "../arenas/mode";
 import type { ShellHost } from "../project/host";
 import type { studioNotes } from "../notes";
 import { toast } from "../toast";
+import { history } from "../ui/history";
 import type { timelineLanes } from "../ui/lanes";
 import { effect, type Signal } from "../ui/store";
 import type { WorkspaceId } from "../workspaces";
@@ -114,6 +115,7 @@ export function itemStage(o: {
     cast.show(it);
     cam.setShot(cam.shot);
     cast.put(it);
+    history.moved();
     room.dress();
     if (isBoss(it)) {
       host.boss?.show(it.id);

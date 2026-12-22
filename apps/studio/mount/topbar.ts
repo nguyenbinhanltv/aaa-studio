@@ -12,6 +12,7 @@ import { taskBadge } from "../ui/progress";
 import { select } from "../ui/select";
 import { effect } from "../ui/store";
 import type { Camera, Shell } from "./parts";
+import { elsewhere } from "./undo";
 
 export function cameraBar() {
   // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts), one select (camera.shot) whose options
@@ -64,12 +65,15 @@ export function topBar(o: {
   // Studio v2 L6: undo and redo (apps/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
   const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: "Hoàn tác", attrs: { title: keyText("Hoàn tác (Ctrl+Z)") } }, icon("undo"));
   const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: "Làm lại", attrs: { title: keyText("Làm lại (Ctrl+Shift+Z)") } }, icon("redo"));
+  // U4.4: both read the scope now; off while it has nothing, the title naming where the other steps wait.
   const historyButtons = () => {
-    const { undo, redo } = history.list();
-    undoButton.disabled = !undo.length;
-    redoButton.disabled = !redo.length;
-    undoButton.title = undo.length ? `Hoàn tác: ${undo.at(-1)} ${keyText("(Ctrl+Z)")}` : "Không còn gì để hoàn tác";
-    redoButton.title = redo.length ? `Làm lại: ${redo.at(-1)} ${keyText("(Ctrl+Shift+Z)")}` : "Không còn gì để làm lại";
+    const u = history.next("undo"),
+      r = history.next("redo");
+    undoButton.disabled = !u.label;
+    redoButton.disabled = !r.label;
+    const put = (b: HTMLButtonElement, t: string) => b.title !== t && (b.title = t);
+    put(undoButton, u.label ? `Hoàn tác: ${u.label} ${keyText("(Ctrl+Z)")}` : u.skipped ? `Ở đây không còn gì để hoàn tác (${elsewhere(u)})` : "Không còn gì để hoàn tác");
+    put(redoButton, r.label ? `Làm lại: ${r.label} ${keyText("(Ctrl+Shift+Z)")}` : r.skipped ? `Ở đây không còn gì để làm lại (${elsewhere(r)})` : "Không còn gì để làm lại");
   };
   history.watch(historyButtons);
   historyButtons();
