@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { guardPath, home, Store, Fault } from './db.ts'
 import { port } from './client.ts'
@@ -9,8 +10,31 @@ import { localProjectsAt } from './registry.ts'
 
 // Only projects explicitly created in this editor are discoverable. Game profiles and
 // folders copied into AAA_HOME do not grant access through the local browser bridge.
+// `models` is how many models the saved workspace holds, for the project page's card; 0 before the first save.
 export function listProjects() {
-  return localProjectsAt(guardPath(join(home(), 'studio.sqlite')))
+  const file = guardPath(join(home(), 'studio.sqlite'))
+  const rows = localProjectsAt(file)
+  if (!rows.length) return []
+  const db = new DatabaseSync(file, { readOnly: true })
+  try {
+    const saved = db.prepare(
+      `select f.hash from assets a join version_files f on f.project=a.project and f.asset=a.asset and f.rev=a.head
+       where a.project=? and a.asset='studio-editor' and f.name='workspace.json'`,
+    )
+    return rows.map((p) => ({ id: String(p.id), name: String(p.name), models: countModels(p.id, saved.get(p.id)?.hash) }))
+  } finally {
+    db.close()
+  }
+}
+
+function countModels(project: string, hash: unknown) {
+  if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) return 0
+  try {
+    const file = guardPath(join(home(), 'projects', project, 'objects', hash))
+    return (JSON.parse(readFileSync(file, 'utf8')).models?.length as number) || 0
+  } catch {
+    return 0 // the list must open even when a file of one project is damaged
+  }
 }
 
 export const projectKeyFile = (root: string) => guardPath(join(root, 'sessions', 'create.key'))

@@ -106,71 +106,10 @@
   width: 2px;
   background: var(--st-tick-cancel);
 }
-/* Studio v2 L5: Compare's steps in one row that scrolls sideways inside the dock; each picture 160 x 90 and a button
-   that opens it large (apps/studio/compare.ts). */
-#studio .lab-compare {
-  display: flex;
-  gap: var(--st-space-5);
-  margin: var(--st-space-3) 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-}
-#studio .lab-compare:empty {
-  display: none;
-}
-#studio .lab-step {
-  flex: none;
-  margin: 0;
-}
-#studio .lab-step figcaption {
-  margin-bottom: var(--st-space-2);
-  color: var(--muted-foreground);
-  font-size: var(--st-text-xs);
-  line-height: var(--st-leading-xs);
-  font-variant-numeric: tabular-nums;
-}
-#studio .lab-shots {
-  display: flex;
-  gap: var(--st-space-2);
-}
-/* Under the row's class, to outweigh the panels' "#studio .sh-panel button" (full width, 29 px high). */
-#studio .lab-shots .lab-shot {
-  display: flex;
-  width: auto;
-  min-height: 0;
-  flex-direction: column;
-  gap: var(--st-space-1);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted-foreground);
-  font-size: var(--st-text-xs);
-  line-height: var(--st-leading-xs);
-  text-align: left;
-  cursor: zoom-in;
-}
-#studio canvas.lab-thumb {
-  position: static;
-  display: block;
-  width: 160px;
-  height: 90px;
-  border-radius: var(--st-radius-sm);
-  background: var(--st-surface-2);
-  pointer-events: none;
-}
-/* The large view: the dialog sits in the page's portal, outside #studio. */
+/* The large view of So sánh (apps/studio/compare.ts): the dialog is as wide as its picture. */
 .ui-dialog.lab-zoom {
-  width: min(92vw, 1280px);
-  max-width: none;
-}
-.ui-dialog.lab-zoom canvas.lab-big {
-  position: static;
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: pixelated;
-  pointer-events: none;
+  width: fit-content;
+  max-width: 94vw;
 }
 /* The reference video (apps/studio/refvideo.ts): on the stage, under the panels, never in the way of a click. */
 #studio video.st-ref {

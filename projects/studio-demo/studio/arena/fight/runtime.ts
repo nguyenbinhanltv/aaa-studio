@@ -124,7 +124,7 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   }
   // The fight's keys and mouse (fight/input.ts): nothing listens until attach(), which the Phòng tập calls as it takes
   // the controls (and detach() as it gives them back); the ?qa test page keeps every key free from the start.
-  const input = fightInput({ canvas, S, rig, party, warning, press, toggleTest, reset, activeFighter: () => !!c.studioCtl.activeFighter });
+  const input = fightInput({ canvas, S, rig, party, warning, press, toggleTest: studioPage ? null : toggleTest, reset, activeFighter: () => !!c.studioCtl.activeFighter });
   if (!studioPage) input.attach();
   return {
     telegraph,
@@ -147,11 +147,11 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
         S.vib,
         S.hp,
         S.broken
-            ? "BREAK"
+            ? "PHÁ THẾ"
             : warning()
               ? S.parry
-                ? "PARRY"
-                : "DODGE"
+                ? "ĐỠ"
+                : "NÉ"
               : "",
       );
     },

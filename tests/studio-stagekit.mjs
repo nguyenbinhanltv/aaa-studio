@@ -293,12 +293,13 @@ try {
     const ground = (m) => page.evaluate((x) => window.__studio.commands.run('arena.ground', x), m).then(() => page.waitForTimeout(400))
     // The main scene in the same viewport cell first, in both modes.
     const main = {}
+    await page.evaluate(() => window.__studio.ui.stage(true)) // the grid lies over it (UX11)
     for (const m of ['dark', 'light']) {
       await ground(m)
       main[m] = corners(await frame(page, 'library-main-' + m))
     }
     await ground('dark')
-    // The card's room, as "Xem trong khung phòng" opens it (the dock and its grid stay closed: the cell keeps its size).
+    // The card's room, as "Thử trên sân" opens it (the cell keeps its size).
     await page.evaluate((id) => window.__studio.vfx.shelf(id), r.card)
     await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'vendor' && document.querySelector('#studio .vx-view'), null, { timeout: 30000 })
     // The room's canvas keeps its drawing buffer: read it alone, without the panels over the cell.

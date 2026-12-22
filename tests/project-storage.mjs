@@ -45,7 +45,7 @@ try {
       db.close()
       return all.map((x) => x.key + '@' + x.at).sort()
     }, name)
-  // Reads the baselines database through the Studio (an "So với mốc" of a move with no baseline plays nothing).
+  // Reads the baselines database through the Studio (an "So với ảnh mốc" of a move with no baseline plays nothing).
   const touchBaselines = (p) => p.evaluate(() => window.__studio.compare.against('E'))
 
   // ---- A browser with data from before projects ----

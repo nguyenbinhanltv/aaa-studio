@@ -337,6 +337,7 @@ html[data-studio-bar="off"].studio-shell #field {
   white-space: nowrap;
   pointer-events: auto;
 }
+#studio .sh-capture[hidden],
 #studio:not([data-ws="arena"]) .sh-capture,
 html.studio-practice #studio .sh-capture {
   display: none;
@@ -387,6 +388,21 @@ html.studio-practice #studio .sh-capture {
   right: var(--st-space-4);
 }
 
+/* ---- UX11: a workspace's own page over the picture (ui/shell.ts main) ---- */
+#studio > [data-ui="viewport"] > .sh-main {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 0;
+  pointer-events: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: inherit;
+}
+#studio > [data-ui="viewport"] > .sh-main[hidden] {
+  display: none;
+}
+
 /* ---- A room of the effect library (apps/studio/vfx/labhost.ts) draws in the viewport cell ---- */
 #studio > [data-ui="viewport"]:has(> canvas.vx-view) {
   overflow: hidden;
@@ -407,8 +423,11 @@ html.studio-practice #studio .sh-capture {
 @layer base {
   html.studio-practice #studio [data-ui="transport"] > :not(.st-practice),
   html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside)),
-  html.studio-practice #studio .sh-camera,
-  #studio > [data-ui="viewport"]:has(> canvas.vx-view) > .sh-camera,
+  html.studio-practice #studio :is(.sh-camera, .sh-rig),
+  #studio > [data-ui="viewport"]:has(> canvas.vx-view) > :is(.sh-camera, .sh-rig),
+  #studio > [data-ui="viewport"]:has(> .sh-main:not([hidden])) > :is(.sh-camera, .sh-rig),
+  /* UX8: a step of the workshop, or its first page, lies over the whole picture. */
+  #studio > [data-ui="viewport"]:has(> :is(.av-frame[data-wide], .av-start):not([hidden])) > .sh-camera,
   html.studio-practice #studio .sh-pop {
     display: none !important;
   }

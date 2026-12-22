@@ -147,7 +147,7 @@ try {
   // A save the store wrote but whose answer was lost: the retry must not report another window or write twice.
   await el('note').fill('Vòng đời P6')
   await el('gain').press('ArrowLeft')
-  await el('list').getByRole('button', { name: 'Gỡ khỏi catalog' }).first().click()
+  await el('remove').click() // the first asset is the chosen one
   await el('file').setInputFiles('public/assets/dummy.glb')
   lose = true
   await el('save').click()
@@ -210,7 +210,8 @@ try {
     }
     await panel(true)
     if (i === 0) {
-      await el('list').getByRole('button', { name: 'Xóa', exact: true }).click()
+      assert.equal(await el('remove').textContent(), 'Xóa') // the model added above comes first
+      await el('remove').click()
       await el('save').click()
       await check('Đã lưu')
     }

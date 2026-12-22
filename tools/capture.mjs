@@ -124,7 +124,7 @@ try {
       await key("x");
       await key("t");
       await page.waitForFunction(
-        () => document.querySelector("#target em").textContent === "DODGE",
+        () => document.querySelector("#target em").textContent === "NÉ",
         null,
         { timeout: 60000 },
       );
@@ -134,7 +134,7 @@ try {
       await click();
       await film(0.55, 8);
       await page.waitForFunction(
-        () => document.querySelector("#target em").textContent === "PARRY",
+        () => document.querySelector("#target em").textContent === "ĐỠ",
         null,
         { timeout: 60000 },
       );

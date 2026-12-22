@@ -37,6 +37,8 @@ export interface TimelineHost {
   rate(r?: number): number;
   /** Hold the fighter on the spot (no root motion). */
   inPlace(on: boolean): void;
+  /** What Space plays in a workspace with something else to play (UX12: the picked sound), or null for the clip. */
+  other?(): (() => void) | null;
 }
 
 export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement) {
@@ -76,10 +78,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     for (const c of shown()) {
       if (c.group && c.group !== group) rows.append(h("h4", { class: "st-clipgroup" }, (group = c.group)));
       const b = button(
-        { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", data: { clip: c.name } } },
+        { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: `${Math.round(c.dur * fpsOf(c))} frame ở ${fpsOf(c)} FPS`, data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
         c.label ? h("span", null, c.label) : h("span", { translate: "no", lang: "en" }, c.name.replace(/_/g, " ")),
-        h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * fpsOf(c)) + "f"),
+        h("em", { class: "flex-none whitespace-nowrap tabular-nums" }, c.dur.toFixed(2) + " s"),
       );
       b.classList.toggle("on", clip?.name === c.name);
       // The clip on the bar (Studio v2 L6): a selection, so aria-current, not a toggle.
@@ -231,7 +233,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   // Studio v2 L1: the timeline's keys are commands (apps/studio/ui/keymap.ts), with the stage focused.
   const time = { group: "Dòng thời gian", scope: "viewport" as const, enabled: () => !!clip };
   commands.add(
-    { id: "play.toggle", title: "Dừng hoặc chạy tiếp", group: time.group, scope: time.scope, keys: ["Space"], run: toggle },
+    { id: "play.toggle", title: "Dừng hoặc chạy tiếp", group: time.group, scope: time.scope, enabled: () => !!clip || !!host.other?.(), keys: ["Space"], run: () => (host.other?.() ?? toggle)() },
     { ...time, id: "time.back", title: "Lùi 1 frame", keys: ["ArrowLeft"], repeat: true, run: () => step(-1) },
     { ...time, id: "time.forward", title: "Tới 1 frame", keys: ["ArrowRight"], repeat: true, run: () => step(1) },
     { ...time, id: "time.back10", title: "Lùi 10 frame", keys: ["[", ","], repeat: true, run: () => step(-10) },

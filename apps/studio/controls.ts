@@ -10,7 +10,7 @@ import type { Command } from "./ui/commands";
 import { fire } from "./ui/commands";
 import { button } from "./ui/button";
 import { h } from "./ui/dom";
-import { pressed } from "./ui/field";
+import { numberField, pressed } from "./ui/field";
 import { history } from "./ui/history";
 import "./controls.css";
 
@@ -32,10 +32,9 @@ export function projectControls(cap: ControlsCapability | undefined) {
   function element(c: Control): HTMLElement {
     if (c.kind === "action") {
       const b = button(
-        { variant: "bare", cmd: c.command.id, attrs: { id: c.id, title: c.hint, class: c.pressed ? "st-ctl-switch" : undefined } },
-        ...(c.key ? [h("kbd", null, c.key)] : []),
+        { variant: "outline", size: "sm", cmd: c.command.id, attrs: { id: c.id, title: c.hint } },
         c.label,
-        ...(c.pressed ? [h("i", { "aria-hidden": "true" })] : []),
+        ...(c.key ? [h("kbd", null, c.key)] : []),
       );
       const on = c.pressed;
       if (on) paints.push(() => pressed(b, on()));
@@ -50,7 +49,7 @@ export function projectControls(cap: ControlsCapability | undefined) {
       return h("label", { class: "st-ctl-check", title: c.hint }, box, text(c, true));
     }
     if (c.kind === "toggle") {
-      const b = button({ variant: "bare", cmd: c.command.id, attrs: { id: c.id, title: c.hint } }, text(c, c.get()));
+      const b = button({ ...(c.look === "button" ? { variant: "secondary", size: "sm" } : { variant: "bare" }), cmd: c.command.id, attrs: { id: c.id, title: c.hint } }, text(c, c.get()));
       paints.push(() => {
         const on = c.get();
         put(b, text(c, on));
@@ -63,18 +62,13 @@ export function projectControls(cap: ControlsCapability | undefined) {
       paints.push(() => put(b, choiceText(c)));
       return b;
     }
-    const input = h("input", { type: "range", id: c.id, min: c.min, max: c.max, step: c.step ?? 1, title: c.hint });
-    const shown = h("span", null);
-    input.oninput = () => {
-      c.set(Number(input.value));
-      paint();
-    };
+    // UX12: the kit's slider with a number to type.
+    const level = numberField({ label: c.label, min: c.min, max: c.max, step: c.step ?? 1, unit: c.unit, value: c.get(), class: "ui-numfield st-ctl-range", attrs: { title: c.hint, data: { ctl: c.id } }, onInput: (v) => (c.set(v), paint()) });
     paints.push(() => {
       const v = c.get();
-      if (input.value !== String(v)) input.value = String(v);
-      put(shown, c.format?.(v) ?? String(v));
+      if (v !== level.value()) level.set(v);
     });
-    return h("div", { class: "st-ctl-range" }, h("label", { htmlFor: c.id }, c.label), input, shown);
+    return level.root;
   }
 
   /** A place's elements: buttons side by side in rows of chips, a checkbox or a slider a row each, under the place's

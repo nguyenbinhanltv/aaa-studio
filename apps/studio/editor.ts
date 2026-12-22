@@ -10,6 +10,7 @@ import { clipMixer, type ClipMixer } from './characters/mixer'
 import { stageKit } from './stagekit'
 import { timeline } from './timeline'
 import { activeProject } from './project/storage'
+import { markOpened } from './project/opened'
 import { localProjects } from './project/installed'
 import { connect, lastSaved, modelBytes, type Model } from './project/session'
 import { openProject } from './project/panel'
@@ -37,6 +38,7 @@ async function start() {
   const project = (await localProjects()).find((p) => p.id === activeProject())
   if (!project) throw Error('Không tìm thấy dự án trên máy.')
   const saved = await connect()
+  markOpened(project.id)
   el('#project-title').textContent = project.name
   document.title = project.name + ' · AAA Studio'
   const viewport = el('#viewport')

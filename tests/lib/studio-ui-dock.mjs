@@ -16,8 +16,9 @@
 //             lane mark is a Tab stop; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
 //   (since 2026-12-21 the construct's two strikes are the only moves: the cost rows are eight runs of them; the motion
 //             table is checked for its columns only, as no item left has feet the motion lab finds)
-//   compare   at 1366x768 with the dock at 260 px: after Lưu mốc and So với mốc each picture is 160x90 or more,
-//             the row scrolls inside the dock, the page does not scroll, and a picture opens large.
+//   compare   at 1366x768 with the dock at 260 px: after Lưu ảnh mốc and So với ảnh mốc one step shows, the
+//             baseline and now under a divider that follows the keys, the steps in a list; the page does not scroll,
+//             Chỗ khác nhau shows the difference, and Phóng to opens the picture large (UX10).
 // Writes <buildDir>/studio-ui-dock.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -285,26 +286,36 @@ export async function dock({ open, browser, outDir, errors }) {
   report.compare = await p2.evaluate(() => {
     const d = document.querySelector('#studio > [data-ui="dock"]').getBoundingClientRect()
     const row = document.querySelector('#studio .lab-compare'), rr = row.getBoundingClientRect()
-    const thumbs = [...row.querySelectorAll('canvas.lab-thumb')].map((c) => { const r = c.getBoundingClientRect(); return [r.width, r.height] })
+    const view = row.querySelector('.lab-view [data-compare]'), vr = view.getBoundingClientRect()
     const se = document.scrollingElement
     return {
       dock: Math.round(d.height),
-      thumbs,
-      row: { scrollWidth: row.scrollWidth, clientWidth: row.clientWidth, inDock: rr.left >= d.left - 0.5 && rr.right <= d.right + 0.5 && rr.top >= d.top - 0.5 },
+      view: { kind: view.dataset.compare, w: vr.width, h: vr.height, canvases: view.querySelectorAll('canvas').length },
+      steps: [...row.querySelectorAll('.lab-steps [data-step]')].map((b) => b.getAttribute('aria-pressed')),
+      row: { inDock: rr.left >= d.left - 0.5 && rr.right <= d.right + 0.5 && rr.top >= d.top - 0.5 },
       page: { scrollWidth: se.scrollWidth, scrollHeight: se.scrollHeight, W: innerWidth, H: innerHeight },
       table: document.querySelectorAll('#studio [data-table="compare"] tbody tr:not(.ui-table-empty)').length,
     }
   })
-  say('So sánh', JSON.stringify({ ...report.compare, thumbs: report.compare.thumbs.length }), 'changed', diffs.map((x) => x.changed.toFixed(3)).join(' '))
+  say('So sánh', JSON.stringify(report.compare), 'changed', diffs.map((x) => x.changed.toFixed(3)).join(' '))
   const c = report.compare
   assert.equal(c.dock, 260, 'the dock is not 260 px high')
-  assert.equal(c.thumbs.length, 3 * steps, `${steps} steps, three pictures each`)
-  assert(c.thumbs.every(([w, h]) => w >= 160 - 0.5 && h >= 90 - 0.5), 'a Compare picture under 160x90: ' + JSON.stringify(c.thumbs))
-  assert(c.row.scrollWidth > c.row.clientWidth && c.row.inDock, 'the Compare row does not scroll inside the dock: ' + JSON.stringify(c.row))
+  // UX10: one step at a time, the baseline and now in one picture under a divider; the steps in a list beside it.
+  assert.equal(c.steps.length, steps, 'one row per step')
+  assert.equal(c.steps.filter((x) => x === 'true').length, 1, 'one step is shown')
+  assert(c.view.kind === 'split' && c.view.canvases === 2 && c.view.w >= 300 && c.view.h >= 160, 'the Compare picture: ' + JSON.stringify(c.view))
+  assert(c.row.inDock, 'the Compare row leaves the dock: ' + JSON.stringify(c.row))
+  const split = () => p2.evaluate(() => document.querySelectorAll('#studio .lab-view canvas')[1].style.clipPath)
+  const half = await split()
+  await p2.focus('#studio .lab-view [data-act="split"]'); await p2.keyboard.press('Home')
+  assert(half !== (await split()) && / 0(%|px)?\)$/.test(await split()), 'the divider does not follow the keys: ' + half + ' ' + (await split()))
+  await p2.evaluate(() => window.__studio.commands.run('compare.diff'))
+  assert.equal(await p2.getAttribute('#studio .lab-view [data-compare]', 'data-compare'), 'diff', 'Chỗ khác nhau shows no difference picture')
+  await p2.evaluate(() => window.__studio.commands.run('compare.diff'))
   assert(c.page.scrollWidth <= c.page.W && c.page.scrollHeight <= c.page.H, 'the page scrolls: ' + JSON.stringify(c.page))
   assert.equal(c.table, steps, 'one table row per step')
-  await p2.click('#studio .lab-compare .lab-shot >> nth=1'); await p2.waitForTimeout(250)
-  const big = await p2.evaluate(() => { const c = document.querySelector('.lab-zoom canvas.lab-big'); return c ? c.getBoundingClientRect().width : 0 })
+  await p2.click('#studio .lab-compare [data-cmd="compare.zoom"]'); await p2.waitForTimeout(250)
+  const big = await p2.evaluate(() => { const c = document.querySelector('.lab-zoom [data-compare] canvas'); return c ? c.getBoundingClientRect().width : 0 })
   assert(big > 400, 'a Compare picture does not open large: ' + big)
   await p2.keyboard.press('Escape'); await p2.waitForTimeout(200)
   assert(!(await p2.$('.lab-zoom')), 'Esc does not close the large picture')

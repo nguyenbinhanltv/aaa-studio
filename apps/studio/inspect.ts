@@ -16,6 +16,7 @@
 // Rule R2: nothing here writes the DOM from the frame loop. The markers are one LineSegments drawn with the rig's line
 // material settings (apps/studio/rig.ts warms that program), rebuilt only when a new frame was sampled.
 import * as T from "three";
+import { renderHooks } from "./renderhooks";
 import "./inspect.css";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -506,9 +507,13 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   }
 
   // ---- Panel -------------------------------------------------------------------------------------------------
-  const heading = (text: string) => h("h3", { class: "insp-head" }, text);
+  // UX9: the clip on the bar first, then the two markers, each with its switch in its heading, then a clip from elsewhere.
+  const SECTION = "flex flex-col gap-2 border-0 border-t border-solid border-line pt-4 mt-4";
+  const heading = (text: string, ...tools: Node[]) => h("div", { class: "flex min-h-7 items-center justify-between gap-2 [&>button]:w-auto" }, h("h3", { class: "m-0 text-sm font-semibold text-fg" }, text), ...tools);
+  const clipName = h("h3", { class: "m-0 text-sm font-semibold text-fg [overflow-wrap:anywhere]" }),
+    clipFacts = h("p", { class: "m-0 text-xs text-dim tabular-nums" });
   const boneToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.bones", attrs: { "aria-pressed": "false", title: "Vẽ đường đi của các xương chọn, mỗi frame một dấu chéo" } }, "Dấu xương");
-  const boneSelect = selectField({ label: "Xương", options: [], class: "insp-row" });
+  const boneSelect = selectField({ label: "Xương", options: [], class: "insp-row min-w-0 flex-1 [&_.ui-select]:w-full [&_select]:w-full" });
   const addBone = button({ variant: "outline", size: "sm", cmd: "anim.markers.add", attrs: { title: `Thêm xương đang chọn vào dấu (tối đa ${MAX_BONES})` } }, "Thêm");
   const chips = h("div", { class: "insp-chips", role: "list", "aria-label": "Xương có dấu" });
   const feetToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.feet", attrs: { "aria-pressed": "false", title: "Vẽ vòng trên sàn ở mỗi lần chân chạm đất, màu theo độ trượt" } }, "Khóa chân");
@@ -530,29 +535,28 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const sourceSelect = selectField({
     label: "Nguồn",
     options: [{ value: "", label: "Chọn nguồn…" }, ...SOURCES.map((s) => ({ value: s.id, label: s.label })), { value: "file", label: "Tệp trên máy này…" }],
-    class: "insp-row",
+    class: "insp-row [&_.ui-select]:w-full [&_select]:w-full",
     onChange: (v) => void pickSource(v),
   });
   const file = h("input", { type: "file", accept: ".glb,.gltf", hidden: true, "aria-label": "Tệp có clip", data: { attachFile: true } });
-  const clipSelect = selectField({ label: "Clip", options: [], class: "insp-row" });
+  const clipSelect = selectField({ label: "Clip", options: [], class: "insp-row [&_.ui-select]:w-full [&_select]:w-full", onChange: () => drawAttach() });
+  clipSelect.root.hidden = true;
   const attachButton = button({ variant: "default", size: "sm", cmd: "anim.attach", attrs: { title: "Gắn clip đã chọn vào mục đang ở trên sân, khi tên xương trùng" } }, "Gắn");
   const detachButton = button({ variant: "outline", size: "sm", cmd: "anim.detach", attrs: { title: "Bỏ clip gắn, trả lại clip và đồng hồ của game" } }, "Bỏ gắn");
-  const said = h("p", { class: "insp-report", role: "status", "aria-live": "polite" });
+  const said = h("p", { class: "m-0 text-xs text-dim empty:hidden [overflow-wrap:anywhere]", role: "status", "aria-live": "polite" });
+  const boneRow = h("div", { class: "flex items-end gap-2 [&>button]:w-auto" }, boneSelect.root, addBone);
   pane.append(
-    heading("Dấu xương"),
-    h("div", { class: "insp-actions" }, boneToggle),
-    h("div", { class: "insp-actions" }, boneSelect.root, addBone),
-    chips,
-    heading("Dấu khóa chân"),
-    h("div", { class: "insp-actions" }, feetToggle, bakeButton),
-    table.root,
-    h("p", { class: "st-soon" }, "Chạm đất: chân cách điểm thấp nhất của nó dưới 2,5 cm và lên xuống chậm hơn 0,3 m/s (luật khóa chân của game). Vòng xanh trượt dưới 1 cm, vàng dưới 3 cm, đỏ từ 3 cm."),
-    heading("Gắn nhanh"),
-    sourceSelect.root,
-    file,
-    clipSelect.root,
-    h("div", { class: "insp-actions" }, attachButton, detachButton),
-    said,
+    h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts),
+    h("section", { class: SECTION }, heading("Đường đi của xương", boneToggle), boneRow, chips),
+    h(
+      "section",
+      { class: SECTION },
+      heading("Chân chạm đất", feetToggle),
+      table.root,
+      h("div", { class: "flex [&>button]:w-auto" }, bakeButton),
+      h("p", { class: "m-0 text-xs text-dim" }, `Vòng trên sàn: xanh trượt dưới ${SLIDE_OK} cm, vàng dưới ${SLIDE_BAD} cm, đỏ từ ${SLIDE_BAD} cm. Chạm đất là chân cách điểm thấp nhất của nó dưới 2,5 cm và lên xuống chậm hơn 0,3 m/s.`),
+    ),
+    h("section", { class: SECTION }, heading("Gắn clip khác"), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said),
   );
   file.addEventListener("change", () => {
     const f = file.files?.[0];
@@ -560,14 +564,18 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     file.value = "";
   });
   async function fill(p: Promise<ClipRef[]>) {
+    clipSelect.root.hidden = false;
     clipSelect.select.replaceChildren(h("option", { value: "" }, "Đang đọc…"));
+    drawAttach();
     try {
       const refs = await p;
       clipSelect.select.replaceChildren(...refs.map((r) => h("option", { value: r.id }, `${r.name} · ${r.dur.toFixed(2)} s`)));
     } catch (e) {
       clipSelect.select.replaceChildren();
+      clipSelect.root.hidden = true;
       toast("Không đọc được clip: " + (e as Error).message);
     }
+    drawAttach();
   }
   function pickSource(v: string) {
     if (v === "file") file.click();
@@ -584,13 +592,15 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
         ),
       ),
     );
+    chips.hidden = !marks.bones.length;
     addBone.disabled = marks.bones.length >= MAX_BONES;
   }
   let bonesFor = "";
   function drawBones() {
     if (bonesFor === host.key()) return;
-    bonesFor = host.key();
     const names = host.bones().map((b) => b.name);
+    // The first tab of the workspace is open before the model is in: no bones yet, so ask again with the first clip.
+    if (names.length) bonesFor = host.key();
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
   }
   function drawLocks() {
@@ -604,8 +614,21 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     if (said.textContent !== text) said.textContent = text;
   }
   function drawAttach() {
-    detachButton.disabled = !attached;
+    attachButton.disabled = !clipSelect.select.value;
+    detachButton.hidden = !attached;
     pane.dataset.attached = attached ? attached.ref.id : "";
+  }
+  // Written only when the clip or its rate changes (rule R2).
+  let clipSeen: Clip | null | undefined,
+    rateSeen = 0;
+  function drawClip(c: Clip | null) {
+    const rate = c ? fpsOf(c) : 0;
+    if (c === clipSeen && rate === rateSeen) return;
+    clipSeen = c;
+    rateSeen = rate;
+    if (host.shown.peek()) drawBones();
+    clipName.textContent = c ? (c.label ?? c.name.replace(/_/g, " ")) : "Chưa có clip trên thanh phát";
+    clipFacts.textContent = c ? `${c.dur.toFixed(2)} s · ${Math.round(c.dur * rate)} frame · ${rate} FPS` : "Chọn một clip trong danh sách.";
   }
   drawChips();
   drawLocks();
@@ -695,17 +718,15 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   );
 
   // ---- Each frame and on screen ------------------------------------------------------------------------------
-  host.scene.onBeforeRender = ((before) =>
-    function (this: T.Scene, ...a: Parameters<T.Scene["onBeforeRender"]>) {
-      // The attached clip's pose goes on after the game's update, before the markers sample it and the frame is drawn.
-      const at = attached;
-      if (at) {
-        at.action.time = time;
-        at.mixer.update(0);
-        at.top.updateMatrixWorld(true);
-      }
-      before.apply(this, a);
-    })(host.scene.onBeforeRender);
+  renderHooks(host.scene).before("inspect.attach", () => {
+    // The attached clip's pose goes on after the game's update, before the markers sample it and the frame is drawn.
+    const at = attached;
+    if (at) {
+      at.action.time = time;
+      at.mixer.update(0);
+      at.top.updateMatrixWorld(true);
+    }
+  });
   // The bone list follows the subject while the tab is on screen (a store effect, no polling).
   effect(() => {
     if (host.shown()) drawBones();
@@ -744,6 +765,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
         real = wall ? Math.min(1 / 24, (now - wall) / 1000) : 0;
       wall = now;
       const tl = host.tl();
+      drawClip(tl.current);
       if (attached) {
         if (host.key() !== attached.key) detach(false, false);
         else {

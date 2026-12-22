@@ -5,6 +5,7 @@
 // plays through (so the top bar's #mute silences it).
 import type { Sound, SoundLibrary } from "../../../../packages/project-api/audio";
 import { combatAudio } from "../../runtime/audio/combatAudioEngine";
+import type { SfxSlot } from "../../content/audio/combatAudioSlots";
 import { loadBank } from "../../runtime/audio/recordings";
 import { catalogue, foleyOf, renderSound, SOURCES } from "./catalogue";
 import { usesOf } from "./uses";
@@ -29,6 +30,12 @@ export function soundLibrary(): SoundLibrary {
     samplesOf: (key, variant) => foleyOf(key, variant).map((r) => "foley:" + r),
     async render(s, variant) {
       return renderSound(s, await (bank ??= loadBank()), variant);
+    },
+    // Only the combat slots are played by name in a fight; the cues belong to their clip, the samples to other sounds.
+    performs: (s) => s.source === "slot",
+    async perform(s) {
+      await combatAudio.warm();
+      return combatAudio.play(s.key as SfxSlot, 1, 1, { ignoreCooldown: true });
     },
     output: {
       get isMuted() {

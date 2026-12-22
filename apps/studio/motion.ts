@@ -3,10 +3,12 @@
 // (the old fight's foot lock): within 2.5 cm of the foot's lowest point in the clip, moving up or down under 0.3 m/s.
 // See docs/studio/guide.md.
 import * as T from "three";
+import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
+import { icon } from "./ui/icons";
 import { job, startTask } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
 import { dataTable, measure as unit } from "./ui/table";
@@ -185,9 +187,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
 
   // Studio v2 A3: the inspector's markers watch the clip on the bar every drawn frame, root, feet and up to six bones.
   let watching: { bones: T.Bone[]; feet: Feet | null; sink(name: string, s: Sample): void } | null = null;
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (...a) {
-    before.apply(this, a);
+  renderHooks(scene).before("motion.sample", () => {
     const w = watching;
     if (w) {
       const n = host.now();
@@ -223,7 +223,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       feet: r.feet.map(([ankle, toe]) => lower(ankle, toe)),
     });
     if (dur !== undefined && n.t >= dur - 1 / 120) finish();
-  };
+  });
 
   let keepStill = true;
   function finish() {
@@ -313,8 +313,12 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   }
 
   // ---- Drawer ----------------------------------------------------------------
-  const head = h("div", { class: "chips" });
+  // UX9: the two recordings first, the trail and the clearing at the other end; the graph and its key come with a recording.
+  const head = h("div", { class: "flex flex-wrap items-center gap-2 pb-2 [&>button]:w-auto" });
   const graph = h("canvas", { class: "lab-graph", width: 600, height: 240 });
+  const key = h("p", { class: "m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dim" });
+  const line2 = (f: number) => h("span", { class: "inline-block h-0 w-5 border-0 border-t-2 " + (f ? "border-dashed" : "border-solid"), style: { borderTopColor: `var(${FOOT[f]})` }, "aria-hidden": "true" });
+  const drawn = h("div", { class: "my-3 flex flex-col gap-1", hidden: true }, key, graph);
   // Studio v2 L5: one row per recording, newest first until a column is sorted (apps/studio/ui/table.ts).
   const SKATE = 15;
   const table = dataTable<Motion>({
@@ -347,18 +351,18 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     { class: "st-soon" },
     "Trượt (cm): quãng chân trượt khi đang chạm đất (cách điểm thấp nhất dưới 2,5 cm, theo quy tắc khóa chân của game), đã trừ tốc độ chung của hai chân (cột mang): clip trong danh sách không kèm quãng di chuyển của game.",
   );
-  pane.append(head, graph, table.root, foot);
+  pane.append(head, drawn, table.root, foot);
   /** A button in the drawer's head, as a command (Studio v2 L1). */
-  const add = (id: string, text: string, title: string, act: () => void, exclusive = false) => {
+  const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, exclusive = false) => {
     // U1.4: the two that play clips on the stage are exclusive jobs: off while another runs.
     const c = { id, title, group: "Chuyển động", run: act };
     commands.add(exclusive ? job(c) : c);
-    const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
+    const b = button({ variant, size: "sm", cmd: id, attrs: { title } }, icon(pic), text);
     head.append(b);
     return b;
   };
   let busy = false;
-  const record1 = add("motion.record", "● Đo clip này", "Phát clip đang chọn một lần, có di chuyển, và đo hai chân", () => {
+  const record1 = add("motion.record", "circleDot", "secondary", "Đo clip này", "Phát clip đang chọn một lần, có di chuyển, và đo hai chân", () => {
     const c = host.now().name;
     if (!busy && c) {
       busy = true;
@@ -368,19 +372,20 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         .finally(() => (busy = false));
     }
   }, true);
-  const scanAll = add("motion.scanAll", "▶ Quét tất cả", "Đo lần lượt mọi clip của mục này", () => {
+  const scanAll = add("motion.scanAll", "play", "outline", "Quét tất cả", "Đo lần lượt mọi clip của mục này", () => {
     if (busy) return;
     busy = true;
     void scan().finally(() => (busy = false));
   }, true);
   for (const b of [record1, scanAll]) lockWhileBusy(b);
-  const trailButton = add("motion.trail", "Vết", "Vẽ đường đi của gốc và các khung chân chạm đất", () => {
+  const trailButton = add("motion.trail", "footprints", "outline", "Vết", "Vẽ đường đi của gốc và các khung chân chạm đất", () => {
     trailOn = !trailOn;
     trailButton.setAttribute("aria-pressed", String(trailOn));
     trail();
   });
   // Studio v2 L6: at once, with "Hoàn tác" in the message for 8 s (apps/studio/ui/history.ts).
-  add("motion.clear", "Xóa", "Xóa bảng", () => {
+  trailButton.setAttribute("aria-pressed", "false");
+  const clearButton = add("motion.clear", "trash", "ghost", "Xóa", "Xóa bảng", () => {
     if (!results.length && !lastSamples.length) return;
     const was = { results: results.slice(), samples: lastSamples };
     const put = (r: Motion[], s: Sample[]) => {
@@ -394,9 +399,18 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     toast("Đã xóa bảng Chuyển động", { action: { label: "Hoàn tác", run: () => history.take(e) } });
   });
 
+  clearButton.hidden = true;
+
   function plot() {
     const css = getComputedStyle(graph),
       ink = (name: string) => css.getPropertyValue(name).trim();
+    // As many pixels as it shows, so the lines keep their width at any size of the panel (0 while its tab is closed).
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    drawn.hidden = lastSamples.length < 2;
+    if (graph.clientWidth) {
+      graph.width = Math.round(graph.clientWidth * dpr);
+      graph.height = Math.round(graph.clientHeight * dpr);
+    }
     const g = graph.getContext("2d")!,
       W = graph.width,
       H = graph.height;
@@ -430,13 +444,17 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         if (dt > 0 && a[1] - lows[f] < PLANT && b[1] - lows[f] < PLANT && Math.hypot(b[0] - a[0], b[2] - a[2]) / dt > STILL) g.fillRect(X(s[i].t) - 1.5, Y(0) + 3, 3, 6);
       }
     });
-    g.fillStyle = ink("--foreground");
-    g.font = "18px system-ui";
-    g.fillText(`${results[0]?.clip ?? ""}  ·  trái: xanh dương, nét liền · phải: cam, nét đứt · cao ${Math.round(top * 100)} cm`, 10, 20);
+    key.replaceChildren(
+      h("b", { class: "font-semibold text-fg" }, results[0]?.clip ?? ""),
+      h("span", { class: "inline-flex items-center gap-1.5" }, line2(0), "Chân trái"),
+      h("span", { class: "inline-flex items-center gap-1.5" }, line2(1), "Chân phải"),
+      h("span", null, `Cao nhất ${Math.round(top * 100)} cm`),
+    );
   }
   function draw() {
     plot();
     table.set(results);
+    clearButton.hidden = !results.length && !lastSamples.length;
   }
   onTheme(plot);
 

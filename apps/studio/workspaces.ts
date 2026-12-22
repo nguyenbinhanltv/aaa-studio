@@ -16,8 +16,12 @@ export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "cha
 /** The shared stage's mode (round N1): light grey or near black. Until N1 is in, the stage stays as the item sets it. */
 export type StageMode = "light" | "dark";
 
-/** UX5: the transport row: always there, only while an effect or a room is on it, or never (nothing plays there). */
+/** UX5: the transport row: always there, only while an effect or a room is on it, or never (nothing plays there).
+ *  UX13: in Phòng tập a fighter of the project's on stage counts (its clips play); the stand-in has nothing to play. */
 export type TransportMode = "always" | "effect" | "never";
+
+/** UX11: a page of the workspace's own over the picture's cell, shown while no effect plays there. */
+export type MainPage = "library" | "sfx";
 
 export interface Workspace {
   id: WorkspaceId;
@@ -27,6 +31,8 @@ export interface Workspace {
   /** Its tabs, by name, in the order the shell's tab rows have them. */
   inspector: readonly string[];
   dock: readonly string[];
+  /** Its page in the main region, in place of the 3D view until something plays; none: the picture. */
+  main?: MainPage;
   stage: StageMode;
   transport: TransportMode;
   /** The kinds of item its tree lists; an item of another kind can still be chosen (a link, the palette). */
@@ -41,18 +47,20 @@ export const WORKSPACES: readonly Workspace[] = [
   // the step on view and the VRM's information in the inspector, the agent's progress in the dock; no tree. The id stays
   // `charakuru` for old links (docs/planning/charakuru.md, decision 1).
   { id: "charakuru", label: "Xưởng nhân vật", icon: "shirt", browser: ["charakuru"], inspector: ["Bước", "Thông tin VRM", "Ghi chú"], dock: ["Tiến trình", "Hiệu năng"], stage: "light", transport: "never", items: [] },
+  // UX9: Soi clip is the first tab, the notes last, as in every workspace.
   // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
-  { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", transport: "always", items: ["character", "boss", "cutscene", "local"] },
+  { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Soi clip", "Tham khảo", "Ghi chú"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", transport: "always", items: ["character", "boss", "cutscene", "local"] },
+  // UX10: the one-row picker over the moves, as in Hoạt ảnh, in place of the full tree.
   // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
   // those are the Thư viện VFX's, and the two share no tab but Ghi chú and Hiệu năng (tests/lib/studio-ui-workspaces.mjs).
-  { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Ghi chú", "Tham khảo"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", transport: "always", items: ["character", "boss", "skill"] },
-  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", transport: "never", items: [] },
+  { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["picker", "moves"], inspector: ["Shader", "Kỹ năng", "Tham khảo", "Ghi chú"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", transport: "always", items: ["character", "boss", "skill"] },
+  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], main: "sfx", dock: ["Hiệu năng"], stage: "light", transport: "never", items: [] },
   // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
-  // the test sources and the reference cards.
-  { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", transport: "effect", items: [] },
+  // the test sources and the reference cards. UX11: the cards and the rooms are one grid in the main region.
+  { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], main: "library", inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Hiệu năng"], stage: "dark", transport: "effect", items: [] },
   // Studio v3 W7: the fighter (since 2026-12-21 the stand-in) against an opponent; the browser is the practice controls (apps/studio/arenas/practice-panel.ts:
   // fighter, opponent, test backdrop, the fight's buttons, "HUD trận đấu"), no tree; the Kiểm thử tab first.
-  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", transport: "always", items: [] },
+  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", transport: "effect", items: [] },
 ];
 
 /** The rail's groups (UX4). Its order is the user's of 2026-12-22; Alt+1 .. Alt+7 keep the order of WORKSPACES. */

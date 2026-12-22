@@ -7,6 +7,7 @@
 // U2.6: the model's own clips play on the editor's mixer (./mixer.ts), so Hoạt ảnh lists, plays and scrubs them; the
 // item's subject kind (apps/studio/subject.ts) asks clips(), now(), play(), seek(), inPlace(), settle() and root().
 import * as T from "three";
+import { renderHooks } from "../renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { CharacterEntry } from "./registry";
@@ -79,12 +80,7 @@ export function localStand(scene: T.Scene, key: T.Light) {
   let still = true;
   // The renderer, camera and target of the last frame, for the compile before the first show.
   let device: { r: T.WebGLRenderer; camera: T.Camera; target: T.WebGLRenderTarget | null } | null = null;
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (...args) {
-    before.apply(this, args);
-    const [r, , camera, target] = args as unknown as [T.WebGLRenderer, T.Scene, T.Camera, T.WebGLRenderTarget | null];
-    device = { r, camera, target };
-  };
+  renderHooks(scene).before("local.device", (r, _scene, camera, target = null) => void (device = { r, camera, target }));
 
   async function compile(o: T.Object3D) {
     if (!device) return;

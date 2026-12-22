@@ -1,0 +1,59 @@
+/* Tailwind's names for the Studio's tokens. Two entries read this: styles/tailwind.css (the Studio and the editor) and
+   styles/home.css (the project page, which loads only its own files). */
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-ground: var(--st-surface-0);
+  --color-panel: var(--st-surface-1);
+  --color-inset: var(--st-surface-2);
+  --color-hover: var(--accent);
+  --color-tint: var(--st-surface-3);
+  --color-fg: var(--foreground);
+  --color-dim: var(--muted-foreground);
+  --color-off: var(--st-text-disabled);
+  --color-line: var(--border);
+  --color-edge: var(--st-border-strong);
+  --color-accent: var(--st-accent);
+  --color-fill: var(--st-accent-fill);
+  --color-fill-hover: var(--st-accent-fill-hover);
+  --color-fill-text: var(--st-accent-fill-text);
+  --color-danger: var(--destructive);
+  --color-danger-fill: var(--st-danger-fill);
+  --color-danger-text: var(--destructive-foreground);
+  --color-focus: var(--st-focus);
+  --color-shade: var(--st-overlay);
+  --color-play: var(--st-highlight);
+  --font-sans: var(--st-font);
+  --font-mono: var(--st-mono);
+  --text-xs: var(--st-text-xs);
+  --text-xs--line-height: var(--st-leading-xs);
+  --text-sm: var(--st-text-sm);
+  --text-sm--line-height: var(--st-leading-sm);
+  --text-md: var(--st-text-md);
+  --text-md--line-height: var(--st-leading-md);
+  --text-lg: var(--st-text-lg);
+  --text-lg--line-height: var(--st-leading-lg);
+  --text-xl: var(--st-text-xl);
+  --text-xl--line-height: var(--st-leading-xl);
+  --radius-sm: var(--st-radius-sm);
+  --radius-md: var(--st-radius-md);
+  --radius-lg: var(--st-radius-lg);
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-pill: var(--st-radius-pill);
+  --shadow-mark: var(--st-mark);
+  --shadow-glow: var(--st-glow);
+  --shadow-float: var(--st-float);
+}
+
+@layer base {
+  /* A utility such as `flex` must not show what `hidden` hides. */
+  [hidden] {
+    display: none !important;
+  }
+}

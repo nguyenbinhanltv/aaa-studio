@@ -5,59 +5,10 @@
   gap: 6px;
   margin: 0 0 8px;
 }
-#studio .vx-source {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px;
-  border-radius: var(--st-radius-md);
-  border: 1px solid var(--border);
-  background: var(--st-surface-2);
-}
-#studio .vx-source .vx-origin,
-#studio .vx-source .vx-scrubnote {
-  font-style: normal;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--muted-foreground);
-}
-#studio .vx-source[data-scrub="live"] .vx-scrubnote {
-  color: var(--st-warn);
-}
-#studio .vx-live {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-#studio .vx-goto {
-  width: 4.5em;
-  padding: 3px 4px;
-  border-radius: var(--st-radius-sm);
-  border: 1px solid var(--input);
-  background: var(--st-surface-1);
-  color: inherit;
-  font: inherit;
-}
-#studio .vx-progress {
-  font-size: 12px;
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
-}
-#studio .vx-layers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  font-size: 12px;
-}
-#studio .vx-layer {
-  cursor: pointer;
-}
-#studio .vx-sources button,
-#studio .vx-outcomes button {
+#studio .vx-sources button {
   width: auto;
 }
-#studio .vx-sources button.on,
-#studio .vx-outcomes button.on {
+#studio .vx-sources button.on {
   background: var(--st-surface-3);
   border-color: var(--st-accent);
   color: var(--st-accent);
@@ -236,134 +187,61 @@
   white-space: nowrap;
 }
 
-/* Studio v2 V4: the card grid of the "Thư viện VFX" workspace (library.ts libraryPanel), in the dock; the picked card
-   in the inspector. One atlas (vendor/thumbs/00gamedevs.webp) behind every card, 256 x 144 cells shown at 160 x 90. */
-#studio .vx-libpane {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-/* Studio v3 W6 (audit 12): the search and the groups share one row and the note keeps to one line, so a whole row of
-   cards, captions and all, fits in the dock at 1920x1080 (it was cut through the names). */
-#studio .vx-lib {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(0, auto);
-  grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 6px 12px;
-  height: 100%;
-  min-height: 0;
-}
-#studio .vx-lib > .vx-libnote,
-#studio .vx-lib > .ui-thumbgrid {
-  grid-column: 1 / -1;
-}
-#studio .vx-libbar {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-#studio .vx-libbar .vx-search {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 28px;
-}
-#studio .vx-count,
-#studio .vx-libnote {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--muted-foreground);
-  white-space: nowrap;
-}
-#studio .vx-libnote {
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#studio .vx-groups small {
-  color: var(--muted-foreground);
-}
+/* The library's page (library.ts libraryPanel): its cards. One atlas (vendor/thumbs/00gamedevs.webp) behind every effect's
+   card, sized by the card's width; a room has its last picture, or an icon until it was opened. */
 #studio .vx-card {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  border-radius: var(--st-radius-sm);
+  border-radius: 12px;
 }
 #studio .vx-card .vx-thumb {
-  display: block;
-  width: 160px;
-  height: 90px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: var(--cell-w);
+  height: var(--cell-h);
+  margin-bottom: 4px;
   flex: none;
-  border-radius: var(--st-radius-sm);
-  background-color: var(--st-surface-0);
+  border-radius: 12px;
+  background-color: var(--st-surface-2);
+  color: var(--muted-foreground);
+}
+#studio .vx-card .vx-thumb.has-atlas {
+  background-color: var(--st-picture);
   background-image: var(--thumbs);
   background-size: var(--atlas);
   background-repeat: no-repeat;
-  box-shadow: inset 0 0 0 1px var(--border);
+}
+#studio .vx-card .vx-thumb > svg {
+  width: 24px;
+  height: 24px;
+}
+#studio .vx-card:hover .vx-thumb {
+  box-shadow: inset 0 0 0 1px var(--st-accent);
 }
 #studio .vx-card[aria-selected="true"] .vx-thumb {
-  box-shadow: inset 0 0 0 2px var(--ring);
+  box-shadow: inset 0 0 0 3px var(--st-accent);
 }
-#studio .vx-card.is-cursor .vx-thumb {
-  outline: 1px dashed var(--muted-foreground);
-  outline-offset: 1px;
+#studio .ui-thumbgrid:focus-visible .vx-card.is-cursor .vx-thumb {
+  outline: 2px solid var(--ring);
+  outline-offset: -5px;
 }
 #studio .vx-cardname,
 #studio .vx-cardmeta {
-  display: flex;
-  gap: 4px;
-  align-items: center;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 12px;
-  line-height: 16px;
+  line-height: 18px;
+}
+#studio .vx-cardname {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
 }
 #studio .vx-cardmeta {
+  font-size: var(--st-text-xs);
   color: var(--muted-foreground);
-  font-size: var(--st-text-xs); /* was 11 px, under the Studio's smallest text (Studio v3 F1) */
-}
-#studio .vx-cardgroup {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#studio .vx-cardmeta .ui-badge {
-  flex: none;
-  padding: 0 4px;
-  font-size: var(--st-text-xs); /* the Studio's smallest text (studio-ui tokens); was 10 px (Studio v3 F1) */
-  line-height: 14px;
-}
-#studio .vx-cardprops {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-#studio .vx-cardtitle {
-  margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-}
-#studio .vx-facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 8px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 16px;
-}
-#studio .vx-facts dt {
-  color: var(--muted-foreground);
-}
-#studio .vx-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-#studio .vx-place {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border-radius: var(--st-radius-md);
-  border: 1px solid var(--border);
 }
 #studio .vx-offsets,
 #studio .vx-scale {
