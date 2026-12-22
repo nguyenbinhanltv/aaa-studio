@@ -1,0 +1,106 @@
+// Nhân vật: the rig and its overlays, what the item on stage draws (Sổ nhân vật, Vật liệu, LOD) and the book of
+// characters; taken out of apps/studio/studio.ts (U4.2).
+import type * as T from "three";
+import type { Subject } from "../camera";
+import { lodPanel, materialPanel } from "../characters/materials";
+import { readModel } from "../characters/model";
+import { characterPanel } from "../characters/panel";
+import type { CharacterBook } from "../characters/registry";
+import type { studioPerf } from "../perf";
+import type { ShellHost } from "../project/host";
+import { studioRig } from "../rig";
+import { effect, every, signal, type Read } from "../ui/store";
+import type { Cast } from "./cast";
+import type { Panes } from "./panes";
+import type { Item, Shell } from "./parts";
+
+type Perf = Pick<ReturnType<typeof studioPerf>, "itemCost">;
+
+export function characterWorkspace(o: {
+  sh: Pick<Shell, "tabs" | "viewport">;
+  panes: Panes;
+  host: Pick<ShellHost, "scene" | "canvas" | "enemy" | "hero">;
+  cast: Pick<Cast, "items" | "item" | "isBoss" | "weaponOf" | "own" | "localOn" | "stand" | "local" | "floors" | "made" | "saved">;
+  subject: Subject;
+  /** The id of the item on stage. */
+  onStage: Read<string>;
+  /** Nhân vật shows. */
+  inCharacter: Read<boolean>;
+  book: CharacterBook;
+  /** The tree's rows. */
+  rows: { add(it: Item): void; remove(id: string): void };
+  choose(it: Item): void;
+}) {
+  const { sh, host, cast, subject, book } = o;
+  const { items: ITEMS, isBoss, weaponOf, own, localOn, stand, local, floors, made, saved } = cast;
+  const rig = studioRig(host.scene, o.panes.lab("Rig"), () => subject.at, () => cast.item.id, o.panes.shown("Rig"), o.onStage, {
+    canvas: host.canvas,
+    facing: () => subject.facing(),
+    entry: () => book.characterOf(cast.item.id) ?? local.entry(cast.item.id),
+  });
+  // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
+  // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),
+  // the boss group (the construct), else the fighter's root.
+  const modelRoots = () => {
+    const currentStand = own();
+    return weaponOf() ? [stand.holder] : currentStand ? [currentStand.holder] : localOn() ? [local.holder] : isBoss() ? [host.enemy] : [host.hero];
+  };
+  const isDisc = (o: T.Object3D) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry";
+  const modelNow = () => readModel(modelRoots(), isDisc);
+  // UX7: Khung xương and Wireframe on the picture in Nhân vật, while the item there has a skeleton; in another workspace
+  // too when one was left on, so there is always a way to turn it off.
+  sh.viewport.append(rig.bar);
+  const rigBar = () => {
+    const off = !(o.inCharacter.peek() || rig.on()) || !modelNow().bones;
+    if (rig.bar.hidden !== off) rig.bar.hidden = off;
+  };
+  effect(() => {
+    o.inCharacter();
+    o.onStage();
+    rigBar();
+  });
+  every(o.inCharacter, rigBar);
+  materialPanel(sh.tabs.inspector.pane("Vật liệu"), { stage: o.onStage, shown: o.panes.shown("Vật liệu"), model: modelNow });
+  lodPanel(sh.tabs.dock.pane("LOD"), { stage: o.onStage, shown: o.panes.shown("LOD"), model: modelNow });
+  // Studio v2 A2: the book of characters, the asset table and the models opened from this machine.
+  const bookRev = signal(0);
+  effect(() => {
+    made.rev();
+    saved.rev();
+    bookRev.set(bookRev.peek() + 1);
+  });
+  const chars = characterPanel(sh.tabs.inspector.pane("Sổ nhân vật"), {
+    item: () => cast.item.id,
+    shown: o.panes.shown("Sổ nhân vật"),
+    stage: o.onStage,
+    stand: local,
+    model: modelNow,
+    rig: () => rig.info(),
+    // U2.3: the saved models are in the book too, beside the characters finished in Xưởng nhân vật.
+    project: { ...made, rev: bookRev, entries: () => [...made.entries(), ...saved.entries()] },
+    book,
+    opened(m) {
+      const it: Item = { id: m.entry.id, group: "Model từ máy", name: m.entry.name, sub: "Trên máy này", box: [0, 1.8, 1.2] };
+      ITEMS.push(it);
+      o.rows.add(it);
+      o.choose(it);
+    },
+    dropping(id) {
+      if (cast.item.id === id) o.choose(ITEMS[0]);
+      ITEMS.splice(ITEMS.findIndex((i) => i.id === id), 1);
+      o.rows.remove(id);
+    },
+  });
+  /** What the item costs a frame, in Hiệu năng while Nhân vật shows; `hide` are the buttons of the moves. */
+  const cost = (perf: Perf, hide: HTMLElement[]) => perf.itemCost({
+    on: o.inCharacter,
+    now() {
+      const m = modelNow();
+      const roots = modelRoots().flatMap((r) => (floors.has(r) ? r.children.filter((o) => !isDisc(o)) : [r]));
+      // A Rig mode draws in the body's place: the cost is the item's own, so it waits until the mode is off.
+      return m.meshes && !rig.added() ? { key: [cast.item.id, m.triangles, m.textures.length].join("|"), name: cast.item.name, roots, bytes: m.textureBytes } : null;
+    },
+    hide,
+  });
+  return { rig, model: modelNow, chars, cost };
+}

@@ -1,0 +1,89 @@
+// Xưởng nhân vật in the Studio, taken out of apps/studio/studio.ts (U4.2).
+// Round A3: the Xưởng nhân vật workspace (id `charakuru`, apps/studio/avatar/). Its regions are the shell's (the
+// browser part `charakuru`, the inspector's Bước and Thông tin VRM, the dock's Tiến trình) and its 3D is a spot of the
+// shared stage drawn by this renderer: entering the workspace puts the item away, rests the stage and frames the
+// spot; leaving it brings the item back (choose).
+import { avatarWorkshop } from "../avatar/workspace";
+import type { avatarStage } from "../avatar/stage";
+import type { AvatarApi } from "../avatar/api";
+import type { mockAvatarApi } from "../avatar/mock";
+import type { ShellHost } from "../project/host";
+import { toast } from "../toast";
+import { h } from "../ui/dom";
+import { computed } from "../ui/store";
+import type { WorkspaceId } from "../workspaces";
+import type { Cast } from "./cast";
+import { onWorkspace } from "./router";
+import type { Item, Shell } from "./parts";
+
+export function workshopWorkspace(o: {
+  sh: Pick<Shell, "ws" | "tabs" | "viewport" | "title">;
+  host: Pick<ShellHost, "rate" | "lights">;
+  cast: Pick<Cast, "item" | "show">;
+  spot: ReturnType<typeof avatarStage>;
+  /** The project's routes, or the mock and its simulated agent. */
+  data: { api: AvatarApi; agent: ReturnType<typeof mockAvatarApi>["agent"] | null };
+  /** clean(): the floor under what stands; cut(): the camera there at once; rest(): no move goes on. */
+  stage: { clean(): void; cut(): void; rest(): void };
+  choose(it: Item): void;
+  setWorkspace(id: WorkspaceId): void;
+  /** The picture of the next drawn frame (apps/studio/qa.ts). */
+  picture(): Promise<HTMLCanvasElement>;
+}) {
+  const { sh, host, cast } = o;
+  const { name: titleName, sub: titleSub } = sh.title;
+  const shown = computed(() => sh.ws() === "charakuru");
+  // Its part of the browser.
+  const avatarSection = h("section", { class: "sh-panel av-browser", data: { pane: "Xưởng nhân vật" } });
+  const workshop = avatarWorkshop({
+    api: o.data.api,
+    browser: avatarSection,
+    panes: { step: sh.tabs.inspector.pane("Bước"), info: sh.tabs.inspector.pane("Thông tin VRM"), progress: sh.tabs.dock.pane("Tiến trình") },
+    viewport: sh.viewport,
+    shown,
+    stage: o.spot,
+    toast,
+    title(name, sub) {
+      // The workshop says it at every poll: write only a change.
+      if (titleName.textContent !== name) titleName.textContent = name;
+      if (titleSub.textContent !== sub) titleSub.textContent = sub;
+    },
+    // Round A7: the picture of the view a free request carries (the next drawn frame, apps/studio/qa.ts).
+    picture: o.picture,
+  });
+  /** __studio.avatar: the workspace, plus the mock's agent for the tests. */
+  const avatarApi = Object.assign(workshop, {
+    agent: o.data.agent,
+    show: () => o.setWorkspace("charakuru"),
+    hide: () => sh.ws.peek() === "charakuru" && o.setWorkspace("character"),
+  });
+  let on = false,
+    rate = 1;
+  onWorkspace(sh.ws, "charakuru", {
+    enter() {
+      on = true;
+      o.stage.rest();
+      cast.show(null);
+      // U2.7: the stand key lights the workshop's VRM as it lights the stands of Nhân vật (one look).
+      host.lights.light("stand")!.intensity = 2.2;
+      o.stage.clean();
+      rate = host.rate();
+      host.rate(0);
+      o.stage.cut();
+    },
+    leave() {
+      on = false;
+      // Any way out of the workspace (the Phòng tập's too): the item comes back.
+      host.rate(rate);
+      queueMicrotask(() => o.choose(cast.item));
+      // The workshop's spot is far from the fighters': cut back, do not fly (as clean() does for a weapon's).
+      o.stage.cut();
+    },
+  });
+  return {
+    /** Its workspace shows, and the stage rests. */
+    on: () => on,
+    section: avatarSection,
+    api: avatarApi,
+  };
+}

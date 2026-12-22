@@ -6,7 +6,7 @@
 // environment probe, baked from the Torii sanctuary (projects/studio-demo/runtime/world/world.ts): reflections on the grid carry Torii's
 // colours, which keeps the baseline pictures comparable.
 // Studio v3 N1: arena 1 is the shared stage (apps/studio/stagekit/), where every item opens; the ink-wash stage and the
-// old arena are test backdrops the Phòng tập picks (apps/studio/studio.ts).
+// old arena are test backdrops the Phòng tập picks (apps/studio/mount/stagemode.ts).
 import * as T from "three";
 import type { LightRig } from "../../../packages/core/lights";
 import { stageKit } from "../stagekit";
