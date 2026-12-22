@@ -106,7 +106,7 @@ Studio Demo's controls (`projects/studio-demo/studio/arena/hud/controls.ts`) are
 
 **Session.** `apps/studio/project/lifecycle.ts` holds the one project a page opened: registered → active (`start()` runs) → mounted (the shell is in) → suspended (back-forward cache, `stage.suspend()`) → disposed (page leaves: every cleanup the session took, then `stage.dispose()`). The shell (`apps/studio/studio.ts` `mount(session)`) and the modules it builds read the contributions from the session and receive them as parameters; there is no global scene registry. `apps/studio/project/host.ts` gives the shell quiet stand-ins when `practice` is missing, so the shell keeps one code path.
 
-**Links.** Every address the Studio writes (the address bar, a copied link, a refused item, the error screen) goes through `projectLink()` in `apps/studio/project/links.ts`: it always names the project and drops the one-time flags `manage` and `model`.
+**Links.** Every address the Studio writes (the address bar, a copied link, a refused item, the error screen) goes through `projectLink()` in `apps/studio/project/links.ts`: it always names the project. The address bar and `link()` (`apps/studio/state.ts`) keep, besides a link's own keys, only the parameters in `KEPT` (`project`, `qa`, `teamQA`, `rate`, `avatars`, `iai`, `equip`); the one-time flags `manage`, `model` and `practice` are read as the page opens and then dropped. A link leaves out only fixed defaults, never what one browser remembers (the stage mode per workspace: `fixedArena()`).
 
 ## Frame
 

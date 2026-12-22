@@ -77,7 +77,7 @@ import { startTask, taskInfo, type Task } from "./ui/tasks";
 import { lockWhileBusy, taskBadge, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
 import { pressed } from "./ui/field";
-import { studioState, type StudioState } from "./state";
+import { fixedArena, studioState, type StudioState } from "./state";
 import { offer, palette } from "./ui/palette";
 import { finder } from "./finder";
 import { fixedFrame, viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
@@ -191,6 +191,8 @@ export function mount(session: ProjectSession) {
   let inRoom = false;
   /** The stand-in picked while a fighter of the project's is the item (command practice.standIn). */
   const standIn = signal(false);
+  /** The target dummy stands in front of the subject (setDummy()). Up here: the Rig tab may ask where the subject is while the Studio still starts. */
+  let dummyOn = false;
   const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? null);
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
@@ -916,7 +918,6 @@ export function mount(session: ProjectSession) {
   let lastFx: Fx | null = null,
     // U2.2: the scrubbable source that started last (the player's began).
     begun = "",
-    dummyOn = false,
     // The user's own choice; an entry that needs the target brings it out for itself.
     wanted = false,
     // The entry that plays again and again.
@@ -1384,7 +1385,7 @@ export function mount(session: ProjectSession) {
   function stageFor(ws: WorkspaceId) {
     const k = stageMemory[ws];
     if (k && (ws === "arena" ? knownKey(k) : isStageKey(k))) return k;
-    return ws === "library" ? "neutral-grid:dark" : "studio";
+    return fixedArena(ws);
   }
   /** What `to` may be here: anything in the Phòng tập, else the stage (in the mode `to` asks, if any). */
   const allowedKey = (to: string) => (sh.ws.peek() === "arena" || isStageKey(to) ? to : stageFor(sh.ws.peek()));
@@ -2083,7 +2084,10 @@ export function mount(session: ProjectSession) {
     // U1.1: a link, a note or __studio.restore() that could not be applied whole says which parts it left out; a part
     // that threw makes it an error message with "Chép chi tiết".
     skipped(parts, errors) {
-      const text = "Không khôi phục được " + parts.map((p) => PART_NAMES[p] ?? p).join(", ");
+      // U2.4: the held uniforms name the "<material key>|<uniform>" that found nothing (apps/studio/shaderlab.ts).
+      const missed = shader.missed();
+      const name = (p: string) => (p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? ` và ${missed.length - 3} nữa` : ""})` : PART_NAMES[p] ?? p);
+      const text = "Không khôi phục được " + parts.map(name).join(", ");
       if (errors.length) report(text, errors[0]);
       else toast(text + ".");
     },
@@ -2103,6 +2107,13 @@ export function mount(session: ProjectSession) {
           } catch {
             return "reload";
           }
+        // U1.6: a state of Xưởng nhân vật (`ws` comes after `item`) changes the item behind the workshop without leaving
+        // it; the item comes on stage on the way out, as any item put away there does.
+        if (it !== item && sh.ws.peek() === "charakuru" && workspaceOf(s.ws ?? "") === "charakuru") {
+          item = it;
+          sync();
+          return true;
+        }
         if (it !== item) choose(it);
         const o = own(it);
         return o ? await o.load() : true;
@@ -2254,10 +2265,12 @@ export function mount(session: ProjectSession) {
   stage.set(stageFor(sh.ws.peek()));
   host.solo(true);
   // Studio v2 L7: the address is read through apps/studio/state.ts; what the page shows before it is applied is the
-  // default a link leaves out. The address bar follows the Studio once it is applied.
-  const asked = stateApi.parse(),
+  // default a link leaves out. The address bar follows the Studio once it is applied, and then drops the one-time
+  // flags (U1.6), so they are read from the address as it was opened.
+  const opened = new URLSearchParams(location.search);
+  const asked = stateApi.address(sh.ws.peek()),
     first = asked.item ?? null;
-  const openIai = import.meta.env.DEV && !!AVATAR && first === AVATAR.id && new URLSearchParams(location.search).has("iai");
+  const openIai = import.meta.env.DEV && !!AVATAR && first === AVATAR.id && opened.has("iai");
   if (openIai) toWs("animation");
   // Round A8: the project's characters are read each time Nhân vật or Hoạt ảnh opens (a character finished a moment ago
   // in Xưởng nhân vật is there); one asked for by the address is put on stage when the list comes.
@@ -2275,7 +2288,7 @@ export function mount(session: ProjectSession) {
   choose(opening, openIai);
   const defaults = read();
   const applied = stateApi.restore(openIai ? { ...asked, clip: undefined, t: undefined } : asked).then(() => stateApi.start(defaults));
-  if (practice && new URLSearchParams(location.search).has("practice")) {
+  if (practice && opened.has("practice")) {
     toWs("arena");
     void applied.then(() => practiceApi.enter());
   }
@@ -2285,7 +2298,7 @@ export function mount(session: ProjectSession) {
     markOpened(activeProject());
     try {
       await (await import("./project/session")).resumeProject()
-      if (new URLSearchParams(location.search).has("manage")) await (await import("./project/panel")).openProject(true)
+      if (opened.has("manage")) await (await import("./project/panel")).openProject(true)
     }
     catch { toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại.") }
   }).then(() => ({ item: item.id, set: { ...host.items } }));

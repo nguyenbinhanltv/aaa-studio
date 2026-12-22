@@ -723,7 +723,7 @@ export function avatarWorkshop(o: {
   const flowButtons = h("div", { class: "flex gap-2 [&>*]:min-w-0 [&>*]:flex-1", role: "group", "aria-label": "Chuyển bước" });
   const remakeButton = button({ cmd: "avatar.remake", attrs: { title: "Làm lại từ bước đang xem (Shift+R)" } }, "Làm lại từ bước này");
   // Why the step's main button is off, or what it brings: words on screen, not only the button's title.
-  const doNote = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite", data: { note: "step-action" } });
+  const doNote = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite", data: { why: "step-action" } });
   const roadmap = road();
   const stepNotice = flow.notice(true);
   const stepTools = h("div", { class: "av-tools-slot", data: { slot: "step-tools" } });
