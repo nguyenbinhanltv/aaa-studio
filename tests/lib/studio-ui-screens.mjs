@@ -45,7 +45,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
             pen.font = s.font
             if (pen.measureText(e.placeholder).width > e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1) cuts.push('placeholder: ' + e.placeholder)
           }
-          if (!own.length || !e.closest('#studio, .ui-dialog') || e.clientWidth <= 1 || /sr-only/.test(e.className) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+          if (!own.length || !e.closest('#studio, [data-dialog]') || e.clientWidth <= 1 || /sr-only/.test(e.className) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
           const range = document.createRange()
           range.selectNodeContents(e)
           const box = range.getBoundingClientRect()
@@ -83,7 +83,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
         await page.waitForTimeout(500)
         await look(`${size} ${ws}`)
         if (lang === 'en' && size === sizes.at(-1)) barred.push(...(await axe(page)).bad.map((v) => `${size} ${ws}: ${v.id}: ${v.nodes[0]}`))
-        if (ws === 'vfx') joined[lang] = await page.evaluate(() => [...document.querySelectorAll('#studio [data-move]')].map((m) => [m.dataset.move, ...['parts', 'versions'].map((k) => m.querySelectorAll(`[data-hook="move-${k}"] > button`).length)].join(' ')))
+        if (ws === 'vfx') joined[lang] = await page.evaluate(() => [...document.querySelectorAll('#studio [data-move]')].map((m) => [m.dataset.move, ...['[data-hook="move-parts"] > button', '[data-hook="move-versions"] > button'].map((q) => m.querySelectorAll(q).length)].join(' ')))
         await tabs(`${size} ${ws}`, 'inspector')
         await page.evaluate(() => window.__studio.ui.show('panel:dock')).catch(() => {}) // a workspace without a dock
         await page.waitForTimeout(200)
