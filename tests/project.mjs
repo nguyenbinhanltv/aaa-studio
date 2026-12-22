@@ -4,7 +4,7 @@ import { mkdtempDisposableSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { launch, buildDir } from "./lib/studio-page.mjs";
+import { launch, buildDir, still } from "./lib/studio-page.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 using tmp = mkdtempDisposableSync(join(tmpdir(), "studio-demo-e2e-"));
@@ -102,6 +102,7 @@ try {
     for (const theme of ["light", "dark"]) {
       await p.evaluate((t) => { document.documentElement.dataset.theme = t }, theme);
       await p.waitForTimeout(250);
+      await still(p);
       const bad = await p.evaluate(async () =>
         (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } })).violations
           .flatMap((v) => v.nodes.map((n) => v.id + " " + n.target + " " + (n.any[0]?.message ?? ""))));

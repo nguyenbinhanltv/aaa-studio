@@ -28,7 +28,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { apart, corners, decoder } from './lib/stage-corners.mjs'
-import { buildDir, launch } from './lib/studio-page.mjs'
+import { buildDir, launch, still } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-one-shell.mjs <buildDir>', true)
 const home = process.env.AAA_HOME
@@ -216,6 +216,7 @@ try {
   for (const theme of ['light', 'dark']) {
     await run('theme.set', theme)
     await page.waitForTimeout(300)
+    await still(page)
     const bad = await v(async () => {
       const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })
       return r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => [x.id, x.nodes.map((n) => n.target.join(' ')).slice(0, 4)])

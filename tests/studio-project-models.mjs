@@ -90,6 +90,8 @@ try {
   const group = await v((i) => document.querySelector(`[data-ui="browser"] [data-item="${i}"]`)?.closest('[role="group"]')?.getAttribute('aria-label'), VRM)
   same(group, 'Model của dự án', 'tree: under "Model của dự án"')
   await ws('animation')
+  await page.waitForSelector('[data-hook="picker"] select', { state: 'attached' }) // drawn in the next frame
+  await page.waitForFunction((a) => [...document.querySelectorAll('[data-hook="picker"] select option')].some((e) => e.value === a), VRM, { timeout: 10000 }).catch(() => {})
   const picker = await v(([a, b]) => {
     const all = [...document.querySelectorAll('[data-hook="picker"] select option')].map((e) => e.value)
     return [all.includes(a), all.includes(b)]

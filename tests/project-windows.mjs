@@ -20,7 +20,7 @@ import { mkdtempDisposableSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { launch, buildDir } from './lib/studio-page.mjs'
+import { launch, buildDir, still } from './lib/studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|errors|editor]', true)
@@ -288,6 +288,7 @@ try {
     for (const theme of ['light', 'dark']) {
       await b.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
       await b.waitForTimeout(250)
+      await still(b)
       if (process.env.STUDIO_PROJECT_SHOTS) await b.screenshot({ path: `work/project-conflict-${theme}.png` })
       const bad = await b.evaluate(async () =>
         (await window.axe.run('[data-dialog="project-conflicts"]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target)))

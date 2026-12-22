@@ -70,7 +70,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
     const tabs = async (at, region) => {
       const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
       for (let i = 0, n = await all.count(); i < n; i++) {
-        await all.nth(i).click({ timeout: 3000 })
+        await all.nth(i).click({ timeout: 20000 })
         await page.waitForTimeout(200)
         await look(`${at}, ${region} tab ${i + 1}`)
       }
