@@ -1,0 +1,57 @@
+// The Studio's own parts of the working document (extensions.ts), registered when the session loads.
+import { registerExtension, type DocumentExtension } from './extensions'
+import { resources } from './installed'
+import { projectKey } from './storage'
+
+const studioPage = () => !!(window as unknown as { __studio?: unknown }).__studio
+let base = () => 0
+/** The session tells the parts which revision a save starts from (session.ts). */
+export function savingFrom(revision: () => number) {
+  base = revision
+}
+
+/** The levels of the project's named cues (Integration.resources().cues), 0 to 2, set in the project panel. */
+export const cueLevels: DocumentExtension<Record<string, number>> = {
+  id: 'cue-levels',
+  label: 'Mức âm thanh dự án',
+  version: 1,
+  limit: 64000,
+  empty: () => ({}),
+  valid: (d): d is Record<string, number> =>
+    !!d &&
+    typeof d === 'object' &&
+    !Array.isArray(d) &&
+    Object.entries(d).every(([k, v]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(k) && typeof v === 'number' && v >= 0 && v <= 2),
+  apply(levels) {
+    if (studioPage()) void resources().then((r) => r.levels?.(levels))
+  },
+}
+registerExtension(cueLevels)
+
+// Three tools keep their presets in this browser (projectKey) and have done so since before document extensions. The
+// session mirrors those keys whether or not the tool's code is loaded on the page: a preset made on an earlier page is
+// saved, and a reset clears it. On a Studio page an opened document replaces them, and a save reads them; the launcher
+// reads them only for a project's first save. New tools keep their part through capture() and add no row here.
+const MIRRORED = [
+  ['vfx.presets', 'Preset Kỹ năng VFX', 'skillPresets'],
+  ['shader.presets', 'Preset Shader', 'shaderPresets'],
+  ['prism.presets', 'Ảnh chụp phòng Prism', 'prismPresets'],
+] as const
+for (const [id, label, name] of MIRRORED) {
+  // Read when used: the launcher names its project after this module loads (storage.ts manageOnPage).
+  const key = () => projectKey(name)
+  registerExtension<string>({
+    id,
+    label,
+    version: 1,
+    limit: 500000,
+    empty: () => '',
+    valid: (d): d is string => typeof d === 'string',
+    apply(data, revision) {
+      if (revision <= 0 || !studioPage()) return
+      if (data) localStorage.setItem(key(), data)
+      else localStorage.removeItem(key())
+    },
+    capture: () => (studioPage() || base() === 0 ? localStorage.getItem(key()) ?? '' : undefined),
+  })
+}
