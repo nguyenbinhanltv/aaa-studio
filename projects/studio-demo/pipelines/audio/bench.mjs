@@ -24,7 +24,7 @@ for(const name of ['old','current']){
   const audio=name==='old'?'./audio':'./packages/audio'
   const studio=name==='old'?'./studio':'./projects/studio-demo/content/characters'
   const synth=name==='old'?audio:'./projects/studio-demo/content/audio'
-  const recordings=name==='old'?audio:'./projects/studio-demo/studio/audio'
+  const recordings=name==='old'?audio:'./projects/studio-demo/runtime/audio'
   await build({bundle:true,format:'esm',platform:'node',outfile,stdin:{resolveDir:name==='old'?join(out,'old'):resolve('.'),contents:`
     export {synthJobs} from '${synth}/sfxSynth'
     export {CUES} from '${studio}/hiyuki-katana/sfx-cues'

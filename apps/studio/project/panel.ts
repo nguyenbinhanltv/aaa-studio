@@ -10,10 +10,11 @@ import { slider } from '../ui/slider'
 import { tabs } from '../ui/tabs'
 import { localProjects, resources } from './installed'
 import { activeProject } from './storage'
+import { readPart, writePart } from './extensions'
+import { cueLevels } from './parts'
 import {
   accept,
   capture,
-  capturePresets,
   connect,
   lastSaved,
   request,
@@ -37,6 +38,8 @@ const messages: Record<string, string> = {
   BACKUP_FAILED: 'Sao lưu không thành công. Dự án vẫn nguyên vẹn.',
   NO_BACKUP: 'Không tìm thấy bản sao lưu.',
   BAD_INPUT: 'Kiểm tra tệp và dữ liệu nhập.',
+  EXTENSION_LIMIT: 'Dữ liệu của một công cụ vượt hạn mức lưu. Dự án vẫn giữ bản đã lưu trước.',
+  BAD_EXTENSION: 'Dữ liệu của một công cụ không hợp lệ. Dự án vẫn giữ bản đã lưu trước.',
 }
 const message = (error: unknown) =>
   messages[(error as Error).message] ??
@@ -127,9 +130,10 @@ export async function openProject(inStudio: boolean) {
     value: 100,
     attrs: data('gain'),
     onInput: (v) => {
-      state.cues[slot.select.value] = v / 100
-      level.textContent = v + '%'
-      change()
+      const refused = writePart(state.extensions, cueLevels, { ...levels(), [slot.select.value]: v / 100 })
+      showLevel()
+      if (refused) status.textContent = refused.message
+      else change()
     },
   })
   const sounds = h('div', { class: 'flex flex-col gap-2', hidden: !Object.keys(catalog.cues).length }, field({ label: 'Âm thanh dự án', control: slot.select }).root, h('div', { class: 'flex items-center gap-2' }, gain.root, level))
@@ -228,8 +232,9 @@ export async function openProject(inStudio: boolean) {
     attempt = undefined
     status.textContent = 'Chưa lưu'
   }
+  const levels = () => readPart(cueLevels, state.extensions[cueLevels.id])
   function showLevel() {
-    const v = Math.round((state.cues[slot.select.value] ?? 1) * 100)
+    const v = Math.round((levels()[slot.select.value] ?? 1) * 100)
     gain.set(v)
     level.textContent = v + '%'
   }
@@ -495,6 +500,7 @@ export async function openProject(inStudio: boolean) {
     work.inert = true
     const total = queue.length
     try {
+      let refused: ReturnType<typeof capture> = []
       // One file a request: the first carries the edits, each next one is added to what was just saved.
       do {
         const up = action === 'save' ? queue[0] : undefined
@@ -502,8 +508,8 @@ export async function openProject(inStudio: boolean) {
         const base = lastSaved()!.revision
         const key = action + ':' + (revision ?? '')
         if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
-        if (action === 'save' && inStudio) capture(state)
-        if (action === 'save' && !inStudio && base === 0) capturePresets(state)
+        // Each tool's part; one that is too large or invalid keeps its saved value and is named after the save.
+        if (action === 'save') refused = capture(state)
         const body =
           action === 'save'
             ? { state, upload: up ? { label: up.file.name, base64: await encode(up.file), replace: up.replace } : undefined }
@@ -514,6 +520,7 @@ export async function openProject(inStudio: boolean) {
         if (up) queue.shift()
       } while (action === 'save' && queue.length)
       refresh()
+      if (refused.length) status.textContent += '. ' + refused.map((r) => r.message).join(' ')
       if (closing) leave(closing)
       else if (inStudio && action !== 'save') location.reload()
     } catch (e) {

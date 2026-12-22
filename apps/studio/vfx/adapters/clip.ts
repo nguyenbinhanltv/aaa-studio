@@ -1,4 +1,4 @@
-// Effects that run on a clip's own time (HIYUKI's katana clips, a fighter's clip with its effect cues): playing the clip
+// Effects that run on a clip's own time (an item's takes, a fighter's clip with its effect cues): playing the clip
 // and moving it to frame / fps draws that frame. Pure by design; the replay check shows where not.
 import type { Clip } from "../../timeline";
 import type { EffectSource } from "../source";

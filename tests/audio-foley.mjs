@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm'
 
 const {outputFiles}=await build({
   stdin:{resolveDir:process.cwd(),contents:`
-    export * from './packages/audio/recordings'
+    export * from './projects/studio-demo/runtime/audio/recordings'
     export {synthSfx,synthExtra} from './projects/studio-demo/content/audio/sfxSynth'
     export {render} from './packages/audio/dsp'
     export {CUES} from './projects/studio-demo/content/characters/hiyuki-katana/sfx-cues'

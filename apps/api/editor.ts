@@ -6,26 +6,116 @@ import { Store, ensure, id, createFile, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
 import { client } from './client.ts'
 
-// Default only for callers of the original single-project API.
+// Default only for callers of the original single-project API: the package whose project.json says "legacy": true
+// (registry.ts). Every newer caller names its project.
 import { legacyProject } from './packages.ts'
-export const demoId = legacyProject ?? ''
+export const demoId = legacyProject() ?? ''
 const stateId = 'studio-editor'
 const positive = z.number().int().positive()
 const short = z.string().trim().min(1).max(120)
 const model = z.object({ id, label: short, rev: positive }).strict()
-const changes = z
+// The working document (docs/architecture/local.md#working-document). The shared part is the note, labels, removed
+// catalog items, the view and uploaded models; the revision, backups and permissions are the store's. Each tool's data
+// is a part, extensions[id] = { version, data } (apps/studio/project/extensions.ts). The server checks a part's id,
+// version and size, never its data, and keeps every part it is sent or already holds, so a new tool needs no change here.
+const PART_LIMIT = 500000 // a string's length, other data's JSON length
+const PARTS = 64
+const partId = /^[a-z][a-z0-9-]{0,31}(\.[a-z][a-z0-9-]{0,31}){0,3}$/
+type Part = { version: number; data: unknown }
+type Parts = Record<string, Part>
+const measure = (data: unknown) => (typeof data === 'string' ? data.length : JSON.stringify(data).length)
+function parts(input: unknown): Parts {
+  ensure(input && typeof input === 'object' && !Array.isArray(input), 'BAD_EXTENSION')
+  const entries = Object.entries(input)
+  ensure(entries.length <= PARTS, 'EXTENSION_LIMIT', 413)
+  const out: Parts = {}
+  for (const [key, part] of entries) {
+    ensure(partId.test(key) && part && typeof part === 'object' && !Array.isArray(part), 'BAD_EXTENSION')
+    const { version, data, ...rest } = part as Record<string, unknown>
+    ensure(
+      Number.isInteger(version) && (version as number) >= 1 && (version as number) <= 1e6 && data !== undefined && !Object.keys(rest).length,
+      'BAD_EXTENSION',
+    )
+    ensure(measure(data) <= PART_LIMIT, 'EXTENSION_LIMIT', 413)
+    out[key] = { version: version as number, data }
+  }
+  return out
+}
+// Format 1: four tools' data were fields of their own, and they stay the stored form of those parts at version 1. A
+// document with no other part is stored byte for byte as before, and older builds still open it. Migrating from format 1
+// is reading it: each field becomes its part. Frozen: new tools never add a row.
+const LEGACY = { cues: 'cue-levels', presets: 'vfx.presets', shaders: 'shader.presets', prism: 'prism.presets' } as const
+type Field = keyof typeof LEGACY
+const legacy = {
+  cues: z.record(id, z.number().min(0).max(2)),
+  presets: z.string().max(500000),
+  shaders: z.string().max(500000),
+  prism: z.string().max(500000),
+}
+const defaults = { cues: {}, presets: '', shaders: '', prism: '' }
+const shared = {
+  note: z.string().max(16000),
+  removed: z.array(id).max(1024),
+  labels: z.record(id, short),
+  view: z.string().max(16000),
+  models: z.array(model).max(100),
+}
+/** workspace.json as stored: format 1's fields in their order, then the other parts (absent when there are none). */
+const stored = z
   .object({
-    note: z.string().max(16000),
-    removed: z.array(id).max(1024),
-    labels: z.record(id, short),
-    cues: z.record(id, z.number().min(0).max(2)),
-    presets: z.string().max(500000),
-    shaders: z.string().max(500000).default(''),
-    prism: z.string().max(500000).default(''),
-    view: z.string().max(16000),
-    models: z.array(model).max(100),
+    note: shared.note,
+    removed: shared.removed,
+    labels: shared.labels,
+    cues: legacy.cues,
+    presets: legacy.presets,
+    shaders: legacy.shaders.default(''),
+    prism: legacy.prism.default(''),
+    view: shared.view,
+    models: shared.models,
+    extensions: z.unknown().optional(),
   })
   .strict()
+/** A save: the shared fields, the parts, and format 1's fields for older clients (each optional). */
+const changes = z
+  .object({
+    ...shared,
+    cues: legacy.cues.optional(),
+    presets: legacy.presets.optional(),
+    shaders: legacy.shaders.optional(),
+    prism: legacy.prism.optional(),
+    extensions: z.unknown().optional(),
+  })
+  .strict()
+type Doc = z.infer<z.ZodObject<typeof shared>> & { extensions: Parts }
+function fromStored(json: unknown): Doc {
+  const { note, removed, labels, view, models, extensions, ...fields } = stored.parse(json)
+  const all: Parts = {}
+  for (const [field, part] of Object.entries(LEGACY)) all[part] = { version: 1, data: fields[field as Field] }
+  return { note, removed, labels, view, models, extensions: { ...all, ...(extensions === undefined ? {} : parts(extensions)) } }
+}
+function toStored(doc: Doc) {
+  const rest = { ...doc.extensions }
+  const fields: Record<Field, unknown> = { ...defaults }
+  for (const [field, id] of Object.entries(LEGACY) as [Field, string][]) {
+    const part = rest[id]
+    if (part?.version === 1 && legacy[field].safeParse(part.data).success) {
+      fields[field] = part.data
+      delete rest[id]
+    }
+  }
+  const { note, removed, labels, view, models } = doc
+  return {
+    note,
+    removed,
+    labels,
+    ...fields,
+    view,
+    models,
+    ...(Object.keys(rest).length ? { extensions: rest } : {}),
+  }
+}
+/** What the API sends: the stored fields (format 1's for older readers) and every part under `extensions`. */
+const view = (doc: Doc) => ({ ...toStored(doc), extensions: doc.extensions })
 // The same request id on a retry returns the revision it already wrote (the answer was lost, not the save).
 const request = z.string().uuid().optional()
 const write = z.discriminatedUnion('action', [
@@ -44,9 +134,8 @@ const write = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reset'), base: positive, request }).strict(),
   z.object({ action: z.literal('restore'), base: positive, revision: positive, request }).strict(),
 ])
-const empty = () =>
-  changes.parse({ note: '', removed: [], labels: {}, cues: {}, presets: '', view: '', models: [] })
-const at = (s: Store, project: string, rev: number) => {
+const empty = () => fromStored({ note: '', removed: [], labels: {}, ...defaults, view: '', models: [] })
+const at = (s: Store, project: string, rev: number): Doc => {
   if (!rev) return empty()
   const entry = inspect(s, project, stateId, rev)
   ensure(
@@ -56,7 +145,19 @@ const at = (s: Store, project: string, rev: number) => {
     'PROJECT_CONFLICT',
     409,
   )
-  return changes.parse(JSON.parse(s.bytes(project, entry.files[0].hash).toString()))
+  return fromStored(JSON.parse(s.bytes(project, entry.files[0].hash).toString()))
+}
+/** The parts a save leaves: the ones it sends (or, from a client that sends none, the ones held), then each format 1
+ *  field it sends that differs from the held value. */
+function merge(held: Parts, input: z.infer<typeof changes>): Parts {
+  const out = input.extensions === undefined ? { ...held } : parts(input.extensions)
+  const before = toStored({ ...input, extensions: out }) as Record<Field, unknown>
+  for (const [field, id] of Object.entries(LEGACY) as [Field, string][]) {
+    const value = input[field]
+    if (value !== undefined && JSON.stringify(value) !== JSON.stringify(before[field])) out[id] = { version: 1, data: value }
+  }
+  ensure(Object.keys(out).length <= PARTS, 'EXTENSION_LIMIT', 413)
+  return out
 }
 function modelHash(s: Store, project: string, item: z.infer<typeof model>) {
   const data = inspect(s, project, item.id, item.rev)
@@ -106,7 +207,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
     return {
       project,
       revision,
-      state,
+      state: view(state),
       // Derived from the selected versions, never accepted as editable state.
       modelHashes: Object.fromEntries(state.models.map((m) => [m.id, modelHash(s, project, m)])),
       backups: kept.map((b) => b.revision),
@@ -145,7 +246,8 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
       })
     let state = empty()
     if (cmd.action === 'save') {
-      state = cmd.state
+      const { note, removed, labels, view, models } = cmd.state
+      state = { note, removed, labels, view, models, extensions: merge(current.extensions, cmd.state) }
       ensure(
         state.models.every((m) => current.models.some((c) => m.id === c.id && m.rev === c.rev)) &&
           new Set(state.models.map((m) => m.id)).size === state.models.length,
@@ -167,7 +269,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
       // Preserve the last committed document plus references to verified immutable objects.
       for (const m of current.models) modelFile(s, project, m)
       const file = s.file(project, 'backups', randomUUID() + '.json')
-      const copy = JSON.stringify({ project, revision: cmd.base, state: current })
+      const copy = JSON.stringify({ project, revision: cmd.base, state: toStored(current) })
       try {
         createFile(file, copy)
         ensure(hash(readFileSync(file)) === hash(Buffer.from(copy)), 'BACKUP_FAILED')
@@ -188,7 +290,9 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
       state = at(s, project, cmd.revision)
       for (const m of state.models) modelFile(s, project, m)
     }
-    const data = Buffer.from(JSON.stringify(changes.parse(state)))
+    const doc = toStored(state)
+    stored.parse(doc)
+    const data = Buffer.from(JSON.stringify(doc))
     const row = put(stateId, cmd.base, 'workspace.json', data.toString('base64'))
     return result(row.rev)
   })

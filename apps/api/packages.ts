@@ -1,10 +1,12 @@
-// Server-side discovery. Only checked-in manifests and optional integration code under the repository
-// are trusted. AAA_HOME can supply data but never executable modules.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+// Server-side view of the project registry (registry.ts). Only checked-in manifests and optional integration code under
+// the repository are trusted. AAA_HOME can supply data but never executable modules.
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import type { z } from 'zod'
 import { id, type ensure, type fingerprint, type Store } from './db.ts'
+import { backendProjects, repoPackages, resolveProject, type Context } from './registry.ts'
+import { listProjects } from './projects.ts'
 
 export type Validation = { ensure: typeof ensure; fingerprint: typeof fingerprint; z: typeof z }
 interface Connector {
@@ -13,26 +15,25 @@ interface Connector {
   validate(files: Map<string, Buffer>, contract: Record<string, unknown>, api: Validation): string
 }
 const requireModule = createRequire(import.meta.url)
-const root = new URL('../../projects/', import.meta.url)
-const packs = new Map<string, boolean>()
-if (existsSync(root))
-  for (const p of readdirSync(root)) {
-    if (!id.safeParse(p).success) continue
-    const file = new URL(p + '/project.json', root)
-    if (!existsSync(file)) continue
-    const data = JSON.parse(readFileSync(file, 'utf8'))
-    if (
-      data.id === p &&
-      data.integration === 'studio/index.ts' &&
-      existsSync(new URL(p + '/studio/index.ts', root))
-    ) {
-      packs.set(p, data.legacy === true)
-    }
-  }
-export const legacyProject = [...packs].find(([, legacy]) => legacy)?.[0]
+
+/** The registry's context for this process: the repository's packages, this machine's local projects, its env. */
+export const context = (s?: Store): Context => ({
+  scan: repoPackages(),
+  locals: () =>
+    s
+      ? s.all('select project as id, name from editor_projects order by rowid').map((r) => ({ id: r.id, name: r.name }))
+      : (listProjects() as { id: string; name: string }[]),
+  env: process.env,
+})
+/** The original single-project package, for callers of the first API only. */
+export const legacyProject = () => repoPackages().packages.find((p) => p.legacy)?.id
+/** Has a Studio working document: an installed package or a project made in this editor. */
 export function editableProject(s: Store, p: string) {
-  return packs.has(p) || !!s.get('select 1 from editor_projects where project=?', p)
+  return repoPackages().packages.some((x) => x.id === p) || !!s.get('select 1 from editor_projects where project=?', p)
 }
+/** The projects the local API opens sessions for (registry.ts backendProjects). */
+export const authorizedProjects = (s?: Store) => backendProjects(context(s))
+export const projectInfo = (p: string, s?: Store) => resolveProject(p, context(s))
 export function connector(p: string): Connector | undefined {
   id.parse(p)
   const file = new URL('../../integrations/' + p + '/index.ts', import.meta.url)

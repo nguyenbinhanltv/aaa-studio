@@ -1,9 +1,13 @@
 // Read and answer studio notes from the command line.
 //   node tools/studio-note.mjs list [status]
 //   node tools/studio-note.mjs set <id> <new|working|fixed|done|reopened> ["what changed, where"]
+//   --project <id> (or AAA_PROJECT) picks the project, as in every tool (tools/project-cli.mjs).
 import { load, save, STATUS } from "./studio-notes-core.mjs";
+import { orExit, projectArg } from "./project-cli.mjs";
 
-const [cmd, id, status, ...rest] = process.argv.slice(2);
+const { id: picked, rest: argv } = orExit(() => projectArg());
+if (picked) process.env.AAA_PROJECT = picked;
+const [cmd, id, status, ...rest] = argv;
 const notes = load();
 if (cmd === "list" || !cmd) {
   for (const n of notes)

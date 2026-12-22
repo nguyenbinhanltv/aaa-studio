@@ -1,0 +1,10 @@
+{
+  "note": "the integration registers \"practice\" without declaring it",
+  "expect": [
+    {
+      "rule": "manifest",
+      "match": "\"practice\""
+    }
+  ],
+  "only": true
+}

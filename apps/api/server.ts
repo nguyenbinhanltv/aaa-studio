@@ -7,9 +7,10 @@ import { register, list, inspect, loadRevision, ref } from './catalog.ts'
 import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
-import { connector, editableProject, legacyProject } from './packages.ts'
+import { authorizedProjects, connector, context, editableProject, projectInfo } from './packages.ts'
 import { insertProject, projectKeyFile } from './projects.ts'
 import { editor } from './editor.ts'
+import { describeProjects } from './registry.ts'
 
 // The character workshop's routes (round A2), in apps/api/avatar/studio.mjs: JavaScript, so loaded by URL.
 type Avatars = {
@@ -72,8 +73,20 @@ function route(
     throw new Fault('FORBIDDEN', 403)
   }
   if (!post) {
-    if (group === 'capabilities' && !a)
-      return { project: p, contract, version: 1, runners: ['verify'], storage: 'sqlite', access: role }
+    if (group === 'capabilities' && !a) {
+      const info = projectInfo(p, s)
+      return {
+        project: p,
+        contract,
+        version: 1,
+        runners: ['verify'],
+        storage: 'sqlite',
+        access: role,
+        kind: info.kind ?? 'listed',
+        editable: editable,
+        features: info.capabilities,
+      }
+    }
     if (group === 'assets') {
       if (!a) return list(s, p, query('q'), query('cursor'))
       if (b === 'versions' && c) return inspect(s, p, id.parse(a), positive.parse(Number(c)))
@@ -313,16 +326,16 @@ export async function start(s: Store, projects: string[], n = port()) {
   })
   return http
 }
+// The projects this API opens sessions for: the registry's policy (registry.ts), the same one Vite applies. Default:
+// every installed package and every local project; AAA_PROJECTS, when set, is the owner's allow list.
 export function configuredProjects(s?: Store) {
-  const explicit = process.env.AAA_PROJECTS || process.env.AAA_PROJECT
-  if (explicit) return [...new Set(explicit.split(',').map((x) => id.parse(x.trim())))]
-  const locals =
-    s?.all('select project from editor_projects order by rowid').map((row) => id.parse(row.project)) ?? []
-  return [...(legacyProject ? [legacyProject] : []), ...locals]
+  return authorizedProjects(s)
 }
 if (import.meta.main) {
   const s = new Store()
   await start(s, configuredProjects(s))
   console.log('AAA Studio http://127.0.0.1:' + port())
   for (const p of configuredProjects(s)) console.log(p, keyPath('owner', p))
+  for (const r of describeProjects(context(s)).filter((r) => r.status !== 'available'))
+    console.log(r.id, r.code, r.message)
 }

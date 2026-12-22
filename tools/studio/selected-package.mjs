@@ -1,21 +1,14 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { cliProject } from '../project-cli.mjs'
 
-const root = fileURLToPath(new URL('../../projects/', import.meta.url))
+const root = fileURLToPath(new URL('../../', import.meta.url))
+// The installed package a catalog tool works on: --project <id> or AAA_PROJECT, checked by the project registry
+// (tools/project-cli.mjs). Kept for the tools written before projects: with neither, the legacy package, said on stderr.
 export function selectedPackage() {
-  const args = process.argv.slice(2)
-  const pos = args.indexOf('--project')
-  const requested = pos < 0 ? process.env.AAA_PROJECT : args[pos + 1]
-  if (pos >= 0 && !requested) throw Error('Missing project id')
-  for (const id of existsSync(root) ? readdirSync(root) : []) {
-    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) || (requested && requested !== id)) continue
-    const file = join(root, id, 'project.json')
-    if (!existsSync(file)) continue
-    const meta = JSON.parse(readFileSync(file, 'utf8'))
-    if (!meta.integration || meta.id !== id || (!requested && !meta.legacy)) continue
-    const config = JSON.parse(readFileSync(join(root, id, 'catalog/sources.json'), 'utf8'))
-    return { id, base: 'projects/' + id, config }
-  }
-  throw Error('Select an installed package with --project <id>')
+  const p = cliProject({ tool: 'studio', fallback: 'legacy', quiet: process.argv.includes('--quiet') })
+  const file = join(root, p.base, 'catalog/sources.json')
+  if (!existsSync(file)) throw Error(`Project ${p.id} has no catalog/sources.json`)
+  return { id: p.id, base: p.base, config: JSON.parse(readFileSync(file, 'utf8')) }
 }

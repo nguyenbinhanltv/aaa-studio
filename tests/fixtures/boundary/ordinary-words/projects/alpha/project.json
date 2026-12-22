@@ -1,0 +1,6 @@
+{
+  "id": "alpha",
+  "name": "Alpha Game",
+  "entry": "/projects/alpha/index.html",
+  "integration": "studio/index.ts"
+}

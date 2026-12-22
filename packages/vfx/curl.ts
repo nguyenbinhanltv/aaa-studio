@@ -1,5 +1,4 @@
 import * as T from "three";
-import { theme } from "../renderer/theme";
 // Closed-form world-space trajectories with an analytic curl (the curl of
 // sin(y+z), sin(z+x), sin(x+y)). No particle state is streamed per frame.
 const vertex = `
@@ -60,7 +59,8 @@ void main(){
   vec3 c=kind<.52?mix(tint*2.,vec3(4.,2.4,1.4),heat*heat):kind<.72?vec3(.019,.001,.014):tint*(.14+heat*.82);
   gl_FragColor=vec4(c,m*fade);
 }`;
-export function curlField(scene: T.Scene) {
+/** `tint`: the colour of an emission that names none (the project's accent). */
+export function curlField(scene: T.Scene, tint: T.ColorRepresentation = "#ffffff") {
   const geo = new T.InstancedBufferGeometry();
   const quad = new T.PlaneGeometry();
   geo.setIndex(quad.index);
@@ -117,7 +117,7 @@ export function curlField(scene: T.Scene) {
     n: number,
     charge = false,
     dir?: T.Vector3,
-    color = theme.core,
+    color: T.ColorRepresentation = tint,
   ) {
     const s =
       slots.find((x) => !x.mesh.visible) ??

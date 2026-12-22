@@ -1,8 +1,9 @@
 import * as T from "three";
-import type {PracticeFighter, VrmCharacter, VrmRow, RigMotion, MotionPlayer, FighterBuilder} from "../../packages/project-api/scene"
-export type {VrmCharacter, VrmRow} from "../../packages/project-api/scene"
+import type {VrmCharacter, VrmRow, RigMotion, MotionPlayer, LentRig} from "../../packages/project-api/characters"
+export type {VrmCharacter, VrmRow} from "../../packages/project-api/characters"
 import type { VRM } from "@pixiv/three-vrm";
 import { freeVrm, loadVrm, loadVrma, vrmLoader, vrmaClip } from "./characters/vrm";
+import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
 import type { Clip } from "./timeline";
 
 /** One clip of a VRM character: the motion files it plays, in a chain when there are several. */
@@ -53,8 +54,10 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
   const entries = new Map<string, Entry>();
   let program: RigMotion | undefined;
   let player: MotionPlayer | undefined;
-  let duel: PracticeFighter | null = null;
-  let fittingSword: T.Object3D | undefined;
+  /** While the body is lent to a project's fighter: what it plays, read from the fighter. */
+  let lentNow: (() => { name: string; t?: number; dur?: number }) | null = null;
+  /** The props fit() hung on the model at rest (Rig.fitted), off while a take plays. */
+  let fitted: TakenOff[] = [];
   let standPose: ReturnType<VRM["humanoid"]["getNormalizedPose"]> | undefined;
   let gripPose: typeof standPose;
   let playing = "";
@@ -92,7 +95,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     const loader = vrmLoader();
     const my = ++token;
     const files = [...new Set(rows.flatMap((r) => r.files))];
-    // Tạ Hồi Yến's sword clips load with her, never before.
+    // The rig's takes (Rig.motion) load with the character, never before.
     const moves = rig?.motion();
     loading = Promise.all([
       Promise.resolve(source()).then((from) => loadVrm(from, { loader, trim: true, stage: true })),
@@ -171,8 +174,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     entries.clear();
     playing = "";
     clock = 0;
-    // Tạ Hồi Yến's player and poses belong to the VRM given back.
-    program = player = standPose = gripPose = fittingSword = undefined;
+    // The rig's player, poses and props belong to the VRM given back.
+    program = player = standPose = gripPose = undefined;
+    fitted = [];
     if (vrm) freeVrm(vrm);
     vrm = null;
     dimmed.clear();
@@ -250,8 +254,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
   function rest() {
     if (!vrm || !player || !standPose || !playing) return;
     playing = "";
-    player.sword.removeFromParent();
-    if (fittingSword) vrm.humanoid.getRawBoneNode("rightHand")!.add(fittingSword);
+    // What the player holds comes off; what fit() hung on at rest goes back where it hung (none, one or several props,
+    // on any bone or node the project named).
+    letGo(player.held);
+    putBack(fitted);
+    fitted = [];
     vrm.humanoid.setNormalizedPose(standPose);
     vrm.expressionManager?.resetValues();
     body.position.z = floor.position.z = 0;
@@ -268,9 +275,10 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     mixer.stopAllAction();
     if (program && vrm && !playing) {
       standPose = vrm.humanoid.getNormalizedPose();
-      fittingSword = vrm.scene.getObjectByName(rig!.attachment)?.removeFromParent();
+      fitted = takeOff(vrm, rig?.fitted);
       if (player && gripPose) {
-        vrm.humanoid.getNormalizedBoneNode("rightHand")!.add(player.sword);
+        // Back on the points the project declared for them (MotionPlayer.held).
+        hold(vrm, player.held);
         vrm.humanoid.setNormalizedPose(gripPose);
       } else {
         vrm.humanoid.resetNormalizedPose();
@@ -322,22 +330,28 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     },
     unload,
     rest,
-    // Borrow the exact preview rig for the fight. The turntable and its
-    // coordinate system stay behind. Only the fight advances the pose here.
-    enterFight(hero: T.Object3D, target: T.Vector3, build: FighterBuilder) {
-      play(rig!.idle);
+    /** Lend the exact preview rig to a project's fighter (practice capability): posed in the rig's idle, its warm takes
+     *  posed once, the body at the origin for the project to parent under its own root. The turntable and its
+     *  coordinate system stay behind; only the borrower advances the pose, and `now` says what it plays. give() puts
+     *  the body back on the stand at rest. */
+    lend(now: () => { name: string; t?: number; dur?: number }): LentRig {
+      if (!rig || !program) throw Error(character.name + " has no rig to lend");
+      play(rig.idle);
       const motion = player!;
-      for (const name of rig!.warm) motion.pose(name, 0);
+      for (const name of rig.warm) motion.pose(name, 0);
       body.position.setScalar(0);
-      hero.add(body);
       holder.visible = false;
-      duel = build(hero, target, motion, () => {
-        holder.add(body);
-        holder.visible = true;
-        duel = null;
-        rest();
-      });
-      return duel;
+      lentNow = now;
+      return {
+        body,
+        player: motion,
+        give() {
+          holder.add(body);
+          holder.visible = true;
+          lentNow = null;
+          rest();
+        },
+      };
     },
     show(on: boolean) {
       holder.visible = on;
@@ -357,7 +371,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     },
     play,
     now(): { name: string; t?: number; dur?: number } {
-      if (duel) return duel.now();
+      if (lentNow) return lentNow();
       const e = entries.get(playing);
       if (!e) return { name: "" };
       // A one-shot clip that has run out reads as ended, so the timeline's loop starts it again.

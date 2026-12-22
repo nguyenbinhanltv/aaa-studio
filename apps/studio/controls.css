@@ -1,0 +1,64 @@
+/* The project's controls (apps/studio/controls.ts) in the Studio's look: a slider row, a checkbox row, a status line,
+   and the small switch of an action that switches a mode (Cho boss đánh). Buttons take the drawers' own look. */
+#studio .st-ctl-range {
+  display: grid;
+  grid-template-columns: 64px 1fr 34px;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--st-control-sm);
+  font-size: var(--st-text-xs);
+  color: var(--foreground);
+}
+#studio .st-ctl-range input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--st-highlight);
+  cursor: pointer;
+}
+#studio .st-ctl-range span,
+#studio .st-ctl-status {
+  font-size: var(--st-text-xs);
+  letter-spacing: normal;
+  color: var(--muted-foreground);
+}
+#studio .st-ctl-range span {
+  text-align: right;
+}
+#studio .st-ctl-status {
+  padding: 2px 0 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#studio .st-ctl-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--st-control-sm);
+  font-size: var(--st-text-xs);
+  color: var(--foreground);
+}
+#studio .st-ctl-switch i {
+  box-sizing: content-box;
+  height: 14px;
+  width: 26px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--st-surface-2);
+  box-shadow: 0 0 0 1px var(--st-border-strong);
+}
+#studio .st-ctl-switch i::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--foreground);
+}
+#studio .st-ctl-switch.on i {
+  background: var(--st-highlight);
+}
+#studio .st-ctl-switch.on i::before {
+  margin-left: auto;
+}

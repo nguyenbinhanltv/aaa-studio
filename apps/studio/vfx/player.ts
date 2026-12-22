@@ -7,8 +7,7 @@
 // play, pause and speed drive the room's clock instead.
 import * as T from "three";
 import "./vfx.css";
-import {sceneTools} from "../../../packages/project-api/scene"
-import type { Fx } from "../../../packages/project-api/scene";
+import type { CastRoom, EffectsCapability, Fx, RoomInfo } from "../../../packages/project-api/effects";
 import type { Clip } from "../timeline";
 import type { Frame } from "../replay";
 import type { EffectSource, Layer, Outcome, Scrub, SeekState } from "./source";
@@ -36,6 +35,13 @@ interface Timeline {
 }
 export interface VfxHost {
   scene: T.Scene;
+  /** The project's rooms and the rooms it supplies (its effects capability), and the items whose takes the take list
+   *  shows. */
+  rooms: readonly RoomInfo[];
+  castRoom?(id: string): Promise<CastRoom | undefined>;
+  takes?: EffectsCapability["takes"];
+  /** The project declares the reference library ("vfx-library"). */
+  library?: boolean;
   /** The item on the stage. */
   item(): string;
   /** Its VFX drawer entries. */
@@ -225,7 +231,7 @@ export function studioVfx(host: VfxHost) {
     });
   head.append(name, origin, note, live, outcomes, layers);
   const swords = swordBrowser();
-  // Studio v3 W6: the Kỹ năng VFX keeps the move's head and HIYUKI's takes; the open room's panel and the test sources
+  // Studio v3 W6: the Kỹ năng VFX keeps the move's head and the item's takes; the open room's panel and the test sources
   // (the frame-contract sample, a room's own) are the Thư viện VFX's (`library` below, put in its browser).
   root.append(head, swords.root);
   const libraryPart = h("div", { class: "vx-panel vx-libpart" }, rooms, list);
@@ -315,7 +321,8 @@ export function studioVfx(host: VfxHost) {
     });
     const takes = host.clips();
     clips = clipSources(item, takes, { playClip: host.playClip, seek: host.seekClip });
-    swords.populate(item === sceneTools().avatar.id ? takes : []);
+    const owner = host.takes?.find((t) => t.item === item);
+    swords.populate(owner, owner ? takes : []);
     if (active && !own(active) && !extra.has(active)) active = null;
     drawHead();
   }
@@ -439,6 +446,9 @@ export function studioVfx(host: VfxHost) {
 
   // ---- Rooms -----------------------------------------------------------------------
   const shell = labShell({
+    rooms: host.rooms,
+    castRoom: host.castRoom,
+    library: host.library,
     safe: host.safe,
     panel: rooms,
     rate: host.rate,
@@ -752,7 +762,7 @@ export function studioVfx(host: VfxHost) {
         return { ...r.own(), empty };
       },
       /** The library's rooms (apps/studio/vfx/rooms.ts, loaded on first call). */
-      rooms: async () => (await import("./rooms")).ROOMS,
+      rooms: async () => host.rooms,
       /** Open a room ("eclipse"), optionally with its saved state. */
       open: async (id: string, state?: unknown) => {
         await openRoom(id, state);
