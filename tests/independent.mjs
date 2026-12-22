@@ -146,7 +146,7 @@ try {
   await workspace('animation')
   await p.click('[data-clip="Rise"]')
   await p.evaluate(() => window.__studio.timeline.seek(0.5))
-  // The camera answers a drag on the viewport.
+  // The camera answers a drag on the viewport, with the clip held.
   const eye = () => p.evaluate(() => window.__studio.view().eye)
   const before = await eye()
   const box = await p.locator('#studio [data-ui="viewport"]').boundingBox()
