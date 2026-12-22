@@ -14,7 +14,7 @@ import type { EffectSource, Layer, Outcome, Scrub, SeekState } from "./source";
 import { gameSources } from "./adapters/game";
 import { refusal } from "./sources";
 import { clipSources } from "./adapters/clip";
-import { swordBrowser } from "./browser";
+import { takeBrowser } from "./browser";
 import { sample } from "./adapters/frame";
 import { labShell, type LabHost } from "./labhost";
 import { bind, commands } from "../ui/commands";
@@ -91,6 +91,9 @@ export interface VfxHost {
   began?(s: EffectSource): void;
 }
 
+/** One outcome of the source (hit, miss, cancelled). */
+const OUTCOME =
+  "inline-flex h-6 min-h-6 w-auto cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 py-0 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:text-accent";
 const SCRUB_NOTE: Record<Scrub, string> = {
   pure: "Tua tự do",
   resim: "Mô phỏng lại: lùi là đặt lại rồi chạy tới",
@@ -169,19 +172,19 @@ export function studioVfx(host: VfxHost) {
 
   // ---- Drawer ------------------------------------------------------------------
   const root = h("div", { class: "vx-panel" }),
-    head = h("div", { class: "vx-source" }),
+    head = h("div", { class: "vx-source flex flex-col gap-2 rounded-xl border border-solid border-line bg-inset p-3" }),
     name = h("strong", { class: "vx-name" }),
-    origin = h("em", { class: "vx-origin" }),
-    note = h("span", { class: "vx-scrubnote" }),
-    live = h("div", { class: "vx-live" }),
-    goto = h("input", { class: "vx-goto" }),
+    origin = h("em", { class: "vx-origin text-xs text-dim not-italic" }),
+    note = h("span", { class: "vx-scrubnote text-xs text-dim" }),
+    live = h("div", { class: "vx-live flex flex-wrap items-center gap-2 [&>button]:w-auto" }),
+    goto = h("input", { class: "vx-goto ui-input ui-number w-16", "aria-label": "Khung cần về" }),
     gotoB = button({ variant: "outline", size: "sm", cmd: "vfx.goto", attrs: { title: "Phát lại từ đầu rồi chạy đúng N bước cố định 1/60 giây, rồi giữ" } }, "Về khung"),
     resume = button({ variant: "outline", size: "sm", cmd: "vfx.resume", attrs: { title: "Thôi giữ khung, chạy tiếp" } }, "▶ Tiếp"),
-    progress = h("output", { class: "vx-progress" }),
+    progress = h("output", { class: "vx-progress text-xs text-dim tabular-nums" }),
     // The countdown "12/30": one text node, written only when the count changes.
     count = progress.appendChild(document.createTextNode("")),
-    outcomes = h("div", { class: "chips vx-outcomes" }),
-    layers = h("div", { class: "vx-layers" }),
+    outcomes = h("div", { class: "vx-outcomes flex flex-wrap gap-1 empty:hidden", role: "group", "aria-label": "Kết cục" }),
+    layers = h("div", { class: "vx-layers flex flex-wrap gap-x-4 gap-y-1 empty:hidden", role: "group", "aria-label": "Lớp" }),
     rooms = h("div", { class: "vx-rooms" }),
     list = h("div", { class: "chips vx-sources" });
   goto.type = "number";
@@ -231,7 +234,7 @@ export function studioVfx(host: VfxHost) {
       inWs = on;
     });
   head.append(name, origin, note, live, outcomes, layers);
-  const swords = swordBrowser();
+  const swords = takeBrowser();
   // Studio v3 W6: the Kỹ năng VFX keeps the move's head and the item's takes; the open room's panel and the test sources
   // (the frame-contract sample, a room's own) are the Thư viện VFX's (`library` below, under its card's details).
   root.append(head, swords.root);
@@ -263,16 +266,11 @@ export function studioVfx(host: VfxHost) {
     outcomes.replaceChildren();
     if (active.outcomes.length > 1)
       for (const o of active.outcomes) {
-        const b = h("button", null, OUTCOMES[o]);
-        b.dataset.outcome = o;
-        b.classList.toggle("on", state0.outcome === o);
-        b.setAttribute("aria-pressed", String(state0.outcome === o));
-        bind(b, "vfx.outcome", o);
-        outcomes.append(b);
+        outcomes.append(button({ variant: "bare", cmd: "vfx.outcome", args: o, attrs: { class: OUTCOME, "aria-pressed": String(state0.outcome === o), data: { outcome: o } } }, OUTCOMES[o]));
       }
     layers.replaceChildren();
     for (const l of active.layers()) {
-      const row = h("label", { class: "vx-layer" }),
+      const row = h("label", { class: "vx-layer flex min-h-6 min-w-0 cursor-pointer items-center gap-2 text-sm" }),
         box = h("input");
       row.dataset.layer = l.id;
       if (l.hint) row.title = l.hint;
@@ -280,9 +278,9 @@ export function studioVfx(host: VfxHost) {
       box.checked = l.on;
       box.dataset.cmd = "vfx.layer";
       box.onchange = () => void commands.run("vfx.layer", { id: l.id, on: box.checked });
-      row.append(box, " " + l.name);
+      row.append(box, h("span", { class: "min-w-0 truncate" }, l.name));
       // A layer simulated on in a pure source (Nguyệt Môn's embers) says so: going back runs it again from its seed.
-      if (l.resim) row.append(" ", h("small", { class: "vx-resim", data: { scrub: "resim" }, title: SCRUB_NOTE.resim }, "mô phỏng lại"));
+      if (l.resim) row.append(h("small", { class: "vx-resim flex-none text-xs text-dim", data: { scrub: "resim" }, title: SCRUB_NOTE.resim }, "mô phỏng lại"));
       layers.append(row);
     }
   }

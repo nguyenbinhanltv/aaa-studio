@@ -50,9 +50,10 @@ export const WORKSPACES: readonly Workspace[] = [
   // UX9: Soi clip is the first tab, the notes last, as in every workspace.
   // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
   { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Soi clip", "Tham khảo", "Ghi chú"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", transport: "always", items: ["character", "boss", "cutscene", "local"] },
+  // UX10: the one-row picker over the moves, as in Hoạt ảnh, in place of the full tree.
   // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
   // those are the Thư viện VFX's, and the two share no tab but Ghi chú and Hiệu năng (tests/lib/studio-ui-workspaces.mjs).
-  { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Tham khảo", "Ghi chú"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", transport: "always", items: ["character", "boss", "skill"] },
+  { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["picker", "moves"], inspector: ["Shader", "Kỹ năng", "Tham khảo", "Ghi chú"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", transport: "always", items: ["character", "boss", "skill"] },
   { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], main: "sfx", dock: ["Hiệu năng"], stage: "light", transport: "never", items: [] },
   // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
   // the test sources and the reference cards. UX11: the cards and the rooms are one grid in the main region.

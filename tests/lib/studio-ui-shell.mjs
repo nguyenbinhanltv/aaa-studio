@@ -224,12 +224,12 @@ export async function shell({ open, browser, base, outDir, errors }) {
   for (const ws of WORKSPACES) assert(W[ws].inspector.includes('Ghi chú') && W[ws].dock.length > 0, ws + ': no Ghi chú tab, or an empty dock')
   const dockTabs = new Set(WORKSPACES.flatMap((ws) => W[ws].dock))
   for (const t of ['Hiệu năng', 'Chuyển động', 'So sánh']) assert(dockTabs.has(t), t + ' is not a dock tab')
-  for (const ws of ['character', 'vfx']) assert(W[ws].browser.tree, 'no tree in the browser of ' + ws)
+  assert(W.character.browser.tree, 'no tree in the browser of character')
   // Studio v3 W7: the Phòng tập's browser is its practice controls, and only there.
   assert(W.arena.browser.practice && !W.arena.browser.tree, 'the Phòng tập: no practice controls, or a tree: ' + JSON.stringify(W.arena.browser))
   for (const ws of WORKSPACES.filter((w) => w !== 'arena')) assert(!W[ws].browser.practice, 'the practice controls show in ' + ws)
-  // Studio v3 W4: Hoạt ảnh picks its item in one row over the clip list.
-  assert(W.animation.browser.picker && !W.animation.browser.tree, 'Hoạt ảnh: no picker, or a tree: ' + JSON.stringify(W.animation.browser))
+  // Studio v3 W4, UX10: Hoạt ảnh and Kỹ năng VFX pick their item in one row over their list.
+  for (const ws of ['animation', 'vfx']) assert(W[ws].browser.picker && !W[ws].browser.tree, ws + ': no picker, or a tree: ' + JSON.stringify(W[ws].browser))
   assert(W.animation.browser.clips && W.vfx.browser.fx && !W.animation.browser.fx && !W.vfx.browser.clips, 'clips belong to animation and moves to vfx: ' + JSON.stringify([W.animation.browser, W.vfx.browser]))
   await ui('show', 'ws:library'); await wait(150)
   // UX11: the browser lists the groups; the cards of the effects and the rooms are the main region's, over the picture.

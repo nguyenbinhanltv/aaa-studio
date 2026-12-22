@@ -41,7 +41,11 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera angle, speed, test backdrop, **Sáng** and **Tối** (light and dark) of the shared stage, the **Phòng tập** opponent. Since U3.2 `[data-shot]` is on the `<option>`s of the one shot select, `select[data-act="shot"]` (choose with `selectOption`, read its `value`); since UX5 it lies on the picture, in `[data-ui="viewport"] > [data-ui="camera"]` with `[data-act="spin"]` and **Cảnh**, and `[data-speed]` is on the `<option>`s of `select[data-act="speed"]`, in the group `.st-tl-rate` with `[data-act="loop"]` and `[data-act="still"]`. |
 | `[data-act="frame-field"]` | U3.2: the typed frame field that takes the readout's place (Enter holds the clip on that frame). |
 | `[data-act="lane-scrub"]` | U3.3: the range input in frames over the ruler and the lanes of **Dòng thời gian** (`.ui-lanes-scrub`; a press or drag seeks, arrows step). |
-| `[data-uniform="<tên>"]` | A uniform row in the Shader tab; its number field is `input[type=number]`. |
+| `[data-uniform="<tên>"]` | A uniform row in the Shader tab; its number field is `input[type=number]`. A setting few effects share is inside `details[data-fold="uniforms"]` (UX10). |
+| `.vx-take[data-src]`, `[data-move="<clip>"]`, `[data-cmd="vfx.parts"]` | UX10, `apps/studio/vfx/browser.ts`: a take of the item; its move's block, with `.vx-versions` (the other versions) and `.vx-parts` (the folded parts); the button that opens the parts. |
+| `.sk-pane details[data-fold="advanced"]` | UX10: **Nâng cao** of the Kỹ năng tab (seed, points, blade, file). |
+| `.lab-compare`, `.lab-steps [data-step]`, `[data-compare]`, `[data-act="split"]` | UX10, `apps/studio/compare.ts`: the comparison; a step (`aria-pressed` on the one shown); its picture (`split`, `diff`, or `one` with a baseline alone); the divider, a range input. |
+| `[data-cmd="dossier.part"]`, `[role="tab"][data-value]` | UX10: the parts of **Hồ sơ** (`brief`, `steps`, `run`, `spec`, `stills`). |
 | `[data-table="<id>"]`, `th[data-col]` | A table of the component set (`apps/studio/ui/table.ts`): `perf`, `marks`, `compare`, `footlocks`…; sortable column headers. |
 | `[data-stat="<tên>"]` | A number in the **Sổ nhân vật** (character sheet) (`triangles`, `bones`, `meshes`…), exactly as shown. |
 | `[data-sfx="<id>"]` | A row of the **Thư viện SFX** (SFX library). |

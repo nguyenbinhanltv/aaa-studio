@@ -5,59 +5,10 @@
   gap: 6px;
   margin: 0 0 8px;
 }
-#studio .vx-source {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px;
-  border-radius: var(--st-radius-md);
-  border: 1px solid var(--border);
-  background: var(--st-surface-2);
-}
-#studio .vx-source .vx-origin,
-#studio .vx-source .vx-scrubnote {
-  font-style: normal;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--muted-foreground);
-}
-#studio .vx-source[data-scrub="live"] .vx-scrubnote {
-  color: var(--st-warn);
-}
-#studio .vx-live {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-#studio .vx-goto {
-  width: 4.5em;
-  padding: 3px 4px;
-  border-radius: var(--st-radius-sm);
-  border: 1px solid var(--input);
-  background: var(--st-surface-1);
-  color: inherit;
-  font: inherit;
-}
-#studio .vx-progress {
-  font-size: 12px;
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
-}
-#studio .vx-layers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  font-size: 12px;
-}
-#studio .vx-layer {
-  cursor: pointer;
-}
-#studio .vx-sources button,
-#studio .vx-outcomes button {
+#studio .vx-sources button {
   width: auto;
 }
-#studio .vx-sources button.on,
-#studio .vx-outcomes button.on {
+#studio .vx-sources button.on {
   background: var(--st-surface-3);
   border-color: var(--st-accent);
   color: var(--st-accent);
