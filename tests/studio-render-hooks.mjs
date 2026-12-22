@@ -28,6 +28,7 @@ const ids = (when) => ORDER[when].map(([, id]) => id)
 // ---- static ------------------------------------------------------------------------------------------------------
 // Per-object hooks (a mesh's own onBeforeRender, which three calls for that mesh alone): file → the objects allowed.
 const OBJECT_HOOKS = {
+  'apps/studio/stagekit/floor.ts': ['ground'], // the floor disc takes the look of the scene that draws it (UX14)
   'apps/studio/stagekit/look.ts': ['sweep', 'disc'], // the stage's tone, per material
   'projects/studio-demo/content/effects/hiyuki-combat/effects.mjs': ['ring'], // a ring that faces the camera
   'projects/studio-demo/content/effects/hiyuki-water/water.mjs': ['mist'], // mist that reads the renderer's size
