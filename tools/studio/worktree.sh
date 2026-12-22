@@ -62,6 +62,7 @@ remove)
     if [ -e "$DIR/$link" ] || [ -L "$DIR/$link" ]; then unlink_dir "$DIR/$link" || { echo "worktree.sh: could not unlink $DIR/$link; stopping before git follows it" >&2; exit 1; }; fi
   done
   git worktree remove --force "$DIR" || exit 1
+  rm -rf "$MAIN/node_modules/.vite/${2:?}" # its dev server's cache (cacheDir in vite.config.ts)
   echo "removed $DIR; branch $BRANCH stays"
   ;;
 *)

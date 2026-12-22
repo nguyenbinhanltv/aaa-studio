@@ -14,6 +14,8 @@ npm.cmd --prefix apps ci --ignore-scripts
 npm.cmd run dev
 ```
 
+On macOS, run the same three commands with `npm` ([macOS notes](docs/operations/local.md#on-macos)).
+
 Open the address Vite prints. The paths / and /studio open the project list. Choose **Studio Demo → Mở dự án** (open project) to enter the seven workspaces. Choose **Tài nguyên** (assets) to edit the local catalog directly. In the editor, open **Dự án → Lưu trên máy** (Project → save locally), then **Đóng dự án** (close project). A link without `?project=studio-demo` stops at the project page; choose **Mở dự án** to continue. See the [user guide](docs/studio/guide.md) and the [test suite](docs/development/testing.md).
 
 The SQLite asset store, the worker and MCP run on their own. See [local setup](docs/operations/local.md) to import, review, export and restore packages. Cloud is on hold.

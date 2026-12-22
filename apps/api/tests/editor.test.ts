@@ -1,3 +1,4 @@
+import '../../../tests/lib/tmp.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { writeFileSync } from 'node:fs'
 import { test } from 'node:test'

@@ -1,4 +1,5 @@
 // No input from the sample project. Exercise the same API and UI in a build without packages installed.
+import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

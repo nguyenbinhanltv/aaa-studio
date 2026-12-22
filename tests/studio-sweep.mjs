@@ -354,7 +354,8 @@ try {
     // preview() above set NODE_ENV to production, and Vite reads it for import.meta.env.DEV: without this the dev
     // server compiles the Studio as the build does (no Charakuru row, no skill rows).
     process.env.NODE_ENV = 'development'
-    const dev = await createServer({ server: { host: '127.0.0.1', port: DEV, strictPort: true, hmr: false, watch: null }, logLevel: 'error' })
+    // An empty dependency cache, as after a clone: a library Vite finds only once the page is open answers 504.
+    const dev = await createServer({ cacheDir: path.join(tmp, 'deps'), server: { host: '127.0.0.1', port: DEV, strictPort: true, hmr: false, watch: null }, logLevel: 'error' })
     await dev.listen()
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     watch(page)

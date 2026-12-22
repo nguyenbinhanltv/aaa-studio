@@ -3,7 +3,7 @@ import { projectScope } from './tools/project-scope'
 import { projectEditor } from './tools/vite-project'
 const editorOnly = process.env.VITE_EDITOR_ONLY === '1'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
 import { studioNotes } from './tools/vite-studio-notes' // studio-3
@@ -61,6 +61,8 @@ function studioRoute(): Plugin {
 }
 
 export default defineConfig({
+  // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
+  cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
   publicDir: installed.length ? 'public' : false,
   define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed) },
   plugins: [
@@ -117,7 +119,9 @@ export default defineConfig({
   },
   // The reference effects import Pass from three's addons: prebundle it with three, or the first one loaded reloads the page.
   optimizeDeps: {
-    entries: ['index.html', 'editor.html', ...Object.values(entries)],
+    // The project packages load through a generated import the scan cannot follow, so their code is named here. A library
+    // found only once the page is open rebuilds the cache under it: 504, and the Studio does not open.
+    entries: ['index.html', 'editor.html', ...Object.values(entries), ...installed.map((p) => 'projects/' + p.id + '/studio/index.ts')],
     include: ['three/addons/postprocessing/Pass.js'],
   }, // scan only the app, not worktrees or work/
   build: {
