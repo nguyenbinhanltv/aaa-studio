@@ -15,6 +15,7 @@ import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { FLAT, POINTS, RATE, SCHEMA, flat, keep, rampFault, rampSteps, rateAt, stepper, stored, validate, type Ramp, type SkillPreset } from "./preset";
 import type { skillLayers } from "./layers";
+import { onTheme } from "../ui/theme";
 
 const STEP = 1 / 60;
 const copyRamp = (r: Ramp): Ramp => r.map(([t, v]) => [t, v]);
@@ -270,6 +271,7 @@ export function skillWorkshop(host: SkillHost) {
       g.fill();
     }
   }
+  onTheme(paint);
   const nearest = (x: number, y: number) => {
     let best = -1,
       d = 64;

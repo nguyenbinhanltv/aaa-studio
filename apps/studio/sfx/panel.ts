@@ -20,6 +20,7 @@ import { searchField, selectField } from "../ui/field";
 import { effect, signal } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
+import { onTheme } from "../ui/theme";
 
 import {sceneTools} from "../../../packages/project-api/scene"
 const {combatAudio,loadBank,catalogue,foleyOf,renderSound,SOURCES,usesOf,cueOwner,cueGroup} = await sceneTools().sounds()
@@ -247,6 +248,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     }
   }
   new ResizeObserver(draw).observe(o.dock);
+  onTheme(draw);
   const dbText = (x: number, unit: string) => (Number.isFinite(x) ? measureMeters(x, 1, unit) : "im lặng");
   function showNumbers(s: Sound, v: number, m: Measurement) {
     last = m;

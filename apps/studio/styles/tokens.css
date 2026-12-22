@@ -4,6 +4,7 @@
    it is declared, so a part that must stay dark inside a light Studio only needs `data-theme="dark"` on it.
    Text is 4.5:1 or more on all three surfaces and on the selected row; control borders, the focus ring and the timeline
    marks are 3:1 or more (tests/studio-ui.mjs tokens checks both themes).
+   Mix a token with `transparent` in oklab, not oklch: there the see-through side pulls the hue towards pink.
    The game's `#hud` sets its own `--accent` (legacy-game-arena/hud/hud.css, packages/core/dom.ts); #studio is not inside #hud. */
 :root,
 [data-theme="dark"] {

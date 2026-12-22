@@ -145,7 +145,7 @@
   height: 18px;
   border: 2px solid var(--st-gaze);
   border-radius: 50%;
-  background: color-mix(in oklch, var(--st-gaze) 25%, transparent);
+  background: color-mix(in oklab, var(--st-gaze) 25%, transparent);
   cursor: grab;
   touch-action: none;
 }

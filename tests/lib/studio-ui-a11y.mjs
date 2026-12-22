@@ -76,7 +76,7 @@ const axe = (page, panels) =>
     { tags: TAGS, panels },
   )
 
-export async function a11y({ open, outDir, errors }) {
+export async function a11y({ open, outDir, errors, colorScheme }) {
   const report = { states: {}, oldWords: {} }
   const page = await open(1366, 768)
   const ev = (fn, arg) => page.evaluate(fn, arg)
@@ -158,8 +158,8 @@ export async function a11y({ open, outDir, errors }) {
 
   const states = Object.keys(report.states)
   report.summary = Object.fromEntries(states.map((s) => [s, { serious: report.states[s].bad.reduce((a, v) => a + v.n, 0), lesser: report.states[s].lesser.reduce((a, v) => a + v.n, 0), contrastIncomplete: report.states[s].contrastIncomplete.length, rechecked: report.states[s].contrastRechecked.length }]))
-  fs.writeFileSync(path.join(outDir, 'studio-ui-a11y.json'), JSON.stringify(report, null, 2))
-  console.log('studio-ui a11y ->', path.join(outDir, 'studio-ui-a11y.json'))
+  fs.writeFileSync(path.join(outDir, colorScheme === 'dark' ? 'studio-ui-a11y-dark.json' : 'studio-ui-a11y.json'), JSON.stringify(report, null, 2))
+  console.log('studio-ui a11y ->', path.join(outDir, colorScheme === 'dark' ? 'studio-ui-a11y-dark.json' : 'studio-ui-a11y.json'))
   assert.equal(states.length, 11, 'eleven states')
   for (const s of states) {
     assert.equal(report.summary[s].serious, 0, `${s}: axe serious/critical: ` + report.states[s].bad.map((v) => v.id).join(', '))

@@ -68,7 +68,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Xưởng nhân vật (character workshop): turning Charakuru into a Studio feature](planning/charakuru.md)
 - [Testing speed: why the gate is slow and the plan](planning/testing.md)
 - [Studio deep dive and upgrade plan](planning/studio-upgrade.md)
-- [Studio interface redesign: light and dark (proposed)](planning/studio-redesign.md)
+- [Studio interface redesign: light and dark](planning/studio-redesign.md)
 - [Studio Demo's files in `work/`: the cleanup and what is left](planning/work-cleanup.md)
 - [Cloud · On hold](planning/cloud.md)
 

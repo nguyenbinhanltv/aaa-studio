@@ -15,6 +15,7 @@ import { h, tabbables } from "./dom";
 import { button } from "./button";
 import { icon } from "./icons";
 import { tabs } from "./tabs";
+import { themeButton } from "./theme-switch";
 import { splitter } from "./splitter";
 import { commands } from "./commands";
 import { signal, type Read, type Signal } from "./store";
@@ -117,7 +118,8 @@ export function studioShell(o: {
     // The arrows of the row select as they move: the same command as a click.
     onChange: (id) => void (id !== ws && commands.run(o.wsCmd, id)),
   });
-  rail.append(railTabs.root);
+  // UX2: the interface theme at the rail's foot.
+  rail.append(railTabs.root, themeButton());
 
   // Browser: sections stacked in one column; each is a part the workspaces that want it name in their contract.
   const column = h("div", { class: "sh-column" });

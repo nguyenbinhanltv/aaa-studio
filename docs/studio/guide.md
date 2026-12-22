@@ -23,7 +23,7 @@ The Studio is a grid of fixed regions: no region covers another, and the page do
 | Region | Place and default size | Contents |
 |---|---|---|
 | Top bar | top, 40 px | the **Dự án** (Project) button, the current workspace and item, **Bảng lệnh** (Command palette, ⌘), **Sao chép liên kết** (Copy link), three panel show/hide buttons (Danh mục, Công cụ đo, Thuộc tính), **Hoàn tác** (Undo), **Làm lại** (Redo), **Ghi chú** (Notes) with the count of unfinished notes, FPS, the speaker button (`#mute`) and the **Bảng âm lượng** (Volume panel) button, the **?** button |
-| Rail | left edge, 64 px (48 px, icons only, when the window is narrower than 1280 px) | seven workspaces |
+| Rail | left edge, 64 px (48 px, icons only, when the window is narrower than 1280 px) | seven workspaces; at the foot the **Giao diện** (Theme) button |
 | Danh mục (Catalog) | next to the rail, 232 px (280 px from 1800 px); drag 200–420 px | the workspace's parts: item tree, clip list, move list, VFX rooms… |
 | Viewport | in the middle, no smaller than 560 x 360 | the stage |
 | Transport row | under the viewport, 40 px | camera angle, **Xoay** (Spin), timeline, **Cảnh** (Scene) button |
@@ -32,6 +32,7 @@ The Studio is a grid of fixed regions: no region covers another, and the page do
 | Status bar | bottom, 24 px | mouse and key hints, the performance strip when on |
 
 - **Resize:** drag the edge between a panel and the viewport. The edge takes **Tab**: arrows move it 8 px (**Shift**: 32 px), **Home** and **End** go to the smallest and largest size.
+- **Giao diện** (Theme): **Theo máy** (Follow the computer, the default), **Sáng** (Light) or **Tối** (Dark). The button at the foot of the rail goes to the next one; Ctrl+K has **Chọn giao diện: …** for each. The project page and the blank editor have the same button. Nothing reloads, other open tabs follow, and links never carry it. It colours the panels only: the 3D ground is **Phông** in the **Cảnh** layer.
 - **Hide, show:** the three buttons in the top bar; **Ctrl+\\** hides or shows every panel; **F6** and **Shift+F6** move focus to the next and previous region.
 - Sizes and which panels are open are remembered in the browser (`vesper_studio_layout_v2`).
 - Windows narrower than 1280 px: Danh mục becomes a 240 px floating layer, closed by default; the button in the top bar opens it, **Esc** closes it.
@@ -367,7 +368,7 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 
 - **The store on the machine** (SQLite in AAA_HOME): catalog, project notes, sounds, presets, stage state on **Lưu trên máy**; notes on frames in the selected project’s annotations folder. See [data.md](../operations/data.md).
 - **Browser, per project**: keys start with the project id, for example `studio-demo:vesper_studio_notes_v1` (fallback notes, shader and skill presets, collapsed tree groups, reference video settings, the stage of each workspace, recent commands, the **Phòng tập** HUD); So sánh baselines in the IndexedDB `studio-demo:studio-baselines`, the fallback notes' pictures in `studio-demo:vesper_studio_notes_v1:pictures`. Every key goes through `projectKey()` and `projectDatabase()` in `apps/studio/project/storage.ts`.
-- **Browser, shared**: layout, single-key shortcuts, the performance strip, audio levels and mute (`vesper_audio_mix_v1`), **Giảm chớp**, the VFX room stage tone (`vesper_room_stage_v1`).
+- **Browser, shared**: layout, the theme (`aaa_studio_theme_v1`, nothing kept under **Theo máy**), single-key shortcuts, the performance strip, audio levels and mute (`vesper_audio_mix_v1`), **Giảm chớp**, the VFX room stage tone (`vesper_room_stage_v1`).
 
 ## Console commands
 

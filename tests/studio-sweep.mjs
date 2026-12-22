@@ -8,6 +8,7 @@
 //   node tests/studio-sweep.mjs <buildDir> [record|strict] [part...] [--shots <dir>] [--out <file.json>]
 //   parts: boot ui items commands (the default), shots (one picture per workspace at 1366x768 and 1920x1080,
 //          needs --shots), dev (the Vite dev server once: the Studio and Xưởng nhân vật on the project's real routes)
+//   --dark: on a computer set to dark (the interface follows it, UX2); light without it
 //   record (default): print and save the findings, exit 0. strict (the gate's mode since F1): exit 1 on any error.
 // The report goes to --out (default work/logs/studio-sweep.json).
 import { demoURL } from './lib/demo-url.mjs'
@@ -16,12 +17,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-sweep.mjs <buildDir> [record|strict] [boot ui items commands shots dev] [--shots <dir>] [--out <file.json>]'
+const USAGE = 'node tests/studio-sweep.mjs <buildDir> [record|strict] [boot ui items commands shots dev] [--dark] [--shots <dir>] [--out <file.json>]'
 const outDir = buildDir(USAGE, true)
 const args = process.argv.slice(3)
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined }
 const shotDir = opt('--shots')
 const outFile = opt('--out') || 'work/logs/studio-sweep.json'
+const colorScheme = args.includes('--dark') ? 'dark' : 'light'
 const strict = args.includes('strict')
 const PARTS = ['boot', 'ui', 'items', 'commands', 'shots', 'dev']
 const want = args.filter((a) => PARTS.includes(a))
@@ -173,7 +175,7 @@ const ready = (page, timeout = 120000) => page.waitForFunction(() => document.qu
   .then(() => page.evaluate(() => window.__studio.ready)).then(() => page.waitForTimeout(1500))
 
 async function open(url, viewport = { width: 1366, height: 768 }) {
-  const page = await browser.newPage({ viewport })
+  const page = await browser.newPage({ viewport, colorScheme })
   watch(page)
   step = 'load ' + url
   const t = Date.now()
@@ -189,7 +191,7 @@ try {
     for (const url of ['/', '/?item=hiyuki']) {
       step = 'boot ' + url
       // A context of its own: nothing in the HTTP cache, as on a first visit.
-      const context = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+      const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme })
       const page = await context.newPage()
       watch(page)
       const t0 = Date.now()
@@ -357,7 +359,7 @@ try {
     // An empty dependency cache, as after a clone: a library Vite finds only once the page is open answers 504.
     const dev = await createServer({ cacheDir: path.join(tmp, 'deps'), server: { host: '127.0.0.1', port: DEV, strictPort: true, hmr: false, watch: null }, logLevel: 'error' })
     await dev.listen()
-    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, colorScheme })
     watch(page)
     const d = { url: `http://127.0.0.1:${dev.httpServer.address().port}/` }
     try {

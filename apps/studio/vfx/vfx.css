@@ -66,7 +66,7 @@
 #studio .st-scrub[data-scrub="live"] {
   pointer-events: none;
   opacity: 0.55;
-  background: repeating-linear-gradient(135deg, color-mix(in oklch, var(--foreground) 19%, transparent) 0 4px, transparent 4px 9px);
+  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--foreground) 19%, transparent) 0 4px, transparent 4px 9px);
   border-radius: 4px;
 }
 #studio .st-scrub[data-scrub="resim"] {

@@ -65,7 +65,7 @@ body.project-home {
 .project-row {
   background: var(--card);
   border: 1px solid var(--border);
-  box-shadow: 0 10px 28px color-mix(in oklch, var(--st-shadow) 13%, transparent);
+  box-shadow: 0 10px 28px color-mix(in oklab, var(--st-shadow) 13%, transparent);
   border-radius: 14px;
   padding: 24px;
   flex-wrap: wrap;
@@ -96,7 +96,8 @@ body.project-home {
 }
 .project-row a,
 .project-row button,
-#create-project button {
+#create-project button,
+#home-theme {
   font:
     600 14px/22px 'Segoe UI',
     sans-serif;
@@ -107,6 +108,10 @@ body.project-home {
   border: 1px solid var(--input);
   background: var(--secondary);
   color: var(--secondary-foreground);
+}
+#home-theme {
+  padding: 5px 12px;
+  font-weight: 500;
 }
 .project-row a {
   color: var(--primary-foreground);

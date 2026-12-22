@@ -1,8 +1,8 @@
 # Studio interface redesign: light and dark
 
-The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: proposed. No round starts before the user settles the decisions at the end.**
+The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: approved by the user on 2026-12-22. UX1 and UX2 are built; the others start when the user asks.**
 
-Once approved, the rounds below replace section U3 of the [upgrade plan](studio-upgrade.md). U1, U2 and U4 (logic and structure) stay as they are.
+The rounds below replace section U3 of the [upgrade plan](studio-upgrade.md). U1, U2 and U4 (logic and structure) stay as they are.
 
 ## What was measured
 
@@ -43,7 +43,7 @@ The names in `tokens.css` stay; each gets a light and a dark value. Text is at l
 | Secondary text | `--muted-foreground` | `#5b6070` | `#a3a8b8` |
 | Control border | `--st-border-strong` | `#7d8292` | `#747a8c` |
 | Accent text | `--st-accent` (new) | `#c42a08` | `#ff7a57` |
-| Accent fill, white text | `--st-accent-fill` (new) | `#d3300b` | `#cf3a14` |
+| Accent fill, white text | `--st-accent-fill` (new, comes with the main button in UX3) | `#d3300b` | `#cf3a14` |
 | Play head, ranges | `--st-highlight` | `#2563c9` | `#7fb0ff` |
 | Error | `--destructive` | `#a80f4c` | `#ff86a8` |
 | Passed | `--st-ok` (new) | `#0b6e4f` | `#4fd1a1` |
@@ -59,10 +59,10 @@ The vermilion accent is close to a usual error red. Errors therefore use crimson
 ### Rules
 
 - **Three settings:** Sáng, Tối, Theo máy. Kept per browser (`aaa_studio_theme_v1`), never in a link, a project or a snapshot.
-- **A new module, `ui/theme.ts`,** owns the setting and a `theme` signal, and sets `data-theme` on `<html>`. An inline script in `index.html` and `editor.html` sets it before the first paint. The local API's Content-Security-Policy must allow that script if it ever serves these pages.
+- **A new module, `ui/theme.ts`,** owns the setting, tells its listeners, and sets `data-theme` on `<html>`. A script that `vite.config.ts` puts first in the head of every page sets it before the first paint. The local API's Content-Security-Policy must allow that script if it ever serves these pages.
 - **Commands** `theme.set` (with palette offers) and `theme.next`; a button at the foot of the rail. No new single-letter key.
-- **Dark islands.** The dark values hang on `:root[data-theme="dark"], [data-theme="dark"]`, so the fight HUD, the VFX rooms and layers over the 3D picture carry `data-theme="dark"` and stay readable in both themes.
-- **Canvases** take colours from the tokens through one helper and redraw on the `theme` signal.
+- **Dark islands.** The dark values hang on `:root[data-theme="dark"], [data-theme="dark"]`, so a part that must stay dark can carry `data-theme="dark"`. None needs it yet: the fight HUD has its own colours, and the layers over the picture are solid cards.
+- **Canvases** that belong to a panel take their colours from the tokens and draw again when the theme changes. Marks over the 3D picture (measuring, notes, workshop) keep one set of colours, since the picture does not change.
 - **The 3D stage is separate.** Changing the theme does not change the stage, so image comparisons hold. Words: **Giao diện** is the interface theme; **Phông** is the stage's Sáng or Tối.
 
 ## Shell
@@ -81,7 +81,7 @@ One branch and one PR per round. Every round: the `studio-ui.mjs` parts it touch
 | Round | Scope | Main files | Done when | Needs | Effort |
 |---|---|---|---|---|---|
 | UX1 | **Two sets of tokens.** Light and dark values; the 13 fixed colours become tokens; the old game's `small` and `kbd` rules are scoped to its own page; `check-ui.mjs` also catches `oklch()`, `rgb()`, `hsl()` and named colours | `styles/tokens.css`, `style.css`, `ui/ui.css`, the skill's `check-ui.mjs`, `tokens.md` | `tokens` part passes with either theme forced; the dark theme has no unintended change | | M |
-| UX2 | **Theme switch.** `ui/theme.ts`, first paint, commands, dark islands, canvases | `index.html`, `editor.html`, `ui/theme.ts`, `motion.ts`, `measure.ts`, `notes.ts`, `avatar/`, `sfx/panel.ts`, `vfx/skill.ts` | Switching keeps the item, clip and playhead, reloads nothing and leaves no old colour on a canvas; no flash on load; the sweep has 0 errors in both themes | UX1 | M |
+| UX2 | **Theme switch.** `ui/theme.ts`, first paint, commands, dark islands, canvases | `index.html`, `editor.html`, `vite.config.ts`, `ui/theme.ts`, `ui/theme-switch.ts`, `motion.ts`, `sfx/panel.ts`, `vfx/skill.ts` | Switching keeps the item, clip and playhead, reloads nothing and leaves no old colour on a canvas; no flash on load; the sweep has 0 errors in both themes | UX1 | M |
 | UX3 | **Kit.** Button levels (one main button per region), pill tabs, chips, cards, sections that fold, one empty state | `ui/*.ts`, `ui/ui.css`, `ui/kit.css` | Every empty panel uses the pattern; targets stay at least 24 px; Vietnamese marks fit every control | UX1 | M |
 | UX4 | **Shell and search.** The section above; the palette becomes the search bar, grouped by kind, recents first, locked commands last with the reason; the workspace contract names its transport and main region (U3.1, U3.12) | `ui/shell.ts`, `styles/shell.css`, `ui/palette.ts`, `workspaces.ts` | "hong nguyet" lists the move first and opens Kỹ năng VFX; at 1366 the stage is at most 5% smaller than today; F6 reaches every region | UX2, UX3 | L |
 | UX5 | **Transport and timeline** (U3.2, U3.3). Scrub first; camera shots move onto the stage; one speed select (1x, 0,5x, 0,25x); the ruler scrubs; empty lanes fold; hidden where nothing plays | `timeline.ts`, `camera.ts`, `ui/lanes.ts`, `styles/dock.css` | The scrub is at least 300 px at 1366x768; a click on the ruler lands on that frame | UX4 | M |
@@ -108,11 +108,11 @@ One branch and one PR per round. Every round: the `studio-ui.mjs` parts it touch
 - **A light surface beside the picture changes how colours look.** Dark stays complete, and colour work can keep the dark theme with any stage.
 - **Tests that know the layout.** The `shell`, `viewport`, `workspaces` and `baseline` parts hold sizes and regions; UX4 updates their expectations and must not loosen them.
 - **More checks.** Running `tokens` and `a11y` twice lengthens the gate; run the two themes as separate queued steps.
-- **The rules change with the code.** UX1 and UX2 update `$studio-ui` ("one neutral dark theme") and `studio-loop-state.md` ("dark-first"), or later rounds would undo the work.
+- **The rules change with the code.** UX1 and UX2 updated `$studio-ui` and `studio-loop-state.md`, which asked for one dark theme; later rounds keep them current.
 
-## Decisions for the user
+## Decisions (user, 2026-12-22)
 
-1. **Accent:** Đỏ son (proposed, closest to the reference), Chàm or Ngọc.
-2. **First start:** follow the computer (proposed), or always dark.
-3. **Light floor (UX14):** the dark floor was approved on 2026-12-20; the proposal adds a light one for the light stage.
-4. **Thư viện SFX without the 3D stage** (proposed). This answers the same question in the upgrade plan.
+1. **Accent:** Đỏ son.
+2. **First start:** follow the computer.
+3. **Light floor (UX14):** a light one for the light stage, beside the dark floor approved on 2026-12-20. The user still approves the pictures before it lands.
+4. **Thư viện SFX without the 3D stage.** This answers the same question in the upgrade plan.

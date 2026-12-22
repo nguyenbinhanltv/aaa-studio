@@ -6,7 +6,7 @@ The loop that upgrades the Studio one module at a time, from the [upgrade plan](
 
 Each round takes exactly one unfinished module through one closed cycle (user, 2026-12-22):
 
-1. **Deep dive and audit.** Read the module's current code. Name the architectural bottlenecks, edge cases, logic, performance and UI/UX problems. Prefer a dark-first, dense interface and smooth handling for 3D, VFX and animation work.
+1. **Deep dive and audit.** Read the module's current code. Name the architectural bottlenecks, edge cases, logic, performance and UI/UX problems. Prefer a dense interface that reads equally well in the light and the dark theme, and smooth handling for 3D, VFX and animation work.
 2. **Upgrade plan.** Fix a short plan: scope, files touched, risks, acceptance criteria.
 3. **Implement.** Follow the plan, keep type safety, break no other module. Run the relevant checks (`npx tsc --noEmit -p .`, `npm run check:layout`, a build into `work/<name>`, the module's tests) and fix failures.
 4. **Ship.** Branch `feat/studio-<module>-<round>` from `main`, commits in Conventional Commits form, push, and open a PR into `main` with the summary and the test results.
