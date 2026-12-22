@@ -215,7 +215,7 @@ export async function serveStudio(req,res,{project,rest='',search=''}){
    if(key&&up)return await forward(req,res,{key,callback,port});
    // The API holds the Store but opened no session for this project (started with another AAA_PROJECTS): writing
    // here would bypass the one writer, so say so, as the editor route does.
-   if(up)return sendJSON(res,503,{error:{code:'project_not_open_in_api',message:'API trên máy đang giữ kho nhưng chưa mở dự án này. Khởi động lại API với cùng danh sách dự án.'}});
+   if(up)return sendJSON(res,503,{error:{code:'project_not_open_in_api',message:'The local API holds the store but has not opened this project. Start the API again with the same list of projects.'}});
   }
   await serveAvatars(req,res,{project,rest,search,callback,index:localIndex});
  }catch(e){
