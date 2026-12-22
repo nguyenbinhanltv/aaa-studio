@@ -155,7 +155,8 @@ export interface ShellHost {
   panel: HTMLElement;
   /** The game's playback rate: 0 while a room is open, back after. */
   rate(r?: number): number;
-  toast(text: string): void;
+  /** A short message; `error` for a room that could not open or close cleanly (apps/studio/toast.ts). */
+  toast(text: string, o?: { error?: boolean }): void;
   /** Sample the room's frames in the Lab's cost meter (apps/studio/perf.ts); returns the undo. */
   watch(scene: T.Scene): () => void;
   add(s: EffectSource): void;
@@ -180,8 +181,30 @@ let roomMode: StageMode = (() => {
   }
 })();
 
+/** Why something failed, in words for a toast. */
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** What opening a room has done so far: each part is filled in as it is made, so a throw at any step undoes exactly
+ *  what was done (U0.4, docs/research/studio-features.md, Rooms L1-L2). */
+interface Opened {
+  id: string;
+  room: LabHost | null;
+  view: RoomView | null;
+  stage: HTMLElement | null;
+  panel: HTMLElement | null;
+  /** The game's rate before the room set it to 0; null until it did. */
+  rate: number | null;
+  unwatch: (() => void) | null;
+  follow: number;
+  dressings: Set<Dressing>;
+  infos: Map<Dressing, () => StageInfo>;
+  /** The room's sources were handed to the player. */
+  added: boolean;
+}
+
 export function labShell(host: ShellHost) {
-  let open: { room: LabHost; view: RoomView; stage: HTMLElement | null; panel: HTMLElement; rate: number; unwatch: () => void; follow: number; dressings: Set<Dressing>; infos: Map<Dressing, () => StageInfo> } | null = null;
+  /** The room that is open, set only once it has opened completely. */
+  let open: (Opened & { room: LabHost; view: RoomView; panel: HTMLElement }) | null = null;
   /** The comparison with the sealed labs (tests only): rooms opened while it is on wear their lab's backdrop. */
   let frozen = false;
   let busy: Promise<unknown> = Promise.resolve();
@@ -205,25 +228,34 @@ export function labShell(host: ShellHost) {
     Object.assign(stage.style, { left: s.left + "px", top: s.top + "px", width: Math.max(1, s.right - s.left) + "px", height: Math.max(1, s.bottom - s.top) + "px" });
   }
 
+  /** Open a room. A throw at any step (a chunk that does not load, the viewport, the room's mount, its first source)
+   *  undoes everything done so far, leaves no room open, toasts the reason and throws it on. */
   async function openRoom(id: string, state?: unknown) {
     await closeRoom();
+    const t: Opened = { id, room: null, view: null, stage: null, panel: null, rate: null, unwatch: null, follow: 0, dressings: new Set(), infos: new Map(), added: false };
+    try {
+      return await mountRoom(t, state);
+    } catch (e) {
+      if (open === t) open = null;
+      // The reason to show is this throw; what undoing a half-mounted room may throw is left out.
+      teardown(t);
+      host.toast(`Không mở được phòng ${t.room ? t.room.title : `"${id}"`}: ${reason(e)}`, { error: true });
+      throw e;
+    }
+  }
+  async function mountRoom(t: Opened, state: unknown) {
+    const id = t.id;
     const [{ room: factory }, { roomViewport }] = await Promise.all([import("./rooms"), import("./viewport")]);
     const make = await factory(id);
     const { cell: box, stage } = cell();
+    t.stage = stage;
     if (stage) place(stage);
-    let view: RoomView;
-    try {
-      view = roomViewport(box);
-    } catch (e) {
-      stage?.remove();
-      host.toast(String((e as Error).message));
-      throw e;
-    }
-    const room = make();
+    const view = (t.view = roomViewport(box));
+    const room = (t.room = make());
     const lab = frozen ? await import("./frozen") : null;
-    const dressings = new Set<Dressing>();
+    const dressings = t.dressings;
     /** What each dressing is, for __studio.vfx.roomStage(). */
-    const infos = new Map<Dressing, () => StageInfo>();
+    const infos = t.infos;
     /** Each stage dressed, by the mode it follows. */
     const kits = new Set<(m: StageMode) => void>();
     const stageOf: RoomStage = {
@@ -292,7 +324,8 @@ export function labShell(host: ShellHost) {
     panel.dataset.room = id;
     if (id !== "vendor") panel.append(button({ variant: "bare", cmd: "vfx.cast.close" }, "Đóng phòng"));
     host.panel.append(panel);
-    const rate = host.rate();
+    t.panel = panel;
+    t.rate = host.rate();
     host.rate(0);
     const progress = h("output", { class: "vx-progress" });
     progress.hidden = true;
@@ -439,35 +472,54 @@ export function labShell(host: ShellHost) {
       const row = h("label", { class: "vx-row", title: "Sân chung: Sáng hay Tối" }, h("span", null, "Sân"), choice.root);
       panel.insertBefore(row, panel.children[1] ?? null);
     }
-    const unwatch = host.watch(view.meter);
+    t.unwatch = host.watch(view.meter);
+    const opened = (open = Object.assign(t, { room, view, panel }));
     // The free stage area moves with the panels: follow it.
     const follow = () => {
-      if (!open || open.room !== room) return;
+      if (open !== opened) return;
       if (stage) place(stage);
-      open.follow = requestAnimationFrame(follow);
+      opened.follow = requestAnimationFrame(follow);
     };
-    open = { room, view, stage, panel, rate, unwatch, follow: 0, dressings, infos };
     follow();
+    opened.added = true;
     for (const s of room.sources()) host.add(s);
     const first = room.sources()[0];
     if (first && host.current() !== first) await host.activate(first);
     return room;
   }
+  /** Undo what opening a room did, each part on its own: a part that throws keeps neither the others nor the game's
+   *  rate from being put back. Returns the first throw, or null. */
+  function teardown(o: Opened) {
+    let first: unknown = null;
+    const step = (f: () => void) => {
+      try {
+        f();
+      } catch (e) {
+        first ??= e;
+      }
+    };
+    cancelAnimationFrame(o.follow);
+    if (o.room && o.added) step(() => o.room!.sources().forEach((s) => step(() => host.remove(s))));
+    if (o.unwatch) step(o.unwatch);
+    if (o.room) step(() => o.room!.unmount());
+    for (const d of [...o.dressings]) step(() => d.dispose());
+    roomRuns.clear();
+    roomValues.clear();
+    if (o.view) step(() => void (left = { room: o.id, ...o.view!.dispose() }));
+    o.stage?.remove();
+    o.panel?.remove();
+    if (o.rate !== null) step(() => host.rate(o.rate!));
+    return first;
+  }
+  /** Close the open room. It always comes off and the game's rate always comes back; a part that failed is toasted. */
   async function closeRoom() {
     const o = open;
     if (!o) return;
     open = null;
-    cancelAnimationFrame(o.follow);
-    for (const s of o.room.sources()) host.remove(s);
-    o.unwatch();
-    o.room.unmount();
-    for (const d of [...o.dressings]) d.dispose();
-    roomRuns.clear();
-    roomValues.clear();
-    left = { room: o.room.id, ...o.view.dispose() };
-    o.stage?.remove();
-    o.panel.remove();
-    host.rate(o.rate);
+    const e = teardown(o);
+    if (e === null) return;
+    console.error(e);
+    host.toast(`Phòng ${o.room.title} đóng chưa sạch: ${reason(e)}`, { error: true });
   }
   // One open or close at a time.
   const queued = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => (...a: A) => {

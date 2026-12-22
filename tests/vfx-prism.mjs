@@ -2,7 +2,7 @@
 // studio-test.mjs, three of the 66 material samples, every room opened and closed in turn, and the rooms at 1024 x 768.
 // Pictures are compared with a tolerance, never by hash: this machine's GPU does not draw the same pixels twice (up to
 // 48 pixels one level apart, V8). Headless and muted, port 14247.
-//   node tests/vfx-prism.mjs <buildDir> [part...]      parts: prism materials tour layout (default all)
+//   node tests/vfx-prism.mjs <buildDir> [part...]      parts: prism materials tour fail layout (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -11,9 +11,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/vfx-prism.mjs <buildDir> [part...]   (parts: prism materials tour layout)'
+const USAGE = 'node tests/vfx-prism.mjs <buildDir> [part...]   (parts: prism materials tour fail layout)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['prism', 'materials', 'tour', 'layout']
+const PARTS = ['prism', 'materials', 'tour', 'fail', 'layout']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vfx-prism-'))
@@ -474,6 +474,41 @@ try {
     check.equal(await v(() => window.__studio.vfx.programs()), before.programs, 'the main renderer linked programs for the rooms')
     report.tour = { rooms: seen.length, canvases: after.all, kept: await v(() => [...document.querySelectorAll('canvas')].map((c) => c.id || c.className || 'canvas')) }
     say('tour', JSON.stringify(report.tour))
+  }
+
+  if (parts.includes('fail')) {
+    // U0.4 (docs/planning/studio-upgrade.md): a room whose mount throws leaves nothing behind. Cẩm Lý is made to throw
+    // half way through its mount, once its stage is dressed, by a saved state whose `variant` throws when read; the
+    // panel, the room canvas, its commands and the game's rate 0 must all be undone, and the reason toasted.
+    await show(page, 'VFX')
+    const before = await v(() => ({ canvases: document.querySelectorAll('canvas').length, rate: window.__studio.vfx.gameRate() }))
+    check(before.rate > 0, 'the game is already stopped before the room opens: ' + before.rate)
+    const thrown = await v(() => window.__studio.vfx.open('koi', { get variant() { throw new Error('U0.4 mount') } }).then(() => null, (e) => e.message))
+    check.equal(thrown, 'U0.4 mount', 'opening a room whose mount throws does not throw its reason')
+    const after = await v(() => ({
+      room: window.__studio.vfx.room(),
+      stage: window.__studio.vfx.roomStage(),
+      panels: document.querySelectorAll('div[data-room]').length,
+      views: document.querySelectorAll('canvas.vx-view').length,
+      canvases: document.querySelectorAll('canvas').length,
+      rate: window.__studio.vfx.gameRate(),
+      commands: window.__studio.commands.list().filter((c) => c.group === 'Phòng' && c.enabled).map((c) => c.id),
+      left: window.__studio.vfx.left()?.room,
+      toast: [...document.querySelectorAll('section[aria-label="Thông báo"] [role="alert"]')].map((n) => n.textContent).find((t) => t.includes('U0.4 mount')) ?? null,
+    }))
+    check.deepEqual(
+      { ...after, toast: !!after.toast },
+      { room: null, stage: null, panels: 0, views: 0, canvases: before.canvases, rate: before.rate, commands: [], left: 'koi', toast: true },
+      'a room whose mount threw left something behind',
+    )
+    // The shell is not wedged: a room opens (the game stops) and closes (the game gets its rate back).
+    await v(() => window.__studio.vfx.open('eclipse'))
+    check.equal(await v(() => window.__studio.vfx.gameRate()), 0, 'the game runs under an open room')
+    check.equal(await v(() => document.querySelectorAll('div[data-room]').length), 1, 'not one room panel after a failed open')
+    await v(() => window.__studio.vfx.close())
+    check.equal(await v(() => window.__studio.vfx.gameRate()), before.rate, 'closing the room does not give the game its rate back')
+    report.fail = { toast: after.toast, rate: before.rate }
+    say('fail', JSON.stringify(report.fail))
   }
 
   await page.close()
