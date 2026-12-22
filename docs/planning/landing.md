@@ -1,56 +1,74 @@
 # Landing page: concept and plan
 
-A page shown before the Studio: what AAA Studio is, what it feels like, and the way in. **Status: concept, waiting for the user's approval (2026-12-22). Nothing is built.** The work is guided by the Hallmark design skill, installed on the user's Mac only and kept out of Git; inside the Studio, `$studio-ui` stays the only guide.
+A page shown before the Studio: what is made in it, and the way in. **Status: second concept, waiting for the user's approval (2026-12-22). Nothing is built.** The first concept, a page built as one timeline around the Huyết Hoa flower, was turned down; the user chose a wall of works in the spirit of niji・journey, without the red flower and with characters.
+
+The work is guided by the Hallmark design skill, installed on the user's Mac only and kept out of Git; inside the Studio, `$studio-ui` stays the only guide.
 
 ## Idea
 
-**The page is a timeline.** The act a Studio user repeats most is scrubbing one move, stopping on one frame and changing it. The landing page hands that act to the visitor before any text explains it: the first screen is one move of the project's own Huyết Hoa effect, live, with its timeline under it. The page then follows a move through motion, effect and sound to the seven workspaces.
+**Every picture is a door into the Studio.** The first screen is the work itself: twelve moments made in the Studio around its name, a few words and one button. Each picture opens the Studio on that move, held on the frame just seen.
 
 - **Visitor:** someone who makes games or characters and opens the project for the first time; and the user, daily.
-- **Job:** try, then enter. The one main action is **Vào Studio**.
-- **Tone:** exact and calm. The effect is the only loud thing.
+- **Job:** look, then enter. The one main action is **Vào Studio**.
+- **Tone:** the pictures are loud, everything else is quiet.
 
 ## Choices
 
 | | |
 |---|---|
-| Shape | Custom direction, one idea from top to bottom; seven parts |
+| From niji | Works fill the first screen, very few words, a flat ground, one accent. Its name, logo and pictures are not used |
 | Look | The Studio's own tokens (`apps/studio/styles/tokens.css`), light and dark, accent Đỏ son. No second palette |
 | Heading face | Phudu 700 (SIL OFL): drawn from old Vietnamese hand-lettered shop signs, capitals only, full Vietnamese marks. Landing page only |
 | Text face | Be Vietnam Pro 400 and 600 (SIL OFL). Both faces are served from the repository, never from a font host |
-| Signature | The live move and its timeline, first screen |
-| Pictures | Real Studio screens only, each in light and dark. No browser frames, no drawn illustrations |
-| Movement | The timeline only. No reveal on scroll, no parallax |
+| Signature | The wall, with HIYUKI's Hồng Nguyệt as its largest picture |
+| Pictures | Captured from the Studio. No browser frames, no drawn illustrations |
 
 ## The page, part by part
 
-| # | Part | Copy (draft) | What is shown | What it does |
-|---|---|---|---|---|
-| 1 | Opening | "Dừng chiêu đúng khung nó nở" / "AAA Studio là xưởng làm nhân vật và chiêu thức 3D, chạy ngay trong trình duyệt. Kéo thanh thời gian để tua từng khung." | `rose`, frames 0 to 212; marks at 55 (Chớp sáng), 72 (Hoa nở), 93 (Viền tan) | Blooms once to frame 72 and holds. Drag, touch or arrow keys scrub; **Phát** plays; **Vào Studio** enters |
-| 2 | Ten moves | "Đổi chiêu, thanh tua vẫn vậy." | A still of each of the ten moves | A click puts that move in part 1, held on its main mark |
-| 3 | Motion | "Thấy đòn đánh trúng ở khung nào." | The timeline of Strike Parry: 38 frames at 30 fps, the swing and the hit | **Mở khung này** opens Hoạt ảnh at 1.13 s |
-| 4 | Effects | "Vẽ một nét, chiêu đổi theo." | Long Ấn and Nguyệt Môn with their paint pads; the largest pictures of the page | Opens that room |
-| 5 | Sound | "Nghe đúng lúc kiếm chạm." | Waveform, spectrum and measurements of the parry sound | The page is silent; **Nghe** plays it once |
-| 6 | Seven workspaces | "Mỗi việc một màn." | A type-only list, a rest after three parts with pictures | Each line opens its workspace |
-| 7 | Closing frame | "Tới lượt chiêu của bạn." | The move at its last frame | **Vào Studio** and the three install commands |
+| # | Part | Copy (draft) | What it shows and does |
+|---|---|---|---|
+| 1 | The wall | "Làm nhân vật. Dựng chiêu. Đánh thử." / "Xưởng 3D chạy ngay trong trình duyệt của bạn." | Twelve pictures around the headline and **Vào Studio**, bleeding to both edges. One picture moves at a time; pointer, touch or focus chooses which. Names always show |
+| 2 | From picture to Studio | "Bấm một hình, chỉnh đúng khung đó." | One move beside the real Hoạt ảnh screen with its timeline and hit marks, in the visitor's theme |
+| 3 | HIYUKI | "Một nhân vật, hơn một trăm động tác." | A large portrait and the clip groups (expressions, movement, sword, combinations); a group changes the portrait to one of its clips |
+| 4 | Seven workspaces | "Mỗi việc một màn." | A type-only list, no cards or icons; the line under the pointer shows its screen, a click opens it |
+| 5 | Way in | "Tới lượt chiêu của bạn." | **Vào Studio**, the three install commands, a short footer |
 
-Facts used: 10 moves, 7 workspaces, 15 effect rooms, 166 sounds. A number that changes with the project is read from the catalog at build time or left out.
+### The wall
 
-### Left out on purpose
+| Picture | Source | Moves |
+|---|---|---|
+| HIYUKI | `guard_idle`, portrait shot, light stage | No |
+| Hồng Nguyệt (largest) | `Hiyuki_Moon`, 1.0 to 3.4 s | Yes |
+| Ngọc Liệt | `Hiyuki_Jade`, 10.0 to 11.2 s | Yes |
+| Hồng Tinh | `Hiyuki_Rose`, 2.0 to 3.6 s | Yes |
+| Lôi Giáng | `Hiyuki_Loi_Giang`, 4.0 to 5.8 s | Yes |
+| Hỏa Luân | `Hiyuki_Hoa_Luan`, 1.2 to 3.0 s | Yes |
+| Tinh Liên | `Hiyuki_Star`, 1.4 to 2.4 s, cropped to head and sword | Yes |
+| Thủy Trảm | `Hiyuki_Water`, 5.0 to 6.8 s | Yes |
+| Lôi Trảm | `Hiyuki_Lightning`, 2.6 to 4.1 s | Yes |
+| Long Ấn, Nguyệt Môn, Tứ Linh | Effect rooms | Not in the sketch; loops wanted |
 
-- HIYUKI and Tạ Hồi Yến (private models, public repository).
-- The 98 reference effects: they are 00GameDevs' work (MIT), not the Studio's.
-- Testimonials, user counts, customer logos, prices: none exist.
+Ảnh Liệt is not used: its opponent is the construct. Pictures of HIYUKI are action or portrait shots, never suggestive ones.
+
+## Rights
+
+| Material | On the page |
+|---|---|
+| HIYUKI | **Pictures and short loops only** (user, 2026-12-22). The model file never enters Git or a public build. The pictures are public once pushed, because the repository is |
+| Swordsman of Nguyệt Môn, casters of Long Ấn and Tứ Linh | Yes, made in this repository |
+| Tạ Hồi Yến, Tacet Construct | No: not allowed by the user |
+| The 98 reference effects of 00GameDevs | No: not the Studio's work |
+| Testimonials, user counts, customer logos, prices | None exist, none shown |
 
 ## Behaviour
 
-- **Themes.** The page follows the Studio's saved theme and offers the same switch. The effect was checked on both grounds and reads on both.
-- **Phone.** Effect, timeline, then text and button. The page says beside the button that the Studio needs a wide screen.
-- **Reduced motion.** The flower stands on frame 72; scrubbing still works.
-- **Without WebGL or JavaScript.** A still picture, all text and all links remain.
-- **Flashes.** The `eclipse` move has strong flashes: it runs with `reducedMotion: true`, and no move but `rose` ever starts by itself. The page must stay under three flashes a second.
-- **Weight.** three.js with the effect is 129 KB gzipped (measured 2026-12-22, esbuild). Target: under 500 KB before scrolling, 3D loaded after the text, pictures below the first screen loaded lazily.
-- **Accessibility.** The timeline is a native range input that announces its frame; contrast at least 4.5:1 in both themes; axe with no serious finding; everything by keyboard.
+- **Themes.** The page follows the Studio's saved theme and offers the same switch.
+- **Motion.** Loops are muted, short and one at a time, with a **Dừng hình** button. With reduced motion every picture stands still.
+- **Flashes.** White-out frames are cut when the loop is captured (Ngọc Liệt ends before its flash). Each loop must stay under three flashes a second.
+- **Phone.** Hồng Nguyệt first, then name and button, then two columns. The page says beside the button that the Studio needs a wide screen.
+- **Without JavaScript.** Pictures, names, text and links remain.
+- **Weight.** The eight loops of the sketch are 1.6 MB together at 720 px, H.264; each loads only when about to play. Target: under 900 KB before scrolling. No three.js on this page.
+- **Accessibility.** Contrast at least 4.5:1 in both themes, names over a dark veil, axe with no serious finding, everything by keyboard.
 
 ## Addresses
 
@@ -59,21 +77,11 @@ Facts used: 10 moves, 7 workspaces, 15 effect rooms, 166 sounds. A number that c
 | `/` | Project list | Landing page |
 | `/studio` | Project list (same page) | Project list, unchanged |
 | `/?project=<id>` | Opens the project | Unchanged |
-| `/?project=<id>&ws=…` | Opens a place in the Studio | Unchanged; the landing page's buttons use it |
+| `/?project=<id>&ws=…` | Opens a place in the Studio | Unchanged; the pictures use it |
 
-Checked on 2026-12-22 against a build of `main` at `15c3c9e0`:
+Checked on 2026-12-22 against a build of `main` at `15c3c9e0`: clip links open and hold the frame (`?ws=animation&item=hiyuki&clip=Hiyuki_Moon&t=1.4`). Room links open the right move but play on and show "Không khôi phục được clip." (`?ws=library&room=huyet-hoa&src=lib:huyet-hoa:rose&t=1.2`); L4 fixes that.
 
-- `?ws=animation&item=tacet&clip=Strike_Parry&t=1.13` opens the clip and holds that frame.
-- `?ws=library&room=huyet-hoa&src=lib:huyet-hoa:rose&t=1.2` opens the right move but plays on, and shows "Không khôi phục được clip." The room does not hold the asked time. L4 fixes it.
-
-## Rights
-
-| Material | Origin | On the page |
-|---|---|---|
-| Huyết Hoa, Long Ấn, Nguyệt Môn | Made in this repository | Yes |
-| Parry sound | Synthesised here with CC0 Foley samples | Yes, after its licence record is checked again |
-| Tacet Construct (`dummy.glb`) | Unrecorded in [the data notes](../operations/data.md) | No, until the user records its origin. Part 3 shows the timeline alone |
-| HIYUKI, Tạ Hồi Yến | Private | No |
+On a machine without `HIYUKI.glb` the clip links cannot show HIYUKI. L4 decides what they open then; the wall itself does not depend on the model.
 
 ## Steps
 
@@ -81,17 +89,16 @@ One pull request each, after approval.
 
 | Step | Work | Done when |
 |---|---|---|
-| L1 | Landing entry at `/`, project list at `/studio`; route plugin in `vite.config.ts`; links back to the list; tests that open `/` | Every old address in the table behaves as written, in dev, preview and build |
-| L2 | Opening: text, timeline, effect, still picture, both themes, phone | Headline, button, effect and timeline are all visible at 1280x800; scrubbing works by mouse, touch and keys |
-| L3 | Parts 2 to 7; a capture script that retakes every Studio picture in both themes | No sideways scroll at 320 to 1920 px; pictures retaken by one command |
-| L4 | Rooms hold the time a link asks for; the page's buttons open the frame shown | A link from part 1 opens the Studio on the same move and frame, paused |
-| L5 | Weight entry in the load budget, contrast, axe, flashes, Hallmark's checks, full gate | All green on macOS; Windows tried by its own session |
+| L1 | Landing entry at `/`, project list at `/studio`; route plugin in `vite.config.ts`; links back to the list; tests that open `/` | Every address in the table behaves as written, in dev, preview and build |
+| L2 | A capture script with one list of pictures (clip, time, crop); loops and stills; the rights of the new files recorded in the project's catalog | One command remakes every picture |
+| L3 | The wall: both themes, phone, keyboard, one loop at a time | Headline, button and at least six pictures visible at 1280x800; no sideways scroll at 320 to 1920 px |
+| L4 | Parts 2 to 5; links to the exact frame; rooms hold the time a link asks for | Each picture opens the Studio on the same move and frame, paused |
+| L5 | Load budget, contrast, axe, flashes, Hallmark's checks, full gate | All green on macOS; Windows tried by its own session |
 
 Tests that touch the address `/`: `tests/project-server.mjs`, `project-registry.mjs`, `independent.mjs`, `no-game.mjs`, `projects-matrix.mjs`, `studio-boot.mjs`, `practice.mjs`, `studio-kit.mjs`.
 
 ## For the user to decide
 
-1. **The construct on the page.** Its parry is the strongest picture taken, but the model's origin is unrecorded. Proposed: leave it out until recorded.
-2. **Local or published.** Proposed: a local start page first. Publishing is separate work, since a public build must not contain HIYUKI.
-3. **The root address.** Proposed: the landing page takes `/`; `/studio` is the daily bookmark.
-4. **Phudu for headings.** Proposed: yes. The quieter choice is Be Vietnam Pro throughout.
+1. **The wall.** Is this the direction, and is Hồng Nguyệt the right largest picture?
+2. **The root address.** Proposed: the landing page takes `/`; `/studio` is the daily bookmark.
+3. **Local or published.** Proposed: a local start page first. Publishing is separate work, since a public build must not contain HIYUKI's model.
