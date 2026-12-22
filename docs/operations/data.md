@@ -9,7 +9,7 @@
 | Demo frame notes | `AAA_HOME/projects/studio-demo/annotations` | Data in notes.json, images in shots; notes.md is regenerated from the data. The local backup includes both notes and images |
 | Project browser data | The page's localStorage and IndexedDB | Notes, trees, presets and reference images are keyed per project (`studio-demo:<tên>`) through `apps/studio/project/storage.ts`. App-wide options (layout, keys, audio mix and mute, display) keep shared keys |
 | Old notes | `notes/studio` | Kept as they are in the main checkout. Do not import notes automatically when it is unclear which project they belong to |
-| Running work | `work` | Test cells, trial builds, logs, measurements, pipeline data. Worktrees link `work` to the main checkout. Delete only classified output: `node tools/work-prune.mjs <folder>` lists first; add `--apply` to actually delete |
+| Running work | `work` | Test cells, trial builds, logs, measurements, pipeline data. Worktrees link `work` to the main checkout. Delete only classified output: `node tools/work-prune.mjs <folder>` lists first; add `--apply` to actually delete. `--builds` takes whole old builds. See the [cleanup record](../planning/work-cleanup.md) |
 | Third-party tools | `vendor` and `LICENSES` | Keep bytes, names and licenses unchanged. Do not merge them into released assets |
 
 ## On this Windows machine
