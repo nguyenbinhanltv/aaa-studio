@@ -232,7 +232,7 @@ export function mount(host: StudioHost) {
     // Studio v2 A4: the speed curve of the move playing (apps/studio/vfx/skill.ts).
     raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
-    sh.playing(!!vfx?.now());
+    sh.playing(!!vfx?.onRow());
     // The fight loop has already applied Mv.slowmo. The Hiyuki stand
     // expects wall seconds plus a rate for animation and audio. Fixed
     // replay supplies its own unscaled step.
@@ -1074,7 +1074,10 @@ export function mount(host: StudioHost) {
     cost: (r) => perf.cost(r),
     layers: moveLayers.layers,
     setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
-    toRoom: () => sh.ws.peek() !== "library" && setWorkspace("library"),
+    toRoom() {
+      if (sh.ws.peek() !== "library") setWorkspace("library");
+      sh.playing(true);
+    },
     shown: computed(() => sh.ws() === "vfx"),
   });
   fx.prepend(vfx.root);
