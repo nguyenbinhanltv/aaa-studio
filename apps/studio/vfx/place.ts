@@ -6,6 +6,7 @@
 // offset and a scale, and plays on the time of the clip the timeline has, from its first frame. Reference only: the
 // scene goes through ACES and bloom, so the colours differ from the room, which stays the faithful view.
 import * as T from "three";
+import { renderHooks } from "../renderhooks";
 import { vendorSource, type VendorEntry } from "./adapters/vendor";
 
 export type AnchorKind = "pos" | "tip" | "hilt" | "socket";
@@ -49,22 +50,6 @@ export function lightCount(scene: T.Object3D) {
 const hideLights = (group: T.Object3D) => group.traverse((o) => void ((o as T.Light).isLight && (o.visible = false)));
 
 let target: T.WebGLRenderTarget | null = null;
-const hook = new WeakMap<T.Scene, Set<() => void>>();
-/** Run `fn` each time `scene` is drawn, after three has updated the world matrices; returns the undo. */
-function beforeRender(scene: T.Scene, fn: () => void) {
-  let set = hook.get(scene);
-  if (!set) {
-    const all = new Set<() => void>();
-    hook.set(scene, (set = all));
-    const was = scene.onBeforeRender;
-    scene.onBeforeRender = function (...a) {
-      was.apply(this, a);
-      for (const f of all) f();
-    };
-  }
-  set.add(fn);
-  return () => void set.delete(fn);
-}
 
 export function placeEffect(entry: VendorEntry, make: (options: object) => unknown, host: PlaceHost, anchor: Anchor) {
   const d = host.device();
@@ -113,7 +98,8 @@ export function placeEffect(entry: VendorEntry, make: (options: object) => unkno
     where(here);
     src.pose(seconds);
   };
-  const undo = beforeRender(host.scene, () => pose(at()));
+  // Each time the scene is drawn, after three has updated the world matrices (render hook vfx.place).
+  const undo = renderHooks(host.scene).before("vfx.place", () => pose(at()));
   return {
     entry,
     group,

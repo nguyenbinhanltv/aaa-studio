@@ -6,7 +6,7 @@ A piece of work is handed off only when the commands below have run on the exact
 
 | When you change | Run |
 |---|---|
-| Docs or paths | `node tools/test/docs.mjs` and `node tools/test/layout.mjs` (or `npm run check:layout`, which adds project-boundary, deadcode and each installed project's manifest and catalog) |
+| Docs or paths | `node tools/test/docs.mjs` and `node tools/test/layout.mjs` (or `npm run check:layout`, which adds project-boundary, deadcode, the render-hook check and each installed project's manifest and catalog) |
 | Studio code, runtime, demo content | `npm test` (`npm run test:studio`, then `npm run test:project` for each installed project), then the full gate `bash tools/test/suite.sh <name>`; see [testing](../development/testing.md) |
 | Project registry, project-api, what a project may depend on, the build's optional services | `node tests/project-registry.mjs` and `npm run local:check` (the registry and its policy on every route), `node tools/test/project-boundary.mjs --report` and `--self-test`, then `npm run test:matrix` (no project, the minimal fixture, alpha and beta, each in its own copy); see [project boundaries](../development/testing.md#project-boundaries) |
 | Move or VFX behavior | Add golden images: `node tools/studio/golden.mjs work/<name> --compare work/<base>`, where `<base>` is a build of main from before the change that has already been compared with itself once to measure noise |

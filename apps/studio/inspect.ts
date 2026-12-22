@@ -16,6 +16,7 @@
 // Rule R2: nothing here writes the DOM from the frame loop. The markers are one LineSegments drawn with the rig's line
 // material settings (apps/studio/rig.ts warms that program), rebuilt only when a new frame was sampled.
 import * as T from "three";
+import { renderHooks } from "./renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { fpsOf, type Clip, type timeline } from "./timeline";
@@ -716,17 +717,15 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   );
 
   // ---- Each frame and on screen ------------------------------------------------------------------------------
-  host.scene.onBeforeRender = ((before) =>
-    function (this: T.Scene, ...a: Parameters<T.Scene["onBeforeRender"]>) {
-      // The attached clip's pose goes on after the game's update, before the markers sample it and the frame is drawn.
-      const at = attached;
-      if (at) {
-        at.action.time = time;
-        at.mixer.update(0);
-        at.top.updateMatrixWorld(true);
-      }
-      before.apply(this, a);
-    })(host.scene.onBeforeRender);
+  renderHooks(host.scene).before("inspect.attach", () => {
+    // The attached clip's pose goes on after the game's update, before the markers sample it and the frame is drawn.
+    const at = attached;
+    if (at) {
+      at.action.time = time;
+      at.mixer.update(0);
+      at.top.updateMatrixWorld(true);
+    }
+  });
   // The bone list follows the subject while the tab is on screen (a store effect, no polling).
   effect(() => {
     if (host.shown()) drawBones();
