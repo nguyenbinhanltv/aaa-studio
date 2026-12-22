@@ -671,6 +671,9 @@ export function studioVfx(host: VfxHost) {
       roomPrograms: () => shell.gl()?.info.programs?.length ?? 0,
       /** The room closed last and what its renderer still held then (geometries, textures): 0 and 0 when it cleaned up. */
       left: () => shell.left(),
+      /** The game's own playback rate (read only): 0 while a room is open, back to what it was once none is, even when
+       *  the room failed to open (tests/vfx-prism.mjs part fail). */
+      gameRate: () => host.rate(),
       /** The comparison with the sealed labs (tests/vfx-rooms-frozen.mjs): rooms opened while it is on are drawn on
        *  their lab's own backdrop instead of the shared stage, so only their content differs. */
       frozen: (on: boolean) => shell.frozen(on),

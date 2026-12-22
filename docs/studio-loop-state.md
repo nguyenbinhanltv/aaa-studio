@@ -1,0 +1,58 @@
+# Studio upgrade loop · state
+
+The loop that upgrades the Studio one module at a time, from the [upgrade plan](planning/studio-upgrade.md) and the [deep dive findings](research/studio-features.md). This page records which modules are done, in progress or blocked, so no round repeats another. Update it in place in each round's PR.
+
+## The round
+
+Each round takes exactly one unfinished module through one closed cycle (user, 2026-12-22):
+
+1. **Deep dive and audit.** Read the module's current code. Name the architectural bottlenecks, edge cases, logic, performance and UI/UX problems. Prefer a dark-first, dense interface and smooth handling for 3D, VFX and animation work.
+2. **Upgrade plan.** Fix a short plan: scope, files touched, risks, acceptance criteria.
+3. **Implement.** Follow the plan, keep type safety, break no other module. Run the relevant checks (`npx tsc --noEmit -p .`, `npm run check:layout`, a build into `work/<name>`, the module's tests) and fix failures.
+4. **Ship.** Branch `feat/studio-<module>-<round>` from `main`, commits in Conventional Commits form, push, and open a PR into `main` with the summary and the test results.
+5. **Merge gate.** Merge only when the GitHub checks pass and there is no conflict. Stop instead if a check or a local test fails, or if the change touches a migration (`apps/api` schema, SQLite) or a breaking change (a locked `window.__studio` member in `tests/contracts/studio-api.json`, a public protocol, a `data-*` hook a test or skill relies on). Write the blocker in the PR and in the table below, then move to the next round.
+
+The loop may merge its own PRs under this gate (user, 2026-12-22). Everything else still reaches `main` through a PR the user merges.
+
+## Modules
+
+Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the upgrade plan.
+
+| Module | Scope | Plan items | Status | Round | PR |
+|---|---|---|---|---|---|
+| animation | Hoạt ảnh: clip list, Tham khảo, Dòng thời gian lanes, stage backdrop key | U0.2, U0.3, U0.6, U0.7 | doing | | |
+| characters | Nhân vật readouts and Xưởng nhân vật safety | U0.1, U0.5 | doing | | |
+| vfx-rooms | Thư viện VFX room open and close | U0.4 | merged | 1 | see the round log |
+| errors | Error channel, lazy-load error states, toasts | U1.1, U1.2, U1.3 | todo | | |
+| tasks | Long tasks and the hold safety | U1.4, U1.7 | todo | | |
+| notes | Notes freshness and keyboard | U1.5 | todo | | |
+| links | Deep link hygiene | U1.6 | todo | | |
+| subject | Subject adapter for the measuring tools | U2.1, U2.8 | todo | | |
+| vfx-sources | VFX tools keyed on source kind, fighter-only UI retired | U2.2, U2.5 | todo | | |
+| project-models | Project models as items, local GLB clips, one VRM look | U2.3, U2.6, U2.7 | todo | | |
+| shader | Stable shader material keys | U2.4 | todo | | |
+| workspace-chrome | Workspace-aware controls, empty states, tools reachable at 1366 | U3.1, U3.4 | todo | | |
+| transport | Transport with the scrub first, a timeline that scrubs | U3.2, U3.3 | todo | | |
+| practice | Phòng tập panel and the leftover game strings | U3.5, U3.7 | todo | | |
+| audio | Bảng âm lượng on the kit, the audition panel | U3.6, U3.11 | todo | | |
+| vfx-library | Thư viện VFX layout | U3.8 | todo | | |
+| assets | Tài nguyên and the project panel on the kit | U3.9 | todo | | |
+| character-sheet | Sổ nhân vật and Hiệu năng | U3.10 | todo | | |
+| palette | Command palette quality | U3.12 | todo | | |
+| render-hooks | Render-hook registry | U4.1 | todo | | |
+| studio-split | Split `apps/studio/studio.ts`, split the VFX host | U4.2, U4.3 | todo | | |
+| undo | Scoped undo | U4.4 | todo | | |
+| project-lifecycle | Project lifecycle v2 | U4.5 | todo | | |
+| fighter | One fighter contract | U4.6 | todo | | |
+| sound-registry | A sound registry per project | U4.7 | todo | | |
+| one-shell | One shell for both editors | U4.8 | todo | | |
+| avatar-client | One HTTP client for the workshop | U4.9 | todo | | |
+| hooks-colours | Hooks documented, tokens for canvas colours | U4.10 | todo | | |
+
+The plan's U0.8 (two docs check errors) was fixed on `main` by PR #11 and #12 before the loop reached it.
+
+## Round log
+
+| Round | Date | Module | Branch | Result |
+|---|---|---|---|---|
+| 1 | 2026-12-22 | vfx-rooms | `feat/studio-vfx-rooms-1` | Room open and close undo every step on a throw and toast the reason; `tests/vfx-prism.mjs` part `fail` |

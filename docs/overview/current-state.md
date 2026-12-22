@@ -16,7 +16,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 
 | Topic | Decision |
 |---|---|
-| Changes to main | Only through a GitHub PR that the user merges (user, 2026-12-21; replaces the old "merge when the gate is green"). Each piece of work goes on its own branch and worktree, passes the gate, then the branch is pushed and a PR opened. Agents never merge into or push `main` themselves. |
+| Changes to main | Only through a GitHub PR that the user merges (user, 2026-12-21; replaces the old "merge when the gate is green"). Each piece of work goes on its own branch and worktree, passes the gate, then the branch is pushed and a PR opened. Agents never merge into or push `main` themselves, except the Studio upgrade loop, which merges its own PRs when the checks pass and there is no conflict (user, 2026-12-22; rules in [the loop state](../studio-loop-state.md)). |
 | Build | Never build into `dist/` unless the user says so. Build trials into `work/<name>`. |
 | `public/` | Writing or deleting files there needs approval each time. |
 | Large models | Models of 5 MB or more stay out of Git and are rebuilt from their pipeline. See [assets](../production/assets.md). |
