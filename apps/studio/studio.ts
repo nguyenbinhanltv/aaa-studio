@@ -12,8 +12,7 @@ import "./studio.css";
 import { icon } from "./ui/icons";
 import type { Shot } from "./camera";
 import type { Backdrop } from "./stage";
-import { SHOTS, SPIN } from "./stagekit/shots";
-import { studioNotes, type Note } from "./notes";
+import { SHOTS } from "./stagekit/shots";
 import { timeline } from "./timeline";
 import { timelineLanes } from "./ui/lanes";
 import { characterBook } from "./characters/registry";
@@ -38,10 +37,9 @@ import { activeProject } from "./project/storage";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/practice";
-import { bind, commands, fire, type Command } from "./ui/commands";
-import { select } from "./ui/select";
+import { bind, commands, type Command } from "./ui/commands";
 import { studioApi } from "./api";
-import { keymap, keyText } from "./ui/keymap";
+import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { skillLayers } from "./vfx/layers";
 import { skillWorkshop } from "./vfx/skill";
@@ -52,13 +50,11 @@ import { studioShell } from "./ui/shell";
 import { THEME_NAMES } from "./ui/theme";
 import { themeCommands } from "./ui/theme-switch";
 import { WORKSPACES, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
-import { button, TOOL } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
 import { lazyPart } from "./ui/lazy";
 import { startTask, taskInfo } from "./ui/tasks";
-import { lockWhileBusy, taskBadge, taskPanel } from "./ui/progress";
+import { lockWhileBusy, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
-import { pressed } from "./ui/field";
 import { offer, palette } from "./ui/palette";
 import { finder } from "./finder";
 import { viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
@@ -82,6 +78,9 @@ import { itemBrowser } from "./mount/browser";
 import { characterWorkspace } from "./mount/character";
 import { labTools } from "./mount/lab";
 import { shellPanes } from "./mount/panes";
+import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
+import { noteHost } from "./mount/notehost";
+import { cameraBar, topBar } from "./mount/topbar";
 import { stageModes } from "./mount/stagemode";
 import { stateHost } from "./mount/statehost";
 import { staging } from "./mount/staging";
@@ -108,8 +107,6 @@ export function mount(session: ProjectSession) {
   const showcaseClip = characters?.showcase?.clip ?? "";
   const book = characterBook(characters);
   const characterOf = book.characterOf;
-  const casts = effects?.casts ?? [];
-  const ROOMS = effects?.rooms ?? [];
   const root = document.documentElement;
   root.classList.add("studio-shell");
   // U1.1: errors after start-up show as messages (apps/studio/toast.ts, apps/studio/ui/errors.ts).
@@ -275,66 +272,18 @@ export function mount(session: ProjectSession) {
   const { tree } = browser;
   // Round A3: the Xưởng nhân vật workspace; its part of the browser is put in the column below, in the parts' order.
   const workshop = workshopWorkspace({ sh, host, cast, spot: workshopSpot, data: avatarData, stage: { clean, cut: () => cam.cut(), rest: moves.drop }, choose: (it) => choose(it), setWorkspace, picture: () => qa.frame() });
-  // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts), one select (camera.shot) whose options
-  // carry [data-shot]. UX5: they lie on the picture they move, at its foot, with Xoay and Cảnh; the transport row is the clip's.
-  const shots = select({ size: "sm", label: "Góc máy", look: "min-w-0 rounded-pill pr-7 pl-3", yields: true, options: SHOTS.map((s) => ({ value: s.id, label: s.label })), onChange: (s) => void fire("camera.shot", s) });
-  const shotSelect = shots.select;
-  shotSelect.dataset.act = "shot";
-  shotSelect.title = "Góc máy";
-  for (const o of shotSelect.options) o.dataset.shot = o.value;
-  const spin = button({ variant: "bare", cmd: "camera.spin", label: SPIN.label, attrs: { class: TOOL, data: { act: "spin" }, title: SPIN.title } }, icon("rotateCw"));
-  const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: "Cảnh", attrs: { class: TOOL, title: "Cảnh: sân chung Sáng hoặc Tối, Bloom, Độ nét, Giảm chớp" } }, icon("image"));
-  const camera = h(
-    "div",
-    {
-      class: "sh-camera pointer-events-auto absolute right-2 bottom-2 flex items-center gap-1 rounded-pill border border-solid border-line bg-panel p-1 shadow-float",
-      role: "group",
-      "aria-label": "Góc máy và cảnh",
-      data: { ui: "camera" },
-    },
-    shots.root,
-    spin,
-    sceneButton,
-  );
-
+  // The camera's bar on the picture (apps/studio/mount/topbar.ts).
+  const camera = cameraBar();
   // U2.2: bumped when the item's effect sources change after it is on stage (HIYUKI's takes come once her file is in).
   const sourcesRev = signal(0);
   const anim = sh.section(panes.part("Hoạt ảnh"), "clips");
   const fx = sh.section(panes.part("VFX"), "moves");
-  const hints = h("div", { class: "st-hints [.pf-open_&]:hidden" });
-  for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
-    const s = h("span", null, word);
-    s.prepend(icon(pic));
-    hints.append(s);
-  }
-
-  // Studio v3 W6, UX11: the Thư viện VFX: its groups here, the grid of effects and rooms in the main region.
-  const libGroups = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện VFX" } }), "rooms");
-  const libBack = button({ variant: "secondary", size: "sm", cmd: "lib.grid", attrs: { class: "sh-back pointer-events-auto absolute top-3 left-3 z-2 shadow-float", title: "Đóng hiệu ứng đang xem và về lưới" } }, icon("grid"), "Về lưới");
-  sh.over(libBack);
-  effect(() => {
-    libBack.hidden = sh.ws() !== "library" || sh.mainNow() !== null;
-    // The pointer turns and zooms the picture only while the picture shows.
-    hints.hidden = sh.mainNow() !== null;
-  });
+  // Thư viện VFX (apps/studio/mount/library.ts).
+  const hints = pointerHints();
+  const library = libraryWorkspace({ sh, session, hints, vfx: () => vfx, setWorkspace });
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(workshop.section, "charakuru");
-  // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
-  // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
-  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }), "sfx");
-  const sfxMain = sh.main("sfx", "Âm đang chọn");
-  const sfxPart = lazyPart({
-    pane: sfxPane,
-    shown: computed(() => sh.ws() === "sfx"),
-    what: "thư viện âm",
-    cmd: "sfx.load",
-    group: "Thư viện SFX",
-    // The project's library (its audio capability) comes with the panel's chunk.
-    load: () =>
-      (sounds ? Promise.all([import("./sfx/panel"), sounds.sounds()]) : Promise.reject(new Error("dự án không có âm thanh"))).then(([m, library]) =>
-        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx" }),
-      ),
-  });
+  const sfxPart = sfxWorkspace({ sh, sounds }); // Thư viện SFX (apps/studio/mount/library.ts)
   // The move head and the rows of the item's moves (apps/studio/mount/movelist.ts).
   const rows = moveList({ pane: fx, moves, cast, dummy, tl: () => tl, again: () => runs.again(), replay: (id) => runs.replay(id), videos: !!skills });
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the camera's bar on the picture, the second from the top bar.
@@ -369,44 +318,8 @@ export function mount(session: ProjectSession) {
   const nowOf = (): Now => measured.now();
   // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
   const { motion, shader, measure } = labTools({ panes, host, cast, stage, subject, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
-  for (const n of audio.querySelectorAll("details")) n.open = true;
-
-  const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú");
-  // Studio v2 L6: undo and redo (apps/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
-  const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: "Hoàn tác", attrs: { title: keyText("Hoàn tác (Ctrl+Z)") } }, icon("undo"));
-  const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: "Làm lại", attrs: { title: keyText("Làm lại (Ctrl+Shift+Z)") } }, icon("redo"));
-  const historyButtons = () => {
-    const { undo, redo } = history.list();
-    undoButton.disabled = !undo.length;
-    redoButton.disabled = !redo.length;
-    undoButton.title = undo.length ? `Hoàn tác: ${undo.at(-1)} ${keyText("(Ctrl+Z)")}` : "Không còn gì để hoàn tác";
-    redoButton.title = redo.length ? `Làm lại: ${redo.at(-1)} ${keyText("(Ctrl+Shift+Z)")}` : "Không còn gì để làm lại";
-  };
-  history.watch(historyButtons);
-  historyButtons();
-  // U1.4: a running task shows in the top bar while the bottom panel (its bar and Dừng) is closed.
-  sh.lead.append(taskBadge(sh.seen("dock")));
-  sh.tools.prepend(undoButton, redoButton);
-  sh.tools.append(noteButton);
-  const tbar = h("div", { class: "st-timeline flex min-w-0 flex-1 items-center gap-1" });
-  sh.transport.append(tbar);
-  sh.viewport.append(camera);
-  // The Phòng tập's own way in: in the viewport of its workspace (plan section 6, the table's last row), for a project
-  // with a practice capability only.
-  // UX13: one Vào trận at a time: this one stands in for the browser's while the browser is folded away.
-  if (practice) {
-    const way = button({ variant: "bare", cmd: "practice.enter", attrs: { class: "sh-capture", title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Vào trận");
-    sh.viewport.append(way);
-    effect(() => void (way.hidden = sh.seen("browser")()));
-  }
-  sh.popover({ id: "scene", label: "Cảnh", anchor: sceneButton, side: "above", align: "end" }, scene);
-  const audioButton = button({ variant: "ghost", size: "icon", cmd: "ui.toggle", args: "panel:audio", label: "Bảng âm lượng", attrs: { title: "Bảng âm lượng" } }, icon("sliders"));
-  // Beside #mute, in the corner the page brought (index.html); the layer itself opens under the bar.
-  const speaker = sh.corner?.querySelector("#mute");
-  if (speaker) speaker.after(audioButton);
-  else noteButton.before(audioButton);
-  sh.popover({ id: "audio", label: "Âm lượng", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
-  sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, keyText("Ctrl+\\ ẩn hoặc hiện các bảng"))));
+  // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
+  const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
     scene: host.scene,
     tl: () => tl!,
@@ -584,7 +497,7 @@ export function mount(session: ProjectSession) {
   // ---- Effect sources (Studio v2 V1) -------------------------------------------
   vfx = studioVfx({
     scene: host.scene,
-    rooms: ROOMS,
+    rooms: library.rooms,
     castRoom: effects?.castRoom ? (id) => effects.castRoom!(id) : undefined,
     takes: effects?.takes,
     library: session.declares("vfx-library"),
@@ -661,16 +574,7 @@ export function mount(session: ProjectSession) {
       if (ks()) skill?.sync();
     });
   }
-  // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
-  const libraryPart = vfx.library({
-    main: sh.main("library", "Thư viện"),
-    browser: libGroups,
-    inspector: sh.tabs.inspector.pane("Hiệu ứng"),
-    shown: computed(() => sh.ws() === "library"),
-    casts,
-    reference: session.declares("vfx-library"),
-    stage: () => sh.stage(true),
-  });
+  const libraryPart = library.start(vfx);
   // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
   const dossierShown = panes.shown("Hồ sơ");
@@ -698,8 +602,7 @@ export function mount(session: ProjectSession) {
     }
     document.title = `Vesper Studio · ${cast.item.name}`; // Studio v3 B1: index.html's title until an item is open
     tree.select(cast.item.id);
-    if (shotSelect.value !== cam.shot) shotSelect.value = cam.shot;
-    pressed(spin, cam.spin);
+    camera.draw(cam);
     modes.draw();
     root.dataset.studioItem = cast.item.id;
     onStage.set(cast.item.id);
@@ -806,77 +709,19 @@ export function mount(session: ProjectSession) {
     cam.setShot(cam.shot === "back" ? "back" : cam.shot);
     sync();
   }
-  // ---- Notes ----------------------------------------------------------------
-  let frozenAt = 1,
-    roomAt = 0;
-  const notes = studioNotes(
-    {
-      arenas: environment?.names,
-      get canvas() {
-        return vfx?.canvas() ?? host.canvas;
-      },
-      where() {
-        const c = nowOf(),
-          // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
-          fps = tl?.clip === c.name ? tl.fps : 30;
-        return {
-          item: cast.item.id,
-          itemName: cast.item.name + " · " + cast.item.sub,
-          clip: c.name,
-          t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
-          frame: c.t !== undefined ? Math.round(c.t * fps) : undefined,
-          fps: c.t !== undefined ? fps : undefined,
-          speed: tl?.speed ?? (frozenAt || host.rate()),
-          backdrop: stage.key,
-          palette: effects?.palette?.(),
-          camera: cam.state(),
-          vfx: vfx?.state() ?? undefined,
-          state: read(),
-        };
-      },
-      freeze(on) {
-        if (on) {
-          frozenAt = host.rate();
-          host.rate(0);
-          roomAt = vfx?.rate() ?? 0;
-          vfx?.rate(0);
-        } else {
-          host.rate(frozenAt);
-          vfx?.rate(roomAt);
-          frozenAt = 0;
-        }
-      },
-      known: (id) => ITEMS.some((i) => i.id === id),
-      copyLink: (n: Note) => void copyLink(n.state ?? undefined),
-      restore(n: Note) {
-        const it = ITEMS.find((i) => i.id === n.item);
-        // A note about an item that was removed has no view to go back to.
-        if (!it) return;
-        // Picked in the list, the list stays open when the note's place is in another workspace.
-        const listed = panes.shown("Ghi chú")();
-        // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
-        if (n.state)
-          return void stateApi.restore(n.state).then(() => {
-            if (listed) commands.run("ui.show", "tab:Ghi chú");
-            toast("Về chỗ ghi chú " + n.id);
-          });
-        if (it !== cast.item) choose(it);
-        if (n.backdrop) setArena(allowedKey(n.backdrop));
-        if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
-        if (n.clip && n.clip !== "Idle_Graceful" && (n.clip !== "Idle" || n.t !== undefined) && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
-        // A note written on an effect source (a room's, Studio v2 V2) goes back to it, and its room.
-        if (n.vfx) void vfx?.restore(n.vfx);
-        sync();
-        toast("Về chỗ ghi chú " + n.id);
-      },
-    },
-    notePane,
-    // The count of open notes shows on the top bar's button.
-    () => noteButton,
-    // U1.5: the list is read again only while its tab shows.
-    panes.shown("Ghi chú"),
-  );
-  frozenAt = 0;
+  // Ghi chú, written on where the Studio is and going back there (apps/studio/mount/notehost.ts).
+  const notes = noteHost({
+    host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
+    read: () => read(),
+    copyLink: (s) => copyLink(s),
+    arenas: environment?.names,
+    palette: () => effects?.palette?.(),
+    now: nowOf,
+    choose: (it) => choose(it),
+    restore: (state) => stateApi.restore(state),
+    pane: notePane,
+    button: noteButton,
+  });
 
   // Which workspace shows, and the way back out of the fight (apps/studio/mount/router.ts).
   const router = workspaceRouter({ sh, access, stage, modes, room, vfx: () => vfx, clean, ownStand: () => playable.has(cast.item.id) });
@@ -921,34 +766,7 @@ export function mount(session: ProjectSession) {
     { id: "region.next", title: "Sang vùng kế", group: "Điều hướng", keys: ["F6"], scope: ["global", "text"], run: () => sh.focusRegion(1) },
     { id: "region.prev", title: "Về vùng trước", group: "Điều hướng", keys: ["Shift+F6"], scope: ["global", "text"], run: () => sh.focusRegion(-1) },
     ...rows.commands,
-    {
-      id: "vfx.room.open", title: "Mở phòng thử", group: "VFX",
-      async run(id) {
-        if (typeof id !== "string" || !ROOMS.some(r => r.id === id && r.ready)) return;
-        setWorkspace("library");
-        await vfx?.api.open(id);
-        if (sh.ws.peek() !== "library") await vfx?.api.close();
-      },
-    },
-    ...casts.map((c): Command => ({
-      id: "vfx.cast." + c.id, title: c.title, group: "VFX",
-      async run() {
-        effects?.unlockAudio?.();
-        setWorkspace("library");
-        await vfx?.api.open(c.id);
-        if (sh.ws.peek() !== "library") await vfx?.api.close();
-      },
-    })),
-    {
-      id: "lib.grid", title: "Về lưới hiệu ứng", group: "Thư viện VFX",
-      enabled: () => sh.ws.peek() === "library", why: () => "chỉ dùng trong Thư viện VFX",
-      async run() {
-        await vfx?.stop();
-        sh.stage(false);
-      },
-    },
-    { id: "vfx.cast.close", title: "Đóng phòng VFX", group: "VFX", run: () => vfx?.api.close() },
-    { id: "vfx.vendor", title: "98 hiệu ứng tham khảo của 00GameDevs trong khung phòng", group: "VFX", enabled: () => session.declares("vfx-library"), why: () => "dự án không dùng thư viện VFX tham khảo", run: () => vfx?.api.open("vendor") },
+    ...library.commands,
     { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
     ...modes.commands,
     ...room.commands,
@@ -1003,7 +821,7 @@ export function mount(session: ProjectSession) {
     sources: () => (avatarOn(cast.item) && AVATAR ? vfx!.api.sources("clip") : []).map((s) => ({ id: s.id, name: s.name, of: AVATAR!.name })),
     moves: () => ITEMS.flatMap((i) => moves.of(i).map((f) => ({ id: f.id, name: f.name, item: i.id, of: i.name }))),
     clips: () => (weaponOf() || isBoss() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : host.clips()),
-    rooms: ROOMS.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
+    rooms: library.rooms.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
     // A project without the audio capability or the VFX library lists none of them.
     sounds: async () => (sounds ? (await sounds.sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })) : []),
     effects: async () => (session.declares("vfx-library") ? (await import("./vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
