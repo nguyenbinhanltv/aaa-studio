@@ -41,7 +41,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 - The sweep does not reach yet: 52 commands of the palette, actions inside tabs (drags, sliders, buttons with parameters), direct control in Phòng tập, file pickers, downloads, the clipboard and the steps of Xưởng nhân vật (the `tests/studio-avatar*.mjs` tests cover them). See the [audit](../research/studio-audit.md).
 - Notes with screenshots remain files in the project's private folder. The worker has only the `verify` runner. See [local architecture](../architecture/local.md) for backup coverage.
 - `tools/studio/merge-batch.sh` still fast-forwards the local `main` when the gate is green, against the PR-only rule. It should only run the gate and leave the batch branch for a PR.
-- Code that disagrees with the docs: `projects/studio-demo/pipelines/twin-casts/compare.ps1` uses `-b:a` with AAC (FFmpeg 9.1 hangs on that combination); the header comments of `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` and `apps/studio/project/storage.ts` still point at old rounds or docs.
+- Code that disagrees with the docs: `projects/studio-demo/pipelines/twin-casts/compare.ps1` uses `-b:a` with AAC (FFmpeg 9.1 hangs on that combination); the header comments of `tests/studio.mjs`, `tools/studio/golden.mjs`, `projects/studio-demo/pipelines/runtime-inventory/main-inventory.mjs` and `apps/studio/project/storage.ts` still point at old rounds or docs.
 - Codex's worktree `D:\METAGRIT\aaa-studio-check` and branch `codex/studio-layout-wip` are still on the machine. Their content is in main; leave them until the user says to clean up.
 
 ## Character workshop (2026-12-22)

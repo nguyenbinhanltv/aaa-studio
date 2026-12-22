@@ -3,9 +3,7 @@
   "files": [
     "packages/animation/motion.ts",
     "packages/audio/foley.ts",
-    "packages/core/sceneLens.ts",
     "packages/renderer/freelook.ts",
-    "packages/renderer/render.ts",
     "packages/vfx/curl.ts"
   ],
   "exports": [
@@ -21,10 +19,7 @@
     "packages/audio/dsp.ts:reverbIR",
     "packages/audio/foley.ts:bladeAir",
     "packages/audio/foley.ts:footstep",
-    "packages/core/lights.ts:lightRig",
-    "packages/project-api/scene.ts:installScene",
     "packages/renderer/freelook.ts:freeLook",
-    "packages/renderer/render.ts:renderer",
     "packages/vfx/curl.ts:curlField"
   ]
 }
