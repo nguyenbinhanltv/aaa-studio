@@ -41,6 +41,7 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Hiệu năng | `Perf`, `Performance` | Tab dock. |
 | Hoàn tác, Làm lại | `Undo`, `Redo` | Ctrl+Z, Ctrl+Shift+Z. |
 | Bảng lệnh | `Command palette`, `Palette` | Ctrl+K. |
+| Khớp nhất, Vừa dùng | `Best match`, `Kết quả tốt nhất`, `Recent` | Nhóm của Bảng lệnh: các dòng khớp chữ đang gõ, tốt nhất trước (U3.12); các lệnh vừa chạy, khi chưa gõ gì. |
 | Hướng dẫn | `Help`, `Trợ giúp nhanh` | Thẻ của phím ?. Nhóm lệnh vẫn tên "Trợ giúp". |
 | Tắt tiếng, Bật tiếng | `Mute`, `Unmute` | Nút `#mute`, phím M. |
 | Âm lượng, Tổng, Hiệu ứng | `Volume`, `Master` | Lớp nổi Âm thanh. |

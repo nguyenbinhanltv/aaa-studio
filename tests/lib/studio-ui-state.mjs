@@ -306,7 +306,8 @@ export async function state({ open, browser, base, outDir, errors }) {
   assert.deepEqual(missing, [], 'commands not in the palette')
   assert(lockedText.length && lockedText.every((t) => /Khóa/.test(t)), 'a locked command does not say why: ' + lockedText)
   assert.equal(shot, 'portrait', 'Enter in the palette did not run the command')
-  assert(firstRow.heading === 'Vừa dùng' && firstRow.id === 'recent:camera.shot#1', 'the command run last does not come first: ' + JSON.stringify(firstRow))
+  // U3.12: a choice's row id ends in its argument, not its place in the list.
+  assert(firstRow.heading === 'Vừa dùng' && firstRow.id === 'recent:camera.shot#portrait', 'the command run last does not come first: ' + JSON.stringify(firstRow))
   assert(closed, 'Esc does not close the palette')
 
   await page.close()

@@ -123,12 +123,12 @@ export async function keyboard({ open, outDir, errors }) {
 
   // 6. "Đo tất cả", then its stop from Ctrl+K.
   at = keys
-  // "tung chieu": the palette filters without ranking, so "do tat ca" alone first lists Chuyển động's "Quét tất cả"
-  // (its title says "Đo lần lượt") and Đo chiêu (whose title has "tắt" and "cả").
+  // U3.12: the palette ranks, so "do tat ca" alone gives Đo tất cả first (before, it listed Chuyển động's "Quét tất cả"
+  // and Đo chiêu ahead of it, and the words "tung chieu" were added to reach it).
   report.itemRow = await palette('chon muc tacet')
   await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
   await wait(400)
-  report.measureRow = await palette('do tat ca tung chieu')
+  report.measureRow = await palette('do tat ca')
   await page.waitForFunction(() => window.__studio.tasks.list().length > 0, null, { timeout: 10000 })
   report.task = await ev(() => window.__studio.tasks.list()[0].label)
   assert.equal(report.task, 'Đo tất cả', 'the job running: ' + report.measureRow)

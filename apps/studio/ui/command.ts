@@ -7,6 +7,11 @@
 //   and an empty result shows one sentence.
 // Studio v2 L7: an item may carry a `hint` (a second line: what the command does, or why it is locked), and `fold` is
 // the one accent-blind match of the Studio (the item tree's search uses it too).
+// U3.12 (A Palette UI 1): a `ranked` list puts the matches of what is typed in one group, best first (the label starting
+// with a word, then a word of it starting with one, the initials of its words ("dtc"), inside the label, then the keywords; an
+// item's `boost` adds to its score; locked items last), and marks the matched letters of each label. The rows are
+// moved, not rebuilt, and only when the order changes; an `idle` group (the palette's Vừa dùng) shows only while
+// nothing is typed.
 import { h, uid } from "./dom";
 import { glyph, kbd } from "./bits";
 
@@ -18,13 +23,54 @@ export interface CommandItem {
   /** A second, quieter line under the label. */
   hint?: string;
   disabled?: boolean;
+  /** Added to its match score in a ranked list (the palette: how recently it ran). */
+  boost?: number;
   onSelect?: () => void;
+}
+export interface CommandGroup {
+  heading: string;
+  items: CommandItem[];
+  /** Shown only while nothing is typed. */
+  idle?: boolean;
 }
 
 /** Lower case, without Vietnamese tone and vowel marks, đ as d: "do tat" finds "Đo tất cả". */
 export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
-export function command(o: { label: string; placeholder?: string; empty?: string; groups: { heading: string; items: CommandItem[] }[]; onSelect?: (id: string) => void }) {
+/** A label folded letter by letter, with where each folded letter came from, for the marks. */
+function folded(label: string) {
+  let text = "";
+  const from: number[] = [],
+    to: number[] = [];
+  let at = 0;
+  for (const ch of label) {
+    for (const f of fold(ch)) text += f, from.push(at), to.push(at + ch.length);
+    at += ch.length;
+  }
+  const starts: number[] = [];
+  for (let i = 0; i < text.length; i++) if (/[\p{L}\p{N}]/u.test(text[i]) && (i === 0 || !/[\p{L}\p{N}]/u.test(text[i - 1]))) starts.push(i);
+  return { text, from, to, starts, initials: starts.map((i) => text[i]).join("") };
+}
+type Folded = ReturnType<typeof folded>;
+type Range = [number, number];
+
+/** How well one typed word matches a label (and its keywords): a score and the letters to mark, or null. */
+function matchWord(w: string, l: Folded, keys: string): { score: number; marks: Range[] } | null {
+  let best = -1,
+    mark: Range = [0, 0];
+  for (let i = l.text.indexOf(w); i >= 0 && best < 100; i = l.text.indexOf(w, i + 1)) {
+    const s = i === 0 ? 100 : l.starts.includes(i) ? 70 : 40;
+    if (s > best) (best = s), (mark = [i, i + w.length]);
+  }
+  if (best >= 70) return { score: best, marks: [mark] };
+  const j = w.length > 2 ? l.initials.indexOf(w) : -1;
+  if (j >= 0) return { score: 50, marks: l.starts.slice(j, j + w.length).map((i): Range => [i, i + 1]) };
+  if (best >= 0) return { score: best, marks: [mark] };
+  const k = keys.indexOf(w);
+  return k < 0 ? null : { score: k === 0 || keys[k - 1] === " " ? 20 : 10, marks: [] };
+}
+
+export function command(o: { label: string; placeholder?: string; empty?: string; groups: CommandGroup[]; ranked?: boolean; onSelect?: (id: string) => void }) {
   const listId = uid("cmd-list");
   const input = h("input", {
     class: "ui-command-input",
@@ -38,11 +84,13 @@ export function command(o: { label: string; placeholder?: string; empty?: string
     spellcheck: "false",
     placeholder: o.placeholder ?? "Gõ để tìm…",
   });
-  const rows: { el: HTMLElement; item: CommandItem; text: string; group: HTMLElement }[] = [];
+  type Row = { el: HTMLElement; item: CommandItem; text: string; group: HTMLElement; idle: boolean; name: HTMLElement; label: Folded | null; keys: string; marked: string; at: number };
+  const rows: Row[] = [];
   const groups = o.groups.map((g) => {
     const headId = uid("cmd-group");
     const group = h("div", { class: "ui-command-group", role: "group", "aria-labelledby": headId }, h("div", { class: "ui-command-heading", id: headId, "aria-hidden": "true" }, g.heading));
     for (const item of g.items) {
+      const name = h("span", { class: "ui-command-label" }, item.label);
       const el = h(
         "div",
         {
@@ -54,20 +102,24 @@ export function command(o: { label: string; placeholder?: string; empty?: string
           data: { id: item.id },
           on: { pointermove: () => !item.disabled && activate(el), click: () => run(item) },
         },
-        item.hint ? h("span", { class: "ui-command-text" }, h("span", null, item.label), h("small", { class: "ui-command-hint" }, item.hint)) : h("span", null, item.label),
+        item.hint ? h("span", { class: "ui-command-text" }, name, h("small", { class: "ui-command-hint" }, item.hint)) : name,
         item.shortcut && h("span", { class: "ui-command-shortcut" }, kbd(item.shortcut)),
       );
-      rows.push({ el, item, text: fold([item.label, ...(item.keywords ?? [])].join(" ")), group });
+      rows.push({ el, item, text: fold([item.label, ...(item.keywords ?? [])].join(" ")), group, idle: !!g.idle, name, label: null, keys: "", marked: "", at: rows.length });
       group.append(el);
     }
     return group;
   });
+  // U3.12: the matches of a ranked list, in score order.
+  const bestId = uid("cmd-group");
+  const best = h("div", { class: "ui-command-group", role: "group", "aria-labelledby": bestId, hidden: true }, h("div", { class: "ui-command-heading", id: bestId, "aria-hidden": "true" }, "Khớp nhất"));
   const empty = h("div", { class: "ui-command-empty", role: "presentation", hidden: true }, o.empty ?? "Không có kết quả.");
-  const list = h("div", { class: "ui-command-list", role: "listbox", id: listId, "aria-label": o.label }, groups, empty);
+  const list = h("div", { class: "ui-command-list", role: "listbox", id: listId, "aria-label": o.label }, best, groups, empty);
   const root = h("div", { class: "ui-command" }, h("div", { class: "ui-command-search" }, glyph("search"), input), list);
 
   let active: HTMLElement | null = null;
-  const shown = () => rows.filter((r) => !r.el.hidden && !r.item.disabled).map((r) => r.el);
+  // The options that can be chosen, in the order they show (a ranked list moves them).
+  const shown = () => [...list.querySelectorAll<HTMLElement>('[role="option"]:not([hidden]):not([aria-disabled="true"])')];
   function activate(el: HTMLElement | null) {
     if (active === el) return;
     if (active) active.setAttribute("aria-selected", "false"), delete active.dataset.selected;
@@ -88,19 +140,96 @@ export function command(o: { label: string; placeholder?: string; empty?: string
     item.onSelect?.();
     o.onSelect?.(item.id);
   }
+  /** Mark these letters of a row's label (folded positions), writing only when they changed. */
+  function mark(r: Row, marks: Range[]) {
+    const key = marks.map((m) => m.join("-")).join(",");
+    if (key === r.marked) return;
+    r.marked = key;
+    if (!marks.length) return void r.name.replaceChildren(r.item.label);
+    const l = r.label!,
+      s = r.item.label,
+      out: (string | HTMLElement)[] = [];
+    let at = 0;
+    for (const [a, b] of marks) {
+      const from = Math.max(at, l.from[a]),
+        to = l.to[b - 1];
+      if (to <= from) continue;
+      if (from > at) out.push(s.slice(at, from));
+      out.push(h("mark", { class: "ui-command-match" }, s.slice(from, to)));
+      at = to;
+    }
+    if (at < s.length) out.push(s.slice(at));
+    r.name.replaceChildren(...out);
+  }
+  let flat = false;
   function filter(q: string) {
     const words = fold(q).split(/\s+/).filter(Boolean);
-    for (const r of rows) {
-      const hide = !words.every((w) => r.text.includes(w));
-      if (r.el.hidden !== hide) r.el.hidden = hide;
-    }
-    for (const g of groups) {
-      const hide = !g.querySelector('[role="option"]:not([hidden])');
-      if (g.hidden !== hide) g.hidden = hide;
+    if (o.ranked && words.length) rank(words);
+    else {
+      if (flat) {
+        // Back to the groups, each row in its place.
+        flat = false;
+        best.hidden = true;
+        for (const r of rows) r.group.append(r.el);
+      }
+      for (const r of rows) {
+        const hide = (r.idle && words.length > 0) || !words.every((w) => r.text.includes(w));
+        if (r.el.hidden !== hide) r.el.hidden = hide;
+        if (o.ranked) mark(r, []);
+      }
+      for (const g of groups) {
+        const hide = !g.querySelector('[role="option"]:not([hidden])');
+        if (g.hidden !== hide) g.hidden = hide;
+      }
     }
     const any = shown();
     empty.hidden = any.length > 0;
+    // From the top of the list, then down to the first row that can run (it may sit below locked ones).
+    list.scrollTop = 0;
+    activate(null);
     activate(any[0] ?? null);
+  }
+  function rank(words: string[]) {
+    const phrase = words.join(" "),
+      hits: { r: Row; score: number }[] = [];
+    for (const r of rows) {
+      let score = -1;
+      if (!r.idle) {
+        r.label ??= folded(r.item.label);
+        r.keys ||= fold((r.item.keywords ?? []).join(" "));
+        const marks: Range[] = [];
+        score = 0;
+        for (const w of words) {
+          const m = matchWord(w, r.label, r.keys);
+          if (!m) {
+            score = -1;
+            break;
+          }
+          score += m.score;
+          marks.push(...m.marks);
+        }
+        if (score >= 0) {
+          if (words.length > 1 && r.label.text.includes(phrase)) score += 30;
+          score += r.item.boost ?? 0;
+          mark(r, marks.sort((a, b) => a[0] - b[0]));
+          hits.push({ r, score });
+        }
+      }
+      const hide = score < 0;
+      if (r.el.hidden !== hide) r.el.hidden = hide;
+      if (hide) {
+        mark(r, []);
+        // A row the last words matched leaves the ranked group (its own group is hidden; leaving puts it back in order).
+        if (r.el.parentElement === best) r.group.append(r.el);
+      }
+    }
+    hits.sort((a, b) => +!!a.r.item.disabled - +!!b.r.item.disabled || b.score - a.score || a.r.at - b.r.at);
+    // Move the rows only when the order differs from what shows.
+    const now = [...best.children].slice(1);
+    if (!flat || now.length !== hits.length || hits.some((x, i) => now[i] !== x.r.el)) best.append(...hits.map((x) => x.r.el));
+    flat = true;
+    best.hidden = !hits.length;
+    for (const g of groups) if (!g.hidden) g.hidden = true;
   }
   input.addEventListener("input", () => filter(input.value));
   input.addEventListener("keydown", (e) => {
