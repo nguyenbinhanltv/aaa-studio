@@ -33,9 +33,16 @@ export interface DocumentExtension<T = unknown> {
   apply?(data: T, revision: number): void
   /** The tool's data now, read on save. undefined keeps the part as it was. */
   capture?(): T | undefined
+  /** The data is a map whose entries stand alone (name -> value), or the JSON text of one: when two windows changed
+   *  different entries both changes are kept (rebase.ts). Without it the part is one value. */
+  entries?: true
+  /** An entry's value in a few words, for the question when two windows changed the same entry. */
+  words?(entry: unknown): string
+  /** capture() reads what this browser keeps from page to page, so data never saved is still there on the next open. */
+  kept?: true
 }
 
-export type RefusalCode = 'EXTENSION_LIMIT' | 'BAD_EXTENSION' | 'NEWER_EXTENSION'
+export type RefusalCode = 'EXTENSION_LIMIT' | 'BAD_EXTENSION' | 'NEWER_EXTENSION' | 'VIEW_LIMIT'
 export type Refusal = { id: string; code: RefusalCode; message: string }
 
 const registry = new Map<string, DocumentExtension<any>>()
@@ -53,6 +60,10 @@ export function registerExtension<T>(ext: DocumentExtension<T>): () => void {
     if (registry.get(ext.id) === ext) registry.delete(ext.id)
   }
 }
+
+/** The registered tools' parts, for the session's unsaved model and the rebase. */
+export const extensions = (): readonly DocumentExtension<any>[] => [...registry.values()]
+export const extension = (id: string): DocumentExtension<any> | undefined => registry.get(id)
 
 /** The part's data for its tool: upgraded from an older version, or empty() when missing, invalid or from a newer build. */
 export function readPart<T>(ext: DocumentExtension<T>, part: Part | undefined): T {

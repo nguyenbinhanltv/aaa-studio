@@ -25,9 +25,13 @@ import { lodPanel, materialPanel } from "./characters/materials";
 import { PROJECT_ITEM } from "./characters/project";
 import { isModelItem } from "./characters/saved";
 import { studioLook } from "./characters/vrm";
-import type { Model } from "./project/session";
+import { resumeProject, type Model } from "./project/session";
+import { projectErrorWords } from "./project/errors";
+import { followProject } from "./project/follow";
 import { studioGuide } from "./guide";
 import { showFaults, toast } from "./toast";
+import { report } from "./ui/errors";
+import type { StudioState } from "./state";
 import { itemTree } from "./tree";
 import { itemPicker } from "./picker";
 import { langOf } from "./words";
@@ -421,7 +425,7 @@ export function mount(session: ProjectSession) {
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
       (sounds ? Promise.all([import("./sfx/panel"), sounds.sounds()]) : Promise.reject(new Error("dự án không có âm thanh"))).then(([m, library]) =>
-        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx" }),
+        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: session.own }),
       ),
   });
   const fxHead = h("div", { data: { hook: "moves-head" }, class: "chips st-fxhead" }),
@@ -1758,11 +1762,24 @@ export function mount(session: ProjectSession) {
   // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
   const ready = Promise.all([applied, initialAvatar]).then(async () => {
     markOpened(activeProject());
-    try {
-      await (await import("./project/session")).resumeProject()
-      if (opened.has("manage")) await (await import("./project/panel")).openProject(true)
-    }
-    catch { toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại.") }
+    const resumed = await resumeProject().catch((e) => void toast(`Chưa nạp được dữ liệu của dự án. ${projectErrorWords(e)}`, { action: { label: "Mở Dự án", run: () => void commands.run("project.edit") } }));
+    // U4.5: from now on another view is unsaved work, and what another window saves is told at once.
+    followProject({
+      place: {
+        read,
+        name(view) {
+          const s = view as Partial<StudioState>,
+            w = s.ws && workspaceOf(s.ws);
+          return [ITEMS.find((i) => i.id === s.item)?.name ?? s.item, w && workspace(w).label].filter(Boolean).join(" · ");
+        },
+        turning: () => cam.spin,
+      },
+      restore: (view) => stateApi.restore(view as Partial<StudioState>),
+      own: session.own,
+      toast,
+      ...resumed,
+    });
+    if (opened.has("manage")) await (await import("./project/panel")).openProject(true).catch((e) => report("Dự án", e));
   }).then(() => ({ item: cast.item.id, set: { ...host.items } }));
   /** U2.3: Tài nguyên's Xem 3D and ?model=: the saved model on stage, in Nhân vật unless Hoạt ảnh shows. False for a
    *  model the project pins (it opens as its character) or one not in the document. */

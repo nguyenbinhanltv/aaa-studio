@@ -17,8 +17,8 @@ import type { LightRig } from "../../../../../packages/core/lights";
 import { $, colors, notice } from "../../../runtime/hud/dom";
 import type { ItemSlot } from "../../../content/items";
 import { warmObject, warmUp } from "../warm";
-import { type FightState, type Key, fightState } from "../../../runtime/combat/fightstate";
-import type { FighterCue, FighterInput } from "../../../../../packages/project-api/practice";
+import { type FightState, fightState } from "../../../runtime/combat/fightstate";
+import type { FighterInput, FighterSound } from "../../../../../packages/project-api/practice";
 import { TACET } from "../../../content/practice/tacet.data";
 import type { effects } from "../../../runtime/effects/fx";
 import type { havoc } from "../../../content/vfx/havoc";
@@ -28,7 +28,7 @@ import { playSlot, unlock, type SfxSlot } from "../../../runtime/audio/sound";
 import { standIn as makeStandIn } from "../../../content/practice/stand-in";
 import type { world } from "../../../runtime/world/world";
 import { previews } from "./fight";
-import { In, Mv } from "./flags";
+import { In, isHeld, Mv } from "./flags";
 import type { Fight, FightCore } from "./runtime";
 import { studioControl } from "./studio-ctl";
 import { studioHost, type StageParts } from "./studio-host";
@@ -122,7 +122,7 @@ export function stageFrame(st: Stage): StageFrame {
     };
   }
   /** A press of the player's: the fight's input gate (projects/studio-demo/content/practice/skills.ts), nothing until the fight is in. */
-  const press = (k: Parameters<Fight["press"]>[0]) => fightNow()?.press(k);
+  const press = (action: string) => fightNow()?.press(action);
   function reset() {
     S.locked = false;
     fx.clear();
@@ -152,7 +152,10 @@ export function stageFrame(st: Stage): StageFrame {
       S.stop =
       S.pulse =
         0;
-    S.parry = In.held = false;
+    S.parry = false;
+    // A mouse button held through a reset counts as let go: a chain does not go on into the new fight.
+    In.keys.delete("MouseLeft");
+    In.keys.delete("MouseRight");
     // The mannequin steps out of sight while another fighter stands in the hero group (studio-host setFighter()).
     const f = fighter();
     standIn.show(f === standIn);
@@ -162,7 +165,7 @@ export function stageFrame(st: Stage): StageFrame {
       if (studioCtl.dummy) target.set(0, 0, pos.z - f.data.dummyGap);
     }
     phantom.visible = false;
-    for (const k of Object.keys(S.cd) as Key[]) S.cd[k] = 0;
+    for (const k in S.cd) S.cd[k] = 0;
   }
   reset();
   function toggleTest() {
@@ -207,14 +210,13 @@ export function stageFrame(st: Stage): StageFrame {
   const view = fightView(rig, { camera, S, Mv, pos, target, forward, right, focus, eye, gameView, distance, studioHold, shake: () => studioCtl.shake, chrome: () => fightNow()?.chrome() });
 
   // What the fighter is asked each frame, and what its blows and sounds do: made once, read by whichever fighter is on.
-  const asked: FighterInput = { move, held: false, sprint: false };
+  const asked: FighterInput = { move, held: (action) => isHeld(fighter().data.actions[action]) };
   const strike = (power: number, shred: number, heavy: boolean, stop: number, point: T.Vector3) => {
     fighter().tip.getWorldPosition(bladeDir).sub(tipPrev).normalize();
     fightNow()?.hit(power, shred, "", heavy, 0, stop, false, point);
   };
-  // A cue plays what the fighter's data says (FighterData.sounds, by registry key); a cue it does not name is silent.
-  const cue = (c: FighterCue) => {
-    const s = fighter().data.sounds?.[c];
+  // A move's or an action's sound, as the fighter's data has it (by registry key); one without a sound is silent.
+  const cue = (s: FighterSound | undefined) => {
     if (s) playSlot(s.sound as SfxSlot, s.rate, s.gain, s.blade ? bladeSound() : undefined);
   };
   // ?rate=0.2 plays the whole game in slow motion, for inspecting animation.
@@ -276,7 +278,7 @@ export function stageFrame(st: Stage): StageFrame {
     const dt = base,
       wdt = base;
     Mv.heroDt = dt;
-    for (const k in S.cd) S.cd[k as Key] = Math.max(0, S.cd[k as Key] - dt);
+    for (const k in S.cd) S.cd[k] = Math.max(0, S.cd[k] - dt);
     S.invincible = Math.max(0, S.invincible - dt);
     S.counter = Math.max(0, S.counter - dt);
     S.flinch *= exp(-wdt * 9);
@@ -305,8 +307,6 @@ export function stageFrame(st: Stage): StageFrame {
       .addScaledVector(right, +In.keys.has("KeyD") - +In.keys.has("KeyA"))
       .normalize();
     fight?.defend(wdt);
-    asked.held = In.held;
-    asked.sprint = In.keys.has("ShiftLeft") || In.keys.has("ShiftRight");
     f.tick(dt, asked, S, strike, cue);
     Mv.speed = f.speed;
     S.heading = hero.rotation.y;

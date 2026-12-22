@@ -8,7 +8,7 @@ import type * as T from 'three'
 import type { Clip } from './scene'
 import type { LentRig } from './characters'
 
-/** One row of a fighter's move table (its data file): what the move deals when it connects. */
+/** One row of a fighter's move table (its data file): what the move deals when it connects, and its sound. */
 export interface FighterMove {
   /** Taken off the opponent's life. */
   power: number
@@ -18,6 +18,26 @@ export interface FighterMove {
   stop: number
   /** Lands as a heavy hit: the heavy impact, its sparks and its shake. */
   heavy?: boolean
+  /** What its module sounds as it swings (tick's `sound`); without one it swings silent. */
+  sound?: FighterSound
+}
+/** One row of a fighter's action map (its data file): the keys and buttons that ask for the action. The fight reads its
+ *  keys from the rows of the fighter on stage, and hands the action's name to its module (press(), FighterInput.held). */
+export interface FighterAction {
+  /** A key by KeyboardEvent.code ("KeyE", "Space"), "Shift" for either Shift key, "MouseLeft" or "MouseRight". The
+   *  fight keeps some for itself (its project's list: walking, the lock, the reset...). */
+  keys: readonly string[]
+  /** An ability of the fight itself, by its project's name for it: the press runs that and not the fighter's module
+   *  (Studio Demo's "echo"). */
+  fight?: string
+  /** Numbers its module applies. Seconds before it can be used again. */
+  cooldown?: number
+  /** Seconds it cannot be hurt for once it starts. */
+  invincible?: number
+  /** Seconds into it when another action may take over. */
+  exit?: number
+  /** What its module sounds as it starts. */
+  sound?: FighterSound
 }
 /** A fighter's data file: its numbers and words, which its module reads instead of constants of its own. Adding a
  *  fighter is this file and the module that makes a PracticeFighter from it. */
@@ -31,24 +51,27 @@ export interface FighterData {
   hp: number
   /** How far in front of it the target dummy stands (metres). */
   dummyGap: number
+  /** Seconds a blow holds it: it flinches and no press acts. */
+  flinch: number
+  /** Its action map, by the action's name: every key it answers. "attack" is its basic attack, the one the Studio's
+   *  hit-stop check presses; a key no row names does nothing. */
+  actions: Readonly<Record<string, FighterAction>>
   /** Its move table by move (clip) name, in combo order; empty for a fighter without moves. */
   moves: Readonly<Record<string, FighterMove>>
   /** How fast it travels, by gait (metres a second). */
   speeds?: Readonly<Record<string, number>>
   /** A fighter the person picks in the Phòng tập: how the Phòng tập offers it. */
   pick?: FighterPick
-  /** Its move cues' sounds, by the cue its module asks for (tick's `sound`); a cue without one is silent. */
-  sounds?: Readonly<Partial<Record<FighterCue, FighterSound>>>
 }
-/** The cues a fighter's module asks the fight to sound. */
-export type FighterCue = 'dash' | 'swing' | 'heavy'
-/** What one cue plays: a sound of the project's registry by key, at this rate and gain; `blade` lets it follow the
- *  weapon across the screen (side and tip speed). */
+/** What a move or an action plays: a sound of the project's registry by key, at this rate and gain; `blade` lets it
+ *  follow the weapon across the screen (side and tip speed). */
 export interface FighterSound {
   sound: string
   rate: number
   gain: number
   blade?: boolean
+  /** What the sound library says plays it. */
+  label: string
 }
 /** How the Phòng tập offers a fighter the person picks: its command ("practice.<name>"), weapon and help line. */
 export interface FighterPick {
@@ -60,29 +83,29 @@ export interface FighterPick {
 export interface FighterInput {
   /** The way to go on the ground, from the camera (length 0 or 1). */
   move: T.Vector3
-  /** The attack button is held down. */
-  held: boolean
-  /** The run key is held down. */
-  sprint: boolean
+  /** Is a key or button of this action (FighterData.actions) held down now? */
+  held(action: string): boolean
 }
 /** What a press came to: acted on, too early (the fight keeps it a moment and tries again), or refused. */
 export type PressResult = 'ok' | 'busy' | 'no'
 /** The one fighter contract: every fighter of the Phòng tập, the project's stand-in included, is one. The fight, its
  *  HUD, the test hooks and the hit-stop check read the fighter on stage only through these members. */
-export interface PracticeFighter<Action = string, FightState = unknown> {
+export interface PracticeFighter<FightState = unknown> {
   id: string
   name: string
   /** Its data file. */
   data: FighterData
   reset(): void
   hurt(): void
-  press(action: Action): PressResult | void
+  /** A key of one of its actions (FighterData.actions) was pressed. */
+  press(action: string): PressResult | void
   tick(
     dt: number,
     input: FighterInput,
     state: FightState,
     strike: (power: number, shred: number, heavy: boolean, stop: number, at: T.Vector3) => void,
-    sound: (cue: FighterCue) => void,
+    /** Play a sound of its data now (a move's or an action's); none is silence. */
+    sound: (what: FighterSound | undefined) => void,
   ): void
   /** Off stage: the character it borrowed goes back. */
   release(): void

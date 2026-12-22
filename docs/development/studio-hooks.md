@@ -52,6 +52,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-sfx="<id>"]` | A row of the **Thư viện SFX** (SFX library). |
 | `[data-project="<id>"]`, `[data-about]` | A card of the project page and its line of counts and times (`apps/studio/home.ts`). |
 | `[data-dialog="project"] [data-*]` | The panel **Tài nguyên** (UX6, `apps/studio/project/panel.ts`): `data-list` holds the cards (`[data-asset][data-kind]`, `aria-selected`), `data-view`, `data-replace`, `data-remove` act on the chosen one, `data-bin` is the tab **Đã gỡ**, `data-file` the file input, `data-upload` the files waiting for `data-save`, `data-status` the line that says what was saved or went wrong; `data-note`, `data-slot`, `data-gain`, `data-reset`, `data-restore`, `data-done` (its close button), `data-home`, `data-discard`, `data-cancel`, `data-proceed`, `data-stay` keep their names. |
+| `[data-dialog="project-conflicts"] [data-conflict="<field>"]` | U4.5, `apps/studio/project/conflicts.ts`: a field two windows changed (`note`, `view`, `labels.<asset>`, `models.<id>`, `extensions.<part>`, `extensions.<part>.<entry>`), with its two choices `[data-value="mine"]` and `[data-value="theirs"]`; `[data-keep]` saves (off until every field has a choice), `[data-cancel]` stops. |
 | `[data-pane="Ghi chú"] [data-note="<id>"]` | A card of the **Ghi chú** tab (U1.5, `apps/studio/notes.ts`), `data-status` its state (`new`, `working`, `fixed`, `done`, `reopened`). Its first button is the row (`[data-cmd="notes.go"]`, **Về chỗ ghi chú**); then `notes.accept`, `notes.reopen`, `notes.link` or `notes.dismiss` as the state allows. The filters are `[data-filter="<filter>"]`. |
 | `[data-rows="<selector>"]` | On a list the arrows move in (`apps/studio/ui/keymap.ts`): the rows they step between when a row holds more than one button (Ghi chú sets it). |
 | `[data-value]` | A tab of the Tabs component carries its id here (`apps/studio/ui/tabs.ts`). |
@@ -106,7 +107,7 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | `guide` | **Hướng dẫn studio** (`?`). |
 | `note`, `note-discard` | The note being written, and the question before it is thrown away. |
 | `request` | **Nhờ agent** in Xưởng nhân vật. |
-| `project` | **Tài nguyên**. |
+| `project`, `project-conflicts` | **Tài nguyên**, and the question which window's change to keep. |
 | `baseline-overwrite`, `compare-zoom` | So sánh: the question before a saved baseline is replaced; one step's picture, large. |
 | `skill` | The project's skill videos (`apps/studio/skill-viewer.ts`, dev pages only). |
 

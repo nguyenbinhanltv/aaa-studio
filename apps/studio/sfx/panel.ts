@@ -32,7 +32,7 @@ type GroupBy = "source" | "who";
 const NO_USE = "Chưa chiêu nào gọi";
 
 /** `library`: the project's sound library (its audio capability), loaded by the caller. */
-export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; main: HTMLElement; library: SoundLibrary; shown(): boolean }) {
+export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; main: HTMLElement; library: SoundLibrary; shown(): boolean; own(cleanup: () => void): void }) {
   const { output, catalogue, samplesOf, render, SOURCES, usesOf, performs, perform } = o.library;
   const sounds = catalogue();
   const byId = new Map(sounds.map((s) => [s.id, s]));
@@ -211,7 +211,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   const facts = h("dl", { class: "sfx-facts m-0 grid grid-cols-2 gap-3 @min-[560px]:grid-cols-4" });
   const numbers = h("table", { data: { hook: "sfx-numbers" }, class: "sfx-numbers" });
   const plot = (name: string, ...kids: Node[]) => h("figure", { class: "m-0 flex min-h-0 flex-col gap-1" }, h("figcaption", { class: "text-xs text-dim" }, name), ...kids);
-  const levels = soundLevels();
+  const levels = soundLevels(o.own);
   const stage = h(
     "div",
     { data: { hook: "sfx-stage" }, class: "sfx-stage flex min-h-full flex-col gap-4 p-5", hidden: true },

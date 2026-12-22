@@ -59,12 +59,11 @@ export function combat(ctx: CombatCtx) {
     hold?: number,
     /** the heavy impact sound without the heavy number, sparks and shake (a kit's finishing contact) */
     loud = false,
-    /** A measured contact (a fighter's blade on the construct) lands there, and never crits. */
+    /** A measured contact (a fighter's blade on the construct) lands there. */
     contact?: T.Vector3,
   ) {
     if (!S.life) return;
-    const crit = !contact && !type && Math.random() < 0.24;
-    let n = Math.round(power * (crit ? 1.63 : 1) * (S.broken ? TACET.brokenTaken : 1));
+    const n = Math.round(power * (S.broken ? TACET.brokenTaken : 1));
     S.life = Math.max(Math.min(S.life, 0), S.life - n);
     S.flinch = 1;
     if (!S.broken) {
@@ -86,9 +85,9 @@ export function combat(ctx: CombatCtx) {
       type === "parry" ? "#ffd257" : theme.core,
     );
     if (type !== "parry") spray(heavy ? 44 : 20, heavy);
-    fx.number(impact, n, crit ? "crit" : type);
+    fx.number(impact, n, type);
     const parried = type === "parry",
-      weight = parried ? 0.85 : heavy ? 0.52 : crit ? 0.36 : 0.26;
+      weight = parried ? 0.85 : heavy ? 0.52 : 0.26;
     S.stop = Math.max(S.stop, hold ?? (heavy ? STOP_HEAVY : STOP_LIGHT));
     if (!parried) {
       kit.star(impact, heavy ? 2.95 : 1.63);
@@ -106,15 +105,14 @@ export function combat(ctx: CombatCtx) {
     knock(
       weight,
       swing || Math.random() - 0.5,
-      parried ? "#ffd257" : crit ? theme.light : theme.edge,
+      parried ? "#ffd257" : theme.edge,
     );
     // The clash already contains its own attack and weight.
     if (!parried) {
       const opts = { force: Math.min(1.09, .88 + shred * .008), distance: distance() };
       if (heavy || loud) playSlot("sfx_hit_heavy", 1, 0.96, opts);
-      else playSlot("sfx_hit_light", crit ? 0.94 : 1.04, 0.92, opts);
+      else playSlot("sfx_hit_light", 1.04, 0.92, opts);
     }
-    if (crit) playSlot("sfx_hit_crit_spark", 1, 0.76);
     if (!S.life) {
       S.respawn = TACET.respawn;
       notice("Đối thủ gục");
