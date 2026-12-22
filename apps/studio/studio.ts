@@ -639,10 +639,13 @@ export function mount(session: ProjectSession) {
   sh.popover({ id: "scene", label: "Cảnh", anchor: sceneButton, side: "above", align: "end" }, scene);
   const audioButton = button({ variant: "ghost", size: "icon", cmd: "ui.toggle", args: "panel:audio", label: "Bảng âm lượng", attrs: { title: "Bảng âm lượng" } }, icon("sliders"));
   // Beside #mute, in the corner the page brought (index.html); the layer itself opens under the bar.
+  // U4.8: a project without sound (nothing in the layer) has neither.
   const speaker = sh.corner?.querySelector("#mute");
-  if (speaker) speaker.after(audioButton);
-  else noteButton.before(audioButton);
-  sh.popover({ id: "audio", label: "Âm lượng", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
+  if (audio.childElementCount) {
+    if (speaker) speaker.after(audioButton);
+    else noteButton.before(audioButton);
+    sh.popover({ id: "audio", label: "Âm lượng", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
+  }
   sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, keyText("Ctrl+\\ ẩn hoặc hiện các bảng"))));
   insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
     scene: host.scene,
@@ -704,7 +707,7 @@ export function mount(session: ProjectSession) {
     return ok;
   }
   session.own(commands.add(
-    { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
+    { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, enabled: () => !!document.getElementById("mute"), why: () => "dự án không có âm thanh", run: () => press("mute") },
     // Studio v2 L6: undo and redo outside text fields (a text field keeps its own Ctrl+Z).
     // U4.4: they take the newest step of this workspace and item; steps made elsewhere stay, and the message says so.
     {

@@ -77,7 +77,7 @@ try {
   const run = (id, args) => v(([i, a]) => window.__studio.commands.run(i, a), [id, args])
   const wait = (fn, arg, what) =>
     page.waitForFunction(fn, arg, { timeout: 30000 }).catch(async (e) => {
-      throw new Error(`${what}: ${e.message.split('\n')[0]}; ${JSON.stringify(await v(() => [window.__studio?.state(), window.__studio?.now(), document.querySelector('[data-ui="toasts"]')?.textContent]))}`)
+      throw new Error(`${what}: ${e.message.split('\n')[0]}; ${JSON.stringify(await v(() => [window.__studio?.state(), window.__studio?.now(), document.querySelector('[data-ui="toasts"]')?.textContent, document.querySelector('.project-editor [data-status]')?.textContent]))}`)
     })
   const open = async (url) => {
     await page.goto(base + url)
@@ -94,9 +94,11 @@ try {
     await page.click('#studio .project-menu')
     await el('note').waitFor({ timeout: 15000 })
   }
-  const save = async () => {
+  /** `moved`: the save takes the clip or the item on stage away, so the view is no longer the saved one and the panel
+   *  says so in place of "Đã lưu trên máy". */
+  const save = async (moved = false) => {
     await el('save').click()
-    await wait(() => document.querySelector('.project-editor [data-status]')?.textContent.includes('Đã lưu'), null, 'saved')
+    await wait((s) => document.querySelector('.project-editor [data-status]')?.textContent === s, moved ? 'Chưa lưu: Góc nhìn' : 'Đã lưu trên máy', 'saved')
   }
   const items = () => v(() => [...document.querySelectorAll('.st-tree [data-item]')].map((e) => e.dataset.item))
   const onStage = () => v(() => window.__studio.state().item)
@@ -273,19 +275,20 @@ try {
   // Another file and another name, then gone: told by the panel, followed by the stage.
   await panel()
   await page.click(`.project-editor [data-asset="${model.id}"]`)
-  await el('name').fill('hộp mới')
   const chooser = page.waitForEvent('filechooser')
   await el('replace').click()
   const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
   await (await chooser).setFiles([{ name: 'mau.vrm', mimeType: 'model/gltf-binary', buffer: Buffer.from(sampleVRM({ name: 'Mẫu' })) }])
-  await save()
+  await save(true)
   await el('done').click()
-  await wait((id) => ((p) => p?.kind === 'vrm' && p.loaded && p.label === 'hộp mới')(window.__studio.characters.saved.probe(id)), BOX, 'the new file on stage')
-  same(await v((id) => document.querySelector(`.st-tree [data-item="${id}"]`).textContent, BOX), 'hộp mớiVRM · Tài nguyên', 'models: the new name and file')
+  await wait((id) => ((p) => p?.kind === 'vrm' && p.loaded && p.label === 'mau.vrm')(window.__studio.characters.saved.probe(id)), BOX, 'the new file on stage')
   await panel()
   await page.click(`.project-editor [data-asset="${model.id}"]`)
-  await el('remove').click()
+  await el('name').fill('Mẫu của tôi')
   await save()
+  same(await v((id) => document.querySelector(`.st-tree [data-item="${id}"]`).textContent, BOX), 'Mẫu của tôiVRM · Tài nguyên', 'models: the new file and the new name')
+  await el('remove').click()
+  await save(true)
   await el('done').click()
   await wait(() => window.__studio.state().item === 'stage', null, 'back to the stage')
   same([await items(), await page.isVisible('[data-ui="stage-empty"]')], [['stage'], true], 'models: Xóa leaves the empty stage')
@@ -297,7 +300,7 @@ try {
   const [old] = doc.state.models
   for (const [view, want] of [
     [{ item: old.id, clip: 'Đi', t: 1.25, mode: 'dark' }, ['model:' + old.id, 'Đi', 1.25, 'dark']],
-    [{ item: '', clip: '', t: 0, mode: 'light' }, ['stage', '', undefined, 'light']],
+    [{ item: '', clip: '', t: 0, mode: 'light' }, ['stage', null, undefined, 'light']],
   ]) {
     await store(third, (s) => (s.view = JSON.stringify(view)))
     await open(plain(third))
