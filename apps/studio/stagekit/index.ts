@@ -38,7 +38,7 @@ export function stageKit(scene: T.Scene): StageKit {
   const backgrounds = backdrop();
   const root = new T.Group();
   root.name = "arena:neutral-grid";
-  const ground = floor();
+  const ground = floor(backgrounds, scene);
   const table = turntable();
   root.add(ground.group, table.plinth);
   root.visible = false;
@@ -50,6 +50,8 @@ export function stageKit(scene: T.Scene): StageKit {
   let saved: { environment: T.Texture | null; fog: T.Scene["fog"] } | null = null;
   function setMode(m: StageMode) {
     mode = m;
+    ground.setMode(m);
+    table.setMode(m);
     if (on) scene.background = backgrounds[m];
   }
   return {

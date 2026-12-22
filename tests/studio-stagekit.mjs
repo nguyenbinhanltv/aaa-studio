@@ -111,8 +111,10 @@ try {
       const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue('--st-stage-' + n).trim().toLowerCase()
       const p = window.__studio.stage().palette
       const pairs = []
-      for (const m of ['light', 'dark']) for (const k of ['top', 'mid', 'bottom']) pairs.push([`${m}-${k}`, v(`${m}-${k}`), p.backdrop[m][k]])
-      pairs.push(['floor', v('floor'), p.floor.colour], ['grid', v('grid'), p.floor.line], ['turntable', v('turntable'), p.turntable.colour])
+      for (const m of ['light', 'dark']) {
+        for (const k of ['top', 'mid', 'bottom']) pairs.push([`${m}-${k}`, v(`${m}-${k}`), p.backdrop[m][k]])
+        pairs.push([m + '-floor', v(m + '-floor'), p.floor[m].colour], [m + '-grid', v(m + '-grid'), p.floor[m].line], [m + '-turntable', v(m + '-turntable'), p.turntable[m].colour])
+      }
       return pairs
     })
     report.tokens = t
@@ -232,10 +234,23 @@ try {
     check(r.key === 'neutral-grid:dark' && r.pressed === 'true', 'the Tối button: ' + r.key + ' ' + r.pressed)
     check(Math.max(...dark[0], ...dark[1]) < 40, 'Tối is not near black at the top corners: ' + JSON.stringify(dark))
     check(Math.min(...light[0], ...light[1]) > 100, 'Sáng is not a light grey at the top corners: ' + JSON.stringify(light))
-    // The floor is the same in both modes.
-    check(apart(dark.slice(2), light.slice(2)) <= 2, 'the floor changed with the mode: ' + JSON.stringify([light.slice(2), dark.slice(2)]))
+    // UX14: each mode has its floor: a light one that blends into Sáng, the dark one of 2026-12-20 in Tối.
+    check(Math.min(...light[2], ...light[3]) > 90 && Math.max(...dark[2], ...dark[3]) < 40, 'the floor is not light in Sáng and dark in Tối: ' + JSON.stringify([light.slice(2), dark.slice(2)]))
     r.linked = (await programs(page)) - p1
     check(r.linked === 0, `Tối linked ${r.linked} shader programs`)
+    // UX14: Theo giao diện takes the interface's mode, now and when it changes; Tối by hand ends it and brings Tối back.
+    const follow = () => page.evaluate(() => ({ key: window.__studio.arena().key, on: document.querySelector('#studio [data-cmd="arena.follow"]').getAttribute('aria-pressed'), modes: [...document.querySelectorAll('#studio [data-ground]')].map((b) => b.getAttribute('aria-pressed')) }))
+    r.follow = {}
+    await page.click('#studio [data-cmd="arena.follow"]')
+    for (const theme of ['light', 'dark', 'light']) {
+      await page.evaluate((t) => window.__studio.commands.run('theme.set', t), theme)
+      await page.waitForTimeout(150)
+      const now = (r.follow[theme] = await follow())
+      check(now.key === (theme === 'light' ? 'studio' : 'neutral-grid:dark') && now.on === 'true' && now.modes.every((m) => m === 'false'), 'Theo giao diện with the ' + theme + ' theme: ' + JSON.stringify(now))
+    }
+    await page.click('#studio [data-ground="dark"]')
+    r.follow.off = await follow()
+    check(r.follow.off.key === 'neutral-grid:dark' && r.follow.off.on === 'false', 'Tối by hand does not end Theo giao diện: ' + JSON.stringify(r.follow.off))
     // Per workspace.
     const ws = async (id) => { await page.evaluate((i) => window.__studio.commands.run('ws.show', i), id); await page.waitForTimeout(400); return page.evaluate(() => window.__studio.arena().key) }
     r.workspaces = { vfx: await ws('vfx'), library: await ws('library'), animation: await ws('animation') }
