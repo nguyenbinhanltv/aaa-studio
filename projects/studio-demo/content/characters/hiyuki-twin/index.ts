@@ -1,5 +1,6 @@
 // Both the motion tracks and the sword path use the local clock of the full clip.
 import * as T from "three";
+import { darkSurroundings } from "../../../../../packages/project-api/environment";
 import { combatAudio } from "../../../runtime/audio/combatAudioEngine";
 import type { Clip } from "../../../../../packages/project-api/scene";
 import { create as rose } from "../../effects/hiyuki-twin/rose.mjs";
@@ -49,7 +50,7 @@ function slice(full: T.AnimationClip, { name, start, end }: Part) {
   return new T.AnimationClip(name, (end - start) / FPS, tracks);
 }
 
-function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: number, top: number) {
+function kit(data: Motion, url: URL, track: string, create: typeof rose, shift: number, width: number, top: number) {
   // The export omits the random UUID. Three caches actions by UUID on the shared mixer.
   const full = data.clip instanceof T.AnimationClip ? data.clip : T.AnimationClip.parse({ ...data.clip, uuid: T.MathUtils.generateUUID() });
   // The last GLB key is float32. Use the exact frame count for both LoopOnce and
@@ -82,8 +83,8 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   floor.material.customProgramCacheKey = () => full.name;
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  const backdrop = new T.Mesh(new T.SphereGeometry(42, 24, 12),
-    new T.MeshBasicMaterial({ side: T.BackSide, color: 0x090c15, fog: false }));
+  const backdrop = darkSurroundings(new T.Mesh(new T.SphereGeometry(42, 24, 12),
+    new T.MeshBasicMaterial({ side: T.BackSide, color: 0x090c15, fog: false })));
   const elevation = green ? 0.50 : create === moon ? 0.24 : create === star ? 0.28 : 0.33;
   const sound = new Audio();
   sound.preload = "none";
@@ -147,7 +148,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
     body.add(current.root);
     combatAudio.unlock();
     if (!connected) {
-      combatAudio.attachStudioAudio(sound);
+      combatAudio.attachStudioAudio(sound, track);
       connected = true;
     }
     failed = false;
@@ -182,19 +183,19 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
 export async function twinSkills() {
   const loaded = await Promise.allSettled([
     motion(new URL("./violet.json.gz", import.meta.url)).then((data) =>
-      kit(data, new URL("./violet.mp3", import.meta.url), violet, 0, 7.65, 2.76)),
+      kit(data, new URL("./violet.mp3", import.meta.url), "hiyuki-twin-violet", violet, 0, 7.65, 2.76)),
     motion(new URL("./moon.json.gz", import.meta.url)).then((data) =>
-      kit(data, new URL("./moon.mp3", import.meta.url), moon, 0, 7.45, 2.83)),
+      kit(data, new URL("./moon.mp3", import.meta.url), "hiyuki-twin-moon", moon, 0, 7.45, 2.83)),
     motion(new URL("./star.json.gz", import.meta.url)).then((data) =>
-      kit(data, new URL("./star.mp3", import.meta.url), star, 0, 10.24, 2.5)),
+      kit(data, new URL("./star.mp3", import.meta.url), "hiyuki-twin-star", star, 0, 10.24, 2.5)),
     motion(new URL("./unity.json.gz", import.meta.url)).then((data) =>
-      kit(data, new URL("./unity.mp3", import.meta.url), rose, -1.0, 7.1, 2.2)),
+      kit(data, new URL("./unity.mp3", import.meta.url), "hiyuki-twin-unity", rose, -1.0, 7.1, 2.2)),
     motion(new URL("./jade.json.gz", import.meta.url)).then((data) =>
-      kit(data, new URL("./jade.mp3", import.meta.url), jade, 0, 8.8, 2.35)),
+      kit(data, new URL("./jade.mp3", import.meta.url), "hiyuki-twin-jade", jade, 0, 8.8, 2.35)),
     elements(new URL("./lightning.bin.gz", import.meta.url)).then(data =>
-      kit(data, new URL("./lightning.ogg", import.meta.url), lightning, -2, 8.1, 3.6)),
+      kit(data, new URL("./lightning.ogg", import.meta.url), "hiyuki-twin-lightning", lightning, -2, 8.1, 3.6)),
     elements(new URL("./water.bin.gz", import.meta.url)).then(data =>
-      kit(data, new URL("./water.ogg", import.meta.url), water, -4, 12.8, 4.3)),
+      kit(data, new URL("./water.ogg", import.meta.url), "hiyuki-twin-water", water, -4, 12.8, 4.3)),
   ]);
   const kits = loaded.flatMap((entry) => {
     if (entry.status === "fulfilled") return [entry.value];

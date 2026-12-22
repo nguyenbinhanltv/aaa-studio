@@ -24,6 +24,7 @@ const CONTENT = {
   skillPresets: 'studio_skill_presets_v1',
   prismPresets: 'vesper_prism_presets_v1',
   stage: 'vesper_studio_stage_v1',
+  stageTheme: 'vesper_studio_stage_theme_v1',
   dossier: 'vesper_studio_dossier',
   palette: 'vesper_studio_palette_v1',
   practice: 'vesper_studio_practice_v1',

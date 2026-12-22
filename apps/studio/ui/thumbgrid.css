@@ -1,3 +1,4 @@
+@layer studio {
 /* Studio v2 V4: the virtualised card grid (thumbgrid.ts). Cards sit in the sizer by transform; their look is the
    caller's (apps/studio/vfx/vfx.css for the reference effects). */
 .ui-thumbgrid {
@@ -24,4 +25,5 @@
   width: var(--cell-w);
   height: calc(var(--cell-h) + var(--caption));
   cursor: pointer;
+}
 }

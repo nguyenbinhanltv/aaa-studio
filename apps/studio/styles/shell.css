@@ -1,9 +1,10 @@
+@reference "./tailwind.css";
+@layer studio {
 /* The docked shell (apps/studio/ui/shell.ts). #studio is a grid; UX4: the rail, the top bar and the status bar lie on the
    page's ground, and the browser, the picture with its transport row, the inspector and the dock are cards with a gap
    between them. The game's canvas is placed in the viewport cell (apps/studio/style.css, by --vp-*), and the cell lets
    the mouse through to it. Track sizes are written by shell.ts (--sh-rail; --sh-browser, --sh-inspector and --sh-dock
    with their gap; --sh-bar the transport row; a closed one is 0 px). New parts carry their look in shell.ts (styles/tailwind.css). */
-@reference "./tailwind.css";
 html.studio-shell body {
   background: var(--st-surface-0);
 }
@@ -190,24 +191,6 @@ html[data-studio-bar="off"].studio-shell #field {
   min-height: 0;
   max-height: none;
 }
-#studio .sh-panel.sh-empty {
-  align-items: center;
-  justify-content: center;
-  gap: var(--st-space-5);
-  padding: var(--st-space-7) var(--st-space-6);
-  text-align: center;
-  color: var(--muted-foreground);
-}
-#studio .sh-panel.sh-empty p {
-  margin: 0;
-}
-#studio .sh-panel.sh-empty button {
-  width: auto;
-  padding: 0 var(--st-space-5);
-  border: 1px solid var(--st-border-strong);
-  border-radius: var(--st-radius-md);
-}
-
 /* ---- Inspector and dock: a tab row, then the open tab's panel ---- */
 #studio .sh-tabs {
   display: flex;
@@ -232,6 +215,7 @@ html[data-studio-bar="off"].studio-shell #field {
   border-bottom: 1px solid var(--border);
   background: none;
   overflow: hidden;
+  container-type: inline-size;
 }
 #studio .sh-tabs .ui-tab {
   flex: none;
@@ -244,6 +228,12 @@ html[data-studio-bar="off"].studio-shell #field {
   color: var(--muted-foreground);
   font-size: var(--st-text-sm);
   white-space: nowrap;
+}
+/* The inspector's narrowest (280 px, a window of about 1024): Kỹ năng VFX's four tabs fit in one row. */
+@container (max-width: 300px) {
+  #studio .sh-tabs .ui-tab {
+    padding: 0 6px;
+  }
 }
 #studio .sh-tabs .ui-tab[aria-selected="true"] {
   background: var(--st-surface-3);
@@ -419,20 +409,16 @@ html.studio-practice #studio .sh-capture {
 
 /* ---- The Phòng tập has the controls: its bar takes the transport row; the panels are folded by shell.ts. The
    camera on the picture is the stage's: it goes then, and while a room draws there ---- */
-/* In the base layer: an !important there wins over the utilities' (styles/tailwind.css). */
-@layer base {
-  html.studio-practice #studio [data-ui="transport"] > :not(.st-practice),
-  html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside)),
-  html.studio-practice #studio :is(.sh-camera, .sh-rig),
-  #studio > [data-ui="viewport"]:has(> canvas.vx-view) > :is(.sh-camera, .sh-rig),
-  #studio > [data-ui="viewport"]:has(> .sh-main:not([hidden])) > :is(.sh-camera, .sh-rig),
-  /* UX8: a step of the workshop, or its first page, lies over the whole picture. */
-  #studio > [data-ui="viewport"]:has(> :is(.av-frame[data-wide], .av-start):not([hidden])) > .sh-camera,
-  html.studio-practice #studio .sh-pop {
-    display: none !important;
-  }
+html.studio-practice #studio [data-ui="transport"] > :not(.st-practice),
+html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside)),
+html.studio-practice #studio :is(.sh-camera, .sh-rig),
+#studio > [data-ui="viewport"]:has(> canvas.vx-view) > :is(.sh-camera, .sh-rig),
+#studio > [data-ui="viewport"]:has(> .sh-main:not([hidden])) > :is(.sh-camera, .sh-rig),
+/* UX8: a step of the workshop, or its first page, lies over the whole picture. */
+#studio > [data-ui="viewport"]:has(> :is(.av-frame[data-wide], .av-start):not([hidden])) > .sh-camera,
+html.studio-practice #studio .sh-pop {
+  display: none !important;
 }
-
 /* ---- The fight's HUD is laid out in the viewport cell (--vp-*, written by shell.ts) ---- */
 html.studio-shell #hud {
   inset: auto;
@@ -440,4 +426,5 @@ html.studio-shell #hud {
   top: var(--vp-top, 0px);
   width: var(--vp-width, 100%);
   height: var(--vp-height, 100%);
+}
 }

@@ -20,6 +20,7 @@
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
+import { keyText } from "../ui/keymap";
 import { badge, progress } from "../ui/bits";
 import { button, TOOL } from "../ui/button";
 import { commands, type Command } from "../ui/commands";
@@ -716,7 +717,7 @@ export function avatarWorkshop(o: {
   const stepDoes = h("p");
   const stepDone = h("p", { class: "av-muted" });
   const featuresBox = textarea({ rows: 4, maxLength: 2000, class: "av-features", data: { field: "features" } });
-  const featuresField = field({ label: "Đặc điểm cần giữ", control: featuresBox, hint: "Tối đa 2.000 ký tự. Lưu khi rời ô; Ctrl+Z để hoàn tác." });
+  const featuresField = field({ label: "Đặc điểm cần giữ", control: featuresBox, hint: keyText("Tối đa 2.000 ký tự. Lưu khi rời ô; Ctrl+Z để hoàn tác.") });
   featuresBox.addEventListener("change", () => void saveFeatures(featuresBox.value));
   effect(() => {
     const v = features();
@@ -832,7 +833,7 @@ export function avatarWorkshop(o: {
   effect(() => {
     const i = info(),
       lock = locked();
-    put(infoNote, !chosen() ? "Chọn một nhân vật để điền thông tin VRM." : !i ? "Đang tải thông tin…" : lock ? "Agent đang làm nhân vật này: tạm khóa." : "Ghi vào VRM khi xuất. Lưu khi rời ô; Ctrl+Z để hoàn tác.");
+    put(infoNote, !chosen() ? "Chọn một nhân vật để điền thông tin VRM." : !i ? "Đang tải thông tin…" : lock ? "Agent đang làm nhân vật này: tạm khóa." : keyText("Ghi vào VRM khi xuất. Lưu khi rời ô; Ctrl+Z để hoàn tác."));
     for (const [k, box] of infoBoxes) {
       const v = i ? String(i[k]) : "";
       if (document.activeElement !== box && box.value !== v) box.value = v;

@@ -55,6 +55,11 @@ export const keyLabel = (spec: string) =>
     .split("+")
     .map((p) => SHOWN[p] ?? p)
     .join("+");
+/** On a Mac the Studio's Ctrl is ⌘ (matches() takes either), Alt is ⌥ and Shift is ⇧. */
+const MAC = /mac/i.test(navigator.platform);
+/** Words with key names in them, as this computer's keyboard names them (UX15): "Hoàn tác (Ctrl+Z)" is "Hoàn tác (⌘Z)"
+ *  on a Mac. The documents keep the names of keyLabel(). */
+export const keyText = (text: string) => (MAC ? text.replaceAll("Ctrl+", "⌘").replaceAll("Alt+", "⌥").replaceAll("Shift+", "⇧") : text);
 /** Where a key works, in words, for a command's scopes (apps/studio/ui/commands.ts). */
 export function scopeLabel(s: readonly Scope[]) {
   if (s.length === 1 && s[0] === "captured") return "khi Phòng tập giữ điều khiển";

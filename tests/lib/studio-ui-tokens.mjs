@@ -55,7 +55,7 @@ const contrast = (page) =>
 
 export async function tokens({ open, outDir, colorScheme }) {
   const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, unresolved: [], examples: [] }
-  for (const f of ['apps/studio/studio.css', 'apps/studio/lab.css', 'apps/studio/arenas/arenas.css', 'apps/studio/arenas/index.css', 'apps/studio/skill-viewer.css', 'apps/studio/vfx/vfx.css', 'apps/studio/ui/ui.css', 'apps/studio/ui/kit.css', 'apps/studio/styles/shell.css']) report.css[f] = cssDebt(f)
+  for (const f of ['apps/studio/studio.css', 'apps/studio/lab.css', 'apps/studio/skill-viewer.css', 'apps/studio/vfx/vfx.css', 'apps/studio/ui/ui.css', 'apps/studio/ui/kit.css', 'apps/studio/styles/shell.css']) report.css[f] = cssDebt(f)
 
   const page = await open(1366, 768)
   await page.addScriptTag({ path: AXE })
@@ -63,9 +63,9 @@ export async function tokens({ open, outDir, colorScheme }) {
     // axe takes a zero-height body with overflow: hidden as clipping every fixed layer and then checks no text.
     // base.css gives the body full height (L2); older builds get it here so their numbers can be compared.
     if (!document.body.getBoundingClientRect().height) document.body.style.minHeight = '100vh'
-    // One-character text (a note count) is checked like any other instead of coming back "incomplete".
+    // One-character text (a note count) and signs alone (a key cap's ←, ⌘) are checked like any other instead of coming back "incomplete".
     // configure() replaces a check's options whole, so the defaults (thresholds) are carried over.
-    window.axe.configure({ checks: [{ id: 'color-contrast', options: { ...window.axe._audit.checks['color-contrast'].options, ignoreLength: true } }] })
+    window.axe.configure({ checks: [{ id: 'color-contrast', options: { ...window.axe._audit.checks['color-contrast'].options, ignoreLength: true, ignoreUnicode: false } }] })
   })
 
   // All WCAG 2.x A/AA rules once on the opening view (recorded, not a gate here: L8 owns zero).

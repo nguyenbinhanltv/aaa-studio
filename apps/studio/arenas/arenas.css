@@ -1,6 +1,0 @@
-/* Studio v2 G5: the Phòng tập. While the fight has the controls the browser, the inspector and the dock fold away
-   (apps/studio/ui/shell.ts); the top bar with #mute stays, and this bar (its look is in practice.ts) takes the
-   transport row (styles/shell.css, L4). */
-#studio .st-practice[hidden] {
-  display: none !important;
-}

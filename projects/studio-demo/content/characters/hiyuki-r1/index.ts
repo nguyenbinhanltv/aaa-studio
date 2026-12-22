@@ -1,4 +1,5 @@
 import * as T from "three";
+import { darkSurroundings } from "../../../../../packages/project-api/environment";
 import { stages, type Id, type SetPiece } from "../../effects/hiyuki-student10/stages.mjs";
 import { combatAudio } from "../../../runtime/audio/combatAudioEngine";
 import { sceneLens } from "../../../../../packages/core/sceneLens";
@@ -26,19 +27,17 @@ const catalog: Record<Id, { label: string; audio: URL; beats: [number, string][]
 function soundtrack() {
   const element = new Audio();
   element.preservesPitch = true;
-  let attached = false, failed = false;
+  let level: ((sound: string) => void) | undefined, failed = false;
   const pause = () => element.pause();
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
   return {
     duck(on: boolean) { element.volume = on ? .74 : 1; },
     pause,
-    select(url: URL) {
+    /** `sound`: the track's key in the sound registry, for the project's level. */
+    select(url: URL, sound: string) {
       pause();
       combatAudio.unlock();
-      if (!attached) {
-        combatAudio.attachStudioAudio(element);
-        attached = true;
-      }
+      (level ??= combatAudio.attachStudioAudio(element))(sound);
       if (element.src !== url.href) element.src = url.href;
       failed = false;
     },
@@ -97,8 +96,8 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
       if (!stage) {
         stage = stages[id].stage(root, trace);
         bindFlashes(root);
-        root.add(new T.Mesh(new T.SphereGeometry(46, 32, 16),
-          new T.MeshBasicMaterial({ side: T.BackSide, color: 0x0c111e, fog: false })));
+        root.add(darkSurroundings(new T.Mesh(new T.SphereGeometry(46, 32, 16),
+          new T.MeshBasicMaterial({ side: T.BackSide, color: 0x0c111e, fog: false }))));
       }
       body.add(root);
       return stage;
@@ -128,8 +127,8 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
   }
   function selectSound() {
     if (!active) return;
-    sound.select(active.id === "hoa-luan" && mix.value === "A"
-      ? new URL("./hoa-luan-a.ogg", import.meta.url) : catalog[active.id].audio);
+    const a = active.id === "hoa-luan" && mix.value === "A";
+    sound.select(a ? new URL("./hoa-luan-a.ogg", import.meta.url) : catalog[active.id].audio, a ? "hiyuki-r1-hoa-luan-a" : "hiyuki-r1-" + active.id);
   }
   function play(name: string) {
     active = moves.get(name);

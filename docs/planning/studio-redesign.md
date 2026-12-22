@@ -1,6 +1,6 @@
 # Studio interface redesign: light and dark
 
-The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: approved by the user on 2026-12-22. UX1 to UX13 are built; the user asked for the rest to follow in one loop.**
+The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: approved by the user on 2026-12-22. UX1 to UX15 are built.**
 
 The rounds below replace section U3 of the [upgrade plan](studio-upgrade.md). U1, U2 and U4 (logic and structure) stay as they are.
 
@@ -62,7 +62,7 @@ The look is the Studio's own, written with **Tailwind CSS v4** (user, 2026-12-22
 
 - **One entry, `styles/tailwind.css`.** Utilities only, without Tailwind's reset, because the game's pages share the document. Tailwind's own palette, sizes and fonts are switched off; the theme names (`bg-panel`, `text-dim`, `bg-fill`, `shadow-glow`…) point at the tokens, so both themes work without `dark:` classes.
 - **No framework.** The parts stay plain TypeScript and DOM. The keyboard and focus behaviour stays: it is what makes the Studio usable without a mouse.
-- **Part by part.** UX3 moves the kit (`ui/*.ts`); each screen round moves its own stylesheet and deletes what it replaced. Utilities are `!important` until UX15, so a moved part wins over older `#studio` rules. UX15 removes that, the last old rules and the shadcn licence note, if no copied code is left.
+- **Part by part.** UX3 moves the kit (`ui/*.ts`); each screen round moves its own stylesheet and deletes what it replaced. Since UX15 every stylesheet's rules are in the layer `studio`, under the utilities, so a class wins over them with no `!important`. What is laid out as one piece (the shell's grid, the timeline's lanes, the kit's parts, the boot screen) stays in stylesheets; small screens' sheets are gone.
 - **After niji・journey:** what is chosen is a tinted pill with a hairline and a soft glow of the accent; few border lines; one large rounded input; picture grids with small gaps and rounded outer corners.
 
 ### Rules
@@ -102,7 +102,7 @@ One branch and one PR per round. Every round: the `studio-ui.mjs` parts it touch
 | UX11 | **Thư viện VFX** (U3.8). The grid in the main region (a field of the workspace contract, shared with UX12); test rooms as a group in it; Thử trên sân opens the 3D view; Vietnamese names with the original in the details | `vfx/library.ts`, `vfx/browser.ts`, `ui/thumbgrid.ts` | At least 12 cards at 1366x768; scrolling holds 60 FPS | UX4 | M |
 | UX12 | **Thư viện SFX and volume** (U3.6, U3.11). Waveform and spectrum in the main region; Nghe and Nghe như trong trận; Space plays; the volume layer on the kit | `sfx/`, the volume layer | Pick and hear a sound by keyboard; dragging a level while muted stays muted | UX4 | M |
 | UX13 | **Phòng tập and HUD** (U3.5, U3.7). Fighter and opponent cards; one Vào trận button; the stage shows the chosen fighter; Vietnamese HUD in a dark island | `arenas/`, `projects/studio-demo/studio/arena/hud/` | No English text in Phòng tập; stage and card always agree; `tests/practice.mjs` checks both | UX4 | M |
-| UX14 | **Light floor.** A light grey floor that blends into the light stage; Phông gains Theo giao diện, off by default | `stagekit/` | The user approves pictures before and after; golden images are retaken in the same PR | UX2, approval | M |
+| UX14 | **Light floor.** A light grey floor that blends into the light stage; Phông gains Theo giao diện, off by default | `stagekit/` | The user approves pictures before and after (approved 2026-12-22). No golden image is kept in the repository, so none is retaken | UX2, approval | M |
 | UX15 | **Everything around.** The last old stylesheets move to utilities and `important` goes; the guide shows the current workspace's keys, searchable, with Mac or Windows names; dialogs, toasts, start-up and error screens in both themes | `guide.ts`, `toast.ts`, `boot-screen.*`, `notes.ts` | The full sweep has 0 errors and no clipped text in both themes at three sizes | all | M |
 
 ### Order
@@ -123,6 +123,6 @@ One branch and one PR per round. Every round: the `studio-ui.mjs` parts it touch
 
 1. **Accent:** Đỏ son.
 2. **First start:** follow the computer.
-3. **Light floor (UX14):** a light one for the light stage, beside the dark floor approved on 2026-12-20. The user still approves the pictures before it lands.
+3. **Light floor (UX14):** a light one for the light stage, beside the dark floor approved on 2026-12-20, which **Tối** keeps. The user approved the before and after pictures on 2026-12-22.
 4. **Thư viện SFX without the 3D stage.** This answers the same question in the upgrade plan.
 5. **No shadcn/ui; the Studio's own look in Tailwind CSS v4**, as good as or better than niji・journey.

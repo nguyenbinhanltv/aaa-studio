@@ -6,7 +6,6 @@
 // Studio v2 L7: what the Studio was is its StudioState (apps/studio/state.ts): snapshot() on the way in, restore() on
 // the way out. Kept beside it: the fighter's ground position (the fight's, not the Studio's) and the VFX row that
 // played again and again.
-import "./arenas.css";
 import type { CameraFrame, ProjectStage } from "../../../packages/project-api";
 import type { PracticeCapability, PracticeFighter } from "../../../packages/project-api/practice";
 import type { studioCamera } from "../camera";

@@ -16,6 +16,13 @@ export const data: FighterData = {
     atk3: { power: 1800, shred: 18, stop: 0.08, heavy: true },
   },
   speeds: { run: 3.2 },
+  // Her cues' sounds (keys of content/audio/registry.ts): the dash's whoosh, and the cuts' whoosh pitched up (the third
+  // lower), following the blade.
+  sounds: {
+    dash: { sound: "sfx_dodge_whoosh", rate: 1.06, gain: 0.84 },
+    swing: { sound: "sfx_dodge_whoosh", rate: 1.28, gain: 0.72, blade: true },
+    heavy: { sound: "sfx_dodge_whoosh", rate: 0.98, gain: 0.72, blade: true },
+  },
   pick: {
     command: "practice.hoiYen",
     weapon: "Kiếm Xuyên Vũ",
