@@ -1,0 +1,7 @@
+{
+  "id": "calm",
+  "name": "Calm Game",
+  "entry": "/projects/calm/index.html",
+  "integration": "studio/index.ts",
+  "capabilities": []
+}

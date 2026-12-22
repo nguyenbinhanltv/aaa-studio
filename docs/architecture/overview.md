@@ -13,12 +13,12 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 | `apps/worker` | Worker that takes file-check jobs over HTTP |
 | `apps/package.json` | The separate Node package for the three processes above (Node 24, `zod`, MCP SDK). How to run: [AAA Studio local](../operations/local.md) |
 | `packages/project-api` | Project registration, services, scene, audio and effect types shared by the editor and integrations |
-| `packages/renderer` | Shared WebGL renderer, postprocessing, quality, theme and free camera |
+| `packages/renderer` | Shared WebGL renderer: composer, bloom, the refraction field and screen waves, a neutral screen pass a project may replace (`ScreenPass`), the quality preset and bloom switch (`look`), free camera |
 | `packages/animation` | `motion.ts` |
 | `packages/audio` | DSP, decoding and shared audio processing. See [audio](../production/audio.md). |
 | `packages/vfx` | Curl noise and the reusable effect library. See [effects](../production/vfx.md). |
 | `packages/avatar` | The avatar engine's shared domain, used by the backend, the pipelines and the workshop: the project schema and validation (`project.mjs`, `schema.mjs`), the journey and step data (`journey.mjs`, `steps/`), production, review VRM, MToon, spring physics and expression authoring. `assets/` holds the engine's inputs: the donor body `packages/avatar/assets/donor/weighted-body.blend`, the expression poses and the sample walk `packages/avatar/assets/elyth-base-walk.vrma`. `PROVENANCE.json` maps every copied file to its kit path with both SHA-256 |
-| `packages/core` | Shared DOM helpers, lighting and rendering controls |
+| `packages/core` | Lighting, scene lens and the viewport size provider |
 | `projects/studio-demo` | The bundled sample and its `studio/` integration, content, catalog and production scripts |
 | `integrations/tutien3d` | The motion contract `integrations/tutien3d/motion.json` for the Tu Tiên game. Used only when you connect it on purpose: [Tu Tiên](../../integrations/tutien3d/README.md) |
 | `pipelines` | Shared external tools for avatar processing, Blender and voice services |
@@ -51,12 +51,12 @@ The Studio does not import the backend. The browser only reads and writes projec
 ### Home page and routing
 
 1. The launcher reads installed metadata and calls `GET /__studio/projects` for local entries. Creating a project assigns a random local ID. Opening another project navigates to its entry page.
-2. Vite discovers `projects/<id>/project.json` and registers the package's `studio/index.ts`. Only the selected package loads. `apps/studio/boot.ts` passes the host services to its entry. The entry provides a scene and calls the shared shell when ready. Legacy QA links resolve to the one package marked `legacy`.
+2. Vite discovers `projects/<id>/project.json` and registers the package's `studio/index.ts`. Only the selected package loads. `apps/studio/boot.ts` makes the canvas and the loading frame, then runs the project session (see [Project API](#project-api)). Legacy QA links resolve to the one package marked `legacy`.
 3. `VITE_EDITOR_ONLY=1` disables package registration and public copying. The same two HTML pages and JS bundles run when the projects directory is absent. `editor.html` loads `apps/studio/editor.ts`, which gets models, annotations and workshop data by local project ID.
 
 ### Opening a project
 
-`projects/studio-demo/index.html` draws the loading screen frame before any script, then runs `projects/studio-demo/studio/scene.ts`. Each step below reports progress to `apps/studio/boot-screen.ts`. A startup error becomes an error screen.
+The Studio owns the page: `apps/studio/boot.ts` makes the viewport's `canvas#field` and `apps/studio/boot-screen.ts` builds the loading frame, so a package page needs none of the Studio's HTML (`projects/studio-demo/index.html` brings only its frame-rate readout and `#mute`; a package without a page gets one from the registry). Studio Demo's entry then runs `projects/studio-demo/studio/scene.ts`. Each step below reports progress to the loading screen. A startup error becomes an error screen, whose links keep the project (`apps/studio/project/links.ts`).
 
 1. `startSet()` in `projects/studio-demo/content/items.ts` defers the fight on the default page and on the individual character pages. Tacet, practice and QA use the fight immediately.
 2. Preload models, build the HUD in code (it only enters the page with `?qa`), build the audio button, bake the sounds and create the renderer.
@@ -64,7 +64,7 @@ The Studio does not import the backend. The browser only reads and writes projec
 4. Load the cast, the Torii arena, the effect pools and the collision set.
 5. `stageFrame()` in `projects/studio-demo/studio/arena/fight/frame.ts` builds the frame: shared state, the stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`), camera, loop and `StudioHost`. Tạ Hồi Yến's fighter takes its place in the **Phòng tập** when she is on stage. If the set has the fight, the fight goes into its slot right away.
 6. The warm-up compiles every material under the loading screen.
-7. `?qa` stops at the bare fight for tests (`window.__qa`). Every other page runs the loop, then `projects/studio-demo/studio/arena/fight/studio-host.ts` calls the registered host to load `apps/studio/studio.ts` as a separate chunk. The loading screen stays until the Studio enters the page.
+7. `?qa` stops at the bare fight for tests (`window.__qa`) and calls `services.standalone()`: no shell. Every other page runs the loop, then `projects/studio-demo/studio/arena/fight/studio-host.ts` hands its stage and contributions to `services.mount()`, which loads `apps/studio/studio.ts` as a separate chunk. The loading screen stays until the Studio enters the page.
 8. `__studio.ready` waits for the opening avatar, URL state and saved workspace to settle. A preset written after that promise resolves survives initialization. The load budget counts the avatar's animation downloads through this point.
 
 ### Fight chunk and late-loaded objects
@@ -75,7 +75,38 @@ Every in-page load goes through the warm gate `warmObject` in `projects/studio-d
 
 The fight's keys and mouse only listen while the Phòng tập holds control (`apps/studio/arenas/mode.ts`). `projects/studio-demo/studio/arena/fight/input.ts` attaches the listeners when the Phòng tập takes control and removes them when it gives control back.
 
-The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns ground travel and facing. The stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`) fights for every item but Tạ Hồi Yến. Tạ Hồi Yến borrows the loaded preview VRM while the Phòng tập holds the controls and returns it on exit. The active rig supplies the blade and head anchors.
+The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns ground travel and facing. The stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`) fights for every item but Tạ Hồi Yến. Tạ Hồi Yến borrows the loaded preview VRM while the Phòng tập holds the controls and returns it on exit: the Studio's stand lends it (`lend()` in `apps/studio/vrm-stand.ts`, a `LentRig`), and the project's fighter builder parents it under its own fighter root (`projects/studio-demo/studio/arena/fight/studio-host.ts`). The active rig supplies the blade and head anchors.
+
+## Project API
+
+`packages/project-api` is the whole contract between an installed project and the Studio. It is split into a small base that every project uses and optional capabilities; a project supplies only what it has, and the Studio shows a workspace, a tab or a command only when the part it needs is there.
+
+**Base** (`index.ts`, `scene.ts`):
+
+- `Project`: the registry's metadata (`id`, `name`, `entry`, `ownPage`, `capabilities`, `qa`), safe to read before anything starts.
+- `Integration`: `resources()` (assets, cue names, pins) and `start(services)`.
+- `StudioServices`: `project`, `canvas` (made by the Studio), `boot` (`step`, `handOver`; `done` is kept for old integrations and does nothing), `commands`, `button`, `pinnedModel`, and the two ways to end `start()`: `mount(stage)` hands the Studio a stage of the project's own, `standalone()` keeps the page the project's (a test page). If `start()` returns having called neither, the Studio opens its neutral stage (`apps/studio/project/neutral.ts`: the shared renderer, a lit empty scene, no capability).
+- `ProjectStage`: `scene`, `canvas`, `lights` (`packages/core/lights.ts`), `view(frame, each)` (the Studio's camera and clocks, once a frame), `rate()`, and optional `suspend`, `resume`, `dispose`. It also carries the contributions below.
+- `Clip`, `SceneItem`, `CameraFrame`.
+
+**Capabilities**, each optional on `ProjectStage`:
+
+| Capability | Module | What it gives | What the Studio shows with it |
+|---|---|---|---|
+| `characters` | `characters.ts` | tree rows, the book, equipment and their models, VRM characters (`VrmCharacter`, `Rig`, `MotionPlayer`), their props (`Attachment`: none, either hand, a weapon in each, or any named node of a rig with no humanoid; `MotionPlayer.held` while a take plays, `Rig.fitted` at rest), a showcase stand | the rows and stands; without it one row for the stage |
+| `practice` | `practice.ts` | `PracticeHost` (fighter, target, clips, stance, tuning), the fight slot, fighters (built from a `LentRig`), opponents and the default one, a boss (`PracticeBoss`: its attack clock as clips), the rules of entering and leaving (`enter`, `leave`), the hit-stop check's move (`probe`), the input capture and HUD switches | **Phòng tập**, fighters' and bosses' clips, `practice.*` commands |
+| `effects` | `effects.ts` | moves per item (`Fx`, whose steps may only `play(clip)`), rooms and casts, move layers (`MoveLayer`: objects, named objects or pool shapes, uniforms, or the camera shake) and the shader the Kỹ năng tab tunes (`ShaderTune`: its fields and held uniform), items whose takes the take list shows, skill videos | **Kỹ năng VFX** (with moves; its layer and shader sections only from what is declared), **Thư viện VFX** (with rooms, casts or `vfx-library`; the reference library's rooms and its 98 cards open only for a project that lists the room or declares `vfx-library`) |
+| `audio` | `audio.ts` | `sounds()`: the sound library: `SOURCES`, `catalogue()` (a `Sound` may be a `sample` others mix in, a `cue` on a clip with its frame, and carry its `gain`), `usesOf`, `samplesOf`, `render(sound, take)` and `output` (the project's own mixer: mute, unlock, `play(buffer, gain)`) | **Thư viện SFX** |
+| `environment` | `environment.ts` | arenas, the environment's objects, their names in notes | the arena row; without it the shared stage only |
+| `controls` | `controls.ts` | the project's settings and buttons as typed controls (`action`, `toggle`, `choice`, `range`), each with a place (`scene`, `practice`, `audio`), an element id, a command id and title, an optional undo name and link field (`bloom`, `q`); `watch()` says when values change | elements the Studio builds in the Cảnh layer, the Phòng tập's "Trận đấu" row and the Âm thanh layer, and their commands (`apps/studio/controls.ts`); without it none of these and the link fields keep their defaults |
+
+Studio Demo's controls (`projects/studio-demo/studio/arena/hud/controls.ts`) are Bloom, Độ nét and Giảm chớp (`scene.bloom`, `scene.quality`, `scene.reduceFlash`), Cho boss đánh and Đặt lại trận đấu (`fight.test`, `fight.reset`), the two volumes and the mixer's mute (`audio.mixMute`); they act on its own HUD and renderer, and the Studio never reads the project's page for them. The fight's palette (`runtime/effects/theme.ts`) and its screen pass (grade, flashes and impact frames, `runtime/effects/screen.ts`) are the project's too: the shared renderer takes the pass as `renderer({ canvas, screen })`, and the neutral stage draws without one.
+
+`practice` and `audio` must also be declared in `project.json` `capabilities`; a contribution that is not declared is dropped at mount with a warning. **Xưởng nhân vật** needs `avatar` declared. Which workspaces show is decided in `apps/studio/project/capabilities.ts`; a hidden workspace keeps its `Alt+<n>` number, and its command says why it is off.
+
+**Session.** `apps/studio/project/lifecycle.ts` holds the one project a page opened: registered → active (`start()` runs) → mounted (the shell is in) → suspended (back-forward cache, `stage.suspend()`) → disposed (page leaves: every cleanup the session took, then `stage.dispose()`). The shell (`apps/studio/studio.ts` `mount(session)`) and the modules it builds read the contributions from the session and receive them as parameters; there is no global scene registry. `apps/studio/project/host.ts` gives the shell quiet stand-ins when `practice` is missing, so the shell keeps one code path.
+
+**Links.** Every address the Studio writes (the address bar, a copied link, a refused item, the error screen) goes through `projectLink()` in `apps/studio/project/links.ts`: it always names the project and drops the one-time flags `manage` and `model`.
 
 ## Frame
 
@@ -84,11 +115,11 @@ The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns gro
 - **Fighter selection.** When the player takes control of Tạ Hồi Yến, the Phòng tập borrows her loaded preview rig, attaches it to the fighter group and drives movement, contact and hit reactions through the practice clock. On exit the rig returns to its stand and the previous Studio state is restored.
 - **Two clocks.** Real time, clamped at 1/24 s, drives hitstop, slow motion, shake and camera recovery. Scaled time drives motion, moves and effects. Hitstop brings scaled time to 0, so the whole picture freezes at once. The world clock (opponents, arena) slows to 4% when a fighter's move freezes time (none does since Qingxiao's ultimate left).
 - **Order.** Input → fight state → movement → mixer → procedural layers (lean, look-at, foot IK, spring chains) → effects that read the blade → camera → render. Effects spawned by clip events wait until that frame's pose exists.
-- **Input buffer.** A key pressed during a committed attack is held for `BUFFER` (0.18 s, in `projects/studio-demo/studio/arena/fightstate.ts`) and fires on the first valid frame. A parry needs a direct press.
+- **Input buffer.** A key pressed during a committed attack is held for `BUFFER` (0.18 s, in `projects/studio-demo/runtime/combat/fightstate.ts`) and fires on the first valid frame. A parry needs a direct press.
 
 **Camera.** With a target locked, the focus slides toward the target and the boom lengthens with distance, keeping the character in the left third. Wide-area attacks pull the camera back and briefly widen the lens. Shake is a spring along the attack direction, plus noise that keeps running during hitstop. `packages/renderer/freelook.ts` handles the Alt key.
 
-**Opponents and arena.** Tacet Construct is the default opponent: an unskinned mesh that flies and recoils procedurally in `projects/studio-demo/content/practice/actors.ts` and gets up 2 s after being knocked down. It is the only opponent since Suhsin left on 2026-12-21. Sanctuary is the scenery around the play ring: `sanctuary.ts` builds the Blender set, `grove.ts` the leaves and grass, `sky.ts` the sky and weather. Reflections use a probe captured at load time, so puddles do not reflect the fighters.
+**Opponents and arena.** Tacet Construct is the default opponent: an unskinned mesh that flies and recoils procedurally in `projects/studio-demo/content/practice/actors.ts` and gets up 2 s after being knocked down. It is the only opponent since Suhsin left on 2026-12-21. Sanctuary is the scenery around the play ring, in `projects/studio-demo/runtime/world/`: `sanctuary.ts` builds the Blender set, `grove.ts` the leaves and grass, `sky.ts` the sky and weather. Reflections use a probe captured at load time, so puddles do not reflect the fighters.
 
 ## Project data
 

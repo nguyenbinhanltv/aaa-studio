@@ -1,4 +1,3 @@
-import {sceneTools} from "../../packages/project-api/scene"
 import {projectTool} from "./project/storage"
 // Studio notes (docs/studio/guide.md §4). N or "✎ Ghi chú" freezes the frame,
 // takes a picture of it (with a red mark you can draw on it) and stores the
@@ -60,6 +59,8 @@ export type Where = Pick<Note, "item" | "itemName" | "clip" | "t" | "frame" | "f
 
 export interface NotesHost {
   canvas: HTMLCanvasElement;
+  /** What the project calls its arena keys, for the note's line. */
+  arenas?: Record<string, string>;
   /** Where the studio is now. */
   where(): Where;
   /** Stop (or restart) time while a note is written. */
@@ -155,7 +156,8 @@ function newId() {
     Math.random().toString(36).slice(2, 5).padEnd(3, "0")
   );
 }
-export function whereText(n: Partial<Note>) {
+/** `arenas`: what the project calls its own arena keys (its environment capability). */
+export function whereText(n: Partial<Note>, arenas: Record<string, string> = {}) {
   return [
     n.itemName,
     n.clip,
@@ -163,7 +165,7 @@ export function whereText(n: Partial<Note>) {
     n.frame !== undefined ? `frame ${n.frame} (${n.fps ?? 30} fps)` : "",
     n.speed !== undefined && n.speed !== 1 ? n.speed + "x" : "",
     // The arena (Studio v2 A1, apps/studio/stage.ts): old notes say "studio" or "arena".
-    ({ studio: "lưới trung tính", "neutral-grid:dark": "lưới nền tối", ...sceneTools().arenaNames } as Record<string, string>)[n.backdrop ?? ""] ?? "",
+    ({ studio: "lưới trung tính", "neutral-grid:dark": "lưới nền tối", ...arenas } as Record<string, string>)[n.backdrop ?? ""] ?? "",
     n.palette,
   ]
     .filter(Boolean)
@@ -398,7 +400,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const hint = h("small", { class: "st-note-hint" }, "Kéo trên ảnh để khoanh chỗ cần sửa.");
     modal = dialog({
       title: "Ghi chú",
-      description: whereText(where),
+      description: whereText(where, host.arenas),
       className: "st-note",
       body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint)),
       footer: [button({ variant: "outline", cmd: "notes.unmark" }, "Xóa khoanh"), button({ variant: "outline", cmd: "notes.close" }, "Hủy"), save],
@@ -502,7 +504,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       go.append(img);
     }
     const words = h("span", { class: "st-notecard-text" });
-    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { class: "st-notecard-body" }, n.text), h("small", null, whereText(n)));
+    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { class: "st-notecard-body" }, n.text), h("small", null, whereText(n, host.arenas)));
     if (n.reply) words.append(h("small", { class: "st-reply" }, "Đã sửa: " + n.reply.replace(/^Đã sửa:\s*/, "")));
     go.append(words);
     el.append(go);

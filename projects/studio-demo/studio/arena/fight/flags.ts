@@ -12,7 +12,7 @@ export const In = {
   delayed: false,
   /** A pointer button is down on the canvas: the mouse turns the camera. */
   dragging: false,
-  /** Seconds left in which the buffered press may still start (BUFFER, projects/studio-demo/studio/arena/fightstate.ts). */
+  /** Seconds left in which the buffered press may still start (BUFFER, projects/studio-demo/runtime/combat/fightstate.ts). */
   bufferLeft: 0,
 };
 

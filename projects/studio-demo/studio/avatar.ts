@@ -15,7 +15,7 @@ import type { Clip } from "../../../packages/project-api/scene";
 import { katanaSkill, KATANA_CLIP } from "../content/characters/hiyuki-katana";
 import { actingLayer, performances, recordings } from "../content/characters/hiyuki-performance";
 import { katanaSfx } from "../content/characters/hiyuki-katana/sfx";
-import { iaiAudition } from "../content/characters/hiyuki-katana/audition";
+import { iaiAudition } from "./hiyuki/audition";
 import { fitCollar, fitGrip } from "../content/characters/hiyuki-katana/fit";
 
 export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
@@ -199,8 +199,8 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         }
         if (hips && hipBone && gripBone) {
           try {
-            const module = await import("../content/characters/hiyuki-combat");
-            kit = await module.combat(model, mixer, katanaProp, body, holder, at, skillAudio);
+            const module = await import("./hiyuki/hiyuki-combat");
+            kit = await module.combat(model, mixer, katanaProp, body, holder, at, skillAudio, module.combatPanel);
             kit.inPlace(inPlace);
           } catch (e) {
             console.warn("HIYUKI: Combat unavailable", e);
@@ -208,8 +208,8 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         }
         if (hips && gripBone) {
           try {
-            const module = await import("../content/characters/hiyuki-r1");
-            r1 = await module.r1Skills(scene, model, body, at);
+            const module = await import("./hiyuki/hiyuki-r1");
+            r1 = await module.r1Skills(scene, model, body, at, module.r1Panel());
             r1.inPlace(inPlace);
             for (const [name, { clip }] of r1.moves) {
               fitGrip(clip, true);

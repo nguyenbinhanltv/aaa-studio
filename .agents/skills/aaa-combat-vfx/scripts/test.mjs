@@ -62,7 +62,7 @@ let T = null;
 try { T = await import("three"); } catch { console.log("three is not installed here: seek checks skipped"); }
 if (T) {
   const { check: seekCheck } = await import("./seek-check.mjs");
-  const { create } = await import("../assets/effect.sample.mjs");
+  const { create } = await import("../../../../packages/vfx/frame-sample.mjs");
   assert.deepEqual(seekCheck(T,()=>create(T,{impact:40})).errors,[]);
   // An effect that keeps state between calls must be caught.
   const stateful = () => { const fx = create(T,{impact:40}), seek = fx.seek; let calls = 0; fx.seek = (f,s) => { seek(f,s); fx.root.position.x = ++calls; return fx; }; return fx; };

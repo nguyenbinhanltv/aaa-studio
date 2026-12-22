@@ -1,0 +1,50 @@
+{
+  "note": "one hit for each remaining rule",
+  "expect": [
+    {
+      "rule": "studio-to-project",
+      "match": "projects/alpha/studio/index"
+    },
+    {
+      "rule": "shared-literal",
+      "match": "Alpha Game"
+    },
+    {
+      "rule": "package-to-project",
+      "match": "projects/alpha/runtime/move"
+    },
+    {
+      "rule": "package-to-app",
+      "match": "apps/studio/shell"
+    },
+    {
+      "rule": "runtime-to-studio",
+      "match": "projects/alpha/studio/index"
+    },
+    {
+      "rule": "cross-project",
+      "match": "projects/beta/runtime/rival"
+    },
+    {
+      "rule": "project-to-studio",
+      "match": "apps/studio/shell"
+    },
+    {
+      "rule": "to-skills",
+      "match": ".agents/skills/kit/core.mjs"
+    },
+    {
+      "rule": "game-dom",
+      "match": "#alphaScore"
+    },
+    {
+      "rule": "optional-extension",
+      "match": "vendor/pack/list.json"
+    },
+    {
+      "rule": "optional-extension",
+      "match": "pack() (tools/vite-pack.ts) needs vendor/pack"
+    }
+  ],
+  "only": true
+}

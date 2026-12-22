@@ -22,7 +22,7 @@ const HOLD = 1;
 export const SEED = 0x9e3779b9;
 
 /** Mulberry32: a small seeded generator in place of Math.random while a run plays. The effects draw from Math.random
- *  (sparks and embers in projects/studio-demo/content/vfx/havoc.ts and projects/studio-demo/studio/effects/fx.ts, the angle of Echo Slam's fissures in src/main.ts), so seeded,
+ *  (sparks and embers in projects/studio-demo/content/vfx/havoc.ts and projects/studio-demo/runtime/effects/fx.ts, the angle of Echo Slam's fissures in src/main.ts), so seeded,
  *  each run draws the same. */
 function seeded(seed: number) {
   let a = seed >>> 0;

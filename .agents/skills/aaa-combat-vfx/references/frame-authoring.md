@@ -2,7 +2,7 @@
 
 Use this at steps 11–18 of the [workflow](workflow.md). The effect takes a clip frame and an outcome and draws exactly that frame. It keeps no simulation state.
 
-This buys four things at once: the effect lines up with the target by construction, any frame can be captured again for review, hit-stop and slow motion need no special case, and a skipped frame cannot drop or repeat a layer. The [sample](../assets/effect.sample.mjs) shows the whole contract in about a hundred lines; `scripts/seek-check.mjs` tests it.
+This buys four things at once: the effect lines up with the target by construction, any frame can be captured again for review, hit-stop and slow motion need no special case, and a skipped frame cannot drop or repeat a layer. The [sample](../../../../packages/vfx/frame-sample.mjs) shows the whole contract in about a hundred lines; `scripts/seek-check.mjs` tests it.
 
 ## Contract
 

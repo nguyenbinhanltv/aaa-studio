@@ -41,8 +41,6 @@ export function startSet(query: URLSearchParams): { item: string | null; set: It
   return { item, set };
 }
 
-/** Whether a page that loaded `set` can show `item`. */
-export const covers = (set: ItemSet, item: string) => !needs(item).fight || set.fight;
 
 // ---- Studio v2 G9c: an item loaded inside the page, into a slot made at start-up, through the warm gate ----------------
 // Each slot's group is put in the scene as the page starts, before the cast, so scene.children has the same order
@@ -54,7 +52,7 @@ export const covers = (set: ItemSet, item: string) => !needs(item).fight || set.
 // shared effect pools, or anything else the page had, is never among them); dispose() frees exactly those, stops and
 // uncaches the item's mixers and takes it out of the scene, and says what is left of them (all zero when freed). Only
 // an item loaded in the page is written down and given back; one made at start-up belongs to the page's set (G9b).
-export type SlotId = "fight";
+type SlotId = "fight";
 /** What dispose() left of what the load made: pieces the renderer still holds or the scene still uses, and shader
  *  programs only the item's materials used that are still linked. All zero when everything was freed. */
 export type Left = { geometries: number; materials: number; textures: number; programs: number };

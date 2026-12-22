@@ -1,6 +1,6 @@
 // Studio v2 A4: a move's look in the Kỹ năng VFX workshop as one preset (docs/studio/guide.md): the effect
-// source, the seed of the fixed steps, the speed curve, which layers are on (and the shake's gain), the blade's colours
-// and the shader uniforms held. Kept in this browser under `studio_skill_presets_v1` and written to and read from JSON
+// source, the seed of the fixed steps, the speed curve, which layers are on (and the shake's gain), the values of the
+// shader the project tunes (kept as `blade`, its name since version 1) and the shader uniforms held. Kept in this browser under `studio_skill_presets_v1` and written to and read from JSON
 // files; `validate()` refuses anything else, an unknown version first, with the reason. The Shader tab's own presets
 // (`studio_shader_presets_v1`, held uniforms only) are read as presets of this kind.
 //   rateAt(ramp, u)     the speed curve's rate at u (0 to 1 over the move), the points joined by straight lines
@@ -18,9 +18,10 @@ export interface SkillPreset {
   seed: number;
   /** t from 0 to 1 over the move, rate from 0.05 to 4; 2 to 8 points, t rising, the first at 0 and the last at 1. */
   ramp: Ramp;
-  /** blade, trail, shockwave, shake (its gain), shader:<material key>|<uniform>. */
+  /** The project's layer ids (its shake layer with its gain), shader:<material key>|<uniform>. */
   layers: Record<string, { on: boolean; gain?: number }>;
-  blade?: { ink: [number, number, number]; qi: [number, number, number]; erosion: number };
+  /** The tuned shader's values by the project's field keys: a colour [r, g, b] or a number. */
+  blade?: Record<string, number | [number, number, number]>;
   /** Held uniforms as the Shader tab keeps them, "<material key>|<uniform>": a number, a vector, or a colour "#rrggbb". */
   uniforms?: Record<string, Held>;
 }
@@ -123,7 +124,7 @@ export function validate(v: unknown): { ok: true; preset: SkillPreset } | { ok: 
   }
   if (p.blade !== undefined) {
     const b = p.blade as Record<string, unknown> | null;
-    if (!b || !rgb(b.ink) || !rgb(b.qi) || !num(b.erosion)) return no("blade cần ink và qi [r, g, b] và erosion");
+    if (!b || typeof b !== "object" || Array.isArray(b) || !Object.values(b).every((x) => num(x) || rgb(x))) return no("blade cần các giá trị số hoặc [r, g, b]");
   }
   if (p.uniforms !== undefined) {
     if (!p.uniforms || typeof p.uniforms !== "object" || Array.isArray(p.uniforms)) return no("uniforms không phải một đối tượng");

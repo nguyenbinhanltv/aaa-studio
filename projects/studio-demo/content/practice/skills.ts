@@ -3,17 +3,17 @@
 // Echo, a violet spectre of the construct that arcs over the target and slams down (summon(), each frame). The parry
 // and the perfect dodge read off the construct's warning went with Qingxiao: they were her moves.
 import * as T from "three";
-import type { FightState } from "../../studio/arena/fightstate";
-import { type impactKit } from "../../studio/effects/impact";
+import type { FightState } from "../../runtime/combat/fightstate";
+import { type impactKit } from "../../runtime/effects/impact";
 import { type StandIn } from "./stand-in";
-import { type Action, type Result, BUFFER, cooldowns } from "../../studio/arena/fightstate";
+import { type Action, type Result, BUFFER, cooldowns } from "../../runtime/combat/fightstate";
 import { type combat } from "./combat";
 import { type actors } from "./actors";
 import { type havoc, SPARK, EMBER, INK } from "../vfx/havoc";
-import { type effects } from "../../studio/effects/fx";
-import { disturb } from "../../studio/arena/grove";
-import { theme } from "../../../../packages/renderer/theme";
-import { sound } from "../../studio/audio/sound";
+import { type effects } from "../../runtime/effects/fx";
+import { disturb } from "../../runtime/world/grove";
+import { theme } from "../../runtime/effects/theme";
+import { sound } from "../../runtime/audio/sound";
 
 /** The spectre's edge as it is summoned, and the mist and slam of its arc. */
 const EDGE = "#a62053",

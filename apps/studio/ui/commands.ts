@@ -81,6 +81,7 @@ export function keyConflicts(list: readonly { id: string; keys: readonly string[
 }
 
 export const commands = {
+  /** Register commands; the returned function takes these same ones out again (a project session's dispose). */
   add(...list: Command[]) {
     for (const c of list) {
       if (all.has(c.id)) throw new Error("command registered twice: " + c.id);
@@ -88,6 +89,9 @@ export const commands = {
     }
     // U3.12: a key another command already takes in the same place, told while developing (the keys test fails on it).
     if (import.meta.env.DEV) for (const k of commands.conflicts()) if (list.some((c) => k.ids.includes(c.id))) console.warn(`key ${k.key}: ${k.ids.join(" and ")} (${k.where.join(", ")})`);
+    return () => {
+      for (const c of list) if (all.get(c.id) === c) all.delete(c.id);
+    };
   },
   has: (id: string) => all.has(id),
   all: () => all.values(),

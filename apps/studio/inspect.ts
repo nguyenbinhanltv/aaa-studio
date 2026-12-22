@@ -21,7 +21,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { fpsOf, type Clip, type timeline } from "./timeline";
 import { footLocks, type FootLock, type Sample, type studioMotion } from "./motion";
-import { CHARACTERS, type CharacterEntry } from "./characters/registry";
+import type { CharacterEntry } from "./characters/registry";
 import type { MeasuredLocks } from "./ui/lanes";
 import { commands } from "./ui/commands";
 import { history } from "./ui/history";
@@ -79,8 +79,8 @@ interface Source {
   label: string;
   url: string;
 }
-const SOURCES: Source[] = [
-  ...CHARACTERS.flatMap((e) =>
+const sourcesOf = (book: readonly CharacterEntry[]): Source[] => [
+  ...book.flatMap((e) =>
     e.files
       .filter((f) => f.startsWith("public/") && f.endsWith(".glb"))
       .map((f) => {
@@ -145,9 +145,12 @@ export interface InspectHost {
   motion: ReturnType<typeof studioMotion>;
   /** The "Soi clip" tab is on screen. */
   shown: Read<boolean>;
+  /** The project's book of characters (its characters capability), whose public GLBs are clip sources. */
+  book: readonly CharacterEntry[];
 }
 
 export function studioInspect(pane: HTMLElement, host: InspectHost) {
+  const SOURCES = sourcesOf(host.book);
   // ---- Frame rates -------------------------------------------------------------------------------------------
   const files = new Map<string, Promise<Loaded>>();
   const load = (url: string) => {

@@ -1,0 +1,14 @@
+{
+  "note": "a project without combat cannot satisfy a contract that requires a fighter",
+  "expect": [
+    {
+      "rule": "optional-api",
+      "match": "StudioHost.fighter is required"
+    },
+    {
+      "rule": "optional-api",
+      "match": "does not type-check"
+    }
+  ],
+  "only": true
+}
