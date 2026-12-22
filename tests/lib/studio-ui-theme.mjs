@@ -54,7 +54,7 @@ export async function theme({ open, browser, base, outDir, errors }) {
   await page.waitForTimeout(600)
   await ev(() => { window.__studio.tl.stop(); window.__studio.tl.seek(0.5); window.__sameDocument = true })
   await page.waitForTimeout(800)
-  const facts = () => ev(() => ({ snapshot: window.__studio.snapshot(), link: window.__studio.link(), panel: getComputedStyle(document.querySelector('#studio > [data-ui="top"]')).backgroundColor, text: getComputedStyle(document.querySelector('#studio')).color }))
+  const facts = () => ev(() => ({ snapshot: window.__studio.snapshot(), link: window.__studio.link(), panel: getComputedStyle(document.querySelector('#studio > [data-ui="inspector"]')).backgroundColor, text: getComputedStyle(document.querySelector('#studio')).color }))
   // The middle of the 3D picture, away from the panels.
   const picture = async () => (await page.screenshot({ clip: { x: 420, y: 120, width: 520, height: 480 } })).toString('base64')
   // The share of pixels that differ by more than 4 in a channel. A held pose still stirs a little (springs, hair), so the

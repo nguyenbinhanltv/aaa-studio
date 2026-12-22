@@ -367,6 +367,14 @@ html.studio-shell #field {
   #studio .st-track {
     min-width: 48px;
   }
+  /* The room the rule after the camera's part takes goes to the scrub. */
+  #studio .st-bar {
+    padding-right: 0;
+    border-right: 0;
+  }
+  #studio .st-shot .ui-select-el {
+    padding-left: var(--st-space-2);
+  }
 }
 /* The way into the Phòng tập: at the foot of the viewport, in its own workspace. */
 #studio .sh-capture {
