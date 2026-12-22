@@ -494,6 +494,19 @@ def colours(o):
     n=Counter(e for p in me.polygons for e in p.edge_keys);slit={v for e,q in n.items() if q==1 for v in e if abs(me.vertices[v].co.x)<.0006 and me.vertices[v].co.y<-.07}
     for p in me.polygons:
         if names[p.material_index]=='Skin' and slit&set(p.vertices):p.material_index=k
+    # inside the mouth: the pocket is dark, the two loose pieces in it are the teeth (in front) and the tongue
+    inside=[p for p in me.polygons if names[p.material_index]=='Mouth'];up={}
+    def top(i):
+        while up.setdefault(i,i)!=i:i=up[i]
+        return i
+    for p in inside:
+        for v in p.vertices:up[top(v)]=top(p.vertices[0])
+    loose={}
+    for p in inside:loose.setdefault(top(p.vertices[0]),[]).append(p)
+    pieces=sorted(loose.values(),key=len)[:-1];pieces.sort(key=lambda f:max(me.vertices[v].co.y for p in f for v in p.vertices))
+    for f,(n_,c) in zip(pieces,(('Teeth',C.get('teeth',[252,246,240])),('Tongue',C.get('tongue',[222,124,116])))):
+        me.materials.append(material(n_,c,shade=[.9,.8,.8]));me.materials[-1]['outline']=0;names.append(n_)
+        for p in f:p.material_index=len(me.materials)-1
     wz=[v for p in me.polygons if names[p.material_index]=='EyeWhite' for v in p.vertices];lo,hi=min(me.vertices[v].co.z for v in wz),max(me.vertices[v].co.z for v in wz)
     for p in me.polygons:
         k=names[p.material_index]
