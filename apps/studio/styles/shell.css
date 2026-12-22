@@ -403,12 +403,15 @@ html.studio-practice #studio .sh-capture {
 
 /* ---- The Phòng tập has the controls: its bar takes the transport row; the panels are folded by shell.ts. The
    camera on the picture is the stage's: it goes then, and while a room draws there ---- */
-html.studio-practice #studio [data-ui="transport"] > :not(.st-practice),
-html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside)),
-html.studio-practice #studio .sh-camera,
-#studio > [data-ui="viewport"]:has(> canvas.vx-view) > .sh-camera,
-html.studio-practice #studio .sh-pop {
-  display: none !important;
+/* In the base layer: an !important there wins over the utilities' (styles/tailwind.css). */
+@layer base {
+  html.studio-practice #studio [data-ui="transport"] > :not(.st-practice),
+  html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside)),
+  html.studio-practice #studio .sh-camera,
+  #studio > [data-ui="viewport"]:has(> canvas.vx-view) > .sh-camera,
+  html.studio-practice #studio .sh-pop {
+    display: none !important;
+  }
 }
 
 /* ---- The fight's HUD is laid out in the viewport cell (--vp-*, written by shell.ts) ---- */

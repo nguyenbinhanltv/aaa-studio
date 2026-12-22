@@ -122,7 +122,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     }),
     // On a narrow row only the icon shows.
     barToggle = (cmd: string, act: string, pic: "repeat" | "inPlace", word: string, what: string) =>
-      button({ variant: "bare", cmd, label: what, attrs: { class: TOOL, data: { act }, title: what } }, icon(pic), h("span", { class: "@max-[719px]/transport:hidden" }, word)),
+      button({ variant: "bare", cmd, label: word, attrs: { class: TOOL, data: { act }, title: what } }, icon(pic), h("span", { class: "@max-[719px]/transport:hidden" }, word)),
     loopB = barToggle("play.loop", "loop", "repeat", "Lặp", "Lặp lại clip"),
     stillB = barToggle("play.still", "still", "inPlace", "Tại chỗ", "Giữ nhân vật đứng yên một chỗ");
   setIcon(back, "stepBack", "Lùi 1 frame");
