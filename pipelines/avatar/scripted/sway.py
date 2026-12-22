@@ -16,6 +16,7 @@ from pathlib import Path
 from mathutils import Vector
 HERE=Path(__file__).resolve().parent;REPO=HERE.parents[2];sys.path.insert(0,str(HERE))
 import named_parts as np_
+from soft_joints import soften
 folder,recipe=[Path(a).resolve() for a in sys.argv[sys.argv.index('--')+1:][:2]];recipe=np_.read(recipe);work=folder/'work';note=work/'scripted'
 def module(n,p):
     s=importlib.util.spec_from_file_location(n,p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
@@ -94,6 +95,7 @@ def swing(obj,entries,anchor,prefix,fixed):
     return weights,report
 
 
+soft={o.name:soften(rig,o,SCALE) for o in bpy.data.objects if o.type=='MESH' and o.find_armature()==rig and o.vertex_groups.get('upper_leg.L')}
 hair=hair_mesh();targets=[];said={}
 w,said['hair']=swing(hair,locks,'head','Hair',[r for r in rows if r['group']=='hair']);painted=[(hair,w)]
 hair_chains=[c['name'] for c in chains]
@@ -134,4 +136,4 @@ for name in('Cube','Light','Camera'):
 module('mtoon',REPO/'pipelines/avatar/mtoon-export.py').apply_mtoon([o for o in bpy.data.objects if o.type=='MESH' and o.find_armature()==rig])
 (note/'spring-config.json').write_text(json.dumps(dict(armature=rig.name,chains=chains,targets=targets)));(note/'sway.json').write_text(json.dumps(said,indent=1))
 bpy.ops.wm.save_as_mainfile(filepath=str(note/'sway-start.blend'),copy=True)
-print('SWAY',json.dumps(said),'chains',len(chains),'bones',len(rig.data.bones))
+print('SWAY',json.dumps(said),'softened',soft,'chains',len(chains),'bones',len(rig.data.bones))

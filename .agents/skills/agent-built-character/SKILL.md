@@ -50,11 +50,11 @@ Pictures are named `head-front`, `head-left`, `head-right`, `head-back`, `head-l
 
 ## Request `rig`
 
-`run.mjs rig CHAR F`: joints from the build, weights, swaying hair and cloth from the recipe (`sway`), springs, review VRM. Then check it as `avatar-rigging`, `avatar-weight-transfer` and `avatar-spring-setup` say: arms down, elbows and knees bent, head turned, hair and skirt moving without going through the body.
+`run.mjs rig CHAR F`: joints from the build, weights, swaying hair and cloth from the recipe (`sway`), springs, review VRM. Then `run.mjs stances CHAR F` and look at `F/look/stances.png`: nothing torn, no part left behind, no skin through the cloth. A little volume lost in a deep hip bend is normal. Then check it as `avatar-rigging`, `avatar-weight-transfer` and `avatar-spring-setup` say: arms down, elbows and knees bent, head turned, hair and skirt moving without going through the body.
 
 ## Request `expressions`
 
-`run.mjs face CHAR F`: 26 expressions and the gaze. Look at the captures in `CHAR/work/expression-authoring/captures/`: closed eyes really closed, the mouth shapes open inside the lips, the irises in front of the eye white when they turn. Corrections as in `avatar-expression-authoring`.
+`run.mjs face CHAR F`: 26 expressions and the gaze. Look at the captures in `CHAR/work/expression-authoring/captures/`: closed eyes really closed, teeth and tongue inside the open mouth, the brows above the lashes, the irises in front of the eye white when they turn. Corrections as in `avatar-expression-authoring`.
 
 ## Report
 

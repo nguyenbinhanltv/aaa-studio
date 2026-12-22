@@ -12,6 +12,7 @@
 //   node pipelines/avatar/scripted/run.mjs models CHARACTER FOLDER      the two meshes in the workshop
 //   node pipelines/avatar/scripted/run.mjs materials CHARACTER FOLDER   parts, texture groups, assembly, the head on the body
 //   node pipelines/avatar/scripted/run.mjs rig CHARACTER FOLDER         joints, weights, swaying parts, springs, review VRM
+//   node pipelines/avatar/scripted/run.mjs stances CHARACTER FOLDER     four stances on one sheet (look/stances.png)
 //   node pipelines/avatar/scripted/run.mjs face CHARACTER FOLDER        26 expressions and the gaze, review VRM
 //
 // BLENDER names another Blender, AVATAR_PYTHON a Python with Pillow and NumPy (`measure`, `body`, `look`, `example`). Stops at the first fault with
@@ -25,9 +26,9 @@ import {findBlender} from '../../../apps/api/avatar/server-jobs.mjs';
 
 const HERE=path.dirname(fileURLToPath(import.meta.url)),UP=path.dirname(HERE),here=f=>path.join(HERE,f);
 const [step,...args]=process.argv.slice(2);
-const TWO=['models','materials','rig','face'],ONE=['example','base','measure','head','body','look','export'];
+const TWO=['models','materials','rig','stances','face'],ONE=['example','base','measure','head','body','look','export'];
 const stop=message=>{console.error(message);process.exit(1);};
-if(![...TWO,...ONE].includes(step)||!args[0]||TWO.includes(step)&&!args[1])stop('Usage: run.mjs example|base|measure|head|body|look|export FOLDER, or run.mjs models|materials|rig|face CHARACTER FOLDER');
+if(![...TWO,...ONE].includes(step)||!args[0]||TWO.includes(step)&&!args[1])stop('Usage: run.mjs example|base|measure|head|body|look|export FOLDER, or run.mjs models|materials|rig|stances|face CHARACTER FOLDER');
 const F=path.resolve(TWO.includes(step)?args[1]:args[0]),C=TWO.includes(step)?path.resolve(args[0]):null,at=(...p)=>path.join(F,...p);
 if(!fs.existsSync(F))stop('No such folder: '+F);
 fs.mkdirSync(at('log'),{recursive:true});
@@ -76,6 +77,7 @@ const steps={
   blender('springs',work('scripted','sway-start.blend'),path.join(UP,'spring-setup.py'),['setup',work('scripted','spring-config.json'),work('character.blend'),work('spring-plan.json')],/WARNING/);
   node('finish',path.join(UP,'rig.mjs'),'finish',C);
  },
+ stances(){blender('stances',path.join(C,'work','character.blend'),here('stances.py'),[at('look','stances.png')],/^STANCES/);},
  face(){
   const work=(...p)=>path.join(C,'work',...p);need(at('parts.json'));
   fs.rmSync(work('expression-authoring'),{recursive:true,force:true});fs.mkdirSync(work('scripted'),{recursive:true});fs.writeFileSync(work('scripted','expressions.json'),'{"objects":["Head"]}');
