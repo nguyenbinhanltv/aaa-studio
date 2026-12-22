@@ -6,7 +6,7 @@ A piece of work is handed off only when the commands below have run on the exact
 
 | When you change | Run |
 |---|---|
-| Docs or paths | `node tools/test/docs.mjs` and `node tools/test/layout.mjs` (or `npm run check:layout`, which adds project-boundary, deadcode, the render-hook check and each installed project's manifest and catalog) |
+| Docs or paths | `node tools/test/docs.mjs` and `node tools/test/layout.mjs` (or `npm run check:layout`, which adds project-boundary, the interface check, the hooks check, deadcode, the render-hook check and each installed project's manifest and catalog) |
 | Studio code, runtime, demo content | `npm test` (`npm run test:studio`, then `npm run test:project` for each installed project), then the full gate `bash tools/test/suite.sh <name>`; see [testing](../development/testing.md) |
 | Project registry, project-api, what a project may depend on, the build's optional services | `node tests/project-registry.mjs` and `npm run local:check` (the registry and its policy on every route), `node tools/test/project-boundary.mjs --report` and `--self-test`, then `npm run test:matrix` (no project, the minimal fixture, alpha and beta, each in its own copy); see [project boundaries](../development/testing.md#project-boundaries) |
 | Move or VFX behavior | Add golden images: `node tools/studio/golden.mjs work/<name> --compare work/<base>`, where `<base>` is a build of main from before the change that has already been compared with itself once to measure noise |
@@ -40,7 +40,7 @@ Main at `7b32de8` (pull request 3: the `apps/`, `packages/`, `projects/` structu
 - Load budget: studio-demo 48.55 MB, `?item=qing` 46.29 MB, `?item=suhsin` 48.55 MB.
 - `npm test` passed. `npm run local:check` 11/11. `npm run local:verify` passed with a temporary AAA_HOME and the Tu Tiên repo; p95 web 9 ms, offline 9.3 ms, rollback 9.1 ms (`work/logs/f3m-local-verify.log`). Run again on 2026-12-21 while updating the docs: 11/11 and passed, p95 web 9.6 ms, offline 9.1 ms, rollback 32.7 ms on a busy machine.
 - Bug fixed in this round: a save that was written to the store but lost its response was reported as "cửa sổ khác" (another window) on retry (`4b4e8e5`). The **Dự án** (Project) panel sends a `request` id with each pending write; the API returns the revision that request wrote.
-- Not fixed: `resumeProject` runs after `__studio.ready` (`apps/studio/studio.ts`) and applies the saved presets, so a VFX preset created right after the Studio is ready can be wiped. The test waits for the **Dự án** panel to finish loading before saving a preset.
+- Not fixed: `resumeProject` runs after `__studio.ready` (`apps/studio/mount/startup.ts`) and applies the saved presets, so a VFX preset created right after the Studio is ready can be wiped. The test waits for the **Dự án** panel to finish loading before saving a preset.
 - Limits: closing a project is a full-page navigation, so the test only proves the home page is clean after closing. GPU process memory is not measured. A missing model is tested only on a cold start.
 
 ## Demo project test suite

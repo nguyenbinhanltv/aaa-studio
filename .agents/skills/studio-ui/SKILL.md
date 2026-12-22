@@ -114,8 +114,8 @@ inside `#studio`; `apps/studio/words.ts` translates the old buttons the Phòng t
 
 ## 7. The `__studio` contract
 
-`window.__studio` (`apps/studio/api.ts`, the v1 object in `apps/studio/studio.ts`) is how tests and agents drive the
-page: `commands`, `ui`, `choose`, `fx`, `tl`, `now`, `snapshot`/`restore`/`link`, `history`, `tasks`, `palette`.
+`window.__studio` (`apps/studio/api.ts`, the v1 members in `apps/studio/mount/handle.ts` and `apps/studio/studio.ts`) is how
+tests and agents drive the page: `commands`, `ui`, `choose`, `fx`, `tl`, `now`, `snapshot`/`restore`/`link`, `history`, `tasks`, `palette`.
 `version` is `"3.0.0"`; the locked members are in `tests/contracts/studio-api.json`.
 
 To drop or rename a member or hook: keep the old one as an alias for one round (comment which round removes it), move
@@ -152,7 +152,9 @@ if it takes an argument, `offer(id, () => [{ args, label }])`. Run the `keys` pa
 and list it in `docs/studio/guide.md`. `__studio.ui.show("dock:<Tab>")` opens it; the `workspaces` part checks contracts.
 
 **A workspace.** A new entry in `WORKSPACES` (`id`, `label`, `icon` from `icons.ts`, `browser` parts, `inspector`,
-`dock`, `stage`, `items`); its command `ws.<id>` and Alt key come from its place in that list (`apps/studio/studio.ts`). Update `docs/studio/guide.md`, the
+`dock`, `stage`, `items`); its command `ws.<id>` and Alt key come from its place in that list (`apps/studio/mount/commands.ts`).
+Its parts go in a module of their own in `apps/studio/mount/`, called from `mount()` in `apps/studio/studio.ts`; what it puts on or takes off
+the stage goes in `enter` and `leave` of `onWorkspace()` (`apps/studio/mount/router.ts`). Update `docs/studio/guide.md`, the
 `workspaces` and `shell` parts' expectations and the a11y states (`WORKSPACE_IDS` in `tests/lib/studio-ui-a11y.mjs`).
 
 **A VFX room through LabHost.** A room is a `LabHost` (`apps/studio/vfx/labhost.ts`): `mount(el, ctx)` builds in the
@@ -184,8 +186,8 @@ own: `LOCK_NAME=<name> bash tools/test/queued.sh node tests/studio-ui.mjs work/<
 
 The mutation budget: 0 childList records in the panels while a move plays, the Perf HUD at most 40 records in 10 s
 (`tests/studio-workshops.mjs`), and the `baseline` numbers should not rise. Also run `npx tsc --noEmit`,
-`node tools/test/deadcode.mjs`, `node tools/test/docs.mjs` and `node .agents/skills/studio-ui/scripts/check-ui.mjs`
-(hex, backdrop-filter, small fonts, uppercase or letter-spacing, setInterval, prompt, confirm, glossary words; exit 1
+`node tools/test/deadcode.mjs`, `node tools/test/docs.mjs`, `node tools/test/studio-hooks.mjs` and `node .agents/skills/studio-ui/scripts/check-ui.mjs`
+(colours in CSS and in TypeScript, unknown tokens, backdrop-filter, small fonts, uppercase or letter-spacing, setInterval, prompt, confirm, glossary words; exit 1
 on any).
 The whole gate is `tools/test/suite.sh`.
 
@@ -196,6 +198,6 @@ The whole gate is `tools/test/suite.sh`.
 - [ ] A command with an argument has a palette offer.
 - [ ] Tokens only; `check-ui.mjs` reports 0.
 - [ ] Nothing written per frame; polls run only while their panel shows.
-- [ ] New hooks are `data-*` with stable ids and are in `docs/development/studio-hooks.md`; renamed ones keep an alias a round.
+- [ ] New hooks are `data-*` with stable ids and are in `docs/development/studio-hooks.md` (`node tools/test/studio-hooks.mjs`); renamed ones keep an alias a round.
 - [ ] `tsc`, `deadcode.mjs`, `docs.mjs` pass; the `studio-ui.mjs` parts you touched pass, plus `a11y` for anything visible.
 - [ ] Docs changed with the code; each file's line endings kept; only your own files staged, by path.

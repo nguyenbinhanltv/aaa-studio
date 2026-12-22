@@ -151,7 +151,7 @@ async function keys() {
   for (const where of ['page', 'list', 'stage']) {
     if (where === 'page') await ev(() => document.activeElement?.blur())
     // Studio v3 W4: Hoạt ảnh has no tree, so its clip list is the list.
-    if (where === 'list') await ev(() => [...document.querySelectorAll('#studio .st-item.on, #studio .st-clip')].find((n) => n.checkVisibility()).focus())
+    if (where === 'list') await ev(() => [...document.querySelectorAll('#studio [data-hook="tree-item"][aria-selected="true"], #studio [data-clip]')].find((n) => n.checkVisibility()).focus())
     // A click on a button by the stage gives the focus back to it: Xoay twice, which changes nothing.
     if (where === 'stage') { await page.click('#studio [data-act="spin"]'); await page.click('#studio [data-act="spin"]') }
     const focus = await ev(() => document.activeElement === document.body ? 'body' : document.activeElement.className || document.activeElement.tagName)
@@ -196,7 +196,7 @@ async function keys() {
 
   // Space on the loop button focused by keyboard: the loop, not the timeline.
   await ev(async () => { await window.__studio.choose('hiyuki'); window.__studio.tl.pick('Hiyuki_Loi_Giang') }); await wait(400)
-  await ev(() => document.querySelector('#studio .st-timeline [data-act="loop"]').focus())
+  await ev(() => document.querySelector('#studio [data-hook="timeline"] [data-act="loop"]').focus())
   const s0 = await ev(() => ({ loop: window.__studio.tl.loop, stopped: window.__studio.tl.stopped }))
   await page.keyboard.press('Space'); await wait(200)
   const s1 = await ev(() => ({ loop: window.__studio.tl.loop, stopped: window.__studio.tl.stopped, cmd: document.activeElement.dataset.cmd }))
@@ -305,7 +305,7 @@ try {
         }
         return {
           // The docked shell's regions since L4; `drawer` is the inspector, which took the drawers' place.
-          regions: { tree: box('#studio .st-tree'), picker: box('#studio .st-picker'), drawer: box('#studio [data-ui="inspector"]'), bar: box('#studio .st-timeline'), title: box('#studio .st-title') },
+          regions: { tree: box('#studio [data-hook="tree"]'), picker: box('#studio [data-hook="picker"]'), drawer: box('#studio [data-ui="inspector"]'), bar: box('#studio [data-hook="timeline"]'), title: box('#studio [data-hook="title"]') },
           controls: controls.length,
           unnamed: controls.filter((e) => !(e.getAttribute('aria-label') || e.title || e.textContent.trim() || e.getAttribute('placeholder'))).length,
           small: controls.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 24 || r.height < 24 }).length,

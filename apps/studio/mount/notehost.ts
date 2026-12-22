@@ -1,0 +1,109 @@
+// What Ghi chú writes down of where the Studio is, how it holds the picture while one is written, and going back to a
+// note's place; taken out of apps/studio/studio.ts (U4.2).
+import { studioNotes, type Note } from "../notes";
+import type { ShellHost } from "../project/host";
+import type { StudioState } from "../state";
+import type { Now } from "../subject";
+import { toast } from "../toast";
+import { commands } from "../ui/commands";
+import type { Cast } from "./cast";
+import type { Panes } from "./panes";
+import type { Camera, Item, Player, Stage, Timeline } from "./parts";
+
+export function noteHost(o: {
+  host: Pick<ShellHost, "canvas" | "rate">;
+  cast: Pick<Cast, "items" | "item">;
+  stage: Pick<Stage, "key">;
+  cam: Pick<Camera, "state" | "restore">;
+  panes: Panes;
+  tl: Pick<Timeline, "clip" | "fps" | "speed" | "pick" | "seek">;
+  vfx: Pick<Player, "canvas" | "state" | "restore" | "rate">;
+  /** The names of the project's arenas. */
+  arenas: Record<string, string> | undefined;
+  /** The project's one palette, by name. */
+  palette(): string | undefined;
+  now(): Now;
+  read(): StudioState;
+  restore(s: StudioState): Promise<unknown>;
+  copyLink(s?: StudioState): Promise<unknown>;
+  choose(it: Item): void;
+  setArena(key: string): boolean;
+  allowedKey(key: string): string;
+  sync(): void;
+  pane: HTMLElement;
+  /** The count of open notes shows on it. */
+  button: HTMLElement;
+}) {
+  const { host, cast, stage, cam, tl, vfx } = o;
+  let frozenAt = 1,
+    roomAt = 0;
+  const notes = studioNotes(
+    {
+      arenas: o.arenas,
+      get canvas() {
+        return vfx.canvas() ?? host.canvas;
+      },
+      where() {
+        const c = o.now(),
+          // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
+          fps = tl.clip === c.name ? tl.fps : 30;
+        return {
+          item: cast.item.id,
+          itemName: cast.item.name + " · " + cast.item.sub,
+          clip: c.name,
+          t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
+          frame: c.t !== undefined ? Math.round(c.t * fps) : undefined,
+          fps: c.t !== undefined ? fps : undefined,
+          speed: tl.speed ?? (frozenAt || host.rate()),
+          backdrop: stage.key,
+          palette: o.palette(),
+          camera: cam.state(),
+          vfx: vfx.state() ?? undefined,
+          state: o.read(),
+        };
+      },
+      freeze(on) {
+        if (on) {
+          frozenAt = host.rate();
+          host.rate(0);
+          roomAt = vfx.rate() ?? 0;
+          vfx.rate(0);
+        } else {
+          host.rate(frozenAt);
+          vfx.rate(roomAt);
+          frozenAt = 0;
+        }
+      },
+      known: (id) => cast.items.some((i) => i.id === id),
+      copyLink: (n: Note) => void o.copyLink(n.state ?? undefined),
+      restore(n: Note) {
+        const it = cast.items.find((i) => i.id === n.item);
+        // A note about an item that was removed has no view to go back to.
+        if (!it) return;
+        // Picked in the list, the list stays open when the note's place is in another workspace.
+        const listed = o.panes.shown("Ghi chú")();
+        // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
+        if (n.state)
+          return void o.restore(n.state).then(() => {
+            if (listed) commands.run("ui.show", "tab:Ghi chú");
+            toast("Về chỗ ghi chú " + n.id);
+          });
+        if (it !== cast.item) o.choose(it);
+        if (n.backdrop) o.setArena(o.allowedKey(n.backdrop));
+        if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
+        if (n.clip && n.clip !== "Idle_Graceful" && (n.clip !== "Idle" || n.t !== undefined) && tl.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
+        // A note written on an effect source (a room's, Studio v2 V2) goes back to it, and its room.
+        if (n.vfx) void vfx.restore(n.vfx);
+        o.sync();
+        toast("Về chỗ ghi chú " + n.id);
+      },
+    },
+    o.pane,
+    // The count of open notes shows on the top bar's button.
+    () => o.button,
+    // U1.5: the list is read again only while its tab shows.
+    o.panes.shown("Ghi chú"),
+  );
+  frozenAt = 0;
+  return notes;
+}

@@ -48,7 +48,7 @@ export async function state({ open, browser, base, outDir, errors }) {
   const wait = (ms) => page.waitForTimeout(ms)
   const say = (...a) => console.log('  state', ...a)
   const choose = async (id) => { await ev((i) => window.__studio.choose(i), id); await wait(1000) }
-  const clips = () => ev(() => [...document.querySelectorAll('#studio .st-clip[data-clip]')].filter((b) => b.closest('[data-pane]')?.checkVisibility?.() !== false).map((b) => b.dataset.clip))
+  const clips = () => ev(() => [...document.querySelectorAll('#studio [data-clip]')].filter((b) => b.closest('[data-pane]')?.checkVisibility?.() !== false).map((b) => b.dataset.clip))
   const snap = () => ev(() => window.__studio.snapshot())
   const grab = (p = page) => p.evaluate(async () => {
     const f = await window.__studio.replay.grab()
@@ -65,7 +65,7 @@ export async function state({ open, browser, base, outDir, errors }) {
     await choose(id)
     // Its own list: not empty, and not the list of the item before (HIYUKI's 106 clips come some seconds after).
     const listed = await page.waitForFunction((before) => {
-      const list = [...document.querySelectorAll('#studio .st-clip[data-clip]')].map((b) => b.dataset.clip)
+      const list = [...document.querySelectorAll('#studio [data-clip]')].map((b) => b.dataset.clip)
       return list.length > 0 && list.join() !== before
     }, before, { timeout: 30000 }).then(() => true, () => false)
     const list = listed ? await clips() : []
@@ -114,14 +114,14 @@ export async function state({ open, browser, base, outDir, errors }) {
   // Every other item of the tree (main gains items from other sessions): the item as it opens, with its own clip
   // list waited for up to 30 s, round trip without a clip held.
   const done = new Set(['hiyuki', 'tacet', 'w:xuyen-vu'])
-  const items = (await ev(() => [...document.querySelectorAll('#studio .st-item[data-item]')].map((b) => b.dataset.item))).filter((id) => !done.has(id))
+  const items = (await ev(() => [...document.querySelectorAll('#studio [data-hook="tree-item"][data-item]')].map((b) => b.dataset.item))).filter((id) => !done.has(id))
   report.items = {}
   for (const id of items) {
     const before = (await clips()).join()
     await choose(id)
     // This isolated project has no private VRM to supply Tạ Hồi Yến's clips.
     const staticItem = /^w:/.test(id) || id === 'ta-hoi-yen'
-    const own = staticItem ? false : await page.waitForFunction((before) => { const l = [...document.querySelectorAll('#studio .st-clip[data-clip]')].map((b) => b.dataset.clip); return l.length > 0 && l.join() !== before }, before, { timeout: 15000 }).then(() => true, () => false)
+    const own = staticItem ? false : await page.waitForFunction((before) => { const l = [...document.querySelectorAll('#studio [data-clip]')].map((b) => b.dataset.clip); return l.length > 0 && l.join() !== before }, before, { timeout: 15000 }).then(() => true, () => false)
     if (!own && !staticItem) say('item', id, 'no clip list of its own within 15 s (a weapon, a room): the item alone')
     await wait(500)
     const a = await snap()
@@ -254,8 +254,8 @@ export async function state({ open, browser, base, outDir, errors }) {
   const where = await snap()
   await ev(() => document.activeElement?.blur())
   await page.keyboard.press('n')
-  await page.waitForSelector('.st-note textarea', { timeout: 10000 })
-  await page.fill('.st-note textarea', 'L7: trạng thái đi cùng ghi chú')
+  await page.waitForSelector('[data-dialog="note"] textarea', { timeout: 10000 })
+  await page.fill('[data-dialog="note"] textarea', 'L7: trạng thái đi cùng ghi chú')
   await page.keyboard.press('Control+Enter')
   await page.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 10000 })
   await wait(500)
@@ -264,7 +264,7 @@ export async function state({ open, browser, base, outDir, errors }) {
   await choose('tacet')
   await ev(() => window.__studio.ui.show('tab:Ghi chú'))
   await ev(() => window.__studio.commands.run('notes.filter', 'all'))
-  const card = page.locator(`#studio .st-notecard[data-note="${note.id}"]`)
+  const card = page.locator(`#studio [data-note="${note.id}"]`)
   const copyButton = await card.locator('[data-cmd="notes.link"]').count()
   await card.locator('[data-cmd="notes.go"]').click()
   await page.waitForFunction((w) => { const s = window.__studio.snapshot(); return s.item === w.item && s.clip === w.clip }, where, { timeout: 20000 })
@@ -278,24 +278,24 @@ export async function state({ open, browser, base, outDir, errors }) {
   // ---- palette ---------------------------------------------------------------------------------------------------
   await ev(() => document.activeElement?.blur())
   await page.keyboard.press('Control+k')
-  await page.waitForSelector('.ui-palette .ui-command-input', { timeout: 5000 })
-  const focused = await ev(() => document.activeElement?.classList.contains('ui-command-input'))
+  await page.waitForSelector('[data-dialog="palette"] [data-hook="command-input"]', { timeout: 5000 })
+  const focused = await ev(() => document.activeElement?.matches('[data-hook="command-input"]'))
   await page.keyboard.type('do tat')
   await wait(150)
-  const found = await ev(() => [...document.querySelectorAll('.ui-palette .ui-command-item:not([hidden])')].map((e) => ({ id: e.dataset.id, text: e.textContent })))
+  const found = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')].map((e) => ({ id: e.dataset.id, text: e.textContent })))
   const all = await ev(() => window.__studio.palette.find(''))
   const ids = new Set(all.map((r) => r.id.replace(/^recent:/, '').split('#')[0]))
   const missing = (await ev(() => window.__studio.commands.list().map((c) => c.id))).filter((id) => !ids.has(id))
   const locked = all.filter((r) => r.disabled)
-  const lockedText = await ev(() => [...document.querySelectorAll('.ui-palette .ui-command-item[aria-disabled="true"]')].slice(0, 3).map((e) => e.textContent))
+  const lockedText = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"][aria-disabled="true"]')].slice(0, 3).map((e) => e.textContent))
   // Run "Góc máy: chân dung" from it; it comes first the next time.
   await ev(() => window.__studio.palette.find('chan dung'))
   await page.keyboard.press('Enter')
   await wait(300)
   const shot = (await snap()).shot
   await page.keyboard.press('Control+k')
-  await page.waitForSelector('.ui-palette .ui-command-input', { timeout: 5000 })
-  const firstRow = await ev(() => { const g = document.querySelector('.ui-palette .ui-command-group'); return { heading: g?.querySelector('.ui-command-heading')?.textContent, id: g?.querySelector('.ui-command-item')?.dataset.id } })
+  await page.waitForSelector('[data-dialog="palette"] [data-hook="command-input"]', { timeout: 5000 })
+  const firstRow = await ev(() => { const g = document.querySelector('[data-dialog="palette"] [data-hook="command-group"]'); return { heading: g?.querySelector('[data-hook="command-heading"]')?.textContent, id: g?.querySelector('[data-hook="command-item"]')?.dataset.id } })
   await page.keyboard.press('Escape')
   await wait(200)
   const closed = await ev(() => !window.__studio.palette.shown)

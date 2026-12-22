@@ -95,7 +95,7 @@ export interface SourceHost {
   runSource(id: string): void;
   /** Before a run: the fight loaded (a move), the source warmed and on the bar (a source). */
   ready(entry: SourceEntry): Promise<unknown>;
-  /** A move scouted once in fixed steps: the steps a baseline keeps (studio.ts movePlan). */
+  /** A move scouted once in fixed steps: the steps a baseline keeps (apps/studio/mount/runs.ts plan). */
   scoutMove(id: string): Promise<number[]>;
   /** The step a move is held at by "Về khung N", or null. */
   heldMove(id: string): number | null;

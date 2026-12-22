@@ -49,6 +49,7 @@ const SKIP = [
   [/^(qa\.export|qa\.shot|qa\.sequence|skill\.download|notes\.export|shader\.download|perf\.save)$/, 'downloads a file'],
   [/^(link\.copy|notes\.link)$/, 'writes the clipboard, which headless Chrome refuses without a user gesture'],
   [/^dossier\.(job|perf|stills|create|saveBrief)$/, 'runs the VFX skill scripts or writes a dossier (minutes; covered by tests/studio-vfx.mjs)'],
+  [/^lang\.(next|set)$/, 'reloads the page in the other language (covered by tests/studio-ui.mjs language)'],
   [/reload/i, 'reloads the page'],
 ]
 const LEGACY = ['VESPER', 'Synchronizing', 'Combat Test', 'Reset Fight', 'Tacet Construct', 'Lv. 90', 'Lv. 80', 'Qin Heart', 'Sword Cadence', 'Victory']
@@ -141,7 +142,7 @@ async function layer(page, ws, t) {
 const escaped = (page) => page.evaluate(() => {
   const out = []
   for (const c of document.querySelectorAll('#studio canvas')) {
-    const region = c.closest('[data-ui="browser"], [data-ui="inspector"], [data-ui="dock"], .sh-pop')
+    const region = c.closest('[data-ui="browser"], [data-ui="inspector"], [data-ui="dock"], [data-hook="pop"]')
     if (!region || !c.checkVisibility()) continue
     const r = c.getBoundingClientRect(), g = region.getBoundingClientRect()
     const x = r.left + r.width / 2, y = r.top + r.height / 2

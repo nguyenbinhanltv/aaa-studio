@@ -75,14 +75,14 @@ export async function qaPart({ open, base, report, outDir }) {
     await ev(() => window.__studio.commands.run('fx.loop', 'parry'))
     await wait(600)
     const hud = await ev(async () => {
-      const root = document.querySelector('#studio .pf-hud-row')
+      const root = document.querySelector('#studio [data-hook="perf-hud-row"]')
       let records = 0, childList = 0
       const o = new MutationObserver((l) => { records += l.length; childList += l.filter((m) => m.type === 'childList').length })
       o.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
       await new Promise((r) => setTimeout(r, 10000))
       o.disconnect()
       const s = window.__studio.perf.hud()
-      return { records, childList, text: s.text, shown: s.shown, open: s.open, visible: root.querySelector('.pf-hud').checkVisibility() }
+      return { records, childList, text: s.text, shown: s.shown, open: s.open, visible: root.querySelector('[data-hook="perf-hud"]').checkVisibility() }
     })
     await ev(() => window.__studio.commands.run('fx.loop', 'parry'))
     const nums = hud.text.replace(/\u202f/g, '').match(/(\d+) FPS · (\d+) lệnh vẽ · (\d+) tam giác · (\d+) shader · GPU ~([\d.]+) MB ước lượng/)

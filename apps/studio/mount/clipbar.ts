@@ -1,0 +1,72 @@
+// The clip on the bar: Soi clip, the timeline with its transport, and the dock's lanes; taken out of
+// apps/studio/studio.ts (U4.2).
+import type * as T from "three";
+import type { CharacterBook } from "../characters/registry";
+import { studioInspect } from "../inspect";
+import type { studioMotion } from "../motion";
+import type { ShellHost } from "../project/host";
+import type { subjects } from "../subject";
+import { timeline } from "../timeline";
+import { commands } from "../ui/commands";
+import { timelineLanes } from "../ui/lanes";
+import type { Cast } from "./cast";
+import type { Panes } from "./panes";
+import type { Shell, Timeline } from "./parts";
+
+export type ClipBar = ReturnType<typeof clipBar>;
+
+export function clipBar(o: {
+  sh: Pick<Shell, "ws" | "tabs">;
+  panes: Panes;
+  host: Pick<ShellHost, "scene" | "rate">;
+  cast: Pick<Cast, "item" | "local">;
+  book: CharacterBook;
+  playback: ReturnType<typeof subjects>;
+  motion: ReturnType<typeof studioMotion>;
+  bones(): T.Bone[];
+  /** Where the clip list goes, and the transport. */
+  list: HTMLElement;
+  transport: HTMLElement;
+}) {
+  const { sh, host, cast, book, playback: measured, motion } = o;
+  const insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
+    scene: host.scene,
+    tl: () => tl,
+    item: () => cast.item.id,
+    key: () => cast.item.id,
+    entry: () => book.characterOf(cast.item.id) ?? cast.local.entry(cast.item.id),
+    clips: () => tl.list(),
+    bones: () => o.bones(),
+    rate: host.rate,
+    now: () => measured.now(),
+    motion,
+    shown: o.panes.shown("Soi clip"),
+    book: book.characters,
+  });
+  // U2.1: the subject answers the bar (apps/studio/subject.ts), the six-way branch on the item kind is gone.
+  const tl: Timeline = timeline(
+    {
+      clips: () => measured.clips(),
+      hidden: (name: string) => measured.hidden(name),
+      play: (name: string) => measured.play(name),
+      now: () => measured.now(),
+      seek: (t: number) => measured.seek(t),
+      rate: (r?: number) => measured.rate(r),
+      inPlace: (on: boolean) => measured.inPlace(on),
+      other: () => (sh.ws.peek() === "sfx" && commands.has("sfx.toggle") ? () => void commands.run("sfx.toggle") : null),
+    },
+    o.list,
+    o.transport,
+  );
+  const lanes = timelineLanes(sh.tabs.dock.pane("Dòng thời gian"), {
+    clip: () => tl.current ?? null,
+    t: () => {
+      const n = measured.now();
+      return tl.clip === n.name ? n.t : undefined;
+    },
+    seek: (t) => tl.seek(t),
+    shown: o.panes.shown("Dòng thời gian"),
+    feet: () => insp.feet() ?? null,
+  });
+  return { insp, tl, lanes };
+}

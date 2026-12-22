@@ -69,7 +69,7 @@ try {
       x.seek(Math.min(s.frames - 1, Math.round(shot * s.fps)))
       // The room draws on demand: two frames, then the kept drawing buffer is read.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-      const view = document.querySelector('canvas.vx-view')
+      const view = document.querySelector('canvas[data-hook="view"]')
       const vw = view.width, vh = view.height
       const sw = Math.min(vw, (vh * w) / h), sh = (sw * h) / w
       const cell = document.createElement('canvas')

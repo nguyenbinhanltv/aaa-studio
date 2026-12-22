@@ -50,12 +50,13 @@ export function practice(c: PracticeCtx) {
 
   const bar = document.createElement("div");
   bar.className = "st-practice mx-auto flex items-center gap-3";
+  bar.dataset.hook = "practice-bar";
   bar.hidden = true;
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", "Phòng tập");
   const chips = h("div", { class: "flex gap-1", role: "group", "aria-label": "Đối thủ", title: "Phím T đổi đối thủ" });
   for (const [kind, label, title] of practice.opponents) {
-    // Studio v2 L1: commands of apps/studio/studio.ts (practice.opponent, practice.leave).
+    // Studio v2 L1: commands of apps/studio/mount/room.ts (practice.opponent, practice.leave).
     chips.append(button({ variant: "outline", size: "sm", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }
   const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", attrs: { title: "Trả bàn phím, chuột và camera cho Studio (Esc)", data: { act: "leave" } } }, "Thoát điều khiển ", h("kbd", null, "Esc"));

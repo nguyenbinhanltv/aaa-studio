@@ -61,6 +61,7 @@ export function tempestRoom(): LabHost {
       const now = { t: 1.36, hit: true, layers: [true, true, true, true, true] };
       const phase = document.createElement("strong");
       phase.className = "vx-head";
+      phase.dataset.hook = "room-head";
       let said = "";
       // tempest-lab.mjs render(), with the page's controls as plain values.
       function pose() {
@@ -121,6 +122,7 @@ export function tempestRoom(): LabHost {
       );
       const tip = document.createElement("em");
       tip.className = "vx-note";
+      tip.dataset.hook = "room-note";
       tip.textContent = "Bật tắt từng lớp 09-13 ở trên. Kéo thanh thời gian qua mốc 1.200 ms để so sánh lúc tích điện và phóng điện.";
       ctx.panel.append(tip);
       unmount = () => {

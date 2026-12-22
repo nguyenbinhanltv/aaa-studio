@@ -37,7 +37,6 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 | Task | Done when |
 |---|---|
 | Check import direction | `layout.mjs` blocks reverse imports by the rules in the [architecture](architecture/overview.md); the existing count of reverse imports goes to 0 |
-| Split `apps/studio/studio.ts` (2,168 lines) | Planned as U4.2 in the [Studio upgrade plan](planning/studio-upgrade.md): pure modules first, then one module per workspace; golden images and the gate unchanged |
 | Stop using `packages/core` as a catch-all | Its code moves to the right packages; no import cycles between packages |
 | One shared GPU lock | `queued.sh` and `work/.perf-lock` share one lock |
 | Organize `work/` | Each pipeline has one input folder with an owner; the cleanup of 2026-12-22 and what is left are in the [record](planning/work-cleanup.md) |

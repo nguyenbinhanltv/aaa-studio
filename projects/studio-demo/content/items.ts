@@ -2,7 +2,7 @@
 // stand-in), the Tacet Construct, the Torii arena and the effect pools are always there. HIYUKI, Tạ Hồi Yến, the weapon
 // Xuyên Vũ and a model opened from this machine need nothing more (HIYUKI's GLB and Tạ Hồi Yến's VRM load the first time each is chosen,
 // projects/studio-demo/studio/avatar.ts and vrm-stand.ts). Nothing here reads localStorage: a test hook gets the same set every time.
-// Choosing an item outside the set never reloads the page: since G9c apps/studio/studio.ts loads what it needs in the
+// Choosing an item outside the set never reloads the page: since G9c apps/studio/mount/loading.ts loads what it needs in the
 // page, into the slots below.
 // Studio v3 B2: the fight (projects/studio-demo/studio/arena/fight/runtime.ts: projects/studio-demo/content/practice/combat.ts, projects/studio-demo/content/practice/skills.ts, the HUD,
 // the keys and mouse, the parry ring, the test hooks) is a slot, and a chunk of its own. The construct needs it (its
@@ -10,7 +10,7 @@
 // clips does not. A page loads it at start-up when the item it opens on needs it,
 // for an item this table does not know (`skill:*`), and on `?qa` and `?practice`;
 // `/?item=hiyuki` and the other items above open without it, and the Studio loads it in the page the first time it is
-// needed (apps/studio/studio.ts fightFirst()).
+// needed (apps/studio/mount/loading.ts fightFirst()).
 import * as T from "three";
 import { TA_HOI_YEN } from "./characters/ta-hoi-yen";
 

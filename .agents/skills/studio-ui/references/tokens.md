@@ -16,8 +16,10 @@ is `--st-border-strong`); a stylesheet reads the variables themselves.
   is declared. So any part can stay dark in a light Studio with `data-theme="dark"` on it.
 - The theme is not the stage. "Phông" (Sáng, Tối) is the 3D ground's own setting, unless the user turns on **Theo giao diện** there (UX14); `--st-stage-*` does not change.
 - Over the 3D picture or under an effect's thumbnail use `--st-gaze` and `--st-picture`: one value, whatever the theme.
-- A canvas has no CSS: read the token with `getComputedStyle(canvas).getPropertyValue("--…")` each time it draws, and
-  draw again with `onTheme(draw)`. A canvas drawn every frame needs only the first half.
+- A canvas has no CSS, nor has a three.js material: read the token with `tokenColour("--…")` (`apps/studio/ui/token-colour.ts`)
+  each time it draws, and draw again with `onTheme(draw)`. A canvas drawn every frame needs only the first half. No colour is
+  written in TypeScript; what is content (a scene's lights and materials, an effect, a mark's ink) is listed in `CONTENT` of
+  `scripts/check-ui.mjs` with its reason.
 - Mix a colour with `transparent` in **oklab**. In oklch the hue drifts towards pink.
 
 Neutral surfaces do the work; colour carries meaning. The red accent, `--st-accent`, is the bar and the words of what is
@@ -46,6 +48,7 @@ colour alone: a tick, a flag or a state also has a shape, an icon or words.
 | Focus | `--st-focus` (= `--ring`), `--st-focus-width` 2 px, `--st-focus-offset` 1 px: every focusable control shows it |
 | Timeline marks | `--st-tick-hit`, `-swing`, `-cut`, `-stop`, `-cancel`, `-note`, `-phase` (3:1 on `--st-surface-2`) |
 | Foot-lock lanes | `--st-foot-l` (solid), `--st-foot-r` (dashed) |
+| Drawn by a tool on the 3D picture: a measured line, a bone's trail, a wireframe, the gizmo, the red pen | `--st-ink-*`: one value whatever the theme, in hex (three.js reads no `oklch()`) |
 | The shared stage | `--st-stage-light-*`, `--st-stage-dark-*` (`-top`, `-mid`, `-bottom`, `-floor`, `-grid`, `-turntable`): the same values as `apps/studio/stagekit/palette.ts` (tests/studio-stagekit.mjs checks they agree); the interface never paints the stage itself |
 | Type | `--st-font` (system fonts with full Vietnamese marks, nothing downloaded), `--st-mono` |
 | Sizes of text | `--st-text-xs` 12 / `--st-leading-xs` 16 … `--st-text-xl` 20 / 26; 12 px is the floor |

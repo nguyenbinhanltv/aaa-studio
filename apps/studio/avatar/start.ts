@@ -55,7 +55,7 @@ export const startCards = () =>
 export const road = () =>
   h(
     "section",
-    { class: "av-road flex flex-col gap-4 font-sans", "aria-label": "Bảy bước làm một nhân vật", hidden: true },
+    { data: { hook: "avatar-road" }, class: "av-road flex flex-col gap-4 font-sans", "aria-label": "Bảy bước làm một nhân vật", hidden: true },
     h("h3", { class: "m-0 text-md font-semibold text-fg" }, "Bảy bước làm một nhân vật"),
     h(
       "ol",

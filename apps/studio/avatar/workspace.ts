@@ -548,7 +548,7 @@ export function avatarWorkshop(o: {
   text(count, () => (loaded() ? `${list().length} nhân vật` : "Đang tải…"));
   const tools = h(
     "div",
-    { class: "av-tools", role: "toolbar", "aria-label": "Thêm nhân vật" },
+    { data: { hook: "avatar-tools" }, class: "av-tools", role: "toolbar", "aria-label": "Thêm nhân vật" },
     button({ variant: "secondary", size: "sm", cmd: "avatar.create", attrs: { title: "Tạo nhân vật mới (Shift+N)" } }, icon("plus"), "Tạo mới"),
     button({ variant: "outline", size: "sm", cmd: "avatar.import", attrs: { title: "Nhập tệp .charakit (Shift+I)" } }, "Nhập .charakit"),
   );
@@ -556,7 +556,7 @@ export function avatarWorkshop(o: {
   const act = (cmd: string, name: IconName, label: string, key: string) => button({ variant: "bare", cmd, label, attrs: { class: TOOL, title: `${label} nhân vật đang chọn (${key})` } }, icon(name));
   const chosenTools = h(
     "div",
-    { class: "av-tools", role: "toolbar", "aria-label": "Nhân vật đang chọn" },
+    { data: { hook: "avatar-tools" }, class: "av-tools", role: "toolbar", "aria-label": "Nhân vật đang chọn" },
     act("avatar.duplicate", "copy", "Nhân bản", "Shift+D"),
     act("avatar.rename", "pencil", "Đổi tên", "F2"),
     act("avatar.delete", "trash", "Xóa", "Shift+Delete"),
@@ -567,10 +567,10 @@ export function avatarWorkshop(o: {
   o.browser.replaceChildren(tools, h("div", { class: "av-head" }, count, chosenTools), broken, rows, picker);
 
   const row = (c: Character) => {
-    const thumb = h("span", { class: "av-thumb", "aria-hidden": "true" });
-    const name = h("span", { class: "av-name" });
-    const step = h("span", { class: "av-step" });
-    const state = h("span", { class: "av-state" });
+    const thumb = h("span", { data: { hook: "avatar-thumb" }, class: "av-thumb", "aria-hidden": "true" });
+    const name = h("span", { data: { hook: "avatar-name" }, class: "av-name" });
+    const step = h("span", { data: { hook: "avatar-step" }, class: "av-step" });
+    const state = h("span", { data: { hook: "avatar-state" }, class: "av-state" });
     const b = button({ variant: "bare", cmd: "avatar.pick", args: c.id, attrs: { class: "av-row", data: { avatar: c.id } } }, thumb, h("span", { class: "av-text" }, name, step, state));
     (b as HTMLButtonElement & { _parts?: unknown })._parts = { thumb, name, step, state };
     fill(b, c);
@@ -651,7 +651,7 @@ export function avatarWorkshop(o: {
       ),
       // In a narrow viewport, or beside the lock's words, only the step on view keeps its word on screen; the others
       // keep it as their name.
-      h("span", { class: "av-label @max-[672px]:group-aria-[pressed=false]:sr-only in-data-[locked]:group-aria-[pressed=false]:sr-only" }, s.label),
+      h("span", { data: { hook: "avatar-step-label" }, class: "av-label @max-[672px]:group-aria-[pressed=false]:sr-only in-data-[locked]:group-aria-[pressed=false]:sr-only" }, s.label),
     );
     stepButtons.set(s.id, b);
     strip.append(h("li", null, b));
@@ -663,7 +663,7 @@ export function avatarWorkshop(o: {
     h("div", { class: "pointer-events-auto flex max-w-full items-center gap-2 rounded-pill border border-line bg-panel p-1 shadow-float" }, strip, lockNote),
   );
   const frameTitle = h("strong", { class: "av-frame-title" });
-  const frameNote = h("p", { class: "av-frame-note" });
+  const frameNote = h("p", { data: { hook: "avatar-frame-note" }, class: "av-frame-note" });
   const frame = h("section", { class: "av-frame", "aria-label": "Khung của bước", hidden: true, data: { ui: "avatar-frame" } }, frameTitle, frameNote);
   const start = startCards();
   o.viewport.append(nav, frame, start);
@@ -742,7 +742,7 @@ export function avatarWorkshop(o: {
   const head = h("div", { class: "flex items-center justify-between gap-3" }, stepHead, stepState);
   const doing = h("div", { class: "av-doing sticky -bottom-3 z-1 -mb-3 flex flex-col gap-2 border-0 border-t border-solid border-line bg-panel pt-3 pb-3", hidden: true, data: { ui: "avatar-action" } }, stepNotice, flowButtons, ownAsk, remakeButton);
   o.panes.step.replaceChildren(
-    h("div", { class: "av-pane" }, head, stepDoes, stepDone, roadmap, stepTools, featuresField.root, redoField.root, flow.freePanel, freeAsk, doing),
+    h("div", { data: { hook: "avatar-pane" }, class: "av-pane" }, head, stepDoes, stepDone, roadmap, stepTools, featuresField.root, redoField.root, flow.freePanel, freeAsk, doing),
   );
   // Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh).
   const early = steps13({ api, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
@@ -830,7 +830,7 @@ export function avatarWorkshop(o: {
     infoBoxes.set(key, sel);
     infoFields.push(field({ label: words, control: sel }).root);
   }
-  o.panes.info.replaceChildren(h("div", { class: "av-pane" }, h("h3", { class: "av-pane-title" }, "Thông tin VRM"), infoNote, ...infoFields));
+  o.panes.info.replaceChildren(h("div", { data: { hook: "avatar-pane" }, class: "av-pane" }, h("h3", { class: "av-pane-title" }, "Thông tin VRM"), infoNote, ...infoFields));
   effect(() => {
     const i = info(),
       lock = locked();
@@ -844,13 +844,13 @@ export function avatarWorkshop(o: {
 
   // ---- dock: Tiến trình --------------------------------------------------------------------------------------------
   const reqTitle = h("strong");
-  const reqStage = h("span", { class: "av-muted" });
+  const reqStage = h("span", { class: "av-muted", data: { hook: "request-stage" } });
   const reqBar = progress("Tiến độ của agent", 100);
-  const reqSteps = h("ol", { class: "av-worklist" });
-  const reqLine = h("p", { class: "av-muted av-line" });
+  const reqSteps = h("ol", { data: { hook: "request-steps" }, class: "av-worklist" });
+  const reqLine = h("p", { data: { hook: "request-line" }, class: "av-muted av-line" });
   const reqNotice = flow.notice(false);
   const none = h("p", { class: "av-muted" }, "Không có việc nào đang nhờ agent.");
-  const current = h("div", { class: "av-current", hidden: true }, h("div", { class: "av-current-head" }, reqTitle, reqStage), reqBar.root, reqSteps, reqLine, reqNotice);
+  const current = h("div", { data: { hook: "request-now" }, class: "av-current", hidden: true }, h("div", { data: { hook: "request-head" }, class: "av-current-head" }, reqTitle, reqStage), reqBar.root, reqSteps, reqLine, reqNotice);
   const logList = h("ol", { class: "av-log", "aria-label": "Nhật ký" });
   o.panes.progress.replaceChildren(
     h("div", { class: "av-progress" }, h("section", { class: "av-col", "aria-label": "Việc đang nhờ agent" }, h("h3", { class: "av-pane-title" }, "Việc đang nhờ"), none, current), h("section", { class: "av-col", "aria-label": "Nhật ký" }, h("h3", { class: "av-pane-title" }, "Nhật ký"), logList)),

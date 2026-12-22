@@ -1,0 +1,69 @@
+// The measuring tools of what plays: Chuyển động, Shader and Số đo, each in its tab; taken out of apps/studio/studio.ts (U4.2).
+import type { Subject } from "../camera";
+import { studioMeasure } from "../measure";
+import { studioMotion } from "../motion";
+import type { ShellHost } from "../project/host";
+import type { studioRefVideo } from "../refvideo";
+import { studioShaderLab } from "../shaderlab";
+import type { subjects } from "../subject";
+import { commands } from "../ui/commands";
+import type { Cast } from "./cast";
+import type { Moves } from "./moves";
+import type { Panes } from "./panes";
+import type { Player, Stage, Timeline } from "./parts";
+
+export function labTools(o: {
+  panes: Panes;
+  host: Pick<ShellHost, "scene" | "canvas">;
+  cast: Pick<Cast, "item">;
+  stage: Pick<Stage, "mode" | "key" | "arena">;
+  subject: Subject;
+  playback: ReturnType<typeof subjects>;
+  moves: Moves;
+  shell: HTMLElement;
+  /** Set up after these: the bar, the effect player and the reference video. */
+  tl(): Timeline | null;
+  vfx(): Player | null;
+  ref(): ReturnType<typeof studioRefVideo> | null;
+  setArena(key: string): boolean;
+}) {
+  const { host, cast, stage, subject, playback: measured, moves } = o;
+  const motion = studioMotion(host.scene, o.panes.lab("Chuyển động"), {
+    root: (out) => measured.root(out),
+    feet: () => measured.feet(),
+    now: () => measured.now(),
+    play: (name) => !!o.tl()?.pick(name),
+    inPlace: (on) => measured.inPlace(on),
+    still: () => o.tl()?.still ?? true,
+    clips: () => measured.clips(),
+    settle: () => measured.settle(),
+  });
+  const shader = studioShaderLab(host.scene, o.panes.lab("Shader"), {
+    shown: o.panes.shown("Shader"),
+    // Held: the bar is stopped, or "back to frame N" has the fight.
+    held: () => !!o.tl()?.clip && (o.tl()!.stopped || o.vfx()?.api.held() !== null),
+    playing: () => !!o.tl()?.clip,
+    where: () => `${cast.item.id}|${o.tl()?.clip}|${measured.now().t?.toFixed(3)}|${o.vfx()?.api.held() ?? ""}`,
+  });
+  // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).
+  const measure = studioMeasure(host.scene, host.canvas, o.panes.lab("Số đo"), o.shell, {
+    at: () => subject.at,
+    key: () => cast.item.id,
+    now: () => measured.now(),
+    again() {
+      if (moves.last) {
+        moves.once();
+        moves.fresh(moves.last);
+        return true;
+      }
+      const tl = o.tl();
+      return !!tl?.clip && tl.pick(tl.clip);
+    },
+    ref: () => o.ref()?.info() ?? null,
+    setRefTall: (px) => o.ref()?.setTall(px),
+    // Studio v3 N1: the shared stage's Tối mode is the dark backdrop the coverage needs (the old arena still counts).
+    dark: () => stage.mode === "arena" || stage.key === "neutral-grid:dark",
+    goDark: () => (stage.arena === "neutral-grid" ? commands.run("arena.ground", "dark") : o.setArena("neutral-grid:dark")),
+  });
+  return { motion, shader, measure };
+}

@@ -100,15 +100,15 @@ async function failures() {
     // One card's file.
     const file = await block(/\/vfx-vendor\/00gamedevs\/fireball\.js$/)
     report.card = { picked: await v(() => window.__studio.vfx.library().view('fireball')) }
-    const fail = '#studio .vx-cardprops [data-fail="fireball"]'
+    const fail = '#studio [data-hook="card-facts"] [data-fail="fireball"]'
     await p.waitForSelector(fail, { timeout: 5000 })
-    report.card.state = await v((sel) => { const e = document.querySelector(sel); return { role: e.getAttribute('role'), text: e.querySelector('p').textContent, retry: e.querySelector('button')?.dataset.cmd, progress: [...document.querySelectorAll('.vx-progress')].filter((x) => !x.hidden && x.textContent.startsWith('Đang tải')).length } }, fail)
+    report.card.state = await v((sel) => { const e = document.querySelector(sel); return { role: e.getAttribute('role'), text: e.querySelector('p').textContent, retry: e.querySelector('button')?.dataset.cmd, progress: [...document.querySelectorAll('[data-hook="progress"]')].filter((x) => !x.hidden && x.textContent.startsWith('Đang tải')).length } }, fail)
     assert.equal(report.card.picked, false, 'a card whose file failed picked as ' + report.card.picked)
     assert(report.card.state.role === 'alert' && report.card.state.text.startsWith('Không mở được ') && report.card.state.retry === 'lib.room' && report.card.state.progress === 0, 'card file blocked: ' + JSON.stringify(report.card))
     await file()
     await p.click(fail + ' button')
     await p.waitForFunction(() => window.__studio.vfx.room()?.state?.id === 'fireball', null, { timeout: 15000 })
-    report.card.again = await v(() => !document.querySelector('#studio .vx-cardprops [data-fail]'))
+    report.card.again = await v(() => !document.querySelector('#studio [data-hook="card-facts"] [data-fail]'))
     assert(report.card.again, 'the failure stayed after Thử lại')
 
     // Two quick picks; the first one's file comes 1.5 s late. The last pick stays shown.
@@ -163,9 +163,9 @@ try {
   const vendorJs = opened.filter((p) => p.startsWith('/vfx-vendor/') && p.endsWith('.js'))
   const grid = await v(() => {
     const L = window.__studio.vfx.library()
-    const cards = [...document.querySelectorAll('#studio .vx-card[data-fx]')].filter((c) => c.checkVisibility())
+    const cards = [...document.querySelectorAll('#studio [data-hook="card"][data-fx]')].filter((c) => c.checkVisibility())
     const vp = window.__studio.ui.viewport()
-    return { count: L.count(), dom: cards.length, shown: L.shown().length, atlas: L.atlas(), room: !!document.querySelector('canvas.vx-view'), item: window.__studio.state().item, viewport: [vp.width, vp.height], dockTab: document.querySelector('#studio [data-ui="dock"] [role="tab"][aria-selected="true"]')?.textContent }
+    return { count: L.count(), dom: cards.length, shown: L.shown().length, atlas: L.atlas(), room: !!document.querySelector('canvas[data-hook="view"]'), item: window.__studio.state().item, viewport: [vp.width, vp.height], dockTab: document.querySelector('#studio [data-ui="dock"] [role="tab"][aria-selected="true"]')?.textContent }
   })
   say('grid', JSON.stringify({ ...grid, images, vendorJs }))
   assert.equal(grid.count, 98, 'the grid holds ' + grid.count + ' cards')
@@ -174,11 +174,11 @@ try {
   assert.deepEqual(vendorJs, [], 'opening the grid asked for effect files: ' + vendorJs)
   assert(!grid.room && grid.item === 'hiyuki', 'a room is open, or the subject changed, with the grid open: ' + JSON.stringify(grid))
   const firstRow = await v(() => {
-    const g = document.querySelector('#studio .ui-thumbgrid').getBoundingClientRect()
-    const cards = [...document.querySelectorAll('#studio .vx-card[data-fx]')].filter((c) => c.checkVisibility())
+    const g = document.querySelector('#studio [data-hook="thumb-grid"]').getBoundingClientRect()
+    const cards = [...document.querySelectorAll('#studio [data-hook="card"][data-fx]')].filter((c) => c.checkVisibility())
     const top = Math.min(...cards.map((c) => c.getBoundingClientRect().top))
     return { grid: [g.top, g.bottom], cards: cards.filter((c) => c.getBoundingClientRect().top === top).map((c) => {
-      const bottom = Math.max(...[...c.querySelectorAll('.vx-cardname, .vx-cardmeta')].map((n) => n.getBoundingClientRect().bottom))
+      const bottom = Math.max(...[...c.querySelectorAll('[data-hook="card-name"], [data-hook="card-meta"]')].map((n) => n.getBoundingClientRect().bottom))
       return [c.dataset.fx, c.getBoundingClientRect().top, bottom]
     }) }
   })
@@ -186,17 +186,17 @@ try {
   assert(firstRow.cards.length > 0 && firstRow.cards.every(([, t, b]) => t >= firstRow.grid[0] - 0.5 && b <= firstRow.grid[1] + 0.5), 'the first row of cards is cut: ' + JSON.stringify(firstRow))
   // UX11: the grid is the main region's: at least 12 whole cards at 1366 x 768, and scrolling it keeps the frame rate.
   const whole = await v(() => {
-    const g = document.querySelector('#studio .ui-thumbgrid').getBoundingClientRect()
-    return [...document.querySelectorAll('#studio .vx-card')].filter((c) => { const r = c.getBoundingClientRect(); return r.top >= g.top - 0.5 && r.bottom <= g.bottom + 0.5 }).length
+    const g = document.querySelector('#studio [data-hook="thumb-grid"]').getBoundingClientRect()
+    return [...document.querySelectorAll('#studio [data-hook="card"]')].filter((c) => { const r = c.getBoundingClientRect(); return r.top >= g.top - 0.5 && r.bottom <= g.bottom + 0.5 }).length
   })
   assert(whole >= 12, 'whole cards in view at 1366 x 768: ' + whole)
   const scroll = await v(() => new Promise((done) => {
-    const g = document.querySelector('#studio .ui-thumbgrid'), gaps = []
+    const g = document.querySelector('#studio [data-hook="thumb-grid"]'), gaps = []
     let last = performance.now()
     const step = (now) => {
       gaps.push(now - last); last = now; g.scrollTop += 24
       if (gaps.length < 120) return requestAnimationFrame(step)
-      gaps.sort((a, b) => a - b); const dom = document.querySelectorAll('#studio .vx-card').length
+      gaps.sort((a, b) => a - b); const dom = document.querySelectorAll('#studio [data-hook="card"]').length
       g.scrollTop = 0
       done({ median: +gaps[60].toFixed(1), p95: +gaps[114].toFixed(1), dom })
     }
@@ -209,7 +209,7 @@ try {
   assert.equal(atlasResponse.status(), 200, 'atlas status')
   assert((await atlasResponse.body()).length <= 1.5 * 1024 * 1024, 'atlas over 1.5 MB')
   const found = await v(() => window.__studio.vfx.library().search('impact-frame'))
-  const shownIds = await v(() => [...document.querySelectorAll('#studio .vx-card[data-fx]')].filter((c) => c.isConnected).map((c) => c.dataset.fx))
+  const shownIds = await v(() => [...document.querySelectorAll('#studio [data-hook="card"][data-fx]')].filter((c) => c.isConnected).map((c) => c.dataset.fx))
   assert.equal(found, 2, '"impact-frame" leaves ' + found)
   assert.deepEqual(shownIds.sort(), ['impact-frame', 'impact-frame-2'], 'cards left: ' + shownIds)
   const accents = await v(() => window.__studio.vfx.library().search('hoa than kiem'))
@@ -223,13 +223,13 @@ try {
   // ---- rooms (UX11): cards of the same grid ----
   const rooms = await v(async () => ({ shown: await window.__studio.vfx.library().group('rooms'), all: (await window.__studio.vfx.rooms()).filter((r) => r.ready).length }))
   assert(rooms.shown > 0 && rooms.shown === rooms.all, 'the group Phòng thử: ' + JSON.stringify(rooms))
-  await page.click('#studio .vx-card[data-room="eclipse"]')
-  await page.click('#studio .vx-cardprops [data-cmd="vfx.room.open"]')
+  await page.click('#studio [data-hook="card"][data-room="eclipse"]')
+  await page.click('#studio [data-hook="card-facts"] [data-cmd="vfx.room.open"]')
   await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse' && document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
   await wait(500)
   await page.click('#studio [data-cmd="lib.grid"]')
   await page.waitForFunction(() => !window.__studio.vfx.room() && !document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
-  assert(await v(() => !!document.querySelector('#studio .vx-card[data-room="eclipse"] img')), "the room's card did not keep its last picture")
+  assert(await v(() => !!document.querySelector('#studio [data-hook="card"][data-room="eclipse"] img')), "the room's card did not keep its last picture")
   await v(() => window.__studio.vfx.library().group(''))
   say('rooms', JSON.stringify(rooms))
 
@@ -239,13 +239,13 @@ try {
   await v((x) => window.__studio.vfx.library().pick(x), id)
   await wait(300)
   assert.deepEqual(asked.paths.slice(at).filter((p) => p.startsWith('/vfx-vendor/') && p.endsWith('.js')), [], 'choosing a card alone asked for its file')
-  await page.click('#studio .vx-cardprops [data-cmd="lib.room"]')
+  await page.click('#studio [data-hook="card-facts"] [data-cmd="lib.room"]')
   await page.waitForFunction((x) => window.__studio.vfx.active()?.id === 'vendor:' + x, id, { timeout: 15000 })
   await wait(600)
   const files = asked.paths.slice(at).filter((p) => p.startsWith('/vfx-vendor/') && p.endsWith('.js'))
   assert.deepEqual(files, ['/vfx-vendor/00gamedevs/' + id + '.js'], 'picking a card asked for ' + files)
   const card = await v(() => {
-    const p = document.querySelector('#studio .vx-cardprops')
+    const p = document.querySelector('#studio [data-hook="card-facts"]')
     const fact = (k) => p.querySelector(`[data-fact="${k}"]`)?.textContent ?? null
     const buttons = [...p.querySelectorAll('button')].map((b) => b.textContent)
     return { licence: fact('licence'), page: p.querySelector('[data-fact="page"] a')?.href, sha: fact('sha'), three: fact('three'), cost: fact('cost'), buttons, room: window.__studio.vfx.room()?.id, active: window.__studio.vfx.active()?.id, calls: window.__studio.vfx.library().cost('fireball') }

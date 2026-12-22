@@ -63,7 +63,7 @@ export interface EffectCost {
 const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
 const round = (n: number, d = 2) => +n.toFixed(d);
 
-/** `shown`: the drawer section is on screen (apps/studio/studio.ts); the live numbers are worked out only then. */
+/** `shown`: the drawer section is on screen (apps/studio/mount/panes.ts); the live numbers are worked out only then. */
 export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolean>) {
   let device: T.WebGLRenderer | null = null,
     eye: T.Camera | null = null;
@@ -351,7 +351,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
 
   // ---- Drawer ----------------------------------------------------------------
   const head = h("div", { class: "chips" });
-  const now = h("dl", { class: "lab-now" });
+  const now = h("dl", { data: { hook: "perf-now" }, class: "lab-now" });
   // Studio v2 L5: one row per record, newest first until a column is sorted (apps/studio/ui/table.ts).
   const table = dataTable<Cost>({
     id: "perf",
@@ -373,7 +373,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   });
   const foot = h("p", { class: "st-soon" }, "Bấm một chiêu trong danh sách chiêu (workspace Kỹ năng VFX) hoặc Đo tất cả: số đo hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.");
   const moves = h("div", null, table.root, foot);
-  const itemBox = h("section", { class: "ch-cost flex flex-col gap-2 py-2", hidden: true });
+  const itemBox = h("section", { data: { hook: "item-cost" }, class: "ch-cost flex flex-col gap-2 py-2", hidden: true });
   pane.append(head, itemBox, now, moves);
   // The seven live numbers: fixed nodes, each a text effect on its own signal.
   const meters = (

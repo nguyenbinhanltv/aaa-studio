@@ -46,10 +46,10 @@ const COUNT =
 const plain = fold;
 
 export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id: string) => string = () => "", pictureOf: (id: string) => string | undefined = () => undefined) {
-  const root = h("nav", { class: "st-tree group/tree", data: { view: "rows" }, "aria-label": "Nhân vật, boss và vũ khí" }),
-    find = searchField({ label: "Tìm mục", placeholder: "Tìm mục…", class: "ui-input st-find min-w-0 flex-1", onInput: () => draw(), onEnter: (text) => text.trim() && first() && choose(first()!.it.id) }),
+  const root = h("nav", { class: "st-tree group/tree", data: { hook: "tree", view: "rows" }, "aria-label": "Nhân vật, boss và vũ khí" }),
+    find = searchField({ label: "Tìm mục", placeholder: "Tìm mục…", hook: "tree-find", class: "ui-input st-find min-w-0 flex-1", onInput: () => draw(), onEnter: (text) => text.trim() && first() && choose(first()!.it.id) }),
     box = h("div", { class: "st-treebox flex flex-col gap-1", role: "tree", "aria-label": "Mục" }),
-    none = emptyState({ compact: true, class: "st-none", say: "Không có mục nào khớp." });
+    none = emptyState({ compact: true, hook: "tree-none", class: "st-none", say: "Không có mục nào khớp." });
   // Keys typed in the find box stay there (letters are not the Studio's shortcuts while typing).
   find.addEventListener("keydown", (e) => e.stopPropagation());
   const look = button({ variant: "ghost", size: "icon", cmd: "tree.view", label: "Dạng danh sách" });
@@ -77,10 +77,10 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
       box.append(head, group);
     }
     const kind = kindOf(it.id),
-      count = h("b", { class: COUNT }),
+      count = h("b", { class: COUNT, data: { hook: "open-notes" } }),
       b = button(
-        { variant: "bare", cmd: "item.choose", args: it.id, attrs: { class: ITEM, role: "treeitem", "aria-level": "2", "aria-selected": "false", tabindex: "-1", data: { item: it.id, kind: kind || undefined }, title: it.name + " · " + it.sub } },
-        h("i", { class: PICTURE, "aria-hidden": "true" }, icon(ICONS[kind] ?? "user")),
+        { variant: "bare", cmd: "item.choose", args: it.id, attrs: { class: ITEM, role: "treeitem", "aria-level": "2", "aria-selected": "false", tabindex: "-1", data: { hook: "tree-item", item: it.id, kind: kind || undefined }, title: it.name + " · " + it.sub } },
+        h("i", { data: { hook: "item-picture" }, class: PICTURE, "aria-hidden": "true" }, icon(ICONS[kind] ?? "user")),
         h("span", { class: NAME }, it.name, h("em", { class: "truncate text-xs font-normal text-dim not-italic" }, it.sub)),
         count,
       );

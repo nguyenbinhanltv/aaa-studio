@@ -14,9 +14,9 @@ const START = '<!-- keys:start -->', END = '<!-- keys:end -->'
 /** The guide's key sections as markdown table lines (the page has the Studio loaded; the guide is closed after). */
 export async function guideTable(page) {
   await page.evaluate(() => window.__studio.commands.run('guide.toggle'))
-  await page.waitForSelector('.st-guide', { state: 'visible' })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'visible' })
   const rows = await page.evaluate(() =>
-    [...document.querySelectorAll('.st-guide section[data-src="keymap"]')].flatMap((s) => {
+    [...document.querySelectorAll('[data-dialog="guide"] section[data-src="keymap"]')].flatMap((s) => {
       const group = s.querySelector('h3').textContent
       return [...s.querySelectorAll('dt')].map((dt) => [dt.dataset.key, dt.nextElementSibling.textContent, group])
     }),

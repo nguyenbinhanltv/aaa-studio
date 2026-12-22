@@ -143,16 +143,16 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
   };
 
   // ---- Drawer ------------------------------------------------------------------
-  const root = h("div", { class: "vx-panel" }),
-    head = h("div", { class: "vx-source flex flex-col gap-2 rounded-xl border border-solid border-line bg-inset p-3" }),
+  const root = h("div", { data: { hook: "source-panel" }, class: "vx-panel" }),
+    head = h("div", { data: { hook: "source" }, class: "vx-source flex flex-col gap-2 rounded-xl border border-solid border-line bg-inset p-3" }),
     name = h("strong", { class: "vx-name" }),
     origin = h("em", { class: "vx-origin text-xs text-dim not-italic" }),
-    note = h("span", { class: "vx-scrubnote text-xs text-dim" }),
-    live = h("div", { class: "vx-live flex flex-wrap items-center gap-2 [&>button]:w-auto" }),
+    note = h("span", { data: { hook: "scrub-note" }, class: "vx-scrubnote text-xs text-dim" }),
+    live = h("div", { data: { hook: "source-live" }, class: "vx-live flex flex-wrap items-center gap-2 [&>button]:w-auto" }),
     goto = h("input", { class: "vx-goto ui-input ui-number w-16", "aria-label": "Khung cần về" }),
     gotoB = button({ variant: "outline", size: "sm", cmd: "vfx.goto", attrs: { title: "Phát lại từ đầu rồi chạy đúng N bước cố định 1/60 giây, rồi giữ" } }, "Về khung"),
     resume = button({ variant: "outline", size: "sm", cmd: "vfx.resume", attrs: { title: "Thôi giữ khung, chạy tiếp" } }, "▶ Tiếp"),
-    progress = h("output", { class: "vx-progress text-xs text-dim tabular-nums" }),
+    progress = h("output", { data: { hook: "progress" }, class: "vx-progress text-xs text-dim tabular-nums" }),
     // The countdown "12/30": one text node, written only when the count changes.
     count = progress.appendChild(document.createTextNode("")),
     outcomes = h("div", { class: "vx-outcomes flex flex-wrap gap-1 empty:hidden", role: "group", "aria-label": "Kết cục" }),
@@ -177,9 +177,9 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     { id: "vfx.pick", title: "Chọn nguồn hiệu ứng", group, run: (id) => pick(String(id)) },
   );
   live.append(goto, gotoB, resume, progress);
-  // U1.7: while the game is held, the transport says so with its own Tiếp (studio.ts puts the chip in the row), so a
+  // U1.7: while the game is held, the transport says so with its own Tiếp (apps/studio/mount/effects.ts puts the chip in the row), so a
   // hold is never out of sight of the scrub bar it stops.
-  const holdText = h("span", { class: "vx-hold-text" }),
+  const holdText = h("span", { data: { hook: "hold-text" }, class: "vx-hold-text" }),
     holdChip = h(
       "div",
       { class: "vx-hold", role: "group", "aria-label": "Khung đang giữ", data: { ui: "hold" }, hidden: true },
@@ -210,7 +210,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
   // Studio v3 W6: the Kỹ năng VFX keeps the move's head and the item's takes; the open room's panel and the test sources
   // (the frame-contract sample, a room's own) are the Thư viện VFX's (`library` below, under its card's details).
   root.append(head, swords.root);
-  const libraryPart = h("div", { class: "vx-panel vx-libpart" }, rooms, h("details", { data: { fold: "sources" } }, h("summary", null, "Nguồn thử"), list));
+  const libraryPart = h("div", { data: { hook: "source-panel" }, class: "vx-panel vx-libpart" }, rooms, h("details", { data: { fold: "sources" } }, h("summary", null, "Nguồn thử"), list));
   head.hidden = true;
 
   /** The timeline's scrub bar, marked with how the active source scrubs. */
@@ -242,7 +242,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
       }
     layers.replaceChildren();
     for (const l of active.layers()) {
-      const row = h("label", { class: "vx-layer flex min-h-6 min-w-0 cursor-pointer items-center gap-2 text-sm" }),
+      const row = h("label", { data: { hook: "layer-row" }, class: "vx-layer flex min-h-6 min-w-0 cursor-pointer items-center gap-2 text-sm" }),
         box = h("input");
       row.dataset.layer = l.id;
       if (l.hint) row.title = l.hint;
@@ -252,7 +252,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
       box.onchange = () => void commands.run("vfx.layer", { id: l.id, on: box.checked });
       row.append(box, h("span", { class: "min-w-0 truncate" }, l.name));
       // A layer simulated on in a pure source (Nguyệt Môn's embers) says so: going back runs it again from its seed.
-      if (l.resim) row.append(h("small", { class: "vx-resim flex-none text-xs text-dim", data: { scrub: "resim" }, title: SCRUB_NOTE.resim }, "mô phỏng lại"));
+      if (l.resim) row.append(h("small", { class: "vx-resim flex-none text-xs text-dim", data: { hook: "resim", scrub: "resim" }, title: SCRUB_NOTE.resim }, "mô phỏng lại"));
       layers.append(row);
     }
   }
@@ -551,7 +551,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     },
     /** UX5: the transport row is ours: a source of our own on it, a room open, or one on its way in. */
     onRow: () => !!own(active) || !!shell.room || coming > 0,
-    /** For the timeline (studio.ts): the own-clip source playing, as the fighter's clip would be. */
+    /** For the timeline (apps/studio/mount/playback.ts): the own-clip source playing, as the fighter's clip would be. */
     now() {
       if (!own(active) || !active) return null;
       return { name: active.id, t: Math.max(0, shown) / active.fps, dur: active.frames / active.fps };
@@ -607,7 +607,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     /** Where the player is, for a note. */
     state,
     restore,
-    /** A VFX drawer entry was played (studio.ts runFx). */
+    /** A VFX drawer entry was played (apps/studio/mount/moves.ts run). */
     ran(f: Fx) {
       if (!host.replay.remaining) release();
       refresh();

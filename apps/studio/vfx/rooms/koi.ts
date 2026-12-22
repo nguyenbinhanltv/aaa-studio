@@ -90,7 +90,7 @@ export function koiRoom(): LabHost {
       const variant = () => look.variants[look.variant];
 
       const now = { t: OPENING, mode: "hit" as "hit" | "miss" | "cancel", layers: LAYERS.map((l) => !(l.motion && reduced())) };
-      const stats = h("output", { class: "vx-note" });
+      const stats = h("output", { data: { hook: "room-note" }, class: "vx-note" });
       let said = "";
       // After a cancel (0.83 s on) the blade eases back from its arm's angle as last drawn; the mixer writes that angle
       // only when its value changes, so drawing 1.0 s twice eased twice. Drawing the clip's first pose before each
@@ -138,8 +138,8 @@ export function koiRoom(): LabHost {
       });
 
       // ---- The six moments.
-      const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head" }, text));
-      const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note" }, text));
+      const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
+      const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
       for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), `Tới ${num(ms)} ms`);
       ctx.panel.append(stats);
 
@@ -252,7 +252,7 @@ export function koiRoom(): LabHost {
 
       // ---- 52: the blade's sockets at the six moments, recorded from the stage with recordSockets().
       head("52 Socket lưỡi kiếm");
-      const sockets = h("table", { class: "vx-bench vx-sockets" }, h("thead", null, h("tr", null, ...["Mốc", "Chuôi x, y, z", "Mũi x, y, z"].map((c) => h("th", null, c)))));
+      const sockets = h("table", { data: { hook: "sockets" }, class: "vx-bench vx-sockets" }, h("thead", null, h("tr", null, ...["Mốc", "Chuôi x, y, z", "Mũi x, y, z"].map((c) => h("th", null, c)))));
       const rows = h("tbody");
       sockets.append(rows);
       function record() {
