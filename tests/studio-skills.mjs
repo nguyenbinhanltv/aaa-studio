@@ -47,12 +47,15 @@ try {
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "hidden" });
   await page.waitForFunction(() => !document.querySelector("[data-dialog='skill'] video").hasAttribute("src"));
-  // Studio v3 W1: the "Skill của tôi" rows are in the Kỹ năng VFX's tree only (the page opens in Hoạt ảnh).
+  // UX10: Kỹ năng VFX has no item tree; the button over its move list opens the viewer on the video shown last.
+  const mine = page.locator("[data-hook='moves-head'] button", { hasText: "Skill của tôi" });
   await page.locator('[data-ui="ws:vfx"]').click();
-  await page.locator('[data-item="skill:emberfall"]').click();
+  await mine.click();
+  await playing(frames.at(-1));
+  await nav.nth(1).click();
   await playing(456);
   await modal.locator("header button").click();
-  await page.locator("[data-hook='moves-head'] button", { hasText: "Skill của tôi" }).click();
+  await mine.click();
   await playing(456);
   assert(await video.evaluate(v => v.getBoundingClientRect().bottom <= v.nextElementSibling.nextElementSibling.getBoundingClientRect().top));
   if (process.argv[2]) {
