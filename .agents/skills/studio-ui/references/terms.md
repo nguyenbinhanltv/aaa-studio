@@ -50,6 +50,7 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Mốc | `Marker` | Trúng đòn, vung, hit-stop, hủy đòn, cắt máy, ghi chú trên thanh thời gian. |
 | Đo tất cả | `Measure all` | Lệnh `perf.measureAll`. |
 | Dừng | `Stop` | Nút của việc dài (lệnh `task.cancel`). |
+| Về khung, Đang giữ khung, Tiếp | `Hold`, `Resume` | "Về khung N" của chiêu do trận đấu chạy: phát lại theo bước 1/60 s rồi giữ ở bước N; chip ở thanh phát "Đang giữ khung N · Tiếp" (U1.7, lệnh `vfx.resume`). Tên riêng của việc giữ này, ngoài ra vẫn viết "frame". |
 | Hủy | `Cancel` | Nút bỏ qua của hộp thoại (ghi chú đang viết, preset, So sánh). |
 | Thử lại | `Retry` | Mở lại phần không tải được (lưới thẻ, Hồ sơ, Thư viện SFX, phòng, thẻ tham khảo; U1.2). "Tải lại" là tải lại cả trang (màn khởi động). |
 | Chép chi tiết | `Copy details`, `Sao chép lỗi` | Nút của thông báo lỗi (U1.1) và của màn lỗi khởi động: nơi, lỗi, địa chỉ, giờ, trình duyệt, stack. |

@@ -72,6 +72,25 @@
 #studio .st-scrub[data-scrub="resim"] {
   accent-color: var(--chart-3);
 }
+/* U1.7: "Đang giữ khung N · Tiếp" in the transport row while "back to frame N" holds the game. */
+#studio .vx-hold {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--st-space-3);
+  padding: 0 var(--st-space-2) 0 var(--st-space-4);
+  border-radius: var(--st-radius-md);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: var(--st-text-xs);
+  white-space: nowrap;
+}
+#studio .vx-hold[hidden] {
+  display: none;
+}
+#studio .vx-hold-text {
+  font-variant-numeric: tabular-nums;
+}
 /* The room viewport sits over the stage area until the docked shell has a [data-ui="viewport"] region (L4). */
 .vx-stage {
   position: fixed;

@@ -967,8 +967,10 @@ export function mount(host: StudioHost) {
     layers: moveLayers.layers,
     setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
     toRoom: () => sh.ws.peek() !== "library" && setWorkspace("library"),
+    shown: computed(() => sh.ws() === "vfx"),
   });
   fx.prepend(vfx.root);
+  sh.transport.insertBefore(vfx.holdChip, sceneButton);
   libSlot.append(vfx.libraryPart);
   {
     // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.
