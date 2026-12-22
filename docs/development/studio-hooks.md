@@ -111,6 +111,7 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | `palette` | The search (Ctrl+K). |
 | `guide` | **Hướng dẫn studio** (`?`). |
 | `note`, `note-discard` | The note being written, and the question before it is thrown away. |
+| `shader-preset` | The name asked for by **Lưu preset** in the Shader tab. |
 | `request` | **Nhờ agent** in Xưởng nhân vật. |
 | `project`, `project-conflicts` | **Tài nguyên**, and the question which window's change to keep. |
 | `baseline-overwrite`, `compare-zoom` | So sánh: the question before a saved baseline is replaced; one step's picture, large. |

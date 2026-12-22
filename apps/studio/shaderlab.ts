@@ -200,6 +200,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       return {};
     }
   };
+  /** Save the held values as a preset. One of that name is replaced, and the history can put it back. */
   function save(name: string) {
     const p: Preset = {},
       current = currentKeys();
@@ -207,10 +208,15 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       const key = keyFor(m, current);
       if (key) p[key] = Object.fromEntries(h);
     }
-    const all = store();
-    all[name] = p;
-    localStorage.setItem(STORE, JSON.stringify(all));
-    draw();
+    const was = store()[name],
+      put = (v: Preset) => keep({ ...store(), [name]: v });
+    put(p);
+    return { p, entry: was ? history.push({ label: t("Replace the preset {name}", { name }), undo: () => put(was), redo: () => put(p) }) : null };
+  }
+  /** Save from the page: a preset that was replaced is told, with "Hoàn tác". */
+  function saveAs(name: string) {
+    const { p, entry } = save(name);
+    if (entry) toast(t("Replaced the preset \"{name}\"", { name }), { action: { label: t("Undo"), run: () => history.take(entry) } });
     return p;
   }
   /** Apply a preset: one entry of the history for all its values. */
@@ -313,9 +319,12 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       id: "shader.savePreset",
       title: t("Save a preset"),
       group,
+      // With nothing held the preset would be empty, and would empty one of the same name.
+      enabled: () => !!held.size,
+      why: () => t("Hold a value first: the preset saves the values held now"),
       // A name saves at once (scripts, tests); without one a dialog asks for it (Studio v2 L3b, in place of the browser's prompt box).
       run(name) {
-        if (typeof name === "string") return name && save(name);
+        if (typeof name === "string") return name && saveAs(name);
         askName();
       },
     },
@@ -415,16 +424,19 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   }
   /** "Lưu preset": the name in a dialog, with the next free "preset N" filled in. */
   function askName() {
-    const name = input({ value: `preset ${Object.keys(store()).length + 1}` });
+    const all = store();
+    let n = 1;
+    while (`preset ${n}` in all) n++;
+    const name = input({ value: `preset ${n}` });
     const f = field({ label: t("Preset name"), control: name, hint: t("Save the held values of every shader under this name.") });
     const ok = () => {
       const n = name.value.trim();
       if (!n) return f.error(t("It needs a name."));
       d.close();
-      save(n);
+      saveAs(n);
     };
     name.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
-    const d = dialog({ title: t("Save a preset"), body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
+    const d = dialog({ title: t("Save a preset"), name: "shader-preset", body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
     d.open();
     name.select();
   }
@@ -480,7 +492,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     uniforms,
     hold,
     value,
-    save,
+    save: (name: string) => save(name).p,
     load,
     remove: (name: string) => void drop(name),
     release: () => void releaseAll(),

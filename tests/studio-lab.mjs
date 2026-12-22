@@ -303,6 +303,30 @@ try {
     assert(Math.abs(r.heldValue - 0.4321) < 1e-6, 'held ' + JSON.stringify(r))
     assert(r.loaded >= 1 && Math.abs(r.back - 0.4321) < 1e-6, 'preset ' + JSON.stringify(r))
     assert(!r.presets.includes('lab-test') && r.held === 0, 'cleanup ' + JSON.stringify(r))
+    // Saving never loses an older preset: the dialog offers a free name, a name used twice is told and undone, and with
+    // nothing held there is nothing to save.
+    const kept = await page.evaluate(async ([key, name]) => {
+      const s = window.__studio.shader, run = window.__studio.commands.run, tick = () => new Promise((r) => setTimeout(r, 250)), read = () => (s.release(), s.load('preset 2'), s.value(key, name)), out = {}
+      for (const n of ['preset 1', 'preset 2']) s.hold(key, name, 0.21), s.save(n)
+      s.remove('preset 1')
+      s.hold(key, name, 0.77)
+      await run('shader.savePreset'); await tick()
+      out.offered = document.querySelector('[data-dialog="shader-preset"] input').value
+      document.querySelector('[data-dialog="shader-preset"] [data-hook="dialog-footer"] button').click(); await tick()
+      s.hold(key, name, 0.77)
+      await run('shader.savePreset', 'preset 2'); await tick()
+      out.toast = [...document.querySelectorAll('[data-hook="toast"]')].at(-1)?.textContent ?? ''
+      out.replaced = read()
+      ;[...document.querySelectorAll('[data-hook="toast"] button')].at(-1).click(); await tick()
+      out.undone = read()
+      s.release()
+      try { await run('shader.savePreset', 'preset 2') } catch { /* locked */ }
+      out.empty = read()
+      s.release(); for (const n of s.presets()) s.remove(n)
+      return out
+    }, [target.key, uniform.name])
+    assert(kept.offered === 'preset 1' && /preset 2/.test(kept.toast), 'the preset dialog offers a used name, or a replaced preset is not told: ' + JSON.stringify(kept))
+    assert(Math.abs(kept.replaced - 0.77) < 1e-6 && Math.abs(kept.undone - 0.21) < 1e-6 && Math.abs(kept.empty - 0.21) < 1e-6, 'a replaced preset is lost: ' + JSON.stringify(kept))
     // U2.4: stable keys. The parry plays on, so materials show and hide between two scans: no key changes material.
     const toggled = await page.evaluate(async () => {
       const s = window.__studio.shader
