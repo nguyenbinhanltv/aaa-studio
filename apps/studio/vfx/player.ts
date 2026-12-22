@@ -12,6 +12,7 @@ import type { Clip } from "../timeline";
 import type { Frame } from "../replay";
 import type { EffectSource, Layer, Outcome, Scrub, SeekState } from "./source";
 import { gameSources } from "./adapters/game";
+import { refusal } from "./sources";
 import { clipSources } from "./adapters/clip";
 import { swordBrowser } from "./browser";
 import { sample } from "./adapters/frame";
@@ -86,6 +87,8 @@ export interface VfxHost {
   toRoom?(): void;
   /** U1.7: the Kỹ năng VFX workspace is on screen. A "back to frame N" hold ends when it closes. */
   shown?: Read<boolean>;
+  /** U2.2: a scrubbable source (a take, the sample, a room's) starts from its first frame (apps/studio/vfx/sources.ts). */
+  began?(s: EffectSource): void;
 }
 
 const SCRUB_NOTE: Record<Scrub, string> = {
@@ -192,7 +195,7 @@ export function studioVfx(host: VfxHost) {
   // Studio v2 L1: the player's controls are commands (apps/studio/ui/commands.ts).
   const group = "Nguồn hiệu ứng";
   commands.add(
-    { id: "vfx.goto", title: "Về khung N (nguồn chạy thật)", group, enabled: () => active?.scrub === "live", run: (n) => seek(Number(n ?? goto.value) || 0) },
+    { id: "vfx.goto", title: "Về khung N (nguồn chạy thật)", group, enabled: () => active?.scrub === "live", why: () => refusal("goto", active?.scrub) ?? "", run: (n) => seek(Number(n ?? goto.value) || 0) },
     { id: "vfx.resume", title: "Thôi giữ khung, chạy tiếp", group, enabled: () => heldAt() !== null, why: () => "không có khung nào đang giữ", run: release },
     { id: "vfx.outcome", title: "Kết cục: trúng, trượt, bị ngắt", group, enabled: () => !!active, run: (o) => active?.outcomes.includes(o as Outcome) && setOutcome(o as Outcome) },
     { id: "vfx.layer", title: "Bật hoặc tắt một lớp", group, enabled: () => !!active, run: (a) => setLayer((a as { id: string; on: boolean }).id, (a as { id: string; on: boolean }).on) },
@@ -607,6 +610,7 @@ export function studioVfx(host: VfxHost) {
         time = 0;
         shown = -1;
         draw(0);
+        host.began?.(active);
         return true;
       }
       if (/^(spec|lib|vendor):/.test(name)) return true;
@@ -615,6 +619,7 @@ export function studioVfx(host: VfxHost) {
       active = clips.find((c) => c.id === `clip:${item}:${name}`) ?? null;
       drawHead();
       drawList();
+      if (active) host.began?.(active);
       return false;
     },
     /** The timeline moved to `t` seconds: true when the own-clip source took it. */

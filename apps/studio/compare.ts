@@ -10,6 +10,9 @@
 // hits and its marks, and steps spaced evenly to its end (host.plan scouts it once in fixed steps), in place of the old
 // fixed 15, 30, 45, 60. "Thêm frame này" adds the frame the move is held at. A baseline of another `rev` (all those
 // saved before L7) is shown as old, with its date, and is not compared.
+// U2.2: the entries are every effect source of the item, grouped: its game moves and the pure or resim sources (HIYUKI's
+// takes, the frame-contract sample; apps/studio/vfx/sources.ts). A source is played from its first frame on the bar, its
+// steps are its marks and its length, and "Thêm frame này" takes the frame the stopped bar stands at.
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -29,6 +32,8 @@ const DB = projectDatabase("baselines"),
   STORE = "frames";
 // The steps baselines had before L7, in their key.
 const OLD_STEPS = [15, 30, 45, 60],
+  // U2.2: the picker's empty state and the reason its commands are off.
+  NOTHING = "Mục này không có chiêu hay nguồn hiệu ứng để so",
   REST = 1500,
   // Under this share of pixels changed, a step is the same as its baseline (tests/studio-lab.mjs, part compare).
   SAME = 0.02;
@@ -38,18 +43,21 @@ interface Replay {
   compare(a: Frame, b: Frame): Difference;
 }
 interface CompareHost {
-  /** The entries of the item on stage. */
-  entries(): { id: string; name: string }[];
+  /** The entries of the item on stage; `group` heads them in the picker (U2.2). */
+  entries(): { id: string; name: string; group?: string }[];
   item(): string;
   /** Play one from the stance every entry starts from. */
   run(id: string): void;
+  /** Before the runs: the fight loaded, a source warmed and on the bar (U2.2). */
+  ready?(id: string): Promise<unknown>;
   /** Play it twice and compare (apps/studio/studio.ts). */
   twice(id: string, t?: Task): Promise<{ runs: Difference; still: Difference[] } | null>;
   /** The move's own steps: its hits and marks, and steps spaced to its end (one scouting run in fixed steps). */
   plan(id: string): Promise<number[]>;
   /** The Studio's state now (apps/studio/state.ts), kept with a baseline. */
   state(): StudioState;
-  /** The step the move `id` is held at now ("Về khung" in the VFX list, a link with step), or null. */
+  /** The step the entry `id` stands at now: a move held by "Về khung" (or a link with step), a source on the stopped bar;
+   *  null otherwise. */
   heldAt(id: string): number | null;
 }
 interface Baseline {
@@ -102,7 +110,7 @@ async function get(key: string): Promise<Baseline | undefined> {
 /** `shown`: the drawer section is on screen; `stage`: the item on stage changed (apps/studio/studio.ts). */
 export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Read<string>, replay: Replay, host: CompareHost) {
   const head = h("div", { class: "chips" });
-  const pickField = selectField({ label: "Chiêu", class: "ui-numfield lab-body", options: [] });
+  const pickField = selectField({ label: "Nguồn hiệu ứng", class: "ui-numfield lab-body", options: [] });
   const pick = pickField.select;
   const status = h("p", { class: "st-soon" });
   // Studio v2 L5: the steps in one row that scrolls sideways inside the dock, each picture 160 x 90 or more and a
@@ -136,6 +144,9 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
       id,
       title,
       group: "So sánh",
+      // U2.2: off for an item with nothing to compare (a weapon, a VRM character without takes), saying why.
+      enabled: () => host.entries().length > 0,
+      why: () => NOTHING,
       async run() {
         if (busy || !pick.value) return;
         // A question first (an overwrite); busy only once it is answered yes.
@@ -157,7 +168,9 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
     lockWhileBusy(b);
     head.append(b);
+    buttons.push(b);
   };
+  const buttons: HTMLButtonElement[] = [];
   /** A stop between two items: says so and ends the job. */
   const stopped = (t?: Task) => {
     if (t?.signal.aborted) status.textContent = "Đã dừng.";
@@ -167,8 +180,27 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   function entries() {
     const list = host.entries(),
       was = pick.value;
-    if (pick.options.length !== list.length || [...pick.options].some((o, i) => o.value !== list[i]?.id))
-      pick.replaceChildren(...list.map((e) => new Option(e.name, e.id)));
+    if (pick.options.length !== list.length || [...pick.options].some((o, i) => o.value !== list[i]?.id)) {
+      // U2.2: one group per kind of entry (game moves, takes, test sources), in the order they come.
+      const groups = new Map<string, HTMLElement>();
+      pick.replaceChildren(
+        ...list.flatMap((e) => {
+          const o = new Option(e.name, e.id);
+          if (!e.group) return [o];
+          const g = groups.get(e.group);
+          if (g) {
+            g.append(o);
+            return [];
+          }
+          const made = h("optgroup", { label: e.group }, o);
+          groups.set(e.group, made);
+          return [made];
+        }),
+      );
+      for (const b of buttons) b.disabled = !list.length;
+      if (!list.length) status.textContent = NOTHING + ".";
+      else if (status.textContent === NOTHING + ".") status.textContent = "";
+    }
     if (list.some((e) => e.id === was)) pick.value = was;
   }
   const name = (id: string) => host.entries().find((e) => e.id === id)?.name ?? id;
@@ -182,6 +214,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   async function shoot(id: string, steps: number[], t?: Task) {
     select(id);
     status.textContent = `Đang phát ${name(id)}…`;
+    await host.ready?.(id);
     if (!(await rest(t))) return null;
     const frames = await replay.captureMany(() => host.run(id), steps);
     t?.step();
@@ -237,7 +270,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     select(id);
     const step = host.heldAt(id);
     if (step === null || step < 1) {
-      status.textContent = `Dừng ${name(id)} ở một frame trước (Về khung ở bảng VFX, hoặc một liên kết có step), rồi bấm Thêm frame này.`;
+      status.textContent = `Dừng ${name(id)} ở một frame trước (Về khung với chiêu trận đấu, dừng thanh thời gian với nguồn tua được, hoặc một liên kết có step), rồi bấm Thêm frame này.`;
       return null;
     }
     const base = await find(id);
