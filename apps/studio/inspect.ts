@@ -27,6 +27,7 @@ import type { MeasuredLocks } from "./ui/lanes";
 import { commands } from "./ui/commands";
 import { history } from "./ui/history";
 import { h } from "./ui/dom";
+import { emptyState } from "./ui/bits";
 import { button } from "./ui/button";
 import { pressed, selectField } from "./ui/field";
 import { dataTable, int, measure as unit } from "./ui/table";
@@ -548,17 +549,22 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const detachButton = button({ variant: "outline", size: "sm", cmd: "anim.detach", attrs: { title: t("Detach the clip and give back the game's clip and clock") } }, t("Detach"));
   const said = h("p", { class: "m-0 text-xs text-dim empty:hidden [overflow-wrap:anywhere]", role: "status", "aria-live": "polite" });
   const boneRow = h("div", { class: "flex items-end gap-2 [&>button]:w-auto" }, boneSelect.root, addBone);
-  pane.append(
-    h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts),
-    h("section", { class: SECTION }, heading(t("Bone paths"), boneToggle), boneRow, chips),
-    h(
+  // An item without a skeleton (the boss, a prop with clips) has neither part: one line says so instead of dead controls.
+  const noBones = emptyState({ compact: true, hidden: true, hook: "no-bones", class: "border-0 border-t border-solid border-line pt-4 mt-4", say: t("This item has no skeleton, so it has no bone paths and no foot contacts.") }),
+    bonePart = h("section", { class: SECTION }, heading(t("Bone paths"), boneToggle), boneRow, chips),
+    feetPart = h(
       "section",
       { class: SECTION },
       heading(t("Foot contacts", "heading"), feetToggle),
       table.root,
       h("div", { class: "flex [&>button]:w-auto" }, bakeButton),
       h("p", { class: "m-0 text-xs text-dim" }, t("Rings on the floor: green slides under {SLIDE_OK} cm, yellow under {SLIDE_BAD} cm, red from {SLIDE_BAD2} cm. A contact is a foot less than 2.5 cm above its lowest point and moving up or down slower than 0.3 m/s.", { SLIDE_OK, SLIDE_BAD, SLIDE_BAD2: SLIDE_BAD })),
-    ),
+    );
+  pane.append(
+    h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts),
+    noBones,
+    bonePart,
+    feetPart,
     h("section", { class: SECTION }, heading(t("Attach another clip")), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said),
   );
   file.addEventListener("change", () => {
@@ -598,12 +604,17 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     chips.hidden = !marks.bones.length;
     addBone.disabled = marks.bones.length >= MAX_BONES;
   }
+  /** The item has clips and no bone: it has no skeleton, and is not one still coming in. */
+  const bare = () => !host.bones().length && !!host.clips().length;
+  const ofBones = { enabled: () => !bare(), why: () => t("This item has no skeleton") };
   let bonesFor = "";
   function drawBones() {
     if (bonesFor === host.key()) return;
     const names = host.bones().map((b) => b.name);
     // The first tab of the workspace is open before the model is in: no bones yet, so ask again with the first clip.
-    if (names.length) bonesFor = host.key();
+    bonesFor = names.length ? host.key() : "";
+    noBones.hidden = !bare();
+    bonePart.hidden = feetPart.hidden = bare();
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
   }
   function drawLocks() {
@@ -658,6 +669,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       id: "anim.markers.bones",
       title: t("Bone traces: on or off (with a list of bone names to set them)"),
       group,
+      ...ofBones,
       run(args) {
         const was = { on: marks.bonesOn, bones: marks.bones.slice() };
         const names = Array.isArray(args) ? args.map(String) : undefined;
@@ -670,6 +682,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       id: "anim.markers.feet",
       title: t("Foot lock traces: on or off"),
       group,
+      ...ofBones,
       run(args) {
         const was = marks.feet,
           to = typeof args === "boolean" ? args : !was;
@@ -682,7 +695,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       id: "anim.markers.add",
       title: t("Add a bone to the traces"),
       group,
-      enabled: () => marks.bones.length < MAX_BONES,
+      enabled: () => marks.bones.length < MAX_BONES && !bare(),
       run(args) {
         const n = typeof args === "string" ? args : boneSelect.select.value;
         if (!n || marks.bones.includes(n)) return false;

@@ -35,7 +35,7 @@ export function clipBar(o: {
     item: () => cast.item.id,
     key: () => cast.item.id,
     entry: () => book.characterOf(cast.item.id) ?? cast.local.entry(cast.item.id),
-    clips: () => tl.list(),
+    clips: () => measured.clips(),
     bones: () => o.bones(),
     rate: host.rate,
     now: () => measured.now(),

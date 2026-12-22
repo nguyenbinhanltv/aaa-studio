@@ -2344,6 +2344,8 @@
     "Behind": "Phía sau",
     "Block": "Đỡ",
     "Bone paths": "Đường đi của xương",
+    "This item has no skeleton, so it has no bone paths and no foot contacts.": "Mục này không có khung xương nên không có đường đi của xương và chân chạm đất.",
+    "This item has no skeleton": "Mục này không có khung xương",
     "Bone traces": "Dấu xương",
     "Bone traces: on or off (with a list of bone names to set them)": "Dấu xương: bật hoặc tắt (kèm danh sách tên xương để đặt)",
     "Bone whose weights show": "Xương xem trọng số",

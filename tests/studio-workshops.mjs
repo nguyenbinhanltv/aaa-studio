@@ -695,6 +695,19 @@ async function inspect() {
   assert(end.end.button === 'Chạy' && frameOf(end.end) === end.last, 'an attached clip that ran out: ' + JSON.stringify(end))
   assert(end.again.button === 'Dừng' && frameOf(end.again) > 0 && frameOf(end.again) < end.last - 5 && end.loops === 'Dừng', 'an attached clip does not play again: ' + JSON.stringify(end))
   assert.equal(a.nameAfterRefusal, a.nameBeforeRefusal, 'a refused clip changed the clip on the bar')
+  // The Construct has no skeleton: one line stands in for the bone and foot parts, which come back with HIYUKI's.
+  const parts = () => ev(() => {
+    const p = document.querySelector('#studio [data-pane="clip"]'), seen = (e) => !!e?.checkVisibility()
+    return { says: seen(p.querySelector('[data-hook="no-bones"]')) ? p.querySelector('[data-hook="no-bones"]').textContent : '', bones: seen(p.querySelector('[data-cmd="anim.markers.add"]')), feet: seen(p.querySelector('[data-cmd="anim.markers.feet"]')), names: p.querySelector('[data-cmd="anim.markers.add"]').parentElement.querySelector('select').options.length }
+  })
+  await ev(async () => { await window.__studio.ui.show('ws:animation'); await window.__studio.ui.show('tab:clip'); await window.__studio.choose('tacet') })
+  await page.waitForTimeout(900)
+  r.noSkeleton = { boss: await parts() }
+  await ev(() => window.__studio.choose('hiyuki'))
+  await page.waitForTimeout(1500)
+  r.noSkeleton.back = await parts()
+  assert.deepEqual(r.noSkeleton.boss, { says: 'Mục này không có khung xương nên không có đường đi của xương và chân chạm đất.', bones: false, feet: false, names: 0 }, 'Soi clip on an item without a skeleton: ' + JSON.stringify(r.noSkeleton))
+  assert(r.noSkeleton.back.says === '' && r.noSkeleton.back.bones && r.noSkeleton.back.feet && r.noSkeleton.back.names > 20, 'the bone parts do not come back: ' + JSON.stringify(r.noSkeleton))
   keep('inspect-attach.png', await page.screenshot())
   await page.close()
   console.log('inspect', JSON.stringify({ step: r.step, walk: { samples: r.walk.samples, frames: r.walk.frames }, markers: r.markers, scrub: r.scrub.most }))
