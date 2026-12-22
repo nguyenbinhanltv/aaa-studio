@@ -7,7 +7,7 @@
 // play, pause and speed drive the room's clock instead.
 import * as T from "three";
 import "./vfx.css";
-import type { CastRoom, EffectsCapability, Fx, RoomInfo } from "../../../packages/project-api/effects";
+import type { Cast, CastRoom, EffectsCapability, Fx, RoomInfo } from "../../../packages/project-api/effects";
 import type { Clip } from "../timeline";
 import type { Frame } from "../replay";
 import type { EffectSource, Layer, Outcome, Scrub, SeekState } from "./source";
@@ -18,8 +18,6 @@ import { sample } from "./adapters/frame";
 import { labShell, type LabHost } from "./labhost";
 import { bind, commands } from "../ui/commands";
 import { h } from "../ui/dom";
-import { emptyState } from "../ui/bits";
-import { icon } from "../ui/icons";
 import { button } from "../ui/button";
 import { effect, signal, text, type Read } from "../ui/store";
 import { lazyPart } from "../ui/lazy";
@@ -232,9 +230,9 @@ export function studioVfx(host: VfxHost) {
   head.append(name, origin, note, live, outcomes, layers);
   const swords = swordBrowser();
   // Studio v3 W6: the Kỹ năng VFX keeps the move's head and the item's takes; the open room's panel and the test sources
-  // (the frame-contract sample, a room's own) are the Thư viện VFX's (`library` below, put in its browser).
+  // (the frame-contract sample, a room's own) are the Thư viện VFX's (`library` below, under its card's details).
   root.append(head, swords.root);
-  const libraryPart = h("div", { class: "vx-panel vx-libpart" }, rooms, list);
+  const libraryPart = h("div", { class: "vx-panel vx-libpart" }, rooms, h("details", { data: { fold: "sources" } }, h("summary", null, "Nguồn thử"), list));
   head.hidden = true;
 
   /** The timeline's scrub bar, marked with how the active source scrubs. */
@@ -466,6 +464,8 @@ export function studioVfx(host: VfxHost) {
       drawHead();
     },
     refresh: drawHead,
+    leaving: (id, canvas) => page?.leaving(id, canvas),
+    changed: (id) => page?.roomChanged(id),
   });
   /** Open a room in the Thư viện VFX (Studio v3 W6). */
   // Rooms on their way in: the transport row is theirs from the start, so a room is measured in the cell it keeps.
@@ -542,7 +542,7 @@ export function studioVfx(host: VfxHost) {
   /** Called every frame with the frame's time: a placed reference effect's own clock. */
   const tickers = new Set<(raw: number) => void>();
   const placeHost = { scene: host.scene, device: host.device, at: host.at, tip: host.tip, hilt: host.hilt, bones: host.bones, now: host.now };
-  let library: ReturnType<(typeof import("./library"))["libraryPanel"]>["api"] | null = null;
+  let page: ReturnType<(typeof import("./library"))["libraryPanel"]> | null = null;
   /** The active source's own cost, measured where it is drawn (a room's renderer, or the Studio's); a room draws again. */
   function cost() {
     if (!active || !host.cost) return null;
@@ -565,8 +565,6 @@ export function studioVfx(host: VfxHost) {
   drawList();
   const player = {
     root,
-    /** Studio v3 W6: the open room's panel and the test sources, for the Thư viện VFX's browser. */
-    libraryPart,
     /** U1.7: the transport's chip "Đang giữ khung N · Tiếp" ([data-ui="hold"]), shown while a hold lasts. */
     holdChip,
     clipsReady: () => refresh(true),
@@ -673,27 +671,35 @@ export function studioVfx(host: VfxHost) {
     get active() {
       return active;
     },
-    /** Studio v2 V4: the card grid in `dock` and the picked card in `inspector`, built (with its chunk loaded) the first
-     *  time `shown` is true, so a Studio that never opens the "Thư viện VFX" workspace asks for none of it. U1.2: a chunk
-     *  that does not load says so in the dock, with Thử lại (command lib.load, apps/studio/ui/lazy.ts). */
-    library(dock: HTMLElement, inspector: HTMLElement, shown: Read<boolean>) {
-      inspector.append(
-        emptyState({
-          icon: icon("library"),
-          say: "Mở lưới hiệu ứng rồi chọn một thẻ để xem giấy phép, chi phí và thử trên sân.",
-          actions: [button({ variant: "outline", size: "sm", cmd: "ui.show", args: "dock:Thư viện" }, "Mở lưới hiệu ứng")],
-        }),
-      );
+    /** Take the source playing on its own clock, or the open room, off the stage. */
+    async stop() {
+      if (shell.room) await shell.close();
+      if (own(active)) leave();
+      drawHead();
+      drawList();
+    },
+    /** The Thư viện VFX's page (Studio v2 V4, UX11): the grid of effects and rooms in `main`, its groups in `browser`, the
+     *  chosen card in `inspector` over the open room's panel and the test sources (Studio v3 W6). Built (with its chunk
+     *  loaded) the first time `shown` is true, so a Studio that never opens the workspace asks for none of it. U1.2: a
+     *  chunk that does not load says so in the page, with Thử lại (command lib.load, apps/studio/ui/lazy.ts). */
+    library(o: { main: HTMLElement; browser: HTMLElement; inspector: HTMLElement; shown: Read<boolean>; casts: readonly Cast[]; reference: boolean; stage(): void }) {
+      o.inspector.append(libraryPart);
       return lazyPart({
-        pane: dock,
-        shown,
-        what: "lưới hiệu ứng tham khảo",
+        pane: o.main,
+        shown: o.shown,
+        what: "lưới hiệu ứng",
         cmd: "lib.load",
         group: "Thư viện VFX",
         load: () => import("./library").then((m) => {
-          library = m.libraryPanel({
-            dock,
-            inspector,
+          page = m.libraryPanel({
+            main: o.main,
+            browser: o.browser,
+            inspector: o.inspector,
+            rooms: host.rooms,
+            casts: o.casts,
+            reference: o.reference,
+            room: () => shell.room?.id ?? null,
+            stage: o.stage,
             place: placeHost,
             shelf: async (id) => void (await shelf(id)),
             closeRoom: async () => void (shell.room?.id === "vendor" && (await shell.close())),
@@ -704,7 +710,7 @@ export function studioVfx(host: VfxHost) {
               return () => void tickers.delete(fn);
             },
             toast: host.toast,
-          }).api;
+          });
         }),
       });
     },
@@ -745,7 +751,7 @@ export function studioVfx(host: VfxHost) {
       /** Show one reference effect: opens the reference room on it, or switches the open one. */
       shelf,
       /** Studio v2 V4: the card grid's test handle, once the "Thư viện VFX" workspace has been shown (else null). */
-      library: () => library,
+      library: () => page?.api ?? null,
       /** What the active source adds to its frame (perf.ts cost()): draw calls, triangles, programs; `whole` for a live
        *  source, which has no root of its own. */
       cost,

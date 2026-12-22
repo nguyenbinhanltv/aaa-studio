@@ -1,6 +1,6 @@
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
-import type { Cast, EffectsCapability, RoomInfo } from "../../../packages/project-api/effects";
+import type { EffectsCapability } from "../../../packages/project-api/effects";
 import { emptyState } from "../ui/bits";
 import type { Clip } from "../timeline";
 import "./browser.css";
@@ -75,31 +75,4 @@ export function swordBrowser() {
       row?.setAttribute("aria-current", "true");
     },
   };
-}
-
-/** The Thư viện VFX's browser: the rooms and their search; `slot` holds the open room's panel and the test sources
- *  (the player's `libraryPart`, Studio v3 W6). `library`: the project declares the reference library, whose 98 cards
- *  the browser links to. */
-export function roomBrowser(slot: HTMLElement, ROOMS: readonly RoomInfo[], casts: readonly Cast[], library = false) {
-  const search = h("input", { class: "st-search", type: "search", placeholder: "Tìm phòng, hiệu ứng…", "aria-label": "Tìm phòng VFX" });
-  const list = h("div", { class: "vx-directory" });
-  const rows = ROOMS.filter(r => r.ready).map(r => {
-    const cast = casts.some(c => c.id === r.id);
-    const row = button({ variant: "bare", cmd: cast ? "vfx.cast." + r.id : "vfx.room.open", args: r.id,
-      attrs: { title: r.topics, class: "vx-room", data: { room: r.id } },
-    }, h("span", null, r.title), h("small", null, r.summary ?? r.range));
-    list.append(row);
-    return { row, text: fold([r.id, r.title, r.range, r.topics].join(" ")) };
-  });
-  const empty = emptyState({ compact: true, hidden: true, say: "Không tìm thấy phòng phù hợp." });
-  search.oninput = () => {
-    const terms = fold(search.value.trim()).split(/\s+/);
-    for (const { row, text } of rows) row.hidden = !terms.every(t => text.includes(t));
-    empty.hidden = rows.some(r => !r.row.hidden);
-  };
-  search.onkeydown = e => e.stopPropagation();
-  return h("section", { class: "sh-panel sh-empty vx-browser", data: { pane: "Thư viện VFX" } },
-    h("strong", null, "Phòng thử VFX"), slot, search, list, empty,
-    library ? button({ variant: "bare", cmd: "ui.show", args: "dock:Thư viện" }, "98 hiệu ứng tham khảo") : null,
-    button({ variant: "bare", cmd: "ws.show", args: "vfx" }, "Về Kỹ năng VFX"));
 }

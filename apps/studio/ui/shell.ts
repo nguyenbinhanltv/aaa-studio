@@ -26,7 +26,7 @@ import { splitter } from "./splitter";
 import { commands } from "./commands";
 import { signal, type Read, type Signal } from "./store";
 import { provideViewSize, windowSize } from "../../../packages/core/view-size";
-import { RAIL, WORKSPACES, workspace, type BrowserPart, type WorkspaceId } from "../workspaces";
+import { RAIL, WORKSPACES, workspace, type BrowserPart, type MainPage, type WorkspaceId } from "../workspaces";
 
 /** The regions that open, close and take a size. */
 export type PanelId = "browser" | "inspector" | "dock";
@@ -245,6 +245,20 @@ export function studioShell(o: {
     dockTabs = tabbed("dock", "Công cụ đo", o.dock);
   const tabsOf = { inspector: inspectorTabs, dock: dockTabs };
 
+  // ---- Main pages ----
+  // UX11: a workspace may have a page of its own over the picture (its contract's `main`): it shows while nothing plays
+  // on the stage there (playing) and nobody asked for the stage (staged).
+  const mains = new Map<MainPage, HTMLElement>(),
+    mainNow = signal<MainPage | null>(null);
+  let staged = false;
+  function showMain() {
+    const id = workspace(ws).main,
+      on = id && !playing && !staged && !captured ? id : null;
+    for (const [k, el] of mains) if (el.hidden !== (k !== on)) el.hidden = k !== on;
+    flag(root, "main", on ?? "");
+    mainNow.set(on);
+  }
+
   // ---- Sizes ---------------------------------------------------------------------
   // What shows now, after the window's size, the user's choices and the 560 x 360 rule.
   const size = { rail: 56, gap: 8, browser: 0, inspector: 0, dock: 0 },
@@ -337,6 +351,7 @@ export function studioShell(o: {
       seenNow[p].set(seen[p]);
     }
     shortcuts.hidden = seen.dock || captured;
+    showMain();
     for (const s of Object.values(bars)) s.sync();
     report();
   }
@@ -441,6 +456,8 @@ export function studioShell(o: {
   function setWs(id: WorkspaceId) {
     const was = barHeight();
     ws = id;
+    staged = false;
+    showMain();
     if (barHeight() !== was) layout();
     railTabs.select(id);
     const now = workspace(id);
@@ -516,7 +533,27 @@ export function studioShell(o: {
       captured = on;
       layout();
     },
-    /** An effect or a room is on the timeline, or no longer: Thư viện VFX has the transport row only then. */
+    /** The workspace page `id` of the main region: its pane, made the first time it is asked for. */
+    main(id: MainPage, label: string) {
+      let el = mains.get(id);
+      if (!el) {
+        el = h("section", { class: "sh-main sh-panel", "aria-label": label, hidden: true, data: { main: id, pane: label } });
+        mains.set(id, el);
+        viewport.append(el);
+        showMain();
+      }
+      return el;
+    },
+    /** Put a control over the picture, after the main pages. */
+    over: (el: HTMLElement) => viewport.append(el),
+    /** The main page on screen, or null while the picture shows. */
+    mainNow: mainNow as Read<MainPage | null>,
+    /** Show the stage where the workspace has a page of its own, or that page again. */
+    stage(on: boolean) {
+      staged = on;
+      showMain();
+    },
+    /** An effect or a room is on the timeline, or no longer: Thư viện VFX has the transport row, and the picture, only then. */
     playing(on: boolean) {
       if (playing === on) return;
       playing = on;

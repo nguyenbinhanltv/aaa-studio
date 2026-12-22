@@ -177,6 +177,10 @@ export interface ShellHost {
   outcome(o: Outcome): void;
   layer(id: string, on: boolean): void;
   refresh(): void;
+  /** The room `id` is about to close; `canvas` still holds its last frame (UX11). */
+  leaving?(id: string, canvas: HTMLCanvasElement): void;
+  /** A room has opened, or closed (null). */
+  changed?(id: string | null): void;
 }
 
 /** The stage's mode in the rooms, kept for the next room and the next visit. */
@@ -242,7 +246,9 @@ export function labShell(host: ShellHost) {
     await closeRoom();
     const t: Opened = { id, room: null, view: null, stage: null, panel: null, rate: null, unwatch: null, follow: 0, dressings: new Set(), infos: new Map(), added: false };
     try {
-      return await mountRoom(t, state);
+      const done = await mountRoom(t, state);
+      host.changed?.(id);
+      return done;
     } catch (e) {
       if (open === t) open = null;
       // The reason to show is this throw; what undoing a half-mounted room may throw is left out.
@@ -332,7 +338,6 @@ export function labShell(host: ShellHost) {
     };
     const panel = h("div", { class: "chips vx-roompanel" });
     panel.dataset.room = id;
-    if (id !== "vendor") panel.append(button({ variant: "bare", cmd: "vfx.cast.close" }, "Đóng phòng"));
     host.panel.append(panel);
     t.panel = panel;
     t.rate = host.rate();
@@ -480,7 +485,7 @@ export function labShell(host: ShellHost) {
       const choice = select({ options: modes.map((m) => ({ value: m, label: modeLabel(m) })), value: roomMode, size: "sm", label: "Sân", onChange: (to) => void commands.run("room.stage", to) });
       choice.select.dataset.cmd = "room.stage";
       const row = h("label", { class: "vx-row", title: "Sân chung: Sáng hay Tối" }, h("span", null, "Sân"), choice.root);
-      panel.insertBefore(row, panel.children[1] ?? null);
+      panel.prepend(row);
     }
     t.unwatch = host.watch(view.meter);
     const opened = (open = Object.assign(t, { room, view, panel }));
@@ -525,8 +530,12 @@ export function labShell(host: ShellHost) {
   async function closeRoom() {
     const o = open;
     if (!o) return;
+    // UX11: the room's last picture, for its card (its canvas keeps the frame); never the sealed labs' of the tests.
+    const canvas = frozen ? null : o.view.canvas;
+    if (canvas) host.leaving?.(o.id, canvas);
     open = null;
     const e = teardown(o);
+    host.changed?.(null);
     if (e === null) return;
     console.error(e);
     host.toast(`Phòng ${o.room.title} đóng chưa sạch: ${reason(e)}`, { error: true });

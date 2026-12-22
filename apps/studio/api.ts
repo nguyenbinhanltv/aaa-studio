@@ -21,6 +21,8 @@ export interface StudioUi {
   toggle(id: string): Promise<void>;
   has(id: string): boolean;
   list(): string[];
+  /** Show the stage where the workspace has a page of its own over it (UX11), or that page again. */
+  stage(on: boolean): void;
   /** The part of the window no panel covers, where the subject stands. */
   viewport(): DOMRect;
   /** Studio v3 W1: the workspace now and its contract: browser parts, tabs, stage mode, the kinds its tree lists. */

@@ -19,6 +19,9 @@ export type StageMode = "light" | "dark";
 /** UX5: the transport row: always there, only while an effect or a room is on it, or never (nothing plays there). */
 export type TransportMode = "always" | "effect" | "never";
 
+/** UX11: a page of the workspace's own over the picture's cell, shown while no effect plays there. */
+export type MainPage = "library";
+
 export interface Workspace {
   id: WorkspaceId;
   label: string;
@@ -27,6 +30,8 @@ export interface Workspace {
   /** Its tabs, by name, in the order the shell's tab rows have them. */
   inspector: readonly string[];
   dock: readonly string[];
+  /** Its page in the main region, in place of the 3D view until something plays; none: the picture. */
+  main?: MainPage;
   stage: StageMode;
   transport: TransportMode;
   /** The kinds of item its tree lists; an item of another kind can still be chosen (a link, the palette). */
@@ -49,8 +54,8 @@ export const WORKSPACES: readonly Workspace[] = [
   { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Tham khảo", "Ghi chú"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", transport: "always", items: ["character", "boss", "skill"] },
   { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", transport: "never", items: [] },
   // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
-  // the test sources and the reference cards.
-  { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", transport: "effect", items: [] },
+  // the test sources and the reference cards. UX11: the cards and the rooms are one grid in the main region.
+  { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], main: "library", inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Hiệu năng"], stage: "dark", transport: "effect", items: [] },
   // Studio v3 W7: the fighter (since 2026-12-21 the stand-in) against an opponent; the browser is the practice controls (apps/studio/arenas/practice-panel.ts:
   // fighter, opponent, test backdrop, the fight's buttons, "HUD trận đấu"), no tree; the Kiểm thử tab first.
   { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", transport: "always", items: [] },

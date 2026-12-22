@@ -62,7 +62,6 @@ import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { skillLayers } from "./vfx/layers";
 import { skillWorkshop } from "./vfx/skill";
-import { roomBrowser } from "./vfx/browser";
 
 import { h } from "./ui/dom";
 import { studioShell, type PanelId } from "./ui/shell";
@@ -326,7 +325,6 @@ export function mount(session: ProjectSession) {
       { id: "Ghi chú" },
     ],
     dock: [
-      { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage
       { id: "Đo âm" }, // Studio v3 W5: waveform, spectrum and loudness of the sound picked in the Thư viện SFX
       { id: "Dòng thời gian" },
       { id: "Hiệu năng" },
@@ -430,13 +428,6 @@ export function mount(session: ProjectSession) {
     }
   });
 
-  const hints = h("div", { class: "st-hints" });
-  for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
-    const s = h("span", null, word);
-    s.prepend(icon(pic));
-    hints.append(s);
-  }
-
   // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts), one select (camera.shot) whose options
   // carry [data-shot]. UX5: they lie on the picture they move, at its foot, with Xoay and Cảnh; the transport row is the clip's.
   const shots = select({ size: "sm", label: "Góc máy", look: "min-w-0 rounded-pill pr-7 pl-3", yields: true, options: SHOTS.map((s) => ({ value: s.id, label: s.label })), onChange: (s) => void fire("camera.shot", s) });
@@ -477,9 +468,22 @@ export function mount(session: ProjectSession) {
   const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => kindOf(id, BOSSES.includes(id as ItemId)), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
   const fx = sh.section(paneOf("VFX"), "moves");
-  // Studio v3 W6: the rooms (the Twin Casts among them) and their panel are the Thư viện VFX's only.
-  const libSlot = h("div", { class: "vx-libslot" });
-  sh.section(roomBrowser(libSlot, ROOMS, casts, session.declares("vfx-library")), "rooms");
+  const hints = h("div", { class: "st-hints" });
+  for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
+    const s = h("span", null, word);
+    s.prepend(icon(pic));
+    hints.append(s);
+  }
+
+  // Studio v3 W6, UX11: the Thư viện VFX: its groups here, the grid of effects and rooms in the main region.
+  const libGroups = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện VFX" } }), "rooms");
+  const libBack = button({ variant: "secondary", size: "sm", cmd: "lib.grid", attrs: { class: "sh-back pointer-events-auto absolute top-3 left-3 z-2 shadow-float", title: "Đóng hiệu ứng đang xem và về lưới" } }, icon("grid"), "Về lưới");
+  sh.over(libBack);
+  effect(() => {
+    libBack.hidden = sh.ws() !== "library" || sh.mainNow() !== null;
+    // The pointer turns and zooms the picture only while the picture shows.
+    hints.hidden = sh.mainNow() !== null;
+  });
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(avatarSection, "charakuru");
   // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
@@ -1105,7 +1109,6 @@ export function mount(session: ProjectSession) {
   });
   fx.prepend(vfx.root);
   sh.transport.append(vfx.holdChip);
-  libSlot.append(vfx.libraryPart);
   {
     // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.
     const v = vfx;
@@ -1124,8 +1127,16 @@ export function mount(session: ProjectSession) {
     const ks = shownSection("Kỹ năng");
     effect(() => void (ks() && skill?.sync()));
   }
-  // The reference cards are the optional VFX library's: only for a project that declares it.
-  const libraryPart = session.declares("vfx-library") ? vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện")) : null;
+  // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
+  const libraryPart = vfx.library({
+    main: sh.main("library", "Thư viện"),
+    browser: libGroups,
+    inspector: sh.tabs.inspector.pane("Hiệu ứng"),
+    shown: computed(() => sh.ws() === "library"),
+    casts,
+    reference: session.declares("vfx-library"),
+    stage: () => sh.stage(true),
+  });
   // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
   const dossierShown = shownSection("Hồ sơ");
@@ -1631,6 +1642,8 @@ export function mount(session: ProjectSession) {
       return w ? { kind: "ws", id: w } : null;
     }
     if (m[1] === "tab") return sh.tabs.inspector.has(name) ? { kind: "tab", panel: "inspector", id: name } : null;
+    // UX11: the cards' old dock tab, for links and notes: they are the workspace's page now.
+    if (m[1] === "dock" && name === "Thư viện") return { kind: "ws", id: "library" };
     if (m[1] === "dock") return sh.tabs.dock.has(name) ? { kind: "tab", panel: "dock", id: name } : null;
     if (name === "browser" || name === "inspector" || name === "dock") return { kind: "panel", id: name };
     return sh.pop(name) ? { kind: "pop", id: name } : null;
@@ -1782,6 +1795,14 @@ export function mount(session: ProjectSession) {
         if (sh.ws.peek() !== "library") await vfx?.api.close();
       },
     })),
+    {
+      id: "lib.grid", title: "Về lưới hiệu ứng", group: "Thư viện VFX",
+      enabled: () => sh.ws.peek() === "library", why: () => "chỉ dùng trong Thư viện VFX",
+      async run() {
+        await vfx?.stop();
+        sh.stage(false);
+      },
+    },
     { id: "vfx.cast.close", title: "Đóng phòng VFX", group: "VFX", run: () => vfx?.api.close() },
     { id: "vfx.vendor", title: "98 hiệu ứng tham khảo của 00GameDevs trong khung phòng", group: "VFX", enabled: () => session.declares("vfx-library"), why: () => "dự án không dùng thư viện VFX tham khảo", run: () => vfx?.api.open("vendor") },
     { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
@@ -2074,14 +2095,14 @@ export function mount(session: ProjectSession) {
     rooms: ROOMS.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
     // A project without the audio capability or the VFX library lists none of them.
     sounds: async () => (sounds ? (await sounds.sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })) : []),
-    effects: async () => (libraryPart ? (await import("./vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
+    effects: async () => (session.declares("vfx-library") ? (await import("./vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
     async item(id) {
       if (item.id !== id) await pick(ITEMS.find((i) => i.id === id));
     },
     async open(ws) {
       setWorkspace(ws);
       if (ws === "sfx") await sfxPart.open();
-      if (ws === "library") await libraryPart?.open();
+      if (ws === "library") await libraryPart.open();
     },
   });
   session.own(commands.add({ id: "link.copy", title: "Sao chép liên kết tới đúng chỗ này", group: "Điều hướng", run: () => copyLink() }));
@@ -2251,6 +2272,8 @@ export function mount(session: ProjectSession) {
         ...sh.tabs.dock.ids().map((n) => "dock:" + n),
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],
+      /** Show the stage where the workspace has a page of its own over it (UX11), or that page. */
+      stage: (on: boolean) => sh.stage(on),
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),
       workspace: () => workspace(sh.ws.peek()),
     }, {
