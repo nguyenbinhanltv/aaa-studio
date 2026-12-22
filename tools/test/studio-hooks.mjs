@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PAGE = 'docs/development/studio-hooks.md'
 /** Attributes that are not the Studio's: a test puts them on the page itself, or its fixture does. */
-const OWN = new Set(['data-focus-probe', 'data-tabid', 'data-fixture', 'data-started'])
+const OWN = new Set(['data-focus-probe', 'data-tabid', 'data-test-fail', 'data-fixture', 'data-started'])
 /** Classes of parts that are gone. A test may say they stay gone; none may be in the source. */
 const RETIRED = ['st-ck-dev', 'st-ck-panel', 'st-coming', 'st-drawers', 'st-kitmark', 'st-vrm', 'st-vrm-slot']
 /** The prefixes of the Studio's classes, and its bare state and row classes when they stand in a selector. */
@@ -53,18 +53,18 @@ function given(text) {
   return out
 }
 /** The page's own lists: `data-x` anywhere, and the values in the first column of the table under each list's heading. */
-function documented(page) {
+function documented(page, installed = () => true) {
   const names = new Set([...page.matchAll(/data-[a-z][a-z0-9-]*[a-z0-9]/g)].map((m) => m[0]))
   const values = {}
   for (const list of ['data-hook', 'data-dialog', 'data-tick']) {
     const at = page.search(new RegExp(`^##+ .*\`${list}\``, 'm'))
     const part = at < 0 ? '' : page.slice(at + 3).split(/^##/m)[0]
-    values[list] = new Set(part.split(/\r?\n/).filter((l) => l.startsWith('| `')).flatMap((l) => [...l.split('|')[1].matchAll(/`([^`]+)`/g)].map((m) => m[1])))
+    values[list] = new Set(part.split(/\r?\n/).filter((l) => l.startsWith('| `') && installed(/`projects\/([\w-]+)\//.exec(l)?.[1])).flatMap((l) => [...l.split('|')[1].matchAll(/`([^`]+)`/g)].map((m) => m[1])))
   }
   return { names, values }
 }
 
-function check({ page, tests, source }) {
+function check({ page, tests, source, projects = [] }) {
   const faults = []
   const doc = documented(page)
   const have = { 'data-hook': new Set(), 'data-dialog': new Set(), 'data-tick': new Set() }
@@ -77,7 +77,9 @@ function check({ page, tests, source }) {
       }
     for (const c of RETIRED) if (new RegExp(`(?<![\\w-])${c}(?![\\w-])`).test(text)) faults.push(`${file}: the class ${c} is back; take it off RETIRED`)
   }
-  for (const list in have) for (const v of doc.values[list]) if (!have[list].has(v)) faults.push(`${PAGE}: ${list}="${v}" is on no element of the Studio`)
+  // A row that names a project (`projects/<id>/`) is that project's: nothing to look for where it is not installed.
+  const here = documented(page, (id) => !id || projects.includes(id))
+  for (const list in have) for (const v of here.values[list]) if (!have[list].has(v)) faults.push(`${PAGE}: ${list}="${v}" is on no element of the Studio`)
   for (const [file, text] of tests) {
     const u = used(text)
     for (const [at, n] of u.names) if (!OWN.has(n) && !doc.names.has(n)) faults.push(`${file}:${at}: ${n} is not in ${PAGE}`)
@@ -97,7 +99,7 @@ function read(dir, ends) {
 }
 
 if (process.argv.includes('--self-test')) {
-  const page = '`data-ui`\n## Named parts: `data-hook`\n| `tree` | x |\n| `gone` | x |\n## Dialogs: `data-dialog`\n| `note` | x |\n## Marks: `data-tick`\n| `hit` | x |\n'
+  const page = '`data-ui`\n## Named parts: `data-hook`\n| `tree` | x |\n| `gone` | x |\n| `theirs` | `projects/other/` |\n## Dialogs: `data-dialog`\n| `note` | x |\n## Marks: `data-tick`\n| `hit` | x |\n'
   const source = [['a.ts', 'h("nav", { data: { hook: "tree" } }); h("i", { data: { hook: "new" } }); dialog({ title, name: "note", className: "x" }); h("i", { data: { tick: kind } }); mark("hit", t, "x"); "st-vrm"']]
   const tests = [['t.mjs', `$('.st-tree [data-ui="a"]'); $('[data-nope]'); el.dataset.alsoNot; $('[data-hook="tree"]'); $('[data-hook="lost"]'); $('[data-ui="b"].on'); $('#studio .st-drawers'); import './studio-ui.mjs'`]]
   const { faults } = check({ page, tests, source })
@@ -112,7 +114,7 @@ if (process.argv.includes('--self-test')) {
 const projects = fs.existsSync(path.join(ROOT, 'projects')) ? fs.readdirSync(path.join(ROOT, 'projects')) : []
 const tests = [...read('tests', /\.mjs$/), ...projects.flatMap((p) => read(`projects/${p}/tests`, /\.mjs$/))]
 const source = [...read('apps/studio', /\.ts$/), ...read('packages', /\.ts$/), ...projects.flatMap((p) => read(`projects/${p}/studio`, /\.ts$/))]
-const { faults, hooks, names } = check({ page: fs.readFileSync(path.join(ROOT, PAGE), 'utf8'), tests, source })
+const { faults, hooks, names } = check({ page: fs.readFileSync(path.join(ROOT, PAGE), 'utf8'), tests, source, projects })
 for (const f of faults) console.error('  ' + f)
 console.log(`studio-hooks: ${tests.length} test files use ${names} data-* attributes, ${hooks} named parts; ${faults.length} to fix`)
 process.exitCode = faults.length ? 1 : 0
