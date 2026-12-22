@@ -4,6 +4,8 @@ import { captureParts, openParts, type Parts, type Refusal } from './extensions'
 import { savingFrom } from './parts'
 
 export type Model = { id: string; label: string; rev: number }
+/** A saved model as an item of the Studio: `model:<id>` (apps/studio/characters/saved.ts). */
+export const MODEL_ITEM = 'model:'
 /** The shared working document. Each tool's data is a part of `extensions` (extensions.ts), never a field here. */
 export type Workspace = {
   note: string
@@ -65,7 +67,22 @@ function fromServer(state: Workspace & Partial<Record<keyof typeof FORMAT1, unkn
     delete state[field as keyof typeof FORMAT1]
   }
   state.extensions = extensions
+  state.view = viewNow(state)
   return state
+}
+/** U4.8: the data-only editor had a view of its own, `{ item, clip, t, mode }`; read as a state of the one shell
+ *  (apps/studio/state.ts). The next save writes the shell's. */
+function viewNow({ view, models }: Workspace) {
+  const old = /^\{"item":.*"mode":"(light|dark)"\}$/.exec(view)
+  if (!old) return view
+  const { item, clip, t } = JSON.parse(view)
+  return JSON.stringify({
+    ws: 'animation',
+    item: item ? (models.some((m) => m.id === item) ? MODEL_ITEM + item : item) : undefined,
+    clip: clip || undefined,
+    t: clip ? t : undefined,
+    arena: old[1] === 'dark' ? 'neutral-grid:dark' : 'studio',
+  })
 }
 function toFormat1({ extensions, ...state }: Workspace) {
   const field = (id: string, empty: unknown) => (extensions[id]?.version === 1 ? extensions[id].data : empty)
@@ -164,8 +181,11 @@ export async function resumeProject() {
     openParts(saved.state.extensions, saved.revision)
   }
   const q = initialQuery
-  const model = saved.state.models.find((m) => m.id === q.get('model'))
+  const asked = q.get('model')
+  const model = saved.state.models.find((m) => m.id === asked)
   if (model) await showModel(model)
+  // A character finished in Xưởng nhân vật, as the data-only editor's addresses named it.
+  else if (asked?.startsWith('avatar:')) await api.restore({ item: asked })
   else if (saved.state.view && [...q.keys()].every((k) => k === 'project'))
     await api.restore(JSON.parse(saved.state.view))
 }

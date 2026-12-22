@@ -6,7 +6,7 @@
 // opens on the local models' spot (./local.ts) with its own clips (U2.6). A model the project pins (a character of the
 // project, found by its SHA-256) is that character's file, not an item of its own. Thay tệp gives the item the new file;
 // Xóa takes it away.
-import type { Model } from "../project/session";
+import { MODEL_ITEM, type Model } from "../project/session";
 import { signal } from "../ui/store";
 import { errorWords } from "../avatar/api";
 import { isVrm } from "./vrm";
@@ -16,7 +16,6 @@ import type { VrmCharacter, vrmStand } from "../vrm-stand";
 
 type Stand = ReturnType<typeof vrmStand>;
 /** Items of the saved models are `model:<model id>`. */
-export const MODEL_ITEM = "model:";
 export const isModelItem = (id: string) => id.startsWith(MODEL_ITEM);
 
 interface Saved {

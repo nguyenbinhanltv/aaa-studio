@@ -8,22 +8,7 @@
     <title>AAA Studio · Biên tập</title>
   </head>
   <body>
-    <main id="studio" class="editor">
-      <header><a href="/">Dự án</a><strong id="project-title"></strong><nav></nav></header>
-      <aside id="library">
-        <section id="models" class="sh-panel"><h2>Nhân vật và vật thể</h2><div id="entries"></div><h2>Hoạt ảnh</h2><div class="st-clips"></div></section>
-        <section id="workshop" class="sh-panel av-browser" hidden></section>
-      </aside>
-      <section id="viewport" aria-label="Sân chung"><canvas id="view" tabindex="0" aria-label="Xem mô hình 3D"></canvas>
-        <p id="empty">Sân trống. Mở Tài nguyên để nhập GLB hoặc VRM, rồi chọn Lưu.</p>
-      </section>
-      <aside id="inspector">
-        <section id="stats"><h2>Thuộc tính</h2><p id="selection">Chưa chọn đối tượng</p><dl></dl></section>
-        <section id="steps" hidden><div id="step"></div><div id="info"></div></section>
-      </aside>
-      <section id="transport"><div class="st-timeline"></div><div id="progress" hidden></div></section>
-      <footer role="status">Đang mở dự án…</footer>
-    </main>
-    <script type="module" src="/apps/studio/editor.ts"></script>
+    <!-- A project made in the Studio (data only) opens here; the Studio builds the page (apps/studio/boot.ts). -->
+    <script type="module" src="/apps/studio/boot.ts"></script>
   </body>
 </html>
