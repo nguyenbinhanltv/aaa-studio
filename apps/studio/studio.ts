@@ -469,6 +469,19 @@ export function mount(session: ProjectSession) {
     // Round A7: the picture of the view a free request carries (the next drawn frame, apps/studio/qa.ts).
     picture: () => qa.frame(),
   });
+  // U4.4 scoped undo (apps/studio/ui/history.ts): an entry belongs to the project, the workspace and the item on stage,
+  // or in Xưởng nhân vật the character chosen there. A notice names another place by its workspace, or within this
+  // workspace by its item or character.
+  const itemName = (s: { ws: string; item: string }) =>
+    (s.ws === "charakuru" ? workshop.state().characters.find((c) => c.id === s.item)?.name : ITEMS.find((i) => i.id === s.item)?.name) ?? "mục khác";
+  history.scope(
+    () => {
+      const ws = sh.ws.peek();
+      return { project: session.project.id, ws, item: ws === "charakuru" ? (workshop.chosenId() ?? "") : item.id };
+    },
+    (s, here) => (s.project !== here.project ? "dự án " + s.project : s.ws !== here.ws ? (workspaceOf(s.ws) ? workspace(workspaceOf(s.ws)!).label : s.ws) : itemName(s)),
+  );
+  effect(() => (sh.ws(), history.moved()));
   /** __studio.avatar: the workspace, plus the mock's agent for the tests. */
   const avatarApi = Object.assign(workshop, {
     agent: avatarData.agent,
@@ -863,12 +876,17 @@ export function mount(session: ProjectSession) {
   // Studio v2 L6: undo and redo (apps/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
   const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: "Hoàn tác", attrs: { title: keyText("Hoàn tác (Ctrl+Z)") } }, icon("undo"));
   const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: "Làm lại", attrs: { title: keyText("Làm lại (Ctrl+Shift+Z)") } }, icon("redo"));
+  // U4.4: both read the scope now; off while it has nothing, the title naming where the other steps wait.
+  /** "2 bước ở Xưởng nhân vật": the steps of other places a press of Ctrl+Z leaves where they are. */
+  const elsewhere = (n: { skipped: number; places: string[] }) => `${n.skipped} bước ở ${n.places.slice(0, 2).join(", ")}${n.places.length > 2 ? "…" : ""}`;
   const historyButtons = () => {
-    const { undo, redo } = history.list();
-    undoButton.disabled = !undo.length;
-    redoButton.disabled = !redo.length;
-    undoButton.title = undo.length ? `Hoàn tác: ${undo.at(-1)} ${keyText("(Ctrl+Z)")}` : "Không còn gì để hoàn tác";
-    redoButton.title = redo.length ? `Làm lại: ${redo.at(-1)} ${keyText("(Ctrl+Shift+Z)")}` : "Không còn gì để làm lại";
+    const u = history.next("undo"),
+      r = history.next("redo");
+    undoButton.disabled = !u.label;
+    redoButton.disabled = !r.label;
+    const put = (b: HTMLButtonElement, t: string) => b.title !== t && (b.title = t);
+    put(undoButton, u.label ? `Hoàn tác: ${u.label} ${keyText("(Ctrl+Z)")}` : u.skipped ? `Ở đây không còn gì để hoàn tác (${elsewhere(u)})` : "Không còn gì để hoàn tác");
+    put(redoButton, r.label ? `Làm lại: ${r.label} ${keyText("(Ctrl+Shift+Z)")}` : r.skipped ? `Ở đây không còn gì để làm lại (${elsewhere(r)})` : "Không còn gì để làm lại");
   };
   history.watch(historyButtons);
   historyButtons();
@@ -941,36 +959,42 @@ export function mount(session: ProjectSession) {
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
   keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
   const press = (id: string) => document.getElementById(id)?.click();
+  /** Ctrl+Z or Ctrl+Shift+Z in the scope now (U4.4), with the message: what was taken back, and the newer steps of
+   *  other places it left; with nothing here, where the steps are. */
+  function step(way: "undo" | "redo") {
+    const n = history.next(way),
+      verb = way === "undo" ? "hoàn tác" : "làm lại";
+    if (!n.label) {
+      if (n.skipped) toast(`Ở đây không còn gì để ${verb}: ${elsewhere(n)}`);
+      return false;
+    }
+    const ok = way === "undo" ? history.undo() : history.redo();
+    if (ok) toast(`Đã ${verb}: ${n.label}` + (n.skipped ? ` · giữ nguyên ${elsewhere(n)}` : ""));
+    return ok;
+  }
   session.own(commands.add(
     { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
     // Studio v2 L6: undo and redo outside text fields (a text field keeps its own Ctrl+Z).
+    // U4.4: they take the newest step of this workspace and item; steps made elsewhere stay, and the message says so.
     {
       id: "history.undo",
       title: "Hoàn tác",
       group: "Sửa",
       keys: ["Ctrl+Z"],
-      enabled: () => history.list().undo.length > 0,
+      untouched: true,
+      enabled: () => history.next("undo").label !== null || history.next("undo").skipped > 0,
       why: () => "chưa có gì để hoàn tác",
-      run() {
-        const label = history.list().undo.at(-1);
-        const ok = history.undo();
-        if (ok) toast(`Đã hoàn tác: ${label}`);
-        return ok;
-      },
+      run: () => step("undo"),
     },
     {
       id: "history.redo",
       title: "Làm lại",
       group: "Sửa",
       keys: ["Ctrl+Shift+Z", "Ctrl+Y"],
-      enabled: () => history.list().redo.length > 0,
+      untouched: true,
+      enabled: () => history.next("redo").label !== null || history.next("redo").skipped > 0,
       why: () => "chưa có gì để làm lại",
-      run() {
-        const label = history.list().redo.at(-1);
-        const ok = history.redo();
-        if (ok) toast(`Đã làm lại: ${label}`);
-        return ok;
-      },
+      run: () => step("redo"),
     },
     { id: "guide.toggle", title: "Mở hoặc đóng hướng dẫn", group: "Trợ giúp", keys: ["?", "H"], dialog: true, enabled: () => !notes.writing, run: () => guide.toggle() },
     {
@@ -1503,7 +1527,7 @@ export function mount(session: ProjectSession) {
     const was = stage.key;
     if (!setArena(to)) return false;
     const now = stage.key;
-    if (now !== was) history.push({ label: `Sân ${stage.book.current.label}`, undo: () => setArena(was), redo: () => setArena(now) });
+    if (now !== was) history.push({ label: `Sân ${stage.book.current.label}`, by: "workspace", undo: () => setArena(was), redo: () => setArena(now) });
     remember();
     return true;
   }
@@ -1724,6 +1748,7 @@ export function mount(session: ProjectSession) {
     local.show(localOn(it) ? it.id : null);
     cam.setShot(cam.shot);
     item = it;
+    history.moved();
     dressRoom();
     if (isBoss(it)) {
       host.boss?.show(it.id);
@@ -2057,7 +2082,7 @@ export function mount(session: ProjectSession) {
         const was = tl.speed,
           now = lastFx === f && tl.speed === rate ? 1 : rate;
         tl.setSpeed(now);
-        if (now !== was) history.push({ label: `Tốc độ ${now}x`, undo: () => tl?.setSpeed(was), redo: () => tl?.setSpeed(now) });
+        if (now !== was) history.push({ label: `Tốc độ ${now}x`, by: "workspace", undo: () => tl?.setSpeed(was), redo: () => tl?.setSpeed(now) });
         runFx(f);
       },
     },
@@ -2095,13 +2120,15 @@ export function mount(session: ProjectSession) {
       enabled: () => !isBoss() && !apart(),
       why: () => "chỉ đặt được trước đấu thủ của trận đấu",
       run() {
-        const flip = () => {
-          wanted = !dummyOn;
-          setDummy(wanted);
+        // U4.4: undone to the state before, not pressed again.
+        const set = (on: boolean) => {
+          wanted = on;
+          setDummy(on);
           drawFx();
         };
-        flip();
-        history.push({ label: dummyOn ? "Đặt hình nộm" : "Cất hình nộm", undo: flip, redo: flip });
+        const was = dummyOn;
+        set(!was);
+        history.push({ label: dummyOn ? "Đặt hình nộm" : "Cất hình nộm", by: "workspace", undo: () => set(was), redo: () => set(!was) });
       },
     },
     {
@@ -2150,7 +2177,7 @@ export function mount(session: ProjectSession) {
         const followed = follows.peek();
         const set = (to: typeof now, on = false) => (setFollows(on), stage.ground(to), remember(), sync());
         set(now);
-        if (now !== was || followed) history.push({ label: "Sân " + modeLabel(now), undo: () => set(was, followed), redo: () => set(now) });
+        if (now !== was || followed) history.push({ label: "Sân " + modeLabel(now), by: "workspace", undo: () => set(was, followed), redo: () => set(now) });
       },
     },
     {
@@ -2168,7 +2195,7 @@ export function mount(session: ProjectSession) {
         };
         if (now === follows.peek()) return;
         set(now);
-        history.push({ label: now ? "Phông theo giao diện" : "Phông giữ riêng", undo: () => set(!now), redo: () => set(now) });
+        history.push({ label: now ? "Phông theo giao diện" : "Phông giữ riêng", by: "workspace", undo: () => set(!now), redo: () => set(now) });
       },
     },
     { id: "practice.enter", title: "Vào trận (điều khiển trực tiếp)", group: "Phòng tập", enabled: () => !!practice, why: () => access.why("arena"), run: () => practiceApi.enter() },

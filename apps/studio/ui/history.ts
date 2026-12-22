@@ -1,13 +1,27 @@
 // Studio v2 L6: undo and redo for every edit of a parameter (plan section 6, "Hoàn tác, xác nhận, việc dài").
-// An entry is the action already done, written as the two commands that take it back and do it again; for the
-// scene's buttons the inverse command, not the state inside (a Bloom toggle is undone by toggling it again).
+// An entry is the action already done, written as the two commands that take it back and do it again; a setting is
+// taken back to the value it had (a Bloom toggle is set back to on), not toggled blind.
 //   push(entry)   after the change; an entry with the mergeKey of the open one on top replaces its redo and keeps
 //                 its undo, so one drag of a slider (60 input events) is one entry until seal() closes it
 //   seal()        the gesture ended (the slider's change event, Enter in a number box)
 //   undo(), redo() Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y outside text fields (the commands are apps/studio/studio.ts's)
 //   take(entry)   the "Hoàn tác" of a message: undoes that entry even when newer ones lie on top of it
 // While an entry is undone or redone, push() is ignored, so the code it calls may record as it always does.
-// 100 entries deep; a new entry clears what could be redone.
+// 100 entries deep.
+//
+// U4.4 scoped undo: every entry carries the scope it was made in, `{ project, ws, item }` (the item is the Studio's
+// item, or in Xưởng nhân vật the character chosen there; scope() says how to read it). Ctrl+Z and Ctrl+Shift+Z take
+// the newest entry of the scope now and leave the others where they are, so Ctrl+Z in Nhân vật cannot undo a field of
+// Xưởng nhân vật; next() says how many newer entries of other places were left, for the notice. An entry `by:
+// "workspace"` (a stage or bar setting) belongs to its workspace whatever the item. A new entry clears what could be
+// redone in its own scope only. An entry whose undo or redo throws stays where it was, and the error goes on.
+
+/** Where an entry was made: the project, the workspace id and the item (or the workshop's character). */
+export interface Scope {
+  project: string;
+  ws: string;
+  item: string;
+}
 
 export interface Entry {
   /** What the user did, in words ("Sân Lưới trung tính", "uProgress"). */
@@ -16,15 +30,33 @@ export interface Entry {
   redo(): void;
   /** Entries with the same key merge while the top one is open (one slider, one colour well). */
   mergeKey?: string;
+  /** "item" (the default): the item in its workspace; "workspace": the workspace whatever the item. */
+  by?: "item" | "workspace";
+  /** The scope, when the change began before an await (push reads the scope now otherwise). */
+  scope?: Scope;
 }
 
 const DEPTH = 100;
-type Open = Entry & { sealed?: boolean };
+type Open = Entry & { sealed?: boolean; scope: Scope };
 const done: Open[] = [],
   undone: Open[] = [];
-let replaying = false;
+let replaying = false,
+  soon = false;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
+
+const NOWHERE: Scope = { project: "", ws: "", item: "" };
+let where: () => Scope = () => NOWHERE;
+let named: (s: Scope, here: Scope) => string = (s) => s.ws;
+
+/** The entry belongs to this scope: Ctrl+Z here may take it. */
+const mine = (e: Open, here: Scope) => e.scope.project === here.project && e.scope.ws === here.ws && (e.by === "workspace" || e.scope.item === here.item);
+const same = (a: Scope, b: Scope) => a.project === b.project && a.ws === b.ws && a.item === b.item;
+/** Index of the newest entry of `here` in a stack, -1 if none. */
+function newest(stack: Open[], here: Scope) {
+  for (let i = stack.length - 1; i >= 0; i--) if (mine(stack[i], here)) return i;
+  return -1;
+}
 
 function replay(e: Entry, way: "undo" | "redo") {
   replaying = true;
@@ -35,53 +67,59 @@ function replay(e: Entry, way: "undo" | "redo") {
   }
 }
 
+/** Move the newest entry of the scope now from one stack to the other, running its undo or redo; an entry that
+ *  throws stays where it was. */
+function move(from: Open[], to: Open[], way: "undo" | "redo"): boolean {
+  const i = newest(from, where());
+  if (i < 0) return false;
+  const e = from[i];
+  e.sealed = true;
+  replay(e, way);
+  from.splice(i, 1);
+  to.push(e);
+  changed();
+  return true;
+}
+
 export const history = {
   /** Record an action just done; returns the entry it went into (the top one, when it merged). */
   push(e: Entry): Entry {
     if (replaying) return e;
-    undone.length = 0;
+    const scope = e.scope ?? where();
+    const entry: Open = { ...e, scope };
+    // What could be redone in this scope is gone; other places keep theirs.
+    for (let i = undone.length - 1; i >= 0; i--) if (mine(undone[i], scope)) undone.splice(i, 1);
     const top = done.at(-1);
-    if (top && e.mergeKey !== undefined && top.mergeKey === e.mergeKey && !top.sealed) {
+    if (top && e.mergeKey !== undefined && top.mergeKey === e.mergeKey && !top.sealed && same(top.scope, scope)) {
       top.redo = e.redo;
       top.label = e.label;
       changed();
       return top;
     }
     if (top) top.sealed = true;
-    done.push({ ...e });
+    done.push(entry);
     if (done.length > DEPTH) done.shift();
     changed();
-    return done.at(-1)!;
+    return entry;
   },
   /** Close the open entry: the next push starts a new one, whatever its key. */
   seal() {
     const top = done.at(-1);
     if (top) top.sealed = true;
   },
-  undo(): boolean {
-    const e = done.pop();
-    if (!e) return false;
-    e.sealed = true;
-    replay(e, "undo");
-    undone.push(e);
-    changed();
-    return true;
-  },
-  redo(): boolean {
-    const e = undone.pop();
-    if (!e) return false;
-    replay(e, "redo");
-    done.push(e);
-    changed();
-    return true;
-  },
-  /** Undo this one entry (a message's "Hoàn tác"): on top it is an ordinary undo; deeper, it is undone and dropped. */
+  /** Undo the newest entry of the scope now; false when it has none. */
+  undo: (): boolean => move(done, undone, "undo"),
+  /** Redo the newest undone entry of the scope now; false when it has none. */
+  redo: (): boolean => move(undone, done, "redo"),
+  /** Undo this one entry (a message's "Hoàn tác"), wherever it was made: on top it leaves for the redo stack; deeper,
+   *  it is undone and dropped. */
   take(e: Entry): boolean {
     const i = done.indexOf(e as Open);
     if (i < 0) return false;
-    if (i === done.length - 1) return history.undo();
-    done.splice(i, 1);
+    const top = i === done.length - 1;
     replay(e, "undo");
+    done.splice(i, 1);
+    if (top) undone.push(e as Open);
     changed();
     return true;
   },
@@ -89,9 +127,46 @@ export const history = {
   get replaying() {
     return replaying;
   },
-  /** The labels, oldest first: what Ctrl+Z and Ctrl+Shift+Z would take next is the last of each. */
-  list: () => ({ undo: done.map((e) => e.label), redo: undone.map((e) => e.label) }),
-  /** Called after every change of the two stacks. */
+  /** The labels of the scope now, oldest first: what Ctrl+Z and Ctrl+Shift+Z would take next is the last of each. */
+  list(): { undo: string[]; redo: string[] } {
+    const here = where();
+    return { undo: done.filter((e) => mine(e, here)).map((e) => e.label), redo: undone.filter((e) => mine(e, here)).map((e) => e.label) };
+  },
+  /** Every entry of both stacks, oldest first, with its scope and whether it is of the scope now. */
+  rows() {
+    const here = where();
+    const row = (e: Open) => ({ label: e.label, ...e.scope, by: e.by ?? "item", here: mine(e, here) });
+    return { undo: done.map(row), redo: undone.map(row) };
+  },
+  /** What Ctrl+Z ("undo") or Ctrl+Shift+Z ("redo") would do now: the label it takes (null: none in this scope), how
+   *  many newer entries of other places it leaves, and those places' names (newest first, once each). With nothing
+   *  in this scope, `skipped` counts every entry of that stack. */
+  next(way: "undo" | "redo"): { label: string | null; skipped: number; places: string[] } {
+    const here = where(),
+      stack = way === "undo" ? done : undone,
+      i = newest(stack, here),
+      above = stack.slice(i + 1).reverse(),
+      places = [...new Set(above.map((e) => named(e.scope, here)))];
+    return { label: i < 0 ? null : stack[i].label, skipped: above.length, places };
+  },
+  /** The scope now, as push() records it. */
+  here: (): Scope => where(),
+  /** Say how to read the scope now, and how to name another one in a notice ("Xưởng nhân vật", "Tacet"). */
+  scope(now: () => Scope, name?: (s: Scope, here: Scope) => string) {
+    where = now;
+    if (name) named = name;
+  },
+  /** The scope may have changed (another workspace, item or character): the watchers read list() again, once, after
+   *  the code that called this (often an effect) has finished. */
+  moved() {
+    if (soon) return;
+    soon = true;
+    queueMicrotask(() => {
+      soon = false;
+      changed();
+    });
+  },
+  /** Called after every change of the two stacks, and after moved(). */
   watch(f: () => void) {
     listeners.add(f);
     return () => listeners.delete(f);
