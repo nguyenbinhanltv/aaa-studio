@@ -1,6 +1,6 @@
 # Interface languages: English and Vietnamese
 
-The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: waiting for the user's approval. Nothing is built.**
+The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: approved by the user on 2026-12-22, with both choices at the end. No round is built yet.**
 
 ## What was measured
 
@@ -47,7 +47,7 @@ Also found: dates and numbers are fixed to Vietnamese formats in about 20 places
 | What the user wrote | Notes, project names, presets and characters are never translated | |
 | Requests to an agent | In the interface's language. The kit's own setting follows it | The user reads them before copying |
 
-**Names that stay as they are in both languages:** HIYUKI, Tạ Hồi Yến, Tacet Construct, Charakuru, clip codes, and the names of moves (Hồng Nguyệt, Ngọc Liệt). See the question at the end.
+**Names that stay as they are in both languages:** HIYUKI, Tạ Hồi Yến, Tacet Construct, Charakuru, clip codes, and the names of moves (Hồng Nguyệt, Ngọc Liệt). In English a move's name carries its meaning under it, on the landing page and in the move list ("Crimson Moon").
 
 ### Main terms
 
@@ -99,7 +99,7 @@ The Windows session is splitting `apps/studio/studio.ts` (U4.2, PR #56) and has 
 
 L0, L1 and L2 go one after another. L3 to L7 touch separate folders and can run side by side; only *vi.json* is shared, so each round keeps its entries in its own block.
 
-## For the user to decide
+## Decided by the user (2026-12-22)
 
-1. **Names of moves in English.** Proposed: keep "Hồng Nguyệt" as a name, with an English meaning under it on the landing page and in the move list ("Crimson Moon"). The other way is to show only the English name.
-2. **When English becomes the default.** Proposed: in L8, when every screen is translated. The other way is at L2, with Vietnamese left on the screens not done yet.
+1. **Names of moves in English:** the name stays ("Hồng Nguyệt") with its English meaning under it.
+2. **English becomes the default in L8**, when every screen is translated. Until then Vietnamese is the default and English can be chosen from L1 on.
