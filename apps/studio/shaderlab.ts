@@ -393,7 +393,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       const list = entries.filter((e) => e.visible === on).sort((a, b) => floor(a) - floor(b));
       return list.length ? [h("optgroup", { label }, list.map(option))] : [];
     };
-    pick.replaceChildren(...(entries.length ? [...part(t("Showing"), true), ...part(t("Hidden", "effect"), false)] : [h("option", { value: "" }, t("Hold the picture to find it"))]));
+    pick.replaceChildren(...(entries.length ? [...part(t("Showing"), true), ...part(t("Hidden", "effect"), false)] : [h("option", { value: "" }, t("Hold the picture first"))]));
     pick.disabled = !entries.length;
     // The one picked before stays while it shows, or while nothing shows (another item on stage hides it).
     const kept = entries.find((e) => e.key === was);
@@ -473,6 +473,8 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     othersName.data = t("Other settings ({childElementCount})", { childElementCount: others.childElementCount });
   }
 
+  // Before the first scan too: the picker says why it is empty, the buttons for held values are off, the presets show.
+  draw();
   return {
     scan,
     uniforms,

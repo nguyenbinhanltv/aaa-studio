@@ -261,6 +261,17 @@ try {
   if (want('shader')) {
     assert(await has(page, 'Shader'), 'no shader section')
     await choose('tacet')
+    // Before the first scan the picker says why it is empty and the two buttons for held values are off.
+    const fresh = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    await fresh.goto(demoURL(base + 'studio?item=tacet&ws=vfx'))
+    await fresh.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
+    await fresh.evaluate(async () => (await window.__studio.ready, window.__studio.ui.show('tab:shader')))
+    const start = await fresh.evaluate(() => {
+      const p = document.querySelector('#studio [data-pane="shader"]'), s = p.querySelector('select')
+      return { says: s.selectedOptions[0]?.textContent ?? '', off: s.disabled, buttons: ['shader.savePreset', 'shader.releaseAll'].map((c) => p.querySelector(`[data-cmd="${c}"]`).disabled) }
+    })
+    assert.deepEqual(start, { says: 'Dừng hình để tìm', off: true, buttons: [true, true] }, 'the Shader tab before its first scan: ' + JSON.stringify(start))
+    await fresh.close()
     // Mid-way through the parried strike: its warning is on stage.
     await page.evaluate(() => window.__studio.fx('parry'))
     await wait(1000)
