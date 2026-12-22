@@ -337,8 +337,9 @@ export function mount(host: StudioHost) {
     stage: workshopSpot,
     toast,
     title(name, sub) {
-      titleName.textContent = name;
-      titleSub.textContent = sub;
+      // The workshop says it at every poll: write only a change.
+      if (titleName.textContent !== name) titleName.textContent = name;
+      if (titleSub.textContent !== sub) titleSub.textContent = sub;
     },
     // Round A7: the picture of the view a free request carries (the next drawn frame, apps/studio/qa.ts).
     picture: () => qa.frame(),

@@ -82,9 +82,9 @@ let expected, liveKeys
   say('uses:', checked, 'of', rows.length, 'rows checked against their files')
 }
 
-// The workspace's chunk: the build file that registers sfx.pick.
+// The workspace's chunk: the build file that registers sfx.pick (the search box runs it too, from the first chunk).
 const assets = readdirSync(join(outDir, 'assets'))
-const chunk = assets.filter((f) => f.endsWith('.js') && readFileSync(join(outDir, 'assets', f), 'utf8').includes('"sfx.pick"'))
+const chunk = assets.filter((f) => f.endsWith('.js') && /\bid:\s*"sfx\.pick"/.test(readFileSync(join(outDir, 'assets', f), 'utf8')))
 assert.equal(chunk.length, 1, 'the chunk that registers sfx.pick: ' + chunk.join(', '))
 say('chunk:', chunk[0])
 
