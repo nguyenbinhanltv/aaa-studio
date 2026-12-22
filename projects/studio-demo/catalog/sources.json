@@ -21,5 +21,93 @@
   "pages": [
     "/",
     "/?item=tacet"
-  ]
+  ],
+  "urls": [
+    "/assets/dummy.glb",
+    "/assets/env/crowns.json",
+    "/assets/env/relief.png",
+    "/assets/env/sanctuary.glb",
+    "/assets/env/weather.png",
+    "/assets/hiyuki/HIYUKI.glb",
+    "/assets/hiyuki/katana.glb",
+    "/assets/hiyuki/saya.glb",
+    "/assets/vfx/flipbook_energy_slash.webp",
+    "/assets/vfx/flipbook_frequency_arcs.webp",
+    "/assets/vfx/flipbook_havoc_ink.webp",
+    "/assets/vfx/flipbook_impact_burst.webp",
+    "/assets/vfx/ripple_normal.webp",
+    "/assets/vfx/vfx_meshes.glb"
+  ],
+  "local": [
+    "/assets/studio-skills/"
+  ],
+  "rights": {
+    "public/assets/dummy.glb": {
+      "origin": "Tacet Construct's mesh, tracked since the stage-0 baseline (commit fd01984, 2026-12-15); where it was made is not recorded",
+      "license": "unrecorded"
+    },
+    "public/assets/env/crowns.json": {
+      "origin": "Procedural arena of the project, written by its Blender pipeline",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/blender/sanctuary.py"
+    },
+    "public/assets/env/relief.png": {
+      "origin": "Procedural arena of the project, written by its Blender pipeline",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/blender/sanctuary.py"
+    },
+    "public/assets/env/sanctuary.glb": {
+      "origin": "Procedural arena of the project: the Blender pipeline writes work/sanctuary.glb, then gltf-transform meshopt (docs/production/assets.md)",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/blender/sanctuary.py"
+    },
+    "public/assets/env/weather.png": {
+      "origin": "Procedural arena of the project, written by its Blender pipeline",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/blender/sanctuary.py"
+    },
+    "public/assets/hiyuki/HIYUKI.glb": {
+      "origin": "HIYUKI, the user's VRM avatar made with the Charakuru kit outside this repository (docs/production/assets.md); 5 MB or more, so not in Git",
+      "license": "user-private",
+      "record": "LICENSES/charakuru.md"
+    },
+    "public/assets/hiyuki/katana.glb": {
+      "origin": "Meshy's Shadow Katana, split, scaled and fitted to HIYUKI's hand in work/hiyuki-katana (docs/production/assets.md); the terms of the Meshy output are not recorded in the repository",
+      "license": "unrecorded"
+    },
+    "public/assets/hiyuki/saya.glb": {
+      "origin": "The scabbard of Meshy's Shadow Katana, split and fitted with the katana (docs/production/assets.md); the terms of the Meshy output are not recorded in the repository",
+      "license": "unrecorded"
+    },
+    "public/assets/vfx/flipbook_energy_slash.webp": {
+      "origin": "Procedural flipbook of the project: bake_flipbooks.py draws the PNG, optimize-assets.mjs writes this lossless WebP",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py"
+    },
+    "public/assets/vfx/flipbook_frequency_arcs.webp": {
+      "origin": "Procedural flipbook of the project: bake_flipbooks.py draws the PNG, optimize-assets.mjs writes this lossless WebP",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py"
+    },
+    "public/assets/vfx/flipbook_havoc_ink.webp": {
+      "origin": "Procedural flipbook of the project: bake_flipbooks.py draws the PNG, optimize-assets.mjs writes this lossless WebP",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py"
+    },
+    "public/assets/vfx/flipbook_impact_burst.webp": {
+      "origin": "Procedural flipbook of the project: bake_flipbooks.py draws the PNG, optimize-assets.mjs writes this lossless WebP",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py"
+    },
+    "public/assets/vfx/ripple_normal.webp": {
+      "origin": "Procedural ripple normal map of the project: bake_flipbooks.py draws the PNG, optimize-assets.mjs writes this lossless WebP",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py"
+    },
+    "public/assets/vfx/vfx_meshes.glb": {
+      "origin": "Procedural effect meshes of the project, written by its Blender pipeline",
+      "license": "project-made",
+      "pipeline": "projects/studio-demo/pipelines/blender/vfx_kit.py"
+    }
+  }
 }

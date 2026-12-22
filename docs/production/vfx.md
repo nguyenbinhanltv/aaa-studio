@@ -18,6 +18,8 @@ Qingxiao's effects (her ink-wash ribbons, small swords, blade style and the Thi�
 Outside the fight:
 
 - **Thư viện VFX** (VFX library; workspace `library`): the test rooms in `apps/studio/vfx/rooms/`, shared effect code in `packages/vfx/library/` and the [Huyết Hoa](huyet-hoa.md) package.
+- **Effect checks shared by the Studio and the VFX skill**: `packages/vfx/spec.mjs` (the effect spec's checks, the "Hồ sơ" tab and the skill's `spec-check.mjs`), `packages/vfx/seek.mjs` (the frame contract's check, the skill's `seek-check.mjs`) and `packages/vfx/frame-sample.mjs` (the sample frame-keyed effect). They import nothing; `node tests/e-vfx-shared.mjs` runs them without `.agents/`. The skill's old paths (`.agents/skills/aaa-combat-vfx/scripts/spec-core.mjs`, `.agents/skills/aaa-combat-vfx/scripts/seek-core.mjs`, `.agents/skills/aaa-combat-vfx/assets/effect.sample.mjs`) re-export them until the Studio's imports have switched.
+- **Shader lab**: the skill keeps the GLSL extraction and the five trial materials; HIYUKI's scene for them is `projects/studio-demo/pipelines/hiyuki-shader-lab/` (`.agents/skills/aaa-combat-vfx/references/shader-lab.md`).
 - **HIYUKI**: sword effects in `projects/studio-demo/content/characters/hiyuki-katana/` (Iai) and `projects/studio-demo/content/effects/hiyuki-*/` (Combat, Twin, R1); see [the HIYUKI page](character/hiyuki.md).
 
 ## Adding an in-fight effect
@@ -31,6 +33,6 @@ Outside the fight:
 
 ## Baked sources
 
-`projects/studio-demo/pipelines/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is the flow direction, COLOR_0 is the edge coverage). `tools/bake_flipbooks.py` draws four 4×4 atlases (R energy, G opacity, B erosion) and a ripple normal map. Both give the same result on every run. The meshes go straight into `public/assets/vfx/`; the atlases are written as PNG to `assets/raw/vfx/`, then `node tools/optimize-assets.mjs vfx/` makes the lossless WebP versions that the Studio loads.
+`projects/studio-demo/pipelines/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is the flow direction, COLOR_0 is the edge coverage). `projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py` draws four 4×4 atlases (R energy, G opacity, B erosion) and a ripple normal map. Both give the same result on every run. The meshes go straight into `public/assets/vfx/`; the atlases are written as PNG to `assets/raw/vfx/`, then `node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs vfx/` makes the lossless WebP versions that the Studio loads.
 
 Working notes from the latest VFX loop, with the places that still fall short of the reference video: `work/vfx-loop/BACKLOG.md`.

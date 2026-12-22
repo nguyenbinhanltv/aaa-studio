@@ -27,7 +27,8 @@ if ! git show-ref --verify --quiet "refs/heads/$BRANCH" && git show-ref --verify
   BRANCH="studio-v2-${2:-}"
 fi
 LINKS="node_modules apps/node_modules work assets tools/blender/out"
-MODELS="public/assets/hiyuki/HIYUKI.glb"
+# The models outside git: what each installed project lists as "optional" in its catalog/sources.json.
+MODELS="$(node -e 'const fs=require("fs");for(const d of fs.existsSync("projects")?fs.readdirSync("projects"):[]){const f="projects/"+d+"/catalog/sources.json";if(fs.existsSync(f))for(const p of JSON.parse(fs.readFileSync(f,"utf8")).optional??[])console.log(p)}')"
 fill() {
   # The links are files to git, so the folder rules of .gitignore miss them: keep them out of every status.
   EXCLUDE="$(git rev-parse --git-common-dir)/info/exclude"

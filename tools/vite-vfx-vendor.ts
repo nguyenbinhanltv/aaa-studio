@@ -9,11 +9,14 @@
 // Build: no vendor file is copied (the user's answer to question 5: local builds only). Two mask chunks re-export the
 // app's own three and Pass, and an import map at the top of <head> points the files' bare imports at them, so an
 // effect and the Studio share one three (two copies on one renderer would clash on ids).
+// virtual:vfx-vendor also says which effects may be put in the Studio scene ("Đặt vào cảnh"): `sceneOk`, read from
+// tools/studio/vfx-scene-ok.json (written by tests/vfx-vendor-all.mjs), so the Studio's source imports nothing of tools/.
+// A missing file, or no project with the library, gives an empty list.
 // Only when an installed project declares the "vfx-library" capability (project.json, apps/api/registry.ts) does any of
 // this run, checks included. Otherwise the two virtual modules answer with an empty catalogue: the Studio's VFX library
 // shows nothing, no vendor file is read, and a project without VFX builds on a machine without vendor/.
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
@@ -52,6 +55,13 @@ interface MaterialEntry {
   sourceSHA256: string
 }
 const sha = (b: string | Buffer) => createHash('sha256').update(b).digest('hex')
+const SCENE_OK = 'tools/studio/vfx-scene-ok.json'
+/** The effects cleared for the Studio scene, as module code; none without a root (no project with the library). */
+function sceneOk(root?: string) {
+  const at = root === undefined ? null : resolve(root, SCENE_OK)
+  const ok: string[] = at && existsSync(at) ? (JSON.parse(readFileSync(at, 'utf8')) as { ok: string[] }).ok : []
+  return 'export const sceneOk = ' + JSON.stringify({ ok }) + ';\n'
+}
 
 /** Read the manifest and check every file; throws on the first that does not match. */
 export function vendorCatalog(root = process.cwd()) {
@@ -96,7 +106,8 @@ function emptyVendor(): Plugin {
       if (id === VIRTUAL || id === MATERIALS.virtual) return '\0' + id
     },
     load(id) {
-      if (id === '\0' + VIRTUAL || id === '\0' + MATERIALS.virtual) return 'export const base = "";\nexport const catalog = [];\n'
+      if (id === '\0' + VIRTUAL) return 'export const base = "";\nexport const catalog = [];\n' + sceneOk()
+      if (id === '\0' + MATERIALS.virtual) return 'export const base = "";\nexport const catalog = [];\n'
     },
   }
 }
@@ -104,6 +115,7 @@ function emptyVendor(): Plugin {
 export function vfxVendor(enabled = true): Plugin {
   if (!enabled) return emptyVendor()
   let command: 'serve' | 'build' = 'serve'
+  let root = process.cwd()
   let catalog: ReturnType<typeof vendorCatalog>
   let materials: ReturnType<typeof materialCatalog>
   // What each preview path may serve: the effects by id; the samples by id and their shared runtime.
@@ -115,6 +127,7 @@ export function vfxVendor(enabled = true): Plugin {
     name: 'vfx-vendor',
     configResolved(c) {
       command = c.command
+      root = c.root
       catalog = vendorCatalog(c.root)
       materials = materialCatalog(c.root)
     },
@@ -124,7 +137,7 @@ export function vfxVendor(enabled = true): Plugin {
     load(id) {
       if (id === '\0' + VIRTUAL) {
         const list = catalog.assets.map(({ id, name, category, seconds, page, sha256 }) => ({ id, name, category, seconds, page, sha256 }))
-        return `export const base = ${JSON.stringify(command === 'serve' ? '/' + DIR + '/' : PREVIEW)};\nexport const catalog = ${JSON.stringify(list)};\n`
+        return `export const base = ${JSON.stringify(command === 'serve' ? '/' + DIR + '/' : PREVIEW)};\nexport const catalog = ${JSON.stringify(list)};\n` + sceneOk(root)
       }
       if (id === '\0' + MATERIALS.virtual) {
         const list = materials.assets.map(({ id, kind, name, url, category, origin, animations, sourceEffect, version, sha256 }) => ({ id, kind, name, url, category, origin, animations, sourceEffect, version, sha256 }))

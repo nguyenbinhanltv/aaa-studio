@@ -1,7 +1,7 @@
-// Cleanup stage 2: shrink shipped assets in public/assets without changing how they look.
-//   node tools/optimize-assets.mjs            compress every target that is not yet compressed
-//   node tools/optimize-assets.mjs --check    list targets and whether they are compressed
-//   node tools/optimize-assets.mjs --remove   put the originals back from the backup
+// Cleanup stage 2: shrink Studio Demo's shipped assets in public/assets without changing how they look.
+//   node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs            compress every target that is not yet compressed
+//   node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs --check    list targets and whether they are compressed
+//   node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs --remove   put the originals back from the backup
 // Re-run it after a Blender pipeline re-exports one of these files: it only touches files that
 // still have no WebP. Originals are kept once, in work/kit/backup-cleanup-2/ (first run wins).
 // Geometry is never touched: shaders read raw metre positions and custom attributes
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const pub = path.join(root, 'public/assets')
 const raw = path.join(root, 'assets/raw')
 const backup = path.join(root, 'work/kit/backup-cleanup-2')
@@ -20,7 +20,7 @@ const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
 
 // GLBs: WebP for colour textures only (normal and data maps stay as they are). None at present.
 const GLBS = []
-// Flipbooks: the PNG sources live in assets/raw (tools/bake_flipbooks.py writes them there, outside the build);
+// Flipbooks: the PNG sources live in assets/raw (bake_flipbooks.py beside this file writes them there, outside the build);
 // the lossless WebP goes to public/assets, which is what impact.ts loads.
 const IMAGES = [
   'vfx/flipbook_havoc_ink.png',
@@ -53,7 +53,7 @@ if (mode === '--remove') {
   process.exit(0) // the flipbook WebP files stay: the game has no other copy
 }
 
-// Optional: only these targets, e.g. `node tools/optimize-assets.mjs vfx/ env/`
+// Optional: only these targets, e.g. `node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs vfx/ env/`
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const picked = (rel) => !only.length || only.some((o) => rel.startsWith(o))
 let before = 0, after = 0

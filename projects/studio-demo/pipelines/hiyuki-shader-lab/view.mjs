@@ -1,8 +1,10 @@
+// HIYUKI's shader-lab scene (the VFX skill's references/shader-lab.md): her rig, katana and saya, the Loi Giang take and
+// the camera, with the skill's five trial materials (effects.mjs) on it. Bundled by run.mjs for a muted headless page.
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {motion} from '../../../../../projects/studio-demo/content/characters/hiyuki-r1/motion.ts'
-import {fitGrip,fitCollar} from '../../../../../projects/studio-demo/content/characters/hiyuki-katana/fit.ts'
-import {vertex,fragment,output} from './effects.mjs'
+import {motion} from '../../content/characters/hiyuki-r1/motion.ts'
+import {fitGrip,fitCollar} from '../../content/characters/hiyuki-katana/fit.ts'
+import {vertex,fragment,output} from '../../../../.agents/skills/aaa-combat-vfx/scripts/shader-lab/effects.mjs'
 
 const substeps=8
 const V=(...v)=>new T.Vector3(...v)

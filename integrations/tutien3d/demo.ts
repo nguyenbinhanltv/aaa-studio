@@ -5,12 +5,9 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { REVISION } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Store, home, hash } from '../../apps/api/db.ts'
-import { init } from '../../apps/api/server.ts'
-import { loadRevision } from '../../apps/api/catalog.ts'
-import { decide, prepare, publish } from '../../apps/api/release.ts'
-import { snapshot, restore, verifyStore } from '../../apps/api/backup.ts'
-import { submit, claim, attempt } from '../../apps/api/jobs.ts'
+// The backend's store operations come in as an argument from its one documented surface for connectors
+// (tools/connector-host.ts), so this connector imports nothing of apps/: `node tools/connector-host.ts tutien3d`.
+import type { PilotBackend } from '../../tools/connector-host.ts'
 
 const game = resolve(process.env.AAA_GAME || fileURLToPath(new URL('../../../tutien3d/', import.meta.url)))
 export function gameTask(name: string, ...args: string[]) {
@@ -20,7 +17,8 @@ export function gameTask(name: string, ...args: string[]) {
     stdio: 'inherit',
   })
 }
-export async function demo() {
+export async function demo(api: PilotBackend) {
+  const { Store, home, hash, init, loadRevision, decide, prepare, publish, snapshot, restore, verifyStore, submit, claim, attempt } = api
   const parent = join(home(), '..', 'pilot')
   mkdirSync(parent, { recursive: true })
   const dir = mkdtempSync(join(parent, 'run-'))
@@ -102,4 +100,7 @@ export async function demo() {
   restore(join(dir, 'backup'), join(dir, 'restore'))
   return dir
 }
-if (import.meta.main) await demo()
+if (import.meta.main) {
+  console.error('The pilot runs through the backend: node tools/connector-host.ts tutien3d')
+  process.exit(2)
+}

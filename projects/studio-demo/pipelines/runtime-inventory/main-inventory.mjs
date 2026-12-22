@@ -1,10 +1,11 @@
-// Inventory of src/main.ts for the carve of loops G7 and G8 (docs/research/runtime-inventory.md). Reads only.
+// Inventory of Studio Demo's old src/main.ts for the carve of loops G7 and G8 (docs/research/runtime-inventory.md). Reads only.
+// Run from the repository root (it reads src/main.ts or `git show <commit>:src/main.ts`).
 // Every line of the file belongs to exactly one row: a top-level statement of start() owns the comments and blank lines
 // above it, so the rows add up to `wc -l src/main.ts`. Rows are grouped into sections by the anchors below (the first
 // statement of each section, matched on its code), each with the target module from the plan's G7/G8 lists.
 // Names are resolved with scopes (parameters and locals shadow the top-level names), so a section "reads" a name only
 // when it uses the binding declared in another section.
-//   node tools/studio/main-inventory.mjs [--at <commit>] [--statements] [--json]
+//   node projects/studio-demo/pipelines/runtime-inventory/main-inventory.mjs [--at <commit>] [--statements] [--json]
 //     --at         read src/main.ts as it was at that commit (git show). G8 deleted the file (its last state as G7
 //                  left it: --at a1ef1d3); without --at and without the file the tool says so and exits 2
 //     default      sections, the cross-section matrix, `let` bindings written outside their section, values passed

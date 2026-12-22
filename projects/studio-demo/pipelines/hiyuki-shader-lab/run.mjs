@@ -1,3 +1,6 @@
+// HIYUKI's shader lab (the VFX skill's references/shader-lab.md): the skill's bundle.py extracts the GLSL helpers from
+// the pinned upstream checkout, view.mjs puts the five trials on HIYUKI's Loi Giang take in a muted headless page.
+//   node projects/studio-demo/pipelines/hiyuki-shader-lab/run.mjs <upstream checkout> <new output folder> [20-300 samples]
 // Run via tools/test/queued.sh. Benchmark runs need exclusive access.
 import assert from 'node:assert/strict'
 import {build} from 'esbuild'
@@ -9,13 +12,14 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const dir=fileURLToPath(new URL('.',import.meta.url))
+const skill=fileURLToPath(new URL('../../../../.agents/skills/aaa-combat-vfx/scripts/shader-lab/',import.meta.url))
 const [source,out,count='0']=process.argv.slice(2)
 const n=Number(count)
 assert.ok(source&&out&&Number.isInteger(n)&&(n===0||n>=20&&n<=300),'Supply source, fresh folder and optionally 20–300 samples')
 assert.ok(process.env.PERF_SLOT!==undefined,'Run via the browser queue')
 assert.ok(!n||process.env.LOCK_EXCLUSIVE==='1','For timings use LOCK_EXCLUSIVE=1')
 const python=process.platform==='win32'?'python':'python3'
-const dependencies=JSON.parse(execFileSync(python,['-I','-B',join(dir,'bundle.py'),source]))
+const dependencies=JSON.parse(execFileSync(python,['-I','-B',join(skill,'bundle.py'),source]))
 const script=await build({entryPoints:[join(dir,'view.mjs')],bundle:true,format:'esm',write:false})
 const files=new Map()
 for(const name of ['HIYUKI','katana','saya'])files.set('/'+name+'.glb',readFileSync('public/assets/hiyuki/'+name+'.glb'))

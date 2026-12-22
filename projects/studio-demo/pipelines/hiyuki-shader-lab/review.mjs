@@ -1,4 +1,5 @@
-// Build a portable review from a completed lab run. No rig or upstream code embedded.
+// Build a portable review from a completed lab run (run.mjs). No rig or upstream code embedded.
+//   node projects/studio-demo/pipelines/hiyuki-shader-lab/review.mjs <output folder>
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
 const folder=process.argv[2]

@@ -1,10 +1,10 @@
 // Golden frames for the loops that must not change behaviour (docs/roadmap.md: G7, G8, G10). On a build,
-// headless and muted, at 1366x768: every VFX entry of every Studio item (the rows of the VFX drawer: Tacet Construct
-// since Qingxiao went on 2026-12-21) is played from rest in fixed steps through the Studio's own baseline capture
+// headless and muted, at 1366x768: every VFX entry of every item the project lists (the rows of the VFX drawer) is
+// played from rest in fixed steps through the Studio's own baseline capture
 // (`__studio.compare.save`, apps/studio/compare.ts over apps/studio/replay.ts: Math.random seeded, 1/60 s a frame, held at
 // steps 15, 30, 45 and 60, read back at 320x180 from IndexedDB). The boss cutscenes it also sought went on 2026-12-20
 // (R0). Frames are written as lossless PNG to work/<name>/golden/ (<name> = the build folder's last part) with golden.json.
-//   node tools/studio/golden.mjs <build> [--project <id>] [--compare <otherBuild>] [--threshold 0.02] [--only tacet]
+//   node tools/studio/golden.mjs <build> [--project <id>] [--compare <otherBuild>] [--threshold 0.02] [--only <item,...>]
 // The project: --project or AAA_PROJECT (tools/project-cli.mjs); with neither, the legacy package, said on stderr. The
 // items are the project's own list, project.json "qa": {"golden": [...]}, or --only. The legacy package's frames stay
 // at work/<name>/golden/ (older comparisons read them there); another project's go to work/<name>/<id>/golden/.
@@ -37,7 +37,7 @@ if (!items.length) {
 }
 const build = args[0]
 if (!build || !fs.existsSync(path.join(build, 'index.html'))) {
-  console.error('usage: node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only tacet]\n  <build> must hold index.html (a vite build such as work/<name>)')
+  console.error('usage: node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only <item,...>]\n  <build> must hold index.html (a vite build such as work/<name>)')
   process.exit(2)
 }
 const goldenOf = (dir) =>

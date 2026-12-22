@@ -1,4 +1,4 @@
-// Hiyuki_Loi_Giang at 60 Hz. [hit, relative start, relative end, comparison frame].
+// The trials' windows on HIYUKI's take Hiyuki_Loi_Giang at 60 Hz (projects/studio-demo/content/characters/hiyuki-r1). [hit, relative start, relative end, comparison frame].
 export const cases={
   trail:[91,-6,9,93], crystal:[91,0,22,98], dissolve:[91,0,24,101],
   vortex:[91,-30,0,79], impact:[231,0,18,236]

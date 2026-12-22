@@ -1,4 +1,4 @@
-"""python tools/bake_flipbooks.py (NumPy + Pillow). Tile order top-left to bottom-right.
+"""python projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py (NumPy + Pillow): Studio Demo's four flipbooks. Tile order top-left to bottom-right.
 RGB = energy, silhouette, erosion. All sampling is periodic in X for wrapped meshes.
 """
 import numpy as np
@@ -6,7 +6,7 @@ from PIL import Image
 from pathlib import Path
 from math import tau
 
-out=Path(__file__).resolve().parents[1]/'assets/raw/vfx'  # sources; tools/optimize-assets.mjs makes the WebP the game loads
+out=Path(__file__).resolve().parents[4]/'assets/raw/vfx'  # sources; optimize-assets.mjs beside this file makes the WebP the game loads
 out.mkdir(parents=True,exist_ok=True)
 N=256
 v,u=(np.indices((N,N),dtype='float32')+.5)/N

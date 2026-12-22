@@ -4,14 +4,14 @@
 //                                                                 its `rev` (Studio v3 B2: a new baseline is a deliberate step)
 //   node tools/studio/load-budget.mjs <buildDir> --timed [runs]   not in the gate: seconds to first paint and to ready, unthrottled and
 //                                                                 at 50 Mbps, median of runs (3); writes <buildDir>/load-budget.json
-//   --page '/?item=tacet'                                         any mode on one page only (Git Bash rewrites a bare `/`:
+//   --page '/?item=<id>'                                          any mode on one page only (Git Bash rewrites a bare `/`:
 //                                                                 set MSYS_NO_PATHCONV=1)
 // Byte mode writes <buildDir>/load-bytes.json. Headless Chrome with --mute-audio, a fresh context per load (cold cache), port 14215.
 // Ready is `canvas[data-ready]` and, on every page but the ?qa test hook, `__studio.ready` settled (Studio v2 G9b: the first
 // item on stage and the address applied), the same signal the Studio tests wait for. A request counts when the page asked
 // for it before ready; what it asks for in the next 1.5 s is listed as `late`, outside the gate. Since Studio v2 G6 `/`
-// is the Studio (/studio is its alias), so the pages are `/` alone (the default character, without the fight) and with `?item=tacet`
-// (with the fight; `?item=qing` until Qingxiao went on 2026-12-21).
+// is the Studio (/studio is its alias). The pages are the project's own list, `pages` in its catalog/sources.json, and
+// the project is --project or AAA_PROJECT (tools/project-cli.mjs; with neither, the legacy package, said on stderr).
 // Bytes are what crossed the wire (headers included; vite preview gzips text, so JS counts compressed).
 // Build file names lose their hash (`/assets/index-[hash].js`), so the list survives a rebuild.
 import {selectedPackage} from './selected-package.mjs'
@@ -34,7 +34,7 @@ const {id,base,config}=selectedPackage()
 const budgetsPath=join(root,base,'catalog/budgets.json')
 const ALL_PAGES = config.pages
 const PAGES = args.includes('--page') ? [args[args.indexOf('--page') + 1]] : ALL_PAGES
-if (!PAGES.every((p) => p?.startsWith('/'))) { console.error('--page takes a path such as /?item=tacet, got ' + PAGES[0]); process.exit(2) }
+if (!PAGES.every((p) => p?.startsWith('/'))) { console.error(`--page takes a path such as ${ALL_PAGES.at(-1) ?? '/'}, got ${PAGES[0]}`); process.exit(2) }
 const MARK = '/__load-budget-ready'
 const SPEEDS = { unthrottled: 0, '50mbps': 50 }
 

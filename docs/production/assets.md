@@ -58,7 +58,7 @@ The Iai clip `ue_katana_iai` is in HIYUKI.glb. Her other clips are compressed da
 
 ## Compression
 
-`node tools/optimize-assets.mjs` converts color textures to WebP; `--check` lists the status. The command only touches files that have no WebP yet, so run it again after a pipeline exports a file again.
+`node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs` converts Studio Demo's color textures to WebP; `--check` lists the status. The command only touches files that have no WebP yet, so run it again after a pipeline exports a file again.
 
 **Do not quantize positions, and do not run gltfpack or `gltf-transform meshopt`** on the effect meshes. Their shaders read `position` in meters and the custom attributes `_CORE`, `_FINISH`, `_INKW`, `_INKC`. Those tools break them without reporting an error. The arena is compressed with meshopt, and its loader needs that.
 
@@ -73,7 +73,7 @@ These scripts write to `public/assets/` as soon as they run, and some are older 
 | Script | Writes | Still used? |
 |---|---|---|
 | `projects/studio-demo/pipelines/blender/vfx_kit.py` | `public/assets/vfx/` | yes |
-| `tools/bake_flipbooks.py`, then `node tools/optimize-assets.mjs vfx/` | PNG into `assets/raw/vfx/`, then WebP into `public/assets/vfx/` | yes |
+| `projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py`, then `node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs vfx/` | PNG into `assets/raw/vfx/`, then WebP into `public/assets/vfx/` | yes |
 | `projects/studio-demo/pipelines/blender/sanctuary.py` | `crowns.json` and the PNG images; the model is written to `work/sanctuary.glb` | yes |
 | `pipelines/blender/weapons_tripo.py` | the weapons folder in public/assets, now gone | **no**: no weapon files ship anymore |
 
