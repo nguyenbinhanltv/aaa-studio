@@ -4,20 +4,25 @@ import { PROJECT_ITEM } from "../characters/project";
 import type { ShellHost } from "../project/host";
 import type { ProjectSession } from "../project/lifecycle";
 import { markOpened } from "../project/opened";
-import type { Model } from "../project/session";
+import { projectErrorWords } from "../project/errors";
+import { followProject } from "../project/follow";
+import { resumeProject, type Model } from "../project/session";
 import { activeProject } from "../project/storage";
 import type { studioState, StudioState } from "../state";
 import { toast } from "../toast";
+import { commands } from "../ui/commands";
+import { report } from "../ui/errors";
 import { effect } from "../ui/store";
-import type { WorkspaceId } from "../workspaces";
+import { workspace, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
-import type { Item, Shell, Stage } from "./parts";
+import type { Camera, Item, Shell, Stage } from "./parts";
 
 export function startUp(o: {
   session: Pick<ProjectSession, "caps" | "own">;
   sh: Pick<Shell, "ws">;
   host: Pick<ShellHost, "solo" | "enemy" | "items">;
   cast: Cast;
+  cam: Pick<Camera, "spin">;
   stage: Pick<Stage, "set" | "book">;
   state: Pick<ReturnType<typeof studioState>, "address" | "restore" | "start">;
   read(): StudioState;
@@ -73,11 +78,24 @@ export function startUp(o: {
   // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
   const ready = Promise.all([applied, initialAvatar]).then(async () => {
     markOpened(activeProject());
-    try {
-      await (await import("../project/session")).resumeProject()
-      if (opened.has("manage")) await (await import("../project/panel")).openProject(true)
-    }
-    catch { toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại.") }
+    const resumed = await resumeProject().catch((e) => void toast(`Chưa nạp được dữ liệu của dự án. ${projectErrorWords(e)}`, { action: { label: "Mở Dự án", run: () => void commands.run("project.edit") } }));
+    // U4.5: from now on another view is unsaved work, and what another window saves is told at once.
+    followProject({
+      place: {
+        read: o.read,
+        name(view) {
+          const s = view as Partial<StudioState>,
+            w = s.ws && workspaceOf(s.ws);
+          return [cast.find(s.item)?.name ?? s.item, w && workspace(w).label].filter(Boolean).join(" · ");
+        },
+        turning: () => o.cam.spin,
+      },
+      restore: (view) => state.restore(view as Partial<StudioState>),
+      own: session.own,
+      toast,
+      ...resumed,
+    });
+    if (opened.has("manage")) await (await import("../project/panel")).openProject(true).catch((e) => report("Dự án", e));
   }).then(() => ({ item: cast.item.id, set: { ...host.items } }));
   /** U2.3: Tài nguyên's Xem 3D and ?model=: the saved model on stage, in Nhân vật unless Hoạt ảnh shows. False for a
    *  model the project pins (it opens as its character) or one not in the document. */

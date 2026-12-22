@@ -4,28 +4,38 @@
 import type { FighterData } from "../../../../../../packages/project-api/practice";
 import { TA_HOI_YEN } from "../../../characters/ta-hoi-yen";
 
-export const data: FighterData = {
+// Her sounds, by key of content/audio/registry.ts: the dash's whoosh, and the cuts' whoosh pitched up (the third
+// lower), following the blade.
+const whoosh = "sfx_dodge_whoosh";
+const swing = { sound: whoosh, rate: 1.28, gain: 0.72, blade: true, label: "Nhát chém" };
+
+export const data = {
   id: TA_HOI_YEN.id,
   name: TA_HOI_YEN.name,
   hp: 12000,
   dummyGap: 1.55,
-  // Her three cuts, in combo order: the third lands heavy.
+  flinch: 0.22,
+  actions: {
+    attack: { keys: ["MouseLeft"] },
+    // The dash gives way at its frame 31, where its travel ends.
+    dash: {
+      keys: ["Shift", "MouseRight"],
+      cooldown: 0.7,
+      invincible: 0.34,
+      exit: 31 / 60,
+      sound: { sound: whoosh, rate: 1.06, gain: 0.84, label: "Lướt né trong Phòng tập" },
+    },
+  },
+  // Her three cuts, in combo order: the last lands heavy.
   moves: {
-    atk1: { power: 900, shred: 8, stop: 0.05 },
-    atk2: { power: 1100, shred: 10, stop: 0.055 },
-    atk3: { power: 1800, shred: 18, stop: 0.08, heavy: true },
+    atk1: { power: 900, shred: 8, stop: 0.05, sound: swing },
+    atk2: { power: 1100, shred: 10, stop: 0.055, sound: swing },
+    atk3: { power: 1800, shred: 18, stop: 0.08, heavy: true, sound: { ...swing, rate: 0.98, label: "Nhát chém nặng" } },
   },
   speeds: { run: 3.2 },
-  // Her cues' sounds (keys of content/audio/registry.ts): the dash's whoosh, and the cuts' whoosh pitched up (the third
-  // lower), following the blade.
-  sounds: {
-    dash: { sound: "sfx_dodge_whoosh", rate: 1.06, gain: 0.84 },
-    swing: { sound: "sfx_dodge_whoosh", rate: 1.28, gain: 0.72, blade: true },
-    heavy: { sound: "sfx_dodge_whoosh", rate: 0.98, gain: 0.72, blade: true },
-  },
   pick: {
     command: "practice.hoiYen",
     weapon: "Kiếm Xuyên Vũ",
     help: "WASD để chạy, Shift để lướt. Bấm chuột trái từng nhát hoặc giữ để chém liên tiếp 3 nhát.",
   },
-};
+} satisfies FighterData;

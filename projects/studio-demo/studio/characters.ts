@@ -45,9 +45,9 @@ export const CHARACTERS: readonly CharacterEntry[] = [
     notes: `Xie Huiyan v2 · VRM 1.0 từ Charakuru. Tư thế chữ T, 26 blendshape. Nhập ${TA_HOI_YEN.file} trong Dự án và lưu trên máy để xem.`,
   }),
   repo({
-    id: "tacet",
-    name: "Tacet Construct",
-    item: "tacet",
+    id: TACET.id,
+    name: TACET.name,
+    item: TACET.id,
     files: ["public/assets/dummy.glb"],
     notes: "Không có bộ xương: projects/studio-demo/content/practice/actors.ts dựng và điều khiển nó trong code.",
   }, "boss"),
@@ -81,8 +81,8 @@ export const STRIKES: Clip[] = ["Strike_Parry", "Strike_Dodge"].map((name) => ({
 
 
 export const opponents: readonly (readonly [string,string,string])[] = [
-  ["dummy", "Hình nộm", "Tacet Construct đứng trước mặt, không đánh trả, không gục"],
-  ["tacet", "Tacet đánh trả", "Tacet Construct đánh trả: báo trước vàng thì đỡ, đỏ thì né"],
+  ["dummy", "Hình nộm", TACET.name + " đứng trước mặt, không đánh trả, không gục"],
+  [TACET.id, "Tacet đánh trả", TACET.name + " đánh trả: báo trước vàng thì đỡ, đỏ thì né"],
 ];
 
 import { fitXuyenVu } from "../content/characters/ta-hoi-yen-fit"

@@ -9,41 +9,35 @@ import { select } from '../ui/select'
 import { slider } from '../ui/slider'
 import { tabs } from '../ui/tabs'
 import { localProjects, resources } from './installed'
+import { KEPT, projectLink } from './links'
 import { activeProject } from './storage'
 import { readPart, writePart } from './extensions'
 import { cueLevels } from './parts'
+import { projectErrorWords as message } from './errors'
+import { askConflicts } from './conflicts'
+import { differences } from './rebase'
+import { samePlace } from './place'
 import {
-  accept,
-  capture,
+  catchUp,
   connect,
+  discardUnsaved,
+  draft,
+  followWindows,
   lastSaved,
-  request,
+  replaceDocument,
+  saveDocument,
   showModel,
   studio,
-  type DocumentState,
+  unsaved,
+  watchDocument,
   type Model,
 } from './session'
 
 // Tài nguyên (UX6, U3.9): the project's assets as a filtered grid with the chosen one's details beside it, models to
 // add (picked or dropped, several at once), the project's note and sound levels, and its dated backups. Opened from the
 // project page and from both editors, on the kit's dialog. Nothing is written before "Lưu trên máy".
-
-const messages: Record<string, string> = {
-  STALE_BASE: 'Dự án đã thay đổi ở cửa sổ khác. Sao chép phần cần giữ rồi tải lại trang trước khi lưu.',
-  PROFILE_CONFLICT: 'Mã dự án đang thuộc hồ sơ khác. Kiểm tra kho trên máy.',
-  INVALID_GLB: 'Tệp GLB hoặc VRM không hợp lệ.',
-  EXTERNAL_URI: 'Model cần đóng gói toàn bộ dữ liệu trong một tệp.',
-  DISK_FULL: 'Ổ đĩa không đủ chỗ.',
-  BODY_LIMIT: 'Dữ liệu vượt giới hạn cho một lần lưu.',
-  BACKUP_FAILED: 'Sao lưu không thành công. Dự án vẫn nguyên vẹn.',
-  NO_BACKUP: 'Không tìm thấy bản sao lưu.',
-  BAD_INPUT: 'Kiểm tra tệp và dữ liệu nhập.',
-  EXTENSION_LIMIT: 'Dữ liệu của một công cụ vượt hạn mức lưu. Dự án vẫn giữ bản đã lưu trước.',
-  BAD_EXTENSION: 'Dữ liệu của một công cụ không hợp lệ. Dự án vẫn giữ bản đã lưu trước.',
-}
-const message = (error: unknown) =>
-  messages[(error as Error).message] ??
-  'Chưa kết nối được kho trên máy. Kiểm tra dịch vụ local và thử lại.'
+// U4.5: Đóng dự án asks when the Studio holds something the project does not (session.ts unsaved()), another window's
+// save shows here at once, and a save joins the two, asking about a field both changed (conflicts.ts).
 
 const KINDS: Record<string, { label: string; icon: IconName }> = {
   local: { label: 'Model của bạn', icon: 'user' },
@@ -84,7 +78,7 @@ export async function openProject(inStudio: boolean) {
   const status = h('p', { class: 'm-0 min-w-0 flex-1 text-sm text-dim', role: 'status', ...data('status') }, 'Đang mở kho trên máy…')
   const save = button({ disabled: true, attrs: data('save') }, 'Lưu trên máy')
   const home = button({ variant: 'ghost', attrs: { ...data('home'), hidden: !inStudio }, onClick: () => close('project') }, 'Đóng dự án')
-  const discard = button({ variant: 'outline', attrs: { ...data('discard'), hidden: true }, onClick: () => leave(closing ?? 'panel') }, 'Bỏ thay đổi')
+  const discard = button({ variant: 'outline', attrs: { ...data('discard'), hidden: true }, onClick: () => (closing === 'project' && discardUnsaved(), leave(closing ?? 'panel')) }, 'Bỏ thay đổi')
   const cancel = button({ variant: 'outline', attrs: { ...data('cancel'), hidden: true }, onClick: stay }, 'Hủy đóng')
   const proceed = button({ variant: 'destructive', attrs: data('proceed') }, 'Xác nhận')
   const no = button({ variant: 'outline', attrs: data('stay') }, 'Hủy')
@@ -165,6 +159,7 @@ export async function openProject(inStudio: boolean) {
     canClose: () => (close('panel'), false),
     onClose: () => {
       window.removeEventListener('beforeunload', before)
+      for (const stop of stops.splice(0)) stop()
       isOpen = false
     },
   })
@@ -183,6 +178,8 @@ export async function openProject(inStudio: boolean) {
   let queue: { file: File; replace?: string }[] = []
   let replacing: string | undefined
   let chosen = ''
+  /** What to stop when the panel goes: the document's news. */
+  const stops: (() => void)[] = []
   // One id per pending write, kept across retries until it succeeds or the edits change.
   let attempt: { key: string; id: string } | undefined
   const before = (e: BeforeUnloadEvent) => {
@@ -196,11 +193,14 @@ export async function openProject(inStudio: boolean) {
     box.close()
     if (mode === 'project') location.replace('/')
   }
+  /** What closing would lose: this panel's edits, and with the project what the Studio holds (its view, presets…). */
+  const pending = (mode: 'project' | 'panel') => [...(dirty ? ['Tài nguyên'] : []), ...(mode === 'project' ? unsaved() : [])]
   function close(mode: 'project' | 'panel') {
     if (busy) return
-    if (!dirty) return leave(mode)
+    const left = pending(mode)
+    if (!left.length) return leave(mode)
     closing = mode
-    status.textContent = 'Bạn có thay đổi chưa lưu.'
+    status.textContent = `Bạn có thay đổi chưa lưu: ${left.join(', ')}.`
     discard.hidden = cancel.hidden = false
     cancel.focus()
   }
@@ -211,9 +211,8 @@ export async function openProject(inStudio: boolean) {
     save.focus()
   }
 
-  let initial: DocumentState
   try {
-    initial = await connect()
+    await connect()
   } catch (e) {
     status.textContent = message(e)
     save.disabled = false
@@ -225,7 +224,9 @@ export async function openProject(inStudio: boolean) {
     return
   }
   if (!box.opened) return
-  let state = structuredClone(initial.state)
+  // `state` is what this panel edits, `from` the document it started from (a save joins them with the store's).
+  let { from, state } = draft()
+  let at = lastSaved()!.revision
   work.hidden = false
   const change = () => {
     dirty = true
@@ -334,7 +335,7 @@ export async function openProject(inStudio: boolean) {
         leave('panel')
       } else location.assign('/?project=' + encodeURIComponent(activeProject()) + '&model=' + encodeURIComponent(model.id))
     } catch (e) {
-      status.textContent = message(e)
+      status.textContent = message(e, 'Không mở được model này: tệp không đọc được. Dùng Thay tệp để đưa tệp khác vào.')
     }
   }
   function showDetail() {
@@ -440,14 +441,16 @@ export async function openProject(inStudio: boolean) {
   // ---- save, reset, restore ----
   function refresh() {
     const doc = lastSaved()!
-    state = structuredClone(doc.state)
+    ;({ from, state } = draft())
+    at = doc.revision
     dirty = false
     note.value = state.note
     showLevel()
     queue = []
     showQueue()
     rows()
-    status.textContent = doc.revision ? 'Đã lưu trên máy' : 'Sẵn sàng chỉnh sửa'
+    const left = unsaved()
+    status.textContent = left.length ? 'Chưa lưu: ' + left.join(', ') : doc.revision ? 'Đã lưu trên máy' : 'Sẵn sàng chỉnh sửa'
     preset.textContent = !catalog.assets.length
       ? 'Lưu kèm mô hình đang chọn, clip và thời điểm trên dòng thời gian.'
       : inStudio
@@ -474,8 +477,11 @@ export async function openProject(inStudio: boolean) {
       return
     }
     if (action !== 'save' && !confirmed) {
-      const opener = document.activeElement
-      status.textContent = action === 'reset' ? 'Sao lưu rồi đặt lại dự án trên máy này?' : 'Thay trạng thái hiện tại bằng bản sao lưu?'
+      const opener = document.activeElement,
+        lost = unsaved()
+      status.textContent =
+        (action === 'reset' ? 'Sao lưu rồi đặt lại dự án trên máy này?' : 'Thay trạng thái hiện tại bằng bản sao lưu?') +
+        (lost.length ? ` Phần chưa lưu sẽ mất: ${lost.join(', ')}.` : '')
       confirm.hidden = false
       save.hidden = true
       work.inert = true
@@ -496,35 +502,69 @@ export async function openProject(inStudio: boolean) {
       no.focus()
       return
     }
+    if (action === 'save') {
+      // An asset left without a name goes by its file's again; a model has no other name.
+      for (const [id, name] of Object.entries(state.labels)) if (!name.trim()) delete state.labels[id]
+      const nameless = state.models.find((m) => !m.label.trim())
+      if (nameless) {
+        kinds.select('local')
+        filter.value = ''
+        rows()
+        choose(nameless.id)
+        detail.querySelector<HTMLElement>('[data-name]')?.focus()
+        status.textContent = 'Model này chưa có tên. Đặt tên rồi lưu.'
+        return
+      }
+    }
     busy = save.disabled = true
     work.inert = true
     const total = queue.length
+    const names = {
+      asset: (id: string) => catalog.assets.find((a) => a.id === id)?.source.split('/').pop(),
+      entry: (part: string, key: string) => (part === cueLevels.id ? catalog.cues[key] : undefined),
+    }
     try {
-      let refused: ReturnType<typeof capture> = []
+      let refused: string[] = []
+      const joined = new Set<string>()
       // One file a request: the first carries the edits, each next one is added to what was just saved.
       do {
         const up = action === 'save' ? queue[0] : undefined
         status.textContent = total > 1 && up ? `Đang lưu ${total - queue.length + 1}/${total}…` : 'Đang lưu…'
-        const base = lastSaved()!.revision
         const key = action + ':' + (revision ?? '')
         if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
-        // Each tool's part; one that is too large or invalid keeps its saved value and is named after the save.
-        if (action === 'save') refused = capture(state)
-        const body =
-          action === 'save'
-            ? { state, upload: up ? { label: up.file.name, base64: await encode(up.file), replace: up.replace } : undefined }
-            : { revision }
-        const doc = accept(await request({ action, base, request: attempt.id, ...body }))
+        if (action === 'save') {
+          const done = await saveDocument({
+            from,
+            state: structuredClone(state),
+            id: attempt.id,
+            // The store takes a name of 120 characters.
+            upload: up && { label: up.file.name.slice(0, 120), base64: await encode(up.file), replace: up.replace },
+            names,
+            ask: askConflicts,
+          })
+          // A tool's part, or the view, that is too large or invalid keeps its saved value and is named after the save.
+          refused = done.refused.map((r) => r.message)
+          for (const name of done.joined) joined.add(name)
+        } else await replaceDocument(action, attempt.id, revision)
         attempt = undefined
-        state = structuredClone(doc.state)
+        ;({ from, state } = draft())
+        at = lastSaved()!.revision
         if (up) queue.shift()
       } while (action === 'save' && queue.length)
       refresh()
-      if (refused.length) status.textContent += '. ' + refused.map((r) => r.message).join(' ')
+      if (joined.size) status.textContent += '. Đã ghép từ cửa sổ khác: ' + [...joined].join(', ')
+      if (refused.length) status.textContent += '. ' + refused.join(' ')
       if (closing) leave(closing)
-      else if (inStudio && action !== 'save') location.reload()
+      // The address still holds the place from before: the bare one opens on what was brought back.
+      else if (inStudio && action !== 'save') location.assign(projectHome())
     } catch (e) {
+      const stale = action !== 'save' && (e as Error).message === 'STALE_BASE'
       status.textContent = message(e)
+      if (stale) {
+        await catchUp().catch(() => {})
+        refresh()
+        status.textContent = `Dự án vừa được lưu ở cửa sổ khác nên chưa ${action === 'reset' ? 'đặt lại' : 'khôi phục'}. Bảng này đã nạp bản mới, xem lại rồi thử lần nữa.`
+      }
       showQueue()
     } finally {
       busy = save.disabled = false
@@ -534,7 +574,30 @@ export async function openProject(inStudio: boolean) {
   save.disabled = false
   save.onclick = () => void write('save')
   refresh()
+  // Another window saved: with no edits here the panel takes the new document, with some they stay as they are and the
+  // save joins the two. In the Studio the page itself follows the other windows (apps/studio/mount/startup.ts, editor.ts).
+  stops.push(
+    watchDocument((doc) => {
+      if (busy || doc.revision === at) return
+      const what = differences(from, doc.state, samePlace).join(', ')
+      if (!confirm.hidden) no.click()
+      if (dirty) {
+        if (!closing) status.textContent = `Dự án vừa được lưu ở cửa sổ khác${what && ` (${what})`}. Thay đổi của bạn vẫn còn; lúc lưu, Studio ghép hai bản và hỏi nếu trùng.`
+        return
+      }
+      refresh()
+      status.textContent = `Dự án vừa được lưu ở cửa sổ khác${what && ` (${what})`}. Bảng này đã nạp bản mới.`
+    }),
+  )
+  if (!inStudio)
+    stops.push(followWindows((news) => 'error' in news && (status.textContent = 'Dự án vừa được lưu ở cửa sổ khác nhưng chưa đọc được bản mới. ' + message(news.error))))
   filter.focus()
+}
+
+/** This page with the project alone in its address (and the parameters every link keeps). */
+function projectHome() {
+  const q = new URLSearchParams(location.search)
+  return projectLink(Object.fromEntries(KEPT.flatMap((k) => (q.has(k) ? [[k, q.get(k)!]] : []))))
 }
 
 /** The open project's name: a packaged one from the build, one made here from the local list. */

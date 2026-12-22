@@ -38,6 +38,8 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). |
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". |
 | Lớp nổi | `Popover`, `Ngăn kéo` | Cảnh, Âm thanh: đè lên viewport, Esc đóng. |
+| Góc nhìn | `View`, `State`, `Trạng thái` | Chỗ đang xem của dự án: mục, workspace, clip hoặc chiêu, sân, máy quay (U4.5). Lưu cùng dự án. |
+| Cửa sổ này, Cửa sổ kia, cửa sổ khác | `Mine`, `Theirs` | Hai cửa sổ trình duyệt cùng mở một dự án (U4.5). |
 | Ghi chú | `Notes`, `Note` | |
 | Về chỗ ghi chú | `Go to note`, `Mở ghi chú` | Nút đầu của mỗi thẻ ghi chú (lệnh `notes.go`, U1.5): về đúng mục, clip, frame, camera lúc ghi. |
 | Viết tiếp, Bỏ ghi chú | `Keep editing`, `Discard` | Hộp hỏi khi đóng một ghi chú đang viết dở (U1.5). |

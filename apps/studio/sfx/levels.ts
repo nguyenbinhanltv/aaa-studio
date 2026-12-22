@@ -1,16 +1,20 @@
 // UX12 (U3.11): "Mức phát" of the picked sound, beside the buttons that play it: the project's level of a named cue
 // (the cue-levels part of the working document, apps/studio/project/parts.ts), the one Phòng tập plays it at. A change is
-// heard at once; "Lưu trên máy" saves the document the way the project panel does (session.ts capture() and request()).
+// heard at once; "Lưu trên máy" saves the document the way the project panel does (session.ts saveDocument()). Until then
+// it is unsaved work (U4.5): Đóng dự án names it, and a save in Tài nguyên carries it.
 // Without the local API (a build served on its own) there is no document, so no row.
 import { cueLevels } from "../project/parts";
 import { readPart, writePart } from "../project/extensions";
 import { resources } from "../project/installed";
-import { accept, capture, connect, lastSaved, request } from "../project/session";
+import { askConflicts } from "../project/conflicts";
+import { projectErrorWords } from "../project/errors";
+import { connect, draft, lastSaved, saveDocument, trackUnsaved, watchDocument } from "../project/session";
 import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { numberField } from "../ui/field";
 
-export function soundLevels() {
+/** `own`: the session takes what is to stop with the project. */
+export function soundLevels(own: (cleanup: () => void) => void) {
   let key: string | null = null;
   /** The levels as heard now: the saved ones with this page's changes. */
   let changed: Record<string, number> = {};
@@ -39,29 +43,51 @@ export function soundLevels() {
   });
   const root = h("div", { class: "sfx-level flex flex-wrap items-center gap-3", hidden: true }, h("div", { class: "min-w-64 flex-1" }, level.root), save, note);
 
+  // A document came (saved here or in Tài nguyên, or by another window): what it has is no longer this page's, the rest
+  // is heard on top of it.
+  own(
+    watchDocument((doc) => {
+      const levels = saved();
+      let left = false;
+      for (const [k, v] of Object.entries(changed)) {
+        if ((levels[k] ?? 1) === v) delete changed[k];
+        else left = true;
+      }
+      if (left) cueLevels.apply?.(now(), doc.revision);
+      save.disabled = !left;
+      if (!left && note.textContent === "Chưa lưu") note.textContent = "";
+      if (key) level.set(Math.round((now()[key] ?? 1) * 100));
+    }),
+  );
+  own(
+    trackUnsaved({
+      label: cueLevels.label,
+      changed: () => Object.entries(changed).some(([k, v]) => (saved()[k] ?? 1) !== v),
+      into: (state) => void writePart(state.extensions, cueLevels, { ...readPart(cueLevels, state.extensions[cueLevels.id]), ...changed }),
+      discard() {
+        changed = {};
+        cueLevels.apply?.(now(), lastSaved()?.revision ?? 0);
+      },
+    }),
+  );
+
   async function write() {
-    const doc = lastSaved();
-    if (!doc) return;
+    if (!lastSaved()) return;
     save.disabled = true;
     note.textContent = "Đang lưu…";
-    const sent = { ...changed };
     try {
-      const state = structuredClone(doc.state);
-      capture(state);
-      const refused = writePart(state.extensions, cueLevels, now());
-      if (refused) throw new Error(refused.message);
-      accept(await request({ action: "save", base: doc.revision, request: crypto.randomUUID(), state }));
-      // A level moved while the save ran is still this page's.
-      for (const [k, v] of Object.entries(sent)) if (changed[k] === v) delete changed[k];
+      const { cues } = await resources();
+      const { refused, joined } = await saveDocument({ ...draft(), id: crypto.randomUUID(), names: { entry: (_, k) => cues[k] }, ask: askConflicts });
       const left = Object.keys(changed).length > 0;
-      if (left) cueLevels.apply?.(now(), lastSaved()!.revision);
-      save.disabled = !left;
-      note.textContent = left ? "Chưa lưu" : "Đã lưu trên máy";
+      note.textContent = [
+        left ? "Chưa lưu" : "Đã lưu trên máy",
+        joined.length ? "Đã ghép từ cửa sổ khác: " + joined.join(", ") : "",
+        ...refused.map((r) => r.message),
+      ].filter(Boolean).join(". ");
     } catch (e) {
-      save.disabled = false;
-      const code = (e as Error).message;
-      note.textContent = code === "STALE_BASE" ? "Chưa lưu được: dự án vừa được lưu ở nơi khác. Tải lại trang rồi thử lại." : "Chưa lưu được: " + code;
+      note.textContent = projectErrorWords(e);
     }
+    save.disabled = !Object.keys(changed).length;
   }
 
   return {

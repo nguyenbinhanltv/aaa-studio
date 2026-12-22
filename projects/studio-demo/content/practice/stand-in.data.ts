@@ -3,18 +3,24 @@
 import type { FighterData } from "../../../../packages/project-api/practice";
 
 export const STAND_IN: FighterData & {
-  /** What it says to every press but the run key: it has no moves. */
+  /** What it says to every action but running: it has no moves. */
   refused: string;
-  /** Seconds of the flinch a hit gives. */
-  flinch: number;
 } = {
   id: "stand-in",
   name: "Đấu thủ tạm",
   sub: "Chưa có chiêu",
   hp: 12000,
   dummyGap: 2.6,
+  flinch: 0.32,
+  // The keys of a fighter with moves, so each says it has none; Q is the fight's own Echo (skills.ts).
+  actions: {
+    attack: { keys: ["MouseLeft"] },
+    run: { keys: ["Shift"] },
+    skill: { keys: ["KeyE", "KeyF", "KeyR"] },
+    jump: { keys: ["Space"] },
+    echo: { keys: ["KeyQ"], fight: "echo" },
+  },
   moves: {},
   speeds: { walk: 1.6, run: 4.5 },
   refused: "Chưa có đấu thủ: đấu thủ tạm không có chiêu",
-  flinch: 0.32,
 };

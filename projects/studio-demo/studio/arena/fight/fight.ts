@@ -18,7 +18,7 @@ export function previews(c: {
   const { S, echo } = c;
   function preview(kind: string) {
     if (kind !== "echo") return;
-    S.cd.Q = 0;
+    S.cd.echo = 0;
     echo();
   }
   return { preview };

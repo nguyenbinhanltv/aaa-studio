@@ -144,6 +144,7 @@ try {
   await stale.goto(base);
   await stale.click("#manage-project");
   await stale.waitForSelector("[data-note]");
+  await stale.fill("[data-note]", "khác");
   await el("note").fill("Bài kiểm local");
   await el("gain").press("ArrowLeft");
   // The grid: the first asset is chosen, the arrows walk the cards, a kind's tab shows only that kind (UX6).
@@ -184,9 +185,13 @@ try {
   await check("Chưa kết nối");
   offline = false;
   await save();
-  await stale.fill("[data-note]", "khác");
+  // U4.5: the second window is told at once, keeps its edit, and its save asks about the note both changed.
+  await stale.getByText(/cửa sổ khác.*Thay đổi của bạn vẫn còn/).waitFor({ timeout: 6000 });
   await stale.click("[data-save]");
-  await stale.getByText(/cửa sổ khác/).waitFor({ timeout: 6000 });
+  await stale.locator('.project-conflicts [data-conflict="note"]').waitFor({ timeout: 6000 });
+  await stale.click(".project-conflicts [data-cancel]");
+  await stale.getByText(/Chưa lưu\. Thay đổi của bạn vẫn còn/).waitFor({ timeout: 6000 });
+  assert.equal(await stale.inputValue("[data-note]"), "khác");
   await stale.close();
   await p.reload();
   await panel();

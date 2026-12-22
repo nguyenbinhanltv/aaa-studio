@@ -276,7 +276,7 @@ export function mount(session: ProjectSession) {
   const library = libraryWorkspace({ sh, session, hints, vfx: () => vfx, setWorkspace });
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(workshop.section, "charakuru");
-  const sfxPart = sfxWorkspace({ sh, sounds }); // Thư viện SFX (apps/studio/mount/library.ts)
+  const sfxPart = sfxWorkspace({ sh, sounds, own: session.own }); // Thư viện SFX (apps/studio/mount/library.ts)
   // The move head and the rows of the item's moves (apps/studio/mount/movelist.ts).
   const rows = moveList({ pane: fx, moves, cast, dummy, tl: () => tl, again: () => runs.again(), replay: (id) => runs.replay(id), videos: !!skills });
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the camera's bar on the picture, the second from the top bar.
@@ -453,7 +453,7 @@ export function mount(session: ProjectSession) {
 
   // The address applied and the first item on stage (apps/studio/mount/startup.ts).
   const { ready, showSaved } = startUp({
-    session, sh, host, cast, stage, state: stateApi, read, choose, pick,
+    session, sh, host, cast, cam, stage, state: stateApi, read, choose, pick,
     stageFor,
     toWs: router.toWs,
     setWorkspace,

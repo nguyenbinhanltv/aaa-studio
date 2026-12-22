@@ -2,15 +2,6 @@
 // modules split out of it (projects/studio-demo/content/practice/skills.ts, projects/studio-demo/content/practice/combat.ts ...) read and write. Fields are the former `let` variables of
 // the old start().
 
-/** Seconds each skill key waits after use (Studio v2 G8: from src/ui.ts). */
-export const cooldowns = { Shift: 0.64, Q: 9, E: 4, F: 1, R: 18 };
-export type Key = keyof typeof cooldowns;
-
-/** A press the fight acts on: an attack, a jump (Space) or a skill key. */
-export type Action = "attack" | "jump" | Key;
-/** What an input attempt came to. */
-export type Result = "ok" | "busy" | "no";
-
 // Constants of the fight that the runtime and the split-out modules share.
 // FLOOR: the lowest the camera goes.
 export const FLOOR = 0.38;
@@ -38,6 +29,8 @@ export interface BossStats {
    *  it), the strike's clip starts at `start`; its warning, its blow and its end are seconds into that clip. The blow
    *  takes `damage` off a fighter within `reach` metres who is not invincible. */
   strike: { windup: number; start: number; warn: number; blow: number; end: number; damage: number; reach: number };
+  /** Its upright hurt volume, in metres around where it stands: a weapon lands inside it. */
+  body: { radius: number; low: number; high: number };
 }
 
 export type FightState = {
@@ -58,10 +51,12 @@ export type FightState = {
   test: boolean;
   invincible: number;
   hp: number;
-  buffered: Action | null;
+  /** The action pressed too early, kept until it may start (BUFFER). */
+  buffered: string | null;
   heading: number;
   counter: number;
-  cd: { Shift: number; E: number; Q: number; F: number; R: number; };
+  /** Seconds left of each action's cooldown, by the action's name; one never used has no entry. */
+  cd: Record<string, number>;
   locked: boolean;
   slow: number;
   slowAge: number;
@@ -91,7 +86,7 @@ export function fightState(boss: BossStats, hp: number): FightState {
     buffered: null,
     heading: Math.PI,
     counter: 0,
-    cd: { Shift: 0, E: 0, Q: 0, F: 0, R: 0 },
+    cd: {},
     locked: false,
     slow: 0,
     slowAge: 1,
