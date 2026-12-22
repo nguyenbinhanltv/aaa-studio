@@ -6,6 +6,9 @@
 // (packages/avatar/assets/elyth-base-walk.vrma, as Chạy thử plays it). Going back to an earlier version is picking it
 // (char.version, the "Phiên bản" row of Sổ nhân vật, or Ctrl+K): the project uses it from then on, and the stand
 // swaps its file. The list is read again when Nhân vật or Hoạt ảnh opens, so a character finished a moment ago is there.
+// The routes are called through the workshop's one client (avatarRoutes() of ../avatar/api.ts, U4.9): a refusal is
+// told in its Vietnamese words, never as its code or HTTP status.
+import { avatarRoutes, errorWords } from "../avatar/api";
 import { commands } from "../ui/commands";
 import { offer } from "../ui/palette";
 import { signal } from "../ui/store";
@@ -51,7 +54,7 @@ export function projectCharacters(o: {
   swapped(item: string): void;
   toast(text: string, o?: { error?: boolean }): void;
 }) {
-  const base = `/studio-api/v1/projects/${encodeURIComponent(o.project)}/avatars`;
+  const { call } = avatarRoutes(o.project);
   const list = new Map<string, ProjectCharacter>();
   const stands = new Map<string, Stand>();
   /** The URL each stand was given. */
@@ -60,12 +63,6 @@ export function projectCharacters(o: {
   const rev = signal(0);
   let asking: Promise<boolean> | null = null;
 
-  async function call<T>(method: string, path: string): Promise<T> {
-    const r = await fetch(base + path, { method, headers: method === "GET" ? {} : { "X-Studio": "1", "Content-Type": "application/json" }, body: method === "GET" ? undefined : "{}", cache: "no-cache" });
-    const body = (await r.json().catch(() => null)) as T & { error?: { code: string } };
-    if (!r.ok) throw new Error(body?.error?.code ?? `HTTP ${r.status}`);
-    return body;
-  }
   const url = (c: ProjectCharacter) => c.versions.find((v) => v.version === c.current)?.url ?? null;
 
   /** Bring one character in, or up to date: its item, its stand and the version it shows. */
@@ -103,7 +100,7 @@ export function projectCharacters(o: {
         return true;
       })
       .catch((e) => {
-        console.warn("project characters:", (e as Error).message);
+        console.warn("project characters:", errorWords(e), e);
         return false;
       })
       .finally(() => (asking = null)));
@@ -115,12 +112,12 @@ export function projectCharacters(o: {
     if (!c || !c.versions.some((v) => v.version === version)) return false;
     if (c.current === version) return true;
     try {
-      keep(await call<ProjectCharacter>("POST", `/${c.id}/versions/${version}/pick`));
+      keep(await call<ProjectCharacter>("POST", `/${encodeURIComponent(c.id)}/versions/${version}/pick`, { json: {} }));
       rev.set(rev.peek() + 1);
       o.toast(`${c.name}: dùng bản ${version}`);
       return true;
     } catch (e) {
-      o.toast(`Không đổi được bản của ${c.name}: ${(e as Error).message}`, { error: true });
+      o.toast(`Không đổi được bản của ${c.name}: ${errorWords(e)}`, { error: true });
       return false;
     }
   }
