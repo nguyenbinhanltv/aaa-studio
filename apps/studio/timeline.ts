@@ -8,6 +8,7 @@ import { button } from "./ui/button";
 import { slider } from "./ui/slider";
 import { pressed } from "./ui/field";
 import { history } from "./ui/history";
+import { fold } from "./ui/command";
 /** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
 /** The clip's own frame rate: frame numbers, the step of the arrows and the scrub bar follow it (Studio v2 L5). */
@@ -43,13 +44,25 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   const search = h("input", { class: "st-search" });
   search.placeholder = "Tìm clip…";
   search.oninput = () => {
-    filter = search.value.toLowerCase();
+    // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
+    filter = fold(search.value.trim());
     drawList();
   };
   search.onkeydown = (e) => e.stopPropagation();
   const rows = h("div", { class: "st-clips" });
   list.prepend(search, rows);
-  const shown = () => host.clips().filter((c) => !filter || (c.name + " " + (c.label ?? "") + " " + (c.group ?? "")).toLowerCase().includes(filter));
+  /** The clips the search keeps, each group's clips together (Studio U0.2: a group whose clips are not next to each
+   *  other no longer gets a second header). Groups keep the order of their first clip; clips keep theirs. */
+  const shown = () => {
+    const by = new Map<string, Clip[]>();
+    for (const c of host.clips()) {
+      if (filter && !fold(c.name + " " + (c.label ?? "") + " " + (c.group ?? "")).includes(filter)) continue;
+      const g = by.get(c.group ?? "");
+      if (g) g.push(c);
+      else by.set(c.group ?? "", [c]);
+    }
+    return [...by.values()].flat();
+  };
   function drawList() {
     rows.replaceChildren();
     let group = "";

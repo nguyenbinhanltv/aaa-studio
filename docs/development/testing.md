@@ -85,7 +85,7 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tests/studio-ui.mjs` `keys` | slot | `__studio` members against `tests/contracts/studio-api.json`, version 3.0.0; every button has `data-cmd`; M and C from three focus positions, the Tab cycle, Space |
 | `tests/studio-ui.mjs` `tokens` | slot | Interface tokens (`tests/lib/studio-ui-tokens.mjs`) |
 | `tests/studio-ui.mjs` `shell` | slot | The dock frame at four sizes: regions do not overlap, they cover the window, viewport at least 560x360, no page scrolling; splitter, F6, Ctrl+\\, Alt+1..7, Esc; the first page does not request the VFX library; p95 frame time is recorded, not blocking |
-| `tests/studio-ui.mjs` `dock` | slot | The **Hiệu năng** (Performance) and **Chuyển động** (Motion) tables have all columns, sticky headers, sorting with `aria-sort`; six **Dòng thời gian** (Timeline) lanes, Ctrl+→ through every mark; Compare images at full size |
+| `tests/studio-ui.mjs` `dock` | slot | The **Hiệu năng** (Performance) and **Chuyển động** (Motion) tables have all columns, sticky headers, sorting with `aria-sort`; six **Dòng thời gian** (Timeline) lanes, each name readable beside its small key, Ctrl+→ through every mark; Compare images at full size |
 | `tests/studio-ui.mjs` `fields` | slot | Inspector controls, ARIA roles of the tree, undo and redo |
 | `tests/studio-ui.mjs` `state` | slot | Saving and reloading state, links, reference images, **Phòng tập**, Ctrl+K |
 | `tests/studio-ui.mjs` `viewport` | slot | The canvas fills the viewport box at five sizes up to 3440x1440, resizes at most once per frame, compiles no shaders; two-column inspector from 2400 px |
