@@ -9,7 +9,7 @@ import { button, TOOL } from "./ui/button";
 import { select } from "./ui/select";
 import { slider } from "./ui/slider";
 import { history } from "./ui/history";
-import { fold } from "./ui/command";
+import { finds, fold } from "./ui/find";
 /** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
 const SPEEDS: readonly (readonly [number, string])[] = [
@@ -61,7 +61,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   search.placeholder = t("Find a clip…");
   search.oninput = () => {
     // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
-    filter = fold(search.value.trim());
+    filter = search.value.trim();
     drawList();
   };
   search.onkeydown = (e) => e.stopPropagation();
@@ -70,9 +70,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   /** The clips the search keeps, each group's clips together (Studio U0.2: a group whose clips are not next to each
    *  other no longer gets a second header). Groups keep the order of their first clip; clips keep theirs. */
   const shown = () => {
-    const by = new Map<string, Clip[]>();
+    const by = new Map<string, Clip[]>(),
+      wanted = finds(filter);
     for (const c of host.clips()) {
-      if (filter && !fold(c.name + " " + (c.label ?? "") + " " + (c.group ?? "")).includes(filter)) continue;
+      if (filter && !wanted(fold(c.name + " " + (c.label ?? "") + " " + (c.group ?? "")))) continue;
       const g = by.get(c.group ?? "");
       if (g) g.push(c);
       else by.set(c.group ?? "", [c]);

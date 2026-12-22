@@ -16,6 +16,7 @@ import { ANCHORS, lightCount, placeEffect, socketsOf, type Anchor, type AnchorKi
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
 import { projectKey } from "../project/storage";
+import { finds, fold } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
@@ -163,13 +164,6 @@ export function vendorRoom(): VendorRoom {
 
 // ---- The library's page (Studio v2 V4; UX11: in the main region, with the test rooms) ----------------------------------
 
-/** "nguyệt môn" and "Nguyet Mon" read the same: lower case, no accents, đ as d. */
-const fold = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase();
 type Entry = ReturnType<typeof list>[number];
 /** A card of the grid: a reference effect, or a test room of the project. `key` tells them apart ("room:<id>"). */
 type Card = { key: string; id: string; label: string; group: string; hay: string } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
@@ -323,13 +317,14 @@ export function libraryPanel(ctx: LibraryCtx) {
     ),
   );
   function filter() {
-    const words = fold(query).split(/\s+/).filter(Boolean);
+    const words = query.trim(),
+      wanted = finds(words);
     // Without a word, "all" is the effects; a search with no group reads the rooms too.
-    const shown = cards.filter((c) => (group ? c.group === group : words.length || c.group !== ROOMS_GROUP) && words.every((w) => c.hay.includes(w)));
+    const shown = cards.filter((c) => (group ? c.group === group : words || c.group !== ROOMS_GROUP) && wanted(c.hay));
     grid.set(shown);
     grid.select(picked?.key ?? null);
     title.textContent = nameOf(group);
-    count.textContent = words.length ? t("{n} results", { n: shown.length }) : String(shown.length);
+    count.textContent = words ? t("{n} results", { n: shown.length }) : String(shown.length);
     note.hidden = group === ROOMS_GROUP;
     for (const [id, b] of groupButtons) b.setAttribute("aria-pressed", String(id === group));
   }

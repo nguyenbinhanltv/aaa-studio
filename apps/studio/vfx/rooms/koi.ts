@@ -12,6 +12,7 @@ import * as T from "three";
 import { catalog, markers, recordSockets, validate, type Variant } from "../../../../packages/vfx/library/koi-runtime.mjs";
 import { tide } from "../../../../packages/vfx/library/koi-stage.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
+import { finds, fold } from "../../ui/find";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
@@ -147,9 +148,9 @@ export function koiRoom(): LabHost {
       // ---- 60: the variants, a search over their names, their five values and files. Every change goes through validate().
       head(t("60 Move library"));
       ctx.text("room.find", t("Search"), "", (text) => {
-        const q = text.trim().toLowerCase();
+        const wanted = finds(text);
         // A style, not `hidden`: the buttons' own display would win over the attribute.
-        names.forEach(({ b }, i) => (b.style.display = libName(look.variants[i].name).toLowerCase().includes(q) ? "" : "none"));
+        names.forEach(({ b }, i) => (b.style.display = wanted(fold(libName(look.variants[i].name))) ? "" : "none"));
       }, t("Find a move by name"));
       const names = look.variants.map((p, i) => {
         const b = ctx.command("room.variant", libName(p.name), () => choose(i), t("{name}: see and edit this move", { name: libName(p.name) }));

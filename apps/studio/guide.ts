@@ -10,7 +10,7 @@
 import { t } from "./lang";
 import { bind, commands, type CommandInfo } from "./ui/commands";
 import { isSingle, keyLabel, keyText, scopeLabel, singleKeys } from "./ui/keymap";
-import { fold } from "./ui/command";
+import { finds, fold } from "./ui/find";
 import { h } from "./ui/dom";
 import { emptyState } from "./ui/bits";
 import { pressed, searchField } from "./ui/field";
@@ -81,7 +81,7 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     placeholder: t("Find a key or something to do…"),
     class: "ui-input min-w-0 flex-1",
     onInput(text) {
-      asked = fold(text.trim());
+      asked = text.trim();
       filter();
     },
   });
@@ -123,10 +123,11 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     );
   function filter() {
     let shown = 0;
+    const wanted = finds(asked);
     for (const s of cols.children as HTMLCollectionOf<HTMLElement>) {
       let n = 0;
       for (const row of s.querySelectorAll<HTMLElement>("[data-find]")) {
-        const on = asked ? asked.split(/\s+/).every((w) => row.dataset.find!.includes(w)) : everything || row.dataset.here === "1";
+        const on = asked ? wanted(row.dataset.find!) : everything || row.dataset.here === "1";
         row.hidden = !on;
         row.style.display = on ? "" : "none";
         if (on) n++;

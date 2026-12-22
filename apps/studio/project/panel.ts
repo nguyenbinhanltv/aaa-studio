@@ -5,6 +5,7 @@ import { button } from '../ui/button'
 import { dialog } from '../ui/dialog'
 import { h } from '../ui/dom'
 import { field, input, searchField, textarea } from '../ui/field'
+import { finds, fold } from '../ui/find'
 import { icon, type IconName } from '../ui/icons'
 import { select } from '../ui/select'
 import { slider } from '../ui/slider'
@@ -268,12 +269,12 @@ export async function openProject(inStudio: boolean) {
     const was = kinds.value()
     kinds.available(['all', ...Object.keys(KINDS), 'removed'].filter((id) => id === 'all' || has(id) > 0))
     if (kinds.value() !== was) return
-    const term = filter.value.trim().toLowerCase()
+    const wanted = finds(filter.value)
     const shown = every.filter(
       (r) =>
         r.removed === (was === 'removed') &&
         (was === 'all' || was === 'removed' || r.kind === was) &&
-        (r.label + ' ' + r.name + ' ' + (KINDS[r.kind]?.label ?? '')).toLowerCase().includes(term),
+        wanted(fold(r.label + ' ' + r.name + ' ' + (KINDS[r.kind]?.label ?? ''))),
     )
     if (!shown.some((r) => r.id === chosen)) chosen = shown[0]?.id ?? ''
     const focused = list.contains(document.activeElement)

@@ -12,6 +12,7 @@
 // item's `boost` adds to its score; locked items last), and marks the matched letters of each label. The rows are
 // moved, not rebuilt, and only when the order changes; an `idle` group (the palette's Vừa dùng) shows only while
 // nothing is typed.
+import { fold } from "./find";
 import { t } from "../lang";
 import { h, uid } from "./dom";
 import { glyph, kbd } from "./bits";
@@ -36,9 +37,6 @@ export interface CommandGroup {
   /** Shown only while something is typed: long lists of names (UX4). */
   typed?: boolean;
 }
-
-/** Lower case, without Vietnamese tone and vowel marks, đ as d: "do tat" finds "Đo tất cả". */
-export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
 /** A label folded letter by letter, with where each folded letter came from, for the marks. */
 function folded(label: string) {

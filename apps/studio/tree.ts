@@ -15,7 +15,7 @@ import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { emptyState, glyph } from "./ui/bits";
 import { searchField } from "./ui/field";
-import { fold } from "./ui/command";
+import { finds, fold } from "./ui/find";
 import { icon, setIcon, type IconName } from "./ui/icons";
 import { projectKey } from "./project/storage";
 export interface Row {
@@ -216,10 +216,11 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
   /** The kinds listed now; null: every row. */
   let only: readonly string[] | null = null;
   function draw() {
-    const want = plain(find.value.trim()),
+    const want = find.value.trim(),
+      wanted = finds(want),
       groups = new Set<string>();
     for (const { it, kind, b } of rows.values()) {
-      const hit = (!only || only.includes(kind)) && plain(it.name + " " + it.sub).includes(want);
+      const hit = (!only || only.includes(kind)) && wanted(plain(it.name + " " + it.sub));
       if (hit) groups.add(it.group);
       b.hidden = !hit || (!want && folded.includes(it.group));
     }

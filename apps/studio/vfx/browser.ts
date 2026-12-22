@@ -9,12 +9,12 @@ import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
 import { searchField } from "../ui/field";
+import { finds, fold } from "../ui/find";
 import { measure } from "../ui/table";
 import type { EffectsCapability } from "../../../packages/project-api/effects";
 import { emptyState, glyph } from "../ui/bits";
 import type { Clip } from "../timeline";
 
-const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d"); // words: name
 
 /** One item whose takes the list shows (the project's effects capability, `takes`). */
 export type Takes = NonNullable<EffectsCapability["takes"]>[number];
@@ -87,8 +87,9 @@ export function takeBrowser() {
   });
 
   function filter() {
-    const query = fold(find.value.trim());
-    const hit = (b: HTMLElement) => fold(b.title).includes(query);
+    const query = find.value.trim(),
+      wanted = finds(query);
+    const hit = (b: HTMLElement) => wanted(fold(b.title));
     for (const group of list.querySelectorAll<HTMLElement>("[data-group]")) {
       for (const b of group.querySelectorAll<HTMLElement>(":scope > .vx-list > .vx-take")) b.hidden = !hit(b);
       for (const move of group.querySelectorAll<HTMLElement>("[data-move]")) {
