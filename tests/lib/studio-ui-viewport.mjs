@@ -20,11 +20,11 @@ import path from 'node:path'
 
 /** The viewport cell by window size (plan section 6, "Theo cỡ màn hình"), and the inspector's columns. */
 const SIZES = {
-  '1024x768': { viewport: [696, 664], inspector: [1, 280] },
-  '1366x768': { viewport: [766, 664], inspector: [1, 304] },
-  '1920x1080': { viewport: [1216, 716], inspector: [1, 360] },
-  '2560x1080': { viewport: [1496, 716], inspector: [2, 360] },
-  '3440x1440': { viewport: [2296, 1076], inspector: [2, 400] },
+  '1024x768': { viewport: [688, 648], inspector: [1, 280] },
+  '1366x768': { viewport: [750, 648], inspector: [1, 304] },
+  '1920x1080': { viewport: [1080, 692], inspector: [1, 360] },
+  '2560x1080': { viewport: [1360, 692], inspector: [2, 360] },
+  '3440x1440': { viewport: [2160, 1052], inspector: [2, 400] },
 }
 
 /** Counts resizes of the canvas and shader compiles, by frame, from before the page's own scripts. */

@@ -7,7 +7,7 @@ The Studio is a tool for viewing and editing 3D characters, movesets and VFX. It
 - `/` opens **Dự án**. Enter a name under **Tên dự án mới** and click **Tạo dự án trống**. The project opens on **Sân chung**. Its ID is independent of its name. In **Tài nguyên**, add a self-contained GLB or VRM and save. Pick it in **Nhân vật và vật thể**, select a clip under **Hoạt ảnh**, then use the timeline to play or scrub. Save again to restore the selection and playhead on the next visit.
 - **Xưởng nhân vật** uses the current project's character store. Choose **Về sân chung** to see finished versions alongside imported models. **Dự án** returns to the project list. The game workspaces below belong to an installed package.
 - **Mở dự án** enters a project. The bundled **Studio Demo** opens directly with `?project=studio-demo`. An unrecognized project ID cannot open another project's data.
-- **Tài nguyên** (Assets, in the list) and the **Dự án · Studio Demo** button (at the start of the Studio's top bar) open the same panel:
+- **Tài nguyên** (Assets, in the list) and the **Dự án · Studio Demo** button (at the head of the Studio's rail) open the same panel:
   - search assets by name, rename, import a self-contained GLB model (at most 22 MiB); an imported model has **Xem 3D** (View 3D), **Thay tệp** (Replace file), **Xóa** (Delete);
   - **Gỡ khỏi catalog** (Remove from catalog) a sample item and **Đưa lại** (Bring back) later; the source file still serves the moves that use it;
   - project notes, the playback level of each combat sound cue;
@@ -18,24 +18,24 @@ The Studio is a tool for viewing and editing 3D characters, movesets and VFX. It
 
 ## The screen
 
-The Studio is a grid of fixed regions: no region covers another, and the page does not scroll. The canvas is the viewport box in the middle; the character, the fight HUD, the reference video and the VFX room view all sit inside that box.
+The Studio is a grid of fixed regions, rounded cards 8 px apart (4 px under 1280 px): no region covers another, and the page does not scroll. The canvas is the viewport box in the middle; the character, the fight HUD, the reference video and the VFX room view all sit inside that box.
 
 | Region | Place and default size | Contents |
 |---|---|---|
-| Top bar | top, 40 px | the **Dự án** (Project) button, the current workspace and item, **Bảng lệnh** (Command palette, ⌘), **Sao chép liên kết** (Copy link), three panel show/hide buttons (Danh mục, Công cụ đo, Thuộc tính), **Hoàn tác** (Undo), **Làm lại** (Redo), **Ghi chú** (Notes) with the count of unfinished notes, FPS, the speaker button (`#mute`) and the **Bảng âm lượng** (Volume panel) button, the **?** button |
-| Rail | left edge, 64 px (48 px, icons only, when the window is narrower than 1280 px) | seven workspaces; at the foot the **Giao diện** (Theme) button |
-| Danh mục (Catalog) | next to the rail, 232 px (280 px from 1800 px); drag 200–420 px | the workspace's parts: item tree, clip list, move list, VFX rooms… |
+| Top bar | top, 48 px | in the middle the **search** (Ctrl+K: clips, moves, sounds, effects and every command); on the right **Hoàn tác** (Undo), **Làm lại** (Redo), the speaker button (`#mute`), the **Bảng âm lượng** (Volume panel) button, **Bố cục bảng** (Panel layout) and **Ghi chú** (Notes) with the count of unfinished notes; on the left the running task while the bottom panel is closed |
+| Rail | left edge, 176 px with names from 1600 px, else 56 px with icons (48 px under 1280 px) | the **Dự án** (Project) button; seven workspaces in three groups, **Tạo hình** (Make), **Diễn và đánh** (Act and fight), **Thư viện** (Libraries); at the foot **Hướng dẫn** (Guide, ?) and **Giao diện** (Theme) |
+| Danh mục (Catalog) | next to the rail, 232 px (280 px from 1800 px); drag 200–420 px | at its head the workspace, the item on view where the list below does not name it, and **Sao chép liên kết** (Copy link); under it the workspace's parts: item tree, clip list, move list, VFX rooms… |
 | Viewport | in the middle, no smaller than 560 x 360 | the stage |
 | Transport row | under the viewport, 40 px | camera angle, **Xoay** (Spin), timeline, **Cảnh** (Scene) button |
 | Thuộc tính (Properties) | right edge, 304 px (280 px under 1280 px, 360 px from 1800 px, two columns from 2400 px); drag 280–520 px per column | the workspace's tabs |
 | Công cụ đo (Measuring tools, the bottom panel) | under the transport row, 200 px (260 px and open by default when the window is 1000 px tall or more); drag 160 px up to 60% of the height | the workspace's measuring tabs |
-| Status bar | bottom, 24 px | mouse and key hints, the performance strip when on |
+| Status bar | bottom, 32 px | while the bottom panel is closed, a button for each of its tabs; mouse and key hints; FPS; the performance strip when on |
 
 - **Resize:** drag the edge between a panel and the viewport. The edge takes **Tab**: arrows move it 8 px (**Shift**: 32 px), **Home** and **End** go to the smallest and largest size.
 - **Giao diện** (Theme): **Theo máy** (Follow the computer, the default), **Sáng** (Light) or **Tối** (Dark). The button at the foot of the rail goes to the next one; Ctrl+K has **Chọn giao diện: …** for each. The project page and the blank editor have the same button. Nothing reloads, other open tabs follow, and links never carry it. It colours the panels only: the 3D ground is **Phông** in the **Cảnh** layer.
-- **Hide, show:** the three buttons in the top bar; **Ctrl+\\** hides or shows every panel; **F6** and **Shift+F6** move focus to the next and previous region.
+- **Bố cục bảng** (Panel layout, in the top bar): shows or hides Danh mục, Công cụ đo and Thuộc tính, puts names on the rail or takes them off (**Chữ ở thanh bên**, remembered), and hides every panel. **Ctrl+\\** hides or shows every panel; **F6** and **Shift+F6** move focus to the next and previous region.
 - Sizes and which panels are open are remembered in the browser (`vesper_studio_layout_v2`).
-- Windows narrower than 1280 px: Danh mục becomes a 240 px floating layer, closed by default; the button in the top bar opens it, **Esc** closes it.
+- Windows narrower than 1280 px: Danh mục becomes a 240 px floating layer, closed by default; **Bố cục bảng** in the top bar opens it, **Esc** closes it.
 - When the viewport is about to get smaller than 560 x 360, panels give way in this order: the bottom panel, Danh mục, Thuộc tính, then the rail labels. When a panel has no room to open, the Studio says so.
 - **Cảnh** and **Bảng âm lượng** are floating layers: they sit over the viewport, push nothing, and close when you click the button again or press **Esc**.
 - **Messages** (`apps/studio/toast.ts`) appear at the top of the viewport, at most three, also over an open card or the command palette. A message stays 4 to 12 seconds depending on its length (at least 8 seconds for an error or a message with a button), and waits while the mouse is over it or the focus is in it. A message with a button (**Hoàn tác**) is never pushed out by a plain one. Screen readers hear each message as it comes; an error is read at once.
@@ -96,7 +96,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | P | Chụp khung hình thành PNG | Kiểm thử |
 | Esc | Thoát điều khiển (khi Phòng tập giữ điều khiển) | Phòng tập |
 | ? hoặc H | Mở hoặc đóng hướng dẫn | Trợ giúp |
-| Ctrl+K | Bảng lệnh: tìm và chạy mọi lệnh (mọi chỗ, cả lúc gõ chữ) | Trợ giúp |
+| Ctrl+K | Tìm mọi thứ và chạy lệnh (mọi chỗ, cả lúc gõ chữ) | Trợ giúp |
 | Shift+X | Dừng việc của agent, rút lời nhờ hoặc đóng lỗi | Xưởng nhân vật |
 | Shift+N | Tạo nhân vật mới | Xưởng nhân vật |
 | Shift+D | Nhân bản nhân vật | Xưởng nhân vật |
@@ -135,9 +135,11 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 - **1 2 3** change the backdrop only in **Phòng tập**, when the view is selected and **Phòng tập** does not hold control yet.
 - Fight keys (**E Q F Shift**, **R** ultimate, **WASD**, **T X B 4 V I Tab**, left mouse button) work only when **Phòng tập** holds control; then **Esc** and **M** still belong to the Studio. Since 2026-12-21 the fighter is a stand-in with no moves (unless Tạ Hồi Yến is on stage): WASD walks, Shift runs, Q is the Echo, and every other move key only shows the notice "Chưa có đấu thủ: đấu thủ tạm không có chiêu".
 
-## Command palette
+## Search and commands
 
-**Ctrl+K** (even while typing) or the ⌘ button in the top bar opens every Studio command in one list (`apps/studio/ui/palette.ts`).
+**Ctrl+K** (even while typing) or a click on the search in the top bar opens it (`apps/studio/ui/palette.ts`). It finds things by name and lists every Studio command.
+
+- **By name** (`apps/studio/finder.ts`): once something is typed, the list also has moves, clips of the item on stage, test rooms, sounds and the 98 reference effects, each row saying what it is ("Chiêu · HIYUKI", "Âm · Rút kiếm"). **Enter** opens the workspace the thing belongs to and shows or plays it there: "hong nguyet" plays **Hồng Nguyệt** in Kỹ năng VFX, "chao don" opens the clip in Hoạt ảnh, "thien tram" its card in Thư viện VFX. A move of another item puts that item on stage. The names of the sounds and reference effects load with the first letter typed.
 
 - Type to search, diacritics not needed. Typing turns the groups into one list, **Khớp nhất** (Best match), best first: a name that starts with a typed word, then a word of the name starting with it, the first letters of its words ("dtc" finds **Đo tất cả**), the word inside the name, and last a match only in the description, group or command id. Words found together in the name count extra; commands used lately come a little higher; locked rows go last. The matched letters are bold and underlined ("do tat ca" gives **Đo tất cả** (Measure all) first, then **Quét tất cả** (Sweep all), **Đo chiêu** (Measure move)…).
 - **↑ ↓** select, **Enter** runs, **Esc** closes and returns focus to where it was. With nothing typed, commands just run come first, in the **Vừa dùng** (Recently used) group. A choice is remembered by what it chose, not its place in the list, so **Vừa dùng** runs the same item, move or clip even after the list changed, and an item that went is dropped. When the browser cannot save the list (storage full), the command still runs.
@@ -146,7 +148,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 
 ## Deep links
 
-The address in the browser bar follows the Studio: changing the item, clip, stage or tab, or stopping on a frame, changes the address (`history.replaceState`, nothing added to history, at most four times a second while scrubbing). While a clip or move is playing, the address does not record the time. Opening that address again brings you back to the same place. **Sao chép liên kết** in the top bar (command `link.copy`) copies it.
+The address in the browser bar follows the Studio: changing the item, clip, stage or tab, or stopping on a frame, changes the address (`history.replaceState`, nothing added to history, at most four times a second while scrubbing). While a clip or move is playing, the address does not record the time. Opening that address again brings you back to the same place. **Sao chép liên kết** at the head of Danh mục (command `link.copy`) copies it.
 
 Example: `?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30` opens Tacet Construct in **Kỹ năng VFX**, its parry strike stopped at step 30 (half a second).
 

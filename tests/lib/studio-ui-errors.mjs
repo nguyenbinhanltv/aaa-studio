@@ -142,7 +142,7 @@ export async function errors({ open, outDir }) {
 
   // ---- U1.1: a command run from a button ----
   const btn = await ev(() => {
-    const b = [...document.querySelectorAll('#studio [data-ui="top"] button[data-cmd]')].find((x) => x.checkVisibility() && !x.disabled && x.getAttribute('aria-disabled') !== 'true' && x.dataset.cmd !== 'palette.open')
+    const b = [...document.querySelectorAll('#studio [data-ui="top"] button[data-cmd]')].find((x) => x.checkVisibility() && !x.disabled && x.getAttribute('aria-disabled') !== 'true' && x.dataset.cmd !== 'palette.open' && x.id !== 'mute') // the page's own button, not run through the table
     const c = window.__studio.commands.list().find((x) => x.id === b.dataset.cmd)
     window.__studio.errors.failCommand(c.id)
     b.dataset.testFail = ''

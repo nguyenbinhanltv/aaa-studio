@@ -1,7 +1,7 @@
 // Studio v2, loop L4: the `shell` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> shell).
 // The docked shell (apps/studio/ui/shell.ts) as numbers:
 //   grid      at 1024x768, 1366x768, 1920x1080 and 2560x1080, as a first visit: the regions overlap by 0 px² and
-//             cover the window, their sizes are the default table's within 1 px, the viewport cell is 560x360 or
+//             leave only the gap between the cards free (UX4), their sizes are the default table's within 1 px, the viewport cell is 560x360 or
 //             more, the page does not scroll, no rail label is cut, and __studio.ui.viewport() is the cell (L9; L4: less 12 px); the
 //             same again with the dock the other way, with the browser floating (under 1280 px) and in two windows
 //             too small for every panel;
@@ -27,12 +27,14 @@ import { ASKS, requests } from './studio-page.mjs'
 
 /** The default layout by window size (plan section 6, "Theo cỡ màn hình"): 0 is a panel that starts closed. */
 const TABLE = {
-  '1024x768': { rail: 48, browser: 0, inspector: 280, dock: 0, viewport: [696, 664] },
-  '1366x768': { rail: 64, browser: 232, inspector: 304, dock: 0, viewport: [766, 664] },
-  '1920x1080': { rail: 64, browser: 280, inspector: 360, dock: 260, viewport: [1216, 716] },
-  '2560x1080': { rail: 64, browser: 280, inspector: 720, dock: 260, viewport: [1496, 716] },
+  '1024x768': { rail: 48, browser: 0, inspector: 280, dock: 0, viewport: [688, 648] },
+  '1366x768': { rail: 56, browser: 232, inspector: 304, dock: 0, viewport: [750, 648] },
+  '1920x1080': { rail: 176, browser: 280, inspector: 360, dock: 260, viewport: [1080, 692] },
+  '2560x1080': { rail: 176, browser: 280, inspector: 720, dock: 260, viewport: [1360, 692] },
 }
-const FIXED = { top: 40, transport: 40, status: 24 }
+const FIXED = { top: 48, transport: 40, status: 32 }
+/** Between the cards, and from the last one to the window's edge (UX4). */
+const gapAt = (w) => (w < 1280 ? 4 : 8)
 const WORKSPACES = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena']
 const MIN = [560, 360]
 
@@ -72,10 +74,9 @@ const grid = (page) => page.evaluate(() => {
 /** The checks every layout must pass, whatever is open. */
 function sound(label, g) {
   const names = Object.keys(g.boxes)
-  let overlap = 0, area = 0
+  let overlap = 0
   for (const [i, a] of names.entries()) {
     const [ax, ay, aw, ah] = g.boxes[a]
-    area += aw * ah
     assert(ax >= -0.01 && ay >= -0.01 && ax + aw <= g.W + 0.01 && ay + ah <= g.H + 0.01, `${label}: ${a} leaves the window: ${g.boxes[a]}`)
     for (const b of names.slice(i + 1)) {
       const [bx, by, bw, bh] = g.boxes[b]
@@ -83,7 +84,16 @@ function sound(label, g) {
     }
   }
   assert(overlap < 0.01, `${label}: regions overlap by ${overlap} px²: ${JSON.stringify(g.boxes)}`)
-  assert(Math.abs(area - g.W * g.H) < 0.01, `${label}: the regions cover ${area} of ${g.W * g.H} px²: ${JSON.stringify(g.boxes)}`)
+  // Nothing is left free but the gap right of a region or under it.
+  const gap = gapAt(g.W), wide = Object.values(g.boxes).map(([x, y, w, h]) => [x, y, Math.min(g.W, x + w + gap), Math.min(g.H, y + h + gap)])
+  const cuts = (i, end) => [...new Set([0, end, ...wide.flatMap((b) => [b[i], b[i + 2]])])].sort((a, b) => a - b)
+  const xs = cuts(0, g.W), ys = cuts(1, g.H)
+  let free = 0
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < ys.length; j++) {
+    const x = (xs[i - 1] + xs[i]) / 2, y = (ys[j - 1] + ys[j]) / 2
+    if (!wide.some((b) => x > b[0] && x < b[2] && y > b[1] && y < b[3])) free += (xs[i] - xs[i - 1]) * (ys[j] - ys[j - 1])
+  }
+  assert(free < 0.01, `${label}: ${free} px² are free beside the ${gap} px gaps: ${JSON.stringify(g.boxes)}`)
   const [vx, vy, vw, vh] = g.boxes.viewport
   assert(vw >= MIN[0] && vh >= MIN[1], `${label}: the viewport is ${vw}x${vh}`)
   assert.deepEqual(g.scroll, [g.W, g.H, 0, 0], `${label}: the page scrolls`)
@@ -111,7 +121,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     const got = { rail: g.boxes.rail[2], browser: g.boxes.browser?.[2] ?? 0, inspector: g.boxes.inspector?.[2] ?? 0, dock: g.boxes.dock?.[3] ?? 0, top: g.boxes.top[3], transport: g.boxes.transport[3], status: g.boxes.status[3], viewport: g.boxes.viewport.slice(2) }
     const table = { ...want, ...FIXED }
     for (const [k, v] of Object.entries(table)) assert([v].flat().every((x, i) => Math.abs([got[k]].flat()[i] - x) <= 1), `${size}: ${k} is ${got[k]}, the table says ${v}`)
-    assert.deepEqual(g.labels.map((l) => l.text !== null), Array(WORKSPACES.length).fill(want.rail >= 64), size + ': rail labels ' + JSON.stringify(g.labels))
+    assert.deepEqual(g.labels.map((l) => l.text !== null), Array(WORKSPACES.length).fill(want.rail >= 176), size + ': rail labels ' + JSON.stringify(g.labels))
     report.sizes[size] = { regions: round(g.boxes), safe: g.safe.map(Math.round) }
 
     // The dock the other way.
@@ -130,7 +140,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
       assert(g3.floating.browser && !g3.boxes.browser, size + ': the browser does not float: ' + JSON.stringify(g3.floating))
       assert.deepEqual(g3.boxes.viewport, g.boxes.viewport, size + ': the floating browser moves the viewport')
       const [fx, fy, fw, fh] = g3.floating.browser
-      assert(Math.abs(fw - 240) <= 1 && fx >= g3.boxes.rail[2] - 1 && fy >= 40 - 1 && fy + fh <= h - 24 + 1, size + ': the floating browser is at ' + g3.floating.browser)
+      assert(Math.abs(fw - 240) <= 1 && fx >= g3.boxes.rail[2] - 1 && fy >= FIXED.top - 1 && fy + fh <= h - FIXED.status + 1, size + ': the floating browser is at ' + g3.floating.browser)
       await page.evaluate(() => document.activeElement?.blur())
       await page.keyboard.press('Escape'); await page.waitForTimeout(120)
       assert(!(await grid(page)).floating.browser, size + ': Esc leaves the floating browser open')

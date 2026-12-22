@@ -234,7 +234,7 @@ function commands() {
         heading: "Lệnh",
         items: [
           { id: "shot", label: "Chụp ảnh", shortcut: "P" },
-          { id: "palette", label: "Bảng lệnh", shortcut: "Ctrl K" },
+          { id: "palette", label: "Ô tìm", shortcut: "Ctrl K" },
           { id: "audio.mute", label: "Tắt tiếng", shortcut: "M" },
           { id: "export", label: "Xuất video", disabled: true },
         ],

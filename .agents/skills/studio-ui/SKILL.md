@@ -16,7 +16,8 @@ two users: a person who reads Vietnamese and an agent that needs stable hooks.
 Seven workspaces on the rail, Alt+1..7: Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX,
 Phòng tập. Each one names the browser parts, inspector tabs, dock tabs, stage mode and item kinds it shows
 (`apps/studio/workspaces.ts`). The regions are top, rail, browser (Danh mục), viewport, transport, inspector
-(Thuộc tính), dock (Công cụ đo) and status. `docs/studio/guide.md` is the user's guide; read the part you touch.
+(Thuộc tính), dock (Công cụ đo) and status, laid as cards 8 px apart. The rail shows the workspaces in three groups
+(`RAIL`); Alt+1..7 keep the order of `WORKSPACES`. `docs/studio/guide.md` is the user's guide; read the part you touch.
 
 ## 2. Hard rules
 
@@ -126,7 +127,8 @@ One capture listener (`keymap.ts`) runs commands by their `keys` and `scope`:
   controls (only M and Esc).
 - Single-character keys (Space, R, N, M, ?, 1 2 3) can be turned off by the user (`keys.single`, the guide's switch,
   WCAG 2.1.4); every action must also be reachable from Ctrl+K. A command whose run takes an argument needs an
-  `offer(id, choices)` in `palette.ts` terms, or it shows locked ("dùng từ nút") in the palette.
+  `offer(id, choices)` in `palette.ts` terms, or it shows locked ("dùng từ nút") in the palette. A long list of names
+  goes in with `find(id, …)` instead (`apps/studio/finder.ts`): listed only while something is typed.
 - Before taking a key, list the existing ones: `node tools/studio/keys-doc.mjs <build>` compares the guide with the
   table in `docs/studio/guide.md`; `--write` rewrites that table after you add or change a key.
 
