@@ -143,8 +143,8 @@ try {
       await page.waitForTimeout(300)
       const bad = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target + ' ' + (n.any[0]?.message ?? ''))))
       assert.deepEqual(bad, [], lang + ' ' + theme)
-      const shot = await page.evaluate(() => [...document.querySelectorAll('.shot')].filter((i) => i.checkVisibility()).map((i) => /light|dark/.exec(i.src)[0]))
-      assert.deepEqual(shot, [theme], 'the Studio picture of the other theme')
+      const shot = await page.evaluate(() => [...document.querySelectorAll('.shot')].filter((i) => i.checkVisibility()).map((i) => /(en|vi)-(light|dark)/.exec(i.src)[0]))
+      assert.deepEqual(shot, [lang + '-' + theme], 'the Studio picture of another language or theme')
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; scrollTo(0, 0) })
     await page.click('.bar [data-page-theme]')
@@ -175,7 +175,7 @@ try {
       if (width === 1280) {
         await p.waitForTimeout(1500)
         assert.deepEqual([await playing(p), await p.textContent('#hold')], [[], lang === 'vi' ? 'Cho chạy' : 'Play pictures'])
-        const words = await p.evaluate(() => [document.querySelector('.bar .go').innerText, document.querySelector('.bar [data-page-lang]').textContent, document.querySelector('.shot').alt.slice(0, 10), getComputedStyle(document.querySelector('.tile small')).display])
+        const words = await p.evaluate(() => [document.querySelector('.bar .go').innerText, document.querySelector('.bar [data-page-lang]').textContent, [...document.querySelectorAll('.shot')].find((i) => i.checkVisibility()).alt.slice(0, 10), getComputedStyle(document.querySelector('.tile small')).display])
         assert.deepEqual(words, lang === 'vi' ? ['Vào Studio', 'Tiếng Việt', 'Màn Hoạt ả', 'none'] : ['Open the Studio', 'English', 'The Studio', 'block'])
       }
       await p.context().close()

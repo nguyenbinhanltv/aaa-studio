@@ -91,7 +91,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | N | Note on this frame | Notes |
 | Ctrl+Enter | Save the note (everywhere, even while typing) | Notes |
 | Ctrl+Z | Undo | Edit |
-| Ctrl+Shift+Z or Ctrl+Y | Go back | Edit |
+| Ctrl+Shift+Z or Ctrl+Y | Redo | Edit |
 | ↓ or → | Next row in the list (in trees, lists and tab rows) | Navigation |
 | ↑ or ← | Previous row in the list (in trees, lists and tab rows) | Navigation |
 | Esc | Close the open guide, note or floating layer (everywhere, even while typing) | Navigation |
