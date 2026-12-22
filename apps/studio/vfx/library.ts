@@ -551,7 +551,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       /** Choose a card ("fireball", "room:eclipse"). */
       pick: (id: string) => commands.run("lib.pick", id),
       /** Choose an effect and show it on the stage (Thử trên sân). */
-      view: (id: string) => commands.run("lib.pick", id).then(() => commands.run("lib.room", id)),
+      view: (id: string) => commands.run("lib.room", id),
       picked: () => picked?.key ?? null,
       atlas: () => atlas,
       cost: (id: string) => costs.get(id) ?? null,
