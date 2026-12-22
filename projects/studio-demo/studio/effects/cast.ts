@@ -1,3 +1,4 @@
+import { say } from "../../../../packages/project-api/words";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { combatAudio, context } from "../../runtime/audio/sound";
@@ -58,7 +59,7 @@ export function castRoom({ id, title, duration }: typeof casts[number]): CastRoo
       const sun = id === "eclipse-13";
       const fps = sun ? 60 : 24;
       const beats = sun ? eclipse.beats : twin.tracks[index].at;
-      const names = sun ? ["Nhật thực", "Trụ lửa", "Lôi quang", "Quá tải", "Bùng nổ", "Tàn lửa"] : twin.tracks[index].names;
+      const names = sun ? [say("Eclipse", "Nhật thực"), say("Pillar of fire", "Trụ lửa"), say("Lightning", "Lôi quang"), say("Overload", "Quá tải"), say("Burst", "Bùng nổ"), say("Embers", "Tàn lửa")] : twin.tracks[index].names;
       const fx = sun ? eclipse.create(T, { fragmentShader }) : null;
       const pair = sun ? null : twin.create(view.gl);
       const camera = pair?.camera ?? new T.PerspectiveCamera(45, 16 / 9, .025, 260);
@@ -102,9 +103,9 @@ export function castRoom({ id, title, duration }: typeof casts[number]): CastRoo
       }
       audible = initial?.audible ?? true;
       ctx.toggle("room.cast.sfx", "SFX", audible, on => { audible = on; if (!on) audio.stop(); });
-      ctx.command("room.cast.reset", "Góc gốc", reset);
+      ctx.command("room.cast.reset", say("First view", "Góc gốc"), reset);
       ctx.panel.append(Object.assign(document.createElement("div"), {className: "vx-note", textContent:
-        duration + " giây · " + fps + " fps · Kéo xoay 360° · Cuộn để thu phóng"}));
+        say(`${duration} seconds · ${fps} fps · Drag to turn 360° · Scroll to zoom`, `${duration} giây · ${fps} fps · Kéo xoay 360° · Cuộn để thu phóng`)}));
       beats.forEach((f, i) => ctx.command("room.cast.beat", names[i], () => ctx.seek(f)));
       view.set({
         draw(gl) {

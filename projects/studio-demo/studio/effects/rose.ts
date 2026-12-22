@@ -1,3 +1,4 @@
+import { say } from "../../../../packages/project-api/words";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createHuyetHoa, presets } from "./huyet-hoa/index.js";
@@ -5,9 +6,9 @@ import { stageSource } from "../../../../packages/project-api/stage-source";
 import type { CastRoom as LabHost, EffectSource } from "../../../../packages/project-api/effects";
 
 const names: Record<string, string> = {
-  crescent: "Trăng khuyết", lances: "Thương máu", vortex: "Xoáy đỏ", rose: "Huyết Hoa",
-  wings: "Đôi cánh", spiral: "Xoắn ốc", rift: "Khe nứt", eclipse: "Nhật thực",
-  arrival: "Giáng lâm", ember: "Tàn lửa",
+  crescent: say("Crescent moon", "Trăng khuyết"), lances: say("Blood lances", "Thương máu"), vortex: say("Red vortex", "Xoáy đỏ"), rose: "Huyết Hoa",
+  wings: say("Wings", "Đôi cánh"), spiral: say("Spiral", "Xoắn ốc"), rift: say("Rift", "Khe nứt"), eclipse: say("Eclipse", "Nhật thực"),
+  arrival: say("Arrival", "Giáng lâm"), ember: say("Embers", "Tàn lửa"),
 };
 
 export function huyetHoaRoom(): LabHost {
@@ -45,13 +46,13 @@ export function huyetHoaRoom(): LabHost {
       controls.addEventListener("change", view.draw);
       state = () => ({ camera: [...camera.position.toArray(), ...controls.target.toArray()] });
       const peak = () => fx.preset ? fx.preset.peak - fx.preset.start : 0;
-      ctx.command("room.rose.peak", "Khung chính", () => ctx.seek(peak()));
-      ctx.command("room.rose.reset", "Góc gốc", home);
+      ctx.command("room.rose.peak", say("Key frame", "Khung chính"), () => ctx.seek(peak()));
+      ctx.command("room.rose.reset", say("First view", "Góc gốc"), home);
       // All ten scores share one set of stroke, particle and material buffers.
       sources = presets.map(({ id, peak, start, duration }) => stageSource({
         id: "lib:huyet-hoa:" + id, name: names[id], fps: 60, seconds: duration,
         loop: true, outcomes: ["hit"], markers: [{ at: (peak - start) / 60, kind: "impact" }],
-        layers: () => [{ id: "glow", name: "Quầng sáng" }, { id: "grid", name: "Lưới sàn" }],
+        layers: () => [{ id: "glow", name: say("Glow", "Quầng sáng") }, { id: "grid", name: say("Floor grid", "Lưới sàn") }],
         draw(t, _state, off) {
           if (fx.preset?.id !== id) fx.play(id);
           fx.seek(t);

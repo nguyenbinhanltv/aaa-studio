@@ -7,6 +7,7 @@
 // it is read only as a PracticeFighter (packages/project-api/practice.ts), studioCtl.fighter: Tạ Hồi Yến
 // (projects/studio-demo/content/practice/fighters/ta-hoi-yen/) when she is on stage, else, since 2026-12-21, a stand-in
 // with no moves (projects/studio-demo/content/practice/stand-in.ts), until a new fighter is built.
+import { say } from "../../../../../packages/project-api/words";
 import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
 import { combat } from "../../../content/practice/combat";
@@ -150,11 +151,11 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
         S.vib,
         S.hp,
         S.broken
-            ? "PHÁ THẾ"
+            ? say("GUARD BREAK", "PHÁ THẾ")
             : warning()
               ? S.parry
-                ? "ĐỠ"
-                : "NÉ"
+                ? say("PARRY", "ĐỠ")
+                : say("DODGE", "NÉ")
               : "",
       );
     },

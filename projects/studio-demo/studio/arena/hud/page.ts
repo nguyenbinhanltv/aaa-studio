@@ -8,6 +8,7 @@
 //               During the start-up warm-up only its damage labels (projects/studio-demo/runtime/effects/fx.ts) are in the page, under the loading
 //               screen (hudWarming): Chrome compiles the pipelines that draw them there, not in the first fight.
 // hud.ts draws the gauges, names the fighter and, for Tạ Hồi Yến, shows her cut in #cut; hud.css is how it all looks.
+import { say } from "../../../../../packages/project-api/words";
 import { adopt } from "../../../runtime/hud/dom";
 import { TACET } from "../../../content/practice/tacet.data";
 import "./hud.css";
@@ -38,11 +39,11 @@ const MARKUP = `
   </details>
   <details id="display">
     <summary>Display</summary>
-    <label class="mix-row"><input id="reduceFlash" type="checkbox" /> Giảm chớp (reduce flashes)</label>
+    <label class="mix-row"><input id="reduceFlash" type="checkbox" /> ${say("Reduce flashes", "Giảm chớp")}</label>
   </details>
 </section>
 <div id="target">
-  <small>Cấp 80</small> ${TACET.name}
+  <small>${say("Level", "Cấp")} 80</small> ${TACET.name}
   <div><i id="life"></i></div>
   <div><i id="vib"></i></div>
   <em></em>
@@ -53,7 +54,7 @@ const MARKUP = `
   <div id="cut"></div>
   <div id="hp"><i id="hpFill"></i></div>
   <div class="caption">
-    <small>Cấp 90</small> <span id="fighter"></span><span id="health"></span>
+    <small>${say("Level", "Cấp")} 90</small> <span id="fighter"></span><span id="health"></span>
   </div>
 </div>`;
 

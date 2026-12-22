@@ -6,6 +6,7 @@
 // Her katana and its saya (katana.glb, saya.glb, from work/hiyuki-katana) hang sheathed on her left hip, under the
 // socket bone katana_hip.L. Clips in HAND (her katana skill from work/hiyuki-katana, mocap plus hand keys) close the fist
 // on the grip: while one plays the katana moves to katana_grip.R in her right hand and the saya stays on the hip.
+import { say } from "../../../packages/project-api/words";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { r1Skills } from "../content/characters/hiyuki-r1";
@@ -23,11 +24,11 @@ const PROPS = { katana: "/assets/hiyuki/katana.glb", saya: "/assets/hiyuki/saya.
 
 /** What the clip list calls them, in the order it shows them. */
 const NAMES: [clip: string, label: string, loop: boolean, group?: string][] = [
-  ["idle", "Đứng chờ", true],
-  ["walk", "Đi bộ", true],
-  ["cheer", "Cổ vũ", false],
-  ["wave_goodbye_01", "Ngồi vẫy tay", false],
-  ["ue_katana_iai", "Iai katana (9,9 s)", false, "Tuyết Mai · Kiếm"],
+  ["idle", say("Idle", "Đứng chờ"), true],
+  ["walk", say("Walk", "Đi bộ"), true],
+  ["cheer", say("Cheer", "Cổ vũ"), false],
+  ["wave_goodbye_01", say("Sit and wave", "Ngồi vẫy tay"), false],
+  ["ue_katana_iai", say("Iai katana (9.9 s)", "Iai katana (9,9 s)"), false, say("Tuyết Mai · Sword", "Tuyết Mai · Kiếm")],
 ];
 const GROUP = "Tripo preset";
 /** Clips played with the katana drawn, in her right hand. */

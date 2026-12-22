@@ -1,6 +1,7 @@
 import * as T from "three";
 import { combatAudio, type AudioVoiceHandle } from "../../../runtime/audio/combatAudioEngine";
 import { seat } from "../../effects/hiyuki-iai/seat.mjs";
+import { named } from "../hiyuki-words";
 
 type Cue = { start: number; duration: number; gain: number };
 type Entry = {
@@ -22,7 +23,8 @@ async function readEntries(url: URL): Promise<Entry[]> {
   const bytes = await response.arrayBuffer();
   const stream = new Blob([bytes]).stream();
   return new Response(new Uint8Array(bytes)[0] === 31
-    ? stream.pipeThrough(new DecompressionStream("gzip")) : stream).json();
+    ? stream.pipeThrough(new DecompressionStream("gzip")) : stream).json()
+    .then((list: Entry[]) => list.map(e => ({ ...e, label: named(e.label), group: named(e.group) })));
 }
 
 export async function performances() {

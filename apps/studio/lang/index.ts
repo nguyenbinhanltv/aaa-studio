@@ -7,6 +7,7 @@
 //   num(12.5), when(date, options)                  numbers and dates as the language writes them
 // A text is a literal, so tools/test/words.mjs can check it against vi.json. Write whole sentences: never join two t().
 // The words are here before any module runs, so t() also works in a constant at the top of a file.
+import { otherWords as projectWords } from '../../../packages/project-api/words'
 import { langNow, LONG } from './setting'
 
 export type Values = Record<string, string | number>
@@ -40,7 +41,7 @@ let others: Map<string, string> | undefined
 const pairs = (vi: Record<string, string>) => Object.entries(vi).map(([key, there]) => [key.replace(/ @\w[^@]*$/, ''), there] as const)
 export function otherWords(shown: string): string {
   others ??= new Map(langNow() === 'vi' ? pairs(words).map(([en, vi]) => [vi, en]) : pairs(words))
-  return others.get(shown) ?? ''
+  return others.get(shown) ?? projectWords(shown) ?? ''
 }
 /** Bring the Vietnamese words to an English page; false when there is nothing to bring. */
 export function loadOther(): Promise<boolean> {

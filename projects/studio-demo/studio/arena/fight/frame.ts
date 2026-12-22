@@ -9,6 +9,7 @@
 // PracticeFighter (packages/project-api/practice.ts), read through that contract alone: the stand-in with no moves
 // until a new fighter is built (Qingxiao, the only one since R0, left the Studio demo on 2026-12-21), or one the Phòng
 // tập puts on (content/practice/fighters/, Tạ Hồi Yến).
+import { say } from "../../../../../packages/project-api/words";
 import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
 import { cameraRig, fightView } from "../camera-rig";
@@ -176,7 +177,7 @@ export function stageFrame(st: Stage): StageFrame {
     $("test").setAttribute("aria-pressed", String(S.test));
     // Whether the opponent fights back, for tests (the old panel's button is not in the Studio's page).
     $("hud").dataset.boss = S.test ? "fights" : "still";
-    notice(S.test ? "Đỏ thì né, vàng thì đỡ" : "Tập tự do");
+    notice(S.test ? say("Red: dodge. Yellow: parry", "Đỏ thì né, vàng thì đỡ") : say("Free practice", "Tập tự do"));
   }
   // preview(kind) (fight/fight.ts): the Echo (the fight's); no fighter has a move to preview by name.
   const { preview } = previews({ S, echo: () => fightNow()?.echo() });
@@ -184,7 +185,7 @@ export function stageFrame(st: Stage): StageFrame {
   $("test").onclick = () => void slots.fight.load().then(toggleTest, (e) => console.warn("fight unavailable", e));
   $("reset").onclick = () => {
     reset();
-    notice("Đã đặt lại trận đấu");
+    notice(say("The fight is reset", "Đã đặt lại trận đấu"));
   };
   // Studio v3 W7: "Bảng màu" (#theme, C) went: the fight keeps one palette (projects/studio-demo/runtime/effects/theme.ts).
   colors();

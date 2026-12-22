@@ -1,6 +1,7 @@
 // Studio v2 A1, arena 3: Đấu trường cũ, the game's own Torii stage (projects/studio-demo/runtime/world/world.ts, built before the Studio loads: StudioHost
 // `arena`). Leaving it hides its objects and puts back what each showed on return; its lights stay, the game drives them.
 // The scene files themselves move into this folder only in G10.
+import { say } from "../../../../packages/project-api/words";
 import * as T from "three";
 import type { Arena } from "../../../../packages/project-api/environment";
 
@@ -13,7 +14,7 @@ export function legacyGameArena(scene: T.Scene, objects: T.Object3D[]): Arena {
   let on = true;
   return {
     id: "legacy-game-arena",
-    label: "Đấu trường cũ",
+    label: say("Old arena", "Đấu trường cũ"),
     key: "3",
     root,
     lights: { fill: 0 },

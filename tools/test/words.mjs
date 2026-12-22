@@ -18,7 +18,7 @@ const VI = 'apps/studio/lang/vi.json'
 const LEFT = 'tools/test/words.json'
 const MARKED = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i
 // Words that Vietnamese writes with no mark at all, when they are the whole text.
-const PLAIN = /^(Cam|Cao|Khoanh|Ngang( vai)?|Nghe|Quay|Rung|Sau( vai)?|Tia|Tua|Vui|Xanh|Xem|Xoay( quanh)?|Xong)$/
+const PLAIN = /^(Kho foley|Khung trong clip|Cam|Cao|Khoanh|Ngang( vai)?|Nghe|Quay|Rung|Sau( vai)?|Tia|Tua|Vui|Xanh|Xem|Xoay( quanh)?|Xong)$/
 const LETTER = { test: (text) => MARKED.test(text) || PLAIN.test(text) }
 const args = process.argv.slice(2)
 const problems = []
@@ -36,6 +36,7 @@ const folder = (f) => {
 
 const used = new Map() // the entry's name in vi.json → where it is used first
 const left = {}
+let both = 0 // say(): a project's texts, both languages in the code
 const listed = []
 const valuesOf = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join()
 for (const f of files) {
@@ -50,11 +51,29 @@ for (const f of files) {
     lines.forEach((line, i) => /data-l="vi"|data-vi=|lang="vi"/.test(line) || count(i, line))
     continue
   }
+  if (/^\/\/ words: list\r?$/m.test(text)) continue // names in both languages, one list
   const source = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true)
   const where = (node) => source.getLineAndCharacterOfPosition(node.getStart()).line
   const speaks = /from\s*["'][./\w]*\/lang(\/index)?["']/.test(text) || (f.startsWith('apps/studio/lang/') && /from\s*["']\.\/index["']/.test(text)) // t is the Studio's, not a callback's argument
   const literal = (node) => (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : null)
+  const says = /from\s*["'][./\w]*\/project-api\/words["']/.test(text)
+  const parts = (n) => (literal(n) !== null ? [literal(n)] : n && ts.isTemplateExpression(n) ? [n.head.text, ...n.templateSpans.map((s) => s.literal.text)] : null)
   const walk = (node) => {
+    // A project's own words, both languages in one call. A name it keeps in English is a name it has in Vietnamese.
+    if (says && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'say') {
+      const place = `${f}:${where(node) + 1}`
+      const [en, vi] = node.arguments.map(parts)
+      if (!en || !vi) fail(`${place}: say() needs both texts written out`)
+      else {
+        both++
+        if (en.length !== vi.length) fail(`${place}: say() has other values in its two texts`)
+        const kept = new Set(vi.join(' ').split(/[^\p{L}]+/u))
+        const odd = en.join(' ').split(/[^\p{L}]+/u).filter((w) => MARKED.test(w) && !kept.has(w))
+        if (odd.length) fail(`${place}: the English text has Vietnamese words: ${odd.join(' ')}`)
+      }
+      for (const a of node.arguments) if (ts.isTemplateExpression(a)) a.templateSpans.forEach((s) => walk(s.expression))
+      return
+    }
     if (speaks && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && /^tn?$/.test(node.expression.text) && !shadowed(node, node.expression.text)) {
       const place = `${f}:${where(node) + 1}`
       const many = node.expression.text === 'tn'
@@ -105,5 +124,5 @@ if (args.includes('--write')) {
   writeFileSync(LEFT, JSON.stringify({ _about: known._about, left: next }, null, 2) + '\n')
 }
 for (const p of problems) console.error(p)
-console.log(`${used.size} texts in two languages, ${total} still only in Vietnamese, ${problems.length} problems`)
+console.log(`${used.size + both} texts in two languages, ${total} still only in Vietnamese, ${problems.length} problems`)
 process.exitCode = problems.length ? 1 : 0

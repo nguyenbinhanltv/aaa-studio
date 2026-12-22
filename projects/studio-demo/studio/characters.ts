@@ -1,3 +1,4 @@
+import { say } from "../../../packages/project-api/words"
 import type { Clip, SceneItem } from "../../../packages/project-api/scene"
 import type { CharacterEntry, EquipmentModel as Weapon, LentRig, VrmCharacter } from "../../../packages/project-api/characters"
 import type { FighterData, FighterEntry, PracticeFighter } from "../../../packages/project-api/practice"
@@ -31,8 +32,8 @@ export const CHARACTERS: readonly CharacterEntry[] = [
     rigRoot: "root",
     sockets: ["katana_hip.L", "katana_grip.R"],
     gaze: { head: "head", neck: "neck", eyes: ["eye.L", "eye.R"] },
-    spine: { version: "4.1", notes: "Avatar VRM xuất thành GLB: 138 xương, 26 blendshape biểu cảm (EA_…) ứng với deform; katana và saya là attachment của hai slot gắn vào katana_hip.L và katana_grip.R." },
-    notes: "Avatar VRM làm bằng Charakuru (projects/studio-demo/studio/avatar.ts); không có trong git, dựng lại theo docs/production/assets.md.",
+    spine: { version: "4.1", notes: say("A VRM avatar exported as GLB: 138 bones, 26 expression blendshapes (EA_…) matching the deforms; the katana and saya are attachments of the two slots on katana_hip.L and katana_grip.R.", "Avatar VRM xuất thành GLB: 138 xương, 26 blendshape biểu cảm (EA_…) ứng với deform; katana và saya là attachment của hai slot gắn vào katana_hip.L và katana_grip.R.") },
+    notes: say("A VRM avatar made with Charakuru (projects/studio-demo/studio/avatar.ts); not in git, rebuild it by docs/production/assets.md.", "Avatar VRM làm bằng Charakuru (projects/studio-demo/studio/avatar.ts); không có trong git, dựng lại theo docs/production/assets.md."),
   }),
   repo({
     id: TA_HOI_YEN.id,
@@ -42,14 +43,14 @@ export const CHARACTERS: readonly CharacterEntry[] = [
     files: [], // Private editor model, outside the public asset manifest.
     rigRoot: "root",
     gaze: { head: "head", neck: "neck", eyes: ["eye.L", "eye.R"] },
-    notes: `Xie Huiyan v2 · VRM 1.0 từ Charakuru. Tư thế chữ T, 26 blendshape. Nhập ${TA_HOI_YEN.file} trong Dự án và lưu trên máy để xem.`,
+    notes: say(`Xie Huiyan v2 · VRM 1.0 from Charakuru. T-pose, 26 blendshapes. Import ${TA_HOI_YEN.file} in Project and keep it on this computer to see it.`, `Xie Huiyan v2 · VRM 1.0 từ Charakuru. Tư thế chữ T, 26 blendshape. Nhập ${TA_HOI_YEN.file} trong Dự án và lưu trên máy để xem.`),
   }),
   repo({
     id: TACET.id,
     name: TACET.name,
     item: TACET.id,
     files: ["public/assets/dummy.glb"],
-    notes: "Không có bộ xương: projects/studio-demo/content/practice/actors.ts dựng và điều khiển nó trong code.",
+    notes: say("No skeleton: projects/studio-demo/content/practice/actors.ts builds and moves it in code.", "Không có bộ xương: projects/studio-demo/content/practice/actors.ts dựng và điều khiển nó trong code."),
   }, "boss"),
 ];
 
@@ -63,17 +64,17 @@ export const EQUIPMENT: readonly CharacterEntry[] = WEAPONS.map((w) => ({
   origin: "repo",
   owner: w.owner,
   notes: w.id === "xuyen-vu"
-    ? "Katana của Tạ Hồi Yến · Lưỡi 100 cm, chuôi và hộ thủ 32 cm. Vỏ rời, chuôi quấn lụa trắng, khảm cánh én trên hộ thủ."
-    : `${w.sub}. Không có file riêng: dựng trong apps/studio/weapons.ts.`,
+    ? say("Tạ Hồi Yến's katana · Blade 100 cm, hilt and guard 32 cm. Separate scabbard, hilt wrapped in white silk, a swallow's wing inlaid on the guard.", "Katana của Tạ Hồi Yến · Lưỡi 100 cm, chuôi và hộ thủ 32 cm. Vỏ rời, chuôi quấn lụa trắng, khảm cánh én trên hộ thủ.")
+    : say(`${w.sub}. No file of its own: built in apps/studio/weapons.ts.`, `${w.sub}. Không có file riêng: dựng trong apps/studio/weapons.ts.`),
 }));
 export const ALL: SceneItem[] = [
   // A VRM avatar on a spot of her own (projects/studio-demo/studio/avatar.ts): not in the squad, with her own animation and katana clips.
-  { id: AVATAR.id, group: "Nhân vật", name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
+  { id: AVATAR.id, group: say("Character", "Nhân vật"), name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
   // A pinned VRM character on a spot of her own (apps/studio/vrm-stand.ts).
-  { id: TA_HOI_YEN.id, group: "Nhân vật", name: TA_HOI_YEN.name, sub: TA_HOI_YEN.sub, box: [0, 1.67, 1.45] },
-  { id: TACET.id, group: "Boss", name: TACET.name, sub: "2 đòn", box: [0.2, 2.4, 2.2] },
+  { id: TA_HOI_YEN.id, group: say("Character", "Nhân vật"), name: TA_HOI_YEN.name, sub: TA_HOI_YEN.sub, box: [0, 1.67, 1.45] },
+  { id: TACET.id, group: "Boss", name: TACET.name, sub: say("2 attacks", "2 đòn"), box: [0.2, 2.4, 2.2] },
 ];
-for (const w of WEAPONS) ALL.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
+for (const w of WEAPONS) ALL.push({ id: `w:${w.id}`, group: say("Weapons", "Vũ khí"), name: w.name, sub: w.sub, box: [0, 1, 0.5] });
 export const BOSSES: string[] = [TACET.id];
 // The construct's two strikes, as clips of its fight clock: the warning, the blow and the end are its data's.
 const { warn, blow, end } = TACET.strike
@@ -81,8 +82,8 @@ export const STRIKES: Clip[] = ["Strike_Parry", "Strike_Dodge"].map((name) => ({
 
 
 export const opponents: readonly (readonly [string,string,string])[] = [
-  ["dummy", "Hình nộm", TACET.name + " đứng trước mặt, không đánh trả, không gục"],
-  [TACET.id, "Tacet đánh trả", TACET.name + " đánh trả: báo trước vàng thì đỡ, đỏ thì né"],
+  ["dummy", say("Dummy", "Hình nộm"), say(`${TACET.name} stands in front, never hits back, never falls`, `${TACET.name} đứng trước mặt, không đánh trả, không gục`)],
+  [TACET.id, say("Tacet hits back", "Tacet đánh trả"), say(`${TACET.name} hits back: a yellow warning means parry, a red one means dodge`, `${TACET.name} đánh trả: báo trước vàng thì đỡ, đỏ thì né`)],
 ];
 
 import { fitXuyenVu } from "../content/characters/ta-hoi-yen-fit"

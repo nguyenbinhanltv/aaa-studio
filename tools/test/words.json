@@ -13,13 +13,8 @@
     "apps/studio/ui": 207,
     "apps/studio/vfx": 42,
     "projects/studio-demo": 1,
-    "projects/studio-demo/content/audio": 72,
-    "projects/studio-demo/content/characters": 44,
-    "projects/studio-demo/content/practice": 12,
-    "projects/studio-demo/studio": 24,
-    "projects/studio-demo/studio/arena": 38,
-    "projects/studio-demo/studio/audio": 59,
-    "projects/studio-demo/studio/effects": 77,
-    "projects/studio-demo/studio/hiyuki": 35
+    "projects/studio-demo/content/characters": 3,
+    "projects/studio-demo/studio": 2,
+    "projects/studio-demo/studio/effects": 9
   }
 }

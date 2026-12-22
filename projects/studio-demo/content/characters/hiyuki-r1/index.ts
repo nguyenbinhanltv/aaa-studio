@@ -1,3 +1,4 @@
+import { say } from "../../../../../packages/project-api/words";
 import * as T from "three";
 import { darkSurroundings } from "../../../../../packages/project-api/environment";
 import { stages, type Id, type SetPiece } from "../../effects/hiyuki-student10/stages.mjs";
@@ -11,16 +12,16 @@ import { bindFlashes, reducedFlash } from "../hiyuki-katana/flash";
 
 const catalog: Record<Id, { label: string; audio: URL; beats: [number, string][] }> = {
   "loi-giang": {
-    label: "Lôi Giáng", audio: new URL("./loi-giang.ogg", import.meta.url),
-    beats: [[0, "Tụ điện"], [91, "Chém"], [154, "Quét"], [191, "Bật cao"], [231, "Bổ"], [284, "Thu kiếm"]],
+    label: say("Lôi Giáng (Falling Thunder)", "Lôi Giáng"), audio: new URL("./loi-giang.ogg", import.meta.url),
+    beats: [[0, say("Charge", "Tụ điện")], [91, say("Cut", "Chém")], [154, say("Sweep", "Quét")], [191, say("Leap", "Bật cao")], [231, say("Downward cut", "Bổ")], [284, say("Sheathe", "Thu kiếm")]],
   },
   "anh-liet": {
-    label: "Ảnh Liệt", audio: new URL("./anh-liet.ogg", import.meta.url),
-    beats: [[0, "Thủ"], [76, "Nạp"], [135, "Phóng"], [195, "Liên trảm"], [248, "Hất"], [288, "Bổ"], [353, "Lùi"]],
+    label: say("Ảnh Liệt (Shadow Rend)", "Ảnh Liệt"), audio: new URL("./anh-liet.ogg", import.meta.url),
+    beats: [[0, say("Guard", "Thủ")], [76, say("Load", "Nạp")], [135, say("Launch", "Phóng")], [195, say("Chain of cuts", "Liên trảm")], [248, say("Upward cut", "Hất")], [288, say("Downward cut", "Bổ")], [353, say("Step back", "Lùi")]],
   },
   "hoa-luan": {
-    label: "Hỏa Luân", audio: new URL("./hoa-luan.ogg", import.meta.url),
-    beats: [[0, "Bật lùi"], [32, "Xoay"], [68, "Chạm đất"], [114, "Nhấc kiếm"], [165, "Thủ"]],
+    label: say("Hỏa Luân (Fire Wheel)", "Hỏa Luân"), audio: new URL("./hoa-luan.ogg", import.meta.url),
+    beats: [[0, say("Leap back", "Bật lùi")], [32, say("Spin", "Xoay")], [68, say("Planted", "Chạm đất")], [114, say("Raise the sword", "Nhấc kiếm")], [165, say("Guard", "Thủ")]],
   },
 };
 
@@ -86,7 +87,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
   const entries = data.map(({ id, clip, trace, hits }) => {
     const { label, beats } = catalog[id];
     const info: Clip = {
-      name: clip.name, group: "Tuyết Mai · Kiếm · R1", label, fps: 60, dur: clip.duration, tools,
+      name: clip.name, group: say("Tuyết Mai · Sword · R1", "Tuyết Mai · Kiếm · R1"), label, fps: 60, dur: clip.duration, tools,
       hits: hits.map(f => f / 60), phases: beats.map(([f, text]) => [f / 60, text]),
     };
     const root = new T.Group();

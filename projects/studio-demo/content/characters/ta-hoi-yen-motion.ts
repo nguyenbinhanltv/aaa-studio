@@ -1,3 +1,4 @@
+import { say } from "../../../../packages/project-api/words";
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from "three";
 import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
 import { xuyenVuSword } from "../weapons/xuyen-vu";
@@ -19,9 +20,9 @@ interface Take {
   phases: [number, string][];
 }
 const cuts = [
-  { label: "Chém chéo", start: 0, hit: 17, end: 30 },
-  { label: "Chém ngược", start: 30, hit: 43, end: 58 },
-  { label: "Bổ kiếm", start: 58, hit: 82, end: 120 },
+  { label: say("Diagonal cut", "Chém chéo"), start: 0, hit: 17, end: 30 },
+  { label: say("Reverse cut", "Chém ngược"), start: 30, hit: 43, end: 58 },
+  { label: say("Downward cut", "Bổ kiếm"), start: 58, hit: 82, end: 120 },
 ];
 function take(name: string, label: string, frames: number, loop = false, strokes: typeof cuts = []): Take {
   const offset = strokes[0]?.start ?? 0;
@@ -34,11 +35,11 @@ function take(name: string, label: string, frames: number, loop = false, strokes
   };
 }
 export const yenTakes = [
-  take("idle", "Thế chờ", 240, true),
-  take("run", "Chạy", 36, true),
-  take("dash", "Lướt tới", 42),
+  take("idle", say("Idle", "Thế chờ"), 240, true),
+  take("run", say("Play", "Chạy"), 36, true),
+  take("dash", say("Dash forward", "Lướt tới"), 42),
   ...cuts.map((c,i) => take("atk" + (i+1), (i+1) + " · " + c.label, c.end-c.start, false, [c])),
-  take("combo", "Liên trảm · 3 nhát", 120, false, cuts),
+  take("combo", say("Chain of 3 cuts", "Liên trảm · 3 nhát"), 120, false, cuts),
 ];
 
 // In metres relative to the actor. Arm goals are offsets from the moving shoulders.
