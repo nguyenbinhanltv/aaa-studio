@@ -441,10 +441,10 @@ export function worldPerPixel(at: T.Vector3, c: T.Camera, r: Rect) {
 export const ndc = (x: number, y: number, r: Rect) => new T.Vector2(((x - r.x) / r.w) * 2 - 1, -((y - r.y) / r.h) * 2 + 1);
 /** The handles: X, Y, Z arrows in the Blender colours (Blender's Y is three.js -z, its Z three.js y), the ring, the ball. */
 export type HandleKey = "x" | "y" | "z" | "s" | "free";
-export const AXES: readonly [HandleKey, string, T.Vector3, number][] = [
-  ["x", "Trái phải", new T.Vector3(1, 0, 0), 0xef5b6b],
-  ["y", "Trước sau", new T.Vector3(0, 0, -1), 0x3fbf74],
-  ["z", "Lên xuống", new T.Vector3(0, 1, 0), 0x4f8cf7],
+export const AXES: readonly [HandleKey, string, T.Vector3, `--${string}`][] = [
+  ["x", "Trái phải", new T.Vector3(1, 0, 0), "--st-ink-axis-x"],
+  ["y", "Trước sau", new T.Vector3(0, 0, -1), "--st-ink-axis-y"],
+  ["z", "Lên xuống", new T.Vector3(0, 1, 0), "--st-ink-axis-z"],
 ];
 export interface Drag {
   key: HandleKey;

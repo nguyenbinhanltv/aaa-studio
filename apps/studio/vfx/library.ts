@@ -271,10 +271,10 @@ export function libraryPanel(ctx: LibraryCtx) {
     card: (c) =>
       h(
         "div",
-        { class: "vx-card", data: "room" in c ? { room: c.id } : { fx: c.id, group: c.group }, title: "room" in c ? `${c.label} · ${c.room.topics}` : `${c.label} · ${c.fx.name}\n${REFERENCE}` },
+        { class: "vx-card", data: "room" in c ? { hook: "card", room: c.id } : { hook: "card", fx: c.id, group: c.group }, title: "room" in c ? `${c.label} · ${c.room.topics}` : `${c.label} · ${c.fx.name}\n${REFERENCE}` },
         thumbOf(c),
-        h("span", { class: "vx-cardname" }, c.label),
-        h("span", { class: "vx-cardmeta" }, metaOf(c)),
+        h("span", { data: { hook: "card-name" }, class: "vx-cardname" }, c.label),
+        h("span", { data: { hook: "card-meta" }, class: "vx-cardmeta" }, metaOf(c)),
       ),
     // A card already chosen opens: a second click, or Enter again.
     pick: (c) => void (c === picked ? openPicked() : commands.run("lib.pick", c.key)),
@@ -284,11 +284,11 @@ export function libraryPanel(ctx: LibraryCtx) {
   const search = searchField({
     label: "Tìm hiệu ứng hoặc phòng thử",
     placeholder: "Tìm tên, nhóm hoặc phòng thử…",
-    class: "ui-input vx-search h-9 w-full max-w-[420px]",
+    hook: "library-search", class: "ui-input vx-search h-9 w-full max-w-[420px]",
     onInput: (text) => void commands.run("lib.search", text),
   });
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
-    count = h("output", { class: "vx-count text-sm text-dim tabular-nums" }),
+    count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),
     note = h("p", { class: NOTE }, REFERENCE + ". Chỉ có ở bản chạy trên máy.");
   ctx.main.append(
     h(
@@ -334,7 +334,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   }
 
   // ---- Inspector: the picked card ----
-  const props = h("div", { class: "vx-cardprops flex flex-col gap-4 font-sans" });
+  const props = h("div", { data: { hook: "card-facts" }, class: "vx-cardprops flex flex-col gap-4 font-sans" });
   ctx.inspector.prepend(props);
   const anchorSelect = select({
     label: "Điểm neo",

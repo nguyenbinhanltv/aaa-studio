@@ -52,15 +52,15 @@ const looks = (page) => page.evaluate(() => {
     const r = e.getBoundingClientRect()
     if (r.width < 1 || r.height < 1) return null
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-    return { w: Math.round(r.width), h: Math.round(r.height), top: top ? (top.closest('[id]')?.id ?? top.tagName) : null, frame: !!top?.closest('.st-boot'), hud: !!top?.closest('#hud') }
+    return { w: Math.round(r.width), h: Math.round(r.height), top: top ? (top.closest('[id]')?.id ?? top.tagName) : null, frame: !!top?.closest('[data-boot]'), hud: !!top?.closest('#hud') }
   }
   const text = document.body.innerText.replace(/\s+/g, '')
-  const frame = document.querySelector('.st-boot')
+  const frame = document.querySelector('[data-boot]')
   return {
     frame: !!frame,
-    topBar: box('.st-boot .bt-top'),
-    rail: box('.st-boot .bt-rail'),
-    view: box('.st-boot .bt-view'),
+    topBar: box('[data-boot] [data-hook="boot-top"]'),
+    rail: box('[data-boot] [data-hook="boot-rail"]'),
+    view: box('[data-boot] [data-hook="boot-view"]'),
     oldOnTop: ['#panel', '#target', '#player', '#abilities'].map((s) => [s, box(s)]).filter(([, b]) => b?.hud).map(([s]) => s),
     oldPage: ['#panel', '#target', '#player', '#abilities', '#lock', '#notice'].filter((s) => document.querySelector(s)?.checkVisibility()),
     words: ['VESPER', 'Synchronizing'].filter((w) => text.includes(w)),
@@ -68,7 +68,7 @@ const looks = (page) => page.evaluate(() => {
     title: document.title,
     step: frame?.dataset.boot ?? null,
     state: frame?.dataset.bootState ?? null,
-    steps: frame ? [...frame.querySelectorAll('.bt-steps li')].map((li) => li.firstChild.textContent.trim()) : [],
+    steps: frame ? [...frame.querySelectorAll('[data-hook="boot-steps"] li')].map((li) => li.firstChild.textContent.trim()) : [],
   }
 })
 
@@ -80,11 +80,11 @@ try {
     await page.addInitScript(() => {
       const seen = (window.__bootSeen = { steps: [], bytes: null, error: false })
       new MutationObserver(() => {
-        const f = document.querySelector('.st-boot')
+        const f = document.querySelector('[data-boot]')
         if (!f) return
         if (f.dataset.boot && seen.steps.at(-1) !== f.dataset.boot) seen.steps.push(f.dataset.boot)
         if (f.dataset.bootState === 'error') seen.error = true
-        seen.bytes = f.querySelector('.bt-steps li[data-step="cast"]')?.dataset.bytes ?? seen.bytes
+        seen.bytes = f.querySelector('[data-hook="boot-steps"] li[data-step="cast"]')?.dataset.bytes ?? seen.bytes
       }).observe(document, { subtree: true, childList: true, attributes: true })
     })
     const t0 = Date.now()
@@ -114,7 +114,7 @@ try {
       assert.deepEqual(m.steps, ['Khởi tạo đồ họa', 'Tải nhân vật', 'Dựng sân', 'Làm nóng shader', 'Mở Studio'], 'the five steps')
       // Follow the steps to ready; the cast step's bytes stay written on its row once it is done.
       for (;;) {
-        const s = await page.evaluate(() => ({ step: document.querySelector('.st-boot')?.dataset.boot ?? null, ready: !!window.__studio?.ready, ...window.__bootSeen }))
+        const s = await page.evaluate(() => ({ step: document.querySelector('[data-boot]')?.dataset.boot ?? null, ready: !!window.__studio?.ready, ...window.__bootSeen }))
         assert.ok(!s.error, 'no error screen on a clean start')
         if (s.ready && !s.step) break
         if (Date.now() - t0 > 120000) throw new Error('not ready after 120 s; steps ' + s.steps.join(' > '))
@@ -128,10 +128,10 @@ try {
       assert.ok(total > 1e6 && loaded >= total * 0.99, `the cast step counted bytes of a known total: ${bytes}`)
       await page.evaluate(() => window.__studio.ready)
       const end = await page.evaluate(() => ({
-        frame: !!document.querySelector('.st-boot'),
+        frame: !!document.querySelector('[data-boot]'),
         shell: !!document.querySelector('#studio > [data-ui="rail"]'),
         studios: document.querySelectorAll('#studio').length,
-        name: document.querySelector('#studio .st-title strong')?.textContent ?? '',
+        name: document.querySelector('#studio [data-hook="title"] strong')?.textContent ?? '',
         title: document.title,
         muteInBar: !!document.querySelector('#st-top #mute'),
       }))
@@ -150,13 +150,13 @@ try {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
       await context.route('**/assets/dummy.glb', (r) => r.fulfill({ status: 404, body: 'not here' }))
       await page.goto(demoURL(base + '/'))
-      await page.waitForSelector('.st-boot[data-boot-state="error"]', { timeout: 60000 })
+      await page.waitForSelector('[data-boot][data-boot-state="error"]', { timeout: 60000 })
       await page.screenshot({ path: path.join(shotDir, 'boot-error.png') })
       const e = await page.evaluate(() => {
-        const f = document.querySelector('.st-boot')
+        const f = document.querySelector('[data-boot]')
         const shown = (el) => !!el && el.checkVisibility() && el.getBoundingClientRect().width > 0
         const button = (t) => [...f.querySelectorAll('button')].find((b) => b.textContent.trim() === t)
-        return { text: f.querySelector('.bt-view').innerText, step: f.dataset.boot, reload: shown(button('Tải lại')), copy: shown(button('Chép chi tiết')), link: f.querySelector('.bt-view a')?.getAttribute('href') ?? null }
+        return { text: f.querySelector('[data-hook="boot-view"]').innerText, step: f.dataset.boot, reload: shown(button('Tải lại')), copy: shown(button('Chép chi tiết')), link: f.querySelector('[data-hook="boot-view"] a')?.getAttribute('href') ?? null }
       })
       assert.equal(e.step, 'cast', 'the error is in the cast step')
       assert.match(e.text, /Hỏng ở bước Tải nhân vật/, 'the error screen names the step')
@@ -164,13 +164,13 @@ try {
       assert.ok(e.reload && e.copy, 'Tải lại and Chép chi tiết show')
       assert.match(e.link ?? '', /\?item=/, 'a link opens a safe ?item=')
       await page.getByRole('button', { name: 'Chép chi tiết' }).click()
-      await page.waitForFunction(() => document.querySelector('.st-boot .bt-copy')?.textContent.trim() === 'Đã chép', null, { timeout: 5000 })
+      await page.waitForFunction(() => document.querySelector('[data-boot] [data-hook="boot-copy"]')?.textContent.trim() === 'Đã chép', null, { timeout: 5000 })
       const copied = await page.evaluate(() => navigator.clipboard.readText())
       for (const w of ['Tải nhân vật', 'dummy.glb', 'GPU:', 'Trình duyệt:', 'Stack:']) assert.ok(copied.includes(w), 'the copied details have ' + w + ':\n' + copied)
       await context.unroute('**/assets/dummy.glb')
       await Promise.all([page.waitForEvent('framenavigated'), page.getByRole('button', { name: 'Tải lại' }).click()])
-      await page.waitForSelector('.st-boot[data-boot]', { timeout: 10000 })
-      const again = await page.evaluate(() => document.querySelector('.st-boot').dataset.bootState ?? null)
+      await page.waitForSelector('[data-boot]', { timeout: 10000 })
+      const again = await page.evaluate(() => document.querySelector('[data-boot]').dataset.bootState ?? null)
       assert.notEqual(again, 'error', 'Tải lại reloads into the loading screen')
       say(`2. 404: error screen at step cast; ${copied.split('\n').length} lines copied; reload ok`)
       await context.close()
@@ -180,14 +180,14 @@ try {
       const { context, page } = await fresh()
       await context.addInitScript(() => {
         const t = setInterval(() => {
-          if (document.querySelector('.st-boot')?.dataset.boot !== 'cast') return
+          if (document.querySelector('[data-boot]')?.dataset.boot !== 'cast') return
           clearInterval(t)
           Promise.reject(new Error('B1 giả lập'))
         }, 20)
       })
       await page.goto(demoURL(base + '/'))
-      await page.waitForSelector('.st-boot[data-boot-state="error"]', { timeout: 60000 })
-      const text = await page.evaluate(() => document.querySelector('.st-boot .bt-view').innerText)
+      await page.waitForSelector('[data-boot][data-boot-state="error"]', { timeout: 60000 })
+      const text = await page.evaluate(() => document.querySelector('[data-boot] [data-hook="boot-view"]').innerText)
       assert.match(text, /B1 giả lập/, 'the rejection\'s message shows')
       assert.match(text, /Hỏng ở bước (Khởi tạo đồ họa|Tải nhân vật|Dựng sân)/, 'with the step it came in')
       say('3. unhandled rejection: error screen')
@@ -199,7 +199,7 @@ try {
       await page.goto(demoURL(base + '/?qa'))
       await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
       await page.waitForTimeout(300)
-      const q = await page.evaluate(() => ({ frame: !!document.querySelector('.st-boot'), studio: !!document.getElementById('studio') }))
+      const q = await page.evaluate(() => ({ frame: !!document.querySelector('[data-boot]'), studio: !!document.getElementById('studio') }))
       assert.deepEqual(q, { frame: false, studio: false }, '?qa: the frame is gone and no shell is mounted')
       assert.deepEqual(page.errors, [], 'no page error on ?qa')
       say('4. ?qa: frame gone at ready, no shell')

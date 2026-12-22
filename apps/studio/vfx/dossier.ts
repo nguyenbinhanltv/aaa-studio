@@ -126,7 +126,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
 
   // ---- Layout --------------------------------------------------------------------------------------------------
   const picker = select({ options: [], label: "Hồ sơ", size: "sm", onChange: (id) => void commands.run("dossier.open", id) });
-  const status = h("p", { class: "vx-dz-status", role: "status" });
+  const status = h("p", { data: { hook: "dossier-status" }, class: "vx-dz-status", role: "status" });
   const head = h(
     "div",
     { class: "vx-dz-head chips" },
@@ -142,9 +142,9 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const createB = button({ variant: "secondary", size: "sm", cmd: "dossier.create", attrs: { title: "Tạo work/vfx-ref/<nhân vật>/<hiệu ứng>/brief.md từ mẫu brief của skill, điền sẵn từ nguồn đang mở" } }, "Tạo hồ sơ từ hiệu ứng này");
   const make = h("div", { class: "vx-dz-make chips" }, character, h("span", null, "/"), effectName, createB);
   const source = h("section", { class: "vx-dz-part", data: { part: "source" } }, h("h4", null, "Nguồn đang mở"), srcName, make);
-  const empty = emptyState({ compact: true, class: "vx-dz-empty", say: "Chưa có hồ sơ." });
+  const empty = emptyState({ compact: true, hook: "dossier-empty", class: "vx-dz-empty", say: "Chưa có hồ sơ." });
 
-  const briefArea = textarea({ rows: 10, class: "vx-dz-text", "aria-label": "brief.md", spellcheck: false });
+  const briefArea = textarea({ rows: 10, data: { hook: "dossier-brief" }, class: "vx-dz-text", "aria-label": "brief.md", spellcheck: false });
   const brief = h("section", { class: "vx-dz-part", data: { part: "brief" } }, h("h4", null, "Brief (bước 00)"), briefArea, h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.saveBrief", attrs: { title: "Ghi brief.md; bản trước giữ thành brief.r<n>.md" } }, "Lưu brief")));
 
   const stepTable = dataTable<StepRow>({
@@ -152,7 +152,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     label: "22 bước của quy trình VFX",
     empty: "Không đọc được bảng bước của skill.",
     columns: [
-      { id: "step", label: "Bước", value: (s) => s.step, cell: (s) => h("span", { class: "vx-dz-step", data: { step: s.step, state: s.state } }, s.step) },
+      { id: "step", label: "Bước", value: (s) => s.step, cell: (s) => h("span", { class: "vx-dz-step", data: { hook: "dossier-step", step: s.step, state: s.state } }, s.step) },
       { id: "title", label: "Việc", value: (s) => s.title },
       { id: "state", label: "Duyệt", title: "Đọc từ log.md; thiếu log.md là chưa duyệt gì", value: (s) => STATE[s.state], cell: (s) => h("span", { class: "vx-dz-state", data: { state: s.state } }, STATE[s.state]) },
       {
@@ -171,9 +171,9 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const steps = h("section", { class: "vx-dz-part", data: { part: "steps" } }, h("h4", null, "Các bước 00–21"), stepTable.root);
 
   const fieldsBox = h("div", { class: "vx-dz-fields" });
-  const specSum = h("p", { class: "vx-dz-sum", role: "status" });
+  const specSum = h("p", { data: { hook: "dossier-spec" }, class: "vx-dz-sum", role: "status" });
   // The sentences about the spec as a whole.
-  const generalOut = h("ul", { class: "vx-dz-check", data: { field: "" }, "aria-live": "polite" });
+  const generalOut = h("ul", { class: "vx-dz-check", data: { hook: "dossier-check", field: "" }, "aria-live": "polite" });
   const spec = h(
     "section",
     { class: "vx-dz-part", data: { part: "spec" } },
@@ -190,13 +190,13 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   );
 
   const lanesHead = h("p", { class: "ui-lanes-head" });
-  const ruler = h("div", { class: "ui-ruler", "aria-hidden": "true" });
+  const ruler = h("div", { data: { hook: "ruler" }, class: "ui-ruler", "aria-hidden": "true" });
   const laneRows = h("div", { class: "vx-dz-lanes-rows" });
   const hero = h("div", { class: "ui-playhead vx-dz-hero", "aria-hidden": "true" });
-  const lanesGrid = h("div", { class: "ui-lanes" }, h("div", { class: "ui-lane ui-lane-ruler" }, h("span", { class: "ui-lane-label" }, "Frame"), ruler), laneRows, h("div", { class: "ui-lanes-over" }, hero));
+  const lanesGrid = h("div", { class: "ui-lanes" }, h("div", { data: { hook: "lane-ruler" }, class: "ui-lane ui-lane-ruler" }, h("span", { data: { hook: "lane-label" }, class: "ui-lane-label" }, "Frame"), ruler), laneRows, h("div", { class: "ui-lanes-over" }, hero));
   const lanes = h("section", { class: "vx-dz-part", data: { part: "lanes" } }, h("h4", null, "Làn các lớp"), lanesHead, lanesGrid);
 
-  const budgetLine = h("p", { class: "vx-dz-budget", data: { state: "none" } });
+  const budgetLine = h("p", { class: "vx-dz-budget", data: { hook: "dossier-budget", state: "none" } });
   const budget = h(
     "section",
     { class: "vx-dz-part", data: { part: "budget" } },
@@ -338,7 +338,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   function drawThumbs() {
     thumbs.replaceChildren(
       ...(current?.stills ?? []).map((n) =>
-        h("figure", { class: "vx-dz-thumb", data: { still: n } }, h("img", { src: `${API}/file?path=${encodeURIComponent(current!.id + "/" + n)}&t=${Date.now()}`, alt: n, loading: "lazy" }), h("figcaption", null, n)),
+        h("figure", { class: "vx-dz-thumb", data: { hook: "dossier-still", still: n } }, h("img", { src: `${API}/file?path=${encodeURIComponent(current!.id + "/" + n)}&t=${Date.now()}`, alt: n, loading: "lazy" }), h("figcaption", null, n)),
       ),
     );
   }
@@ -356,7 +356,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       area.value = value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : JSON.stringify(value);
       area.rows = Math.min(6, Math.max(1, Math.ceil(area.value.length / 70)));
       area.addEventListener("input", () => validate());
-      const out = h("ul", { class: "vx-dz-check", data: { field: key }, "aria-live": "polite" });
+      const out = h("ul", { class: "vx-dz-check", data: { hook: "dossier-check", field: key }, "aria-live": "polite" });
       return { el: h("div", { class: "vx-dz-field", data: { field: key } }, h("label", { class: "vx-dz-key" }, label), area, out), area, out };
     };
     for (const k of keys) {
@@ -460,14 +460,14 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
           cmd: "dossier.seek",
           args: f,
           label,
-          attrs: { class: "ui-lane-mark", title: label, data: { kind }, style: `--at: ${at(f)}` + (end !== undefined ? `; --long: ${at(end) - at(f)}` : "") },
+          attrs: { class: "ui-lane-mark", title: label, data: { hook: "lane-mark", kind }, style: `--at: ${at(f)}` + (end !== undefined ? `; --long: ${at(end) - at(f)}` : "") },
         },
         text,
       );
     const lane = (label: string, data: Record<string, string>, ...marks: HTMLElement[]) =>
-      h("div", { class: "ui-lane", role: "group", "aria-label": label, data }, h("span", { class: "ui-lane-label", title: label }, label), h("div", { class: "ui-lane-track" }, marks));
+      h("div", { class: "ui-lane", role: "group", "aria-label": label, data: { hook: "lane", ...data } }, h("span", { data: { hook: "lane-label" }, class: "ui-lane-label", title: label }, label), h("div", { data: { hook: "lane-track" }, class: "ui-lane-track" }, marks));
     const step = STEPS.find((n) => total / n <= 8) ?? STEPS[STEPS.length - 1];
-    for (let n = 0; n <= total; n += step) ruler.append(h("span", { class: "ui-tick", style: `--at: ${n / total}` }, h("b", null, "f" + n), h("small", null, measure(n / fps, 2, "s"))));
+    for (let n = 0; n <= total; n += step) ruler.append(h("span", { data: { hook: "ruler-tick" }, class: "ui-tick", style: `--at: ${n / total}` }, h("b", null, "f" + n), h("small", null, measure(n / fps, 2, "s"))));
     layers.forEach((l, i) => {
       const o = isObj(l) ? l : {};
       const name = typeof o.name === "string" && o.name ? o.name : `lớp ${i}`;

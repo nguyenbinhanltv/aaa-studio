@@ -78,7 +78,7 @@ try {
     await wait(ms)
     return reads.length - n
   }
-  const flashes = () => ev(() => [...document.querySelectorAll('section[data-ui="toasts"] .st-flash')].map((e) => ({ text: e.textContent, button: e.querySelector('button')?.textContent ?? null })))
+  const flashes = () => ev(() => [...document.querySelectorAll('section[data-ui="toasts"] [data-hook="toast"]')].map((e) => ({ text: e.textContent, button: e.querySelector('button')?.textContent ?? null })))
   assert(await ev(() => window.__studio.notes.online), 'notes server not found')
 
   // ---- freshness ----
@@ -102,16 +102,16 @@ try {
   agent(A, 'fixed', 'đã chỉnh cổ tay')
   await page.waitForSelector(`${PANE} [data-note="${A}"][data-status="fixed"]`, { timeout: 5000 })
   report.freshness.fixedMs = Date.now() - t0
-  await page.waitForFunction(() => [...document.querySelectorAll('section[data-ui="toasts"] .st-flash')].some((e) => e.textContent.includes('Đã sửa, chờ bạn xem')), null, { timeout: 2000 })
+  await page.waitForFunction(() => [...document.querySelectorAll('section[data-ui="toasts"] [data-hook="toast"]')].some((e) => e.textContent.includes('Đã sửa, chờ bạn xem')), null, { timeout: 2000 })
   const told = (await flashes()).find((f) => f.text.includes('Đã sửa, chờ bạn xem'))
   report.freshness.toast = told
   assert(told.text.includes('cổ tay gập quá') && told.button === 'Xem', 'the fixed message: ' + JSON.stringify(told))
-  assert(await page.isVisible(`${PANE} [data-note="${A}"] .st-reply`), 'the answer does not show')
+  assert(await page.isVisible(`${PANE} [data-note="${A}"] [data-hook="note-reply"]`), 'the answer does not show')
   assert(report.freshness.fixedMs < 5000, `a fix showed after ${report.freshness.fixedMs} ms`)
 
   t0 = Date.now()
   agent(C, 'done')
-  await page.waitForFunction(() => [...document.querySelectorAll('section[data-ui="toasts"] .st-flash')].some((e) => e.textContent.includes('Ghi chú đã xong')), null, { timeout: 5000 })
+  await page.waitForFunction(() => [...document.querySelectorAll('section[data-ui="toasts"] [data-hook="toast"]')].some((e) => e.textContent.includes('Ghi chú đã xong')), null, { timeout: 5000 })
   report.freshness.doneMs = Date.now() - t0
   assert.equal(await page.locator(`${PANE} [data-note="${C}"]`).count(), 0, 'a done note stays under Chưa xong')
 
@@ -188,28 +188,28 @@ try {
   const count0 = saved().length
   await ev(() => document.activeElement?.blur())
   await page.keyboard.press('n')
-  await page.waitForSelector('.st-note textarea')
+  await page.waitForSelector('[data-dialog="note"] textarea')
   await page.keyboard.type('chưa xong ý')
   await page.keyboard.press('Escape')
-  await page.waitForSelector('.st-note-discard[role="alertdialog"]', { timeout: 3000 })
+  await page.waitForSelector('[data-dialog="note-discard"][role="alertdialog"]', { timeout: 3000 })
   assert(await ev(() => window.__studio.notes.writing), 'Esc threw a typed note away')
   await page.keyboard.press('Escape')
-  await page.waitForSelector('.st-note-discard', { state: 'detached', timeout: 3000 })
+  await page.waitForSelector('[data-dialog="note-discard"]', { state: 'detached', timeout: 3000 })
   assert(await ev(() => window.__studio.notes.writing), 'Esc on the question closed the note')
   await ev(() => window.__studio.commands.run('notes.close'))
-  await page.waitForSelector('.st-note-discard', { timeout: 3000 })
+  await page.waitForSelector('[data-dialog="note-discard"]', { timeout: 3000 })
   report.discard = { focus: await ev(() => document.activeElement?.textContent) }
   assert.equal(report.discard.focus, 'Viết tiếp', 'the question does not start on Viết tiếp')
   await page.keyboard.press('Tab')
   assert.equal(await ev(() => document.activeElement?.textContent), 'Bỏ ghi chú')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
-  assert.equal(await page.locator('.st-note-discard').count(), 0, 'the question stays')
+  assert.equal(await page.locator('[data-dialog="note-discard"]').count(), 0, 'the question stays')
   await page.keyboard.press('n')
-  await page.waitForSelector('.st-note textarea')
+  await page.waitForSelector('[data-dialog="note"] textarea')
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
-  report.discard.emptyAsked = await page.locator('.st-note-discard').count()
+  report.discard.emptyAsked = await page.locator('[data-dialog="note-discard"]').count()
   assert.equal(report.discard.emptyAsked, 0, 'an empty note asks before closing')
   assert.equal(saved().length, count0, 'a discarded note was saved')
 
@@ -251,7 +251,7 @@ try {
   assert.equal(await off.getAttribute(`${PANE} [data-note="${old.id}"] img`, 'src'), JPEG, 'the moved picture does not show')
   await oev(() => document.activeElement?.blur())
   await off.keyboard.press('n')
-  await off.waitForSelector('.st-note textarea')
+  await off.waitForSelector('[data-dialog="note"] textarea')
   await off.keyboard.type('ghi chú khi không có server')
   await off.keyboard.press('Control+Enter')
   await off.waitForFunction(() => !window.__studio.notes.writing && window.__studio.notes.notes.length === 2, null, { timeout: 10000 })

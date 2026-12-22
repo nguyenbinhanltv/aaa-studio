@@ -20,10 +20,10 @@ const mb = (n: number) => (n / 1048576).toFixed(n < 104857600 ? 1 : 0);
 
 export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement) {
   const node = document.createTextNode("");
-  const strip = h("span", { class: "pf-hud truncate text-fg tabular-nums", title: "Số của một khung vẽ. Bộ nhớ GPU là ước lượng: cộng geometry, texture, render target và khung vẽ; chỉ dùng để so trước và sau." }, node);
+  const strip = h("span", { data: { hook: "perf-hud" }, class: "pf-hud truncate text-fg tabular-nums", title: "Số của một khung vẽ. Bộ nhớ GPU là ước lượng: cộng geometry, texture, render target và khung vẽ; chỉ dùng để so trước và sau." }, node);
   const toggle = button({ variant: "bare", cmd: "perf.hud", attrs: { class: "pf-hud-btn [&.on]:bg-inset [&.on]:text-fg", title: "Bật hoặc tắt dải hiệu năng ở thanh trạng thái (FPS, lệnh vẽ, tam giác, shader, bộ nhớ GPU ước lượng)" } }, "Dải ở thanh trạng thái");
   perf.head.append(toggle);
-  const root = h("div", { class: "pf-hud-row flex min-w-0 items-center gap-2" }, strip);
+  const root = h("div", { data: { hook: "perf-hud-row" }, class: "pf-hud-row flex min-w-0 items-center gap-2" }, strip);
   status.insertBefore(root, status.querySelector(".sh-keys"));
   let open = false,
     at = 0,

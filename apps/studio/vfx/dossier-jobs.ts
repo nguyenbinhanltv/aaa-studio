@@ -66,7 +66,7 @@ function mdTable(text: string, label: string) {
   const cell = (tag: "th" | "td", c: string, i: number) => h(tag, { class: right[i] ? "ui-num" : undefined, scope: tag === "th" ? "col" : undefined }, c);
   return h(
     "table",
-    { class: "ui-table vx-dz-md", data: { rows: rows.length - 2 } },
+    { class: "ui-table vx-dz-md", data: { hook: "dossier-table", rows: rows.length - 2 } },
     h("caption", { class: "ui-sr-only" }, label),
     h("thead", null, h("tr", null, rows[0].map((c, i) => cell("th", c, i)))),
     h("tbody", null, rows.slice(2).map((r) => h("tr", null, r.map((c, i) => cell("td", c, i))))),
@@ -94,7 +94,7 @@ export function dossierJobs(ctx: JobsContext) {
     for (const a of actions)
       buttons.set(a.key, button({ variant: "secondary", size: "sm", cmd: a.key === "20" ? "dossier.perf" : "dossier.job", args: a.key === "20" ? undefined : a.key, attrs: { title: a.title, data: { job: a.key } } }, a.text));
     const out = h("div", { class: "vx-dz-out" });
-    const root = h("div", { class: "vx-dz-job", data: { step } }, h("div", { class: "vx-dz-row chips" }, h("span", { class: "vx-dz-step" }, step), h("strong", null, title), ...buttons.values(), why), out);
+    const root = h("div", { class: "vx-dz-job", data: { hook: "dossier-job", step } }, h("div", { class: "vx-dz-row chips" }, h("span", { data: { hook: "dossier-step" }, class: "vx-dz-step" }, step), h("strong", null, title), ...buttons.values(), why), out);
     rows.set(step, { root, buttons, why, out });
     return root;
   };
@@ -436,7 +436,7 @@ export function dossierJobs(ctx: JobsContext) {
   const picture = (id: string, name: string) => h("figure", { class: "vx-dz-media", data: { file: name } }, h("img", { src: fileUrl(id, name), alt: name }), h("figcaption", null, name));
   const lastLine = (step: string) => {
     const l = last.get(step);
-    return l ? h("p", { class: "vx-dz-result", data: { ok: l.ok } }, l.text) : null;
+    return l ? h("p", { class: "vx-dz-result", data: { hook: "dossier-result", ok: l.ok } }, l.text) : null;
   };
   /** compare.md, perf.md or a measure JSON from the dossier, as a table: fetched after the dossier is drawn. */
   async function table(out: HTMLElement, id: string, name: string, label: string) {
