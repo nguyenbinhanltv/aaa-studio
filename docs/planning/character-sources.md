@@ -1,6 +1,6 @@
 # Character sources: Tripo, Meshy and the agent-built route
 
-**Plan · round 0 passed and its loader fault fixed on 2026-12-23, round 1 not started.** Xưởng nhân vật (character workshop) makes its meshes with Tripo only. This plan adds two more sources and one shared ending:
+**Plan · rounds 0 to 4 done on 2026-12-23 on a local branch, not merged. Round 5 (Meshy) waits for the user, because it costs credits.** Xưởng nhân vật (character workshop) made its meshes with Tripo only. This plan adds two more sources and one shared ending:
 
 - **Agent-built:** Claude Code or Codex, with an image tool, does every step from the source picture to the final 3D model.
 - **Meshy:** a second mesh service, tried after the agent-built route.
@@ -19,7 +19,8 @@ The seven steps of the workshop stay as they are. See the [workshop plan](charak
 | The kit ships a rigged female base: body, head with eyes, lashes, brows and mouth parts, 55 bones, 38,833 triangles, 1.74 m tall without hair | `packages/avatar/assets/donor/weighted-body.blend`, rights in the [kit record](../../LICENSES/charakuru.md) |
 | Scripts exist for landmark fitting, hair locks, garment shells, contact checks, comparison sheets and LOD trials | [`aaa-character-3d`](../../.agents/skills/aaa-character-3d/SKILL.md) |
 | Codex draws with its built-in image tool. The default for Claude Code is Tripo Studio's image page, which uses Tripo credits | [`character-images`](../../.agents/skills/character-images/SKILL.md) |
-| Nothing in the interface chooses a source, and the mesh and material requests are written for Tripo | `apps/api/avatar/requests/kinds/models.mjs`, `apps/api/avatar/requests/kinds/materials.mjs` |
+| Ảnh offers three sources: Tripo, the agent builds, the user's own FBX files (round 3). The requests after it follow that choice | `apps/studio/avatar/steps/mesh-source.ts`, `apps/api/avatar/requests/kinds/` |
+| An agent builds a whole character from its pictures with one recipe file (rounds 1 and 2) | [`agent-built-character`](../../.agents/skills/agent-built-character/SKILL.md), `pipelines/avatar/scripted/` |
 | A finished character gets three levels, packed GLB files and a check table from one command, and the Studio's LOD tab lists them (round 4) | `pipelines/avatar/lod.mjs`, [assets](../production/assets.md#levels-of-a-finished-character) |
 
 **A character was made this way before.** Tuyết Ly was built in Blender from a concept, without Tripo or the kit: a VRM 1.0 with MToon, 23 spring chains, expressions and 109,121 triangles. She was removed on 2026-12-21 at the user's word. Her build log and scripts are in the archive on the Windows machine, so this plan has not read them: how long she took, how many corrections she needed and why she was removed are unknown.
@@ -45,7 +46,7 @@ A script built a head (kit head plus 22 hair locks) and a body (kit body plus a 
 
 **A fault in the workshop, for every source, fixed on 2026-12-23** (branch `fix/avatar-fbx-units`, not merged yet). The kit came with its own copy of three.js's FBX loader, which adds an option to skip textures and passes on the file's unit settings. The Studio uses the copy from npm (three 0.180), which has neither. `packages/avatar/models.mjs` and `apps/studio/avatar/steps/proportion.ts` relied on both. The assemble step writes every file with a unit of 100, for Tripo characters too, so Tỉ lệ showed them 100 times too small, and `rig.mjs bones` stopped with `window is not defined` on a file with embedded textures. Round 0 got past it with a temporary patch outside the repo. The fix reads both from the file. Joints and weights of the test model then ran with no patch. The tests had missed it because their sample model did not come from the assemble step; two now use such a file.
 
-Round 0 proves the file path, not the look. The face is the kit's own, the hair is a plain row of locks, the colours are flat, the shirt cuts into the skirt at the waist, and nothing was fitted to a picture. The commands were run by hand, not through the workshop's requests. **Likeness is the open risk of this route**, and round 1 exists to answer it. The reports below lower that risk; they do not remove it.
+Round 0 proves the file path, not the look. The face is the kit's own, the hair is a plain row of locks, the colours are flat, the shirt cuts into the skirt at the waist, and nothing was fitted to a picture. The commands were run by hand, not through the workshop's requests. Likeness was the open risk of this route. Rounds 1 and 2 answered it for two characters.
 
 ## What builders report on X
 
@@ -80,7 +81,7 @@ Read on 2026-12-22: the posts and threads themselves, plus frames of the videos 
 | Situation | Source |
 |---|---|
 | A new anime character, needed soon | Tripo |
-| Clean parts, a fixed face topology, no mesh credits, or many characters in one style | Agent-built, once round 1 passes |
+| Clean parts, a fixed face topology, no mesh credits, or many characters in one style | Agent-built. About 1 to 2 hours of agent time per character; good at play distance, not yet for close-ups |
 | Tripo keeps getting one part wrong (hair, a garment, an accessory) | Agent-built for that part first; Meshy if the shape is too organic for a script |
 | Hard props and weapons | Agent-built |
 | A private character | None by default. Every source sends pictures to an outside service: ask the user first |
@@ -89,7 +90,7 @@ Limits of the agent-built route: the kit has one adult female base, so other bod
 
 ## Agent-built route, step by step
 
-Codex draws the pictures. In the pilot, Codex (Astra 6.3) and Claude Code (Opus 5.6) each build the same head. The one the user prefers builds the rest and the other reviews it. Both run Blender in the background, work in the character's folder and report through the workshop's requests, one request at a time.
+Codex draws the pictures. In the pilot, Codex (Astra 6.3) and Claude Code (Opus 5.6) each built the same head; Claude's was chosen, built the rest, and Codex reviewed it. The agent runs Blender in the background, works in the character's folder and reports through the workshop's requests, one request at a time. This table is the design; how it is done today is in the skill.
 
 | Workshop step | What the agent does | Output |
 |---|---|---|
@@ -157,7 +158,8 @@ Built on 2026-12-23 as `pipelines/avatar/lod.mjs`; how to run it and what it wri
 
 - **Face:** no lighter head has to be made by hand. The reduction only picks among the model's own vertices and is stricter where shapes move them, so every expression that is kept stays exact. This works for every source.
 - **First result:** the round 0 character went from 55,484 to 34,960 and 14,970 triangles in 4 seconds, 4.2, 1.6 and 0.7 MB, with 99.3% of the outline kept in the worst view.
-- **Not shown yet:** how the levels look while the character moves, and with a painted texture. The round 0 character has flat colours.
+- **With painted textures** (the second character of round 2): 80,166, 34,956 and 14,983 triangles, 13.2, 4.7 and 1.9 MB, 99.6% and 98.5% of the outline kept, in 5 seconds.
+- **Not shown yet:** how the lighter levels look while the character moves.
 
 ## Rounds
 
@@ -168,7 +170,7 @@ Built on 2026-12-23 as `pipelines/avatar/lod.mjs`; how to run it and what it wri
 | 1a · Head | One character that is not private, in a temporary folder. Codex and Claude Code each build the head, with its hair and a first colour pass, from the same pictures. Limit for each: 6 passes or 5 hours of agent time. No change to the Studio | The user picks a head without being told who made it, from the front, the side, 45°, 45° from above, and the back. Eyes, nose, mouth and chin within 1% of head height from the front. If neither head is good enough, stop here. **Done on 2026-12-23**, see [Round 1a](#round-1a-the-head) |
 | 1b · Body | The chosen agent builds the body and clothes, then the final textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left. **Done on 2026-12-23**, see [Round 1b](#round-1b-the-whole-character) |
 | Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop. **Continue**, without a Tripo version |
-| 2 · Skill | Turn the pilot into a skill in `.agents/skills` and scripts in `pipelines/avatar`, with the recipe format | A second character passes with a new recipe and no script edits |
+| 2 · Skill | Turn the pilot into a skill in `.agents/skills` and scripts in `pipelines/avatar`, with the recipe format | A second character passes with a new recipe and no script edits. **Done on 2026-12-23**, with one reservation, see [Round 2](#round-2-the-skill-and-a-second-character) |
 | 3 · Source choice | A source choice in Ảnh (Tripo, agent-built, FBX file), an upload for FBX files, and requests that do not assume Tripo. **Done on 2026-12-23** | Each source reaches Tỉ lệ in the workshop tests; the Tripo path behaves as before |
 | 4 · Shared ending | LOD, GLB and check table for a finished character; LOD levels shown in Nhân vật. **Done on 2026-12-23** | The table passes, and the LOD tab lists three levels |
 | 5 · Meshy | One test character through the FBX source, then the API if it passes. **Prepared on 2026-12-23**, waits for the user because it costs credits | The user approves the mesh and the cost |
@@ -211,21 +213,38 @@ The Claude side first corrected what the judges had named on the head (4 passes,
 
 **Decision: continue** (2026-12-23, taken by the agent, as the user had handed over the approvals). The pilot passes every mark of round 1b. No Tripo version was made for comparison, because it costs credits.
 
-Round 4 does not depend on the pilot and can run beside it. Round 3 touches `apps/studio/avatar/`. The two-language interface it had to wait for reached `main` with [nguyenbinhanltv/aaa-studio#62](https://github.com/nguyenbinhanltv/aaa-studio/pull/62), so round 3 starts from the new `main`.
+### Round 2, the skill and a second character
+
+The skill is [`agent-built-character`](../../.agents/skills/agent-built-character/SKILL.md): one recipe file per character, one command for every step, the same scripts for all. The second character was chosen to be different: combed-back lilac hair with a high ponytail, a turtleneck, an open waistcoat, a skirt over tights, ankle boots. Two fresh agents, one for the head and one for the body, had only the skill and the pictures.
+
+| | Head and hair | Dressed body |
+|---|---|---|
+| Outline: front, left, right, back | 0.934, 0.909, 0.934, 0.902 | 0.971, 0.942, 0.924, 0.971 |
+| Kept-aside view | 0.94 (45° right) | none was drawn |
+| Triangles | 46,161 | 34,006 |
+| Passes | 11, then rebuilt with the shorter hair entries | 20 in 30 minutes |
+| Script edits needed | yes, for the hair | none |
+
+- **The reservation.** The first agent got the head right without touching a script, but only by writing its own generator for 1,397 hair points. That is a fault of the scripts, so two entries were added: hair combed back to a tie, and a tied tail. With them the same head is a few lines of recipe, and the final character builds from its recipe alone. Expect the same with the next new kind of hair or garment: the first one costs a script entry.
+- **Through the workshop's own requests** (models, materials, rig, expressions) in about 70 seconds of commands, then Chạy thử and Hoàn tất in a headless, muted Studio: 54 bones, 20 swaying chains, 36 expressions, no page error, no credit.
+- **The skirt.** At first the legs went straight through it. The rig step now gives each leg a flat wall that the front and back chains lie on: no leg shows during the walk, with a knee up, or sitting. The stances sheet runs the springs, so this is seen before the user sees it.
+- **Review:** Codex saw only pictures. Of 10: outfit 8, figure 8, face 7, hair 7, expressions 7, bending 4. It would show this version to the user, and would not use it for close-ups. The 4 was for the skirt; it was corrected after the review and not reviewed again.
+- **Added to the scripts from the agents' lists:** a garment keeps its distance from the one above it, painted areas can be polygons, a WARNING names every place where garments cut, and the build prints how far each joint lies from the drawn limb.
+- **Left:** fingers are straight and close together, a thin lock crosses the cheek, the ends of the ponytail are heavy points, the chin is a little too sharp, armholes are squarer than drawn, and expressions move the mouth more than the cheeks.
 
 ## Decisions for the user
 
-1. **Merge the loader fix (round 0b).** Round 1b and every new Tripo character need it.
-2. **Pilot character:** a source picture that may be sent to the image tool.
-3. **Where the agent stops.** Proposed: only at Kiểm mesh, Tỉ lệ and Chạy thử, with a self-check in between. The `aaa-character-3d` skill asks for approval at every one of its 13 steps, so this route needs an exception.
+1. **Merge.** The loader fix (round 0b) is a branch of its own, `fix/avatar-fbx-units`. Everything else is on `feat/agent-built-characters`, which holds the fix too. Both are only on the Mac.
+2. **Meshy (round 5):** the Pro plan and 40 credits for one try, on one of the two invented characters.
+3. **Where the agent stops.** Built this way, to be confirmed: only at Kiểm mesh, Tỉ lệ and Chạy thử, with a self-check in between. The `aaa-character-3d` skill asks for approval at every one of its 13 steps, so this route is an exception.
 4. **Blender by script in free edits:** the `avatar-free-edit` rules ask for Computer Use. The agent-built route runs scripts in the background, so later edits of these characters should be allowed to do the same.
-5. **Tuyết Ly's build log:** reading it on the Windows machine would show the real cost of this route. It does not bring the character back.
+5. **Close-ups:** hands, face finish and hair ends need another round before a cutscene. Worth it only if these characters go into one.
 
 ## Not checked
 
-- Likeness with the kit's own scripts and base. The reports on X used other setups.
-- The pass marks of round 1 (90%, 1%, 6 passes, 5 hours) are starting values taken from the reports.
+- A user's opinion of the two characters. Every approval in rounds 1 and 2 was taken by the agent, at the user's word.
+- A male, a child or a very different body: the kit has one adult female base.
+- The pilot characters with combat motions. Only the walk, the idle and four stances were seen.
+- The source "My FBX files" beyond the workshop tests. Its Rig request still takes the bones from Tripo, which costs credits; the request names Tripo, so the agent has to ask first.
 - Tỉ lệ and `rig.mjs bones` with a real Tripo character on this Mac.
-- Whether Codex's image tool also works when Codex is started from a script (Kokushin reports using Codex CLI for the pictures), and its usage limits.
-- Whether one image tool keeps a face steady across the added head angles.
 - Prices and terms of Tripo Studio; Meshy's quality in the user's style.
