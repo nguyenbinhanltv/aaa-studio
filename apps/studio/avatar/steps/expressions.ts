@@ -10,6 +10,7 @@
 //   avatar.gaze          {dir}    the eyes: front, up, down, left, right
 //   avatar.gazeRange     {0.5..2.5}  how far the eyes turn; saved, undone with Ctrl+Z
 import { h, keyed } from "../../ui/dom";
+import { keyText } from "../../ui/keymap";
 import { button } from "../../ui/button";
 import { bind, commands } from "../../ui/commands";
 import { pressed } from "../../ui/field";
@@ -149,7 +150,7 @@ export function expressionTools(s: LateState, c: LateContext) {
     const v = Math.round(k * 100);
     if (rangeSlider.value() !== v) rangeSlider.set(v);
     put(rangeOut, f?.gaze ? `${Math.round(f.outer * k)}°` : "");
-    put(rangeHint, f && !f.gaze ? "VRM này không xoay mắt bằng xương." : "Ghi vào VRM khi xuất. Ctrl+Z để hoàn tác.");
+    put(rangeHint, f && !f.gaze ? "VRM này không xoay mắt bằng xương." : keyText("Ghi vào VRM khi xuất. Ctrl+Z để hoàn tác."));
   });
   effect(() => {
     rangeSlider.root.disabled = !!(c.locked() || c.reviewing());

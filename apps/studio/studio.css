@@ -428,50 +428,6 @@ html.studio-shell #notice {
   cursor: default;
 }
 
-/* ---- Guide card ---- */
-/* A dialog of the kit (apps/studio/ui/dialog.ts), wider than its default. */
-.ui-dialog.st-guide {
-  width: min(760px, 92vw);
-  max-width: none;
-  max-height: 90vh;
-}
-.st-guide h3 {
-  margin: 0 0 6px;
-  font-size: var(--st-text-sm);
-  font-weight: 600;
-  color: var(--foreground);
-}
-.st-guide-cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 18px 28px;
-}
-.st-guide dl {
-  display: grid;
-  grid-template-columns: 104px 1fr;
-  gap: 5px 10px;
-  margin: 0;
-}
-.st-guide dt {
-  font-weight: 600;
-}
-.st-guide dd {
-  margin: 0;
-  color: var(--muted-foreground);
-}
-/* Studio v3 F2: the switch for single-character shortcuts, over the sections. */
-.st-guide-switch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 16px;
-}
-.st-guide-switch small {
-  display: block;
-  color: var(--muted-foreground);
-  font-size: var(--st-text-xs);
-}
-
 /* ---- Clip groups, ticks on the bar (plan 3, step 7) ---- */
 #studio .st-clipgroup {
   position: sticky;
