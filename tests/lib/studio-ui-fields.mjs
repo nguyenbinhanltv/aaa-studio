@@ -249,7 +249,7 @@ export async function fields({ open, outDir, errors }) {
   const tree = () => ev(() => {
     const items = [...document.querySelectorAll('#studio [role="tree"] [role="treeitem"]')]
     const a = document.activeElement
-    return { stops: items.filter((n) => n.tabIndex === 0).length, items: items.length, groups: document.querySelectorAll('#studio [role="tree"] [role="group"]').length, focus: a?.dataset.item ?? (a?.classList.contains('st-group') ? 'group:' + a.textContent.trim() : a?.tagName), expanded: a?.getAttribute('aria-expanded') }
+    return { stops: items.filter((n) => n.tabIndex === 0).length, items: items.length, groups: document.querySelectorAll('#studio [role="tree"] [role="group"]').length, focus: a?.dataset.item ?? (a?.dataset.cmd === 'tree.fold' ? 'group:' + a.textContent.trim() : a?.tagName), expanded: a?.getAttribute('aria-expanded') }
   })
   const t0 = await tree()
   await ev(() => document.querySelector('#studio [role="tree"] [role="treeitem"][tabindex="0"]').focus())

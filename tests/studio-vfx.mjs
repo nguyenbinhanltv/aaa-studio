@@ -638,7 +638,7 @@ try {
     assert.equal(new Set(await thumbs('room.tile')).size, 8, 'the eight tiles do not show eight drawings')
     // A tile holds its impact drawing: a hit with the burst on, whatever was set before; only that tile is lit.
     await v(() => { window.__studio.vfx.outcome('miss'); window.__studio.vfx.setLayer('burst', false) })
-    const lit = () => v(() => [...document.querySelectorAll('#studio [data-cmd="room.tile"]')].flatMap((b, i) => (b.classList.contains('on') ? [i] : [])))
+    const lit = () => v(() => [...document.querySelectorAll('#studio [data-cmd="room.tile"]')].flatMap((b, i) => (b.getAttribute('aria-pressed') === 'true' ? [i] : [])))
     const tiles = []
     for (let i = 0; i < 8; i++) {
       await page.locator('#studio [data-cmd="room.tile"]').nth(i).click()

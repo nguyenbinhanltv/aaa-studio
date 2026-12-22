@@ -195,7 +195,7 @@ async function arena() {
   await wait(400)
   s = await now()
   assert.equal(s.id, 'ink-wash-stage', 'the ink-wash button')
-  assert(await ev(() => document.querySelector('#studio [data-arena="ink-wash-stage"]').classList.contains('on')), 'its button is not on')
+  assert(await ev(() => document.querySelector('#studio [data-arena="ink-wash-stage"]').getAttribute('aria-pressed') === 'true'), 'its button is not on')
   assert(await ev(() => !document.querySelector('#studio [data-ground]').checkVisibility()), 'the mode buttons show off the shared stage')
   same(s, 'ink-wash button')
   await page.click('#studio [data-arena="neutral-grid"]')

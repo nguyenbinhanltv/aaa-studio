@@ -35,6 +35,7 @@ function used(text) {
     for (const [, n] of line.matchAll(/\.dataset\??\.([a-zA-Z]\w*)/g)) names.push([i + 1, 'data-' + kebab(n)])
     for (const [, n] of line.matchAll(/\[(data-[a-z][a-z0-9-]*)(?=[\]=^$*~|])/g)) names.push([i + 1, n])
     for (const [, n] of line.matchAll(/ttribute\(['"](data-[a-z][a-z0-9-]*)['"]/g)) names.push([i + 1, n])
+    for (const [, c] of line.matchAll(/classList\??\.contains\(['"]((?:st|sh|ui|av|avl|bt|ch|hyk|insp|lab|pe|pf|project|qa|rig|sfx|sk|skill|vx)-[a-z0-9-]+)['"]\)/g)) classes.push([i + 1, c])
     for (const [, n, v] of line.matchAll(/\[(data-(?:hook|dialog|tick))=\\?["']?([a-z][a-z0-9-]*)/g)) values.push([i + 1, n, v])
   })
   for (const [at, s] of literals(text)) {
@@ -101,9 +102,9 @@ function read(dir, ends) {
 if (process.argv.includes('--self-test')) {
   const page = '`data-ui`\n## Named parts: `data-hook`\n| `tree` | x |\n| `gone` | x |\n| `theirs` | `projects/other/` |\n## Dialogs: `data-dialog`\n| `note` | x |\n## Marks: `data-tick`\n| `hit` | x |\n'
   const source = [['a.ts', 'h("nav", { data: { hook: "tree" } }); h("i", { data: { hook: "new" } }); dialog({ title, name: "note", className: "x" }); h("i", { data: { tick: kind } }); mark("hit", t, "x"); "st-vrm"']]
-  const tests = [['t.mjs', `$('.st-tree [data-ui="a"]'); $('[data-nope]'); el.dataset.alsoNot; $('[data-hook="tree"]'); $('[data-hook="lost"]'); $('[data-ui="b"].on'); $('#studio .st-drawers'); import './studio-ui.mjs'`]]
+  const tests = [['t.mjs', `$('.st-tree [data-ui="a"]'); $('[data-nope]'); el.dataset.alsoNot; $('[data-hook="tree"]'); $('[data-hook="lost"]'); $('[data-ui="b"].on'); $('#studio .st-drawers'); el.classList.contains('st-group'); import './studio-ui.mjs'`]]
   const { faults } = check({ page, tests, source })
-  const want = ['hook="new" is not', 'st-vrm is back', 'hook="gone" is on no', 'data-nope', 'data-also-not', 'hook="lost"', '.st-tree;', '.on;']
+  const want = ['hook="new" is not', 'st-vrm is back', 'hook="gone" is on no', 'data-nope', 'data-also-not', 'hook="lost"', '.st-tree;', '.on;', '.st-group;']
   const missed = want.filter((w) => !faults.some((f) => f.includes(w)))
   if (missed.length || faults.length !== want.length) {
     console.error('studio-hooks self-test: missed ' + JSON.stringify(missed) + '\n' + faults.join('\n'))

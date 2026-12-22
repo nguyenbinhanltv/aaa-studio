@@ -144,7 +144,7 @@ try {
     for (const [f, w, dummy] of Object.entries(want)) {
       await page.evaluate((on) => window.__studio.dummy(on), !!dummy)
       await choose(id, 500)
-      if (!dummy) assert(!(await page.evaluate(() => document.querySelector('[data-act="dummy"]').classList.contains('on'))), 'the target an entry brought out stays, before ' + f)
+      if (!dummy) assert(!(await page.evaluate(() => document.querySelector('[data-act="dummy"]').getAttribute('aria-pressed') === 'true')), 'the target an entry brought out stays, before ' + f)
       const got = await page.evaluate(async ([f, w]) => {
         const clips = new Set(), from = window.__studio.now().name, t0 = performance.now()
         // The construct's strike keeps its name after it ended; only one with a clock is playing.

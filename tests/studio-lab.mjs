@@ -593,16 +593,18 @@ try {
     await page.evaluate(() => window.__studio.measure.ruler(true))
     await wait(300)
     const tall = await m()
-    // The ruler is drawn: some of the overlay is painted.
+    // The ruler is drawn: some of the overlay is painted, its lines in the token's colour (U4.10).
     const painted = await page.evaluate(() => {
       const c = document.querySelector('#studio canvas[data-hook="measure-overlay"]'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data
-      let n = 0
+      const [r, gr, b] = getComputedStyle(document.documentElement).getPropertyValue('--st-ink-ruler').trim().match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16))
+      let n = 0, ruler = 0
       for (let i = 3; i < d.length; i += 16) if (d[i]) n++
-      return n
+      for (let i = 0; i < d.length; i += 4) if (d[i] === r && d[i + 1] === gr && d[i + 2] === b && d[i + 3] === 255) ruler++
+      return { n, ruler }
     })
-    say('measure tall', JSON.stringify(tall), 'painted', painted)
+    say('measure tall', JSON.stringify(tall), 'painted', JSON.stringify(painted))
     assert(tall.m > 1.4 && tall.m < 2.3 && tall.px > 100, 'character height ' + JSON.stringify(tall))
-    assert(painted > 50, 'no ruler on the overlay: ' + painted)
+    assert(painted.n > 50 && painted.ruler > 50, 'no ruler in --st-ink-ruler on the overlay: ' + JSON.stringify(painted))
     // A line one character height long reads 1 H, and its metres are that height.
     const ln = await page.evaluate((px) => window.__studio.measure.line(true, [300, 600, 300, 600 - px]), tall.px)
     assert(/^1,00 H/.test(ln.text) && ln.text.includes(tall.m.toFixed(2).replace('.', ',')), 'a line of 1 H reads ' + ln.text)
