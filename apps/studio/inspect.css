@@ -1,31 +1,4 @@
 /* Studio v2 A3: the Soi clip tab of the Hoạt ảnh workspace (apps/studio/inspect.ts). */
-#studio .insp-head {
-  margin: var(--st-space-6, 12px) 0 var(--st-space-3, 6px);
-  color: var(--foreground);
-  font-size: var(--st-text-sm);
-  font-weight: 600;
-}
-#studio .insp-head:first-child {
-  margin-top: var(--st-space-2, 4px);
-}
-#studio .insp-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--st-space-3, 6px);
-  margin: var(--st-space-3, 6px) 0;
-}
-#studio .insp-actions > .insp-row {
-  flex: 1;
-  min-width: 0;
-}
-#studio .insp-actions button {
-  width: auto;
-}
-#studio .insp-actions button[aria-pressed="true"] {
-  border-color: var(--ring);
-  background: var(--accent);
-}
 /* A long bone or clip name is cut at the row's edge; it must not run under the button beside it. */
 #studio .insp-row {
   grid-template-columns: minmax(0, 1fr);
@@ -63,11 +36,4 @@
   min-height: 0;
   height: 22px;
   padding: 0 6px;
-}
-#studio .insp-report {
-  margin: var(--st-space-3, 6px) 0;
-  color: var(--muted-foreground);
-  font-size: var(--st-text-xs);
-  line-height: var(--st-leading-xs);
-  overflow-wrap: anywhere;
 }

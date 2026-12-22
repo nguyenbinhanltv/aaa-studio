@@ -288,9 +288,9 @@ export function mount(host: StudioHost) {
       { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (apps/studio/sfx/panel.ts)
       // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (apps/studio/qa.ts); the Phòng tập's first tab (Studio v3 W7).
       { id: "Kiểm thử" },
-      { id: "Ghi chú" },
-      { id: "Tham khảo" },
       { id: "Soi clip" },
+      { id: "Tham khảo" },
+      { id: "Ghi chú" },
     ],
     dock: [
       { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage

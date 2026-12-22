@@ -76,10 +76,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     for (const c of shown()) {
       if (c.group && c.group !== group) rows.append(h("h4", { class: "st-clipgroup" }, (group = c.group)));
       const b = button(
-        { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", data: { clip: c.name } } },
+        { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: `${Math.round(c.dur * fpsOf(c))} frame ở ${fpsOf(c)} FPS`, data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
         c.label ? h("span", null, c.label) : h("span", { translate: "no", lang: "en" }, c.name.replace(/_/g, " ")),
-        h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * fpsOf(c)) + "f"),
+        h("em", { class: "flex-none whitespace-nowrap tabular-nums" }, c.dur.toFixed(2) + " s"),
       );
       b.classList.toggle("on", clip?.name === c.name);
       // The clip on the bar (Studio v2 L6): a selection, so aria-current, not a toggle.
