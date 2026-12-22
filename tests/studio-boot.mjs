@@ -76,6 +76,17 @@ try {
   // ---- 1. A cold start of /.
   {
     const { context, page } = await fresh()
+    // The page notes every step as it shows: a fast machine is ready between two of the marks below.
+    await page.addInitScript(() => {
+      const seen = (window.__bootSeen = { steps: [], bytes: null, error: false })
+      new MutationObserver(() => {
+        const f = document.querySelector('.st-boot')
+        if (!f) return
+        if (f.dataset.boot && seen.steps.at(-1) !== f.dataset.boot) seen.steps.push(f.dataset.boot)
+        if (f.dataset.bootState === 'error') seen.error = true
+        seen.bytes = f.querySelector('.bt-steps li[data-step="cast"]')?.dataset.bytes ?? seen.bytes
+      }).observe(document, { subtree: true, childList: true, attributes: true })
+    })
     const t0 = Date.now()
     await page.goto(demoURL(base + '/'), { waitUntil: 'commit' })
     const marks = []
@@ -102,21 +113,14 @@ try {
       }
       assert.deepEqual(m.steps, ['Khởi tạo đồ họa', 'Tải nhân vật', 'Dựng sân', 'Làm nóng shader', 'Mở Studio'], 'the five steps')
       // Follow the steps to ready; the cast step's bytes stay written on its row once it is done.
-      const seen = marks.map((k) => k.step).filter((v, i, a) => v && a.indexOf(v) === i)
-      let bytes = null
       for (;;) {
-        const s = await page.evaluate(() => {
-          const f = document.querySelector('.st-boot')
-          const cast = f?.querySelector('.bt-steps li[data-step="cast"]')
-          return { step: f?.dataset.boot ?? null, state: f?.dataset.bootState ?? null, bytes: cast?.dataset.bytes ?? null, bar: !!f?.querySelector('.bt-steps [role=progressbar]'), ready: !!window.__studio?.ready }
-        })
-        if (s.step && seen.at(-1) !== s.step) seen.push(s.step)
-        if (s.bytes) bytes = s.bytes
-        assert.notEqual(s.state, 'error', 'no error screen on a clean start')
+        const s = await page.evaluate(() => ({ step: document.querySelector('.st-boot')?.dataset.boot ?? null, ready: !!window.__studio?.ready, ...window.__bootSeen }))
+        assert.ok(!s.error, 'no error screen on a clean start')
         if (s.ready && !s.step) break
-        if (Date.now() - t0 > 120000) throw new Error('not ready after 120 s; steps ' + seen.join(' > '))
+        if (Date.now() - t0 > 120000) throw new Error('not ready after 120 s; steps ' + s.steps.join(' > '))
         await page.waitForTimeout(100)
       }
+      const { steps: seen, bytes } = await page.evaluate(() => window.__bootSeen)
       const order = seen.map((s) => STEPS.indexOf(s))
       assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), 'the steps run forward: ' + seen.join(' > '))
       assert.ok(seen.includes('warm'), 'the warm-up step shows: ' + seen.join(' > '))

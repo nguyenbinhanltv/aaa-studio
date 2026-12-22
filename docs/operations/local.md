@@ -26,6 +26,10 @@ The worker runs in another terminal, in the same folder: `$env:AAA_PROJECT='stud
 | AAA_PROJECTS | The backend's project list, comma-separated. Defaults to AAA_PROJECT if set, otherwise studio-demo |
 | AAA_GAME | The tutien3d repo, by default next to the Studio repo. Used only by the integration test commands |
 
+### On macOS
+
+The same commands run in zsh with plain `npm`: `npm ci`, then `npm --prefix apps ci --ignore-scripts`, from the repo root. `npm run dev` starts the Studio, `npm --prefix apps start` the local API, and `AAA_PROJECT=studio-demo npm --prefix apps run worker` the worker. AAA_HOME defaults to `~/AAAStudio/local`. No folder on its path may be a symlink (UNSAFE_PATH), and `/tmp` and `$TMPDIR` are behind one: name `/private/tmp` or `/private/var` instead. The tests and the gate run with the bash that comes with macOS.
+
 ## Working in the store
 
 To test isolation, stop the API, point AAA_HOME at a new test folder, set AAA_PROJECTS to `tutien3d,sandbox-b` and run the API again. The terminal prints a separate key for each project. Set the environment variables back to their defaults after the test.

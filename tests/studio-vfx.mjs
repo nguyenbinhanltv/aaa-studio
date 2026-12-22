@@ -1215,9 +1215,11 @@ try {
     assert.equal((await ask('/__studio/vfx/file?path=sample/impact/log.md', { method: 'POST', headers: { 'X-Studio': '1' }, body: 'approved' })).status, 403, 'POST log.md')
     assert.equal((await ask('/__studio/vfx/file?path=sample/impact/LOG.md', { method: 'PUT', body: 'approved' })).status, 403, 'PUT LOG.md')
     assert.equal(fs.readFileSync(path.join(dir, 'log.md'), 'utf8'), logBefore, 'log.md changed')
+    // Another address: 127.0.0.2, or on macOS, which has no second loopback address, the machine's own on its network.
+    const other = process.platform === 'darwin' ? Object.values(os.networkInterfaces()).flat().find((x) => x.family === 'IPv4' && !x.internal)?.address : '127.0.0.2'
+    if (!other) console.log('no network address: the refusals of another address are not checked')
     for (const [what, opts] of [
-      ['GET from 127.0.0.2', { from: '127.0.0.2' }],
-      ['PUT from 127.0.0.2', { from: '127.0.0.2', method: 'PUT', body: 'x' }],
+      ...(other ? [['GET from another address', { from: other }], ['PUT from another address', { from: other, method: 'PUT', body: 'x' }]] : []),
       ['GET, foreign Origin', { headers: { Origin: 'http://evil.example' } }],
       ['PUT, foreign Host', { method: 'PUT', body: 'x', headers: { Host: 'evil.example:14241' } }],
     ]) {

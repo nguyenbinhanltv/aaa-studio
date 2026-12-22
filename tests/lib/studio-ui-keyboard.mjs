@@ -151,7 +151,7 @@ export async function keyboard({ open, outDir, errors }) {
     a = await active()
   }
   assert(a.uniform && a.type === 'number' && a.boxes === 1, 'Tab found no one-number uniform box: ' + JSON.stringify(a))
-  await press('Control+a')
+  await press('ControlOrMeta+a') // on macOS Ctrl+A goes to the start of the line
   await type('0.5')
   await press('Enter')
   await wait(200)
