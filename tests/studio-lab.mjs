@@ -387,6 +387,32 @@ try {
       await toggle(page, 'panel:dock')
     }
     report.compare = { same, changed }
+
+    // U2.2: a HIYUKI take is a pure effect source (apps/studio/vfx/sources.ts). It is an entry of So sánh, gets a
+    // baseline of its own steps (its hits and steps spaced to its end, no scouting run), matches that baseline when
+    // played again, and the Kỹ năng tab's speed curve (rate 1 to half way, down to 0.25 at 60 %, back to 1 at the end)
+    // changes the steps after half way and leaves those before it.
+    await choose('hiyuki')
+    await section(page, 'So sánh')
+    await wait(300)
+    const take = 'clip:hiyuki:' + CLIP
+    const listed = await page.evaluate(() => [...document.querySelectorAll('#studio [data-pane="So sánh"] optgroup')].map((g) => ({ label: g.label, n: g.children.length, ids: [...g.children].map((o) => o.value) })))
+    say('So sánh on HIYUKI', JSON.stringify(listed.map((g) => `${g.label}: ${g.n}`)))
+    assert(listed.some((g) => g.ids.includes(take)), 'the take is not an entry of So sánh: ' + JSON.stringify(listed.map((g) => g.label)))
+    const tSaved = await page.evaluate((id) => window.__studio.compare.save(id), take)
+    const tInfo = await page.evaluate((id) => window.__studio.compare.info(id), take)
+    const tSame = await page.evaluate((id) => window.__studio.compare.against(id), take)
+    const RAMP = [[0, 1], [0.5, 1], [0.6, 0.25], [1, 1]]
+    await page.evaluate((r) => window.__studio.skill.setRamp(r), RAMP)
+    const tCurve = await page.evaluate((id) => window.__studio.compare.against(id), take)
+    await page.evaluate(() => window.__studio.commands.run('skill.rampReset'))
+    say('take', take, 'steps', tInfo.steps.join(' '), 'same', JSON.stringify(tSame.map((d) => d.changed)), 'curve', JSON.stringify(tCurve.map((d) => d.changed)))
+    assert(tSaved >= 4 && tSaved === tInfo.steps.length && tSame.length === tSaved && tCurve.length === tSaved, 'take baseline ' + tSaved + ' of steps ' + tInfo.steps)
+    for (const d of tSame) assert(d.changed < 0.02, 'the take against its own baseline: ' + JSON.stringify(tSame))
+    const len = Math.round(1.9 * 60)
+    for (const d of tCurve.filter((d) => d.step <= 0.5 * len)) assert(d.changed < 0.02, 'the curve changed a step before it slows: ' + JSON.stringify(tCurve))
+    assert(tCurve.some((d) => d.step > 0.55 * len && d.changed > 0.02), 'the curve does not change the take: ' + JSON.stringify(tCurve))
+    report.compare.take = { id: take, steps: tInfo.steps, same: tSame.map((d) => d.changed), curve: tCurve.map((d) => d.changed) }
   }
 
   // ---- Plan C1: the reference video on the clip's frame ----
