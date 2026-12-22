@@ -79,10 +79,23 @@ function toFormat1({ extensions, ...state }: Workspace) {
 }
 let inFlight: Promise<DocumentState> | undefined
 export const lastSaved = () => current
+/** U2.3: told each document the Studio accepts (read, saved, reset), so the saved models follow Tài nguyên. */
+const watchers = new Set<(doc: DocumentState) => void>()
+export function watchDocument(fn: (doc: DocumentState) => void) {
+  watchers.add(fn)
+  if (current) fn(current)
+  return () => void watchers.delete(fn)
+}
 export function accept(doc: DocumentState) {
   if (doc.project !== activeProject()) throw Error('WRONG_PROJECT')
   fromServer(doc.state)
   current = doc
+  for (const fn of watchers)
+    try {
+      fn(doc)
+    } catch (e) {
+      console.warn('document watcher', e)
+    }
   // Every registered part receives its data: cue levels reach the project's mixer, presets this project's browser keys.
   if (studio()) {
     applied = doc

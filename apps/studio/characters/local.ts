@@ -2,11 +2,17 @@
 // URL, never uploaded or copied into the project, loaded with the same GLTFLoader and meshopt decoder the game uses, put on a
 // spot of its own (hidden, beside the weapon stand and HIYUKI's), compiled with renderer.compileAsync, and only then shown.
 // It lives until the page reloads; drop() gives back every geometry, texture and material it brought.
+// U2.3: a GLB model saved through Tài nguyên opens on the same spot under its project item (`model:<id>`, ./saved.ts); it
+// stays out of list() (Sổ nhân vật's "Model từ máy" and its Bỏ are for the models of this page only).
+// U2.6: the model's own clips play on the editor's mixer (./mixer.ts), so Hoạt ảnh lists, plays and scrubs them; the
+// item's subject kind (apps/studio/subject.ts) asks clips(), now(), play(), seek(), inPlace(), settle() and root().
 import * as T from "three";
 import { renderHooks } from "../renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { CharacterEntry } from "./registry";
+import { clipMixer, type ClipMixer } from "./mixer";
+import type { Clip } from "../timeline";
 
 /** A file above this asks for care (plan A2 risks): a toast says so, and the load goes on. */
 export const HEAVY_BYTES = 40 * 1024 * 1024;
@@ -32,6 +38,9 @@ export interface LocalModel {
 interface Loaded extends LocalModel {
   root: T.Object3D;
   size: { tall: number; wide: number };
+  clips: ClipMixer;
+  /** Opened under a project item (a saved model), not as a model of this page. */
+  saved: boolean;
 }
 
 /** The limits a model opened from this machine is held to: the Studio's own, the same numbers as the asset tools' default
@@ -67,6 +76,8 @@ export function localStand(scene: T.Scene, key: T.Light) {
   const size = { tall: 1.8, wide: 1.2 };
   let shown = "";
   let count = 0;
+  /** "Tại chỗ" as the timeline last said, for the models opened after. */
+  let still = true;
   // The renderer, camera and target of the last frame, for the compile before the first show.
   let device: { r: T.WebGLRenderer; camera: T.Camera; target: T.WebGLRenderTarget | null } | null = null;
   renderHooks(scene).before("local.device", (r, _scene, camera, target = null) => void (device = { r, camera, target }));
@@ -81,9 +92,11 @@ export function localStand(scene: T.Scene, key: T.Light) {
     await job;
   }
 
-  /** Read, place, compile; resolves with the new model, hidden until show(). */
-  async function open(file: File): Promise<LocalModel> {
+  /** Read, place, compile; resolves with the new model, hidden until show(). `item` opens it under that project item
+   *  (a model saved through Tài nguyên) in place of a new `local:<n>`. */
+  async function open(file: File, item?: string): Promise<LocalModel> {
     if (!/\.(glb|gltf)$/i.test(file.name)) throw new Error("chỉ nhận .glb hoặc .gltf tự chứa");
+    if (item && models.has(item)) throw new Error(item + " đã mở");
     const url = URL.createObjectURL(file);
     let gltf;
     try {
@@ -125,9 +138,11 @@ export function localStand(scene: T.Scene, key: T.Light) {
     const over: LocalModel["over"] = [];
     if (stats.bytes > limits.maxBytes) over.push("bytes");
     if (stats.texture > limits.maxTexture) over.push("texture");
-    const id = `local:${++count}`;
-    const entry: CharacterEntry = { id, name: file.name, kind: "local", item: id, files: [file.name], origin: "local", rigRoot: (root.getObjectByProperty("isBone", true) as T.Bone | undefined)?.name };
-    const model: Loaded = { entry, stats, over, scale, root, size: { tall: box.max.y - box.min.y, wide: Math.max(0.6, box.max.x - box.min.x, box.max.z - box.min.z) } };
+    const id = item ?? `local:${++count}`;
+    const entry: CharacterEntry = { id, name: file.name, kind: "local", item: id, files: [file.name], origin: item ? "repo" : "local", rigRoot: (root.getObjectByProperty("isBone", true) as T.Bone | undefined)?.name };
+    const clips = clipMixer(root, gltf.animations);
+    clips.inPlace(still);
+    const model: Loaded = { entry, stats, over, scale, root, clips, saved: !!item, size: { tall: box.max.y - box.min.y, wide: Math.max(0.6, box.max.x - box.min.x, box.max.z - box.min.z) } };
     models.set(id, model);
     // Compiled hidden, with the stand's floor, before the first frame that shows it.
     const wasHolder = holder.visible;
@@ -139,7 +154,11 @@ export function localStand(scene: T.Scene, key: T.Light) {
   }
 
   function show(id: string | null) {
-    for (const [k, m] of models) m.root.visible = k === id;
+    for (const [k, m] of models) {
+      m.root.visible = k === id;
+      // What played on a model put away does not go on under the next one.
+      if (k !== id && k === shown) m.clips.stop();
+    }
     const m = id ? models.get(id) : undefined;
     shown = m ? id! : "";
     holder.visible = !!m;
@@ -155,6 +174,7 @@ export function localStand(scene: T.Scene, key: T.Light) {
     if (!m) return false;
     if (shown === id) show(null);
     models.delete(id);
+    m.clips.dispose();
     m.root.removeFromParent();
     const skeletons = new Set<T.Skeleton>();
     m.root.traverse((o) => {
@@ -177,6 +197,8 @@ export function localStand(scene: T.Scene, key: T.Light) {
     return true;
   }
 
+  const now = () => models.get(shown);
+  const v = new T.Vector3();
   return {
     at,
     size,
@@ -187,7 +209,42 @@ export function localStand(scene: T.Scene, key: T.Light) {
     get shown() {
       return shown;
     },
-    list: (): LocalModel[] => [...models.values()].map(({ entry, stats, over, scale }) => ({ entry, stats, over, scale })),
+    /** The models opened from this machine on this page (not the saved ones). */
+    list: (): LocalModel[] => [...models.values()].filter((m) => !m.saved).map(({ entry, stats, over, scale }) => ({ entry, stats, over, scale })),
+    /** The book's entry of any model on the spot, saved ones too. */
+    entry: (id: string) => models.get(id)?.entry,
+    has: (id: string) => models.has(id),
+    // U2.6: the clips of the model shown, on its mixer.
+    clips: (): Clip[] => now()?.clips.clips.map((c) => ({ name: c.name, dur: c.duration, group: now()!.entry.name })) ?? [],
+    play(name: string) {
+      now()?.clips.play(name);
+    },
+    /** What plays; a clip that ran out reads as ended, so the timeline's loop starts it again (as on the VRM stands). */
+    now(): { name: string; t?: number; dur?: number } {
+      const c = now()?.clips;
+      return !c || c.ended() ? { name: "" } : c.now();
+    },
+    seek: (t: number) => now()?.clips.seek(t),
+    /** "Tại chỗ" for every model, so the setting holds when the item changes. */
+    inPlace(on: boolean) {
+      still = on;
+      for (const m of models.values()) m.clips.inPlace(on);
+    },
+    /** Back to the rest pose: nothing plays, the root where it stood. */
+    settle: () => now()?.clips.stop(),
+    /** The ground point under the root the playing clip moves (the spot when none moves it, or "Tại chỗ" holds it). */
+    root(out: T.Vector3) {
+      const c = now()?.clips;
+      const m = c?.motion;
+      if (!m || c!.still) return out.copy(at);
+      m.node.getWorldPosition(v);
+      return out.set(v.x, at.y, v.z);
+    },
+    /** Each frame: the clip of the model shown moves on by `raw` seconds at `rate`. */
+    tick(raw: number, rate: number) {
+      if (!holder.visible) return;
+      now()?.clips.update(Math.min(raw * rate, 0.1));
+    },
     lift(y: number) {
       at.y = y;
       holder.position.y = y;

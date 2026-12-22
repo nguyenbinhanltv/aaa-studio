@@ -2,7 +2,7 @@ import * as T from "three";
 import type {VrmCharacter, VrmRow, RigMotion, MotionPlayer, LentRig} from "../../packages/project-api/characters"
 export type {VrmCharacter, VrmRow} from "../../packages/project-api/characters"
 import type { VRM } from "@pixiv/three-vrm";
-import { freeVrm, loadVrm, loadVrma, vrmLoader, vrmaClip } from "./characters/vrm";
+import { freeVrm, loadVrm, loadVrma, studioLook, vrmLoader, vrmaClip } from "./characters/vrm";
 import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
 import type { Clip } from "./timeline";
 
@@ -79,17 +79,6 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     return out.setY(0);
   }
 
-  // MToon adds up every light, and the Studio's (sun, sky, fill and the stand key, about 7.6 in all, then ACES) burn it
-  // white. Half the lit and shade colours bring back the look of the approved shading.
-  const dimmed = new Set<T.Material>();
-  function dim(m: T.Material) {
-    const mt = m as T.Material & { color?: T.Color; shadeColorFactor?: T.Color };
-    if (dimmed.has(m) || !mt.color || !mt.shadeColorFactor) return;
-    dimmed.add(m);
-    mt.color.multiplyScalar(0.55);
-    mt.shadeColorFactor.multiplyScalar(0.55);
-  }
-
   function load() {
     if (loading) return loading;
     const loader = vrmLoader();
@@ -109,10 +98,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
           return false;
         }
         vrm = model;
-        model.scene.traverse((o) => {
-          const mesh = o as T.Mesh;
-          if (mesh.isMesh) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) dim(m);
-        });
+        // U2.7: the Studio's one VRM look (./characters/vrm.ts), as Xưởng nhân vật shows it.
+        studioLook(model.scene);
         if (model.lookAt) model.lookAt.autoUpdate = false;
         body.add(model.scene);
         mixer = new T.AnimationMixer(model.scene);
@@ -179,7 +166,6 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     fitted = [];
     if (vrm) freeVrm(vrm);
     vrm = null;
-    dimmed.clear();
     body.position.set(0, 0, 0);
   }
 
