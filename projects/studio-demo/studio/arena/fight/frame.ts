@@ -18,13 +18,13 @@ import { $, colors, notice } from "../../../runtime/hud/dom";
 import type { ItemSlot } from "../../../content/items";
 import { warmObject, warmUp } from "../warm";
 import { type FightState, type Key, fightState } from "../../../runtime/combat/fightstate";
-import type { FighterInput } from "../../../../../packages/project-api/practice";
+import type { FighterCue, FighterInput } from "../../../../../packages/project-api/practice";
 import { TACET } from "../../../content/practice/tacet.data";
 import type { effects } from "../../../runtime/effects/fx";
 import type { havoc } from "../../../content/vfx/havoc";
 import type { impactKit } from "../../../runtime/effects/impact";
 import type { renderer } from "../../../../../packages/renderer/render";
-import { playSlot, unlock } from "../../../runtime/audio/sound";
+import { playSlot, unlock, type SfxSlot } from "../../../runtime/audio/sound";
 import { standIn as makeStandIn } from "../../../content/practice/stand-in";
 import type { world } from "../../../runtime/world/world";
 import { previews } from "./fight";
@@ -212,9 +212,10 @@ export function stageFrame(st: Stage): StageFrame {
     fighter().tip.getWorldPosition(bladeDir).sub(tipPrev).normalize();
     fightNow()?.hit(power, shred, "", heavy, 0, stop, false, point);
   };
-  const cue = (c: "dash" | "swing" | "heavy") => {
-    if (c === "dash") playSlot("sfx_dodge_whoosh", 1.06, 0.84);
-    else playSlot("sfx_dodge_whoosh", c === "heavy" ? 0.98 : 1.28, 0.72, bladeSound());
+  // A cue plays what the fighter's data says (FighterData.sounds, by registry key); a cue it does not name is silent.
+  const cue = (c: FighterCue) => {
+    const s = fighter().data.sounds?.[c];
+    if (s) playSlot(s.sound as SfxSlot, s.rate, s.gain, s.blade ? bladeSound() : undefined);
   };
   // ?rate=0.2 plays the whole game in slow motion, for inspecting animation.
   const rate = Number(new URLSearchParams(location.search).get("rate")) || 1;
