@@ -31,6 +31,9 @@
 }
 #studio > [data-ui="rail"] {
   grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   background: var(--st-surface-0);
   border-right: 1px solid var(--border);
 }
@@ -234,14 +237,35 @@
 }
 #studio .sh-rail .ui-tab[aria-selected="true"] {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--primary);
-  color: var(--foreground);
+  box-shadow: inset 2px 0 0 var(--st-accent);
+  color: var(--st-accent);
 }
 #studio[data-rail="icons"] .sh-rail .ui-tab {
   min-height: 40px;
 }
 #studio[data-rail="icons"] .sh-rail-label {
   display: none;
+}
+
+/* The interface theme (UX2), at the foot. */
+#studio .sh-theme {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--st-space-1);
+  min-height: 44px;
+  margin: var(--st-space-2);
+  border-radius: var(--st-radius-md);
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  line-height: 14px;
+  text-align: center;
+}
+#studio .sh-theme:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 
 /* ---- Browser: the item tree, then the workspace's own list ---- */
@@ -340,7 +364,7 @@
 }
 #studio .sh-tabs .ui-tab[aria-selected="true"] {
   background: none;
-  box-shadow: inset 0 -2px 0 var(--primary);
+  box-shadow: inset 0 -2px 0 var(--st-accent);
   color: var(--foreground);
 }
 #studio .sh-tabs .ui-tabpanel {

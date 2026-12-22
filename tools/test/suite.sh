@@ -174,7 +174,9 @@ q node tests/practice.mjs
 q node tools/studio/load-budget.mjs "$DIST"
 q node tests/studio-ui.mjs "$DIST" baseline
 q node tests/studio-ui.mjs "$DIST" keys
-q node tests/studio-ui.mjs "$DIST" tokens
+q node tests/studio-ui.mjs "$DIST" tokens # the light theme
+q node tests/studio-ui.mjs "$DIST" tokens dark
+q node tests/studio-ui.mjs "$DIST" theme # UX2: first paint, the switch, following the computer
 q node tests/studio-ui.mjs "$DIST" shell # Studio v2 L4: the docked shell
 q node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes and Compare row
 q node tests/studio-ui.mjs "$DIST" fields # Studio v2 L6: inspector controls, the tree's roles, undo and redo
@@ -182,6 +184,7 @@ q node tests/studio-ui.mjs "$DIST" state # Studio v2 L7: state round trips, link
 q node tests/studio-ui.mjs "$DIST" viewport # Studio v2 L9: the canvas is the viewport cell, one resize a frame, ultra-wide
 q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspaces, their contracts, Alt+1..7, old links
 q node tests/studio-ui.mjs "$DIST" a11y # Studio v3 F2: axe on 11 states, 0 serious or critical, no old English words
+q node tests/studio-ui.mjs "$DIST" a11y dark
 q node tests/studio-ui.mjs "$DIST" keyboard # Studio v3 F2: the main tasks by keyboard only, the key count, docs key table
 q node tests/studio-ui.mjs "$DIST" errors # U1.1, U1.3: forced throws show error messages; the messages' live region, timers and axe
 q node tests/studio-notes.mjs "$DIST" # U1.5: notes read again while shown, agent fixes told, cards by keyboard, discard asks, offline pictures in IndexedDB

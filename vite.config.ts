@@ -12,6 +12,7 @@ import { vfxThumbs } from './tools/vite-vfx-thumbs' // Studio v2 V4: their thumb
 import { studioAvatars } from './tools/vite-avatars' // Xưởng nhân vật: the avatar engine's routes per project
 import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
 import { studioAssets } from './tools/vite-studio-assets' // Studio v2 A2: asset manifest and budgets, dev only
+import { THEME_BOOT } from './apps/studio/ui/theme'
 import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundles, dev and preview only
 
 // The one project registry (apps/api/registry.ts): which packages are installed and what each declares. Optional
@@ -66,6 +67,14 @@ function studioRoute(): Plugin {
   }
 }
 
+// The interface theme (UX2): first in every page's <head>, so nothing is painted in the other theme.
+function studioTheme(): Plugin {
+  return {
+    name: 'studio-theme',
+    transformIndexHtml: () => [{ tag: 'script', children: THEME_BOOT, injectTo: 'head-prepend' }],
+  }
+}
+
 export default defineConfig({
   // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
   cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
@@ -73,6 +82,7 @@ export default defineConfig({
   define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed) },
   plugins: [
     studioRoute(),
+    studioTheme(),
     projectPackages(installed),
     projectEditor(registry), // studio-1
     projectScope(registry),

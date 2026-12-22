@@ -15,6 +15,7 @@ import { h, tabbables } from "./dom";
 import { button } from "./button";
 import { icon } from "./icons";
 import { tabs } from "./tabs";
+import { themeButton } from "./theme-switch";
 import { splitter } from "./splitter";
 import { commands } from "./commands";
 import { signal, type Read, type Signal } from "./store";
@@ -123,7 +124,8 @@ export function studioShell(o: {
   });
   // A workspace the project cannot use is not on the rail (its tab stays, hidden, so Alt+<n> keeps its number).
   if (o.offers) for (const w of WORKSPACES) if (!o.offers(w.id)) railTabs.root.querySelector<HTMLElement>(`[data-ui="ws:${w.id}"]`)?.setAttribute("hidden", "");
-  rail.append(railTabs.root);
+  // UX2: the interface theme at the rail's foot.
+  rail.append(railTabs.root, themeButton());
 
   // Browser: sections stacked in one column; each is a part the workspaces that want it name in their contract.
   const column = h("div", { class: "sh-column" });

@@ -39,7 +39,12 @@ button {
   text-shadow: inherit;
   padding: 0;
 }
-button:hover {
+/* The old panel's native sliders and boxes, as they were before the Studio had themes. */
+#hud {
+  color-scheme: light;
+}
+/* The fight's HUD and the ?qa page's own corner only: the Studio's buttons, captions and keys take the kit's look. */
+:where(#hud, body > aside) button:hover {
   color: #ffe3a8;
   filter: brightness(1.23);
 }
@@ -51,13 +56,13 @@ svg {
   stroke-linecap: round;
   width: 100%;
 }
-small {
+:where(#hud) small {
   color: #f9da9a;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 1.3px;
 }
-kbd {
+:where(#hud) kbd {
   display: inline-grid;
   place-items: center;
   font:

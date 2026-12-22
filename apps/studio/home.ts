@@ -1,5 +1,15 @@
 import './styles/home.css'
 import type { Project } from '../../packages/project-api'
+import { nextTheme, onTheme, THEME_NAMES, themeSetting } from './ui/theme'
+
+// The interface theme (UX2). This page loads without the kit, so its button is its own.
+const theme = document.querySelector<HTMLButtonElement>('#home-theme')!
+const showTheme = () => {
+  theme.textContent = 'Giao diện: ' + THEME_NAMES[themeSetting()]
+}
+theme.onclick = () => void nextTheme()
+onTheme(showTheme)
+showTheme()
 
 const installed: Project[] = import.meta.env.STUDIO_PACKAGES
 const message = document.querySelector<HTMLElement>('#home-hint')!

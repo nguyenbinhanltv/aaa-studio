@@ -29,8 +29,9 @@ These come from the user's standing decisions and from rounds that had to undo t
   (`launch()` in `tests/lib/studio-page.mjs`); never open a visible tab of the game unmuted, close what you open, stop
   the servers you start. Never change the default audio mix.
 - **System fonts.** `--st-font` is the system stack with full Vietnamese marks; download no font.
-- **Neutral grey, one accent.** Grey surfaces carry the layout; colour only means something (a state, a tick, an
-  error) and never alone. No hex outside `apps/studio/styles/tokens.css`, no glass (`backdrop-filter`), no text under
+- **Two themes, one accent.** Sáng and Tối are equals (user, 2026-12-22): look at every change in both. Neutral
+  surfaces carry the layout; the red accent marks only what is selected, other colours only mean something (a state, a
+  tick, an error) and never alone. No colour written outside `apps/studio/styles/tokens.css`, no glass (`backdrop-filter`), no text under
   12 px, no uppercase or letter-spacing on Vietnamese.
 - **No per-frame DOM writes.** Values that change every frame are written by the frame loop into one fixed text node,
   only when the string differs; everything else goes through the signal store (`apps/studio/ui/store.ts`: `signal`,
@@ -48,9 +49,9 @@ These come from the user's standing decisions and from rounds that had to undo t
 
 ## 3. Tokens
 
-Read `references/tokens.md` before styling anything. In short: shadcn/ui neutral dark names in oklch
+Read `references/tokens.md` before styling anything. In short: shadcn/ui names with a light and a dark value
 (`--background`, `--card`, `--muted-foreground`, `--border`, `--ring`), Studio tokens `--st-surface-0..3`,
-`--st-border-strong` for control borders (3:1), `--st-focus` 2 px rings on everything focusable, `--st-text-xs..xl`,
+`--accent` for hover, `--st-accent` for the mark of what is selected, `--st-border-strong` for control borders (3:1), `--st-focus` 2 px rings on everything focusable, `--st-text-xs..xl`,
 `--st-space-1..8`, `--st-control-sm|md|lg` (24 px is the smallest target), `--st-motion` (0 under reduced motion).
 
 ## 4. Components
@@ -153,11 +154,12 @@ own: `LOCK_NAME=<name> bash tools/test/queued.sh node tests/studio-ui.mjs work/<
 | Part of `tests/studio-ui.mjs` | Checks |
 |---|---|
 | `keys` | the `__studio` contract, `data-cmd` on every button, focus and Tab, the M key, no key conflicts |
-| `tokens` | axe colour contrast on every tab and backdrop, focus rings, smallest font, theme pairs |
+| `tokens`, `tokens dark` | axe colour contrast on every tab and backdrop, focus rings, smallest font, theme pairs, in each theme |
+| `theme` | first paint, the switch keeps state and picture, the rail's button, following the computer, canvases drawn again |
 | `shell`, `viewport` | regions at 1024x768, 1366x768, 1920x1080, 2560x1080 (and 3440x1440): no overlap, no page scroll, splitters, F6 |
 | `workspaces` | the seven contracts, Alt+1..7, links |
 | `dock`, `fields`, `state` | tables and lanes, inspector controls and undo, snapshots and the palette |
-| `a11y` | axe wcag2a/aa, 2.1 aa, 2.2 aa on 11 states (7 workspaces, dialog, palette, popover, direct control): 0 serious or critical; the old English words absent |
+| `a11y`, `a11y dark` | axe wcag2a/aa, 2.1 aa, 2.2 aa on 11 states (7 workspaces, dialog, palette, popover, direct control): 0 serious or critical; the old English words absent |
 | `keyboard` | the main tasks with keys only, 0 mouse events, the key count; the docs key table equals the guide |
 | `baseline` | DOM mutations, layouts and style recalcs per second while three moves play |
 

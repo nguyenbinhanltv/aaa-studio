@@ -21,7 +21,7 @@
 }
 #studio .vx-browser .vx-room[hidden] { display: none; }
 #studio .vx-browser .vx-room small { flex: none; color: var(--muted-foreground); }
-#studio .vx-browser .vx-room:hover { background: var(--st-surface-3); }
+#studio .vx-browser .vx-room:hover { background: var(--accent); }
 #studio .vx-swords { padding-block: 4px; }
 #studio .vx-swords[hidden],
 #studio .vx-takes :is(button, details)[hidden] { display: none; }
@@ -35,5 +35,5 @@
 #studio .vx-take small { flex: none; color: var(--muted-foreground); }
 #studio .vx-take[aria-current] {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--primary);
+  box-shadow: inset 2px 0 0 var(--st-accent);
 }

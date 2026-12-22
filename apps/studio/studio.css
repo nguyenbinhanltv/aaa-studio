@@ -1,4 +1,4 @@
-/* What the Studio's panels hold (/studio). One neutral dark theme (styles/tokens.css, shadcn/ui names): solid panels
+/* What the Studio's panels hold (/studio). Two themes (styles/tokens.css, shadcn/ui names): solid panels
    around the stage, no blur, the same colours on every backdrop. Where the panels stand: styles/shell.css (L4). */
 /* Studio v3 B3: the fight's HUD is in the page only in the Phòng tập (legacy-game-arena/hud/page.ts); the Studio
    says what happens in a toast, not in the game's banner. */
@@ -41,7 +41,7 @@ html.studio-shell #notice {
 #studio [hidden] {
   display: none !important;
 }
-/* The game styles every <small> as a gold, spaced caption: not in the Studio. */
+/* Captions. */
 #studio small,
 .st-note small {
   color: var(--muted-foreground);
@@ -196,7 +196,7 @@ html.studio-shell #notice {
   font-size: var(--st-text-xs);
 }
 #studio .st-notecard-text small.st-reply {
-  color: var(--chart-2);
+  color: var(--st-ok);
 }
 #studio .st-pill {
   font-size: var(--st-text-xs);
@@ -388,7 +388,7 @@ html.studio-shell #notice {
 }
 #studio .sh-panel button.st-clip.on {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--primary);
+  box-shadow: inset 2px 0 0 var(--st-accent);
   font-weight: 600;
 }
 
@@ -498,7 +498,7 @@ html.studio-shell #notice {
 }
 #studio .st-item.on {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--primary);
+  box-shadow: inset 2px 0 0 var(--st-accent);
   color: var(--accent-foreground) !important;
   font-weight: 600;
 }

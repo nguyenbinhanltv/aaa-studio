@@ -71,7 +71,7 @@
 #studio .vx-dz-text,
 #studio .vx-dz-json {
   width: 100%;
-  font-family: var(--st-font-mono, ui-monospace, monospace);
+  font-family: var(--st-mono);
   font-size: var(--st-text-xs);
   line-height: 1.45;
   resize: vertical;
@@ -94,7 +94,7 @@
   gap: var(--st-space-2);
   padding-top: 6px;
   font-size: var(--st-text-xs);
-  font-family: var(--st-font-mono, ui-monospace, monospace);
+  font-family: var(--st-mono);
   overflow-wrap: anywhere;
 }
 #studio .vx-dz-check {
@@ -149,7 +149,7 @@
   overflow: hidden;
   padding: 0 4px;
   border-left: 2px solid var(--st-tick-phase);
-  background: var(--st-surface-3);
+  background: var(--accent);
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
   line-height: 24px;
@@ -201,7 +201,7 @@ html[data-vx-gray] .vx-view {
   border-bottom: 1px solid var(--border);
 }
 #studio .vx-dz-job .vx-dz-step {
-  font-family: var(--st-font-mono, ui-monospace, monospace);
+  font-family: var(--st-mono);
   font-size: var(--st-text-xs);
   color: var(--muted-foreground);
 }
@@ -260,7 +260,7 @@ html[data-vx-gray] .vx-view {
   padding: var(--st-space-2);
   border-radius: var(--st-radius-sm);
   background: var(--st-surface-2);
-  font-family: var(--st-font-mono, ui-monospace, monospace);
+  font-family: var(--st-mono);
   font-size: var(--st-text-xs);
   white-space: pre-wrap;
 }

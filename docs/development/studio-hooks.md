@@ -68,6 +68,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 
 - `canvas[data-ready]`: the first frame has been drawn; after that, `await __studio.ready` (`{ item, set }`).
 - `<html>` carries `data-studio-item`, `data-studio-shot`, and, when a clip or move is on the timeline, `data-studio-clip`, `data-studio-fx`.
+- `<html data-theme>` is `light` or `dark`, the interface theme on the page now, set by the script `vite.config.ts` puts first in every page's head. `localStorage.aaa_studio_theme_v1` holds the choice (none: follow the computer). Playwright's computer is light unless `colorScheme: 'dark'` is asked for.
 - `#mute` (top bar) and `localStorage.vesper_audio_mix_v1.muted`: tests mute before playing anything.
 - `avatar.finish` asks first; `__studio.commands.run('avatar.finish', true)` skips the question, as `avatar.delete` does.
 - Scene objects: what the Studio draws on a model (the Rig tab's overlays, skeleton, socket and gaze helpers) carries `userData.studio = true` (`markStudio` in `apps/studio/characters/model.ts`), and a body hidden in an overlay's place carries `userData.studioHidden`. `__studio.characters.model()`, the rig's skins and `__studio.perf.memory()` leave the first out, with all it holds, and still count the second; mark any new helper put on a model the same way.

@@ -1,4 +1,4 @@
-/* Studio v2 A1: the arena row's key hints. The chrome is the one dark theme of loop L2 (apps/studio/styles/tokens.css)
+/* Studio v2 A1: the arena row's key hints. The chrome is the interface theme (apps/studio/styles/tokens.css)
    on every arena and ground, so the dark grid needs no chrome of its own. */
 #studio .sh-panel .st-backdrop kbd {
   display: inline-block;

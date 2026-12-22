@@ -407,5 +407,5 @@
   background: var(--st-surface-3);
 }
 #studio .ui-table tr[aria-current="true"] > :first-child {
-  box-shadow: inset 2px 0 0 var(--primary);
+  box-shadow: inset 2px 0 0 var(--st-accent);
 }

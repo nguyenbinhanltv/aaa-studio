@@ -12,7 +12,10 @@
 //   node tests/studio-ui.mjs <buildDir> keyboard       (v3 F2) the main tasks with the keyboard only in tests/lib/studio-ui-keyboard.mjs
 //   node tests/studio-ui.mjs <buildDir> errors         (U1.1, U1.3) the error channel and the messages, with axe, in tests/lib/studio-ui-errors.mjs
 //   node tests/studio-ui.mjs <buildDir> tasks          (U1.4, U1.7) exclusive tasks, the top-bar task, the hold's end in tests/lib/studio-ui-tasks.mjs
+//   node tests/studio-ui.mjs <buildDir> theme          (UX2) the interface theme's switch, first paint and memory in tests/lib/studio-ui-theme.mjs
 //   node tests/studio-ui.mjs <buildDir> palette        (U3.12) Ctrl+K ranked with marks, Vừa dùng by argument, guarded storage, focus in tests/lib/studio-ui-palette.mjs
+// Every part runs in the light theme (a headless Chrome's computer is light, and the Studio follows the computer); with
+// `dark` after the part's name the computer is dark: the gate runs tokens and a11y in both.
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
 // For three moves (the construct's two strikes, HIYUKI's clip Hiyuki_Loi_Giang looped): DOM mutations per second and CDP layout and style counts per
@@ -35,10 +38,12 @@ import { keyboard } from './lib/studio-ui-keyboard.mjs'
 import { errors as errorsPart } from './lib/studio-ui-errors.mjs'
 import { tasks as tasksPart } from './lib/studio-ui-tasks.mjs'
 import { palette as palettePart } from './lib/studio-ui-palette.mjs'
+import { theme as themePart } from './lib/studio-ui-theme.mjs'
 
 const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks]', true)
 const part = process.argv[3] || 'baseline'
-if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard', 'errors', 'tasks', 'palette'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks|palette]'); process.exit(2) }
+const colorScheme = process.argv[4] === 'dark' ? 'dark' : 'light'
+if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard', 'errors', 'tasks', 'palette', 'theme'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks|palette|theme] [dark]'); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
@@ -49,7 +54,7 @@ const report = { sizes: {}, moves: {} }
 
 // query: e.g. '?avatars=mock', Xưởng nhân vật on its in-browser mock (the project's routes are the default since round A7).
 async function open(w, h, query = '') {
-  const page = await browser.newPage({ viewport: { width: w, height: h } })
+  const page = await browser.newPage({ viewport: { width: w, height: h }, colorScheme })
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(demoURL(base + 'studio' + query))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
@@ -247,14 +252,15 @@ try {
   else if (part === 'state') await state({ open, browser, base, outDir, errors })
   else if (part === 'viewport') await viewport({ browser, base, outDir, errors })
   else if (part === 'workspaces') await workspaces({ open, browser, base, outDir, errors })
-  else if (part === 'a11y') await a11y({ open, outDir, errors })
+  else if (part === 'a11y') await a11y({ open, outDir, errors, colorScheme })
   else if (part === 'keyboard') await keyboard({ open, outDir, errors })
   // Its forced errors are page errors on purpose: the part checks its page's errors itself (only the forced ones).
   else if (part === 'errors') await errorsPart({ open, outDir })
   else if (part === 'tasks') await tasksPart({ open, outDir })
   else if (part === 'palette') await palettePart({ open, outDir })
+  else if (part === 'theme') await themePart({ open, browser, base, outDir, errors })
   else if (part === 'tokens') {
-    await tokens({ open, outDir })
+    await tokens({ open, outDir, colorScheme })
     assert.deepEqual(errors, [], 'page errors')
   } else {
     for (const [w, h] of [[1024, 768], [1366, 768], [1920, 1080], [2560, 1080]]) {

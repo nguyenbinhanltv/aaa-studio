@@ -4,8 +4,8 @@
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 // Since 2026-12-21 (Qingxiao, Suhsin and Tuyết Ly left the Studio demo) the parts work on what is left: the moves are the
 // Tacet Construct's two strikes (the stand-in fighter has none), the rig, the clips' ticks, the reference video and the
-// ruler are HIYUKI's. The motion lab has no item with feet to read (it read the fighter's skeleton; the stand-in has
-// none, and the VRM stands are not the fighter): the part only checks its section is there. The part `dispose` went:
+// ruler are HIYUKI's. The motion lab measures HIYUKI's stand through the subject adapter (U2.1, apps/studio/subject.ts):
+// it is judged again (part motion). The part `dispose` went:
 // the fight, the only slot a page loads in the page, is never given back once in (apps/studio/studio.ts needFight()),
 // and __studio.released() went with Suhsin's slot.
 import { demoURL } from './lib/demo-url.mjs'
@@ -138,14 +138,89 @@ try {
   }
 
   // ---- Loop 4: motion lab ----
-  // It read the fighter's feet off its skeleton. Since 2026-12-21 nothing on stage has feet it can read: the stand-in
-  // fighter is a capsule, the construct and the weapon have no skeleton, and HIYUKI and Tạ Hồi Yến stand on spots of
-  // their own. Until a new fighter is built the part checks its section is there and records what it reads on HIYUKI.
+  // U2.1: the lab measures the subject (apps/studio/subject.ts), HIYUKI's stand, not the hidden fighter. Đo clip này on
+  // her walk and her jog (each played once with its travel): frames, travel, planted frames and foot-lock spans on each
+  // foot. Khóa chân (Soi clip's foot markers) on the same clips held on the spot: spans on each foot and a carry (the
+  // travel the spot leaves out) above 0.3 m/s. Quét tất cả, stopped after two clips, returns them (N > 0).
+  // U2.8: with Tại chỗ off her 14.92 m walk stays on the grid: at every twentieth of the clip the stage floor stands
+  // within the grid's unfaded radius (3.85 m, apps/studio/stagekit/floor.ts) of her root.
   if (want('motion')) {
     assert(await has(page, 'Chuyển động'), 'no motion section')
     await choose('hiyuki')
-    report.motion = { hiyuki: { feet: await page.evaluate(() => window.__studio.motion.feet()), clips: (await page.evaluate(() => window.__studio.motion.scan())).length } }
-    say('motion on hiyuki (recorded, not judged)', JSON.stringify(report.motion.hiyuki))
+    const subject = await page.evaluate(() => window.__studio.subject())
+    say('motion subject', JSON.stringify(subject))
+    assert.equal(subject.kind, 'stand', 'HIYUKI is not measured as her stand')
+    assert(subject.feet?.length === 2 && subject.clips > 0, 'no feet or clips on HIYUKI: ' + JSON.stringify(subject))
+    const CLIPS = ['walk', 'jog']
+    const rec = await page.evaluate(async (clips) => {
+      const s = window.__studio, out = {}
+      for (const c of clips) {
+        const m = await s.motion.record(c)
+        out[c] = m && { frames: m.frames, travel: m.travel, carry: m.carry, feet: m.feet.map((f) => ({ planted: f.planted, spans: f.spans, skate: f.skate })) }
+      }
+      return out
+    }, CLIPS)
+    say('motion record', JSON.stringify(rec))
+    for (const c of CLIPS) {
+      const m = rec[c]
+      assert(m && m.frames > 30, `Đo clip này measured nothing on ${c}: ` + JSON.stringify(m))
+      assert(m.feet.every((f) => f.planted > 0 && f.spans > 0), `no foot-lock span on ${c}: ` + JSON.stringify(m))
+      assert(Number.isFinite(m.carry), `carry on ${c}`)
+    }
+    assert(rec.walk.travel > 10, 'the walk did not travel: ' + rec.walk.travel)
+    const spot = await page.evaluate(async (clips) => {
+      const s = window.__studio, i = s.inspect, out = {}
+      i.markers({ bones: [], feet: true })
+      for (const c of clips) {
+        i.play('hiyuki:' + c)
+        if (!s.tl.still) await s.commands.run('play.still')
+        const samples = await i.bake()
+        out[c] = { still: s.tl.still, samples: samples?.length ?? 0, spans: samples ? s.motion.locks(samples).map((l) => l.length) : null, carry: samples ? s.motion.carry(samples) : null, lane: document.querySelectorAll('#studio .ui-lane-mark[data-kind="lock"]').length }
+      }
+      i.markers({ bones: [], feet: false })
+      return out
+    }, CLIPS)
+    say('motion Khóa chân on the spot', JSON.stringify(spot))
+    for (const c of CLIPS) {
+      const k = spot[c]
+      assert(k.still && k.samples > 30, `Khóa chân on ${c}: ` + JSON.stringify(k))
+      assert(k.spans.every((n) => n > 0), `no Khóa chân span on ${c}: ` + JSON.stringify(k))
+      assert(k.carry > 0.3, `no carry on ${c} on the spot: ` + JSON.stringify(k))
+    }
+    const scan = await page.evaluate(async () => {
+      const s = window.__studio
+      const before = s.motion.results.length, run = s.motion.scan()
+      const until = performance.now() + 120000
+      while (s.motion.results.length < before + 2 && performance.now() < until) await new Promise((f) => setTimeout(f, 100))
+      const task = s.tasks.list().find((t) => t.label === 'Quét tất cả')
+      if (task) s.tasks.cancel(task.id)
+      const out = await run
+      return { n: out.length, total: task?.total ?? 0, clips: out.map((m) => m.clip) }
+    })
+    say('motion Quét tất cả (stopped after two)', JSON.stringify(scan))
+    assert(scan.n >= 2 && scan.total > 0, 'Quét tất cả returned nothing: ' + JSON.stringify(scan))
+    const floor = await page.evaluate(async () => {
+      const s = window.__studio, frame = () => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
+      s.tl.setStill(false)
+      s.tl.pick('walk')
+      s.tl.stop(true)
+      const dur = s.tl.current.dur, rows = []
+      for (let k = 0; k <= 20; k++) {
+        s.tl.seek((k / 20) * dur)
+        await frame()
+        const o = s.subject()
+        rows.push([Math.hypot(o.root[0] - o.floor[0], o.root[2] - o.floor[2]), o.root[2]])
+      }
+      s.tl.setStill(true)
+      await frame()
+      const back = s.subject()
+      return { far: Math.max(...rows.map((r) => r[0])), travel: Math.max(...rows.map((r) => r[1])) - Math.min(...rows.map((r) => r[1])), back: Math.hypot(back.root[0] - back.floor[0], back.root[2] - back.floor[2]) }
+    })
+    say('motion floor under the walk', JSON.stringify(floor))
+    assert(floor.travel > 13, 'the walk with Tại chỗ off did not travel: ' + JSON.stringify(floor))
+    assert(floor.far < 3.85, 'the walk left the grid: ' + JSON.stringify(floor))
+    assert(floor.back < 0.5, 'the floor did not come back with Tại chỗ on: ' + JSON.stringify(floor))
+    report.motion = { hiyuki: { subject, record: rec, spot, scan, floor } }
   }
 
   // ---- Loop 5: gameplay ticks ----

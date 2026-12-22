@@ -56,8 +56,8 @@
   color: var(--accent-foreground);
 }
 #studio .sh-panel button.sfx-row[aria-pressed="true"] {
-  background: var(--secondary);
-  box-shadow: inset 2px 0 0 var(--primary);
+  background: var(--st-surface-3);
+  box-shadow: inset 2px 0 0 var(--st-accent);
   color: var(--secondary-foreground);
 }
 #studio .sfx-row-label {

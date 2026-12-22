@@ -12,13 +12,15 @@ import { lockWhileBusy } from "./ui/progress";
 import { dataTable, measure as unit } from "./ui/table";
 import { history } from "./ui/history";
 import { toast } from "./toast";
+import type { Feet, Now } from "./subject";
+import { onTheme } from "./ui/theme";
 
 const PLANT = 0.025,
   STILL = 0.3,
   // A planted ankle or toe is this close to the fighter's ground point.
   FLOOR = 0.2;
 /** The graph's line for the left and the right foot (Studio v2 L5): blue and orange, apart for colour-blind eyes. */
-const FOOT = ["#6b9eff", "#ff9f43"];
+const FOOT = ["--st-foot-l", "--st-foot-r"];
 
 export interface Sample {
   t: number;
@@ -53,29 +55,19 @@ export interface Motion {
    *  (skate), and the fastest skate (m/s). */
   feet: { planted: number; slide: number; skate: number; fastest: number; spans: number; worst: number }[];
 }
+/** U2.1: the lab measures the subject (apps/studio/subject.ts): its root, its feet, its clips, never the hidden fighter's. */
 interface MotionHost {
-  pos: T.Vector3;
-  now(): { name: string; t?: number; dur?: number };
+  /** The subject's root on its floor, world space, written into `out`. */
+  root(out: T.Vector3): T.Vector3;
+  /** Ankle and toe of each foot, or null when the subject's skeleton has none. */
+  feet(): Feet | null;
+  now(): Now;
   play(name: string): boolean;
   inPlace(on: boolean): void;
   still(): boolean;
   clips(): { name: string; dur: number }[];
-  bones(): T.Bone[];
   /** Back to the idle stance, nothing left from the last clip. */
   settle(): void;
-}
-
-/** Ankle and toe of each side, from bone names (Mixamo, VRoid, Blender and camelCase `footL` conventions). */
-function feetOf(bones: T.Bone[]) {
-  const side = (re: RegExp, tail: RegExp) => {
-    const own = bones.filter((b) => re.test(b.name) || tail.test(b.name));
-    const ankle = own.find((b) => /foot|ankle/i.test(b.name) && !/toe|socket/i.test(b.name));
-    const toe = own.find((b) => /toe/i.test(b.name));
-    return ankle ? [ankle, toe ?? ankle] : null;
-  };
-  const l = side(/(^|[^a-z])(left|l)([^a-z]|$)|left|_l_|\.l$/i, /[a-z]L$/);
-  const r = side(/(^|[^a-z])(right|r)([^a-z]|$)|right|_r_|\.r$/i, /[a-z]R$/);
-  return l && r ? [l, r] : null;
 }
 
 /** The numbers of one recording. */
@@ -177,11 +169,13 @@ function measure(clip: string, all: Sample[]): Motion {
 }
 
 export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost) {
-  let recording: { clip: string; samples: Sample[]; feet: T.Bone[][]; last: number; started: number; wall?: number; done: (m: Motion | null) => void } | null = null;
+  let recording: { clip: string; samples: Sample[]; feet: Feet; last: number; started: number; wall?: number; done: (m: Motion | null) => void } | null = null;
   let lastSamples: Sample[] = [];
   const results: Motion[] = [];
-  const p = new T.Vector3();
+  const p = new T.Vector3(),
+    q = new T.Vector3();
   const world = (b: T.Bone): [number, number, number] => (b.getWorldPosition(p), [p.x, p.y, p.z]);
+  const rootNow = (): [number, number, number] => (host.root(q), [q.x, q.y, q.z]);
   /** The lower of a foot's ankle and toe. */
   const lower = (ankle: T.Bone, toe: T.Bone) => {
     const a = world(ankle),
@@ -190,7 +184,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   };
 
   // Studio v2 A3: the inspector's markers watch the clip on the bar every drawn frame, root, feet and up to six bones.
-  let watching: { bones: T.Bone[]; feet: T.Bone[][] | null; sink(name: string, s: Sample): void } | null = null;
+  let watching: { bones: T.Bone[]; feet: Feet | null; sink(name: string, s: Sample): void } | null = null;
   const before = scene.onBeforeRender;
   scene.onBeforeRender = function (...a) {
     before.apply(this, a);
@@ -200,7 +194,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       if (n.name && n.t !== undefined)
         w.sink(n.name, {
           t: n.t,
-          root: [host.pos.x, host.pos.y, host.pos.z],
+          root: rootNow(),
           feet: w.feet ? w.feet.map(([ankle, toe]) => lower(ankle, toe)) : [],
           bones: w.bones.map(world),
         });
@@ -225,7 +219,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     r.last = n.t;
     r.samples.push({
       t: n.t,
-      root: [host.pos.x, host.pos.y, host.pos.z],
+      root: rootNow(),
       feet: r.feet.map(([ankle, toe]) => lower(ankle, toe)),
     });
     if (dur !== undefined && n.t >= dur - 1 / 120) finish();
@@ -249,8 +243,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   /** Play `clip` once with its travel and measure it. */
   function record(clip: string): Promise<Motion | null> {
     finish();
-    const bones = host.bones(),
-      feet = feetOf(bones);
+    const feet = host.feet();
     if (!feet) return Promise.resolve(null);
     return new Promise((done) => {
       keepStill = host.still();
@@ -265,6 +258,11 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   }
   /** Every clip in turn, as a task (Studio v2 L3b: n of N, "Dừng" stops after the clip being measured). */
   async function scan() {
+    // Without feet every clip would play through and measure nothing.
+    if (!host.feet()) {
+      toast("Không quét được: bộ xương của mục này không có bàn chân.");
+      return [];
+    }
     const list = host.clips().map((c) => c.name),
       out: Motion[] = [],
       t = startTask("Quét tất cả", list.length);
@@ -364,7 +362,10 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     const c = host.now().name;
     if (!busy && c) {
       busy = true;
-      void record(c).finally(() => (busy = false));
+      // Research Chuyển động UI 2: a run that measures nothing says why.
+      void record(c)
+        .then((m) => m || toast(host.feet() ? `Không đo được ${c}: clip chưa chạy đủ ba khung hình.` : "Không đo được: bộ xương của mục này không có bàn chân."))
+        .finally(() => (busy = false));
     }
   }, true);
   const scanAll = add("motion.scanAll", "▶ Quét tất cả", "Đo lần lượt mọi clip của mục này", () => {
@@ -394,6 +395,8 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   });
 
   function plot() {
+    const css = getComputedStyle(graph),
+      ink = (name: string) => css.getPropertyValue(name).trim();
     const g = graph.getContext("2d")!,
       W = graph.width,
       H = graph.height;
@@ -409,17 +412,17 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     // The plant band, then each foot's height; slides faster than STILL as red marks under the band.
     // Studio v2 L5: the two feet in blue and orange, a pair that stays apart for red-green colour blindness, and the
     // right foot dashed as well, so the lines differ by more than their colour.
-    g.fillStyle = "#ffffff14";
+    g.fillStyle = ink("--border");
     g.fillRect(0, Y(PLANT), W, Y(0) - Y(PLANT));
     [0, 1].forEach((f) => {
-      g.strokeStyle = FOOT[f];
+      g.strokeStyle = ink(FOOT[f]);
       g.lineWidth = 2;
       g.setLineDash(f ? [8, 5] : []);
       g.beginPath();
       s.forEach((x, i) => (i ? g.lineTo : g.moveTo).call(g, X(x.t), Y(x.feet[f][1] - lows[f])));
       g.stroke();
       g.setLineDash([]);
-      g.fillStyle = "#ff8266";
+      g.fillStyle = ink("--destructive");
       for (let i = 1; i < s.length; i++) {
         const a = s[i - 1].feet[f],
           b = s[i].feet[f],
@@ -427,7 +430,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         if (dt > 0 && a[1] - lows[f] < PLANT && b[1] - lows[f] < PLANT && Math.hypot(b[0] - a[0], b[2] - a[2]) / dt > STILL) g.fillRect(X(s[i].t) - 1.5, Y(0) + 3, 3, 6);
       }
     });
-    g.fillStyle = "#ededed";
+    g.fillStyle = ink("--foreground");
     g.font = "18px system-ui";
     g.fillText(`${results[0]?.clip ?? ""}  ·  trái: xanh dương, nét liền · phải: cam, nét đứt · cao ${Math.round(top * 100)} cm`, 10, 20);
   }
@@ -435,13 +438,14 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     plot();
     table.set(results);
   }
+  onTheme(plot);
 
   return {
     record,
     scan,
     /** The frames of the last recording. */
     samples: () => lastSamples.slice(),
-    feet: () => feetOf(host.bones())?.map((s) => s.map((b) => b.name)) ?? null,
+    feet: () => host.feet()?.map((s) => s.map((b) => b.name)) ?? null,
     get results() {
       return results.slice();
     },
@@ -453,10 +457,16 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     /** Studio v2 A3: hand every drawn frame of the clip playing to `sink` (null stops): the root, both feet when the
      *  fighter has them, and `bones` in their order. */
     watch(w: { bones: T.Bone[]; sink(name: string, s: Sample): void } | null) {
-      watching = w && { ...w, feet: feetOf(host.bones()) };
+      watching = w && { ...w, feet: host.feet() };
       return !!watching?.feet;
     },
     /** The planted stretches of `samples` (the last recording when left out), per foot, by footLocks(). */
     locks: (samples?: Sample[]) => footLocks(samples ?? lastSamples).spans,
+    /** U2.1: the speed both planted feet share in `samples` (the last recording when left out), m/s, as the table's Mang
+     *  column counts it: the travel a clip played on the spot leaves out. */
+    carry(samples?: Sample[]) {
+      const { mx, mz } = footLocks(samples ?? lastSamples);
+      return +Math.hypot(mx, mz).toFixed(2);
+    },
   };
 }
