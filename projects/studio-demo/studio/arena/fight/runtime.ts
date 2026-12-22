@@ -11,7 +11,7 @@ import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
 import { combat } from "../../../content/practice/combat";
 import type { cameraRig } from "../camera-rig";
-import { type FightState, type Action, BUFFER } from "../../../runtime/combat/fightstate";
+import { type FightState, BUFFER } from "../../../runtime/combat/fightstate";
 import type { effects } from "../../../runtime/effects/fx";
 import type { havoc } from "../../../content/vfx/havoc";
 import type { impactKit } from "../../../runtime/effects/impact";
@@ -61,7 +61,7 @@ export interface FightCore {
   toggleTest(): void;
   warning(): boolean;
   /** The project's stand-in: the HUD names it, and shows no bars for it on the bare stage. */
-  standIn: PracticeFighter<Action, FightState>;
+  standIn: PracticeFighter<FightState>;
   /** The frame's tick() and preview() for the ?qa hook. */
   tick(raw: number): void;
   preview(kind: string): void;
@@ -74,8 +74,9 @@ export interface Fight {
   /** Show (true) or hide (false) what the fight draws, for a warm-up frame. */
   warm(on: boolean): void;
   hit: ReturnType<typeof combat>["hit"];
-  press(a: Action): void;
-  /** Q beside a fighter without moves: the construct's Echo. */
+  /** An action of the fighter on stage, by its name (FighterData.actions). */
+  press(action: string): void;
+  /** The fight's own ability "echo" (the stand-in's Q): the construct's Echo. */
   echo(): unknown;
   /** The frame's hooks, in tick()'s order: the construct's attack, the buffered press, the Echo's spectre, the HUD. */
   defend(wdt: number): void;
@@ -109,8 +110,8 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   // The fighter's inputs and the Echo: projects/studio-demo/content/practice/skills.ts.
   const { echo, attempt, summon } = skills({ S, fx, hero, pos, target, phantom, spectre, right, forward, a, b, tmp, vfx, kit, fighter, hit, jolt });
   // A press too early for the fighter ("busy") is kept for BUFFER seconds and tried each frame (flush()).
-  function press(a: Action) {
-    S.buffered = attempt(a) === "busy" ? a : null;
+  function press(action: string) {
+    S.buffered = attempt(action) === "busy" ? action : null;
     In.bufferLeft = BUFFER;
   }
   function flush(real: number) {
@@ -126,7 +127,7 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   }
   // The fight's keys and mouse (fight/input.ts): nothing listens until attach(), which the Phòng tập calls as it takes
   // the controls (and detach() as it gives them back); the ?qa test page keeps every key free from the start.
-  const input = fightInput({ canvas, S, rig, press, toggleTest: studioPage ? null : toggleTest, reset });
+  const input = fightInput({ canvas, S, rig, fighter, press, toggleTest: studioPage ? null : toggleTest, reset });
   if (!studioPage) input.attach();
   return {
     telegraph,

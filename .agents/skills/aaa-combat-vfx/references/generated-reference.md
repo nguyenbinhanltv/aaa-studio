@@ -19,7 +19,7 @@ A clip generated from text alone brings its own camera, arena and rhythm, and th
 bash tools/test/locked.sh node .agents/skills/aaa-combat-vfx/scripts/capture.mjs --character <name> --move <move> --out work/vfx-ref/<name>/<move> --frames 14,27,66 --take-name old
 ```
 
-- `--character` and `--move` are a block of `assets/capture.json`: the name of the character's effect layer in the scene, and per move the fight state to set, the key to press and the distance to the target. No character has a block today (Xiao, whose effects sat under several roots, was removed on 2026-12-21), so add one before the first capture.
+- `--character` and `--move` are a block of `assets/capture.json`: the name of the character's effect layer in the scene, and per move the fight state to set, the action to press (its name in the fighter's data, such as `attack`) and the distance to the target. No character has a block today (Xiao, whose effects sat under several roots, was removed on 2026-12-21), so add one before the first capture.
 
 - It runs the game headless and muted on its own port, plays the move twice with the character's effect layer off and on, and writes both passes **indexed by clip frame**: video frame n is clip frame n. Ticks held by hit-stop are dropped and listed in `capture.json`.
 - It writes `clean.mp4`, `pose-<frame>.png`, `<take>/camera.json` with the camera of every frame, and the effect pass. `--take-name old` names that pass `old.mp4` at step 01, when it shows the effect already in the game. At step 19 use `--pass take` for `take.mp4`.
@@ -27,7 +27,7 @@ bash tools/test/locked.sh node .agents/skills/aaa-combat-vfx/scripts/capture.mjs
 - `--design "x,y,z,tx,ty,tz,fov"` takes the pictures from a fixed world camera and prefixes every file with `design-`. The target stands at z = -1.6 and the character at `distance` in front of it. This view is drawn without the stage's screen effects such as dimming.
 - It fails when the two passes do not play the same frames, since then the effect layer changes the game's timing.
 - The clean pass still shows the game's own hit feedback on the target. That feedback is not part of the character's effect layer.
-- Characters and moves come from `assets/capture.json`: the scene object that holds the effect layer, the fight values to set before the move and the key to press. Add an entry for a new move there. Pass `--config` for a private copy.
+- Characters and moves come from `assets/capture.json`: the scene object that holds the effect layer, the fight values to set before the move and the action to press, by its name in the fighter's data. Add an entry for a new move there. Pass `--config` for a private copy.
 
 ## 07 · Keyframes
 
