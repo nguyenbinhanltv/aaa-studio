@@ -393,6 +393,8 @@ try {
     // played again, and the Kỹ năng tab's speed curve (rate 1 to half way, down to 0.25 at 60 %, back to 1 at the end)
     // changes the steps after half way and leaves those before it.
     await choose('hiyuki')
+    // The parts after this one measure the picture: the workspace and the bottom panel go back as they were.
+    const was = await page.evaluate(() => ({ ws: window.__studio.ui.workspace().id, dock: document.querySelector('#studio [data-ui="dock"]')?.checkVisibility() ?? false }))
     await section(page, 'So sánh')
     await wait(300)
     const take = 'clip:hiyuki:' + CLIP
@@ -413,6 +415,9 @@ try {
     for (const d of tCurve.filter((d) => d.step <= 0.5 * len)) assert(d.changed < 0.02, 'the curve changed a step before it slows: ' + JSON.stringify(tCurve))
     assert(tCurve.some((d) => d.step > 0.55 * len && d.changed > 0.02), 'the curve does not change the take: ' + JSON.stringify(tCurve))
     report.compare.take = { id: take, steps: tInfo.steps, same: tSame.map((d) => d.changed), curve: tCurve.map((d) => d.changed) }
+    await show(page, 'ws:' + was.ws)
+    if ((await page.evaluate(() => document.querySelector('#studio [data-ui="dock"]')?.checkVisibility() ?? false)) !== was.dock) await toggle(page, 'panel:dock')
+    await wait(300)
   }
 
   // ---- Plan C1: the reference video on the clip's frame ----
