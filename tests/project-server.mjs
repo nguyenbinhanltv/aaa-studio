@@ -52,11 +52,12 @@ const outDir=join(tmp.path,'empty')
 await build({logLevel:'error',build:{outDir}})
 const files=readdirSync(outDir,{recursive:true,withFileTypes:true}).filter(e=>e.isFile())
 assert.equal(files.filter(e=>e.name==='index.html').length,2)
-assert.ok(files.every(e=>/\.(css|html)$/.test(e.name)))
+assert.ok(files.some(e=>e.name==='editor.html'))
+assert.ok(files.some(e=>/^editor-.*\.js$/.test(e.name)))
 for(const page of ['index.html','studio/index.html']){
   const html=readFileSync(join(outDir,page),'utf8')
-  assert.doesNotMatch(html,/studio-demo|<script|\.glb|project-row|open-project/)
-  assert.match(html,/Máy này chưa có dự án\./)
+  assert.doesNotMatch(html,/studio-demo|\.glb/)
+  assert.match(html,/Tạo dự án trống/)
 }
 // Nothing from public/ (models, audio, vendor effects) and no CSS that points at demo files.
 for(const e of files){

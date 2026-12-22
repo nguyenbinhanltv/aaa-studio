@@ -10,7 +10,7 @@
 import * as T from "three";
 import { catalog, markers, recordSockets, validate, type Variant } from "../../../../packages/vfx/library/koi-runtime.mjs";
 import { tide } from "../../../../packages/vfx/library/koi-stage.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";

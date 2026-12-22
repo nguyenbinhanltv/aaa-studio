@@ -5,12 +5,6 @@
 html.studio-shell #notice {
   display: none !important;
 }
-/* On the bare stage the fight's HUD has nothing to say. */
-html.studio-backdrop
-  #hud:not(.xuyen-vu)
-  > :is(#target, #lock, #player) {
-  display: none !important;
-}
 #studio {
   position: fixed;
   inset: 0;

@@ -1,7 +1,7 @@
 // Schedule a short window of clip time. Pause, seek and speed changes invalidate pending starts.
-import { combatAudio, type AudioVoiceHandle } from "../../../../../packages/audio/combatAudioEngine";
+import { combatAudio, type AudioVoiceHandle } from "../../../studio/audio/combatAudioEngine";
 import { render, type Pcm } from "../../../../../packages/audio/dsp";
-import { loadBank, mixFoley, type Bank } from "../../../../../packages/audio/recordings";
+import { loadBank, mixFoley, type Bank } from "../../../studio/audio/recordings";
 import { CUES } from "./sfx-cues";
 import type { iaiAudition } from "./audition";
 

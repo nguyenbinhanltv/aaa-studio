@@ -21,7 +21,7 @@ const base = server.resolvedUrls.local[0]
 const errors = []
 const report = {}
 
-// What each VFX entry must put on the stage: a clip of the boss. A new entry in apps/studio/fxlist.ts has to be added
+// What each VFX entry must put on the stage: a clip of the boss. A new entry in projects/studio-demo/studio/effects/moves.ts has to be added
 // here. Since 2026-12-21 the construct's two strikes are the only entries: Qingxiao's went with her, and the stand-in
 // fighter (projects/studio-demo/content/practice/stand-in.ts) has no moves and no item.
 const FX = {
@@ -30,7 +30,7 @@ const FX = {
 // Items stand on the stage and go through the framing loop below. Effect sources are not items: they come from
 // window.__studio.vfx.sources() (Studio v2 V1; tests/studio-vfx.mjs checks them) and never show as a .st-item.
 const ITEMS = ['hiyuki', 'ta-hoi-yen', 'tacet', 'w:xuyen-vu']
-// HIYUKI's clips (apps/studio/avatar.ts, 60 fps): the timeline, its hit ticks and the notes are tried on one of her
+// HIYUKI's clips (projects/studio-demo/studio/avatar.ts, 60 fps): the timeline, its hit ticks and the notes are tried on one of her
 // combat clips, which lands three times.
 const CLIP = 'HYK_CHAIN_1'
 const SOURCES = ['fx', 'clip', 'spec']
@@ -81,7 +81,7 @@ try {
   assert(page.chunks.length > 0, 'no studio code on /studio')
   const first = await state()
   assert(first.item === 'hiyuki' && first.backdrop === 'studio', 'studio opens on ' + JSON.stringify(first))
-  assert.deepEqual(page.ready, { item: 'hiyuki', set: { fight: true } }, '__studio.ready on /studio')
+  assert.deepEqual(page.ready, { item: 'hiyuki', set: { fight: false } }, '__studio.ready on /studio')
   assert(await page.evaluate(() => window.__studio.notes.online), 'notes server not found')
   assert.deepEqual(await page.$$eval('.st-item', (n) => n.map((b) => b.dataset.item)), ITEMS)
   for (const group of SOURCES) {

@@ -1,15 +1,15 @@
 # Effects
 
-Every in-fight effect uses a pool, is built once and is compiled after the loading screen (`packages/core/warm.ts`). Colors come from the current palette in `packages/renderer/theme.ts`: effects read that palette instead of setting their own colors.
+Every in-fight effect uses a pool, is built once and is compiled after the loading screen (`projects/studio-demo/studio/arena/warm.ts`). Colors come from the current palette in `packages/renderer/theme.ts`: effects read that palette instead of setting their own colors.
 
 ## Systems
 
 | System | What it draws |
 |---|---|
-| `packages/vfx/impact.ts` | The baked kit: flipbook slashes, ink, shock domes, debris, floor marks, funnels. One material, `FlipbookVFXMaterial`, picks the shape with `mode`, so everything shares one shader program. A dark layer under the bright layer, plus a refraction layer |
+| `projects/studio-demo/studio/effects/impact.ts` | The baked kit: flipbook slashes, ink, shock domes, debris, floor marks, funnels. One material, `FlipbookVFXMaterial`, picks the shape with `mode`, so everything shares one shader program. A dark layer under the bright layer, plus a refraction layer |
 | `packages/vfx/curl.ts` | GPU particles driven by curl noise |
 | `projects/studio-demo/content/vfx/havoc.ts` | Space cuts and tears, seals and floor cracks, pillars, spheres, shards, light motes |
-| `packages/vfx/fx.ts` | Blade ribbons, rings, sparks, damage numbers |
+| `projects/studio-demo/studio/effects/fx.ts` | Blade ribbons, rings, sparks, damage numbers |
 | `projects/studio-demo/content/practice/actors.ts` | The dummy's hit flash, afterimages, Echo's ghosts |
 | `packages/renderer/render.ts` | Screen-space distortion, impact frames, the ultimate's color grading, bloom |
 
@@ -31,6 +31,6 @@ Outside the fight:
 
 ## Baked sources
 
-`pipelines/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is the flow direction, COLOR_0 is the edge coverage). `tools/bake_flipbooks.py` draws four 4×4 atlases (R energy, G opacity, B erosion) and a ripple normal map. Both give the same result on every run. The meshes go straight into `public/assets/vfx/`; the atlases are written as PNG to `assets/raw/vfx/`, then `node tools/optimize-assets.mjs vfx/` makes the lossless WebP versions that the Studio loads.
+`projects/studio-demo/pipelines/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is the flow direction, COLOR_0 is the edge coverage). `tools/bake_flipbooks.py` draws four 4×4 atlases (R energy, G opacity, B erosion) and a ripple normal map. Both give the same result on every run. The meshes go straight into `public/assets/vfx/`; the atlases are written as PNG to `assets/raw/vfx/`, then `node tools/optimize-assets.mjs vfx/` makes the lossless WebP versions that the Studio loads.
 
 Working notes from the latest VFX loop, with the places that still fall short of the reference video: `work/vfx-loop/BACKLOG.md`.

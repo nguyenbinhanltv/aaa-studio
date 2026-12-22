@@ -8,7 +8,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { textures } from "../../../../packages/vfx/library/textures.mjs";
 import { cast, packs, type Cast } from "../../../../packages/vfx/library/arts.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import type { LabHost } from "../labhost";
 import type { EffectSource } from "../source";
 

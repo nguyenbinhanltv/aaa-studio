@@ -36,7 +36,7 @@ try {
       return attach.call(this, el)
     }
   })
-  if (!build) await page.route(/\/apps\/studio\/avatar\.ts(\?|$)/, async route => {
+  if (!build) await page.route(/\/projects\/studio-demo\/studio\/avatar\.ts(\?|$)/, async route => {
     const response = await route.fetch()
     await route.fulfill({ response, body: (await response.text()).replace('body.add(model);', 'body.add(model); window.rig = model;') })
   })

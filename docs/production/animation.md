@@ -18,7 +18,7 @@ How each rig fix and each clip was tuned, with before and after measurements, is
 
 ## Export
 
-**Tạ Hồi Yến** stays local. Set `AAA_HOI_YEN_VRM` to the approved VRM path and run `node pipelines/ta-hoi-yen/bake.mjs`. The [baker](../../pipelines/ta-hoi-yen/bake.mjs) checks the source hash, bakes the character, sword, travel and seven clips, then reloads the GLB to compare feet and blade tip at every frame. Keep `work/ta-hoi-yen/motion/Ta-Hoi-Yen.glb` and `work/ta-hoi-yen/motion/clips.json` local.
+**Tạ Hồi Yến** stays local. Set `AAA_HOI_YEN_VRM` to the approved VRM path and run `node projects/studio-demo/pipelines/ta-hoi-yen/bake.mjs`. The [baker](../../projects/studio-demo/pipelines/ta-hoi-yen/bake.mjs) checks the source hash, bakes the character, sword, travel and seven clips, then reloads the GLB to compare feet and blade tip at every frame. Keep `work/ta-hoi-yen/motion/Ta-Hoi-Yen.glb` and `work/ta-hoi-yen/motion/clips.json` local.
 
 ### Public models
 

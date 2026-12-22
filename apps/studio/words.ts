@@ -2,7 +2,7 @@ import { byId } from "../../packages/core/dom";
 // Vietnamese labels for the game's own debug controls, which move into the
 // studio's drawers whole (their ids and handlers stay src/main.ts's). The game
 // itself keeps its English at ?qa. Studio v3 B3: they are built in code and still out of the page here
-// (apps/studio/arenas/legacy-game-arena/hud/page.ts): byId() finds them.
+// (projects/studio-demo/studio/arena/hud/page.ts): byId() finds them.
 /** Replace a control's own text, leaving its icons and spans. */
 function word(id: string, text: string) {
   const n = byId(id);

@@ -1,6 +1,6 @@
 # Empty Studio and the studio-demo sample project
 
-**Shipped:** the Studio opens on the **Dự án** (Projects) screen with exactly one **Studio Demo** card (`studio-demo`), and does not load the game before the user clicks **Mở** (Open). The demo is edited and saved directly on the machine (SQLite and the file store in AAA_HOME), with close-without-saving, restore to the original sample with a backup, per-project isolation, and browser keys carrying the project id (`apps/studio/project/storage.ts`). See the [guide](../studio/guide.md), the [demo contents](../../projects/studio-demo/README.md), the [local architecture](../architecture/local.md) and [acceptance](../operations/verification.md).
+The **Dự án** screen lists installed packages and projects created on this machine. A blank project opens a neutral editor with the character workshop, model imports, statistics and a timeline. Studio Demo supplies its own playable scene. See the [guide](../studio/guide.md), [demo contents](../../projects/studio-demo/README.md), [state and backups](../architecture/local.md) and [acceptance](../operations/verification.md).
 
 ## Ownership boundary
 
@@ -20,13 +20,26 @@ Rules in force when adding or moving content:
 - **Tu Tiên** is an optional integration: not preinstalled, no card shown, loaded only when the user chooses to connect it or when the integration test runs in its own test store ([contract](../../integrations/tutien3d/README.md)).
 - **Stable IDs** such as `character-xiao`; do not use paths as keys, and do not tag v2, final or latest.
 
-## Still open
+## Boundary audit after PR #10
 
-- **Create an empty project.** Catalog with 0 assets, 0 notes, 0 presets, 0 jobs, only the neutral stage, no sample content copied. `activeProject()` in `apps/studio/project/storage.ts` currently always returns `studio-demo`; once there are several projects it must return the open project. Along with it: a per-project asset library, thumbnails, dependencies, permissions, history and restore ([roadmap](../roadmap.md)).
-- **Move the physical files.** The catalog already owns the demo's 88 files, but models and clips are still served from `public/`. Move each group into the project package, check SHA-256 and every caller before removing the old path. Large models stay outside Git under the [data rules](../operations/data.md).
-- **Opening Studio Demo without naming an item** still loads the fight chunk through `startSet` in `projects/studio-demo/content/items.ts` (Suhsin no longer loads: she was removed on 2026-12-21). Target: open as with `&item=hiyuki`.
-- **A preset saved right after the Studio is ready can be lost:** `resumeProject` in `apps/studio/studio.ts` runs after `__studio.ready` and reapplies the saved preset.
-- **Closing a project** is a full-page navigation; the process's GPU memory has not been measured, and opening the Studio with a model missing has not been tested (only tested at cold start).
+At `2a5f175` the TypeScript scan found 61 Studio-to-project references across 20 files, eight packages-to-project references across five files and ten project-to-UI references across five files. The previous scan at `c45007a` found 75, 15 and ten. The new check also follows HTML, including the project's script tag, bringing the starting total to 80. The catalog contains 59 installed sources (45 inside the project and 14 under public), down from 89. Removed cast members must stay removed.
+
+With demo modules blocked in Vite, the old standalone build emitted HTML and CSS with no JS. Home, shell, boot, the resource panel, session and mixer failed as individual entries. Stagekit built alone but inherited the environment at runtime. The new character workshop already passed a project ID to its HTTP client and stored versions per project, but the browser always supplied the demo ID. The same assumption affected notes, editor revisions, QA and backups. These paths, DOM controls, worker startup and lighting need checks beyond the import graph.
+
+## Implementation and checks
+
+| Stage | Result | Verification |
+|---|---|---|
+| 1. Registration | `packages/project-api` defines the shared interfaces. `tools/project-packages.ts` discovers trusted manifests and generates lazy imports. | `tools/test/project-boundary.mjs` checks imports in both directions, including type imports, workers, HTML and asset paths. The 80 original references are gone. |
+| 2. Sessions | The browser chooses one project per page. SQLite migration 007 records the local directory. A separate owner key handles each project. The local writer can also create a new project. | `tests/project-storage.mjs`, `tests/project-lifecycle.mjs` and `apps/api/tests/editor.test.ts` cover isolated edits, retries, reset, recovery and migration from a 006 snapshot. |
+| 3. Empty projects | `apps/studio/editor.ts` runs without a game. It shares the timeline, model measurements, stage, project panel and workshop. | `tests/independent.mjs` creates two projects, imports a GLB, seeks, saves, returns home, opens the workshop, checks annotations and reloads the first project. It runs both with the sample installed and without it. |
+| 4. Practice | `projects/studio-demo/studio/characters.ts` registers the pinned VRM, weapon fitting, clips, opponent and fighter factory. | `tests/practice.mjs` checks the three contacts and input with `AAA_HOI_YEN_VRM` set to the approved local file. |
+| 5. Content | The package supplies the arena, combat state, controls, HUD, effects, room catalog, sound engine and cues. Studio hosts shared interfaces and the neutral stage. | The demo gate exercises practice, all seven workspaces, the sound browser, effects, workshop and stage switching. |
+| 6. Assets | `projects/studio-demo/catalog` declares the sources, their hashes, private scope and load budgets. Project production scripts live in `projects/studio-demo/pipelines`. | The catalog checks 59 sources. Vite copies only authorized public paths and rejects mismatched hashes. The editor-only build copies none. |
+
+## Remaining limits
+
+The 14 public sources keep the existing URLs and physical paths under the standing rule for changes to `public/`. Large models remain external. Annotations and their screenshots stay in the selected project's private folder. Full editable workshop folders still need their own backup. A project closes by navigation, which releases the page. Process-wide GPU memory remains outside the browser checks. The asset library's thumbnails, dependency editing and rights UI remain on the [roadmap](../roadmap.md).
 
 ## Required test suite
 

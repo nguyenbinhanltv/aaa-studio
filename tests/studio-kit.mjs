@@ -148,12 +148,12 @@ try {
   ok('field label, hint, error')
 
   // ---- Select: native keys. On macOS ArrowDown opens the system's menu and moves nothing, so type ahead there.
-  const selKey = process.platform === 'darwin' ? 't' : 'ArrowDown' // from HIYUKI, the first option since 2026-12-21, to Tạ Hồi Yến
+  const selKey = process.platform === 'darwin' ? 't' : 'ArrowDown' // from Avatar, the first option since 2026-12-21, to Tân binh
   await page.focus(`${sel('select')} select`)
   await page.keyboard.press(selKey)
   const selValue = await page.$eval(`${sel('select')} select`, (s) => s.value)
-  assert.equal(selValue, 'ta-hoi-yen', `${selKey} on the select`)
-  assert.equal(await outText(page, 'select'), 'ta-hoi-yen')
+  assert.equal(selValue, 'rookie', `${selKey} on the select`)
+  assert.equal(await outText(page, 'select'), 'rookie')
   ok('select ' + selKey)
 
   // ---- Slider: arrows, PageUp, Shift+arrow, Home, End
@@ -334,7 +334,7 @@ try {
   await page.fill(box, '')
   await page.keyboard.press('Backspace')
   assert.equal((await visible()).length, 9)
-  // From HIYUKI down past Tạ Hồi Yến into the next group.
+  // From Avatar down past Tân binh into the next group.
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   assert.equal(await activeOpt(), 'fx.E')

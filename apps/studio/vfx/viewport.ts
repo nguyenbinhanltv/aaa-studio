@@ -6,35 +6,10 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import type { Pass } from "three/addons/postprocessing/Pass.js";
 
 /** How a room is drawn: by itself (its own passes), or as a scene through the viewport's composer. */
-export interface RoomLook {
-  draw?(gl: T.WebGLRenderer, camera: T.PerspectiveCamera): void;
-  scene?: T.Scene;
-  /** The room's own pass, between the scene and the bloom. */
-  pass?: Pass;
-  /** The room's own pass after the bloom (a colour grade), before the output pass. */
-  grade?: Pass;
-  /** The renderer's tone mapping, which the output pass applies; none unless the room asks. */
-  toneMapping?: T.ToneMapping;
-  /** `on: false` skips the bloom for a frame (a room's glow layer); the room may change it between frames. */
-  bloom?: { strength: number; radius: number; threshold: number; on?: boolean };
-  /** The drawing buffer changed size (device pixels) and the camera's aspect with it. */
-  resize?(width: number, height: number): void;
-}
-export interface RoomView {
-  readonly canvas: HTMLCanvasElement;
-  readonly gl: T.WebGLRenderer;
-  readonly camera: T.PerspectiveCamera;
-  /** An empty scene drawn after each frame: apps/studio/perf.ts watches it for the room's numbers. */
-  readonly meter: T.Scene;
-  set(look: RoomLook): void;
-  /** Draw now, if the viewport shows. */
-  draw(): void;
-  /** Returns what the renderer still held once the viewport's own passes were gone: 0 and 0 when the room cleaned up. */
-  dispose(): { geometries: number; textures: number };
-}
+import type {RoomView, RoomLook} from "../../../packages/project-api/effects"
+export type {RoomView, RoomLook} from "../../../packages/project-api/effects"
 
 export function roomViewport(cell: HTMLElement): RoomView {
   const canvas = document.createElement("canvas");

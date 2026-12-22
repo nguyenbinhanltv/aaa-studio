@@ -1,17 +1,16 @@
+import type { Sound, AudioVoiceHandle } from "../../../packages/project-api/audio"
 // Studio v3 W5: the Thư viện SFX workspace, loaded when the workspace first opens (its own chunk; apps/studio/studio.ts
 // imports it then). Three parts:
-//   browser  every sound of apps/studio/sfx/catalogue.ts, searched (accents optional) and grouped by source or by who
+//   browser  every sound of projects/studio-demo/studio/audio/catalogue.ts, searched (accents optional) and grouped by source or by who
 //            plays it; the arrows move between rows (the keymap's lists)
 //   inspector "Âm đang chọn": its parameters as the code sets them (read only), its takes, Nghe / Dừng / Đo, the moves
-//            that call it (apps/studio/sfx/uses.ts) and the Foley regions it mixes in, or, for a region, the sounds using it
+//            that call it (projects/studio-demo/studio/audio/uses.ts) and the Foley regions it mixes in, or, for a region, the sounds using it
 //   dock     "Đo âm": waveform, spectrum and loudness (apps/studio/sfx/measure.ts, an OfflineAudioContext)
 // Listening goes through the game's mixer (combatAudio.playBuffer), so the top bar's #mute silences it; the panel
 // says so instead of playing. Nothing is saved: editing a sound's parameters is a later step (docs/roadmap.md 1.2).
 // The timeline has no SFX lane yet (apps/studio/ui/lanes.ts): a cue's frame on HIYUKI's clip is shown here instead.
 // Commands: sfx.pick (id), sfx.variant (n), sfx.play, sfx.stop, sfx.measure (id or { id, variant }; gives the numbers).
 import "./sfx.css";
-import { combatAudio, type AudioVoiceHandle } from "../../../packages/audio/combatAudioEngine";
-import { loadBank } from "../../../packages/audio/recordings";
 import { h, keyed } from "../ui/dom";
 import { badge } from "../ui/bits";
 import { button } from "../ui/button";
@@ -20,9 +19,10 @@ import { fold } from "../ui/command";
 import { searchField, selectField } from "../ui/field";
 import { effect, signal } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
-import { catalogue, foleyOf, renderSound, SOURCES, type Sound } from "./catalogue";
 import { measure, type Measurement } from "./measure";
-import { usesOf } from "./uses";
+
+import {sceneTools} from "../../../packages/project-api/scene"
+const {combatAudio,loadBank,catalogue,foleyOf,renderSound,SOURCES,usesOf,cueOwner,cueGroup} = await sceneTools().sounds()
 
 type GroupBy = "source" | "who";
 const NO_USE = "Chưa chiêu nào gọi";
@@ -41,7 +41,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
   const usesText = (s: Sound) => usesOf(s.key).map((u) => `${u.who} ${u.move}`).join(" ");
   const haystack = new Map(sounds.map((s) => [s.id, fold([s.label, s.key, s.group, SOURCES[s.source], usesText(s)].join(" "))]));
   const whoOf = (s: Sound) => {
-    if (s.source === "cue") return ["HIYUKI · Kiếm Iai"];
+    if (s.source === "cue") return [cueOwner+" · "+cueGroup];
     if (s.source === "foley") return ["Kho foley (nguồn của âm khác)"];
     const who = [...new Set(usesOf(s.key).map((u) => u.who))];
     return who.length ? who : [NO_USE];
@@ -178,7 +178,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
       parts.push(users.length ? h("div", { class: "sfx-links" }, users.map(pickButton)) : h("p", { class: "sfx-note" }, "Chưa âm nào trộn mẫu này."));
     } else {
       parts.push(h("h3", null, "Chiêu dùng âm này"));
-      if (s.source === "cue") parts.push(h("ul", null, h("li", null, h("strong", null, "HIYUKI"), " · Kiếm Iai, khung ", s.params[0][1].split(" ")[0])));
+      if (s.source === "cue") parts.push(h("ul", null, h("li", null, h("strong", null, cueOwner), " · "+cueGroup+", khung ", s.params[0][1].split(" ")[0])));
       else if (uses.length) parts.push(h("ul", null, uses.map((u) => h("li", null, h("strong", null, u.who), " · ", u.move, " ", h("code", { class: "sfx-file" }, u.file)))));
       else parts.push(h("p", { class: "sfx-note" }, NO_USE + " trong Studio."));
       const regions = [...new Set(Array.from({ length: s.variants }, (_, v) => foleyOf(s.key, v)).flat())];
@@ -188,7 +188,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     usesBox.replaceChildren(...parts);
     laneNote.textContent =
       s.source === "cue"
-        ? `Dòng thời gian chưa có làn SFX. Trên clip kiếm của HIYUKI, cue này bắt đầu ở khung ${s.params[0][1].split(" ")[0]}.`
+        ? `Dòng thời gian chưa có làn SFX. Trên clip của ${cueOwner}, cue này bắt đầu ở khung ${s.params[0][1].split(" ")[0]}.`
         : "Dòng thời gian chưa có làn SFX: chưa đặt âm lên đó được.";
   }
 

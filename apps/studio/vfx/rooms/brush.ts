@@ -8,7 +8,7 @@
 import * as T from "three";
 import { makeBrushSet, brushes } from "../../../../packages/vfx/library/brushes.mjs";
 import { swing } from "../../../../packages/vfx/library/brush-fx.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
 import type { LabHost } from "../labhost";
 import type { EffectSource } from "../source";

@@ -8,13 +8,14 @@ import type { LightRig } from "../../packages/core/lights";
 import { arenaBook, type ArenaId } from "./arenas";
 
 export type Backdrop = "studio" | "arena";
-export const ARENAS: ArenaId[] = ["neutral-grid", "ink-wash-stage", "legacy-game-arena"];
 /** A key of the shared stage, in either mode: what every workspace but the Phòng tập may show. */
 export const isStageKey = (key: string) => key === "studio" || key === "neutral-grid" || key === "neutral-grid:light" || key === "neutral-grid:dark";
 
 export function studioStage(scene: T.Scene, arena: T.Object3D[], rig: LightRig) {
   const book = arenaBook(scene, arena, rig);
-  const mode = (): Backdrop => (book.current.id === "legacy-game-arena" ? "arena" : "studio");
+  const ids = book.list.map(a=>a.id)
+  const environment=book.environment.id
+  const mode = (): Backdrop => (book.current.id === environment ? "arena" : "studio");
   function apply() {
     const html = document.documentElement.classList;
     html.toggle("studio-backdrop", mode() === "studio");
@@ -22,15 +23,15 @@ export function studioStage(scene: T.Scene, arena: T.Object3D[], rig: LightRig) 
   }
   /** An old name, an arena id, or a note's key; false when it is none of them. */
   function set(to: string) {
-    const [id, ground] = to === "studio" ? ["neutral-grid", "light"] : to === "arena" ? ["legacy-game-arena"] : to.split(":");
-    if (!ARENAS.includes(id as ArenaId) || (ground && ground !== "light" && ground !== "dark")) return false;
+    const [id, ground] = to === "studio" ? ["neutral-grid", "light"] : to === "arena" ? [environment] : to.split(":");
+    if (!ids.includes(id as ArenaId) || (ground && ground !== "light" && ground !== "dark")) return false;
     if (ground) book.ground(ground as "light" | "dark");
     book.set(id as ArenaId);
     apply();
     return true;
   }
   return {
-    book,
+    book, ids,
     /** The old name: Đấu trường cũ is "arena", the other two are "studio". */
     get mode() {
       return mode();
@@ -41,7 +42,7 @@ export function studioStage(scene: T.Scene, arena: T.Object3D[], rig: LightRig) 
     /** What a note keeps (see the top of this file). */
     get key() {
       const id = book.current.id;
-      return id === "legacy-game-arena" ? "arena" : id === "neutral-grid" ? (book.groundOf === "light" ? "studio" : "neutral-grid:dark") : id;
+      return id === environment ? "arena" : id === "neutral-grid" ? (book.groundOf === "light" ? "studio" : "neutral-grid:dark") : id;
     },
     set,
     ground(g: "light" | "dark") {

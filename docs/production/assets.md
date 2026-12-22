@@ -10,7 +10,7 @@ Tạ Hồi Yến is a private, local VRM. Her [project entry](../../projects/stu
 
 The [katana and scabbard](../../projects/studio-demo/content/weapons/xuyen-vu.ts) are generated in the project. The weapon stand (`w:xuyen-vu`) works without the VRM. With the model installed, open `?project=studio-demo&ws=character&item=ta-hoi-yen&equip=xuyen-vu` to inspect the [right-hand fit](../../projects/studio-demo/content/characters/ta-hoi-yen-fit.ts). The [animated export](animation.md) includes the sword.
 
-Use Node 24 and run `node tools/studio/export-xuyen-vu.mjs <output-directory>` to produce separate self-contained GLBs. The exporter reopens both files and checks dimensions, sockets and sampled clearance in the sheathed position. Both origins coincide at the guard when sheathed. In metres, +Y runs from `Socket_Weapon_Base` to the blade end at Y = 1. The 32 cm hilt extends along −Y. Align `Socket_Hand_R` with the palm and use `Socket_Hand_L` as a support target. The static fit does not model the draw, collision during motion or combat range.
+Use Node 24 and run `node projects/studio-demo/pipelines/ta-hoi-yen/export-xuyen-vu.mjs <output-directory>` to produce separate self-contained GLBs. The exporter reopens both files and checks dimensions, sockets and sampled clearance in the sheathed position. Both origins coincide at the guard when sheathed. In metres, +Y runs from `Socket_Weapon_Base` to the blade end at Y = 1. The 32 cm hilt extends along −Y. Align `Socket_Hand_R` with the palm and use `Socket_Hand_L` as a support target. The static fit does not model the draw, collision during motion or combat range.
 
 ## What is in the release
 
@@ -18,7 +18,7 @@ Use Node 24 and run `node tools/studio/export-xuyen-vu.mjs <output-directory>` t
 
 | File | Clips | Triangles | What it is |
 |---|---:|---:|---|
-| `public/assets/hiyuki/HIYUKI.glb` | 5 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when selected (`apps/studio/avatar.ts`) |
+| `public/assets/hiyuki/HIYUKI.glb` | 5 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when selected (`projects/studio-demo/studio/avatar.ts`) |
 | `public/assets/hiyuki/katana.glb` | 0 | 22,883 | HIYUKI's katana, in the grip coordinate frame (origin where the right hand holds it, blade along -Z, sharp edge along +Y) |
 | `public/assets/hiyuki/saya.glb` | 0 | 16,939 | Scabbard, same coordinate frame: both hang on the attachment bone `katana_hip.L` |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
@@ -72,13 +72,13 @@ These scripts write to `public/assets/` as soon as they run, and some are older 
 
 | Script | Writes | Still used? |
 |---|---|---|
-| `pipelines/blender/vfx_kit.py` | `public/assets/vfx/` | yes |
+| `projects/studio-demo/pipelines/blender/vfx_kit.py` | `public/assets/vfx/` | yes |
 | `tools/bake_flipbooks.py`, then `node tools/optimize-assets.mjs vfx/` | PNG into `assets/raw/vfx/`, then WebP into `public/assets/vfx/` | yes |
-| `pipelines/blender/sanctuary.py` | `crowns.json` and the PNG images; the model is written to `work/sanctuary.glb` | yes |
+| `projects/studio-demo/pipelines/blender/sanctuary.py` | `crowns.json` and the PNG images; the model is written to `work/sanctuary.glb` | yes |
 | `pipelines/blender/weapons_tripo.py` | the weapons folder in public/assets, now gone | **no**: no weapon files ship anymore |
 
 
-Arena: `blender -b --python-exit-code 1 -P pipelines/blender/sanctuary.py`, then `gltf-transform meshopt work/sanctuary.glb public/assets/env/sanctuary.glb`.
+Arena: `blender -b --python-exit-code 1 -P projects/studio-demo/pipelines/blender/sanctuary.py`, then `gltf-transform meshopt work/sanctuary.glb public/assets/env/sanctuary.glb`.
 
 ## Pipeline inputs kept in `work/`
 

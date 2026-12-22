@@ -3,10 +3,12 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fromStudio } from "./vite-local-guard";
 
-// This endpoint can only access studio-demo. No generic proxy, file path or role from a browser.
-export function projectEditor(): Plugin {
+// Only installed packages and projects created by the local editor can be opened.
+export function projectEditor(installed: string[]): Plugin {
   const handler: Connect.NextHandleFunction = async (req, res, next) => {
-    if (req.url !== "/__studio/projects/studio-demo/editor") return next();
+    const match = /^\/__studio\/projects(?:\/([a-z0-9][a-z0-9_-]{0,63})\/editor)?$/.exec(req.url ?? "");
+    if (!match) return next();
+    const project = match[1];
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Type", "application/json");
     const fail = (status: number, code: string) => {
@@ -31,10 +33,19 @@ export function projectEditor(): Plugin {
         }
         input = JSON.parse(Buffer.concat(parts).toString());
       }
+      if (!project || !installed.includes(project)) {
+        const dir = await import(pathToFileURL(resolve("apps/api/projects.ts")).href);
+        if (!project) {
+          res.end(JSON.stringify(req.method === "GET" ? dir.listProjects() : await dir.createProject(input)));
+          return;
+        }
+        if (!dir.listProjects().some((row: {id: string}) => row.id === project))
+          return fail(404, "NOT_FOUND");
+      }
       const lib = await import(
         pathToFileURL(resolve("apps/api/editor.ts")).href
       );
-      const response = await lib.localEditor(input);
+      const response = await lib.localEditor(input, project);
       res.end(JSON.stringify(response));
     } catch (err) {
       const e = err as Error;

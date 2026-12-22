@@ -6,7 +6,7 @@ The Studio has the following entries. The **Sổ nhân vật** (character book; 
 |---|---|---|---|
 | Tạ Hồi Yến | Fighter with a private VRM | `projects/studio-demo/content/practice/ta-hoi-yen.ts` | [Xuyên Vũ motions](animation.md) and [setup](assets.md) |
 | Stand-in | Placeholder fighter | `projects/studio-demo/content/practice/stand-in.ts` | Fights for every item but Tạ Hồi Yến. See below |
-| HIYUKI | VRM avatar, Studio only | `apps/studio/avatar.ts` | [Own page](character/hiyuki.md) |
+| HIYUKI | VRM avatar, Studio only | `projects/studio-demo/studio/avatar.ts` | [Own page](character/hiyuki.md) |
 | Tacet Construct | Dummy | `public/assets/dummy.glb` | |
 
 HIYUKI is not a fighter: no fight code knows about her. She stands in her own spot on her own floor disc and loads the first time she is selected. Tạ Hồi Yến stands on a spot of her own the same way, and fights as herself in the **Phòng tập**.

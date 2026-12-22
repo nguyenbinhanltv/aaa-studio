@@ -1,6 +1,6 @@
 // Pure DSP toolkit for the procedural combat SFX. No DOM and no Web Audio types:
 // the same code runs in the synthesis worker, on the main thread (fallback) and
-// in Node (pipelines/audio/render-sfx.mjs writes every sound to a WAV for review).
+// in Node (the owning project’s render-sfx.mjs writes every sound to a WAV for review).
 //
 // Everything is rendered in stereo at 48 kHz. A sound is described once as a
 // per-channel generator factory `(ch) => (t) => sample`; the two channels differ

@@ -65,7 +65,7 @@ const frames = (page, n) => page.evaluate((n) => new Promise((r) => { const go =
 
 try {
   // HIYUKI, the item the Studio opens on: her katana clips are the clip sources. The VFX drawer entries are the
-  // construct's (tacet) two strikes since the fighter's went with Qingxiao on 2026-12-21 (apps/studio/fxlist.ts);
+  // construct's (tacet) two strikes since the fighter's went with Qingxiao on 2026-12-21 (projects/studio-demo/studio/effects/moves.ts);
   // the sources part goes to the construct for them and comes back.
   const page = await open('studio?item=hiyuki')
   const v = (fn, arg) => page.evaluate(fn, arg)

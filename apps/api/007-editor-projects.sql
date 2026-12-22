@@ -1,0 +1,1 @@
+CREATE TABLE editor_projects(project TEXT PRIMARY KEY REFERENCES projects, name TEXT NOT NULL) STRICT;

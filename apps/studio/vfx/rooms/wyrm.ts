@@ -13,7 +13,7 @@
 import * as T from "three";
 import { shrine } from "../../../../packages/vfx/library/wyrm-stage.mjs";
 import { graphDefault, type Graph, type Quality } from "../../../../packages/vfx/library/wyrm-art.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import type { EffectSource } from "../source";

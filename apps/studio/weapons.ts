@@ -1,23 +1,6 @@
-// Studio weapon stand (step 7): a weapon standing point up on its own spot
-// well away from the arena, for the studio camera to circle. Xuyên Vũ is built from its own model.
-// The old jian, small sword and scythe left the list on 2026-12-18, the red chain blade on 2026-12-20 (R0), and the two
-// swords copied from the old fighter's scene (her spirit sword and her ultimate's great sword) on 2026-12-21.
-// Studio v2 A1: its light is the fixed rig's "stand" (packages/core/lights.ts), and each weapon is built
-// once and kept, so showing one links no shader program.
-import * as T from "three";
-import { xuyenVu } from "../../projects/studio-demo/content/weapons/xuyen-vu";
-import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
-
-export interface Weapon {
-  id: string;
-  name: string;
-  sub: string;
-  owner?: string;
-}
-export const WEAPONS: Weapon[] = [
-  { id: "xuyen-vu", name: "Xuyên Vũ", sub: TA_HOI_YEN.name + " · katana", owner: TA_HOI_YEN.id },
-];
-
+import * as T from "three"
+import {sceneTools, type Weapon} from "../../packages/project-api/scene"
+export const WEAPONS = sceneTools().weapons
 /** The stand: one weapon at a time at `at`, lifted clear of the floor. `key` is the light rig's "stand" light
  *  (packages/core/lights.ts): in the scene from before the warm-up, 0 while the stand is empty and 2.2 while it shows one. */
 export function weaponStand(scene: T.Scene, key: T.Light) {
@@ -33,20 +16,10 @@ export function weaponStand(scene: T.Scene, key: T.Light) {
   const built = new Map<string, { stand: T.Group; size: typeof size }>();
   let shown = "";
 
-  function displayModel(w: Weapon) {
-    if (w.id !== "xuyen-vu") return null;
-    const { sword, saya } = xuyenVu();
-    // Align their tips. Leave the silk tie clear of the open throat.
-    saya.position.x = .125;
-    const pair = new T.Group();
-    pair.add(sword, saya);
-    return pair;
-  }
-
   function build(w: Weapon) {
     const have = built.get(w.id);
     if (have) return have;
-    const turn = displayModel(w);
+    const turn = w.model();
     if (!turn) return null;
     const box = new T.Box3();
     const stand = new T.Group();

@@ -6,7 +6,7 @@ What is left is **choosing whether to replace any CC0 layer with an ElevenLabs s
 
 ## Listening pages waiting for the user
 
-How to open, rebuild and check them is in the [local listening room](../../pipelines/audio/pilot/README.md). All three pages are in `work/sfx-pilot/`, silent by default, and each page has its own key for saving its ballot.
+How to open, rebuild and check them is in the [local listening room](../../projects/studio-demo/pipelines/audio/pilot/README.md). All three pages are in `work/sfx-pilot/`, silent by default, and each page has its own key for saving its ballot.
 
 | Page | What it compares | Status |
 |---|---|---|
@@ -44,4 +44,4 @@ Under [ElevenCreative Terms, Exhibit 4](https://elevenlabs.io/creative-terms), S
 - Prebuild in a worker or offline; do not call the service from the browser. If the trial layer fails, fall back to the hybrid; if the CC0 store fails, fall back to synthesized sound as now.
 - Iai: p95 scheduling error ≤ one display frame at 60 and 120 Hz, at speeds 1×, 0.5×, 0.25×. Five Studio MP3s: compare peaks with the original schedule after decoding, extra offset ≤ one 60 fps frame. The Studio mixer's `encode` overwrites the source MP3: change the target before a trial run.
 - Compare performance on the same machine, five interleaved runs: p95 frame time rises ≤ 0.5 ms, median build time rises ≤ 15 %, PCM rises ≤ 20 % compared with the hybrid.
-- Regression in headless muted mode: `tests/audio-foley.mjs`, `tests/audio-clock.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-performance.mjs`, and `pipelines/audio/bench.mjs` for cost. One commit per layer so each can be undone on its own.
+- Regression in headless muted mode: `tests/audio-foley.mjs`, `tests/audio-clock.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-performance.mjs`, and `projects/studio-demo/pipelines/audio/bench.mjs` for cost. One commit per layer so each can be undone on its own.

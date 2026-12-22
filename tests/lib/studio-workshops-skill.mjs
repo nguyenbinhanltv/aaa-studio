@@ -2,7 +2,7 @@
 // preset.ts; the seed of apps/studio/replay.ts).
 //
 // Since 2026-12-21 the stand-in fighter has no moves: the game moves left are the Tacet Construct's two strikes
-// (apps/studio/fxlist.ts, game:tacet:parry and game:tacet:dodge), and no blade style is in the scene.
+// (projects/studio-demo/studio/effects/moves.ts, game:tacet:parry and game:tacet:dodge), and no blade style is in the scene.
 // Names: every object of the shockwave table (layers.ts SHOCK) is found in the scene once both strikes have played (the
 // impact kit's shapes, which only Qingxiao's dodge and Echo Slam drew, are logged). Layers: the parry playing, each layer
 // switched off and on again (blade, trail, shockwave, shake): 0 shader programs linked, the lights the same; the shake off

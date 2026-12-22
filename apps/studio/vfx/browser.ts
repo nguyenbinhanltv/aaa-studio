@@ -1,7 +1,8 @@
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { ROOMS } from "./room-list";
-import { casts } from "./casts";
+import {sceneTools as roomTools} from "../../../packages/project-api/scene"
+const {casts,avatar} = roomTools()
 import type { Clip } from "../timeline";
 import "./browser.css";
 
@@ -10,7 +11,7 @@ const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p
 // The avatar has its own clip clock. These rows select the very same take as
 // the animation workspace, including the chapter's offset into the full score.
 export function swordBrowser() {
-  const filter = h("input", { class: "st-search", type: "search", placeholder: "Tìm chiêu HIYUKI…", "aria-label": "Tìm chiêu HIYUKI" });
+  const filter = h("input", { class: "st-search", type: "search", placeholder: "Tìm chiêu " + avatar.name + "…", "aria-label": "Tìm chiêu " + avatar.name + "" });
   const list = h("div", { class: "vx-takes" });
   const empty = h("small", { hidden: true }, "Không tìm thấy chiêu phù hợp");
   const root = h("div", { class: "vx-swords", hidden: true }, filter, list, empty);
@@ -40,14 +41,14 @@ export function swordBrowser() {
       filter.value = "";
       const groups = new Map<string, HTMLDetailsElement>();
       for (const c of takes) {
-        const title = c.name.startsWith("Hiyuki_") || c.name === "ue_katana_iai" ? "Chiêu hoàn chỉnh" : c.group ?? "Các đoạn";
+        const title = avatar.complete(c.name) ? "Chiêu hoàn chỉnh" : c.group ?? "Các đoạn";
         let group = groups.get(title);
         if (!group) {
           group = h("details", null, h("summary", null, title));
           groups.set(title, group);
           list.append(group);
         }
-        const id = "clip:hiyuki:" + c.name;
+        const id = "clip:" + avatar.id + ":" + c.name;
         const row = button({ variant: "bare", cmd: "vfx.pick", args: id,
           attrs: { class: "vx-take", data: { src: id }, title: [c.group, c.label, c.name].join(" · ") },
         }, h("span", null, c.label ?? c.name), h("small", null, c.dur.toFixed(1) + " s"));
@@ -75,7 +76,7 @@ export function roomBrowser(slot: HTMLElement) {
     const cast = casts.some(c => c.id === r.id);
     const row = button({ variant: "bare", cmd: cast ? "vfx.cast." + r.id : "vfx.room.open", args: r.id,
       attrs: { title: r.topics, class: "vx-room", data: { room: r.id } },
-    }, h("span", null, r.title), h("small", null, r.id === "materials" ? "66 mẫu" : r.id === "huyet-hoa" ? "10 chiêu" : r.range));
+    }, h("span", null, r.title), h("small", null, r.summary ?? r.range));
     list.append(row);
     return { row, text: fold([r.id, r.title, r.range, r.topics].join(" ")) };
   });

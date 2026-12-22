@@ -1,3 +1,5 @@
+import {sceneTools} from "../../packages/project-api/scene"
+import {projectTool} from "./project/storage"
 // Studio notes (docs/studio/guide.md §4). N or "✎ Ghi chú" freezes the frame,
 // takes a picture of it (with a red mark you can draw on it) and stores the
 // note with where it was written: item, clip, time, speed, camera, backdrop,
@@ -70,7 +72,7 @@ const LABEL: Record<Status, string> = {
 };
 /** Which notes the list shows: not closed yet, the current item's, all, or those in one state. */
 type Filter = "open" | "item" | "all" | Status;
-const API = "/__studio/notes";
+const API = projectTool("notes");
 const LOCAL = projectKey("notes");
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -97,7 +99,7 @@ export function whereText(n: Partial<Note>) {
     n.frame !== undefined ? `frame ${n.frame} (${n.fps ?? 30} fps)` : "",
     n.speed !== undefined && n.speed !== 1 ? n.speed + "x" : "",
     // The arena (Studio v2 A1, apps/studio/stage.ts): old notes say "studio" or "arena".
-    ({ studio: "lưới trung tính", "neutral-grid:dark": "lưới nền tối", "ink-wash-stage": "sân thủy mặc", arena: "đấu trường cũ" } as Record<string, string>)[n.backdrop ?? ""] ?? "",
+    ({ studio: "lưới trung tính", "neutral-grid:dark": "lưới nền tối", ...sceneTools().arenaNames } as Record<string, string>)[n.backdrop ?? ""] ?? "",
     n.palette,
   ]
     .filter(Boolean)

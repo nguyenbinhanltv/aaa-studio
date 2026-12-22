@@ -34,7 +34,7 @@ for(const {clip,weights} of clips){
   for(const key of new Set([...Object.keys(weights),...Object.keys(anchor.weights)]))
     assert.equal(weights[key]?.at(-1)??0,anchor.weights[key]?.[0]??0,end+' '+key)
 }
-const server=await createServer({configFile:false,cacheDir:'node_modules/.vite-acting',optimizeDeps:{entries:['apps/studio/avatar.ts']},logLevel:'error',server:{port:14273,host:'127.0.0.1',hmr:false,watch:null}})
+const server=await createServer({configFile:false,cacheDir:'node_modules/.vite-acting',optimizeDeps:{entries:['projects/studio-demo/studio/avatar.ts']},logLevel:'error',server:{port:14273,host:'127.0.0.1',hmr:false,watch:null}})
 let browser
 try{
   await server.listen()
@@ -47,8 +47,12 @@ try{
   await page.goto(server.resolvedUrls.local[0]+'stand.html')
   page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,160))})
   const results=await page.evaluate(async ({names,words})=>{
-    const {avatarStand}=await import('/apps/studio/avatar.ts')
-    const {combatAudio}=await import('/packages/audio/combatAudioEngine.ts')
+    const {connect}=await import('/projects/studio-demo/studio/services.ts')
+    const {button}=await import('/apps/studio/ui/button.ts')
+    const {commands}=await import('/apps/studio/ui/commands.ts')
+    connect({button,commands})
+    const {avatarStand}=await import('/projects/studio-demo/studio/avatar.ts')
+    const {combatAudio}=await import('/projects/studio-demo/studio/audio/combatAudioEngine.ts')
     const {CUES}=await import('/projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts')
     const {DOME_SWEEPS,CUT_BORN}=await import('/projects/studio-demo/content/characters/hiyuki-katana/timing.ts')
     const T=await import('/node_modules/three/build/three.module.js')

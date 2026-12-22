@@ -24,13 +24,13 @@ On the transport row, the **Toàn thân** (full body) view follows the move's ow
 | `public/assets/hiyuki/HIYUKI.glb` | 5 original clips (`idle`, `walk`, `cheer`, `wave_goodbye_01`, `ue_katana_iai`), 138 joints, 26 face morphs `EA_*` (blink on both sides and on each side, eyes, brows, mouth corners, vowels `EA_aa/ih/ou/ee/oh`), two attachment bones `katana_grip.R` and `katana_hip.L`. Not in git: rebuild it as described in [assets.md](../assets.md#hiyuki) |
 | `public/assets/hiyuki/katana.glb`, `saya.glb` | Sword and scabbard in the grip coordinate frame. The scabbard is always on the left hip. When a clip needs the sword in hand, the sword moves to `katana_grip.R` |
 
-`apps/studio/avatar.ts` loads the model, attaches the sword, builds the clip list and loads the sets below. At load time, `projects/studio-demo/content/characters/hiyuki-katana/fit.ts` adjusts finger angles on the sword-holding channels and interpolates the neck-area weights on the in-memory GLB. When you export the model again, check the mesh names, vertex counts and scale in this file.
+`projects/studio-demo/studio/avatar.ts` loads the model, attaches the sword, builds the clip list and loads the sets below. At load time, `projects/studio-demo/content/characters/hiyuki-katana/fit.ts` adjusts finger angles on the sword-holding channels and interpolates the neck-area weights on the in-memory GLB. When you export the model again, check the mesh names, vertex counts and scale in this file.
 
 ## Acting and dialogue
 
 The approved [locomotion pack](../../planning/gait-motion.md) adds `gait.json.gz` alongside `acting.json.gz`. The original Walk C remains the reference. Studio substitutes the adjusted hips track and registers the jog and two-way transition under **Di chuyển**.
 
-Code: `projects/studio-demo/content/characters/hiyuki-performance/`. Motion, facial expressions and voice marks are in `acting.json.gz`, with one WAV per line. The body is built in code on top of the Idle loop, the face uses the 26 existing morphs, and the mouth shapes follow the vowels of the recording. Scrubbing stops the voice, pausing freezes the mouth, and muting means nothing plays. Rebuild and check: [pipelines/hiyuki-iai](../../../pipelines/hiyuki-iai/README.md).
+Code: `projects/studio-demo/content/characters/hiyuki-performance/`. Motion, facial expressions and voice marks are in `acting.json.gz`, with one WAV per line. The body is built in code on top of the Idle loop, the face uses the 26 existing morphs, and the mouth shapes follow the vowels of the recording. Scrubbing stops the voice, pausing freezes the mouth, and muting means nothing plays. Rebuild and check: [projects/studio-demo/pipelines/hiyuki-iai](../../../projects/studio-demo/pipelines/hiyuki-iai/README.md).
 
 After the [gait set](../../planning/gait-motion.md) was approved, **HIYUKI → Hoạt ảnh → Di chuyển** (movement) holds Đi bộ (Walk C with the hip height adjusted), Chạy nhẹ (light jog) and Đi bộ → Chạy nhẹ → Đi bộ. The pack `gait.json.gz` adds to `acting.json.gz`. The original Walk C stays as the comparison reference.
 
@@ -65,7 +65,7 @@ All sword sets share the rig, sword and scabbard on the HIYUKI stage, run at 60 
 
 ### Iai
 
-Clip `ue_katana_iai`, label **Iai katana (9,9 s)**, group **Tuyết Mai · Kiếm**: 297 frames at 30 Hz, sword in the right hand. The line 「凍れ。」 starts at f128. The effects are in `projects/studio-demo/content/characters/hiyuki-katana/` (`fx.ts`, `prims.ts`, the dummy in `dummy.ts`, marks in `timing.ts`). The sound is a synthesized cue in `sfx-cues.ts`, rendered from the same table in the browser and offline with `node pipelines/audio/hiyuki-katana.mjs`. On localhost, the audition panel (`audition.ts`) lets you compare the local katana takes; without that pack the Studio uses CC0 Foley and synthesized sound.
+Clip `ue_katana_iai`, label **Iai katana (9,9 s)**, group **Tuyết Mai · Kiếm**: 297 frames at 30 Hz, sword in the right hand. The line 「凍れ。」 starts at f128. The effects are in `projects/studio-demo/content/characters/hiyuki-katana/` (`fx.ts`, `prims.ts`, the dummy in `dummy.ts`, marks in `timing.ts`). The sound is a synthesized cue in `sfx-cues.ts`, rendered from the same table in the browser and offline with `node projects/studio-demo/pipelines/audio/hiyuki-katana.mjs`. On localhost, the audition panel (`audition.ts`) lets you compare the local katana takes; without that pack the Studio uses CC0 Foley and synthesized sound.
 
 ### Five Twin sets, Lôi Trảm and Thủy Trảm
 
@@ -84,7 +84,7 @@ Code: `projects/studio-demo/content/characters/hiyuki-twin/`. Each set has one c
 - Hồng Nguyệt also has `Hiyuki_Moon_02` and `Hiyuki_Moon_03` (group **Tuyết Mai · Hồng Nguyệt · Biến thể**): same bones and timing, different scratches, slash rays and halo.
 - Tinh Liên switches to a close-up on its own in the Toàn thân view. Strong flashes in Tử Đoạn f198–207 and Tinh Liên f153–169.
 - The motion is built with keyframes and IK, taking shoulder and hip direction and leg bend from MediaPipe when detection is reliable enough. Reference video analysis: [reference video research](../../research/hiyuki-references.md).
-- Rebuild and standalone packs: [Song kiếm (twin swords)](../../../pipelines/hiyuki-twin/README.md), [Lôi Trảm](../../../pipelines/hiyuki-lightning/README.md), [Thủy Trảm](../../../pipelines/hiyuki-water/README.md). Lôi Trảm and Thủy Trảm enter the Studio through `node pipelines/hiyuki-twin/elements-pack.mjs`.
+- Rebuild and standalone packs: [Song kiếm (twin swords)](../../../projects/studio-demo/pipelines/hiyuki-twin/README.md), [Lôi Trảm](../../../projects/studio-demo/pipelines/hiyuki-lightning/README.md), [Thủy Trảm](../../../projects/studio-demo/pipelines/hiyuki-water/README.md). Lôi Trảm and Thủy Trảm enter the Studio through `node projects/studio-demo/pipelines/hiyuki-twin/elements-pack.mjs`.
 
 ### Three R1 moves
 
@@ -92,15 +92,15 @@ Code: `projects/studio-demo/content/characters/hiyuki-r1/`, group **Tuyết Mai 
 
 | Move | Clip | Frames | Marks to watch | Line |
 |---|---|---:|---|---|
-| [Lôi Giáng](../../../pipelines/hiyuki-loi-giang/README.md) | `Hiyuki_Loi_Giang` | 416 | Downward cut at 231, lightning at 238 | 轟け！ |
-| [Ảnh Liệt](../../../pipelines/hiyuki-anh-liet/README.md) | `Hiyuki_Anh_Liet` | 451 | Six cuts 195–240, ground hit 288 | これで、終わり！ |
-| [Hỏa Luân](../../../pipelines/hiyuki-hoa-luan/README.md) | `Hiyuki_Hoa_Luan` | 251 | Contact 68, flare 72, fire wave 79 | 咲け！ |
+| [Lôi Giáng](../../../projects/studio-demo/pipelines/hiyuki-loi-giang/README.md) | `Hiyuki_Loi_Giang` | 416 | Downward cut at 231, lightning at 238 | 轟け！ |
+| [Ảnh Liệt](../../../projects/studio-demo/pipelines/hiyuki-anh-liet/README.md) | `Hiyuki_Anh_Liet` | 451 | Six cuts 195–240, ground hit 288 | これで、終わり！ |
+| [Hỏa Luân](../../../projects/studio-demo/pipelines/hiyuki-hoa-luan/README.md) | `Hiyuki_Hoa_Luan` | 251 | Contact 68, flare 72, fire wave 79 | 咲け！ |
 
-Pack the motion, sword paths and sound into the Studio: `node pipelines/hiyuki-student10/studio.mjs`.
+Pack the motion, sword paths and sound into the Studio: `node projects/studio-demo/pipelines/hiyuki-student10/studio.mjs`.
 
 ### Combat
 
-Code: `projects/studio-demo/content/characters/hiyuki-combat/`, moves and links in `projects/studio-demo/content/effects/hiyuki-combat/kit.mjs`. Full guide: [Kiếm chiến đấu (combat sword)](../../../pipelines/hiyuki-combat/README.md).
+Code: `projects/studio-demo/content/characters/hiyuki-combat/`, moves and links in `projects/studio-demo/content/effects/hiyuki-combat/kit.mjs`. Full guide: [Kiếm chiến đấu (combat sword)](../../../projects/studio-demo/pipelines/hiyuki-combat/README.md).
 
 - Group **Tuyết Mai · Combat · Phối hợp**: **Bài diễn liên hoàn** (linked routine; `HYK_DEMO`, 18 moves from draw to sheathe), **Tự nối đòn** (link it yourself; `HYK_LINK`) and seven chains: Tam liên, Nhánh nặng, Gạt và phản, Rút tầm và truy kích, Song kích trên không, Lách trái và đánh trả, Cắt chuỗi để né (triple chain, heavy branch, parry and counter, back off and pursue, double air strike, left sidestep and strike back, cancel the chain into a dodge).
 - Group **Tuyết Mai · Combat · Động tác**: 16 `HYK_<mã>` clips (`<mã>` = the move code).

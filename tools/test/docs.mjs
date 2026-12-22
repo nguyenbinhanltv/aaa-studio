@@ -31,7 +31,7 @@ const exists = (doc, path) => existsSync(at(path)) || (skillDir(doc) !== undefin
 // work/ paths and the placeholders in capitals (CHARACTER, CONFIG.json) are that folder's, not the repo's.
 const avatarSkills = new Set(JSON.parse(read('packages/avatar/PROVENANCE.json')).files.map((f) => skillDir(f.repo)).filter(Boolean))
 const inCharacter = (doc, path) => avatarSkills.has(skillDir(doc)) && (path.startsWith('work/') || /^[A-Z][A-Z_-]*\.\w+$/.test(path))
-const source = [...walk('apps/studio'), ...walk('packages'), ...walk('projects/studio-demo/content')].filter((f) => f.endsWith('.ts')).map(read).join('\n')
+const source = [...walk('apps/studio'), ...walk('packages'), ...walk('projects')].filter((f) => f.endsWith('.ts')).map(read).join('\n')
 const scripts = JSON.parse(read('package.json')).scripts
 const UNTRACKED = { work: 'work/hiyuki-katana', assets: 'assets', dist: 'dist', exports: 'exports' }
 // Written by a command the document gives, so absent until someone runs it.
@@ -72,7 +72,7 @@ for (const doc of docs) {
         if (!part.startsWith('?') && !part.startsWith('http')) continue
         const key = flag[1]
         const used = new RegExp(`(has|get)\\(\\s*["']${key}["']|["']${key}["']\\]?\\.some|\\[\\?&\\]\\(?[\\w=|]*\\b${key}\\b|\\[[^\\]]*["']${key}["'][^\\]]*\\]\\.some`).test(source)
-        expect(used, doc, line, `no ?${key} in apps/studio or packages`)
+        expect(used, doc, line, `no ?${key} in Studio, packages or projects`)
       }
     }
     for (const link of fenced ? [] : text.matchAll(/\]\(([^)#\s]+)(#[^)]*)?\)/g)) {

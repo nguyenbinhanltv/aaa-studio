@@ -29,7 +29,7 @@ In the diagram: the Studio in the browser calls the Vite plugin, for the working
 |---|---|---|
 | Store | `apps/api/db.ts` | Opens `studio.sqlite`, runs migrations, reads and writes the file store. Every write goes through here |
 | HTTP backend | `apps/api/server.ts` | Listens on `127.0.0.1`, port `AAA_PORT` (default 47831). Serves the API and the admin page |
-| Editor | `apps/api/editor.ts` | The working document of `studio-demo`. The `tools/vite-project.ts` plugin calls it in dev and preview |
+| Editor | `apps/api/editor.ts` | Working documents of local and installed projects. The `tools/vite-project.ts` plugin calls it in dev and preview |
 | Characters | `apps/api/avatar/studio.mjs`, `apps/api/avatars.ts` | The character workshop's routes for each project and their SQLite index ([Characters](#characters)). The `tools/vite-avatars.ts` plugin and `server.ts` mount them |
 | Node client | `apps/api/client.ts` | HTTP client with a session key, used by MCP, the worker and the editor |
 | MCP | `apps/mcp/index.ts` | Eight read-only tools over stdio |
@@ -42,12 +42,12 @@ In the diagram: the Studio in the browser calls the Vite plugin, for the working
 
 - **Data root.** `AAA_HOME`, default `%LOCALAPPDATA%\AAAStudio\local`. The Store refuses a root inside the repo or on a UNC network path.
 - **Connection.** `foreign_keys=ON`, `journal_mode=WAL`, `synchronous=FULL`, `busy_timeout=2500`. The Store checks FK and WAL again after turning them on. Each write transaction opens with `BEGIN IMMEDIATE`. A lock wait timeout returns `BUSY` (409, with `retryable`).
-- **Migrations.** Six files, `001-catalog.sql`, `002-release.sql`, `003-jobs.sql`, `004-requests.sql`, `005-avatars.sql`, `006-avatar-current.sql`, each in one transaction. `schema_migrations` stores a checksum after normalizing line endings. The Store refuses an edited migration (`MIGRATION_CHANGED`), a schema newer than the code (`NEWER_SCHEMA`) or a missing step (`MIGRATION_GAP`). Before upgrading an old store, the Store copies the DB to `before-v<N>-<uuid>.sqlite` with `VACUUM INTO`.
+- **Migrations.** Seven files, `001-catalog.sql`, `002-release.sql`, `003-jobs.sql`, `004-requests.sql`, `005-avatars.sql`, `006-avatar-current.sql`, `007-editor-projects.sql`, each in one transaction. `schema_migrations` stores a checksum after normalizing line endings. The Store refuses an edited migration (`MIGRATION_CHANGED`), a schema newer than the code (`NEWER_SCHEMA`) or a missing step (`MIGRATION_GAP`). Before upgrading an old store, the Store copies the DB to `before-v<N>-<uuid>.sqlite` with `VACUUM INTO`.
 - **Files.** Every path goes through `guardPath`: it refuses symlinks, junctions and paths with the wrong letter case. New files are created with the `wx` flag, mode 0600, and `fsync`. Overwrites use a temporary file and then a rename. Reading an object always checks its SHA-256 (`CHECKSUM_FAILED`, `MISSING_ARTIFACT`).
 
 ### Tables
 
-26 business tables, all `STRICT`, plus `schema_migrations`. Every project table uses a composite key that starts with `project`, so two projects with the same asset id cannot read each other's data.
+27 business tables, all `STRICT`, plus `schema_migrations`. Every project table uses a composite key that starts with `project`, so two projects with the same asset id cannot read each other's data.
 
 ```mermaid
 erDiagram
@@ -83,6 +83,7 @@ erDiagram
 | `004-requests.sql` | `requests` | Results of write commands by `Idempotency-Key` |
 | `005-avatars.sql` | `avatars`, `avatar_versions` | One row per character of a project, tied to its asset: name, state (`active`, `broken`, `trashed`), step, level, finished, the request on it. A finished VRM is unique per character and hash, numbered from 1, and points to a blob |
 | `006-avatar-current.sql` | `avatar_current` | The version of each character the project uses, pointing to one of its `avatar_versions`; without a row, the newest is used |
+| `007-editor-projects.sql` | `editor_projects` | Local project IDs and display names, linked to projects |
 
 ## File store
 
@@ -114,11 +115,13 @@ Objects are stored by SHA-256, once per project. The integration run creates its
 3. The revision hash covers the contract, metadata, rights, evidence, dependencies and the file list. If the hash already exists, return the old revision and write `import_map`. Importing the same data again creates no duplicate.
 4. If it does not exist yet, the base revision must equal the head (`STALE_BASE`, 412). Write the objects first, then raise the head conditionally in one transaction. If two sessions both edit revision 7, only one reaches 8.
 
-Over HTTP, the create-revision command also needs an `If-Match` header equal to the base revision. Only the editor may write the `studio-editor` and `local-*` assets of `studio-demo`.
+Over HTTP, the create-revision command also needs an `If-Match` header equal to the base revision. Only the editor may write the `studio-editor` and `local-*` assets of an editable project.
 
 ## Studio working document
 
-`editor()` in `apps/api/editor.ts` saves the state of `studio-demo` as a `private` revision of the `studio-editor` asset, in the file workspace.json: notes, labels, cue levels, presets, views and the model list.
+`tools/vite-project.ts` accepts installed packages and IDs from `editor_projects`. A read-only listing leaves an absent store untouched. If the local API owns the writer lock, the bridge uses the local create key for `POST /studio-api/v1/editor-projects`. The new project gets independent role keys. Project credentials and the create key stay on the machine. The per-project owner route handles saves and rejects stale revisions.
+
+`editor()` in `apps/api/editor.ts` saves the state of the selected project as a `private` revision of the `studio-editor` asset, in the file workspace.json: notes, labels, cue levels, presets, views and the model list.
 
 - **Save** names the base revision and a request id. Repeating the same request id returns the revision already written. An uploaded GLB model becomes a `local-<uuid>` asset, up to 22 MB, with no external URIs.
 - **Reset** writes a copy of the current document to `backups/`, checks its hash, writes an `editor-reset` event to `audit_events`, then saves an empty document.
@@ -151,12 +154,12 @@ In `apps/api/jobs.ts`. There is currently only the `verify` runner: it checks th
 
 ## HTTP API
 
-Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates three random keys per project and writes them to `sessions/<project>/`. Projects come from `AAA_PROJECTS` or `AAA_PROJECT`, default `studio-demo`. `tutien3d` is registered with the contract `integrations/tutien3d/motion.json`.
+Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates three random keys per project and writes them to `sessions/<project>/`. Projects come from `AAA_PROJECTS` or `AAA_PROJECT`, by default the installed legacy package and all local editor projects. `tutien3d` is registered with the contract `integrations/tutien3d/motion.json`.
 
 | Key | May call |
 |---|---|
 | `read` | GET `capabilities`, `assets` (search, pagination), `assets/<asset>/versions/<rev>`, `reviews/<bundle>`, `releases/<name>/<version>` and `.../manifest`, `jobs/<id>`. POST `bundles/validate`, `plans` |
-| `owner` | Everything `read` can, plus GET `notes`. POST `assets/<asset>/versions`, `bundles/prepare`, `reviews/<bundle>/decisions`, `releases`, `releases/<name>/<version>/revoke`, `jobs` (returns 202 and `Location`), `jobs/<id>/cancel`, `notes`, `qa-runs`. GET and POST `editor`, only for `studio-demo` |
+| `owner` | Everything `read` can, plus GET `notes`. POST `assets/<asset>/versions`, `bundles/prepare`, `reviews/<bundle>/decisions`, `releases`, `releases/<name>/<version>/revoke`, `jobs` (returns 202 and `Location`), `jobs/<id>/cancel`, `notes`, `qa-runs`. GET and POST `editor`, for installed and local editor projects |
 | `worker` | Only POST `worker/claim` and `attempts/<job>/<input\|heartbeat\|complete\|fail\|cancel>` |
 
 - The server checks that `Host` and `Origin` are exactly `127.0.0.1:<cổng>` (`<cổng>` = the port), accepts only GET and POST, JSON bodies up to 32 MB, a 30 s timeout, and sends a strict CSP. `/health` needs no key.
@@ -226,11 +229,11 @@ Commands: [AAA Studio local](../operations/local.md).
 
 ## Tu Tiên integration
 
-`apps/api/demo.ts` runs the integration on a test store in `pilot/run-*`, using the game repo at `AAA_GAME` (default: the `tutien3d` folder next to the repo). The run takes fixtures from the game, loads two revisions of the `guardian` bundle, runs a check job, reviews, releases, backs up and restores. `apps/api/verify.ts` then has the game's importer load the bundle from the restored store. The game owns the importer, cache, lock and rollback: [Tu Tiên](../../integrations/tutien3d/README.md).
+`integrations/tutien3d/demo.ts` runs the integration on a test store in `pilot/run-*`, using the game repo at `AAA_GAME` (default: the `tutien3d` folder next to the repo). The run takes fixtures from the game, loads two revisions of the `guardian` bundle, runs a check job, reviews, releases, backs up and restores. `integrations/tutien3d/verify.ts` then has the game's importer load the bundle from the restored store. The game owns the importer, cache, lock and rollback: [Tu Tiên](../../integrations/tutien3d/README.md).
 
 ## Current limits
 
-- The Studio only writes the working document of `studio-demo` and the character index to SQLite. Notes with images are still written as files through Vite; presets and other data live in the browser. The current character assets are not imported into the catalog yet, and a finished VRM version is not a catalog revision yet (round A8).
+- Local projects and packages save their working document and character index in SQLite. Notes with screenshots stay under the project's annotations folder. Finished VRM versions have their own index.
 - The backup holds the character index and the finished VRM versions, not the character folders.
 - If the Vite server's own index write and an editor save meet on `writer.lock` in the same instant, one of them is skipped (the index catches up at the next change) or answers `STORE_UNAVAILABLE`.
 - The worker only has the `verify` runner. MCP has no write tools.

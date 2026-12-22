@@ -10,11 +10,11 @@ Agents check by measurement; the user decides by ear. The Studio must be silent 
 |---|---|
 | DSP toolkit | `packages/audio/dsp.ts` |
 | Recipe for each sound | `projects/studio-demo/content/audio/sfxSynth.ts` |
-| Building sounds in a worker at load time | `packages/audio/sfxSynth.worker.ts`. If a worker cannot be opened, the engine builds in slices |
-| Playback, voice limits, reverb | `packages/audio/combatAudioEngine.ts` |
-| Audio commands for the Studio | `packages/audio/sound.ts` |
+| Building sounds in a worker at load time | `projects/studio-demo/studio/audio/sfxSynth.worker.ts`. If a worker cannot be opened, the engine builds in slices |
+| Playback, voice limits, reverb | `projects/studio-demo/studio/audio/combatAudioEngine.ts` |
+| Audio commands for the Studio | `projects/studio-demo/studio/audio/sound.ts` |
 | Foley model (contact point, contact pulse, material resonance) | `packages/audio/foley.ts` |
-| Mixing recordings with synthesized layers | `packages/audio/recordings.ts` |
+| Mixing recordings with synthesized layers | `projects/studio-demo/studio/audio/recordings.ts` |
 | 27 slots and slot gains | `projects/studio-demo/content/audio/combatAudioSlots.ts` |
 | Foley bank and index | `projects/studio-demo/content/audio/foley-bank.wav`, `projects/studio-demo/content/audio/foley-index.json` |
 | Iai cues | `projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts`, `projects/studio-demo/content/characters/hiyuki-katana/sfx.ts` |
@@ -32,7 +32,7 @@ Agents check by measurement; the user decides by ear. The Studio must be silent 
 
 [The CC0 bank](../../LICENSES/foley.md) has 53 mono 48 kHz clips in one 2.06 MB WAV. `recordings.ts` aligns the peak of each swing sound with the blade motion and the leading edge of each impact with the moment of contact, then mixes them into the same stereo buffer before playback. The combat build replaces 46 of the 67 variants and extra sounds; the rest keep their synthesized recipe. The listening room has two more late-arriving steel sounds, `blade3` and `edge0`, not used in combat. The current bank contains no ElevenLabs output.
 
-Combat and Iai share one cached load. If the bank is missing, broken or longer than 2.2 s, the page uses the synthesized path until it reloads. No account or network is needed. The five Studio mixes use [the offline mixer](../../pipelines/hiyuki-twin/studio_foley.py) before the step that ducks SFX under the dialogue.
+Combat and Iai share one cached load. If the bank is missing, broken or longer than 2.2 s, the page uses the synthesized path until it reloads. No account or network is needed. The five Studio mixes use [the offline mixer](../../projects/studio-demo/pipelines/hiyuki-twin/studio_foley.py) before the step that ducks SFX under the dialogue.
 
 ## Training room and Iai
 
@@ -41,9 +41,9 @@ Combat and Iai share one cached load. If the bank is missing, broken or longer t
 - **Hồng Tinh and Ngọc Liệt.** The offline mixer also checks the mouth envelope against the cached Sora takes before encoding. The commands below replace the matching MP3s. The Studio motion packer runs them on its own for these two sets. You need the original local voice cache, FFmpeg, NumPy and SciPy.
 
 ```powershell
-python pipelines/hiyuki-twin/mix.py unity --studio
-python pipelines/hiyuki-twin/mix.py jade --studio
-python pipelines/hiyuki-twin/studio_foley.py violet moon star
+python projects/studio-demo/pipelines/hiyuki-twin/mix.py unity --studio
+python projects/studio-demo/pipelines/hiyuki-twin/mix.py jade --studio
+python projects/studio-demo/pipelines/hiyuki-twin/studio_foley.py violet moon star
 ```
 
 ## Listening and measuring
@@ -51,9 +51,9 @@ python pipelines/hiyuki-twin/studio_foley.py violet moon star
 In the Studio: the **Thư viện SFX** (SFX library) workspace lists 146 sounds (synthesized slots, the Foley bank, HIYUKI cues), plays them through `#mute`, and measures waveform, spectrum and loudness offline. Outside the Studio:
 
 ```powershell
-node pipelines/audio/render-sfx.mjs
-python pipelines/audio/spectro.py
-node pipelines/audio/check-runtime.mjs <thư mục build>
+node projects/studio-demo/pipelines/audio/render-sfx.mjs
+python projects/studio-demo/pipelines/audio/spectro.py
+node projects/studio-demo/pipelines/audio/check-runtime.mjs <thư mục build>
 ```
 
 The first command writes every sound to `work/audio-preview/` with an `index.html` for listening, and prints length, peak, loudness and left/right correlation. The second draws spectra. The third checks in muted Chrome that the worker runs, the Foley bank loads once, and a sound has played to the bus and the reverb. (`<thư mục build>` = the build folder.)
@@ -63,14 +63,14 @@ The first command writes every sound to `work/audio-preview/` with an `index.htm
 ```powershell
 node tests/audio-clock.mjs
 node tests/audio-foley.mjs
-node pipelines/audio/compare.mjs
-node pipelines/audio/foley-lab.mjs
-node pipelines/audio/bench.mjs
+node projects/studio-demo/pipelines/audio/compare.mjs
+node projects/studio-demo/pipelines/audio/foley-lab.mjs
+node projects/studio-demo/pipelines/audio/bench.mjs
 ```
 
 `foley-lab.mjs` builds `work/hybrid/index.html` to listen to, mark and export the 53 clips. The A/B link opens `work/hybrid/compare/index.html`. The comparison uses muted headless Chrome, OfflineAudioContext and FFmpeg: six blind-listening pairs of the same attack variant, level-matched over three repeats, plus the uncut mix and the dry layer. The seventh pair is a 30-second scene with 20 steps and 12 strikes per fighter. The JSON log records the real playback time, variant, speed and gain. The bench interleaves five builds of each version, including the IR synthesis time.
 
-`compare.mjs` and `bench.mjs` compare against the pure-synthesis version `62b02b3` by default. To compare against the hybrid version with the Foley bank, pass `9f58e6b` as the first argument. `pipelines/audio/reference.mjs` reads that milestone's bank and index from Git. Pass a separate output folder as the second argument to keep the old A/B page.
+`compare.mjs` and `bench.mjs` compare against the pure-synthesis version `62b02b3` by default. To compare against the hybrid version with the Foley bank, pass `9f58e6b` as the first argument. `projects/studio-demo/pipelines/audio/reference.mjs` reads that milestone's bank and index from Git. Pass a separate output folder as the second argument to keep the old A/B page.
 
 ### Current measurements
 

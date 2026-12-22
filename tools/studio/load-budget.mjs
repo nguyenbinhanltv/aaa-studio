@@ -1,5 +1,5 @@
 // Studio v2 G9a: bytes, file list and load time of each page, measured before G9b changes what a page loads.
-//   node tools/studio/load-budget.mjs <buildDir>                  bytes and files (the gate), against the `load` block of tools/studio/budgets.json
+//   node tools/studio/load-budget.mjs <buildDir>                  bytes and files (the gate), against the `load` block of the project catalog’s budgets.json
 //   node tools/studio/load-budget.mjs <buildDir> --write          the same, then writes today's numbers into that block and bumps
 //                                                                 its `rev` (Studio v3 B2: a new baseline is a deliberate step)
 //   node tools/studio/load-budget.mjs <buildDir> --timed [runs]   not in the gate: seconds to first paint and to ready, unthrottled and
@@ -10,11 +10,11 @@
 // Ready is `canvas[data-ready]` and, on every page but the ?qa test hook, `__studio.ready` settled (Studio v2 G9b: the first
 // item on stage and the address applied), the same signal the Studio tests wait for. A request counts when the page asked
 // for it before ready; what it asks for in the next 1.5 s is listed as `late`, outside the gate. Since Studio v2 G6 `/`
-// is the Studio (/studio is its alias), so the pages are `/` alone (the fight loaded at start-up) and with `?item=tacet`
-// (without it; `?item=qing` until Qingxiao went on 2026-12-21).
+// is the Studio (/studio is its alias), so the pages are `/` alone (the default character, without the fight) and with `?item=tacet`
+// (with the fight; `?item=qing` until Qingxiao went on 2026-12-21).
 // Bytes are what crossed the wire (headers included; vite preview gzips text, so JS counts compressed).
 // Build file names lose their hash (`/assets/index-[hash].js`), so the list survives a rebuild.
-import { demoURL } from '../../tests/lib/demo-url.mjs'
+import {selectedPackage} from './selected-package.mjs'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import { join, resolve } from 'node:path'
@@ -30,14 +30,16 @@ const timed = args.includes('--timed')
 const write = args.includes('--write')
 const runs = timed ? +(args[args.indexOf('--timed') + 1] || 3) || 3 : 1
 const root = resolve(import.meta.dirname, '../..')
-const budgetsPath = join(root, 'tools/studio/budgets.json')
-const ALL_PAGES = ['/', '/?item=tacet']
+const {id,base,config}=selectedPackage()
+const budgetsPath=join(root,base,'catalog/budgets.json')
+const ALL_PAGES = config.pages
 const PAGES = args.includes('--page') ? [args[args.indexOf('--page') + 1]] : ALL_PAGES
 if (!PAGES.every((p) => p?.startsWith('/'))) { console.error('--page takes a path such as /?item=tacet, got ' + PAGES[0]); process.exit(2) }
 const MARK = '/__load-budget-ready'
 const SPEEDS = { unthrottled: 0, '50mbps': 50 }
 
 // The notes plugin serves the user's notes on preview: an empty folder keeps the bytes the same from run to run.
+process.env.AAA_HOME = mkdtempSync(join(os.tmpdir(), "load-budget-store-"))
 process.env.STUDIO_NOTES_DIR = mkdtempSync(join(os.tmpdir(), 'load-budget-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14215, strictPort: true } })
@@ -116,7 +118,9 @@ async function load(page, mbps) {
     return [...reqs.values()].filter((r) => !r.done)
   }
   try {
-    await tab.goto(demoURL(origin + page), { waitUntil: 'commit' })
+    const url=new URL(origin+page)
+    url.searchParams.set('project',id)
+    await tab.goto(url.href, { waitUntil: 'commit' })
     await tab.waitForFunction(() => window.__loadReady, null, { timeout: 300000, polling: 100 })
     const times = await tab.evaluate(() => ({
       shell: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,
@@ -209,7 +213,7 @@ try {
       if (gone.length && !write) console.log('       no longer loaded (update the budget with --write): ' + gone.join(', '))
       if (problems.length) exit = 1
     }
-    if (write) {
+    if (write && !exit) {
       const headroom = block.headroom ?? 0.1
       const pages = Object.fromEntries(ALL_PAGES.filter((p) => block.pages[p]).map((p) => [p, block.pages[p]]))
       for (const page of PAGES) {

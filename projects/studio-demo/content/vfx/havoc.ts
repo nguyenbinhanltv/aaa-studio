@@ -2,7 +2,7 @@
 // fissures, energy pillars, ripple spheres, crystal shards and micro-particles.
 // Everything is pooled and instanced; nothing allocates or compiles after warm-up.
 import * as T from "three";
-import { noise } from "../../../../packages/renderer/world";
+import { noise } from "../../studio/arena/world";
 import { theme } from "../../../../packages/renderer/theme";
 const V = T.Vector3;
 const TAU = Math.PI * 2;

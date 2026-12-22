@@ -2,7 +2,7 @@
 // item tree: the fighter (Tạ Hồi Yến when she is on stage, else, since 2026-12-21, the stand-in, which is no item, until
 // a new fighter is built), the opponent, the test backdrop (the arena row of Studio v2 A1, which the Cảnh layer had), the
 // fight's own buttons (Cho boss đánh and Đặt lại trận đấu, out of the Cảnh layer: the elements
-// apps/studio/arenas/legacy-game-arena/fight/frame.ts wires) and the "HUD trận đấu" switch. Every control runs a command
+// projects/studio-demo/studio/arena/fight/frame.ts wires) and the "HUD trận đấu" switch. Every control runs a command
 // of apps/studio/studio.ts: practice.enter, practice.hoiYen, practice.opponent, practice.hud, fight.test, fight.reset,
 // arena.neutral / arena.ink / arena.legacy.
 // The opponent is chosen here before the fight has the controls, and kept: entering faces it (fight/practice.ts, whose
@@ -17,18 +17,15 @@ import { icon } from "../ui/icons";
 import { effect, type Read } from "../ui/store";
 import { switchControl } from "../ui/toggle";
 
-export type Opponent = "dummy" | "tacet";
-/** The opponents, as the browser's chips and the captured bar's (fight/practice.ts) name them. */
-export const OPPONENTS: readonly (readonly [Opponent, string, string])[] = [
-  ["dummy", "Hình nộm", "Tacet Construct đứng trước mặt, không đánh trả, không gục"],
-  ["tacet", "Tacet đánh trả", "Tacet Construct đánh trả: báo trước vàng thì đỡ, đỏ thì né"],
-];
+import {sceneTools, type FighterEntry} from "../../../packages/project-api/scene"
+export type Opponent = string
+export const OPPONENTS = sceneTools().opponents
 export const isOpponent = (k: unknown): k is Opponent => OPPONENTS.some(([id]) => id === k);
 
 export function practicePanel(o: {
   /** The stand-in's name and what it is ("Đấu thủ tạm", "Chưa có chiêu"). */
   fighter: { name: string; sub: string };
-  yen: { id: string; name: string };
+  fighters: FighterEntry[];
   /** The item on stage, the opponent kept for the fight, the switch's state, and whether the workspace shows. */
   onStage: Read<string>;
   opponent: Read<Opponent>;
@@ -43,9 +40,13 @@ export function practicePanel(o: {
 
   // ---- Đấu sĩ ----
   const fighter = h("div", { class: "st-pp-fighter" }, h("div", null, h("strong", null, o.fighter.name), h("small", null, o.fighter.sub)));
-  const selectYen = button({ variant: "bare", cmd: "practice.hoiYen", attrs: { class: "st-pp-mini", title: "Đưa Tạ Hồi Yến lên sân" } }, "Lên sân");
-  const yen = h("div", { class: "st-pp-fighter" }, h("div", null, h("strong", null, o.yen.name), h("small", null, "Kiếm Xuyên Vũ")), selectYen);
-  const help = note("WASD để chạy, Shift để lướt. Bấm chuột trái từng nhát hoặc giữ để chém liên tiếp 3 nhát.");
+  const entries = o.fighters.map(entry => {
+    const pick = button({variant:"bare",cmd:entry.command,attrs:{class:"st-pp-mini",title:"Đưa "+entry.name+" lên sân"}},"Lên sân")
+    const row = h("div",{class:"st-pp-fighter"},h("div",null,h("strong",null,entry.name),h("small",null,entry.weapon)),pick)
+    const help = note(entry.help)
+    effect(()=>{pick.hidden = o.onStage()===entry.id;help.hidden = !pick.hidden})
+    return [row,help]
+  })
   const enter = button(
     { variant: "bare", cmd: "practice.enter", attrs: { class: "st-pp-enter", data: { act: "practice" }, title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } },
     icon("gamepad"),
@@ -72,8 +73,7 @@ export function practicePanel(o: {
     { class: "sh-panel st-pp", data: { pane: "Phòng tập" }, "aria-label": "Phòng tập" },
     head("Đấu sĩ"),
     fighter,
-    yen,
-    help,
+    ...entries.flat(),
     enter,
     head("Đối thủ"),
     chips,
@@ -90,12 +90,7 @@ export function practicePanel(o: {
     const now = o.opponent();
     for (const [kind, b] of chip) pressed(b, kind === now);
   });
-  // Tạ Hồi Yến on stage fights as herself; any other item hands the controls to the stand-in.
-  effect(() => {
-    selectYen.hidden = o.onStage() === o.yen.id;
-    help.hidden = !selectYen.hidden;
-    fighter.hidden = selectYen.hidden;
-  });
+  effect(()=>{ fighter.hidden = o.fighters.some(f=>f.id===o.onStage()) })
   effect(() => sw.set(o.hud()));
   return { root };
 }

@@ -1,3 +1,4 @@
+import {projectTool} from "./project/storage"
 // Studio v2 A5: the testing tools (docs/studio/guide.md). Hit-stop on or off and the camera shake's gain for
 // the fight (studioCtl.stop and studioCtl.shake, through host.tuning); "P", a PNG of the drawing buffer read right
 // after the frame was drawn; a run of up to 240 fixed steps, one PNG each; and the QA bundle: the Studio's state, the
@@ -131,7 +132,7 @@ export function studioQa(c: QaCtx) {
   // ---- Writing a picture ----------------------------------------------------------------------------------------------
   let server: Promise<boolean> | null = null;
   const local = () =>
-    (server ??= fetch("/__studio/qa", { headers: { "X-Studio": "1" } })
+    (server ??= fetch(projectTool("qa"), { headers: { "X-Studio": "1" } })
       .then(async (r) => r.ok && (await r.json()).ok === true)
       .catch(() => false));
   function download(name: string, blob: Blob) {
@@ -142,7 +143,7 @@ export function studioQa(c: QaCtx) {
   /** To work/studio-demo/qa/<name> through the local server, else a download; the path or file name it went to. */
   async function put(name: string, blob: Blob, type: string) {
     if (await local()) {
-      const r = await fetch("/__studio/qa/file?name=" + encodeURIComponent(name), { method: "POST", headers: { "X-Studio": "1", "Content-Type": type }, body: blob });
+      const r = await fetch(projectTool("qa") + "/file?name=" + encodeURIComponent(name), { method: "POST", headers: { "X-Studio": "1", "Content-Type": type }, body: blob });
       if (r.ok) return ((await r.json()) as { file: string }).file;
       toast("Không ghi được " + name + ": " + r.status, { error: true });
     }
@@ -383,7 +384,7 @@ export function studioQa(c: QaCtx) {
         button({ variant: "bare", cmd: "qa.shot", attrs: { title: "PNG đúng cỡ bộ đệm vẽ (P)" } }, "Chụp ảnh ", h("kbd", null, "P")),
         button({ variant: "bare", cmd: "qa.sequence", attrs: { title: "Phát lại chiêu vừa xem (hoặc clip từ đầu) theo bước 1/60 s, một PNG mỗi bước" } }, "Chuỗi frame"),
         countBox),
-      h("p", { class: "st-soon" }, "Ở máy dev, ảnh vào work/studio-demo/qa/<ngày>/. Khi mở bản tĩnh, trình duyệt tải về."),
+      h("p", { class: "st-soon" }, "Ở máy dev, ảnh vào thư mục QA của dự án theo ngày. Khi mở bản tĩnh, trình duyệt tải về."),
       h("h3", null, "Gói QA"),
       h("div", { class: "chips" },
         button({ variant: "bare", cmd: "qa.export", attrs: { title: "Trạng thái, số hiệu năng, danh sách ảnh kèm sha256, preset" } }, "Xuất gói QA"),

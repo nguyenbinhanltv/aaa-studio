@@ -36,10 +36,10 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 |---|---|
 | Sample project | [Studio Demo](../projects/studio-demo/README.md) |
 | Optional integration | [Tu Tiên](../integrations/tutien3d/README.md) |
-| Swordplay | [Combat](../pipelines/hiyuki-combat/README.md) · [Iai](../pipelines/hiyuki-iai/README.md) · [Twin swords](../pipelines/hiyuki-twin/README.md) |
-| Moves | [Ảnh Liệt](../pipelines/hiyuki-anh-liet/README.md) · [Hỏa Luân](../pipelines/hiyuki-hoa-luan/README.md) · [Lôi Giáng](../pipelines/hiyuki-loi-giang/README.md) · [Lôi Trảm](../pipelines/hiyuki-lightning/README.md) · [Thủy Trảm](../pipelines/hiyuki-water/README.md) |
-| Effects | [Nhật thực](../pipelines/eclipse-three/README.md) · [Twin Casts](../pipelines/twin-casts/README.md) |
-| Audio | [Phòng nghe (listening room)](../pipelines/audio/pilot/README.md) · [AivisSpeech](../pipelines/voice/aivis/README.md) · [VOICEVOX](../pipelines/voice/voicevox/README.md) · [Foley licenses](../LICENSES/foley.md) |
+| Swordplay | [Combat](../projects/studio-demo/pipelines/hiyuki-combat/README.md) · [Iai](../projects/studio-demo/pipelines/hiyuki-iai/README.md) · [Twin swords](../projects/studio-demo/pipelines/hiyuki-twin/README.md) |
+| Moves | [Ảnh Liệt](../projects/studio-demo/pipelines/hiyuki-anh-liet/README.md) · [Hỏa Luân](../projects/studio-demo/pipelines/hiyuki-hoa-luan/README.md) · [Lôi Giáng](../projects/studio-demo/pipelines/hiyuki-loi-giang/README.md) · [Lôi Trảm](../projects/studio-demo/pipelines/hiyuki-lightning/README.md) · [Thủy Trảm](../projects/studio-demo/pipelines/hiyuki-water/README.md) |
+| Effects | [Nhật thực](../projects/studio-demo/pipelines/eclipse-three/README.md) · [Twin Casts](../projects/studio-demo/pipelines/twin-casts/README.md) |
+| Audio | [Phòng nghe (listening room)](../projects/studio-demo/pipelines/audio/pilot/README.md) · [AivisSpeech](../pipelines/voice/aivis/README.md) · [VOICEVOX](../pipelines/voice/voicevox/README.md) · [Foley licenses](../LICENSES/foley.md) |
 
 ## Development
 

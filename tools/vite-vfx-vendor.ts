@@ -123,7 +123,7 @@ export function vfxVendor(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
-        if (!ctx.bundle || !ctx.filename.replaceAll("\\", "/").endsWith("/projects/studio-demo/index.html")) return
+        if (!ctx.bundle || ! /\/projects\/[a-z0-9_-]+\/index\.html$/.test(ctx.filename.replaceAll("\\", "/"))) return
         const imports: Record<string, string> = {}
         for (const [spec, m] of Object.entries(MASKS)) {
           const chunk = Object.values(ctx.bundle).find((c) => c.type === 'chunk' && c.facadeModuleId === '\0' + m.id)

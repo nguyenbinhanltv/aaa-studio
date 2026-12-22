@@ -2,7 +2,7 @@ import * as T from "three";
 import { kit } from "../../effects/hiyuki-combat/kit.mjs";
 import type { Edge } from "../../effects/hiyuki-combat/contact.mjs";
 
-// pipelines/hiyuki-combat/studio.mjs writes a padded channel directory, then float32 samples.
+// projects/studio-demo/pipelines/hiyuki-combat/studio.mjs writes a padded channel directory, then float32 samples.
 // Each track shares a time array with the rest of its take. Constant tracks have one key.
 export async function motion() {
   const response = await fetch(new URL("./motion.bin.gz", import.meta.url));

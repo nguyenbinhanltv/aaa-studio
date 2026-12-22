@@ -8,7 +8,7 @@
 // its assets/ and PROVENANCE.json are read by path at run time (Blender, Python, the Vite routes, tools/studio/charakuru-check.mjs).
 import { build } from 'esbuild'
 import ts from 'typescript'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -21,14 +21,15 @@ function walk(d) {
     statSync(p).isDirectory() ? walk(p) : all.push(p)
   }
 }
-for (const dir of ['apps/studio','packages','projects/studio-demo/content']) walk(join(root,dir))
+const packs = existsSync(join(root, 'projects')) ? readdirSync(join(root, 'projects')).map(p => 'projects/' + p).filter(p => existsSync(join(root,p,'studio/index.ts'))) : []
+for (const dir of ['apps/studio','packages', ...packs.flatMap(p => [p + '/studio',p + '/content'])]) if (existsSync(join(root,dir))) walk(join(root,dir))
 
 // ---- files
 const ASSET = /\.(glb|gltf|png|jpg|jpeg|webp|ogg|mp3|wav|bin|wasm|svg|mp4|webm)$/i
 const reached = new Set()
 const result = await build({
   absWorkingDir: root,
-  entryPoints: ['apps/studio/boot.ts','apps/studio/home.ts'],
+  entryPoints: ['apps/studio/boot.ts','apps/studio/home.ts','apps/studio/editor.ts',...packs.map(p => p + '/studio/index.ts')],
   bundle: true,
   write: false,
   metafile: true,
@@ -85,7 +86,7 @@ for (const p of sources) {
   }
   for (const m of source.matchAll(/new URL\(\s*["'](\.[^"']+)["']\s*,\s*import\.meta\.url\s*\)/g)) reached.add(resolve(dirname(p), m[1]))
 }
-const deadFiles = all.filter((p) => !reached.has(p)).map(rel)
+
 
 // ---- exports
 const code = sources.filter((p) => !p.endsWith('.d.ts'))
@@ -97,6 +98,8 @@ const target = (from, spec) => {
 }
 const imported = new Map()
 const need = (f) => imported.get(f) ?? imported.set(f, new Set()).get(f)
+// Vite generates the lazy registry from trusted manifests.
+for (const p of packs) need(resolve(root,p,'studio/index.ts')).add('integration')
 const exported = new Map()
 for (const [file, sf] of parsed) {
   const names = new Map()
@@ -133,6 +136,17 @@ for (const [file, sf] of parsed) {
   visit(sf)
   exported.set(file, names)
 }
+// esbuild strips type-only modules. Follow type edges from reached sources as well.
+for (const file of reached) {
+  const sf = parsed.get(file)
+  if (!sf) continue
+  for (const node of sf.statements) {
+    if (!(ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) || !node.moduleSpecifier) continue
+    const t = target(file,node.moduleSpecifier.text)
+    if (t) reached.add(t)
+  }
+}
+const deadFiles = all.filter((p) => !reached.has(p)).map(rel)
 const deadExports = []
 for (const [file, names] of exported) {
   const used = imported.get(file) ?? new Set()

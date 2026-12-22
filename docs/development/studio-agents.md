@@ -26,7 +26,7 @@ The main checkout (`D:\METAGRIT\aaa-game-threejs`) has every file outside Git, a
 
 - **The main checkout never switches branches.** Merge batches in a batch worktree as in step 5. When green, main takes the batch with `git merge`, without touching other sessions' uncommitted files.
 - **Links are junctions.** `tools/studio/worktree.sh` creates them with PowerShell's `New-Item -ItemType Junction`, and `remove` takes each junction down with `rmdir` before git touches the folder. Do not run `git worktree remove --force` or `rm -rf` on a worktree that still has links: both follow the junctions and wipe the main checkout's folders (this lost `node_modules/.bin` once). For a worktree created by the desktop app, remove each link with `cmd //c rmdir <path>`.
-- **Line endings:** many files are CRLF, for example `apps/studio/boot.ts`, `apps/studio/timeline.ts`, `vite.config.ts`, `index.html`. Check with `git ls-files --eol <file>`. Edit by bytes or with a tool that keeps line endings. Python `write_text` on this machine turns LF into CRLF.
+- **Line endings:** many files are CRLF, for example `projects/studio-demo/studio/scene.ts`, `apps/studio/timeline.ts`, `vite.config.ts`, `index.html`. Check with `git ls-files --eol <file>`. Edit by bytes or with a tool that keeps line endings. Python `write_text` on this machine turns LF into CRLF.
 
 ## Machines without the files outside Git
 

@@ -10,7 +10,7 @@ import { ribbon } from "../../../../packages/vfx/library/slash.mjs";
 import { particles } from "../../../../packages/vfx/library/particles.mjs";
 import { impact } from "../../../../packages/vfx/library/impact.mjs";
 import { cinematic } from "../../../../packages/vfx/library/cinematic.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import type { LabHost } from "../labhost";
 import type { EffectSource, SeekState } from "../source";
 

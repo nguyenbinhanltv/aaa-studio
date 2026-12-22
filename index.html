@@ -15,11 +15,17 @@
     <main class="home-main">
       <h1>Dự án</h1>
       <p id="home-hint">Chọn dự án để bắt đầu chỉnh sửa.</p>
+      <form id="create-project">
+        <label for="project-name">Tên dự án mới</label>
+        <input id="project-name" required maxlength="80" pattern=".*\S.*" placeholder="Dự án của tôi">
+        <button type="submit">Tạo dự án trống</button>
+      </form>
+      <section id="project-list" aria-label="Dự án trên máy"></section>
       <article class="project-row" hidden>
         <div class="home-icon"><svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l14-8 14 8v15l-14 8-14-8zM4 11l14 8v15m0-15 14-8M11 7l14 8v8"/></svg></div>
-        <div class="home-title"><h2>Studio Demo</h2><small>studio-demo</small></div>
+        <div class="home-title"><h2></h2><small></small></div>
         <button id="manage-project" type="button">Tài nguyên</button>
-        <a id="open-project" href="/projects/studio-demo/index.html">Mở dự án <span aria-hidden="true">↗</span></a>
+        <a id="open-project" href="/">Mở dự án <span aria-hidden="true">↗</span></a>
       </article>
       <footer class="home-footer"><span>Chưa mở dự án</span><span>Lưu cục bộ</span></footer>
     </main>

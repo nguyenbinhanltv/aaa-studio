@@ -9,7 +9,7 @@
   <body>
     <canvas id="field"></canvas>
     <!-- Studio v3 B3: the fight's HUD and the old panel are built in code (apps/studio/arenas/legacy-game-arena/hud/
-         page.ts), in the page only on ?qa and in the Phòng tập. apps/studio/boot.ts preloads the start-up models. -->
+         page.ts), in the page only on ?qa and in the Phòng tập. projects/studio-demo/studio/scene.ts preloads the start-up models. -->
     <!-- Studio v3 B1: the Studio's frame, painted before any script (apps/studio/boot-screen.css, in the first style
          sheet). apps/studio/boot-screen.ts runs its steps and its error screen, then hands over to the shell. The rail
          is left empty: the shell fills it with its workspaces. -->
@@ -33,11 +33,11 @@
       <div class="bt-trans" aria-hidden="true"></div>
       <div class="bt-status" aria-hidden="true"></div>
     </div>
-    <!-- Studio v2 G6: the top bar sits outside #hud, so nothing fading the HUD hides #mute (packages/core/audio-ui.ts). -->
+    <!-- Studio v2 G6: the top bar sits outside #hud, so nothing fading the HUD hides #mute (projects/studio-demo/studio/audio/audio-ui.ts). -->
     <aside>
       <span id="fps">—</span> FPS <button aria-label="Mute" id="mute"></button
       ><button id="help" aria-label="Controls">?</button>
     </aside>
-    <script type="module" src="/apps/studio/boot.ts"></script>
+    <!-- studio entry -->
   </body>
 </html>

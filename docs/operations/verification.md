@@ -50,13 +50,13 @@ Each required test in the [demo plan](../planning/studio-demo.md), part by part,
 |---|---|---|---|
 | Cold start | New context; watch requests and imports until the card is ready, plus 5 seconds; exactly one card; 0 bytes of demo content; no WebGL, AudioContext, worker or RAF | `tests/project.mjs` (cold launch) | Passed |
 | | Retry when the model is missing and when the API is off | `tests/project-lifecycle.mjs` (model returns 404 and API off at the same time, **Thử lại** (Retry)); `tests/project.mjs` (API off) | Passed |
-| Standalone editor build | Build `VITE_EDITOR_ONLY=1` into its own folder: only HTML and CSS, both pages report an empty list, no cards, no scripts, no file sharing a path with public/, CSS points to no demo file | `tests/project-server.mjs` | Passed |
+| Standalone editor build | Build `VITE_EDITOR_ONLY=1` into its own folder. Reject project modules and public files. Create two projects, open a model, test the timeline and reopen. Repeat in the standard build. | `tests/project-server.mjs` and `tests/independent.mjs` | Passed |
 | | The default build still has exactly one card; files copied from public/ equal their source in the catalog, same SHA-256 | `tests/project.mjs`; `tests/project-lifecycle.mjs` (42 files) | Passed |
-| Opening the demo | Catalog | `tools/studio/project-catalog.mjs` (88 assets) | Passed |
+| Opening the demo | Catalog | `tools/studio/project-catalog.mjs` (59 assets) | Passed |
 | | Clips, sound by cue | `tests/studio-workshops.mjs` inspect, `tests/studio-character.mjs`, `tests/studio-sfx.mjs` | Passed |
 | | Seven workspaces, **Phòng tập** (Practice room) | `tests/studio-ui.mjs` workspaces, `tests/studio-sweep.mjs`, `tests/practice.mjs` | Passed |
 | | Golden images | `tools/studio/golden.mjs --compare work/f3-base` (run by hand, outside the gate): 114 frames, 56 identical, 0 over the noise threshold | Passed |
-| | Demo opening measured separately from the first screen | `tests/studio-boot.mjs` (static frame 0.5 s), `tools/studio/load-budget.mjs` (bytes, gate) and `--timed` (first paint and ready separately, outside the gate): `/` first paint 0.09 s, ready 3.33 s; 50 Mbps 0.19 s and 11.1 s; 48.55 MB | Passed |
+| | Demo opening measured separately from the first screen | `tests/studio-boot.mjs` and `tools/studio/load-budget.mjs`. The default avatar and session resolve before ready (42.01 MB). Tacet loads 9.81 MB. The default route excludes the fight runtime. | Passed |
 | Edit and save on the machine | Outside traffic blocked; edit a VFX preset, an SFX cue, import a model, remove and delete items; save, reload | `tests/project.mjs` | Passed |
 | | Restart both the app and the API and reopen: changes remain, deleted items do not come back, one card, nothing sent out | `tests/project-lifecycle.mjs` | Passed |
 | Save errors and recovery | Request does not reach the API | `tests/project.mjs` | Passed |
@@ -69,5 +69,5 @@ Each required test in the [demo plan](../planning/studio-demo.md), part by part,
 | Isolation | Two projects with the same asset id; wrong-project key; cross-project notes, blobs, jobs and leases are refused; a new project has an empty catalog | `apps/api/tests/core.test.ts`, `apps/api/tests/api.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
 | | No test project in a normal install | `apps/api/tests/editor.test.ts` (default `configuredProjects`), `tests/project.mjs` (one card) | Passed |
 | Upgrade and rollback | Back up SQLite, objects, manifests, notes and images; restore into an empty folder, refuse a folder that has data | `apps/api/tests/core.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
-| | New DB and DB with Tu Tiên, reopen without duplicates, Tu Tiên bundle at 30/60/120 FPS, rollback | `npm.cmd run local:verify` (`apps/api/verify.ts`, calls local-check in the tutien3d repo) | Passed |
+| | New DB and DB with Tu Tiên, reopen without duplicates, Tu Tiên bundle at 30/60/120 FPS, rollback | `npm.cmd run local:verify` (`integrations/tutien3d/verify.ts`, calls local-check in the tutien3d repo) | Passed |
 | | Mismatched rights, hash or data stops the write | `apps/api/tests/core.test.ts` (RIGHTS, BACKUP_CHECKSUM, STALE_CANDIDATE) | Passed |

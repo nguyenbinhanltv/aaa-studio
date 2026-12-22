@@ -4,7 +4,7 @@
 //               read and written, its uProgress read and held through the Shader tab's hold() (apps/studio/shaderlab.ts).
 //               The old fighter's swords were the only ones; since 2026-12-21 (the stand-in fighter) none is in the scene.
 //               Her sword rig's own layer ("sword-rig") went with her.
-//   trail       the blade ribbon of effects() (packages/vfx/fx.ts)
+//   trail       the blade ribbon of effects() (projects/studio-demo/studio/effects/fx.ts)
 //   shockwave   the rings and domes in SHOCK below, by name
 //   shake       the camera shake's gain (studioCtl.shake, A5's field)
 //   shader:<k>  each uniform held in the Shader tab, "<material key>|<uniform>": off gives it back to the game
@@ -14,16 +14,8 @@
 import type * as T from "three";
 import type { Layer } from "./source";
 
-/** The shockwave objects by name: an object's name, or for the impact kit's pool (meshes named "impact_pool" that
- *  take a shape's geometry when spawned) the geometry's. The workshop's test checks every name is still found. */
-export const SHOCK: readonly { name: string; kind: "object" | "geometry"; file: string }[] = [
-  { name: "fx_ring", kind: "object", file: "packages/vfx/fx.ts" },
-  { name: "havoc_ripples", kind: "object", file: "projects/studio-demo/content/vfx/havoc.ts" },
-  { name: "vfx_shockwave_ring", kind: "geometry", file: "packages/vfx/impact.ts" },
-  { name: "vfx_shockwave_dome", kind: "geometry", file: "packages/vfx/impact.ts" },
-];
-const POOL = "impact_pool";
-
+import {sceneTools} from "../../../packages/project-api/scene"
+const {SHOCK,POOL,BASE}=sceneTools().layers
 type Held = number | number[] | string;
 type Uniforms = Record<string, T.IUniform>;
 export interface LayerHost {
@@ -43,12 +35,6 @@ export interface BladeValues {
   erosion: number;
 }
 
-const BASE: { id: string; name: string; hint: string }[] = [
-  { id: "blade", name: "Kiếm", hint: "Thân kiếm vẽ bằng BladeStyleConfig: ink, qi, erosion" },
-  { id: "trail", name: "Vệt", hint: "Dải vệt lưỡi kiếm của effects() (packages/vfx/fx.ts)" },
-  { id: "shockwave", name: "Sóng xung kích", hint: "Vòng và vòm của packages/vfx/fx.ts, projects/studio-demo/content/vfx/havoc.ts, packages/vfx/impact.ts theo bảng tên" },
-  { id: "shake", name: "Rung camera", hint: "Hệ số rung camera khi trúng đòn (0 đến 1)" },
-];
 const HIDES = ["blade", "trail", "shockwave"];
 
 export function skillLayers(host: LayerHost) {

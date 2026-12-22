@@ -18,7 +18,7 @@ Analysis of the videos the user provided, used to build the sword sets of [HIYUK
 | UE5 Sword Slash VFX | nYz4OSqgwFs | 1728 × 1080, 30 fps, 913 frames | Hồng Nguyệt |
 | Jade Guardian’s Rift Execution | PdHngb5xoW4 | 3840 × 2160, 60 fps, 3,547 frames | Ngọc Liệt |
 | Unity Katana Slash | cWzdRVobGro | 2560 × 1440, 60 fps, 425 frames | Hồng Tinh |
-| Water Slash | sWmOa9It3bs | 60 fps, first 18 s used | Thủy Trảm ([pipeline](../../pipelines/hiyuki-water/README.md)) |
+| Water Slash | sWmOa9It3bs | 60 fps, first 18 s used | Thủy Trảm ([pipeline](../../projects/studio-demo/pipelines/hiyuki-water/README.md)) |
 | Cool Katana Sword Combat Animations V3 | qmX7ETjLtuo | 2560 × 1348, 60 fps | Combat: order of force transfer |
 | Cool Katana Sword Combat Animations Preview | Ss47yIYonP4 | 2560 × 1382, 60 fps | Combat: order of force transfer |
 | Epic 3D Katana Fight Animation | ymxQZRC013g | 1080 × 1920, 30 fps | Combat: pauses, two-person reactions |
@@ -60,7 +60,7 @@ All 2,873 frames measured, PTS evenly 1/60 s. Seven moves, five image groups:
 
 **Lôi tuyến, Lục trụ, Địa nha, Tinh ấn** are not built yet. Main notes: Lôi tuyến signals its ring at F514, upright beam F548, charge F623–684; Lục trụ places six points F879, columns F882, withdraws F1035; Địa nha center impact F1224, outer ring blooms F1316 (92 frames later, needs two separate warning images); Tinh ấn is very faintly bright (highest 2.54 %), its main signal is thinness and rotation rhythm.
 
-Measure again: `pipelines/hiyuki-student10/` (`measure.py`, `pose.py`, `score.py`, `publish.py`), output in `work/vfx-ref/hiyuki/student10`.
+Measure again: `projects/studio-demo/pipelines/hiyuki-student10/` (`measure.py`, `pose.py`, `score.py`, `publish.py`), output in `work/vfx-ref/hiyuki/student10`.
 
 ## Tinh Liên, Tử Đoạn, Hồng Nguyệt
 
@@ -111,11 +111,11 @@ Measure again: `pipelines/hiyuki-student10/` (`measure.py`, `pose.py`, `score.py
 | V03 | 1 | 622 | 647 | 665 | 708 |
 | V03 | 2 | 775 | 800 | 818 | 864 |
 
-Measure again and compare: `pipelines/hiyuki-twin/` (`slash_pose.py`, `compare.py`, `revision.py`), results in `work/hiyuki-twin/<bộ>/` (`frames.csv`, `peaks.csv`). Last comparison: in the 30 measuring windows of `peaks.csv`, all 30 brightness peaks fall on the same frame; the shape, width and position of the bright area still differ.
+Measure again and compare: `projects/studio-demo/pipelines/hiyuki-twin/` (`slash_pose.py`, `compare.py`, `revision.py`), results in `work/hiyuki-twin/<bộ>/` (`frames.csv`, `peaks.csv`). Last comparison: in the 30 measuring windows of `peaks.csv`, all 30 brightness peaks fall on the same frame; the shape, width and position of the bright area still differ.
 
 ## Ngọc Liệt and Hồng Tinh
 
-The headings of the segments below are sub-segment names in the Studio: `pipelines/hiyuki-twin/studio.mjs` reads them. Keep the exact form `### <mã> · <tên> · F…` when editing.
+The headings of the segments below are sub-segment names in the Studio: `projects/studio-demo/pipelines/hiyuki-twin/studio.mjs` reads them. Keep the exact form `### <mã> · <tên> · F…` when editing.
 
 **Ngọc Liệt.** Two close angles F0–144; black frames F145, F1138, F2008 separate the passes. The main pass is F146–1137 (992 frames, f = F − 146); the second pass is offset by about 946 frames; the slow-motion pass stretches unevenly, so align landmark by landmark. The white peak at F828 covers about 66 % of the image.
 

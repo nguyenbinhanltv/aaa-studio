@@ -2,7 +2,7 @@
 // port 14283). The bars of docs/roadmap.md round W5:
 //   list     every procedural slot but Rin's (category "rin"), every extra sound, every region of the Foley bank and
 //            every HIYUKI cue is a row (the truth is read from the source modules, bundled in memory by esbuild)
-//   uses     each row of apps/studio/sfx/uses.ts whose sound exists names a file that still calls that sound (Node)
+//   uses     each row of projects/studio-demo/studio/audio/uses.ts whose sound exists names a file that still calls that sound (Node)
 //   lazy     the workspace's chunk is not asked for before the workspace opens, and is once it does; with a base build
 //            as second argument, the gzip bytes of what `/` asks for first are compared (within 1 KB)
 //   search   accents optional ("trung nhe" finds "Trúng nhẹ"); grouping by who plays a sound shows each "who" of uses.ts,
@@ -62,7 +62,7 @@ let expected, liveKeys
 
 // ---- uses (Node) ----
 {
-  const text = readFileSync('apps/studio/sfx/uses.ts', 'utf8')
+  const text = readFileSync('projects/studio-demo/studio/audio/uses.ts', 'utf8')
   const rows = [...text.matchAll(/^\s*\["([\w-]+)", (?:\w+|"[^"]*"), "[^"]*", "([^"]+)"\],$/gm)].map((m) => [m[1], m[2]])
   // Every row of the table is read (a row the pattern misses would go unchecked), and the table is not emptied: 9 rows
   // since the old fighter's, the fox boss's, the parry's and the perfect dodge's went on 2026-12-21.

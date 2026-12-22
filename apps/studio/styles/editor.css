@@ -1,0 +1,44 @@
+#studio.editor {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: clamp(185px,21vw,320px) minmax(0,1fr) clamp(195px,22vw,360px);
+  grid-template-rows: auto minmax(0,1fr) auto auto;
+  background: var(--background);
+  gap: 1px;
+}
+.editor [hidden] { display: none !important; }
+.editor > header, .editor > footer, .editor > #transport { grid-column: 1/-1; padding: 12px 16px; }
+.editor > header, .editor > header nav, .editor .st-timeline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.editor > header nav { margin-left: auto; }
+.editor > header a { color: var(--muted-foreground); margin-right: 12px; }
+.editor > header strong { overflow-wrap:anywhere; }
+.editor > aside, .editor > header, .editor > footer, .editor > #transport {
+  background: var(--card); border: 1px solid var(--border);
+}
+.editor > aside { min-width: 0; padding: 14px; overflow:auto; }
+.editor > aside h2 { font-size: var(--st-text-sm); margin: 12px 0; }
+.editor dl { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.editor dd { margin: 0; }
+.editor dt, .editor > footer { color: var(--muted-foreground); }
+.editor #entries { display: grid; gap: 4px; }
+.editor #entries button { text-align:left; overflow-wrap:anywhere; height:auto; white-space:normal; }
+.editor #viewport { position:relative; min-height:0; overflow:hidden; }
+.editor #view { display:block; width:100%; height:100%; }
+.editor #empty { position:absolute; top:24px; left:50%; transform:translateX(-50%); width:max-content; max-width:80%; border-radius:var(--radius); background:var(--card); padding:12px; }
+.editor #transport { max-height:30vh; overflow:auto; }
+.editor .st-track { min-width:100px; flex:1; }
+@media(max-width:800px) {
+  #studio.editor {grid-template-columns: 160px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;}
+  .editor #inspector { grid-column:1/-1; max-height:24vh; }
+}
+
+.editor #inspector :is(input:not([type=checkbox]):not([type=radio]), textarea, select) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.editor #models .st-clip { gap: 10px; }
+.editor #models .st-clip em { flex: none; }
+.editor #models .st-clip span { overflow: hidden; text-overflow: ellipsis; }
+.editor #transport button { border-radius: var(--st-radius-sm); padding: 4px 6px; }
+.editor #entries [aria-current=true] { box-shadow: inset 2px 0 0 var(--primary); }

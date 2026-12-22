@@ -7,7 +7,9 @@ import { register, list, inspect, loadRevision, ref } from './catalog.ts'
 import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
-import { demoId, editor } from './editor.ts'
+import { connector, editableProject, legacyProject } from './packages.ts'
+import { insertProject, projectKeyFile } from './projects.ts'
+import { editor } from './editor.ts'
 
 // The character workshop's routes (round A2), in apps/api/avatar/studio.mjs: JavaScript, so loaded by URL.
 type Avatars = {
@@ -20,14 +22,12 @@ type Avatars = {
 const avatars = (): Promise<Avatars> => import(new URL('./avatar/studio.mjs', import.meta.url).href)
 
 export function init(s: Store, p: string) {
-  const game = p === 'tutien3d'
+  const adapter = connector(p)
   return register(
     s,
     p,
-    { projectId: p, sdk: 1, profile: game ? 'co-thanh' : 'generic' },
-    game
-      ? JSON.parse(readFileSync(new URL('../../integrations/tutien3d/motion.json', import.meta.url), 'utf8'))
-      : { projectId: p, schema: 1 },
+    { projectId: p, sdk: 1, profile: adapter?.profile ?? 'generic' },
+    adapter?.contract ?? { projectId: p, schema: 1 },
   )
 }
 const positive = z.number().int().positive()
@@ -57,9 +57,10 @@ function route(
   const [group, a, b, c, ...rest] = url.pathname.slice(1).split('/')
   ensure(!rest.length, 'NOT_FOUND', 404)
   const post = req.method === 'POST'
+  const editable = editableProject(s, p)
   if (path === 'editor') {
-    ensure(role === 'owner' && p === demoId, 'FORBIDDEN', 403)
-    return editor(s,contract,post ? body : undefined)
+    ensure(role === 'owner' && editable, 'FORBIDDEN', 403)
+    return editor(s, contract, post ? body : undefined, p)
   }
   const key = req.headers['idempotency-key']
   const query = (name: string) => url.searchParams.get(name) ?? ''
@@ -121,7 +122,7 @@ function route(
     if (group === 'jobs' && b === 'cancel' && !c)
       return s.tx(() => remember(queue.cancel(s, p, id.parse(a))))
     if (group === 'assets' && a && b === 'versions' && !c) {
-      ensure(p !== demoId || (a !== 'studio-editor' && !a.startsWith('local-')), 'RESERVED_ASSET')
+      ensure(!editable || (a !== 'studio-editor' && !a.startsWith('local-')), 'RESERVED_ASSET')
       ensure(req.headers['if-match'] === '"' + String((body as any)?.base) + '"', 'BASE_REQUIRED', 412)
       return remember(loadRevision(s, p, id.parse(a), contract, body))
     }
@@ -168,7 +169,10 @@ function route(
 }
 export async function start(s: Store, projects: string[], n = port()) {
   const sessions = new Map<string, { p: string; role: Role; contract: string }>()
-  for (const p of projects) {
+  // This local capability only creates empty projects. Never reuse any project's credentials.
+  const createKey = randomBytes(32).toString('hex')
+  atomic(projectKeyFile(s.root), createKey)
+  function authorize(p: string) {
     const contract = init(s, p)
     for (const role of ['owner', 'read', 'worker'] as const) {
       const key = randomBytes(32).toString('hex')
@@ -176,6 +180,7 @@ export async function start(s: Store, projects: string[], n = port()) {
       sessions.set('Bearer ' + key, { p, role, contract })
     }
   }
+  for (const p of projects) authorize(p)
   bundle.reconcile(s)
   queue.expire(s)
   // Each project's character index follows its store, also after changes made while the API was stopped.
@@ -218,13 +223,32 @@ export async function start(s: Store, projects: string[], n = port()) {
           return
         }
       }
+      if (url === '/studio-api/v1/editor-projects' && req.method === 'POST') {
+        ensure(req.headers.authorization === 'Bearer ' + createKey, 'UNAUTHORIZED', 401)
+        ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE', 415)
+        const parts: Buffer[] = []
+        let length = 0
+        for await (const chunk of req) {
+          length += chunk.length
+          ensure(length <= 1024, 'BODY_LIMIT', 413)
+          parts.push(chunk)
+        }
+        const created = insertProject(s, JSON.parse(Buffer.concat(parts).toString()))
+        authorize(created.id)
+        res.end(JSON.stringify(created))
+        return
+      }
       const session = sessions.get(req.headers.authorization ?? '')
       ensure(session, 'UNAUTHORIZED', 401)
       const { p, role, contract } = session
       const prefix = '/studio-api/v1/projects/' + p + '/'
       if (avatar) {
         ensure(url.startsWith(prefix + 'avatars'), 'NOT_FOUND', 404)
-        ensure(role === 'owner' || (role === 'read' && (req.method === 'GET' || req.method === 'HEAD')), 'FORBIDDEN', 403)
+        ensure(
+          role === 'owner' || (role === 'read' && (req.method === 'GET' || req.method === 'HEAD')),
+          'FORBIDDEN',
+          403,
+        )
         const a = await avatars()
         const [, , rest = '', search = ''] = a.AVATAR_ROUTE.exec(url) ?? []
         const own = 'http://' + host + prefix + 'avatars'
@@ -289,15 +313,15 @@ export async function start(s: Store, projects: string[], n = port()) {
   })
   return http
 }
-export function configuredProjects(){
-  return [...new Set((process.env.AAA_PROJECTS || process.env.AAA_PROJECT || demoId).split(',').map(x=>id.parse(x.trim())))]
+export function configuredProjects(s?: Store) {
+  const explicit = process.env.AAA_PROJECTS || process.env.AAA_PROJECT
+  if (explicit) return [...new Set(explicit.split(',').map((x) => id.parse(x.trim())))]
+  const locals = s?.all('select project from editor_projects').map((row) => id.parse(row.project)) ?? []
+  return [...(legacyProject ? [legacyProject] : []), ...locals]
 }
 if (import.meta.main) {
   const s = new Store()
-  await start(
-    s,
-    configuredProjects(),
-  )
+  await start(s, configuredProjects(s))
   console.log('AAA Studio http://127.0.0.1:' + port())
-  for (const p of configuredProjects()) console.log(p, keyPath('owner', p))
+  for (const p of configuredProjects(s)) console.log(p, keyPath('owner', p))
 }

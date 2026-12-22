@@ -1,19 +1,7 @@
 import "./skill-viewer.css";
 
-const sets = [
-  ["prism", "Prism", "Lăng kính"],
-  ["emberfall", "Emberfall", "Thiên Hỏa Giáng Thế"],
-  ["umbra", "Nhật Thực", "Thất Kiếm Phán Quyết"],
-  ["eclipse", "Eclipse", "Toàn bộ · 6 phần"],
-];
-const clips = [...sets,
-  ["01-eclipse", "01 · Nhật thực", "Solar Eclipse"],
-  ["02-solar", "02 · Phán quyết", "Golden Judgment"],
-  ["03-ion", "03 · Sét xanh", "Azure Lightning"],
-  ["04-violet", "04 · Quá tải", "Violet Overload"],
-  ["05-nova", "05 · Siêu tân tinh", "Supernova"],
-  ["06-embers", "06 · Tàn lửa", "Burning Aftermath"],
-];
+import {sceneTools} from "../../packages/project-api/scene"
+const {sets,clips,chapter,folder}=sceneTools().videos
 const group = "Skill của tôi";
 export const skillRows = import.meta.env.DEV
   ? sets.map(([id, name, sub]) => ({ id: "skill:" + id, name, sub, group }))
@@ -50,7 +38,7 @@ export function skillViewer(rate: (r?: number) => number) {
   const buttons = clips.map(([id, name], i) => {
     if (i === sets.length) {
       const label = document.createElement("small");
-      label.textContent = "Eclipse · từng phần";
+      label.textContent = chapter;
       nav.append(label);
     }
     const button = document.createElement("button");
@@ -75,7 +63,7 @@ export function skillViewer(rate: (r?: number) => number) {
     dialog.querySelector(".skill-controls span")!.textContent = index >= 3 ? "Có SFX" : "Không âm thanh";
     buttons.forEach((button, i) => button.setAttribute("aria-current", String(index === i)));
     error.hidden = true;
-    video.src = "/assets/studio-skills/" + id + ".mp4";
+    video.src = folder + id + ".mp4";
     video.loop = repeat.checked;
     video.defaultPlaybackRate = video.playbackRate = Number(speed.value);
     void video.play().catch(() => { /* Native controls remain available if autoplay is blocked. */ });

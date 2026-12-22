@@ -13,33 +13,8 @@ const FPS = 30;
 /** The clip's own frame rate: frame numbers, the step of the arrows and the scrub bar follow it (Studio v2 L5). */
 export const fpsOf = (c: Clip | null | undefined) => c?.fps ?? FPS;
 
-export interface Clip {
-  name: string;
-  dur: number;
-  /** What the list calls it, when not by its name. */
-  label?: string;
-  /** Heading it stands under in the list. */
-  group?: string;
-  /** Seconds into it: blows landing, the blade moving, camera cuts. */
-  hits?: number[];
-  swings?: [from: number, to: number][];
-  cuts?: number[];
-  /** Seconds into it from which the next move may start (apps/studio/ticks.ts). */
-  cancel?: number;
-  /** Each hit's hit-stop: when it lands and how long the fight freezes, in seconds. */
-  stops?: [at: number, long: number][];
-  /** The effect cues of the clip's events (seconds, kind), as the game fires them. */
-  cues?: [at: number, kind: string][];
-  /** Named beats of a long move (apps/studio/ticks.ts), drawn as labelled ticks. */
-  phases?: [at: number, label: string][];
-  /** The clip's own frame rate, 30 when left out (Studio v2 V1 adds the field; L5 fills it). */
-  fps?: number;
-  /** Where the clip says a foot is planted (a clip's own footLocks meta): foot (0 left, 1 right),
-   *  from and to in seconds. Studio v2 A3 draws them on the "Khóa khai báo" lane beside the measured ones. */
-  footLocks?: [foot: 0 | 1, from: number, to: number][];
-  /** Optional per-take controls. Interactive takes can change length and markers while running. */
-  tools?: { panel: HTMLElement; revision: number };
-}
+import type { Clip } from "../../packages/project-api/scene";
+export type { Clip } from "../../packages/project-api/scene";
 export interface TimelineHost {
   /** The clips on the list, in its order. */
   clips(): Clip[];

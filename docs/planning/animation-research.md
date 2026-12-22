@@ -11,9 +11,9 @@ The user approved phases A–E on 2026-12-21. The [animation skill](../../.agent
 - Pafuhana's [Sync Bone announcement](https://x.com/pafuhana1213/status/2009065463192650056) and [implementation notes](https://pafuhana1213.github.io/KawaiiPhysics-Portal/docs/features/sync-bone) describe transferring a driver's displacement to a simulated chain. The [pair constraint post](https://x.com/pafuhana1213/status/1755599549337633205) and [coverage](https://gamemakers.jp/article/2024_02_12_60610/) address distance constraints. Verify the cause before trying either approach. Post text was checked via FxTwitter.
 - [Magica Cloth on edge tests](https://magicasoft.jp/en/mc2_collision_setup/) explains how point samples miss cuts. Its [mutual collision notes](https://magicasoft.jp/en/mc2_selfcollision/) motivate separating hair–cloth from cloth–body. [Baraff, Witkin and Kass](https://graphics.pixar.com/library/UntanglingCloth/paper.pdf) discuss pinched cloth and intersecting character parts. [Bridson, Fedkiw and Anderson](https://www.cs.ubc.ca/~rbridson/docs/cloth2002.pdf) address collisions between states. The local tool samples poses discretely. It provides no continuous collision guarantee or simulation.
 
-The [shared loader](../../pipelines/hiyuki-iai/study-input.mjs) merges walk channels, assigns a separate clip UUID as Studio does, fits the collar and applies close grip to R1. The contact study also samples gait facial weights. Evaluate the deformed meshes in a common basis. A shared translation cancels. An early trial reused the walk mixer action because the exported gait clips lacked UUIDs. We discarded it, added an identity assertion and checked poses in reverse clip order.
+The [shared loader](../../projects/studio-demo/pipelines/hiyuki-iai/study-input.mjs) merges walk channels, assigns a separate clip UUID as Studio does, fits the collar and applies close grip to R1. The contact study also samples gait facial weights. Evaluate the deformed meshes in a common basis. A shared translation cancels. An early trial reused the walk mixer action because the exported gait clips lacked UUIDs. We discarded it, added an identity assertion and checked poses in reverse clip order.
 
-The [study](../../pipelines/hiyuki-iai/contact-study.mjs) checks Spring meshes 01–08 against both Body primitives and Head, plus hair 01–04 against panels 07–08. These 32 pairs exclude fixed hair as a source, self-collision, panel against panel, blade, scabbard and floor. Body includes fitted clothing. The largest summed weight over the three vertices labels a face. The table includes only source faces dominated by the second or later chain bone. Root faces remain in the raw data. For hair–cloth the entire cloth is the target. The `freshMm` field counts only source faces that did not cross the same target group at rest. An existing cut can also change during motion.
+The [study](../../projects/studio-demo/pipelines/hiyuki-iai/contact-study.mjs) checks Spring meshes 01–08 against both Body primitives and Head, plus hair 01–04 against panels 07–08. These 32 pairs exclude fixed hair as a source, self-collision, panel against panel, blade, scabbard and floor. Body includes fitted clothing. The largest summed weight over the three vertices labels a face. The table includes only source faces dominated by the second or later chain bone. Root faces remain in the raw data. For hair–cloth the entire cloth is the target. The `freshMm` field counts only source faces that did not cross the same target group at rest. An existing cut can also change during motion.
 
 | Clip | Samples at 60 Hz | Hair–body | Cloth–body | Hair–cloth | Ribbon–body |
 |---|---:|---:|---:|---:|---:|
@@ -28,19 +28,19 @@ Each cell counts poses with at least one strict cut. The 2,356 samples include c
 
 ### Cross-checks
 
-- **Locomotion.** Only the two side locks cut the body away from the root. The ponytail still passes through loose fabric. Hair and panels did not cross at rest. At jog F86, triangle 5458 on Spring 01 and triangle 109 on Spring 08 share a 25.48 mm cut. From the [pilot cameras](../../pipelines/hiyuki-iai/gait-view.mjs), about 0.6% of the combined cut length is unobstructed from the front and 4.3% from the side. At F87.5, more total length intersects but the clear side fraction drops to 2.5%.
+- **Locomotion.** Only the two side locks cut the body away from the root. The ponytail still passes through loose fabric. Hair and panels did not cross at rest. At jog F86, triangle 5458 on Spring 01 and triangle 109 on Spring 08 share a 25.48 mm cut. From the [pilot cameras](../../projects/studio-demo/pipelines/hiyuki-iai/gait-view.mjs), about 0.6% of the combined cut length is unobstructed from the front and 4.3% from the side. At F87.5, more total length intersects but the clear side fraction drops to 2.5%.
 - **Combat.** For Hỏa Luân in hoa-film, the estimated unblocked cloth–body share was 9.4% at F67, 1.7% at F68 and 15.3% at F70. At F70 the right panel face 561 and right thigh region face 3109 share a 34.91 mm cut. Hair–body length peaked at F41. At 60 Hz the corresponding cloth and hair peaks occurred at F233/F235 for Lôi Giáng and F290/F292 for Ảnh Liệt.
-- **Visibility.** The [ray test](../../pipelines/hiyuki-iai/contact-visibility.mjs) samples three equally spaced midpoints per segment, repeats with one and weights by 3D length. It treats all 13 character primitives including fixed hair as opaque and double-sided. It excludes sword, floor, effects and occluders less than 0.01 mm ahead of a sample. R1 camera registration used hips, head and upper arms with a 0.1 mm tolerance. Visibility here is geometric and gives no pixel coverage or player recognition score.
-- **Repeatability.** The [review](../../pipelines/hiyuki-iai/contact-review.mjs) revisited 85 integer frames in reverse clip order plus 183 intermediate poses at 240 Hz across six windows. Increasing epsilon tenfold changed group totals by under 0.041 mm at the integer probes. In Lôi Giáng F228–240 the sampled cloth–body peak moved from F233 to F230.25. The [geometry tests](../../.agents/skills/aaa-combat-animation/scripts/test-surface-crossings.mjs) compare 4,800 face pairs with an independent finite-ray calculation.
+- **Visibility.** The [ray test](../../projects/studio-demo/pipelines/hiyuki-iai/contact-visibility.mjs) samples three equally spaced midpoints per segment, repeats with one and weights by 3D length. It treats all 13 character primitives including fixed hair as opaque and double-sided. It excludes sword, floor, effects and occluders less than 0.01 mm ahead of a sample. R1 camera registration used hips, head and upper arms with a 0.1 mm tolerance. Visibility here is geometric and gives no pixel coverage or player recognition score.
+- **Repeatability.** The [review](../../projects/studio-demo/pipelines/hiyuki-iai/contact-review.mjs) revisited 85 integer frames in reverse clip order plus 183 intermediate poses at 240 Hz across six windows. Increasing epsilon tenfold changed group totals by under 0.041 mm at the integer probes. In Lôi Giáng F228–240 the sampled cloth–body peak moved from F233 to F230.25. The [geometry tests](../../.agents/skills/aaa-combat-animation/scripts/test-surface-crossings.mjs) compare 4,800 face pairs with an independent finite-ray calculation.
 
 Use Node 24 at the repository root. For the R1 cameras, supply the capture generated under Reproduction below. Omit the last argument to run the jog cameras alone.
 
 ```powershell
 $out = "work/hiyuki-contact-$([guid]::NewGuid())"
 node .agents/skills/aaa-combat-animation/scripts/test-surface-crossings.mjs
-node pipelines/hiyuki-iai/contact-study.mjs $out
-node pipelines/hiyuki-iai/contact-review.mjs $out
-node pipelines/hiyuki-iai/contact-visibility.mjs $out work/hiyuki-research/capture/review.json
+node projects/studio-demo/pipelines/hiyuki-iai/contact-study.mjs $out
+node projects/studio-demo/pipelines/hiyuki-iai/contact-review.mjs $out
+node projects/studio-demo/pipelines/hiyuki-iai/contact-visibility.mjs $out work/hiyuki-research/capture/review.json
 ```
 
 ## Secondary motion and inertia
@@ -64,7 +64,7 @@ Transport the previous shape by the current anchor position and change in parent
 
 Cells give peak relative tip displacement in mm over 1/60 s and the ending frame. The chains measure about 779, 1,156 and 112 mm respectively.
 
-- At F264 of the mix the left panel moved 95.3 mm relative to the arm but 4.7 mm with chest orientation. The [generator](../../pipelines/hiyuki-iai/gait-jog.mjs) preserves drape as the arm rotates. At F280 the 68.9 mm world displacement includes travel, whereas the earlier 43.14 mm measurement was in place.
+- At F264 of the mix the left panel moved 95.3 mm relative to the arm but 4.7 mm with chest orientation. The [generator](../../projects/studio-demo/pipelines/hiyuki-iai/gait-jog.mjs) preserves drape as the arm rotates. At F280 the 68.9 mm world displacement includes travel, whereas the earlier 43.14 mm measurement was in place.
 - At F188 in Ảnh Liệt the ponytail moved 1,373.1 mm on stage and 18.4 mm relative to the head. A world threshold alone would misclassify this as a hair jump.
 - At F67 in Hỏa Luân the panel moved 449.7 mm on stage, 613.0 mm relative to the arm and 322.4 mm using chest orientation. Vertex 326 on Spring_08_cape_l moved 584.5 mm relative to the arm. At F68 the central ponytail and vertex 2906 on Spring_01_ponytail moved 94.9 and 95.7 mm relative to the head. In Lôi Giáng F221–243 the carrier peak at F231 preceded the relative peak at F235 by 66.7 ms. This offset depends on the measured interval.
 
@@ -76,14 +76,14 @@ All three loops had relative position gaps below 0.001 mm. At the jog seam the f
 
 ### Inertia control
 
-The [point-chain experiment](../../pipelines/hiyuki-iai/inertia-control.mjs) drives [settle](../../.agents/skills/aaa-combat-animation/scripts/motion-kit.mjs) with mix anchors at 120 Hz and retention 0.9 per step. Compare 30, 60 and 120 Hz displays at shared 30 Hz times. Inject a 3 m Z origin shift at F280. Stale history produced maximum errors of 1,503 mm for hair, 2,247 mm for the panel and 158 mm for the ribbon. Rebasing both history states or using a travel centre kept error under 0.0001 mm. This synthetic control lacks pose attraction, angle limits and collisions. Keep it outside production.
+The [point-chain experiment](../../projects/studio-demo/pipelines/hiyuki-iai/inertia-control.mjs) drives [settle](../../.agents/skills/aaa-combat-animation/scripts/motion-kit.mjs) with mix anchors at 120 Hz and retention 0.9 per step. Compare 30, 60 and 120 Hz displays at shared 30 Hz times. Inject a 3 m Z origin shift at F280. Stale history produced maximum errors of 1,503 mm for hair, 2,247 mm for the panel and 158 mm for the ribbon. Rebasing both history states or using a travel centre kept error under 0.0001 mm. This synthetic control lacks pose attraction, angle limits and collisions. Keep it outside production.
 
-The [sampler](../../pipelines/hiyuki-iai/secondary-study.mjs) accepts an optional R1 capture review.json after the output path for registration checks.
+The [sampler](../../projects/studio-demo/pipelines/hiyuki-iai/secondary-study.mjs) accepts an optional R1 capture review.json after the output path for registration checks.
 
 ```powershell
 $out = "work/hiyuki-inertia-$([guid]::NewGuid())"
-node pipelines/hiyuki-iai/secondary-study.mjs $out
-node pipelines/hiyuki-iai/inertia-control.mjs $out
+node projects/studio-demo/pipelines/hiyuki-iai/secondary-study.mjs $out
+node projects/studio-demo/pipelines/hiyuki-iai/inertia-control.mjs $out
 node .agents/skills/aaa-combat-animation/scripts/test-secondary-trace.mjs
 ```
 
@@ -93,7 +93,7 @@ node .agents/skills/aaa-combat-animation/scripts/test-secondary-trace.mjs
 
 Jason de Heras covers [keeping both actors visible](https://threadreaderapp.com/thread/1341627560505921538.html) in a [melee checklist](https://x.com/jasondeheras/status/1341627560505921538) and [framing to emphasize action](https://threadreaderapp.com/thread/1385104062157254660.html) in a [camera thread](https://x.com/jasondeheras/status/1385104062157254660). From [Jude Morey](https://x.com/jude_morey/status/1581685116786864128) we used [camera matching across environments](https://threadreaderapp.com/thread/1581685116786864128.html). Motion warping remains deferred until an approved attacker and target show a spacing problem.
 
-The [capture](../../pipelines/hiyuki-student10/review-r1.mjs) supplied 126 clean 880 × 704 images from F185–247 with matched matrices. Register cameras at the hips and verify projected joints. Update 40 [armour pieces](../../projects/studio-demo/content/effects/hiyuki-anh-liet/sentinel.mjs) per pose. Cast [rays](https://threejs.org/docs/pages/Raycaster.html) at 128 uniformly spaced screen samples with perspective-correct depth. Evaluate grip to tip, right shoulder to grip, hips to head and shoulder to shoulder separately.
+The [capture](../../projects/studio-demo/pipelines/hiyuki-student10/review-r1.mjs) supplied 126 clean 880 × 704 images from F185–247 with matched matrices. Register cameras at the hips and verify projected joints. Update 40 [armour pieces](../../projects/studio-demo/content/effects/hiyuki-anh-liet/sentinel.mjs) per pose. Cast [rays](https://threejs.org/docs/pages/Raycaster.html) at 128 uniformly spaced screen samples with perspective-correct depth. Evaluate grip to tip, right shoulder to grip, hips to head and shoulder to shoulder separately.
 
 | Stroke | Film before | Film on beat | Wide before | Wide on beat |
 |---|---:|---:|---:|---:|
@@ -108,7 +108,7 @@ Before each stroke, divide the sum of blocked blade lengths by the sum of in-fra
 
 The virtual film camera orbited the armour about Y at −20°, −10°, 0°, +10° and +20°, holding lens, time and pose fixed. At −20° the mean clear length before F212 rose from 26.6 to 52.7 px, but blocked length before F204 increased from zero to 11.5 px per frame. This was a geometric prediction without a new render.
 
-Two passes agreed. Removing armour gave zero blocked pixels. Raising samples from 64 to 128 changed blocked length by at most 1.57 px in film and 1.08 px in wide. The [screen-space triangle depth check](../../pipelines/hiyuki-student10/check-sightline.mjs), registered at the head, agreed on all 64,512 samples in the two original views. Both checks use the same armour model. Exclusions include blade width and curvature, character occlusion, effects, contrast and player recognition.
+Two passes agreed. Removing armour gave zero blocked pixels. Raising samples from 64 to 128 changed blocked length by at most 1.57 px in film and 1.08 px in wide. The [screen-space triangle depth check](../../projects/studio-demo/pipelines/hiyuki-student10/check-sightline.mjs), registered at the head, agreed on all 64,512 samples in the two original views. Both checks use the same armour model. Exclusions include blade width and curvature, character occlusion, effects, contrast and player recognition.
 
 ## Research decisions A–E
 
@@ -138,11 +138,11 @@ The mix repeated the 0.139 mm drift, 0.164 mm penetration and left/right P95 sol
 
 ### C · Landing, steps 11–14 and 18
 
-Two clean 880 × 704 [Hỏa Luân](../../pipelines/hiyuki-hoa-luan/README.md) views at 60 Hz cover F60–80. Within F66–74, left/right sole heights at F68 were 0.60/139.49 mm and at F72 were 0.60/0.61 mm. For this shot, use a 1 mm near-floor band. The sword tip was 15.49 mm above ground at F68 and closest at F69 at 5.26 mm. The film shot shows the front foot braking and torso lowering. The wide shot makes the rear foot hard to separate from cloth. Keep F68. Geometry alone cannot establish impact force.
+Two clean 880 × 704 [Hỏa Luân](../../projects/studio-demo/pipelines/hiyuki-hoa-luan/README.md) views at 60 Hz cover F60–80. Within F66–74, left/right sole heights at F68 were 0.60/139.49 mm and at F72 were 0.60/0.61 mm. For this shot, use a 1 mm near-floor band. The sword tip was 15.49 mm above ground at F68 and closest at F69 at 5.26 mm. The film shot shows the front foot braking and torso lowering. The wide shot makes the rear foot hard to separate from cloth. Keep F68. Geometry alone cannot establish impact force.
 
 ### D · Stroke timing, steps 11, 13, 15 and 18
 
-Two seeks through [Ảnh Liệt](../../pipelines/hiyuki-anh-liet/README.md) F185–247 and Hỏa Luân matched exactly at each recorded point in the same view. The six [R1](../production/character/hiyuki.md) beats have gaps of 9, 8, 9, 10 and 9 frames. Use central differences at 60 Hz in separate ±3-frame windows, subtracting the hips in stage axes. Relative peaks were stable when expanding ±2 to ±3, including F214 at the previous boundary.
+Two seeks through [Ảnh Liệt](../../projects/studio-demo/pipelines/hiyuki-anh-liet/README.md) F185–247 and Hỏa Luân matched exactly at each recorded point in the same view. The six [R1](../production/character/hiyuki.md) beats have gaps of 9, 8, 9, 10 and 9 frames. Use central differences at 60 Hz in separate ±3-frame windows, subtracting the hips in stage axes. Relative peaks were stable when expanding ±2 to ±3, including F214 at the previous boundary.
 
 | Authored beat | 195 | 204 | 212 | 221 | 231 | 240 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -158,22 +158,22 @@ The [coverage tool](../../.agents/skills/aaa-combat-animation/scripts/coverage.m
 
 ## Reproduction
 
-Run from the root in PowerShell with Node 24, Chrome, FFmpeg with drawtext, the installed HIYUKI model and Studio Demo assets. Stop on error. The [phase check](../../pipelines/hiyuki-iai/phase-check.mjs) writes phase.json. The R1 capture adds test-only rig probes and writes images plus review.json. The [measurement](../../pipelines/hiyuki-student10/measure-r1.mjs) writes timing.json, hoa.mp4 and anh.mp4. Pass `--metrics-only` to skip encoding. The [sightline test](../../pipelines/hiyuki-student10/sightline-r1.mjs) writes sightline.json. Preserve the same armour geometry and clock. External post media stays outside Git.
+Run from the root in PowerShell with Node 24, Chrome, FFmpeg with drawtext, the installed HIYUKI model and Studio Demo assets. Stop on error. The [phase check](../../projects/studio-demo/pipelines/hiyuki-iai/phase-check.mjs) writes phase.json. The R1 capture adds test-only rig probes and writes images plus review.json. The [measurement](../../projects/studio-demo/pipelines/hiyuki-student10/measure-r1.mjs) writes timing.json, hoa.mp4 and anh.mp4. Pass `--metrics-only` to skip encoding. The [sightline test](../../projects/studio-demo/pipelines/hiyuki-student10/sightline-r1.mjs) writes sightline.json. Preserve the same armour geometry and clock. External post media stays outside Git.
 
 ```powershell
 $out = "work/hiyuki-research-$([guid]::NewGuid())"
-node pipelines/hiyuki-iai/gait-study.mjs $out
-node pipelines/hiyuki-iai/gait-check.mjs $out
+node projects/studio-demo/pipelines/hiyuki-iai/gait-study.mjs $out
+node projects/studio-demo/pipelines/hiyuki-iai/gait-check.mjs $out
 $first = (Get-FileHash "$out/playback.json").Hash
-node pipelines/hiyuki-iai/gait-check.mjs $out
+node projects/studio-demo/pipelines/hiyuki-iai/gait-check.mjs $out
 if ((Get-FileHash "$out/playback.json").Hash -ne $first) { throw 'Playback mismatch' }
-node pipelines/hiyuki-iai/phase-check.mjs $out
-& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node pipelines/hiyuki-student10/review-r1.mjs "$out/capture"
-node pipelines/hiyuki-student10/measure-r1.mjs "$out/capture"
+node projects/studio-demo/pipelines/hiyuki-iai/phase-check.mjs $out
+& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node projects/studio-demo/pipelines/hiyuki-student10/review-r1.mjs "$out/capture"
+node projects/studio-demo/pipelines/hiyuki-student10/measure-r1.mjs "$out/capture"
 node .agents/skills/aaa-combat-animation/scripts/test-coverage.mjs
 node .agents/skills/aaa-combat-animation/scripts/test-sightline.mjs
-node pipelines/hiyuki-student10/sightline-r1.mjs "$out/capture"
-node pipelines/hiyuki-student10/check-sightline.mjs "$out/capture"
+node projects/studio-demo/pipelines/hiyuki-student10/sightline-r1.mjs "$out/capture"
+node projects/studio-demo/pipelines/hiyuki-student10/check-sightline.mjs "$out/capture"
 ```
 
 ## Track 2 · transitions, secondary motion, stroke timing, idle and face
@@ -188,7 +188,7 @@ Limits that apply to every row: attached videos and images were not viewed, repl
 
 ### Corrections to the starting assumptions
 
-- **HIYUKI has no runtime springs.** Her hair, cape and ribbon are baked into the clips ([avatar.ts](../../apps/studio/avatar.ts)). Runtime chains existed on Qingxiao (*packages/animation/secondary.ts*: Verlet, step at most 1/120 s, capsules tested against chain tips only) and on Xueli (three-vrm, one update per frame, no substeps); both characters left the Studio demo on 2026-12-21. The spring pilot therefore runs on those two, and for HIYUKI the question becomes when to bake and when to simulate.
+- **HIYUKI has no runtime springs.** Her hair, cape and ribbon are baked into the clips ([avatar.ts](../../projects/studio-demo/studio/avatar.ts)). Runtime chains existed on Qingxiao (*packages/animation/secondary.ts*: Verlet, step at most 1/120 s, capsules tested against chain tips only) and on Xueli (three-vrm, one update per frame, no substeps); both characters left the Studio demo on 2026-12-21. The spring pilot therefore runs on those two, and for HIYUKI the question becomes when to bake and when to simulate.
 - **Clip switching today is a plain crossfade.** Weight easing in the practice opponent and in Xueli, and a six-frame bone lerp after a cancel in [HIYUKI's combat rig](../../projects/studio-demo/content/characters/hiyuki-combat/rig.ts). Nothing inertializes. The Studio walk and jog transition was not traced.
 - **Blink and breathing were driven only on the old VRM workshop's display stand** (*apps/studio/vrm/home.ts*, removed in round A9 of the [character workshop plan](charakuru.md); Xưởng nhân vật has only the automatic blink switch of its Biểu cảm step, [expressions.ts](../../apps/studio/avatar/steps/expressions.ts)): blink every 2–6 s, 20 % double blinks, a 4.2 s breathing sine. Nothing produces eye darts, leads a head turn with the eyes, or arbitrates blink against an expression that already closes the eyes.
 
@@ -240,11 +240,11 @@ Limits of the follow-up: rotations of 22 body joints only. The rig's foot and gr
 
 ```powershell
 node .agents/skills/aaa-combat-animation/scripts/test-blend.mjs
-node pipelines/hiyuki-iai/blend-study.mjs work/x-research/claude/t2-1 0.2
-node pipelines/hiyuki-combat/cancel-blend.mjs work/x-research/claude/t2-1
+node projects/studio-demo/pipelines/hiyuki-iai/blend-study.mjs work/x-research/claude/t2-1 0.2
+node projects/studio-demo/pipelines/hiyuki-combat/cancel-blend.mjs work/x-research/claude/t2-1
 ```
 
-[The blend methods and measurements](../../.agents/skills/aaa-combat-animation/scripts/blend.mjs) are pure functions with [their own checks](../../.agents/skills/aaa-combat-animation/scripts/test-blend.mjs). [The raw-clip study](../../pipelines/hiyuki-iai/blend-study.mjs) and [the combat-kit study](../../pipelines/hiyuki-combat/cancel-blend.mjs) each write a table and a JSON file.
+[The blend methods and measurements](../../.agents/skills/aaa-combat-animation/scripts/blend.mjs) are pure functions with [their own checks](../../.agents/skills/aaa-combat-animation/scripts/test-blend.mjs). [The raw-clip study](../../projects/studio-demo/pipelines/hiyuki-iai/blend-study.mjs) and [the combat-kit study](../../projects/studio-demo/pipelines/hiyuki-combat/cancel-blend.mjs) each write a table and a JSON file.
 
 ### Question 2 · Do hair, skirt and sash stay stable?
 
@@ -271,7 +271,7 @@ Limits: joint tips only, not the cape mesh; positions are relative to the hips' 
 **Decision (21/12/2026).** Into the skill: [the jump test](../../.agents/skills/aaa-combat-animation/references/acting.md) is read against what the carrier alone does and, across a switch, against the two clips alone; [the section on switching clips](../../.agents/skills/aaa-combat-animation/references/continuity.md) says to switch baked chains with the body. Recorded for HIYUKI: A2 into a side dodge is the only switch that adds a cape jump. Hand-keyed versus simulated-then-edited secondary motion (安田現象 against Live2D) is not decided by this data.
 
 ```powershell
-node pipelines/hiyuki-combat/chain-switch.mjs work/x-research/claude/t2-2
+node projects/studio-demo/pipelines/hiyuki-combat/chain-switch.mjs work/x-research/claude/t2-2
 ```
 
 ### Question 3 · How is one stroke timed inside?
@@ -315,7 +315,7 @@ Limits: tip positions are in the character's own space without runtime travel. T
 
 ```powershell
 node .agents/skills/aaa-combat-animation/scripts/test-stroke.mjs
-node pipelines/hiyuki-combat/stroke-study.mjs work/x-research/claude/t2-3
+node projects/studio-demo/pipelines/hiyuki-combat/stroke-study.mjs work/x-research/claude/t2-3
 ```
 
 **Round 2 (21/12/2026) · how a stroke ends.** A second reading pass looked for what animators say about the end of an attack. Kept, all read as text:
@@ -328,7 +328,7 @@ node pipelines/hiyuki-combat/stroke-study.mjs work/x-research/claude/t2-3
 | [Jason de Heras](https://x.com/jasondeheras/status/1358654467898417152), combat designer | Cancel rules are set against the hit frames, so the part after them can be cut. | His own tests of two shipped games. |
 | [Jonathan Cooper](https://x.com/GameAnim/status/983012396166856704) relaying Takahisa Taura | Response is tuned with each animation's cancel timing and start-up (about 10 frames to the hit in one attack). | One attack in one game. |
 
-No source gives a tip speed, an overshoot distance or a settle count for a 3D sword at 60 Hz, and none calls a short stop a fault. Each expects something to continue after it. [stroke-end.mjs](../../pipelines/hiyuki-combat/stroke-end.mjs) asks that of her nine strokes.
+No source gives a tip speed, an overshoot distance or a settle count for a 3D sword at 60 Hz, and none calls a short stop a fault. Each expects something to continue after it. [stroke-end.mjs](../../projects/studio-demo/pipelines/hiyuki-combat/stroke-end.mjs) asks that of her nine strokes.
 
 - **Correction to round 1: A1 does not stop.** Its tip is under a tenth of the peak for one frame (9 %) and is back at 39 % two frames later, heading the other way. A2 and C1 do the same and carry on forward. Two of the four reference strokes in the iai clip also turn within one frame. The count "3 frames from peak to rest" hangs on the 10 % line: sampling the tip relative to the hips turned A1's 3 into 18. Read a short stop from the speed profile after the peak, not from one count.
 - **Every stop is a moving hold.** The tip stays under 10 % for 1 frame in A1, A2 and C1, 3 in S2, J1 and J2, 7 in S1, 11 in A3 and 13 in H1. In none of those frames is it under 2 %: it drifts 28 to 381 mm.
@@ -342,7 +342,7 @@ Limits: the same tip data as round 1, no render, and no stroke the user rejected
 **Decision (21/12/2026).** `settle` and `arc` join [the stroke descriptor](../../.agents/skills/aaa-combat-animation/scripts/stroke.mjs), and the skill's [pose blocking](../../.agents/skills/aaa-combat-animation/references/choreography.md) now reads the end of a stroke in four parts: the speed profile after the peak, the length of the stop and what follows it, whether hair and cloth still move, and the tip speed at the earliest cut. The kit is not retimed. Recorded for HIYUKI, replacing the round 1 note: A1, A2 and C1 have no held end pose; a hold of a few frames on a copy, with hit frame and gates unchanged, is the version to render beside them.
 
 ```powershell
-node pipelines/hiyuki-combat/stroke-end.mjs work/x-research/claude/t2-3
+node projects/studio-demo/pipelines/hiyuki-combat/stroke-end.mjs work/x-research/claude/t2-3
 ```
 
 **Round 2 (21/12/2026) · the fastest frames of a swing.** A third pass asked how a swing stays readable when the tip travels half a metre in a frame. Kept, read as text:
@@ -394,7 +394,7 @@ Limits: one character and baked data, so nothing is said about a runtime blink d
 **Decision (21/12/2026).** Into the skill's [facial acting section](../../.agents/skills/aaa-combat-animation/references/continuity.md): measure lid closing on the mesh, time each blink in three parts, list eye movements by size and length, and record the eye and blink order of each head turn. The sources stay questions to ask of a performance. No HIYUKI clip is changed. Recorded for her: An tâm, Bí mật and Hẹn gặp lại are the three clips to look at for lid overlap, and her eye movements are candidates for a shorter, dart-like version if the acting is revised.
 
 ```powershell
-node pipelines/hiyuki-iai/face-study.mjs work/x-research/claude/t2-4
+node projects/studio-demo/pipelines/hiyuki-iai/face-study.mjs work/x-research/claude/t2-4
 ```
 
 **Round 2 (21/12/2026) · eye movements and the shape of a blink.** A second pass looked for frame counts. X has few: the only numbers are in two blogs reached from [a Sega motion animator's post](https://x.com/tsubaki995/status/1933000085228621825), [Ryo Wakasugi's note on eye darts](https://ryowaks.com/quicktips-eye-darts/) and [an attendee's notes of a master class by the Pixar animator Michal Makarewicz](https://inopoa.com/animation-master-class-01/). The second is second-hand, and neither states its frame rate; 24 per second is assumed below.

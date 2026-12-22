@@ -1,5 +1,6 @@
+import {projectTool} from "../project/storage"
 // Studio v2 A2: the "Nhân vật" tab of the Character workspace. The book entry of the item on stage (files, rig root,
-// sockets, gaze bones, the Spine 4.1 notes read-only), the asset table against tools/studio/budgets.json (cells over budget
+// sockets, gaze bones, the Spine 4.1 notes read-only), the asset table against catalog/budgets.json (cells over budget
 // in red), and the models opened from this machine. The asset numbers come from the dev server (/__studio/assets,
 // tools/vite-studio-assets.ts); a build has no server, so there the table holds only what the scene says (`__studio.rig`)
 // and the command that writes the manifest.
@@ -100,7 +101,7 @@ export function characterPanel(
   function fetchAssets(fresh = false) {
     if (!import.meta.env.DEV) return Promise.resolve(null);
     if (asked && !fresh) return asked;
-    asked = fetch("/__studio/assets" + (fresh ? "?fresh=1" : ""))
+    asked = fetch(projectTool("assets") + (fresh ? "?fresh=1" : ""))
       .then((r) => (r.ok ? (r.json() as Promise<Assets>) : null))
       .catch(() => null)
       .then((a) => {
@@ -139,7 +140,7 @@ export function characterPanel(
     const add = (k: string, ...v: (string | Node)[]) => dl.append(h("dt", null, k), h("dd", null, ...v));
     add("Tên", e.name);
     add("Loại", kindName(e.kind));
-    add("Nguồn", e.origin === "local" ? "máy này (mất khi tải lại trang)" : e.origin === "project" ? "Xưởng nhân vật của dự án" : e.kind === "weapon" && e.id !== "w:xuyen-vu" ? "cảnh của game" : "dự án");
+    add("Nguồn", e.origin === "local" ? "máy này (mất khi tải lại trang)" : e.origin === "project" ? "Xưởng nhân vật của dự án" : "dự án");
     const made = e.origin === "project" ? o.project.character(e.item!) : undefined;
     if (made)
       add(
@@ -208,7 +209,7 @@ export function characterPanel(
       return;
     }
     const { manifest, budgets } = assets;
-    hint.textContent = `Từ ${manifest.schema}, ghi lúc ${new Date(manifest.written).toLocaleString("vi")}. Ô đỏ: vượt ngân sách trong tools/studio/budgets.json.`;
+    hint.textContent = `Từ ${manifest.schema}, ghi lúc ${new Date(manifest.written).toLocaleString("vi")}. Ô đỏ: vượt ngân sách trong catalog/budgets.json.`;
     const head = h("tr", null, ...["Mục", "Byte", "Tam giác", "Xương", "Texture"].map((t) => h("th", null, t)));
     const rows: HTMLElement[] = [];
     for (const e of CHARACTERS)

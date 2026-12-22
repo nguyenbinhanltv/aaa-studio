@@ -12,9 +12,9 @@
     "worker": "node worker/index.ts",
     "test": "node --test api/tests/*.test.ts",
     "check": "tsc --noEmit",
-    "demo": "node api/demo.ts",
+    "demo": "node ../integrations/tutien3d/demo.ts",
     "backup": "node api/backup.ts",
-    "verify": "node api/verify.ts"
+    "verify": "node ../integrations/tutien3d/verify.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",

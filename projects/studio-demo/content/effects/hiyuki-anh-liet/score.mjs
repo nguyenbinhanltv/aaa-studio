@@ -1,7 +1,7 @@
 import { sample } from '../hiyuki-lightning/score.mjs'
 export const dir='work/vfx-ref/hiyuki/anh-liet/'
 export const filename='Hiyuki-Anh-Liet.glb'
-export const stage='pipelines/hiyuki-anh-liet/stage.mjs'
+export const stage='projects/studio-demo/pipelines/hiyuki-anh-liet/stage.mjs'
 export const mix='Anh-Liet.wav'
 export const frames=451, distance=10.5
 export const marks=[0,40,72,87,98,110,124,135,139,144,150,165,175,183,189,193,195,198,201,204,208,212,217,221,226,231,235,240,246,248,254,263,279,284,286,288,290,294,299,307,318,332,350,375,413,450]

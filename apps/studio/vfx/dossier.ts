@@ -1,3 +1,4 @@
+import {projectTool} from "../project/storage"
 // Studio v2 V5: the dock's "Hồ sơ" tab in the Kỹ năng VFX workspace. The VFX skill's 22-step workflow and its contracts
 // (.agents/skills/aaa-combat-vfx) on screen, for one dossier under work/vfx-ref/<character>/<effect>/ at a time:
 // the brief; the 22 steps 00 to 21 with the state log.md gives each and whether the files it leaves are there; the spec
@@ -78,7 +79,7 @@ export interface DossierHost {
   toast(text: string, o?: { error?: boolean }): void;
 }
 
-const API = "/__studio/vfx";
+const API = projectTool("vfx");
 const FIELDS = ["id", "character", "clip", "route", "fps", "frames", "reference", "hero", "beats", "accents", "camera", "unit", "palette", "layers", "markers", "budget"];
 const STATE: Record<StepRow["state"], string> = { approved: "Đã duyệt", self: "Tự duyệt", pending: "Chờ duyệt", stopped: "Dừng", none: "Chưa" };
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];

@@ -8,5 +8,5 @@
     "erasableSyntaxOnly": true,
     "noEmit": true
   },
-  "include": ["api/**/*.ts", "worker/**/*.ts", "mcp/**/*.ts"]
+  "include": ["api/**/*.ts", "worker/**/*.ts", "mcp/**/*.ts", "../integrations/**/*.ts"]
 }

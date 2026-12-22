@@ -26,7 +26,7 @@ try {
   })
   const urls = []
   page.on('request', r => urls.push(r.url()))
-  await page.route(/\/apps\/studio\/avatar\.ts(\?|$)/, async route => {
+  await page.route(/\/projects\/studio-demo\/studio\/avatar\.ts(\?|$)/, async route => {
     const response = await route.fetch()
     const source = (await response.text())
       .replace('body.add(model);', 'body.add(model); window.rig = model; window.avatarHolder = holder;')
@@ -183,7 +183,7 @@ try {
   // Drive the actual player synchronously while the timeline is stopped.
   // Inspect mixer calls, retaining --mute-audio on the browser throughout.
   await page.evaluate(async()=>{
-    const {combatAudio: audio}=await import('/packages/audio/combatAudioEngine.ts')
+    const {combatAudio: audio}=await import('/projects/studio-demo/studio/audio/combatAudioEngine.ts')
     const saved=[audio.playBuffer,audio.playDialogue,audio.play]
     const calls=[], winds=[]
     let stops=0

@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+import { writeFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
@@ -8,6 +10,7 @@ import { init, start, configuredProjects } from '../server.ts'
 import { client, keyPath, project } from '../client.ts'
 import { editor, demoId, localEditor } from '../editor.ts'
 import { register } from '../catalog.ts'
+import { createProject, listProjects } from '../projects.ts'
 import { snapshot, restore } from '../backup.ts'
 
 test('local defaults, durable in-place edits, conflicting tabs, reversible reset and portable backup', async () => {
@@ -95,6 +98,25 @@ test('HTTP editor isolated to demo owner', async () => {
     try {
       process.env.AAA_HOME = tmp.path
       process.env.AAA_PORT = String(port)
+      const a = await createProject({ name: 'One' })
+      const b = await createProject({ name: 'Two' })
+      assert.deepEqual(
+        listProjects().map((row) => row.id),
+        [a.id, b.id],
+      )
+      const empty = await localEditor(undefined, a.id)
+      await localEditor({ action: 'save', base: 0, state: { ...empty.state, note: 'private A' } }, a.id)
+      assert.equal((await localEditor(undefined, b.id)).state.note, '')
+      assert.equal((await localEditor(undefined, a.id)).state.note, 'private A')
+      const readKey = readFileSync(keyPath('read', a.id, tmp.path), 'utf8')
+      const blocked = await fetch('http://127.0.0.1:' + port + '/studio-api/v1/editor-projects', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + readKey, 'content-type': 'application/json' },
+        body: '{"name":"three"}',
+      })
+      assert.equal(blocked.status, 401)
+      await assert.rejects(client('read', a.id, readKey, port)('editor'), /FORBIDDEN/)
+      assert.deepEqual(configuredProjects(s), [demoId, a.id, b.id])
       const initial = await localEditor()
       assert.equal(initial.revision, 0)
       assert.equal((await localEditor({ action: 'save', base: 0, state: initial.state })).revision, 1)
@@ -148,7 +170,10 @@ test('a retried write whose answer was lost is applied once', () => {
     const once = editor(s, c, save) as any
     assert.equal(once.revision, 1)
     assert.deepEqual(editor(s, c, save), once)
-    assert.throws(() => editor(s, c, { ...save, request: '0d7c3a39-1a43-4c2e-8f55-2f4d4c3b0a77' }), /STALE_BASE/)
+    assert.throws(
+      () => editor(s, c, { ...save, request: '0d7c3a39-1a43-4c2e-8f55-2f4d4c3b0a77' }),
+      /STALE_BASE/,
+    )
     assert.throws(() => editor(s, c, { ...save, request: undefined }), /STALE_BASE/)
     const reset = { action: 'reset', base: 1, request: '9b0e6a51-3c1d-4f7e-b2a8-5d4c3e2f1a00' }
     assert.equal((editor(s, c, reset) as any).revision, 2)
@@ -157,5 +182,42 @@ test('a retried write whose answer was lost is applied once', () => {
     assert.equal((editor(s, c) as any).backups.length, 1)
   } finally {
     s.close()
+  }
+})
+
+test('restore a snapshot taken before migration 007, preserving workspace and annotations', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-directory-migration-'))
+  const s = new Store(join(tmp.path, 'store'))
+  const copy = join(tmp.path, 'snapshot')
+  try {
+    const c = init(s, demoId)
+    const state = (editor(s, c) as any).state
+    editor(s, c, { action: 'save', base: 0, state: { ...state, note: 'saved at 006' } })
+    createFile(s.file(demoId, 'annotations', 'notes.json'), '[]')
+    await snapshot(s, copy)
+  } finally {
+    s.close()
+  }
+  const db = join(copy, 'studio.sqlite')
+  const old = new DatabaseSync(db)
+  try {
+    old.exec('drop table editor_projects; delete from schema_migrations where version=7')
+  } finally {
+    old.close()
+  }
+  const manifest = join(copy, 'backup.json')
+  const index = JSON.parse(readFileSync(manifest, 'utf8'))
+  delete index.state.counts.editor_projects
+  index.state.counts.schema_migrations = 6
+  index.files['studio.sqlite'] = hash(readFileSync(db))
+  writeFileSync(manifest, JSON.stringify(index))
+  const target = join(tmp.path, 'recovered')
+  restore(copy, target)
+  const other = new Store(target)
+  try {
+    assert.equal((editor(other, init(other, demoId)) as any).state.note, 'saved at 006')
+    assert.equal(readFileSync(other.file(demoId, 'annotations', 'notes.json'), 'utf8'), '[]')
+  } finally {
+    other.close()
   }
 })
