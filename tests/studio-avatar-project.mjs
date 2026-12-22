@@ -131,7 +131,7 @@ try {
   same(await run('avatar.pick', A), true, 'workshop: the character is chosen')
   await page.waitForFunction(() => window.__studio.avatar.state().place === 'review', null, { timeout: 20000 })
   same(await versions(), [], 'workshop: no version before Hoàn tất')
-  await run('avatar.finish')
+  await run('avatar.finish', true) // sure: the confirm is tests/studio-avatar-steps57.mjs's (U0.5)
   await page.waitForFunction((a) => window.__studio.avatar.state().characters.find((c) => c.id === a)?.place === 'finished', A, { timeout: 20000 })
   let list = await versions()
   same(list.map((c) => [c.id, c.current, c.versions.map((x) => x.version)]), [[A, 1, [1]]], 'finish 1: version 1 in the index')
