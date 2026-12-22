@@ -324,9 +324,9 @@ export function mount(session: ProjectSession) {
       { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (apps/studio/sfx/panel.ts)
       // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (apps/studio/qa.ts); the Phòng tập's first tab (Studio v3 W7).
       { id: "Kiểm thử" },
-      { id: "Ghi chú" },
-      { id: "Tham khảo" },
       { id: "Soi clip" },
+      { id: "Tham khảo" },
+      { id: "Ghi chú" },
     ],
     dock: [
       { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage
@@ -1569,8 +1569,14 @@ export function mount(session: ProjectSession) {
         const it = ITEMS.find((i) => i.id === n.item);
         // A note about an item that was removed has no view to go back to.
         if (!it) return;
+        // Picked in the list, the list stays open when the note's place is in another workspace.
+        const listed = shownSection("Ghi chú")();
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
-        if (n.state) return void stateApi.restore(n.state).then(() => toast("Về chỗ ghi chú " + n.id));
+        if (n.state)
+          return void stateApi.restore(n.state).then(() => {
+            if (listed) commands.run("ui.show", "tab:Ghi chú");
+            toast("Về chỗ ghi chú " + n.id);
+          });
         if (it !== item) choose(it);
         if (n.backdrop) setArena(allowedKey(n.backdrop));
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);

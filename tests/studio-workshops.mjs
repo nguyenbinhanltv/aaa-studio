@@ -451,10 +451,40 @@ async function inspect() {
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const wait = (ms) => page.waitForTimeout(ms)
   await ev(() => window.__studio.ui.show('ws:animation'))
-  await ev(() => window.__studio.ui.show('tab:Soi clip'))
   // HIYUKI, the first item, lists her clips once her model is in.
   await page.waitForFunction(() => window.__studio.now().name === 'idle', null, { timeout: 60000 })
   await wait(400)
+  // UX9: from the layout it opens with, at 1366x768, each tool is on screen after at most one real click.
+  const seen = (pane) => ev((pane) => {
+    const e = document.querySelector(`#studio section[data-pane="${pane}"]`), r = e?.getBoundingClientRect()
+    return !!e?.checkVisibility() && r.height > 40 && r.top < innerHeight && r.left < innerWidth
+  }, pane)
+  r.tools = {}
+  for (const [pane, tab] of [['Soi clip', 'tab'], ['Tham khảo', 'tab'], ['Chuyển động', 'dock'], ['Số đo', 'dock']]) {
+    let clicks = 0
+    if (!(await seen(pane))) {
+      const at = await ev((ui) => {
+        // a tab, or its button in the status bar while the bottom panel is closed
+        const b = [...document.querySelectorAll(`#studio [data-ui="${ui}"], #studio .sh-shortcuts button`)].find((e) => e.checkVisibility() && (e.dataset.ui || 'dock:' + e.textContent) === ui), r = b?.getBoundingClientRect()
+        return r && r.right <= innerWidth && r.bottom <= innerHeight ? [r.x + r.width / 2, r.y + r.height / 2] : null
+      }, tab + ':' + pane)
+      assert(at, pane + ': its tab is not on screen')
+      await page.mouse.click(...at)
+      await wait(300)
+      clicks++
+    }
+    assert(await seen(pane), pane + ' does not show after one click')
+    r.tools[pane] = clicks
+    if (tab === 'dock') await ev(() => window.__studio.commands.run('panel.toggle', 'dock'))
+    await wait(200)
+  }
+  assert.equal(r.tools['Soi clip'], 0, 'Soi clip is not the tab Hoạt ảnh opens on')
+  await ev(() => window.__studio.ui.show('tab:Soi clip'))
+  r.about = await ev(() => ({ rows: [...document.querySelectorAll('#studio .st-clip em')].map((e) => e.textContent), facts: document.querySelector('#studio [data-ui="clip-facts"] p').textContent, bones: document.querySelector('#studio section[data-pane="Soi clip"] select').options.length }))
+  assert(r.about.rows.length > 5 && r.about.rows.every((t) => /^\d+\.\d\d s$/.test(t)), 'clip rows: ' + r.about.rows.slice(0, 3))
+  assert.match(r.about.facts, /^12\.27 s · 736 frame · 60 FPS$/)
+  assert(r.about.bones > 20, 'the bone list is empty: ' + r.about.bones)
+  console.log('tools: ' + JSON.stringify(r.tools) + ' · ' + r.about.facts)
   const table = (item) => ev(async (item) => {
     window.__studio.choose(item)
     await new Promise((f) => setTimeout(f, 900))
