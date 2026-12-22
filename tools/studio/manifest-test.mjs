@@ -1,14 +1,20 @@
 // Checks tools/studio/manifest.mjs on files it writes itself: a budget it must pass, budgets it must fail,
-// image headers it must read, and the real tree inside its budgets.   node tools/studio/manifest-test.mjs
+// image headers it must read, and the real tree inside its budgets.   node tools/studio/manifest-test.mjs [--project <id>]
+// The project (tools/project-cli.mjs; with neither --project nor AAA_PROJECT, the legacy package) gives the tree: the broken
+// budget is set on one of its own tracked models, read from its catalog/sources.json.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { check, imageSize, readGlb } from './manifest.mjs'
+import { selectedPackage } from './selected-package.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const { id, config } = selectedPackage()
+const model = config.public.find((p) => p.endsWith('.glb') && !(config.optional ?? []).includes(p) && existsSync(join(root, p)))
+if (!model) throw Error(`manifest-test: project ${id} declares no tracked .glb in catalog/sources.json`)
 const dir = mkdtempSync(join(tmpdir(), 'studio-manifest-'))
 try {
   // A minimal glTF: one triangle, a 3-joint skin, one 2-second clip, one 2x3 PNG.
@@ -74,19 +80,19 @@ try {
 
   // A broken budget makes the tool exit 1; the project's own budgets pass.
   const budgets = join(dir, 'b.json')
-  writeFileSync(budgets, JSON.stringify({ default: null, assets: { 'public/assets/dummy.glb': { maxBytes: 1 } } }))
+  writeFileSync(budgets, JSON.stringify({ default: null, assets: { [model]: { maxBytes: 1 } } }))
   let code = 0
   try {
-    execFileSync(process.execPath, ['tools/studio/manifest.mjs', '--quiet', '--budgets', budgets, '--out', join(dir, 'm.json')], { cwd: root, stdio: 'pipe' })
+    execFileSync(process.execPath, ['tools/studio/manifest.mjs', '--project', id, '--quiet', '--budgets', budgets, '--out', join(dir, 'm.json')], { cwd: root, stdio: 'pipe' })
   } catch (err) {
     code = err.status
   }
   assert.equal(code, 1, 'a broken budget must fail')
-  execFileSync(process.execPath, ['tools/studio/manifest.mjs', '--quiet', '--out', join(dir, 'm2.json')], { cwd: root, stdio: 'pipe' })
+  execFileSync(process.execPath, ['tools/studio/manifest.mjs', '--project', id, '--quiet', '--out', join(dir, 'm2.json')], { cwd: root, stdio: 'pipe' })
   const m = JSON.parse(readFileSync(join(dir, 'm2.json'), 'utf8'))
   assert.equal(m.schema, 'studio-manifest/1')
-  // Five tracked models since Qingxiao, Suhsin and Tuyet Ly went (2026-12-21); HIYUKI.glb is rebuilt, not committed.
-  assert.ok(m.assets.length >= 5, 'every model is listed')
+  // Every model the project declares is listed, the ones outside git (rebuilt from their pipeline) as missing.
+  for (const p of config.public.filter((p) => p.endsWith('.glb'))) assert.ok(m.assets.some((a) => a.path === p), p + ' is not listed')
   console.log(`manifest-test: ok (${m.assets.length} assets in the tree, all inside budget)`)
 } finally {
   rmSync(dir, { recursive: true, force: true })

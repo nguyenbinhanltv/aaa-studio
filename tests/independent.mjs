@@ -1,4 +1,9 @@
 // No input from the sample project. Exercise the same API and UI in a build without packages installed.
+//   node tests/independent.mjs           builds the editor alone (VITE_EDITOR_ONLY=1) into a temporary folder
+//   node tests/independent.mjs <build>   an existing build: with packages (it has projects/) or of a checkout that has
+//                                        none (tests/projects-matrix.mjs, config A), which gets the no-project checks too
+// Launcher, an empty project, GLB import, the inspector's figures, the camera, playback and the timeline, save, the
+// workshop, notes kept per project, and reopening where the user left off.
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readdirSync, readFileSync } from 'node:fs'
@@ -11,6 +16,8 @@ using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-independent-'))
 process.env.AAA_HOME = join(tmp.path, 'store')
 const existing = process.argv[2]
 const outDir = existing || join(tmp.path, 'editor')
+// A build with no project in it, made here or by a checkout without projects/.
+const standalone = !existing || !readdirSync(outDir).includes('projects')
 if (!existing) {
   process.env.VITE_EDITOR_ONLY = '1'
   await build({
@@ -26,17 +33,14 @@ if (!existing) {
       },
     ],
   })
+}
+if (standalone) {
   for (const file of readdirSync(outDir, { recursive: true })) {
-    if (/\.(js|html|css)$/.test(file))
-      assert.ok(
-        !/ta-hoi-yen|hiyuki\/HIYUKI|studio-demo\/content|boss_fox|sanctuary\.glb/i.test(
-          readFileSync(join(outDir, file), 'utf8'),
-        ),
-        file,
-      )
+    if (/\.(js|html|css)$/.test(file)) {
+      const leak = /ta-hoi-yen|hiyuki\/HIYUKI|studio-demo|boss_fox|sanctuary\.glb/i.exec(readFileSync(join(outDir, file), 'utf8'))
+      assert.ok(!leak, `the build without projects carries project content: ${file} contains "${leak?.[0]}"`)
+    }
   }
-} else {
-  assert.ok(readdirSync(outDir).includes('projects'))
 }
 function triangle() {
   const data = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0]).buffer)
@@ -126,6 +130,20 @@ try {
   await p.waitForSelector('[data-clip="Rise"]')
   await p.evaluate(() => window.__studio.timeline.seek(0.5))
   assert.equal(await p.evaluate(() => window.__studio.characters.model().triangles), 1)
+  // The inspector shows the model's own figures.
+  assert.equal(await p.textContent('#selection'), 'actor.glb')
+  const figures = await p.$$eval('#stats dl dt', (dts) => Object.fromEntries(dts.map((dt) => [dt.textContent, dt.nextElementSibling?.textContent])))
+  assert.equal(figures['Tam giác'], '1', JSON.stringify(figures))
+  // The camera answers a drag on the viewport.
+  const view = p.locator('#view')
+  const before = await view.screenshot()
+  const box = await view.boundingBox()
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await p.mouse.down()
+  await p.mouse.move(box.x + box.width / 2 + 160, box.y + box.height / 2 + 40, { steps: 8 })
+  await p.mouse.up()
+  await p.waitForTimeout(300)
+  assert.ok(!before.equals(await view.screenshot()), 'the view did not change when the camera was dragged')
   await p.click('[data-cmd="project.edit"]')
   await p.fill('[data-note]', 'A saved')
   await p.click('[data-save]')
@@ -154,7 +172,7 @@ try {
   assert.equal((await (await fetch(notes(a))).json())[0].text, note.text)
   assert.deepEqual(await (await fetch(notes(b))).json(), [])
   assert.equal((await fetch(base + '__studio/projects/unknown/notes')).status, 404)
-  if (!existing) {
+  if (standalone) {
     assert.equal(
       (await fetch(base + '__studio/projects/studio-demo/editor', { headers: { 'X-Studio': '1' } })).status,
       404,

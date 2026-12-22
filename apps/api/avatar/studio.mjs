@@ -38,6 +38,7 @@ import {Store,Fault,home,guardPath,id as projectId} from '../db.ts';
 import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVersion} from '../avatars.ts';
 
 import { listProjects } from '../projects.ts';
+import { repoPackages, resolveProject } from '../registry.ts';
 export const ENGINE_VERSION='2.0.0';
 export const baseOf=project=>`/studio-api/v1/projects/${project}/avatars`;
 /** [, project, rest, search] of a URL under /studio-api/v1/projects/<project>/avatars. */
@@ -51,12 +52,11 @@ export function avatarRoot(project,h=home()){
  return root;
 }
 
-/** A project the Vite server may open: one in projects/<id>/project.json of the repo, or named by AAA_PROJECTS. */
-export function knownProject(project,env=process.env){
- if(!projectId.safeParse(project).success)return false;
- const listed=String(env.AAA_PROJECTS||env.AAA_PROJECT||'').split(',').map(s=>s.trim());
- return listed.includes(project)||fs.existsSync(path.join(ROOT,'projects',project,'project.json'))||
-   (project.startsWith('local-') && listProjects().some(row=>row.id===project));
+/** The registry's decision on a project (apps/api/registry.ts): the same one the editor, notes, QA and VFX routes use.
+ *  An installed package, a local project or an id the owner lists in AAA_PROJECTS; a folder with only project.json is
+ *  not opened (PROJECT_UNSUPPORTED), and a package left out of the allow list is refused (PROJECT_NOT_AUTHORIZED). */
+export function projectAccess(project,env=process.env){
+ return resolveProject(project,{scan:repoPackages(),locals:listProjects,env});
 }
 
 // The engine's path for the part after <base>.
@@ -207,11 +207,15 @@ function forward(req,res,{key,callback,port}){
 /** The Vite server's side: a known project, served here or by the local API when that holds the Store. */
 export async function serveStudio(req,res,{project,rest='',search=''}){
  try{
-  if(!knownProject(project))return sendJSON(res,404,{error:{code:'not_found',message:'Unknown project.'}});
+  const access=projectAccess(project);
+  if(access.status!=='available')return sendJSON(res,access.http,{error:{code:access.code.toLowerCase(),message:access.message}});
   const callback=callbackFor(req,project),port=apiPort();
   if(storeHeld()){
-   const key=ownerKey(project);
-   if(key&&await apiUp(port))return await forward(req,res,{key,callback,port});
+   const key=ownerKey(project),up=await apiUp(port);
+   if(key&&up)return await forward(req,res,{key,callback,port});
+   // The API holds the Store but opened no session for this project (started with another AAA_PROJECTS): writing
+   // here would bypass the one writer, so say so, as the editor route does.
+   if(up)return sendJSON(res,503,{error:{code:'project_not_open_in_api',message:'API trên máy đang giữ kho nhưng chưa mở dự án này. Khởi động lại API với cùng danh sách dự án.'}});
   }
   await serveAvatars(req,res,{project,rest,search,callback,index:localIndex});
  }catch(e){

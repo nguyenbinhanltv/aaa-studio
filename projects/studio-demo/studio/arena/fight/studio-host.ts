@@ -7,16 +7,31 @@ import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
 import type { cameraRig } from "../camera-rig";
 import type { LightRig } from "../../../../../packages/core/lights";
-import type { ItemSlot, SlotId } from "../../../content/items";
-import type { Action, FightState } from "../fightstate";
+import type { ItemSlot } from "../../../content/items";
+import type { Clip, Contributions } from "../../../../../packages/project-api";
+import type { PracticeCapability, PracticeFighter } from "../../../../../packages/project-api/practice";
+import type { StageFighter } from "../../characters";
+import type { Action, FightState } from "../../../runtime/combat/fightstate";
 import type { Fight } from "./runtime";
 import type { StandIn } from "../../../content/practice/stand-in";
-import type { Key } from "../fightstate";
+import type { Key } from "../../../runtime/combat/fightstate";
 import { Mv } from "./flags";
 import type { studioControl } from "./studio-ctl";
 
 const PI = Math.PI;
 type Cast = Awaited<ReturnType<typeof actors>>;
+/** What projects/studio-demo/studio/scene.ts contributes beside the fight: everything but the practice room's stage,
+ *  which is this file's. */
+export interface StageParts {
+  contributions: Omit<Contributions, "practice">;
+  practice: Omit<PracticeCapability, "host" | "fight" | "boss" | "fighters" | "enter" | "leave" | "probe"> & {
+    /** Its fighters, whose builders this file gives the fighter's root and the target. */
+    fighters: StageFighter[];
+    /** Does this tree item need the fight in the page? (projects/studio-demo/content/items.ts) */
+    needed(item: string): boolean;
+    boss: { ids: string[]; clips: Clip[] };
+  };
+}
 
 export function studioHost(ctx: {
   scene: T.Scene;
@@ -43,14 +58,12 @@ export function studioHost(ctx: {
   fx: { clear(): void };
   vfx: { clear(): void };
   kit: { clear(): void };
-  /** The Torii arena's own objects. */
-  toriiStage: T.Object3D[];
   toggleTest(): void;
   preview(kind: string): void;
   reset(): void;
   press(a: Action): void;
 }) {
-  const { scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, head, handHilt, party, slots, fx, vfx, kit, toriiStage, toggleTest, preview, press } = ctx;
+  const { scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, head, handHilt, party, slots, fx, vfx, kit, toggleTest, preview, press } = ctx;
   const { kickX, kickY, fovKick } = rig,
     // Scratch: each use writes it before reading it.
     tmp = new T.Vector3();
@@ -76,28 +89,27 @@ export function studioHost(ctx: {
     S.broken = 0;
     if (S.test !== (kind === "tacet")) toggleTest();
   }
-  // studio-2: the studio shell, loaded on every page but ?qa. `lights`: the fixed lights the warm-up put in the scene.
-  function mount(lights: LightRig) {
-    void studio.mount({
-          scene,
-          canvas,
-          // Studio v2 G9b: what the page has loaded (projects/studio-demo/content/items.ts). Studio v2 G9c: read each time, as
-          // it may load in the page later.
-          items: {
-            // Studio v3 B2: the fight (fight/runtime.ts), once its chunk passed the warm gate.
-            get fight() {
-              return slots.fight.loaded;
-            },
-          },
-          // Studio v2 G9c: load an item's slot in the page through the warm gate (projects/studio-demo/content/items.ts, projects/studio-demo/studio/arena/warm.ts).
-          async load(id: SlotId, progress?: (done: number, total: number) => void) {
-            await slots[id].load(progress);
-          },
+  /** A fighter of the project on the fighter's root, or none (the stand-in fights). */
+  function setFighter(next: PracticeFighter | null) {
+    studioCtl.activeFighter?.release();
+    studioCtl.activeFighter = next;
+    ctx.reset();
+  }
+  /** A game input ready to use: its cooldown refilled. */
+  function input(a: Action) {
+    if (a in S.cd) S.cd[a as Key] = 0;
+    press(a);
+  }
+  // The construct's strike playing (boss mode), for the Studio's timeline.
+  let strike = "";
+  // studio-2: the studio shell, loaded on every page but ?qa. `lights`: the fixed lights the warm-up put in the scene;
+  // `parts`: what the project contributes beside the practice room built here (projects/studio-demo/studio/scene.ts).
+  function mount(lights: LightRig, parts: StageParts) {
+    const { needed, boss: bossParts, fighters, ...practiceParts } = parts.practice;
+    const practiceHost: PracticeCapability["host"] = {
           pos,
           hero,
           head: () => head,
-          arena: toriiStage,
-          lights,
           // studio-7: the fighter stands there clean: no entrance's burst, no form or flight left from the last move.
           settle() {
             party.settle();
@@ -125,18 +137,8 @@ export function studioHost(ctx: {
             S.flinch = 0;
             rewind();
           },
-          preview,
-          // A null frame (the Phòng tập) hands the camera back to the fight; `each` keeps running.
-          view(frame, each) {
-            studioCtl.view = frame;
-            studioCtl.each = each;
-          },
-          opponent,
-          fighter(next) {
-            studioCtl.activeFighter?.release();
-            studioCtl.activeFighter = next;
-            ctx.reset();
-          },
+          stance: () => preview("idle"),
+          opponent: (kind) => opponent(kind as "dummy" | "tacet" | null),
           // Studio v2 A5: hit-stop and the shake's gain, read by the fight each frame.
           tuning: studioCtl,
           tip: () => {
@@ -147,11 +149,6 @@ export function studioHost(ctx: {
           hilt: () => (studioCtl.activeFighter?.base ?? handHilt).getWorldPosition(tmp).toArray(),
           // The camera's place and lens, for the QA bundle.
           lens: () => [...camera.position.toArray(), camera.fov],
-          // studio-3: notes stop time and record the clip.
-          rate(r?: number) {
-            if (r !== undefined) Mv.slowmo = r;
-            return Mv.slowmo;
-          },
           clip() {
             // studio-4: the fighter's own action clock, when it is acting (the stand-in never is: its state's name).
             const q = party.action;
@@ -174,20 +171,29 @@ export function studioHost(ctx: {
             studioCtl.still = on;
             studioCtl.anchor.copy(pos);
           },
-          // studio-5: the player's own inputs, ready to use.
-          press(a: string) {
-            if (a in S.cd) S.cd[a as Key] = 0;
-            // Space as the keyboard has it: the fighter's jump (the stand-in refuses it).
-            if (a === "Space") return void party.input("Space");
-            // studio-7: the attack that answers a perfect dodge.
-            if (a === "counter") {
-              S.counter = 1.6;
-              a = "attack";
+          target,
+          dummy(on: boolean) {
+            // Off again: back to where the boss stood.
+            if (on && !studioCtl.dummy) studioCtl.home.copy(target);
+            else if (!on && studioCtl.dummy) target.copy(studioCtl.home);
+            studioCtl.dummy = on;
+            studioCtl.solo = !on;
+            if (on) {
+              const r = hero.rotation.y;
+              target.set(pos.x + Math.sin(r) * 2.6, 0, pos.z + Math.cos(r) * 2.6);
+              S.life = 100000;
             }
-            press(a as Action);
           },
-          // studio-6: bosses.
-          boss(kind: "tacet" | null) {
+          solo(on: boolean) {
+            studioCtl.solo = on;
+          },
+    };
+    // studio-6: the boss. Its clips are its fight clock: an attack starts at 2.0 s, its telegraph runs 2.25 s .. 3.14 s.
+    const boss: NonNullable<PracticeCapability["boss"]> = {
+          ids: bossParts.ids,
+          clips: bossParts.clips,
+          show(kind: string | null) {
+            strike = "";
             studioCtl.boss = !!kind;
             if (studioCtl.dummy) target.copy(studioCtl.home);
             studioCtl.dummy = false;
@@ -205,34 +211,74 @@ export function studioHost(ctx: {
               if (S.test) toggleTest();
             }
           },
-          attack(parryIt: boolean) {
-            S.parry = parryIt;
+          // Parried (gold) or dodged (red).
+          play(clip: string) {
+            strike = clip;
+            S.parry = clip === "Strike_Parry";
             S.attackTime = 2.0;
           },
-          get clock() {
-            return S.attackTime;
+          now() {
+            const c = S.attackTime;
+            return c >= 2 ? { name: strike, t: c - 2, dur: 1.25 } : { name: strike || "Idle" };
           },
-          set clock(t: number) {
-            S.attackTime = t;
+          seek(t: number) {
+            S.attackTime = 2 + Math.min(t, 1.13);
           },
-          enemy,
-          target,
-          dummy(on: boolean) {
-            // Off again: back to where the boss stood.
-            if (on && !studioCtl.dummy) studioCtl.home.copy(target);
-            else if (!on && studioCtl.dummy) target.copy(studioCtl.home);
-            studioCtl.dummy = on;
-            studioCtl.solo = !on;
-            if (on) {
-              const r = hero.rotation.y;
-              target.set(pos.x + Math.sin(r) * 2.6, 0, pos.z + Math.cos(r) * 2.6);
-              S.life = 100000;
-            }
+          busy: () => S.attackTime >= 1.9,
+          group: enemy,
+    };
+    void studio
+      .mount({
+        scene,
+        canvas,
+        lights,
+        // A null frame (the Phòng tập) hands the camera back to the fight; `each` keeps running.
+        view(frame, each) {
+          studioCtl.view = frame;
+          studioCtl.each = each;
+        },
+        // studio-3: notes stop time and record the clip.
+        rate(r?: number) {
+          if (r !== undefined) Mv.slowmo = r;
+          return Mv.slowmo;
+        },
+        ...parts.contributions,
+        practice: {
+          ...practiceParts,
+          host: practiceHost,
+          boss,
+          // Its fighters build on this stage's root and target, which never leave the project.
+          fighters: fighters.map((f) => ({ ...f, build: async () => { const make = await f.build(); return (rig) => make(hero, target, rig); } })),
+          // The Phòng tập's rules (Studio v2 G5, moved out of apps/studio/arenas/practice.ts): the fighter in its rest
+          // stance and clean, then Tạ Hồi Yến (or the stand-in) on, then the opponent; on the way out the reverse.
+          enter({ fighter, opponent: kind }) {
+            practiceHost.stance();
+            practiceHost.settle();
+            if (fighter) setFighter(fighter());
+            opponent(kind as "dummy" | "tacet");
           },
-          solo(on: boolean) {
-            studioCtl.solo = on;
+          leave() {
+            setFighter(null);
+            opponent(null);
+            practiceHost.settle();
           },
-        })
+          // The hit-stop and shake check (apps/studio/qa.ts): from a clean stance, the basic attack on the dummy.
+          probe() {
+            practiceHost.stance();
+            practiceHost.settle();
+            practiceHost.dummy(true);
+            input("attack");
+            return { target: true };
+          },
+          // Studio v3 B2: the fight (fight/runtime.ts) is a slot, in once its chunk passed the warm gate; it loads in the
+          // page through that gate when the Studio needs it (projects/studio-demo/content/items.ts, ../warm.ts).
+          fight: {
+            loaded: () => slots.fight.loaded,
+            needed,
+            load: async (progress) => void (await slots.fight.load(progress)),
+          },
+        },
+      })
       .catch((e) => console.error("Studio failed to load", e));
   }
   return { mount };

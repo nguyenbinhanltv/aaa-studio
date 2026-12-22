@@ -1,33 +1,27 @@
-import { DatabaseSync } from 'node:sqlite'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { guardPath, home, Store, Fault } from './db.ts'
 import { port } from './client.ts'
 import { register } from './catalog.ts'
+import { localProjectsAt } from './registry.ts'
 
 // Only projects explicitly created in this editor are discoverable. Game profiles and
 // folders copied into AAA_HOME do not grant access through the local browser bridge.
 // `models` is how many models the saved workspace holds, for the project page's card; 0 before the first save.
 export function listProjects() {
   const file = guardPath(join(home(), 'studio.sqlite'))
-  if (!existsSync(file)) return []
+  const rows = localProjectsAt(file)
+  if (!rows.length) return []
   const db = new DatabaseSync(file, { readOnly: true })
   try {
-    if (!db.prepare("select 1 from sqlite_master where type='table' and name='editor_projects'").get())
-      return []
     const saved = db.prepare(
       `select f.hash from assets a join version_files f on f.project=a.project and f.asset=a.asset and f.rev=a.head
        where a.project=? and a.asset='studio-editor' and f.name='workspace.json'`,
     )
-    return db
-      .prepare('select project as id, name from editor_projects order by rowid')
-      .all()
-      .map((p) => {
-        const project = String(p.id)
-        return { id: project, name: String(p.name), models: countModels(project, saved.get(project)?.hash) }
-      })
+    return rows.map((p) => ({ id: String(p.id), name: String(p.name), models: countModels(p.id, saved.get(p.id)?.hash) }))
   } finally {
     db.close()
   }

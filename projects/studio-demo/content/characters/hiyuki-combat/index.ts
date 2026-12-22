@@ -3,17 +3,28 @@ import { kit, score, request, dodges } from "../../effects/hiyuki-combat/kit.mjs
 import { effects } from "../../effects/hiyuki-combat/effects.mjs";
 import { stage } from "./stage";
 import { motion } from "./motion";
-import { panel, MANUAL } from "./panel";
 import { rig, markers } from "./rig";
 import { fitGrip } from "../hiyuki-katana/fit";
 import { fitRelease } from "./release";
 import { bindFlashes, reducedFlash } from "../hiyuki-katana/flash";
 import { combatSound } from "./sound";
 import type { katanaSfx } from "../hiyuki-katana/sfx";
-import { catalog, targets, mark, root, type Step, type Take } from "./score";
+import { catalog, targets, mark, root, MANUAL, type Step, type Take } from "./score";
+import type { Clip } from "../../../../../packages/project-api/scene";
+
+/** The controls the kit reads. The project's Studio integration builds them (studio/hiyuki/hiyuki-combat.ts); a test can pass plain values. */
+export type CombatControls = {
+  tools: NonNullable<Clip["tools"]>;
+  mode: { value: string };
+  view: { value: string };
+  fx: { checked: boolean };
+  inspect: { checked: boolean };
+  show(id: string, manual: boolean, text: string): void;
+};
+export type CombatPanel = (refresh: (reset: boolean) => void, queue: (to: string) => void) => CombatControls;
 
 export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: T.Object3D,
-  body: T.Group, holder: T.Group, at: T.Vector3, steel: ReturnType<typeof katanaSfx>) {
+  body: T.Group, holder: T.Group, at: T.Vector3, steel: ReturnType<typeof katanaSfx>, panel: CombatPanel) {
   const { clips, traces, travel } = await motion();
   const sound = combatSound(model, steel, traces);
   for (const [id, clip] of Object.entries(clips)) {

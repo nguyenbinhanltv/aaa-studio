@@ -1,25 +1,29 @@
 import {inkWashStage} from "./arena/ink"
 import {legacyGameArena} from "./arena/environment"
 import {FX} from "./effects/moves"
-import {ROOMS,SHOCK,POOL,BASE,sets,clips} from "./effects/catalog"
+import {ROOMS,LAYERS,TUNE,wholeTake,sets,clips} from "./effects/catalog"
 import {casts} from "./effects/casts"
-import {unlock,combatAudio} from "./audio/sound"
-import {loadBank} from "./audio/recordings"
-// Entry for an opened Studio Demo. The initial shell lives in projects/studio-demo/index.html and the
-// top bar's #mute (projects/studio-demo/studio/audio/audio-ui.ts). It loads the stage (picture, cast, arena, effects), builds the stage's frame on
-// it (fight/frame.ts), warms everything up under the loading screen, then starts the frame loop and mounts the Studio,
-// or on ?qa hands the bare fight to the test hook. Studio v3 B1: the loading screen is the Studio's frame in index.html,
-// run by apps/studio/boot-screen.ts; each step below is reported to it, and a start-up error becomes its error screen.
+import {unlock} from "../runtime/audio/sound"
+// Entry for an opened Studio Demo. Its page (projects/studio-demo/index.html) brings only the frame-rate readout and the
+// top bar's #mute (projects/studio-demo/studio/audio/audio-ui.ts); the Studio makes the canvas, the loading frame and the
+// shell (apps/studio/boot.ts). It loads the stage (picture, cast, arena, effects) on the Studio's canvas, builds the
+// stage's frame on it (fight/frame.ts), warms everything up under the loading screen, then starts the frame loop and
+// hands the Studio its stage with what the project contributes (packages/project-api, docs/architecture/overview.md#project-api),
+// or on ?qa keeps the page for the bare fight's test hook (services.standalone()). Each step below is reported to the
+// Studio's loading screen, and a start-up error becomes its error screen.
 // Studio v3 B2: the fight (fight/runtime.ts) is a chunk of its own, in an item slot (projects/studio-demo/content/items.ts):
 // built here only when the page's set has it, else loaded in the page when the Studio needs it.
 
-import { impactKit } from "./effects/impact";
+import { impactKit } from "../runtime/effects/impact";
 import { renderer } from "../../../packages/renderer/render";
+import { theme } from "../runtime/effects/theme";
+import { fightScreen } from "../runtime/effects/screen";
+import { hudControls, lookButtons } from "./arena/hud/controls";
 import { actors } from "../content/practice/actors";
 import { havoc } from "../content/vfx/havoc";
-import { world } from "./arena/world";
-import { effects } from "./effects/fx";
-import { warmAudio } from "./audio/sound";
+import { world } from "../runtime/world/world";
+import { effects } from "../runtime/effects/fx";
+import { warmAudio } from "../runtime/audio/sound";
 import { audioUi } from "./audio/audio-ui";
 import { stageFrame } from "./arena/fight/frame";
 import type { Fight } from "./arena/fight/runtime";
@@ -27,13 +31,14 @@ import { itemSlot, startSet } from "../content/items";
 
 import { hudPage, hudWarming, hudOnPage } from "./arena/hud/page";
 import type {StudioServices} from "../../../packages/project-api"
-import {installScene} from "../../../packages/project-api/scene"
+import type {StageParts} from "./arena/fight/studio-host"
 import {studio} from "./services"
-import {ALL,BOSSES,STRIKES,CHARACTERS,EQUIPMENT,WEAPONS,fighters,opponents} from "./characters"
+import {ALL,BOSSES,STRIKES,CHARACTERS,EQUIPMENT,WEAPONS,vrms,fighters,opponents} from "./characters"
 import {AVATAR,avatarStand} from "./avatar"
 import {KATANA_CLIP} from "../content/characters/hiyuki-katana"
-import {needs,covers} from "../content/items"
-export async function start(boot: StudioServices["boot"]) {
+import {needs} from "../content/items"
+export async function start(services: StudioServices) {
+  const {boot} = services
   // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
   // with its free keys. ?story=0 is accepted and ignored. Studio v2 G9b and Studio v3 B2: the fight loads at start-up only
   // when the item the page opens on needs it (projects/studio-demo/content/items.ts); the default selection defers the fight. Studio v2 G9c:
@@ -52,38 +57,14 @@ export async function start(boot: StudioServices["boot"]) {
   // The top bar's #mute, the Audio Mix and "Giảm chớp", before any model loads.
   const audio = audioUi();
   const baking = warmAudio();
-  const r = renderer(),
+  // The shared renderer on the Studio's canvas, with the fight's own screen pass (grade, flashes); the old panel's
+  // Bloom and Độ nét buttons (?qa) set its look.
+  const r = renderer({ canvas: services.canvas, screen: fightScreen() }),
     { scene, canvas, camera, device } = r;
+  const paintLook = lookButtons(r.look);
   // Studio v3 B2: the fight's slot, made before the cast so scene.children keeps one order whenever it loads; bound by
   // the stage's frame (fight/frame.ts), which owns what it is built from.
   const fightSlot = itemSlot<Fight>(scene, "fight");
-  installScene({
-    fx: FX, casts, unlockAudio: unlock,
-    arenas(scene, objects) {
-      return { backdrops:[inkWashStage(scene)], environment:legacyGameArena(scene,objects) }
-    },
-    async sounds() {
-      const lib=await import("./audio/catalogue")
-      const {usesOf}=await import("./audio/uses")
-      return {...lib,usesOf,loadBank,combatAudio,cueOwner:"HIYUKI",cueGroup:"Kiếm Iai"}
-    },
-    arenaNames:{"ink-wash-stage":"sân thủy mặc",arena:"đấu trường cũ"},
-    rooms:ROOMS,layers:{SHOCK,POOL,BASE},
-    videos:{sets,clips,chapter:"Eclipse · từng phần",folder:"/assets/studio-skills/"},
-    async castRoom(id){
-      if(id==="huyet-hoa")return (await import("./effects/rose")).huyetHoaRoom()
-      if(!casts.some(c=>c.id===id))return undefined
-      const {castRoom}=await import("./effects/cast")
-      return castRoom(casts.find(c=>c.id===id)!)
-    },
-    items:ALL, bosses:BOSSES, strikes:STRIKES, characters:CHARACTERS, equipment:EQUIPMENT, weapons:WEAPONS,
-    fighters:fighters(studio.pinnedModel), avatar:{...AVATAR, complete:name=>name.startsWith("Hiyuki_") || name==="ue_katana_iai"}, avatarStand, showcaseClip:KATANA_CLIP, opponents, needs, covers,
-    hudOnPage, capture(on) {
-      const input=fightSlot.value?.input
-      if (on) input?.attach()
-      else input?.detach()
-    }
-  })
   boot.step("cast");
   const cast = await actors(scene),
     { hero } = cast;
@@ -92,12 +73,65 @@ export async function start(boot: StudioServices["boot"]) {
   const environment = await world(scene, device, hero.position);
   // The Torii arena's own objects.
   const toriiStage = scene.children.filter((o) => !preWorld.has(o));
+  // What Studio Demo contributes to the Studio (packages/project-api): every capability, its practice room's stage
+  // added by fight/studio-host.ts.
+  const parts: StageParts = {
+    contributions: {
+      characters: {
+        items: ALL, book: CHARACTERS,
+        equipment: {entries: EQUIPMENT, models: WEAPONS},
+        vrms: vrms(studio.pinnedModel),
+        showcase: {...AVATAR, clip: KATANA_CLIP, stand: avatarStand, complete: name => name.startsWith("Hiyuki_") || name === "ue_katana_iai"},
+      },
+      effects: {
+        moves: FX, rooms: ROOMS, casts, unlockAudio: unlock,
+        // The fight's one palette (projects/studio-demo/runtime/effects/theme.ts), named in notes and links.
+        palette: () => theme.name,
+        layers: {list: LAYERS, tune: TUNE},
+        // HIYUKI's katana takes, listed in the Kỹ năng VFX when she is on stage.
+        takes: [{item: AVATAR.id, name: AVATAR.name, complete: wholeTake}],
+        videos: {sets, clips, chapter: "Eclipse · từng phần", folder: "/assets/studio-skills/"},
+        async castRoom(id) {
+          if (id === "huyet-hoa") return (await import("./effects/rose")).huyetHoaRoom()
+          if (!casts.some(c => c.id === id)) return undefined
+          const {castRoom} = await import("./effects/cast")
+          return castRoom(casts.find(c => c.id === id)!)
+        },
+      },
+      audio: {
+        async sounds() {
+          return (await import("./audio/sounds")).soundLibrary()
+        },
+      },
+      environment: {
+        arenas: (scene, objects) => ({backdrops: [inkWashStage(scene)], environment: legacyGameArena(scene, objects)}),
+        objects: toriiStage,
+        names: {"ink-wash-stage": "sân thủy mặc", arena: "đấu trường cũ"},
+      },
+      // The old panel's settings and the fight's buttons, as the Studio's own controls (arena/hud/controls.ts).
+      ...(studioPage ? {controls: hudControls(r.look, paintLook)} : {}),
+    },
+    practice: {
+      fighters: fighters(), opponents,
+      // The stand-in (projects/studio-demo/content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
+      // as herself when she is on stage.
+      standIn: {name: "Đấu thủ tạm", sub: "Chưa có chiêu"},
+      needed: item => needs(item).fight,
+      boss: {ids: BOSSES, clips: STRIKES},
+      hud: hudOnPage,
+      capture(on) {
+        const input = fightSlot.value?.input
+        if (on) input?.attach()
+        else input?.detach()
+      },
+    },
+  }
   const fx = effects(scene, cast.hilt, cast.tip);
   const vfx = havoc(scene);
   const kit = await impactKit(scene, r.distortion, camera);
   // The stage's frame (fight/frame.ts): the stand-in fighter, the camera, the loop and the Studio's host. The fight
   // (fight/runtime.ts), which the Phòng tập and every move run on, joins it now when the page's set has it.
-  const room = stageFrame({ studioPage, audio, baking, r, cast, environment, toriiStage, fx, vfx, slots: { fight: fightSlot }, kit });
+  const room = stageFrame({ studioPage, audio, baking, r, cast, environment, fx, vfx, slots: { fight: fightSlot }, kit });
   if (set.fight) await fightSlot.start();
   // The start-up warm-up (projects/studio-demo/studio/arena/warm.ts) under the loading screen; it returns the Studio's fixed lights. Studio v3
   // B3: on a Studio page the HUD's damage labels are in the page for it, and only they (hud/page.ts).
@@ -106,7 +140,7 @@ export async function start(boot: StudioServices["boot"]) {
   const studioLights = await room.warm();
   if (studioPage) hudWarming(false);
   if (query.has("qa")) {
-    boot.done();
+    services.standalone();
     room.exposeQa();
     canvas.dataset.ready = "true";
     return;
@@ -115,6 +149,6 @@ export async function start(boot: StudioServices["boot"]) {
   room.start();
   canvas.dataset.ready = "true";
   // studio-2: the studio shell, loaded on every page but ?qa; the loading screen stays until it is in the page.
-  if (studioPage) boot.handOver(() => room.mount(studioLights));
-  else boot.done();
+  if (studioPage) boot.handOver(() => room.mount(studioLights, parts));
+  else services.standalone();
 }

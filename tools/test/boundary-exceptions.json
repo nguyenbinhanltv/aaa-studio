@@ -1,0 +1,4 @@
+{
+  "about": "Narrow exceptions to tools/test/project-boundary.mjs (docs/development/testing.md#project-boundaries). An entry excuses the hits of one rule in one file whose text contains match, and reclassifies them as class: compatibility-migration (old data or links adopted once, with a removal date) or registration (the official loader discovering projects). Every entry says why, who owns it and how it goes away. An entry that matches nothing fails the check. Never add an entry for a coupling someone is still removing: let the check report it.",
+  "exceptions": []
+}

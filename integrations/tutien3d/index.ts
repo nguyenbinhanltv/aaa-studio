@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
-import type { Validation } from '../../apps/api/packages.ts'
+// Loaded by the backend's one registration point for connectors (apps/api/packages.ts connector()); the helpers it is
+// handed are typed by the backend's documented surface for connectors, tools/connector-host.ts.
+import type { Validation } from '../../tools/connector-host.ts'
 type Row = Record<string, any>
 export const profile = 'co-thanh'
 export const contract = JSON.parse(readFileSync(new URL('./motion.json', import.meta.url), 'utf8'))

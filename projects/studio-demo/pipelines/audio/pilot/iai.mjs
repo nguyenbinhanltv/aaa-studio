@@ -13,7 +13,7 @@ mkdirSync(out, { recursive: true })
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { render, loudest, SR } from './packages/audio/dsp'
-    export { mixFoley, unpack } from './projects/studio-demo/studio/audio/recordings'
+    export { mixFoley, unpack } from './projects/studio-demo/runtime/audio/recordings'
     export { CUES } from './projects/studio-demo/content/characters/hiyuki-katana/sfx-cues'
   ` },
   write: false, globalName: 'lib', format: 'iife', bundle: true, logLevel: 'silent',

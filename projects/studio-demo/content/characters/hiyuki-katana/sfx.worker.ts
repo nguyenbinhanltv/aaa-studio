@@ -1,6 +1,6 @@
 // Produce cues in playback order without blocking the Studio renderer.
 import { render } from "../../../../../packages/audio/dsp";
-import { mixFoley, type Bank } from "../../../studio/audio/recordings";
+import { mixFoley, type Bank } from "../../../runtime/audio/recordings";
 import { CUES } from "./sfx-cues";
 
 self.onmessage = ({ data }: MessageEvent<Bank>) => {

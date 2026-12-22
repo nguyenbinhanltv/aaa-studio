@@ -1,9 +1,8 @@
 // Studio v3 W7: the Phòng tập's browser (STUDIO_PLAN_V3.md section 2.4, row 7; audit rows 8 and 19). In place of the
-// item tree: the fighter (Tạ Hồi Yến when she is on stage, else, since 2026-12-21, the stand-in, which is no item, until
-// a new fighter is built), the opponent, the test backdrop (the arena row of Studio v2 A1, which the Cảnh layer had), the
+// item tree: the fighter (one of the project's fighters when it is on stage, else the project's stand-in), the opponent, the test backdrop (the arena row of Studio v2 A1, which the Cảnh layer had), the
 // fight's own buttons (Cho boss đánh and Đặt lại trận đấu, out of the Cảnh layer: the elements
 // projects/studio-demo/studio/arena/fight/frame.ts wires) and the "HUD trận đấu" switch. Every control runs a command
-// of apps/studio/studio.ts: practice.enter, practice.hoiYen, practice.opponent, practice.hud, fight.test, fight.reset,
+// of apps/studio/studio.ts: practice.enter, each fighter's own command, practice.opponent, practice.hud, fight.test, fight.reset,
 // arena.neutral / arena.ink / arena.legacy.
 // The opponent is chosen here before the fight has the controls, and kept: entering faces it (fight/practice.ts, whose
 // bar has the same chips while the controls are the fight's). The fight itself loads with the workspace (Studio v3 B2),
@@ -17,15 +16,16 @@ import { icon } from "../ui/icons";
 import { effect, type Read } from "../ui/store";
 import { switchControl } from "../ui/toggle";
 
-import {sceneTools, type FighterEntry} from "../../../packages/project-api/scene"
+import type { FighterEntry, PracticeCapability } from "../../../packages/project-api/practice"
 export type Opponent = string
-export const OPPONENTS = sceneTools().opponents
-export const isOpponent = (k: unknown): k is Opponent => OPPONENTS.some(([id]) => id === k);
+export const isOpponent = (opponents: PracticeCapability["opponents"], k: unknown): k is Opponent => opponents.some(([id]) => id === k);
 
 export function practicePanel(o: {
   /** The stand-in's name and what it is ("Đấu thủ tạm", "Chưa có chiêu"). */
   fighter: { name: string; sub: string };
   fighters: FighterEntry[];
+  /** The project's opponents (its practice capability). */
+  opponents: PracticeCapability["opponents"];
   /** The item on stage, the opponent kept for the fight, the switch's state, and whether the workspace shows. */
   onStage: Read<string>;
   opponent: Read<Opponent>;
@@ -56,7 +56,7 @@ export function practicePanel(o: {
   // ---- Đối thủ ----
   const chips = h("div", { class: "chips st-pp-opponents", role: "group", "aria-label": "Đối thủ" });
   const chip = new Map<Opponent, HTMLButtonElement>();
-  for (const [kind, label, title] of OPPONENTS) {
+  for (const [kind, label, title] of o.opponents) {
     const b = button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label);
     chip.set(kind, b);
     chips.append(b);

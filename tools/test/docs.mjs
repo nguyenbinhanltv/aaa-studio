@@ -11,6 +11,9 @@
 // Paths into folders outside git (work/, assets/, dist/, exports/) are checked only where that folder
 // is there, so a fresh clone passes. work/ also holds what the gate writes (logs, builds, test output),
 // so it counts as there only with the pipeline data in it: work/hiyuki-katana, which docs/production/assets.md keeps.
+// A physical copy of the Studio without projects/, integrations/ or public/ (tests/projects-matrix.mjs) skips the facts
+// only an absent package can prove: its paths and links, file names and ?switches nothing left in the tree reads.
+// Outside a git checkout the tracked .md files are the ones on disk. In the git checkout nothing is skipped.
 //   node tools/test/docs.mjs
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -21,10 +24,27 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const at = (p) => join(root, p)
 const read = (p) => readFileSync(at(p), 'utf8')
 
-const walk = (dir) => readdirSync(at(dir), { withFileTypes: true }).filter(e => e.name !== 'node_modules' && !e.isSymbolicLink()).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
+const walk = (dir) => !existsSync(at(dir)) ? [] : readdirSync(at(dir), { withFileTypes: true }).filter(e => e.name !== 'node_modules' && !e.isSymbolicLink()).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
 // Tracked files only: untracked skills someone keeps beside the repo are theirs, not the project's.
-const tracked = execFileSync('git', ['ls-files', '--', '.agents/skills', 'pipelines', 'projects', 'integrations', 'LICENSES'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.md'))
+const own = ['.agents/skills', 'pipelines', 'projects', 'integrations', 'LICENSES']
+let top = ''
+try { top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch {}
+// In this repository's own git checkout every tracked path must be there. Outside one (a physical copy of the Studio,
+// tests/projects-matrix.mjs) a package that was left out is not an error.
+const isRepo = !!top && resolve(top) === resolve(root)
+const tracked = (isRepo
+  ? execFileSync('git', ['ls-files', '--', ...own], { cwd: root, encoding: 'utf8' }).split('\n')
+  : own.flatMap(walk)).filter((f) => f.endsWith('.md'))
+// Paths into a project, connector or asset folder this checkout does not have.
+const uninstalled = (p) => {
+  const head = /^(projects|integrations)\/[^/]+/.exec(p)?.[0] ?? /^(projects|integrations|public)(?=\/|$)/.exec(p)?.[0] ?? null
+  return !isRepo && head !== null && !existsSync(at(head))
+}
+let skipped = 0
 const docs = ['README.md','AGENTS.md',...walk('docs').filter(f => f.endsWith('.md')), ...tracked]
+// A copy is partial when a project or connector the docs describe is not in it: then names that only that package
+// defines (a file name, a ?switch) cannot be proven here.
+const partial = !isRepo && docs.some((d) => [...read(d).matchAll(/\b(?:projects|integrations)\/[a-z0-9][\w-]*(?=\/)/g)].some((m) => uninstalled(m[0])))
 const skillDir = (doc) => doc.match(/^\.agents\/skills\/[^/]+/)?.[0]
 const exists = (doc, path) => existsSync(at(path)) || (skillDir(doc) !== undefined && existsSync(at(skillDir(doc) + '/' + path)))
 // The avatar skills (the ones packages/avatar/PROVENANCE.json lists) run inside a character folder: their
@@ -61,9 +81,11 @@ for (const doc of docs) {
       for (const word of part.split(/[\s"'=]+/)) {
         const path = word.replace(/^\$PWD\//, '').replace(/[),;:.]+$/, '').replace(/\/$/, '')
         if (inCharacter(doc, path)) continue
+        if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path) && partial && !names.has(path)) { skipped++; continue }
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path)) expect(names.has(path) || doc === 'docs/overview/current-state.md', doc, line, `no file named ${path}`)
         if (!/^(apps|packages|pipelines|projects|src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
         if (word.includes('<') || OUTPUTS.test(path)) continue
+        if (uninstalled(path)) { skipped++; continue }
         const outside = Object.keys(UNTRACKED).find((d) => path.startsWith(d + '/'))
         if (outside && !existsSync(at(UNTRACKED[outside]))) continue
         expect(exists(doc, path), doc, line, `missing ${path}`)
@@ -72,11 +94,13 @@ for (const doc of docs) {
         if (!part.startsWith('?') && !part.startsWith('http')) continue
         const key = flag[1]
         const used = new RegExp(`(has|get)\\(\\s*["']${key}["']|["']${key}["']\\]?\\.some|\\[\\?&\\]\\(?[\\w=|]*\\b${key}\\b|\\[[^\\]]*["']${key}["'][^\\]]*\\]\\.some`).test(source)
+        if (!used && partial) { skipped++; continue }
         expect(used, doc, line, `no ?${key} in Studio, packages or projects`)
       }
     }
     for (const link of fenced ? [] : text.matchAll(/\]\(([^)#\s]+)(#[^)]*)?\)/g)) {
       if (/^[a-z]+:/.test(link[1])) continue
+      if (uninstalled(resolve(dirname(at(doc)), link[1]).slice(root.length + 1).replaceAll('\\', '/'))) { skipped++; continue }
       expect(existsSync(resolve(dirname(at(doc)), link[1])), doc, line, `broken link ${link[1]}`)
     }
     const row = doc === 'docs/production/assets.md' && text.match(/^\| `(public\/assets\/[^`]+\.glb)` \| (\d+) \| ([\d,]+) \|/)
@@ -88,5 +112,5 @@ for (const doc of docs) {
   })
 }
 if (problems.length) console.log(problems.join('\n'))
-console.log(`${docs.length} documents, ${checked} facts checked, ${problems.length} wrong`)
+console.log(`${docs.length} documents, ${checked} facts checked, ${problems.length} wrong` + (skipped ? `, ${skipped} about packages not in this checkout skipped` : ''))
 process.exitCode = problems.length ? 1 : 0

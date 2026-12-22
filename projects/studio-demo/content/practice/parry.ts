@@ -1,5 +1,5 @@
 import * as T from "three";
-import { noise } from "../../studio/arena/world";
+import { noise } from "../../runtime/world/world";
 export function frequencyRing() {
   const phase = { value: 0 },
     mode = { value: 0 };

@@ -1,9 +1,10 @@
 // Studio notes storage, shared by the Vite plugin (tools/vite-studio-notes.ts)
-// and the command line (tools/studio-note.mjs). Notes live in
-// the private demo folder (or $STUDIO_NOTES_DIR): notes.json, notes.md, shots/.
+// and the command line (tools/studio-note.mjs). Notes live in the project's private folder,
+// AAA_HOME/projects/<id>/annotations (the legacy package: $STUDIO_NOTES_DIR when set): notes.json, notes.md, shots/.
 import { homedir } from "node:os";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { cliProject, orExit } from "./project-cli.mjs";
 
 const home = process.env.AAA_HOME || resolve(process.env.LOCALAPPDATA || homedir(), "AAAStudio", "local");
 export const STATUS = {
@@ -75,5 +76,15 @@ export function notesStore(id, legacy = false) {
   return { DIR, SHOTS, load, save };
 }
 
-// Keep the original command-line defaults for old scripts.
-export const { DIR, SHOTS, load, save } = notesStore(process.env.AAA_PROJECT || "studio-demo", true);
+// The command line's project: --project <id> or AAA_PROJECT, an installed package or a local project (tools/project-cli.mjs).
+// With neither, the legacy package, as before projects; the command says on stderr which project it read.
+let cli;
+function cliStore() {
+  if (!cli) {
+    const p = orExit(() => cliProject({ tool: "studio-note", fallback: "legacy", local: true }));
+    cli = notesStore(p.id, p.package?.legacy === true);
+  }
+  return cli;
+}
+export const load = () => cliStore().load();
+export const save = (notes) => cliStore().save(notes);
