@@ -143,13 +143,15 @@ export function keymap(opts: {
     true,
   );
 
-  // Arrows in a list: the next or previous row that shows.
+  // Arrows in a list: the next or previous row that shows. A list whose rows hold more than one button names its rows
+  // in data-rows (the notes' cards, U1.5): the arrows go from row to row, and from a row's other button to the next row.
   const move = (by: number) => {
     const a = document.activeElement as HTMLElement | null,
-      list = a?.closest(opts.lists);
+      list = a?.closest<HTMLElement>(opts.lists);
     if (!a || !list) return;
-    const rows = [...list.querySelectorAll<HTMLElement>("button")].filter((n) => !n.hidden && n.offsetParent !== null && !(n as HTMLButtonElement).disabled);
-    const at = rows.indexOf(a);
+    const rows = [...list.querySelectorAll<HTMLElement>(list.dataset.rows || "button")].filter((n) => !n.hidden && n.offsetParent !== null && !(n as HTMLButtonElement).disabled);
+    let at = rows.indexOf(a);
+    if (at < 0) at = rows.findIndex((r) => r.parentElement?.contains(a));
     rows[(at + by + rows.length) % rows.length]?.focus();
   };
   commands.add(

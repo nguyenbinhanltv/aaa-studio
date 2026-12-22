@@ -1,0 +1,274 @@
+// Studio upgrade U1.5 (docs/planning/studio-upgrade.md): the notes stay fresh and work by keyboard.
+//   node tests/studio-notes.mjs <buildDir>          headless and muted, at 1366x768; writes <buildDir>/studio-notes.json
+// Notes go to a temporary folder (STUDIO_NOTES_DIR, AAA_HOME by tests/lib/demo-url.mjs): the user's own are never opened.
+// Checks:
+//   freshness  while the Ghi chú tab shows, the list is read again (2 reads or more in 9 s) and an unchanged answer
+//              writes nothing to the pane (0 mutations, the same rev); hidden, nothing is read (0 in 9 s); a note the
+//              command line (tools/studio-note.mjs set) moves to fixed shows within 5 s with a message "Đã sửa, chờ
+//              bạn xem" and its Xem button; one moved to done is told too; a change made while hidden shows at once
+//              when the tab comes back (under 2 s)
+//   keyboard   with keys only (0 mouse events): Tab reaches the first card's row button (notes.go), ↓ and ↑ step from
+//              row to row and skip the actions, ↓ from an action goes to the next row, Enter goes back to the note's
+//              item, Tab reaches the card's own buttons, Enter on OK closes a fixed note on disk; the focus stays on
+//              the same note through a redraw caused by a change on disk
+//   discard    Esc on a note with text asks (alertdialog .st-note-discard), Esc keeps writing, Bỏ ghi chú closes and
+//              saves nothing; Esc on an empty note closes at once
+//   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
+//   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
+//              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
+//              its picture there too; localStorage holds no picture
+import { demoURL } from './lib/demo-url.mjs'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { buildDir, launch, show } from './lib/studio-page.mjs'
+
+const outDir = buildDir('node tests/studio-notes.mjs <buildDir>', true)
+const notesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = notesDir // before Vite reads its config
+const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+const PANE = 'section[data-pane="Ghi chú"]'
+const FILE = path.join(notesDir, 'notes.json')
+
+const at = '2026-12-22T08:00:00.000Z'
+const seed = (id, item, itemName, text, status = 'new') => ({ id, created: at, updated: at, status, text, item, itemName, history: [{ at, status }] })
+const A = 'n20261222-080000-aaa', B = 'n20261222-080100-bbb', C = 'n20261222-080200-ccc', D = 'n20261222-080300-ddd'
+fs.writeFileSync(FILE, JSON.stringify([
+  seed(A, 'hiyuki', 'HIYUKI · thử', 'cổ tay gập quá'),
+  seed(B, 'tacet', 'Tacet Construct · thử', 'vai lệch'),
+  seed(C, 'hiyuki', 'HIYUKI · thử', 'tóc xuyên vai'),
+  seed(D, 'hiyuki', 'HIYUKI · thử', 'bóng chân trễ'),
+], null, 2))
+const saved = () => JSON.parse(fs.readFileSync(FILE, 'utf-8'))
+const agent = (...args) => execFileSync('node', ['tools/studio-note.mjs', 'set', ...args], { env: process.env })
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14271 } })
+const browser = await launch()
+const base = server.resolvedUrls.local[0]
+const errors = []
+const report = {}
+
+async function open(init) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  page.on('pageerror', (e) => errors.push(e.message))
+  if (init) await init(page)
+  await page.goto(demoURL(base + 'studio'))
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
+  await page.waitForTimeout(800)
+  return page
+}
+
+try {
+  const page = await open()
+  const ev = (fn, arg) => page.evaluate(fn, arg)
+  const wait = (ms) => page.waitForTimeout(ms)
+  const reads = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (r.method() === 'GET' && /\/__studio\/projects\/[^/]+\/notes$/.test(u.pathname)) reads.push(Date.now())
+  })
+  const readsIn = async (ms) => {
+    const n = reads.length
+    await wait(ms)
+    return reads.length - n
+  }
+  const flashes = () => ev(() => [...document.querySelectorAll('section[data-ui="toasts"] .st-flash')].map((e) => ({ text: e.textContent, button: e.querySelector('button')?.textContent ?? null })))
+  assert(await ev(() => window.__studio.notes.online), 'notes server not found')
+
+  // ---- freshness ----
+  await show(page, 'tab:Ghi chú')
+  await page.waitForSelector(`${PANE} [data-note="${D}"]`)
+  await wait(1500)
+  const rev0 = await ev(() => window.__studio.notes.rev)
+  await ev((sel) => {
+    window.__muts = 0
+    window.__mo = new MutationObserver((l) => (window.__muts += l.length))
+    window.__mo.observe(document.querySelector(sel), { subtree: true, childList: true, characterData: true, attributes: true })
+  }, PANE)
+  const shownReads = await readsIn(9000)
+  const idle = await ev(() => (window.__mo.disconnect(), window.__muts))
+  report.freshness = { shownReads, idleMutations: idle, revSame: (await ev(() => window.__studio.notes.rev)) === rev0 }
+  assert(shownReads >= 2, `the list was read ${shownReads} times in 9 s while shown`)
+  assert.equal(idle, 0, 'an unchanged list wrote to the pane')
+  assert(report.freshness.revSame, 'an unchanged list counted as a change')
+
+  let t0 = Date.now()
+  agent(A, 'fixed', 'đã chỉnh cổ tay')
+  await page.waitForSelector(`${PANE} [data-note="${A}"][data-status="fixed"]`, { timeout: 5000 })
+  report.freshness.fixedMs = Date.now() - t0
+  await page.waitForFunction(() => [...document.querySelectorAll('section[data-ui="toasts"] .st-flash')].some((e) => e.textContent.includes('Đã sửa, chờ bạn xem')), null, { timeout: 2000 })
+  const told = (await flashes()).find((f) => f.text.includes('Đã sửa, chờ bạn xem'))
+  report.freshness.toast = told
+  assert(told.text.includes('cổ tay gập quá') && told.button === 'Xem', 'the fixed message: ' + JSON.stringify(told))
+  assert(await page.isVisible(`${PANE} [data-note="${A}"] .st-reply`), 'the answer does not show')
+  assert(report.freshness.fixedMs < 5000, `a fix showed after ${report.freshness.fixedMs} ms`)
+
+  t0 = Date.now()
+  agent(C, 'done')
+  await page.waitForFunction(() => [...document.querySelectorAll('section[data-ui="toasts"] .st-flash')].some((e) => e.textContent.includes('Ghi chú đã xong')), null, { timeout: 5000 })
+  report.freshness.doneMs = Date.now() - t0
+  assert.equal(await page.locator(`${PANE} [data-note="${C}"]`).count(), 0, 'a done note stays under Chưa xong')
+
+  await show(page, 'tab:Tham khảo')
+  await wait(300)
+  const hiddenStart = reads.length
+  agent(D, 'working')
+  await wait(9000)
+  report.freshness.hiddenReads = reads.length - hiddenStart
+  assert.equal(report.freshness.hiddenReads, 0, 'the list was read while its tab was hidden')
+  t0 = Date.now()
+  await show(page, 'tab:Ghi chú')
+  await page.waitForSelector(`${PANE} [data-note="${D}"][data-status="working"]`, { timeout: 2000 })
+  report.freshness.backMs = Date.now() - t0
+  // The fixed message may still show; let it go before the keyboard part.
+  await wait(500)
+
+  // ---- keyboard ----
+  await ev(() => {
+    window.__mouse = 0
+    // A key's Enter on a button is a click too, with detail 0: only pointer presses count.
+    for (const t of ['mousedown', 'pointerdown']) addEventListener(t, (e) => e.isTrusted && window.__mouse++, true)
+    addEventListener('click', (e) => e.isTrusted && e.detail > 0 && window.__mouse++, true)
+  })
+  const active = () => ev(() => {
+    const a = document.activeElement
+    return { cmd: a?.dataset?.cmd ?? null, note: a?.closest('[data-note]')?.dataset.note ?? null }
+  })
+  // Into the list with Tab, from the first filter.
+  await ev((sel) => document.querySelector(`${sel} [data-filter="open"]`).focus(), PANE)
+  let a = await active()
+  for (let i = 0; i < 12 && a.cmd !== 'notes.go'; i++) {
+    await page.keyboard.press('Tab')
+    a = await active()
+  }
+  const order = await ev((sel) => [...document.querySelectorAll(`${sel} [data-note]`)].map((e) => e.dataset.note), PANE)
+  report.keyboard = { order, first: a }
+  assert.deepEqual(a, { cmd: 'notes.go', note: order[0] }, 'Tab does not reach the first row')
+  await page.keyboard.press('ArrowDown')
+  assert.deepEqual(await active(), { cmd: 'notes.go', note: order[1] }, '↓ does not go to the next row')
+  await page.keyboard.press('ArrowUp')
+  assert.deepEqual(await active(), { cmd: 'notes.go', note: order[0] }, '↑ does not go back')
+  // A's card (fixed) has OK, Chưa được and Sao chép liên kết: Tab reaches them; ↓ from one goes to the next row.
+  const ia = order.indexOf(A)
+  for (let i = 0; i < ia; i++) await page.keyboard.press('ArrowDown')
+  assert.deepEqual(await active(), { cmd: 'notes.go', note: A }, 'the arrows do not reach the fixed note')
+  await page.keyboard.press('Tab')
+  assert.deepEqual(await active(), { cmd: 'notes.accept', note: A }, 'Tab does not reach OK')
+  await page.keyboard.press('ArrowDown')
+  assert.deepEqual(await active(), { cmd: 'notes.go', note: order[(ia + 1) % order.length] }, '↓ from an action does not go to the next row')
+  // The focus stays on its note through a redraw caused by a change on disk.
+  const held = await active()
+  const other = order.find((id) => id !== held.note && id !== A)
+  agent(other, 'working', 'đang xem')
+  await page.waitForSelector(`${PANE} [data-note="${other}"][data-status="working"]`, { timeout: 5000 })
+  await wait(200)
+  report.keyboard.afterRedraw = await active()
+  assert.deepEqual(report.keyboard.afterRedraw, held, 'a redraw lost the focus')
+  // Enter on the row goes back to the note's item.
+  const toB = order.indexOf(B) - order.indexOf(held.note)
+  for (let i = 0; i < Math.abs(toB); i++) await page.keyboard.press(toB > 0 ? 'ArrowDown' : 'ArrowUp')
+  assert.deepEqual(await active(), { cmd: 'notes.go', note: B }, 'the arrows do not reach the Tacet note')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 5000 })
+  // Enter on OK closes the fixed note on disk.
+  await ev((id) => document.querySelector(`[data-note="${id}"] [data-cmd="notes.accept"]`).focus(), A)
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => !window.__studio.notes.notes.some((n) => n.status === 'fixed'), null, { timeout: 5000 })
+  assert.equal(saved().find((n) => n.id === A).status, 'done', 'OK by keyboard does not close the note')
+  report.keyboard.mouse = await ev(() => window.__mouse)
+  assert.equal(report.keyboard.mouse, 0, 'mouse events during the keyboard part')
+
+  // ---- discard ----
+  const count0 = saved().length
+  await ev(() => document.activeElement?.blur())
+  await page.keyboard.press('n')
+  await page.waitForSelector('.st-note textarea')
+  await page.keyboard.type('chưa xong ý')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.st-note-discard[role="alertdialog"]', { timeout: 3000 })
+  assert(await ev(() => window.__studio.notes.writing), 'Esc threw a typed note away')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.st-note-discard', { state: 'detached', timeout: 3000 })
+  assert(await ev(() => window.__studio.notes.writing), 'Esc on the question closed the note')
+  await ev(() => window.__studio.commands.run('notes.close'))
+  await page.waitForSelector('.st-note-discard', { timeout: 3000 })
+  report.discard = { focus: await ev(() => document.activeElement?.textContent) }
+  assert.equal(report.discard.focus, 'Viết tiếp', 'the question does not start on Viết tiếp')
+  await page.keyboard.press('Tab')
+  assert.equal(await ev(() => document.activeElement?.textContent), 'Bỏ ghi chú')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
+  assert.equal(await page.locator('.st-note-discard').count(), 0, 'the question stays')
+  await page.keyboard.press('n')
+  await page.waitForSelector('.st-note textarea')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
+  report.discard.emptyAsked = await page.locator('.st-note-discard').count()
+  assert.equal(report.discard.emptyAsked, 0, 'an empty note asks before closing')
+  assert.equal(saved().length, count0, 'a discarded note was saved')
+
+  // ---- axe on the pane with cards ----
+  agent(D, 'fixed', 'đã chỉnh bóng')
+  await page.waitForSelector(`${PANE} [data-note="${D}"][data-status="fixed"] [data-cmd="notes.accept"]`, { timeout: 5000 })
+  await page.addScriptTag({ path: AXE })
+  report.axe = await ev(async ([tags, sel]) => {
+    const r = await window.axe.run({ include: [[sel]] }, { runOnly: { type: 'tag', values: tags } })
+    return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 4) }))
+  }, [TAGS, PANE])
+  assert.deepEqual(report.axe, [], 'axe on the Ghi chú pane: ' + JSON.stringify(report.axe))
+  await page.close()
+
+  // ---- offline: pictures in IndexedDB ----
+  const KEY = 'studio-demo:vesper_studio_notes_v1', DB = KEY + ':pictures'
+  const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='
+  const old = { ...seed('n20261220-100000-old', 'hiyuki', 'HIYUKI · thử', 'ảnh cũ trong localStorage'), thumb: JPEG }
+  const off = await open(async (p) => {
+    await p.route(/\/__studio\/projects\/[^/]+\/notes/, (r) => r.fulfill({ status: 404, body: '' }))
+    await p.addInitScript(([k, v]) => localStorage.getItem(k) || localStorage.setItem(k, v), [KEY, JSON.stringify([old])])
+  })
+  const oev = (fn, arg) => off.evaluate(fn, arg)
+  const keys = () => oev((db) => new Promise((ok, fail) => {
+    const r = indexedDB.open(db)
+    r.onerror = () => fail(r.error)
+    r.onsuccess = () => {
+      const q = r.result.transaction('pictures').objectStore('pictures').getAllKeys()
+      q.onsuccess = () => (ok(q.result), r.result.close())
+      q.onerror = () => fail(q.error)
+    }
+  }), DB)
+  await off.waitForFunction((k) => !(localStorage.getItem(k) ?? '').includes('data:image'), KEY, { timeout: 10000 })
+  report.offline = { online: await oev(() => window.__studio.notes.online), moved: await keys() }
+  assert.equal(report.offline.online, false, 'the notes server answered')
+  assert.deepEqual(report.offline.moved, [old.id], 'the old picture did not move to IndexedDB')
+  await show(off, 'tab:Ghi chú')
+  await off.waitForSelector(`${PANE} [data-note="${old.id}"] img`)
+  assert.equal(await off.getAttribute(`${PANE} [data-note="${old.id}"] img`, 'src'), JPEG, 'the moved picture does not show')
+  await oev(() => document.activeElement?.blur())
+  await off.keyboard.press('n')
+  await off.waitForSelector('.st-note textarea')
+  await off.keyboard.type('ghi chú khi không có server')
+  await off.keyboard.press('Control+Enter')
+  await off.waitForFunction(() => !window.__studio.notes.writing && window.__studio.notes.notes.length === 2, null, { timeout: 10000 })
+  const fresh = await oev(() => window.__studio.notes.notes.at(-1).id)
+  report.offline.after = await keys()
+  report.offline.localBytes = await oev((k) => localStorage.getItem(k).length, KEY)
+  assert.deepEqual([...report.offline.after].sort(), [old.id, fresh].sort(), 'the new picture is not in IndexedDB')
+  assert(!(await oev((k) => localStorage.getItem(k), KEY)).includes('data:image'), 'a picture went into localStorage')
+  await off.waitForSelector(`${PANE} [data-note="${fresh}"] img`)
+  assert((await off.getAttribute(`${PANE} [data-note="${fresh}"] img`, 'src')).startsWith('data:image/jpeg'), 'the new picture does not show')
+  await off.close()
+
+  assert.deepEqual(errors, [], 'page errors')
+  fs.writeFileSync(path.join(outDir, 'studio-notes.json'), JSON.stringify(report, null, 2))
+  console.log('studio-notes passed:', JSON.stringify(report))
+} finally {
+  await browser.close()
+  await server.close()
+  fs.rmSync(notesDir, { recursive: true, force: true })
+}

@@ -157,14 +157,20 @@ html.studio-shell #notice {
   gap: 8px;
   margin-top: 8px;
 }
+/* U1.5: a card is a row: its first button goes back to the note's place, the actions sit under it. */
 #studio .st-notecard {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   padding: 6px;
   border-radius: var(--st-radius-md);
   background: var(--st-surface-2);
   border-left: 3px solid var(--st-tick-note);
-  cursor: pointer;
+}
+#studio .sh-panel button.st-notecard-go {
+  align-items: flex-start;
+  padding: 0;
+  min-height: var(--st-control-sm);
 }
 #studio .st-notecard:hover {
   background: var(--accent);
@@ -202,7 +208,7 @@ html.studio-shell #notice {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-#studio .st-notecard-text p {
+#studio .st-notecard-body {
   margin: 0;
   white-space: pre-wrap;
   font-size: var(--st-text-xs);
