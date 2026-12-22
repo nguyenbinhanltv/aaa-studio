@@ -41,7 +41,7 @@ export function thumbGrid<T>(o: {
     none = emptyState({ compact: true, class: "ui-thumbgrid-empty", hidden: true, say: o.empty });
   const root = h(
     "div",
-    { class: "ui-thumbgrid", role: "listbox", tabIndex: 0, "aria-label": o.label, style: `--cell-w: ${o.cell.width}px; --cell-h: ${o.cell.height}px; --caption: ${o.caption}px` },
+    { data: { hook: "thumb-grid" }, class: "ui-thumbgrid", role: "listbox", tabIndex: 0, "aria-label": o.label, style: `--cell-w: ${o.cell.width}px; --cell-h: ${o.cell.height}px; --caption: ${o.caption}px` },
     sizer,
     none,
   );

@@ -36,7 +36,7 @@ export const has = (page, name) => page.evaluate((n) => window.__studio.ui.has(n
 
 /** Close every floating layer of the docked shell that is open (Studio v2 L4: Cảnh, Âm thanh). */
 export const closeLayers = (page) => page.evaluate(async () => {
-  for (const e of document.querySelectorAll('#studio .sh-pop')) if (e.checkVisibility()) await window.__studio.ui.toggle(e.dataset.ui)
+  for (const e of document.querySelectorAll('#studio [data-hook="pop"]')) if (e.checkVisibility()) await window.__studio.ui.toggle(e.dataset.ui)
 })
 
 /** The inspector's tab names, in order (__studio.ui.list() ids "tab:<name>"). */

@@ -138,14 +138,14 @@ export function materialsRoom(): MaterialsRoom {
         },
       });
       // ---- The heading: what is shown, the reference label, the original page.
-      const kind = h("small", { class: "vx-note" }),
-        title = h("strong", { class: "vx-head" }),
+      const kind = h("small", { data: { hook: "room-note" }, class: "vx-note" }),
+        title = h("strong", { data: { hook: "room-head" }, class: "vx-head" }),
         page = h("a", { target: "_blank", rel: "noopener noreferrer" }, "Trang gốc ↗");
-      ctx.panel.append(kind, title, h("em", { class: "vx-note vx-reference" }, REFERENCE), page);
-      const status = h("output", { class: "vx-note vx-stats" }, "Đang tải…");
-      const event = h("output", { class: "vx-note vx-event", "aria-live": "polite" });
-      const tip = h("em", { class: "vx-note" }),
-        info = h("small", { class: "vx-note" });
+      ctx.panel.append(kind, title, h("em", { data: { hook: "reference" }, class: "vx-note vx-reference" }, REFERENCE), page);
+      const status = h("output", { data: { hook: "room-stats" }, class: "vx-note vx-stats" }, "Đang tải…");
+      const event = h("output", { data: { hook: "room-event" }, class: "vx-note vx-event", "aria-live": "polite" });
+      const tip = h("em", { data: { hook: "room-note" }, class: "vx-note" }),
+        info = h("small", { data: { hook: "room-note" }, class: "vx-note" });
       ctx.panel.append(status, tip, info, event);
 
       // ---- The sample's own controls.
@@ -220,7 +220,7 @@ export function materialsRoom(): MaterialsRoom {
       // ---- The list: filter, search, one button per sample.
       const filters = FILTERS.map((f) => {
         const b = ctx.command("room.filter", f.label, () => pickFilter(f.kind), `${f.label}: ${entries.filter((a) => !f.kind || a.kind === f.kind).length} mẫu`);
-        b.append(h("span", { class: "vx-count" }, " " + entries.filter((a) => !f.kind || a.kind === f.kind).length));
+        b.append(h("span", { data: { hook: "count" }, class: "vx-count" }, " " + entries.filter((a) => !f.kind || a.kind === f.kind).length));
         return b;
       });
       ctx.text("room.find", "Tìm", "", (v) => ((query = norm(v.trim())), list()), "Tên, mã, kiếm, rồng, lửa…");
@@ -229,10 +229,10 @@ export function materialsRoom(): MaterialsRoom {
       const buttons = entries.map((a, i) => {
         const b = ctx.command("room.sample", a.name, () => void select(a.id), lesson(a).split(" · ")[0] + " · " + a.id);
         b.dataset.id = a.id;
-        b.prepend(h("span", { class: "vx-count" }, String(i + 1).padStart(2, "0") + " "));
+        b.prepend(h("span", { data: { hook: "count" }, class: "vx-count" }, String(i + 1).padStart(2, "0") + " "));
         return b;
       });
-      const empty = h("em", { class: "vx-note" }, "Không tìm thấy mẫu.");
+      const empty = h("em", { data: { hook: "room-note" }, class: "vx-note" }, "Không tìm thấy mẫu.");
       shelf.append(...buttons, empty);
       const mark = (b: HTMLElement, on: boolean) => {
         b.classList.toggle("on", on);
@@ -254,7 +254,7 @@ export function materialsRoom(): MaterialsRoom {
         list();
       }
       pickFilter("");
-      ctx.panel.append(h("small", { class: "vx-note" }, "00GameDevs · MIT / Three.js r180"));
+      ctx.panel.append(h("small", { data: { hook: "room-note" }, class: "vx-note" }, "00GameDevs · MIT / Three.js r180"));
 
       /** The file of a sample, from where the plugin serves it. */
       const fetchModule = async (id: string) => {

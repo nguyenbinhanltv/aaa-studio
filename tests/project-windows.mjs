@@ -83,17 +83,17 @@ try {
     await p.waitForFunction(() => !!window.__studio?.ready, null, { timeout: 120000 })
     await p.evaluate(() => window.__studio.ready)
   }
-  const el = (p, name) => p.locator(`.project-editor [data-${name}]`)
+  const el = (p, name) => p.locator(`[data-dialog="project"] [data-${name}]`)
   const status = (p) => el(p, 'status').textContent()
   const check = async (p, text) => {
     try {
-      await p.waitForFunction((t) => document.querySelector('.project-editor [data-status]')?.textContent.includes(t), text, { timeout: 15000 })
+      await p.waitForFunction((t) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent.includes(t), text, { timeout: 15000 })
     } catch {
       throw Error(`"${text}" expected, got "${await status(p)}" ${errors.join(', ')}`)
     }
   }
   const panel = async (p) => {
-    await p.click('.project-menu')
+    await p.click('[data-cmd="project.edit"]')
     await el(p, 'note').waitFor({ timeout: 15000 })
   }
   const save = async (p) => {
@@ -136,7 +136,7 @@ try {
     assert.ok(await el(p, 'note').isVisible())
     // Closing the panel alone loses nothing of the Studio's, so it does not ask.
     await el(p, 'done').click()
-    await p.locator('.project-editor').waitFor({ state: 'detached' })
+    await p.locator('[data-dialog="project"]').waitFor({ state: 'detached' })
     await panel(p)
     await el(p, 'home').click()
     await el(p, 'save').click()
@@ -206,17 +206,17 @@ try {
     await p.evaluate(async () => {
       await window.__studio.ui.show('ws:sfx')
     })
-    await p.locator('#studio .sfx-row').first().waitFor({ timeout: 20000 })
+    await p.locator('#studio [data-sfx]').first().waitFor({ timeout: 20000 })
     const cue = await p.evaluate(async () => {
-      const ids = [...document.querySelectorAll('#studio .sfx-row')].map((r) => r.dataset.sfx)
+      const ids = [...document.querySelectorAll('#studio [data-sfx]')].map((r) => r.dataset.sfx)
       for (const id of ids) {
         await window.__studio.commands.run('sfx.pick', id)
         await new Promise((r) => setTimeout(r, 60))
-        if (document.querySelector('#studio .sfx-level')?.checkVisibility()) return id
+        if (document.querySelector('#studio [data-hook="sfx-level"]')?.checkVisibility()) return id
       }
     })
     assert.ok(cue, 'a sound with a level of its own')
-    const number = p.locator('#studio .sfx-level input').first()
+    const number = p.locator('#studio [data-hook="sfx-level"] input').first()
     await number.fill('42')
     await number.press('Enter')
     await panel(p)
@@ -224,7 +224,7 @@ try {
     await save(p)
     assert.ok(Object.values((await stored()).state.extensions['cue-levels'].data).includes(0.42), 'the level is in the document')
     await el(p, 'done').click()
-    await p.waitForFunction(() => document.querySelector('#studio .sfx-level button[data-act="save-level"]')?.disabled)
+    await p.waitForFunction(() => document.querySelector('#studio [data-hook="sfx-level"] button[data-act="save-level"]')?.disabled)
     say('a level not saved in the Thư viện SFX is saved with the project')
     await ctx.close()
   }
@@ -256,8 +256,8 @@ try {
     await check(b, 'Bảng này đã nạp bản mới')
     assert.equal(await el(b, 'note').inputValue(), 'A lần hai')
     // Edited: the edits stay, and different fields are joined by the save.
-    await b.locator('.pe-item').first().click()
-    const asset = await b.locator('.pe-item[aria-selected="true"]').getAttribute('data-asset')
+    await b.locator('[data-asset]').first().click()
+    const asset = await b.locator('[data-asset][aria-selected="true"]').getAttribute('data-asset')
     await el(b, 'name').fill('Tên từ B')
     await el(a, 'note').fill('A lần ba')
     await save(a)
@@ -272,7 +272,7 @@ try {
     say('different fields of two windows are joined, and said')
 
     // One field changed in both: asked by name, nothing chosen beforehand.
-    const conflict = b.locator('.project-conflicts')
+    const conflict = b.locator('[data-dialog="project-conflicts"]')
     await el(b, 'note').fill('B viết')
     await el(a, 'note').fill('A viết')
     await save(a)
@@ -289,7 +289,7 @@ try {
       await b.waitForTimeout(250)
       if (process.env.STUDIO_PROJECT_SHOTS) await b.screenshot({ path: `work/project-conflict-${theme}.png` })
       const bad = await b.evaluate(async () =>
-        (await window.axe.run('.project-conflicts', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target)))
+        (await window.axe.run('[data-dialog="project-conflicts"]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target)))
       assert.deepEqual(bad, [], 'the question in ' + theme)
     }
     assert.equal(await b.evaluate(() => document.activeElement.textContent), 'Hủy')
@@ -309,8 +309,8 @@ try {
     await save(b)
     await check(a, 'Thay đổi của bạn vẫn còn')
     await el(a, 'save').click()
-    await a.locator('.project-conflicts [data-value="theirs"]').click()
-    await a.locator('.project-conflicts [data-keep]').click()
+    await a.locator('[data-dialog="project-conflicts"] [data-value="theirs"]').click()
+    await a.locator('[data-dialog="project-conflicts"] [data-keep]').click()
     await check(a, 'Đã lưu')
     assert.equal((await stored()).state.note, 'B đổi')
     assert.equal(await el(a, 'note').inputValue(), 'B đổi')
@@ -340,7 +340,7 @@ try {
 
     // Another browser: no message comes, the save finds it (STALE_BASE) and joins all the same.
     await saveElsewhere((s) => (s.note = 'Trình duyệt khác'))
-    await b.locator('.pe-item').first().click()
+    await b.locator('[data-asset]').first().click()
     await el(b, 'name').fill('Tên B hai')
     await save(b)
     assert.match(await status(b), /Đã ghép từ cửa sổ khác: Ghi chú dự án/)
@@ -364,7 +364,7 @@ try {
     // A reset over a document nobody here has seen: refused, shown, and asked again.
     await check(a, 'Bảng này đã nạp bản mới')
     await saveElsewhere((s) => (s.note = 'Chưa ai thấy'))
-    await a.click('.project-editor summary')
+    await a.click('[data-dialog="project"] summary')
     await el(a, 'reset').click()
     await el(a, 'proceed').click()
     await check(a, 'nên chưa đặt lại')
@@ -398,7 +398,7 @@ try {
       answer = reply
       await el(p, 'note').fill('lỗi ' + expected.source)
       await el(p, 'save').click()
-      await p.waitForFunction((re) => new RegExp(re).test(document.querySelector('.project-editor [data-status]').textContent), expected.source, { timeout: 5000 }).catch(async () => {
+      await p.waitForFunction((re) => new RegExp(re).test(document.querySelector('[data-dialog="project"] [data-status]').textContent), expected.source, { timeout: 5000 }).catch(async () => {
         throw Error(`${expected} expected, got "${await status(p)}"`)
       })
       assert.doesNotMatch(await status(p), /[A-Z]{3,}_[A-Z]/, 'a code reached the panel')

@@ -79,7 +79,7 @@ export async function tasks({ open, outDir }) {
   report.dockOpen = await ev(() => document.querySelector('#studio [data-ui="dock"]').dataset.open)
   assert.equal(report.dockOpen, 'true', 'ui.show panel:dock did not open the bottom panel')
   assert.equal(await visible(TOP), false, 'the top-bar task shows with the bottom panel open')
-  assert.equal(await visible('#studio .ui-tasks [role=progressbar]'), true, "the bottom panel's bar is not there")
+  assert.equal(await visible('#studio [data-hook="tasks"] [role=progressbar]'), true, "the bottom panel's bar is not there")
   await ev(() => window.__studio.ui.toggle('panel:dock'))
   await page.waitForSelector(TOP, { state: 'visible', timeout: 5000 })
   // Its Dừng stops the job; every lock lifts.

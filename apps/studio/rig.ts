@@ -17,6 +17,7 @@ import { numberField, selectField } from "./ui/field";
 import { history } from "./ui/history";
 import { effect, type Read } from "./ui/store";
 import { int } from "./ui/table";
+import { tokenColour } from "./ui/token-colour";
 import { icon, type IconName } from "./ui/icons";
 import type { CharacterEntry } from "./characters/registry";
 import { isStudio, markStudio } from "./characters/model";
@@ -121,7 +122,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -4,
   });
-  const wire = new T.MeshBasicMaterial({ color: 0x7dd3fc, wireframe: true });
+  const wire = new T.MeshBasicMaterial({ color: tokenColour("--st-ink-wire"), wireframe: true });
   // One line material for the skeleton, the sockets and the gaze ray (the helpers' own, made shared).
   const lines = new T.LineBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, toneMapped: false, transparent: true });
   const overlays: T.SkinnedMesh[] = [];
@@ -491,8 +492,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   });
 
   // ---- Drawer ----------------------------------------------------------------
-  const head0 = h("div", { class: "chips" });
-  const modeRow = h("div", { class: "chips rig-modes", role: "group", "aria-label": "Chế độ vật liệu" });
+  const head0 = h("div", { class: "chips", data: { hook: "rig-actions" } });
+  const modeRow = h("div", { class: "chips rig-modes", data: { hook: "rig-modes" }, role: "group", "aria-label": "Chế độ vật liệu" });
   const summary = h("dl", { class: "lab-now" });
   const boneField = selectField({ label: "Xương xem trọng số", class: "ui-numfield lab-body", options: [], onChange: (v) => pickBone(v) });
   const boneSelect = boneField.select;
@@ -627,7 +628,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       for (const group of FACE_ORDER) {
         const mine = names.filter(([n]) => faceGroup(n) === group);
         if (!mine.length) continue;
-        d.append(h("p", { class: "rig-group", data: { group } }, `${group} (${mine.length})`));
+        d.append(h("p", { class: "rig-group", data: { hook: "rig-group", group } }, `${group} (${mine.length})`));
         for (const [name, i] of mine) {
           // No element is added or taken out while a slider is dragged: the number box's value changes, nothing else.
           const row = numberField({

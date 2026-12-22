@@ -122,7 +122,7 @@ try {
   }
 
   // ---- 2 and 3. every item: the same backdrop, no new program ----
-  const tree = await page.evaluate(() => [...document.querySelectorAll('#studio .st-item[data-item]')].map((b) => b.dataset.item))
+  const tree = await page.evaluate(() => [...document.querySelectorAll('#studio [data-hook="tree-item"][data-item]')].map((b) => b.dataset.item))
   const items = tree.filter((id) => !id.startsWith('s:') && !id.startsWith('local:') && !id.startsWith('skill:'))
   report.items = {}
   const p0 = await programs(page)
@@ -218,10 +218,10 @@ try {
     await page.waitForTimeout(300)
     const seen = (sel) => page.evaluate((s) => !!document.querySelector(s)?.checkVisibility(), sel)
     r.layer = {}
-    for (const sel of ['#studio [data-ground="light"]', '#studio [data-ground="dark"]', '#studio #mapBloom', '#studio #mapQuality', '#studio #reduceFlash', '#studio .st-backdrop']) r.layer[sel] = await seen(sel)
+    for (const sel of ['#studio [data-ground="light"]', '#studio [data-ground="dark"]', '#studio #mapBloom', '#studio #mapQuality', '#studio #reduceFlash', '#studio [data-hook="backdrop"]']) r.layer[sel] = await seen(sel)
     check(r.layer['#studio [data-ground="light"]'] && r.layer['#studio [data-ground="dark"]'], 'no Sáng / Tối buttons in Cảnh')
     check(r.layer['#studio #mapBloom'] && r.layer['#studio #mapQuality'] && r.layer['#studio #reduceFlash'], 'Bloom, Độ nét or Giảm chớp missing from Cảnh')
-    check(!r.layer['#studio .st-backdrop'], 'the arena row shows outside the Phòng tập')
+    check(!r.layer['#studio [data-hook="backdrop"]'], 'the arena row shows outside the Phòng tập')
     const light = corners(await frame(page))
     await page.click('#studio [data-ground="dark"]')
     await page.waitForTimeout(500)
@@ -272,7 +272,7 @@ try {
     r.oldArenaOutside = await stageNow(page)
     check(r.oldArenaOutside.arena === 'neutral-grid' && !r.oldArenaOutside.legacy, 'scene.backdrop put Đấu trường cũ outside the Phòng tập: ' + JSON.stringify(r.oldArenaOutside))
     await ws('arena')
-    r.rowInPractice = await page.evaluate(() => { const s = window.__studio.ui; return s.show('panel:browser').then(() => !!document.querySelector('#studio [data-part="practice"] .st-backdrop')?.checkVisibility()) })
+    r.rowInPractice = await page.evaluate(() => { const s = window.__studio.ui; return s.show('panel:browser').then(() => !!document.querySelector('#studio [data-part="practice"] [data-hook="backdrop"]')?.checkVisibility()) })
     await page.evaluate(() => window.__studio.commands.run('scene.backdrop', 'arena'))
     await page.waitForTimeout(400)
     r.oldArenaInside = (await stageNow(page)).arena
@@ -316,11 +316,11 @@ try {
     await ground('dark')
     // The card's room, as "Thử trên sân" opens it (the cell keeps its size).
     await page.evaluate((id) => window.__studio.vfx.shelf(id), r.card)
-    await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'vendor' && document.querySelector('#studio .vx-view'), null, { timeout: 30000 })
+    await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'vendor' && document.querySelector('#studio [data-hook="view"]'), null, { timeout: 30000 })
     // The room's canvas keeps its drawing buffer: read it alone, without the panels over the cell.
     const roomFrame = async (name) => {
       await page.waitForTimeout(600)
-      const url = await page.evaluate(() => document.querySelector('#studio .vx-view').toDataURL('image/png'))
+      const url = await page.evaluate(() => document.querySelector('#studio [data-hook="view"]').toDataURL('image/png'))
       const png = Buffer.from(url.split(',')[1], 'base64')
       fs.writeFileSync(path.join(shots, name + '.png'), png)
       const img = await decode(png)
@@ -356,7 +356,7 @@ try {
     }
     const roomShot = async (name) => {
       await page.waitForTimeout(500)
-      const url = await page.evaluate(() => document.querySelector('#studio .vx-view, canvas.vx-view').toDataURL('image/png'))
+      const url = await page.evaluate(() => document.querySelector('#studio [data-hook="view"], canvas[data-hook="view"]').toDataURL('image/png'))
       const png = Buffer.from(url.split(',')[1], 'base64')
       fs.writeFileSync(path.join(shots, name + '.png'), png)
       const img = await decode(png)
@@ -393,7 +393,7 @@ try {
       }
       for (const [cmd, arg] of SETUP[id] ?? []) {
         if (cmd === 'click') {
-          await page.click('#studio .vx-roompanel button[data-cmd="room.sample"]:not([hidden]) >> nth=0')
+          await page.click('#studio [data-hook="room-panel"] button[data-cmd="room.sample"]:not([hidden]) >> nth=0')
           await page.waitForFunction((a) => window.__studio.vfx.active()?.id === a, arg, { timeout: 20000 })
           await page.evaluate(() => window.__studio.tl.stop(true))
         } else await page.evaluate(([c, a]) => window.__studio.commands.run(c, a), [cmd, arg])

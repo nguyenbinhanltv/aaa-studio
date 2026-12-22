@@ -50,6 +50,7 @@ export function practice(c: PracticeCtx) {
 
   const bar = document.createElement("div");
   bar.className = "st-practice mx-auto flex items-center gap-3";
+  bar.dataset.hook = "practice-bar";
   bar.hidden = true;
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", "Phòng tập");

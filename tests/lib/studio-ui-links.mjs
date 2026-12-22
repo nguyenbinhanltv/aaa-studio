@@ -93,8 +93,8 @@ export async function links({ open, browser, base, outDir, errors }) {
   assert.deepEqual(keptKeys, ['avatars', 'equip', 'iai', 'project', 'qa', 'rate', 'teamQA'], 'link() keeps other parameters than the kept list: ' + fromMixed)
   // A page opened with one-time flags and unknown parameters: its address keeps the kept ones; Dự án opens for manage.
   p = await visit(base + 'studio?item=w:xuyen-vu&manage=1&model=nope&story=0&foo=bar&rate=1&avatars=mock')
-  await p.waitForSelector('.project-editor', { timeout: 15000 }).catch(() => {})
-  const managed = await p.evaluate(() => !!document.querySelector('.project-editor'))
+  await p.waitForSelector('[data-dialog="project"]', { timeout: 15000 }).catch(() => {})
+  const managed = await p.evaluate(() => !!document.querySelector('[data-dialog="project"]'))
   const first = await look(p)
   await p.close()
   report.kept.page = { search: first.search, link: first.link.replace(base, '/'), managed }
@@ -130,7 +130,7 @@ export async function links({ open, browser, base, outDir, errors }) {
   assert.deepEqual(hand, [], 'an address built from location.pathname outside project/links.ts')
 
   // ---- workshop (Workspaces L2) -----------------------------------------------------------------------------------
-  const where = () => ev(() => ({ ws: document.querySelector('#studio').dataset.ws, item: window.__studio.snapshot().item, selected: document.querySelector('#studio .st-item[aria-selected="true"], #studio .st-item[aria-current]')?.dataset.item ?? null }))
+  const where = () => ev(() => ({ ws: document.querySelector('#studio').dataset.ws, item: window.__studio.snapshot().item, selected: document.querySelector('#studio [data-hook="tree-item"][aria-selected="true"], #studio [data-hook="tree-item"][aria-current]')?.dataset.item ?? null }))
   report.workshop = {}
   await ev(() => window.__studio.ui.show('ws:animation')); await wait(200)
   await ev(() => window.__studio.choose('hiyuki')); await wait(800)

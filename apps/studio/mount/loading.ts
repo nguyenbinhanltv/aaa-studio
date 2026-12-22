@@ -31,7 +31,7 @@ export function pageLoader(o: {
   }
   /** What the item needs that the page has not loaded. */
   const missing = (id: string): SlotId[] => (host.needsFight(id) && !host.items.fight ? ["fight"] : []);
-  const cover = h("div", { class: "st-loadcover", role: "status", "aria-live": "polite", hidden: true });
+  const cover = h("div", { data: { hook: "load-cover" }, class: "st-loadcover", role: "status", "aria-live": "polite", hidden: true });
   // Its display is written with `hidden` (an inline display would show it through the hidden attribute).
   const showCover = (on: boolean) => {
     cover.hidden = !on;

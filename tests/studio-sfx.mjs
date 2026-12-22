@@ -113,40 +113,40 @@ try {
   await v(() => window.__studio.ui.show('panel:dock'))
   await v(() => window.__studio.ui.show('panel:inspector'))
   await v(() => window.__studio.ui.show('ws:sfx'))
-  await page.waitForSelector('#studio .sfx-row', { timeout: 30000 })
+  await page.waitForSelector('#studio [data-sfx]', { timeout: 30000 })
   await page.waitForTimeout(300)
   assert(asked.some((p) => p.endsWith('/' + chunk[0])), 'opening the workspace did not ask for its chunk')
 
   // ---- list ----
-  const ids = await v(() => [...new Set([...document.querySelectorAll('#studio .sfx-row')].map((b) => b.dataset.sfx))])
+  const ids = await v(() => [...new Set([...document.querySelectorAll('#studio [data-sfx]')].map((b) => b.dataset.sfx))])
   const missing = expected.filter((id) => !ids.includes(id)),
     extra = ids.filter((id) => !expected.includes(id))
   assert.deepEqual([missing, extra], [[], []], `rows missing ${missing.join(', ')}; rows not in the sources ${extra.join(', ')}`)
   assert(!ids.some((id) => /^slot:sfx_(rin_|eclipse_)/.test(id)), 'a Rin slot is listed')
-  assert(await v(() => [...document.querySelectorAll('#studio .sfx-row')].every((b) => b.dataset.cmd === 'sfx.pick')), 'a row runs no command')
+  assert(await v(() => [...document.querySelectorAll('#studio [data-sfx]')].every((b) => b.dataset.cmd === 'sfx.pick')), 'a row runs no command')
   report.rows = ids.length
   say('list:', ids.length, 'sounds, all of the sources')
 
   // ---- search and groups ----
-  const search = page.locator('#studio .sfx-search')
+  const search = page.locator('#studio [data-hook="sfx-search"]')
   await search.fill('trung nhe')
   await page.waitForTimeout(100)
-  const found = await v(() => [...document.querySelectorAll('#studio .sfx-row')].map((b) => b.dataset.sfx))
+  const found = await v(() => [...document.querySelectorAll('#studio [data-sfx]')].map((b) => b.dataset.sfx))
   assert(found.includes('slot:sfx_hit_light') && found.length < ids.length, 'search "trung nhe": ' + found.join(', '))
   await search.fill('')
-  await page.selectOption('#studio .sfx-groupby select', 'who')
+  await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'who')
   await page.waitForTimeout(100)
-  const groups = await v(() => [...document.querySelectorAll('#studio .sfx-group-title')].map((t) => t.textContent))
+  const groups = await v(() => [...document.querySelectorAll('#studio [data-hook="sfx-group"]')].map((t) => t.textContent))
   for (const who of ['HIYUKI (', 'Tạ Hồi Yến (', 'Mọi nhân vật (', 'Giao diện (', 'HIYUKI · Kiếm Iai (', 'Chưa chiêu nào gọi ('])
     assert(groups.some((g) => g.startsWith(who)), `groups by who: no "${who.slice(0, -2)}" in ` + groups.join(' | '))
-  await page.selectOption('#studio .sfx-groupby select', 'source')
+  await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'source')
   report.search = { found: found.length, groupsByWho: groups }
   say('search: "trung nhe" leaves', found.length, '; by who:', groups.length, 'groups')
 
   // ---- measure ----
-  await page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_heavy"]')
-  await page.waitForFunction(() => /Đo: /.test(document.querySelector('#studio .sfx-dock-title')?.textContent ?? ''), null, { timeout: 30000 })
-  const inspector = await v(() => document.querySelector('#studio .sfx-inspector').innerText)
+  await page.click('#studio [data-sfx="slot:sfx_hit_heavy"]')
+  await page.waitForFunction(() => /Đo: /.test(document.querySelector('#studio [data-hook="sfx-measured"]')?.textContent ?? ''), null, { timeout: 30000 })
+  const inspector = await v(() => document.querySelector('#studio [data-hook="sfx-facts"]').innerText)
   assert(/Trúng đòn nặng/.test(inspector) && inspector.includes('projects/studio-demo/content/practice/combat.ts'), 'the inspector does not show the moves of sfx_hit_heavy')
   assert(/punch\d|Đấm/.test(inspector), 'the inspector does not show the Foley regions sfx_hit_heavy mixes in')
   const t0 = Date.now()
@@ -169,11 +169,11 @@ try {
     others[id] = { seconds: m.seconds, peakDb: m.peakDb, lufs: m.lufs, centroidHz: m.centroidHz }
   }
   // The main region shows the last sound picked, drawn.
-  await page.click('#studio .sfx-row[data-sfx="slot:sfx_parry_clang"]')
-  await page.waitForFunction(() => /Đỡ đòn/.test(document.querySelector('#studio .sfx-dock-title')?.textContent ?? ''), null, { timeout: 30000 })
+  await page.click('#studio [data-sfx="slot:sfx_parry_clang"]')
+  await page.waitForFunction(() => /Đỡ đòn/.test(document.querySelector('#studio [data-hook="sfx-measured"]')?.textContent ?? ''), null, { timeout: 30000 })
   await page.waitForTimeout(200)
   const drawn = await v(() =>
-    [...document.querySelectorAll('#studio .sfx-canvas')].map((c) => {
+    [...document.querySelectorAll('#studio [data-hook="sfx-canvas"]')].map((c) => {
       const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
       let n = 0
       for (let i = 3; i < d.length; i += 4) if (d[i]) n++
@@ -183,8 +183,8 @@ try {
   assert(drawn.length === 2 && drawn.every((n) => n > 100), 'the waveform and spectrum are not drawn: ' + drawn)
   // The plots sit in their box (the game's full-screen canvas rule must not reach them) and leave the top bar clickable.
   const placed = await v(() => {
-    const plots = document.querySelector('#studio .sfx-plots').getBoundingClientRect()
-    const inside = [...document.querySelectorAll('#studio .sfx-canvas')].every((c) => {
+    const plots = document.querySelector('#studio [data-hook="sfx-plots"]').getBoundingClientRect()
+    const inside = [...document.querySelectorAll('#studio [data-hook="sfx-canvas"]')].every((c) => {
       const r = c.getBoundingClientRect()
       return r.top >= plots.top - 1 && r.bottom <= plots.bottom + 1 && r.height > 40
     })
@@ -192,19 +192,19 @@ try {
     return { inside, muteOnTop: document.elementFromPoint(m.x + m.width / 2, m.y + m.height / 2)?.closest('#mute') !== null }
   })
   assert(placed.inside && placed.muteOnTop, 'the plots leave their box: ' + JSON.stringify(placed))
-  const rowsShown = await v(() => document.querySelectorAll('#studio .sfx-numbers tr').length)
+  const rowsShown = await v(() => document.querySelectorAll('#studio [data-hook="sfx-numbers"] tr').length)
   assert.equal(rowsShown, 11, 'the numbers table')
   // The foley region shows the sounds that use it.
-  await page.click('#studio .sfx-row[data-sfx="foley:punch0"]')
-  await page.waitForFunction(() => document.querySelectorAll('#studio .sfx-uses .sfx-link').length > 0, null, { timeout: 30000 })
-  const users = await v(() => [...document.querySelectorAll('#studio .sfx-uses .sfx-link')].map((b) => b.dataset.cmd === 'sfx.pick' && b.textContent))
+  await page.click('#studio [data-sfx="foley:punch0"]')
+  await page.waitForFunction(() => document.querySelectorAll('#studio [data-hook="sfx-uses"] [data-hook="sfx-link"]').length > 0, null, { timeout: 30000 })
+  const users = await v(() => [...document.querySelectorAll('#studio [data-hook="sfx-uses"] [data-hook="sfx-link"]')].map((b) => b.dataset.cmd === 'sfx.pick' && b.textContent))
   assert(users.includes('Trúng nặng'), 'punch0 is not shown as used by Trúng nặng: ' + users)
   report.measure = { hitHeavy: { ...a, wave: undefined, spectrum: undefined }, ms: took, iaiBoom: { lufs: cue1.lufs, peakDb: cue1.peakDb }, others, punch0Users: users }
   say('measure: sfx_hit_heavy', a.seconds, 's, peak', a.peakDb, 'dBFS,', a.lufs, 'LUFS, centroid', a.centroidHz, 'Hz in', took, 'ms; same twice; cue iai-boom same twice')
 
   // ---- mute ----
-  await page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_light"]')
-  const engineMuted = () => v(() => window.__studio.commands.run('sfx.stop').then(() => document.querySelector('#studio .sfx-stage .sfx-note[role="status"]').textContent))
+  await page.click('#studio [data-sfx="slot:sfx_hit_light"]')
+  const engineMuted = () => v(() => window.__studio.commands.run('sfx.stop').then(() => document.querySelector('#studio [data-hook="sfx-stage"] [data-hook="sfx-note"][role="status"]').textContent))
   const wasMuted = (await engineMuted()) !== ''
   if (!wasMuted) await page.click('#mute')
   await page.waitForTimeout(100)
@@ -217,32 +217,32 @@ try {
   await run('sfx.stop')
 
   // ---- keys (UX12) ----
-  const playing = () => v(() => !document.querySelector('#studio .sfx-playhead').hidden)
-  const sound = () => v(() => document.querySelector('#studio .sfx-title').textContent)
-  await page.locator('#studio .sfx-row[data-sfx="extra:rise"]').focus()
+  const playing = () => v(() => !document.querySelector('#studio [data-hook="sfx-playhead"]').hidden)
+  const sound = () => v(() => document.querySelector('#studio [data-hook="sfx-title"]').textContent)
+  await page.locator('#studio [data-sfx="extra:rise"]').focus()
   await page.keyboard.press('Space')
-  await page.waitForFunction(() => !document.querySelector('#studio .sfx-playhead').hidden, null, { timeout: 10000 })
+  await page.waitForFunction(() => !document.querySelector('#studio [data-hook="sfx-playhead"]').hidden, null, { timeout: 10000 })
   const one = await sound()
   await page.keyboard.press('Space')
-  await page.waitForFunction(() => document.querySelector('#studio .sfx-playhead').hidden, null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelector('#studio [data-hook="sfx-playhead"]').hidden, null, { timeout: 5000 })
   await page.keyboard.press('ArrowDown')
   assert.equal(await sound(), one, 'an arrow alone changed the picked sound')
   await page.keyboard.press('Space')
-  await page.waitForFunction((t) => document.querySelector('#studio .sfx-title').textContent !== t, one, { timeout: 10000 })
+  await page.waitForFunction((t) => document.querySelector('#studio [data-hook="sfx-title"]').textContent !== t, one, { timeout: 10000 })
   await run('sfx.stop')
   await run('sfx.auto', true)
-  await page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_heavy"]')
-  await page.waitForFunction(() => !document.querySelector('#studio .sfx-playhead').hidden, null, { timeout: 10000 })
+  await page.click('#studio [data-sfx="slot:sfx_hit_heavy"]')
+  await page.waitForFunction(() => !document.querySelector('#studio [data-hook="sfx-playhead"]').hidden, null, { timeout: 10000 })
   await run('sfx.auto', false)
   await run('sfx.stop')
   assert.equal(await playing(), false, 'Dừng leaves the playing line')
   // After a click the stage has the focus: Space is the sound's there too.
   await page.keyboard.press('Space')
-  await page.waitForFunction(() => !document.querySelector('#studio .sfx-playhead').hidden, null, { timeout: 10000 })
+  await page.waitForFunction(() => !document.querySelector('#studio [data-hook="sfx-playhead"]').hidden, null, { timeout: 10000 })
   await run('sfx.stop')
   assert.equal(await run('sfx.perform'), true, 'Nghe như trong trận did not play sfx_hit_heavy')
   await run('sfx.stop')
-  await page.click('#studio .sfx-row[data-sfx="foley:punch0"]')
+  await page.click('#studio [data-sfx="foley:punch0"]')
   assert.equal(await v(() => window.__studio.commands.list().find((c) => c.id === 'sfx.perform').enabled), false, 'Nghe như trong trận is on for a Foley region')
   assert(await page.locator('#studio [data-cmd="sfx.perform"]').isHidden(), 'Nghe như trong trận shows for a Foley region')
   say('keys: Space picks, plays and stops from the list and the stage; auto and as in the fight work')
@@ -252,7 +252,7 @@ try {
   const muteTo = async (on) => { if (((await mix()).muted === true) !== on) await page.click('#mute') }
   await muteTo(true)
   await v(() => window.__studio.ui.show('panel:audio'))
-  const box = (name) => page.locator(`#studio .st-ctl-range:has(label:text-is("${name}")) input[type="number"]`)
+  const box = (name) => page.locator(`#studio [data-hook="control-range"]:has(label:text-is("${name}")) input[type="number"]`)
   const levels = {}
   for (const [name, bus, value] of [['Tổng', 'master', '61'], ['Hiệu ứng', 'sfx', '52'], ['Lời thoại', 'voice', '43']]) {
     await box(name).fill(value)
@@ -260,7 +260,7 @@ try {
     levels[bus] = (await mix())[bus]
   }
   assert.deepEqual(levels, { master: 0.61, sfx: 0.52, voice: 0.43 }, 'the number boxes: ' + JSON.stringify(levels))
-  const range = page.locator('#studio .st-ctl-range input[type="range"]').first()
+  const range = page.locator('#studio [data-hook="control-range"] input[type="range"]').first()
   await range.focus()
   await page.keyboard.press('ArrowRight')
   const dragged = await mix()
@@ -274,29 +274,29 @@ try {
 
   // ---- level (UX12) ----
   assert.deepEqual(methods, [], 'requests other than GET before any save: ' + methods.join(', '))
-  const row = page.locator('#studio .sfx-level')
+  const row = page.locator('#studio [data-hook="sfx-level"]')
   const levelBox = row.locator('input[type="number"]')
   assert(await row.isHidden(), 'a Foley region has a project level')
-  const pickHeavy = () => page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_heavy"]')
+  const pickHeavy = () => page.click('#studio [data-sfx="slot:sfx_hit_heavy"]')
   await pickHeavy()
   await row.waitFor({ state: 'visible', timeout: 10000 })
   assert.equal(await levelBox.inputValue(), '100')
   await levelBox.fill('140')
   await levelBox.press('Enter')
   await row.locator('button').click()
-  await page.waitForFunction(() => /Đã lưu/.test(document.querySelector('#studio .sfx-level [role="status"]').textContent), null, { timeout: 15000 })
+  await page.waitForFunction(() => /Đã lưu/.test(document.querySelector('#studio [data-hook="sfx-level"] [role="status"]').textContent), null, { timeout: 15000 })
   assert(methods.length === 1 && /^POST .*\/editor$/.test(methods[0]), 'the save: ' + methods.join(', '))
   await page.reload()
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)
   await v(() => window.__studio.ui.show('ws:sfx'))
-  await page.waitForSelector('#studio .sfx-row', { timeout: 30000 })
+  await page.waitForSelector('#studio [data-sfx]', { timeout: 30000 })
   await pickHeavy()
   await row.waitFor({ state: 'visible', timeout: 10000 })
   assert.equal(await levelBox.inputValue(), '140', 'the level after a reload')
   // U4.7: a clip's cue, a footstep and a recorded line have a level too (every play path applies it)
   for (const id of ['cue:cut1-air', 'extra:step', 'recorded:hiyuki-combat-parry']) {
-    await page.click(`#studio .sfx-row[data-sfx="${id}"]`)
+    await page.click(`#studio [data-sfx="${id}"]`)
     await row.waitFor({ state: 'visible', timeout: 10000 })
     assert.equal(await levelBox.inputValue(), '100', id + ': its level')
   }

@@ -81,7 +81,7 @@ export function topBar(o: {
   sh.lead.append(taskBadge(sh.seen("dock")));
   sh.tools.prepend(undoButton, redoButton);
   sh.tools.append(noteButton);
-  const tbar = h("div", { class: "st-timeline flex min-w-0 flex-1 items-center gap-1" });
+  const tbar = h("div", { data: { hook: "timeline" }, class: "st-timeline flex min-w-0 flex-1 items-center gap-1" });
   sh.transport.append(tbar);
   sh.viewport.append(camera.root);
   // The Phòng tập's own way in: in the viewport of its workspace (plan section 6, the table's last row), for a project

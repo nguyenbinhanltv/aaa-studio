@@ -61,14 +61,14 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
 
   // ---- rail ----
   const RAIL = [['Tạo hình', 'character', 'charakuru'], ['Diễn và đánh', 'animation', 'vfx', 'arena'], ['Thư viện', 'sfx', 'library']]
-  const bare = await ev(() => [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]')].map((t) => ({ name: t.getAttribute('aria-label'), title: t.title, text: !!t.querySelector('.sh-rail-label')?.checkVisibility() })))
+  const bare = await ev(() => [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]')].map((t) => ({ name: t.getAttribute('aria-label'), title: t.title, text: !!t.querySelector('[data-hook="rail-label"]')?.checkVisibility() })))
   report.bareRail = bare
   assert(bare.every((r) => r.name && r.title.includes(r.name) && !r.text), 'the rail at 1366 px shows no icon only, or an icon without a name: ' + JSON.stringify(bare))
   await ev(() => window.__studio.commands.run('rail.labels')); await wait(120)
   const rail = await ev(() => {
     const rr = document.querySelector('#studio [data-ui="rail"]').getBoundingClientRect()
     return [...document.querySelectorAll('#studio [data-ui="rail"] [role="tab"]')].map((t) => {
-      const label = t.querySelector('.sh-rail-label'), tr = t.getBoundingClientRect(), range = document.createRange()
+      const label = t.querySelector('[data-hook="rail-label"]'), tr = t.getBoundingClientRect(), range = document.createRange()
       range.selectNodeContents(label)
       const lr = range.getBoundingClientRect()
       const inside = (a, b) => a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5
@@ -92,8 +92,8 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   const look = () => ev(() => {
     const shown = (n) => n.checkVisibility()
     const browser = document.querySelector('#studio [data-ui="browser"]')
-    const parts = [...browser.querySelectorAll('.sh-column > [data-part]')].filter(shown).map((n) => n.dataset.part)
-    const rows = [...browser.querySelectorAll('.st-item[data-item]')]
+    const parts = [...browser.querySelectorAll('[data-hook="browser-column"] > [data-part]')].filter(shown).map((n) => n.dataset.part)
+    const rows = [...browser.querySelectorAll('[data-hook="tree-item"][data-item]')]
     const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.textContent.trim())
     const coming = [...browser.querySelectorAll('.st-coming')].filter(shown)
     return {
@@ -103,7 +103,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       all: rows.map((b) => [b.dataset.item, b.dataset.kind]),
       inspector: tabs('inspector'),
       dock: tabs('dock'),
-      crumb: document.querySelector('#studio .sh-crumb')?.textContent,
+      crumb: document.querySelector('#studio [data-hook="crumb"]')?.textContent,
       row: shown(document.querySelector('#studio [data-ui="transport"]')),
       coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
       ck: (() => {
@@ -111,15 +111,15 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
         const vp = document.querySelector('#studio [data-ui="viewport"]')
         return {
           old,
-          rows: [...browser.querySelectorAll('.av-row')].filter(shown).map((r) => r.querySelector('.av-name')?.textContent),
-          chosen: browser.querySelector('.av-row[aria-pressed="true"] .av-name')?.textContent ?? null,
+          rows: [...browser.querySelectorAll('[data-avatar]')].filter(shown).map((r) => r.querySelector('[data-hook="avatar-name"]')?.textContent),
+          chosen: browser.querySelector('[data-avatar][aria-pressed="true"] [data-hook="avatar-name"]')?.textContent ?? null,
           strip: shown(vp.querySelector('[data-ui="avatar-steps"]')),
           frame: shown(vp.querySelector('[data-ui="avatar-frame"]')),
-          name: document.querySelector('#studio .st-title strong')?.textContent,
+          name: document.querySelector('#studio [data-hook="title"] strong')?.textContent,
         }
       })(),
-      none: [...browser.querySelectorAll('.st-none')].some(shown),
-      picker: [...browser.querySelectorAll('.st-picker select optgroup')].filter(() => shown(browser.querySelector('.st-picker')))
+      none: [...browser.querySelectorAll('[data-hook="tree-none"]')].some(shown),
+      picker: [...browser.querySelectorAll('[data-hook="picker"] select optgroup')].filter(() => shown(browser.querySelector('[data-hook="picker"]')))
         .map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.value)]),
     }
   })
@@ -170,11 +170,11 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       const scene = document.querySelector('#studio [data-ui="panel:scene"]')
       return {
         heads: [...root.querySelectorAll('h3')].map((n) => n.textContent),
-        fighter: root.querySelector('.st-pp-fighter[aria-pressed="true"] strong')?.textContent,
+        fighter: root.querySelector('[data-fighter][aria-pressed="true"] strong')?.textContent,
         opponents: [...root.querySelectorAll('[data-opponent]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.opponent),
         cmds: [...new Set(shown.map((b) => b.dataset.cmd))],
         unknown: shown.filter((b) => !window.__studio.commands.has(b.dataset.cmd ?? '')).map((b) => b.textContent.trim()),
-        inScene: ['#test', '#reset', '[data-opponent]', '.st-backdrop', '[data-act="practice"]'].filter((q) => scene?.querySelector(q)),
+        inScene: ['#test', '#reset', '[data-opponent]', '[data-hook="backdrop"]', '[data-act="practice"]'].filter((q) => scene?.querySelector(q)),
         firstTab: document.querySelector('#studio [data-ui="inspector"] [role="tab"][aria-selected="true"]')?.textContent.trim(),
       }
     })
@@ -199,7 +199,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     const every = (where) => ORDER.map(([id]) => W[id][where]).reduce((a, t) => a.filter((x) => t.includes(x)))
     const common = new Set([...every('inspector'), ...every('dock')])
     const buttons = (scope) => ev((scope) => [...document.querySelectorAll(scope + ' button')]
-      .filter((b) => b.checkVisibility() && !b.closest('.st-tree') && !b.closest('[role="tablist"]') && !b.closest('.st-title')) // the browser's head is every workspace's (UX4)
+      .filter((b) => b.checkVisibility() && !b.closest('[data-hook="tree"]') && !b.closest('[role="tablist"]') && !b.closest('[data-hook="title"]')) // the browser's head is every workspace's (UX4)
       .map((b) => (b.dataset.cmd ?? '') + ' ' + b.textContent.replace(/\s+/g, ' ').trim()), scope)
     const split = {}
     for (const id of ['vfx', 'library']) {
@@ -229,7 +229,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   // ---- picker (Studio v3 W4): each character and boss changes the clip list ----
   {
     await ev(() => window.__studio.ui.show('ws:animation')); await wait(200)
-    const clips = () => ev(() => [...document.querySelectorAll('#studio [data-ui="browser"] .st-clip[data-clip]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.clip))
+    const clips = () => ev(() => [...document.querySelectorAll('#studio [data-ui="browser"] [data-clip]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.clip))
     const groups = Object.fromEntries(W.animation.picker)
     const picks = [...(groups['Nhân vật'] ?? []), ...(groups['Boss'] ?? [])]
     report.picker = { groups: W.animation.picker, cutscenes: (groups['Cutscene'] ?? []).length, picks: {} }
@@ -240,14 +240,14 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     await ev(() => window.__studio.choose('hiyuki')); await wait(400)
     let before = (await clips()).join()
     for (const id of [...picks.filter((x) => x !== 'hiyuki'), 'hiyuki']) {
-      await page.selectOption('#studio .st-picker select', id)
+      await page.selectOption('#studio [data-hook="picker"] select', id)
       await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 90000 })
       const changed = await page.waitForFunction(([before, none]) => {
-        const l = [...document.querySelectorAll('#studio [data-ui="browser"] .st-clip[data-clip]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.clip)
+        const l = [...document.querySelectorAll('#studio [data-ui="browser"] [data-clip]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.clip)
         return (none ? l.length === 0 : l.length > 0) && l.join() !== before
       }, [before, noClips.has(id)], { timeout: 30000 }).then(() => true, () => false)
       await wait(300)
-      const list = await clips(), value = await ev(() => document.querySelector('#studio .st-picker select').value)
+      const list = await clips(), value = await ev(() => document.querySelector('#studio [data-hook="picker"] select').value)
       report.picker.picks[id] = { clips: list.length, first: list.slice(0, 3), changed, value }
       say('picker', id.padEnd(9), list.length, 'clips', changed ? 'changed' : 'SAME', list.slice(0, 3).join(', '))
       assert(changed && value === id, `picking ${id}: the clip list did not change, or the picker does not name it: ${JSON.stringify(report.picker.picks[id])}`)
@@ -255,7 +255,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     }
     // A cutscene plays from the picker (all four went with Rin in R0; any new one is checked here).
     for (const id of groups['Cutscene'] ?? []) {
-      await page.selectOption('#studio .st-picker select', id)
+      await page.selectOption('#studio [data-hook="picker"] select', id)
       await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 90000 })
       const t0 = await ev(() => window.__studio.state().t ?? 0); await wait(1200)
       const t1 = await ev(() => window.__studio.state().t ?? 0)
@@ -265,12 +265,12 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     say('picker', 'cutscenes', report.picker.cutscenes)
     // An item of another kind on stage shows under "Đang mở", and the picker takes the stage back from it.
     await ev(() => window.__studio.choose('w:xuyen-vu')); await wait(600)
-    const outside = await ev(() => { const s = document.querySelector('#studio .st-picker select'); return { value: s.value, group: s.selectedOptions[0]?.parentElement?.label } })
+    const outside = await ev(() => { const s = document.querySelector('#studio [data-hook="picker"] select'); return { value: s.value, group: s.selectedOptions[0]?.parentElement?.label } })
     report.picker.outside = outside
     assert.deepEqual(outside, { value: 'w:xuyen-vu', group: 'Đang mở' }, 'a weapon on stage is not named by the picker: ' + JSON.stringify(outside))
-    await page.selectOption('#studio .st-picker select', 'hiyuki')
+    await page.selectOption('#studio [data-hook="picker"] select', 'hiyuki')
     await page.waitForFunction(() => window.__studio.state().item === 'hiyuki', null, { timeout: 30000 }); await wait(300)
-    assert.equal(await ev(() => [...document.querySelectorAll('#studio .st-picker optgroup')].some((g) => g.label === 'Đang mở')), false, '"Đang mở" stays after the pick')
+    assert.equal(await ev(() => [...document.querySelectorAll('#studio [data-hook="picker"] optgroup')].some((g) => g.label === 'Đang mở')), false, '"Đang mở" stays after the pick')
   }
 
   // ---- Xưởng nhân vật (round A3) ----
@@ -287,8 +287,8 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   // Studio v3 W5: the Thư viện SFX's list replaced its placeholder.
   assert.equal(W.sfx.coming.length, 0, 'Thư viện SFX still shows a placeholder')
   await ev(() => window.__studio.ui.show('ws:sfx'))
-  await page.waitForSelector('#studio [data-ui="browser"] .sfx-row', { timeout: 30000 })
-  report.sfxRows = await ev(() => document.querySelectorAll('#studio [data-ui="browser"] .sfx-row').length)
+  await page.waitForSelector('#studio [data-ui="browser"] [data-sfx]', { timeout: 30000 })
+  report.sfxRows = await ev(() => document.querySelectorAll('#studio [data-ui="browser"] [data-sfx]').length)
 
   // ---- keys: F6 into the Thư viện SFX's browser; Ctrl+K lists the seven ----
   await ev(() => window.__studio.ui.show('ws:sfx')); await wait(150)
@@ -341,7 +341,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     await p2.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     await p2.evaluate(() => window.__studio.ready)
     await p2.waitForTimeout(400)
-    const got = await p2.evaluate(() => ({ ws: document.querySelector('#studio').dataset.ws, rail: document.querySelector('#studio [data-ui="rail"] [aria-selected="true"]')?.dataset.ui, item: window.__studio.state().item, picker: document.querySelector('#studio .st-picker select')?.value }))
+    const got = await p2.evaluate(() => ({ ws: document.querySelector('#studio').dataset.ws, rail: document.querySelector('#studio [data-ui="rail"] [aria-selected="true"]')?.dataset.ui, item: window.__studio.state().item, picker: document.querySelector('#studio [data-hook="picker"] select')?.value }))
     await p2.close()
     report.links[url.replace(base, '/')] = got
     say('link', url.replace(base, '/'), JSON.stringify(got))

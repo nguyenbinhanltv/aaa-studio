@@ -62,7 +62,7 @@ export async function fields({ open, outDir, errors }) {
     for (const id of await ev(() => window.__studio.ui.list())) {
       await ev((id) => window.__studio.ui.show(id), id)
       if (id === 'tab:Shader') await ev(() => window.__studio.commands.run('shader.scan'))
-      if (id === 'tab:Rig') await ev(() => document.querySelectorAll('#studio [data-pane="Rig"] details, #studio .lab-section details').forEach((d) => (d.open = true)))
+      if (id === 'tab:Rig') await ev(() => document.querySelectorAll('#studio [data-pane="Rig"] details').forEach((d) => (d.open = true)))
       await wait(120)
       const v = await ev(async () => (await window.axe.run(document.querySelector('#studio'), { runOnly: ['label', 'select-name', 'button-name'], resultTypes: ['violations'] })).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target.join(' ')} | ${n.html.slice(0, 100)}`)))
       for (const x of v) if (!axe.has(x)) axe.set(x, `${item} ${id}`)
@@ -77,7 +77,7 @@ export async function fields({ open, outDir, errors }) {
   for (const x of report.noPressed) say('  ', x)
   assert.equal(report.axe.length, 0, 'axe label, select-name, button-name in #studio')
   assert.equal(report.noPressed.length, 0, 'toggle buttons without aria-pressed')
-  await ev(() => document.querySelectorAll('#studio .sh-pop').forEach((e) => e.checkVisibility() && window.__studio.ui.toggle(e.dataset.ui)))
+  await ev(() => document.querySelectorAll('#studio [data-hook="pop"]').forEach((e) => e.checkVisibility() && window.__studio.ui.toggle(e.dataset.ui)))
 
   // ---- 0.4321 in a uniform's number box ----------------------------------------------------------------------------
   await choose('tacet')
@@ -87,7 +87,7 @@ export async function fields({ open, outDir, errors }) {
   const prog = list.find((m) => m.uniforms.some((u) => u.name === 'uProgress')) ?? list.find((m) => m.uniforms.some((u) => u.kind === 'number'))
   const uname = prog.uniforms.find((u) => u.name === 'uProgress')?.name ?? prog.uniforms.find((u) => u.kind === 'number').name
   await ev(() => window.__studio.ui.show('tab:Shader'))
-  const pickMaterial = (key) => ev((key) => { const s = document.querySelector('#studio [data-pane="Shader"] select, #studio .lab-section select'); const sel = [...document.querySelectorAll('#studio select')].find((x) => [...x.options].some((o) => o.value === key) && x.closest('[role="tabpanel"]')?.checkVisibility()) ?? s; sel.value = key; sel.dispatchEvent(new Event('change', { bubbles: true })) }, key)
+  const pickMaterial = (key) => ev((key) => { const s = document.querySelector('#studio [data-pane="Shader"] select'); const sel = [...document.querySelectorAll('#studio select')].find((x) => [...x.options].some((o) => o.value === key) && x.closest('[role="tabpanel"]')?.checkVisibility()) ?? s; sel.value = key; sel.dispatchEvent(new Event('change', { bubbles: true })) }, key)
   await pickMaterial(prog.key)
   const box = page.locator(`#studio [data-uniform="${uname}"] input[type="number"]`)
   await box.fill('0.4321')
@@ -190,19 +190,19 @@ export async function fields({ open, outDir, errors }) {
   await page.keyboard.press('Control+z'); await wait(100)
   await page.keyboard.press('Control+y'); await wait(100)
   report.ctrlY = (await read()).speed === edited.speed
-  await page.focus('#studio .st-find')
+  await page.focus('#studio [data-hook="tree-find"]')
   const inText = (await stack()).undo.length
   await page.keyboard.type('ab')
   await page.keyboard.press('Control+z')
   report.textField = { before: inText, after: (await stack()).undo.length, speed: (await read()).speed }
-  await ev(() => { const f = document.querySelector('#studio .st-find'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.blur() })
+  await ev(() => { const f = document.querySelector('#studio [data-hook="tree-find"]'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.blur() })
   assert(report.ctrlY, 'Ctrl+Y does not redo')
   assert(report.textField.after === report.textField.before && report.textField.speed === edited.speed, 'Ctrl+Z in a text field reached the history: ' + JSON.stringify(report.textField))
   // Back to the first state for what follows.
   await ev(() => { window.__studio.shader.release(); window.__studio.arena('studio'); window.__studio.commands.run('play.speed', 1) })
 
   // ---- "Hoàn tác" in the message --------------------------------------------------------------------------------
-  const undoToast = (text) => page.locator('.st-toasts .st-flash', { hasText: text }).getByRole('button', { name: 'Hoàn tác' })
+  const undoToast = (text) => page.locator('[data-ui="toasts"] [data-hook="toast"]', { hasText: text }).getByRole('button', { name: 'Hoàn tác' })
   report.toasts = {}
   // Trả hết
   await ev(([num, col]) => { window.__studio.shader.hold(num.key, num.name, 3.5); window.__studio.shader.hold(col.key, col.name, '#ff00ff') }, [num, col])
@@ -228,7 +228,7 @@ export async function fields({ open, outDir, errors }) {
   // Hiệu năng's Xóa: recorded only (perf.ts belongs to an open round).
   await ev(() => window.__studio.ui.show('dock:Hiệu năng'))
   await page.click('#studio [data-cmd="perf.clear"]')
-  report.toasts.perf = { undo: (await page.locator('.st-toasts .st-flash', { hasText: 'Hiệu năng' }).count()) > 0 }
+  report.toasts.perf = { undo: (await page.locator('[data-ui="toasts"] [data-hook="toast"]', { hasText: 'Hiệu năng' }).count()) > 0 }
   say('toasts', JSON.stringify(report.toasts))
 
   // ---- "Lưu ảnh mốc" over a baseline -------------------------------------------------------------------------------
@@ -249,7 +249,7 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => window.__studio.ui.show('dock:So sánh'))
   await ev(() => { const s = [...document.querySelectorAll('#studio select')].find((x) => x.closest('[role="tabpanel"]')?.checkVisibility() && [...x.options].some((o) => o.value === 'parry')); s.value = 'parry'; s.dispatchEvent(new Event('change', { bubbles: true })) })
   await page.click('#studio [data-cmd="compare.save"]')
-  const dlg = page.locator('.lab-overwrite[role="alertdialog"]')
+  const dlg = page.locator('[data-dialog="baseline-overwrite"][role="alertdialog"]')
   await dlg.waitFor({ timeout: 5000 })
   const text = await dlg.textContent()
   await dlg.getByRole('button', { name: 'Hủy' }).click()
@@ -267,7 +267,7 @@ export async function fields({ open, outDir, errors }) {
   const tree = () => ev(() => {
     const items = [...document.querySelectorAll('#studio [role="tree"] [role="treeitem"]')]
     const a = document.activeElement
-    return { stops: items.filter((n) => n.tabIndex === 0).length, items: items.length, groups: document.querySelectorAll('#studio [role="tree"] [role="group"]').length, focus: a?.dataset.item ?? (a?.classList.contains('st-group') ? 'group:' + a.textContent.trim() : a?.tagName), expanded: a?.getAttribute('aria-expanded') }
+    return { stops: items.filter((n) => n.tabIndex === 0).length, items: items.length, groups: document.querySelectorAll('#studio [role="tree"] [role="group"]').length, focus: a?.dataset.item ?? (a?.dataset.cmd === 'tree.fold' ? 'group:' + a.textContent.trim() : a?.tagName), expanded: a?.getAttribute('aria-expanded') }
   })
   const t0 = await tree()
   await ev(() => document.querySelector('#studio [role="tree"] [role="treeitem"][tabindex="0"]').focus())

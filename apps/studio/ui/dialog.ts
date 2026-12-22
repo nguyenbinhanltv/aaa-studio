@@ -4,8 +4,8 @@
 //   on open, focus goes to the first control (Cancel in an alert) and the rest of the page is made inert;
 //   Tab and Shift+Tab cycle inside; Esc closes (top layer only); focus returns to the element that had it.
 //   A press on the overlay closes a dialog or a sheet, not an alert. Dialogs stack: an alert over a sheet.
-// Replaces the browser's prompt and confirm boxes in loop L3b. Classes passed in `className` stay on the content element, so tests
-// that look for `.st-note` or `.st-guide` keep working when those move here.
+// Replaces the browser's prompt and confirm boxes in loop L3b. The content element carries `data-dialog`, the
+// dialog's `name` when it has one: that is what a test looks for, not its class.
 import { h, layer, portal, tabbables, uid } from "./dom";
 import { glyph } from "./bits";
 
@@ -17,6 +17,8 @@ export interface DialogOptions {
   kind?: "dialog" | "alert" | "sheet";
   side?: "right" | "left" | "top" | "bottom";
   className?: string;
+  /** What tests find it by: `[data-dialog="<name>"]`; every dialog has the attribute, empty without a name. */
+  name?: string;
   /** The close (X) button, on by default except in an alert. */
   closeButton?: boolean;
   /** The close button's name for assistive technology; "Đóng" by default. */
@@ -34,7 +36,7 @@ export function dialog(o: DialogOptions) {
   const close = () => {
     if (o.canClose?.() !== false) api.close();
   };
-  const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", class: "ui-dialog-x", "aria-label": o.closeLabel ?? "Đóng", on: { click: close } }, glyph("close")) : null;
+  const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", data: { hook: "dialog-close" }, class: "ui-dialog-x", "aria-label": o.closeLabel ?? "Đóng", on: { click: close } }, glyph("close")) : null;
   const content = h(
     "div",
     {
@@ -44,11 +46,11 @@ export function dialog(o: DialogOptions) {
       "aria-labelledby": titleId,
       "aria-describedby": descId,
       tabIndex: -1,
-      data: { side: kind === "sheet" ? (o.side ?? "right") : undefined, state: "open" },
+      data: { dialog: o.name ?? "", side: kind === "sheet" ? (o.side ?? "right") : undefined, state: "open" },
     },
-    h("div", { class: "ui-dialog-header" }, h("h2", { class: "ui-dialog-title", id: titleId }, o.title), o.description && h("p", { class: "ui-dialog-desc", id: descId }, o.description)),
+    h("div", { class: "ui-dialog-header" }, h("h2", { data: { hook: "dialog-title" }, class: "ui-dialog-title", id: titleId }, o.title), o.description && h("p", { class: "ui-dialog-desc", id: descId }, o.description)),
     o.body && h("div", { class: "ui-dialog-body" }, o.body),
-    o.footer && h("div", { class: "ui-dialog-footer" }, o.footer),
+    o.footer && h("div", { data: { hook: "dialog-footer" }, class: "ui-dialog-footer" }, o.footer),
     x,
   );
   const overlay = h("div", { class: "ui-overlay", data: { state: "open" }, on: { click: () => kind !== "alert" && close() } });
