@@ -17,13 +17,14 @@ import { history } from "./ui/history";
 import { toast } from "./toast";
 import type { Feet, Now } from "./subject";
 import { onTheme } from "./ui/theme";
+import { tokenColour } from "./ui/token-colour";
 
 const PLANT = 0.025,
   STILL = 0.3,
   // A planted ankle or toe is this close to the fighter's ground point.
   FLOOR = 0.2;
 /** The graph's line for the left and the right foot (Studio v2 L5): blue and orange, apart for colour-blind eyes. */
-const FOOT = ["--st-foot-l", "--st-foot-r"];
+const FOOT = ["--st-foot-l", "--st-foot-r"] as const;
 
 export interface Sample {
   t: number;
@@ -286,8 +287,8 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
 
   // ---- In the scene: the root's path and the planted frames ----------------------
   const MAX = 2048;
-  const line = new T.Line(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(new Float32Array(MAX * 3), 3)), new T.LineBasicMaterial({ color: 0x2f6bff, depthTest: false, transparent: true }));
-  const prints = new T.Points(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(new Float32Array(MAX * 3), 3)), new T.PointsMaterial({ color: 0xff5a1f, size: 6, sizeAttenuation: false, depthTest: false, transparent: true }));
+  const line = new T.Line(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(new Float32Array(MAX * 3), 3)), new T.LineBasicMaterial({ color: tokenColour("--st-ink-path"), depthTest: false, transparent: true }));
+  const prints = new T.Points(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(new Float32Array(MAX * 3), 3)), new T.PointsMaterial({ color: tokenColour("--st-ink-print"), size: 6, sizeAttenuation: false, depthTest: false, transparent: true }));
   for (const o of [line, prints]) {
     o.frustumCulled = false;
     o.renderOrder = 999;
@@ -403,8 +404,6 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   clearButton.hidden = true;
 
   function plot() {
-    const css = getComputedStyle(graph),
-      ink = (name: string) => css.getPropertyValue(name).trim();
     // As many pixels as it shows, so the lines keep their width at any size of the panel (0 while its tab is closed).
     const dpr = Math.min(2, devicePixelRatio || 1);
     drawn.hidden = lastSamples.length < 2;
@@ -427,17 +426,17 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     // The plant band, then each foot's height; slides faster than STILL as red marks under the band.
     // Studio v2 L5: the two feet in blue and orange, a pair that stays apart for red-green colour blindness, and the
     // right foot dashed as well, so the lines differ by more than their colour.
-    g.fillStyle = ink("--border");
+    g.fillStyle = tokenColour("--border");
     g.fillRect(0, Y(PLANT), W, Y(0) - Y(PLANT));
     [0, 1].forEach((f) => {
-      g.strokeStyle = ink(FOOT[f]);
+      g.strokeStyle = tokenColour(FOOT[f]);
       g.lineWidth = 2;
       g.setLineDash(f ? [8, 5] : []);
       g.beginPath();
       s.forEach((x, i) => (i ? g.lineTo : g.moveTo).call(g, X(x.t), Y(x.feet[f][1] - lows[f])));
       g.stroke();
       g.setLineDash([]);
-      g.fillStyle = ink("--destructive");
+      g.fillStyle = tokenColour("--destructive");
       for (let i = 1; i < s.length; i++) {
         const a = s[i - 1].feet[f],
           b = s[i].feet[f],

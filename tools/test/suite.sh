@@ -148,6 +148,8 @@ run node tools/test/project-boundary.mjs
 run node tools/test/project-boundary.mjs --self-test # the seeded wrong import, Studio DOM use, project without combat, missing capability
 q node tests/independent.mjs
 q node tests/independent.mjs "$DIST"
+run node .agents/skills/studio-ui/scripts/check-ui.mjs # no colour outside tokens.css, in CSS or in TypeScript; the glossary's words
+run node tools/test/studio-hooks.mjs --self-test # every hook a test uses is on the hooks page; no test looks for a class
 run node tools/test/deadcode.mjs
 run node tools/test/words.mjs # every t() has its Vietnamese, and no new Vietnamese text in the code
 run node tools/test/projects.mjs # per installed project: manifest, catalog, projects/<id>/tests, its integration tests (project-server, combat-assets, huyet-hoa for studio-demo)

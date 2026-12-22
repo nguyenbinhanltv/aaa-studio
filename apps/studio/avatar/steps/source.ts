@@ -105,7 +105,7 @@ export function sourceStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   const zoomButtons = ZOOMS.map(([args, label]) => button({ variant: "outline", size: "sm", cmd: "avatar.sourceZoom", args, attrs: { title: label, "aria-label": label } }, args === "fit" ? t("Fit") : args === "+" ? "+" : "−"));
   const replace = button({ variant: "outline", size: "sm", cmd: "avatar.sourcePick", attrs: { title: t("Change the source picture (Shift+O)") } }, t("Change the source picture"));
   const bar = h("div", { class: "av-bar", role: "toolbar", "aria-label": t("Source picture") }, zoomButtons[0], zoomText, zoomButtons[1], zoomButtons[2], replace);
-  const shown = h("div", { class: "av-checker", data: { zoombox: "" } }, img);
+  const shown = h("div", { class: "av-checker", data: { hook: "avatar-source", zoombox: "" } }, img);
   const view = h("div", { class: "av-source", data: { pane: "source" } }, drop, bar, shown, picker);
   box.append(view);
   // A picture dropped on the step.
@@ -134,7 +134,7 @@ export function sourceStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   });
 
   // ---- the Bước pane: tips, or the picture's size ----
-  const tips = h("section", { class: "av-sec", "aria-label": t("A picture that works well") }, h("h4", null, t("A picture that works well")), h("ul", { class: "av-tips" }, TIPS.map(([t, d]) => h("li", null, h("strong", null, t), h("span", null, d)))));
+  const tips = h("section", { class: "av-sec", "aria-label": t("A picture that works well") }, h("h4", null, t("A picture that works well")), h("ul", { data: { hook: "avatar-tips" }, class: "av-tips" }, TIPS.map(([t, d]) => h("li", null, h("strong", null, t), h("span", null, d)))));
   const size = h("p", { class: "av-muted", data: { source: "size" } });
   const pane = h("div", { class: "av-s13-pane", data: { pane: "source" } }, tips, size);
   w.stepTools.append(pane);

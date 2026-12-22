@@ -166,7 +166,7 @@ export function prismRoom(): LabHost {
         });
         bloom.on = now.layers[1];
       }
-      const stats = h("output", { class: "vx-note vx-stats" });
+      const stats = h("output", { data: { hook: "room-stats" }, class: "vx-note vx-stats" });
       const redraw = () => {
         pose();
         view.draw();
@@ -215,8 +215,8 @@ export function prismRoom(): LabHost {
       });
 
       // ---- The panel. Every control is a command (labhost.ts).
-      const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head" }, text));
-      const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note" }, text));
+      const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
+      const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
       const mark = (b: HTMLElement, on: boolean) => {
         b.classList.toggle("on", on);
         b.setAttribute("aria-pressed", String(on));
@@ -420,7 +420,7 @@ export function prismRoom(): LabHost {
             return b;
           }),
         );
-        if (!items.length) shelf.append(h("em", { class: "vx-note" }, t("No saved copies yet.")));
+        if (!items.length) shelf.append(h("em", { data: { hook: "room-note" }, class: "vx-note" }, t("No saved copies yet.")));
       }
       /** Open snapshot `i`: its recipe, mask and layers, at the recipe's opening moment. */
       async function load(i: number) {

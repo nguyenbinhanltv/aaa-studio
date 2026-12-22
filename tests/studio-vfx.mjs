@@ -90,7 +90,7 @@ try {
     }
     x.probe = () => {
       const p = raw()
-      const g = document.querySelector('canvas.vx-view')?.getContext('webgl2')
+      const g = document.querySelector('canvas[data-hook="view"]')?.getContext('webgl2')
       if (!p || !g || g.drawingBufferWidth !== p.width || g.drawingBufferHeight !== p.height || kept.has(p.hash)) return p
       const px = new Uint8Array(p.width * p.height * 4)
       g.readPixels(0, 0, p.width, p.height, g.RGBA, g.UNSIGNED_BYTE, px)
@@ -134,7 +134,7 @@ try {
     // Every VFX drawer entry of the construct is a live source, and nothing else is in the default group.
     await v(() => window.__studio.choose('tacet'))
     await page.waitForTimeout(800)
-    const rows = await page.$$eval('#studio .st-fx', (n) => n.map((b) => b.dataset.fx))
+    const rows = await page.$$eval('#studio [data-cmd="fx.play"]', (n) => n.map((b) => b.dataset.fx))
     const src = await v(() => window.__studio.vfx.sources())
     say('sources', src.length, 'rows', rows.length, rows.join(' '))
     assert.equal(src.length, rows.length, 'one source per VFX entry')
@@ -143,23 +143,23 @@ try {
     // A live source: the scrub bar is struck through and does not move under the mouse.
     await show(page, 'VFX')
     // On a page opened on HIYUKI the fight loads first (behind the cover), and the strike plays then. The strike is
-    // the source while it plays: it goes through the timeline (studio.ts fxHost.strike), which must not drop it.
+    // the source while it plays: it goes through the timeline (mount/moves.ts fxHost), which must not drop it.
     await v(() => window.__studio.vfx.pick('game:tacet:parry'))
     await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'game:tacet:parry', null, { timeout: 20000 }).catch(() => {})
     await page.waitForTimeout(400)
     assert.equal(await v(() => window.__studio.vfx.active()?.id), 'game:tacet:parry', 'the strike picked is not the active source')
-    const bar = await page.$('#studio .st-scrub[data-scrub="live"]')
-    assert(bar, 'no .st-scrub[data-scrub="live"]')
+    const bar = await page.$('#studio [data-hook="scrub"][data-scrub="live"]')
+    assert(bar, 'no [data-hook="scrub"][data-scrub="live"]')
     assert.equal(await bar.evaluate((n) => getComputedStyle(n).pointerEvents), 'none', 'the live bar takes the pointer')
-    assert(await page.isVisible('#studio .vx-source[data-scrub="live"] .vx-live'), 'no "back to frame" control')
-    assert.match(await page.textContent('#studio .vx-scrubnote'), /chỉ phát lại từ đầu/)
+    assert(await page.isVisible('#studio [data-hook="source"][data-scrub="live"] [data-hook="source-live"]'), 'no "back to frame" control')
+    assert.match(await page.textContent('#studio [data-hook="scrub-note"]'), /chỉ phát lại từ đầu/)
     // Back to frame 30: played again in fixed steps, then held.
     await v(() => window.__studio.vfx.seek(30))
     await frames(page, 4)
     assert.equal(await v(() => window.__studio.replay.fixed()), true, 'not held after "back to frame"')
-    assert.equal(await page.textContent('#studio .vx-progress'), '30/30')
+    assert.equal(await page.textContent('#studio [data-hook="progress"]'), '30/30')
     // U1.7: the transport says so, with its own Tiếp.
-    assert.equal(await page.textContent('#studio [data-ui="transport"] [data-ui="hold"]:not([hidden]) .vx-hold-text'), 'Đang giữ khung 30')
+    assert.equal(await page.textContent('#studio [data-ui="transport"] [data-ui="hold"]:not([hidden]) [data-hook="hold-text"]'), 'Đang giữ khung 30')
     // Held, the bar stands still: dragging it does not move it (a playing strike moves it on its own).
     const box = await bar.boundingBox()
     const before = await bar.evaluate((n) => n.value)
@@ -177,7 +177,7 @@ try {
     await page.waitForTimeout(800)
     await v((id) => window.__studio.vfx.pick(id), clips[0].id)
     await page.waitForTimeout(300)
-    assert.equal(await page.getAttribute('#studio .st-scrub', 'data-scrub'), 'pure')
+    assert.equal(await page.getAttribute('#studio [data-hook="scrub"]', 'data-scrub'), 'pure')
     report.sources = { game: src.length, clips: clips.length }
   }
 
@@ -188,7 +188,7 @@ try {
     const p1 = await v(() => window.__studio.vfx.programs())
     await v(() => window.__studio.tl.stop(true))
     await page.waitForTimeout(1500)
-    assert.equal(await page.getAttribute('#studio .st-scrub', 'data-scrub'), 'pure')
+    assert.equal(await page.getAttribute('#studio [data-hook="scrub"]', 'data-scrub'), 'pure')
     assert.equal(await v(() => window.__studio.tl.clip), 'spec:sample', 'the sample is not on the timeline')
     // Same frame, same picture.
     const at = async (f) => { await v((f) => window.__studio.vfx.seek(f), f); await frames(page, 3); return v(() => window.__studio.vfx.shot()) }
@@ -266,7 +266,7 @@ try {
     await v(() => window.__studio.vfx.open('eclipse'))
     await page.waitForTimeout(500)
     assert.equal(await canvases(), before.canvases + 1, 'opening a room adds one canvas')
-    assert(await page.isVisible('canvas.vx-view'), 'the room canvas does not show')
+    assert(await page.isVisible('canvas[data-hook="view"]'), 'the room canvas does not show')
     assert(loaded(page).length >= 2, 'opening the room loaded no room chunk')
     assert.equal(await v(() => window.__studio.vfx.active()?.id), 'lib:eclipse')
     assert.equal(await v(() => window.__studio.tl.clip), 'lib:eclipse', 'the room is not on the timeline')
@@ -340,10 +340,10 @@ try {
     const noteCount = () => fs.existsSync(path.join(process.env.STUDIO_NOTES_DIR, 'notes.json')) ? JSON.parse(fs.readFileSync(path.join(process.env.STUDIO_NOTES_DIR, 'notes.json'), 'utf8')).length : 0
     const n0 = noteCount()
     await page.keyboard.press('n')
-    await page.waitForSelector('.st-note textarea')
+    await page.waitForSelector('[data-dialog="note"] textarea')
     await page.keyboard.type('phòng thử')
     await page.keyboard.press('Control+Enter')
-    await page.waitForSelector('.st-note', { state: 'detached' })
+    await page.waitForSelector('[data-dialog="note"]', { state: 'detached' })
     await page.waitForTimeout(500)
     const notes = JSON.parse(fs.readFileSync(path.join(process.env.STUDIO_NOTES_DIR, 'notes.json'), 'utf8'))
     assert.equal(notes.length, n0 + 1, 'the note was not saved')
@@ -438,10 +438,10 @@ try {
     await v((id) => window.__studio.vfx.open(id), id)
     await v(() => window.__studio.tl.stop(true))
     // One canvas to draw the room on; the small pictures in the room's panel (ink masks, the paint pad) are apart.
-    assert.equal(await v(() => document.querySelectorAll('canvas:not(.vx-roompanel *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
+    assert.equal(await v(() => document.querySelectorAll('canvas:not([data-hook="room-panel"] *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
     assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
-    assert(await page.isVisible('canvas.vx-view'), id + ': the room canvas does not show')
-    const loose = await v(() => [...document.querySelectorAll('#studio .vx-roompanel :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
+    assert(await page.isVisible('canvas[data-hook="view"]'), id + ': the room canvas does not show')
+    const loose = await v(() => [...document.querySelectorAll('#studio [data-hook="room-panel"] :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
     assert.deepEqual(loose, [], id + ': a control of the room is not a command')
     return before
   }
@@ -517,7 +517,7 @@ try {
     assert.equal(await v(() => window.__studio.vfx.active().frame), Math.ceil(spells.fan[2] * 60 - 1e-9), 'Điểm chạm')
     const home = await shot(52)
     assert.equal(await v(() => window.__studio.vfx.room().state.camera), null)
-    const box = await (await page.$('canvas.vx-view')).boundingBox()
+    const box = await (await page.$('canvas[data-hook="view"]')).boundingBox()
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 30, { steps: 4 })
@@ -531,7 +531,7 @@ try {
 
   /** A stroke on the paint pad with the mouse, between two points given as fractions of the pad's canvas. */
   async function stroke(x0, y0, x1, y1) {
-    const pad = page.locator('#studio canvas.vx-pad-canvas')
+    const pad = page.locator('#studio canvas[data-hook="paint-pad"]')
     await pad.scrollIntoViewIfNeeded()
     const b = await pad.boundingBox()
     await page.mouse.move(b.x + b.width * x0, b.y + b.height * y0)
@@ -627,9 +627,9 @@ try {
     for (const name of brushes) {
       await page.click(`#studio [data-cmd="room.brush"][data-brush="${name}"]`)
       inks.push((await shot(23, 'hit', still)).hash)
-      assert.deepEqual(await v(() => [...document.querySelectorAll('#studio [data-cmd="room.brush"].on')].map((b) => b.dataset.brush)), [name])
+      assert.deepEqual(await v(() => [...document.querySelectorAll('#studio [data-cmd="room.brush"][aria-pressed="true"]')].map((b) => b.dataset.brush)), [name])
       assert.equal(await v(() => window.__studio.vfx.room().state.brush), name)
-      tips.push(await page.textContent('#studio .vx-roompanel .vx-note'))
+      tips.push(await page.textContent('#studio [data-hook="room-panel"] [data-hook="room-note"]'))
     }
     assert.equal(new Set(inks).size, 4, 'the four inks do not draw four swings')
     assert(tips.every(Boolean) && new Set(tips).size === 4, 'an ink has no hint of its own')
@@ -638,7 +638,7 @@ try {
     assert.equal(new Set(await thumbs('room.tile')).size, 8, 'the eight tiles do not show eight drawings')
     // A tile holds its impact drawing: a hit with the burst on, whatever was set before; only that tile is lit.
     await v(() => { window.__studio.vfx.outcome('miss'); window.__studio.vfx.setLayer('burst', false) })
-    const lit = () => v(() => [...document.querySelectorAll('#studio [data-cmd="room.tile"]')].flatMap((b, i) => (b.classList.contains('on') ? [i] : [])))
+    const lit = () => v(() => [...document.querySelectorAll('#studio [data-cmd="room.tile"]')].flatMap((b, i) => (b.getAttribute('aria-pressed') === 'true' ? [i] : [])))
     const tiles = []
     for (let i = 0; i < 8; i++) {
       await page.locator('#studio [data-cmd="room.tile"]').nth(i).click()
@@ -649,7 +649,7 @@ try {
       tiles.push(await picture())
     }
     assert.equal(new Set(tiles).size, 8, 'the eight impact drawings do not give eight pictures')
-    assert.equal(await page.isChecked('#studio .vx-layer[data-layer="burst"] input'), true, 'a tile does not switch the burst layer on')
+    assert.equal(await page.isChecked('#studio [data-hook="layer-row"][data-layer="burst"] input'), true, 'a tile does not switch the burst layer on')
     // Hit, miss and cancel differ on the second drawing; a cancelled swing lights no tile.
     const modes = []
     for (const m of ['hit', 'miss', 'cancel']) modes.push((await shot(21, m, still)).hash)
@@ -693,7 +693,7 @@ try {
     const left = await leave('brush', before)
     // A note's state opens the room on its ink.
     await v(() => window.__studio.vfx.open('brush', { brush: 'flame' }))
-    assert.deepEqual(await v(() => [window.__studio.vfx.room().state.brush, document.querySelector('#studio [data-cmd="room.brush"].on').dataset.brush]), ['flame', 'flame'])
+    assert.deepEqual(await v(() => [window.__studio.vfx.room().state.brush, document.querySelector('#studio [data-cmd="room.brush"][aria-pressed="true"]').dataset.brush]), ['flame', 'flame'])
     await leave('brush', before)
     report.brush = { inks: 4, tiles: 8, pad: padReport, left }
   }
@@ -719,7 +719,7 @@ try {
     await same((await shot(at(1360), 'miss', ['ripple'])).hash, miss.hash, 'the ripple runs on a miss')
     await same((await shot(at(1360))).hash, base.hash, '1360 ms differs the second time')
     // The phase is named in the room's panel.
-    const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
+    const phase = () => page.textContent('#studio [data-hook="room-panel"] [data-hook="room-head"]')
     assert.equal(await phase(), 'Giai đoạn: Phóng điện')
     await shot(at(1360), 'miss')
     assert.equal(await phase(), 'Giai đoạn: Thu hồi')
@@ -765,7 +765,7 @@ try {
     for (const e of Object.keys(palettes)) {
       await page.click(`#studio [data-cmd="room.element"][data-element="${e}"]`)
       elements.push((await shot(at(1340))).hash)
-      assert.deepEqual(await v(() => [...document.querySelectorAll('#studio [data-cmd="room.element"].on')].map((b) => b.dataset.element)), [e])
+      assert.deepEqual(await v(() => [...document.querySelectorAll('#studio [data-cmd="room.element"][aria-pressed="true"]')].map((b) => b.dataset.element)), [e])
       assert.equal(await v(() => window.__studio.vfx.room().state.element), e)
     }
     assert.equal(new Set(elements).size, 4, 'the four elements do not give four pictures')
@@ -804,7 +804,7 @@ try {
     // A note's state opens the room on its element, threshold and camera switch.
     await v(() => window.__studio.vfx.open('bloom', { element: 'ice', cut: 30, fixed: true }))
     assert.deepEqual(await v(() => window.__studio.vfx.room().state), { element: 'ice', cut: 30, fixed: true })
-    assert.deepEqual(await v(() => [document.querySelector('#studio [data-cmd="room.element"].on').dataset.element, document.querySelector('#studio input[data-cmd="room.cut"]').value, document.querySelector('#studio [data-cmd="room.motion"]').getAttribute('aria-pressed')]), ['ice', '30', 'true'])
+    assert.deepEqual(await v(() => [document.querySelector('#studio [data-cmd="room.element"][aria-pressed="true"]').dataset.element, document.querySelector('#studio input[data-cmd="room.cut"]').value, document.querySelector('#studio [data-cmd="room.motion"]').getAttribute('aria-pressed')]), ['ice', '30', 'true'])
     await leave('bloom', before)
     report.bloom = { layers: ids.length, elements: 4, pad: padReport, left }
   }
@@ -822,11 +822,11 @@ try {
     const gpu = ids.includes('embers')
     const ALL = ['mask', 'scarf', 'embers', 'rays', 'burst', 'trail', 'echoes', 'gate', 'grass', 'camera']
     assert.deepEqual(ids, gpu ? ALL : ALL.filter((l) => l !== 'embers'))
-    const notes = await page.$$eval('#studio .vx-roompanel .vx-note', (n) => n.map((e) => e.textContent))
+    const notes = await page.$$eval('#studio [data-hook="room-panel"] [data-hook="room-note"]', (n) => n.map((e) => e.textContent))
     if (gpu) {
       assert(layers.find((l) => l.id === 'embers').resim, 'the embers layer is not marked as resimulated')
-      assert.equal(await page.textContent('#studio .vx-layer[data-layer="embers"] .vx-resim'), 'mô phỏng lại')
-      assert.equal(await page.$$eval('#studio .vx-layer .vx-resim', (n) => n.length), 1, 'another layer is marked as resimulated')
+      assert.equal(await page.textContent('#studio [data-hook="layer-row"][data-layer="embers"] [data-hook="resim"]'), 'mô phỏng lại')
+      assert.equal(await page.$$eval('#studio [data-hook="layer-row"] [data-hook="resim"]', (n) => n.length), 1, 'another layer is marked as resimulated')
       assert(notes.includes('1.024 hạt GPU · 30 bước/giây'), 'the embers note: ' + notes)
     } else assert(notes.includes('Thiếu EXT_color_buffer_float. Đã tắt hạt GPU.'), 'the missing extension is not said: ' + notes)
     await cmd('room.motion', false) // whatever this machine prefers
@@ -844,7 +844,7 @@ try {
     assert.notEqual(miss.hash, ahead.hash, 'hit and miss look the same at 1920 ms')
     await same((await shot(at(1920), 'miss', ['burst'])).hash, miss.hash, 'the burst shows on a miss')
     // The phase is named in the room's panel; the moments go to their time.
-    const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
+    const phase = () => page.textContent('#studio [data-hook="room-panel"] [data-hook="room-head"]')
     await shot(at(1520))
     assert.equal(await phase(), 'Giai đoạn: Xung kích')
     await shot(at(1920), 'miss')
@@ -944,7 +944,7 @@ try {
     for (const q of ['low', 'medium', 'high']) {
       await cmd('room.quality', q)
       await shot(at(1760))
-      stats.push(await page.textContent('#studio .vx-roompanel output.vx-note'))
+      stats.push(await page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-note"]'))
     }
     assert.equal(new Set(stats).size, 3, 'the tiers draw the same: ' + stats.join(' | '))
     assert(stats.every((s) => / lệnh vẽ · [\d.]+ △$/.test(s)), 'the counts line: ' + stats[0])
@@ -979,9 +979,9 @@ try {
     assert.equal(path.basename(sheet), 'strike.png')
     assert.deepEqual([...fs.readFileSync(sheet).subarray(16, 24)], [0, 0, 3, 0, 0, 0, 0, 128], 'the sheet is not 768 x 128')
     await cmd('room.tile', '2')
-    assert.match(await page.$eval('#studio canvas.vx-pad-canvas', (c) => c.style.backgroundImage), /^url\("data:image\/png/, 'no onion skin behind frame 2')
+    assert.match(await page.$eval('#studio canvas[data-hook="paint-pad"]', (c) => c.style.backgroundImage), /^url\("data:image\/png/, 'no onion skin behind frame 2')
     await cmd('room.onion', false)
-    assert.equal(await page.$eval('#studio canvas.vx-pad-canvas', (c) => c.style.backgroundImage), '')
+    assert.equal(await page.$eval('#studio canvas[data-hook="paint-pad"]', (c) => c.style.backgroundImage), '')
     await cmd('room.onion', true)
     const padReport = await padChecks('wyrm', { ink: [0.2, 0.2, 0.8, 0.8], rub: [0.5, 0.05, 0.5, 0.95], file: 'strike-2.png' })
     assert.deepEqual([padReport.width, padReport.height], [128, 128])
@@ -1050,7 +1050,7 @@ try {
     const base = await shot(at(1400))
     assert.notEqual((await shot(at(1400), 'miss')).hash, base.hash, 'hit and miss look the same at 1400 ms')
     await same((await shot(at(1400))).hash, base.hash, '1400 ms differs the second time')
-    const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
+    const phase = () => page.textContent('#studio [data-hook="room-panel"] [data-hook="room-head"]')
     assert.equal(await phase(), 'Giai đoạn: Khai ấn')
     await shot(at(500))
     assert.equal(await phase(), 'Giai đoạn: Tụ lực')
@@ -1066,7 +1066,7 @@ try {
     await cmd('room.stage', 'dark')
     await same((await shot(at(935))).hash, free.hash, 'the stage back in Tối differs')
     await cmd('room.gray', true)
-    assert.equal(await page.$eval('canvas.vx-view', (c) => c.style.filter), 'grayscale(1)')
+    assert.equal(await page.$eval('canvas[data-hook="view"]', (c) => c.style.filter), 'grayscale(1)')
     await same((await shot(at(935))).hash, free.hash, 'Thang xám changed the picture read')
     await cmd('room.gray', false)
     assert(base.bright >= 50 && base.white <= 0.12, 'the contact is dark or blown out ' + JSON.stringify(base))
@@ -1074,7 +1074,7 @@ try {
     assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
     // 50: the 30-frame measure, a row of the room's table with its median, p95 and draw calls.
     await page.click('#studio button[data-cmd="room.bench"]')
-    const row = await page.$$eval('#studio table.vx-bench tbody tr', (r) => r.map((tr) => [tr.dataset.preset, ...[...tr.children].map((td) => td.textContent)]))
+    const row = await page.$$eval('#studio table[data-hook="bench"] tbody tr', (r) => r.map((tr) => [tr.dataset.preset, ...[...tr.children].map((td) => td.textContent)]))
     assert.equal(row.length, 1)
     assert.equal(row[0][0], 'fire')
     assert.match(row[0][3], /^\d+\.\d ms$/, 'no p95 in the row')
@@ -1158,9 +1158,9 @@ try {
     for (const o of ['hit', 'miss', 'cancel']) outcomes[o] = (await shot(at(1120), o)).hash
     assert.equal(new Set(Object.values(outcomes)).size, 3, 'at 1.12 s two outcomes look the same')
     await same((await shot(at(1130))).hash, base.hash, '1130 ms differs the second time')
-    assert.match(await page.textContent('#studio .vx-roompanel output.vx-note'), /^Va chạm 1\/3 · \d+ lệnh vẽ · [\d.]+ △$/)
+    assert.match(await page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-note"]'), /^Va chạm 1\/3 · \d+ lệnh vẽ · [\d.]+ △$/)
     await shot(at(1130), 'miss')
-    assert.match(await page.textContent('#studio .vx-roompanel output.vx-note'), /^Va chạm 0\/3/)
+    assert.match(await page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-note"]'), /^Va chạm 0\/3/)
     await page.click('#studio [data-cmd="room.moment"]:text-is("Chạm")')
     assert(Math.abs((await v(() => window.__studio.vfx.active().frame)) - at(1060)) < 1e-6, 'Chạm is not at 1060 ms')
     assert(base.bright >= 50 && base.white <= 0.12, 'the contact is dark or blown out ' + JSON.stringify(base))
@@ -1170,7 +1170,7 @@ try {
     await shot(at(1130))
     const kept = await picture()
     await page.click('#studio button[data-cmd="room.sockets"]')
-    const sockets = await page.$$eval('#studio table.vx-sockets tbody tr', (r) => r.map((tr) => [tr.dataset.ms, tr.dataset.tip.split(',').map(Number), tr.children[0].textContent]))
+    const sockets = await page.$$eval('#studio table[data-hook="sockets"] tbody tr', (r) => r.map((tr) => [tr.dataset.ms, tr.dataset.tip.split(',').map(Number), tr.children[0].textContent]))
     assert.deepEqual(sockets.map((s) => [s[0], s[2]]), [['330', 'Tụ lực'], ['690', 'Mở vệt'], ['830', 'Hủy đòn'], ['1060', 'Chạm'], ['1150', 'Hậu chấn'], ['1760', 'Thu kiếm']])
     await same(await picture(), kept, 'recording the sockets left another picture')
     // The flow map on the paint pad, at 1060 ms where the trail is longest: the ink is the stroke's direction.
@@ -1254,18 +1254,18 @@ try {
     await v(() => window.__studio.tl.stop(true))
     await v(() => window.__studio.ui.show('dock:Hồ sơ'))
     await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="empty"]', { timeout: 15000 })
-    assert(await page.isVisible('#studio [data-ui="tab:dossier"] .vx-dz-empty'), 'no "Chưa có hồ sơ" before a dossier is opened')
+    assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-hook="dossier-empty"]'), 'no "Chưa có hồ sơ" before a dossier is opened')
     assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-cmd="dossier.create"]'), 'no "Tạo hồ sơ từ hiệu ứng này" on a spec source')
     await v(() => window.__studio.commands.run('dossier.open', 'sample/impact'))
     await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="ready"]')
     const tab = await v(() => {
       const t = document.querySelector('#studio [data-ui="tab:dossier"]')
       return {
-        steps: [...t.querySelectorAll('.vx-dz-step[data-step]')].map((n) => n.dataset.step + ':' + n.dataset.state),
-        lanes: t.querySelectorAll('.ui-lane[data-layer]').length,
+        steps: [...t.querySelectorAll('[data-hook="dossier-step"][data-step]')].map((n) => n.dataset.step + ':' + n.dataset.state),
+        lanes: t.querySelectorAll('[data-hook="lane"][data-layer]').length,
         approve: document.querySelectorAll('[data-cmd*="approve" i]').length,
-        sum: t.querySelector('.vx-dz-sum').textContent,
-        brief: t.querySelector('.vx-dz-text').value,
+        sum: t.querySelector('[data-hook="dossier-spec"]').textContent,
+        brief: t.querySelector('[data-hook="dossier-brief"]').value,
       }
     })
     say('dossier steps', tab.steps.join(' '), 'lanes', tab.lanes, '·', tab.sum)
@@ -1283,7 +1283,7 @@ try {
     // UX10: the dossier shows one part at a time.
     await page.click('#studio [data-ui="tab:dossier"] [role="tab"][data-value="spec"]')
     await page.fill('#studio [data-ui="tab:dossier"] textarea[data-field="layers:0"]', JSON.stringify(broken.layers[0]))
-    const shownChecks = await v(() => [...document.querySelectorAll('#studio [data-ui="tab:dossier"] .vx-dz-check')].flatMap((u) => [...u.children].map((li) => ({ field: u.dataset.field, text: li.textContent }))))
+    const shownChecks = await v(() => [...document.querySelectorAll('#studio [data-ui="tab:dossier"] [data-hook="dossier-check"]')].flatMap((u) => [...u.children].map((li) => ({ field: u.dataset.field, text: li.textContent }))))
     const badFile = path.join(ref, 'broken.json')
     fs.writeFileSync(badFile, JSON.stringify(broken))
     const cli = spawnSync(process.execPath, ['.agents/skills/aaa-combat-vfx/scripts/spec-check.mjs', badFile], { encoding: 'utf8' })
@@ -1296,12 +1296,12 @@ try {
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'spec.json'), 'utf8')), sample, 'editing wrote the spec before Lưu spec')
     // Saving keeps the file before as spec.r1.json.
     await v(() => window.__studio.commands.run('dossier.saveSpec'))
-    await page.waitForFunction(() => /spec\.r1\.json/.test(document.querySelector('#studio .vx-dz-status')?.textContent ?? ''))
+    await page.waitForFunction(() => /spec\.r1\.json/.test(document.querySelector('#studio [data-hook="dossier-status"]')?.textContent ?? ''))
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'spec.json'), 'utf8')).layers[0].birth, broken.layers[0].birth)
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'spec.r1.json'), 'utf8')), sample, 'spec.r1.json is not the spec before')
     // Budget: the draw calls the sample adds at its hero frame, against spec.budget.drawCalls.
     const delta = await v(() => window.__studio.commands.run('dossier.measure'))
-    const budgetText = await page.textContent('#studio .vx-dz-budget')
+    const budgetText = await page.textContent('#studio [data-hook="dossier-budget"]')
     say('dossier draw calls added', delta, '·', budgetText)
     assert.equal(delta, 2, 'the sample at its hero frame does not add two draws')
     assert.match(budgetText, /drawCalls 3 lệnh vẽ · đo được 2/)
@@ -1321,7 +1321,7 @@ try {
     say('stills differ', JSON.stringify(differ))
     assert(differ.layers > 0.001, 'pose and take at the hero frame look the same')
     assert(differ.orbit > 0.01, 'two orbit views look the same')
-    assert.equal(await page.locator('#studio [data-ui="tab:dossier"] .vx-dz-thumb').count(), want.length)
+    assert.equal(await page.locator('#studio [data-ui="tab:dossier"] [data-hook="dossier-still"]').count(), want.length)
     // A reference effect (origin vendor) has no "Tạo hồ sơ từ hiệu ứng này".
     await v(() => window.__studio.vfx.shelf('fireball'))
     assert.equal(await v(() => window.__studio.vfx.active()?.origin), 'vendor')
@@ -1385,7 +1385,7 @@ try {
     const jobState = async () => JSON.parse((await new Promise((done, fail) => http.get(base.replace(/\/$/, '') + '/__studio/vfx/job', { timeout: 10000 }, (res) => { let t = ''; res.on('data', (c) => (t += c)); res.on('end', () => done(t)) }).on('timeout', () => fail(Error('GET job: no answer in 10 s'))).on('error', fail))))
     const openDossier = async (id) => {
       await v((id) => window.__studio.commands.run('dossier.open', id), id)
-      await page.waitForFunction(([T, id]) => document.querySelector(T)?.dataset.state === 'ready' && document.querySelector(T + ' .ui-select-el')?.value === id, [T, id], { timeout: 20000 })
+      await page.waitForFunction(([T, id]) => document.querySelector(T)?.dataset.state === 'ready' && document.querySelector(T + ' select')?.value === id, [T, id], { timeout: 20000 })
     }
     // Every wait in this part ends: a run in the page after 120 s, a picture or a video after 20 s.
     const run = async (key) => {
@@ -1400,7 +1400,7 @@ try {
     await v(() => window.__studio.ui.show('dock:Hồ sơ'))
     await page.waitForSelector(T + '[data-state]', { timeout: 15000 })
     await v(() => window.__studio.commands.run('dossier.refresh'))
-    for (const step of ['01', '10', '18', '19', '20']) assert.equal(await page.locator(`${T} .vx-dz-job[data-step="${step}"]`).count(), 1, 'no run row for step ' + step)
+    for (const step of ['01', '10', '18', '19', '20']) assert.equal(await page.locator(`${T} [data-hook="dossier-job"][data-step="${step}"]`).count(), 1, 'no run row for step ' + step)
 
     // A character with no block in capture.json: "Quay bản sạch" is off and says why.
     await openDossier('stranger/sword')
@@ -1428,27 +1428,27 @@ try {
     say('audit', JSON.stringify(audit))
     assert.equal(audit.ok, true, JSON.stringify(audit))
     assert.match(audit.text, /2 lượt.*không lỗi/)
-    assert.match(await page.textContent(T + ' .vx-dz-job[data-step="18"] .vx-dz-result'), /2 lượt/)
+    assert.match(await page.textContent(T + ' [data-hook="dossier-job"][data-step="18"] [data-hook="dossier-result"]'), /2 lượt/)
     const target = await run('10')
     say('measure --target', JSON.stringify(target))
     assert.equal(target.ok, true, JSON.stringify(target))
     assert(fs.existsSync(path.join(jobsDir, 'target-measure.json')))
-    await page.waitForSelector(T + ' .vx-dz-job[data-step="10"] .vx-dz-md[data-rows="3"]', { state: 'attached', timeout: 20000 })
+    await page.waitForSelector(T + ' [data-hook="dossier-job"][data-step="10"] [data-hook="dossier-table"][data-rows="3"]', { state: 'attached', timeout: 20000 })
     const compare = await run('19')
     say('measure and compare', JSON.stringify(compare))
     assert.equal(compare.ok, true, JSON.stringify(compare))
     for (const f of ['take-measure.json', 'compare.mp4', 'accents.png', 'compare.md']) assert(fs.existsSync(path.join(jobsDir, f)), 'no ' + f)
     assert(!fs.existsSync(free), 'a job left its lock behind')
-    await page.waitForSelector(T + ' .vx-dz-job[data-step="19"] .vx-dz-md[data-rows="3"]', { state: 'attached', timeout: 20000 })
+    await page.waitForSelector(T + ' [data-hook="dossier-job"][data-step="19"] [data-hook="dossier-table"][data-rows="3"]', { state: 'attached', timeout: 20000 })
     const shown = await v(async (T) => {
-      const row = document.querySelector(T + ' .vx-dz-job[data-step="19"]')
+      const row = document.querySelector(T + ' [data-hook="dossier-job"][data-step="19"]')
       row.scrollIntoView()
       const within = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error(what + ': nothing in 20 s')), 20000))])
       const img = row.querySelector('img[alt="accents.png"]')
       await within(img.decode(), 'accents.png')
       const videos = [...row.querySelectorAll('video')]
       await within(Promise.all(videos.map((x) => (x.readyState >= 1 ? null : new Promise((r) => { x.addEventListener('loadedmetadata', r); x.addEventListener('error', r) })))), 'videos')
-      return { img: img.naturalWidth, videos: videos.map((x) => ({ file: x.dataset.file, muted: x.muted && x.hasAttribute('muted'), ready: x.readyState, w: x.videoWidth })), cells: [...row.querySelectorAll('.vx-dz-md tbody tr')].map((r) => r.firstChild.textContent) }
+      return { img: img.naturalWidth, videos: videos.map((x) => ({ file: x.dataset.file, muted: x.muted && x.hasAttribute('muted'), ready: x.readyState, w: x.videoWidth })), cells: [...row.querySelectorAll('[data-hook="dossier-table"] tbody tr')].map((r) => r.firstChild.textContent) }
     }, T)
     say('step 19 in place', JSON.stringify(shown))
     assert(shown.img > 0, 'accents.png does not show')
@@ -1466,7 +1466,7 @@ try {
     assert.equal(strip.ok, true, JSON.stringify(strip))
     assert(fs.existsSync(path.join(r3Dir, 'strip.png')) && fs.existsSync(path.join(r3Dir, 'compare.md')))
     assert(!fs.existsSync(path.join(r3Dir, 'compare.mp4')), 'R3 made a split movie')
-    await page.waitForSelector(T + ' .vx-dz-job[data-step="19"] img[alt="strip.png"]', { state: 'attached', timeout: 20000 })
+    await page.waitForSelector(T + ' [data-hook="dossier-job"][data-step="19"] img[alt="strip.png"]', { state: 'attached', timeout: 20000 })
     assert.equal(await page.getAttribute(T + ' [data-job="10"]', 'aria-disabled'), 'true', 'Đo --target is on for R3')
 
     // Step 20: three layer modes, a cold run and three repeats each, in the performance table and perf.md.
@@ -1484,7 +1484,7 @@ try {
     assert.match(perfMd, /\*\*Resolution:\*\* \d+ × \d+/)
     assert.match(perfMd, /Programs linked after warm\(\):\*\* 0/)
     assert.equal(perfMd.split('\n').filter((l) => /^\| (Tắt|Lớp lõi|Đủ)/.test(l)).length, 12)
-    await page.waitForSelector(T + ' .vx-dz-job[data-step="20"] .vx-dz-md[data-rows="12"]', { state: 'attached', timeout: 20000 })
+    await page.waitForSelector(T + ' [data-hook="dossier-job"][data-step="20"] [data-hook="dossier-table"][data-rows="12"]', { state: 'attached', timeout: 20000 })
     // U2.2: step 20 takes every pure or resim source. A HIYUKI take has no layers of its own: it is measured whole, one
     // mode ("Đủ lớp"), a cold run and three repeats, and perf.md says so.
     const take = 'clip:hiyuki:HYK_CHAIN_1'
@@ -1518,7 +1518,7 @@ try {
     for (const id of ['arts', 'brush', 'tempest', 'bloom']) {
       await v((id) => window.__studio.vfx.open(id), id)
       await v(() => window.__studio.tl.stop(true))
-      assert.equal(await v(() => document.querySelectorAll('canvas.vx-view').length), 1, id + ': not exactly one room canvas')
+      assert.equal(await v(() => document.querySelectorAll('canvas[data-hook="view"]').length), 1, id + ': not exactly one room canvas')
       const p = await shot(40)
       assert(p.bright > 0, id + ' draws nothing')
       if (seen.length) assert.deepEqual(await v(() => window.__studio.vfx.left()), { room: seen.at(-1), geometries: 0, textures: 0 }, seen.at(-1) + ' left geometries or textures on its renderer')
@@ -1527,7 +1527,7 @@ try {
     await v(() => window.__studio.vfx.close())
     await page.waitForTimeout(200)
     assert.deepEqual(await v(() => window.__studio.vfx.left()), { room: 'bloom', geometries: 0, textures: 0 })
-    const after = await v(() => ({ all: document.querySelectorAll('canvas').length, room: document.querySelectorAll('canvas.vx-view, canvas.vx-pad-canvas, .vx-roompanel canvas').length, game: document.querySelectorAll('canvas[data-ready]').length }))
+    const after = await v(() => ({ all: document.querySelectorAll('canvas').length, room: document.querySelectorAll('canvas[data-hook="view"], canvas[data-hook="paint-pad"], [data-hook="room-panel"] canvas').length, game: document.querySelectorAll('canvas[data-ready]').length }))
     assert.deepEqual(after, { all: before.canvases, room: 0, game: 1 }, 'the rooms left a canvas behind')
     assert.equal(await v(() => window.__studio.vfx.programs()), before.programs, 'the main renderer linked programs for the rooms')
     // The canvases left are the page's own: the game's and the Studio's two drawing surfaces.

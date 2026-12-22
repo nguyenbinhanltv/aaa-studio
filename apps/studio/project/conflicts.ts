@@ -43,6 +43,7 @@ export function askConflicts(conflicts: Conflict[]): Promise<Choices | null> {
       kind: 'alert',
       title: t('Two windows changed the same part'),
       description: t('The parts that differ have been joined. For each part below, choose the copy to keep.'),
+      name: 'project-conflicts',
       className: 'project-conflicts w-[min(560px,calc(100vw-32px))]',
       body: h('div', { class: 'flex max-h-[50vh] flex-col gap-4 overflow-auto p-0.5' }, rows),
       footer: [cancel, save],

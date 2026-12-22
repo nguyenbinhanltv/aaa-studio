@@ -113,8 +113,8 @@ export function requestFlow(c: RequestContext) {
     const box = textarea({ value: draft.text, rows: 10, spellcheck: "false", class: "av-request-text", data: { field: "request-text" } });
     const f = field({ label: t("Request to the agent"), control: box, hint: t("You can edit it before you copy it. Copy it, then paste it into Claude Code or Codex; the agent reports its progress here.") });
     const reset = button({ variant: "outline", size: "sm", onClick: () => ((box.value = draft.text), box.focus()), attrs: { data: { act: "reset-request" }, title: t("Put back the request as the server wrote it") } }, t("Reset the request"));
-    const problem = h("p", { class: "av-request-error", role: "alert", hidden: true });
-    const draftView = h("div", { class: "av-request-body" }, h("p", { class: "av-request-route" }, h("strong", null, t("Step: ")), route), f.root, h("div", { class: "av-request-row" }, reset), problem);
+    const problem = h("p", { data: { hook: "request-error" }, class: "av-request-error", role: "alert", hidden: true });
+    const draftView = h("div", { class: "av-request-body" }, h("p", { data: { hook: "request-route" }, class: "av-request-route" }, h("strong", null, t("Step: ")), route), f.root, h("div", { class: "av-request-row" }, reset), problem);
     const waitLine = h("p", { class: "av-request-wait", role: "status" }, t("Waiting for the agent to take the job…"));
     const manual = h("div", { class: "av-request-body", hidden: true });
     const waitView = h(
@@ -135,6 +135,7 @@ export function requestFlow(c: RequestContext) {
     const d = dialog({
       title: t("Ask the agent: {title}", { title: k.title }),
       description: k.makes,
+      name: "request",
       className: "av-request",
       body: [draftView, waitView],
       footer: draftFoot,
@@ -253,8 +254,8 @@ export function requestFlow(c: RequestContext) {
   // ---- the notice: Bước and Tiến trình ------------------------------------------------------------------------------
   /** Where the request stands, in words, with its buttons. `mine`: only for the chosen character (Bước). */
   function notice(mine: boolean) {
-    const say = h("p", { class: "av-notice-text" });
-    const fault = h("p", { class: "av-error", role: "alert", hidden: true });
+    const say = h("p", { data: { hook: "notice-text" }, class: "av-notice-text" });
+    const fault = h("p", { data: { hook: "request-fault" }, class: "av-error", role: "alert", hidden: true });
     const stopB = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { data: { act: "stop" } } }, t("Stop the agent's job"));
     const recopyB = button({ variant: "outline", size: "sm", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again"));
     const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" }, title: t("End the overdue job and keep what the agent has saved") } }, t("Close the job"));
@@ -305,7 +306,7 @@ export function requestFlow(c: RequestContext) {
   // ---- the free request's panel -------------------------------------------------------------------------------------
   const skills = h(
     "div",
-    { class: "av-skills", role: "group", "aria-label": t("Kind of job") },
+    { data: { hook: "request-skills" }, class: "av-skills", role: "group", "aria-label": t("Kind of job") },
     FREE_SKILLS.map(([id, words, hint]) => button({ variant: "outline", size: "sm", cmd: "avatar.freeSkill", args: id, attrs: { data: { skill: id }, title: hint } }, words)),
   );
   effect(() => {

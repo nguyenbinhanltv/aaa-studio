@@ -10,6 +10,7 @@ export const skillRows = (videos: Videos | undefined) => (import.meta.env.DEV &&
 export function skillViewer(rate: (r?: number) => number, { sets, clips, chapter, folder }: Videos) {
   const dialog = document.createElement("dialog");
   dialog.className = "skill-viewer";
+  dialog.dataset.dialog = "skill";
   dialog.setAttribute("aria-label", group);
   dialog.innerHTML = `
     <header><strong>${group}</strong><button type="button">${t("Close")} ×</button></header>

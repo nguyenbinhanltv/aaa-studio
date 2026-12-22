@@ -179,7 +179,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   rate.title = t("Frames per second of the video (usually 30 or 60)");
   rateRow.append(h("label", null, "FPS video"), rate);
 
-  const readout = h("p", { class: "st-soon" });
+  const readout = h("p", { class: "st-soon", data: { hook: "ref-readout" } });
   const readText = readout.appendChild(document.createTextNode(""));
   const put = (t: Text, s: string) => {
     if (t.data !== s) t.data = s;

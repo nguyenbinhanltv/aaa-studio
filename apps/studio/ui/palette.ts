@@ -192,6 +192,7 @@ export function palette() {
     d = dialog({
       title: t("Search"),
       description: t("Clips, moves, sounds, effects and every command. ↑ ↓ to choose, Enter to open, Esc to close."),
+      name: "palette",
       className: "ui-palette",
       body: h("div", { data: { ui: "palette" } }, list.root),
       onClose() {

@@ -90,7 +90,7 @@ export async function a11y({ open, outDir, errors, colorScheme }) {
     await ev(async () => {
       const s = window.__studio
       if (s.palette.shown) s.palette.close()
-      for (const e of document.querySelectorAll('#studio .sh-pop')) if (e.checkVisibility()) await s.ui.toggle(e.dataset.ui)
+      for (const e of document.querySelectorAll('#studio [data-hook="pop"]')) if (e.checkVisibility()) await s.ui.toggle(e.dataset.ui)
       if (s.commands.list().find((c) => c.id === 'guide.close')?.enabled) await s.commands.run('guide.close')
     })
     await wait(150)
@@ -126,7 +126,7 @@ export async function a11y({ open, outDir, errors, colorScheme }) {
 
   // A dialog: the guide.
   await ev(() => window.__studio.commands.run('guide.toggle'))
-  await page.waitForSelector('.st-guide', { state: 'visible' })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'visible' })
   await wait(200)
   await record('dialog (guide)')
   await words('dialog (guide)')

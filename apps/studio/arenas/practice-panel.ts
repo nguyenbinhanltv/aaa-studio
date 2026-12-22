@@ -1,8 +1,8 @@
 // UX13: the Phòng tập's browser (docs/planning/studio-redesign.md; Studio v3 W7 before): who fights, who stands opposite,
 // the fight's buttons, the test backdrop and, at its foot, the one way in. What a card says is what the stage shows and
-// what the fight takes: with no fighter of the project on stage the stand-in stands there (apps/studio/studio.ts
+// what the fight takes: with no fighter of the project on stage the stand-in stands there (apps/studio/mount/room.ts
 // dressRoom()). The opponent picked is the only switch of the boss's attacks (key T in the fight picks the other one).
-// Every control runs a command of apps/studio/studio.ts: practice.enter, each fighter's own command, practice.standIn,
+// Every control runs a command of apps/studio/mount/room.ts: practice.enter, each fighter's own command, practice.standIn,
 // practice.opponent, practice.hud, fight.reset, arena.neutral / arena.ink / arena.legacy. The fight itself loads with
 // the workspace (Studio v3 B2), behind the cover.
 import { button } from "../ui/button";

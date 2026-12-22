@@ -32,6 +32,7 @@ import { dataTable, int, measure as unit } from "./ui/table";
 import { job, startTask } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
 import { effect, type Read } from "./ui/store";
+import { tokenColour } from "./ui/token-colour";
 import { toast } from "./toast";
 
 export interface ClipRef {
@@ -69,7 +70,7 @@ const CROSS = 0.008,
 /** A planted stretch that slid less than this is green, less than the second amber, more red (cm). */
 const SLIDE_OK = 1,
   SLIDE_BAD = 3;
-const BONE_COLOURS = [0x60a5fa, 0xf472b6, 0xa78bfa, 0x34d399, 0xfbbf24, 0xf87171];
+const BONE_INKS = [1, 2, 3, 4, 5, 6].map((n) => `--st-ink-bone-${n}` as const);
 const FOOT = ["Trái", "Phải"];
 
 /** Where clips are read from: every .glb of the book that is served from public/. */
@@ -182,7 +183,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     }
     return p;
   }
-  /** The clips with the rate of their keys where they have none of their own (apps/studio/studio.ts's clip list). */
+  /** The clips with the rate of their keys where they have none of their own (apps/studio/mount/playback.ts). */
   function rated(item: string, list: Clip[]): Clip[] {
     if (list.every((c) => c.fps)) return list;
     const r = rates.get(item);
@@ -439,7 +440,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     };
     if (marks.bonesOn)
       for (let b = 0; b < marks.bones.length; b++) {
-        colour.setHex(BONE_COLOURS[b % BONE_COLOURS.length]);
+        colour.set(tokenColour(BONE_INKS[b % BONE_INKS.length]));
         for (let i = 0; i < s.length; i++) {
           const p = s[i].bones?.[b];
           if (!p) continue;
@@ -457,7 +458,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     const spans = marks.feet && s.length > 2 && s[0].feet.length ? footLocks(s).spans : [[], []];
     if (marks.feet)
       for (const sp of spans.flat()) {
-        colour.setHex(sp.slide < SLIDE_OK ? 0x4ade80 : sp.slide < SLIDE_BAD ? 0xfbbf24 : 0xf87171);
+        colour.set(tokenColour(sp.slide < SLIDE_OK ? "--st-ink-held" : sp.slide < SLIDE_BAD ? "--st-ink-slips" : "--st-ink-slides"));
         for (let k = 0; k < RING_SIDES; k++) {
           const a = (k / RING_SIDES) * Math.PI * 2,
             b = ((k + 1) / RING_SIDES) * Math.PI * 2;
@@ -585,7 +586,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       ...marks.bones.map((n, i) =>
         h(
           "span",
-          { role: "listitem", class: "inline-flex items-center gap-1 rounded-sm border border-solid border-line pl-1.5 text-xs before:size-2 before:rounded-pill before:bg-(--dot) before:content-['']", style: `--dot: #${BONE_COLOURS[i % BONE_COLOURS.length].toString(16).padStart(6, "0")}` },
+          { role: "listitem", class: "inline-flex items-center gap-1 rounded-sm border border-solid border-line pl-1.5 text-xs before:size-2 before:rounded-pill before:bg-(--dot) before:content-['']", style: `--dot: var(${BONE_INKS[i % BONE_INKS.length]})` },
           n,
           button({ variant: "ghost", size: "sm", cmd: "anim.markers.remove", args: n, label: `Bỏ dấu của ${n}`, attrs: { class: "h-[22px] min-h-0 w-auto px-1.5" } }, "×"),
         ),
@@ -735,7 +736,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
 
   return {
     rated,
-    /** For the timeline host (apps/studio/studio.ts): the attached clip stands in for the game's while it is on. */
+    /** For the timeline host (apps/studio/mount/playback.ts): the attached clip stands in for the game's while it is on. */
     now: () => (attached ? { name: attached.clip.name, t: time, dur: attached.clip.dur } : null),
     play(name: string) {
       if (!attached) return false;

@@ -77,7 +77,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     rows.replaceChildren();
     let group = "";
     for (const c of shown()) {
-      if (c.group && c.group !== group) rows.append(h("h4", { class: "st-clipgroup" }, (group = c.group)));
+      if (c.group && c.group !== group) rows.append(h("h4", { data: { hook: "clip-group" }, class: "st-clipgroup" }, (group = c.group)));
       const b = button(
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: t("{dur} frames at {c} FPS", { dur: Math.round(c.dur * fpsOf(c)), c: fpsOf(c) }), data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
@@ -103,7 +103,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       min: 0,
       max: 1,
       step: 1 / FPS,
-      attrs: { class: "st-scrub m-0 w-full" },
+      attrs: { data: { hook: "scrub" }, class: "st-scrub m-0 w-full" },
       onInput: (v) => {
         if (!stopped) stop(true);
         seek(v);
@@ -141,7 +141,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   const track = h("div", { class: "st-track relative flex min-w-12 flex-1 items-center" }, scrub.root);
   // Studio U3.2: the steps round the play button, the scrub takes what is left of the row, then the frame, then speed,
   // Lặp and Tại chỗ.
-  const rate = h("div", { class: "st-tl-rate flex flex-none items-center gap-1", role: "group", "aria-label": t("Speed, Loop and In place") }, speeds.root, loopB, stillB);
+  const rate = h("div", { data: { hook: "rate" }, class: "st-tl-rate flex flex-none items-center gap-1", role: "group", "aria-label": t("Speed, Loop and In place") }, speeds.root, loopB, stillB);
   bar.append(back, play, fwd, track, label, frameBox, rate);
   /** The typed frame field (U3.2): in the readout's place, the frame shown, selected. */
   function openFrame() {
@@ -354,9 +354,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     const s = clip ? `${at.toFixed(2)} s\nframe ${f}/${Math.round(clip.dur * fpsOf(clip))}` : t("No clip chosen");
     if (timeText.data !== s) timeText.data = s;
   }
-  /** A mark on the track at `at` seconds; a click goes there. */
-  function mark(cls: string, at: number, title: string) {
-    const m = h("i", { class: cls });
+  /** A mark on the track at `at` seconds, `kind` its data-tick; a click goes there. */
+  function mark(kind: "swing" | "cut" | "stop" | "cancel" | "hit" | "phase" | "note", at: number, title: string) {
+    const m = h("i", { class: kind === "note" ? "st-tl-mark" : `st-tl-tick st-tl-${kind}`, data: { tick: kind } });
     m.style.setProperty("--at", String(at / clip!.dur));
     m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * fpsOf(clip))}`;
     m.onclick = () => {
@@ -370,13 +370,13 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     track.querySelectorAll(".st-tl-tick").forEach((m) => m.remove());
     if (!clip) return;
     for (const [from, to] of clip.swings ?? [])
-      mark("st-tl-tick st-tl-swing", from, t("Weapon swing")).style.setProperty("--long", String((to - from) / clip.dur));
-    for (const at of clip.cuts ?? []) mark("st-tl-tick st-tl-cut", at, t("Camera change"));
-    for (const [at, long] of clip.stops ?? []) mark("st-tl-tick st-tl-stop", at, `Hit-stop ${Math.round(long * 1000)} ms`).style.setProperty("--long", String(long / clip.dur));
-    if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) mark("st-tl-tick st-tl-cancel", clip.cancel, t("The move can be cancelled from here"));
-    for (const at of clip.hits ?? []) mark("st-tl-tick st-tl-hit", at, t("Hit"));
+      mark("swing", from, t("Weapon swing")).style.setProperty("--long", String((to - from) / clip.dur));
+    for (const at of clip.cuts ?? []) mark("cut", at, t("Camera change"));
+    for (const [at, long] of clip.stops ?? []) mark("stop", at, `Hit-stop ${Math.round(long * 1000)} ms`).style.setProperty("--long", String(long / clip.dur));
+    if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) mark("cancel", clip.cancel, t("The move can be cancelled from here"));
+    for (const at of clip.hits ?? []) mark("hit", at, t("Hit"));
     // Numbered on the bar (the beats of a move sit close together), named in the tooltip.
-    (clip.phases ?? []).forEach(([at, name], i) => (mark("st-tl-tick st-tl-phase", at, `${i + 1}. ${name}`).dataset.phase = String(i + 1)));
+    (clip.phases ?? []).forEach(([at, name], i) => (mark("phase", at, `${i + 1}. ${name}`).dataset.phase = String(i + 1)));
   }
 
   return {
@@ -462,7 +462,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       // Notes on this clip, as ticks above the bar.
       track.querySelectorAll(".st-tl-mark").forEach((m) => m.remove());
       if (!clip) return;
-      for (const at of times) mark("st-tl-mark", at, t("Notes"));
+      for (const at of times) mark("note", at, t("Notes"));
     },
   };
 }

@@ -118,13 +118,14 @@ function faults(hosts, groups) {
 // ---- stage -------------------------------------------------------------------------------------------------------
 {
   const SKIP = new Set(['node_modules', 'dist', 'work', 'out', 'vendor']),
-    self = rel(fileURLToPath(import.meta.url)),
+    // This test, and the hooks check, which lists the class among the ones that stay gone.
+    says = new Set([rel(fileURLToPath(import.meta.url)), 'tools/test/studio-hooks.mjs']),
     found = []
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name)
       if (e.isDirectory()) SKIP.has(e.name) || walk(p)
-      else if (/\.(ts|tsx|js|mjs|css|html|md)$/.test(e.name) && rel(p) !== self && fs.readFileSync(p, 'utf8').includes('vx-stage')) found.push(rel(p))
+      else if (/\.(ts|tsx|js|mjs|css|html|md)$/.test(e.name) && !says.has(rel(p)) && fs.readFileSync(p, 'utf8').includes('vx-stage')) found.push(rel(p))
     }
   }
   // test:studio runs with no projects/ installed.
@@ -169,7 +170,7 @@ if (outDir) {
     await page.waitForTimeout(500)
     const open = await page.evaluate(() => window.__perFrame(60))
     const look = () => page.evaluate(() => {
-      const c = document.querySelectorAll('canvas.vx-view'), cell = document.querySelector('#studio > [data-ui="viewport"]')
+      const c = document.querySelectorAll('canvas[data-hook="view"]'), cell = document.querySelector('#studio > [data-ui="viewport"]')
       const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) }
       return { count: c.length, inCell: c[0]?.parentElement === cell, canvas: box(c[0]), cell: box(cell), drawn: [c[0].width, c[0].height], old: document.querySelectorAll('.vx-stage').length }
     })
@@ -184,7 +185,7 @@ if (outDir) {
     assert.deepEqual(folded.canvas, folded.cell, 'the room did not follow the cell')
     assert.notDeepEqual(folded.drawn, wide.drawn, 'the picture kept its old size')
     await page.evaluate(() => window.__studio.vfx.close())
-    assert.equal(await page.evaluate(() => document.querySelectorAll('canvas.vx-view').length), 0)
+    assert.equal(await page.evaluate(() => document.querySelectorAll('canvas[data-hook="view"]').length), 0)
     assert(open <= before + 0.1, `a room standing still asks for ${open} animation frames a frame, ${before} without one`)
     assert.deepEqual(errors, [], 'page errors')
     console.log(`page: the room fills the cell ${wide.cell.slice(2).join('x')} and ${folded.cell.slice(2).join('x')}; animation frames a frame: ${before.toFixed(2)} without a room, ${open.toFixed(2)} with one held`)

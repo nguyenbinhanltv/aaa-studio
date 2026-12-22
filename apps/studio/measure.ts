@@ -10,6 +10,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { icon } from "./ui/icons";
+import { tokenColour } from "./ui/token-colour";
 import { windowSize } from "../../packages/core/view-size";
 
 interface RefInfo {
@@ -119,7 +120,7 @@ function read(s: Sample[], area: number | null): Reading | null {
 
 export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: HTMLElement, shell: HTMLElement, host: MeasureHost) {
   // ---- Overlay on the stage, above the picture and the reference video, under the panels ----
-  const over = h("canvas", { class: "lab-overlay" });
+  const over = h("canvas", { data: { hook: "measure-overlay" }, class: "lab-overlay" });
   const og = over.getContext("2d")!;
   const video = shell.querySelector("video.st-ref");
   if (video) video.after(over);
@@ -198,9 +199,9 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     og.font = "600 12px Segoe UI, system-ui, sans-serif";
     og.textAlign = align;
     og.lineWidth = 3;
-    og.strokeStyle = "#0009";
+    og.strokeStyle = tokenColour("--st-ink-halo");
     og.strokeText(text, x, y);
-    og.fillStyle = "#fff";
+    og.fillStyle = tokenColour("--st-ink-words");
     og.fillText(text, x, y);
   }
   function drawRuler() {
@@ -211,7 +212,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     const right = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize().multiplyScalar(0.7);
     const foot = at.clone().add(right);
     const pts = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((k) => toScreen(foot.clone().setY(at.y + k * m)));
-    og.strokeStyle = "#ffd34d";
+    og.strokeStyle = tokenColour("--st-ink-ruler");
     og.lineWidth = 2;
     og.beginPath();
     og.moveTo(pts[0][0], pts[0][1]);
@@ -247,7 +248,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   const inside = (r: RefInfo["rect"], x: number, y: number) => x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
   function drawLine() {
     if (!line) return;
-    og.strokeStyle = "#4dd2ff";
+    og.strokeStyle = tokenColour("--st-ink-line");
     og.lineWidth = 2;
     og.beginPath();
     og.moveTo(line[0], line[1]);
@@ -259,7 +260,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     ]) {
       og.beginPath();
       og.arc(x, y, 3, 0, Math.PI * 2);
-      og.fillStyle = "#4dd2ff";
+      og.fillStyle = tokenColour("--st-ink-line");
       og.fill();
     }
     label(lineText(line).text, (line[0] + line[2]) / 2 + 8, (line[1] + line[3]) / 2 - 8);

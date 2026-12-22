@@ -14,6 +14,7 @@ import * as T from "three";
 import { moonStage } from "../../../../packages/vfx/library/moon-stage.mjs";
 import { defaultShot } from "../../../../packages/vfx/library/moon-motion.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
+import { h } from "../../ui/dom";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import type { EffectSource } from "../source";
@@ -87,6 +88,7 @@ export function moonRoom(): LabHost {
       const now = { t: OPENING, hit: true, layers: Array<boolean>(10).fill(true) };
       const phase = document.createElement("strong");
       phase.className = "vx-head";
+      phase.dataset.hook = "room-head";
       let said = "";
       // moon-lab.mjs draw(), with the page's controls as plain values.
       function pose() {
@@ -134,7 +136,7 @@ export function moonRoom(): LabHost {
       });
 
       // ---- The room's own controls: the moments, the fixed camera, the mask, the scarf, the camera keys.
-      const note = (text: string) => ctx.panel.appendChild(Object.assign(document.createElement("em"), { className: "vx-note", textContent: text }));
+      const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note", data: { hook: "room-note" } }, text));
       ctx.panel.append(phase);
       for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), t("Go to {ms} ms", { ms }));
       ctx.toggle(

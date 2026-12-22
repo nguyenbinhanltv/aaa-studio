@@ -30,7 +30,7 @@ export function stageModes(o: {
   // Studio v3 N1: a test backdrop is the Phòng tập's; everywhere the shared stage's two modes, Sáng and Tối (command
   // arena.ground), remembered per workspace. Studio v3 W7: the arena row is in the Phòng tập's browser (arenas/practice-panel.ts).
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
-  const backdrop = h("div", { class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
+  const backdrop = h("div", { data: { hook: "backdrop" }, class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
   for (const a of stage.book.list) {
     backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", { class: "ml-1.5 inline-block px-1 align-[1px] font-mono text-xs text-dim [.on>&]:text-current" }, a.key)));
   }

@@ -44,18 +44,18 @@ const STEP_NAMES: Record<BootStep, string> = { gpu: t("Start the graphics"), cas
 function buildFrame(name?: string) {
   const have = document.querySelector<HTMLElement>(".st-boot");
   if (have) return have;
-  const blank = (cls: string, tag: "div" | "main" = "div") => h(tag, { class: cls, "aria-hidden": "true" });
+  const blank = (cls: string, data?: { hook: string }) => h("div", { class: cls, "aria-hidden": "true", data });
   const frame = h(
     "div",
     { id: "studio", class: "st-boot", data: { boot: "gpu" } },
-    h("header", { class: "bt-top" }, h("i", { class: "bt-mark" }), h("b", null, "Vesper Studio"), h("span", null, name ? t("Opening {name}…", { name }) : t("Opening…"))),
-    blank("bt-rail"),
+    h("header", { data: { hook: "boot-top" }, class: "bt-top" }, h("i", { class: "bt-mark" }), h("b", null, "Vesper Studio"), h("span", null, name ? t("Opening {name}…", { name }) : t("Opening…"))),
+    blank("bt-rail", { hook: "boot-rail" }),
     blank("bt-side"),
     h(
       "main",
-      { class: "bt-view" },
+      { data: { hook: "boot-view" }, class: "bt-view" },
       h("div", { class: "bt-card", role: "status", "aria-live": "polite" }, h("b", { class: "bt-head" }, t("Opening the Studio")),
-        h("ol", { class: "bt-steps" }, ...STEPS.map((s, i) => h("li", { data: { step: s, state: i ? undefined : "now" } }, STEP_NAMES[s])))),
+        h("ol", { data: { hook: "boot-steps" }, class: "bt-steps" }, ...STEPS.map((s, i) => h("li", { data: { step: s, state: i ? undefined : "now" } }, STEP_NAMES[s])))),
     ),
     blank("bt-insp"),
     blank("bt-trans"),
@@ -158,7 +158,7 @@ export function bootScreen(name?: string) {
     card.querySelector(".bt-head")!.textContent = t("The Studio did not open");
     frame.querySelector(".bt-top span")!.textContent = t("Error at start-up");
     const more = h("details", null, h("summary", null, t("Details")), h("pre", null, details));
-    const copy = h("button", { class: "bt-btn bt-copy", type: "button", "data-variant": "outline" }, t("Copy the details"));
+    const copy = h("button", { data: { hook: "boot-copy" }, class: "bt-btn bt-copy", type: "button", "data-variant": "outline" }, t("Copy the details"));
     copy.onclick = async () => {
       let ok = false;
       try {

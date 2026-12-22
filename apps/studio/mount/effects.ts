@@ -1,0 +1,170 @@
+// Kỹ năng VFX in the shell: the effect player with its two hosts (apps/studio/vfx/player.ts, U4.3), a move's layers, the
+// Kỹ năng tab and Hồ sơ; taken out of apps/studio/studio.ts (U4.2).
+import type * as T from "three";
+import type { Subject } from "../camera";
+import type { EffectsCapability } from "../../../packages/project-api/effects";
+import type { studioPerf } from "../perf";
+import type { ShellHost } from "../project/host";
+import type { ProjectSession } from "../project/lifecycle";
+import type { Now } from "../subject";
+import { toast } from "../toast";
+import { lazyPart } from "../ui/lazy";
+import { computed, effect, type Read } from "../ui/store";
+import { skillLayers } from "../vfx/layers";
+import { studioVfx } from "../vfx/player";
+import { skillWorkshop } from "../vfx/skill";
+import { stepsOf } from "../vfx/sources";
+import type { WorkspaceId } from "../workspaces";
+import type { Cast } from "./cast";
+import type { moveList } from "./movelist";
+import type { Moves } from "./moves";
+import type { Panes } from "./panes";
+import type { Camera, Replay, Shader, Shell, Skill, Timeline } from "./parts";
+import type { effectRuns } from "./runs";
+
+export function effectPlayer(o: {
+  session: Pick<ProjectSession, "caps" | "declares">;
+  sh: Pick<Shell, "ws" | "tabs" | "transport" | "viewport" | "playing">;
+  host: Pick<ShellHost, "scene" | "canvas" | "tuning" | "tip" | "hilt" | "clips" | "playClip" | "seek" | "rate">;
+  cast: Pick<Cast, "item" | "isBoss" | "apart" | "avatarOn" | "avatar" | "showcase">;
+  cam: Pick<Camera, "state" | "restore" | "cut">;
+  subject: Subject;
+  panes: Panes;
+  moves: Moves;
+  runs: Pick<ReturnType<typeof effectRuns>, "began">;
+  rows: Pick<ReturnType<typeof moveList>, "list" | "chips">;
+  replay: Replay;
+  perf: ReturnType<typeof studioPerf>;
+  shader: Shader;
+  /** The id of the item on stage, and a count that rises when its effect sources change. */
+  onStage: Read<string>;
+  sourcesRev: Read<number>;
+  /** The browser's part "moves": the player's list goes between the move head and the rows. */
+  pane: HTMLElement;
+  rooms: NonNullable<EffectsCapability["rooms"]>;
+  now(): Now;
+  tl(): Timeline | null;
+  bones(): T.Bone[];
+  /** The fight loaded, when the item's moves run on it. */
+  fight(): Promise<void>;
+  setWorkspace(id: WorkspaceId): void;
+}) {
+  const { session, sh, host, cast, cam, subject, panes, moves, runs, rows, replay, perf, shader } = o;
+  const { effects } = session.caps;
+  const { isBoss, apart, avatarOn, avatar, showcase } = cast;
+  const showcaseClip = showcase?.clip ?? "";
+  // ---- Studio v2 A4: the layers of a move (apps/studio/vfx/layers.ts) ------------------------------------------------
+  const moveLayers = skillLayers({
+    scene: host.scene,
+    shader,
+    // The shake's gain is A5's field (studioCtl.shake), written as it is.
+    shake: { get: () => host.tuning.shake, set: (v) => void (host.tuning.shake = v) },
+    set: effects?.layers,
+  });
+
+  // U2.2: the scrubbable source that started last (the player's began).
+  let begun = "";
+  // ---- Effect sources (Studio v2 V1) -------------------------------------------
+  // U4.3: two hosts of at most ten members (tests/studio-vfx-hosts.mjs): the player's, then the test rooms'.
+  const vfx = studioVfx(
+    {
+      // Where a scene source stands, and what a placed reference effect follows (Studio v2 V4).
+      stage: {
+        scene: host.scene,
+        device: () => perf.device,
+        at: () => subject.at,
+        tip: host.tip,
+        hilt: host.hilt,
+        bones: () => o.bones(),
+        now: () => ((n) => (n.t === undefined ? null : { t: n.t }))(o.now()),
+      },
+      item: () => cast.item.id,
+      moves: {
+        list: () => moves.of(),
+        run: (f) => {
+          moves.once();
+          moves.fresh(f);
+        },
+        hold: (f, n) => o.fight().then(() => replay.holdAt(() => (moves.once(), moves.fresh(f)), n)),
+        layers: moveLayers.layers,
+        setLayer: (id, on) => (moveLayers.set(id, on), skill.sync()),
+      },
+      clips: {
+        // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
+        list: () => avatarOn() ? avatar.clips().filter(c => c.name === showcaseClip || c.fps === 60 && !!c.hits)
+          : isBoss() || apart() ? [] : host.clips().filter((c) => !!c.cues?.length || !!c.stops?.length),
+        playClip: name => avatarOn() ? avatar.play(name) : host.playClip(name),
+        seek: t => avatarOn() ? avatar.seek(t) : host.seek(t),
+      },
+      takes: effects?.takes,
+      replay,
+      timeline: () => o.tl(),
+      cost: (r) => perf.cost(r),
+      shown: computed(() => sh.ws() === "vfx"),
+      // U2.2: the speed curve runs over a scrubbable source as over a move; the Kỹ năng tab and Phát lại name it.
+      began(s) {
+        runs.began(s, sh.ws.peek() === "vfx");
+        if (s.id === begun) return;
+        begun = s.id;
+        skill.sync();
+        rows.chips();
+      },
+    },
+    {
+      viewport: sh.viewport,
+      rooms: o.rooms,
+      castRoom: effects?.castRoom ? (id) => effects.castRoom!(id) : undefined,
+      library: session.declares("vfx-library"),
+      rate: host.rate,
+      toast,
+      watch: (s) => perf.watch(s),
+      toRoom() {
+        if (sh.ws.peek() !== "library") o.setWorkspace("library");
+        sh.playing(true);
+      },
+    },
+  );
+  // U2.5: the move head first, then the source head and the takes, then the moves.
+  o.pane.insertBefore(vfx.root, rows.list);
+  sh.transport.append(vfx.holdChip);
+  // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.
+  const skill: Skill = skillWorkshop({
+    layers: moveLayers,
+    replay,
+    shader,
+    // U2.2: any source on the bar, its length in fixed steps (a move's frames are steps already).
+    source() {
+      const a = vfx.api.active();
+      return a ? { id: a.id, name: a.name, frames: stepsOf(a) } : null;
+    },
+    // U2.5: the move layers, the shake and the blade belong to the fight's items.
+    gameLayers: () => !apart(),
+    changed: () => vfx.layersChanged(),
+    toast,
+    pane: sh.tabs.inspector.pane("Kỹ năng"),
+  });
+  const ks = panes.shown("Kỹ năng");
+  effect(() => {
+    o.onStage();
+    o.sourcesRev();
+    if (ks()) skill.sync();
+  });
+  /** Hồ sơ, after the library's page is in. */
+  function dossier() {
+    // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows;
+    // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
+    const dossierShown = panes.shown("Hồ sơ");
+    lazyPart({
+      pane: sh.tabs.dock.pane("Hồ sơ"),
+      shown: dossierShown,
+      what: "Hồ sơ",
+      cmd: "dossier.load",
+      group: "Hồ sơ VFX",
+      load: () => import("../vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
+        shown: dossierShown, item: () => cast.item.id, source: () => vfx.active, player: vfx.api, hold: () => o.tl()?.stop(true), draws: () => perf.live(1).calls, perf,
+        canvas: () => vfx.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
+      })),
+    });
+  }
+  return { vfx, skill, dossier };
+}

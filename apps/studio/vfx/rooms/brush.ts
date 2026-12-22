@@ -10,6 +10,7 @@ import * as T from "three";
 import { makeBrushSet, brushes } from "../../../../packages/vfx/library/brushes.mjs";
 import { swing } from "../../../../packages/vfx/library/brush-fx.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
+import { h } from "../../ui/dom";
 import { paintPad, type PaintPad } from "../paintpad";
 import type { LabHost } from "../labhost";
 import type { EffectSource } from "../source";
@@ -146,8 +147,8 @@ export function brushRoom(): LabHost {
       });
 
       // ---- The room's own controls: the ink, the impact drawing, the paint pad.
-      const head = (text: string) => ctx.panel.appendChild(Object.assign(document.createElement("strong"), { className: "vx-head", textContent: text }));
-      const note = (text: string) => ctx.panel.appendChild(Object.assign(document.createElement("em"), { className: "vx-note", textContent: text }));
+      const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head", data: { hook: "room-head" } }, text));
+      const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note", data: { hook: "room-note" } }, text));
       /** A small picture on a button: the ink's mask, an impact drawing. */
       const thumb = (b: HTMLElement, w: number, h: number) => {
         const c = document.createElement("canvas");

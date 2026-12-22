@@ -93,7 +93,7 @@ export function toast(text: string, o: ToastOptions = {}) {
   let t!: Shown;
   const el = h(
     "div",
-    { class: "st-flash", role: o.error ? "alert" : undefined, data: { kind: o.error ? "error" : undefined, ms } },
+    { class: "st-flash", role: o.error ? "alert" : undefined, data: { hook: "toast", kind: o.error ? "error" : undefined, ms } },
     h("span", null, text),
     o.action &&
       button(

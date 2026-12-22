@@ -25,6 +25,7 @@ import { button } from "../../ui/button";
 import { commands, type Command } from "../../ui/commands";
 import { numberField, pressed } from "../../ui/field";
 import { history } from "../../ui/history";
+import { tokenColour } from "../../ui/token-colour";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal, type Read } from "../../ui/store";
 import { errorWords, fileBytes, type AvatarApi, type Character, type Early } from "../api";
@@ -129,7 +130,7 @@ function free(o: T.Object3D) {
 }
 
 /* ---------- the parts ---------- */
-const COLORS: Record<SampleRole, number> = { body: 0xb9bcc3, head_neutral: 0xe6cfbf, hair: 0x5d5466 };
+const COLORS: Record<SampleRole, number> = { body: 0xb9bcc3, head_neutral: 0xe6cfbf, hair: 0x5d5466 }; // check-ui: ok the sample model's materials
 /** A Blender XYZ rotation as a group around the model (orient). */
 function orient(root: T.Object3D, o?: Triple | null) {
   if (!o || o.every((n) => n === 0)) return root;
@@ -178,7 +179,7 @@ async function loadPart(a: Assembled): Promise<T.Object3D> {
       const conv = (x: T.Material) => {
         if (!made.has(x)) {
           const src = x as T.MeshStandardMaterial;
-          made.set(x, new T.MeshToonMaterial({ map: src.map ?? null, color: src.color ?? new T.Color(0xffffff), transparent: src.transparent, alphaTest: src.alphaTest, side: T.DoubleSide }));
+          made.set(x, new T.MeshToonMaterial({ map: src.map ?? null, color: src.color ?? new T.Color(), transparent: src.transparent, alphaTest: src.alphaTest, side: T.DoubleSide }));
         }
         return made.get(x)!;
       };
@@ -231,7 +232,7 @@ function buildRuler(g: T.Group, height: number, layer: number) {
   for (const c of g.children.slice()) free(c);
   const rad = height * 0.0016,
     tick = height * 0.025,
-    mat = () => new T.MeshBasicMaterial({ color: 0x70d1d4, toneMapped: false });
+    mat = () => new T.MeshBasicMaterial({ color: tokenColour("--st-ink-height"), toneMapped: false });
   const bar = (x: number, y: number, len: number, flat = false) => {
     const m = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 8), mat());
     m.scale.set(rad, len, rad);
@@ -255,8 +256,8 @@ function buildRuler(g: T.Group, height: number, layer: number) {
     c.textBaseline = "middle";
     c.lineJoin = "round";
     c.lineWidth = 10;
-    c.strokeStyle = "#141725";
-    c.fillStyle = "#bff0f1";
+    c.strokeStyle = tokenColour("--st-ink-height-halo");
+    c.fillStyle = tokenColour("--st-ink-height-words");
     c.strokeText(label, 248, 48);
     c.fillText(label, 248, 48);
     const map = new T.CanvasTexture(cv);
@@ -277,7 +278,7 @@ interface Handle {
   vis: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[];
 }
 function makeGizmo() {
-  const mat = (c: number, o = 1) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false });
+  const mat = (c: `--${string}`, o = 1) => new T.MeshBasicMaterial({ color: tokenColour(c), transparent: true, opacity: o, depthTest: false, depthWrite: false });
   const hitMat = () => new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false });
   const group = new T.Group();
   group.name = "avatar_proportion_gizmo";
@@ -297,12 +298,12 @@ function makeGizmo() {
     handles.push({ key, name, dir, hit, vis: [shaft, tip] });
   }
   const ring = new T.Group();
-  const torus = new T.Mesh(new T.TorusGeometry(0.32, 0.007, 8, 72), mat(0xffffff, 0.9)),
+  const torus = new T.Mesh(new T.TorusGeometry(0.32, 0.007, 8, 72), mat("--st-ink-handle", 0.9)),
     torusHit = new T.Mesh(new T.TorusGeometry(0.32, 0.035, 8, 48), hitMat());
   ring.add(torus, torusHit);
   group.add(ring);
   handles.push({ key: "s", name: t("Resize"), dir: null, hit: torusHit, vis: [torus] });
-  const ball = new T.Mesh(new T.SphereGeometry(0.032, 20, 14), mat(0xffffff, 0.95)),
+  const ball = new T.Mesh(new T.SphereGeometry(0.032, 20, 14), mat("--st-ink-handle", 0.95)),
     ballHit = new T.Mesh(new T.SphereGeometry(0.07, 12, 8), hitMat());
   group.add(ball, ballHit);
   handles.push({ key: "free", name: t("Move freely"), dir: null, hit: ballHit, vis: [ball] });
@@ -793,10 +794,10 @@ export function proportionStep(o: {
   watch.observe(o.viewport);
 
   const viewScene = new T.Scene();
-  viewScene.background = new T.Color(0x3a3d44);
-  const sun = new T.DirectionalLight(0xffffff, 2);
+  viewScene.background = new T.Color(0x3a3d44); // check-ui: ok the frames' own scene: its ground and its lights
+  const sun = new T.DirectionalLight(0xffffff, 2); // check-ui: ok a light
   sun.position.set(1.5, 3, 4);
-  viewScene.add(new T.HemisphereLight(0xffffff, 0x4a4d55, 2), sun);
+  viewScene.add(new T.HemisphereLight(0xffffff, 0x4a4d55, 2), sun); // check-ui: ok a light
   const flats = { front: new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 50), side: new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 50) };
   flats.front.layers.enable(LAYER.front);
   flats.side.layers.enable(LAYER.side);

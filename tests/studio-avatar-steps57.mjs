@@ -251,7 +251,7 @@ try {
   assert.equal(await shown(`#studio [data-late="motion-list"] [data-motion="${added}"]`), 1)
   await v(() => window.__studio.commands.run('avatar.motionAdd', new File([new Uint8Array([1, 2, 3])], 'hỏng.vrma')))
   await frames()
-  const refusedText = await v(() => [...document.querySelectorAll('.st-toasts .st-flash')].map((t) => t.textContent).join(' | '))
+  const refusedText = await v(() => [...document.querySelectorAll('[data-ui="toasts"] [data-hook="toast"]')].map((t) => t.textContent).join(' | '))
   assert.match(refusedText, /cần tệp VRMA/, 'a bad VRMA: ' + refusedText)
   assert.equal((await late()).motions.length, 1)
   await run('avatar.motion', 'walk')
@@ -271,17 +271,17 @@ try {
   assert.equal(quiet, 0, 'Chạy thử writes the DOM while the walk plays')
 
   // U0.5: Hoàn tất asks first: Hủy keeps Chạy thử, the dialog's Hoàn tất finishes.
-  const dialogSel = '.ui-dialog[role="alertdialog"]'
+  const dialogSel = '[data-dialog][role="alertdialog"]'
   let finishing = run('avatar.finish')
   await page.waitForSelector(dialogSel, { timeout: 5000 })
-  assert.match((await textOf(dialogSel + ' .ui-dialog-title')) ?? '', /^Hoàn tất .+\?$/, 'the Hoàn tất dialog')
+  assert.match((await textOf(dialogSel + ' [data-hook="dialog-title"]')) ?? '', /^Hoàn tất .+\?$/, 'the Hoàn tất dialog')
   await page.click(dialogSel + ' [data-cancel]')
   assert.equal(await finishing, undefined, 'Hủy still finished')
   await refresh()
   assert.equal((await st()).place, 'review', 'Hủy moved the character on')
   finishing = run('avatar.finish')
   await page.waitForSelector(dialogSel, { timeout: 5000 })
-  await page.click(dialogSel + ' .ui-dialog-footer button:has-text("Hoàn tất")')
+  await page.click(dialogSel + ' [data-hook="dialog-footer"] button:has-text("Hoàn tất")')
   assert(await finishing, 'Hoàn tất in the dialog')
   await refresh()
   assert.equal((await st()).place, 'finished')

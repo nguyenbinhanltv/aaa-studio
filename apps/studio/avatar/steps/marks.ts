@@ -65,7 +65,7 @@ export function markSvg(m: Pick<Mark, "type" | "color" | "points"> & { id?: stri
   const [a, b = a] = pts;
   const c = m.color,
     sw = 9;
-  const g = s("g", { class: "av-mk" + (hot ? " hot" : ""), "data-mark": m.id ?? "" });
+  const g = s("g", { class: "av-mk" + (hot ? " hot" : ""), "data-hook": "avatar-mark", "data-mark": m.id ?? "" });
   if (m.type === "pen") g.append(s("polyline", { points: m.points.map((q) => q.join(",")).join(" "), fill: "none", stroke: c, "stroke-width": sw, "stroke-linecap": "round", "stroke-linejoin": "round" }));
   if (m.type === "ring") g.append(s("ellipse", { cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, rx: Math.abs(b[0] - a[0]) / 2, ry: Math.abs(b[1] - a[1]) / 2, fill: "none", stroke: c, "stroke-width": sw }));
   if (m.type === "arrow") {

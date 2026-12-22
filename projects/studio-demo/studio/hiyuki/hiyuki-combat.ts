@@ -24,7 +24,7 @@ export const combatPanel: CombatPanel = (refresh, queue) => {
   const link = h("button", { type: "button", title: say("Start from the guard", "Bắt đầu từ thế thủ") }, say("Chain moves yourself", "Tự nối đòn"));
   const status = h("output", {});
   const branches = h("div", { class: "hyk-branches" });
-  const root = h("div", { class: "hyk-tools" },
+  const root = h("div", { data: { hook: "hiyuki-tools" }, class: "hyk-tools" },
     h("div", {}, mode, view),
     h("div", {}, h("label", {}, fx, say("Blade trail", "Vệt kiếm")), h("label", {}, inspect, say("Joint points", "Điểm khớp"))),
     h("div", {}, status, link), branches,

@@ -31,7 +31,7 @@ function bar(task: Task) {
 }
 
 export function taskPanel() {
-  const root = h("div", { class: "ui-tasks", role: "region", "aria-label": t("Running tasks") });
+  const root = h("div", { data: { hook: "tasks" }, class: "ui-tasks", role: "region", "aria-label": t("Running tasks") });
   effect(() => {
     const now = tasks();
     for (const el of [...root.children]) if (!now.some((t) => t.id === (el as HTMLElement).dataset.task)) stops.get(el)?.();

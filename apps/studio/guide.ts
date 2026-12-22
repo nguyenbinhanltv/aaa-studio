@@ -148,7 +148,7 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     everything = false;
     filter();
   }
-  const card = dialog({ title: t("Studio guide"), className: "st-guide w-[min(860px,92vw)] max-w-none max-h-[90vh]", body: [h("div", { class: "flex flex-col gap-4" }, head, single, none, cols)], footer: button({ variant: "secondary", cmd: "guide.close" }, t("Close")) });
+  const card = dialog({ title: t("Studio guide"), name: "guide", className: "st-guide w-[min(860px,92vw)] max-w-none max-h-[90vh]", body: [h("div", { class: "flex flex-col gap-4" }, head, single, none, cols)], footer: button({ variant: "secondary", cmd: "guide.close" }, t("Close")) });
   const close = () => card.close();
   const pick = (all: boolean) => {
     everything = all;

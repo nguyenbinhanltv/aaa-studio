@@ -59,7 +59,7 @@ interface CompareHost {
   run(id: string): void;
   /** Before the runs: the fight loaded, a source warmed and on the bar (U2.2). */
   ready?(id: string): Promise<unknown>;
-  /** Play it twice and compare (apps/studio/studio.ts). */
+  /** Play it twice and compare (apps/studio/mount/runs.ts). */
   twice(id: string, t?: Task): Promise<{ runs: Difference; still: Difference[] } | null>;
   /** The move's own steps: its hits and marks, and steps spaced to its end (one scouting run in fixed steps). */
   plan(id: string): Promise<number[]>;
@@ -126,12 +126,12 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   const status = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite" });
   // UX10: one step at a time, the baseline and now in one picture with a divider to drag (keys: arrows), the difference
   // on a button; the steps in a list beside it with how much each changed, the numbers folded below.
-  const view = h("div", { class: "lab-view min-w-0 flex-none", hidden: true });
-  const stepList = h("div", { class: "lab-steps flex max-h-44 min-w-40 flex-1 flex-col gap-0.5 overflow-y-auto", role: "group", "aria-label": "Các bước" });
+  const view = h("div", { data: { hook: "compare-view" }, class: "lab-view min-w-0 flex-none", hidden: true });
+  const stepList = h("div", { data: { hook: "compare-steps" }, class: "lab-steps flex max-h-44 min-w-40 flex-1 flex-col gap-0.5 overflow-y-auto", role: "group", "aria-label": "Các bước" });
   const diffB = button({ variant: "secondary", size: "sm", cmd: "compare.diff", attrs: { title: "Chỗ khác nhau, sáng gấp 4", "aria-pressed": "false" } }, "Chỗ khác nhau"),
     zoomB = button({ variant: "secondary", size: "sm", cmd: "compare.zoom", attrs: { title: "Xem bước này cỡ lớn" } }, icon("zoomIn"), "Phóng to");
   const side = h("div", { class: "flex min-w-40 flex-1 flex-col gap-2" }, stepList, h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, diffB, zoomB));
-  const grid = h("div", { class: "lab-compare flex min-w-0 flex-wrap gap-3", hidden: true }, view, side);
+  const grid = h("div", { data: { hook: "compare" }, class: "lab-compare flex min-w-0 flex-wrap gap-3", hidden: true }, view, side);
   const table = dataTable<{ step: number; changed: number; mean: number }>({
     id: "compare",
     label: "Khác biệt so với ảnh mốc theo bước",
@@ -341,6 +341,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
         kind: "alert",
         title: "Ghi đè ảnh mốc?",
         description: `${name(id)} đã có ảnh mốc lưu lúc ${when}. Lưu ảnh mới sẽ thay ảnh đó; ảnh cũ được giữ lại làm bản trước.`,
+        name: "baseline-overwrite",
         className: "lab-overwrite",
         footer: [
           button({ variant: "outline", onClick: () => say(false) }, "Hủy"),
@@ -440,7 +441,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
       run() {
         if (!groups.length) return false;
         // Wide as the window lets it, and never taller than it.
-        dialog({ title: groups[at].caption, className: "lab-zoom", body: picture(at, "mx-auto w-[min(88vw,calc((100vh-10rem)*16/9),1280px)]") }).open();
+        dialog({ title: groups[at].caption, name: "compare-zoom", className: "lab-zoom", body: picture(at, "mx-auto w-[min(88vw,calc((100vh-10rem)*16/9),1280px)]") }).open();
         return true;
       },
     },

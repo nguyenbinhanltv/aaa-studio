@@ -56,7 +56,7 @@ export const startCards = () =>
 export const road = () =>
   h(
     "section",
-    { class: "av-road flex flex-col gap-4 font-sans", "aria-label": t("The seven steps to make a character"), hidden: true },
+    { data: { hook: "avatar-road" }, class: "av-road flex flex-col gap-4 font-sans", "aria-label": t("The seven steps to make a character"), hidden: true },
     h("h3", { class: "m-0 text-md font-semibold text-fg" }, t("The seven steps to make a character")),
     h(
       "ol",

@@ -14,7 +14,7 @@ export function r1Panel(): R1Controls {
   const fx = h("input", { type: "checkbox", checked: true });
   const mix = h("select", { "aria-label": say("Hỏa Luân sounds", "Âm thanh Hỏa Luân") },
     h("option", { value: "B" }, say("B · Impact", "B · Va chạm")), h("option", { value: "A" }, say("A · Whirlwind", "A · Gió xoáy")));
-  const panel = h("div", { class: "hyk-tools", data: { r1: true } },
+  const panel = h("div", { class: "hyk-tools", data: { hook: "hiyuki-tools", r1: true } },
     h("div", {}, view, h("label", {}, fx, "VFX")));
   let listener: (control: "view" | "fx" | "mix") => void = () => {};
   fx.onchange = () => listener("fx");

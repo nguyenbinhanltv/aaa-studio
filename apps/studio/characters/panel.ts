@@ -90,15 +90,15 @@ export function characterPanel(
 ) {
   const { all: BOOK, characters: CHARACTERS, bookOf } = o.book;
   const about = h("div", { class: "ch-about flex flex-col gap-1" });
-  const figures = h("dl", { class: "ch-figures m-0 grid grid-cols-2 gap-2" });
+  const figures = h("dl", { data: { hook: "item-figures" }, class: "ch-figures m-0 grid grid-cols-2 gap-2" });
   const versions = h("div", { class: PART, hidden: true });
   const gear = h("div", { class: PART, hidden: true });
-  const rows = h("dl", { class: ROWS });
-  const stats = h("dl", { class: ROWS });
+  const rows = h("dl", { class: ROWS, data: { hook: "item-facts" } });
+  const stats = h("dl", { class: ROWS, data: { hook: "item-facts" } });
   const files = h("p", { class: HINT });
-  const spine = h("textarea", { class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": t("Spine 4.1 notes (read only)") });
+  const spine = h("textarea", { data: { hook: "spine-note" }, class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": t("Spine 4.1 notes (read only)") });
   const table = h("div", { class: "lab-scroll" });
-  const hint = h("p", { class: HINT });
+  const hint = h("p", { class: HINT, data: { hook: "item-hint" } });
   const file = h("input", { type: "file", accept: ".glb,.gltf,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": t("Choose a GLB or GLTF model") });
   const localList = h("div", { class: "ch-local flex flex-col gap-2 empty:hidden" });
   const part = (title: string, ...body: Node[]) => h("section", { class: PART }, h("h4", { class: HEAD }, title), ...body);
@@ -251,7 +251,7 @@ export function characterPanel(
         : t("A build has no file numbers: run npm run studio:assets in the copy that runs on this machine (npm run dev). Below are the numbers read from the scene.");
       const rows = r.skeletons.map((s) => h("tr", null, h("td", null, s.root), h("td", null, num(s.joints)), h("td", null, num(r.meshes.filter((m) => s.meshes.includes(m.name)).reduce((n, m) => n + m.triangles, 0)))));
       if (!rows.length) rows.push(h("tr", null, h("td", { colspan: 3 }, t("This item has no skeleton on stage."))));
-      table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "scene" } }, h("tr", null, h("th", null, t("Skeleton")), h("th", null, t("Bones")), h("th", null, t("Triangles"))), ...rows));
+      table.replaceChildren(h("table", { class: "lab-table ch-table", data: { hook: "skeleton-table", from: "scene" } }, h("tr", null, h("th", null, t("Skeleton")), h("th", null, t("Bones")), h("th", null, t("Triangles"))), ...rows));
       if (assets) table.append(button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, t("Read again")));
       return;
     }
@@ -282,7 +282,7 @@ export function characterPanel(
           ),
         );
       }
-    table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "manifest" } }, head, ...rows), button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, t("Read again")));
+    table.replaceChildren(h("table", { class: "lab-table ch-table", data: { hook: "skeleton-table", from: "manifest" } }, head, ...rows), button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, t("Read again")));
   }
 
   function drawLocal() {
@@ -291,7 +291,7 @@ export function characterPanel(
       ...list.map((m) =>
         h(
           "div",
-          { class: "ch-model flex flex-wrap items-center gap-1.5 rounded-xl bg-inset p-3", data: { id: m.entry.id } },
+          { class: "ch-model flex flex-wrap items-center gap-1.5 rounded-xl bg-inset p-3", data: { hook: "model-card", id: m.entry.id } },
           h("span", { class: "min-w-0 flex-1 truncate text-sm font-medium", title: m.entry.name }, m.entry.name),
           button({ variant: "outline", size: "sm", cmd: "item.choose", args: m.entry.id }, t("See")),
           button({ variant: "ghost", size: "sm", cmd: "char.drop", args: m.entry.id, attrs: { title: t("Remove this model and give its GPU memory back") } }, t("Remove")),

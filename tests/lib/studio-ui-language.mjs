@@ -87,8 +87,8 @@ export async function language({ browser, base, errors }) {
     // The search box finds a command by its name in either language, on both pages.
     await p.keyboard.press('Control+k')
     for (const said of ['choose the theme', 'chon giao dien']) {
-      await p.fill('.ui-palette .ui-command-input', said)
-      await p.waitForSelector('.ui-palette .ui-command-item[data-id^="theme.set"]:not([hidden])', { timeout: 10000 })
+      await p.fill('[data-ui="palette"] [data-hook="command-input"]', said)
+      await p.waitForSelector('[data-ui="palette"] [data-hook="command-item"][data-id^="theme.set"]:not([hidden])', { timeout: 10000 })
     }
     await p.keyboard.press('Escape')
     await p.context().close()

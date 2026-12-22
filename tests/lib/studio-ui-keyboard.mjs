@@ -173,14 +173,14 @@ export async function keyboard({ open, outDir, errors }) {
   // 9. The guide: ? opens, Esc closes.
   at = keys
   await press('Shift+Slash')
-  await page.waitForSelector('.st-guide', { state: 'visible', timeout: 5000 })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'visible', timeout: 5000 })
   // UX15: it opens on the keys that work here, with the focus in its search; a search looks through all of them, accents
   // or not; key names are this computer's, and data-key keeps the documents' name.
-  const guideRows = () => ev(() => [...document.querySelectorAll('.st-guide dt')].filter((d) => d.checkVisibility()).map((d) => d.dataset.key))
-  const guide = { focus: await ev(() => !!document.activeElement?.closest('.st-guide input[type=search]')), here: await guideRows() }
+  const guideRows = () => ev(() => [...document.querySelectorAll('[data-dialog="guide"] dt')].filter((d) => d.checkVisibility()).map((d) => d.dataset.key))
+  const guide = { focus: await ev(() => !!document.activeElement?.closest('[data-dialog="guide"] input[type=search]')), here: await guideRows() }
   await page.keyboard.type('hoan tac')
   guide.found = await guideRows()
-  guide.shown = await ev(() => [...document.querySelectorAll('.st-guide dt')].find((d) => d.checkVisibility())?.textContent)
+  guide.shown = await ev(() => [...document.querySelectorAll('[data-dialog="guide"] dt')].find((d) => d.checkVisibility())?.textContent)
   await ev(() => window.__studio.commands.run('guide.all'))
   guide.all = await guideRows()
   report.guide = guide
@@ -189,18 +189,18 @@ export async function keyboard({ open, outDir, errors }) {
   assert.deepEqual(guide.found, ['Ctrl+Z'], 'the guide does not find "hoan tac"')
   assert.equal(guide.shown, (await ev(() => /mac/i.test(navigator.platform))) ? '⌘Z' : 'Ctrl+Z', "the key's name is another computer's")
   await press('Escape')
-  await page.waitForSelector('.st-guide', { state: 'hidden', timeout: 5000 })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'hidden', timeout: 5000 })
   step('mở và đóng hướng dẫn', at)
   report.keys = keys
 
   // Single-character shortcuts off from the guide's switch, by keyboard; R then does nothing, Ctrl+K still opens.
   await press('Shift+Slash')
-  await page.waitForSelector('.st-guide', { state: 'visible' })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'visible' })
   for (let i = 0; i < 20 && !(await ev(() => document.activeElement?.dataset.cmd === 'keys.single')); i++) await press('Tab')
   await press('Space')
   report.singleOff = await ev(() => ({ saved: JSON.parse(localStorage.getItem('vesper_studio_keys_v1') || '{}').single, checked: document.querySelector('[data-cmd="keys.single"]').getAttribute('aria-checked') }))
   await press('Escape')
-  await page.waitForSelector('.st-guide', { state: 'hidden' })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'hidden' })
   // A stopped clip on the bar: R would start it again from its first frame. (The construct's strike lasts 1.25 s.)
   await palette('clip strike_dodge')
   await press('Escape')

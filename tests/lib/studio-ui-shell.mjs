@@ -48,7 +48,7 @@ const grid = (page) => page.evaluate(() => {
   }
   const rail = document.querySelector('#studio [data-ui="rail"]'), rr = rail.getBoundingClientRect()
   const labels = [...rail.querySelectorAll('[role="tab"]')].map((t) => {
-    const label = t.querySelector('.sh-rail-label'), tr = t.getBoundingClientRect()
+    const label = t.querySelector('[data-hook="rail-label"]'), tr = t.getBoundingClientRect()
     const inside = (a, b) => a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5
     if (!label || !label.checkVisibility()) return { id: t.dataset.ui, text: null, named: !!t.getAttribute('aria-label') && !!t.title, icon: !!t.querySelector('svg')?.checkVisibility(), fits: inside(tr, rr) }
     const range = document.createRange()
@@ -194,13 +194,12 @@ export async function shell({ open, browser, base, outDir, errors }) {
     const seen = (s) => [...document.querySelectorAll(s)].some((n) => n.checkVisibility())
     const names = (s) => [...document.querySelectorAll(s)].filter((t) => t.checkVisibility()).map((t) => t.textContent.trim())
     return {
-      counts: ['.st-item', '.st-clip', '.st-fx'].map((s) => document.querySelectorAll(s).length),
-      browser: { tree: seen('#studio [data-ui="browser"] .st-tree'), picker: seen('#studio [data-ui="browser"] .st-picker'), clips: seen('#studio [data-ui="browser"] .st-clip'), fx: seen('#studio [data-ui="browser"] .st-fx'), empty: seen('#studio [data-ui="browser"] .sh-empty'), practice: seen('#studio [data-ui="browser"] [data-part="practice"]') },
+      counts: ['[data-hook="tree-item"]', '[data-clip]', '[data-cmd="fx.play"]'].map((s) => document.querySelectorAll(s).length),
+      browser: { tree: seen('#studio [data-ui="browser"] [data-hook="tree"]'), picker: seen('#studio [data-ui="browser"] [data-hook="picker"]'), clips: seen('#studio [data-ui="browser"] [data-clip]'), fx: seen('#studio [data-ui="browser"] [data-cmd="fx.play"]'), practice: seen('#studio [data-ui="browser"] [data-part="practice"]') },
       inspector: names('#studio [data-ui="inspector"] [role="tablist"] [role="tab"]'),
       dock: names('#studio [data-ui="dock"] [role="tablist"] [role="tab"]'),
       rail: document.querySelector('#studio [data-ui="rail"] [aria-selected="true"]')?.dataset.ui,
-      crumb: document.querySelector('#studio .sh-crumb')?.textContent,
-      emptyText: [...document.querySelectorAll('#studio [data-ui="browser"] .sh-empty')].find((n) => n.checkVisibility())?.textContent ?? '',
+      crumb: document.querySelector('#studio [data-hook="crumb"]')?.textContent,
     }
   })
   // The construct on stage, so each list (items, clips, moves) has rows: since 2026-12-21 only it has moves.
@@ -213,7 +212,6 @@ export async function shell({ open, browser, base, outDir, errors }) {
     assert(lists.length >= 3 && lists.every((l) => l.stops === 1 && l.selected && l.shown), ws + ': a tablist without exactly one Tab stop: ' + JSON.stringify(lists))
     sound('workspace ' + ws, await grid(page))
     report.workspaces[ws] = { ...p, tablists: lists.map((l) => `${l.label} ${l.stops}/${l.tabs}`), mute: await muteWorks(ws) }
-    delete report.workspaces[ws].emptyText
     say(ws.padEnd(9), 'counts', p.counts.join(' '), '· inspector:', p.inspector.join(', '), '· dock:', p.dock.join(', '))
   }
   const W = report.workspaces
@@ -233,8 +231,8 @@ export async function shell({ open, browser, base, outDir, errors }) {
   assert(W.animation.browser.clips && W.vfx.browser.fx && !W.animation.browser.fx && !W.vfx.browser.clips, 'clips belong to animation and moves to vfx: ' + JSON.stringify([W.animation.browser, W.vfx.browser]))
   await ui('show', 'ws:library'); await wait(150)
   // UX11: the browser lists the groups; the cards of the effects and the rooms are the main region's, over the picture.
-  await page.waitForSelector('#studio [data-main="library"] .vx-card')
-  const groups = await ev(() => document.querySelectorAll('#studio [data-ui="browser"] .vx-group').length)
+  await page.waitForSelector('#studio [data-main="library"] [data-hook="card"]')
+  const groups = await ev(() => document.querySelectorAll('#studio [data-ui="browser"] [data-cmd="lib.group"]').length)
   assert(!W.library.browser.tree && groups > 2, 'the library browser: ' + JSON.stringify([W.library.browser, groups]))
   assert(!W.library.dock.includes('Thư viện') && W.library.inspector.includes('Hiệu ứng'), 'the library still has a Thư viện dock tab, or no Hiệu ứng inspector tab: ' + JSON.stringify(W.library))
   await ui('show', 'ws:animation'); await wait(150)
@@ -249,7 +247,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     const facts = await p2.evaluate(() => {
       const b = document.getElementById('mute'), r = b.getBoundingClientRect(), pic = b.querySelector('svg')?.getBoundingClientRect()
       const shown = (s) => !!document.querySelector(s)?.checkVisibility()
-      return { ws: document.querySelector('#studio').dataset.ws, mute: b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.width >= 24, icon: !!pic && pic.width >= 12, panels: ['browser', 'inspector', 'dock'].filter((p) => shown(`#studio > [data-ui="${p}"]`)), bar: shown('#studio .st-practice') }
+      return { ws: document.querySelector('#studio').dataset.ws, mute: b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.width >= 24, icon: !!pic && pic.width >= 12, panels: ['browser', 'inspector', 'dock'].filter((p) => shown(`#studio > [data-ui="${p}"]`)), bar: shown('#studio [data-hook="practice-bar"]') }
     })
     const m = () => p2.evaluate(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
     const before = await m()
@@ -270,11 +268,11 @@ export async function shell({ open, browser, base, outDir, errors }) {
 
   // ---- splitters ----
   const region = (id) => ev((id) => {
-    const e = document.querySelector(`#studio > [data-ui="${id}"]`), r = e.getBoundingClientRect(), s = e.querySelector(':scope > .ui-splitter'), v = document.querySelector('#studio > [data-ui="viewport"]').getBoundingClientRect()
+    const e = document.querySelector(`#studio > [data-ui="${id}"]`), r = e.getBoundingClientRect(), s = e.querySelector(':scope > [data-hook="splitter"]'), v = document.querySelector('#studio > [data-ui="viewport"]').getBoundingClientRect()
     return { size: id === 'dock' ? r.height : r.width, now: +s.getAttribute('aria-valuenow'), min: +s.getAttribute('aria-valuemin'), max: +s.getAttribute('aria-valuemax'), focused: document.activeElement === s, viewport: [v.width, v.height] }
   }, id)
   for (const [id, more, less, floor] of [['browser', 'ArrowRight', 'ArrowLeft', 200], ['inspector', 'ArrowLeft', 'ArrowRight', 280], ['dock', 'ArrowUp', 'ArrowDown', 160]]) {
-    await ev((id) => document.querySelector(`#studio > [data-ui="${id}"] > .ui-splitter`).focus(), id)
+    await ev((id) => document.querySelector(`#studio > [data-ui="${id}"] > [data-hook="splitter"]`).focus(), id)
     const start = await region(id)
     assert(start.focused && start.now === Math.round(start.size) && start.min === floor && start.max > start.min, id + ' splitter: ' + JSON.stringify(start))
     await page.keyboard.press(more); await wait(60)
@@ -362,7 +360,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
   report.keys.alt = byAlt
   assert.deepEqual(byAlt, ['character', 'charakuru', 'vfx', 'sfx', 'library', 'arena', 'animation'], 'Alt+1..7: ' + byAlt)
   // Esc closes the floating layers, the last opened first, and no docked panel.
-  const layer = (id) => ev((id) => !!document.querySelector(`#studio [data-ui="panel:${id}"].sh-pop`)?.checkVisibility(), id)
+  const layer = (id) => ev((id) => !!document.querySelector(`#studio [data-ui="panel:${id}"][data-hook="pop"]`)?.checkVisibility(), id)
   await ui('show', 'panel:scene'); await ui('show', 'panel:audio'); await wait(120)
   assert((await layer('scene')) && (await layer('audio')), 'Cảnh or Âm thanh does not open as a layer')
   await ev(() => document.activeElement?.blur())
@@ -378,8 +376,8 @@ export async function shell({ open, browser, base, outDir, errors }) {
   // ---- cell: a note's picture and the fight's HUD ----
   const cell = (await grid(page)).boxes.viewport
   await run('notes.open')
-  await page.waitForSelector('.st-note-pic canvas', { timeout: 10000 })
-  const pic = await ev(() => { const c = document.querySelector('.st-note-pic canvas'); return [c.width, c.height] })
+  await page.waitForSelector('[data-hook="note-picture"] canvas', { timeout: 10000 })
+  const pic = await ev(() => { const c = document.querySelector('[data-hook="note-picture"] canvas'); return [c.width, c.height] })
   await run('notes.close'); await wait(250)
   report.notePicture = { picture: pic, cell: cell.slice(2) }
   assert(Math.abs(pic[0] / pic[1] - cell[2] / cell[3]) < 0.01, `a note's picture is ${pic}, the viewport ${cell.slice(2)}`)
@@ -452,7 +450,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     const moves = []
     for (const item of ['tacet']) {
       await ev((i) => window.__studio.choose(i), item); await wait(700)
-      for (const fx of await ev(() => [...document.querySelectorAll('.st-fx')].map((b) => b.dataset.fx))) moves.push([item, fx])
+      for (const fx of await ev(() => [...document.querySelectorAll('[data-cmd="fx.play"]')].map((b) => b.dataset.fx))) moves.push([item, fx])
     }
     const state = { A: async () => { await ui('show', 'panel:browser'); await ui('show', 'panel:inspector'); await ui('show', 'dock:Hiệu năng') }, B: async () => { if (!(await run('panels.toggle'))) await run('panels.toggle') } }
     for (const pass of ['A', 'B', 'A', 'B']) {

@@ -182,6 +182,7 @@ export function artsRoom(): LabHost {
       );
       const tip = document.createElement("em");
       tip.className = "vx-note";
+      tip.dataset.hook = "room-note";
       tip.textContent = t("Drag in the picture to turn, scroll to zoom. Space and cinematic effects look best from the front.");
       ctx.panel.append(tip);
       unmount = () => {

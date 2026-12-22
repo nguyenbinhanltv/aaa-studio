@@ -120,7 +120,7 @@ export function trinityRoom(): LabHost {
       const opening = () => preset().strike + 0.26;
       const now = { t: opening(), hit: true, layers: LAYERS.map(() => true) };
       const bloom = { strength: 0.29, radius: 0.25, threshold: 0.58, on: true };
-      const phase = ctx.panel.appendChild(h("strong", { class: "vx-head" }));
+      const phase = ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }));
       function pose() {
         const q = fx.seek(now.t, { camera, aspect: camera.aspect, hit: now.hit, layers: now.layers.slice(0, 5), locked: look.fixed });
         bloom.on = now.layers[5];
@@ -181,9 +181,9 @@ export function trinityRoom(): LabHost {
       });
 
       // ---- 41-49: the presets, their settings and files. Every change is a whole preset through validate().
-      const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head" }, text));
-      const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note" }, text));
-      const hint = h("em", { class: "vx-note" });
+      const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
+      const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
+      const hint = h("em", { data: { hook: "room-note" }, class: "vx-note" });
       head(t("49 Move settings"));
       const names = presets.map((p, i) =>
         ctx.command("room.preset", p.title, () => pick(i), t("{title}: go to {strike} ms after the hit and draw its mask", { title: p.title, strike: Math.round((p.strike + 0.26) * 1000) })),
@@ -297,8 +297,8 @@ export function trinityRoom(): LabHost {
 
       // ---- 50: three moments compared, and the 30-frame measure as a row of the room's table.
       head(t("50 Measures"));
-      const report = ctx.panel.appendChild(h("output", { class: "vx-note" }, t("Choose a measurement to see its numbers at the size of the picture now.")));
-      const table = h("table", { class: "vx-bench" }, h("thead", null, h("tr", null, ...[t("Move"), t("Median"), "p95", t("Draw calls"), "△"].map((c) => h("th", null, c)))));
+      const report = ctx.panel.appendChild(h("output", { data: { hook: "room-note" }, class: "vx-note" }, t("Choose a measurement to see its numbers at the size of the picture now.")));
+      const table = h("table", { data: { hook: "bench" }, class: "vx-bench" }, h("thead", null, h("tr", null, ...[t("Move"), t("Median"), "p95", t("Draw calls"), "△"].map((c) => h("th", null, c)))));
       const rows = h("tbody");
       table.append(rows);
       let result: Record<string, unknown> | null = null;

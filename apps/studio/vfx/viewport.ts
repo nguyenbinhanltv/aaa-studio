@@ -15,6 +15,7 @@ export type {RoomView, RoomLook} from "../../../packages/project-api/effects"
 export function roomViewport(cell: HTMLElement): RoomView {
   const canvas = document.createElement("canvas");
   canvas.className = "vx-view";
+  canvas.dataset.hook = "view";
   cell.append(canvas);
   // Headless Chrome on a busy machine can refuse a second GPU context: say so instead of drawing nothing.
   if (!canvas.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true })) {

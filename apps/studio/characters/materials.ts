@@ -78,7 +78,7 @@ export function materialPanel(pane: HTMLElement, o: Common) {
         m.meshes
           ? h(
               "dl",
-              { class: "lab-now ch-entry ch-numbers" },
+              { data: { hook: "item-facts" }, class: "lab-now ch-entry ch-numbers" },
               h("dt", null, t("Materials")),
               h("dd", { data: { stat: "materials" } }, int(m.materials.length)),
               h("dt", null, "Texture"),
@@ -86,7 +86,7 @@ export function materialPanel(pane: HTMLElement, o: Common) {
               h("dt", null, t("Texture memory")),
               h("dd", { data: { stat: "textureBytes" }, title: t("An estimate on the GPU") }, MB(m.textureBytes)),
             )
-          : h("p", { class: "ch-hint" }, t("No model on stage yet.")),
+          : h("p", { data: { hook: "item-hint" }, class: "ch-hint" }, t("No model on stage yet.")),
       );
       list.replaceChildren(...m.materials.map(card));
       textures.set(m.textures);
@@ -96,7 +96,7 @@ export function materialPanel(pane: HTMLElement, o: Common) {
 }
 
 export function lodPanel(pane: HTMLElement, o: Common) {
-  const hint = h("p", { class: "ch-hint" });
+  const hint = h("p", { data: { hook: "item-hint" }, class: "ch-hint" });
   type Row = LodLevel & { lod: string; level: number };
   const table = dataTable<Row>({
     id: "char-lod",

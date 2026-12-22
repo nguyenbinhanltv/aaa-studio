@@ -1,5 +1,5 @@
 import type { Sound, AudioVoiceHandle } from "../../../packages/project-api/audio"
-// Studio v3 W5: the Thư viện SFX workspace, loaded when the workspace first opens (its own chunk; apps/studio/studio.ts
+// Studio v3 W5: the Thư viện SFX workspace, loaded when the workspace first opens (its own chunk; apps/studio/mount/library.ts
 // imports it then), over the project's sound library (its audio capability, packages/project-api/audio.ts). Three parts:
 //   main     UX12: the picked sound in the main region: Nghe, Nghe như trong trận, Dừng, its takes, a large waveform with
 //            the playing position, the spectrum and the numbers (apps/studio/sfx/measure.ts, an OfflineAudioContext)
@@ -23,6 +23,7 @@ import { effect, signal } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
 import { onTheme } from "../ui/theme";
+import { tokenColour } from "../ui/token-colour";
 
 import { soundLevels } from "./levels";
 import type { SoundLibrary } from "../../../packages/project-api/audio"
@@ -54,10 +55,10 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
 
   // ---- browser ----
   const count = h("span", { class: "sfx-count", "aria-live": "polite" });
-  const search = searchField({ label: "Tìm âm", placeholder: "Tìm âm: tên, khe, chiêu…", class: "ui-input sfx-search", onInput: (t) => query.set(t) });
+  const search = searchField({ label: "Tìm âm", placeholder: "Tìm âm: tên, khe, chiêu…", hook: "sfx-search", class: "ui-input sfx-search", onInput: (t) => query.set(t) });
   const groupSelect = selectField({
     label: "Nhóm theo",
-    class: "sfx-groupby",
+    hook: "sfx-groupby", class: "sfx-groupby",
     value: "source",
     options: [
       { value: "source", label: "Nguồn" },
@@ -105,7 +106,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
       ordered,
       (g) => g.key,
       (g) => {
-        const el = h("section", { class: "sfx-group", data: { group: g.key } }, h("h3", { class: "sfx-group-title" }), h("div", { class: "sfx-group-rows" }));
+        const el = h("section", { class: "sfx-group", data: { group: g.key } }, h("h3", { data: { hook: "sfx-group" }, class: "sfx-group-title" }), h("div", { class: "sfx-group-rows" }));
         fill(el, g);
         return el;
       },
@@ -119,8 +120,8 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   // ---- inspector ----
   const key = h("code", { class: "sfx-key" });
   const params = h("dl", { class: "sfx-params" });
-  const usesBox = h("div", { class: "sfx-uses" });
-  const body = h("div", { class: "sfx-inspector", hidden: true }, usesBox, h("h3", null, "Tham số (chỉ xem)"), params, h("h3", null, "Tên trong mã"), key);
+  const usesBox = h("div", { data: { hook: "sfx-uses" }, class: "sfx-uses" });
+  const body = h("div", { data: { hook: "sfx-facts" }, class: "sfx-inspector", hidden: true }, usesBox, h("h3", null, "Tham số (chỉ xem)"), params, h("h3", null, "Tên trong mã"), key);
   const empty = emptyState({ compact: true, class: "sfx-empty", say: "Chọn một âm để xem chiêu dùng âm đó và các tham số." });
   o.inspector.replaceChildren(empty, body);
 
@@ -143,7 +144,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   };
   const pickButton = (id: string) => {
     const s = byId.get(id);
-    return s ? button({ variant: "bare", cmd: "sfx.pick", args: id, attrs: { class: "sfx-link" } }, s.label) : null;
+    return s ? button({ variant: "bare", cmd: "sfx.pick", args: id, attrs: { data: { hook: "sfx-link" }, class: "sfx-link" } }, s.label) : null;
   };
 
   function showPicked(s: Sound) {
@@ -172,23 +173,23 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     if (s.sample) {
       parts.push(h("h3", null, "Âm dùng mẫu này"));
       const users = usersOfSample(s.id);
-      parts.push(users.length ? h("div", { class: "sfx-links" }, users.map(pickButton)) : h("p", { class: "sfx-note" }, "Chưa âm nào trộn mẫu này."));
+      parts.push(users.length ? h("div", { class: "sfx-links" }, users.map(pickButton)) : h("p", { data: { hook: "sfx-note" }, class: "sfx-note" }, "Chưa âm nào trộn mẫu này."));
     } else {
       parts.push(h("h3", null, "Chiêu dùng âm này"));
       if (s.cue) parts.push(h("ul", null, h("li", null, h("strong", null, s.cue.owner), " · " + s.cue.group + ", khung ", s.cue.frame)));
       else if (uses.length) parts.push(h("ul", null, uses.map((u) => h("li", null, h("strong", null, u.who), " · ", u.move, " ", h("code", { class: "sfx-file" }, u.file)))));
-      else parts.push(h("p", { class: "sfx-note" }, NO_USE + " trong Studio."));
+      else parts.push(h("p", { data: { hook: "sfx-note" }, class: "sfx-note" }, NO_USE + " trong Studio."));
       if (hasSamples) {
         const used = [...new Set(Array.from({ length: s.variants }, (_, v) => samplesOf(s.key, v)).flat())];
         parts.push(h("h3", null, "Mẫu foley trộn vào"));
-        parts.push(used.length ? h("div", { class: "sfx-links" }, used.map(pickButton)) : h("p", { class: "sfx-note" }, "Không trộn foley: chỉ âm tổng hợp."));
+        parts.push(used.length ? h("div", { class: "sfx-links" }, used.map(pickButton)) : h("p", { data: { hook: "sfx-note" }, class: "sfx-note" }, "Không trộn foley: chỉ âm tổng hợp."));
       }
     }
     usesBox.replaceChildren(...parts);
   }
 
   // ---- main: the picked sound ----
-  const title = h("h2", { class: "sfx-title m-0 truncate text-xl font-semibold text-fg" });
+  const title = h("h2", { data: { hook: "sfx-title" }, class: "sfx-title m-0 truncate text-xl font-semibold text-fg" });
   const meta = h("div", { class: "sfx-meta" });
   const takes = h("div", { class: "sfx-takes" });
   const asPlayed = button({ cmd: "sfx.perform", variant: "secondary", attrs: { title: "Phát qua bộ trộn của trận đấu: vang, lệch cao độ và Mức phát của dự án" } }, "Nghe như trong trận");
@@ -201,23 +202,23 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     takes,
   );
   const auto = button({ cmd: "sfx.auto", variant: "outline", size: "sm", attrs: { "aria-pressed": "false", title: "Chọn âm nào thì phát luôn âm đó" } }, "Nghe ngay khi chọn");
-  const muteNote = h("p", { class: "sfx-note", role: "status" });
+  const muteNote = h("p", { data: { hook: "sfx-note" }, class: "sfx-note", role: "status" });
   effect(() => (muteNote.textContent = muted() ? "Đang tắt tiếng: Nghe không phát gì. Bật lại bằng phím M hoặc nút loa trên thanh trên." : ""));
-  const measured = h("p", { class: "sfx-dock-title m-0 text-xs text-dim" });
-  const wave = h("canvas", { class: "sfx-canvas", "aria-label": "Dạng sóng", role: "img" });
-  const spec = h("canvas", { class: "sfx-canvas sfx-spectrum", "aria-label": "Phổ", role: "img" });
-  const head = h("i", { class: "sfx-playhead", hidden: true, "aria-hidden": "true" });
+  const measured = h("p", { data: { hook: "sfx-measured" }, class: "sfx-dock-title m-0 text-xs text-dim" });
+  const wave = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas", "aria-label": "Dạng sóng", role: "img" });
+  const spec = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas sfx-spectrum", "aria-label": "Phổ", role: "img" });
+  const head = h("i", { data: { hook: "sfx-playhead" }, class: "sfx-playhead", hidden: true, "aria-hidden": "true" });
   const facts = h("dl", { class: "sfx-facts m-0 grid grid-cols-2 gap-3 @min-[560px]:grid-cols-4" });
-  const numbers = h("table", { class: "sfx-numbers" });
+  const numbers = h("table", { data: { hook: "sfx-numbers" }, class: "sfx-numbers" });
   const plot = (name: string, ...kids: Node[]) => h("figure", { class: "m-0 flex min-h-0 flex-col gap-1" }, h("figcaption", { class: "text-xs text-dim" }, name), ...kids);
   const levels = soundLevels(o.own);
   const stage = h(
     "div",
-    { class: "sfx-stage flex min-h-full flex-col gap-4 p-5", hidden: true },
+    { data: { hook: "sfx-stage" }, class: "sfx-stage flex min-h-full flex-col gap-4 p-5", hidden: true },
     h("div", { class: "flex flex-wrap items-start justify-between gap-3" }, h("div", { class: "flex min-w-0 flex-col gap-2" }, title, meta), auto),
     actions,
     muteNote,
-    h("div", { class: "sfx-plots" }, plot("Dạng sóng", h("div", { class: "relative" }, wave, head)), plot("Phổ, 20 Hz đến 20 kHz", spec)),
+    h("div", { data: { hook: "sfx-plots" }, class: "sfx-plots" }, plot("Dạng sóng", h("div", { class: "relative" }, wave, head)), plot("Phổ, 20 Hz đến 20 kHz", spec)),
     levels.root,
     facts,
     h("details", { data: { fold: "numbers" } }, h("summary", null, "Mọi số đo"), numbers),
@@ -226,7 +227,6 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   const start = h("div", { class: "grid h-full place-items-center p-6" }, emptyState({ icon: icon("audioLines"), class: "sfx-empty", say: "Chọn một âm bên trái. Mũi tên để đi giữa các âm, Enter để chọn, Space để nghe." }));
   o.main.replaceChildren(h("div", { class: "sfx-main @container h-full overflow-auto font-sans" }, start, stage));
   let last: Measurement | null = null;
-  const css = (name: string) => getComputedStyle(o.main).getPropertyValue(name).trim() || "#888";
   function sized(c: HTMLCanvasElement) {
     const r = c.getBoundingClientRect(),
       k = devicePixelRatio || 1;
@@ -242,7 +242,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     const m = last;
     {
       const { g, w, h: H } = sized(wave);
-      g.fillStyle = css("--st-highlight");
+      g.fillStyle = tokenColour("--st-highlight");
       const n = m.wave.max.length;
       for (let i = 0; i < n; i++) {
         const x = (i / n) * w,
@@ -250,19 +250,19 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
           bottom = H / 2 - m.wave.min[i] * (H / 2);
         g.fillRect(x, top, Math.max(1, w / n), Math.max(1, bottom - top));
       }
-      g.fillStyle = css("--border");
+      g.fillStyle = tokenColour("--border");
       g.fillRect(0, H / 2, w, 1);
     }
     {
       const { g, w, h: H, k } = sized(spec);
       const n = m.spectrum.length;
-      g.fillStyle = css("--st-highlight");
+      g.fillStyle = tokenColour("--st-highlight");
       for (let i = 0; i < n; i++) {
         // A strip over the bars holds the frequencies.
         const v = Math.max(0, 1 + m.spectrum[i] / 60) * (H - 18 * k);
         g.fillRect((i / n) * w, H - v, Math.max(1, w / n - 1), v);
       }
-      g.fillStyle = css("--muted-foreground");
+      g.fillStyle = tokenColour("--muted-foreground");
       g.font = `${12 * k}px system-ui, sans-serif`;
       for (const [hz, label] of [
         [100, "100 Hz"],

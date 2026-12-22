@@ -14,6 +14,7 @@ import * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import type { PreviewAvatar } from "../../../../packages/avatar/preview-avatar.mjs";
 import { effect } from "../../ui/store";
+import { tokenColour } from "../../ui/token-colour";
 import { errorWords, fileBytes } from "../api";
 
 import { BLINKS, GAZE, VOWELS, type LateContext, type LatePlace, type LateState } from "./state";
@@ -69,11 +70,11 @@ function boneCounts(vrm: VRM) {
 function buildBones(vrm: VRM) {
   const geo = octahedron();
   const edges = new T.EdgesGeometry(geo);
-  const mat = (c: number, l: number) => ({
-    solid: new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5, depthTest: false, depthWrite: false }),
-    line: new T.LineBasicMaterial({ color: l, transparent: true, opacity: 0.95, depthTest: false }),
+  const mat = (c: `--${string}`, l: `--${string}`) => ({
+    solid: new T.MeshBasicMaterial({ color: tokenColour(c), transparent: true, opacity: 0.5, depthTest: false, depthWrite: false }),
+    line: new T.LineBasicMaterial({ color: tokenColour(l), transparent: true, opacity: 0.95, depthTest: false }),
   });
-  const M = { std: mat(0xdfe3f2, 0x2c3150), spr: mat(0xffb04a, 0x9a4d00) };
+  const M = { std: mat("--st-ink-joint", "--st-ink-joint-edge"), spr: mat("--st-ink-spring", "--st-ink-spring-edge") };
   const octa = { std: [] as T.Object3D[], spr: [] as T.Object3D[] };
   vrm.scene.updateMatrixWorld(true);
   const W = (n: T.Object3D) => n.getWorldPosition(new T.Vector3());

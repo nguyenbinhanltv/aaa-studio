@@ -13,6 +13,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { CharacterEntry } from "./registry";
 import { clipMixer, type ClipMixer } from "./mixer";
+import { STAND_FLOOR } from "../stagekit/palette";
 import type { Clip } from "../timeline";
 
 /** A file above this asks for care (plan A2 risks): a toast says so, and the load goes on. */
@@ -67,7 +68,7 @@ export function localStand(scene: T.Scene, key: T.Light) {
   holder.position.copy(at);
   holder.visible = false;
   scene.add(holder);
-  const floorMaterial = new T.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.92 });
+  const floorMaterial = new T.MeshStandardMaterial({ color: STAND_FLOOR.light, roughness: 0.92 });
   const floor = new T.Mesh(new T.CircleGeometry(2.4, 64), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -251,7 +252,7 @@ export function localStand(scene: T.Scene, key: T.Light) {
       holder.position.y = y;
     },
     ground(dark: boolean) {
-      floorMaterial.color.set(dark ? 0x232427 : 0xd9dbe0);
+      floorMaterial.color.set(STAND_FLOOR[dark ? "dark" : "light"]);
     },
     head: () => at.y + size.tall * 0.92,
   };

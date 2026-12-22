@@ -1,0 +1,209 @@
+// The Phòng tập in the Studio, taken out of apps/studio/studio.ts (U4.2): its browser (apps/studio/arenas/practice-panel.ts),
+// who stands on its stage, and the way into the fight and back.
+// The Cảnh layer is the stage's only (Sáng / Tối and the project's scene controls): the project's practice controls
+// (Studio Demo: Cho boss đánh, Đặt lại trận đấu), the way in, the opponent and the arena row are the Phòng tập's.
+import { mode as control } from "../arenas/mode";
+import type { PracticeCtx } from "../arenas/practice";
+import { isOpponent, practicePanel, type Opponent } from "../arenas/practice-panel";
+import type { ShellHost } from "../project/host";
+import type { ProjectSession } from "../project/lifecycle";
+import { projectKey } from "../project/storage";
+import { toast } from "../toast";
+import { fire, type Command } from "../ui/commands";
+import { computed, effect, signal, type Read } from "../ui/store";
+import type { WorkspaceId } from "../workspaces";
+import type { Cast } from "./cast";
+import type { Item, Shell } from "./parts";
+
+export function practiceRoom(o: {
+  session: Pick<ProjectSession, "project" | "stage" | "caps">;
+  sh: Pick<Shell, "ws" | "section" | "transport">;
+  cast: Pick<Cast, "item" | "find" | "isBoss" | "show" | "fighterOf" | "playable">;
+  host: Pick<ShellHost, "boss" | "dummy">;
+  dummy: { readonly on: boolean };
+  /** The id of the item on stage. */
+  onStage: Read<string>;
+  /** clean(): the floor under what stands; cut(): the camera there at once; workshop(): Xưởng nhân vật has the stage. */
+  stage: { clean(): void; cut(): void; workshop(): boolean };
+  /** What the browser shows that others make: the items' pictures, the backdrops, the project's fight buttons. */
+  panel: { picture(id: string): string | undefined; backdrop: HTMLElement; fight: HTMLElement[] };
+  open: {
+    choose(it: Item): void;
+    workspace(id: WorkspaceId): void;
+    /** Why the Phòng tập is not offered. */
+    why(): string | undefined;
+    /** The fight loaded; `under` runs while the cover is still up. */
+    needFight(under: () => Promise<void>): Promise<void>;
+  };
+  /** What the fight takes from the shell when its code loads (apps/studio/arenas/practice.ts). */
+  run(): Pick<PracticeCtx, "cam" | "tl" | "frame" | "each" | "now" | "looped" | "loop" | "sync" | "snapshot" | "restore">;
+}) {
+  const { session, sh, cast, host, dummy } = o;
+  const { practice } = session.caps;
+  const { isBoss, fighterOf, playable } = cast;
+  const OPPONENTS = practice?.opponents ?? [];
+  const hudOnPage = (on: boolean) => practice?.hud?.(on);
+  // UX13: with no fighter of the project's on stage the stand-in is the subject: the item is put away (dress(), after
+  // clean()), so the stage shows who will fight.
+  let inRoom = false;
+  /** The stand-in picked while a fighter of the project's is the item (command practice.standIn). */
+  const standIn = signal(false);
+  /** The opponent the fight faces when the Phòng tập takes the controls (command practice.opponent). */
+  const ROOM_KEY = projectKey("practice");
+  const roomKept: { hud?: unknown; opponent?: unknown } = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(ROOM_KEY) ?? "{}") ?? {};
+    } catch {
+      return {};
+    }
+  })();
+  const against = signal<Opponent>(isOpponent(OPPONENTS, roomKept.opponent) ? roomKept.opponent : (practice?.opponent ?? OPPONENTS[0]?.[0] ?? ""));
+  /** "HUD trận đấu": the fight's HUD in the page while the Phòng tập shows (command practice.hud). */
+  const hudShown = signal(roomKept.hud !== false);
+  /** The opponent and the HUD switch are kept in this browser per project. */
+  const keepRoom = () => {
+    try {
+      localStorage.setItem(ROOM_KEY, JSON.stringify({ hud: hudShown.peek(), opponent: against.peek() }));
+    } catch {
+      // A browser that keeps nothing: they hold for this page.
+    }
+  };
+  const roomFighter = computed(() => (!standIn() && fighterOf.has(o.onStage()) ? o.onStage() : ""));
+  sh.section(
+    practicePanel({
+      // The stand-in (projects/studio-demo/content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
+      // as herself when she is on stage.
+      standIn: practice?.standIn ?? { name: "Đấu thủ tạm", sub: "Chưa có chiêu" },
+      fighters: practice?.fighters ?? [],
+      opponents: OPPONENTS,
+      fighter: roomFighter,
+      opponent: against,
+      hud: hudShown,
+      picture: o.panel.picture,
+      shown: computed(() => sh.ws() === "arena"),
+      backdrop: o.panel.backdrop,
+      fight: o.panel.fight,
+    }).root,
+    "practice",
+  );
+  // The fight's HUD is in the page only in the Phòng tập, and there only with "HUD trận đấu" on (W7).
+  effect(() => hudOnPage(sh.ws() === "arena" && hudShown()));
+  /** UX13: who stands on stage in the Phòng tập: the project's fighter that is the item, else the stand-in, with the item
+   *  put away until the workspace or the fighter changes. Asked at once on a change of either, since entering the fight
+   *  can end in the same task. */
+  function dress() {
+    const on = !!practice && sh.ws.peek() === "arena" && !(fighterOf.has(cast.item.id) && !standIn.peek());
+    if (on) {
+      cast.show(null);
+      // With the controls the fight's, who stands opposite is the fight's.
+      if (!control.captured) {
+        if (isBoss()) host.boss?.show(null);
+        if (dummy.on) host.dummy(false);
+      }
+    }
+    if (on === inRoom) return;
+    inRoom = on;
+    if (!on && !o.stage.workshop()) {
+      cast.show(cast.item);
+      if (isBoss()) host.boss?.show(cast.item.id);
+      else if (dummy.on) host.dummy(true);
+    }
+    o.stage.clean();
+    o.stage.cut();
+  }
+  // Its code loads on the first enter, never before.
+  let practiceRun: Promise<{ enter(): Promise<void>; leave(): Promise<void>; face(kind: Opponent): void }> | null = null;
+  const practiceLoad = () =>
+    (practiceRun ??= import("../arenas/practice").then((m) =>
+      m.practice({
+        stage: session.stage!,
+        practice: practice!,
+        // Its bar takes the transport row while it has the controls.
+        shell: sh.transport,
+        ...o.run(),
+        item: () => cast.item.id,
+        choose: (id) => o.open.choose(cast.find(id)!),
+        against: () => against.peek(),
+        // The item on stage fights as itself when the project has a fighter of the same id: its stand lends the
+        // loaded character (apps/studio/vrm-stand.ts lend()) and the project's builder makes the fighter of it.
+        async prepareFighter() {
+          const fighter = playable.get(cast.item.id)
+          if (!fighter?.fighter || standIn.peek()) return undefined
+          const {entry,stand,fighter: duel} = fighter
+          const [ok,build] = await Promise.all([stand.load(),duel.build()])
+          if (!ok) {
+            toast("Trong Dự án, nhập đúng "+entry.file+", lưu rồi mở lại "+entry.name+".")
+            return null
+          }
+          return () => {
+            let made: ReturnType<typeof build> | undefined
+            made = build(stand.lend(() => made?.now() ?? { name: "" }))
+            return made
+          }
+        },
+      }),
+    ));
+  const api = {
+    // Studio v3 B2: the fight loads first if the page has not; then the Phòng tập opens while the cover is still up, so
+    // what it shows (the HUD) is composited behind the cover before it goes.
+    enter: () => {
+      if (!practice) return Promise.reject(new Error("project " + session.project.id + " has no practice capability"));
+      let entered = false;
+      const go = () => practiceLoad().then((p) => ((entered = true), p.enter()));
+      return o.open.needFight(() => go().then(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))).then(() => (entered ? undefined : go()));
+    },
+    leave: () => (control.captured ? practiceLoad().then((p) => p.leave()) : Promise.resolve()),
+    on: control.on,
+    get captured() {
+      return control.captured;
+    },
+  };
+
+  const keys: Command[] = [
+    // The Phòng tập (G5): every key is the fight's but Esc (and M, C).
+    // T in the fight: the next opponent (Studio Demo: stands still, or fights back). The card and the key are one choice.
+    { id: "practice.swap", title: "Đổi đối thủ trong trận", group: "Phòng tập", keys: ["T"], scope: "captured", enabled: () => control.captured && OPPONENTS.length > 1, run: () => void fire("practice.opponent", OPPONENTS[(OPPONENTS.findIndex(([id]) => id === against.peek()) + 1) % OPPONENTS.length][0]) },
+    { id: "practice.leave", title: "Thoát điều khiển", group: "Phòng tập", keys: ["Escape"], scope: "captured", enabled: () => control.captured, run: () => api.leave() },
+  ];
+  const list: Command[] = [
+    { id: "practice.enter", title: "Vào trận (điều khiển trực tiếp)", group: "Phòng tập", enabled: () => !!practice, why: () => o.open.why(), run: () => api.enter() },
+    // Studio v3 W7: the opponent is kept from the Phòng tập's browser to the fight; with the controls the fight's, it
+    // faces the fight at once (the captured bar's chips run this too). Choosing it loads nothing.
+    {
+      id: "practice.opponent",
+      title: "Chọn đối thủ trong Phòng tập",
+      group: "Phòng tập",
+      run(kind) {
+        if (!isOpponent(OPPONENTS, kind)) return;
+        against.set(kind);
+        keepRoom();
+        if (control.captured) return practiceLoad().then((p) => p.face(kind));
+      },
+    },
+    {
+      id: "practice.hud",
+      title: "Hiện hoặc ẩn HUD trận đấu trong Phòng tập",
+      group: "Phòng tập",
+      run(on) {
+        const now = typeof on === "boolean" ? on : !hudShown.peek();
+        hudShown.set(now);
+        keepRoom();
+      },
+    },
+    ...(practice?.fighters ?? []).map(f=>({id:f.command,title:"Đưa "+f.name+" lên sân",group:"Phòng tập",run:()=>{standIn.set(false);o.open.choose(cast.find(f.id)!)}})),
+    { id: "practice.standIn", title: "Đưa đấu thủ tạm lên sân", group: "Phòng tập", enabled: () => !!practice, why: () => o.open.why(), run: () => (standIn.set(true), sh.ws.peek() === "arena" ? dress() : o.open.workspace("arena")) },
+  ];
+  return {
+    /** The stand-in has the stage and the item is put away. */
+    on: () => inRoom,
+    dress,
+    /** The HUD as workspace `id` has it. */
+    hud: (id: WorkspaceId) => hudOnPage(id === "arena" && hudShown.peek()),
+    /** Another item came on stage: it fights as itself when it can. */
+    own: () => standIn.set(false),
+    opponents: OPPONENTS,
+    api,
+    keys,
+    commands: list,
+  };
+}

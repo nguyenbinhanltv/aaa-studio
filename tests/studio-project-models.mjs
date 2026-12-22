@@ -91,7 +91,7 @@ try {
   same(group, 'Model của dự án', 'tree: under "Model của dự án"')
   await ws('animation')
   const picker = await v(([a, b]) => {
-    const all = [...document.querySelectorAll('.st-picker select option')].map((e) => e.value)
+    const all = [...document.querySelectorAll('[data-hook="picker"] select option')].map((e) => e.value)
     return [all.includes(a), all.includes(b)]
   }, [VRM, GLB])
   same(picker, [true, true], "tree: both are in Hoạt ảnh's picker")
@@ -118,7 +118,7 @@ try {
   same(p.error, '', 'GLB: read as a GLB, no error')
   const sub = await v(() => window.__studio.subject())
   same([sub.kind, sub.clips], ['model', 2], 'GLB: subject kind "model" with its two clips')
-  const listed = await v(() => [...document.querySelectorAll('.st-clip[data-clip]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.clip))
+  const listed = await v(() => [...document.querySelectorAll('[data-clip]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.clip))
   ok(listed.some((t) => t.includes('Xoay')) && listed.some((t) => t.includes('Đi')), 'GLB: Hoạt ảnh lists Xoay and Đi ' + JSON.stringify(listed))
   await v(() => window.__studio.commands.run('clip.play', 'Đi'))
   await page.waitForFunction(() => window.__studio.now().name === 'Đi', null, { timeout: 10000 })

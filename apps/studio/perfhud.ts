@@ -21,10 +21,10 @@ const mb = (n: number) => (n / 1048576).toFixed(n < 104857600 ? 1 : 0);
 
 export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement) {
   const node = document.createTextNode("");
-  const strip = h("span", { class: "pf-hud truncate text-fg tabular-nums", title: t("The numbers of one drawn frame. GPU memory is an estimate: geometry, textures, render targets and the frame buffer added up; use it only to compare before and after.") }, node);
+  const strip = h("span", { data: { hook: "perf-hud" }, class: "pf-hud truncate text-fg tabular-nums", title: t("The numbers of one drawn frame. GPU memory is an estimate: geometry, textures, render targets and the frame buffer added up; use it only to compare before and after.") }, node);
   const toggle = button({ variant: "bare", cmd: "perf.hud", attrs: { class: "pf-hud-btn [&.on]:bg-inset [&.on]:text-fg", title: t("Show or hide the performance strip in the status bar (FPS, draw calls, triangles, shaders, estimated GPU memory)") } }, t("Strip in the status bar"));
   perf.head.append(toggle);
-  const root = h("div", { class: "pf-hud-row flex min-w-0 items-center gap-2" }, strip);
+  const root = h("div", { data: { hook: "perf-hud-row" }, class: "pf-hud-row flex min-w-0 items-center gap-2" }, strip);
   status.insertBefore(root, status.querySelector(".sh-keys"));
   let open = false,
     at = 0,

@@ -101,7 +101,7 @@ export function dataTable<R>(o: {
     heads.forEach((th, i) => th.setAttribute("aria-sort", o.columns[i].id === by ? dir : "none"));
     root.dataset.state = rows.length ? "ready" : "empty";
     if (!rows.length) {
-      body.replaceChildren(h("tr", { class: "ui-table-empty" }, h("td", { colspan: o.columns.length }, emptyState({ compact: true, say: o.empty }))));
+      body.replaceChildren(h("tr", { data: { hook: "table-empty" }, class: "ui-table-empty" }, h("td", { colspan: o.columns.length }, emptyState({ compact: true, say: o.empty }))));
       return;
     }
     body.replaceChildren(
@@ -117,6 +117,7 @@ export function dataTable<R>(o: {
             if (i === 0 && why) {
               const b = badge(why, "destructive");
               b.classList.add("ui-flag");
+              b.dataset.hook = "flag";
               b.prepend(icon("alert"));
               td.append(b);
             }

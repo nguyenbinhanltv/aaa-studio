@@ -176,7 +176,7 @@ export function paintPad(
     settle();
   }
 
-  const heading = h("strong", { class: "vx-head" });
+  const heading = h("strong", { data: { hook: "room-head" }, class: "vx-head" });
   const frame = h("div", { class: "vx-pad-frame" });
   const erase = ctx.toggle("pad.erase", t("Erase"), false, (on) => (erasing = on), t("Erase in place of ink"));
   const back = ctx.command(
@@ -241,6 +241,7 @@ export function paintPad(
       g = next.canvas.getContext("2d", { willReadFrequently: true })!;
       if (!kept.has(next.canvas)) kept.set(next.canvas, { original: all(), undo: [] });
       next.canvas.classList.add("vx-pad-canvas");
+      next.canvas.dataset.hook = "paint-pad";
       listen(next.canvas, true);
       frame.replaceChildren(next.canvas);
       heading.textContent = t("Drawing pad · {name}", { name: next.name });

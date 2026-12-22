@@ -153,6 +153,7 @@ export async function openProject(inStudio: boolean) {
   const box = dialog({
     title: 'Tài nguyên',
     description: 'Dự án trên máy này',
+    name: 'project',
     className: 'project-editor flex h-[min(760px,calc(100vh-32px))] max-w-[1120px] flex-col gap-4 overflow-hidden p-5',
     closeLabel: 'Đóng bảng',
     body: [status, work],
@@ -576,7 +577,7 @@ export async function openProject(inStudio: boolean) {
   save.onclick = () => void write('save')
   refresh()
   // Another window saved: with no edits here the panel takes the new document, with some they stay as they are and the
-  // save joins the two. In the Studio the page itself follows the other windows (apps/studio/studio.ts, editor.ts).
+  // save joins the two. In the Studio the page itself follows the other windows (apps/studio/mount/startup.ts, editor.ts).
   stops.push(
     watchDocument((doc) => {
       if (busy || doc.revision === at) return

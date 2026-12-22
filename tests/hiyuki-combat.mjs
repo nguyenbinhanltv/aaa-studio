@@ -42,11 +42,11 @@ try {
   await page.waitForSelector('[data-clip="HYK_DEMO"]',{timeout:60000})
   const search = page.getByPlaceholder('Tìm clip…', {exact:true})
   await search.fill('Tuyết Mai')
-  assert.equal(await page.locator('.st-clip[data-clip^="HYK_"]').count(),25)
+  assert.equal(await page.locator('[data-clip^="HYK_"]').count(),25)
   for (const name of ['ue_katana_iai','Hiyuki_Violet','Hiyuki_Moon_02','Hiyuki_Loi_Giang']) {
-    assert.equal(await page.locator(`.st-clip[data-clip="${name}"]`).count(),1,name)
+    assert.equal(await page.locator(`[data-clip="${name}"]`).count(),1,name)
   }
-  assert.equal(await page.locator('.st-clip[data-clip="idle"]').count(),0)
+  assert.equal(await page.locator('[data-clip="idle"]').count(),0)
   const shot = async id => {
     if (!process.env.SHOTS) return
     mkdirSync(process.env.SHOTS,{recursive:true})
@@ -61,8 +61,8 @@ try {
   await search.fill('')
   await page.evaluate(() => __studio.tl.seek(122/60))
   await shot('studio-demo')
-  const mode = page.locator('.hyk-tools select').first()
-  const view = page.locator('.hyk-tools select').last()
+  const mode = page.locator('[data-hook="hiyuki-tools"] select').first()
+  const view = page.locator('[data-hook="hiyuki-tools"] select').last()
   await mode.selectOption('hit')
   await pick('HYK_CHAIN_1',17)
   await shot('studio-hit')
@@ -195,7 +195,7 @@ try {
     }
     audio.playDialogue=()=>{calls.push('voice');return handle}
     audio.play=slot=>{calls.push(slot);return handle}
-    const selector=document.querySelector('.hyk-tools select')
+    const selector=document.querySelector('[data-hook="hiyuki-tools"] select')
     try {
       for(const fps of [30,60,120,9])for(const mode of ['guard','none','miss','hit']){
         selector.value=mode
@@ -236,43 +236,43 @@ try {
   await mode.selectOption('miss')
   assert.equal(await page.evaluate(()=>Math.round(__studio.now().dur*60)),34)
   await page.evaluate(()=>__studio.tl.seek(20/60))
-  assert.match(await page.locator('.hyk-tools output').textContent(),/D1.*Hụt/)
+  assert.match(await page.locator('[data-hook="hiyuki-tools"] output').textContent(),/D1.*Hụt/)
   await mode.selectOption('guard')
   await pick('HYK_H1',41)
-  assert.match(await page.locator('.hyk-tools output').textContent(),/Đỡ/)
+  assert.match(await page.locator('[data-hook="hiyuki-tools"] output').textContent(),/Đỡ/)
   await view.selectOption('side')
   await shot('studio-block')
   await view.selectOption('three')
   await mode.selectOption('hit')
   await pick('HYK_CHAIN_5',28)
   await shot('studio-jump')
-  await page.locator('.hyk-tools input').last().check()
+  await page.locator('[data-hook="hiyuki-tools"] input').last().check()
   await pick('HYK_A1',16)
   await shot('studio-joints')
-  await page.locator('.hyk-tools input').last().uncheck()
-  await page.locator('.hyk-tools button').first().click()
+  await page.locator('[data-hook="hiyuki-tools"] input').last().uncheck()
+  await page.locator('[data-hook="hiyuki-tools"] button').first().click()
   await page.evaluate(()=>__studio.tl.seek(0))
   await page.click('[data-to="A1"]')
   await page.evaluate(()=>__studio.tl.seek(17/60))
   await page.click('[data-to="A2"]')
-  assert.match(await page.locator('.hyk-tools output').textContent(),/Ngoài/)
+  assert.match(await page.locator('[data-hook="hiyuki-tools"] output').textContent(),/Ngoài/)
   await page.evaluate(()=>__studio.tl.seek(19/60))
   await page.click('[data-to="A2"]')
   await shot('studio-link')
-  assert.match(await page.locator('.hyk-tools output').textContent(),/→ A2/)
+  assert.match(await page.locator('[data-hook="hiyuki-tools"] output').textContent(),/→ A2/)
   await page.evaluate(()=>{__studio.tl.setSpeed(.25);__studio.tl.stop(false)})
-  await page.waitForFunction(()=>document.querySelector('.hyk-tools output').textContent.startsWith('A2'))
+  await page.waitForFunction(()=>document.querySelector('[data-hook="hiyuki-tools"] output').textContent.startsWith('A2'))
   await page.evaluate(()=>__studio.tl.seek((24+23)/60))
   await page.click('[data-to="H1"]')
-  assert.match(await page.locator('.hyk-tools output').textContent(),/^H1/)
+  assert.match(await page.locator('[data-hook="hiyuki-tools"] output').textContent(),/^H1/)
   await page.evaluate(()=>__studio.tl.seek(12/60))
-  assert.match(await page.locator('.hyk-tools output').textContent(),/^A1/)
+  assert.match(await page.locator('[data-hook="hiyuki-tools"] output').textContent(),/^A1/)
   await page.evaluate(()=>{
     const tl = __studio.tl
     tl.seek(19/60)
     document.querySelector('[data-to="A2"]').click()
     for(let j=0;j<5;j++)tl.step(1)
-    if(!document.querySelector('.hyk-tools output').textContent.startsWith('A2'))throw Error('queue lost on step')
+    if(!document.querySelector('[data-hook="hiyuki-tools"] output').textContent.startsWith('A2'))throw Error('queue lost on step')
   })
   // Unlike a direct tick, the Studio host receives a rate-scaled delta.
   // Catch double scaling against the browser clock, including after a change.
@@ -297,13 +297,13 @@ try {
   await page.waitForFunction(()=>__studio.now().name==='HYK_A1'&&__studio.now().t<.45)
   for(const name of ['idle','ue_katana_iai','Hiyuki_Star','Hiyuki_Jade','walk']){
     await pick(name,6)
-    assert.equal(await page.locator('.hyk-tools').count(),0)
+    assert.equal(await page.locator('[data-hook="hiyuki-tools"]').count(),0)
     assert(await page.evaluate(name=>!avatarHolder.getObjectByName('HIYUKI_Combat_v2')&&
       rig.getObjectByName('katana').parent.name===((name==='idle'||name==='walk')?'katana_hipL':'katana_gripR'),name))
     await pick('HYK_A3',25)
   }
   await page.evaluate(()=>__studio.choose('tacet'))
-  assert.equal(await page.locator('.hyk-tools').count(),0)
+  assert.equal(await page.locator('[data-hook="hiyuki-tools"]').count(),0)
   assert(await page.evaluate(()=>!avatarHolder.visible&&!avatarHolder.getObjectByName('HIYUKI_Combat_v2')))
   await page.evaluate(()=>__studio.choose('hiyuki'))
   await page.waitForFunction(()=>__studio.now().name==='idle')
@@ -322,7 +322,7 @@ try {
       const stats = []
       const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
       for(const on of [false,true,true,false]){
-        const fx=document.querySelector('.hyk-tools input')
+        const fx=document.querySelector('[data-hook="hiyuki-tools"] input')
         if(fx.checked!==on) fx.click()
         const a=[], spikes=[]
         let last=await raf()

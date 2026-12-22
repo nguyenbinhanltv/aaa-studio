@@ -1,5 +1,5 @@
 // Studio v3 N1: the shared stage's preset shots. The studio camera (apps/studio/camera.ts) frames them; the transport
-// row shows them as buttons (apps/studio/studio.ts). "Xoay" turns the view: the camera circles a character, and a prop
+// row shows them as buttons (apps/studio/mount/topbar.ts). "Xoay" turns the view: the camera circles a character, and a prop
 // turns on its turntable (./turntable.ts) under a still camera.
 export type Shot = "full" | "portrait" | "back";
 

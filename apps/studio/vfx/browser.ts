@@ -56,9 +56,9 @@ function sort(takes: Clip[], whole: (name: string) => boolean) {
 
 export function takeBrowser() {
   const find = searchField({ label: t("Find a move"), onInput: () => filter() });
-  const list = h("div", { class: "vx-takes flex flex-col gap-3" });
+  const list = h("div", { data: { hook: "takes" }, class: "vx-takes flex flex-col gap-3" });
   const empty = emptyState({ compact: true, hidden: true, say: t("No move matches.") });
-  const root = h("div", { class: "vx-swords flex flex-col gap-3", hidden: true }, find, list, empty);
+  const root = h("div", { data: { hook: "takes-panel" }, class: "vx-swords flex flex-col gap-3", hidden: true }, find, list, empty);
   const rows = new Map<string, HTMLButtonElement>();
   /** Each move's folded parts: its box, its button, and whether the user has it open. */
   const folds = new Map<string, { box: HTMLElement; button: HTMLButtonElement; open: boolean }>();
@@ -109,7 +109,7 @@ export function takeBrowser() {
     const id = "clip:" + avatar.item + ":" + c.name;
     const title = [c.group, c.label, c.name].join(" · ");
     const b = button(
-      { variant: "bare", cmd: "vfx.pick", args: id, label: words ? `${words}: ${nameOf(c)}, ${measure(c.dur, 1, "s")}` : undefined, attrs: { class: look, data: { src: id }, title } },
+      { variant: "bare", cmd: "vfx.pick", args: id, label: words ? `${words}: ${nameOf(c)}, ${measure(c.dur, 1, "s")}` : undefined, attrs: { class: look, data: { hook: "take", src: id }, title } },
       h("span", { class: words ? undefined : "min-w-0 truncate" }, words ?? nameOf(c)),
       ...(words ? [] : [h("small", { class: "flex-none text-xs font-normal text-dim tabular-nums" }, measure(c.dur, 1, "s"))]),
     );
@@ -118,7 +118,7 @@ export function takeBrowser() {
   }
   function moveRow(avatar: Takes, m: Move) {
     const id = m.clip.name;
-    const box = h("div", { class: "vx-parts ml-3 flex flex-col border-0 border-l border-solid border-line pl-1", hidden: true, role: "group", "aria-label": t("Parts of {clip}", { clip: nameOf(m.clip) }) }, m.parts.map((c) => row(avatar, c)));
+    const box = h("div", { data: { hook: "move-parts" }, class: "vx-parts ml-3 flex flex-col border-0 border-l border-solid border-line pl-1", hidden: true, role: "group", "aria-label": t("Parts of {clip}", { clip: nameOf(m.clip) }) }, m.parts.map((c) => row(avatar, c)));
     const more = m.parts.length
       ? button({ variant: "bare", cmd: "vfx.parts", args: id, label: t("{clip}: {n} parts", { clip: nameOf(m.clip), n: m.parts.length }), attrs: { class: PARTS, "aria-expanded": "false", title: t("Open or close the parts") } }, t("{n} parts", { n: m.parts.length }), glyph("chevron"))
       : null;
@@ -128,7 +128,7 @@ export function takeBrowser() {
       { class: "flex flex-col", data: { move: id } },
       h("div", { class: "flex items-center gap-1" }, row(avatar, m.clip), more),
       m.versions.length
-        ? h("div", { class: "vx-versions flex flex-wrap items-center gap-1 pb-1 pl-2", role: "group", "aria-label": t("Other versions of {clip}", { clip: nameOf(m.clip) }) }, m.versions.map((c, i) => row(avatar, c, VERSION, t("Version {i}", { i: i + 2 }))))
+        ? h("div", { data: { hook: "move-versions" }, class: "vx-versions flex flex-wrap items-center gap-1 pb-1 pl-2", role: "group", "aria-label": t("Other versions of {clip}", { clip: nameOf(m.clip) }) }, m.versions.map((c, i) => row(avatar, c, VERSION, t("Version {i}", { i: i + 2 }))))
         : null,
       m.parts.length ? box : null,
     );

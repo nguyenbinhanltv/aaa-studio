@@ -61,8 +61,9 @@ interface NumberFieldOptions {
   clamp?: boolean;
   /** The button that gives the value back (to the game, to its default): a command, as every Studio button. */
   reset?: { label: string; cmd: string; args?: unknown };
-  /** Class of the row (default "ui-numfield"); attributes of the slider (data-*). */
+  /** Class of the row (default "ui-numfield") and its data-hook; attributes of the slider (data-*). */
   class?: string;
+  hook?: string;
   attrs?: Props;
   /** Each value set by hand: every input event of the slider, a committed number. */
   onInput(v: number): void;
@@ -134,7 +135,7 @@ export function numberField(o: NumberFieldOptions) {
   const reset = o.reset
     ? button({ variant: "bare", cmd: o.reset.cmd, args: o.reset.args, label: `${o.label}: ${o.reset.label}`, attrs: { class: "ui-reset", title: o.reset.label } }, icon("rotateCcw"))
     : null;
-  const root = h("div", { class: o.class ?? "ui-numfield" }, name, sl.root, box, unit, reset);
+  const root = h("div", { class: o.class ?? "ui-numfield", data: { hook: o.hook } }, name, sl.root, box, unit, reset);
   return {
     root,
     slider: sl.root,
@@ -169,15 +170,15 @@ export function colorField(o: { label: string; value: string; class?: string; re
 }
 
 /** A Select (apps/studio/ui/select.ts) with a visible label beside it, on one row. */
-export function selectField(o: { label: string; class?: string } & Parameters<typeof select>[0]) {
+export function selectField(o: { label: string; class?: string; hook?: string } & Parameters<typeof select>[0]) {
   const s = select({ size: "sm", ...o, label: undefined });
   s.select.id = uid("sel");
-  return { root: h("div", { class: o.class ?? "ui-numfield" }, label(o.label, s.select.id), s.root), select: s.select };
+  return { root: h("div", { class: o.class ?? "ui-numfield", data: { hook: o.hook } }, label(o.label, s.select.id), s.root), select: s.select };
 }
 
 /** A search box: type=search, named, Enter takes the first match, Esc is the Studio's (it clears and leaves). */
-export function searchField(o: { label: string; placeholder?: string; class?: string; onInput(text: string): void; onEnter?(text: string): void }) {
-  const box = h("input", { type: "search", class: o.class ?? "ui-input", placeholder: o.placeholder ?? o.label, "aria-label": o.label, autocomplete: "off", spellcheck: "false" });
+export function searchField(o: { label: string; placeholder?: string; class?: string; hook?: string; onInput(text: string): void; onEnter?(text: string): void }) {
+  const box = h("input", { type: "search", class: o.class ?? "ui-input", placeholder: o.placeholder ?? o.label, "aria-label": o.label, autocomplete: "off", spellcheck: "false", data: { hook: o.hook } });
   box.addEventListener("input", () => o.onInput(box.value));
   box.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && o.onEnter) {

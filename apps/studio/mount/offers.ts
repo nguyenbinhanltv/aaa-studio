@@ -1,0 +1,72 @@
+// Ctrl+K (apps/studio/ui/palette.ts): the choices of the commands that take an argument, and what it finds by name
+// (apps/studio/finder.ts); taken out of apps/studio/studio.ts (U4.2).
+import type { EffectsCapability } from "../../../packages/project-api/effects";
+import type { PracticeCapability } from "../../../packages/project-api/practice";
+import { finder } from "../finder";
+import type { ShellHost } from "../project/host";
+import type { ProjectSession } from "../project/lifecycle";
+import { SHOTS } from "../stagekit/shots";
+import { offer, palette } from "../ui/palette";
+import { taskInfo } from "../ui/tasks";
+import { THEME_NAMES } from "../ui/theme";
+import { WORKSPACES, type WorkspaceId } from "../workspaces";
+import type { Cast } from "./cast";
+import type { Moves } from "./moves";
+import type { Item, Shell } from "./parts";
+import type { targets } from "./targets";
+
+export function paletteRows(o: {
+  session: Pick<ProjectSession, "caps" | "declares">;
+  sh: Pick<Shell, "ws">;
+  host: Pick<ShellHost, "boss" | "clips">;
+  cast: Pick<Cast, "items" | "item" | "find" | "isBoss" | "weaponOf" | "avatarOn" | "localOn" | "own" | "local" | "showcase">;
+  moves: Pick<Moves, "of">;
+  opens: Pick<ReturnType<typeof targets>, "uiChoices">;
+  opponents: PracticeCapability["opponents"];
+  rooms: NonNullable<EffectsCapability["rooms"]>;
+  /** The showcase's moves with their effects. */
+  sources(): { id: string; name: string }[];
+  pick(it: Item | undefined): Promise<void>;
+  /** A workspace, with its chunk in. */
+  open(ws: WorkspaceId): Promise<void>;
+}) {
+  const { session, sh, host, cast, moves } = o;
+  const { audio: sounds } = session.caps;
+  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, local, showcase: AVATAR } = cast;
+  // Ctrl+K (apps/studio/ui/palette.ts): every command; those that take an argument list their choices here.
+  const all = palette();
+  const choicesOf = (list: readonly (readonly [unknown, string])[]) => () => list.map(([args, label]) => ({ args, label }));
+  offer("camera.shot", choicesOf(SHOTS.map((s) => [s.id, s.label] as const)));
+  offer("theme.set", choicesOf(Object.entries(THEME_NAMES)));
+  offer("ws.show", choicesOf(WORKSPACES.map((w) => [w.id, w.label] as const)));
+  // Studio v3 F2: the two commands the keyboard could not reach from Ctrl+K, choosing an item and stopping a long job
+  // ("Đo tất cả"), with a row per choice.
+  offer("item.choose", () => ITEMS.map((i) => ({ args: i.id, label: i.sub ? `${i.name} (${i.sub})` : i.name })));
+  offer("task.cancel", () => taskInfo().map((t) => ({ args: t.id, label: t.label })));
+  offer("ui.show", o.opens.uiChoices);
+  offer("ui.toggle", o.opens.uiChoices);
+  offer("panel.toggle", choicesOf([["browser", "Danh mục"], ["inspector", "Thuộc tính"], ["dock", "Bảng dưới"]]));
+  offer("fx.play", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
+  offer("fx.loop", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
+  offer("fx.slow", () => moves.of().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
+  offer("scene.backdrop", () => [{ args: "studio", label: "Sân chung" }, ...(sh.ws.peek() === "arena" ? [{ args: "arena", label: "Đấu trường cũ" }] : [])]);
+  offer("practice.opponent", () => o.opponents.map(([args, label]) => ({ args, label })));
+  offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
+  offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
+  offer("clip.play", () => (weaponOf() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : isBoss() ? (host.boss?.clips ?? []) : host.clips()).map((c) => ({ args: c.name, label: c.name })));
+  finder({
+    // The avatar's moves with their effects, as the Kỹ năng VFX's list has them.
+    sources: () => (avatarOn() && AVATAR ? o.sources() : []).map((s) => ({ id: s.id, name: s.name, of: AVATAR!.name })),
+    moves: () => ITEMS.flatMap((i) => moves.of(i).map((f) => ({ id: f.id, name: f.name, item: i.id, of: i.name }))),
+    clips: () => (weaponOf() || isBoss() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : host.clips()),
+    rooms: o.rooms.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
+    // A project without the audio capability or the VFX library lists none of them.
+    sounds: async () => (sounds ? (await sounds.sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })) : []),
+    effects: async () => (session.declares("vfx-library") ? (await import("../vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
+    async item(id) {
+      if (cast.item.id !== id) await o.pick(cast.find(id));
+    },
+    open: o.open,
+  });
+  return all;
+}

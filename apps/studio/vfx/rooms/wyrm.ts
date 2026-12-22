@@ -15,6 +15,7 @@ import * as T from "three";
 import { shrine } from "../../../../packages/vfx/library/wyrm-stage.mjs";
 import { graphDefault, type Graph, type Quality } from "../../../../packages/vfx/library/wyrm-art.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
+import { h } from "../../ui/dom";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import type { EffectSource } from "../source";
@@ -105,6 +106,7 @@ export function wyrmRoom(): LabHost {
       const now = { t: OPENING, hit: true, layers: LAYERS.map((l) => l.on !== false) };
       const stats = document.createElement("output");
       stats.className = "vx-note";
+      stats.dataset.hook = "room-note";
       let said = "";
       // wyrm-lab.mjs draw(), with the page's controls as plain values; the pad follows the flipbook frame shown, once
       // it is there.
@@ -157,8 +159,8 @@ export function wyrmRoom(): LabHost {
       });
 
       // ---- The room's own controls: the fixed camera, the quality tier, the six frames, the core's graph.
-      const head = (text: string) => ctx.panel.appendChild(Object.assign(document.createElement("strong"), { className: "vx-head", textContent: text }));
-      const note = (text: string) => ctx.panel.appendChild(Object.assign(document.createElement("em"), { className: "vx-note", textContent: text }));
+      const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head", data: { hook: "room-head" } }, text));
+      const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note", data: { hook: "room-note" } }, text));
       const mark = (b: HTMLElement, on: boolean) => {
         b.classList.toggle("on", on);
         b.setAttribute("aria-pressed", String(on));

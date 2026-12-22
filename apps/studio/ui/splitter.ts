@@ -33,7 +33,7 @@ export function splitter(o: SplitterOptions) {
     "aria-orientation": o.orientation,
     "aria-controls": o.controls,
     "aria-label": o.label,
-    data: { orientation: o.orientation },
+    data: { hook: "splitter", orientation: o.orientation },
   });
   const clamp = (v: number) => Math.round(Math.max(o.min(), Math.min(o.max(), v)));
   /** The values a screen reader hears; written only when they change. */
