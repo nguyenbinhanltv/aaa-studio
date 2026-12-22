@@ -403,7 +403,8 @@ try {
         const c = corners(await roomShot(`room-${id}-${m}`))
         x[m] = { stage: st, room: c, main: main[m], apart: apart(c, main[m]) }
         check(st.length > 0 && st.every((s) => s.kind === 'look' && s.mode === m && s.root), `${id} (${m}) is not on the shared stage through look: ${JSON.stringify(st)}`)
-        if (!COVERED.has(id)) check(x[m].apart <= 2, `${id} (${m}): the corners are ${x[m].apart} levels from the main scene's ${JSON.stringify(c)} vs ${JSON.stringify(main[m])}`)
+        // UX14: a room seen from afar has its light floor gone into the backdrop, up to 8 levels from the floor close by.
+        if (!COVERED.has(id)) check(m === 'light' ? apart(c.slice(0, 2), main[m].slice(0, 2)) <= 2 && x[m].apart <= 8 : x[m].apart <= 2, `${id} (${m}): the corners are ${x[m].apart} levels from the main scene's ${JSON.stringify(c)} vs ${JSON.stringify(main[m])}`)
       }
       tried.push(id)
       say(`room ${id}: dark ${x.dark.apart}, light ${x.light.apart}` + (COVERED.has(id) ? ' (its own set and grade at the corners)' : ''))
