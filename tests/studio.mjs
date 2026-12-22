@@ -393,11 +393,11 @@ try {
       const box = (s) => document.querySelector(s).getBoundingClientRect()
       // Studio v3 W4: Hoạt ảnh (where the Studio opens) has the one-row picker in place of the tree.
       const row = box('#studio [data-ui="transport"]'), cell = box('#studio [data-ui="viewport"]'), br = box('#studio [data-ui="browser"]'), t = box('#studio .st-picker')
-      const parts = [...document.querySelectorAll('#studio [data-ui="transport"] button, #studio [data-ui="transport"] input, #studio .st-tl-time')].filter((n) => n.checkVisibility() && !n.closest('.sh-pop')).map((n) => n.getBoundingClientRect())
+      const parts = [...document.querySelectorAll('#studio [data-ui="transport"] button, #studio [data-ui="transport"] :is(input, select)')].filter((n) => n.checkVisibility() && !n.closest('.sh-pop')).map((n) => n.getBoundingClientRect())
       return { under: Math.abs(row.left - cell.left) < 1 && Math.abs(row.right - cell.right) < 1 && Math.abs(row.top - cell.bottom) < 1 && row.bottom <= innerHeight,
         tree: t.width > 100 && t.left >= br.left && t.right <= br.right && t.top >= br.top && t.bottom <= br.bottom,
         spill: parts.some((r) => r.left < row.left - 0.5 || r.right > row.right + 0.5),
-        stacked: parts.some((a, i) => parts.slice(i + 1).some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5)), parts: parts.length > 10 }
+        stacked: parts.some((a, i) => parts.slice(i + 1).some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5)), parts: parts.length === 8 }
     })
     assert.deepEqual(fit, { under: true, tree: true, spill: false, stacked: false, parts: true }, `layout at ${w}x${h}`)
     await p.close()

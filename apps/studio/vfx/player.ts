@@ -461,9 +461,16 @@ export function studioVfx(host: VfxHost) {
     refresh: drawHead,
   });
   /** Open a room in the Thư viện VFX (Studio v3 W6). */
+  // Rooms on their way in: the transport row is theirs from the start, so a room is measured in the cell it keeps.
+  let coming = 0;
   async function openRoom(id: string, state?: unknown) {
-    host.toRoom?.();
-    await shell.open(id, state);
+    coming++;
+    try {
+      host.toRoom?.();
+      await shell.open(id, state);
+    } finally {
+      coming--;
+    }
   }
   /** Where the player is: the source, its frame, outcome and layers, and the room with its own state. */
   function state() {
@@ -574,6 +581,8 @@ export function studioVfx(host: VfxHost) {
       if (raw > 0 || shown < 0 || Math.floor(shown + 1e-6) !== frame) draw(frame);
       active.transport?.(time, fixed || document.hidden ? 0 : roomRate);
     },
+    /** UX5: the transport row is ours: a source of our own on it, a room open, or one on its way in. */
+    onRow: () => !!own(active) || !!shell.room || coming > 0,
     /** For the timeline (studio.ts): the own-clip source playing, as the fighter's clip would be. */
     now() {
       if (!own(active) || !active) return null;
