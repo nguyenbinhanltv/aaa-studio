@@ -8,6 +8,7 @@ import { h } from "./ui/dom";
 import { signal, text, type Read } from "./ui/store";
 import { button } from "./ui/button";
 import { dataTable, int, measure } from "./ui/table";
+import { isStudio } from "./characters/model";
 
 /** One frame of the main scene pass. */
 interface Sample {
@@ -270,7 +271,9 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     return Math.round(base * (mipped(t) ? 4 / 3 : 1));
   }
   /** Geometries and textures in the scene (hidden ones too: they stay on the GPU), the render targets drawn into and
-   *  the canvas's own buffers. Texture: width x height x bytes a pixel for its format and type, 4/3 with mipmaps. */
+   *  the canvas's own buffers. Texture: width x height x bytes a pixel for its format and type, 4/3 with mipmaps. The
+   *  Studio's own helpers (userData.studio: the Rig tab's overlays, U0.1) are left out with all they hold, so turning a
+   *  Rig mode on does not move the estimate. */
   function memory(): Memory {
     const geos = new Set<T.BufferGeometry>(),
       texs = new Set<T.Texture>();
@@ -286,12 +289,15 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
         else addTex(v);
       }
     };
-    scene.traverse((o) => {
+    const visit = (o: T.Object3D) => {
+      if (isStudio(o)) return;
       const g = (o as T.Mesh).geometry;
       if (g?.isBufferGeometry) geos.add(g);
       const m = (o as T.Mesh).material;
       if (m) for (const x of Array.isArray(m) ? m : [m]) fromMaterial(x);
-    });
+      for (const c of o.children) visit(c);
+    };
+    visit(scene);
     addTex(scene.background);
     addTex(scene.environment);
     let geometry = 0;

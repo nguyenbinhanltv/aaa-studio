@@ -26,7 +26,8 @@
 // W2, the weapon after them, tests/studio-character.mjs); the joints
 // on stage match projects/studio-demo/catalog/budgets.json (HIYUKI 138) and, when it exists, the asset manifest.
 // Once the rig has compiled its overlays (__studio.rig.ready()), the material modes, the skeleton, the sockets and the gaze
-// link 0 programs and leave the lights as they were; after reset() the rig has added nothing. Sixty input events on a
+// link 0 programs, leave the lights as they were and leave __studio.characters.model() (meshes, triangles, material cards)
+// and the GPU memory's scene geometries as they were (U0.1); after reset() the rig has added nothing. Sixty input events on a
 // blendshape slider (HIYUKI's face) make 0 childList records in the inspector. /studio?item=hiyuki shows HIYUKI in the
 // Character workspace. public/assets/dummy.glb opened through the file field: a local entry with the manifest's
 // triangle count and no request for that path; after "Bỏ", the renderer's geometries and textures are back where they were.
@@ -326,6 +327,12 @@ async function character() {
     await wait(300)
     const p0 = await programs(), l0 = await lightsOf()
     const base = await ev(() => window.__studio.perf.live())
+    // U0.1: what Sổ nhân vật, Vật liệu and the GPU memory read of the model, which no Rig mode or helper may change.
+    const book = () => ev(() => {
+      const m = window.__studio.characters.model()
+      return { meshes: m.meshes, triangles: m.triangles, materials: m.materials.map((x) => `${x.name}|${x.type}|${x.meshes}`).sort().join(), geometries: window.__studio.perf.memory().parts.sceneGeometries }
+    })
+    const b0 = await book()
     const steps = []
     const step = async (label, fn) => {
       await ev(fn)
@@ -334,6 +341,7 @@ async function character() {
       steps.push([label, p - p0])
       assert.equal(p, p0, `${id} ${label}: ${p - p0} programs linked`)
       assert.equal(l, l0, `${id} ${label}: the lights changed`)
+      assert.deepEqual(await book(), b0, `${id} ${label}: the model's numbers changed`)
     }
     let wire = null
     await step('wire', () => window.__studio.rig.mode('wire'))

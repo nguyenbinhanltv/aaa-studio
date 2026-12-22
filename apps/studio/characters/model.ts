@@ -5,7 +5,18 @@
 // (./panel.ts, ./materials.ts); __studio.characters.model() hands it to tests.
 // Only what is drawn counts: an object hidden by .visible, or a mesh on no layer (a rig that runs hidden to drive another
 // body), is left out, and so is what the caller's `skip` names (a stand's floor disc).
+// U0.1: what the Studio itself puts on a model (the Rig tab's Wireframe and Trọng số overlays, its skeleton, socket and
+// gaze helpers) carries userData.studio and is left out with all it holds; a body the Studio hid in an overlay's place
+// carries userData.studioHidden and still counts. So a Rig mode never changes the numbers.
 import * as T from "three";
+
+/** Mark an object (and so everything under it) as the Studio's own, not the model's (U0.1). */
+export function markStudio<O extends T.Object3D>(o: O): O {
+  o.userData.studio = true;
+  return o;
+}
+/** The Studio's own object (markStudio), which the readers of a model, the rig and the GPU memory leave out. */
+export const isStudio = (o: T.Object3D) => o.userData.studio === true;
 
 export interface TextureRow {
   /** The texture's name in its file, else the image's, else "Texture n". */
@@ -92,7 +103,7 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
   const skeletons = new Set<T.Skeleton>();
   const materials = new Map<T.Material, MaterialRow>();
   const textures = new Map<T.Texture, TextureRow>();
-  const drawn = (o: T.Object3D) => o.visible && !skip(o);
+  const drawn = (o: T.Object3D) => (o.visible || o.userData.studioHidden === true) && !isStudio(o) && !skip(o);
   const meshOn = (o: T.Object3D): o is T.Mesh => (o as T.Mesh).isMesh === true && o.layers.mask !== 0;
 
   function textureRow(t: T.Texture) {
@@ -123,7 +134,7 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
           let triangles = 0,
             meshes = 0;
           l.object.traverse((m) => {
-            if (!meshOn(m) || skip(m)) return;
+            if (!meshOn(m) || isStudio(m) || skip(m)) return;
             meshes++;
             triangles += trianglesOf(m);
           });
