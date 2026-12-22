@@ -34,7 +34,7 @@ A script built a head (kit head plus 22 hair locks) and a body (kit body plus a 
 | Split into parts | Passed after removing 2 loose edges of the kit head: 50 parts, 2 of them fragments. The Tripo skill records 551 parts with 499 fragments for one character |
 | Classify, export texture groups | Passed, no warnings |
 | UV and a 4096 px texture per group from a script | Passed: all four groups matched the original geometry |
-| Assemble | Stopped: needs the VRM Add-on, which is not installed on the Mac |
+| Assemble | Stopped: the VRM Add-on was not installed yet. It is now; the trial has not been run again |
 | Joints from the kit skeleton | Read correctly, 17 of 17 required bones (checked with the reader functions, not through the command) |
 | Weights, springs, expressions, VRM export | Not run: they come after assembly |
 
@@ -104,7 +104,7 @@ Meshy's terms allow training on user data unless the user opts out, while its AP
 
 | Round | Work | Done when |
 |---|---|---|
-| 0 · Unblock | Install the VRM Add-on (its author lists Blender 5.3 support since [4.10.5](https://github.com/saturday06/VRM-Addon-for-Blender/releases)). Install Pillow and NumPy for the comparison script. Run the trial to the end | The scripted test model opens in Chạy thử as a VRM with springs and expressions |
+| 0 · Unblock | Installed on the Mac on 2026-12-22: [VRM Add-on 4.10.6](https://github.com/saturday06/VRM-Addon-for-Blender/releases/tag/v4.10.6) in Blender 5.3.1, and Pillow and NumPy in `~/.venvs/aaa-studio` for the comparison script. Left: run the trial to the end | The scripted test model opens in Chạy thử as a VRM with springs and expressions |
 | 1 · Pilot | One character that is not private, agent-built from picture to VRM, in a temporary folder. No change to the Studio | Outline overlap of 95% or more from front, both sides and back; the kept-aside view holds; the user approves the face from five angles. The report counts corrections, image runs and faults left |
 | Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop |
 | 2 · Skill | Turn the pilot into a skill in `.agents/skills` and scripts in `pipelines/avatar`, with the recipe format | A second character passes with a new recipe and no script edits |
@@ -116,7 +116,7 @@ Round 4 does not depend on the pilot and can run beside it. Round 3 touches `app
 
 ## Decisions for the user
 
-1. **VRM Add-on, Pillow and NumPy on the Mac:** round 0 cannot start without them.
+1. **Start of round 0:** the tools are installed; the user has not asked to run it yet.
 2. **Pilot character:** a source picture that may be sent to the image tool.
 3. **Where the agent stops.** Proposed: only at Kiểm mesh, Tỉ lệ and Chạy thử, with a self-check in between. The `aaa-character-3d` skill asks for approval at every one of its 13 steps, so this route needs an exception.
 4. **Blender by script in free edits:** the `avatar-free-edit` rules ask for Computer Use. The agent-built route runs scripts in the background, so later edits of these characters should be allowed to do the same.
