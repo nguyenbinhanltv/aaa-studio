@@ -211,9 +211,12 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     pick(all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length]);
     rows.querySelector(".on")?.scrollIntoView({ block: "nearest" });
   }
-  /** Play or pause; a clip that has run out starts again. */
+  /** Play or pause; a clip that has run out, or is held on its last frame with Lặp off, starts again. */
   function toggle() {
-    if (clip && (ended || (!stopped && host.now().name !== clip.name))) pick(clip);
+    const n = host.now(),
+      frame = (at: number) => Math.round(at * fpsOf(clip)),
+      last = !!clip && stopped && !loop && n.name === clip.name && n.t !== undefined && frame(n.t) >= frame(clip.dur);
+    if (clip && (ended || last || (!stopped && host.now().name !== clip.name))) pick(clip);
     else stop(!stopped);
   }
   function stop(on: boolean) {

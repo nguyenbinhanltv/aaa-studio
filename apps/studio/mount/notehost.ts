@@ -34,6 +34,8 @@ export function noteHost(o: {
   button: HTMLElement;
 }) {
   const { host, cast, stage, cam, tl, vfx } = o;
+  /** A note is about one frame, also one written while the clip played: going there, or its link, holds that frame. */
+  const held = (s: StudioState): StudioState => (s.t === undefined ? s : { ...s, run: undefined });
   let frozenAt = 1,
     roomAt = 0;
   const notes = studioNotes(
@@ -74,7 +76,7 @@ export function noteHost(o: {
         }
       },
       known: (id) => cast.items.some((i) => i.id === id),
-      copyLink: (n: Note) => void o.copyLink(n.state ?? undefined),
+      copyLink: (n: Note) => void o.copyLink(n.state ? held(n.state) : undefined),
       restore(n: Note) {
         const it = cast.items.find((i) => i.id === n.item);
         // A note about an item that was removed has no view to go back to.
@@ -83,7 +85,7 @@ export function noteHost(o: {
         const listed = o.panes.shown("notes")();
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
         if (n.state)
-          return void o.restore(n.state).then(() => {
+          return void o.restore(held(n.state)).then(() => {
             if (listed) commands.run("ui.show", "tab:notes");
             toast(t("Went to note {id}", { id: n.id }));
           });

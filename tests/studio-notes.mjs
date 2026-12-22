@@ -14,7 +14,8 @@
 //   discard    Esc on a note with text asks (alertdialog .st-note-discard), Esc keeps writing, Bỏ ghi chú closes and
 //              saves nothing; Esc on an empty note closes at once
 //   end        a note written when a clip has just run out with Lặp off keeps the clip and its last frame, and Về chỗ
-//              ghi chú này goes back there
+//              ghi chú này goes back there; one written while the clip plays goes back to its frame and holds it, and its
+//              link names that frame
 //   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
 //              and a ring drawn over the picture lies where it was drawn
 //   reload     F5 with words on the card asks and, stayed, keeps them; with an empty card, or once saved, it does not
@@ -280,7 +281,7 @@ try {
   await ran.evaluate(() => window.__studio.ready)
   const spot = () => ran.evaluate(() => { const n = window.__studio.notes.notes.at(-1); return { clip: n.clip, frame: n.frame, bar: document.querySelector('[data-cmd="time.goto"]').textContent.replace(/\s+/g, ' '), button: document.querySelector('[data-act="play"]').getAttribute('aria-label') } })
   await ran.evaluate(() => { const s = window.__studio; if (s.tl.loop) s.commands.run('play.loop'); s.commands.run('clip.play', 'greet') })
-  await ran.waitForFunction(() => /144\/144/.test(document.querySelector('[data-cmd="time.goto"]').textContent), null, { timeout: 8000 })
+  await ran.waitForFunction(() => /144\/144/.test(document.querySelector('[data-cmd="time.goto"]').textContent) && window.__studio.now().t === undefined, null, { timeout: 8000 })
   await ran.evaluate(() => window.__studio.commands.run('notes.open'))
   await ran.locator('[data-dialog="note"] textarea').fill('tư thế cuối')
   await ran.keyboard.press('Control+Enter')
@@ -291,8 +292,32 @@ try {
   await ran.evaluate(() => window.__studio.commands.run('notes.go', window.__studio.notes.notes.at(-1).id))
   await ran.waitForTimeout(900)
   report.atEnd.back = await spot()
+  // Held on the last frame, one Space plays the clip from its start.
+  await ran.evaluate(() => document.activeElement?.blur())
+  await ran.keyboard.press('Space')
+  await ran.waitForTimeout(500)
+  report.atEnd.space = +(await spot()).bar.match(/frame (\d+)\//)[1]
+  // One written while the clip plays holds its frame too, and its link names that frame.
+  await ran.evaluate(() => { const s = window.__studio; s.commands.run('play.loop'); s.commands.run('clip.play', 'greet') })
+  await ran.waitForTimeout(900)
+  await ran.evaluate(() => window.__studio.commands.run('notes.open'))
+  await ran.locator('[data-dialog="note"] textarea').fill('giữa clip')
+  await ran.keyboard.press('Control+Enter')
+  await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
+  await ran.evaluate(() => {
+    navigator.clipboard.writeText = (text) => ((window.__copied = text), Promise.resolve())
+    const id = window.__studio.notes.notes.at(-1).id
+    window.__studio.commands.run('notes.link', id)
+    window.__studio.commands.run('clip.play', 'idle')
+    return window.__studio.commands.run('notes.go', id)
+  })
+  await ran.waitForTimeout(1500)
+  const mid = await spot(), link = await ran.evaluate(() => new URL(window.__copied).searchParams.get('t'))
+  report.midway = { frame: mid.frame, bar: +mid.bar.match(/frame (\d+)\//)[1], button: mid.button, link: Math.round(link * 60) }
+  assert(mid.frame > 0 && report.midway.bar === mid.frame && mid.button === 'Chạy' && Math.abs(report.midway.link - mid.frame) <= 1, 'a note written while the clip plays: ' + JSON.stringify(report.midway))
   const theEnd = { clip: 'greet', frame: 144, bar: '2.40 s frame 144/144', button: 'Chạy' }
-  assert.deepEqual(report.atEnd, { wrote: theEnd, back: theEnd }, 'a note at the end of a clip: ' + JSON.stringify(report.atEnd))
+  assert.deepEqual(report.atEnd, { wrote: theEnd, back: theEnd, space: report.atEnd.space }, 'a note at the end of a clip: ' + JSON.stringify(report.atEnd))
+  assert(report.atEnd.space > 5 && report.atEnd.space < 100, 'Space on the last frame: ' + JSON.stringify(report.atEnd))
   await ran.close()
 
   // ---- the card fits the window ----
