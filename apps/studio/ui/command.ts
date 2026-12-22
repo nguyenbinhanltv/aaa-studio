@@ -1,4 +1,4 @@
-// Studio v2 L3a: the filterable list of shadcn/ui's Command (cmdk, MIT, LICENSES/shadcn-ui.txt), on plain DOM.
+// Studio v2 L3a: a filterable list, keyed as cmdk (MIT, LICENSES/shadcn-ui.txt), on plain DOM.
 // Only the list component: the command registry is apps/studio/ui/commands.ts (loop L1) and the Ctrl+K palette that
 // puts this list in a dialog is loop L7.
 //   input role=combobox (aria-controls, aria-activedescendant); list role=listbox; items role=option

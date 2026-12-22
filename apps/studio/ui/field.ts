@@ -1,4 +1,4 @@
-// Studio v2 L3a: Input, Textarea and Label in the look of shadcn/ui (MIT, LICENSES/shadcn-ui.txt), plus `field()`,
+// Studio v2 L3a: Input, Textarea and Label, plus `field()`,
 // which ties a label (for=), a hint and an error message to one control: the hint and the error are read out
 // through aria-describedby, and an error sets aria-invalid.
 // Studio v2 L6: the inspector's rows (below): numberField (slider, number box, unit, reset), colorField, numbersField,

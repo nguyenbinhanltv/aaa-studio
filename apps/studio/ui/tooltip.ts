@@ -1,4 +1,4 @@
-// Studio v2 L3a: Tooltip in the look of shadcn/ui, behaving as Radix Tooltip (MIT, LICENSES/shadcn-ui.txt):
+// Studio v2 L3a: Tooltip, behaving as Radix Tooltip (MIT, LICENSES/shadcn-ui.txt):
 // shown 300 ms after the pointer rests on the trigger or the trigger takes keyboard focus; Esc, blur, a press or
 // the pointer leaving hide it. The pointer may move onto the tip without it closing (WCAG 1.4.13). The trigger
 // gets aria-describedby while the tip shows. Text only: a tooltip never holds controls.

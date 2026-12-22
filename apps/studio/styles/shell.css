@@ -119,13 +119,15 @@
 }
 #studio .project-menu {
   flex: none;
-  color: var(--primary);
+  color: var(--foreground);
   font: inherit;
-  padding: var(--st-space-2);
+  min-height: var(--st-control-md);
+  padding: 0 var(--st-space-5);
   cursor: pointer;
   margin-right: var(--st-space-2);
-  border: 1px solid currentColor;
-  border-radius: var(--st-space-2);
+  border: 0;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-surface-2);
   align-self: center;
 }
 #studio .sh-tools {
@@ -153,8 +155,9 @@
 #studio .sh-tools .st-notebtn {
   margin-left: var(--st-space-3);
   padding: 0 var(--st-space-5);
-  background: var(--primary);
-  color: var(--primary-foreground) !important;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-accent-fill);
+  color: var(--st-accent-fill-text) !important;
   font-weight: 600;
 }
 #studio .st-notebtn[data-count]:not([data-count=""])::after {
@@ -162,8 +165,8 @@
   margin-left: var(--st-space-3);
   padding: 0 5px;
   border-radius: 9px;
-  background: var(--destructive);
-  color: var(--primary-foreground);
+  background: var(--st-accent-fill-text);
+  color: var(--st-accent-fill);
   font-size: var(--st-text-xs);
   font-weight: 600;
 }
@@ -185,10 +188,10 @@
   margin-left: var(--st-space-2);
   width: var(--st-control-md);
   height: var(--st-control-md);
-  border: 1px solid var(--st-border-strong);
-  border-radius: var(--st-radius-md);
-  background: var(--st-surface-2);
-  color: var(--foreground);
+  border: 0;
+  border-radius: var(--st-radius-pill);
+  background: none;
+  color: var(--muted-foreground);
   font-size: var(--st-text-md);
   filter: none;
 }
@@ -237,7 +240,7 @@
 }
 #studio .sh-rail .ui-tab[aria-selected="true"] {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--st-accent);
+  box-shadow: var(--st-mark);
   color: var(--st-accent);
 }
 #studio[data-rail="icons"] .sh-rail .ui-tab {
@@ -342,9 +345,9 @@
   justify-content: flex-start;
   gap: var(--st-space-1);
   width: auto;
-  height: 36px;
+  height: 40px;
   box-sizing: border-box;
-  padding: 0 var(--st-space-4);
+  padding: 6px var(--st-space-4);
   border-radius: 0;
   border-bottom: 1px solid var(--border);
   background: none;
@@ -354,18 +357,18 @@
   flex: none;
   height: auto;
   min-height: 0;
-  padding: 0 var(--st-space-5);
+  padding: 0 10px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--st-radius-pill);
   box-shadow: none;
   color: var(--muted-foreground);
   font-size: var(--st-text-sm);
   white-space: nowrap;
 }
 #studio .sh-tabs .ui-tab[aria-selected="true"] {
-  background: none;
-  box-shadow: inset 0 -2px 0 var(--st-accent);
-  color: var(--foreground);
+  background: var(--st-surface-3);
+  box-shadow: var(--st-glow);
+  color: var(--st-accent);
 }
 #studio .sh-tabs .ui-tabpanel {
   flex: 1 1 0;

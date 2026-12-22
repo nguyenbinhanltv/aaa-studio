@@ -7,6 +7,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 // The component kit's look (Studio v2 L3a), for the dialogs, messages and task bars the Studio now uses.
 import "./ui/ui.css";
+import "./styles/tailwind.css";
 import "./studio.css";
 import { icon } from "./ui/icons";
 import { studioCamera, type Shot, type Subject } from "./camera";
@@ -71,6 +72,7 @@ import { THEME_NAMES } from "./ui/theme";
 import { themeCommands } from "./ui/theme-switch";
 import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button } from "./ui/button";
+import { emptyState } from "./ui/bits";
 import { computed, effect, signal } from "./ui/store";
 import { lazyPart } from "./ui/lazy";
 import { startTask, taskInfo, type Task } from "./ui/tasks";
@@ -925,7 +927,7 @@ export function mount(host: StudioHost) {
       fxList.append(row);
     }
     if (!fxList.children.length && !avatarOn(item))
-      fxList.append(h("p", { class: "st-soon" }, "Mục này không có chiêu riêng."));
+      fxList.append(emptyState({ compact: true, say: "Mục này không có chiêu riêng." }));
     again.disabled = !lastFx || !fxOf().includes(lastFx);
     pressed(target, dummyOn);
     target.disabled = isBoss() || apart();

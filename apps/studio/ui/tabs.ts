@@ -1,4 +1,4 @@
-// Studio v2 L3a: Tabs in the look of shadcn/ui, keyed as Radix Tabs and the WAI-ARIA tabs pattern (MIT,
+// Studio v2 L3a: Tabs, keyed as Radix Tabs and the WAI-ARIA tabs pattern (MIT,
 // LICENSES/shadcn-ui.txt): role=tablist/tab/tabpanel, aria-selected, aria-controls; one Tab stop on the selected
 // tab; Left/Right (Up/Down when vertical) move and select, wrapping; Home and End go to the first and last tab.
 // Panels stay in the DOM and are hidden, so content in them keeps its state.

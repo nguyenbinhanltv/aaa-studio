@@ -8,9 +8,9 @@ the script).
 ## The theme
 
 Two themes, light and dark, each a whole set of values under the same names. `apps/studio/ui/theme.ts` puts
-`data-theme="light"` or `"dark"` on `<html>` (Giao diện: Sáng, Tối, Theo máy) before the first paint. The names are
-shadcn/ui's (`--background`, `--foreground`, `--card`, `--muted-foreground`, `--border`, `--ring`, `--destructive`), so a
-shadcn recipe maps one to one. Studio-only tokens carry `--st-`.
+`data-theme="light"` or `"dark"` on `<html>` (Giao diện: Sáng, Tối, Theo máy) before the first paint. New markup uses
+their Tailwind names (`styles/tailwind.css`: `bg-panel` is `--st-surface-1`, `text-dim` is `--muted-foreground`, `border-edge`
+is `--st-border-strong`); a stylesheet reads the variables themselves.
 
 - A colour token stands in **both** blocks, also when it is only another token (`var(--card)`): it is worked out where it
   is declared. So any part can stay dark in a light Studio with `data-theme="dark"` on it.
@@ -21,7 +21,7 @@ shadcn recipe maps one to one. Studio-only tokens carry `--st-`.
 - Mix a colour with `transparent` in **oklab**. In oklch the hue drifts towards pink.
 
 Neutral surfaces do the work; colour carries meaning. The red accent, `--st-accent`, is the bar and the words of what is
-selected, nothing else. `--st-highlight` is for range thumbs, the play head and a sound's wave, never for text.
+selected; `--st-accent-fill` with `--st-accent-fill-text` is the one main button of a region. Nothing else is red. `--st-highlight` is for range thumbs, the play head and a sound's wave, never for text.
 `--destructive` is crimson, apart from the accent, and marks errors; `--st-ok` and `--st-warn` are states. Never use
 colour alone: a tick, a flag or a state also has a shape, an icon or words.
 
@@ -33,7 +33,8 @@ colour alone: a tick, a flag or a state also has a shape, an icon or words.
 | A panel's body | `--st-surface-1` (= `--card`) |
 | Inputs, panel heads | `--st-surface-2` (= `--secondary`) |
 | Hover | `--accent` |
-| The selected row | `--st-surface-3`, with `inset 2px 0 0 var(--st-accent)` |
+| The selected row | `--st-surface-3` with `--st-mark` (a hairline of the accent); a pill, a chip or a tab takes `--st-glow` instead |
+| The main button (one a region) | `--st-accent-fill`, `--st-accent-fill-hover`, words `--st-accent-fill-text` |
 | Under white words (delete, an error badge) | `--st-danger-fill` |
 | Error, passed, warning | `--destructive`, `--st-ok`, `--st-warn` (4.5:1 as words) |
 | Note states | `--st-note-working`, `--st-note-fixed`, `--st-note-reopened` |
@@ -50,7 +51,7 @@ colour alone: a tick, a flag or a state also has a shape, an icon or words.
 | Sizes of text | `--st-text-xs` 12 / `--st-leading-xs` 16 … `--st-text-xl` 20 / 26; 12 px is the floor |
 | Space | `--st-space-1` 2 px … `--st-space-8` 32 px |
 | Control heights | `--st-control-sm` 24, `-md` 28, `-lg` 32 (24 px is the smallest click target, WCAG 2.5.8) |
-| Corners | `--st-radius-sm`, `-md`, `-lg` (from `--radius`) |
+| Corners | `--st-radius-sm`, `-md`, `-lg` (from `--radius`); `--st-radius-pill` for chips and tabs |
 | Motion | `--st-motion-fast` 80 ms, `--st-motion` 160 ms; both 0 under `prefers-reduced-motion` |
 
 ## Rules

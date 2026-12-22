@@ -1,4 +1,4 @@
-// Studio v2 L3a: the small static pieces of the kit, in the look of shadcn/ui (MIT, LICENSES/shadcn-ui.txt):
+// Studio v2 L3a: the small static pieces of the kit:
 // Badge, Card, Separator, Kbd, Skeleton, Scroll Area, Progress, and the few line glyphs the kit draws itself.
 // None of them listens to keys. The Studio's icon set is apps/studio/ui/icons.ts (loop L2); these glyphs are only
 // the marks inside controls (check, chevron, close, search, grip), drawn here so the kit does not depend on it.
@@ -40,6 +40,25 @@ export function card(o: { title: string; description?: string; action?: Node; co
   );
 }
 
+/** What a panel shows while it has nothing (UX3): a line icon, one sentence that says what to do, and at most two
+ *  buttons that do it. `compact` drops the picture, for a list or a table with no row. */
+export function emptyState(o: { icon?: Node; say: string | Node; actions?: Node[]; compact?: boolean; class?: string; hidden?: boolean }) {
+  return h(
+    "div",
+    {
+      class: [
+        "ui-empty flex flex-col font-sans text-sm text-balance text-dim",
+        o.compact ? "items-start gap-2 py-2 text-left" : "items-center gap-4 px-4 py-8 text-center",
+        o.class ?? "",
+      ].join(" "),
+      hidden: o.hidden, data: { size: o.compact ? "compact" : "panel" },
+    },
+    !o.compact && o.icon && h("span", { class: "grid size-12 place-items-center rounded-pill bg-inset [&_svg]:size-5", "aria-hidden": "true" }, o.icon),
+    h("p", { class: "m-0 max-w-lg" }, o.say),
+    !!o.actions?.length && h("div", { class: "flex flex-wrap justify-center gap-2" }, o.actions),
+  );
+}
+
 /** A line between groups; decorative by default (Radix: role none), or a real role=separator. */
 export const separator = (orientation: "horizontal" | "vertical" = "horizontal", decorative = true) =>
   h("div", { class: "ui-separator", data: { orientation }, role: decorative ? "none" : "separator", "aria-orientation": decorative ? undefined : orientation });
@@ -50,7 +69,7 @@ export const kbd = (...keys: string[]) => (keys.length === 1 ? h("kbd", { class:
 /** A placeholder block while something loads; size in CSS lengths. */
 export const skeleton = (width: string, height: string, round = false) => h("div", { class: "ui-skeleton" + (round ? " ui-round" : ""), style: { width, height }, "aria-hidden": "true" });
 
-/** A scrolling region with the thin shadcn scrollbar; focusable so the keyboard can scroll it. */
+/** A scrolling region with a thin scrollbar; focusable so the keyboard can scroll it. */
 export const scrollArea = (label: string, height: string, ...children: Node[]) =>
   h("div", { class: "ui-scroll", role: "region", "aria-label": label, tabIndex: 0, style: { maxHeight: height } }, children);
 

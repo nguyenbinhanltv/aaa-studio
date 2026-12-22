@@ -23,6 +23,7 @@ import { avatarWorkshop } from './avatar/workspace'
 import './styles/tokens.css'
 import './styles/base.css'
 import './ui/ui.css'
+import './styles/tailwind.css'
 import './studio.css'
 import './styles/editor.css'
 
@@ -341,11 +342,11 @@ async function start() {
     { id: 'stage.frame', group: 'Sân', title: 'Đặt lại góc nhìn', run: focus },
   )
   themeCommands()
-  const toggle = button({ cmd: 'editor.workshop' }, 'Xưởng nhân vật')
+  const toggle = button({ cmd: 'editor.workshop', variant: 'outline' }, 'Xưởng nhân vật')
   el('nav').append(
     toggle,
-    button({ cmd: 'stage.mode' }, 'Đổi nền'),
-    button({ cmd: 'stage.frame' }, 'Đặt lại góc nhìn'),
+    button({ cmd: 'stage.mode', variant: 'ghost' }, 'Đổi nền'),
+    button({ cmd: 'stage.frame', variant: 'ghost' }, 'Đặt lại góc nhìn'),
     themeButton(true),
     button({ cmd: 'project.edit', variant: 'default' }, 'Tài nguyên'),
   )

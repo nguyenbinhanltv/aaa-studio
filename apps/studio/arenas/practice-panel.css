@@ -42,17 +42,17 @@
   font-size: var(--st-text-sm);
   font-weight: 600;
 }
-/* The way in: the panel's one filled button (shadcn's default variant). */
+/* The way in: the panel's one filled button (button.ts, `default`). */
 #studio .sh-panel button.st-pp-enter {
   justify-content: center;
   min-height: var(--st-control-lg);
   border-radius: var(--st-radius-md);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--st-accent-fill);
+  color: var(--st-accent-fill-text);
   font-weight: 500;
 }
 #studio .sh-panel button.st-pp-enter:hover {
-  background: color-mix(in oklab, var(--primary) 90%, transparent);
+  background: var(--st-accent-fill-hover);
 }
 #studio .sh-panel .st-pp-opponents {
   margin: 0;

@@ -82,7 +82,7 @@ export function studioGuide() {
     const names = [...groups.keys()].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     cols.replaceChildren(...names.map((g) => section(g, rowsOf(groups.get(g)!), "keymap")), ...OTHER.map(([g, rows]) => section(g, rows, "other")));
   }
-  const card = dialog({ title: "Hướng dẫn studio", className: "st-guide", body: [top, cols], footer: button({ cmd: "guide.close" }, "Đóng") });
+  const card = dialog({ title: "Hướng dẫn studio", className: "st-guide", body: [top, cols], footer: button({ variant: "secondary", cmd: "guide.close" }, "Đóng") });
   const close = () => card.close();
   commands.add({ id: "guide.close", title: "Đóng hướng dẫn", group: "Trợ giúp", dialog: true, enabled: () => card.opened, run: close });
   return {

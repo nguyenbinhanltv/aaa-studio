@@ -120,7 +120,7 @@ export async function tokens({ open, outDir, colorScheme }) {
   report.shouty = [...shouty]
 
   // The theme's own pairs: control borders, the focus ring and the seven kinds of tick at 3:1 or more.
-  // Tokens are oklch (shadcn/ui names); a canvas turns each into the sRGB it paints.
+  // Tokens are any CSS colour; a canvas turns each into the sRGB it paints.
   report.pairs = await page.evaluate(() => {
     const s = getComputedStyle(document.querySelector('#studio'))
     const theme = document.documentElement.dataset.theme

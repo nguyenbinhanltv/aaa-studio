@@ -16,7 +16,8 @@
 import "../styles/dock.css";
 import { h } from "./dom";
 import { button } from "./button";
-import { kbd } from "./bits";
+import { emptyState, kbd } from "./bits";
+import { icon } from "./icons";
 import { slider } from "./slider";
 import { commands } from "./commands";
 import type { Read } from "./store";
@@ -138,7 +139,7 @@ export function timelineLanes(
     scrub.root,
     h("div", { class: "ui-lanes-over" }, playhead),
   );
-  const none = h("p", { class: "ui-lanes-none" }, "Clip này không có mốc nào: kéo trên thước để tua.");
+  const none = emptyState({ compact: true, class: "ui-lanes-none", say: "Clip này không có mốc nào: kéo trên thước để tua." });
   const table = dataTable<Mark>({
     id: "marks",
     label: "Các mốc của clip",
@@ -156,7 +157,7 @@ export function timelineLanes(
     ],
     current: (m) => m.i === cursor,
   });
-  const empty = h("p", { class: "st-soon" }, "Chọn một clip ở danh sách clip, hoặc một chiêu: các mốc của nó hiện ở đây.");
+  const empty = emptyState({ icon: icon("film"), say: "Chọn một clip ở danh sách clip, hoặc một chiêu: các mốc của nó hiện ở đây." });
   const hint = h(
     "p",
     { class: "ui-lanes-hint" },

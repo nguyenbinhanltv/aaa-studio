@@ -1,4 +1,4 @@
-// Studio v2 L3a: the component kit (apps/studio/ui/, shadcn/ui look on plain DOM) on /studio, headless and muted.
+// Studio v2 L3a: the component kit (apps/studio/ui/, plain DOM and Tailwind CSS) on /studio, headless and muted.
 //   node tests/studio-kit.mjs <buildDir> [baseBuildDir]     numbers go to <buildDir>/studio-kit.json, picture to <buildDir>/kit.png
 // Checks: the kit chunk is not requested before __studio.ui.kit(); with a base build given, the JS loaded first grows
 // by at most 6 KB gzip; per component a keyboard check (Button Enter/Space, Field label and aria-invalid, Select keys,
