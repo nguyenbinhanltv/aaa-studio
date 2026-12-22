@@ -897,6 +897,14 @@
 .ui-command-item[data-selected="true"] .ui-command-hint {
   color: inherit;
 }
+/* U3.12: the letters a ranked list matched, by weight and an underline, not by colour alone. */
+.ui-command-match {
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .ui-palette .ui-command-list {
   max-height: min(420px, 60vh);
 }

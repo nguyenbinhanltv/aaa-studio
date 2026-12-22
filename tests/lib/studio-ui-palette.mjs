@@ -1,0 +1,148 @@
+// Studio upgrade U3.12 (docs/planning/studio-upgrade.md, "Palette quality"): the `palette` part of tests/studio-ui.mjs
+// (node tests/studio-ui.mjs <buildDir> palette), at 1366x768, on Tacet Construct.
+//   ranked    typing turns the groups into one "Khớp nhất" list, best first: "do tat ca" gives Đo tất cả
+//             (perf.measureAll) first, "dtc" (initials) finds it in the first three, a locked row never comes before
+//             one that runs; the matched letters are marked (<mark class="ui-command-match">: "Đo", "tất", "cả"); Vừa
+//             dùng hides while typing; clearing the box gives the groups back, every row in place
+//   moves     typing a space after the same words moves no row (0 childList records in the list); one keystroke's
+//             filter time is recorded, not blocking
+//   recents   a choice run with Enter comes back as "recent:camera.shot#portrait" (its argument, not its place), saved
+//             as { v: 2, rows }; a planted recent whose item went is dropped and one by argument resolves to that
+//             item; the old plain array (by place) is not read
+//   storage   with localStorage.setItem throwing, Enter on a row still runs its command
+//   focus     Esc closes the palette and the focus goes back to the control it came from
+// The key conflict check is in the keys part. Writes <buildDir>/studio-ui-palette.json.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+
+export async function palette({ open, outDir }) {
+  const report = {}
+  const page = await open(1366, 768)
+  const seen = []
+  page.on('pageerror', (e) => seen.push(e.message))
+  const ev = (fn, arg) => page.evaluate(fn, arg)
+  const wait = (ms) => page.waitForTimeout(ms)
+  const openIt = async () => {
+    await page.keyboard.press('Control+k')
+    await page.waitForFunction(() => window.__studio.palette.shown)
+  }
+  const closeIt = async () => {
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !window.__studio.palette.shown)
+  }
+  const typed = async (text) => {
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type(text, { delay: 10 })
+    await wait(80)
+    return ev(() => window.__studio.palette.find(document.querySelector('.ui-palette .ui-command-input').value))
+  }
+  const groups = () => ev(() => [...document.querySelectorAll('.ui-palette .ui-command-group')].filter((g) => !g.hidden).map((g) => g.querySelector('.ui-command-heading')?.textContent))
+
+  await ev(() => window.__studio.choose('tacet'))
+  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
+  await wait(600)
+
+  // ---- ranked ----
+  await ev(() => document.activeElement?.blur())
+  await openIt()
+  const all = await ev(() => window.__studio.palette.find(''))
+  const rows = await typed('do tat ca')
+  const marks = await ev(() => [...document.querySelectorAll('.ui-palette .ui-command-item:not([hidden])')][0]?.querySelectorAll('mark.ui-command-match').length)
+  const markText = await ev(() => [...([...document.querySelectorAll('.ui-palette .ui-command-item:not([hidden])')][0]?.querySelectorAll('mark.ui-command-match') ?? [])].map((m) => m.textContent))
+  const typingGroups = await groups()
+  const lockedFirst = rows.findIndex((r) => r.disabled), openLast = rows.findLastIndex((r) => !r.disabled)
+  const initials = (await typed('dtc')).slice(0, 3).map((r) => r.id)
+  await typed('do tat ca')
+  // ---- moves: the same words again, with a space: no row moves ----
+  const moved = await ev(async () => {
+    const list = document.querySelector('.ui-palette .ui-command-list'), input = document.querySelector('.ui-palette .ui-command-input')
+    const log = []
+    const mo = new MutationObserver((m) => log.push(...m.filter((x) => x.type === 'childList')))
+    mo.observe(list, { childList: true, subtree: true })
+    input.value = 'do tat ca '
+    input.dispatchEvent(new Event('input'))
+    await new Promise((r) => setTimeout(r, 50))
+    mo.disconnect()
+    const t0 = performance.now()
+    for (const q of ['g', 'gh', 'ghi', 'ghi c', 'ghi ch', 'ghi chu']) (input.value = q), input.dispatchEvent(new Event('input'))
+    return { records: log.length, what: log.slice(0, 5).map((x) => (x.target.className || x.target.nodeName) + ' +' + x.addedNodes.length + ' -' + x.removedNodes.length + ' ' + (x.addedNodes[0]?.textContent ?? '').slice(0, 30)), msPerKey: Math.round(((performance.now() - t0) / 6) * 100) / 100 }
+  })
+  const cleared = await typed('')
+  const idleGroups = await groups()
+  report.ranked = { rows: all.length, top: rows.slice(0, 4), marks, markText, typingGroups, lockedFirst, openLast, initials, moved, cleared: cleared.length, idleGroups: idleGroups.slice(0, 3) }
+  assert.equal(rows[0]?.id, 'perf.measureAll', '"do tat ca" does not give Đo tất cả first: ' + JSON.stringify(rows.slice(0, 4)))
+  assert.deepEqual(markText, ['Đo', 'tất', 'cả'], 'the matched letters of Đo tất cả: ' + JSON.stringify(markText))
+  assert.deepEqual(typingGroups, ['Khớp nhất'], 'while typing, one ranked group: ' + JSON.stringify(typingGroups))
+  assert(lockedFirst < 0 || lockedFirst > openLast, 'a locked row before one that runs: ' + JSON.stringify(rows.map((r) => r.disabled)))
+  assert(initials.includes('perf.measureAll'), '"dtc" does not find Đo tất cả: ' + JSON.stringify(initials))
+  assert.equal(moved.records, 0, 'the same words moved rows: ' + JSON.stringify(moved))
+  assert.equal(cleared.length, all.length, 'clearing the box does not give every row back')
+  assert(!idleGroups.includes('Khớp nhất'), 'the ranked group stays with nothing typed')
+  await closeIt()
+
+  // ---- recents ----
+  await openIt()
+  await typed('goc may chan dung')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => !window.__studio.palette.shown)
+  await wait(300)
+  const shot = await ev(() => window.__studio.state().shot)
+  const key = await ev(() => Object.keys(localStorage).find((k) => k.endsWith(':vesper_studio_palette_v1')))
+  const saved = await ev((k) => JSON.parse(localStorage.getItem(k)), key)
+  await openIt()
+  const firstRow = await ev(() => { const g = [...document.querySelectorAll('.ui-palette .ui-command-group')].find((x) => !x.hidden); return { heading: g?.querySelector('.ui-command-heading')?.textContent, id: g?.querySelector('.ui-command-item')?.dataset.id } })
+  const recentWhileTyping = (await typed('chan dung')).filter((r) => r.id.startsWith('recent:')).length
+  await closeIt()
+  const recentIds = async (value) => {
+    await ev(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [key, value])
+    await openIt()
+    const ids = await ev(() => [...document.querySelectorAll('.ui-palette .ui-command-item')].map((e) => e.dataset.id).filter((id) => id.startsWith('recent:')))
+    const label = await ev(() => document.querySelector('.ui-palette .ui-command-item[data-id^="recent:"] .ui-command-label')?.textContent ?? null)
+    await closeIt()
+    return { ids, label }
+  }
+  const planted = await recentIds({ v: 2, rows: ['item.choose#no-such-item', 'item.choose#tacet'] })
+  const old = await recentIds(['camera.shot#1', 'item.choose#0'])
+  report.recents = { shot, saved, firstRow, recentWhileTyping, planted, old }
+  assert.equal(shot, 'portrait', 'Enter on "Góc máy: chân dung" did not run it')
+  assert.deepEqual(saved?.v === 2 && saved.rows[0], 'camera.shot#portrait', 'Vừa dùng as saved: ' + JSON.stringify(saved))
+  assert.deepEqual(firstRow, { heading: 'Vừa dùng', id: 'recent:camera.shot#portrait' }, 'the choice run last does not come first by its argument: ' + JSON.stringify(firstRow))
+  assert.equal(recentWhileTyping, 0, 'Vừa dùng rows show twice while typing')
+  assert.deepEqual(planted.ids, ['recent:item.choose#tacet'], 'a recent whose item went, or one by argument: ' + JSON.stringify(planted))
+  assert(/Tacet/.test(planted.label ?? ''), 'item.choose#tacet does not name Tacet: ' + planted.label)
+  assert.deepEqual(old.ids, [], 'the old list by place is read: ' + JSON.stringify(old))
+
+  // ---- storage: a write that throws does not stop the command ----
+  await ev(() => window.__studio.shot('full'))
+  await wait(200)
+  await ev(() => {
+    window.__setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError') }
+  })
+  await openIt()
+  const portrait = await typed('goc may chan dung')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => !window.__studio.palette.shown)
+  await wait(300)
+  const shotThrown = await ev(() => window.__studio.state().shot)
+  await ev(() => { Storage.prototype.setItem = window.__setItem; delete window.__setItem })
+  report.storage = { row: portrait[0]?.id, shot: shotThrown }
+  assert.equal(report.storage.shot, 'portrait', 'a storage error stopped the command: ' + JSON.stringify(report.storage))
+
+  // ---- focus goes back ----
+  const from = await ev(() => { const b = document.querySelector('#studio [data-ui="ws:animation"]'); b.focus(); return document.activeElement === b })
+  await openIt()
+  const inBox = await ev(() => document.activeElement?.classList.contains('ui-command-input'))
+  await closeIt()
+  await wait(100)
+  const back = await ev(() => document.activeElement === document.querySelector('#studio [data-ui="ws:animation"]'))
+  report.focus = { from, inBox, back }
+  assert.deepEqual(report.focus, { from: true, inBox: true, back: true }, 'focus in and back: ' + JSON.stringify(report.focus))
+
+  await page.close()
+  assert.deepEqual(seen, [], 'page errors')
+  fs.writeFileSync(path.join(outDir, 'studio-ui-palette.json'), JSON.stringify(report, null, 2))
+  console.log('studio-ui palette ->', path.join(outDir, 'studio-ui-palette.json'), JSON.stringify({ rows: report.ranked.rows, top: report.ranked.top[0]?.id, msPerKey: report.ranked.moved.msPerKey }))
+}
