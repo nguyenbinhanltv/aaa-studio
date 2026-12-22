@@ -81,6 +81,7 @@ import { history } from "./ui/history";
 import { pressed } from "./ui/field";
 import { studioState, type StudioState } from "./state";
 import { offer, palette } from "./ui/palette";
+import { finder } from "./finder";
 import { fixedFrame, viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 import { projectKey } from "./project/storage";
 
@@ -423,7 +424,7 @@ export function mount(host: StudioHost) {
   // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
   const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }), "sfx");
-  lazyPart({
+  const sfxPart = lazyPart({
     pane: sfxPane,
     shown: computed(() => sh.ws() === "sfx"),
     what: "thư viện âm",
@@ -582,10 +583,10 @@ export function mount(host: StudioHost) {
   });
   for (const n of audio.querySelectorAll("details")) n.open = true;
 
-  const noteButton = button({ variant: "bare", cmd: "notes.open", attrs: { class: "st-notebtn", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú");
+  const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú");
   // Studio v2 L6: undo and redo (apps/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
-  const undoButton = button({ variant: "bare", cmd: "history.undo", label: "Hoàn tác", attrs: { title: "Hoàn tác (Ctrl+Z)" } }, icon("undo"));
-  const redoButton = button({ variant: "bare", cmd: "history.redo", label: "Làm lại", attrs: { title: "Làm lại (Ctrl+Shift+Z)" } }, icon("redo"));
+  const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: "Hoàn tác", attrs: { title: "Hoàn tác (Ctrl+Z)" } }, icon("undo"));
+  const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: "Làm lại", attrs: { title: "Làm lại (Ctrl+Shift+Z)" } }, icon("redo"));
   const historyButtons = () => {
     const { undo, redo } = history.list();
     undoButton.disabled = !undo.length;
@@ -596,7 +597,9 @@ export function mount(host: StudioHost) {
   history.watch(historyButtons);
   historyButtons();
   // U1.4: a running task shows in the top bar while the bottom panel (its bar and Dừng) is closed.
-  sh.tools.append(taskBadge(sh.seen("dock")), undoButton, redoButton, noteButton);
+  sh.lead.append(taskBadge(sh.seen("dock")));
+  sh.tools.prepend(undoButton, redoButton);
+  sh.tools.append(noteButton);
   const tbar = h("div", { class: "st-timeline" });
   // One row: the camera's shots, then the clip's timeline; "Cảnh" hangs from its end.
   tbar.append(bar);
@@ -605,11 +608,11 @@ export function mount(host: StudioHost) {
   // The Phòng tập's own way in: in the viewport of its workspace (plan section 6, the table's last row).
   sh.viewport.append(button({ variant: "bare", cmd: "practice.enter", attrs: { class: "sh-capture", title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Điều khiển trực tiếp"));
   sh.popover({ id: "scene", label: "Cảnh", anchor: sceneButton, side: "above", align: "end" }, scene);
-  const audioButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:audio", label: "Bảng âm lượng", attrs: { class: "sh-tool", title: "Bảng âm lượng" } }, icon("sliders"));
+  const audioButton = button({ variant: "ghost", size: "icon", cmd: "ui.toggle", args: "panel:audio", label: "Bảng âm lượng", attrs: { title: "Bảng âm lượng" } }, icon("sliders"));
   // Beside #mute, in the corner the page brought (index.html); the layer itself opens under the bar.
   const speaker = sh.corner?.querySelector("#mute");
   if (speaker) speaker.after(audioButton);
-  else sh.tools.append(audioButton);
+  else noteButton.before(audioButton);
   sh.popover({ id: "audio", label: "Âm thanh", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
   sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, "Ctrl+\\ ẩn hoặc hiện các bảng")));
   // The construct's strike playing, for the timeline.
@@ -999,7 +1002,7 @@ export function mount(host: StudioHost) {
     const ks = shownSection("Kỹ năng");
     effect(() => void (ks() && skill?.sync()));
   }
-  vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
+  const libraryPart = vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
   // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
   const dossierShown = shownSection("Hồ sơ");
@@ -1471,7 +1474,7 @@ export function mount(host: StudioHost) {
   // The game's own controls moved in by id keep src/main.ts's handlers: their commands press them.
   const fxById = (id: unknown) => fxOf().find((f) => f.id === id);
   // What __studio.ui and the commands ui.show and ui.toggle open (plan section 6): "ws:<id>", "tab:<inspector tab>",
-  // "dock:<dock tab>", "panel:<browser | inspector | dock | scene | audio>". A bare name finds any. The old drawers'
+  // "dock:<dock tab>", "panel:<browser | inspector | dock | scene | audio | layout>". A bare name finds any. The old drawers'
   // ids ("tab:Hoạt ảnh", "tab:VFX", "tab:Cảnh", "tab:Âm thanh", "tab:Lab", "dock:Rig", "dock:Shader") went in Studio v3
   // F2 (v2 L8); a bare "VFX" or "Hoạt ảnh" is still its workspace.
   type Target = { kind: "ws"; id: WorkspaceId } | { kind: "tab"; panel: "inspector" | "dock"; id: string } | { kind: "panel"; id: PanelId } | { kind: "pop"; id: string };
@@ -1572,6 +1575,7 @@ export function mount(host: StudioHost) {
     ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: "Điều hướng", keys: [`Alt+${i + 1}`], scope: ["global", "text"], run: () => setWorkspace(w.id) })),
     { id: "panel.toggle", title: "Hiện hoặc ẩn bảng Danh mục, Thuộc tính hoặc Công cụ đo", group: "Điều hướng", run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
     { id: "panels.toggle", title: "Ẩn hoặc hiện mọi bảng", group: "Điều hướng", keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
+    { id: "rail.labels", title: "Hiện hoặc ẩn chữ ở thanh bên", group: "Điều hướng", run: () => sh.labels() },
     { id: "region.next", title: "Sang vùng kế", group: "Điều hướng", keys: ["F6"], scope: ["global", "text"], run: () => sh.focusRegion(1) },
     { id: "region.prev", title: "Về vùng trước", group: "Điều hướng", keys: ["Shift+F6"], scope: ["global", "text"], run: () => sh.focusRegion(-1) },
     {
@@ -1956,6 +1960,7 @@ export function mount(host: StudioHost) {
     ...(["inspector", "dock"] as const).flatMap((p) => [...sh.tabs[p].list.querySelectorAll<HTMLElement>("[data-ui]")].map((t) => ({ args: t.dataset.ui!, label: `Tab ${t.dataset.ui!.slice(p === "inspector" ? 4 : 5)}` }))),
     { args: "panel:scene", label: "Lớp Cảnh" },
     { args: "panel:audio", label: "Lớp Âm thanh" },
+    { args: "panel:layout", label: "Lớp Bố cục bảng" },
   ];
   offer("ui.show", uiChoices);
   offer("ui.toggle", uiChoices);
@@ -1969,11 +1974,24 @@ export function mount(host: StudioHost) {
   offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
   offer("clip.play", () => (weaponOf() || localOn() ? [] : own() ? own()!.clips() : isBoss() ? STRIKES : host.clips()).map((c) => ({ args: c.name, label: c.name })));
+  finder({
+    // The avatar's moves with their effects, as the Kỹ năng VFX's list has them.
+    sources: () => (avatarOn(item) ? vfx!.api.sources("clip") : []).map((s) => ({ id: s.id, name: s.name, of: AVATAR.name })),
+    moves: () => ITEMS.flatMap((i) => fxOf(i).map((f) => ({ id: f.id, name: f.name, item: i.id, of: i.name }))),
+    clips: () => (weaponOf() || localOn() || isBoss() ? [] : own() ? own()!.clips() : host.clips()),
+    rooms: ROOMS.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
+    sounds: async () => (await sceneTools().sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })),
+    effects: async () => (await import("./vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })),
+    async item(id) {
+      if (item.id !== id) await pick(ITEMS.find((i) => i.id === id));
+    },
+    async open(ws) {
+      setWorkspace(ws);
+      if (ws === "sfx") await sfxPart.open();
+      if (ws === "library") await libraryPart.open();
+    },
+  });
   commands.add({ id: "link.copy", title: "Sao chép liên kết tới đúng chỗ này", group: "Điều hướng", run: () => copyLink() });
-  sh.tools.prepend(
-    button({ variant: "bare", cmd: "palette.open", label: "Bảng lệnh", attrs: { title: "Bảng lệnh (Ctrl+K)" } }, icon("command")),
-    button({ variant: "bare", cmd: "link.copy", label: "Sao chép liên kết", attrs: { title: "Sao chép liên kết tới đúng chỗ này: mục, clip, frame, sân, camera" } }, icon("link")),
-  );
 
   // The studio opens on the shared stage (Studio v3 N1), in the mode its workspace had, with the first item.
   stage.set(stageFor(sh.ws.peek()));

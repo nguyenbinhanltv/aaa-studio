@@ -29,7 +29,7 @@ const OTHER: [string, [string, string][]][] = [
     [
       ["Cây mục", "↑ ↓ sang dòng, → ← mở hoặc gập nhóm, gõ vài chữ đầu để nhảy tới, Enter hoặc Space để chọn"],
       ["Hàng tab", "Mũi tên sang tab kế và mở luôn; Home, End về đầu, cuối"],
-      ["Bảng lệnh", "Gõ để lọc (không cần dấu), ↑ ↓ chọn, Enter chạy, Esc đóng"],
+      ["Ô tìm", "Gõ tên chiêu, clip, âm, hiệu ứng hoặc lệnh (không cần dấu), ↑ ↓ chọn, Enter mở, Esc đóng"],
       ["Phòng tập", "Phím đánh E Q F Shift, R là chiêu cuối, WASD: chỉ khi Phòng tập giữ điều khiển"],
     ],
   ],

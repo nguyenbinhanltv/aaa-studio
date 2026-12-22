@@ -352,8 +352,25 @@
 .ui-command-match {
   @apply bg-transparent font-semibold text-inherit underline underline-offset-2;
 }
+/* The search opens over the top bar's field, as if the field grew (UX4). Its title is for assistive technology only. */
+.ui-palette {
+  @apply top-1 max-w-[640px] overflow-hidden p-0;
+  translate: -50% 0;
+}
+.ui-palette .ui-dialog-header {
+  @apply sr-only;
+}
+.ui-palette .ui-dialog-x {
+  @apply top-2.5 right-3;
+}
+.ui-palette .ui-command {
+  @apply rounded-none border-0;
+}
+.ui-palette .ui-command-search {
+  @apply pr-12;
+}
 .ui-palette .ui-command-list {
-  max-height: min(420px, 60vh);
+  max-height: min(520px, 70vh);
 }
 /* A locked command in the palette is read, not hidden: full opacity, muted text, its reason below. */
 .ui-palette .ui-command-item[aria-disabled="true"] {

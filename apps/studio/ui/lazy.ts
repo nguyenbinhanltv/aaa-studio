@@ -28,12 +28,14 @@ export function lazyPart(o: {
     line = el;
     if (el) o.pane.prepend(el);
   };
-  function go() {
+  let coming = Promise.resolve();
+  /** Load it now (again, after a failure); settles when the part is in or has failed. */
+  function go(): Promise<void> {
     const now = state.peek();
-    if (now === "loading" || now === "ready") return;
+    if (now === "loading" || now === "ready") return coming;
     state.set("loading");
     say(h("p", { class: "st-lazy", role: "status", data: { lazy: "loading" } }, `Đang mở ${o.what}…`));
-    o.load().then(
+    return (coming = o.load().then(
       () => {
         say(null);
         state.set("ready");
@@ -54,9 +56,10 @@ export function lazyPart(o: {
         );
         state.set("failed");
       },
-    );
+    ));
   }
   const stop = effect(() => {
-    if (o.shown() && state.peek() === "idle") go();
+    if (o.shown() && state.peek() === "idle") void go();
   });
+  return { open: go };
 }

@@ -665,7 +665,7 @@ export function studioVfx(host: VfxHost) {
           actions: [button({ variant: "outline", size: "sm", cmd: "ui.show", args: "dock:Thư viện" }, "Mở lưới hiệu ứng")],
         }),
       );
-      lazyPart({
+      return lazyPart({
         pane: dock,
         shown,
         what: "lưới hiệu ứng tham khảo",

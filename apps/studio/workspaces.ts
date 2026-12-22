@@ -29,7 +29,7 @@ export interface Workspace {
   items: readonly ItemKind[];
 }
 
-/** The workspaces, in the rail's order (Alt+1 .. Alt+7). Ghi chú and Hiệu năng are in every one. */
+/** The workspaces, in the order of their keys (Alt+1 .. Alt+7). Ghi chú and Hiệu năng are in every one. */
 export const WORKSPACES: readonly Workspace[] = [
   // Studio v3 W2: the book, the rig and the materials of the item on stage; its LOD levels beside Hiệu năng. No clip list.
   { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Vật liệu", "Ghi chú"], dock: ["Hiệu năng", "LOD"], stage: "light", items: ["character", "boss", "weapon", "local"] },
@@ -49,6 +49,13 @@ export const WORKSPACES: readonly Workspace[] = [
   // Studio v3 W7: the fighter (since 2026-12-21 the stand-in) against an opponent; the browser is the practice controls (apps/studio/arenas/practice-panel.ts:
   // fighter, opponent, test backdrop, the fight's buttons, "HUD trận đấu"), no tree; the Kiểm thử tab first.
   { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
+];
+
+/** The rail's groups (UX4). Its order is the user's of 2026-12-22; Alt+1 .. Alt+7 keep the order of WORKSPACES. */
+export const RAIL: readonly { label: string; items: readonly WorkspaceId[] }[] = [
+  { label: "Tạo hình", items: ["character", "charakuru"] },
+  { label: "Diễn và đánh", items: ["animation", "vfx", "arena"] },
+  { label: "Thư viện", items: ["sfx", "library"] },
 ];
 
 /** Other names a workspace answers to: the ?practice flag's, the VRM workshop's and its label before A3. (The old drawer

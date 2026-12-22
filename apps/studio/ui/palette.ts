@@ -7,7 +7,8 @@
 // U3.12 (A Palette L1, L4, UI 1): a choice's row is keyed by its argument ("item.choose#tacet", not its place in the
 // list), so Vừa dùng runs the item, move or clip it showed even after the list changed, and drops one that went. Typing
 // ranks the rows (the kit's `ranked` list, apps/studio/ui/command.ts), the commands used last a little higher, and
-// marks the matched letters. Saving Vừa dùng never stops the command: a full or closed storage is skipped.
+// marks the matched letters. UX4: it is the search of the top bar; with something typed it also finds things by name
+// (`find()`: moves, clips, rooms, sounds, effects; apps/studio/finder.ts), each row saying its kind. Saving Vừa dùng never stops the command: a full or closed storage is skipped.
 import { commands, type Command } from "./commands";
 import { command } from "./command";
 import { dialog } from "./dialog";
@@ -25,6 +26,24 @@ const offers = new Map<string, () => Choice[]>();
 /** The choices of a command that takes an argument: the palette lists one row per choice. */
 export function offer(id: string, list: () => Choice[]) {
   offers.set(id, list);
+}
+/** Something found by its name: what it is called, what it is, and the argument that opens it. */
+export interface Found {
+  label: string;
+  hint: string;
+  args: unknown;
+}
+interface Names {
+  /** Names at hand. */
+  now?: () => Found[];
+  /** Names that have to load: asked for with the first letter, once. If they do not come the search goes on without
+   *  them and asks again the next time. */
+  later?: () => Promise<Found[]>;
+}
+const finds: (Names & { cmd: string; got?: Found[] })[] = [];
+/** Names that `cmd` opens, listed only while something is typed. */
+export function find(cmd: string, names: Names) {
+  finds.push({ cmd, ...names });
 }
 // Commands that take an argument but do something useful without one (a toggle given no side, a viewer on its list).
 const BARE = new Set(["scene.reduceFlash", "arena.ground", "skill.show"]);
@@ -64,10 +83,15 @@ export function palette() {
     }
     return "";
   }
+  type Row = { id: string; cmd: Command; args?: unknown; label: string; hint?: string; keys: string; disabled: boolean };
+  const foundRows = (cmdId: string, list: Found[]): Row[] => {
+    const cmd = [...commands.all()].find((c) => c.id === cmdId);
+    return cmd ? list.map((f) => ({ id: `${cmdId}#${argKey(f.args)}`, cmd, args: f.args, label: f.label, hint: f.hint, keys: "", disabled: false })) : [];
+  };
+  const foundGroup = (rs: Row[]) => ({ heading: "Theo tên", typed: true, items: rs.map((r) => ({ id: r.id, label: r.label, hint: r.hint, keywords: [r.hint ?? ""] })) });
   function rows() {
     const all = [...commands.all()],
       used = recent();
-    type Row = { id: string; cmd: Command; args?: unknown; label: string; hint?: string; keys: string; disabled: boolean };
     const out: Row[] = [];
     for (const c of all) {
       const on = !c.enabled || c.enabled(),
@@ -100,10 +124,14 @@ export function palette() {
         disabled: !on || needs,
       });
     }
+    // Found by name: the lists at hand now, and those a search loaded before.
+    const named = finds.flatMap((f) => foundRows(f.cmd, f.got ?? f.now?.() ?? []));
+    const commandRows = out.slice();
+    out.push(...named);
     const byId = new Map(out.map((r) => [r.id, r]));
     const first = used.map((id) => byId.get(id)).filter((r): r is Row => !!r && !r.disabled);
     const groups = new Map<string, Row[]>();
-    for (const r of out) (groups.get(r.cmd.group) ?? groups.set(r.cmd.group, []).get(r.cmd.group)!).push(r);
+    for (const r of commandRows) (groups.get(r.cmd.group) ?? groups.set(r.cmd.group, []).get(r.cmd.group)!).push(r);
     // While typing, the last used comes a little higher: 24 for the last, 4 less for each before it.
     const boost = new Map(first.map((r, i) => [r.id, 24 - 4 * i]));
     const item = (r: Row, prefix = "") => ({
@@ -119,6 +147,7 @@ export function palette() {
       out,
       groups: [
         ...(first.length ? [{ heading: "Vừa dùng", idle: true, items: first.map((r) => item(r, "recent:")) }] : []),
+        ...(named.length ? [foundGroup(named)] : []),
         ...[...groups].map(([heading, rs]) => ({ heading, items: rs.map((r) => item(r)) })),
       ],
     };
@@ -136,10 +165,27 @@ export function palette() {
   function open() {
     if (d) return;
     const { out, groups } = rows();
-    list = command({ label: "Bảng lệnh", placeholder: "Gõ tên lệnh… (không cần dấu)", empty: "Không có lệnh nào khớp. Thử một từ khác, ví dụ \"ghi chu\", \"san\" hoặc \"phat\".", groups, ranked: true, onSelect: (id) => run(id, out) });
+    const l = (list = command({ label: "Tìm", placeholder: "Tìm clip, chiêu, âm, hiệu ứng hoặc lệnh… (không cần dấu)", empty: "Không thấy gì khớp. Thử một từ khác, ví dụ \"hong nguyet\", \"ghi chu\" hoặc \"san\".", groups, ranked: true, onSelect: (id) => run(id, out) }));
+    l.input.addEventListener(
+      "input",
+      () => {
+        for (const f of finds)
+          if (f.later && !f.got)
+            f.later().then(
+              (got) => {
+                f.got = got;
+                const more = foundRows(f.cmd, got);
+                out.push(...more);
+                if (list === l) l.add(foundGroup(more));
+              },
+              (e: unknown) => console.warn("Tìm: một danh sách tên không tải được", e),
+            );
+      },
+      { once: true },
+    );
     d = dialog({
-      title: "Bảng lệnh",
-      description: `${commands.list().length} lệnh. ↑ ↓ để chọn, Enter để chạy, Esc để đóng.`,
+      title: "Tìm",
+      description: "Clip, chiêu, âm, hiệu ứng và mọi lệnh. ↑ ↓ để chọn, Enter để mở, Esc để đóng.",
       className: "ui-palette",
       body: h("div", { data: { ui: "palette" } }, list.root),
       onClose() {
@@ -155,7 +201,7 @@ export function palette() {
   }
   commands.add({
     id: "palette.open",
-    title: "Bảng lệnh: tìm và chạy mọi lệnh",
+    title: "Tìm mọi thứ và chạy lệnh",
     group: "Trợ giúp",
     keys: ["Ctrl+K"],
     scope: ["global", "text"],
