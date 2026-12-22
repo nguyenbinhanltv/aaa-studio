@@ -1446,6 +1446,8 @@ export function mount(session: ProjectSession) {
             if (!ok && made.has(it.id)) return toast(`Không tải được VRM của ${it.name}: ${o.error}`, { error: true });
             if (!ok) return toast(`Chưa có file ${AVATAR?.url ?? it.name}: dựng lại theo docs/production/assets.md`);
             if (o === avatar) vfx?.clipsReady();
+            // A test room opened while the file loaded: its source keeps the timeline, no clip starts under it.
+            if (vfx?.api.room()) return;
             tl?.reset();
             if (openIai && o === avatar && tl?.pick(showcaseClip)) tl.seek(0);
             else if (!playable.has(it.id) || sh.ws() === "animation" || sh.ws() === "arena") tl?.pick(restClip(it.id));
