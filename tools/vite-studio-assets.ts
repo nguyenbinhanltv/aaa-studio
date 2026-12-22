@@ -1,9 +1,9 @@
 // Studio v2 A2: the asset manifest and budgets for the Studio's Character workspace, on the dev server only.
-//   GET /__studio/assets          { manifest, budgets }: work/studio/asset-manifest.json (schema studio-manifest/1) and
-//                                 tools/studio/budgets.json. With no manifest yet, it is written first.
+//   GET /__studio/assets          { manifest, budgets }: work/<id>/asset-manifest.json (schema studio-manifest/1) and
+//                                 the project catalog’s budgets.json. With no manifest yet, it is written first.
 //   GET /__studio/assets?fresh=1  writes the manifest again (node tools/studio/manifest.mjs --quiet) before answering.
 // Only the Studio's own page or a tool on this machine is answered (tools/vite-local-guard.ts). Reads only; the one file it
-// has written is the manifest under work/studio/. A build has no server: the Studio then shows the numbers of the scene.
+// has written is the manifest under work/<id>/. A build has no server: the Studio then shows the numbers of the scene.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

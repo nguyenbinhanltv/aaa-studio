@@ -1,5 +1,5 @@
 // Studio v2 G9a: bytes, file list and load time of each page, measured before G9b changes what a page loads.
-//   node tools/studio/load-budget.mjs <buildDir>                  bytes and files (the gate), against the `load` block of tools/studio/budgets.json
+//   node tools/studio/load-budget.mjs <buildDir>                  bytes and files (the gate), against the `load` block of the project catalog’s budgets.json
 //   node tools/studio/load-budget.mjs <buildDir> --write          the same, then writes today's numbers into that block and bumps
 //                                                                 its `rev` (Studio v3 B2: a new baseline is a deliberate step)
 //   node tools/studio/load-budget.mjs <buildDir> --timed [runs]   not in the gate: seconds to first paint and to ready, unthrottled and
@@ -10,8 +10,8 @@
 // Ready is `canvas[data-ready]` and, on every page but the ?qa test hook, `__studio.ready` settled (Studio v2 G9b: the first
 // item on stage and the address applied), the same signal the Studio tests wait for. A request counts when the page asked
 // for it before ready; what it asks for in the next 1.5 s is listed as `late`, outside the gate. Since Studio v2 G6 `/`
-// is the Studio (/studio is its alias), so the pages are `/` alone (the fight loaded at start-up) and with `?item=tacet`
-// (without it; `?item=qing` until Qingxiao went on 2026-12-21).
+// is the Studio (/studio is its alias), so the pages are `/` alone (the default character, without the fight) and with `?item=tacet`
+// (with the fight; `?item=qing` until Qingxiao went on 2026-12-21).
 // Bytes are what crossed the wire (headers included; vite preview gzips text, so JS counts compressed).
 // Build file names lose their hash (`/assets/index-[hash].js`), so the list survives a rebuild.
 import {selectedPackage} from './selected-package.mjs'

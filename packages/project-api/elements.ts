@@ -35,4 +35,3 @@ function append(el: Node, children: readonly Child[]) {
     else el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
   }
 }
-

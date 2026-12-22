@@ -4,8 +4,9 @@ The Studio is a tool for viewing and editing 3D characters, movesets and VFX. It
 
 ## Opening a project
 
-- `/` opens the **danh sách dự án** (project list): no project is open yet. Today the machine has only **Studio Demo** (`studio-demo`).
-- **Mở dự án** (Open project) enters the Studio. When `/` is opened with parameters (a deep link that has not picked a project), the list says "Mở Studio Demo để tiếp tục từ liên kết này" (Open Studio Demo to continue from this link) and the button carries those parameters along. A link that already has `?project=studio-demo` goes straight into the Studio.
+- `/` opens **Dự án**. Enter a name under **Tên dự án mới** and click **Tạo dự án trống**. The project opens on **Sân chung**. Its ID is independent of its name. In **Tài nguyên**, add a self-contained GLB or VRM and save. Pick it in **Nhân vật và vật thể**, select a clip under **Hoạt ảnh**, then use the timeline to play or scrub. Save again to restore the selection and playhead on the next visit.
+- **Xưởng nhân vật** uses the current project's character store. Choose **Về sân chung** to see finished versions alongside imported models. **Dự án** returns to the project list. The game workspaces below belong to an installed package.
+- **Mở dự án** enters a project. The bundled **Studio Demo** opens directly with `?project=studio-demo`. An unrecognized project ID cannot open another project's data.
 - **Tài nguyên** (Assets, in the list) and the **Dự án · Studio Demo** button (at the start of the Studio's top bar) open the same panel:
   - search assets by name, rename, import a self-contained GLB model (at most 22 MiB); an imported model has **Xem 3D** (View 3D), **Thay tệp** (Replace file), **Xóa** (Delete);
   - **Gỡ khỏi catalog** (Remove from catalog) a sample item and **Đưa lại** (Bring back) later; the source file still serves the moves that use it;
@@ -185,7 +186,7 @@ The item tree is in Danh mục of **Nhân vật** and **Kỹ năng VFX**; **Ho�
 - **Models from the machine:** see the **Nhân vật** workspace.
 - **Skill của tôi** (dev only): videos of movesets that run on the machine, in the item tree and move list of **Kỹ năng VFX**. Open directly with `?item=skill:umbra`, replacing `umbra` with `prism`, `emberfall` or `eclipse`. The videos keep 60 frames per second; −1 and +1 stop and step one frame; Esc closes. The videos are in `assets/studio-skills/` (outside git and the build); import them again with `node tools/studio/import-skills.mjs` and check with `node tests/studio-skills.mjs`.
 
-The page loads only the item set that `?item=` needs (`projects/studio-demo/content/items.ts`). When you select an item that is not loaded, the Studio loads it right in the page: the viewport is covered with the line "Đang nạp <tên>… n%" (Loading <name>… n%), and the tree, timeline and move list are locked until it finishes; the item goes through the compile gate before it shows, so no move compiles a shader after that. If loading fails, the notice has a **Mở trang có mục này** (Open a page with this item) button. Since 2026-12-21 the only set is the fight: `?item=tacet` and a page without `?item` load it, and the other items need nothing more.
+The page loads only the item set that `?item=` needs (`projects/studio-demo/content/items.ts`). When you select an item that is not loaded, the Studio loads it right in the page: the viewport is covered with the line "Đang nạp <tên>… n%" (Loading <name>… n%), and the tree, timeline and move list are locked until it finishes; the item goes through the compile gate before it shows, so no move compiles a shader after that. If loading fails, the notice has a **Mở trang có mục này** (Open a page with this item) button. Since 2026-12-21 the only set is the fight: `?item=tacet`, QA and practice load it. The default character defers it until needed.
 
 ## Camera and timeline
 
@@ -208,7 +209,7 @@ The transport row under the viewport.
 
 1. Click **Ghi chú** (the pen icon in the top bar) or press **N**. The still image and the viewport box are captured.
 2. Circle the spot to fix with the mouse, type the text, and press **Ctrl+Enter** to save.
-3. Notes are saved to the studio-demo annotations folder in AAA_HOME: image, item, clip, frame, the clip's frame rate, camera angle and Studio state (like `__studio.snapshot()`). The timeline has a red mark at frames that have notes.
+3. Notes are saved to the selected project’s annotations folder in AAA_HOME: image, item, clip, frame, the clip's frame rate, camera angle and Studio state (like `__studio.snapshot()`). The timeline has a red mark at frames that have notes.
 4. The **Ghi chú** tab in Thuộc tính (every workspace) lists the notes, opening on the **Chưa xong** (Unfinished) filter; use **Tất cả** (All) or a status (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong: new, in progress, waiting for you, reopened, done) to filter. Click a note to return to the exact item, clip, frame, stage, camera and tab it was written at. **Sao chép liên kết** copies the address of that exact place; **Xuất ghi chú thành JSON** (Export notes as JSON) is in the command palette.
 5. When an agent has finished a fix, the note moves to "Đã sửa" (Fixed): click **OK** to close it or **Chưa được** (Not yet) to reopen it.
 6. Notes for items removed from the Studio are under **Mục đã bỏ khỏi Studio** (Items removed from the Studio); click **Đóng ghi chú** (Close note) to close them.
@@ -217,7 +218,7 @@ The transport row under the viewport.
 
 - **Sổ nhân vật** (`apps/studio/characters/registry.ts`): one button per item, in the groups Nhân vật, Boss, Trang bị, Model từ máy (characters, bosses, equipment, models from the machine). For the item on view: name, kind, source, rig root, attachment points, look-at bone, equipment, files, notes and Spine 4.1 reference notes (read-only, see [spine.md](../research/spine.md)). **Model trên sân** (Model on stage): triangles, vertices, meshes, bones, textures, materials, LOD levels and blendshapes read from the object actually being drawn, re-read every second while the tab is open.
 - **Phiên bản** (Versions, in the entry of a character finished in Xưởng nhân vật): one button per finished VRM, **Bản 2**, **Bản 1**…, newest first, the one in use pressed. Each **Hoàn tất**, and each change the agent finishes in **Đã xong**, makes a new version, which is then in use. To go back to an earlier version, click it (or Ctrl+K, **Dùng một bản khác của nhân vật**): the project uses it from then on, in **Nhân vật** and **Hoạt ảnh**, and the stage swaps the file. The next finished change is numbered after the newest and is in use again.
-- **Ngân sách model** (Model budget, dev only): a table that reads `work/studio/asset-manifest.json` and `projects/studio-demo/catalog/budgets.json` through `/__studio/assets`; a red cell is over budget (bytes, triangles, bones, texture size). **Đọc lại** (Reload) writes a new manifest. A build has only the numbers read from the scene and a reminder to run `npm run studio:assets`.
+- **Ngân sách model** (Model budget, dev only): a table that reads `work/<id>/asset-manifest.json` and `projects/studio-demo/catalog/budgets.json` through `/__studio/assets`; a red cell is over budget (bytes, triangles, bones, texture size). **Đọc lại** (Reload) writes a new manifest. A build has only the numbers read from the scene and a reminder to run `npm run studio:assets`.
 - **Mở model từ máy…** (Open model from this machine…) takes a self-contained `.glb` or `.gltf`, reads it through an object URL (no upload, no copy into the project), compiles it and only then shows it in its own place with a floor disc. The model goes into the tree in the **Model từ máy** group and is gone when the page reloads; its row shows bytes, triangles, bones, texture size and the cells over the `default` budget; files over 40 MB get a warning. **Bỏ** (Remove) takes the model down and frees it. To keep a model in the project, import it in the **Tài nguyên** panel.
 - **Rig:** skin count, skeletons, bones, vertices, triangles, blendshapes, attachment points, head bone.
   - **Khung xương** (Skeleton) draws the bones on the body; **Điểm gắn** (Attachment points) draws axes at the hand bones, grips and weapons.
@@ -356,7 +357,7 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 
 ## Where data is saved
 
-- **The store on the machine** (SQLite in AAA_HOME): catalog, project notes, sounds, presets, stage state on **Lưu trên máy**; notes on frames in the studio-demo annotations folder. See [data.md](../operations/data.md).
+- **The store on the machine** (SQLite in AAA_HOME): catalog, project notes, sounds, presets, stage state on **Lưu trên máy**; notes on frames in the selected project’s annotations folder. See [data.md](../operations/data.md).
 - **Browser, per project**: keys start with the project id, for example `studio-demo:vesper_studio_notes_v1` (fallback notes, shader and skill presets, collapsed tree groups, reference video settings, the stage of each workspace, recent commands, the **Phòng tập** HUD); So sánh baselines in the IndexedDB `studio-demo:studio-baselines`. Every key goes through `projectKey()` and `projectDatabase()` in `apps/studio/project/storage.ts`.
 - **Browser, shared**: layout, single-key shortcuts, the performance strip, audio levels and mute (`vesper_audio_mix_v1`), **Giảm chớp**, the VFX room stage tone (`vesper_room_stage_v1`).
 

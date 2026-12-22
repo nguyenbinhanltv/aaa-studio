@@ -2,11 +2,11 @@
 
 The user works in Vietnamese. This page records what is true now: standing decisions, what has shipped, open debt and how to test. Upcoming work is in the [roadmap](../roadmap.md); rules for agents are in [AGENTS.md](../../AGENTS.md). History is in Git.
 
-## On main
+## Studio
 
 - **Studio v3 is complete** (PR #3 on GitHub, merged 2026-12-21). The Studio is the default page; there is no standalone game any more.
-- **Opens empty, ships only studio-demo.** `/` and `/studio` open the project page. Choose **Studio Demo → Mở dự án** (open project) to reach the content; a link with `?project=studio-demo` opens it directly. The bundled demo is edited and saved straight into SQLite on the machine. Each project's browser data is kept apart by project id. See the [plan for the empty Studio](../planning/studio-demo.md) and the [demo content](../../projects/studio-demo/README.md).
-- **Folder layout:** `apps/` (studio, api, mcp, worker), `packages/` (core, renderer, animation, audio, vfx, runtime), `projects/studio-demo/`, `integrations/tutien3d/`, `pipelines/`, `tools/`, `tests/`. See the [architecture](../architecture/overview.md).
+- **Independent editor.** The project list opens before any scene. A new project has a neutral stage, local models, a timeline and Xưởng nhân vật. The bundled sample registers its scene through `projects/studio-demo/studio/index.ts`. Its default item defers combat. Project data, workshop versions, annotations and backups are scoped by ID. See [ownership and verification](../planning/studio-demo.md).
+- **Folder layout:** `apps/` (studio, api, mcp, worker), `packages/` (core, renderer, animation, audio, vfx, project-api), `projects/studio-demo/`, `integrations/tutien3d/`, `pipelines/`, `tools/`, `tests/`. See the [architecture](../architecture/overview.md).
 - **Interface:** seven workspaces (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX, Phòng tập) on one shared stage with a light and a dark mode (Sáng, Tối). Every action is a command, reachable from the Ctrl+K command palette. All the main tasks can be done with the keyboard alone. Axe reports 0 serious violations. See the [Studio guide](../studio/guide.md).
 - **Phòng tập** (practice room) loads the fight only when needed. The fight HUD shows only in Phòng tập or with `?qa`. Tạ Hồi Yến fights there with Xuyên Vũ when she is on stage; any other item hands the controls to a stand-in fighter with no moves (`projects/studio-demo/content/practice/stand-in.ts`).
 - **Local:** SQLite, an API on the machine, a read-only MCP, a worker that checks files. Two test packages passed backup, restore and rollback. See [local operations](../operations/local.md).
@@ -34,23 +34,20 @@ The user works in Vietnamese. This page records what is true now: standing decis
 
 ## Open debt
 
-- Opening Studio Demo without `item` still loads the fight (29.3 MB in the load budget). The project page `/` is ready in 0.1–0.2 s and does not load the game.
-- A VFX preset saved right after the Studio is ready can be overwritten by `resumeProject` (`apps/studio/studio.ts`).
 - Waiting for the user to listen to the audio again.
 - Waiting for the user to choose on the two listening pages `work/sfx-pilot/index.html` and `work/sfx-pilot/library.html`. The katana part is chosen. See the [audio plan](../planning/audio.md).
 - The **Xóa** (clear) button of the Hiệu năng (performance) panel cannot be undone yet.
 - The VFX test rooms do not apply the main scene's color grading yet, so their framing does not match the main stage.
 - The sweep does not reach yet: 52 commands of the palette, actions inside tabs (drags, sliders, buttons with parameters), direct control in Phòng tập, file pickers, downloads, the clipboard and the steps of Xưởng nhân vật (the `tests/studio-avatar*.mjs` tests cover them). See the [audit](../research/studio-audit.md).
-- The import direction in the [architecture](../architecture/overview.md) is not checked automatically (`layout.mjs` only checks that imports exist). Backward imports exist: `packages` → demo content (14), demo content → `apps/studio/ui` (10), `apps/studio` → `.agents`, `tools`, `vendor` (7), `tools` → `tests/lib` (10); inside `packages`, `core` and `renderer`, `vfx` import each other.
-- `activeProject()` is still fixed to `studio-demo`. Notes with images still write files through Vite, not into SQLite. The worker only has the `verify` runner.
+- Notes with screenshots remain files in the project's private folder. The worker has only the `verify` runner. See [local architecture](../architecture/local.md) for backup coverage.
 - It is not known which pipelines still read the `rin*` folders in `work/` after Rin's removal. The "Giữ lại" decision still holds.
 - `tools/studio/merge-batch.sh` still fast-forwards the local `main` when the gate is green, against the PR-only rule. It should only run the gate and leave the batch branch for a PR.
-- Code that disagrees with the docs: `projects/studio-demo/pipelines/audio/pack-foley.py` still writes the Foley library into `packages/audio/`, while the library in use is in `projects/studio-demo/content/audio/`; `projects/studio-demo/pipelines/twin-casts/compare.ps1` uses `-b:a` with AAC (FFmpeg 9.1 hangs on that combination); the header comments of `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` and `apps/studio/project/storage.ts` still point at old rounds or docs.
+- Code that disagrees with the docs: `projects/studio-demo/pipelines/twin-casts/compare.ps1` uses `-b:a` with AAC (FFmpeg 9.1 hangs on that combination); the header comments of `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` and `apps/studio/project/storage.ts` still point at old rounds or docs.
 - Codex's worktree `D:\METAGRIT\aaa-studio-check` and branch `codex/studio-layout-wip` are still on the machine. Their content is in main; leave them until the user says to clean up.
 
-## In progress (2026-12-22)
+## Character workshop (2026-12-22)
 
-- **Xưởng nhân vật shipped on the integration branch** `charakuru-plan` (not on main yet; it reaches main through a PR the user merges). Rounds A0–A9 of the [plan](../planning/charakuru.md) are done: the engine is in the repo, characters are stored per project with VRM versions in SQLite, the seven steps, Đã xong and the agent requests run in the new workspace on the project's routes (`?avatars=mock` for the in-browser mock), and finished characters open in Nhân vật and Hoạt ảnh. Round A9 (2026-12-22) removed the old VRM workshop: *apps/studio/vrm/*, the `vrm.legacy` command, `__studio.vrm`, the `__studio.charakuru` alias, the `/__vrm/` routes and *tools/studio/charakuru-config.mjs* (nothing reads `studio.local.json` any more); the avatar routes are served by `tools/vite-avatars.ts`.
+- **Xưởng nhân vật** reached main in PR #10 at `2a5f175`. Rounds A0–A9 of the [plan](../planning/charakuru.md) are done: the engine is in the repo, characters are stored per project with VRM versions in SQLite, the seven steps, Đã xong and the agent requests run in the new workspace on the project's routes (`?avatars=mock` for the in-browser mock), and finished characters open in Nhân vật and Hoạt ảnh. Round A9 (2026-12-22) removed the old VRM workshop: *apps/studio/vrm/*, the `vrm.legacy` command, `__studio.vrm`, the `__studio.charakuru` alias, the `/__vrm/` routes and *tools/studio/charakuru-config.mjs* (nothing reads `studio.local.json` any more); the avatar routes are served by `tools/vite-avatars.ts`.
 - **Old workshop bug fixes:** branch `claude/adoring-volhard-e0013a` fixed three bugs in the old workshop (shelf scroll, the "Thêm" fold, the step strip). That workshop is gone since A9, so the branch is obsolete; it is local only, never pushed.
 
 ## How to test

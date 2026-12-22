@@ -134,4 +134,3 @@ export function fightInput(c: InputCtx): FightInput {
     },
   });
 }
-

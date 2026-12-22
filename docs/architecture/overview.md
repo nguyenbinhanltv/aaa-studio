@@ -6,22 +6,22 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 
 | Folder | Owns |
 |---|---|
-| `apps/studio` | The browser interface. `apps/studio/home.ts` is the home page, `projects/studio-demo/studio/scene.ts` starts a project, `apps/studio/studio.ts` assembles the shell. `ui/` holds reusable controls, `styles/` the tokens and shared CSS, `stagekit/` the background, floor, lighting and camera angles. Each workspace has its own folder: `characters/`, `vfx/`, `sfx/`, `avatar/` (Xưởng nhân vật). `arenas/` holds the arenas and the fight, `project/` holds the project session and browser storage |
-| `apps/api` | The local backend: the SQLite Store in `apps/api/db.ts` with five migrations `001`–`005`, catalog, release, jobs, editor (the project's working document), the character index (`avatars.ts`), backup, the loopback HTTP server and the admin page (`index.html`, `app.js`, `style.css`). `apps/api/client.ts` is the shared Node HTTP client. `integrations/tutien3d/demo.ts` and `integrations/tutien3d/verify.ts` run the integration with Tu Tiên |
+| `apps/studio` | Browser interface, project launcher, standalone editor, project host and workspaces |
+| `apps/api` | The local backend: the SQLite Store in `apps/api/db.ts` with seven migrations `001`–`007`, catalog, release, jobs, editor (the project's working document), the character index (`avatars.ts`), backup, the loopback HTTP server and the admin page (`index.html`, `app.js`, `style.css`). `apps/api/client.ts` is the shared Node HTTP client. `integrations/tutien3d/demo.ts` and `integrations/tutien3d/verify.ts` run the integration with Tu Tiên |
 | `apps/api/avatar` | The avatar (Charakuru) engine's backend, brought in from kit 2.0.0: the character folder store `store/` (atomic save with SHA-256 stamp and conflict check, `.charakit` export and import), the requests `requests/` (the request store, the 9 kinds, remake, request text), and the route handlers `server-*.mjs`. `server.mjs` serves the API only, on loopback, with `CHARAKURU_DATA_DIR` for the data folder. `studio.mjs` mounts the handlers per project under `/studio-api/v1/projects/<project>/avatars`, with the store in `AAA_HOME/projects/<project>/avatars`, for the Vite plugin (`tools/vite-avatars.ts`) and `server.ts` ([local architecture](local.md#characters)). Where each file came from: `packages/avatar/PROVENANCE.json` |
 | `apps/mcp` | Read-only MCP adapter over stdio |
 | `apps/worker` | Worker that takes file-check jobs over HTTP |
 | `apps/package.json` | The separate Node package for the three processes above (Node 24, `zod`, MCP SDK). How to run: [AAA Studio local](../operations/local.md) |
-| `packages/runtime` | Shared fight state `projects/studio-demo/studio/arena/fightstate.ts`: the `S` object, timing constants, cooldowns |
-| `packages/renderer` | Rendering and environment: `render.ts` (shadows, bloom, distortion, SMAA, ACES, adaptive resolution), `theme.ts`, `freelook.ts`, `world.ts`, `sanctuary.ts`, `grove.ts`, `sky.ts`, `votives.ts`, `mapMaterials.ts`, `surfaces.ts` |
+| `packages/project-api` | Project registration, services, scene, audio and effect types shared by the editor and integrations |
+| `packages/renderer` | Shared WebGL renderer, postprocessing, quality, theme and free camera |
 | `packages/animation` | `motion.ts` |
-| `packages/audio` | `sound.ts`, the combat mixer `combatAudioEngine.ts`, Foley, recordings, DSP and the SFX synthesis worker. Workflow: [audio](../production/audio.md) |
-| `packages/vfx` | `fx.ts`, `impact.ts`, `curl.ts`, the effect library `library/` and the set `huyet-hoa/`. Workflow: [effects](../production/vfx.md) |
+| `packages/audio` | DSP, decoding and shared audio processing. See [audio](../production/audio.md). |
+| `packages/vfx` | Curl noise and the reusable effect library. See [effects](../production/vfx.md). |
 | `packages/avatar` | The avatar engine's shared domain, used by the backend, the pipelines and the workshop: the project schema and validation (`project.mjs`, `schema.mjs`), the journey and step data (`journey.mjs`, `steps/`), production, review VRM, MToon, spring physics and expression authoring. `assets/` holds the engine's inputs: the donor body `packages/avatar/assets/donor/weighted-body.blend`, the expression poses and the sample walk `packages/avatar/assets/elyth-base-walk.vrma`. `PROVENANCE.json` maps every copied file to its kit path with both SHA-256 |
-| `packages/core` | The glue between the fight and the page: `dom.ts`, `audio-ui.ts` (the `#mute` button, Audio Mix, **Giảm chớp** (reduce flashes)), `camera-rig.ts`, `lights.ts`, `sceneLens.ts`, `view-size.ts` (the only module that reads the window size), `warm.ts` |
-| `projects/studio-demo` | The only bundled project. `project.json` declares the id and entry page. `index.html` is the project's page. `catalog/assets.json` lists the prebuilt files in `public/` with SHA-256. `content/` is the content used at play time: `practice/` (the stand-in fighter, Tạ Hồi Yến, the fight, the construct), `vfx/`, `animation/`, `audio/`, `characters/`, `effects/` and `items.ts` |
+| `packages/core` | Shared DOM helpers, lighting and rendering controls |
+| `projects/studio-demo` | The bundled sample and its `studio/` integration, content, catalog and production scripts |
 | `integrations/tutien3d` | The motion contract `integrations/tutien3d/motion.json` for the Tu Tiên game. Used only when you connect it on purpose: [Tu Tiên](../../integrations/tutien3d/README.md) |
-| `pipelines` | Production workflows that run outside the Studio: `blender/`, `audio/`, `voice/`, the `hiyuki-*` sets, `eclipse-three/`, `twin-casts/`. Each set has its own README |
+| `pipelines` | Shared external tools for avatar processing, Blender and voice services |
 | `pipelines/avatar` | The avatar engine's agent side: the CLIs a coding agent runs inside a character folder (`agent-session.mjs`, `register-images.mjs`, `expressions.mjs`, the `late/` steps), the Blender and Python scripts, and the scripts of the avatar skills (one folder per skill). `layout.mjs` names the repo folders the engine uses (scripts, skills, assets, agent docs), in place of the kit's own root |
 | `tools` | Vite plugins (`tools/vite-*.ts`), Studio tools in `tools/studio` (manifest, load budgets, golden images), checkers in `tools/test` (docs, layout, deadcode, suite, GPU queue), `tools/audit`, `tools/blender` and the GLB scripts |
 | `tests` | Node and Playwright tests. `tests/lib` holds shared helpers, `tests/contracts` and `tests/fixtures` hold reference data. How to run: [Studio testing](../development/testing.md) |
@@ -32,11 +32,11 @@ Besides the folders above: `public/assets` holds prebuilt models and data, serve
 
 | Caller | May import | Must not import |
 |---|---|---|
-| `apps/studio` | `packages/*`, the content of the open project, `project.json` | `apps/api`, Node modules, `pipelines` |
-| `projects/studio-demo/content` | `packages/*` | The Studio UI, other projects |
+| `apps/studio` | `packages/*`, a generated registry | `projects/*`, `apps/api`, Node modules, `pipelines` |
+| `projects/<id>/studio` and `content` | `packages/*` | The Studio UI, other projects |
 | `packages/*` | Other packages in `packages` | `apps`, `projects`, `pipelines`, `tools` |
 | `apps/mcp`, `apps/worker` | `apps/api/client.ts`, that is, HTTP to the backend | SQLite, files in AAA_HOME |
-| `apps/api` | Its own modules, `integrations/tutien3d/motion.json` | Vite, browser code |
+| `apps/api` | Its own modules and trusted server connectors | Vite, browser code |
 | `pipelines` | Project content, `packages/*` | `apps/studio` |
 | `packages/avatar` | npm packages (`three`, `@pixiv/three-vrm`) | Every repo folder outside it |
 | `apps/api/avatar`, `pipelines/avatar` | `packages/avatar`, and each other: the routes start the agent CLIs, the CLIs write through the backend's store. `apps/api/avatar/studio.mjs` also uses the Store (`apps/api/db.ts`) and the character index (`apps/api/avatars.ts`) | `apps/studio`, the rest of `apps/api` |
@@ -44,35 +44,28 @@ Besides the folders above: `public/assets` holds prebuilt models and data, serve
 
 The Studio does not import the backend. The browser only reads and writes project data through Vite's HTTP route `/__studio/...`.
 
-There are no imports from `packages` into `apps`. The places that still point the wrong way, counted by relative imports:
-
-- `packages` into the demo content: `projects/studio-demo/studio/audio/combatAudioEngine.ts` and the audio files, `projects/studio-demo/studio/arena/camera-rig.ts` (type imports only). Qingxiao's sword rig and ultimate, which also imported demo content, went with her on 2026-12-21.
-- Content into the Studio UI: 10 imports, for example `projects/studio-demo/content/characters/hiyuki-combat/panel.ts` uses `apps/studio/ui/dom.ts`.
-- `apps/studio` into `.agents` (4, from `apps/studio/vfx/adapters/frame.ts`), into `projects/studio-demo/catalog/budgets.json` (2) and `vendor/thumbs/thumbs.json` (1).
-- Inside `packages`: `core` imports `renderer`, `animation`, `audio` and `runtime`, while `renderer` and `vfx` import back into `core`.
-
-When you edit a file on this list, do not add new wrong-way imports. `tools/test/layout.mjs` does not check import direction yet. It checks that every relative import points to a real file, that nothing imports the old `src/` folder anymore, that no file name carries a version suffix, and that every `.md` file is listed in [the index](../README.md).
+`tools/test/project-boundary.mjs` checks imports between packages, Studio and projects. `tools/test/layout.mjs` checks file names and link targets. Shared reference material includes the VFX skill's sample and validators, the approved thumbnail atlas and the shared model limits. The browser receives a build-time list of trusted entries. It cannot register a path from a query string or a local data folder.
 
 ## Startup
 
 ### Home page and routing
 
-1. `/` opens `index.html` and runs `apps/studio/home.ts`. The home page reads `projects/studio-demo/project.json` and shows one project row. The open button points to the project's `entry` with `?project=studio-demo` and keeps the link's other parameters. A `?project=` with a different id makes the page report that the project was not found. The manage button loads `apps/studio/project/panel.ts` as a separate chunk.
-2. The `studio-route` plugin in `vite.config.ts` routes in both dev and preview. `/` or `/studio` with `?project=studio-demo` opens `projects/studio-demo/index.html`. `?qa` and `?teamQA` without a project also open this page. Every other address goes to the home page. Tests add `?project=studio-demo` through `tests/lib/demo-url.mjs`.
-3. A build with `VITE_EDITOR_ONLY=1` leaves out the demo entirely: no `public/`, no project page, and the home page says "Máy này chưa có dự án" (this machine has no projects yet). A normal build has two entry pages (`home` and `index`) and copies the catalog's files from `public/` after checking their SHA-256.
+1. The launcher reads installed metadata and calls `GET /__studio/projects` for local entries. Creating a project assigns a random local ID. Opening another project navigates to its entry page.
+2. Vite discovers `projects/<id>/project.json` and registers the package's `studio/index.ts`. Only the selected package loads. `apps/studio/boot.ts` passes the host services to its entry. The entry provides a scene and calls the shared shell when ready. Legacy QA links resolve to the one package marked `legacy`.
+3. `VITE_EDITOR_ONLY=1` disables package registration and public copying. The same two HTML pages and JS bundles run when the projects directory is absent. `editor.html` loads `apps/studio/editor.ts`, which gets models, annotations and workshop data by local project ID.
 
 ### Opening a project
 
 `projects/studio-demo/index.html` draws the loading screen frame before any script, then runs `projects/studio-demo/studio/scene.ts`. Each step below reports progress to `apps/studio/boot-screen.ts`. A startup error becomes an error screen.
 
-1. `startSet()` in `projects/studio-demo/content/items.ts` picks the set to load from the address. `?item=` is the opening object. Since 2026-12-21 the only set is the fight: it loads for Tacet Construct, `?qa`, `?teamQA`, `?practice` and a page without `?item`; HIYUKI, Tạ Hồi Yến, Xuyên Vũ and local models need nothing more.
+1. `startSet()` in `projects/studio-demo/content/items.ts` defers the fight on the default page and on the individual character pages. Tacet, practice and QA use the fight immediately.
 2. Preload models, build the HUD in code (it only enters the page with `?qa`), build the audio button, bake the sounds and create the renderer.
-3. Create the two object slots, `fox` and `fight`, before the character cast, so the order of `scene.children` stays the same no matter when objects load.
+3. Create the fight slot before the character cast, preserving the draw order when the fight loads on demand.
 4. Load the cast, the Torii arena, the effect pools and the collision set.
 5. `stageFrame()` in `projects/studio-demo/studio/arena/fight/frame.ts` builds the frame: shared state, the stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`), camera, loop and `StudioHost`. Tạ Hồi Yến's fighter takes its place in the **Phòng tập** when she is on stage. If the set has the fight, the fight goes into its slot right away.
 6. The warm-up compiles every material under the loading screen.
-7. `?qa` stops at the bare fight for tests (`window.__qa`). Every other page runs the loop, then `projects/studio-demo/studio/arena/fight/studio-host.ts` loads `apps/studio/studio.ts` as a separate chunk. The loading screen stays until the Studio enters the page.
-8. The Studio loads `apps/studio/project/session.ts` and restores the session: it reads the saved working document and applies audio levels and presets. `?model=` opens a saved model. If the address only has `?project`, the Studio restores the previous view.
+7. `?qa` stops at the bare fight for tests (`window.__qa`). Every other page runs the loop, then `projects/studio-demo/studio/arena/fight/studio-host.ts` calls the registered host to load `apps/studio/studio.ts` as a separate chunk. The loading screen stays until the Studio enters the page.
+8. `__studio.ready` waits for the opening avatar, URL state and saved workspace to settle. A preset written after that promise resolves survives initialization. The load budget counts the avatar's animation downloads through this point.
 
 ### Fight chunk and late-loaded objects
 
@@ -103,12 +96,12 @@ The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns gro
 |---|---|---|
 | Bundled content | `projects/studio-demo` and `public/assets` | Changed only through Git and pipelines. The Studio does not write it |
 | Working document: notes, labels, cue levels, presets, views, uploaded GLB models | SQLite in AAA_HOME; each save is a private revision | `apps/api/editor.ts`, see below |
-| Notes with images | `AAA_HOME/projects/studio-demo/annotations` | `tools/vite-studio-notes.ts` |
+| Notes with images | `AAA_HOME/projects/<id>/annotations` | `tools/vite-studio-notes.ts` |
 | Per-project browser data | localStorage and IndexedDB, keys with a project prefix | `apps/studio/project/storage.ts` |
 
-**Saving the working document.** `apps/studio/project/session.ts` calls `/__studio/projects/studio-demo/editor`. The `tools/vite-project.ts` plugin takes this route in dev and preview, only from the Studio page, with the `X-Studio` header. The plugin calls `localEditor()` in `apps/api/editor.ts`: the function opens the Store directly, or calls the backend over HTTP with the owner key if `npm run local` holds the write lock. Each save names its base revision. A mismatched base returns 412. A repeated request id returns the revision already written. A reset first backs up the current document to `backups/`. Restore only accepts a revision that has a backup. Uploaded models are up to 22 MB and must not point to external URIs.
+**Saving the working document.** `apps/studio/project/session.ts` calls `/__studio/projects/<id>/editor`. The `tools/vite-project.ts` plugin takes this route in dev and preview, only from the Studio page, with the `X-Studio` header. The plugin calls `localEditor()` in `apps/api/editor.ts`: the function opens the Store directly, or calls the backend over HTTP with the owner key if `npm run local` holds the write lock. Each save names its base revision. A mismatched base returns 412. A repeated request id returns the revision already written. A reset first backs up the current document to `backups/`. Restore only accepts a revision that has a backup. Uploaded models are up to 22 MB and must not point to external URIs.
 
-**Browser.** `projectKey(name)` returns the key `<dự án>:<tên>` (project:name) for all of a project's content: notes, tree, reference videos, presets, arenas, profiles, the command palette, the Phòng tập. `projectDatabase(name)` names the IndexedDB database for golden images the same way. App-wide options keep shared keys: layout, keys, perf HUD, mix and mute (`vesper_audio_mix_v1`), display, VRM language, the VFX room's stage tone. Old data without a prefix is copied to `studio-demo` once, and the old keys stay as they are. Each page opens exactly one project. Today `activeProject()` is always `studio-demo`.
+**Browser.** `projectKey(name)` returns the key `<dự án>:<tên>` (project:name) for all of a project's content: notes, tree, reference videos, presets, arenas, profiles, the command palette, the Phòng tập. `projectDatabase(name)` names the IndexedDB database for golden images the same way. App-wide options keep shared keys: layout, keys, perf HUD, mix and mute (`vesper_audio_mix_v1`), display, VRM language, the VFX room's stage tone. Old data without a prefix is copied to `studio-demo` once, and the old keys stay as they are. Each page opens exactly one project. `activeProject()` returns the ID selected at launch.
 
 ## Performance rules
 
