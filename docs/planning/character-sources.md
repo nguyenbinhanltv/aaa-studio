@@ -131,7 +131,19 @@ Codex draws the pictures. In the pilot, Codex (Astra 6.3) and Claude Code (Opus 
 4. UV and textures as in the agent-built route, or with Meshy's retexture (credit, ask first).
 5. From Tỉ lệ on, the same as every source.
 
-Meshy's terms allow training on user data unless the user opts out, while its API page says the opposite (read on 2026-12-22, not checked again). Use only a character that is not private until this is clear.
+**Terms** ([terms of use](https://www.meshy.ai/terms-of-use), last updated 2026-12-04, read on 2026-12-23): Meshy may use the pictures and the models of every customer below Enterprise to train and improve its service; the only way out it names is an email to its support. On the free plan Meshy owns the output and gives it under CC BY 4.0 with credit to Meshy; on a paid plan the customer owns it. So: no private character, and no free plan for anything that goes into the game.
+
+**The test, ready to run (round 5).** It costs credits, so it waits for the user.
+
+| | |
+|---|---|
+| Character | One of the two invented for the pilot, so nothing private leaves the machine and the result can be compared with the agent-built one |
+| Input | Two runs, head and body, each with the four pictures front, left, back, right (Meshy takes 1 to 4) |
+| Settings | `meshy-7.5`, no texture, `pose_mode: t-pose` for the body, remesh on with `quad` and 30,000 faces, FBX ([reference](https://docs.meshy.ai/en/api/v2/multi-image-to-3d)) |
+| Cost | 20 credits per mesh, so 40 for one try; the smaller `meshy-6-lite` costs 5 per mesh ([prices](https://docs.meshy.ai/en/api/pricing)). The API and paid ownership need the Pro plan: 1,000 credits, 527,000 VND a month without a discount ([plans](https://www.meshy.ai/pricing)) |
+| How | In Meshy's own web page, by the user or with their go-ahead. Then the two FBX files go in through the source "FBX file" of round 3. No API code before this passes |
+| Passes when | The outline is at least 0.90 from the four sides, measured with the same scripts; face, hair and clothes can be separated without rebuilding them; the character reaches Chạy thử |
+| Then | Only if it passes: a call from the workshop, with the credits shown before each run, like Tripo |
 
 ## Shared ending: LOD, GLB, budget
 
@@ -153,13 +165,33 @@ Built on 2026-12-23 as `pipelines/avatar/lod.mjs`; how to run it and what it wri
 |---|---|---|
 | 0 · Unblock | Installed on the Mac on 2026-12-22: [VRM Add-on 4.10.6](https://github.com/saturday06/VRM-Addon-for-Blender/releases/tag/v4.10.6) in Blender 5.3.1, and Pillow and NumPy in `~/.venvs/aaa-studio` for the comparison script. OpenAI's SVG & 3D Design plugin 0.1.2 in Codex, same day. **Passed on 2026-12-23**, with a temporary patch for the loader fault | The scripted test model opens in Chạy thử as a VRM with springs and expressions |
 | 0b · Loader fault | Read the unit settings and skip textures again in the two places that need it, with a test that uses a file from the assemble step. **Done on 2026-12-23**, waiting for its pull request | The assembled model has its real size in Tỉ lệ, and `rig.mjs bones` runs with no patch |
-| 1a · Head | One character that is not private, in a temporary folder. Codex and Claude Code each build the head, with its hair and a first colour pass, from the same pictures. Limit for each: 6 passes or 5 hours of agent time. No change to the Studio | The user picks a head without being told who made it, from the front, the side, 45°, 45° from above, and the back. Eyes, nose, mouth and chin within 1% of head height from the front. If neither head is good enough, stop here |
+| 1a · Head | One character that is not private, in a temporary folder. Codex and Claude Code each build the head, with its hair and a first colour pass, from the same pictures. Limit for each: 6 passes or 5 hours of agent time. No change to the Studio | The user picks a head without being told who made it, from the front, the side, 45°, 45° from above, and the back. Eyes, nose, mouth and chin within 1% of head height from the front. If neither head is good enough, stop here. **Done on 2026-12-23**, see [Round 1a](#round-1a-the-head) |
 | 1b · Body | The chosen agent builds the body and clothes, then the final textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left |
 | Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop |
 | 2 · Skill | Turn the pilot into a skill in `.agents/skills` and scripts in `pipelines/avatar`, with the recipe format | A second character passes with a new recipe and no script edits |
 | 3 · Source choice | A source choice in Ảnh (Tripo, agent-built, FBX file), an upload for FBX files, and requests that do not assume Tripo. **Done on 2026-12-23** | Each source reaches Tỉ lệ in the workshop tests; the Tripo path behaves as before |
 | 4 · Shared ending | LOD, GLB and check table for a finished character; LOD levels shown in Nhân vật. **Done on 2026-12-23** | The table passes, and the LOD tab lists three levels |
-| 5 · Meshy | One test character through the FBX source, then the API if it passes | The user approves the mesh and the cost |
+| 5 · Meshy | One test character through the FBX source, then the API if it passes. **Prepared on 2026-12-23**, waits for the user because it costs credits | The user approves the mesh and the cost |
+
+### Round 1a, the head
+
+A new character, invented for the test, drawn by Codex's image tool: nine head views and four body views. Both agents got the same pictures, the same base, the same measuring scripts and the same brief. The user had handed over the approval, so two fresh judges, one Claude and one Codex, compared unnamed sheets in opposite order.
+
+| | Claude Code (Opus 5.6) | Codex (Astra 6.3) |
+|---|---|---|
+| Time, passes | 31 min, 6 logged passes with 12 rounds of rendering | 18 min, 6 passes, one dropped |
+| Outline: front, left, right, back | 0.948, 0.942, 0.965, 0.937 | 0.973, 0.927, 0.962, 0.964 |
+| Outline of the view kept aside (45° right) | 0.926 | 0.931 |
+| Outline from above | 0.838 | 0.864 |
+| Face landmarks more than 1% off | none | none |
+| Triangles, head and hair | 52,840 | 56,744 |
+| Claude judge, of 80 | **58** | 45 |
+| Codex judge, of 80 | **65** | 58.5 |
+
+- **Chosen: the Claude head.** Both judges called it clearly better and good enough to go on with. The Codex judge did so against its own side.
+- **The outline numbers pointed the other way.** Codex was ahead in six of the nine views, yet its hair read as one smooth cap with the braid too short. Outline overlap finds a wrong shape; it does not rank two good ones. A judge who looks at the sheets has to decide.
+- **This does not settle which agent is better.** It is one character and one run each. The reports on X pointed to Codex.
+- **Faults both judges saw on the chosen head:** the fringe is a narrow block when seen from above, the lower edge of the bob is ragged, the side locks end in needles. They go back to the builder before the bones.
 
 Round 4 does not depend on the pilot and can run beside it. Round 3 touches `apps/studio/avatar/`. The two-language interface it had to wait for reached `main` with [nguyenbinhanltv/aaa-studio#62](https://github.com/nguyenbinhanltv/aaa-studio/pull/62), so round 3 starts from the new `main`.
 
