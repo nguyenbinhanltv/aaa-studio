@@ -14,8 +14,8 @@ them. Agents (Claude, Codex) drive it too, through `window.__studio` and headles
 two users: a person who reads Vietnamese and an agent that needs stable hooks.
 
 Seven workspaces on the rail, Alt+1..7: Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX,
-Phòng tập. Each one names the browser parts, inspector tabs, dock tabs, stage mode and item kinds it shows
-(`apps/studio/workspaces.ts`). The regions are top, rail, browser (Danh mục), viewport, transport, inspector
+Phòng tập. Each one names the browser parts, inspector tabs, dock tabs, stage mode and item kinds it shows, and
+whether it has the transport row (`apps/studio/workspaces.ts`). The regions are top, rail, browser (Danh mục), viewport, transport, inspector
 (Thuộc tính), dock (Công cụ đo) and status, laid as cards 8 px apart. The rail shows the workspaces in three groups
 (`RAIL`); Alt+1..7 keep the order of `WORKSPACES`. `docs/studio/guide.md` is the user's guide; read the part you touch.
 

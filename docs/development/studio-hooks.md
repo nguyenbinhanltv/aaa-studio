@@ -6,7 +6,7 @@ What tests, tools and agents hold on to in the Studio page: `data-*` attributes,
 
 | Hook | What it is |
 |---|---|
-| `[data-ui="top"]`, `rail`, `browser`, `viewport`, `transport`, `inspector`, `dock`, `status` | The eight regions of the fixed shell (`apps/studio/ui/shell.ts`). A visible region has `data-open="true"`. |
+| `[data-ui="top"]`, `rail`, `browser`, `viewport`, `transport`, `inspector`, `dock`, `status` | The eight regions of the fixed shell (`apps/studio/ui/shell.ts`). A visible region has `data-open="true"`. UX5: `transport` is `hidden` where the workspace has nothing to play (`transport` in `apps/studio/workspaces.ts`: `always`, `effect`, `never`); `<html data-studio-bar="on|off">` says it. |
 | `[data-ui="ws:<id>"]` | A workspace tab on the rail: `character`, `charakuru`, `animation`, `vfx`, `sfx`, `library`, `arena`. `#studio` carries the open workspace in `data-ws`. |
 | `[data-ui="tab:<tên>"]`, `[data-ui="dock:<tên>"]` | A tab of the **Thuộc tính** (Properties) panel or of the bottom panel, by its Vietnamese name (`tab:Shader`, `dock:Hiệu năng`); the open tab has `aria-selected="true"`. Its content is `section[data-pane="<tên>"]`. |
 | `[data-ui="panel:<id>"]` | The show/hide switch of a panel (`browser`, `inspector`, `dock`), in the **Bố cục bảng** layer (`panel:layout`) of the top bar, and the floating layers themselves (`panel:scene`, `panel:audio`, `panel:layout`). |
@@ -33,7 +33,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-clip="<tên>"]` | A row of the clip list; the text is the clip id, with `translate="no"`. |
 | `[data-fx="<id>"]` | A row of the move list (`E`, `R`, `chain`); `[data-slow]`, `[data-loop]` are the row's small buttons. |
 | `[data-cmd="practice.hoiYen"]` | Bring Tạ Hồi Yến onto the stage before taking direct control (any other item fights as the stand-in). |
-| `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera angle, speed, test backdrop, **Sáng** and **Tối** (light and dark) of the shared stage, the **Phòng tập** opponent. Since U3.2 `[data-shot]` is on the `<option>`s of the one shot select, `select[data-act="shot"]` (choose with `selectOption`, read its `value`); `[data-speed]` stays a button, in the group `.st-tl-rate` with `[data-act="loop"]` and `[data-act="still"]`. |
+| `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera angle, speed, test backdrop, **Sáng** and **Tối** (light and dark) of the shared stage, the **Phòng tập** opponent. Since U3.2 `[data-shot]` is on the `<option>`s of the one shot select, `select[data-act="shot"]` (choose with `selectOption`, read its `value`); since UX5 it lies on the picture, in `[data-ui="viewport"] > [data-ui="camera"]` with `[data-act="spin"]` and **Cảnh**, and `[data-speed]` is on the `<option>`s of `select[data-act="speed"]`, in the group `.st-tl-rate` with `[data-act="loop"]` and `[data-act="still"]`. |
 | `[data-act="frame-field"]` | U3.2: the typed frame field that takes the readout's place (Enter holds the clip on that frame). |
 | `[data-act="lane-scrub"]` | U3.3: the range input in frames over the ruler and the lanes of **Dòng thời gian** (`.ui-lanes-scrub`; a press or drag seeks, arrows step). |
 | `[data-uniform="<tên>"]` | A uniform row in the Shader tab; its number field is `input[type=number]`. |
