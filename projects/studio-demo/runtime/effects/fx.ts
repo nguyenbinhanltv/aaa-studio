@@ -465,7 +465,7 @@ export function effects(scene: T.Scene, hilt: T.Object3D, tip: T.Object3D) {
       ring(origin, 3, 0.45, theme.core, 0.24);
       kick(origin, 1);
       ground(0.05);
-      for (const type of ["", "crit", "heavy", "parry"])
+      for (const type of ["", "heavy", "parry"])
         number(origin, 1234567890, type);
       // Partly faded, so the compositor also builds its translucent-layer pipeline.
       for (const a of nodes) if (a.life > 0) a.life = 0.25;

@@ -78,7 +78,7 @@ try {
       resolveDir: base,
       contents: [
         "export { catalog, MANUAL } from './content/characters/hiyuki-combat/score'",
-        "export { BUFFER, STOP_LIGHT, STOP_HEAVY, cooldowns } from './runtime/combat/fightstate'",
+        "export { BUFFER, STOP_LIGHT, STOP_HEAVY } from './runtime/combat/fightstate'",
       ].join('\n'),
     },
     bundle: true, write: false, format: 'esm', platform: 'node', external: ['three'], metafile: true, logLevel: 'silent',

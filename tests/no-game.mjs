@@ -181,7 +181,7 @@ try {
         const q = window.__qa
         q.preview('idle')
         for (let i = 0; i < 6; i++) q.tick(1 / 60)
-        return { clip: q.frame().clip, party: !!q.party }
+        return { clip: q.frame().clip, fighter: q.fighter().data.id }
       }),
       gone: await gone(page),
       mute: await muteState(page),
@@ -189,7 +189,7 @@ try {
     report['/?qa'] = r
     assert(!r.chunks.length && !r.studio, '?qa loads the Studio: ' + JSON.stringify(r))
     assert(r.panel && r.qa, '?qa lost its panel or __qa: ' + JSON.stringify(r))
-    assert(r.set.party && r.set.clip === 'Idle', '?qa without ?item lacks part of the set: ' + JSON.stringify(r.set))
+    assert(r.set.fighter === 'stand-in' && r.set.clip === 'Idle', '?qa without ?item lacks part of the set: ' + JSON.stringify(r.set))
     assert.deepEqual(r.gone, [], '?qa keeps old shell parts: ' + r.gone)
     assert(r.mute.shown && r.mute.muted, '?qa #mute: ' + JSON.stringify(r.mute))
     await page.close()

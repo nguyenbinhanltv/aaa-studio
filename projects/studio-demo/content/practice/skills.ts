@@ -1,13 +1,14 @@
-// The fight's inputs and the Echo, out of src/main.ts start(). Every press goes to the fighter on stage, a
-// PracticeFighter (the stand-in, projects/studio-demo/content/practice/stand-in.ts, refuses them all: it has no moves),
-// except Q beside a fighter whose move table is empty (the stand-in's): that is the Echo, a violet spectre of the
-// construct that arcs over the target and slams down (summon(), each frame). The parry and the perfect dodge read off
+// The fight's inputs and the Echo, out of src/main.ts start(). Every press is an action of the fighter on stage, by its
+// name in the fighter's action map (FighterData.actions), and goes to its module (the stand-in,
+// projects/studio-demo/content/practice/stand-in.ts, refuses them all: it has no moves), except an action the map gives
+// to the fight itself (FighterAction.fight): "echo", the stand-in's Q, is the Echo, a violet spectre of the construct
+// that arcs over the target and slams down (summon(), each frame). The parry and the perfect dodge read off
 // the construct's warning went with Qingxiao: they were her moves.
 import * as T from "three";
 import type { FightState } from "../../runtime/combat/fightstate";
 import { type impactKit } from "../../runtime/effects/impact";
-import type { PracticeFighter } from "../../../../packages/project-api/practice";
-import { type Action, type Result, BUFFER, cooldowns } from "../../runtime/combat/fightstate";
+import type { PracticeFighter, PressResult } from "../../../../packages/project-api/practice";
+import { BUFFER } from "../../runtime/combat/fightstate";
 import { type combat } from "./combat";
 import { type actors } from "./actors";
 import { type havoc, SPARK, EMBER, INK } from "../vfx/havoc";
@@ -19,6 +20,8 @@ import { sound } from "../../runtime/audio/sound";
 /** The spectre's edge as it is summoned, and the mist and slam of its arc. */
 const EDGE = "#a62053",
   VIOLET = "#7a3cff";
+/** Seconds between two Echoes. */
+const ECHO_COOLDOWN = 9;
 const { sin, cos, exp, PI } = Math;
 
 /** What these functions use from the fight (fight/runtime.ts), handed over once. */
@@ -40,7 +43,7 @@ export type SkillsCtx = {
   vfx: ReturnType<typeof havoc>;
   kit: Awaited<ReturnType<typeof impactKit>>;
   /** The fighter on stage. */
-  fighter(): PracticeFighter<Action, FightState>;
+  fighter(): PracticeFighter<FightState>;
   hit: ReturnType<typeof combat>["hit"];
   jolt: (weight: number, sx?: number, sy?: number) => void;
 };
@@ -48,9 +51,9 @@ export type SkillsCtx = {
 export function skills(ctx: SkillsCtx) {
   const { S, fx, hero, pos, target, phantom, spectre, right, forward, a, b, tmp, vfx, kit, fighter, hit, jolt } = ctx;
 
-  /** Q: the Echo is the construct's own spectre, beside the fighter: it interrupts no move. */
-  function echo(): Result {
-    if (S.cd.Q) return S.cd.Q <= BUFFER ? "busy" : "no";
+  /** The Echo is the construct's own spectre, beside the fighter: it interrupts no move. */
+  function echo(): PressResult {
+    if (S.cd.echo) return S.cd.echo <= BUFFER ? "busy" : "no";
     phantom.visible = true;
     S.echoTime = 0.94;
     phantom.position.copy(pos).addScaledVector(right, 1.12);
@@ -65,15 +68,19 @@ export function skills(ctx: SkillsCtx) {
     vfx.emit(EMBER, 26, a, { radius: 0.7, color: EDGE, alt: theme.edge });
     vfx.emit(INK, 10, a, { speed: [1, 3], color: EDGE });
     vfx.flare(a, EDGE, 30);
-    S.cd.Q = cooldowns.Q;
+    S.cd.echo = ECHO_COOLDOWN;
     return "ok";
   }
 
+  /** What the fight does itself, by the name an action map calls it (FighterAction.fight). */
+  const abilities: Readonly<Record<string, () => PressResult>> = { echo };
   // Input buffer: a press that lands while the current move is still committed
   // is held for BUFFER seconds and fires on the first frame it becomes legal.
-  function attempt(act: Action): Result {
-    const f = fighter();
-    return act === "Q" && !Object.keys(f.data.moves).length ? echo() : f.press(act) ?? "ok";
+  function attempt(action: string): PressResult {
+    const f = fighter(),
+      row = f.data.actions[action];
+    if (!row) return "no";
+    return row.fight ? (abilities[row.fight]?.() ?? "no") : (f.press(action) ?? "ok");
   }
 
   /** The Echo's arc over the target and its slam, on the world's clock. */
