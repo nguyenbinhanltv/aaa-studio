@@ -1280,6 +1280,8 @@ try {
     const sample = JSON.parse(fs.readFileSync(path.join(dir, 'spec.json'), 'utf8'))
     const broken = structuredClone(sample)
     broken.layers[0].birth = broken.layers[0].peak + 2
+    // UX10: the dossier shows one part at a time.
+    await page.click('#studio [data-ui="tab:dossier"] [role="tab"][data-value="spec"]')
     await page.fill('#studio [data-ui="tab:dossier"] textarea[data-field="layers:0"]', JSON.stringify(broken.layers[0]))
     const shownChecks = await v(() => [...document.querySelectorAll('#studio [data-ui="tab:dossier"] .vx-dz-check')].flatMap((u) => [...u.children].map((li) => ({ field: u.dataset.field, text: li.textContent }))))
     const badFile = path.join(ref, 'broken.json')

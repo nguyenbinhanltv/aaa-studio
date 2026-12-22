@@ -12,7 +12,7 @@
 //   toasts    "Trả hết" and deleting a preset come back from the message's "Hoàn tác" (Chuyển động's "Xóa"
 //             is no longer checked: since 2026-12-21 no item left has feet the motion lab finds, so its table stays empty)
 //             (Hiệu năng's "Xóa" is reported, not asserted: its table lives in perf.ts, which another round holds)
-//   baseline  "Lưu mốc" on a move with a baseline opens a dialog with the old one's date; Hủy leaves it byte for byte
+//   baseline  "Lưu ảnh mốc" on a move with a baseline opens a dialog with the old one's date; Hủy leaves it byte for byte
 //   tree      exactly one treeitem with tabindex=0; ↑ ↓ move, ← → fold and open, Home and End, "tac" finds the construct
 // Writes <buildDir>/studio-ui-fields.json.
 import assert from 'node:assert/strict'
@@ -213,7 +213,7 @@ export async function fields({ open, outDir, errors }) {
   report.toasts.perf = { undo: (await page.locator('.st-toasts .st-flash', { hasText: 'Hiệu năng' }).count()) > 0 }
   say('toasts', JSON.stringify(report.toasts))
 
-  // ---- "Lưu mốc" over a baseline -------------------------------------------------------------------------------
+  // ---- "Lưu ảnh mốc" over a baseline -------------------------------------------------------------------------------
   const base = () => ev(async () => {
     const db = await new Promise((ok, no) => { const r = indexedDB.open('studio-demo:studio-baselines', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
     const all = await new Promise((ok) => { const r = db.transaction('frames').objectStore('frames').getAll(); r.onsuccess = () => ok(r.result) })

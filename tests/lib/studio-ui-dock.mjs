@@ -16,8 +16,9 @@
 //             lane mark is a Tab stop; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
 //   (since 2026-12-21 the construct's two strikes are the only moves: the cost rows are eight runs of them; the motion
 //             table is checked for its columns only, as no item left has feet the motion lab finds)
-//   compare   at 1366x768 with the dock at 260 px: after Lưu mốc and So với mốc each picture is 160x90 or more,
-//             the row scrolls inside the dock, the page does not scroll, and a picture opens large.
+//   compare   at 1366x768 with the dock at 260 px: after Lưu ảnh mốc and So với ảnh mốc one step shows, the
+//             baseline and now under a divider that follows the keys, the steps in a list; the page does not scroll,
+//             Chỗ khác nhau shows the difference, and Phóng to opens the picture large (UX10).
 // Writes <buildDir>/studio-ui-dock.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

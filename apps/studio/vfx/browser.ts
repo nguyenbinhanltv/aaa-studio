@@ -108,7 +108,7 @@ export function takeBrowser() {
     const id = "clip:" + avatar.item + ":" + c.name;
     const title = [c.group, c.label, c.name].join(" · ");
     const b = button(
-      { variant: "bare", cmd: "vfx.pick", args: id, label: words ? `${nameOf(c)}, ${measure(c.dur, 1, "s")}` : undefined, attrs: { class: look, data: { src: id }, title } },
+      { variant: "bare", cmd: "vfx.pick", args: id, label: words ? `${words}: ${nameOf(c)}, ${measure(c.dur, 1, "s")}` : undefined, attrs: { class: look, data: { src: id }, title } },
       h("span", { class: words ? undefined : "min-w-0 truncate" }, words ?? nameOf(c)),
       ...(words ? [] : [h("small", { class: "flex-none text-xs font-normal text-dim tabular-nums" }, measure(c.dur, 1, "s"))]),
     );
