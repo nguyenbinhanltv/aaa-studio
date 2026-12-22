@@ -1,7 +1,8 @@
 // The studio's shader lab: the uniforms of every shader material in the scene, live. A value set here is held over
 // the game's own writes (applied in the scene's onBeforeRender, after the game has updated the frame), so an effect's
 // `uProgress` can be scrubbed by hand. Presets of held values are kept in this browser (localStorage) and as JSON.
-// See docs/studio/guide.md.
+// See docs/studio/guide.md. Material keys (U2.4) come from apps/studio/shaderkeys.ts: the scene path and name, stable
+// through visibility and reloads; presets and links saved with the older keys are still found.
 // Studio v2 L6: each uniform is a row of apps/studio/ui/field.ts (a number: slider, number box and reset; a colour well;
 // a vector: two to four number boxes), and every change goes through the history (apps/studio/ui/history.ts): a hold,
 // "Trả hết", applying and deleting a preset. Letting a uniform go writes back the value it had when it was first held,
@@ -17,17 +18,9 @@ import { history } from "./ui/history";
 import { toast } from "./toast";
 import { icon } from "./ui/icons";
 import { projectKey } from "./project/storage";
+import { findEntry, scanMaterials, type MaterialEntry } from "./shaderkeys";
 
 const STORE = projectKey("shaderPresets");
-
-interface Entry {
-  key: string;
-  /** The first object seen drawing it, or its nearest named parent. */
-  owner: string;
-  material: T.ShaderMaterial;
-  objects: number;
-  visible: boolean;
-}
 export interface UniformView {
   name: string;
   kind: "number" | "color" | "vector";
@@ -46,48 +39,47 @@ const copy = (m: Map<T.ShaderMaterial, Held>) => new Map([...m].map(([k, v]) => 
 const same = (a: Value | null, b: Value | null) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => x === b[i]) : a === b);
 
 export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
-  let entries: Entry[] = [];
+  let entries: MaterialEntry[] = [];
   let held = new Map<T.ShaderMaterial, Held>(),
     orig = new Map<T.ShaderMaterial, Held>();
+  /** U2.4: the key each material had at its last scan, so a held one that left the scene is still named. */
+  const named = new WeakMap<T.ShaderMaterial, string>();
+  /** Materials whose dispose() ran: the history's undo and redo of older holds skip them; a new hold, preset or state
+   *  takes one up again (three makes a disposed material anew when it is drawn again). */
+  const dead = new WeakSet<T.ShaderMaterial>(),
+    watched = new WeakSet<T.ShaderMaterial>();
+  /** The "<key>|<uniform>" a preset or a state asked for last that found no material or uniform. */
+  let missed: string[] = [];
 
-  /** Every shader material under the scene: visible ones first, then the pooled ones waiting hidden. */
+  /** Every shader material under the scene, in scene order, each with its stable key (apps/studio/shaderkeys.ts). */
   function scan(hidden = true) {
-    const seen = new Map<T.ShaderMaterial, Entry>(),
-      shown = new Set<T.Object3D>();
-    scene.traverseVisible((o) => shown.add(o));
-    scene.traverse((o) => {
-      const mats = (o as T.Mesh).material;
-      if (!mats) return;
-      for (const m of Array.isArray(mats) ? mats : [mats]) {
-        const sm = m as T.ShaderMaterial;
-        if (!sm.isShaderMaterial || !Object.keys(sm.uniforms ?? {}).length) continue;
-        // Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (a swarm at rest).
-        const vis = shown.has(o) && o.layers.mask !== 0 && !((o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).count === 0);
-        if (!vis && !hidden) continue;
-        const e = seen.get(sm);
-        if (e) {
-          e.objects++;
-          e.visible ||= vis;
-        } else {
-          let named: T.Object3D | null = o;
-          while (named && !named.name) named = named.parent;
-          seen.set(sm, { key: "", owner: named?.name ?? "", material: sm, objects: 1, visible: vis });
-        }
-      }
-    });
-    const count = new Map<string, number>();
-    entries = [...seen.values()].sort((a, b) => +b.visible - +a.visible);
-    for (const e of entries) {
-      const m = e.material,
-        base = m.name || e.owner || m.type + ":" + (Object.keys(m.uniforms).find((u) => u !== "time" && u !== "uTime") ?? "");
-      const n = (count.get(base) ?? 0) + 1;
-      count.set(base, n);
-      e.key = n > 1 ? `${base}#${n}` : base;
-    }
+    entries = scanMaterials(scene, hidden);
+    for (const e of entries) named.set(e.material, e.key);
     draw();
-    return entries.map((e) => ({ key: e.key, objects: e.objects, visible: e.visible, uniforms: uniforms(e.key) }));
+    return entries.map((e) => ({ key: e.key, legacy: e.legacy, objects: e.objects, visible: e.visible, uniforms: uniforms(e.key) }));
   }
-  const find = (key: string) => entries.find((e) => e.key === key)?.material;
+  /** A stable key, a uuid or a key saved before U2.4 (shaderkeys.ts findEntry). */
+  const find = (key: string) => findEntry(entries, key)?.material;
+  /** The key a held material is saved under: its key on this scan, else the one it had when last seen. */
+  function keyFor(m: T.ShaderMaterial, current: Map<T.ShaderMaterial, string>) {
+    const k = current.get(m);
+    if (k) return k;
+    const was = named.get(m);
+    // A material back in the scene under the same key (an item made again) is the one that key names now.
+    return was && ![...current.values()].includes(was) ? was : undefined;
+  }
+  const currentKeys = () => new Map(entries.map((e) => [e.material, e.key]));
+  /** U2.4 (audit Shader L2): a disposed material leaves the held maps, the list and the links at once. */
+  function gone(ev: { target: unknown }) {
+    const m = ev.target as T.ShaderMaterial;
+    dead.add(m);
+    m.removeEventListener("dispose", gone);
+    held.delete(m);
+    orig.delete(m);
+    if (!entries.some((e) => e.material === m)) return;
+    entries = entries.filter((e) => e.material !== m);
+    draw();
+  }
   /** A uniform's value as the lab shows it: a number, "#rrggbb" or the vector's numbers. */
   const read = (v: unknown): Value | null => {
     const kind = kindOf(v);
@@ -108,8 +100,13 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       return [{ name, kind, value: read(u.value)! }];
     });
   }
+  /** A hold asked for now (not an undo) takes up a disposed material again. */
+  function revive(m: T.ShaderMaterial) {
+    if (dead.delete(m)) watched.delete(m);
+  }
   /** Hold or let go of one uniform, with no history: the history's own undo and redo come here. */
   function set(m: T.ShaderMaterial, name: string, value: Value | null) {
+    if (dead.has(m)) return;
     let h = held.get(m);
     if (value === null) {
       if (h?.has(name)) {
@@ -120,6 +117,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       if (h && !h.size) held.delete(m);
     } else {
       if (!h) held.set(m, (h = new Map()));
+      if (!watched.has(m)) watched.add(m), m.addEventListener("dispose", gone);
       let o = orig.get(m);
       if (!o) orig.set(m, (o = new Map()));
       if (!o.has(name)) o.set(name, read(m.uniforms[name]?.value) ?? value);
@@ -136,6 +134,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     if (same(before, value)) return true;
     const was = Array.isArray(before) ? before.slice() : before,
       now = Array.isArray(value) ? value.slice() : value;
+    revive(m);
     set(m, name, now);
     history.push({
       label: `Uniform ${name}`,
@@ -154,6 +153,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     for (const [m, h] of held) for (const name of h.keys()) if (!s.held.get(m)?.has(name)) write(m.uniforms[name], orig.get(m)?.get(name));
     held = copy(s.held);
     orig = copy(s.orig);
+    for (const m of [...orig.keys()]) if (dead.has(m)) held.delete(m), orig.delete(m);
     apply();
     draw();
   }
@@ -176,9 +176,10 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     }
   };
   function save(name: string) {
-    const p: Preset = {};
+    const p: Preset = {},
+      current = currentKeys();
     for (const [m, h] of held) {
-      const key = entries.find((e) => e.material === m)?.key;
+      const key = keyFor(m, current);
       if (key) p[key] = Object.fromEntries(h);
     }
     const all = store();
@@ -194,15 +195,29 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     if (!entries.length) scan();
     const was = snap();
     let n = 0;
+    const miss: string[] = [];
     for (const [key, us] of Object.entries(p))
       for (const [u, v] of Object.entries(us)) {
         const m = find(key);
-        if (m && u in m.uniforms) set(m, u, v), n++;
+        if (m && u in m.uniforms) revive(m), set(m, u, v), n++;
+        else miss.push(`${key}|${u}`);
       }
     const now = snap();
     if (n) history.push({ label: `Áp preset ${name}`, undo: () => restore(was), redo: () => restore(now) });
+    report(miss);
+    // U2.4: a preset that found only part of its materials says which (before, it held what it found and said nothing).
+    if (miss.length) toast(`Preset "${name}": ${n ? `đã áp ${n} giá trị, ` : ""}không tìm thấy ${miss.length} trong cảnh (${short(miss)})`);
     draw();
     return n;
+  }
+  /** Up to three "<key>|<uniform>", then how many more. */
+  const short = (keys: string[]) => keys.slice(0, 3).join(", ") + (keys.length > 3 ? ` và ${keys.length - 3} nữa` : "");
+  /** Keeps what the last preset or state missed, and shows it under the list (nothing when all were found). */
+  function report(miss: string[]) {
+    missed = miss;
+    const text = miss.length ? `Không tìm thấy trong cảnh: ${short(miss)}. Quét lại khi hiệu ứng đang hiện rồi áp lại.` : "";
+    if (note.textContent !== text) note.textContent = text;
+    note.hidden = !miss.length;
   }
   const keep = (all: Record<string, Preset>) => (localStorage.setItem(STORE, JSON.stringify(all)), draw());
   /** Delete a preset; the history can put it back. */
@@ -224,6 +239,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
   }
   /** "Trả hết": every uniform back to the game, as one entry of the history. */
   function releaseAll() {
+    report([]);
     if (!held.size) return null;
     const was = snap(),
       none: Snap = { held: new Map(), orig: new Map() };
@@ -237,12 +253,13 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
   const pick = pickField.select;
   const presets = h("div", { class: "chips" });
   const list = h("div");
+  const note = h("p", { class: "st-soon", role: "status", "data-shader": "missed", hidden: true });
   const foot = h(
     "p",
     { class: "st-soon" },
     "Dừng hình (Space) giữa chiêu rồi bấm Quét để thấy shader của hiệu ứng đang hiện. Giá trị kéo ở đây được giữ đè lên giá trị game ghi mỗi khung; ↺ trả lại cho game.",
   );
-  pane.append(head, pickField.root, list, presets, foot);
+  pane.append(head, pickField.root, list, note, presets, foot);
   // Studio v2 L1: every button runs a command.
   const add = (parent: HTMLElement, id: string, text: string, title: string, args?: unknown) => {
     const b = button({ variant: "bare", cmd: id, args, attrs: { title } }, text);
@@ -314,7 +331,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
 
   function draw() {
     const was = pick.value;
-    pick.replaceChildren(...entries.map((e) => new Option(`${e.visible ? "● " : "○ "}${e.key} (${e.objects})`, e.key)));
+    pick.replaceChildren(...entries.map((e) => new Option(`${e.visible ? "● " : "○ "}${e.key.slice(1)} (${e.objects})`, e.key)));
     pick.disabled = !entries.length;
     // The one picked before stays while it shows, or while nothing shows (another item on stage hides it).
     const kept = entries.find((e) => e.key === was);
@@ -397,28 +414,36 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     release: () => void releaseAll(),
     presets: () => Object.keys(store()),
     held: () => held.size,
-    /** Studio v2 L7: every held value as "<material key>|<uniform>", for the Studio's state (apps/studio/state.ts). */
+    /** U2.4: the "<key>|<uniform>" the last preset, link or skill preset asked for and found no material for. */
+    missed: () => missed.slice(),
+    /** U2.4: the material a key names (a stable key, a uuid or an old key), for scripts and tests. */
+    material: (key: string) => find(key) ?? null,
+    /** Studio v2 L7: every held value as "<material key>|<uniform>", for the Studio's state (apps/studio/state.ts).
+     *  U2.4: keyed by the stable key, a held material out of the scene by the key it had when last seen. */
     heldValues() {
-      const out: Record<string, Value> = {};
+      const out: Record<string, Value> = {},
+        current = currentKeys();
       for (const [m, h] of held) {
-        const key = entries.find((e) => e.material === m)?.key;
+        const key = keyFor(m, current);
         if (key) for (const [name, v] of h) out[`${key}|${name}`] = Array.isArray(v) ? v.slice() : v;
       }
       return out;
     },
-    /** Hold these values (a state's), with no history; false when one of them found no material or uniform. */
+    /** Hold these values (a state's), with no history; false when one of them found no material or uniform (named by
+     *  missed()). A key saved before U2.4 is found through the old key (shaderkeys.ts). */
     holdValues(values: Record<string, Value>) {
       if (!entries.length) scan();
-      let all = true;
+      const miss: string[] = [];
       for (const [k, v] of Object.entries(values)) {
         const at = k.lastIndexOf("|"),
           m = find(k.slice(0, at)),
           name = k.slice(at + 1);
-        if (m && name in m.uniforms) set(m, name, v);
-        else all = false;
+        if (m && name in m.uniforms) revive(m), set(m, name, v);
+        else miss.push(k);
       }
+      report(miss);
       draw();
-      return all;
+      return !miss.length;
     },
     /** Studio v2 A4: the key of the first material `pick` takes, scanning the scene first when it has not been. */
     keyOf(pick: (m: T.ShaderMaterial) => boolean) {
