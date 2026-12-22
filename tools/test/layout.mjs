@@ -5,13 +5,16 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import ts from 'typescript'
+import { execFileSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const errors = []
 const check = (ok, message) => {
   if (!ok) errors.push(message)
 }
 const read = (p) => readFileSync(join(root, p), 'utf8')
+// A Studio checkout may have no projects/ or integrations/ at all: a missing folder holds nothing to check.
 function walk(dir) {
+  if (!existsSync(join(root, dir))) return []
   return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => {
     const name = dir + '/' + e.name
     if (e.isSymbolicLink() || ['node_modules', 'out', '__pycache__'].includes(e.name)) return []
@@ -21,6 +24,17 @@ function walk(dir) {
 for (const f of readdirSync(root)) {
   if (/\.md$/i.test(f)) check(['AGENTS.md', 'README.md'].includes(f), 'Unexpected document at root: ' + f)
   check(!['src', 'huyet-hoa', 'vfx-1215'].includes(f), 'Superseded root directory: ' + f)
+}
+// A reference into a project, connector or public/ asset folder that a physical copy of the Studio does not have is the
+// business of that package's own checks (tests/projects-matrix.mjs). In this repository's git checkout every path counts.
+let gitTop = ''
+try {
+  gitTop = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+} catch {}
+const isRepo = !!gitTop && resolve(gitTop) === resolve(root)
+const uninstalled = (p) => {
+  const top = /^(projects|integrations)\/[^/]+/.exec(p)?.[0] ?? /^(projects|integrations|public)(?=\/|$)/.exec(p)?.[0] ?? null
+  return !isRepo && top !== null && !existsSync(join(root, top))
 }
 const dirs = ['docs', 'apps', 'packages', 'pipelines', 'projects', 'integrations', 'tools', 'tests']
 const all = dirs.flatMap(walk)
@@ -46,9 +60,14 @@ for (const f of all) {
   for (const m of markdown.matchAll(/\[[^\]\n]*\]\(([^#)\s]+)(?:#[^)]*)?\)/g)) {
     if (!f.endsWith('.md') || /^(?:[a-z]+:|\/)/i.test(m[1])) continue
     const target = resolve(root, dirname(f), m[1])
+    if (uninstalled(relative(root, target).split(sep).join('/'))) continue
     check(existsSync(target), f + ' references ' + m[1])
   }
   if (!/\.(?:ts|mjs|js)$/.test(f)) continue
+  // Seeded trees for tools/test/project-boundary.mjs --self-test hold wrong imports on purpose.
+  if (f.startsWith('tests/fixtures/boundary/')) continue
+  // A fixture project is written to be installed as projects/<id>/: its imports must resolve from there.
+  const mounted = f.replace(/^tests\/fixtures\/projects\//, 'projects/')
   const ast = ts.createSourceFile(f, text, ts.ScriptTarget.Latest)
   function checkImport(node) {
     const source = ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
@@ -58,15 +77,18 @@ for (const f of all) {
     if (!source || !ts.isStringLiteralLike(source)) return
     const spec = source.text.split('?')[0]
     if (!spec.startsWith('.')) return
-    const p = relative(root, resolve(root, dirname(f), spec))
+    const p = relative(root, resolve(root, dirname(mounted), spec))
       .split(sep)
       .join('/')
     if (!/^(apps|packages|pipelines|tools|projects|integrations|tests)\//.test(p)) {
       check(!/^(src|vfx-1215|huyet-hoa)\//.test(p), f + ' imports an obsolete path ' + spec)
       return
     }
+    if (uninstalled(p) && mounted === f) return
+    const own = mounted !== f && p.startsWith(dirname(mounted).split('/').slice(0, 2).join('/') + '/')
+    const real = own ? p.replace(/^projects\//, 'tests/fixtures/projects/') : p
     check(
-      [p, p + '.ts', p + '.js', p + '.mjs', p + '/index.ts', p + '/index.js'].some((k) => names.has(k)),
+      [real, real + '.ts', real + '.js', real + '.mjs', real + '/index.ts', real + '/index.js'].some((k) => names.has(k)),
       f + ' imports ' + spec,
     )
   }

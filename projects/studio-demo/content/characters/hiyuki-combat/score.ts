@@ -2,10 +2,11 @@ import * as T from "three";
 import { kit, score, sequences, type Part } from "../../effects/hiyuki-combat/kit.mjs";
 import { contact, type Edge, type Impact } from "../../effects/hiyuki-combat/contact.mjs";
 import type { Clip } from "../../../../../packages/project-api/scene";
-import { MANUAL } from "./panel";
 
 export type Step = Part & { target?: T.Vector3; event?: Impact | null };
 export type Take = Clip & { ids: string };
+/** The open-ended drill: the player chains moves from the guard. */
+export const MANUAL = "HYK_LINK";
 
 export function catalog(tools: Clip["tools"]) {
   const takes = new Map<string, Take>();

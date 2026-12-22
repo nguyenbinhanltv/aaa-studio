@@ -8,7 +8,7 @@ export const integration: Integration = {
       import('../catalog/assets.json'), import('../content/audio/combatAudioSlots')
     ])
     return {
-      levels(cues) { void import("./audio/combatAudioEngine").then(m=>m.setProjectLevels(cues)) },
+      levels(cues) { void import("../runtime/audio/combatAudioEngine").then(m=>m.setProjectLevels(cues)) },
       assets: catalog.assets,
       cues: Object.fromEntries(Object.keys(COMBAT_AUDIO_SLOTS).map(key => [key, SLOT_NAMES[key] ?? key])),
       pins: {[TA_HOI_YEN.sha256]: TA_HOI_YEN.id},
@@ -17,6 +17,6 @@ export const integration: Integration = {
   async start(services) {
     connect(services)
     const scene=await import('./scene')
-    await scene.start(services.boot)
+    await scene.start(services)
   },
 }

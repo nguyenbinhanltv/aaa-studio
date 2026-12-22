@@ -3,10 +3,10 @@
 // ability row or cooldowns, and no gauges (Qingxiao's went with her, as src/roster.ts's fighter cards went with the quick
 // swap on 2026-12-20, R0); the caption names it, or Tạ Hồi Yến when she fights. Loading the module touches nothing on the
 // page: hud() returns the two calls the fight's frame makes, draw() and roster(). Studio v3 B3: the elements it fills are
-// page.ts's, found through `$` (packages/core/dom.ts) whether the HUD is in the page or not.
+// page.ts's, found through `$` (projects/studio-demo/runtime/hud/dom.ts) whether the HUD is in the page or not.
 import * as T from "three";
-import { $, note } from "../../../../../packages/core/dom";
-import type { PracticeFighter } from "../../../../../packages/project-api/scene";
+import { $, note } from "../../../runtime/hud/dom";
+import type { PracticeFighter } from "../../../../../packages/project-api/practice";
 import { h } from "../../../../../packages/project-api/elements";
 import { viewSize } from "../../../../../packages/core/view-size";
 import "./hud.css";

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { combatAudio, context } from "../audio/sound";
+import { combatAudio, context } from "../../runtime/audio/sound";
 import type { CastRoom } from "../../../../packages/project-api/effects";
 import type { EffectSource } from "../../../../packages/project-api/effects";
 import type { casts } from "./casts";

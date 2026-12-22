@@ -1,4 +1,5 @@
 // Generate this index only when assigning a new source. --check never rewrites the catalog.
+// After the sizes and hashes, the sources manifest's rights and pinned URLs (tools/studio/sources-check.mjs).
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -11,6 +12,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 import { selectedPackage } from "./selected-package.mjs";
+import { checkSources } from "./sources-check.mjs";
 const { id, base, config } = selectedPackage();
 const file = resolve(root, base + "/catalog/assets.json");
 const read = (p) => readFileSync(resolve(root, p));
@@ -96,10 +98,14 @@ for (const entry of assets) {
 for (const source of sources)
   if (!assets.some((a) => a.source === source))
     throw Error("Unassigned " + source);
+const { errors, unrecorded } = checkSources({ root, base, config });
+if (errors.length) throw Error("Sources manifest of " + id + ":\n  " + errors.join("\n  "));
 console.log(
   id+":",
   assets.length,
   "assets,",
   missing,
-  "external files not installed",
+  "external files not installed,",
+  config.public.length,
+  "public sources with rights and pinned URLs (" + unrecorded.length + " with rights not recorded)",
 );

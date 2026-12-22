@@ -152,7 +152,8 @@ and list it in `docs/studio/guide.md`. `__studio.ui.show("dock:<Tab>")` opens it
 
 **A VFX room through LabHost.** A room is a `LabHost` (`apps/studio/vfx/labhost.ts`): `mount(el, ctx)` builds in the
 element it is given, dresses the shared stage with `ctx.stage.dress()` (no backdrop of its own), `unmount()` frees
-everything; list it in `apps/studio/vfx/room-list.ts` and its loader in `rooms.ts` (each room is its own chunk). Its
+everything; the project lists its rooms and loaders in its effects capability (`EffectsCapability.rooms`, `castRoom`;
+[project API](../../../docs/architecture/overview.md#project-api)), each room its own chunk. Its
 buttons and sliders go through `labShell` so they become `Phòng` commands. The effect itself belongs to the
 `aaa-combat-vfx` skill; this skill covers only its controls.
 

@@ -31,13 +31,21 @@ const CONTENT = {
 /** IndexedDB content: golden baselines per item and move (apps/studio/compare.ts, tools/studio/golden.mjs). */
 const DATABASES = { baselines: 'studio-baselines' } as const
 
-// The active project cannot change within a page. Only the original package can adopt unscoped data.
+// The active project cannot change within a page (the launcher names one once, manageOnPage). Only the original package can adopt unscoped data.
 const installed: import('../../../packages/project-api').Project[] = import.meta.env.STUDIO_PACKAGES
 const DEMO = installed.find(p=>p.legacy)?.id
 const query = new URLSearchParams(location.search).get('project')
 const packagePage = installed.find(p => location.pathname === p.entry || location.pathname+'index.html' === p.entry)
-const active = packagePage?.id ?? query ?? DEMO ?? ''
+// No silent default: a page that names no project opens none (the launcher's empty state, apps/studio/boot.ts). The one
+// kept default mirrors the router (vite.config.ts): ?qa or ?teamQA without a project is the legacy package's test page.
+const legacyQa = !query && /[?&](qa|teamQA)(=|&|$)/.test(location.search) ? DEMO : undefined
+let active = packagePage?.id ?? query ?? legacyQa ?? ''
 export const activeProject = () => active
+/** The launcher (apps/studio/home.ts), which opens no project, manages one in place: it names it before the panel loads. */
+export function manageOnPage(id: string) {
+  if (active && active !== id) throw Error('this page already holds project ' + active)
+  active = id
+}
 export const projectTool = (tool: 'notes'|'vfx'|'assets'|'qa') => '/__studio/projects/' + encodeURIComponent(active) + '/' + tool
 export const projectKey = (name: keyof typeof CONTENT) => `${active}:${CONTENT[name]}`
 export const projectDatabase = (name: keyof typeof DATABASES) => `${active}:${DATABASES[name]}`

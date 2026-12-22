@@ -7,12 +7,14 @@
 // under its own id until it gets a name.
 import { COMBAT_AUDIO_SLOTS, SLOT_NAMES, type SfxSlot } from "../../content/audio/combatAudioSlots";
 import { EXTRAS, synthExtra, synthSfx, type ExtraSound } from "../../content/audio/sfxSynth";
-import { mixFoley, type Bank } from "./recordings";
+import { mixFoley, type Bank } from "../../runtime/audio/recordings";
 import { render, SR, type Pcm } from "../../../../packages/audio/dsp";
 import regions from "../../content/audio/foley-index.json";
 import { CUES } from "../../content/characters/hiyuki-katana/sfx-cues";
 
-import type {Source, Sound, Param} from "../../../../packages/project-api/audio"
+import type {Sound, Param} from "../../../../packages/project-api/audio"
+/** The four sources of the library (library.ts maps them onto the Studio's contract). */
+type Source = "slot" | "extra" | "foley" | "cue";
 export const SOURCES: Record<Source, string> = {
   slot: "Khe âm tổng hợp",
   extra: "Âm phụ tổng hợp",
@@ -147,7 +149,7 @@ export function renderSound(s: Sound, bank: Bank, variant = 0): Pcm {
   return { l, r: l.slice(), sr: SR };
 }
 
-/** The regions of the Foley bank a sound mixes in, found by letting projects/studio-demo/studio/audio/recordings.ts mix it over a bank that
+/** The regions of the Foley bank a sound mixes in, found by letting projects/studio-demo/runtime/audio/recordings.ts mix it over a bank that
  *  notes what is read (a short silent take is enough: the regions depend on the sound's name and variant only). */
 export function foleyOf(key: string, variant = 0): string[] {
   const names = Object.keys(index);

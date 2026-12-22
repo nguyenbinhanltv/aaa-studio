@@ -29,15 +29,15 @@
     "headroom": 0.1,
     "pages": {
       "/": {
-        "bytes": 42029999,
-        "maxBytes": 46232999,
+        "bytes": 42029706,
+        "maxBytes": 46232677,
         "byType": {
           "api": 764,
           "audio": 3376311,
-          "css": 28431,
-          "html": 1675,
+          "css": 24486,
+          "html": 1083,
           "image": 4492101,
-          "js": 720394,
+          "js": 724840,
           "json": 751,
           "model": 14557357,
           "other": 18852215
@@ -80,6 +80,7 @@
           "/assets/index-[hash].js",
           "/assets/jade.json-[hash].gz",
           "/assets/lightning.bin-[hash].gz",
+          "/assets/lights-[hash].js",
           "/assets/listen-[hash].wav",
           "/assets/moon.json-[hash].gz",
           "/assets/motion.bin-[hash].gz",
@@ -95,6 +96,7 @@
           "/assets/sfx.worker-[hash].js",
           "/assets/sfxSynth.worker-[hash].js",
           "/assets/star.json-[hash].gz",
+          "/assets/storage-[hash].js",
           "/assets/studio-[hash].css",
           "/assets/studio-[hash].js",
           "/assets/tabs-[hash].js",
@@ -120,9 +122,9 @@
         ]
       },
       "/?item=tacet": {
-        "bytes": 9828287,
-        "maxBytes": 10811116,
-        "byType": { "api": 579, "audio": 2061623, "css": 27524, "html": 1675, "image": 4492101, "js": 631572, "json": 751, "model": 2612200, "other": 262 },
+        "bytes": 9827804,
+        "maxBytes": 10810585,
+        "byType": { "api": 562, "audio": 2061623, "css": 23583, "html": 1083, "image": 4492101, "js": 635639, "json": 751, "model": 2612200, "other": 262 },
         "files": [
           "/",
           "/__studio/projects/studio-demo/editor",
@@ -142,6 +144,7 @@
           "/assets/env/weather.png",
           "/assets/foley-bank-[hash].wav",
           "/assets/index-[hash].js",
+          "/assets/lights-[hash].js",
           "/assets/preload-helper-[hash].js",
           "/assets/project-studio-demo-[hash].css",
           "/assets/project-studio-demo-[hash].js",
@@ -150,6 +153,7 @@
           "/assets/scene-[hash].js",
           "/assets/session-[hash].js",
           "/assets/sfxSynth.worker-[hash].js",
+          "/assets/storage-[hash].js",
           "/assets/studio-[hash].css",
           "/assets/studio-[hash].js",
           "/assets/tabs-[hash].js",

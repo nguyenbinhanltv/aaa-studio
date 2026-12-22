@@ -1,4 +1,4 @@
-import {projectTool} from "../project/storage"
+import {activeProject, projectTool} from "../project/storage"
 // Studio v2 A2: the "Nhân vật" tab of the Character workspace. The book entry of the item on stage (files, rig root,
 // sockets, gaze bones, the Spine 4.1 notes read-only), the asset table against catalog/budgets.json (cells over budget
 // in red), and the models opened from this machine. The asset numbers come from the dev server (/__studio/assets,
@@ -20,7 +20,7 @@ import { effect, every, type Read } from "../ui/store";
 import { toast } from "../toast";
 import { pressed } from "../ui/field";
 import { int } from "../ui/table";
-import { BOOK, CHARACTERS, bookOf, type CharacterEntry } from "./registry";
+import type { CharacterBook, CharacterEntry } from "./registry";
 import { largestTexture, lodLevels, type ModelStats } from "./model";
 import { HEAVY_BYTES, type LocalModel, type localStand } from "./local";
 import type { RigInfo } from "../rig";
@@ -83,8 +83,11 @@ export function characterPanel(
     model(): ModelStats;
     /** The characters finished in Xưởng nhân vật. */
     project: ReturnType<typeof projectCharacters>;
+    /** The project's book (its characters capability). */
+    book: CharacterBook;
   },
 ) {
+  const { all: BOOK, characters: CHARACTERS, bookOf } = o.book;
   const about = h("div", { class: "ch-about flex flex-col gap-1" });
   const figures = h("dl", { class: "ch-figures m-0 grid grid-cols-2 gap-2" });
   const versions = h("div", { class: PART, hidden: true });
@@ -243,7 +246,7 @@ export function characterPanel(
       // No server (a build) or no manifest yet: what the scene says about the item on stage, and how to get the rest.
       const r = o.rig();
       hint.textContent = assets
-        ? "Chưa có work/studio/asset-manifest.json: chạy npm run studio:assets rồi bấm Đọc lại."
+        ? `Chưa có work/${activeProject()}/asset-manifest.json: chạy npm run studio:assets rồi bấm Đọc lại.`
         : "Bản build không có số của file: chạy npm run studio:assets ở bản chạy trên máy (npm run dev). Dưới đây là số đọc từ cảnh.";
       const rows = r.skeletons.map((s) => h("tr", null, h("td", null, s.root), h("td", null, num(s.joints)), h("td", null, num(r.meshes.filter((m) => s.meshes.includes(m.name)).reduce((n, m) => n + m.triangles, 0)))));
       if (!rows.length) rows.push(h("tr", null, h("td", { colspan: 3 }, "Mục này không có bộ xương trên sân.")));

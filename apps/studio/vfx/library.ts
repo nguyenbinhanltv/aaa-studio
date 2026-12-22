@@ -6,9 +6,7 @@
 // thumbnails (one atlas, tools/studio/vfx-thumbs.mjs), a search that ignores accents, the ten groups of gallery.mjs, the
 // card's licence and cost in the inspector, and "Đặt vào cảnh" (place.ts) for the effects of vfx-scene-ok.json.
 import * as T from "three";
-import { base, catalog } from "virtual:vfx-vendor";
-import thumbs from "../../../vendor/thumbs/thumbs.json";
-import sceneOk from "../../../tools/studio/vfx-scene-ok.json";
+import { base, catalog, sceneOk } from "virtual:vfx-vendor";
 import { vendorSource, type VendorEntry } from "./adapters/vendor";
 import { GROUPS, shotOf } from "./shots";
 import type { LabHost } from "./labhost";
@@ -26,6 +24,19 @@ import { commands } from "../ui/commands";
 import { int } from "../ui/table";
 
 export const REFERENCE = "Tham khảo, không phải hiệu ứng của Vesper";
+// The atlas's index, served beside the atlas (dev: vendor/thumbs from the tree; preview: tools/vite-vfx-thumbs.ts). Read
+// when this chunk loads, not imported: a Studio built for projects without "vfx-library" holds nothing of vendor/.
+interface Thumbs {
+  columns: number;
+  three: string;
+  effects: { id: string; cell: number }[];
+}
+const NO_THUMBS: Thumbs = { columns: 1, three: "?", effects: [] };
+const thumbs: Thumbs = base
+  ? await fetch(base.replace(/00gamedevs\/$/, "thumbs/") + "thumbs.json")
+      .then((r) => (r.ok ? (r.json() as Promise<Thumbs>) : NO_THUMBS))
+      .catch(() => NO_THUMBS)
+  : NO_THUMBS;
 const entries = catalog as VendorEntry[];
 
 /** The catalogue, for window.__studio.vfx.catalog(). */
@@ -64,7 +75,7 @@ export function vendorRoom(): VendorRoom {
       sun.position.set(4, 7, 3);
       scene.add(sky, sun);
       // The gallery's grid stood 4 cm under the ground the effects stand on, and was lines: it hid nothing under the
-      // ground, where the volumes of fire-explosion, energy-burst and shockwave reach (audit row 11).
+      // ground, where the volumes of the vendor's fire-explosion, energy-burst and shock-wave effects reach (audit row 11).
       const stage = ctx.stage.dress(scene, { ground: -0.04, solid: false });
       const look = new T.Vector3();
       function home() {

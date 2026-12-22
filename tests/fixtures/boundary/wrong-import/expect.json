@@ -1,0 +1,14 @@
+{
+  "note": "content/ imports its own studio/, from code and from a style sheet",
+  "expect": [
+    {
+      "rule": "content-to-studio",
+      "match": "studio/panel ("
+    },
+    {
+      "rule": "content-to-studio",
+      "match": "studio/panel.css"
+    }
+  ],
+  "only": true
+}

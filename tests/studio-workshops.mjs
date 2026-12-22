@@ -285,7 +285,7 @@ async function arena() {
 async function character() {
   const r = (report.character = {})
   const budgets = JSON.parse(fs.readFileSync('projects/studio-demo/catalog/budgets.json', 'utf8')).assets
-  const manifestPath = 'work/studio/asset-manifest.json'
+  const manifestPath = 'work/studio-demo/asset-manifest.json'
   const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null
   const { readGlb } = await import('../tools/studio/manifest.mjs')
   r.spineInPackage = fs.readFileSync('package.json', 'utf8').split('\n').filter((l) => /spine/i.test(l)).length

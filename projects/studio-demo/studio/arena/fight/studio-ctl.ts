@@ -3,8 +3,8 @@
 // fight's frame reads it only through the three hooks made beside it: studioBefore(raw), studioHold(dt) and
 // studioHide(). The "studio-N" tags name the feature each field or hook serves.
 import * as T from "three";
-import type { FightState } from "../fightstate";
-import type { PracticeFighter } from "../../../../../packages/project-api/scene";
+import type { FightState } from "../../../runtime/combat/fightstate";
+import type { PracticeFighter } from "../../../../../packages/project-api/practice";
 
 const V = T.Vector3;
 

@@ -1,13 +1,12 @@
 import "./skill-viewer.css";
 
-import {sceneTools} from "../../packages/project-api/scene"
-const {sets,clips,chapter,folder}=sceneTools().videos
+import type { EffectsCapability } from "../../packages/project-api/effects";
+type Videos = NonNullable<EffectsCapability["videos"]>;
 const group = "Skill của tôi";
-export const skillRows = import.meta.env.DEV
-  ? sets.map(([id, name, sub]) => ({ id: "skill:" + id, name, sub, group }))
-  : [];
+/** The tree rows of the project's skill videos (dev pages only). */
+export const skillRows = (videos: Videos | undefined) => (import.meta.env.DEV && videos ? videos.sets.map(([id, name, sub]) => ({ id: "skill:" + id, name, sub, group })) : []);
 
-export function skillViewer(rate: (r?: number) => number) {
+export function skillViewer(rate: (r?: number) => number, { sets, clips, chapter, folder }: Videos) {
   const dialog = document.createElement("dialog");
   dialog.className = "skill-viewer";
   dialog.setAttribute("aria-label", group);

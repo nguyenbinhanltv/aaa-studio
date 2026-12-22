@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { validId } from './registry.ts'
 export const port = () =>
   z.coerce
     .number()
@@ -10,10 +11,13 @@ export const port = () =>
     .min(1)
     .max(65535)
     .parse(process.env.AAA_PORT || 47831)
+// MCP and the worker name their project in AAA_PROJECT; there is no default project. The id is checked by the registry's
+// rule (registry.ts); whether the API opened it shows when its session key is read.
 export function project() {
-  const selected = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/).safeParse(process.env.AAA_PROJECT)
-  if (!selected.success) throw new Error('Chọn dự án trước khi chạy MCP hoặc worker. Ví dụ $env:AAA_PROJECT="studio-demo"')
-  return selected.data
+  const selected = process.env.AAA_PROJECT
+  if (!validId(selected))
+    throw new Error('Chọn dự án trước khi chạy MCP hoặc worker: đặt AAA_PROJECT=<mã dự án>, ví dụ $env:AAA_PROJECT="my-game"')
+  return selected
 }
 export type Role = 'owner' | 'read' | 'worker'
 export function keyPath(
@@ -23,12 +27,18 @@ export function keyPath(
 ) {
   return join(root, 'sessions', p, role + '.key')
 }
-export function client(
-  role: Role,
-  p = project(),
-  secret = readFileSync(keyPath(role, p), 'utf8'),
-  n = port(),
-) {
+function sessionKey(role: Role, p: string) {
+  try {
+    return readFileSync(keyPath(role, p), 'utf8')
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
+    const error = new Error(
+      `Không có khóa phiên ${role} cho dự án "${p}". Chạy API trên máy (npm run local) và kiểm tra dự án được mở: dự án đã cài, dự án tạo trong Studio, hoặc có trong AAA_PROJECTS.`,
+    )
+    throw Object.assign(error, { code: 'PROJECT_NOT_OPEN_IN_API' })
+  }
+}
+export function client(role: Role, p = project(), secret = sessionKey(role, p), n = port()) {
   return async (path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const res = await fetch('http://127.0.0.1:' + n + '/studio-api/v1/projects/' + p + '/' + path, {
       method: body === undefined ? 'GET' : 'POST',

@@ -1,19 +1,30 @@
 // Studio v2 V4: thumbnails of the 98 reference effects of 00GameDevs (vendor/00gamedevs, MIT), for the card grid of
 // the "Thư viện VFX" workspace (apps/studio/ui/thumbgrid.ts, apps/studio/vfx/library.ts).
-//   node tools/studio/vfx-thumbs.mjs <buildDir>     headless, muted, port 14244; run it inside tools/test/locked.sh
+//   node tools/studio/vfx-thumbs.mjs <buildDir> [--project <id>]   headless, muted, port 14244; run it inside tools/test/locked.sh
+// The Studio is opened for a project that declares "vfx-library" (tools/project-cli.mjs: --project or AAA_PROJECT; with
+// neither, the legacy package, said on stderr), on the first item of its project.json "qa": {"golden": [...]} when it has one.
 // Each effect is opened in the Studio's reference room on a build served by vite preview, moved to the moment the old
 // gallery previewed it (shots.ts), and its room picture is cut to 16:9 and drawn at 256 x 144 into one atlas of 10 x 10
 // cells. Writes vendor/thumbs/00gamedevs.webp and vendor/thumbs/thumbs.json (cell size, columns, the vendor's three, and
 // per effect its id, cell and the sha256 of its file, read from the file itself and checked against manifest.json).
 // The atlas must stay under 1.5 MB: the quality steps down until it does.
-import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildDir, launch } from '../../tests/lib/studio-page.mjs'
+import { launch } from '../../tests/lib/studio-page.mjs'
+import { cliProject, orExit } from '../project-cli.mjs'
 
-const USAGE = 'node tools/studio/vfx-thumbs.mjs <buildDir>'
-const outDir = buildDir(USAGE, true)
+const project = orExit(() => cliProject({ tool: 'vfx-thumbs', needs: ['vfx-library'], fallback: 'legacy' }))
+const outDir = project.args[0]
+if (!outDir || !existsSync(join(outDir, 'index.html'))) {
+  console.error('usage: node tools/studio/vfx-thumbs.mjs <buildDir> [--project <id>]  (a vite build holding index.html)')
+  process.exit(2)
+}
+// The page's server-side store is a fresh folder, never the user's.
+process.env.AAA_HOME = mkdtempSync(join(tmpdir(), 'vfx-thumbs-store-'))
+const item = project.package.qa?.golden?.[0]
+const studioPage = 'studio?project=' + encodeURIComponent(project.id) + (item ? '&item=' + encodeURIComponent(item) : '')
 const W = 256, H = 144, COLS = 10, LIMIT = 1.5 * 1024 * 1024
 const VENDOR = 'vendor/00gamedevs', OUT = 'vendor/thumbs'
 const manifest = JSON.parse(readFileSync(join(VENDOR, 'manifest.json'), 'utf8'))
@@ -34,7 +45,7 @@ const open = async () => {
   await page?.close()
   page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(demoURL(base + 'studio?item=tacet'))
+  await page.goto(base + studioPage)
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   await page.evaluate(async () => {
