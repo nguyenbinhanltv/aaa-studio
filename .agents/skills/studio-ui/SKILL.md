@@ -151,7 +151,7 @@ own: `LOCK_NAME=<name> bash tools/test/queued.sh node tests/studio-ui.mjs work/<
 
 | Part of `tests/studio-ui.mjs` | Checks |
 |---|---|
-| `keys` | the `__studio` contract, `data-cmd` on every button, focus and Tab, M and C keys |
+| `keys` | the `__studio` contract, `data-cmd` on every button, focus and Tab, the M key, no key conflicts |
 | `tokens` | axe colour contrast on every tab and backdrop, focus rings, smallest font, theme pairs |
 | `shell`, `viewport` | regions at 1024x768, 1366x768, 1920x1080, 2560x1080 (and 3440x1440): no overlap, no page scroll, splitters, F6 |
 | `workspaces` | the seven contracts, Alt+1..7, links |

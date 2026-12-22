@@ -37,9 +37,11 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Về chỗ ghi chú | `Go to note`, `Mở ghi chú` | Nút đầu của mỗi thẻ ghi chú (lệnh `notes.go`, U1.5): về đúng mục, clip, frame, camera lúc ghi. |
 | Viết tiếp, Bỏ ghi chú | `Keep editing`, `Discard` | Hộp hỏi khi đóng một ghi chú đang viết dở (U1.5). |
 | Đã sửa, chờ bạn xem | `Fixed`, `Chờ duyệt` | Trạng thái `fixed` sau khi agent sửa; bộ lọc ghi tắt "Chờ bạn xem". |
+| Chờ bạn duyệt | `Pending`, `Chờ duyệt` | Bước của tab Hồ sơ (`apps/studio/vfx/dossier.ts`) mà `log.md` ghi là chờ duyệt: bạn duyệt trong chat. Khác "Đã sửa, chờ bạn xem" của ghi chú. |
 | Hiệu năng | `Perf`, `Performance` | Tab dock. |
 | Hoàn tác, Làm lại | `Undo`, `Redo` | Ctrl+Z, Ctrl+Shift+Z. |
 | Bảng lệnh | `Command palette`, `Palette` | Ctrl+K. |
+| Khớp nhất, Vừa dùng | `Best match`, `Kết quả tốt nhất`, `Recent` | Nhóm của Bảng lệnh: các dòng khớp chữ đang gõ, tốt nhất trước (U3.12); các lệnh vừa chạy, khi chưa gõ gì. |
 | Hướng dẫn | `Help`, `Trợ giúp nhanh` | Thẻ của phím ?. Nhóm lệnh vẫn tên "Trợ giúp". |
 | Tắt tiếng, Bật tiếng | `Mute`, `Unmute` | Nút `#mute`, phím M. |
 | Âm lượng, Tổng, Hiệu ứng | `Volume`, `Master` | Lớp nổi Âm thanh. |

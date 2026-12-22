@@ -4,6 +4,10 @@
 // command is off, why. A command that takes an argument lists one row per choice when its owner offers them
 // (`offer()`: the shots, the workspaces, the item's moves and clips); one with no choices and no use without its
 // argument shows as locked, with where to use it instead.
+// U3.12 (A Palette L1, L4, UI 1): a choice's row is keyed by its argument ("item.choose#tacet", not its place in the
+// list), so Vừa dùng runs the item, move or clip it showed even after the list changed, and drops one that went. Typing
+// ranks the rows (the kit's `ranked` list, apps/studio/ui/command.ts), the commands used last a little higher, and
+// marks the matched letters. Saving Vừa dùng never stops the command: a full or closed storage is skipped.
 import { commands, type Command } from "./commands";
 import { command } from "./command";
 import { dialog } from "./dialog";
@@ -25,14 +29,26 @@ export function offer(id: string, list: () => Choice[]) {
 // Commands that take an argument but do something useful without one (a toggle given no side, a viewer on its list).
 const BARE = new Set(["scene.reduceFlash", "arena.ground", "skill.show"]);
 
+// Vừa dùng: { v: 2, rows: row ids, last first }. The plain array of before U3.12 held choices by their place in the
+// list, which may name another choice now, so it is not read.
 const recent = (): string[] => {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(RECENT) ?? "[]");
-    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    const v: unknown = JSON.parse(localStorage.getItem(RECENT) ?? "null");
+    const rows = v && typeof v === "object" && "v" in v && v.v === 2 && "rows" in v ? v.rows : null;
+    return Array.isArray(rows) ? rows.filter((x): x is string => typeof x === "string") : [];
   } catch {
     return [];
   }
 };
+function remember(id: string) {
+  try {
+    localStorage.setItem(RECENT, JSON.stringify({ v: 2, rows: [id, ...recent().filter((x) => x !== id)].slice(0, KEEP) }));
+  } catch {
+    // Storage full or off: the command runs all the same, without a place in Vừa dùng.
+  }
+}
+/** A choice's argument as a row id's tail: a string as it is, anything else as JSON ("true", "0.5", '{"id":"x","rate":0.5}'). */
+const argKey = (a: unknown) => (typeof a === "string" ? a : (JSON.stringify(a) ?? String(a)));
 /** "Ctrl+Shift+Z" as it is written on the keys. */
 const keyText = (k: string) => k.replace("Arrow", "").replace("Left", "←").replace("Right", "→").replace("Up", "↑").replace("Down", "↓").replace("Escape", "Esc");
 
@@ -63,7 +79,14 @@ export function palette() {
         about = named && named !== c.title ? c.title : undefined;
       const choices = offers.get(c.id)?.() ?? null;
       if (choices?.length) {
-        choices.forEach((ch, i) => out.push({ id: `${c.id}#${i}`, cmd: c, args: ch.args, label: `${c.title}: ${ch.label}`, hint: why && "Khóa: " + why, keys: "", disabled: !on }));
+        const taken = new Set<string>();
+        for (const ch of choices) {
+          // Two choices with the same argument (a list that names one twice): the second gets "~2".
+          let id = `${c.id}#${argKey(ch.args)}`;
+          for (let n = 2; taken.has(id); n++) id = `${c.id}#${argKey(ch.args)}~${n}`;
+          taken.add(id);
+          out.push({ id, cmd: c, args: ch.args, label: `${c.title}: ${ch.label}`, hint: why && "Khóa: " + why, keys: "", disabled: !on });
+        }
         continue;
       }
       // An argument it cannot do without, and nobody offers its choices: shown, locked, with where it is used.
@@ -77,21 +100,25 @@ export function palette() {
         disabled: !on || needs,
       });
     }
-    const first = used.map((id) => out.find((r) => r.id === id && !r.disabled)).filter((r) => !!r);
+    const byId = new Map(out.map((r) => [r.id, r]));
+    const first = used.map((id) => byId.get(id)).filter((r): r is Row => !!r && !r.disabled);
     const groups = new Map<string, Row[]>();
     for (const r of out) (groups.get(r.cmd.group) ?? groups.set(r.cmd.group, []).get(r.cmd.group)!).push(r);
+    // While typing, the last used comes a little higher: 24 for the last, 4 less for each before it.
+    const boost = new Map(first.map((r, i) => [r.id, 24 - 4 * i]));
     const item = (r: Row, prefix = "") => ({
       id: prefix + r.id,
       label: r.label,
       hint: r.hint,
       shortcut: r.keys || undefined,
       disabled: r.disabled,
+      boost: boost.get(r.id),
       keywords: [r.cmd.id, r.cmd.group, r.cmd.title],
     });
     return {
       out,
       groups: [
-        ...(first.length ? [{ heading: "Vừa dùng", items: first.map((r) => item(r, "recent:")) }] : []),
+        ...(first.length ? [{ heading: "Vừa dùng", idle: true, items: first.map((r) => item(r, "recent:")) }] : []),
         ...[...groups].map(([heading, rs]) => ({ heading, items: rs.map((r) => item(r)) })),
       ],
     };
@@ -100,7 +127,7 @@ export function palette() {
     const r = all.find((x) => x.id === id.replace(/^recent:/, ""));
     if (!r || r.disabled) return;
     close();
-    localStorage.setItem(RECENT, JSON.stringify([r.id, ...recent().filter((x) => x !== r.id)].slice(0, KEEP)));
+    remember(r.id);
     Promise.resolve()
       .then(() => commands.run(r.cmd.id, r.args))
       // U1.1: shown like a button's failure, as an error message with "Chép chi tiết" (apps/studio/ui/errors.ts).
@@ -109,7 +136,7 @@ export function palette() {
   function open() {
     if (d) return;
     const { out, groups } = rows();
-    list = command({ label: "Bảng lệnh", placeholder: "Gõ tên lệnh… (không cần dấu)", empty: "Không có lệnh nào khớp. Thử một từ khác, ví dụ \"ghi chu\", \"san\" hoặc \"phat\".", groups, onSelect: (id) => run(id, out) });
+    list = command({ label: "Bảng lệnh", placeholder: "Gõ tên lệnh… (không cần dấu)", empty: "Không có lệnh nào khớp. Thử một từ khác, ví dụ \"ghi chu\", \"san\" hoặc \"phat\".", groups, ranked: true, onSelect: (id) => run(id, out) });
     d = dialog({
       title: "Bảng lệnh",
       description: `${commands.list().length} lệnh. ↑ ↓ để chọn, Enter để chạy, Esc để đóng.`,
@@ -140,10 +167,11 @@ export function palette() {
     get shown() {
       return !!d;
     },
-    /** Type in the open palette, for tests and scripts: the rows that show, in order. */
+    /** Type in the open palette, for tests and scripts: the rows that show, in order (best match first while typing).
+     *  `label` is the row's name, without its second line (U3.12; before, the hint was run on after it). */
     find(text: string) {
       list?.filter(text);
-      return [...(d?.content.querySelectorAll<HTMLElement>(".ui-command-item:not([hidden])") ?? [])].map((e) => ({ id: e.dataset.id ?? "", label: e.querySelector("span")?.textContent ?? "", disabled: e.getAttribute("aria-disabled") === "true" }));
+      return [...(d?.content.querySelectorAll<HTMLElement>(".ui-command-item:not([hidden])") ?? [])].map((e) => ({ id: e.dataset.id ?? "", label: e.querySelector(".ui-command-label")?.textContent ?? "", disabled: e.getAttribute("aria-disabled") === "true" }));
     },
     /** Run a row by its id, as Enter on it would, but settle with the command and reject a locked or unknown row:
      *  the sweep (tests/studio-sweep.mjs) runs every choice this way. */
