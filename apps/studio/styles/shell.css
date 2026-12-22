@@ -50,7 +50,8 @@
   display: flex;
   align-items: center;
   gap: var(--st-space-2);
-  padding: 0 var(--st-space-4);
+  /* Studio U3.2: a tight edge, so the scrub keeps the width. */
+  padding: 0 var(--st-space-2);
   border-top: 1px solid var(--border);
 }
 #studio > [data-ui="inspector"] {
@@ -435,23 +436,30 @@
 #studio [data-ui="transport"] > .sh-tool {
   color: var(--foreground);
 }
-/* The row follows its own width (the window's, less the panels the user sized): under 1040 px the switches keep
-   only their icons, under 860 px the shots take their short names. */
-#studio .st-short {
-  display: none;
+/* Studio U3.2: the scrub comes first. Icon buttons are the smallest target (24 px), the frame steps sit close round
+   the play button. */
+#studio .st-timeline :is([data-act="back"], [data-act="fwd"]) {
+  min-width: var(--st-control-sm);
+  padding: 0 var(--st-space-2);
 }
+#studio .st-timeline [data-act="play"] {
+  padding: 0 var(--st-space-3);
+}
+/* The row follows its own width (the window's, less the panels the user sized): under 1040 px the switches keep
+   only their icons and the row its tightest spacing (at 1366x768 the scrub then takes 40% of the row and more). */
 @container transport (max-width: 1039px) {
   #studio .st-word {
     display: none;
   }
+  #studio [data-ui="transport"] .st-timeline {
+    gap: var(--st-space-1);
+  }
+  #studio :is(.st-timeline [data-act="spin"], [data-ui="transport"] > .sh-tool) {
+    min-width: var(--st-control-sm);
+    padding: 0 var(--st-space-2);
+  }
 }
 @container transport (max-width: 859px) {
-  #studio .st-long {
-    display: none;
-  }
-  #studio .st-short {
-    display: inline;
-  }
   #studio .st-track {
     min-width: 48px;
   }

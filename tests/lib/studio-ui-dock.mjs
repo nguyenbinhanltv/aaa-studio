@@ -8,6 +8,11 @@
 //             names, each beside a key of 14 px or less (U0.6; the diamond turned 45°), the marks' table has as many rows as the scrub bar has ticks, Ctrl+→ from the first frame visits
 //             every mark in order and stops at the last, Ctrl+← comes back, a lane mark goes to its frame (the blow
 //             at 1.14 s is frame 34), and .st-tl-hit on the whole page is still 1;
+//   transport (U3.2, U3.3) at 1366x768 the scrub is 300 px and 40% of the transport row or more, the shots are one select
+//             ([data-shot] on its options) that runs and follows camera.shot, speed, Lặp and Tại chỗ are one group, a click
+//             on the readout opens the typed frame field (20, Enter: frame 20, held); a click on the lanes' ruler seeks
+//             there, a drag over a lane's empty track scrubs, ← and Shift+← on the lanes' scrub step 1 and 10 frames, no
+//             lane mark is a Tab stop; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
 //   (since 2026-12-21 the construct's two strikes are the only moves: the cost rows are eight runs of them; the motion
 //             table is checked for its columns only, as no item left has feet the motion lab finds)
 //   compare   at 1366x768 with the dock at 260 px: after Lưu mốc and So với mốc each picture is 160x90 or more,
@@ -154,6 +159,101 @@ export async function dock({ open, browser, outDir, errors }) {
   await page.click('#studio [data-pane="Dòng thời gian"] .ui-lane-mark[data-kind="hit"]'); await wait(150)
   report.hitLabel = (await lanes()).label
   assert.match(report.hitLabel, /frame 34\//, 'the hit mark does not go to frame 34: ' + report.hitLabel)
+
+  // ---- Transport and scrubbing (U3.2, U3.3) -----------------------------------------------------------------
+  // At 1366x768 the scrub takes at least 300 px and 40% of the transport row; the shots are one select whose options
+  // carry [data-shot]; speed, Lặp and Tại chỗ are one group; the readout opens a typed frame field.
+  report.transport = await ev(() => {
+    const row = document.querySelector('#studio [data-ui="transport"]').getBoundingClientRect()
+    const scrub = document.querySelector('#studio .st-scrub').getBoundingClientRect()
+    const sel = document.querySelector('#studio select[data-act="shot"]'), group = document.querySelector('#studio .st-tl-rate')
+    return {
+      row: Math.round(row.width), scrub: Math.round(scrub.width),
+      shots: sel ? [...sel.options].map((o) => o.dataset.shot) : [], shotButtons: document.querySelectorAll('#studio button[data-shot]').length,
+      group: group ? [...group.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.speed ?? b.dataset.act) : [],
+    }
+  })
+  say('transport', JSON.stringify(report.transport))
+  const tp = report.transport
+  assert(tp.scrub >= 300 && tp.scrub >= 0.4 * tp.row, `the scrub is ${tp.scrub} px of a ${tp.row} px row (300 px and 40% at least)`)
+  assert.deepEqual(tp.shots, ['full', 'portrait', 'back'], 'the shots are not one select')
+  assert.equal(tp.shotButtons, 0, 'shot buttons are left in the row')
+  assert.deepEqual(tp.group, ['1', '0.5', '0.25', 'loop', 'still'], 'speed, Lặp and Tại chỗ are not one group')
+  await page.selectOption('#studio select[data-act="shot"]', 'portrait'); await wait(150)
+  assert.equal(await ev(() => window.__studio.state().shot), 'portrait', 'the shot select does not run camera.shot')
+  await ev(() => window.__studio.commands.run('camera.shot', 'full')); await wait(100)
+  assert.equal(await ev(() => document.querySelector('#studio select[data-act="shot"]').value), 'full', 'the shot select does not follow camera.shot')
+  // The typed frame: a click on the readout, 20, Enter.
+  const readout = () => ev(() => document.querySelector('#studio .st-tl-time').textContent)
+  await page.click('#studio .st-tl-time'); await wait(150)
+  report.frameField = await ev(() => { const f = document.querySelector('#studio [data-act="frame-field"]'); return { shown: f.checkVisibility(), focused: document.activeElement === f, readout: document.querySelector('#studio .st-tl-time').checkVisibility() } })
+  assert.deepEqual(report.frameField, { shown: true, focused: true, readout: false }, 'the readout does not open the frame field')
+  await page.keyboard.type('20'); await page.keyboard.press('Enter'); await wait(200)
+  report.typed = await readout()
+  assert.match(report.typed, /frame 20\//, 'typing 20 and Enter does not go to frame 20: ' + report.typed)
+  assert.deepEqual(await ev(() => ({ field: document.querySelector('#studio [data-act="frame-field"]').checkVisibility(), readout: document.querySelector('#studio .st-tl-time').checkVisibility(), stopped: window.__studio.tl.stopped })), { field: false, readout: true, stopped: true }, 'the field does not give the readout back')
+
+  // The ruler seeks where it is clicked; a drag over a lane's empty track scrubs; with the focus on the scrub, → steps
+  // one frame and Shift+→ ten.
+  const frameNow = async () => +(await readout()).match(/frame (\d+)\//)[1]
+  const frames = await ev(() => Math.round(window.__studio.tl.current.dur * window.__studio.tl.fps))
+  const ruler = await ev(() => { const r = document.querySelector('#studio [data-pane="Dòng thời gian"] .ui-ruler').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width } })
+  const xOf = (frac) => ruler.x + 6 + frac * (ruler.w - 12)
+  await page.mouse.click(xOf(0.5), ruler.y); await wait(200)
+  report.rulerClick = { frame: await frameNow(), want: Math.round(frames / 2), stopped: await ev(() => window.__studio.tl.stopped) }
+  assert(Math.abs(report.rulerClick.frame - report.rulerClick.want) <= 1 && report.rulerClick.stopped, 'a click on the ruler does not seek there: ' + JSON.stringify(report.rulerClick))
+  const lane = await ev(() => {
+    // The emptiest visible lane, and a point on it at least 12 px from any mark.
+    const tracks = [...document.querySelectorAll('#studio [data-pane="Dòng thời gian"] .ui-lane:not(.ui-lane-ruler)')].filter((l) => l.checkVisibility()).map((l) => l.querySelector('.ui-lane-track'))
+    const t = tracks.sort((a, b) => a.children.length - b.children.length)[0], r = t.getBoundingClientRect()
+    const marks = [...t.children].map((m) => m.getBoundingClientRect())
+    const free = (x) => marks.every((m) => x < m.left - 12 || x > m.right + 12)
+    const from = [0.15, 0.2, 0.25, 0.3].find((f) => free(r.left + 6 + f * (r.width - 12))), to = [0.85, 0.8, 0.75, 0.7].find((f) => free(r.left + 6 + f * (r.width - 12)))
+    return { x: r.left, w: r.width, y: r.top + r.height / 2, from, to }
+  })
+  assert(lane.from !== undefined && lane.to !== undefined, 'no free stretch on a lane: ' + JSON.stringify(lane))
+  const laneX = (f) => lane.x + 6 + f * (lane.w - 12)
+  await page.mouse.move(laneX(lane.from), lane.y); await page.mouse.down()
+  for (let k = 1; k <= 8; k++) await page.mouse.move(laneX(lane.from + ((lane.to - lane.from) * k) / 8), lane.y)
+  await page.mouse.up(); await wait(200)
+  report.laneDrag = { frame: await frameNow(), want: Math.round(lane.to * frames) }
+  assert(Math.abs(report.laneDrag.frame - report.laneDrag.want) <= 1, 'a drag on a lane does not scrub: ' + JSON.stringify(report.laneDrag))
+  await ev(() => document.querySelector('#studio [data-act="lane-scrub"]').focus())
+  const f0 = await frameNow()
+  await page.keyboard.press('ArrowLeft'); await wait(150)
+  const f1 = await frameNow()
+  await page.keyboard.press('Shift+ArrowLeft'); await wait(150)
+  const f2 = await frameNow()
+  report.laneKeys = [f0, f1, f2]
+  assert.deepEqual(report.laneKeys, [f0, f0 - 1, f0 - 11], 'the lanes\' scrub does not step with ← and Shift+←: ' + report.laneKeys)
+  // The lanes' marks take no Tab: the scrub is the timeline's one stop, the table has a button per mark.
+  assert.equal(await ev(() => [...document.querySelectorAll('#studio .ui-lane-mark')].filter((b) => b.tabIndex >= 0).length), 0, 'a lane mark is a Tab stop')
+  await ev(() => document.activeElement?.blur())
+
+  // An idle clip (no combat mark): no empty combat lane, one line that says so, the ruler still scrubs.
+  await ev(() => window.__studio.choose('hiyuki')); await wait(1500)
+  const idle = await ev(() => {
+    const plain = (c) => !(c.hits?.length || c.swings?.length || c.stops?.length || c.cuts?.length || c.phases?.length || c.footLocks?.length || (c.cancel !== undefined && c.cancel < c.dur - 1e-3))
+    return window.__studio.tl.list().find(plain)?.name ?? null
+  })
+  assert(idle, 'HIYUKI has no clip without combat marks')
+  await ev((n) => window.__studio.tl.pick(n), idle); await wait(300)
+  await ui('show', 'dock:Dòng thời gian'); await wait(200)
+  report.idle = await ev(() => {
+    const pane = document.querySelector('#studio [data-pane="Dòng thời gian"]')
+    const shown = [...pane.querySelectorAll('.ui-lane:not(.ui-lane-ruler)')].filter((l) => l.checkVisibility())
+    return {
+      lanes: shown.map((l) => ({ name: l.querySelector('.ui-lane-label').textContent.trim(), marks: l.querySelectorAll('.ui-lane-mark').length })),
+      none: pane.querySelector('.ui-lanes-none').checkVisibility(), ruler: pane.querySelector('.ui-ruler').checkVisibility(), scrub: pane.querySelector('[data-act="lane-scrub"]').checkVisibility(),
+    }
+  })
+  say('idle clip', idle, JSON.stringify(report.idle))
+  assert(report.idle.lanes.every((l) => l.marks > 0), 'an idle clip shows an empty lane: ' + JSON.stringify(report.idle))
+  assert(report.idle.ruler && report.idle.scrub, 'an idle clip has no ruler to scrub')
+  assert.equal(report.idle.none, report.idle.lanes.length === 0, 'the "no marks" line does not match the lanes')
+  // Back where the lanes part left the page (Compare opens its address again).
+  await ev(() => window.__studio.choose('tacet')); await wait(1200)
+  await ev(() => { window.__studio.tl.pick('Strike_Parry'); window.__studio.tl.seek(34 / 30) }); await wait(400)
 
   // ---- Compare ------------------------------------------------------------------------------------------------
   await page.close()
