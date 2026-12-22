@@ -22,7 +22,7 @@
   color: var(--muted-foreground);
 }
 #studio .vx-source[data-scrub="live"] .vx-scrubnote {
-  color: var(--chart-3);
+  color: var(--st-warn);
 }
 #studio .vx-live {
   display: flex;
@@ -66,11 +66,11 @@
 #studio .st-scrub[data-scrub="live"] {
   pointer-events: none;
   opacity: 0.55;
-  background: repeating-linear-gradient(135deg, oklch(1 0 0 / 19%) 0 4px, transparent 4px 9px);
+  background: repeating-linear-gradient(135deg, color-mix(in oklch, var(--foreground) 19%, transparent) 0 4px, transparent 4px 9px);
   border-radius: 4px;
 }
 #studio .st-scrub[data-scrub="resim"] {
-  accent-color: var(--chart-3);
+  accent-color: var(--st-warn);
 }
 /* U1.7: "Đang giữ khung N · Tiếp" in the transport row while "back to frame N" holds the game. */
 #studio .vx-hold {
@@ -164,7 +164,7 @@
   width: 80px;
   height: 20px;
   border-radius: var(--st-radius-sm);
-  background: oklch(0.17 0.03 265);
+  background: var(--st-picture);
   pointer-events: none;
 }
 #studio .vx-roompanel button[data-cmd="room.tile"] canvas {
@@ -184,7 +184,7 @@
   height: auto;
   border: 1px solid var(--border);
   border-radius: var(--st-radius-md);
-  background: oklch(0.17 0.03 265);
+  background: var(--st-picture);
   cursor: crosshair;
   touch-action: none;
 }
@@ -198,7 +198,7 @@
 }
 #studio .vx-layer .vx-resim {
   font-size: var(--st-text-xs);
-  color: var(--chart-3);
+  color: var(--st-warn);
 }
 #studio .vx-roompanel .vx-row input.vx-color {
   flex: 0 0 44px;
@@ -399,5 +399,5 @@
   gap: 4px;
 }
 #studio .vx-roompanel .vx-reference {
-  color: var(--chart-3);
+  color: var(--st-warn);
 }

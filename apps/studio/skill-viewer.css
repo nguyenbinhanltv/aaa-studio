@@ -8,7 +8,6 @@
   border: 1px solid var(--border);
   border-radius: var(--st-radius-lg);
   font: var(--st-text-md) var(--st-font);
-  color-scheme: dark;
   text-shadow: none;
   pointer-events: auto;
 }
@@ -19,7 +18,7 @@
 .skill-viewer section { min-width:0; padding:16px; background:var(--background); }
 .skill-viewer h2 { font-size:16px; margin:0 0 14px; }
 .skill-viewer nav { padding:12px; display:flex; flex-direction:column; gap:4px; }
-.skill-viewer small { padding:14px 10px 6px; color:var(--muted-foreground); }
+.skill-viewer small { padding:14px 10px 6px; color:var(--muted-foreground); font-size:var(--st-text-xs); }
 .skill-viewer :is(button,select) {
   font:inherit; color:inherit; border:0; border-radius:var(--st-radius-md); padding:8px 10px;
   background:var(--secondary); cursor:pointer; text-align:left;
@@ -27,7 +26,7 @@
 .skill-viewer nav button { background:transparent; }
 .skill-viewer button:hover { background:var(--accent); }
 .skill-viewer button[aria-current=true] { color:var(--primary-foreground); background:var(--primary); }
-.skill-viewer video { display:block; width:100%; max-height:calc(94dvh - 194px); aspect-ratio:16/9; background:black; }
+.skill-viewer video { display:block; width:100%; max-height:calc(94dvh - 194px); aspect-ratio:16/9; background:var(--st-picture); }
 .skill-viewer .skill-controls { margin-top:12px; }
 .skill-viewer output { min-width:10ch; text-align:center; font-variant-numeric:tabular-nums; }
 .skill-viewer .skill-controls span { margin-left:auto; color:var(--muted-foreground); }

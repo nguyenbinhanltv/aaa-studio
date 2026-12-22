@@ -217,7 +217,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     const m = last;
     {
       const { g, w, h: H } = sized(wave);
-      g.fillStyle = css("--chart-1");
+      g.fillStyle = css("--st-highlight");
       const n = m.wave.max.length;
       for (let i = 0; i < n; i++) {
         const x = (i / n) * w,
@@ -231,7 +231,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     {
       const { g, w, h: H, k } = sized(spec);
       const n = m.spectrum.length;
-      g.fillStyle = css("--chart-2");
+      g.fillStyle = css("--st-ok");
       for (let i = 0; i < n; i++) {
         const v = Math.max(0, 1 + m.spectrum[i] / 60);
         g.fillRect((i / n) * w, H - v * H, Math.max(1, w / n - 1), v * H);

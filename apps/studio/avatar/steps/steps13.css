@@ -38,7 +38,7 @@
 }
 #studio .av-s13 .ui-btn[aria-pressed="true"] {
   background: var(--secondary);
-  box-shadow: inset 0 -2px 0 var(--primary);
+  box-shadow: inset 0 -2px 0 var(--st-accent);
 }
 #studio .av-s13 .ui-btn:hover:not(:disabled) {
   background: var(--accent);

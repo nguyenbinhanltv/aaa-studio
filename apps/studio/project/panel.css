@@ -1,5 +1,4 @@
 .project-editor {
-  color-scheme: dark;
   color: var(--foreground);
   background: var(--card);
   border: 1px solid var(--border);
@@ -11,7 +10,7 @@
   font:
     14px/1.45 system-ui,
     sans-serif;
-  box-shadow: 0 24px 100px oklch(0 0 0 / 53%);
+  box-shadow: 0 24px 100px var(--st-overlay);
   text-align: left;
 }
 .project-editor::backdrop {
@@ -60,6 +59,9 @@
 }
 .project-editor :is(small, output, [data-status], [data-count]) {
   color: var(--muted-foreground);
+}
+.project-editor small {
+  font-size: 12px;
 }
 .project-editor :is(h2, h3, p) {
   margin: 0;

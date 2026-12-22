@@ -138,7 +138,7 @@
 }
 .bt-steps li[data-state="done"]::before {
   content: "✓";
-  color: var(--chart-2);
+  color: var(--st-ok);
 }
 .bt-steps li[data-state="fail"] {
   color: var(--destructive);

@@ -1,4 +1,4 @@
-/* The Studio's tokens (shadcn neutral dark), inlined by Vite so the project page and the project panel look like
+/* The Studio's tokens (light and dark), inlined by Vite so the project page and the project panel look like
    the Studio without a chunk shared with it: the page before a project is opened loads only its own files. */
 @import './tokens.css';
 body.project-home {
@@ -41,7 +41,7 @@ body.project-home {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--chart-2);
+  background: var(--st-ok);
   margin-right: 9px;
 }
 .home-main {
@@ -65,7 +65,7 @@ body.project-home {
 .project-row {
   background: var(--card);
   border: 1px solid var(--border);
-  box-shadow: 0 10px 28px oklch(0 0 0 / 13%);
+  box-shadow: 0 10px 28px color-mix(in oklch, var(--st-shadow) 13%, transparent);
   border-radius: 14px;
   padding: 24px;
   flex-wrap: wrap;

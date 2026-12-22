@@ -233,8 +233,8 @@
 }
 #studio .sh-rail .ui-tab[aria-selected="true"] {
   background: var(--st-surface-3);
-  box-shadow: inset 2px 0 0 var(--primary);
-  color: var(--foreground);
+  box-shadow: inset 2px 0 0 var(--st-accent);
+  color: var(--st-accent);
 }
 #studio[data-rail="icons"] .sh-rail .ui-tab {
   min-height: 40px;
@@ -339,7 +339,7 @@
 }
 #studio .sh-tabs .ui-tab[aria-selected="true"] {
   background: none;
-  box-shadow: inset 0 -2px 0 var(--primary);
+  box-shadow: inset 0 -2px 0 var(--st-accent);
   color: var(--foreground);
 }
 #studio .sh-tabs .ui-tabpanel {

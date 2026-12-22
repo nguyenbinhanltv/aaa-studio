@@ -1,58 +1,56 @@
-/* The Studio's one neutral dark theme (Studio v2, loop L2).
-   Names follow shadcn/ui's CSS variable set so the tokens can be shared later; the values are shadcn/ui v4's
-   "neutral" theme, `.dark` block, set on :root because the Studio has only this theme. No React, no Tailwind.
-   Studio-only tokens carry the `--st-` prefix and are written in terms of the shadcn ones where they can be.
+/* The Studio's two themes (docs/planning/studio-redesign.md, UX1). Names follow shadcn/ui's CSS variable set; Studio-only
+   tokens carry the `--st-` prefix. apps/studio/ui/theme.ts puts `data-theme` on <html> before the first paint; without
+   it the page is dark. Every colour stands in both blocks, the ones made from others too: a variable is worked out where
+   it is declared, so a part that must stay dark inside a light Studio only needs `data-theme="dark"` on it.
+   Text is 4.5:1 or more on all three surfaces and on the selected row; control borders, the focus ring and the timeline
+   marks are 3:1 or more (tests/studio-ui.mjs tokens checks both themes).
    The game's `#hud` sets its own `--accent` (legacy-game-arena/hud/hud.css, packages/core/dom.ts); #studio is not inside #hud. */
-:root {
-  --radius: 0.5rem;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0d0e12;
+  --foreground: #ebecef;
+  --card: #16171d;
+  --card-foreground: #ebecef;
+  --popover: #16171d;
+  --popover-foreground: #ebecef;
+  --primary: #ebecef;
+  --primary-foreground: #16171d;
+  --secondary: #21232b;
+  --secondary-foreground: #ebecef;
+  --muted: #21232b;
+  --muted-foreground: #a3a8b8;
+  --accent: #2a2d37;
+  --accent-foreground: #ebecef;
+  --destructive: #ff86a8;
+  --destructive-foreground: #ffffff;
+  --border: #2a2c35;
+  --input: #3a3d49;
+  --ring: #a3a8b8;
 
-  /* Surfaces, darkest first: rail and status, panels, inputs and panel heads, the selected row. */
+  /* Surfaces: page, rail and status; panels; inputs and panel heads; the selected row (a tint of the accent). Hover is --accent. */
   --st-surface-0: var(--background);
   --st-surface-1: var(--card);
   --st-surface-2: var(--secondary);
-  --st-surface-3: var(--accent);
-  --st-overlay: oklch(0 0 0 / 60%);
-  /* Control borders need 3:1 against the panel; shadcn's --border and --input are decoration only. */
-  --st-border-strong: oklch(0.62 0 0);
-  --st-text-disabled: oklch(0.556 0 0);
+  --st-surface-3: #3a1a11;
+  /* The accent: the bar and the words of what is selected. Never an error, never on its own. */
+  --st-accent: #ff7a57;
+  --st-overlay: #00000099;
+  /* What a shadow is mixed from. */
+  --st-shadow: #000000;
+  /* Under white words: a button that deletes, an error badge. */
+  --st-danger-fill: #a3224f;
+  /* Control borders; --border and --input are decoration only. */
+  --st-border-strong: #747a8c;
+  --st-text-disabled: #6f7483;
   --st-focus: var(--ring);
-  --st-focus-width: 2px;
-  --st-focus-offset: 1px;
-  /* A cool highlight for range thumbs and the play head; not used for text. */
-  --st-highlight: oklch(0.72 0.13 255);
+  /* Range thumbs, the play head, a sound's wave; not used for text. */
+  --st-highlight: #7fb0ff;
+  /* Passed or done, and a warning, as words or an icon. */
+  --st-ok: #4fd1a1;
+  --st-warn: #f0b354;
 
-  /* Timeline ticks, each 3:1 or more on --st-surface-2; shapes and titles say what they are, not colour alone. */
+  /* Timeline ticks; shapes and titles say what they are, not colour alone. */
   --st-tick-hit: #ff8a3d;
   --st-tick-swing: #4cc2ff;
   --st-tick-cut: #b4b4b4;
@@ -60,13 +58,72 @@
   --st-tick-cancel: #3ddc84;
   --st-tick-note: #ff4d6a;
   --st-tick-phase: #b48cff;
-  /* Foot-lock lanes (Studio v2 A3): left foot solid, right foot dashed; the shape tells them apart, not the colour alone. */
+  /* Foot-lock lanes: left foot solid, right foot dashed. */
   --st-foot-l: #6b9eff;
   --st-foot-r: #ff9f43;
   /* Note states on the note cards. */
-  --st-note-working: var(--chart-3);
-  --st-note-fixed: var(--chart-2);
+  --st-note-working: var(--st-warn);
+  --st-note-fixed: var(--st-ok);
   --st-note-reopened: #c48cff;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #f3f3f6;
+  --foreground: #22242b;
+  --card: #ffffff;
+  --card-foreground: #22242b;
+  --popover: #ffffff;
+  --popover-foreground: #22242b;
+  --primary: #22242b;
+  --primary-foreground: #ffffff;
+  --secondary: #eeeff3;
+  --secondary-foreground: #22242b;
+  --muted: #eeeff3;
+  --muted-foreground: #5b6070;
+  --accent: #e4e6ec;
+  --accent-foreground: #22242b;
+  --destructive: #a80f4c;
+  --destructive-foreground: #ffffff;
+  --border: #e1e2e8;
+  --input: #d0d2db;
+  --ring: #5b6070;
+
+  --st-surface-0: var(--background);
+  --st-surface-1: var(--card);
+  --st-surface-2: var(--secondary);
+  --st-surface-3: #fdeae4;
+  --st-accent: #c42a08;
+  --st-overlay: #1a1c2866;
+  --st-shadow: #1a1c28;
+  --st-danger-fill: #a80f4c;
+  --st-border-strong: #7d8292;
+  --st-text-disabled: #868b99;
+  --st-focus: var(--ring);
+  --st-highlight: #2563c9;
+  --st-ok: #0b6e4f;
+  --st-warn: #8a5200;
+
+  --st-tick-hit: #c2520a;
+  --st-tick-swing: #0a78b5;
+  --st-tick-cut: #666b78;
+  --st-tick-stop: #c4265a;
+  --st-tick-cancel: #137a45;
+  --st-tick-note: #cf1f45;
+  --st-tick-phase: #7a4fd6;
+  --st-foot-l: #2f66d0;
+  --st-foot-r: #b35c00;
+  --st-note-working: var(--st-warn);
+  --st-note-fixed: var(--st-ok);
+  --st-note-reopened: #7a4fd6;
+}
+/* The same in both themes. */
+:root {
+  --radius: 0.5rem;
+  --st-focus-width: 2px;
+  --st-focus-offset: 1px;
+  /* Over the 3D picture or under an effect's picture, whatever the theme: a gaze handle, a thumbnail's ground. */
+  --st-gaze: oklch(0.9 0.17 100);
+  --st-picture: oklch(0.17 0.03 265);
 
   /* Studio v3 N1: the shared stage (apps/studio/stagekit/palette.ts has the same values; tests/studio-stagekit.mjs
      checks they agree). The cyclorama of each mode, top / horizon / bottom; the floor, its grid and the turntable. */
