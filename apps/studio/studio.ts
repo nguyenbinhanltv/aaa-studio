@@ -16,7 +16,7 @@ import { SHOTS, SPIN, shotOf } from "./stagekit/shots";
 import { studioNotes, type Note } from "./notes";
 import { timeline } from "./timeline";
 import { timelineLanes } from "./ui/lanes";
-import type { Fx, FxHost } from "../../packages/project-api/effects";
+import type { Fx } from "../../packages/project-api/effects";
 import { characterBook } from "./characters/registry";
 import { characterPanel } from "./characters/panel";
 import { readModel } from "./characters/model";
@@ -88,6 +88,7 @@ import { workspaceAccess } from "./project/capabilities";
 import { renderHooks } from "./renderhooks";
 import { pageLoader } from "./mount/loading";
 import { stageCast } from "./mount/cast";
+import { moveRunner } from "./mount/moves";
 import { playback } from "./mount/playback";
 import { stageModes } from "./mount/stagemode";
 import { stateHost } from "./mount/statehost";
@@ -111,7 +112,6 @@ export function mount(session: ProjectSession) {
   const ctl = projectControls(session.caps.controls);
   session.own(ctl.watch());
   const access = workspaceAccess(session);
-  const FX: Record<string, Fx[]> = effects?.moves ?? {};
   const STRIKES = host.boss?.clips ?? [];
   const showcaseClip = characters?.showcase?.clip ?? "";
   const book = characterBook(characters);
@@ -143,12 +143,29 @@ export function mount(session: ProjectSession) {
   let inRoom = false;
   /** The stand-in picked while a fighter of the project's is the item (command practice.standIn). */
   const standIn = signal(false);
-  const fxOf = (it = cast.item): Fx[] => FX[it.id] ?? [];
   // Studio v2 L9: the canvas's box in window px, which is the shell's viewport cell (written by the shell below); the
   // reference video and the rooms are placed in it, and __studio.ui.viewport() gives it (Studio v3 F2 took the old name away).
   const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
   // The camera, the shared stage, what the camera frames and what stands on the stage (apps/studio/mount/staging.ts).
   const { cam, stage, subject, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: () => inWorkshop, spot: workshopSpot }, room: () => inRoom });
+  // The item's moves, on the game's clock (apps/studio/mount/moves.ts).
+  const moves = moveRunner({
+    moves: effects?.moves ?? {},
+    host,
+    cast,
+    dummy,
+    now: () => nowOf(),
+    tl: () => tl,
+    vfx: () => vfx,
+    skill: () => skill,
+    room: () => inRoom,
+    // Studio v3 F1: a move asked for in Xưởng nhân vật plays in Nhân vật, as choosing an item does.
+    toStage: () => inWorkshop && setWorkspace("character"),
+    fight: () => fightFirst(),
+    measure: (label, over) => perf.begin(label, over),
+    draw: () => drawFx(),
+    cut: () => cam.cut(),
+  });
   const floorAt = new T.Vector3();
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
@@ -197,7 +214,7 @@ export function mount(session: ProjectSession) {
       marks();
       tree.counts((id) => (notes?.notes ?? []).filter((n) => n.item === id && n.status !== "done").length);
     }
-    perform(Math.min(raw, 1 / 24));
+    moves.frame(Math.min(raw, 1 / 24));
     return raw;
   }
   const frame: PracticeCtx["frame"] = (dt, eye, look, v) => cam.frame(replay.camera(dt), eye, look, v);
@@ -318,7 +335,7 @@ export function mount(session: ProjectSession) {
     if (on === inWorkshop) return;
     inWorkshop = on;
     if (on) {
-      drop();
+      moves.drop();
       cast.show(null);
       // U2.7: the stand key lights the workshop's VRM as it lights the stands of Nhân vật (one look).
       host.lights.light("stand")!.intensity = 2.2;
@@ -537,14 +554,8 @@ export function mount(session: ProjectSession) {
       tree.remove(id);
     },
   });
-  /** A clip picked on the bar ends the move playing again and again. */
-  const unloop = () => {
-    if (!looped) return;
-    looped = null;
-    drawFx();
-  };
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
-  const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones() });
+  const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones() });
   const nowOf = (): Now => measured.now();
   const motion = studioMotion(host.scene, labSection("Chuyển động"), {
     root: (out) => measured.root(out),
@@ -569,9 +580,9 @@ export function mount(session: ProjectSession) {
     key: () => cast.item.id,
     now: () => nowOf(),
     again() {
-      if (lastFx) {
-        looped = null;
-        fresh(lastFx);
+      if (moves.last) {
+        moves.once();
+        moves.fresh(moves.last);
         return true;
       }
       return !!tl?.clip && tl.pick(tl.clip);
@@ -726,7 +737,7 @@ export function mount(session: ProjectSession) {
       keys: ["R"],
       run() {
         if (tl?.clip) tl.pick(tl.clip);
-        else if (lastFx && fxOf().includes(lastFx)) runFx(lastFx);
+        else if (moves.last && moves.of().includes(moves.last)) moves.run(moves.last);
       },
     },
   ));
@@ -738,82 +749,15 @@ export function mount(session: ProjectSession) {
     safe: () => safe,
   });
 
-  // ---- VFX ------------------------------------------------------------------
-  let lastFx: Fx | null = null,
-    // U2.2: the scrubbable source that started last (the player's began).
-    begun = "",
-    // The entry that plays again and again.
-    looped: Fx | null = null;
-  // What an entry still has to do, on the game's clock: pausing or slowing it holds these too.
-  let queue: { left: number; run: () => void }[] = [],
-    ran = 0,
-    rest = 0;
-  const drop = () => {
-    queue = [];
-    looped = null;
-  };
-  function perform(raw: number) {
-    if (!raw) return;
-    for (const q of queue) q.left -= raw;
-    const due = queue.filter((q) => q.left <= 0);
-    queue = queue.filter((q) => q.left > 0);
-    for (const q of due) q.run();
-    if (!looped || looped !== lastFx || inRoom) return;
-    // Again once the move is over and a short rest has passed.
-    ran += raw;
-    const idle = !queue.length && (isBoss() ? !host.boss!.busy() : nowOf().t === undefined);
-    rest = idle ? rest + raw : 0;
-    if (ran > (looped.lasts ?? 1.6) && rest > 0.6) runFx(looped);
-  }
-  // What an entry may do (packages/project-api/effects.ts FxHost): start one of the item's clips.
-  const fxHost: FxHost = {
-    play(clip: string) {
-      // Through the timeline, so its bar follows the clip.
-      const keep = looped;
-      tl?.pick(clip);
-      looped = keep;
-    },
-  };
-  function runFx(f: Fx): Promise<unknown> {
-    // Studio v3 F1: the stage rests in Xưởng nhân vật, so a move asked for there (R, the palette) never ended and its
-    // measure ran into the 15 s cap: back to the stage in Nhân vật first, as choosing an item does.
-    if (inWorkshop) setWorkspace("character");
-    // Studio v3 B2: on a page without the fight, it loads first (behind the cover) and the move plays then.
-    if (!apart() && !host.items.fight) return fightFirst().then(() => (host.items.fight ? runFx(f) : undefined));
-    if (vfx?.api.room()) void vfx.api.close();
-    const again = looped === f;
-    drop();
-    if (again) looped = f;
-    lastFx = f;
-    skill?.start(Math.round((f.lasts ?? 1.6) * 60)); // Studio v2 A4: the speed curve runs over the move's source frames
-    ran = rest = 0;
-    // Every entry starts from the same stance, whatever was played before it.
-    if (!isBoss() && !weaponOf()) {
-      host.stance();
-      host.settle();
-      dummy.set(dummy.wanted || !!f.target);
-    }
-    // The move plays on its own: no clip held or looped over it.
-    tl?.reset();
-    for (const [at, run] of f.steps)
-      if (at) queue.push({ left: at, run: () => run(fxHost) });
-      else run(fxHost);
-    // The drawer's live source after the strike started: the timeline's play() of the strike's clip drops the active source.
-    vfx?.ran(f);
-    root.dataset.studioFx = f.id;
-    drawFx();
-    // Measured until the move is over: nothing queued, no clip of its own.
-    return perf.begin(`${cast.item.name} · ${f.name}`, () => !queue.length && (isBoss() ? !host.boss!.busy() : nowOf().t === undefined));
-  }
   /** Every entry of the item in turn, each measured to its end; a task (n of N, "Dừng" stops after the move playing). */
   async function measureAll() {
-    const list = fxOf();
-    looped = null;
+    const list = moves.of();
+    moves.once();
     const t = startTask("Đo tất cả", list.length);
     try {
       for (const f of list) {
         if (t.signal.aborted) break;
-        await runFx(f);
+        await moves.run(f);
         t.step();
         if (!t.signal.aborted) await new Promise((r) => setTimeout(r, 250));
       }
@@ -833,13 +777,8 @@ export function mount(session: ProjectSession) {
   // UX7: no move, nothing to measure; Nhân vật plays none and shows the item's own cost instead (below).
   effect(() => {
     onStage();
-    measureButton.disabled = !fxOf().length;
+    measureButton.disabled = !moves.of().length;
   });
-  /** A run for the replay check and the baselines: the camera cuts to its framing, so no run inherits the last one's. */
-  function fresh(f: Fx) {
-    void runFx(f);
-    cam.cut();
-  }
   // ---- U2.2: the tools key on the source kind (apps/studio/vfx/sources.ts) ---------------------------------------------
   // So sánh, the speed curve, the seed's runs and Phát lại take every entry of the item: its game moves (live) and every
   // pure or resim source the player knows (HIYUKI's takes, the frame-contract sample, an open room's sources).
@@ -847,15 +786,15 @@ export function mount(session: ProjectSession) {
    *  curve only in Kỹ năng VFX, so a take played in Hoạt ảnh keeps its own speed). */
   let curveFor: string | null = null;
   const sources = effectSources({
-    moves: () => fxOf(),
+    moves: () => moves.of(),
     sources: () => vfx?.api.sources("all").filter((s) => s.scrub !== "live") ?? [],
     runMove(id) {
-      const f = fxOf().find((x) => x.id === id);
-      looped = null;
-      if (f) fresh(f);
+      const f = moves.find(id);
+      moves.once();
+      if (f) moves.fresh(f);
     },
     runSource(id) {
-      drop();
+      moves.drop();
       curveFor = id;
       // A take goes through the timeline (its clip from frame 0), an own-clock source starts at frame 0: both at once,
       // unless a room has to close first.
@@ -865,7 +804,7 @@ export function mount(session: ProjectSession) {
     // Studio v3 B2: a move needs the fight; a source is warmed and put on the bar once, so a run starts on its first frame.
     ready: (e) => (e.kind === "live" ? fightFirst() : vfx && vfx.api.active()?.id !== e.id ? vfx.api.pick(e.id) : Promise.resolve()),
     scoutMove: (id) => movePlan(id),
-    heldMove: (id) => (lastFx?.id === id ? replay.heldAt : null),
+    heldMove: (id) => (moves.last?.id === id ? replay.heldAt : null),
     stopped() {
       const a = vfx?.api.active(),
         n = nowOf();
@@ -876,12 +815,12 @@ export function mount(session: ProjectSession) {
   function againId(): string | null {
     const a = vfx?.api.active();
     if (a && a.scrub !== "live") return a.id;
-    return lastFx && fxOf().includes(lastFx) ? lastFx.id : null;
+    return moves.last && moves.of().includes(moves.last) ? moves.last.id : null;
   }
   /** Play one entry twice in fixed steps and compare the pictures `frames` steps in; `t` (the Compare button's task)
    *  counts the two runs and can stop between them. */
   async function replayCheck(id: string, frames = 45, t?: Task) {
-    looped = null;
+    moves.once();
     if (!(await sources.ready(id))) return null;
     const one = () => replay.capture(() => sources.run(id), frames);
     const a = await one();
@@ -920,7 +859,7 @@ export function mount(session: ProjectSession) {
   let fxKey: string | null = null;
   const fxTools: (() => void)[] = [];
   function drawFx() {
-    const fxs = fxOf(),
+    const fxs = moves.of(),
       key = fxs.length || !avatarOn(cast.item) ? [cast.item.id, ...fxs.map((f) => f.id)].join("|") : "";
     if (key !== fxKey) {
       fxKey = key;
@@ -957,11 +896,11 @@ export function mount(session: ProjectSession) {
       });
       row.append(b);
     };
-    fxTools.push(() => row.dataset.on !== String(lastFx?.id === f.id) && (row.dataset.on = String(lastFx?.id === f.id)));
+    fxTools.push(() => row.dataset.on !== String(moves.last?.id === f.id) && (row.dataset.on = String(moves.last?.id === f.id)));
     if (!weaponOf()) {
       for (const [r, text, what] of [[0.5, "½", "một nửa"], [0.25, "¼", "một phần tư"]] as const)
-        mini("fx.slow", { id: f.id, rate: r }, { slow: r }, text, () => lastFx?.id === f.id && tl?.speed === r, (on) => (on ? "Về tốc độ thường" : `Phát chậm ${what}`));
-      mini("fx.loop", f.id, { loop: f.id }, icon("repeat"), () => looped?.id === f.id, (on) => (on ? "Thôi lặp" : "Lặp liên tục"));
+        mini("fx.slow", { id: f.id, rate: r }, { slow: r }, text, () => moves.last?.id === f.id && tl?.speed === r, (on) => (on ? "Về tốc độ thường" : `Phát chậm ${what}`));
+      mini("fx.loop", f.id, { loop: f.id }, icon("repeat"), () => moves.looped?.id === f.id, (on) => (on ? "Thôi lặp" : "Lặp liên tục"));
     }
     return row;
   }
@@ -986,6 +925,8 @@ export function mount(session: ProjectSession) {
     set: effects?.layers,
   });
 
+  // U2.2: the scrubbable source that started last (the player's began).
+  let begun = "";
   // ---- Effect sources (Studio v2 V1) -------------------------------------------
   vfx = studioVfx({
     scene: host.scene,
@@ -994,15 +935,15 @@ export function mount(session: ProjectSession) {
     takes: effects?.takes,
     library: session.declares("vfx-library"),
     item: () => cast.item.id,
-    fx: () => fxOf(),
+    fx: () => moves.of(),
     // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
     clips: () => avatarOn(cast.item) ? avatar.clips().filter(c => c.name === showcaseClip || c.fps === 60 && !!c.hits)
       : isBoss() || apart() ? [] : host.clips().filter((c) => !!c.cues?.length || !!c.stops?.length),
     run: (f) => {
-      looped = null;
-      fresh(f);
+      moves.once();
+      moves.fresh(f);
     },
-    hold: (f, n) => fightFirst().then(() => replay.holdAt(() => ((looped = null), fresh(f)), n)),
+    hold: (f, n) => fightFirst().then(() => replay.holdAt(() => (moves.once(), moves.fresh(f)), n)),
     holding: () => replay.remaining,
     release: () => replay.release(),
     playClip: name => avatarOn(cast.item) ? avatar.play(name) : host.playClip(name),
@@ -1186,11 +1127,11 @@ export function mount(session: ProjectSession) {
   /** For the tests: one fixed-step run of an entry of the item on stage, its picture `frames` steps in (the 16:9 frame at
    *  320x180, RGBA in base64) and the held frame's own change, so two pages can be compared with replay.ts's measure. */
   async function replayShot(id: string, frames = 45) {
-    const f = fxOf().find((x) => x.id === id);
+    const f = moves.find(id);
     if (!f) return null;
-    looped = null;
+    moves.once();
     await fightFirst(); // Studio v3 B2
-    const { frame, still } = await replay.capture(() => fresh(f), frames);
+    const { frame, still } = await replay.capture(() => moves.fresh(f), frames);
     let bin = "";
     for (let i = 0; i < frame.data.length; i += 0x8000) bin += String.fromCharCode(...frame.data.subarray(i, i + 0x8000));
     return { width: frame.width, height: frame.height, data: btoa(bin), still };
@@ -1205,7 +1146,7 @@ export function mount(session: ProjectSession) {
     if (sh.ws.peek() === "charakuru") setWorkspace("character");
     if (it.id !== cast.item.id) standIn.set(false);
     // A move still being played out belongs to the item before, and so does the speed curve running over it.
-    drop();
+    moves.drop();
     skill?.start(0);
     rig.reset();
     const wasBoss = isBoss();
@@ -1223,7 +1164,7 @@ export function mount(session: ProjectSession) {
         // The weapon (or a VRM character, or a local model) has the shot to itself; the fighter waits at home.
         host.stance();
         clean();
-        lastFx = null;
+        moves.forget();
         tl?.reset();
         drawFx();
         sync();
@@ -1252,7 +1193,7 @@ export function mount(session: ProjectSession) {
       host.settle();
     }
     tl?.reset();
-    lastFx = null;
+    moves.forget();
     dummy.follow();
     clean();
     drawFx();
@@ -1348,17 +1289,8 @@ export function mount(session: ProjectSession) {
         now: nowOf,
         item: () => cast.item.id,
         choose: (id) => choose(ITEMS.find((i) => i.id === id)!),
-        looped: () => looped?.id ?? null,
-        loop(id) {
-          const f = id ? fxOf().find((x) => x.id === id) : undefined;
-          drop();
-          if (f) {
-            looped = lastFx = f;
-            // Put away in the Phòng tập, it goes on once the item is back.
-            if (inRoom) drawFx();
-            else runFx(f);
-          } else drawFx();
-        },
+        looped: () => moves.looped?.id ?? null,
+        loop: moves.resume,
         sync,
         snapshot: () => read(),
         restore: (s) => stateApi.restore(s),
@@ -1422,7 +1354,6 @@ export function mount(session: ProjectSession) {
   // ---- Commands (Studio v2 L1) -------------------------------------------------
   // Every button of the shell runs one of these (data-cmd); the timeline, notes and Lab tools add their own.
   // The project's controls bring their own commands (apps/studio/controls.ts); #mute is the project page's speaker.
-  const fxById = (id: unknown) => fxOf().find((f) => f.id === id);
   /** The target dummy as the user wants it, and the move rows that show it. */
   const wantDummy = (on: boolean) => {
     dummy.want(on);
@@ -1470,10 +1401,10 @@ export function mount(session: ProjectSession) {
       title: "Phát chiêu",
       group: "VFX",
       run(id) {
-        const f = fxById(id);
+        const f = moves.find(id);
         if (!f) return false;
-        looped = null;
-        runFx(f);
+        moves.once();
+        moves.run(f);
         return true;
       },
     },
@@ -1481,17 +1412,17 @@ export function mount(session: ProjectSession) {
       id: "fx.slow",
       title: "Phát chậm chiêu (½, ¼), bấm lần nữa để về 1x",
       group: "VFX",
-      enabled: () => !weaponOf() && fxOf().length > 0,
+      enabled: () => !weaponOf() && moves.of().length > 0,
       why: () => "mục này chưa có chiêu để phát chậm",
       run(a) {
         if (!a || typeof a !== "object" || !("id" in a) || !("rate" in a)) return false;
-        const { id, rate } = a, f = fxById(id);
+        const { id, rate } = a, f = moves.find(id);
         if (!f || !tl || (rate !== .5 && rate !== .25)) return false;
         const was = tl.speed,
-          now = lastFx === f && tl.speed === rate ? 1 : rate;
+          now = moves.last === f && tl.speed === rate ? 1 : rate;
         tl.setSpeed(now);
         if (now !== was) history.push({ label: `Tốc độ ${now}x`, undo: () => tl?.setSpeed(was), redo: () => tl?.setSpeed(now) });
-        runFx(f);
+        moves.run(f);
       },
     },
     {
@@ -1500,12 +1431,11 @@ export function mount(session: ProjectSession) {
       group: "VFX",
       enabled: () => !weaponOf(),
       run(id) {
-        const f = fxById(id);
+        const f = moves.find(id);
         if (!f) return;
-        const on = looped !== f;
-        looped = on ? f : null;
-        if (on) runFx(f);
-        else drawFx();
+        if (moves.looped === f) return moves.unloop();
+        moves.loop(f);
+        moves.run(f);
       },
     },
     {
@@ -1516,8 +1446,8 @@ export function mount(session: ProjectSession) {
       why: () => "chưa phát chiêu hay nguồn nào của mục này",
       run() {
         const id = againId(),
-          f = fxOf().find((x) => x.id === id);
-        if (f) return void runFx(f);
+          f = moves.find(id);
+        if (f) return void moves.run(f);
         return !!id && sources.run(id);
       },
     },
@@ -1604,11 +1534,11 @@ export function mount(session: ProjectSession) {
     bring,
     captured: () => control.captured,
     moves: {
-      find: fxById,
+      find: moves.find,
       async start(f) {
-        looped = null;
+        moves.once();
         await fightFirst(); // Studio v3 B2
-        void runFx(f);
+        void moves.run(f);
       },
       wantDummy,
     },
@@ -1617,9 +1547,9 @@ export function mount(session: ProjectSession) {
   /** A move's own steps for a baseline (apps/studio/compare.ts): it is scouted once in fixed steps, to its end; its
    *  clips' hits and marks are steps, and so are steps spaced evenly to the end (4 to 8, one about each half second). */
   async function movePlan(id: string) {
-    const f = fxById(id);
+    const f = moves.find(id);
     if (!f) return [];
-    looped = null;
+    moves.once();
     await fightFirst(); // Studio v3 B2
     const book = () => (isBoss() || apart() ? [] : host.clips());
     const marks: number[] = [];
@@ -1627,7 +1557,7 @@ export function mount(session: ProjectSession) {
       end = 0,
       quiet = 0;
     await replay.scout(
-      () => fresh(f),
+      () => moves.fresh(f),
       (n) => {
         const c = nowOf();
         if (c.t !== undefined && c.name !== clip) {
@@ -1636,7 +1566,7 @@ export function mount(session: ProjectSession) {
             info = book().find((x) => x.name === c.name);
           for (const s of [...(info?.hits ?? []), ...(info?.phases ?? []).map((p) => p[0])]) marks.push(at + Math.round(s * 60));
         }
-        const over = !queue.length && (isBoss() ? !host.boss!.busy() : c.t === undefined);
+        const over = moves.over();
         quiet = over ? quiet + 1 : 0;
         if (!over) end = n;
         return n < 8 || quiet < 6;
@@ -1657,10 +1587,9 @@ export function mount(session: ProjectSession) {
   offer("ui.show", uiChoices);
   offer("ui.toggle", uiChoices);
   offer("panel.toggle", choicesOf([["browser", "Danh mục"], ["inspector", "Thuộc tính"], ["dock", "Bảng dưới"]]));
-  const moves = () => fxOf();
-  offer("fx.play", () => moves().map((f) => ({ args: f.id, label: f.name })));
-  offer("fx.loop", () => moves().map((f) => ({ args: f.id, label: f.name })));
-  offer("fx.slow", () => moves().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
+  offer("fx.play", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
+  offer("fx.loop", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
+  offer("fx.slow", () => moves.of().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
   offer("scene.backdrop", () => [{ args: "studio", label: "Sân chung" }, ...(sh.ws.peek() === "arena" ? [{ args: "arena", label: "Đấu trường cũ" }] : [])]);
   offer("practice.opponent", () => OPPONENTS.map(([args, label]) => ({ args, label })));
   offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
@@ -1669,7 +1598,7 @@ export function mount(session: ProjectSession) {
   finder({
     // The avatar's moves with their effects, as the Kỹ năng VFX's list has them.
     sources: () => (avatarOn(cast.item) && AVATAR ? vfx!.api.sources("clip") : []).map((s) => ({ id: s.id, name: s.name, of: AVATAR!.name })),
-    moves: () => ITEMS.flatMap((i) => fxOf(i).map((f) => ({ id: f.id, name: f.name, item: i.id, of: i.name }))),
+    moves: () => ITEMS.flatMap((i) => moves.of(i).map((f) => ({ id: f.id, name: f.name, item: i.id, of: i.name }))),
     clips: () => (weaponOf() || isBoss() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : host.clips()),
     rooms: ROOMS.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
     // A project without the audio capability or the VFX library lists none of them.
@@ -1772,11 +1701,11 @@ export function mount(session: ProjectSession) {
         { draws: () => stage.book.draws() },
       ),
       fx: (id: string) => {
-        const f = fxOf().find((x) => x.id === id);
+        const f = moves.find(id);
         if (!f) return false;
         // Studio v3 B2: when the fight has to load first, a promise that settles once the move started.
-        if (!apart() && !host.items.fight) return fightFirst().then(() => (void runFx(f), true));
-        void runFx(f);
+        if (!apart() && !host.items.fight) return fightFirst().then(() => (void moves.run(f), true));
+        void moves.run(f);
         return true;
       },
       dummy: wantDummy,
@@ -1813,7 +1742,7 @@ export function mount(session: ProjectSession) {
       notes,
       tl,
       now: nowOf,
-      looped: () => looped?.id ?? null,
+      looped: () => moves.looped?.id ?? null,
       perf: { item: measureItem, live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
       rig,
       // Studio v2 A2: the book of characters (apps/studio/characters/).
@@ -1884,12 +1813,12 @@ export function mount(session: ProjectSession) {
     snapshot: () => read(),
     restore: (s) => stateApi.restore(s),
     start: () => {
-      looped = null;
-      if (lastFx && fxOf().includes(lastFx)) fresh(lastFx);
+      moves.once();
+      if (moves.last && moves.of().includes(moves.last)) moves.fresh(moves.last);
       else if (tl?.clip) tl.pick(tl.clip);
     },
     attack: () => void fightFirst().then(() => {
-      looped = null;
+      moves.once();
       // The project's own probe move (practice.probe): its stance, its target, its attack.
       const probe = practice?.probe?.();
       if (probe?.target) dummy.placed();
@@ -1942,7 +1871,7 @@ export function mount(session: ProjectSession) {
   // ---- Studio v2 A4: the Kỹ năng tab's test handle (apps/studio/vfx/skill.ts) ----------------------------------------
   /** A move played twice in fixed steps, one seed a run, and the pictures `frames` steps in compared. */
   async function seedRuns(id: string, frames: number, seeds: [number, number]) {
-    looped = null;
+    moves.once();
     // U2.2: a move or any scrubbable source (apps/studio/vfx/sources.ts).
     if (!(await sources.ready(id))) return null;
     const was = replay.seed,
@@ -1964,7 +1893,7 @@ export function mount(session: ProjectSession) {
     // U2.2: a move (its steps from `lasts`) or any scrubbable source (its length in steps).
     const e = sources.find(id);
     if (!e || !skill) return null;
-    looped = null;
+    moves.once();
     const steps = e.steps,
       expected = skill.api.rampSteps(skill.api.ramp(), steps);
     await sources.ready(id);
