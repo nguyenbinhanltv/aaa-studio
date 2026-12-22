@@ -13,6 +13,8 @@
 //              the same note through a redraw caused by a change on disk
 //   discard    Esc on a note with text asks (alertdialog .st-note-discard), Esc keeps writing, Bỏ ghi chú closes and
 //              saves nothing; Esc on an empty note closes at once
+//   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
+//              and a ring drawn over the picture lies where it was drawn
 //   one card   Ctrl+Enter three times while the server is slow (1.2 s) sends and saves one note; a save still on its way
 //              when its card is dropped leaves the next card open with its text; a save whose answer was lost, saved
 //              again, is still one note
@@ -266,6 +268,47 @@ try {
   await off.waitForSelector(`${PANE} [data-note="${fresh}"] img`)
   assert((await off.getAttribute(`${PANE} [data-note="${fresh}"] img`, 'src')).startsWith('data:image/jpeg'), 'the new picture does not show')
   await off.close()
+
+  // ---- the card fits the window ----
+  const fit = await open()
+  report.card = {}
+  for (const [width, height] of [[1366, 768], [1366, 650], [1024, 768]]) {
+    await fit.setViewportSize({ width, height })
+    await fit.waitForTimeout(400)
+    await fit.evaluate(() => window.__studio.commands.run('notes.open'))
+    await fit.waitForSelector('[data-dialog="note"] textarea')
+    await fit.waitForTimeout(250)
+    // A ring drawn from corner to corner lies on the picture: its red reaches near the picture's lower edge.
+    const pic = await fit.locator('[data-hook="note-picture"] canvas').first().boundingBox()
+    await fit.mouse.move(pic.x + 12, pic.y + 12)
+    await fit.mouse.down()
+    await fit.mouse.move(pic.x + pic.width - 12, pic.y + pic.height - 12, { steps: 4 })
+    await fit.mouse.up()
+    report.card[`${width}x${height}`] = await fit.evaluate(() => {
+      const d = document.querySelector('[data-dialog="note"]'),
+        [frame, ink] = d.querySelectorAll('[data-hook="note-picture"] canvas'),
+        inView = (e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth },
+        a = frame.getBoundingClientRect(), b = ink.getBoundingClientRect(),
+        px = ink.getContext('2d').getImageData(0, 0, ink.width, ink.height).data
+      let low = 0
+      for (let i = 3; i < px.length; i += 4) if (px[i]) low = Math.floor(i / 4 / ink.width)
+      return {
+        hidden: ['notes.unmark', 'notes.close', 'notes.save'].filter((c) => !inView(d.querySelector(`[data-cmd="${c}"]`))),
+        picture: inView(frame),
+        scrolls: d.scrollHeight > d.clientHeight + 1,
+        off: Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)),
+        ratio: Math.abs(a.width / a.height - frame.width / frame.height) < 0.02,
+        ringEnds: +(low / ink.height).toFixed(2),
+      }
+    })
+    await fit.locator('[data-dialog="note"] [data-cmd="notes.unmark"]').click()
+    await fit.keyboard.press('Escape')
+    await fit.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
+  }
+  for (const [size, c] of Object.entries(report.card)) {
+    assert.deepEqual({ ...c, off: c.off < 0.5, ringEnds: c.ringEnds > 0.93 }, { hidden: [], picture: true, scrolls: false, off: true, ratio: true, ringEnds: true }, `the note card at ${size}: ${JSON.stringify(c)}`)
+  }
+  await fit.close()
 
   // ---- one card is one note, however the save goes ----
   const slow = await open()
