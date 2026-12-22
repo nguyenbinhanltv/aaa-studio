@@ -36,14 +36,14 @@
 // U4.9: this file is the one HTTP client of these routes. `avatarRoutes(project).call()` is the only fetch of a route
 // (the workspace's AvatarApi, the Nhân vật items' versions, the data-only editor), `fileBytes()` the only fetch of a file
 // a character lists; both throw AvatarError, and errorWords() is the one way an error becomes words, so no code, HTTP
-// status or English message reaches a toast. A call takes an AbortSignal: an abort is AvatarError "aborted", which a
+// status or developer's message reaches a toast (a SaidError carries words of ours). A call takes an AbortSignal: an abort is AvatarError "aborted", which a
 // caller drops silently (isAbort), and a time limit set by the caller (the poll's) is AvatarError "timeout".
 // Every call sends X-Studio: 1 (the guard of /studio-api). Errors are {error: {code, message}} from the engine, or
-// {code, requestId} from the local API's own guards (no key, wrong key, another origin); the code picks the Vietnamese
+// {code, requestId} from the local API's own guards (no key, wrong key, another origin); the code picks the
 // words here, whatever language the server's message is in, and an unknown code is named by its HTTP status class.
 // Round A2 serves these routes on the Vite server (dev and preview) and the local API; since A7 the workspace uses this
 // client by default, and `?avatars=mock` picks the in-browser mock (apps/studio/avatar/mock.ts) for the tests.
-import { t } from "../lang";
+import { SaidError, t } from "../lang";
 import type { KindId, Place, Stage, StepId } from "./steps";
 
 export interface Thumb {
@@ -245,8 +245,6 @@ const ERROR_WORDS: Record<string, string> = {
 };
 /** The words of a code: its own row, else the same code in the other case (the registry's codes come in both). */
 const wordsOf = (code: string): string | undefined => ERROR_WORDS[code] ?? ERROR_WORDS[code.toUpperCase()] ?? ERROR_WORDS[code.toLowerCase()];
-/** A Vietnamese letter: text with one is the Studio's own words (safe to show); text without is a developer's message. */
-const VIETNAMESE = /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i;
 /** Words for a code this table does not know, by the HTTP status. */
 const statusWords = (status: number) =>
   status === 401 || status === 403
@@ -273,12 +271,11 @@ export class AvatarError extends Error {
 /** The words for an error, as the browser, the notes and the toasts show them: never a code, a bare HTTP status or a
  *  developer's English message (that one goes to the console). */
 export function errorWords(e: unknown): string {
-  if (e instanceof AvatarError) return wordsOf(e.code) ?? (VIETNAMESE.test(e.message) ? e.message : e.status ? statusWords(e.status) : ERROR_WORDS.internal);
+  if (e instanceof AvatarError) return wordsOf(e.code) ?? (e.status ? statusWords(e.status) : ERROR_WORDS.internal);
+  if (e instanceof SaidError) return e.message;
   if (e instanceof DOMException && e.name === "AbortError") return ERROR_WORDS.aborted;
   // fetch() itself refuses with a TypeError when the server cannot be reached.
   if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return ERROR_WORDS.network;
-  const text = e instanceof Error ? e.message : typeof e === "string" ? e : "";
-  if (VIETNAMESE.test(text)) return text;
   console.warn(t("[Character workshop]"), e);
   return ERROR_WORDS.internal;
 }
@@ -318,10 +315,8 @@ export function avatarRoutes(project: string) {
       let code = d?.error?.code ?? (typeof d?.code === "string" ? d.code : undefined);
       // A request id the server no longer knows: the request ended meanwhile (not a missing character or file).
       if (code === "not_found" && path.startsWith("/requests/")) code = "request_gone";
-      // Unknown codes and non-JSON answers get words by their status. The server's own message is in its store's
-      // language: it is shown only when it has no code and is in Vietnamese.
-      const message = d?.error?.message;
-      const words = code && wordsOf(code) ? undefined : !code && message && VIETNAMESE.test(message) ? message : statusWords(res.status);
+      // Unknown codes and non-JSON answers get words by their status; the server's own message is for developers.
+      const words = code && wordsOf(code) ? undefined : statusWords(res.status);
       throw new AvatarError(code ?? "http_" + res.status, words, res.status);
     }
     return data as T;

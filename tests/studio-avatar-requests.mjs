@@ -401,6 +401,21 @@ try {
   await refresh()
   s = await st()
   assert(!s.request && s.characters.find((c) => c.id === F).place === 'finished', 'free: complete: ' + JSON.stringify(s.characters))
+  // A picture that cannot be made is told in the Studio's own words (SaidError), not as an unknown error.
+  assert(await run('avatar.pick', F))
+  await refresh()
+  await page.fill('#studio [data-field="free-text"]', 'Thêm một lần nữa')
+  await frames()
+  await v(() => { window.__encode = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = (done) => done(null) })
+  q = await ask('free', { keep: true })
+  await page.waitForTimeout(500)
+  await v(() => { HTMLCanvasElement.prototype.toBlob = window.__encode })
+  const lost = await toasts()
+  assert(lost.some((t) => t.includes('Không gửi được ảnh màn hình: Không đọc được hình trên sân')), 'the picture that failed: ' + JSON.stringify(lost))
+  for (const step of ['begin', 'complete']) assert.equal((r = await agent(step, q.url, q.id)).code, 0, `free without its picture: ${step} ` + r.err)
+  await refresh()
+  assert(await run('avatar.pick', A))
+  await refresh()
   report.free = { picture: size, skill: 'shape' }
   say('free: words needed, kind of change, the picture', `${size.w}x${size.h}`, 'kept and listed by begin; request_busy in words')
 

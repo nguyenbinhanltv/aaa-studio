@@ -61,3 +61,7 @@ export function loadOther(): Promise<boolean> {
 
 export const num = (n: number, o?: Intl.NumberFormatOptions) => n.toLocaleString(LOCALE, o)
 export const when = (d: Date | number | string, o?: Intl.DateTimeFormatOptions) => new Date(d).toLocaleString(LOCALE, o)
+
+/** An error whose message is already the interface's own words, through t(): it may be shown as it is. Any other error's
+ *  message is a developer's, for the console. */
+export class SaidError extends Error {}

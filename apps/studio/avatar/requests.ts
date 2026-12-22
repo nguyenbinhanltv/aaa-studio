@@ -11,7 +11,7 @@
 // Commands: avatar.stop (Shift+X), avatar.recopy, avatar.closeRequest, avatar.freeSkill, avatar.freeAttach.
 // The kit's behaviour the screen keeps: one request at a time; Rút lại on a copied request takes it back without
 // asking; stopping a working request puts the character back as it was at begin; a failure stays until it is closed.
-import { when, t } from "../lang";
+import { SaidError, t, when } from "../lang";
 import { progress } from "../ui/bits";
 import { h } from "../ui/dom";
 import { keyText } from "../ui/keymap";
@@ -93,7 +93,7 @@ export function requestFlow(c: RequestContext) {
       out.width = Math.max(1, Math.round(frame.width * scale));
       out.height = Math.max(1, Math.round(frame.height * scale));
       out.getContext("2d")!.drawImage(frame, 0, 0, out.width, out.height);
-      const png = await new Promise<Blob>((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error(t("The picture on the stage could not be read")))), "image/png"));
+      const png = await new Promise<Blob>((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new SaidError(t("The picture on the stage could not be read")))), "image/png"));
       await api.attachRequest(requestId, png);
       c.note(t("Sent the picture of the screen with the request"));
       return true;
