@@ -8,7 +8,7 @@
 //   avatar.rigShake    Shift+J  shake the figure once
 import { t } from "../../lang";
 import { h } from "../../ui/dom";
-import { button } from "../../ui/button";
+import { button, WRAP } from "../../ui/button";
 import { bind, commands } from "../../ui/commands";
 import { offer } from "../../ui/palette";
 import { slider } from "../../ui/slider";
@@ -67,7 +67,7 @@ export function rigTools(s: LateState, c: LateContext) {
   });
   const act = h(
     "div",
-    { class: "avl-row" },
+    { class: "avl-row " + WRAP },
     button({ variant: "outline", size: "sm", cmd: "avatar.rigReset", attrs: { title: t("Back to the first pose (Shift+T)") } }, t("Back to the first pose")),
     button({ variant: "outline", size: "sm", cmd: "avatar.rigShake", attrs: { title: t("Shake the swaying parts (Shift+J)") } }, t("Shake the swaying parts")),
   );

@@ -27,6 +27,9 @@ const SIZE: Record<ButtonSize, string> = {
   icon: "size-8 min-h-8 p-0",
 };
 
+/** For the row or column that holds buttons with long words in a narrow panel: the words take a second line there. */
+export const WRAP = "[&>button]:h-auto [&>button]:py-1 [&>button]:text-center [&>button]:text-balance [&>button]:whitespace-normal";
+
 /** A small tool on a bar (the transport row, the stage's camera): with variant "bare". Chosen is the tinted pill. */
 export const TOOL =
   "inline-flex h-7 min-w-7 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-pill border-0 bg-transparent px-1.5 font-sans text-xs whitespace-nowrap text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:text-off aria-pressed:bg-tint aria-pressed:text-accent aria-expanded:bg-hover aria-expanded:text-fg";

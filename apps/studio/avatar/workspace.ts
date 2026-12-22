@@ -23,7 +23,7 @@ import "./avatar.css";
 import { h, keyed } from "../ui/dom";
 import { keyText } from "../ui/keymap";
 import { badge, progress } from "../ui/bits";
-import { button, TOOL } from "../ui/button";
+import { button, WRAP, TOOL } from "../ui/button";
 import { commands, type Command } from "../ui/commands";
 import { dialog } from "../ui/dialog";
 import { field, input, textarea } from "../ui/field";
@@ -728,8 +728,8 @@ export function avatarWorkshop(o: {
   const redoBox = textarea({ rows: 3, maxLength: 4000 });
   const redoField = field({ label: t("What to change in the expressions"), control: redoBox });
   askInput["expressions-redo"] = () => ({ note: redoBox.value.trim() });
-  const agentButtons = h("div", { class: "av-actions", role: "group", "aria-label": t("Ask the agent") });
-  const flowButtons = h("div", { class: "flex gap-2 [&>*]:min-w-0 [&>*]:flex-1", role: "group", "aria-label": t("Change step") });
+  const agentButtons = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Ask the agent") });
+  const flowButtons = h("div", { class: "flex gap-2 [&>*]:min-w-0 [&>*]:flex-1 " + WRAP, role: "group", "aria-label": t("Change step") });
   const remakeButton = button({ cmd: "avatar.remake", attrs: { title: t("Go back to the step on show (Shift+R)") } }, t("Go back to this step"));
   // Why the step's main button is off, or what it brings: words on screen, not only the button's title.
   const doNote = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite", data: { why: "step-action" } });

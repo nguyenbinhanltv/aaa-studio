@@ -14,7 +14,7 @@
 import { num, t } from "../../lang";
 import * as T from "three";
 import { h } from "../../ui/dom";
-import { button } from "../../ui/button";
+import { button, WRAP } from "../../ui/button";
 import { commands, type Command } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
@@ -310,7 +310,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   const regen = (["head", "body"] as const).map((p) =>
     button({ variant: "outline", cmd: "avatar.ask", args: { kind: "regenerate", input: { part: p } }, attrs: { data: { ask: "regenerate", part: p }, title: t("Build only the {PART_NAMES} again with Tripo; the other part stays", { PART_NAMES: PART_NAMES[p].toLowerCase() }) } }, t("Ask the agent: Build the {PART_NAMES} again", { PART_NAMES: PART_NAMES[p].toLowerCase() })),
   );
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, h("div", { class: "av-actions", role: "group", "aria-label": t("Build again") }, regen));
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Build again") }, regen));
   w.stepTools.append(pane);
   effect(() => {
     const on = here(),

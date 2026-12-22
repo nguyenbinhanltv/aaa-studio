@@ -3,7 +3,8 @@
 //   English     no Vietnamese in a text, a title, a name for screen readers or a placeholder, but for names, nor in a
 //               command's name or a room's, and axe finds nothing serious in any workspace
 //   both        no text is cut off by its box (one that ends in an ellipsis has its whole text in a title or a name), no
-//               placeholder is longer than its box, the page does not scroll sideways, and the moves of Kỹ năng VFX have
+//               placeholder is longer than its box, no word runs out over the edges of its button (here also the seven steps
+//               of Xưởng nhân vật, on made-up characters), the page does not scroll sideways, and the moves of Kỹ năng VFX have
 //               the same parts and versions under them (they are joined by name)
 // Sizes: English at 1024x700 and 1366x768, Vietnamese at 1024x700; STUDIO_SIZES=1920x1080 gives others to both.
 import assert from 'node:assert/strict'
@@ -17,6 +18,20 @@ const MEANT = '[\\p{Lu}][\\p{L} ]+ \\([A-Z][A-Za-z\' ]+\\)'
 const MARKED = '[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđăâêôơưàáãèéìíòóõùúý]'
 const PLAIN = '(?<![\\w./#-])(sau|xem|soi|theo|khung|trong|xong|nghe|xoay|khi|tua|vung)(?![\\w./-])'
 const ROOMS = ['huyet-hoa', 'eclipse', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'prism', 'materials']
+
+/** Words that run out over the edges of their button: a button clips nothing, so the check for cut text cannot see them. */
+const outOfButtons = (page) =>
+  page.evaluate(() => {
+    const out = []
+    for (const e of document.querySelectorAll('#studio button, [data-dialog] button')) {
+      if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.clientWidth <= 1 || [e, ...e.querySelectorAll('*')].some((x) => /hidden|clip/.test(getComputedStyle(x).overflowX))) continue
+      const words = document.createRange()
+      words.selectNodeContents(e)
+      const box = words.getBoundingClientRect(), k = e.getBoundingClientRect(), by = Math.max(k.left - box.left, box.right - k.right, k.top - box.top, box.bottom - k.bottom)
+      if (box.width && by > 1.5) out.push(`words out of their button by ${Math.round(by)} px: ${e.textContent.trim().slice(0, 70)}`)
+    }
+    return out
+  })
 
 export async function screens({ browser, base, errors, colorScheme }) {
   const given = process.env.STUDIO_SIZES?.split(/[ ,]+/)
@@ -65,7 +80,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
         return { texts: [...new Set(texts)], cuts }
       })
       if (lang === 'en') for (const t of seen.texts) if (vietnamese(t) && !foreign.has(t)) foreign.set(t, at)
-      for (const c of seen.cuts) if (!cut.has(c)) cut.set(c, at)
+      for (const c of [...seen.cuts, ...(await outOfButtons(page))]) if (!cut.has(c)) cut.set(c, at)
     }
     const tabs = async (at, region) => {
       const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
@@ -99,6 +114,26 @@ export async function screens({ browser, base, errors, colorScheme }) {
       }
       await page.evaluate(() => window.__studio.commands.run('vfx.cast.close')).catch(() => {}) // the last one is a page, not a room
       for (const [id, title] of await page.evaluate(() => window.__studio.commands.list().map((c) => [c.id, c.title + ' | ' + c.group]))) if (vietnamese(title)) foreign.set(title, 'the command ' + id)
+    }
+    // The seven steps of Xưởng nhân vật, on made-up characters: every step any of them may open, at each size.
+    await page.goto(demoURL(base + 'studio?ws=charakuru&avatars=mock'))
+    await page.waitForFunction(() => window.__studio?.avatar?.state().loaded, null, { timeout: 90000 })
+    for (const size of sizes) {
+      const [width, height] = size.split('x').map(Number)
+      await page.setViewportSize({ width, height })
+      const seenSteps = new Set()
+      for (const id of await page.evaluate(() => window.__studio.avatar.state().characters.map((c) => c.id))) {
+        await page.evaluate((c) => window.__studio.commands.run('avatar.pick', c), id)
+        await page.waitForTimeout(250)
+        for (const step of await page.evaluate(() => [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].filter((b) => !b.disabled).map((b) => b.dataset.step))) {
+          await page.evaluate((x) => window.__studio.commands.run('avatar.step', x), step)
+          await page.waitForTimeout(200)
+          for (const c of await outOfButtons(page)) if (!cut.has(c)) cut.set(c, `${size} workshop step ${step}`)
+          seenSteps.add(step)
+          views++
+        }
+      }
+      assert(seenSteps.size >= 7, `the workshop at ${size} opened only the steps ${[...seenSteps]}`)
     }
     const list = (map) => [...map].map(([text, at]) => `${at}: ${text}`)
     assert.deepEqual(list(foreign), [], 'Vietnamese on an English screen')
