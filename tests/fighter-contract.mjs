@@ -54,7 +54,7 @@ const events = () => {
 }
 const els = {}
 globalThis.document = {
-  ...events(), pointerLockElement: null, exitPointerLock() {}, body: { classList: { toggle() {}, remove() {} } },
+  ...events(), documentElement: { lang: 'vi' }, pointerLockElement: null, exitPointerLock() {}, body: { classList: { toggle() {}, remove() {} } },
   getElementById: (id) => (els[id] ??= { id, textContent: '', style: { setProperty() {} }, click() {} }), querySelectorAll: () => [],
 }
 globalThis.window = events()
