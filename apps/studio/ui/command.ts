@@ -110,11 +110,12 @@ export function command(o: { label: string; placeholder?: string; empty?: string
     }
     return group;
   });
-  // U3.12: the matches of a ranked list, in score order.
+  // U3.12: the matches of a ranked list, in score order. After the groups, which hide while it shows, so the first
+  // group in the list is still the first heading with nothing typed.
   const bestId = uid("cmd-group");
   const best = h("div", { class: "ui-command-group", role: "group", "aria-labelledby": bestId, hidden: true }, h("div", { class: "ui-command-heading", id: bestId, "aria-hidden": "true" }, "Khớp nhất"));
   const empty = h("div", { class: "ui-command-empty", role: "presentation", hidden: true }, o.empty ?? "Không có kết quả.");
-  const list = h("div", { class: "ui-command-list", role: "listbox", id: listId, "aria-label": o.label }, best, groups, empty);
+  const list = h("div", { class: "ui-command-list", role: "listbox", id: listId, "aria-label": o.label }, groups, best, empty);
   const root = h("div", { class: "ui-command" }, h("div", { class: "ui-command-search" }, glyph("search"), input), list);
 
   let active: HTMLElement | null = null;
