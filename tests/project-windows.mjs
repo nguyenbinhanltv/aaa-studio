@@ -12,7 +12,8 @@
 //            keeps the edits, each side can be kept, axe-core finds nothing in either theme; the same from another browser; a reset waits for a second look; a
 //            disposed session holds no channel
 //   errors   each refusal of the store is said in its own words, never as a code or as a lost connection
-//   editor   the data-only editor (a project made in the browser): the same notice, the same question on closing
+//   editor   a project made in the Studio (data only, in the same shell since U4.8): the same notice, the same question
+//            on closing
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
@@ -433,26 +434,26 @@ try {
     await assets(b)
     assert.equal(await el(b, 'note').inputValue(), 'Từ A')
     await el(b, 'done').click()
-    // The view of this editor: the stage's light. Given up, the project closes and opens as it was.
-    await b.click('[data-cmd="stage.mode"]')
-    const mode = await b.evaluate(() => window.__studio.snapshot().mode)
+    // The view: the stage's light. Given up, the project closes and opens as it was.
+    const light = () => b.evaluate(() => window.__studio.stage().mode)
+    await b.evaluate(() => window.__studio.commands.run('arena.ground', 'dark'))
+    assert.equal(await light(), 'dark')
     await assets(b)
     await el(b, 'home').click()
     await check(b, 'Bạn có thay đổi chưa lưu: Góc nhìn.')
     await el(b, 'cancel').click()
     await el(b, 'done').click()
-    // Gone without an answer (the header's link to the list): offered back.
-    await b.click('header a[href="/"]')
-    await b.waitForURL(base)
+    // Gone without an answer (the address of the list): offered back.
+    await b.goto(base)
     await open(b, url)
-    assert.notEqual(await b.evaluate(() => window.__studio.snapshot().mode), mode)
+    assert.equal(await light(), 'light')
     await (await told(b, 'Lần trước bạn rời dự án khi chưa lưu')).getByRole('button', { name: 'Về chỗ đó' }).click()
-    await b.waitForFunction((mode) => window.__studio.snapshot().mode === mode, mode, { timeout: 5000 })
+    await b.waitForFunction(() => window.__studio.stage().mode === 'dark', null, { timeout: 5000 })
     await assets(b)
     await el(b, 'home').click()
     await el(b, 'discard').click()
     await b.waitForURL(base)
-    say('the data-only editor tells and asks the same')
+    say('a project made in the Studio tells and asks the same')
     await ctx.close()
   }
   assert.deepEqual(leaks, [], 'requests off the machine')

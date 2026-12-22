@@ -1,0 +1,351 @@
+// U4.8 of docs/planning/studio-upgrade.md: one shell for both editors. A project made in the Studio (data only: its saved
+// models, notes and characters, no code) opens in the docked shell the installed projects have, in the build with Studio
+// Demo beside it. On that build served by vite preview (headless, muted), with a temporary AAA_HOME.
+//   addresses  /editor.html?project=<id>, /?project=<id> and /studio?project=<id> open the project; &manage=1 opens Tài
+//              nguyên and &model=<id> puts a saved model on stage, both dropped from the address after; an id nobody has,
+//              and no id, end on the error screen in words with the way back to the list
+//   one        one #studio, one top bar, one rail, one search; Ctrl+K opens one palette, ? one guide (without the fight's
+//              keys), N writes a note that lands in the one Ghi chú list and in this project's notes alone, Ctrl+Z and
+//              Ctrl+Shift+Z walk the one history; nothing of the old page (its bar, its lists, its footer) is there
+//   offers     the rail shows Nhân vật, Xưởng nhân vật and Hoạt ảnh; the others are off with a reason, a link to one opens
+//              the default; no Bảng âm lượng and no sound key in a project without sound
+//   demo       the page asks for no file or chunk of Studio Demo
+//   stage      an empty project says where a model comes from; Sáng and Tối draw the shared stage's own backdrop (a stage
+//              without the project's arenas stayed near black); Góc máy puts the camera back
+//   models     a GLB added in Tài nguyên is an item: its figures, its clips (play, scrub, Lặp, Tại chỗ); Thay tệp and a new
+//              name follow, Xóa goes back to the empty stage; closed and opened again, the project is where it was left
+//   old view   a view the data-only editor saved ({ item, clip, t, mode }) opens as the same item, clip, moment and mode
+//   workshop   a character finished in Xưởng nhân vật here is an item of Nhân vật and Hoạt ảnh, and &model=avatar:<id>
+//              (an address of the data-only editor) opens it
+//   axe        wcag 2.2 aa on the empty project, in both themes: 0 serious or critical
+// No page error, no request off this machine. Writes <buildDir>/studio-one-shell.json.
+//   node tests/studio-one-shell.mjs <buildDir>
+import './lib/demo-url.mjs' // AAA_HOME on a temporary folder
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { clipGlb } from './lib/clip-glb.mjs'
+import { apart, corners, decoder } from './lib/stage-corners.mjs'
+import { buildDir, launch } from './lib/studio-page.mjs'
+
+const outDir = buildDir('node tests/studio-one-shell.mjs <buildDir>', true)
+const home = process.env.AAA_HOME
+const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+const say = (...a) => console.log('[studio-one-shell]', ...a)
+const report = {}
+let checks = 0
+const same = (a, b, what) => (checks++, assert.deepEqual(a, b, what))
+const ok = (v, what) => (checks++, assert.ok(v, what))
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14323, strictPort: false }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const H = { 'X-Studio': '1', 'Content-Type': 'application/json' }
+async function ask(route, body, method = body === undefined ? 'GET' : 'POST') {
+  const r = await fetch(base + route, { method, headers: H, body: body === undefined ? undefined : JSON.stringify(body) })
+  assert.ok(r.ok, `${method} ${route}: ${r.status} ${await r.clone().text()}`)
+  return r.json()
+}
+const make = async (name) => (await ask('__studio/projects', { name })).id
+const documentOf = (id) => ask(`__studio/projects/${id}/editor`)
+/** Save the project's document as another client would, with a change or a file. */
+async function store(id, change, upload) {
+  const doc = await documentOf(id)
+  const { cues, presets, shaders, prism, ...state } = doc.state
+  change?.(state)
+  return ask(`__studio/projects/${id}/editor`, { action: 'save', base: doc.revision, state, upload })
+}
+const file = (label, bytes) => ({ label, base64: Buffer.from(bytes).toString('base64') })
+
+const browser = await launch()
+const errors = [],
+  away = [],
+  asked = new Set()
+try {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', serviceWorkers: 'block' })
+  await context.route('**/*', (route) => {
+    const url = route.request().url()
+    if (/^https?:/.test(url) && !url.startsWith(base)) return away.push(url), route.abort()
+    asked.add(url)
+    return route.continue()
+  })
+  const page = await context.newPage()
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => r.status() >= 400 && errors.push(r.status() + ' ' + r.url()))
+  const v = (fn, arg) => page.evaluate(fn, arg)
+  const run = (id, args) => v(([i, a]) => window.__studio.commands.run(i, a), [id, args])
+  const wait = (fn, arg, what) =>
+    page.waitForFunction(fn, arg, { timeout: 30000 }).catch(async (e) => {
+      throw new Error(`${what}: ${e.message.split('\n')[0]}; ${JSON.stringify(await v(() => [window.__studio?.state(), window.__studio?.now(), document.querySelector('[data-ui="toasts"]')?.textContent]))}`)
+    })
+  const open = async (url) => {
+    await page.goto(base + url)
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    await v(() => window.__studio.ready)
+  }
+  const plain = (id) => 'editor.html?project=' + id
+  const workspace = async (id) => {
+    await page.click(`#studio [data-ui="ws:${id}"]`)
+    await wait((id) => document.querySelector('#studio').dataset.ws === id, id, 'workspace ' + id)
+  }
+  const el = (name) => page.locator(`.project-editor [data-${name}]`)
+  const panel = async () => {
+    await page.click('#studio .project-menu')
+    await el('note').waitFor({ timeout: 15000 })
+  }
+  const save = async () => {
+    await el('save').click()
+    await wait(() => document.querySelector('.project-editor [data-status]')?.textContent.includes('Đã lưu'), null, 'saved')
+  }
+  const items = () => v(() => [...document.querySelectorAll('.st-tree [data-item]')].map((e) => e.dataset.item))
+  const onStage = () => v(() => window.__studio.state().item)
+
+  // ---- addresses ----
+  const first = await make('Sân một')
+  for (const address of [plain(first), '?project=' + first, 'studio?project=' + first]) {
+    await open(address)
+    same(await v(() => [window.__studio.project, document.querySelectorAll('#studio').length, document.querySelector('.st-boot')]), [first, 1, null], 'addresses: ' + address)
+    // The address bar follows the Studio and still names the project, on the same page.
+    await page.waitForFunction(() => new URL(location.href).searchParams.has('item'), null, { timeout: 5000 })
+    same([new URL(page.url()).pathname, new URL(page.url()).searchParams.get('project')], [new URL(base + address).pathname, first], 'addresses: the bar keeps the page and the project')
+  }
+  await open(plain(first) + '&manage=1')
+  ok(await el('note').isVisible(), 'addresses: manage opens Tài nguyên')
+  await el('done').click()
+  await page.waitForFunction(() => !new URL(location.href).searchParams.has('manage'), null, { timeout: 5000 })
+  const refused = {}
+  for (const [address, words] of [['editor.html?project=local-00000000-0000-4000-8000-000000000000', /Không tìm thấy dự án/], ['editor.html', /chưa chọn dự án/]]) {
+    await page.goto(base + address)
+    await page.waitForSelector('.st-boot[data-boot-state="error"]', { timeout: 30000 })
+    refused[address] = await page.textContent('.bt-msg')
+    ok(words.test(refused[address]), `addresses: ${address} says "${refused[address]}"`)
+    ok(await page.isVisible('.bt-error a[href="/"]'), 'addresses: with the way back to the list')
+  }
+  report.addresses = { refused }
+  say('addresses')
+
+  // ---- one of each, and what an empty project offers ----
+  asked.clear()
+  await open(plain(first))
+  same(
+    await v(() => Object.fromEntries(['#studio', '#studio [data-ui="top"]', '#studio [data-ui="rail"]', '#studio .sh-search', '[data-cmd="history.undo"]', '[data-cmd="history.redo"]', '[data-ui="top"] [data-cmd="notes.open"]', '[data-cmd="guide.toggle"]', '[data-pane="Ghi chú"]', '[data-ui="toasts"]', 'main.editor, #entries, #project-title, body > main > footer'].map((s) => [s, document.querySelectorAll(s).length]))),
+    { '#studio': 1, '#studio [data-ui="top"]': 1, '#studio [data-ui="rail"]': 1, '#studio .sh-search': 1, '[data-cmd="history.undo"]': 1, '[data-cmd="history.redo"]': 1, '[data-ui="top"] [data-cmd="notes.open"]': 1, '[data-cmd="guide.toggle"]': 1, '[data-pane="Ghi chú"]': 1, '[data-ui="toasts"]': 1, 'main.editor, #entries, #project-title, body > main > footer': 0 },
+    'one: of each part, none of the old page',
+  )
+  // The palette.
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('hoat anh')
+  await page.waitForTimeout(300)
+  const rows = await v(() => [document.querySelectorAll('[role="dialog"] .ui-command').length, [...document.querySelectorAll('.ui-command-item')].filter((e) => e.checkVisibility()).map((e) => e.textContent)])
+  ok(rows[0] === 1 && rows[1].some((t) => t.includes('Hoạt ảnh')), 'one: Ctrl+K opens one palette that finds Hoạt ảnh ' + JSON.stringify(rows))
+  await page.keyboard.press('Escape')
+  // The guide.
+  await page.keyboard.press('?')
+  await page.waitForSelector('.st-guide')
+  same(await v(() => [document.querySelectorAll('.st-guide').length, [...document.querySelectorAll('.st-guide dt')].some((e) => e.dataset.key === 'Phòng tập')]), [1, false], "one: ? opens one guide, without the fight's keys")
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.st-guide', { state: 'hidden' })
+  // A note, in the one list and in this project only.
+  const second = await make('Sân hai')
+  await page.keyboard.press('n')
+  await page.fill('.st-note textarea', 'sân này trống quá')
+  await page.keyboard.press('Control+Enter')
+  await page.waitForSelector('.st-note', { state: 'detached' })
+  await run('ui.show', 'tab:Ghi chú')
+  await page.waitForSelector('[data-pane="Ghi chú"] [data-note]')
+  same(await v(() => [...document.querySelectorAll('[data-note]')].map((e) => e.closest('[data-pane]')?.dataset.pane)), ['Ghi chú'], 'one: the note is in the one list')
+  same([(await ask(`__studio/projects/${first}/notes`)).map((n) => [n.text, n.item]), await ask(`__studio/projects/${second}/notes`)], [[['sân này trống quá', 'stage']], []], "one: the note is this project's alone")
+  // Undo and redo, by key and by the top bar.
+  const mode = () => v(() => window.__studio.stage().mode)
+  await v(() => document.activeElement?.blur())
+  await run('arena.ground', 'dark')
+  same([await mode(), await v(() => document.querySelector('[data-cmd="history.undo"]').disabled)], ['dark', false], 'one: a step to take back')
+  await page.keyboard.press('Control+z')
+  same(await mode(), 'light', 'one: Ctrl+Z takes it back')
+  await page.click('[data-cmd="history.redo"]')
+  same(await mode(), 'dark', "one: the top bar's Làm lại does it again")
+  await page.keyboard.press('Control+z')
+  say('one of each')
+
+  // ---- offers ----
+  const offered = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.ui.slice(3)))
+  same(offered, ['character', 'charakuru', 'animation'], 'offers: the rail')
+  same(await v(() => [...document.querySelectorAll('.sh-rail-group')].length), 2, 'offers: no heading over nothing')
+  await page.keyboard.press('Alt+7')
+  same(await v(() => document.querySelector('#studio').dataset.ws), 'animation', 'offers: Alt+7 opens no Phòng tập')
+  same(await v(() => [!!document.querySelector('#studio [data-args="panel:audio"], #studio [aria-label="Bảng âm lượng"]'), window.__studio.ui.has('panel:audio'), window.__studio.commands.list().find((c) => c.id === 'audio.mute').enabled]), [false, false, false], 'offers: no sound layer and no sound key')
+  await open(plain(first) + '&ws=arena')
+  same(await v(() => document.querySelector('#studio').dataset.ws), 'animation', 'offers: a link to a closed workspace opens the default')
+
+  // ---- demo ----
+  // Every file of this build the page asked for, but the project page's: none is Studio Demo's.
+  const files = [...asked].map((u) => new URL(u).pathname).filter((p) => !p.startsWith('/__studio') && !p.startsWith('/studio-api'))
+  const foreign = files.filter((p) => /^\/projects\/|\.(glb|gltf|ogg|mp3|wav|ktx2|hdr|vrma)$/i.test(p))
+  const inside = files.filter((p) => p.endsWith('.js') && /ta-hoi-yen|hiyuki\/HIYUKI|sanctuary\.glb|boss_fox|Tacet Construct/i.test(fs.readFileSync(path.join(outDir, p), 'utf8')))
+  same([foreign, inside], [[], []], 'demo: nothing of Studio Demo is asked for')
+  report.files = files.length
+
+  // ---- stage ----
+  await open(plain(second))
+  ok(await page.isVisible('[data-ui="stage-empty"]'), 'stage: an empty project says where a model comes from')
+  const decode = await decoder(browser)
+  const picture = async () => {
+    await page.waitForTimeout(500)
+    const b = await page.locator('#studio [data-ui="viewport"]').boundingBox()
+    return corners({ img: await decode(await page.screenshot()), cell: [b.x, b.y, b.width, b.height].map(Math.round) })
+  }
+  await run('arena.ground', 'light')
+  const light = await picture()
+  await run('arena.ground', 'dark')
+  const dark = await picture()
+  await run('arena.ground', 'light')
+  report.backdrop = { light, dark }
+  // Top left and right: the cyclorama's own grey (apps/studio/stagekit/palette.ts BACKDROP), light and dark.
+  ok(light.slice(0, 2).every((c) => c.every((x) => x > 110)) && dark.slice(0, 2).every((c) => c.every((x) => x < 60)), 'stage: Sáng and Tối draw their backdrop ' + JSON.stringify(report.backdrop))
+  ok(apart([light[0]], [light[1]]) < 12, 'stage: the backdrop is even')
+  // axe, in both themes.
+  await page.addScriptTag({ path: AXE })
+  report.axe = {}
+  for (const theme of ['light', 'dark']) {
+    await run('theme.set', theme)
+    await page.waitForTimeout(300)
+    const bad = await v(async () => {
+      const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })
+      return r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => [x.id, x.nodes.map((n) => n.target.join(' ')).slice(0, 4)])
+    })
+    report.axe[theme] = bad
+    same(bad, [], 'axe: the empty project, ' + theme)
+  }
+  await run('theme.set', 'system')
+  say('offers, nothing of Studio Demo, the stage, axe')
+
+  // ---- models ----
+  await page.click('[data-ui="stage-empty"] [data-cmd="project.edit"]')
+  await el('file').setInputFiles([{ name: 'hop.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(clipGlb()) }])
+  await save()
+  await el('done').click()
+  const [model] = (await documentOf(second)).state.models
+  const BOX = 'model:' + model.id
+  await workspace('character')
+  same(await items(), ['stage', BOX], 'models: the saved model is an item')
+  await page.click(`.st-tree [data-item="${BOX}"]`)
+  await wait((id) => window.__studio.state().item === id && window.__studio.characters.model().triangles === 12, BOX, 'the box on stage')
+  await wait(() => document.querySelector('.ch-figures [data-stat="triangles"]')?.textContent === '12', null, "Sổ nhân vật's figures")
+  ok(await page.isHidden('[data-ui="stage-empty"]'), 'models: the hint goes')
+  await workspace('animation')
+  same(await v(() => [...document.querySelectorAll('.st-clip[data-clip]')].map((e) => e.dataset.clip).sort()), ['Xoay', 'Đi'], 'models: its clips')
+  await page.click('[data-clip="Đi"]')
+  const t0 = await v(() => window.__studio.now().t)
+  await page.waitForTimeout(400)
+  ok((await v(() => window.__studio.now().t)) > t0, 'models: the clip plays')
+  // Tại chỗ holds the root, off it walks 2 m in 2 s; Lặp starts it again.
+  await v(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1)))
+  const root = () => v(() => window.__studio.subject().root)
+  const held = await root()
+  await page.click('#studio [data-cmd="play.still"]')
+  await v(() => window.__studio.tl.seek(1))
+  const walked = await root()
+  ok(Math.abs(Math.hypot(walked[0] - held[0], walked[2] - held[2]) - 1) < 0.1, `models: Tại chỗ off carries it 1 m (${held} to ${walked})`)
+  await v(() => (window.__studio.tl.setStill(true), window.__studio.tl.setLoop(true), window.__studio.tl.seek(1.9), window.__studio.tl.stop(false)))
+  await wait(() => window.__studio.now().name === 'Đi' && window.__studio.now().t < 1.5, null, 'Lặp starts the clip again')
+  // Góc máy puts the camera back.
+  const cam = () => v(() => window.__studio.state().cam)
+  await run('camera.shot', 'full')
+  const was = await cam()
+  const box = await page.locator('#studio [data-ui="viewport"]').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 150, box.y + box.height / 3 + 20, { steps: 6 })
+  await page.mouse.up()
+  ok(Math.abs((await cam()).yaw - was.yaw) > 0.1, 'stage: a drag turns the camera')
+  await run('camera.shot', 'full')
+  same(await cam(), was, 'stage: Góc máy puts it back')
+  // Closed with a view, opened where it was left.
+  await v(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(0.5)))
+  await run('arena.ground', 'dark')
+  await panel()
+  await save()
+  await el('home').click()
+  await page.waitForURL(base)
+  await open(plain(second))
+  same(await v(() => [window.__studio.state().item, window.__studio.tl.clip, window.__studio.snapshot().t, window.__studio.stage().mode]), [BOX, 'Đi', 0.5, 'dark'], 'models: opened again where it was left')
+  // Another file and another name, then gone: told by the panel, followed by the stage.
+  await panel()
+  await page.click(`.project-editor [data-asset="${model.id}"]`)
+  await el('name').fill('hộp mới')
+  const chooser = page.waitForEvent('filechooser')
+  await el('replace').click()
+  const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
+  await (await chooser).setFiles([{ name: 'mau.vrm', mimeType: 'model/gltf-binary', buffer: Buffer.from(sampleVRM({ name: 'Mẫu' })) }])
+  await save()
+  await el('done').click()
+  await wait((id) => ((p) => p?.kind === 'vrm' && p.loaded && p.label === 'hộp mới')(window.__studio.characters.saved.probe(id)), BOX, 'the new file on stage')
+  same(await v((id) => document.querySelector(`.st-tree [data-item="${id}"]`).textContent, BOX), 'hộp mớiVRM · Tài nguyên', 'models: the new name and file')
+  await panel()
+  await page.click(`.project-editor [data-asset="${model.id}"]`)
+  await el('remove').click()
+  await save()
+  await el('done').click()
+  await wait(() => window.__studio.state().item === 'stage', null, 'back to the stage')
+  same([await items(), await page.isVisible('[data-ui="stage-empty"]')], [['stage'], true], 'models: Xóa leaves the empty stage')
+  say('models')
+
+  // ---- old view ----
+  const third = await make('Sân ba')
+  const doc = await store(third, null, file('hop.glb', clipGlb()))
+  const [old] = doc.state.models
+  for (const [view, want] of [
+    [{ item: old.id, clip: 'Đi', t: 1.25, mode: 'dark' }, ['model:' + old.id, 'Đi', 1.25, 'dark']],
+    [{ item: '', clip: '', t: 0, mode: 'light' }, ['stage', '', undefined, 'light']],
+  ]) {
+    await store(third, (s) => (s.view = JSON.stringify(view)))
+    await open(plain(third))
+    same(await v(() => [window.__studio.state().item, window.__studio.tl.clip, window.__studio.snapshot().t, window.__studio.stage().mode]), want, 'old view: ' + JSON.stringify(view))
+  }
+  await open(plain(third) + '&model=' + old.id)
+  same(await onStage(), 'model:' + old.id, 'addresses: model puts the saved model on stage')
+  say('old view')
+
+  // ---- workshop ----
+  const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')
+  const { characterFolder } = await import('../apps/api/avatar/store/characters.mjs')
+  const sample = await import('./lib/avatar-sample.mjs')
+  const folder = path.join(home, 'projects', third, 'avatars')
+  const routes = `studio-api/v1/projects/${third}/avatars`
+  await workspace('charakuru')
+  await page.waitForSelector('[data-ui="avatar-start"]:visible')
+  const { id: character } = await ask(routes, { name: 'Mẫu' })
+  await updateCharacter(characterFolder(character, folder), (p, f) => {
+    sample.models(p, f)
+    sample.materials(p, f)
+    sample.rig(p, f, sampleVRM({ name: 'Mẫu', expressions: false }))
+    sample.expressions(p, f, sampleVRM({ name: 'Mẫu' }))
+    p.app = { ...p.app, step: 'expressions' }
+  }, { root: folder })
+  await ask(`${routes}/${character}/info`, { name: 'Mẫu một', author: 'Vesper Studio', version: '1', contact: '', avatar: 'onlyAuthor', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' }, 'PATCH')
+  await ask(`${routes}/${character}/review`, {})
+  await v(() => window.__studio.avatar.refresh())
+  await run('avatar.pick', character)
+  await wait(() => window.__studio.avatar.state().place === 'review', null, 'the character at Chạy thử')
+  await run('avatar.finish', true)
+  await wait((id) => window.__studio.avatar.state().characters.find((c) => c.id === id)?.place === 'finished', character, 'finished')
+  const MADE = 'avatar:' + character
+  await workspace('character')
+  await wait((id) => !!document.querySelector(`.st-tree [data-item="${id}"]`), MADE, 'the finished character is an item')
+  await page.click(`.st-tree [data-item="${MADE}"]`)
+  await wait((id) => window.__studio.state().item === id && window.__studio.characters.project.probe(id)?.loaded, MADE, 'on stage')
+  await open(plain(third) + '&model=' + MADE)
+  same(await onStage(), MADE, 'workshop: an address of the old editor opens the character')
+  await wait((id) => window.__studio.characters.project.probe(id)?.loaded, MADE, 'its VRM')
+  await workspace('animation')
+  await wait(() => [...document.querySelectorAll('.st-clip[data-clip]')].some((e) => e.dataset.clip === 'walk'), null, 'its walk')
+  say('workshop')
+
+  same([errors, away], [[], []], 'no page error, nothing asked off this machine')
+  fs.writeFileSync(path.join(outDir, 'studio-one-shell.json'), JSON.stringify(report, null, 2))
+  console.log(`studio-one-shell: passed (${checks} checks)`)
+} finally {
+  await browser.close()
+  await server.close()
+}

@@ -148,6 +148,7 @@ run node tools/test/project-boundary.mjs
 run node tools/test/project-boundary.mjs --self-test # the seeded wrong import, Studio DOM use, project without combat, missing capability
 q node tests/independent.mjs
 q node tests/independent.mjs "$DIST"
+q node tests/studio-one-shell.mjs "$DIST" # U4.8: a project made in the Studio in the one docked shell, with nothing of Studio Demo
 run node tools/test/deadcode.mjs
 run node tools/test/projects.mjs # per installed project: manifest, catalog, projects/<id>/tests, its integration tests (project-server, combat-assets, huyet-hoa for studio-demo)
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation

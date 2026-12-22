@@ -92,6 +92,7 @@ import { workspaceAccess } from "./project/capabilities";
 import { renderHooks } from "./renderhooks";
 import { pageLoader } from "./mount/loading";
 import { stageCast } from "./mount/cast";
+import { emptyStage } from "./mount/emptystage";
 import { playback } from "./mount/playback";
 import { stageModes } from "./mount/stagemode";
 import { stateHost } from "./mount/statehost";
@@ -390,6 +391,7 @@ export function mount(session: ProjectSession) {
   // Browser: the tree, then the workspace's own list; each workspace's contract names the parts it shows (Studio v3
   // W1). All of them stay in the DOM in every workspace.
   sh.section(tree.root, "tree");
+  emptyStage({ sh, onStage }); // U4.8: where a project with nothing on its stage begins
   // Studio v3 W4: the one-row picker of the same items, where a workspace has it in place of the tree (Hoạt ảnh).
   const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => itemKind(id), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
@@ -1800,7 +1802,7 @@ export function mount(session: ProjectSession) {
       choose: (id: ItemId) => pick(ITEMS.find((i) => i.id === id)),
       ready,
       loaded,
-      // Round 5: the open project's id, and the timeline by the name the local editor gives it (apps/studio/editor.ts).
+      // Round 5: the open project's id, and the timeline by its full name.
       project: session.project.id,
       timeline: tl,
       shot: (s: Shot) => (cam.setShot(s), sync()),

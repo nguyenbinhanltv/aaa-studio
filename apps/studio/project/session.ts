@@ -442,9 +442,9 @@ export async function showModel(item: Model) {
     new File([bytes], item.label.replace(/\.(glb|vrm)$/i, '') + '.glb', { type: 'model/gltf-binary' }),
   )
 }
-/** The page's tools are there: a document read before them (a pinned model at boot, the data-only editor) reaches them
- *  now. Returns the tools whose unsaved data from an earlier page of this browser is still here. */
-export function openTools(): string[] {
+/** The page's tools are there: a document read before them (a pinned model at boot) reaches them now. Returns the tools
+ *  whose unsaved data from an earlier page of this browser is still here. */
+function openTools(): string[] {
   if (!current) return []
   if (applied !== current) deliver(current, remembered())
   if (current.revision) return changedParts().map((e) => e.label)

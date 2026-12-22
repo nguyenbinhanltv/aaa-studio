@@ -38,7 +38,7 @@ function studioRoute(): Plugin {
         (p) => p.entry === url.pathname || p.entry === url.pathname + 'index.html',
       )
       if (!pack || (project && project !== pack.id)) req.url = '/index.html' + url.search
-    } else if (m || url.pathname === '/' || url.pathname === '/index.html') {
+    } else if (m || ['/', '/index.html', '/editor.html'].includes(url.pathname)) {
       const pack =
         installed.find((p) => p.id === project) ??
         (!project && (url.searchParams.has('qa') || url.searchParams.has('teamQA')) ? legacy : undefined)

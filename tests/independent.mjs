@@ -1,9 +1,11 @@
-// No input from the sample project. Exercise the same API and UI in a build without packages installed.
-//   node tests/independent.mjs           builds the editor alone (VITE_EDITOR_ONLY=1) into a temporary folder
+// No input from the sample project. A project made in the Studio (data only, U4.8) in the one docked shell, in a build
+// without packages installed.
+//   node tests/independent.mjs           builds the Studio alone (VITE_EDITOR_ONLY=1) into a temporary folder
 //   node tests/independent.mjs <build>   an existing build: with packages (it has projects/) or of a checkout that has
 //                                        none (tests/projects-matrix.mjs, config A), which gets the no-project checks too
-// Launcher, an empty project, GLB import, the inspector's figures, the camera, playback and the timeline, save, the
-// workshop, notes kept per project, and reopening where the user left off.
+// Launcher, an empty project, GLB import, Sổ nhân vật's figures, the camera, playback and the timeline, save, the
+// workshop, notes kept per project, and reopening where the user left off. (tests/studio-one-shell.mjs has the rest of
+// such a project, in the build with Studio Demo beside it.)
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readdirSync, readFileSync } from 'node:fs'
@@ -106,17 +108,25 @@ try {
     await p.waitForFunction(() => window.__studio?.ready, null, { timeout: 45000 })
     await p.evaluate(() => window.__studio.ready)
   }
+  const items = () => p.$$eval('.st-tree [data-item]', (rows) => rows.map((r) => r.dataset.item))
+  const workspace = async (id) => {
+    await p.click(`#studio [data-ui="ws:${id}"]`)
+    await p.waitForFunction((id) => document.querySelector('#studio').dataset.ws === id, id)
+  }
+  /** Make a project on the launcher; gives its plain address, which opens it on the saved view. */
   async function create(name) {
     await p.goto(base)
     await p.fill('#project-name', name)
     await p.click('#create-project button')
-    await p.waitForURL('**/editor.html?project=*')
+    await p.waitForURL((url) => url.pathname === '/editor.html' && url.searchParams.has('project'))
     await ready()
-    assert.equal(await p.locator('#entries button').count(), 0)
-    return p.url()
+    // Its one row is its empty stage, and the picture says where a model comes from.
+    assert.deepEqual(await items(), ['stage'])
+    assert.ok(await p.isVisible('[data-ui="stage-empty"] [data-cmd="project.edit"]'))
+    return base + 'editor.html?project=' + (await p.evaluate(() => window.__studio.project))
   }
   const a = await create('Sân A')
-  await p.click('[data-cmd="project.edit"]')
+  await p.click('[data-ui="stage-empty"] [data-cmd="project.edit"]')
   await p.setInputFiles('[data-file]', {
     name: 'actor.glb',
     mimeType: 'model/gltf-binary',
@@ -126,24 +136,27 @@ try {
   await p.click('[data-save]')
   await p.waitForFunction(() => document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
   await p.click('[data-done]')
-  await p.click('#entries button')
-  await p.waitForSelector('[data-clip="Rise"]')
+  await workspace('character')
+  await p.click('.st-tree [data-item^="model:"]')
+  await p.waitForFunction(() => window.__studio.characters.model().triangles === 1)
+  assert.ok(await p.isHidden('[data-ui="stage-empty"]'))
+  // The browser's head names the model, Sổ nhân vật shows its own figures.
+  assert.match(await p.textContent('#studio .st-title'), /actor\.glb/)
+  await p.waitForFunction(() => document.querySelector('.ch-figures [data-stat="triangles"]')?.textContent === '1')
+  await workspace('animation')
+  await p.click('[data-clip="Rise"]')
   await p.evaluate(() => window.__studio.timeline.seek(0.5))
-  assert.equal(await p.evaluate(() => window.__studio.characters.model().triangles), 1)
-  // The inspector shows the model's own figures.
-  assert.equal(await p.textContent('#selection'), 'actor.glb')
-  const figures = await p.$$eval('#stats dl dt', (dts) => Object.fromEntries(dts.map((dt) => [dt.textContent, dt.nextElementSibling?.textContent])))
-  assert.equal(figures['Tam giác'], '1', JSON.stringify(figures))
   // The camera answers a drag on the viewport.
-  const view = p.locator('#view')
-  const before = await view.screenshot()
-  const box = await view.boundingBox()
+  const eye = () => p.evaluate(() => window.__studio.view().eye)
+  const before = await eye()
+  const box = await p.locator('#studio [data-ui="viewport"]').boundingBox()
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await p.mouse.down()
   await p.mouse.move(box.x + box.width / 2 + 160, box.y + box.height / 2 + 40, { steps: 8 })
   await p.mouse.up()
-  await p.waitForTimeout(300)
-  assert.ok(!before.equals(await view.screenshot()), 'the view did not change when the camera was dragged')
+  await p.waitForTimeout(600)
+  const after = await eye()
+  assert.ok(Math.hypot(...after.map((v, i) => v - before[i])) > 0.3, `the view did not turn when the picture was dragged: ${before} to ${after}`)
   await p.click('[data-cmd="project.edit"]')
   await p.fill('[data-note]', 'A saved')
   await p.click('[data-save]')
@@ -183,9 +196,9 @@ try {
   await p.waitForSelector('[data-note]')
   assert.equal(await p.inputValue('[data-note]'), '')
   await p.click('[data-done]')
-  await p.click('[data-cmd="editor.workshop"]')
-  await p.waitForSelector('#workshop:visible')
-  await p.click('[data-cmd="editor.workshop"]')
+  await workspace('charakuru')
+  await p.waitForSelector('[data-ui="avatar-start"]:visible')
+  await workspace('animation')
   await p.goto(a)
   await ready()
   assert.equal(await p.evaluate(() => window.__studio.timeline.clip), 'Rise')
