@@ -491,7 +491,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   const rank = (n: Note) => (n.status === "done" ? 2 : host.known(n.item) ? 0 : 1);
   /** One note's row: its button back to the note's place, then the actions its state allows. */
   function card(n: Note) {
-    const el = h("div", { class: "st-notecard " + n.status, data: { note: n.id, status: n.status } });
+    // The state is data-status only: as a class, "fixed" is Tailwind's position: fixed, and the card left the list.
+    const el = h("div", { class: "st-notecard", data: { note: n.id, status: n.status } });
     // The row's own button: Enter or a click goes back to where the note was written (notes.go). A note about an
     // item that left the Studio has nowhere to go: its button stays, to be reached, and says so.
     const go = button(

@@ -169,17 +169,17 @@ html.studio-shell #notice {
 #studio .st-notecard:hover {
   background: var(--accent);
 }
-#studio .st-notecard.working {
+#studio .st-notecard[data-status="working"] {
   border-color: var(--st-note-working);
 }
-#studio .st-notecard.fixed {
+#studio .st-notecard[data-status="fixed"] {
   border-color: var(--st-note-fixed);
 }
-#studio .st-notecard.done {
+#studio .st-notecard[data-status="done"] {
   border-color: var(--st-border-strong);
   color: var(--muted-foreground);
 }
-#studio .st-notecard.reopened {
+#studio .st-notecard[data-status="reopened"] {
   border-color: var(--st-note-reopened);
 }
 #studio .st-notegroup {
