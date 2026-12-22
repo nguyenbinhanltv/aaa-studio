@@ -334,15 +334,22 @@ export async function shell({ open, browser, base, outDir, errors }) {
   await ui('show', 'panel:dock'); await wait(120)
   await ev(() => document.activeElement?.blur())
   const forward = []
-  for (let i = 0; i < 7; i++) { await page.keyboard.press('F6'); forward.push(await at()) }
+  for (let i = 0; i < 8; i++) { await page.keyboard.press('F6'); forward.push(await at()) }
   const backward = []
-  for (let i = 0; i < 6; i++) { await page.keyboard.press('Shift+F6'); backward.push(await at()) }
+  for (let i = 0; i < 7; i++) { await page.keyboard.press('Shift+F6'); backward.push(await at()) }
   report.keys.f6 = forward
-  assert.deepEqual(forward.slice(0, 6), ['top', 'rail', 'browser', 'transport', 'inspector', 'dock'], 'F6: ' + forward)
-  assert.equal(forward[6], 'top', 'F6 does not come round: ' + forward)
-  assert.deepEqual(backward, ['dock', 'inspector', 'transport', 'browser', 'rail', 'top'], 'Shift+F6: ' + backward)
+  assert.deepEqual(forward.slice(0, 7), ['top', 'rail', 'browser', 'viewport', 'transport', 'inspector', 'dock'], 'F6: ' + forward)
+  assert.equal(forward[7], 'top', 'F6 does not come round: ' + forward)
+  assert.deepEqual(backward, ['dock', 'inspector', 'transport', 'viewport', 'browser', 'rail', 'top'], 'Shift+F6: ' + backward)
   await ev(() => document.activeElement?.blur())
   const full = await grid(page)
+  // UX5: a workspace with nothing to play has no transport row, and nothing is left free in its place.
+  const wsWas = await ev(() => document.documentElement.dataset.studioWs)
+  await ui('show', 'ws:charakuru'); await wait(200)
+  const still = await grid(page)
+  sound('no transport row', still)
+  assert(!still.boxes.transport && still.boxes.viewport[3] === full.boxes.viewport[3] + FIXED.transport, 'Xưởng nhân vật: ' + JSON.stringify(still.boxes))
+  await ui('show', 'ws:' + wsWas); await wait(200)
   await page.keyboard.press('Control+Backslash'); await wait(120)
   const bare = await grid(page)
   sound('every panel hidden', bare)

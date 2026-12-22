@@ -86,7 +86,7 @@ export function studioShell(o: {
   const rail = region("nav", "rail", "Không gian làm việc"),
     browser = region("section", "browser", "Danh mục"),
     viewport = region("div", "viewport"),
-    transport = h("div", { id: "st-transport", role: "group", "aria-label": "Camera và thanh thời gian", data: { ui: "transport" } }),
+    transport = h("div", { id: "st-transport", role: "group", "aria-label": "Thanh phát", data: { ui: "transport" } }),
     inspector = region("section", "inspector", "Thuộc tính"),
     dock = region("section", "dock", "Công cụ đo"),
     status = region("footer", "status");
@@ -248,7 +248,8 @@ export function studioShell(o: {
     cols = 1,
     // Every panel hidden (Ctrl+\), and the Phòng tập holding the controls: neither changes what the user opened.
     bare = false,
-    captured = false;
+    captured = false,
+    playing = false;
   const fallback = ({ width: W, height: H } = windowSize()) => ({
     browser: W >= 1800 ? 280 : 232,
     inspector: W >= 3440 ? 400 : W >= 1800 ? 360 : W < 1280 ? 280 : 304,
@@ -256,12 +257,17 @@ export function studioShell(o: {
   });
   /** The user's choice, else the window's: the browser folds away under 1280 px, the dock opens from 1000 px high. */
   const wanted = (p: PanelId) => saved.open?.[p] ?? (p === "browser" ? windowSize().width >= 1280 : p === "dock" ? windowSize().height >= 1000 : true);
+  /** The transport row: the workspace's contract, and whether an effect or a room is on it now (UX5). */
+  const barHeight = () => {
+    const mode = workspace(ws).transport;
+    return captured || mode === "always" || (mode === "effect" && playing) ? TRANSPORT : 0;
+  };
   const dockMax = () => Math.max(LIMIT.dock[0], Math.round(windowSize().height * LIMIT.dock[1]));
   /** An open panel's track: its size and the gap beside it. */
   const withGap = (px: number) => (px ? px + size.gap : 0);
   /** The room a panel may take with the others as they are and the viewport at its smallest. */
   const roomFor = (p: PanelId) =>
-    p === "dock" ? windowSize().height - TOP - TRANSPORT - STATUS - size.gap - MIN_H : windowSize().width - size.rail - 2 * size.gap - withGap(p === "browser" ? size.inspector : size.browser) - MIN_W;
+    p === "dock" ? windowSize().height - TOP - barHeight() - STATUS - size.gap - MIN_H : windowSize().width - size.rail - 2 * size.gap - withGap(p === "browser" ? size.inspector : size.browser) - MIN_W;
   const limits = (p: PanelId): [number, number] => {
     if (p === "dock") return [LIMIT.dock[0], Math.max(LIMIT.dock[0], Math.min(dockMax(), roomFor(p)))];
     const [lo, hi] = LIMIT[p];
@@ -289,7 +295,8 @@ export function studioShell(o: {
     const icons = W < 1280 ? 48 : 56;
     size.rail = (saved.labels ?? W >= 1600) ? 176 : icons;
     let dk = on("dock") ? clamp(saved.dock ?? d.dock, LIMIT.dock[0], dockMax()) : 0;
-    const tall = H - TOP - TRANSPORT - STATUS - (dk && size.gap);
+    const barPx = barHeight();
+    const tall = H - TOP - barPx - STATUS - (dk && size.gap);
     if (dk && tall - dk < MIN_H) dk = tall - LIMIT.dock[0] >= MIN_H ? tall - MIN_H : 0;
     let ins = on("inspector") ? cols * clamp(saved.inspector ?? d.inspector, LIMIT.inspector[0], LIMIT.inspector[1]) : 0;
     let br = on("browser") && !float ? clamp(saved.browser ?? d.browser, LIMIT.browser[0], LIMIT.browser[1]) : 0;
@@ -307,6 +314,10 @@ export function studioShell(o: {
     put(root, "--sh-browser", withGap(br) + "px");
     put(root, "--sh-inspector", withGap(ins) + "px");
     put(root, "--sh-dock", withGap(dk) + "px");
+    put(root, "--sh-bar", barPx + "px");
+    transport.hidden = !barPx;
+    // The picture's card is round at its foot where no row closes it.
+    flag(html, "studioBar", barPx ? "on" : "off");
     flag(root, "bp", W < 1280 ? "narrow" : W >= 2400 ? "ultra" : W >= 1800 ? "wide" : "normal");
     flag(root, "rail", size.rail === icons ? "icons" : "labels");
     labelSwitch.setAttribute("aria-pressed", String(size.rail !== icons));
@@ -422,7 +433,9 @@ export function studioShell(o: {
     layout();
   }
   function setWs(id: WorkspaceId) {
+    const was = barHeight();
     ws = id;
+    if (barHeight() !== was) layout();
     railTabs.select(id);
     const now = workspace(id);
     for (const s of sections) s.el.hidden = !now.browser.includes(s.part);
@@ -439,7 +452,7 @@ export function studioShell(o: {
   /** F6: the first control of the next region that has one (Shift+F6: the one before); in the browser and the rail the
    *  list, not the button of the head before it. */
   function focusRegion(by: 1 | -1) {
-    const order = [top, rail, browser, transport, inspector, dock, status].filter((r) => !r.hidden && tabbables(r).length);
+    const order = [top, rail, browser, viewport, transport, inspector, dock, status].filter((r) => !r.hidden && tabbables(r).length);
     if (!order.length) return;
     const at = order.findIndex((r) => r.contains(document.activeElement));
     const to = at < 0 ? (by > 0 ? 0 : order.length - 1) : (at + by + order.length) % order.length;
@@ -495,6 +508,12 @@ export function studioShell(o: {
     /** The Phòng tập took or gave back the controls: the panels fold away while it has them. */
     capture(on: boolean) {
       captured = on;
+      layout();
+    },
+    /** An effect or a room is on the timeline, or no longer: Thư viện VFX has the transport row only then. */
+    playing(on: boolean) {
+      if (playing === on) return;
+      playing = on;
       layout();
     },
     focusRegion,

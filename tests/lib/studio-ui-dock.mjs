@@ -8,8 +8,9 @@
 //             names, each beside a key of 14 px or less (U0.6; the diamond turned 45°), the marks' table has as many rows as the scrub bar has ticks, Ctrl+→ from the first frame visits
 //             every mark in order and stops at the last, Ctrl+← comes back, a lane mark goes to its frame (the blow
 //             at 1.14 s is frame 34), and .st-tl-hit on the whole page is still 1;
-//   transport (U3.2, U3.3) at 1366x768 the scrub is 300 px and 40% of the transport row or more, the shots are one select
-//             ([data-shot] on its options) that runs and follows camera.shot, speed, Lặp and Tại chỗ are one group, a click
+//   transport (U3.2, U3.3, UX5) at 1366x768 the scrub is 314 px and 40% of the transport row or more; the shots are one
+//             select on the picture ([data-shot] on its options) that runs and follows camera.shot, with Xoay and Cảnh; speed
+//             (one select that runs and follows play.speed), Lặp and Tại chỗ are one group, a click
 //             on the readout opens the typed frame field (20, Enter: frame 20, held); a click on the lanes' ruler seeks
 //             there, a drag over a lane's empty track scrubs, ← and Shift+← on the lanes' scrub step 1 and 10 frames, no
 //             lane mark is a Tab stop; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
@@ -161,8 +162,8 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.match(report.hitLabel, /frame 34\//, 'the hit mark does not go to frame 34: ' + report.hitLabel)
 
   // ---- Transport and scrubbing (U3.2, U3.3) -----------------------------------------------------------------
-  // At 1366x768 the scrub takes at least 300 px and 40% of the transport row; the shots are one select whose options
-  // carry [data-shot]; speed, Lặp and Tại chỗ are one group; the readout opens a typed frame field.
+  // At 1366x768 the scrub takes at least 314 px and 40% of the transport row; the shots are one select on the picture
+  // whose options carry [data-shot]; speed, Lặp and Tại chỗ are one group; the readout opens a typed frame field.
   report.transport = await ev(() => {
     const row = document.querySelector('#studio [data-ui="transport"]').getBoundingClientRect()
     const scrub = document.querySelector('#studio .st-scrub').getBoundingClientRect()
@@ -170,15 +171,25 @@ export async function dock({ open, browser, outDir, errors }) {
     return {
       row: Math.round(row.width), scrub: Math.round(scrub.width),
       shots: sel ? [...sel.options].map((o) => o.dataset.shot) : [], shotButtons: document.querySelectorAll('#studio button[data-shot]').length,
-      group: group ? [...group.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.speed ?? b.dataset.act) : [],
+      group: group ? [...group.querySelectorAll('button, select')].filter((b) => b.checkVisibility()).map((b) => b.dataset.act) : [],
+      speeds: [...(group?.querySelectorAll('[data-speed]') ?? [])].map((o) => [o.dataset.speed, o.textContent]),
+      onPicture: [...document.querySelectorAll('#studio [data-ui="viewport"] > [data-ui="camera"] :is([data-act="shot"], [data-act="spin"], [data-cmd="ui.toggle"])')].filter((e) => e.checkVisibility()).length,
+      cameraInRow: document.querySelectorAll('#studio [data-ui="transport"] :is([data-act="shot"], [data-act="spin"], [data-cmd="ui.toggle"])').length,
     }
   })
   say('transport', JSON.stringify(report.transport))
   const tp = report.transport
-  assert(tp.scrub >= 300 && tp.scrub >= 0.4 * tp.row, `the scrub is ${tp.scrub} px of a ${tp.row} px row (300 px and 40% at least)`)
+  assert(tp.scrub >= 314 && tp.scrub >= 0.4 * tp.row, `the scrub is ${tp.scrub} px of a ${tp.row} px row (314 px and 40% at least)`)
   assert.deepEqual(tp.shots, ['full', 'portrait', 'back'], 'the shots are not one select')
   assert.equal(tp.shotButtons, 0, 'shot buttons are left in the row')
-  assert.deepEqual(tp.group, ['1', '0.5', '0.25', 'loop', 'still'], 'speed, Lặp and Tại chỗ are not one group')
+  assert.deepEqual([tp.onPicture, tp.cameraInRow], [3, 0], 'the shots, Xoay and Cảnh do not lie on the picture')
+  assert.deepEqual(tp.group, ['speed', 'loop', 'still'], 'speed, Lặp and Tại chỗ are not one group')
+  assert.deepEqual(tp.speeds, [['1', '1x'], ['0.5', '0,5x'], ['0.25', '0,25x']], 'the speeds')
+  const speed = () => ev(() => [window.__studio.tl.speed, document.querySelector('#studio select[data-act="speed"]').value])
+  await page.selectOption('#studio select[data-act="speed"]', '0.25'); await wait(100)
+  assert.deepEqual(await speed(), [0.25, '0.25'], 'the speed select does not run play.speed')
+  await ev(() => window.__studio.commands.run('play.speed', 1)); await wait(100)
+  assert.deepEqual(await speed(), [1, '1'], 'the speed select does not follow play.speed')
   await page.selectOption('#studio select[data-act="shot"]', 'portrait'); await wait(150)
   assert.equal(await ev(() => window.__studio.state().shot), 'portrait', 'the shot select does not run camera.shot')
   await ev(() => window.__studio.commands.run('camera.shot', 'full')); await wait(100)

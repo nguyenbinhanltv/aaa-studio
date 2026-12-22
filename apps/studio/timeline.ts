@@ -4,13 +4,20 @@
 import { commands, fire } from "./ui/commands";
 import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, TOOL } from "./ui/button";
+import { select } from "./ui/select";
 import { slider } from "./ui/slider";
-import { pressed } from "./ui/field";
 import { history } from "./ui/history";
 import { fold } from "./ui/command";
 /** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
+const SPEEDS: readonly (readonly [number, string])[] = [
+  [1, "1x"],
+  [0.5, "0,5x"],
+  [0.25, "0,25x"],
+];
+const PLAY =
+  "st-tl-play inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-pill border-0 bg-inset p-0 text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus";
 /** The clip's own frame rate: frame numbers, the step of the arrows and the scrub bar follow it (Studio v2 L5). */
 export const fpsOf = (c: Clip | null | undefined) => c?.fps ?? FPS;
 
@@ -82,9 +89,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
 
   // ---- Bar ------------------------------------------------------------------
-  const play = button({ variant: "bare", cmd: "play.toggle", attrs: { class: "st-tl-play", data: { act: "play" }, title: "Dừng hoặc chạy tiếp (Space)" } }),
-    back = button({ variant: "bare", cmd: "time.back", attrs: { data: { act: "back" }, title: "Lùi 1 frame (←)" } }),
-    fwd = button({ variant: "bare", cmd: "time.forward", attrs: { data: { act: "fwd" }, title: "Tới 1 frame (→)" } }),
+  const play = button({ variant: "bare", cmd: "play.toggle", attrs: { class: PLAY, data: { act: "play" }, title: "Dừng hoặc chạy tiếp (Space)" } }),
+    back = button({ variant: "bare", cmd: "time.back", attrs: { class: TOOL, data: { act: "back" }, title: "Lùi 1 frame (←)" } }),
+    fwd = button({ variant: "bare", cmd: "time.forward", attrs: { class: TOOL, data: { act: "fwd" }, title: "Tới 1 frame (→)" } }),
     // Rule R2: per frame only the scrub's value (a property, no attribute) and this one text node are written, and
     // only when the frame shown changes (drawTime below); everything else waits for a change of state (sync).
     scrub = slider({
@@ -93,7 +100,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       min: 0,
       max: 1,
       step: 1 / FPS,
-      attrs: { class: "st-scrub" },
+      attrs: { class: "st-scrub m-0 w-full" },
       onInput: (v) => {
         if (!stopped) stop(true);
         seek(v);
@@ -102,31 +109,36 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     timeText = document.createTextNode("—"),
     // Studio U3.2: the readout is a button (time.goto) that becomes a typed frame field in its place: no width of its
     // own. Its text is two lines, seconds over the frame, so the scrub keeps the row.
-    label = button({ variant: "bare", cmd: "time.goto", attrs: { class: "st-tl-time", data: { act: "frame" } } }, timeText),
-    frameBox = h("input", { class: "ui-input st-tl-frame", type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": "Tới frame", hidden: true, data: { act: "frame-field" } }),
-    speeds = h("div", { class: "st-tl-speed" }),
-    // On a narrow window only the icon shows (studio.css).
+    label = button({ variant: "bare", cmd: "time.goto", attrs: { class: "st-tl-time w-24 flex-none cursor-pointer rounded-md border-0 bg-transparent px-1 py-0 text-center font-sans text-xs leading-[14px] whitespace-pre text-dim tabular-nums hover:bg-hover hover:text-fg", data: { act: "frame" } } }, timeText),
+    frameBox = h("input", { class: "ui-input st-tl-frame h-7 w-24 flex-none px-1.5 text-xs tabular-nums", type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": "Tới frame", hidden: true, data: { act: "frame-field" } }),
+    // UX5: one select. Its options carry [data-speed].
+    speeds = select({
+      size: "sm",
+      label: "Tốc độ",
+      look: "min-w-0 rounded-pill pr-7 pl-2.5 tabular-nums",
+      yields: true,
+      options: SPEEDS.map(([r, text]) => ({ value: String(r), label: text })),
+      onChange: (r) => void fire("play.speed", Number(r)),
+    }),
+    // On a narrow row only the icon shows.
     barToggle = (cmd: string, act: string, pic: "repeat" | "inPlace", word: string, what: string) =>
-      button({ variant: "bare", cmd, label: what, attrs: { data: { act }, title: what } }, icon(pic), h("span", { class: "st-word" }, word)),
+      button({ variant: "bare", cmd, label: what, attrs: { class: TOOL, data: { act }, title: what } }, icon(pic), h("span", { class: "@max-[719px]/transport:hidden" }, word)),
     loopB = barToggle("play.loop", "loop", "repeat", "Lặp", "Lặp lại clip"),
     stillB = barToggle("play.still", "still", "inPlace", "Tại chỗ", "Giữ nhân vật đứng yên một chỗ");
   setIcon(back, "stepBack", "Lùi 1 frame");
   setIcon(fwd, "stepForward", "Tới 1 frame");
-  for (const [r, text] of [
-    [1, "1x"],
-    [0.5, "½"],
-    [0.25, "¼"],
-  ] as [number, string][])
-    speeds.append(button({ variant: "bare", cmd: "play.speed", args: r, label: `Tốc độ ${text}`, attrs: { data: { speed: r }, title: `Tốc độ ${text}` } }, text));
+  speeds.select.dataset.act = "speed";
+  speeds.select.title = "Tốc độ phát";
+  for (const o of speeds.select.options) o.dataset.speed = o.value;
   function setSpeed(r: number) {
     speed = r;
     if (!stopped) host.rate(speed);
     sync();
   }
-  const track = h("div", { class: "st-track" }, scrub.root);
+  const track = h("div", { class: "st-track relative flex min-w-12 flex-1 items-center" }, scrub.root);
   // Studio U3.2: the steps round the play button, the scrub takes what is left of the row, then the frame, then speed,
-  // Lặp and Tại chỗ in one compact group.
-  const rate = h("div", { class: "st-tl-rate", role: "group", "aria-label": "Tốc độ, Lặp và Tại chỗ" }, speeds, loopB, stillB);
+  // Lặp and Tại chỗ.
+  const rate = h("div", { class: "st-tl-rate flex flex-none items-center gap-1", role: "group", "aria-label": "Tốc độ, Lặp và Tại chỗ" }, speeds.root, loopB, stillB);
   bar.append(back, play, fwd, track, label, frameBox, rate);
   /** The typed frame field (U3.2): in the readout's place, the frame shown, selected. */
   function openFrame() {
@@ -243,12 +255,12 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // Studio v2 L6: speed, loop and "Tại chỗ" go through the history as the command that takes them back.
     {
       id: "play.speed",
-      title: "Tốc độ 1x, ½, ¼",
+      title: "Tốc độ 1x, 0,5x, 0,25x",
       group: time.group,
       run(r) {
         const to = Number(r),
           was = speed;
-        if (![1, 0.5, 0.25].includes(to)) return false;
+        if (!SPEEDS.some(([s]) => s === to)) return false;
         setSpeed(to);
         if (to !== was) history.push({ label: `Tốc độ ${to}x`, undo: () => setSpeed(was), redo: () => setSpeed(to) });
         return true;
@@ -297,7 +309,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     attr(label, "title", clip ? "Gõ số frame để tới (Enter)" : "Chọn một clip ở ngăn Hoạt ảnh");
     if (!clip) closeFrame();
     setIcon(play, stopped ? "play" : "pause", stopped ? "Chạy" : "Dừng");
-    for (const b of speeds.children) pressed(b as HTMLElement, Number((b as HTMLElement).dataset.speed) === speed);
+    if (speeds.select.value !== String(speed)) speeds.select.value = String(speed);
     loopB.classList.toggle("on", loop);
     attr(loopB, "aria-pressed", String(loop));
     stillB.classList.toggle("on", still);

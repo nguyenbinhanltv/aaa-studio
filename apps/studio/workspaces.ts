@@ -16,6 +16,9 @@ export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "cha
 /** The shared stage's mode (round N1): light grey or near black. Until N1 is in, the stage stays as the item sets it. */
 export type StageMode = "light" | "dark";
 
+/** UX5: the transport row: always there, only while an effect or a room is on it, or never (nothing plays there). */
+export type TransportMode = "always" | "effect" | "never";
+
 export interface Workspace {
   id: WorkspaceId;
   label: string;
@@ -25,6 +28,7 @@ export interface Workspace {
   inspector: readonly string[];
   dock: readonly string[];
   stage: StageMode;
+  transport: TransportMode;
   /** The kinds of item its tree lists; an item of another kind can still be chosen (a link, the palette). */
   items: readonly ItemKind[];
 }
@@ -32,23 +36,23 @@ export interface Workspace {
 /** The workspaces, in the order of their keys (Alt+1 .. Alt+7). Ghi chú and Hiệu năng are in every one. */
 export const WORKSPACES: readonly Workspace[] = [
   // Studio v3 W2: the book, the rig and the materials of the item on stage; its LOD levels beside Hiệu năng. No clip list.
-  { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Vật liệu", "Ghi chú"], dock: ["Hiệu năng", "LOD"], stage: "light", items: ["character", "boss", "weapon", "local"] },
+  { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Vật liệu", "Ghi chú"], dock: ["Hiệu năng", "LOD"], stage: "light", transport: "always", items: ["character", "boss", "weapon", "local"] },
   // Round A3: Xưởng nhân vật (apps/studio/avatar/): the project's characters in the browser, the steps over the viewport,
   // the step on view and the VRM's information in the inspector, the agent's progress in the dock; no tree. The id stays
   // `charakuru` for old links (docs/planning/charakuru.md, decision 1).
-  { id: "charakuru", label: "Xưởng nhân vật", icon: "shirt", browser: ["charakuru"], inspector: ["Bước", "Thông tin VRM", "Ghi chú"], dock: ["Tiến trình", "Hiệu năng"], stage: "light", items: [] },
+  { id: "charakuru", label: "Xưởng nhân vật", icon: "shirt", browser: ["charakuru"], inspector: ["Bước", "Thông tin VRM", "Ghi chú"], dock: ["Tiến trình", "Hiệu năng"], stage: "light", transport: "never", items: [] },
   // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
-  { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", items: ["character", "boss", "cutscene", "local"] },
+  { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", transport: "always", items: ["character", "boss", "cutscene", "local"] },
   // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
   // those are the Thư viện VFX's, and the two share no tab but Ghi chú and Hiệu năng (tests/lib/studio-ui-workspaces.mjs).
-  { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Ghi chú", "Tham khảo"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", items: ["character", "boss", "skill"] },
-  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", items: [] },
+  { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Ghi chú", "Tham khảo"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", transport: "always", items: ["character", "boss", "skill"] },
+  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", transport: "never", items: [] },
   // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
   // the test sources and the reference cards.
-  { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", items: [] },
+  { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", transport: "effect", items: [] },
   // Studio v3 W7: the fighter (since 2026-12-21 the stand-in) against an opponent; the browser is the practice controls (apps/studio/arenas/practice-panel.ts:
   // fighter, opponent, test backdrop, the fight's buttons, "HUD trận đấu"), no tree; the Kiểm thử tab first.
-  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
+  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", transport: "always", items: [] },
 ];
 
 /** The rail's groups (UX4). Its order is the user's of 2026-12-22; Alt+1 .. Alt+7 keep the order of WORKSPACES. */
