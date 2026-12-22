@@ -38,6 +38,8 @@ export async function fields({ open, outDir, errors }) {
   let morphItem = null, morph = null
   for (const id of ['hiyuki', 'ta-hoi-yen']) {
     await choose(id)
+    // The model may still be arriving on a busy computer.
+    await page.waitForFunction(() => window.__studio.rig.info().meshes.some((m) => m.morphs.length), null, { timeout: 20000 }).catch(() => {})
     // A blendshape the game leaves still (no blink, no lip sync): not named for the eyes or the mouth, and the same value
     // over 4 s (a blink comes every few seconds, so 0.6 s could fall between two: gate 17 read Blink mid-blink).
     morph = await ev(async () => {
