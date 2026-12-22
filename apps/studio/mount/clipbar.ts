@@ -13,6 +13,8 @@ import type { Cast } from "./cast";
 import type { Panes } from "./panes";
 import type { Shell, Timeline } from "./parts";
 
+export type ClipBar = ReturnType<typeof clipBar>;
+
 export function clipBar(o: {
   sh: Pick<Shell, "ws" | "tabs">;
   panes: Panes;

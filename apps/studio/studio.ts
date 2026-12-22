@@ -9,8 +9,12 @@ import "./styles/base.css";
 import "./ui/ui.css";
 import "./styles/tailwind.css";
 import "./studio.css";
-import { timeline } from "./timeline";
-import { timelineLanes } from "./ui/lanes";
+// The parts' own styles, here so that their order in the page does not follow the order of the modules below.
+import "./styles/dock.css";
+import "./characters/characters.css";
+import "./lab.css";
+import "./skill-viewer.css";
+import "./vfx/vfx.css";
 import { characterBook } from "./characters/registry";
 import { studioLook } from "./characters/vrm";
 import { studioGuide } from "./guide";
@@ -19,7 +23,6 @@ import { projectControls } from "./controls";
 import { studioPerf } from "./perf";
 import { perfHud } from "./perfhud";
 import type { Now } from "./subject";
-import { studioInspect } from "./inspect";
 import { studioReplay } from "./replay";
 import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
@@ -33,8 +36,6 @@ import type { PracticeCtx } from "./arenas/practice";
 import { bind, commands } from "./ui/commands";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
-import { studioVfx } from "./vfx/player";
-import { skillWorkshop } from "./vfx/skill";
 import { GROUP_NAMES } from "./vfx/sources";
 
 import { h } from "./ui/dom";
@@ -49,35 +50,38 @@ import type { ProjectSession } from "./project/lifecycle";
 import { shellHost, type ShellHost } from "./project/host";
 import { workspaceAccess } from "./project/capabilities";
 import { renderHooks } from "./renderhooks";
-import { pageLoader } from "./mount/loading";
+// The parts mount() puts together (U4.2), each with its own state and a named list of what it takes from the others.
+import { itemBrowser } from "./mount/browser";
 import { stageCast } from "./mount/cast";
+import { characterWorkspace } from "./mount/character";
+import { stageChecks } from "./mount/checks";
+import { clipBar, type ClipBar } from "./mount/clipbar";
+import { pageCommands, shellCommands } from "./mount/commands";
+import { moveCosts } from "./mount/costs";
+import { effectPlayer } from "./mount/effects";
+import { sceneHandle, testHandle, uiHandle } from "./mount/handle";
+import { labTools } from "./mount/lab";
+import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
+import { pageLoader } from "./mount/loading";
 import { moveList } from "./mount/movelist";
-import { effectRuns } from "./mount/runs";
 import { moveRunner } from "./mount/moves";
+import { noteHost } from "./mount/notehost";
+import { paletteRows } from "./mount/offers";
+import { itemStage } from "./mount/onstage";
+import { shellPanes } from "./mount/panes";
+import type { Player, Skill, Timeline } from "./mount/parts";
 import { playback } from "./mount/playback";
 import { practiceRoom } from "./mount/room";
 import { workspaceRouter } from "./mount/router";
-import { workshopWorkspace } from "./mount/workshop";
-import { itemBrowser } from "./mount/browser";
-import { characterWorkspace } from "./mount/character";
-import { labTools } from "./mount/lab";
-import { shellPanes } from "./mount/panes";
-import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
-import { noteHost } from "./mount/notehost";
-import { stageChecks } from "./mount/checks";
-import { effectPlayer } from "./mount/effects";
-import { sceneHandle, testHandle, uiHandle } from "./mount/handle";
-import { paletteRows } from "./mount/offers";
-import { startUp } from "./mount/startup";
-import { itemStage } from "./mount/onstage";
-import { cameraBar, topBar } from "./mount/topbar";
-import { clipBar } from "./mount/clipbar";
-import { pageCommands, shellCommands } from "./mount/commands";
-import { moveCosts } from "./mount/costs";
+import { effectRuns } from "./mount/runs";
 import { stageModes } from "./mount/stagemode";
-import { stateHost } from "./mount/statehost";
 import { staging } from "./mount/staging";
+import { startUp } from "./mount/startup";
+import { stateHost } from "./mount/statehost";
 import { targets } from "./mount/targets";
+import { cameraBar, topBar } from "./mount/topbar";
+import { workshopWorkspace } from "./mount/workshop";
+
 export type StudioHost = ShellHost;
 
 /** The shell, on the session's stage (apps/studio/boot.ts). What it offers follows the project's contributions
@@ -141,16 +145,16 @@ export function mount(session: ProjectSession) {
   });
   const floorAt = new T.Vector3();
   // Set up below, once the shell exists.
-  let tl: ReturnType<typeof timeline> | null = null;
+  let tl: Timeline | null = null;
   // Studio v2 L5: the dock's lanes of the clip's marks (apps/studio/ui/lanes.ts).
-  let lanes: ReturnType<typeof timelineLanes> | null = null;
+  let lanes: ClipBar["lanes"] | null = null;
   // Studio v2 A3: the animation viewer's inspector (apps/studio/inspect.ts), set up with the timeline.
-  let insp: ReturnType<typeof studioInspect> | null = null;
+  let insp: ClipBar["insp"] | null = null;
   let ref: ReturnType<typeof studioRefVideo> | null = null;
   // The effect player (Studio v2 V1, apps/studio/vfx/player.ts): set up with the VFX drawer, ticked from the first frame.
-  let vfx: ReturnType<typeof studioVfx> | null = null;
+  let vfx: Player | null = null;
   // Studio v2 A4: the Kỹ năng tab (apps/studio/vfx/skill.ts), set up with the player.
-  let skill: ReturnType<typeof skillWorkshop> | null = null;
+  let skill: Skill | null = null;
   let markKey = "";
   let shownSpeed = 1;
   // Fixed steps for the replay check (apps/studio/replay.ts): set up before the shell, used from the first frame.
@@ -308,8 +312,7 @@ export function mount(session: ProjectSession) {
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
-  const bar = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar });
-  ({ insp, tl, lanes } = bar);
+  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar }));
   document.body.append(shell);
   sh.layout();
   themeCommands();
@@ -362,7 +365,7 @@ export function mount(session: ProjectSession) {
   // Loading an item or the fight in the page, behind a cover over the viewport (apps/studio/mount/loading.ts).
   const { loaded, bring, needFight, fightFirst } = pageLoader({ host, box: () => sh.box(), waits: () => [tree.root, browser.picker, anim, tbar, rows.list], apart: () => cast.apart() });
   // Putting an item on stage and what the shell says of it (apps/studio/mount/onstage.ts).
-  const onstage = itemStage({
+  const { choose, pick, sync, marks } = itemStage({
     sh, host, cast, cam, camera, tree, modes, room, moves, rows, dummy, tl, onStage, sourcesRev,
     inWorkshop,
     clean,
@@ -374,7 +377,6 @@ export function mount(session: ProjectSession) {
     page: { loaded, bring, needFight, fightFirst },
     setWorkspace,
   });
-  const { choose, pick, sync, marks } = onstage;
 
   // Ghi chú, written on where the Studio is and going back there (apps/studio/mount/notehost.ts).
   const notes = noteHost({
