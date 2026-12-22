@@ -2387,6 +2387,8 @@
     "Discard the note you are writing?": "Bỏ ghi chú đang viết?",
     "Divider: the baseline on the left, now on the right": "Vạch chia: ảnh mốc bên trái, bây giờ bên phải",
     "Drag on the picture to ring what needs fixing.": "Kéo trên ảnh để khoanh chỗ cần sửa.",
+    "The project server does not answer. Check that the Studio is still running on this machine.": "Máy chủ dự án không trả lời. Xem Studio còn chạy trên máy này không.",
+    "Your note is still here: press Save to try again.": "Ghi chú vẫn còn ở đây: bấm Lưu để thử lại.",
     "Drag to move the point it looks at": "Kéo để đổi điểm nhìn",
     "Drag to turn": "Kéo để xoay",
     "Draw a ring on the floor at each foot contact, coloured by how far it slides": "Vẽ vòng trên sàn ở mỗi lần chân chạm đất, màu theo độ trượt",

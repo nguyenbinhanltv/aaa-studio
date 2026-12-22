@@ -18,7 +18,8 @@
 //   reload     F5 with words on the card asks and, stayed, keeps them; with an empty card, or once saved, it does not
 //   one card   Ctrl+Enter three times while the server is slow (1.2 s) sends and saves one note; a save still on its way
 //              when its card is dropped leaves the next card open with its text; a save whose answer was lost, saved
-//              again, is still one note
+//              again, is still one note; without an answer the card says why in Vietnamese (role alert), keeps the words,
+//              and the message goes when the next save starts
 //   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
 //   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
@@ -378,11 +379,34 @@ try {
   if (report.oneNote.next === null) await write('ghi chú viết sau')
   await slow.keyboard.press('Control+Enter')
   await slow.waitForFunction((c) => !document.querySelector(c + ' [data-cmd="notes.save"]').disabled, CARD, { timeout: 10000 })
-  answer = 'now'
+  // Why, in the Studio's words, read out at once, with the words still on the card; gone once the next save starts.
+  const problem = () => slow.evaluate((c) => {
+    const p = document.querySelector(c + ' [data-hook="note-problem"]'), r = p?.getBoundingClientRect()
+    return p && { shown: p.checkVisibility() && r.bottom <= innerHeight, role: p.getAttribute('role'), says: p.innerText.replace(/\s*\n+\s*/g, ' '), kept: document.querySelector(c + ' textarea').value }
+  }, CARD)
+  report.noAnswer = await problem()
+  answer = 'late'
   await slow.keyboard.press('Control+Enter')
+  report.noAnswer.whileAgain = (await problem()).shown
+  answer = 'now'
   await done()
   report.oneNote.lost = many('ghi chú viết sau')
   assert.deepEqual(report.oneNote, { posts: 1, late: 1, next: 'ghi chú viết sau', lost: 1 }, 'one card wrote more than one note, or closed another card')
+  assert.deepEqual(report.noAnswer, { shown: true, role: 'alert', says: 'Máy chủ dự án không trả lời. Xem Studio còn chạy trên máy này không. Ghi chú vẫn còn ở đây: bấm Lưu để thử lại.', kept: 'ghi chú viết sau', whileAgain: false }, 'a save without an answer: ' + JSON.stringify(report.noAnswer))
+  // OK on a note without the server says the same, not the browser's "Failed to fetch". A command that fails is an error of
+  // the page too (ui/commands.ts fire()): these are ours.
+  answer = 'lost'
+  const before = errors.length
+  await slow.evaluate(() => {
+    const b = document.createElement('button') // any button that runs the command, as a card's OK does
+    const id = window.__studio.notes.notes[0].id
+    b.onclick = () => window.__studio.commands.run('notes.accept', id)
+    document.body.append(b)
+    b.click()
+  })
+  await slow.waitForTimeout(600)
+  report.acceptWords = errors.splice(before)
+  assert(report.acceptWords.length > 0 && report.acceptWords.every((m) => m.startsWith('Máy chủ dự án không trả lời')), 'a note action without the server: ' + JSON.stringify(report.acceptWords))
   await slow.close()
 
   assert.deepEqual(errors, [], 'page errors')

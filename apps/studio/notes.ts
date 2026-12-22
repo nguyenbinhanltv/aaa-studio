@@ -283,6 +283,9 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ note: n, image }),
+        }).catch(() => {
+          // The browser's own words ("Failed to fetch") say neither what is gone nor what to look at.
+          throw new Error(t("The project server does not answer. Check that the Studio is still running on this machine."));
         });
         if (!r.ok) throw new Error(t("Could not save (the server answered {status}).", { status: r.status }));
         const saved = (await r.json()) as Note;
@@ -406,12 +409,15 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const text = textarea({ placeholder: keyText(t("What needs fixing? (Ctrl+Enter to save)")), "aria-label": t("Note text") });
     const save = button({ cmd: "notes.save" }, t("Save"));
     const hint = h("small", { class: "st-note-hint" }, t("Drag on the picture to ring what needs fixing."));
+    // A save that failed: why, and that nothing is lost. Read out at once; gone when the next save starts.
+    const why = h("strong", { class: "font-semibold" });
+    const problem = h("p", { data: { hook: "note-problem" }, class: "m-0 flex flex-col gap-1 text-sm text-danger", role: "alert", hidden: true }, why, h("span", null, t("Your note is still here: press Save to try again.")));
     modal = dialog({
       title: t("Notes"),
       description: whereText(where, host.arenas),
       name: "note",
       className: "st-note",
-      body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint)),
+      body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint, problem)),
       footer: [button({ variant: "outline", cmd: "notes.unmark" }, t("Clear the ring")), button({ variant: "outline", cmd: "notes.close" }, t("Cancel")), save],
       // Esc, the X and the overlay: ask first when there is something to lose.
       canClose() {
@@ -440,7 +446,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         text.focus();
         return;
       }
-      saving = save.disabled = true;
+      saving = save.disabled = problem.hidden = true;
       const out = h("canvas");
       out.width = frame.width;
       out.height = frame.height;
@@ -463,7 +469,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         toast(t("Note saved{x}", { x: online ? "" : t(" (in the browser)") }));
       } catch (e) {
         saving = save.disabled = false;
-        hint.textContent = failure(e);
+        why.textContent = failure(e);
+        problem.hidden = false;
       }
     };
     // Ctrl+Enter is the command notes.save (apps/studio/ui/keymap.ts lets a card's own commands through); Esc closes
