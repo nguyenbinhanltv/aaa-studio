@@ -51,6 +51,9 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Đo tất cả | `Measure all` | Lệnh `perf.measureAll`. |
 | Dừng | `Stop` | Nút của việc dài (lệnh `task.cancel`). |
 | Hủy | `Cancel` | Nút bỏ qua của hộp thoại (ghi chú đang viết, preset, So sánh). |
+| Thử lại | `Retry` | Mở lại phần không tải được (lưới thẻ, Hồ sơ, Thư viện SFX, phòng, thẻ tham khảo; U1.2). "Tải lại" là tải lại cả trang (màn khởi động). |
+| Chép chi tiết | `Copy details`, `Sao chép lỗi` | Nút của thông báo lỗi (U1.1) và của màn lỗi khởi động: nơi, lỗi, địa chỉ, giờ, trình duyệt, stack. |
+| Thông báo | `Toast`, `Notification` | Dòng báo ở đầu viewport (`section[data-ui="toasts"]`); lỗi là thông báo lỗi. |
 | Workspace | `Workspace:` | Từ đã dùng từ L4; nhãn rail "Không gian làm việc" chỉ là tên vùng cho trình đọc màn hình. Nhóm lệnh có tên ngắn ở bảng lệnh ("Workspace Kỹ năng VFX"). |
 
 Cách viết hoa: tên workspace, tab và nút viết hoa chữ đầu ("Đo tất cả", "Sổ nhân vật"), không viết hoa mọi chữ, không

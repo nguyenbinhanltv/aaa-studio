@@ -72,8 +72,9 @@ export function dialog(o: DialogOptions) {
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const host = portal();
       host.append(root);
-      // Everything else becomes inert: the page beside the portal, and earlier layers inside it.
-      muted = [...document.body.children, ...host.children].filter((e) => e !== host && e !== root && !e.hasAttribute("inert"));
+      // Everything else becomes inert: the page beside the portal, and earlier layers inside it. Not the messages'
+      // live region (apps/studio/toast.ts, U1.3): an inert region is not read out, and its Hoàn tác stays usable.
+      muted = [...document.body.children, ...host.children].filter((e) => e !== host && e !== root && !e.hasAttribute("inert") && !e.matches('[data-ui="toasts"]'));
       for (const e of muted) e.setAttribute("inert", "");
       pop = layer({ el: content, dismiss: close });
       const first = kind === "alert" ? content.querySelector<HTMLElement>("[data-cancel]") : null;

@@ -20,10 +20,10 @@ Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the 
 
 | Module | Scope | Plan items | Status | Round | PR |
 |---|---|---|---|---|---|
-| animation | Hoạt ảnh: clip list, Tham khảo, Dòng thời gian lanes, stage backdrop key | U0.2, U0.3, U0.6, U0.7 | merged | 3 | see the round log |
+| animation | Hoạt ảnh: clip list, Tham khảo, Dòng thời gian lanes, stage backdrop key | U0.2, U0.3, U0.6, U0.7 | merged | 3 | #17 |
 | characters | Nhân vật readouts and Xưởng nhân vật safety | U0.1, U0.5 | merged | 2 | #15 |
 | vfx-rooms | Thư viện VFX room open and close | U0.4 | merged | 1 | #14 |
-| errors | Error channel, lazy-load error states, toasts | U1.1, U1.2, U1.3 | todo | | |
+| errors | Error channel, lazy-load error states, toasts | U1.1, U1.2, U1.3 | merged | 4 | #18 |
 | tasks | Long tasks and the hold safety | U1.4, U1.7 | todo | | |
 | notes | Notes freshness and keyboard | U1.5 | todo | | |
 | links | Deep link hygiene | U1.6 | todo | | |
@@ -55,6 +55,8 @@ The plan's U0.8 (two docs check errors) was fixed on `main` by PR #11 and #12 be
 
 - **avatar-client** (round 2): the server route behind Xuất VRM (`apps/api/avatar/server-late.mjs`) still writes an empty author when called directly; only the Studio's button and command are guarded.
 
+- **errors** (round 4): localStorage writes are unguarded (`ui/shell.ts` `open()` saves before `layout()`, `ui/palette.ts`), so a quota error leaves the layout half applied; Thử lại leaves focus on the page body; the tree's keyboard step in `studio-ui fields` is flaky under parallel load.
+
 ## Round log
 
 | Round | Date | Module | Branch | Result |
@@ -62,3 +64,4 @@ The plan's U0.8 (two docs check errors) was fixed on `main` by PR #11 and #12 be
 | 1 | 2026-12-22 | vfx-rooms | `feat/studio-vfx-rooms-1` | Room open and close undo every step on a throw and toast the reason; `tests/vfx-prism.mjs` part `fail` |
 | 2 | 2026-12-22 | characters | `feat/studio-characters-2` | Rig overlays carry `userData.studio` and leave Sổ nhân vật, Vật liệu and the GPU memory unchanged; Xuất VRM needs an author, Hoàn tất asks first, Chép lời nhờ copies only an accepted request |
 | 3 | 2026-12-22 | animation | `feat/studio-animation-3` | Clip list groups once and its search ignores marks; Tham khảo reads the clip's own frame rate and writes no DOM while held; the Hit-stop lane name shows; `scene.backdrop` goes through the Phòng tập rule |
+| 4 | 2026-12-22 | errors | `feat/studio-errors-4` | One error channel with Chép chi tiết for commands, keys, effects, restore parts and unhandled rejections; lazy parts show Không mở được with Thử lại; toasts in one live region with timers that pause and last by length |

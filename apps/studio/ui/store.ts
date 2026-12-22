@@ -8,6 +8,7 @@
 //                    shows, in place of a setInterval that runs for ever (Studio v3 F2)
 // Values that change every frame (uProgress, the timeline time, perf numbers) are written straight into a
 // fixed text node by the frame loop, not through here; nothing in this file allocates per frame.
+import { escalate, report } from "./errors";
 
 interface Source {
   subs: Set<Observer>;
@@ -89,16 +90,25 @@ export function computed<T>(fn: () => T): Read<T> {
 }
 
 // ---- DOM effects: batched into one requestAnimationFrame
-const queue = new Set<Observer & { run(): void }>();
+// U1.1: each effect is caught on its own. One that throws is shown (apps/studio/ui/errors.ts) and the others of the
+// frame still run; it runs again when a value it read before the throw changes. The first throw of a frame is thrown
+// on after the frame's effects, so the console and the tests still see it as an uncaught error.
+const queue = new Set<Observer & { run(): { error: unknown } | null }>();
 let frame = 0;
 function flush() {
   frame = 0;
-  // An effect may write a signal another effect reads: run those in the same frame, a bounded number of rounds.
+  let failed: { error: unknown } | null = null;
+  // An effect may write a signal another effect reads: run those in the same frame, a bounded number of rounds. A write
+  // in the last round has already asked for the next frame (stale() sees frame 0), so nothing waits for an unrelated one.
   for (let round = 0; queue.size && round < 10; round++) {
     const now = [...queue];
     queue.clear();
-    for (const e of now) e.run();
+    for (const e of now) {
+      const error = e.run();
+      if (error) failed ??= error;
+    }
   }
+  if (failed) throw failed.error;
 }
 
 export function effect(fn: () => void): () => void {
@@ -110,13 +120,22 @@ export function effect(fn: () => void): () => void {
       queue.add(e);
       frame ||= requestAnimationFrame(flush);
     },
-    run() {
-      if (stopped) return;
+    /** Runs fn; a throw is reported and returned (wrapped), not thrown. */
+    run(): { error: unknown } | null {
+      if (stopped) return null;
       untrack(e);
-      within(e, fn);
+      try {
+        within(e, fn);
+        return null;
+      } catch (error) {
+        report("Giao diện", error);
+        return { error };
+      }
     },
   };
-  e.run();
+  // The first run is the caller's: a throw is shown and thrown on outside it, and the panel being built carries on.
+  const first = e.run();
+  if (first) escalate("Giao diện", first.error);
   return () => {
     stopped = true;
     queue.delete(e);
