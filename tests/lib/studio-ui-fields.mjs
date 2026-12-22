@@ -266,6 +266,8 @@ export async function fields({ open, outDir, errors }) {
   // Studio v3 W4: in Nhân vật, which has the full tree (Hoạt ảnh has a one-row picker).
   await ev(() => window.__studio.ui.show('ws:character'))
   await ev(() => window.__studio.ui.show('panel:browser'))
+  // The tree takes the workspace's rows in the next frame.
+  await page.waitForSelector('#studio [data-view="grid"] [role="tree"]')
   const tree = () => ev(() => {
     const items = [...document.querySelectorAll('#studio [role="tree"] [role="treeitem"]')]
     const a = document.activeElement
