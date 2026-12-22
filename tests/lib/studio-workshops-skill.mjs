@@ -14,6 +14,11 @@
 // the page). Presets: "Lưu tệp" writes the preset of now (layers, shake gain, seed, curve); on a new page "Mở tệp" puts it
 // back, every number within 1e-6; a version 2 file is refused with its reason and changes nothing; undo takes an opened
 // file back. The browser's own presets, and the Shader tab's old ones read as "<name> (shader)".
+// U2.5: on the construct the Lớp section shows and the Kiếm section (no blade style) is hidden.
+// U2.2 and U2.5 on HIYUKI, whose effects are takes (pure sources, apps/studio/vfx/sources.ts): the speed curve on the take
+// HYK_CHAIN_1 (1.9 s, 113 steps) takes exactly the frames worked out; the seed's two runs of it come back the same (a
+// take draws from no Math.random); Hình nộm, Hit-stop, Rung, the Lớp and Kiếm sections are hidden, every control left
+// in the move head, the takes and the Kỹ năng tab is enabled, the tab names the take, and Phát lại plays it again.
 import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -138,6 +143,9 @@ export async function skillPart({ open, base, report }) {
   })
   console.log('blade', JSON.stringify(r.blade))
   assert.deepEqual(r.blade, { blade: null, key: null, held: {}, uniforms: null, fields: [true, true, true] }, 'a blade without a blade style in the scene')
+  // U2.5: the fight's item shows its layers and shake; no blade style, no Kiếm section.
+  r.sections = await ev(() => [...document.querySelectorAll('#studio [data-ui="inspector"] .sk-pane .sk-section')].map((x) => [x.querySelector('h3').textContent, x.checkVisibility()]))
+  assert.deepEqual(r.sections.filter(([n]) => n === 'Lớp' || n === 'Kiếm'), [['Lớp', true], ['Kiếm', false]], 'sections on the construct: ' + JSON.stringify(r.sections))
   await ev(() => window.__studio.skill.hold(null))
 
   // ---- Presets: the browser's own, the Shader tab's old ones ----
@@ -210,6 +218,56 @@ export async function skillPart({ open, base, report }) {
   const undone = await ev(() => (window.__studio.history.undo(), window.__studio.skill.current()))
   assert(undone.seed === SEED && undone.layers.trail.on && !undone.uniforms, 'undo does not take the opened file back: ' + JSON.stringify(undone))
   fs.rmSync(dir, { recursive: true, force: true })
+
+  // ---- U2.2, U2.5: HIYUKI's takes ----
+  const take = 'clip:hiyuki:HYK_CHAIN_1'
+  await ev(() => window.__studio.choose('hiyuki'))
+  await page.waitForFunction((id) => window.__studio.vfx.sources('clip').some((s) => s.id === id), take, { timeout: 60000 })
+  await showTab()
+  await ev((r) => window.__studio.skill.setRamp(r), RAMP)
+  r.take = { ramp: await ev((id) => window.__studio.skill.measure(id), take) }
+  console.log('take ramp', JSON.stringify(r.take.ramp))
+  assert(r.take.ramp, 'the curve does not take ' + take)
+  const src = await ev((id) => window.__studio.vfx.sources('clip').find((s) => s.id === id), take)
+  assert.equal(r.take.ramp.steps, Math.round((src.frames / src.fps) * 60), 'the take\'s length in steps')
+  assert.equal(r.take.ramp.expected, framesFor(RAMP, r.take.ramp.steps), 'the page and this test work out other frame counts for the take')
+  assert.equal(r.take.ramp.frames, r.take.ramp.expected, 'the curve took other frames on the take than worked out')
+  await ev(() => window.__studio.commands.run('skill.rampReset'))
+  r.take.seed = await ev((id) => window.__studio.skill.runs(id, 30, [1, 2]), take)
+  console.log('take seeds 1 and 2', JSON.stringify(r.take.seed?.runs))
+  assert(ran(r.take.seed, [1, 2]), 'two seeds did not run the take: ' + JSON.stringify(r.take.seed))
+  assert(r.take.seed.runs.changed < 0.02, 'the take differs between two seeds: ' + JSON.stringify(r.take.seed.runs))
+  // The take on the bar, played from the list.
+  await ev((id) => window.__studio.vfx.pick(id), take)
+  await raf(10)
+  r.inert = await ev(() => {
+    const seen = (el) => !!el && el.checkVisibility()
+    const head = document.querySelector('#studio .st-fxhead'), moves = head.parentElement
+    const pane = document.querySelector('#studio [data-ui="inspector"] .sk-pane')
+    const off = (b) => b.disabled || b.getAttribute('aria-disabled') === 'true'
+    const controls = [...moves.querySelectorAll('button, input'), ...pane.querySelectorAll('button, input')].filter(seen)
+    return {
+      order: [...moves.children].map((c) => c.className.split(' ').find((k) => /^(st-fxhead|vx-panel|st-fxlist)$/.test(k)) ?? c.tagName),
+      hidden: { dummy: !seen(head.querySelector('[data-act="dummy"]')), hitstop: !seen(head.querySelector('[data-cmd="arena.hitstop"]')), shake: !seen(head.querySelector('[data-cmd="arena.shake"]')), layers: !pane.querySelector('[data-cmd="skill.layer"]')?.checkVisibility(), gain: !seen(pane.querySelector('[data-skill="gain"]')), hold: !seen(pane.querySelector('[data-skill="hold"]')) },
+      off: controls.filter(off).map((b) => b.dataset.cmd || b.dataset.skill || b.getAttribute('aria-label') || b.textContent.trim().slice(0, 20)),
+      count: controls.length,
+      source: pane.querySelector('.sk-source').textContent,
+      note: seen(pane.querySelector('.sk-none')),
+    }
+  })
+  console.log('HIYUKI in Kỹ năng VFX', JSON.stringify(r.inert))
+  assert.deepEqual(r.inert.order.slice(0, 3), ['st-fxhead', 'vx-panel', 'st-fxlist'], 'the move head is not above the source head and the takes')
+  assert.deepEqual(r.inert.hidden, { dummy: true, hitstop: true, shake: true, layers: true, gain: true, hold: true }, 'fight-only controls show on HIYUKI')
+  assert.deepEqual(r.inert.off, [], 'controls that do nothing on HIYUKI')
+  assert(r.inert.count > 5 && r.inert.note, 'the Kỹ năng tab on HIYUKI: ' + JSON.stringify(r.inert))
+  assert.match(r.inert.source, /^Nguồn: /)
+  assert.notEqual(r.inert.source, 'Nguồn: Chưa chọn chiêu', 'the Kỹ năng tab does not name the take')
+  // Phát lại plays the take again from its start.
+  await page.waitForFunction(() => (window.__studio.now().t ?? 0) > 0.6, null, { timeout: 10000 })
+  await ev(() => window.__studio.commands.run('fx.again'))
+  await raf(3)
+  r.again = await ev(() => window.__studio.now())
+  assert(r.again.name === 'HYK_CHAIN_1' && r.again.t !== undefined && r.again.t < 0.5, 'Phát lại does not play the take again: ' + JSON.stringify(r.again))
   await page.close()
   console.log('skill', JSON.stringify({ names: r.names.length, seedSame: r.seed.same.runs, seedOther: r.seed.other.runs, ramp: { expected: r.ramp.expected, frames: r.ramp.frames }, layers: r.layers.ids.length }))
 }
