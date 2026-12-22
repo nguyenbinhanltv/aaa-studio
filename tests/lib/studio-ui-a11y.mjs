@@ -46,6 +46,9 @@ const oldWords = (page) =>
 const axe = (page, panels) =>
   page.evaluate(
     async ({ tags, panels }) => {
+      // What fades in is measured once it has: on a busy computer 200 ms is not enough.
+      const moving = document.getAnimations().filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
+      await Promise.race([Promise.allSettled(moving.map((a) => a.finished)), new Promise((r) => setTimeout(r, 5000))])
       // Lists start at the top, as a person opening a panel sees them (a sticky head over a scrolled row is an overlap axe cannot resolve).
       for (const e of document.querySelectorAll('#studio *')) if (e.scrollTop) e.scrollTop = 0
       const r = await window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations', 'incomplete'] })
