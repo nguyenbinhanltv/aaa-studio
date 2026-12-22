@@ -1,3 +1,4 @@
+@layer studio {
 /* Xưởng nhân vật, step 4 Tỉ lệ (round A5, steps/proportion.ts): the front and side frames on the right of the viewport,
    the free frame's tag, the gizmo's tooltip and the cover that takes a drag of a handle from the Studio camera. The
    viewport cell lets the mouse through; only the cover takes it, and only while the mouse is on a handle. */
@@ -145,4 +146,5 @@
 #studio .av-prop-source figcaption {
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
+}
 }

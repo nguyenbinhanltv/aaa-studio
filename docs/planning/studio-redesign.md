@@ -1,6 +1,6 @@
 # Studio interface redesign: light and dark
 
-The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: approved by the user on 2026-12-22. UX1 to UX13 are built; the user asked for the rest to follow in one loop.**
+The plan for the Studio's new look: two themes, a roomier shell and one redesigned screen per feature. The layout ideas come from niji・journey (user, 2026-12-22); its name, logo and pictures are not used. **Status: approved by the user on 2026-12-22. UX1 to UX13 and UX15 are built; UX14, the light floor, is on `feat/studio-light-floor` and waits for the user to approve its pictures.**
 
 The rounds below replace section U3 of the [upgrade plan](studio-upgrade.md). U1, U2 and U4 (logic and structure) stay as they are.
 
@@ -62,7 +62,7 @@ The look is the Studio's own, written with **Tailwind CSS v4** (user, 2026-12-22
 
 - **One entry, `styles/tailwind.css`.** Utilities only, without Tailwind's reset, because the game's pages share the document. Tailwind's own palette, sizes and fonts are switched off; the theme names (`bg-panel`, `text-dim`, `bg-fill`, `shadow-glow`…) point at the tokens, so both themes work without `dark:` classes.
 - **No framework.** The parts stay plain TypeScript and DOM. The keyboard and focus behaviour stays: it is what makes the Studio usable without a mouse.
-- **Part by part.** UX3 moves the kit (`ui/*.ts`); each screen round moves its own stylesheet and deletes what it replaced. Utilities are `!important` until UX15, so a moved part wins over older `#studio` rules. UX15 removes that, the last old rules and the shadcn licence note, if no copied code is left.
+- **Part by part.** UX3 moves the kit (`ui/*.ts`); each screen round moves its own stylesheet and deletes what it replaced. Since UX15 every stylesheet's rules are in the layer `studio`, under the utilities, so a class wins over them with no `!important`. What is laid out as one piece (the shell's grid, the timeline's lanes, the kit's parts, the boot screen) stays in stylesheets; small screens' sheets are gone.
 - **After niji・journey:** what is chosen is a tinted pill with a hairline and a soft glow of the accent; few border lines; one large rounded input; picture grids with small gaps and rounded outer corners.
 
 ### Rules

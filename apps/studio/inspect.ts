@@ -16,7 +16,6 @@
 // Rule R2: nothing here writes the DOM from the frame loop. The markers are one LineSegments drawn with the rig's line
 // material settings (apps/studio/rig.ts warms that program), rebuilt only when a new frame was sampled.
 import * as T from "three";
-import "./inspect.css";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { fpsOf, type Clip, type timeline } from "./timeline";
@@ -512,9 +511,9 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const clipName = h("h3", { class: "m-0 text-sm font-semibold text-fg [overflow-wrap:anywhere]" }),
     clipFacts = h("p", { class: "m-0 text-xs text-dim tabular-nums" });
   const boneToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.bones", attrs: { "aria-pressed": "false", title: "Vẽ đường đi của các xương chọn, mỗi frame một dấu chéo" } }, "Dấu xương");
-  const boneSelect = selectField({ label: "Xương", options: [], class: "insp-row min-w-0 flex-1 [&_.ui-select]:w-full [&_select]:w-full" });
+  const boneSelect = selectField({ label: "Xương", options: [], class: "min-w-0 flex-1 grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0" });
   const addBone = button({ variant: "outline", size: "sm", cmd: "anim.markers.add", attrs: { title: `Thêm xương đang chọn vào dấu (tối đa ${MAX_BONES})` } }, "Thêm");
-  const chips = h("div", { class: "insp-chips", role: "list", "aria-label": "Xương có dấu" });
+  const chips = h("div", { class: "flex flex-wrap gap-1", role: "list", "aria-label": "Xương có dấu" });
   const feetToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.feet", attrs: { "aria-pressed": "false", title: "Vẽ vòng trên sàn ở mỗi lần chân chạm đất, màu theo độ trượt" } }, "Khóa chân");
   const bakeButton = button({ variant: "outline", size: "sm", cmd: "anim.markers.bake", attrs: { title: "Tua qua từng frame của clip để dấu có đủ mọi frame" } }, "Lấy mọi frame");
   lockWhileBusy(bakeButton);
@@ -534,11 +533,11 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const sourceSelect = selectField({
     label: "Nguồn",
     options: [{ value: "", label: "Chọn nguồn…" }, ...SOURCES.map((s) => ({ value: s.id, label: s.label })), { value: "file", label: "Tệp trên máy này…" }],
-    class: "insp-row [&_.ui-select]:w-full [&_select]:w-full",
+    class: "grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0",
     onChange: (v) => void pickSource(v),
   });
   const file = h("input", { type: "file", accept: ".glb,.gltf", hidden: true, "aria-label": "Tệp có clip", data: { attachFile: true } });
-  const clipSelect = selectField({ label: "Clip", options: [], class: "insp-row [&_.ui-select]:w-full [&_select]:w-full", onChange: () => drawAttach() });
+  const clipSelect = selectField({ label: "Clip", options: [], class: "grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0", onChange: () => drawAttach() });
   clipSelect.root.hidden = true;
   const attachButton = button({ variant: "default", size: "sm", cmd: "anim.attach", attrs: { title: "Gắn clip đã chọn vào mục đang ở trên sân, khi tên xương trùng" } }, "Gắn");
   const detachButton = button({ variant: "outline", size: "sm", cmd: "anim.detach", attrs: { title: "Bỏ clip gắn, trả lại clip và đồng hồ của game" } }, "Bỏ gắn");
@@ -585,9 +584,9 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       ...marks.bones.map((n, i) =>
         h(
           "span",
-          { role: "listitem", class: "insp-chip", style: `--dot: #${BONE_COLOURS[i % BONE_COLOURS.length].toString(16).padStart(6, "0")}` },
+          { role: "listitem", class: "inline-flex items-center gap-1 rounded-sm border border-solid border-line pl-1.5 text-xs before:size-2 before:rounded-pill before:bg-(--dot) before:content-['']", style: `--dot: #${BONE_COLOURS[i % BONE_COLOURS.length].toString(16).padStart(6, "0")}` },
           n,
-          button({ variant: "ghost", size: "sm", cmd: "anim.markers.remove", args: n, label: `Bỏ dấu của ${n}`, attrs: { class: "insp-chip-x" } }, "×"),
+          button({ variant: "ghost", size: "sm", cmd: "anim.markers.remove", args: n, label: `Bỏ dấu của ${n}`, attrs: { class: "h-[22px] min-h-0 w-auto px-1.5" } }, "×"),
         ),
       ),
     );

@@ -13,6 +13,7 @@
 // asking; stopping a working request puts the character back as it was at begin; a failure stays until it is closed.
 import { progress } from "../ui/bits";
 import { h } from "../ui/dom";
+import { keyText } from "../ui/keymap";
 import { button } from "../ui/button";
 import { commands, bind } from "../ui/commands";
 import { dialog } from "../ui/dialog";
@@ -168,7 +169,7 @@ export function requestFlow(c: RequestContext) {
       if (!copied) {
         // The request is made either way: its text is here (and in Tiến trình) to copy by hand.
         const again = textarea({ value: text, rows: 6, readOnly: true, class: "av-request-text", data: { field: "request-copy" } });
-        manual.replaceChildren(field({ label: "Chép bằng tay", control: again, hint: "Không chép được vào bộ nhớ tạm. Chọn chữ trong ô rồi nhấn Ctrl+C." }).root);
+        manual.replaceChildren(field({ label: "Chép bằng tay", control: again, hint: keyText("Không chép được vào bộ nhớ tạm. Chọn chữ trong ô rồi nhấn Ctrl+C.") }).root);
         manual.hidden = false;
         again.select();
       }
@@ -244,7 +245,7 @@ export function requestFlow(c: RequestContext) {
     if (!r || r.stage !== "copied") return false;
     const text = r.text ?? (await api.currentRequest().catch(() => null))?.text ?? "";
     const ok = !!text && (await copyText(text, document.body));
-    c.toast(ok ? "Đã chép lại lời nhờ. Dán vào agent." : "Không chép được: chọn chữ của lời nhờ trong Tiến trình rồi nhấn Ctrl+C.");
+    c.toast(ok ? "Đã chép lại lời nhờ. Dán vào agent." : keyText("Không chép được: chọn chữ của lời nhờ trong Tiến trình rồi nhấn Ctrl+C."));
     return ok;
   }
 

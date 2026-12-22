@@ -1,3 +1,4 @@
+@layer studio {
 /* Studio v2 A2: the Sổ nhân vật tab (apps/studio/characters/panel.ts) and the rig's gaze handle (apps/studio/rig.ts). */
 /* Studio v3 W2 (audit 15): one label and one value a row. The label column is as wide as its longest label and never
    breaks it; the value takes the rest and breaks only inside long bone names. (.lab-now's four columns squeezed the
@@ -108,4 +109,5 @@
 }
 .rig-gaze-handle:active {
   cursor: grabbing;
+}
 }
