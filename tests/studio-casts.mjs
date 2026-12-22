@@ -32,6 +32,9 @@ try {
   const button = cmd=>p.locator('[data-cmd="'+cmd+'"]:visible').first()
   const probe = ()=>p.evaluate(()=>window.__studio.vfx.probe())
   for(const [id,fps,frames,f] of [['eclipse-13',60,780,350],['crystal-prism-slash',24,192,127],['crimson-starburst-leap',24,192,57]]){
+    // The cast's card, then its Mở phòng (UX11).
+    await button('lib.group').click()
+    await p.locator('.vx-card[data-room="'+id+'"]').click()
     await button('vfx.cast.'+id).click({timeout:8000})
     await p.waitForFunction(id=>window.__studio.vfx.active()?.id==='lib:'+id,id,{timeout:15000})
     await p.waitForFunction(()=>window.voices.size===1)
@@ -63,7 +66,7 @@ try {
     assert.equal(await p.evaluate(()=>[...window.voices][0].buffer.duration),frames/fps)
     await button('room.cast.sfx').click()
     await p.waitForFunction(()=>!window.voices.size)
-    await button('vfx.cast.close').click()
+    await button('lib.grid').click()
     await p.waitForFunction(()=>!document.querySelector('canvas.vx-view'))
     assert.deepEqual(await p.evaluate(()=>window.__studio.vfx.left()),{room:id,geometries:0,textures:0})
   }

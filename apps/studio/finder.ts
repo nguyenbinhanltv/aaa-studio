@@ -64,7 +64,7 @@ export function finder(o: {
         clip: ["animation", "clip.play"],
         room: ["library", "vfx.room.open"],
         sound: ["sfx", "sfx.pick"],
-        effect: ["library", "lib.pick"],
+        effect: ["library", "lib.room"],
       } as const)[a.kind];
       await o.open(ws);
       return commands.run(cmd, a.id);

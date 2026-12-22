@@ -220,7 +220,8 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     assert.deepEqual(both('buttons'), [], 'buttons in both Kỹ năng VFX and Thư viện VFX')
     const cmds = (id) => split[id].buttons.map((b) => b.split(' ')[0])
     assert(!cmds('vfx').some((c) => /^vfx\.(cast\.|room\.|vendor)/.test(c)), 'room or Twin Casts buttons in Kỹ năng VFX: ' + cmds('vfx'))
-    assert(cmds('library').some((c) => c.startsWith('vfx.cast.')) && cmds('library').includes('vfx.room.open'), 'no rooms or Twin Casts in Thư viện VFX: ' + cmds('library'))
+    // UX11: the rooms, the Twin Casts among them, are cards of the grid, under the group Phòng thử.
+    assert(split.library.buttons.some((b) => /^lib\.group Phòng thử/.test(b)), 'no Phòng thử group in Thư viện VFX: ' + split.library.buttons)
     assert(!cmds('library').includes('fx.play'), 'the move list in Thư viện VFX')
     assert(!split.vfx.buttons.some((b) => /Mẫu hợp đồng khung hình|00GameDevs/.test(b)), 'Kỹ năng VFX shows the test sample or the 00GameDevs shelf: ' + split.vfx.buttons)
   }
