@@ -19,6 +19,7 @@ import * as T from "three";
 import { renderHooks } from "../../renderhooks";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { h } from "../../ui/dom";
+import { keyText } from "../../ui/keymap";
 import { button } from "../../ui/button";
 import { commands, type Command } from "../../ui/commands";
 import { numberField, pressed } from "../../ui/field";
@@ -706,7 +707,7 @@ export function proportionStep(o: {
       r = ro();
     panel.hidden = !on;
     if (!on) return;
-    put(state, st === "loading" ? "Đang tải mô hình…" : st === "empty" ? "Chưa có đầu và thân ghép: nhờ agent ở bước Kiểm mesh." : st === "error" ? "Không mở được mô hình của bước này." : o.locked() ? "Agent đang làm nhân vật này: chỉ xem." : r ? "Bước đã qua: chỉ xem. Làm lại từ bước này để sửa." : "Mỗi thay đổi tự lưu; Ctrl+Z để hoàn tác.");
+    put(state, st === "loading" ? "Đang tải mô hình…" : st === "empty" ? "Chưa có đầu và thân ghép: nhờ agent ở bước Kiểm mesh." : st === "error" ? "Không mở được mô hình của bước này." : o.locked() ? "Agent đang làm nhân vật này: chỉ xem." : r ? "Bước đã qua: chỉ xem. Làm lại từ bước này để sửa." : keyText("Mỗi thay đổi tự lưu; Ctrl+Z để hoàn tác."));
     for (const s of panel.querySelectorAll<HTMLElement>(".av-prop-sec")) s.hidden = st !== "ready";
     guideBox.hidden = st !== "ready" || !hasGuides();
   });

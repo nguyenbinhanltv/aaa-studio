@@ -1,4 +1,5 @@
 import * as T from "three";
+import { darkSurroundings } from "../../../../../packages/project-api/environment";
 
 // A removable pool of light on the stand. No changes to Studio's lighting rig or background.
 export function stage() {
@@ -24,8 +25,8 @@ export function stage() {
       }`,
   }));
   floor.rotation.x = -Math.PI/2;
-  const sky = new T.Mesh(new T.SphereGeometry(48,32,16),
-    new T.MeshBasicMaterial({color:0x0a101e,side:T.BackSide,fog:false}));
+  const sky = darkSurroundings(new T.Mesh(new T.SphereGeometry(48,32,16),
+    new T.MeshBasicMaterial({color:0x0a101e,side:T.BackSide,fog:false})));
   root.add(floor, sky);
   function shade(width: number, depth: number) {
     const spot = new T.Mesh(new T.PlaneGeometry(width,depth), new T.ShaderMaterial({

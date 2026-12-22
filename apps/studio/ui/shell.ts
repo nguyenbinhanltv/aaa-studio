@@ -18,6 +18,7 @@
 import "../styles/shell.css";
 import { h, tabbables } from "./dom";
 import { button } from "./button";
+import { keyText } from "./keymap";
 import { icon } from "./icons";
 import { kbd } from "./bits";
 import { tabs } from "./tabs";
@@ -106,13 +107,13 @@ export function studioShell(o: {
       cmd: "palette.open",
       attrs: {
         data: { hook: "search" }, class: "sh-search flex h-9 min-w-40 flex-[0_1_560px] cursor-text items-center gap-3 rounded-xl border border-edge bg-panel px-4 text-left text-md text-dim shadow-float hover:border-accent",
-        title: "Tìm mọi thứ (Ctrl+K)",
+        title: keyText("Tìm mọi thứ (Ctrl+K)"),
         "aria-haspopup": "dialog",
       },
     },
     icon("search"),
     h("span", { class: "min-w-0 flex-1 truncate" }, "Tìm clip, chiêu, âm, hiệu ứng hoặc lệnh…"),
-    kbd("Ctrl+K"),
+    kbd(keyText("Ctrl+K")),
   );
   // The browser's head: the workspace, and the item it is about.
   const crumb = h("h2", { data: { hook: "crumb" }, class: "sh-crumb m-0 truncate font-sans text-md font-semibold text-fg" }),
@@ -150,7 +151,7 @@ export function studioShell(o: {
       label: [icon(w.icon), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, w.label)],
       cmd: o.wsCmd,
       args: w.id,
-      attrs: { title: `${w.label} (Alt+${WORKSPACES.indexOf(w) + 1})`, "aria-label": w.label, data: { ui: "ws:" + w.id } },
+      attrs: { title: `${w.label} (${keyText("Alt+" + (WORKSPACES.indexOf(w) + 1))})`, "aria-label": w.label, data: { ui: "ws:" + w.id } },
     })),
     // The arrows of the row select as they move: the same command as a click.
     onChange: (id) => void (id !== ws && commands.run(o.wsCmd, id)),
@@ -440,7 +441,7 @@ export function studioShell(o: {
     { id: "layout", label: "Bố cục bảng", anchor: layoutButton, side: "below", align: "end" },
     ...Object.values(switches),
     labelSwitch,
-    button({ variant: "bare", cmd: "panels.toggle", attrs: { class: LAYOUT_ROW, title: "Ẩn hoặc hiện mọi bảng (Ctrl+\\)" } }, icon("monitor"), "Ẩn mọi bảng", h("span", { class: "ml-auto" }, kbd("Ctrl+\\"))),
+    button({ variant: "bare", cmd: "panels.toggle", attrs: { class: LAYOUT_ROW, title: keyText("Ẩn hoặc hiện mọi bảng (Ctrl+\\)") } }, icon("monitor"), "Ẩn mọi bảng", h("span", { class: "ml-auto" }, kbd(keyText("Ctrl+\\")))),
   );
 
   // ---- State ---------------------------------------------------------------------

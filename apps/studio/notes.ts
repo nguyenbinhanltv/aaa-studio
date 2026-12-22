@@ -22,6 +22,7 @@ import { emptyState } from "./ui/bits";
 import { icon } from "./ui/icons";
 import { dialog } from "./ui/dialog";
 import { field, pressed, textarea } from "./ui/field";
+import { keyText } from "./ui/keymap";
 import { offer } from "./ui/palette";
 import { effect, every, type Read } from "./ui/store";
 import { tokenColour } from "./ui/token-colour";
@@ -95,7 +96,7 @@ const gist = (n: Note) => {
 /** Why a save failed, in the Studio's words. */
 function failure(e: unknown) {
   if (e instanceof DOMException && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED"))
-    return "Trình duyệt hết chỗ lưu ghi chú. Xuất ghi chú thành JSON (Ctrl+K) rồi dọn bớt dữ liệu của trang.";
+    return "Trình duyệt hết chỗ lưu ghi chú. Xuất ghi chú thành JSON (ô tìm phía trên) rồi dọn bớt dữ liệu của trang.";
   return e instanceof Error ? e.message : String(e);
 }
 
@@ -397,7 +398,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       from = null;
       paint();
     };
-    const text = textarea({ placeholder: "Bạn thấy gì cần sửa? (Ctrl+Enter để lưu)", "aria-label": "Nội dung ghi chú" });
+    const text = textarea({ placeholder: keyText("Bạn thấy gì cần sửa? (Ctrl+Enter để lưu)"), "aria-label": "Nội dung ghi chú" });
     const save = button({ cmd: "notes.save" }, "Lưu");
     const hint = h("small", { class: "st-note-hint" }, "Kéo trên ảnh để khoanh chỗ cần sửa.");
     modal = dialog({

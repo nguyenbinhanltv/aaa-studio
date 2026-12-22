@@ -1,3 +1,4 @@
+@layer studio {
 /* Studio v3 B3: how the fight's HUD and the old panel look (out of apps/studio/style.css). They are built in code
    (page.ts) and are in the page only on ?qa and in the Phòng tập; the Studio restyles the controls it takes
    (apps/studio/studio.css). */
@@ -401,4 +402,5 @@ html.studio-backdrop:not(.studio-practice)
   #hud
   > :is(#target, #lock, #player) {
   display: none !important;
+}
 }

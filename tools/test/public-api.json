@@ -19,6 +19,7 @@
     "packages/audio/dsp.ts:reverbIR",
     "packages/audio/foley.ts:bladeAir",
     "packages/audio/foley.ts:footstep",
+    "packages/project-api/environment.ts:darkSurroundings",
     "packages/renderer/freelook.ts:freeLook",
     "packages/vfx/curl.ts:curlField"
   ]

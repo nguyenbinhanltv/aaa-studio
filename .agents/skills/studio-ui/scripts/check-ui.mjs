@@ -11,6 +11,7 @@
 //                   (CONTENT below, each with its reason) or by line
 //   token           a --st-* name, or a name given to tokenColour(), in TypeScript that tokens.css does not declare
 //   backdropFilter  backdrop-filter in CSS, or backdropFilter in code (the theme is solid surfaces)
+//   layer           a stylesheet whose rules are not all in `@layer studio` (outside it they win over the utilities)
 //   smallFont       a font-size under 12 px (px, or rem/em under 0.75) in CSS
 //   shouty          text-transform: uppercase or a positive letter-spacing in CSS (Vietnamese marks collide)
 //   setInterval     a setInterval() call (poll with every() of apps/studio/ui/store.ts, or react to a signal)
@@ -81,8 +82,10 @@ const declared = new Set([...fs.readFileSync(path.join(SRC, TOKENS), 'utf8').mat
 /** The strings and templates of a line, and what is a colour in one. */
 const LITERAL = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g
 const COLOUR = /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/
+/** Read before the page's scripts, or what the layers are made of: these name no layer or their own. */
+const UNLAYERED = [TOKENS, 'styles/theme.css', 'styles/tailwind.css', 'boot-screen.css']
 const contentUsed = new Set()
-const found = { hex: [], colour: [], hexCode: [], token: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
+const found = { hex: [], colour: [], hexCode: [], token: [], layer: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
 const ok = (line) => /check-ui: ok\b/.test(line)
 for (const p of mine) {
   const r = rel(p)
@@ -94,6 +97,10 @@ for (const p of mine) {
     let depth = 0
     css.forEach((l, i) => {
       if (ok(lines[i])) return
+      // At the top: @import, @source, @reference and @layer lines, then one `@layer studio {` with every rule in it.
+      if (!depth && l.trim() && !UNLAYERED.includes(r) && !/^(@(import|source|reference)\b|@layer [\w, ]+;|\})/.test(l.trim())) {
+        if (!/^@layer studio \{$/.test(l.trim())) found.layer.push(`${r}:${i + 1}: ${l.trim()}`)
+      }
       const inside = depth > 0 || l.includes('{')
       depth += (l.match(/\{/g) || []).length - (l.match(/\}/g) || []).length
       const decl = inside ? l.replace(/^[^{]*\{/, '') : ''

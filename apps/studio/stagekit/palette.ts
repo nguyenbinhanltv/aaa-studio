@@ -13,19 +13,23 @@ export const BACKDROP: Record<StageMode, { top: string; mid: string; bottom: str
   dark: { top: "#18191b", mid: "#121314", bottom: "#0e0e0f" },
 };
 
-/** The floor disc and its grid: the same in both modes. */
-export const FLOOR = {
-  colour: "#232427",
-  line: "#7d838d",
+/** The floor disc and its grid, per mode (UX14: Sáng has a light floor that blends into the cyclorama far from the
+ *  subject; Tối keeps the dark one approved on 2026-12-20, up to its horizon). */
+export const FLOOR: Record<StageMode, { colour: string; line: string; shade: number; blend: number }> = {
+  // shade: the subject's shadow on the floor. blend: 1 = the floor turns into the cyclorama with distance.
+  light: { colour: "#a9acb2", line: "#6b717b", shade: 0.34, blend: 1 },
+  dark: { colour: "#232427", line: "#7d838d", shade: 0.45, blend: 0 },
+};
+
+/** The grid, the same in both modes. */
+export const GRID = {
   /** Line strengths: every 0.5 m and every 1 m. */
   minor: 0.12,
   major: 0.24,
-  /** The subject's shadow on the floor. */
-  shade: 0.45,
 } as const;
 
 /** The turntable a prop stands on. */
-export const TURNTABLE = { colour: "#1b1c1f" } as const;
+export const TURNTABLE: Record<StageMode, { colour: string }> = { light: { colour: "#8f939a" }, dark: { colour: "#1b1c1f" } };
 
 /** The floor disc of a stand (a VRM, a local model), by the mode of the stage round it. */
 export const STAND_FLOOR: Record<StageMode, string> = { light: "#d9dbe0", dark: "#232427" };

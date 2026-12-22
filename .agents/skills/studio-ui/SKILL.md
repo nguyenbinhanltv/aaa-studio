@@ -65,7 +65,9 @@ into utilities (`bg-panel`, `bg-inset`, `bg-tint`, `text-fg`, `text-dim`, `text-
 - **New markup carries utilities** in its `class`, each written whole; the build reads the source, so a joined name
   (`"bg-" + x`) is never found. No arbitrary colours (`bg-[#…]`), no `dark:`: the tokens change with the theme.
 - **A kit part that a screen sizes or places** has its look in `ui/ui.css` with `@apply`, under its `ui-*` class.
-- **Utilities are `!important`** until UX15, so they win over old `#studio` rules. When you move a part, delete its old rules.
+- **Every stylesheet's rules are in `@layer studio`** (`styles/tailwind.css` names the order), under the utilities: a class
+  on an element wins over any rule there, with no `!important`. `check-ui.mjs` reports a rule outside it. When you move a
+  part to utilities, delete its old rules.
 - **What is chosen** is `bg-tint text-accent` with `shadow-glow` (a pill) or `--st-mark` (a row).
 
 The kit is `apps/studio/ui/` (plain DOM; the keyboard and focus behaviour of the WAI-ARIA patterns). Build with it;

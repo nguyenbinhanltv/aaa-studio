@@ -196,8 +196,8 @@ export function studioQa(c: QaCtx) {
   }
 
   // ---- Hit-stop and shake --------------------------------------------------------------------------------------------
-  const stopButton = button({ variant: "bare", cmd: "arena.hitstop", attrs: { class: "qa-toggle", title: "Hit-stop: trúng đòn thì trận đấu dừng một chút. Tắt để xem chiêu liền mạch." } }, "Hit-stop");
-  const shakeButton = button({ variant: "bare", cmd: "arena.shake", attrs: { class: "qa-toggle", title: "Rung camera khi trúng đòn: bật (1) hoặc tắt (0)" } }, "Rung");
+  const stopButton = button({ variant: "bare", cmd: "arena.hitstop", attrs: { class: "[&.on]:text-fg", title: "Hit-stop: trúng đòn thì trận đấu dừng một chút. Tắt để xem chiêu liền mạch." } }, "Hit-stop");
+  const shakeButton = button({ variant: "bare", cmd: "arena.shake", attrs: { class: "[&.on]:text-fg", title: "Rung camera khi trúng đòn: bật (1) hoặc tắt (0)" } }, "Rung");
   const shakeField = numberField({
     label: "Rung camera",
     min: 0,
@@ -209,7 +209,7 @@ export function studioQa(c: QaCtx) {
     onInput: (v) => setShake(v, true),
     onCommit: () => history.seal(),
   });
-  const paneStop = button({ variant: "bare", cmd: "arena.hitstop", attrs: { class: "qa-toggle", title: "Hit-stop khi trúng đòn" } }, "Hit-stop");
+  const paneStop = button({ variant: "bare", cmd: "arena.hitstop", attrs: { class: "[&.on]:text-fg", title: "Hit-stop khi trúng đòn" } }, "Hit-stop");
   function draw() {
     for (const b of [stopButton, paneStop]) pressed(b, tuning.stop);
     pressed(shakeButton, tuning.shake > 0);
@@ -378,7 +378,7 @@ export function studioQa(c: QaCtx) {
   lockWhileBusy(sequenceButton);
   const countBox = h("input", { type: "number", class: "ui-input ui-number", min: "1", max: String(MOST), step: "1", value: "60", "aria-label": "Số frame của chuỗi (tối đa 240)" });
   c.pane.append(
-    h("div", { data: { hook: "qa" }, class: "lab-section qa-pane" },
+    h("div", { data: { hook: "qa" }, class: "lab-section qa-pane [&_.ui-number]:w-16 [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-xs [&_h3]:font-semibold [&_h3]:text-dim" },
       h("h3", null, "Trận đấu"),
       h("div", { class: "chips" }, paneStop),
       shakeField.root,

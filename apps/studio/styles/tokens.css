@@ -187,12 +187,15 @@
   --st-stage-light-top: #a7abb1;
   --st-stage-light-mid: #bcbfc4;
   --st-stage-light-bottom: #aeb1b6;
+  --st-stage-light-floor: #a9acb2;
+  --st-stage-light-grid: #6b717b;
+  --st-stage-light-turntable: #8f939a;
   --st-stage-dark-top: #18191b;
   --st-stage-dark-mid: #121314;
   --st-stage-dark-bottom: #0e0e0f;
-  --st-stage-floor: #232427;
-  --st-stage-grid: #7d838d;
-  --st-stage-turntable: #1b1c1f;
+  --st-stage-dark-floor: #232427;
+  --st-stage-dark-grid: #7d838d;
+  --st-stage-dark-turntable: #1b1c1f;
 
   /* Type: system fonts with full Vietnamese marks, nothing downloaded. */
   --st-font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", Arial, sans-serif;

@@ -55,7 +55,7 @@ const contrast = (page) =>
 
 export async function tokens({ open, outDir, colorScheme }) {
   const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, unresolved: [], examples: [] }
-  for (const f of ['apps/studio/studio.css', 'apps/studio/lab.css', 'apps/studio/arenas/arenas.css', 'apps/studio/arenas/index.css', 'apps/studio/skill-viewer.css', 'apps/studio/vfx/vfx.css', 'apps/studio/ui/ui.css', 'apps/studio/ui/kit.css', 'apps/studio/styles/shell.css']) report.css[f] = cssDebt(f)
+  for (const f of ['apps/studio/studio.css', 'apps/studio/lab.css', 'apps/studio/skill-viewer.css', 'apps/studio/vfx/vfx.css', 'apps/studio/ui/ui.css', 'apps/studio/ui/kit.css', 'apps/studio/styles/shell.css']) report.css[f] = cssDebt(f)
 
   const page = await open(1366, 768)
   await page.addScriptTag({ path: AXE })

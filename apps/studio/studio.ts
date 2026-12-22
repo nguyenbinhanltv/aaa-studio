@@ -62,7 +62,7 @@ import { bind, commands, fire, type Command } from "./ui/commands";
 import { select } from "./ui/select";
 import { report } from "./ui/errors";
 import { studioApi } from "./api";
-import { keymap } from "./ui/keymap";
+import { keymap, keyText } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { skillLayers } from "./vfx/layers";
 import { skillWorkshop } from "./vfx/skill";
@@ -70,7 +70,7 @@ import { baselineSteps, effectSources, GROUP_NAMES, stepsOf } from "./vfx/source
 
 import { h } from "./ui/dom";
 import { studioShell, type PanelId } from "./ui/shell";
-import { THEME_NAMES } from "./ui/theme";
+import { onTheme, THEME_NAMES, themeShown } from "./ui/theme";
 import { themeCommands } from "./ui/theme-switch";
 import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button, TOOL } from "./ui/button";
@@ -366,7 +366,7 @@ export function mount(session: ProjectSession) {
 
   // ---- Guide and keys -------------------------------------------------------
   const skills = import.meta.env.DEV && effects?.videos ? skillViewer(host.rate, effects.videos) : null;
-  const guide = studioGuide();
+  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, fight: sh.ws.peek() === "arena" }));
   // The guide's button, the Studio's own, in the top bar's corner beside what the project's page brings there.
   const helpButton =
     (document.getElementById("help") as HTMLButtonElement | null) ??
@@ -541,7 +541,7 @@ export function mount(session: ProjectSession) {
   const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => itemKind(id), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
   const fx = sh.section(paneOf("VFX"), "moves");
-  const hints = h("div", { class: "st-hints" });
+  const hints = h("div", { class: "st-hints [.pf-open_&]:hidden" });
   for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
     const s = h("span", null, word);
     s.prepend(icon(pic));
@@ -590,7 +590,7 @@ export function mount(session: ProjectSession) {
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
   const backdrop = h("div", { data: { hook: "backdrop" }, class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
   for (const a of stage.book.list) {
-    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", null, a.key)));
+    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", { class: "ml-1.5 inline-block px-1 align-[1px] font-mono text-xs text-dim [.on>&]:text-current" }, a.key)));
   }
   const stageMode = h("div", { class: "chips st-stagemode", role: "group", "aria-label": "Sân chung" });
   const modeButtons = new Map<StageMode, HTMLButtonElement>();
@@ -599,6 +599,17 @@ export function mount(session: ProjectSession) {
     modeButtons.set(m, b);
     stageMode.append(b);
   }
+  // UX14: the stage takes the interface's theme (off by default).
+  const FOLLOW = projectKey("stageTheme");
+  const follows = signal((() => {
+    try {
+      return localStorage.getItem(FOLLOW) === "1";
+    } catch {
+      return false;
+    }
+  })());
+  const followButton = button({ variant: "bare", cmd: "arena.follow", attrs: { title: "Phông theo giao diện: Sáng khi giao diện sáng, Tối khi giao diện tối" } }, "Theo giao diện");
+  stageMode.append(followButton);
   scene.append(stageMode);
   // The project's scene controls (Studio Demo: Bloom, Độ nét, Giảm chớp), the buttons in a row of chips.
   scene.append(...ctl.place("scene", { chips: true }));
@@ -848,14 +859,14 @@ export function mount(session: ProjectSession) {
 
   const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú");
   // Studio v2 L6: undo and redo (apps/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
-  const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: "Hoàn tác", attrs: { title: "Hoàn tác (Ctrl+Z)" } }, icon("undo"));
-  const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: "Làm lại", attrs: { title: "Làm lại (Ctrl+Shift+Z)" } }, icon("redo"));
+  const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: "Hoàn tác", attrs: { title: keyText("Hoàn tác (Ctrl+Z)") } }, icon("undo"));
+  const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: "Làm lại", attrs: { title: keyText("Làm lại (Ctrl+Shift+Z)") } }, icon("redo"));
   const historyButtons = () => {
     const { undo, redo } = history.list();
     undoButton.disabled = !undo.length;
     redoButton.disabled = !redo.length;
-    undoButton.title = undo.length ? `Hoàn tác: ${undo.at(-1)} (Ctrl+Z)` : "Không còn gì để hoàn tác";
-    redoButton.title = redo.length ? `Làm lại: ${redo.at(-1)} (Ctrl+Shift+Z)` : "Không còn gì để làm lại";
+    undoButton.title = undo.length ? `Hoàn tác: ${undo.at(-1)} ${keyText("(Ctrl+Z)")}` : "Không còn gì để hoàn tác";
+    redoButton.title = redo.length ? `Làm lại: ${redo.at(-1)} ${keyText("(Ctrl+Shift+Z)")}` : "Không còn gì để làm lại";
   };
   history.watch(historyButtons);
   historyButtons();
@@ -881,7 +892,7 @@ export function mount(session: ProjectSession) {
   if (speaker) speaker.after(audioButton);
   else noteButton.before(audioButton);
   sh.popover({ id: "audio", label: "Âm lượng", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
-  sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, "Ctrl+\\ ẩn hoặc hiện các bảng")));
+  sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, keyText("Ctrl+\\ ẩn hoặc hiện các bảng"))));
   insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
     scene: host.scene,
     tl: () => tl!,
@@ -1378,7 +1389,8 @@ export function mount(session: ProjectSession) {
     pressed(spin, cam.spin);
     for (const b of backdrop.querySelectorAll<HTMLElement>("[data-arena]")) pressed(b, b.dataset.arena === stage.arena);
     stageMode.hidden = stage.arena !== "neutral-grid";
-    for (const [m, b] of modeButtons) pressed(b, stage.book.groundOf === m);
+    for (const [m, b] of modeButtons) pressed(b, !follows() && stage.book.groundOf === m);
+    pressed(followButton, follows());
     root.dataset.studioItem = item.id;
     onStage.set(item.id);
     root.dataset.studioShot = cam.shot;
@@ -1497,9 +1509,27 @@ export function mount(session: ProjectSession) {
     }
   })();
   const knownKey = (k: string) => k === "studio" || k === "arena" || stage.ids.includes(k.split(":")[0]);
+  /** UX14, "Theo giao diện" (command arena.follow): the shared stage has the mode of the interface's theme in every
+   *  workspace; what each workspace had is kept for when it is off again. Kept in this browser per project. */
+  const themeStage = () => (themeShown() === "light" ? "studio" : "neutral-grid:dark");
+  function setFollows(on: boolean) {
+    follows.set(on);
+    try {
+      if (on) localStorage.setItem(FOLLOW, "1");
+      else localStorage.removeItem(FOLLOW);
+    } catch {
+      // A page without storage forgets on reload.
+    }
+  }
+  onTheme(() => {
+    if (!follows.peek() || stage.arena !== "neutral-grid") return;
+    stage.set(themeStage());
+    sync();
+  });
   /** The key a workspace opens on. */
   function stageFor(ws: WorkspaceId) {
     const k = stageMemory[ws];
+    if (follows.peek() && !(ws === "arena" && k && knownKey(k) && !isStageKey(k))) return themeStage();
     if (k && (ws === "arena" ? knownKey(k) : isStageKey(k))) return k;
     return fixedArena(ws);
   }
@@ -1507,7 +1537,11 @@ export function mount(session: ProjectSession) {
   const allowedKey = (to: string) => (sh.ws.peek() === "arena" || isStageKey(to) ? to : stageFor(sh.ws.peek()));
   /** Keep what this workspace shows. */
   function remember() {
-    stageMemory[sh.ws.peek()] = stage.key;
+    if (follows.peek() && isStageKey(stage.key)) {
+      // The Phòng tập is off its test backdrop; elsewhere the mode is the theme's, not the workspace's.
+      if (sh.ws.peek() === "arena") delete stageMemory.arena;
+      else return;
+    } else stageMemory[sh.ws.peek()] = stage.key;
     try {
       localStorage.setItem(STAGE_MEMORY, JSON.stringify(stageMemory));
     } catch {
@@ -2103,9 +2137,28 @@ export function mount(session: ProjectSession) {
       run(g) {
         const was = stage.book.groundOf,
           now = g === "light" || g === "dark" ? g : was === "dark" ? "light" : "dark";
-        const set = (to: typeof now) => (stage.ground(to), remember(), sync());
+        const followed = follows.peek();
+        const set = (to: typeof now, on = false) => (setFollows(on), stage.ground(to), remember(), sync());
         set(now);
-        if (now !== was) history.push({ label: "Sân " + modeLabel(now), undo: () => set(was), redo: () => set(now) });
+        if (now !== was || followed) history.push({ label: "Sân " + modeLabel(now), undo: () => set(was, followed), redo: () => set(now) });
+      },
+    },
+    {
+      id: "arena.follow",
+      title: "Phông theo giao diện (sáng hoặc tối)",
+      group: "Sân",
+      run(on) {
+        const now = typeof on === "boolean" ? on : !follows.peek();
+        const set = (to: boolean) => {
+          if (to) remember();
+          setFollows(to);
+          const k = stageFor(sh.ws.peek());
+          if (stage.arena === "neutral-grid" && stage.key !== k && isStageKey(k)) stage.set(k);
+          sync();
+        };
+        if (now === follows.peek()) return;
+        set(now);
+        history.push({ label: now ? "Phông theo giao diện" : "Phông giữ riêng", undo: () => set(!now), redo: () => set(now) });
       },
     },
     { id: "practice.enter", title: "Vào trận (điều khiển trực tiếp)", group: "Phòng tập", enabled: () => !!practice, why: () => access.why("arena"), run: () => practiceApi.enter() },

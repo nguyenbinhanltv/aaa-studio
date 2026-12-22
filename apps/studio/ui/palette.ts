@@ -13,6 +13,7 @@ import { commands, type Command } from "./commands";
 import { command } from "./command";
 import { dialog } from "./dialog";
 import { h } from "./dom";
+import { keyLabel, keyText } from "./keymap";
 import { projectKey } from "../project/storage";
 import { report } from "./errors";
 
@@ -68,9 +69,6 @@ function remember(id: string) {
 }
 /** A choice's argument as a row id's tail: a string as it is, anything else as JSON ("true", "0.5", '{"id":"x","rate":0.5}'). */
 const argKey = (a: unknown) => (typeof a === "string" ? a : (JSON.stringify(a) ?? String(a)));
-/** "Ctrl+Shift+Z" as it is written on the keys. */
-const keyText = (k: string) => k.replace("Arrow", "").replace("Left", "←").replace("Right", "→").replace("Up", "↑").replace("Down", "↓").replace("Escape", "Esc");
-
 export function palette() {
   let d: ReturnType<typeof dialog> | null = null;
   let list: ReturnType<typeof command> | null = null;
@@ -96,7 +94,7 @@ export function palette() {
     for (const c of all) {
       const on = !c.enabled || c.enabled(),
         why = on ? undefined : (c.why?.() ?? "Không dùng được lúc này"),
-        keys = c.keys?.length ? keyText(c.keys[0]) : "",
+        keys = c.keys?.length ? keyText(keyLabel(c.keys[0])) : "",
         // A command with an argument: its buttons name one choice each, not the command.
         named = c.run.length ? "" : buttonName(c.id),
         label = named || c.title,
