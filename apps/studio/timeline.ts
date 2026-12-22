@@ -262,7 +262,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
           was = speed;
         if (!SPEEDS.some(([s]) => s === to)) return false;
         setSpeed(to);
-        if (to !== was) history.push({ label: `Tốc độ ${to}x`, undo: () => setSpeed(was), redo: () => setSpeed(to) });
+        if (to !== was) history.push({ label: `Tốc độ ${to}x`, by: "workspace", undo: () => setSpeed(was), redo: () => setSpeed(to) });
         return true;
       },
     },
@@ -271,12 +271,14 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       title: "Lặp lại clip",
       group: time.group,
       run() {
-        const flip = () => {
-          loop = !loop;
+        // U4.4: a bar setting is the workspace's; undone to the value before, not pressed again.
+        const set = (on: boolean) => {
+          loop = on;
           sync();
         };
-        flip();
-        history.push({ label: "Lặp", undo: flip, redo: flip });
+        const was = loop;
+        set(!was);
+        history.push({ label: "Lặp", by: "workspace", undo: () => set(was), redo: () => set(!was) });
       },
     },
     {
@@ -284,13 +286,14 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       title: "Giữ nhân vật đứng yên một chỗ",
       group: time.group,
       run() {
-        const flip = () => {
-          still = !still;
-          host.inPlace(still);
+        const set = (on: boolean) => {
+          still = on;
+          host.inPlace(on);
           sync();
         };
-        flip();
-        history.push({ label: "Tại chỗ", undo: flip, redo: flip });
+        const was = still;
+        set(!was);
+        history.push({ label: "Tại chỗ", by: "workspace", undo: () => set(was), redo: () => set(!was) });
       },
     },
   );

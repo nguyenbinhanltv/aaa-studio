@@ -220,8 +220,8 @@ export function studioQa(c: QaCtx) {
     if (tuning.stop === on) return;
     tuning.stop = on;
     draw();
-    const flip = () => setStop(!tuning.stop);
-    history.push({ label: on ? "Bật hit-stop" : "Tắt hit-stop", undo: flip, redo: flip });
+    // U4.4: the fight's tuning is the workspace's; undone to the value before, not pressed again.
+    history.push({ label: on ? "Bật hit-stop" : "Tắt hit-stop", by: "workspace", undo: () => setStop(!on), redo: () => setStop(on) });
   }
   function setShake(v: number, drag = false) {
     const was = tuning.shake,
@@ -229,7 +229,7 @@ export function studioQa(c: QaCtx) {
     if (was === now) return;
     tuning.shake = now;
     draw();
-    history.push({ label: `Rung ${now}`, undo: () => setShake(was), redo: () => setShake(now), mergeKey: drag ? "qa.shake" : undefined });
+    history.push({ label: `Rung ${now}`, by: "workspace", undo: () => setShake(was), redo: () => setShake(now), mergeKey: drag ? "qa.shake" : undefined });
   }
 
   // ---- The hit-stop and shake check ----------------------------------------------------------------------------------
