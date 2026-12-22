@@ -14,12 +14,12 @@
 // row (the construct's parry) drops both, leaves the fighter standing still for 3 s, loads 0 model bytes and links 0
 // shader programs; a click says the notice; leaving gives the looped row at ¼ back. Inside: WASD walks the stand-in,
 // Shift runs it faster, Q brings the Echo's spectre out, E F R and a click say the notice, the HUD names "Đấu thủ tạm";
-// with the Tacet chip the construct warns (#target says DODGE or PARRY). 5 s of that, then Esc, gives back HIYUKI's
+// with the Tacet chip the construct warns (#target says NÉ or ĐỠ). 5 s of that, then Esc, gives back HIYUKI's
 // clip, its time (1 frame), __studio.tip() (0.06 m) and the state; the practice chunk is under 8 KB and not loaded
 // before.
 // Studio v3 W7, the Phòng tập's browser (apps/studio/arenas/practice-panel.ts): on /studio?item=hiyuki, whose set has no
 // fight (Studio v3 B2), the opponent chosen there as the workspace opens (the fight still loading behind the cover)
-// is the one the fight faces on entering (#test on, the bar's chip pressed); the fighter row names the stand-in;
+// is the one the fight faces on entering (#hud[data-boss=fights], the bar's chip pressed); the fighter row names the stand-in;
 // "HUD trận đấu" off takes #hud out of the page, in and out of captured control, and on puts it back; Đặt lại trận đấu
 // says "Reset"; Cho boss đánh flips; the arena row picks the ink-wash stage; the practice chunk is not loaded by any of
 // it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and its "Điều khiển
@@ -247,7 +247,7 @@ try {
   assert.deepEqual(refused, { e: true, f: true, r: true }, 'E F R in the Phòng tập do not say the stand-in has no moves')
   // The construct fights back (the Tacet chip): its warning comes, and the fight goes on while the keys are pressed.
   await page.click('#studio .st-practice [data-opponent="tacet"]')
-  const fighting = await ev(() => document.getElementById('test').classList.contains('on'))
+  const fighting = await ev(() => document.getElementById('hud')?.dataset.boss === 'fights')
   const warned = new Set()
   const t0 = Date.now()
   const moves = [() => page.mouse.click(800, 450), () => page.keyboard.press('e'), () => page.mouse.click(800, 450), () => page.keyboard.press('q'), () => page.keyboard.press('Shift')]
@@ -257,7 +257,7 @@ try {
     warned.add(await ev(() => document.querySelector('#target em').textContent))
   }
   // The warning comes every few seconds; wait for one if the 5 s had none.
-  if (![...warned].some((w) => /^(DODGE|PARRY)$/.test(w))) warned.add(await until(async () => { const w = await ev(() => document.querySelector('#target em').textContent); return /^(DODGE|PARRY)$/.test(w) && w }, 8500))
+  if (![...warned].some((w) => /^(NÉ|ĐỠ)$/.test(w))) warned.add(await until(async () => { const w = await ev(() => document.querySelector('#target em').textContent); return /^(NÉ|ĐỠ)$/.test(w) && w }, 8500))
   const moved = await state()
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !window.__studio.practice.captured)
@@ -268,7 +268,7 @@ try {
     clip: [before.clip, after.clip], t: [before.t, after.t], frames: +((after.t - before.t) / FRAME).toFixed(3),
     tip: +dist(before.tip, after.tip).toFixed(4), head: +dist(before.tip.slice(3), after.tip.slice(3)).toFixed(4),
     movedDuringFight: +Math.hypot(moved.pos[0] - before.state.pos[0], moved.pos[1] - before.state.pos[1]).toFixed(3),
-    tacetFought: fighting, warned: [...warned].filter(Boolean), tacetAfter: await ev(() => document.getElementById('test').classList.contains('on')),
+    tacetFought: fighting, warned: [...warned].filter(Boolean), tacetAfter: await ev(() => document.getElementById('hud')?.dataset.boss === 'fights'),
   }
   assert.equal(after.clip, before.clip, 'Esc gave back another clip')
   assert(Math.abs(after.t - before.t) <= FRAME + 1e-6, 'time off by ' + report.leave.frames + ' frames')
@@ -276,7 +276,7 @@ try {
   for (const k of ['stopped', 'speed', 'loop', 'still']) assert.equal(after[k], before[k], 'Esc did not give back ' + k)
   assert.deepEqual(after.state, before.state, 'Esc did not give back the item, shot, backdrop, camera or place')
   assert(fighting && !report.leave.tacetAfter, 'the Tacet chip: ' + fighting + ', after leave ' + report.leave.tacetAfter)
-  assert(report.leave.warned.some((w) => /^(DODGE|PARRY)$/.test(w)), 'the construct did not warn against the Tacet chip: ' + report.leave.warned)
+  assert(report.leave.warned.some((w) => /^(NÉ|ĐỠ)$/.test(w)), 'the construct did not warn against the Tacet chip: ' + report.leave.warned)
   // The "Thoát điều khiển" button does what Esc does.
   await ev(() => window.__studio.practice.enter())
   await page.waitForFunction(() => window.__studio.practice.captured)
@@ -290,7 +290,7 @@ try {
     const w = (ms) => p.waitForTimeout(ms)
     const e = (fn, arg) => p.evaluate(fn, arg)
     const onPage = () => e(() => !!document.getElementById('hud'))
-    const testOn = () => e(() => document.getElementById('test').classList.contains('on'))
+    const testOn = () => e(() => document.getElementById('hud')?.dataset.boss === 'fights')
     const r = (report.browser = { set: (await e(() => window.__studio.ready)).set })
     assert.equal(r.set.fight, false, 'studio?item=hiyuki loaded the fight at start-up: ' + JSON.stringify(r.set))
     const panel = '#studio [data-part="practice"]'
@@ -312,15 +312,17 @@ try {
     r.panel = await e((s) => {
       const root = document.querySelector(s), seen = (q) => !!root.querySelector(q)?.checkVisibility()
       return {
-        shown: root.checkVisibility(), fighter: root.querySelector('.st-pp-fighter strong')?.textContent,
+        shown: root.checkVisibility(), fighter: root.querySelector('.st-pp-fighter[aria-pressed="true"] strong')?.textContent,
+        // UX13: the stage shows who the card names: the stand-in, with HIYUKI put away, and one Vào trận.
+        enters: [...document.querySelectorAll('#studio [data-cmd="practice.enter"]')].filter((b) => b.checkVisibility()).length,
         opponents: [...root.querySelectorAll('[data-opponent]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.opponent),
         arenas: [...root.querySelectorAll('[data-arena]')].map((b) => b.dataset.arena),
-        test: seen('#test'), reset: seen('#reset'), hud: seen('[data-act="hud"]'), enter: seen('[data-act="practice"]'),
+        test: !!root.querySelector('#test'), reset: seen('#reset'), hud: seen('[data-act="hud"]'), enter: seen('[data-act="practice"]'),
         hudOnPage: !!document.getElementById('hud'), practiceChunk: false,
       }
     }, panel)
     r.panel.practiceChunk = p.requests.some(practiceJs)
-    assert(r.panel.shown && r.panel.fighter === 'Đấu thủ tạm' && r.panel.test && r.panel.reset && r.panel.hud && r.panel.enter, 'the Phòng tập browser: ' + JSON.stringify(r.panel))
+    assert(r.panel.shown && r.panel.fighter === 'Đấu thủ tạm' && !r.panel.test && r.panel.enters === 1 && r.panel.reset && r.panel.hud && r.panel.enter, 'the Phòng tập browser: ' + JSON.stringify(r.panel))
     assert.deepEqual(r.panel.opponents, ['dummy', 'tacet'], 'opponents')
     assert.deepEqual(r.panel.arenas, ['neutral-grid', 'ink-wash-stage', 'legacy-game-arena'], 'the arena row')
     assert(r.panel.hudOnPage && !r.panel.practiceChunk, 'the HUD is not in the Phòng tập, or the panel loaded the practice chunk: ' + JSON.stringify(r.panel))
@@ -349,12 +351,23 @@ try {
     await e(() => window.__studio.commands.run('practice.opponent', 'dummy'))
     await p.click(`${panel} #reset`); await w(100)
     const notice = await e(() => document.getElementById('notice').textContent)
-    const t0 = await testOn()
-    await p.click(`${panel} #test`); await w(200)
-    const t1 = await testOn()
-    await p.click(`${panel} #test`); await w(200)
-    r.fight = { notice, test: [t0, t1, await testOn()] }
-    assert(notice === 'Reset' && t1 === !t0 && r.fight.test[2] === t0, 'Đặt lại trận đấu or Cho boss đánh: ' + JSON.stringify(r.fight))
+    // UX13: the opponent is the one switch of the boss's attacks: T in the fight and the card say the same, and the
+    // choice is kept for the next page.
+    await e(() => window.__studio.practice.enter())
+    await p.waitForFunction(() => window.__studio.practice.captured)
+    const says = () => e((s) => ({ test: document.getElementById('hud')?.dataset.boss === 'fights', bar: document.querySelector('#studio .st-practice [aria-pressed="true"]')?.dataset.opponent, card: document.querySelector(s + ' [data-opponent][aria-pressed="true"]')?.dataset.opponent, kept: JSON.parse(localStorage.getItem('studio-demo:vesper_studio_practice_v1') || '{}').opponent }), panel)
+    const swap = []
+    for (let i = 0; i < 3; i++) { if (i) { await p.keyboard.press('t'); await w(200) } swap.push(await says()) }
+    const words = await e(() => document.getElementById('hud').innerText)
+    const bars = await e(() => ['#player', '#target'].map((q) => document.querySelector(q).checkVisibility()))
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !window.__studio.practice.captured)
+    r.fight = { notice, swap, words, bars }
+    const one = (kind) => ({ test: kind === 'tacet', bar: kind, card: kind, kept: kind })
+    assert.equal(notice, 'Đã đặt lại trận đấu', 'Đặt lại trận đấu')
+    assert.deepEqual(swap, [one('dummy'), one('tacet'), one('dummy')], 'T, the bar and the card disagree: ' + JSON.stringify(swap))
+    assert.deepEqual(bars, [true, true], 'the bars do not show on the shared stage in a fight')
+    assert(!/\b(Lv|Reset|Dodge|Parry|Break|Free|Recovered|Target)\b/i.test(words), 'English in the HUD: ' + words)
     // The arena row. ("Lên sân", which brought Qingxiao back after a boss, went with her: the stand-in is no item.)
     await p.click(`${panel} [data-arena="ink-wash-stage"]`); await w(500)
     const ink = await e(() => window.__studio.arena().id)
@@ -379,7 +392,7 @@ try {
     await p.click(`${panel} [data-act="practice"]`)
     await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
     await p.waitForTimeout(300)
-    report.query.again = { ws: await p.evaluate(() => window.__studio.ui.workspace().id), test: await p.evaluate(() => document.getElementById('test').classList.contains('on')) }
+    report.query.again = { ws: await p.evaluate(() => window.__studio.ui.workspace().id), test: await p.evaluate(() => document.getElementById('hud')?.dataset.boss === 'fights') }
     assert.deepEqual(report.query.again, { ws: 'arena', test: true }, '?practice: the browser does not drive the next entry: ' + JSON.stringify(report.query.again))
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
@@ -392,6 +405,16 @@ try {
     await p.evaluate(() => window.__studio.ready)
     await p.click('[data-part="practice"] [data-cmd="practice.hoiYen"]')
     await p.waitForFunction(() => window.__studio.tl.list().some(c => c.name === 'combo'))
+    // UX13: her card and she on stage; the stand-in's card puts her away and hides the clip bar, her card brings her back.
+    const room = () => p.evaluate(() => ({ card: document.querySelector('[data-part="practice"] .st-pp-fighter[aria-pressed="true"]')?.dataset.fighter, high: Math.round(window.__studio.view().at[1]), bar: document.querySelector('#st-transport').checkVisibility() }))
+    await p.waitForTimeout(700)
+    const seenRoom = [await room()]
+    await p.screenshot({ path: path.join(outDir, 'practice-own.png') })
+    await p.click('[data-part="practice"] [data-cmd="practice.standIn"]'); await p.waitForTimeout(700)
+    seenRoom.push(await room())
+    await p.click('[data-part="practice"] [data-cmd="practice.hoiYen"]'); await p.waitForTimeout(700)
+    seenRoom.push(await room())
+    assert.deepEqual(seenRoom.map((r) => [r.card, r.high > 200, r.bar]), [['ta-hoi-yen', true, true], ['', false, false], ['ta-hoi-yen', true, true]], 'the card and the stage disagree: ' + JSON.stringify(seenRoom))
     await p.evaluate(() => {
       const st = window.__studio
       st.tl.pick('combo')
@@ -403,6 +426,7 @@ try {
     await p.click('[data-part="practice"] [data-act="practice"]')
     await p.waitForFunction(() => window.__studio.practice.captured && document.querySelector('#fighter')?.textContent === 'Tạ Hồi Yến')
     assert(await p.isVisible('#player'))
+    await p.screenshot({ path: path.join(outDir, 'practice-own-fight.png') })
     const clip = name => p.waitForFunction(n => window.__studio.now().name === n, name, { timeout: 6000 })
     const stats = () => p.evaluate(() => JSON.parse(document.querySelector('canvas').dataset.team))
     const pos = () => p.evaluate(() => window.__studio.state().pos)

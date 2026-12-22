@@ -35,7 +35,7 @@ Status: `todo`, `doing`, `merged`, `blocked`, `redesign`. The plan items are the
 | shader | Stable shader material keys | U2.4 | merged | 15 | #32 |
 | workspace-chrome | Workspace-aware controls, empty states, tools reachable at 1366 | U3.1, U3.4 | redesign | UX4, UX9 | |
 | transport | Transport with the scrub first, a timeline that scrubs | U3.2, U3.3 | merged | 8 | #23 |
-| practice | Phòng tập panel and the leftover game strings | U3.5, U3.7 | redesign | UX13 | |
+| practice | Phòng tập panel and the leftover game strings | U3.5, U3.7 | redesign | UX13 | built on `feat/studio-practice-room` |
 | audio | Bảng âm lượng on the kit, the audition panel | U3.6, U3.11 | redesign | UX12 | |
 | vfx-library | Thư viện VFX layout | U3.8 | redesign | UX11 | |
 | assets | Tài nguyên and the project panel on the kit | U3.9 | redesign | UX6 | |

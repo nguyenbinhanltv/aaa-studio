@@ -9,6 +9,9 @@ const DISPLAY_KEY = "vesper_display_v1";
 
 /** The speaker glyph on #mute: crossed out when muted. */
 function speaker(off: boolean) {
+  $("mute").setAttribute("aria-label", "Tắt tiếng");
+  $("mute").setAttribute("aria-pressed", String(off));
+  $("mute").title = off ? "Bật tiếng (M)" : "Tắt tiếng (M)";
   $("mute").innerHTML =
     '<svg viewBox="0 0 48 48"><path d="M6 19H14L24 10V38L14 29H6Z ' +
     (off ? "M31 19L42 30M31 30L42 19" : "M30 17Q37 24 30 31M36 12Q47 24 36 36") +

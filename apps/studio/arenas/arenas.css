@@ -1,30 +1,6 @@
 /* Studio v2 G5: the Phòng tập. While the fight has the controls the browser, the inspector and the dock fold away
-   (apps/studio/ui/shell.ts); the top bar with #mute stays, and this bar takes the transport row (styles/shell.css, L4). */
-#studio .st-practice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-inline: auto;
-}
+   (apps/studio/ui/shell.ts); the top bar with #mute stays, and this bar (its look is in practice.ts) takes the
+   transport row (styles/shell.css, L4). */
 #studio .st-practice[hidden] {
-  display: none;
-}
-#studio .st-practice .chips {
-  display: flex;
-  gap: 4px;
-}
-#studio .st-practice button {
-  min-height: 28px;
-  padding: 4px 10px;
-  border-radius: var(--st-radius-md);
-  border: 1px solid var(--st-border-strong);
-}
-#studio .st-practice button[aria-pressed="true"] {
-  background: var(--st-surface-3);
-  border-color: var(--st-accent);
-  color: var(--st-accent);
-}
-#studio .st-practice kbd {
-  font: var(--st-text-xs) var(--st-mono);
-  color: var(--muted-foreground);
+  display: none !important;
 }

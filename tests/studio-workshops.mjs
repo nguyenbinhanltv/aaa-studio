@@ -156,7 +156,9 @@ async function arena() {
     if (!shot.has(k)) { shot.add(k); await wait(400); keep(`arena-${k}.png`, await page.screenshot()) }
   }
 
-  // The weapon stand: the rig's own light, nothing added.
+  // The weapon stand: the rig's own light, nothing added. UX13: the Phòng tập puts the item away for who fights, so the
+  // weapon is looked at in Nhân vật.
+  await show(page, 'ws:character')
   r.weapons = []
   for (const w of ['w:xuyen-vu']) {
     await ev((w) => window.__studio.choose(w), w)
@@ -171,6 +173,7 @@ async function arena() {
   await wait(900)
   assert.equal((await now()).levels.stand, 0, 'the stand light stays on without a weapon')
   same(await now(), 'back to tacet')
+  await show(page, 'ws:arena')
 
   // The arena row in the Phòng tập's browser (Studio v3 W7), the dark ground in the Cảnh layer.
   await show(page, 'panel:browser')

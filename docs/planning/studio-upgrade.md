@@ -143,8 +143,8 @@ Long work that makes the rest cheaper. It overlaps "Code structure" in the [road
 
 ### Decisions for the user
 
-- Should "Cho boss đánh" go, leaving the opponent chip as the only switch (U3.7)?
+- "Cho boss đánh" is gone; the opponent card is the only switch (U3.7, built in UX13 of [the redesign](studio-redesign.md)).
 - Is there one product name for the interface: "AAA Studio", "Vesper Studio", or keeping "Studio Demo" for the sample (A-X3)?
 - Should Thư viện SFX's viewport show a waveform or spectrogram instead of the 3D stage (E idea 10)?
 - Should **Nhờ agent** in Xưởng nhân vật start an agent session directly, keeping copy and paste as the fallback (B idea 16)?
-- Which glossary words should replace BREAK, PARRY and DODGE in the HUD (U3.5)?
+- BREAK, PARRY and DODGE read "PHÁ THẾ", "ĐỠ" and "NÉ" in the HUD (U3.5, UX13); say so if other words fit better.
