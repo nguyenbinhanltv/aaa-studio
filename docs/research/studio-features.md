@@ -1,6 +1,6 @@
 # Studio feature deep dive
 
-Reference findings from the deep dive described in [the upgrade plan](../planning/studio-upgrade.md), Part 1. They were taken on `main` after PR #10 (2026-12-22) by reading the code and docs, plus a build in `work/deepdive` and a `record shots` sweep (0 findings, 14 screenshots at 1366x768 and 1920x1080). Nothing was run beyond that sweep, so findings traced through code but not executed say so. Line numbers are those of that commit and drift as the code changes; the open work drawn from these findings lives in the plan, not here.
+Reference findings from the deep dive described in [the upgrade plan](../planning/studio-upgrade.md), Part 1. They were taken on `main` at PR #11 (2026-12-22) by reading the code and docs, plus a build in `work/deepdive` and a `record shots` sweep (0 findings, 14 screenshots at 1366x768 and 1920x1080). Nothing was run beyond that sweep, so findings traced through code but not executed say so. Line numbers are those of that commit and drift as the code changes; the open work drawn from these findings lives in the plan, not here.
 
 ## Scores at a glance
 

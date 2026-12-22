@@ -37,7 +37,7 @@ Every feature in the scope table has the six parts above, and every finding cite
 
 ## Part 2 · The upgrade plan
 
-Part 1 ran on 2026-12-22 on `main` after PR #10. Its findings are in [Studio feature deep dive](../research/studio-features.md). The finding codes below (A, B, C, D, E for the area, then the feature or `X` for cross-cutting) point into that page.
+Part 1 ran on 2026-12-22 on `main` at PR #11. Its findings are in [Studio feature deep dive](../research/studio-features.md). The finding codes below (A, B, C, D, E for the area, then the feature or `X` for cross-cutting) point into that page.
 
 ### What the deep dive found
 
