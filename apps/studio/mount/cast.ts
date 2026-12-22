@@ -14,11 +14,10 @@ import { activeProject } from "../project/storage";
 import { toast } from "../toast";
 import { vrmStand } from "../vrm-stand";
 import { weaponStand } from "../weapons";
+import { STAGE_ITEM } from "../workspaces";
 import type { Item } from "./parts";
 
 export type Cast = ReturnType<typeof stageCast>;
-/** The one row of a project that lists no items: its stage, empty until a model or a character is chosen. */
-export const STAGE_ITEM = "stage";
 
 export function stageCast(o: {
   session: Pick<ProjectSession, "project" | "caps">;

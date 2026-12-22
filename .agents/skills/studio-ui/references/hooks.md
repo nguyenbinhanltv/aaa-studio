@@ -15,7 +15,7 @@ or remove anything a test could select. This page is the short version for build
 | A table | `dataTable({ id })` (`apps/studio/ui/table.ts`): `data-table="<id>"`, sortable headers with `data-col`. |
 | A part a test looks for, with none of the above | `data: { hook: "<name>" }` (`hook` on a kit field or an empty state), and its name in the table under "Named parts" of `docs/development/studio-hooks.md`. |
 | A dialog | `dialog({ name: "<name>" })`: `data-dialog="<name>"`, and its name in the table under "Dialogs" there. |
-| A state a test reads | a member of `__studio` (add it to `apps/studio/api.ts` or the v1 object in `apps/studio/studio.ts`) rather than a class to scrape. |
+| A state a test reads | a member of `__studio` (add it to `apps/studio/api.ts` or the v1 members in `apps/studio/mount/handle.ts`) rather than a class to scrape. |
 
 ## Do not hold on to
 

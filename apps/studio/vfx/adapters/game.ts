@@ -4,7 +4,7 @@ import type { Fx } from "../../../../packages/project-api/effects";
 import type { EffectSource, Layer } from "../source";
 
 export interface GameHost {
-  /** Play the entry as its row in the VFX drawer does (studio.ts runFx). */
+  /** Play the entry as its row in the VFX drawer does (apps/studio/mount/moves.ts run). */
   run(f: Fx): void;
   /** Play it again in fixed 1/60 s steps and hold after `frames` of them. */
   hold(f: Fx, frames: number): Promise<void>;

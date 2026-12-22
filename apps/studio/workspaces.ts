@@ -1,6 +1,6 @@
 // Studio v3 W1: the seven workspaces of the rail and the contract each one keeps (docs/roadmap.md section 2.4).
 // A workspace names the parts of the browser it shows, its inspector and dock tabs, the shared stage's mode and the
-// kinds of item its tree lists; apps/studio/ui/shell.ts shows and hides by it and apps/studio/studio.ts filters the tree.
+// kinds of item its tree lists; apps/studio/ui/shell.ts shows and hides by it and apps/studio/mount/browser.ts filters the tree.
 // Items are told apart by kind, from their id, so an item that goes (Rin, her weapon, the cutscenes: round R0) needs
 // no change here. Old names of a workspace still open it (workspaceOf), for links, notes and scripts.
 import type { IconName } from "./ui/icons";
@@ -83,8 +83,11 @@ export function workspaceOf(name: unknown): WorkspaceId | undefined {
 
 export const workspace = (id: WorkspaceId) => WORKSPACES.find((w) => w.id === id)!;
 
+/** The one row of a project that lists no items: its stage, empty until a model or a character is chosen. */
+export const STAGE_ITEM = "stage";
+
 /** An item's kind from its id: `w:` weapons, `s:` cutscenes, `local:` models from this machine, `skill:` the dev
- *  rows; a boss is said by the caller (apps/studio/studio.ts keeps the list). */
+ *  rows; a boss is said by the caller (apps/studio/mount/browser.ts). */
 export function kindOf(id: string, boss: boolean): ItemKind {
   const at = id.indexOf(":");
   const prefix = at < 0 ? "" : id.slice(0, at);

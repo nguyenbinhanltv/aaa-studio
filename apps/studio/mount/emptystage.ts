@@ -1,11 +1,12 @@
 // U4.8: what the picture says while the stage stands empty. A project that lists no items (one made in the Studio, or a
-// package that contributes none) has one row for its stage (STAGE_ITEM, ./cast.ts); this says where a model comes from.
+// package that contributes none) has one row for its stage (STAGE_ITEM, ../workspaces.ts); this says where a model comes from.
 import { emptyState } from "../ui/bits";
 import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { effect, type Read } from "../ui/store";
-import { STAGE_ITEM, type Cast } from "./cast";
+import { STAGE_ITEM } from "../workspaces";
+import type { Cast } from "./cast";
 import type { Shell } from "./parts";
 
 export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast, "find">; onStage: Read<string> }) {
