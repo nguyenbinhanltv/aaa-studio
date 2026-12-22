@@ -4,6 +4,7 @@ import {
   type Project,
   type ProjectResources,
 } from '../../../packages/project-api'
+import { t } from '../lang'
 import { activeProject } from './storage'
 
 const loaders: Record<string, () => Promise<Integration>> = {/* package loaders */}
@@ -24,7 +25,7 @@ export async function localProjects(): Promise<Project[]> {
  *  code. Undefined when the local store has none by that id. */
 export async function localProject(id: string): Promise<Project | undefined> {
   const list = await localProjects().catch((cause) => {
-    throw Error('Chưa kết nối được kho dự án trên máy. Kiểm tra dịch vụ local rồi tải lại.', { cause })
+    throw Error(t('The projects on this computer cannot be read. Check the local service, then reload.'), { cause })
   })
   return list.find((p) => p.id === id)
 }

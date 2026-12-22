@@ -1,3 +1,4 @@
+import { num } from "./lang";
 import {activeProject} from "./project/storage"
 import {projectLink} from "./project/links"
 import type {Project} from "../../packages/project-api"
@@ -23,7 +24,7 @@ import { h } from "./ui/dom";
 
 const STEPS = ["gpu", "cast", "stage", "warm", "studio"] as const;
 export type BootStep = (typeof STEPS)[number];
-const mb = (n: number) => (n / 1048576).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + " MB";
+const mb = (n: number) => num(n / 1048576, { maximumFractionDigits: 1 }) + " MB";
 
 /** The GPU's name, from a throwaway context: the page's own may be the thing that failed. */
 function gpu() {
@@ -145,7 +146,7 @@ export function bootScreen(name?: string) {
     failed = true;
     const error = e instanceof Error ? e : new Error(String(e));
     const name = rows[at].firstChild!.textContent!.trim();
-    const after = ((performance.now() - t0) / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+    const after = num((performance.now() - t0) / 1000, { maximumFractionDigits: 1 });
     const details = [
       "Vesper Studio: lỗi khi mở",
       `Bước: ${name} (${STEPS[at]})`,
@@ -190,7 +191,7 @@ export function bootScreen(name?: string) {
         h("code", { class: "bt-msg" }, error.message || "Lỗi không rõ"),
         h("div", { class: "bt-actions" }, reload, copy),
         light ? h("a", { href: projectLink({ item: fallback! }) }, "Mở với mục nhẹ (?item="+fallback+")") : null,
-        h("a", { href: "/" }, "Quay về danh sách dự án"),
+        h("a", { href: "/studio" }, "Quay về danh sách dự án"),
         more,
       ),
     );

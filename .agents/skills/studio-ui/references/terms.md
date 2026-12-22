@@ -34,6 +34,7 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Chuyển động | `Motion`, `Hoạt cảnh` | Bước Chạy thử: Đi bộ, Đứng chờ, Đứng yên và VRMA người dùng thêm. |
 | Giao diện | `Theme`, `Chủ đề` | Màu của các bảng: **Sáng**, **Tối**, **Theo máy** (lệnh `theme.set`, `theme.next`, UX2). Khác **Phông**, nền của sân 3D. |
 | Theo máy | `System`, `Hệ thống` | Giao diện theo cài đặt sáng tối của máy tính. |
+| Ngôn ngữ | `Language` | Tiếng của giao diện: **Tiếng Việt**, **English** (lệnh `lang.set`, `lang.next`). Tên mỗi tiếng luôn viết bằng chính tiếng đó. |
 | Danh mục | `Browser` | Bảng trái (`data-ui="browser"`). |
 | Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). |
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". |

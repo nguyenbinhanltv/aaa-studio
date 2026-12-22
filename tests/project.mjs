@@ -109,7 +109,7 @@ try {
     await p.evaluate((t) => { document.documentElement.dataset.theme = t }, was);
   };
   offline = true;
-  await p.goto(base);
+  await p.goto(base + "studio");
   await new Promise((r) => setTimeout(r, 5100));
   assert.deepEqual(await p.evaluate(() => window.activity), []);
   if (process.env.STUDIO_PROJECT_SHOTS) await p.screenshot({path:"work/project-home.png"});
@@ -126,12 +126,12 @@ try {
   }
   assert.deepEqual(
     requests.filter(
-      (x) => !/^($|studio$|\?|__studio\/projects$|assets\/(home-|opened-|theme-|preload-helper-))/.test(x),
+      (x) => !/^($|studio$|\?|__studio\/projects$|assets\/(home-|theme-|page-theme-|opened-|setting-|vi-|preload-helper-|modulepreload-polyfill-))/.test(x),
     ),
     [],
   );
   console.log("Cold launch and legacy URLs passed");
-  await p.goto(base);
+  await p.goto(base + "studio");
   await accessible("Dự án");
   await p.click("#manage-project");
   await check("Chưa kết nối");
@@ -141,7 +141,7 @@ try {
   if (process.env.STUDIO_PROJECT_SHOTS) await p.screenshot({path:"work/project-local.png"});
   await accessible("Tài nguyên");
   const stale = await ctx.newPage();
-  await stale.goto(base);
+  await stale.goto(base + "studio");
   await stale.click("#manage-project");
   await stale.waitForSelector("[data-note]");
   await stale.fill("[data-note]", "khác");
@@ -281,11 +281,11 @@ try {
   await p.click("[data-cmd='project.edit']");
   await el("note").waitFor();
   await click("home");
-  await p.waitForURL(base);
+  await p.waitForURL(base + "studio");
   assert.equal(await p.locator("canvas").count(), 0);
   for (let i = 0; i < 10; i++) {
     await p.goto(base + "?project=studio-demo", { waitUntil: "commit" });
-    await p.goto(base);
+    await p.goto(base + "studio");
     assert.equal(
       await p.evaluate(
         () => Boolean(window.__studio) || !!document.querySelector("canvas"),

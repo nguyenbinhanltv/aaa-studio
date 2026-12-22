@@ -1,6 +1,7 @@
 // The shell's own commands; taken out of apps/studio/studio.ts (U4.2). mount() adds them beside those of the other parts,
 // in the order Ctrl+K lists them.
 import type { studioGuide } from "../guide";
+import { t } from "../lang";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
 import type { Command } from "../ui/commands";
@@ -24,7 +25,7 @@ export function pageCommands(o: {
 }): Command[] {
   const { sh, guide, tree, moves, tl } = o;
   return [
-    { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, enabled: () => !!document.getElementById("mute"), why: () => "dự án không có âm thanh", run: () => document.getElementById("mute")?.click() },
+    { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, enabled: () => !!document.getElementById("mute"), why: () => t("the project has no sound"), run: () => document.getElementById("mute")?.click() },
     ...undoCommands,
     { id: "guide.toggle", title: "Mở hoặc đóng hướng dẫn", group: "Trợ giúp", keys: ["?", "H"], dialog: true, enabled: () => !o.notes().writing, run: () => guide.toggle() },
     {

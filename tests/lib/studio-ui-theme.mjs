@@ -20,7 +20,7 @@ export async function theme({ open, browser, base, outDir, errors }) {
   const report = { first: {} }
 
   // ---- first
-  const pages = { home: base, studio: demoURL(base + 'studio'), editor: base + 'editor.html' }
+  const pages = { front: base, home: base + 'studio', studio: demoURL(base + 'studio'), editor: base + 'editor.html' }
   for (const colorScheme of ['light', 'dark'])
     for (const kept of [null, colorScheme === 'light' ? 'dark' : 'light']) {
       const context = await browser.newContext({ colorScheme })
@@ -170,7 +170,7 @@ export async function theme({ open, browser, base, outDir, errors }) {
   await page.close()
   const context = await browser.newContext({ colorScheme: 'light' })
   const [one, two] = [await context.newPage(), await context.newPage()]
-  for (const p of [one, two]) await p.goto(base)
+  for (const p of [one, two]) await p.goto(base + 'studio')
   const home = (p) => p.evaluate(() => [document.documentElement.dataset.theme, document.querySelector('#home-theme').textContent])
   report.home = [await home(one)]
   await one.click('#home-theme')

@@ -13,6 +13,7 @@ import { vfxThumbs } from './tools/vite-vfx-thumbs' // Studio v2 V4: their thumb
 import { studioAvatars } from './tools/vite-avatars' // Xưởng nhân vật: the avatar engine's routes per project
 import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
 import { studioAssets } from './tools/vite-studio-assets' // Studio v2 A2: asset manifest and budgets, dev only
+import { langBoot } from './apps/studio/lang/setting'
 import { THEME_BOOT } from './apps/studio/ui/theme'
 import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundles, dev and preview only
 
@@ -24,12 +25,16 @@ const legacy = installed.find((p) => p.legacy)
 const entries = Object.fromEntries(installed.map((p) => ['project-' + p.id, p.entry.slice(1)]))
 // The dependency scan reads files: a page the Studio supplies (no "entry" in project.json) has none on disk.
 const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
+// The front page (docs/planning/landing.md): a package may bring one ("front" in project.json). `/` with nothing after it
+// shows it; without one `/` is the project list, which always has /studio.
+const front = installed.find((p) => p.front)?.front
 
 // Both routes start with an empty session unless given an explicit project. The one kept default: ?qa or ?teamQA
 // without a project opens the legacy package, for the QA hooks written before projects (docs/architecture/local.md).
 function studioRoute(): Plugin {
   let outDir = ''
-  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+  // In a build the root's index.html is the front page, so the project list is read from /studio.
+  const rewrite = (list: string) => (req: { url?: string }, _res: unknown, next: () => void) => {
     const m = req.url?.match(/^\/studio\/?(\?.*)?$/)
     const url = new URL(req.url || '/', 'http://localhost')
     const project = url.searchParams.get('project')
@@ -37,14 +42,19 @@ function studioRoute(): Plugin {
       const pack = installed.find(
         (p) => p.entry === url.pathname || p.entry === url.pathname + 'index.html',
       )
-      if (!pack || (project && project !== pack.id)) req.url = '/index.html' + url.search
-    } else if (m || ['/', '/index.html', '/editor.html'].includes(url.pathname)) {
+      if (!pack || (project && project !== pack.id)) req.url = list + url.search
+    } else if (m || url.pathname === '/' || url.pathname === '/index.html') {
       const pack =
         installed.find((p) => p.id === project) ??
         (!project && (url.searchParams.has('qa') || url.searchParams.has('teamQA')) ? legacy : undefined)
       if (pack) req.url = pack.entry + url.search
       else if (project?.startsWith('local-')) req.url = '/editor.html' + url.search
-      else if (m) req.url = '/index.html' + url.search
+      else if (front && !m && !url.search) req.url = front
+      else req.url = list + url.search
+    } else if (url.pathname === '/editor.html') {
+      // The page of the projects made in the Studio: an installed one has its own.
+      const pack = installed.find((p) => p.id === project)
+      if (pack) req.url = pack.entry + url.search
     }
     next()
   }
@@ -54,16 +64,17 @@ function studioRoute(): Plugin {
       outDir = resolve(c.root, c.build.outDir)
     },
     configureServer(server) {
-      server.middlewares.use(rewrite)
+      server.middlewares.use(rewrite('/index.html'))
     },
     configurePreviewServer(server) {
-      server.middlewares.use(rewrite)
+      server.middlewares.use(rewrite(front ? '/studio/index.html' : '/index.html'))
     },
     closeBundle() {
       const page = resolve(outDir, 'index.html')
       if (!existsSync(page)) return
       mkdirSync(resolve(outDir, 'studio'), { recursive: true })
       copyFileSync(page, resolve(outDir, 'studio', 'index.html'))
+      if (front) copyFileSync(resolve(outDir, front.slice(1)), page)
     },
   }
 }
@@ -76,6 +87,32 @@ function studioTheme(): Plugin {
   }
 }
 
+// The interface language (L1): first in every page's <head> too. A Vietnamese page gets apps/studio/lang/vi.json as a
+// plain script before its modules; an English page asks for nothing. The front page brings its own words.
+function studioWords(): Plugin {
+  const file = resolve('apps/studio/lang/vi.json'),
+    dev = '/apps/studio/lang/vi.js'
+  const script = () => 'self.studioWords=' + JSON.stringify(Object.assign({}, ...Object.values(JSON.parse(readFileSync(file, 'utf8')))))
+  return {
+    name: 'studio-words',
+    configureServer(server) {
+      server.middlewares.use(dev, (_, res) => res.setHeader('content-type', 'text/javascript').setHeader('cache-control', 'no-cache').end(script()))
+      server.watcher.add(file).on('change', (f) => resolve(f) === file && server.ws.send({ type: 'full-reload' }))
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', name: 'vi.js', source: script() })
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_, ctx) {
+        const built = Object.values(ctx.bundle ?? {}).find((f) => f.type === 'asset' && f.names.includes('vi.js'))
+        const words = front && ctx.filename.replaceAll('\\', '/').endsWith(front) ? undefined : built ? '/' + built.fileName : dev
+        return [{ tag: 'script', children: langBoot(words), injectTo: 'head-prepend' }]
+      },
+    },
+  }
+}
+
 export default defineConfig({
   // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
   cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
@@ -85,7 +122,8 @@ export default defineConfig({
     tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css
     studioRoute(),
     studioTheme(),
-    projectPackages(installed),
+    studioWords(),
+    projectPackages(installed, front),
     projectEditor(registry), // studio-1
     projectScope(registry),
     studioNotes(), // studio-3
@@ -139,13 +177,13 @@ export default defineConfig({
   optimizeDeps: {
     // The project packages load through a generated import the scan cannot follow, so their code is named here. A library
     // found only once the page is open rebuilds the cache under it: 504, and the Studio does not open.
-    entries: ['index.html', 'editor.html', ...pages, ...Object.values(entries), ...installed.map((p) => 'projects/' + p.id + '/studio/index.ts')],
+    entries: ['index.html', 'editor.html', ...(front ? [front.slice(1)] : []), ...pages, ...Object.values(entries), ...installed.map((p) => 'projects/' + p.id + '/studio/index.ts')],
     include: ['three/addons/postprocessing/Pass.js'],
   }, // scan only the app, not worktrees or work/
   build: {
     copyPublicDir: false,
     rollupOptions: {
-      input: { home: 'index.html', editor: 'editor.html', ...entries },
+      input: { home: 'index.html', editor: 'editor.html', ...entries, ...(front && { front: front.slice(1) }) },
       output: {
         manualChunks(id) {
           if (id.endsWith('/three/build/three.core.js')) return 'three-core'

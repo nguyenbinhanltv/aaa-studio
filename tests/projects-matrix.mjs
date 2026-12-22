@@ -12,6 +12,7 @@
 //   LOCK_NAME=matrix bash tools/test/queued.sh node tests/projects-matrix.mjs
 // Every check prints "ok" or "FAIL" with what leaked or broke; the run exits 1 on any FAIL and writes the whole result
 // to work/logs/projects-matrix.json. What the matrix does not cover yet is printed under "not covered".
+import './lib/tmp.mjs'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, copyFileSync } from 'node:fs'
 import { createServer } from 'node:net'

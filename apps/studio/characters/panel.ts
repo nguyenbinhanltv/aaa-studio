@@ -1,3 +1,4 @@
+import { when } from "../lang";
 import {activeProject, projectTool} from "../project/storage"
 // Studio v2 A2: the "Nhân vật" tab of the Character workspace. The book entry of the item on stage (files, rig root,
 // sockets, gaze bones, the Spine 4.1 notes read-only), the asset table against catalog/budgets.json (cells over budget
@@ -191,7 +192,7 @@ export function characterPanel(
                 const b = button(
                   { variant: "outline", size: "sm", cmd: "char.version", args: { item: e.item, version: v.version }, attrs: { class: "w-full", data: { version: String(v.version) } } },
                   h("span", { class: "flex-1 text-left" }, `Bản ${v.version}`),
-                  h("span", { class: "font-normal tabular-nums" }, new Date(v.created).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })),
+                  h("span", { class: "font-normal tabular-nums" }, when(v.created, { dateStyle: "short", timeStyle: "short" })),
                 );
                 pressed(b, v.version === made.current);
                 return b;
@@ -255,7 +256,7 @@ export function characterPanel(
       return;
     }
     const { manifest, budgets } = assets;
-    hint.textContent = `Từ ${manifest.schema}, ghi lúc ${new Date(manifest.written).toLocaleString("vi")}. Ô đỏ: vượt ngân sách trong catalog/budgets.json.`;
+    hint.textContent = `Từ ${manifest.schema}, ghi lúc ${when(manifest.written)}. Ô đỏ: vượt ngân sách trong catalog/budgets.json.`;
     const head = h("tr", null, ...["Mục", "Byte", "Tam giác", "Xương", "Texture"].map((t) => h("th", null, t)));
     const rows: HTMLElement[] = [];
     for (const e of CHARACTERS)

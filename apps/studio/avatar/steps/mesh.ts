@@ -11,6 +11,7 @@
 //     (materials) needs both meshes.
 // The parsed meshes are kept on the CPU while the character is open; the stage frees their GPU buffers whenever
 // another step shows (apps/studio/avatar/stage.ts), and they upload again when this one comes back.
+import { num } from "../../lang";
 import * as T from "three";
 import { h } from "../../ui/dom";
 import { button } from "../../ui/button";
@@ -320,7 +321,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     const t = `Mesh ${PART_NAMES[part()].toLowerCase()}`;
     if (title.textContent !== t) title.textContent = t;
     for (const [k, dd] of nums) {
-      const v = s.stats ? s.stats[k].toLocaleString("vi-VN") : "—";
+      const v = s.stats ? num(s.stats[k]) : "—";
       if (dd.textContent !== v) dd.textContent = v;
     }
     for (const b of regen) {

@@ -123,7 +123,7 @@ try {
     await page.waitForSelector('[data-boot-state="error"]', { timeout: 30000 })
     refused[address] = await page.textContent('[data-hook="boot-view"] code')
     ok(words.test(refused[address]), `addresses: ${address} says "${refused[address]}"`)
-    ok(await page.isVisible('[data-hook="boot-view"] a[href="/"]'), 'addresses: with the way back to the list')
+    ok(await page.isVisible('[data-hook="boot-view"] a[href="/studio"]'), 'addresses: with the way back to the list')
   }
   report.addresses = { refused }
   say('addresses')
@@ -281,7 +281,7 @@ try {
   await panel()
   await save()
   await el('home').click()
-  await page.waitForURL(base)
+  await page.waitForURL(base + 'studio')
   await open(plain(second))
   same(await v(() => [window.__studio.state().item, window.__studio.tl.clip, window.__studio.snapshot().t, window.__studio.stage().mode]), [BOX, 'Đi', 0.5, 'dark'], 'models: opened again where it was left')
   // Another file and another name, then gone: told by the panel, followed by the stage.

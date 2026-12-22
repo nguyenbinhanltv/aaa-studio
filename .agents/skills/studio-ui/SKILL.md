@@ -26,6 +26,9 @@ These come from the user's standing decisions and from rounds that had to undo t
 - **Vietnamese interface.** Labels, titles, toasts, errors and aria names are Vietnamese, in sentence case, from the
   glossary (`references/terms.md`). Proper names stay as they are: HIYUKI, Tạ Hồi Yến, Tacet Construct, move names, clip codes.
   Mark a clip code `translate="no"` and an English move name `lang="en"` (`langOf` in `apps/studio/words.ts`).
+- **Two languages.** Write a new text in English through `t("…")` (`apps/studio/lang/index.ts`) and put its Vietnamese in
+  `apps/studio/lang/vi.json`; `node tools/test/words.mjs` fails on a text without one, and on new Vietnamese text in the
+  code. Older texts move over screen by screen (`docs/planning/languages.md`). Whole sentences only: never join two `t()`.
 - **Silent tests.** The user works beside these sessions. Browser tests run headless with `--mute-audio`
   (`launch()` in `tests/lib/studio-page.mjs`); never open a visible tab of the game unmuted, close what you open, stop
   the servers you start. Never change the default audio mix.

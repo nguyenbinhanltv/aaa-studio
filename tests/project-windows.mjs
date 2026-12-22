@@ -121,7 +121,7 @@ try {
     await panel(p)
     await check(p, 'Sẵn sàng')
     await el(p, 'home').click()
-    await p.waitForURL(base)
+    await p.waitForURL(base + 'studio')
     say('a project opened and closed asks nothing')
 
     // A changed view: named, and the page stays until it is answered.
@@ -141,13 +141,13 @@ try {
     await panel(p)
     await el(p, 'home').click()
     await el(p, 'save').click()
-    await p.waitForURL(base)
+    await p.waitForURL(base + 'studio')
     assert.equal(JSON.parse((await stored()).state.view).item, other, 'Lưu keeps the view, then closes')
     await open(p)
     assert.equal(await item(p), other, 'the project opens on the saved view')
     await panel(p)
     await el(p, 'home').click()
-    await p.waitForURL(base)
+    await p.waitForURL(base + 'studio')
     say('a changed view is asked about; saved, the project opens on it and closes without a question')
 
     // Turned away from: the view goes, and nothing is offered afterwards.
@@ -157,7 +157,7 @@ try {
     await el(p, 'home').click()
     await check(p, 'Góc nhìn')
     await el(p, 'discard').click()
-    await p.waitForURL(base)
+    await p.waitForURL(base + 'studio')
     await open(p)
     assert.equal(await item(p), other)
     assert.equal(await toasts(p).filter({ hasText: 'Lần trước' }).count(), 0, 'what was given up is not offered back')
@@ -198,7 +198,7 @@ try {
     await check(p, 'Preset Kỹ năng VFX')
     await el(p, 'home').click()
     await el(p, 'discard').click()
-    await p.waitForURL(base)
+    await p.waitForURL(base + 'studio')
     await open(p)
     assert.deepEqual(await presets(), [], 'Bỏ thay đổi takes it away')
     say('an unsaved preset lives until it is saved or given up')
@@ -444,7 +444,7 @@ try {
     await el(b, 'cancel').click()
     await el(b, 'done').click()
     // Gone without an answer (the address of the list): offered back.
-    await b.goto(base)
+    await b.goto(base + 'studio')
     await open(b, url)
     assert.equal(await light(), 'light')
     await (await told(b, 'Lần trước bạn rời dự án khi chưa lưu')).getByRole('button', { name: 'Về chỗ đó' }).click()
@@ -452,7 +452,7 @@ try {
     await assets(b)
     await el(b, 'home').click()
     await el(b, 'discard').click()
-    await b.waitForURL(base)
+    await b.waitForURL(base + 'studio')
     say('a project made in the Studio tells and asks the same')
     await ctx.close()
   }

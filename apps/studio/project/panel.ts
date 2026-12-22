@@ -1,3 +1,4 @@
+import { when } from '../lang'
 import type { Project } from '../../../packages/project-api'
 import { emptyState } from '../ui/bits'
 import { button } from '../ui/button'
@@ -62,7 +63,7 @@ function encode(file: File) {
     r.readAsDataURL(file)
   })
 }
-const dated = (ms: number) => new Date(ms).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+const dated = (ms: number) => when(ms, { dateStyle: 'short', timeStyle: 'short' })
 
 let isOpen = false
 export async function openProject(inStudio: boolean) {
@@ -192,7 +193,7 @@ export async function openProject(inStudio: boolean) {
   window.addEventListener('beforeunload', before)
   function leave(mode: 'project' | 'panel') {
     box.close()
-    if (mode === 'project') location.replace('/')
+    if (mode === 'project') location.replace('/studio')
   }
   /** What closing would lose: this panel's edits, and with the project what the Studio holds (its view, presets…). */
   const pending = (mode: 'project' | 'panel') => [...(dirty ? ['Tài nguyên'] : []), ...(mode === 'project' ? unsaved() : [])]

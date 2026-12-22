@@ -115,7 +115,7 @@ try {
   }
   /** Make a project on the launcher; gives its plain address, which opens it on the saved view. */
   async function create(name) {
-    await p.goto(base)
+    await p.goto(base + 'studio')
     await p.fill('#project-name', name)
     await p.click('#create-project button')
     await p.waitForURL((url) => url.pathname === '/editor.html' && url.searchParams.has('project'))
@@ -162,7 +162,7 @@ try {
   await p.click('[data-save]')
   await p.waitForFunction(() => document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
   await p.click('[data-home]')
-  await p.waitForURL(base)
+  await p.waitForURL(base + 'studio')
   const b = await create('Sân B')
   assert.notEqual(a, b)
   function notes(url) {
