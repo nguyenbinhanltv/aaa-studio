@@ -207,7 +207,8 @@ export function avatarWorkshop(o: {
     if (on && taskFor !== r!.id) {
       task?.end();
       taskFor = r!.id;
-      const t = startTask(`Agent: ${kindOf(r!.kind).title}`, Math.max(1, r!.steps.length));
+      // U1.4: a background task: it shows its bar and Dừng but locks no job of the stage (Đo tất cả, Quét tất cả, So sánh).
+      const t = startTask(`Agent: ${kindOf(r!.kind).title}`, Math.max(1, r!.steps.length), "background");
       // The task's Dừng is the Studio's: it stops at once (avatar.stop asks first).
       t.signal.addEventListener("abort", () => void flow.stop(true, r!.id));
       task = t;

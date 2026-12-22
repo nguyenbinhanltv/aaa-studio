@@ -307,9 +307,19 @@ function work() {
     },
     attrs: { data: { kitRun: "" } },
   }, "Chạy việc mẫu");
-  const r = row(run, locked);
+  // U1.4: a background task (the agent's request) shows its bar and Dừng but locks nothing.
+  const bg = button({
+    variant: "outline",
+    onClick: () => {
+      const t = startTask("Việc nền mẫu", 4, "background");
+      const tick = () => (t.signal.aborted || t.done.peek() >= t.total ? t.end() : (t.step(), setTimeout(tick, 150)));
+      setTimeout(tick, 150);
+    },
+    attrs: { data: { kitBackground: "" } },
+  }, "Chạy việc nền");
+  const r = row(run, bg, locked);
   lockWhileBusy(locked, "Đang có việc chạy: chờ xong hoặc bấm Dừng.");
-  return section("tasks", "Việc dài", "Thanh tiến độ n / N có nút Dừng; nút khác bị khóa kèm lý do.", r, taskPanel(), o);
+  return section("tasks", "Việc dài", "Thanh tiến độ n / N có nút Dừng; việc độc quyền khóa nút khác kèm lý do, việc nền không khóa.", r, taskPanel(), o);
 }
 
 function store() {

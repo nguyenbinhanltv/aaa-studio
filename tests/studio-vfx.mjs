@@ -158,6 +158,8 @@ try {
     await frames(page, 4)
     assert.equal(await v(() => window.__studio.replay.fixed()), true, 'not held after "back to frame"')
     assert.equal(await page.textContent('#studio .vx-progress'), '30/30')
+    // U1.7: the transport says so, with its own Tiếp.
+    assert.equal(await page.textContent('#studio [data-ui="transport"] [data-ui="hold"]:not([hidden]) .vx-hold-text'), 'Đang giữ khung 30')
     // Held, the bar stands still: dragging it does not move it (a playing strike moves it on its own).
     const box = await bar.boundingBox()
     const before = await bar.evaluate((n) => n.value)
@@ -169,6 +171,7 @@ try {
     await page.click('#studio [data-cmd="vfx.resume"]')
     await frames(page, 2)
     assert.equal(await v(() => window.__studio.replay.fixed()), false, 'still held after "▶ Tiếp"')
+    assert.equal(await page.isVisible('#studio [data-ui="hold"]'), false, 'the hold chip stays after "▶ Tiếp"')
     // A clip with effects is pure: the bar scrubs. Back to HIYUKI, where the other parts run.
     await v(() => window.__studio.choose('hiyuki'))
     await page.waitForTimeout(800)

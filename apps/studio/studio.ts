@@ -71,7 +71,7 @@ import { button } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
 import { lazyPart } from "./ui/lazy";
 import { startTask, taskInfo, type Task } from "./ui/tasks";
-import { lockWhileBusy, taskPanel } from "./ui/progress";
+import { lockWhileBusy, taskBadge, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
 import { pressed } from "./ui/field";
 import { studioState, type StudioState } from "./state";
@@ -587,7 +587,8 @@ export function mount(host: StudioHost) {
   };
   history.watch(historyButtons);
   historyButtons();
-  sh.tools.append(undoButton, redoButton, noteButton);
+  // U1.4: a running task shows in the top bar while the bottom panel (its bar and Dừng) is closed.
+  sh.tools.append(taskBadge(sh.seen("dock")), undoButton, redoButton, noteButton);
   const tbar = h("div", { class: "st-timeline" });
   // One row: the camera's shots, then the clip's timeline; "Cảnh" hangs from its end.
   tbar.append(bar);
@@ -861,7 +862,7 @@ export function mount(host: StudioHost) {
     if (measuring) return;
     measuring = true;
     void measureAll().finally(() => (measuring = false));
-  });
+  }, true);
   measureButton.prepend(icon("play"));
   lockWhileBusy(measureButton);
   /** A run for the replay check and the baselines: the camera cuts to its framing, so no run inherits the last one's. */
@@ -966,8 +967,10 @@ export function mount(host: StudioHost) {
     layers: moveLayers.layers,
     setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
     toRoom: () => sh.ws.peek() !== "library" && setWorkspace("library"),
+    shown: computed(() => sh.ws() === "vfx"),
   });
   fx.prepend(vfx.root);
+  sh.transport.insertBefore(vfx.holdChip, sceneButton);
   libSlot.append(vfx.libraryPart);
   {
     // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.
