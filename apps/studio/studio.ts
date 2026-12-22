@@ -187,6 +187,8 @@ export function mount(session: ProjectSession) {
   // the subject the camera frames and the item is put away (the effect after the shell).
   const workshopSpot = avatarStage(host.scene);
   let inWorkshop = false;
+  /** The target dummy stands in front of the subject (setDummy()). Up here: the Rig tab may ask where the subject is while the Studio still starts. */
+  let dummyOn = false;
   const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? null);
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
@@ -883,7 +885,6 @@ export function mount(session: ProjectSession) {
   let lastFx: Fx | null = null,
     // U2.2: the scrubbable source that started last (the player's began).
     begun = "",
-    dummyOn = false,
     // The user's own choice; an entry that needs the target brings it out for itself.
     wanted = false,
     // The entry that plays again and again.
