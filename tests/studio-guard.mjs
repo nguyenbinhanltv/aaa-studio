@@ -18,7 +18,7 @@ process.env.STUDIO_NOTES_DIR = notesDir // before Vite reads its config
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-guard-home-'))
 process.env.AAA_HOME = home
 const { createServer } = await import('vite')
-const server = await createServer({ server: { host: '127.0.0.1', port: 14232, strictPort: true }, logLevel: 'silent', optimizeDeps: { noDiscovery: true, include: [] } })
+const server = await createServer({ server: { host: '127.0.0.1', port: 14232, strictPort: true }, logLevel: 'silent', cacheDir: path.join(home, 'deps'), optimizeDeps: { noDiscovery: true, include: [] } })
 await server.listen()
 const port = server.httpServer.address().port // 14232, moved in a second test slot (tests/lib/slot-ports.mjs)
 const base = `http://127.0.0.1:${port}`
