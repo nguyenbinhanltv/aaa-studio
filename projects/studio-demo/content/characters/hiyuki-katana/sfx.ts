@@ -2,7 +2,7 @@
 import { combatAudio, type AudioVoiceHandle } from "../../../runtime/audio/combatAudioEngine";
 import { render, type Pcm } from "../../../../../packages/audio/dsp";
 import { loadBank, mixFoley, type Bank } from "../../../runtime/audio/recordings";
-import { CUES } from "./sfx-cues";
+import { CUE_GAIN, CUES } from "./sfx-cues";
 
 // 「凍れ。」 VOICEVOX:九州そら, ノーマル 16. Skip the pre-roll from pipelines/voice/voicevox/sora.py.
 const FREEZE_FRAME = 128;
@@ -109,7 +109,7 @@ export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: Audit
         const offset = resumeAt ?? FREEZE_OFFSET;
         resumeAt = undefined;
         if (line && offset < line.duration && !combatAudio.isMuted) {
-          speech = { handle: combatAudio.playDialogue(line, FREEZE_GAIN, offset), origin: now - offset };
+          speech = { handle: combatAudio.playDialogue(line, FREEZE_GAIN, offset, "hiyuki-katana-sora-freeze"), origin: now - offset };
           spoken = true;
         }
       }
@@ -122,7 +122,7 @@ export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: Audit
           if (!b) continue;
           const start = now + Math.max(0, lead);
           const playback = c.followSpeed ? rate : 1;
-          const handle = combatAudio.playBuffer(b, playback, .9, 18, "hiyuki-katana", start);
+          const handle = combatAudio.playBuffer(b, playback, CUE_GAIN, 18, "hiyuki-katana", start, undefined, c.id);
           active.set(c.id, { handle, start, end: start + b.duration / playback, stretch: !!c.followSpeed });
         }
       }
@@ -145,8 +145,10 @@ export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: Audit
   }
   // Combat swings use the single katana sample. Reserve the longer Samurai
   // draw for unsheathing, even in the default local audition.
+  /** The cue a sample is (its key in the project's levels). */
+  const cueOf = (id: string) => (id === "draw" ? "iai-draw-air" : id);
   const sample = (id: string) => id === "draw"
-    ? audition?.buffer("cut1-air") ?? buffers.get("iai-draw-air")
+    ? audition?.buffer("cut1-air") ?? buffers.get(cueOf(id))
     : audition?.buffer(id, false) ?? buffers.get(id);
-  return { preload, prepare, update, pause, stop, sample, ready: () => buffers.size === CUES.length };
+  return { preload, prepare, update, pause, stop, sample, cueOf, ready: () => buffers.size === CUES.length };
 }

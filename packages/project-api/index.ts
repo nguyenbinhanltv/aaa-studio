@@ -63,7 +63,7 @@ export interface StudioServices {
 
 export type {Clip, SceneItem, CameraFrame, Contributions, ProjectStage} from "./scene"
 export type {CharacterEntry, EquipmentModel, VrmRow, VrmCharacter, MotionPlayer, RigMotion, Rig, Stand, Showcase, CharactersCapability} from "./characters"
-export type {PracticeFighter, FighterBuilder, FighterEntry, FighterData, FighterMove, FighterPick, FighterInput, PressResult, PracticeHost, PracticeBoss, PracticeSlot, PracticeCapability} from "./practice"
+export type {PracticeFighter, FighterBuilder, FighterEntry, FighterData, FighterMove, FighterPick, FighterCue, FighterSound, FighterInput, PressResult, PracticeHost, PracticeBoss, PracticeSlot, PracticeCapability} from "./practice"
 export type {Arena, ArenaId, Ground, EnvironmentCapability} from "./environment"
 export type {Fx, FxHost, EffectsCapability, Cast, CastRoom, RoomInfo, EffectSource} from "./effects"
 export type {Sound, SoundLibrary, AudioCapability} from "./audio"

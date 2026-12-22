@@ -1,35 +1,54 @@
-// Studio Demo's sound library for the Studio's Thư viện SFX (its audio capability, packages/project-api/audio.ts): the
-// catalogue (catalogue.ts) and the moves that play each sound (uses.ts), mapped onto the Studio's contract here. The
-// project keeps what is its own: the Foley bank a slot or a cue mixes in (runtime/audio/recordings.ts), the regions of
-// that bank as samples, the HIYUKI cues' clip and frame, the gain a slot is heard at, and the combat mixer the library
-// plays through (so the top bar's #mute silences it).
+// Studio Demo's sound library for the Studio's Thư viện SFX (its audio capability, packages/project-api/audio.ts), read
+// from the project's sound registry (content/audio/registry.ts) through catalogue.ts: who plays a sound is its row's
+// `uses`, the fighters whose cues name it and this layer's own calls (STUDIO_USES), its level its row's gain, a cue's frame its cue's own. The project keeps what is its own: the Foley bank a
+// sound mixes in (runtime/audio/recordings.ts), the regions of that bank as samples, the recorded files (decoded here),
+// and the combat mixer the library plays through (so the top bar's #mute silences it).
 import type { Sound, SoundLibrary } from "../../../../packages/project-api/audio";
 import { combatAudio } from "../../runtime/audio/combatAudioEngine";
-import type { SfxSlot } from "../../content/audio/combatAudioSlots";
+import { RECORDED_ROWS, rowOf, type SfxSlot } from "../../content/audio/registry";
 import { loadBank } from "../../runtime/audio/recordings";
-import { catalogue, foleyOf, renderSound, SOURCES } from "./catalogue";
-import { usesOf } from "./uses";
+import { catalogue, fighterUses, foleyOf, loadCueTables, renderSound, sources, STUDIO_USES } from "./catalogue";
+import type { FighterData } from "../../../../packages/project-api/practice";
 
-/** The katana cues' clip, as the rows "who plays it" and the timeline note name it. */
-const CUES = { owner: "HIYUKI", group: "Kiếm Iai" };
+/** The recorded files, by their path under content/characters/ (a registry row's `file`). */
+const FILES = Object.fromEntries(
+  Object.entries(import.meta.glob("../../content/characters/*/*.{wav,ogg,mp3}", { eager: true, query: "?url", import: "default" }) as Record<string, string>).map(
+    ([path, url]) => [path.replace("../../content/characters/", ""), url],
+  ),
+);
 
-function studioSound(s: Sound): Sound {
-  if (s.source === "slot") return { ...s, short: s.key.replace(/^sfx_/, ""), gain: Number(s.params.find(([k]) => k === "Âm lượng")?.[1] ?? 1) };
-  if (s.source === "foley") return { ...s, sample: true };
-  if (s.source === "cue") return { ...s, cue: { ...CUES, frame: s.params[0][1].split(" ")[0] }, gain: 0.9 };
-  return s;
+/** The fighters' data files, whose cue sounds add uses (as studio/characters.ts finds the fighters). */
+const FIGHTERS = fighterUses(
+  Object.fromEntries(
+    Object.entries(import.meta.glob<FighterData>("../../content/practice/fighters/*/data.ts", { eager: true, import: "data" })).map(([path, d]) => [
+      path.replace("../../", "projects/studio-demo/"),
+      d,
+    ]),
+  ),
+);
+
+async function decode(file: string) {
+  const url = FILES[file];
+  if (!url) throw new Error("không thấy tệp " + file);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("không tải được " + file + " (" + response.status + ")");
+  const b = await combatAudio.context().decodeAudioData(await response.arrayBuffer());
+  const l = b.getChannelData(0).slice();
+  return { l, r: b.numberOfChannels > 1 ? b.getChannelData(1).slice() : l.slice(), sr: b.sampleRate };
 }
 
-export function soundLibrary(): SoundLibrary {
-  const sounds = catalogue().map(studioSound);
+export async function soundLibrary(): Promise<SoundLibrary> {
+  const tables = await loadCueTables();
+  const sounds = catalogue(tables);
   let bank: ReturnType<typeof loadBank> | undefined;
   return {
-    SOURCES,
+    SOURCES: sources(tables),
     catalogue: () => sounds,
-    usesOf,
+    usesOf: (key) => [...(FIGHTERS.get(key) ?? []), ...(rowOf(key)?.uses ?? []), ...(STUDIO_USES[key] ?? [])],
     samplesOf: (key, variant) => foleyOf(key, variant).map((r) => "foley:" + r),
-    async render(s, variant) {
-      return renderSound(s, await (bank ??= loadBank()), variant);
+    async render(s: Sound, variant) {
+      if (s.source === "recorded") return decode(RECORDED_ROWS.find((r) => r.key === s.key)!.file);
+      return renderSound(s, await (bank ??= loadBank()), tables, variant);
     },
     // Only the combat slots are played by name in a fight; the cues belong to their clip, the samples to other sounds.
     performs: (s) => s.source === "slot",
