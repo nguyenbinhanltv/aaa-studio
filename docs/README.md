@@ -8,6 +8,7 @@ Find pages by task. The [status](overview/current-state.md) records what is true
 
 - [AAA Studio status](overview/current-state.md)
 - [Roadmap](roadmap.md)
+- [Studio upgrade loop: rounds and modules](studio-loop-state.md)
 
 ## Architecture
 
