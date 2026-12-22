@@ -9,8 +9,10 @@
 //   dock       Tiến trình: the request in progress, the steps the agent reports, a log; Hiệu năng is the Studio's
 // Every action is an `avatar.*` command (palette row, key, data-cmd); edits on screen (Đặc điểm cần giữ, Thông tin VRM)
 // go into the Studio's history (Ctrl+Z); the list and the request are asked for again every 2 s only while the
-// workspace shows (every()); a running request is a task of ui/tasks.ts (its Dừng stops the agent's work). The request
-// itself (the dialog, copy, the notices, stop, the time limit, the free request) is ./requests.ts (round A7).
+// workspace shows, one read at a time (poll() of ui/store.ts, U4.9): leaving aborts the read in flight, a read past
+// 10 s is given up, failures wait longer (up to 16 s); a running request is a task of ui/tasks.ts (its Dừng stops the
+// agent's work). The request itself (the dialog, copy, the notices, stop, the time limit, the free request) is
+// ./requests.ts (round A7).
 // The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
 // `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`. Steps 1-3 (A4) are
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
@@ -24,9 +26,9 @@ import { field, input, textarea } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { offer } from "../ui/palette";
-import { computed, effect, every, signal, text, type Read } from "../ui/store";
+import { computed, effect, poll, signal, text, type Read } from "../ui/store";
 import { startTask, type Task } from "../ui/tasks";
-import { errorWords, type AvatarApi, type Character, type Info, type Request } from "./api";
+import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Info, type Request } from "./api";
 import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
 import { requestFlow } from "./requests";
 import type { avatarStage } from "./stage";
@@ -36,6 +38,9 @@ import { lateSteps } from "./steps/late";
 
 const GROUP = "Xưởng nhân vật";
 const POLL_MS = 2000;
+/** The longest wait between reads after failures, and the time limit of one read. */
+const POLL_MAX = 16000;
+const POLL_LIMIT = 10000;
 const LOG_KEEP = 40;
 const NO_AUTHOR = "Xuất VRM cần Tác giả ở Thông tin VRM.";
 
@@ -135,13 +140,12 @@ export function avatarWorkshop(o: {
 
   // ---- data -----------------------------------------------------------------------------------------------------
   let lastStage = "";
-  let sent = 0, applied = 0;
-  async function refresh() {
-    const ticket = ++sent;
+  /** One read of the list and the request; false when it failed (the poll then waits longer). Single-flight: the poll
+   *  never starts one while another runs, so answers apply in the order they were asked. */
+  async function read(signal: AbortSignal): Promise<boolean> {
     try {
-      const [items, now] = await Promise.all([api.listCharacters(), api.currentRequest()]);
-      if (ticket < applied) return;
-      applied = ticket;
+      const [items, now] = await Promise.all([api.listCharacters({ signal }), api.currentRequest({ signal })]);
+      if (signal.aborted) return true;
       failure.set(null);
       // A project has one live request. The two reads can straddle a heartbeat or a timeout.
       // Use the same snapshot for the browser rows, the lock and the request controls.
@@ -163,15 +167,26 @@ export function avatarWorkshop(o: {
       request.set(now);
       if (!items.some((c) => c.id === chosenId.peek())) choose(items[0]?.id ?? null);
       loaded.set(true);
+      return true;
     } catch (e) {
-      if (ticket < applied) return;
-      applied = ticket;
+      // Leaving the workspace aborts the read: nothing went wrong.
+      if (isAbort(e)) return true;
       failure.set(errorWords(e));
+      return false;
     }
   }
+  const polling = poll(o.shown, read, { ms: POLL_MS, max: POLL_MAX, timeout: POLL_LIMIT, reason: () => new AvatarError("timeout") });
+  /** Read again now (after a change): resolves after a read that began after the call. */
+  const refresh = () => polling.now();
+  /** The chosen character's detail and early data; choosing another aborts the reads of the last one. */
+  let detail: AbortController | null = null;
   async function loadDetail(id: string) {
-    const [d, e] = await Promise.all([api.getCharacter(id).catch(() => null), api.getEarly(id).catch(() => null)]);
-    if (chosenId.peek() !== id) return;
+    detail?.abort();
+    const c = (detail = new AbortController());
+    const { signal } = c;
+    const [d, e] = await Promise.all([api.getCharacter(id, { signal }).catch(() => null), api.getEarly(id, { signal }).catch(() => null)]);
+    if (signal.aborted || chosenId.peek() !== id) return;
+    if (detail === c) detail = null;
     info.set(d?.info ?? null);
     features.set(e?.features ?? "");
   }
@@ -182,11 +197,8 @@ export function avatarWorkshop(o: {
     info.set(null);
     features.set("");
     if (id) void loadDetail(id);
+    else detail?.abort();
   }
-  every(o.shown, () => void refresh(), POLL_MS);
-  effect(() => {
-    if (o.shown()) void refresh();
-  });
 
   // ---- the stage and the top bar ----------------------------------------------------------------------------------
   effect(() => {
