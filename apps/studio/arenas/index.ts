@@ -8,7 +8,6 @@
 // Studio v3 N1: arena 1 is the shared stage (apps/studio/stagekit/), where every item opens; the ink-wash stage and the
 // old arena are test backdrops the Phòng tập picks (apps/studio/studio.ts).
 import * as T from "three";
-import "./index.css";
 import type { LightRig } from "../../../packages/core/lights";
 import { stageKit } from "../stagekit";
 import { renderHooks } from "../renderhooks";

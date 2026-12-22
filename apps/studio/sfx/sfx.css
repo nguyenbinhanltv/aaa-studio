@@ -1,3 +1,4 @@
+@layer studio {
 /* Studio v3 W5: the Thư viện SFX workspace (panel.ts). Tokens from apps/studio/styles/tokens.css; loaded with its chunk. */
 #studio .sfx-count,
 #studio .sfx-row-n,
@@ -170,4 +171,5 @@
 }
 #studio .sfx-numbers th {
   color: var(--muted-foreground);
+}
 }

@@ -1,3 +1,4 @@
+@layer studio {
 /* Layout of the "Bộ thành phần" page only (apps/studio/ui/kit.ts); the components' look is ui.css. */
 .ui-kit-root.ui-dialog {
   width: calc(100% - 2rem);
@@ -70,4 +71,5 @@
   padding: 0.5rem;
   color: var(--muted-foreground);
   font: 500 0.875rem/1.25rem var(--st-font);
+}
 }

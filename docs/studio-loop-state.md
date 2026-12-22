@@ -35,11 +35,11 @@ Status: `todo`, `doing`, `merged`, `blocked`, `redesign`. The plan items are the
 | shader | Stable shader material keys | U2.4 | merged | 15 | #32 |
 | workspace-chrome | Workspace-aware controls, empty states, tools reachable at 1366 | U3.1, U3.4 | redesign | UX4, UX9 | |
 | transport | Transport with the scrub first, a timeline that scrubs | U3.2, U3.3 | merged | 8 | #23 |
-| practice | Phòng tập panel and the leftover game strings | U3.5, U3.7 | redesign | UX13 | built on `feat/studio-practice-room` |
-| audio | Bảng âm lượng on the kit, the audition panel | U3.6, U3.11 | redesign | UX12 | |
-| vfx-library | Thư viện VFX layout | U3.8 | redesign | UX11 | |
-| assets | Tài nguyên and the project panel on the kit | U3.9 | redesign | UX6 | |
-| character-sheet | Sổ nhân vật and Hiệu năng | U3.10 | redesign | UX7 | |
+| practice | Phòng tập panel and the leftover game strings | U3.5, U3.7 | redesign | UX13 | built on `feat/studio-practice-room`, PR open |
+| audio | Bảng âm lượng on the kit, the audition panel | U3.6 (without a music volume), U3.11 | redesign | UX12 | built on `feat/studio-sfx-library`, PR open |
+| vfx-library | Thư viện VFX layout | U3.8 | redesign | UX11 | built on `feat/studio-vfx-library`, PR open |
+| assets | Tài nguyên and the project panel on the kit | U3.9 | redesign | UX6 | #33 |
+| character-sheet | Sổ nhân vật and Hiệu năng | U3.10 | redesign | UX7 | built on `feat/studio-character`, PR open |
 | palette | Command palette quality | U3.12 | merged | 9 | #22 |
 | render-hooks | Render-hook registry | U4.1 | merged | 17 | #35 |
 | studio-split | Split `apps/studio/studio.ts`, split the VFX host | U4.2, U4.3 | doing (U4.3 merged, U4.2 in round 24) | 23, 24 | #48 (U4.3) |

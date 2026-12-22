@@ -1,3 +1,4 @@
+@layer studio {
 /* The effect player's controls (apps/studio/vfx/player.ts) and the room viewport (viewport.ts). */
 #studio .vx-panel {
   display: flex;
@@ -264,4 +265,5 @@
 }
 #studio .vx-roompanel .vx-reference {
   color: var(--st-warn);
+}
 }

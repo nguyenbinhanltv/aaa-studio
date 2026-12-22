@@ -1,4 +1,5 @@
 import * as T from "three";
+import { darkSurroundings } from "../../../../../packages/project-api/environment";
 import { stages, type Id, type SetPiece } from "../../effects/hiyuki-student10/stages.mjs";
 import { combatAudio } from "../../../runtime/audio/combatAudioEngine";
 import { sceneLens } from "../../../../../packages/core/sceneLens";
@@ -97,8 +98,8 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
       if (!stage) {
         stage = stages[id].stage(root, trace);
         bindFlashes(root);
-        root.add(new T.Mesh(new T.SphereGeometry(46, 32, 16),
-          new T.MeshBasicMaterial({ side: T.BackSide, color: 0x0c111e, fog: false })));
+        root.add(darkSurroundings(new T.Mesh(new T.SphereGeometry(46, 32, 16),
+          new T.MeshBasicMaterial({ side: T.BackSide, color: 0x0c111e, fog: false }))));
       }
       body.add(root);
       return stage;

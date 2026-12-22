@@ -1,3 +1,4 @@
+@layer studio {
 /* Studio base (Studio v2, loop L2): type, the focus ring and reduced motion, on top of tokens.css.
    This file loads only with the Studio chunk, so the page-wide rules here never reach another page. */
 #studio,
@@ -13,7 +14,7 @@
 body {
   min-height: 100vh;
 }
-#studio :is(code, kbd, samp, .st-code) {
+#studio :is(code, kbd, samp) {
   font-family: var(--st-mono);
 }
 
@@ -40,4 +41,5 @@ aside button:focus-visible {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
+}
 }
