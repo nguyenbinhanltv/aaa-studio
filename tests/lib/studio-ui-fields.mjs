@@ -119,6 +119,9 @@ export async function fields({ open, outDir, errors }) {
   // (1) the number, typed in its box
   await ev(() => window.__studio.ui.show('tab:Shader'))
   await pickMaterial(num.key)
+  // UX10: a setting few effects share is under "Thông số khác".
+  const unfold = () => ev(() => (document.querySelector('#studio [data-fold="uniforms"]').open = true))
+  await unfold()
   const numBox = page.locator(`#studio [data-uniform="${num.name}"] input[type="number"]`)
   const numTo = +(first.num + 0.25).toFixed(4)
   await numBox.fill(String(numTo))

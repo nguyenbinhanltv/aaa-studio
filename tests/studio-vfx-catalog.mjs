@@ -24,6 +24,27 @@ try {
   const js = (fn, arg) => page.evaluate(fn, arg)
   const clips = await js(() => __studio.vfx.sources('clip').map(s => s.id))
   assert.equal(await page.locator('.vx-take').count(), clips.length)
+  // UX10: one row per whole move, its other versions as chips, its parts folded under it; the item picker above.
+  const moves = await js(() => {
+    const seen = (e) => e.checkVisibility()
+    const row = (n) => document.querySelector(`.vx-takes [data-move="${n}"]`)
+    return {
+      rows: document.querySelectorAll('.vx-takes [data-move]').length,
+      chips: [...row('Hiyuki_Moon').querySelectorAll('.vx-versions .vx-take')].filter(seen).length,
+      parts: document.querySelectorAll('.vx-parts .vx-take').length,
+      open: [...document.querySelectorAll('.vx-parts .vx-take')].filter(seen).length,
+      picker: seen(document.querySelector('#studio .st-picker')),
+      tree: !!document.querySelector('#studio .st-tree')?.checkVisibility(),
+    }
+  })
+  assert.deepEqual(moves, { rows: 11, chips: 2, parts: moves.parts, open: 0, picker: true, tree: false })
+  assert.ok(moves.parts > 60, 'parts under their moves: ' + moves.parts)
+  const fold = page.locator('.vx-takes [data-cmd="vfx.parts"]').first()
+  await fold.click()
+  assert.equal(await fold.getAttribute('aria-expanded'), 'true')
+  assert.ok(await page.locator('.vx-parts .vx-take').first().isVisible(), 'the parts do not open')
+  await fold.click()
+  assert.ok(!(await page.locator('.vx-parts .vx-take').first().isVisible()), 'the parts do not fold')
   assert.equal(await js(() => __studio.now().t), 11)
   const search = page.locator('.vx-swords input')
   await search.fill('thuy tram')
@@ -38,6 +59,13 @@ try {
     assert.equal(now.name, 'Hiyuki_' + name)
     assert.ok(Math.abs(now.t * 60 - frame) < .01, JSON.stringify(now))
   }
+  // UX10: from the list to a setting of the shader on screen: the move, Dừng hình, and the first row is there to drag.
+  await js(() => __studio.ui.show('tab:Shader'))
+  await page.click('.vx-take[data-src="clip:hiyuki:Hiyuki_Lightning"]')
+  if (await js(() => __studio.tl.stopped)) await js(() => __studio.tl.toggle())
+  await page.waitForFunction(() => __studio.now().t > 2.4, null, { timeout: 20000 })
+  await page.click('#studio [data-ui="inspector"] [data-cmd="play.toggle"]')
+  await page.waitForFunction(() => [...document.querySelectorAll('#studio [data-uniform]')].some((e) => e.checkVisibility()), null, { timeout: 5000 })
   console.log(clips.length, 'HIYUKI entries, 5 impact seeks OK')
   await js(() => __studio.ui.show('ws:library'))
   await page.click('.vx-group[data-group="rooms"]')
