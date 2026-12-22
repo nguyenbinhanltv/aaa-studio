@@ -27,6 +27,8 @@ export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapabil
   const list: Arena[] = [neutral, ...backdrops, ...(legacy ? [legacy] : [])];
   // The scene as the game left it (the shared stage on a project without an environment).
   let current: Arena = legacy ?? neutral;
+  // On, not only named: set() enters an arena on a switch, and here the first set() is none.
+  if (!legacy) neutral.enter();
   let floorOn = true;
 
   // The renderer, the camera and the target the scene is drawn into.

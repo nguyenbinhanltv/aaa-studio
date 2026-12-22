@@ -8,22 +8,7 @@
     <title>AAA Studio</title>
   </head>
   <body>
-    <main id="studio" class="editor">
-      <header><a href="/studio"><span data-l="en">Projects</span><span data-l="vi">Dự án</span></a><strong id="project-title"></strong><nav></nav></header>
-      <aside id="library">
-        <section id="models" class="sh-panel"><h2><span data-l="en">Characters and objects</span><span data-l="vi">Nhân vật và vật thể</span></h2><div id="entries"></div><h2><span data-l="en">Animation</span><span data-l="vi">Hoạt ảnh</span></h2><div class="st-clips"></div></section>
-        <section id="workshop" class="sh-panel av-browser" hidden></section>
-      </aside>
-      <section id="viewport" aria-label="Shared stage" data-vi="Sân chung"><canvas id="view" tabindex="0" aria-label="3D model view" data-vi="Xem mô hình 3D"></canvas>
-        <p id="empty"><span data-l="en">The stage is empty. Open Assets to bring in a GLB or VRM file, then choose Save.</span><span data-l="vi">Sân trống. Mở Tài nguyên để nhập GLB hoặc VRM, rồi chọn Lưu.</span></p>
-      </section>
-      <aside id="inspector">
-        <section id="stats"><h2><span data-l="en">Inspector</span><span data-l="vi">Thuộc tính</span></h2><p id="selection"><span data-l="en">Nothing chosen</span><span data-l="vi">Chưa chọn đối tượng</span></p><dl></dl></section>
-        <section id="steps" hidden><div id="step"></div><div id="info"></div></section>
-      </aside>
-      <section id="transport"><div class="st-timeline"></div><div id="progress" hidden></div></section>
-      <footer role="status"><span data-l="en">Opening the project…</span><span data-l="vi">Đang mở dự án…</span></footer>
-    </main>
-    <script type="module" src="/apps/studio/editor.ts"></script>
+    <!-- A project made in the Studio (data only) opens here; the Studio builds the page (apps/studio/boot.ts). -->
+    <script type="module" src="/apps/studio/boot.ts"></script>
   </body>
 </html>

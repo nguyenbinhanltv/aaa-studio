@@ -161,7 +161,7 @@ export function studioShell(o: {
   });
   // A workspace the project cannot use is not on the rail (its tab stays, hidden, so Alt+<n> keeps its number).
   if (o.offers) for (const w of WORKSPACES) if (!o.offers(w.id)) railTabs.root.querySelector<HTMLElement>(`[data-ui="ws:${w.id}"]`)?.setAttribute("hidden", "");
-  for (const g of RAIL) railTabs.tab(g.items[0])!.before(h("div", { class: "sh-rail-group", "aria-hidden": "true" }, h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, g.label)));
+  for (const g of RAIL) if (!o.offers || g.items.some(o.offers)) railTabs.tab(g.items[0])!.before(h("div", { class: "sh-rail-group", "aria-hidden": "true" }, h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, g.label)));
   const project = button({ variant: "bare", cmd: "project.edit", label: t("Project"), attrs: { class: "project-menu sh-rail-row", title: t("Project · {project}", { project: o.project ?? t("none chosen") }), "aria-haspopup": "dialog" } }, icon("folder"), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, t("Project")));
   // The foot: the guide, the language (L1), and the interface theme (UX2).
   const foot = h("div", { class: "sh-rail-foot" });

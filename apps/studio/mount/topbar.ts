@@ -96,10 +96,13 @@ export function topBar(o: {
   sh.popover({ id: "scene", label: t("Scene"), anchor: camera.sceneButton, side: "above", align: "end" }, scene);
   const audioButton = button({ variant: "ghost", size: "icon", cmd: "ui.toggle", args: "panel:audio", label: t("Volume panel"), attrs: { title: t("Volume panel") } }, icon("sliders"));
   // Beside #mute, in the corner the page brought (index.html); the layer itself opens under the bar.
+  // U4.8: a project without sound (nothing in the layer) has neither.
   const speaker = sh.corner?.querySelector("#mute");
-  if (speaker) speaker.after(audioButton);
-  else noteButton.before(audioButton);
-  sh.popover({ id: "audio", label: t("Volume"), anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
+  if (audio.childElementCount) {
+    if (speaker) speaker.after(audioButton);
+    else noteButton.before(audioButton);
+    sh.popover({ id: "audio", label: t("Volume"), anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
+  }
   sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, t("F6 next region")), h("span", null, keyText(t("Ctrl+\\ hide or show the panels")))));
   return {
     /** Where the timeline's transport goes. */

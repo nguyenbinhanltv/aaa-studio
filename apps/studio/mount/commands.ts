@@ -4,7 +4,7 @@ import { t } from "../lang";
 import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
-import type { Command } from "../ui/commands";
+import { commands, type Command } from "../ui/commands";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
@@ -25,7 +25,7 @@ export function pageCommands(o: {
 }): Command[] {
   const { sh, guide, tree, moves, tl } = o;
   return [
-    { id: "audio.mute", title: t("Mute or unmute"), group: t("Sound"), keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => document.getElementById("mute")?.click() },
+    { id: "audio.mute", title: t("Mute or unmute"), group: t("Sound"), keys: ["M"], scope: ["global", "captured"], dialog: true, enabled: () => !!document.getElementById("mute"), why: () => t("the project has no sound"), run: () => document.getElementById("mute")?.click() },
     ...undoCommands,
     { id: "guide.toggle", title: t("Open or close the guide"), group: t("Help"), keys: ["?", "H"], dialog: true, enabled: () => !o.notes().writing, run: () => guide.toggle() },
     {
@@ -61,7 +61,7 @@ export function pageCommands(o: {
 
 /** The camera, Dự án, workspaces, panels and regions. */
 export function shellCommands(o: {
-  sh: Pick<Shell, "seen" | "open" | "bare" | "labels" | "focusRegion">;
+  sh: Pick<Shell, "ws" | "seen" | "open" | "bare" | "labels" | "focusRegion">;
   access: { has(id: WorkspaceId): boolean; why(id: WorkspaceId): string | undefined };
   cam: Pick<Camera, "setShot" | "spin">;
   /** The camera's buttons follow. */
@@ -103,5 +103,9 @@ export function shellCommands(o: {
     { id: "rail.labels", title: t("Show or hide the words in the sidebar"), group: t("Navigation"), run: () => sh.labels() },
     { id: "region.next", title: t("Go to the next region"), group: t("Navigation"), keys: ["F6"], scope: ["global", "text"], run: () => sh.focusRegion(1) },
     { id: "region.prev", title: t("Go to the previous region"), group: t("Navigation"), keys: ["Shift+F6"], scope: ["global", "text"], run: () => sh.focusRegion(-1) },
+    // U4.8: the three names the data-only editor had for these; to be removed in the round after 26.
+    { id: "editor.workshop", old: true, title: "", group: "", run: () => setWorkspace(sh.ws.peek() === "charakuru" ? "character" : "charakuru") },
+    { id: "stage.mode", old: true, title: "", group: "", run: () => commands.run("arena.ground") },
+    { id: "stage.frame", old: true, title: "", group: "", run: () => commands.run("camera.shot", "full") },
   ];
 }

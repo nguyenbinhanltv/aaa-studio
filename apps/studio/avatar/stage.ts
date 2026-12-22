@@ -114,10 +114,9 @@ export interface StepView {
 export function avatarStage(
   scene: T.Scene,
   o: {
-    /** U2.7: what the stage's light rig asks of a VRM drawn on the spot (apps/studio/characters/vrm.ts studioLook, on
-     *  the Studio's shared stage); nothing on a stage that lights a VRM as it is (the data-only editor). */
-    look?: (root: T.Object3D) => void;
-  } = {},
+    /** U2.7: what the stage's light rig asks of a VRM drawn on the spot (apps/studio/characters/vrm.ts studioLook). */
+    look: (root: T.Object3D) => void;
+  },
 ) {
   const at = new T.Vector3(0, 0, -180);
   const holder = new T.Group();
@@ -154,7 +153,7 @@ export function avatarStage(
     size,
     builders,
     /** Fit a VRM's materials to this stage's light (steps 5-7 call it once the VRM is in). */
-    look: (root: T.Object3D) => o.look?.(root),
+    look: o.look,
     /** Show a step's content (freeing the step before), or nothing (null: the holder hides). */
     show(p: Place | null) {
       if (p === shown) return;

@@ -30,11 +30,10 @@
 //   POST   …/avatars/requests/<rid>/begin | progress | complete | fail    the agent's side (pipelines/avatar/agent-session.mjs)
 //   GET    …/avatars/motions, POST …/avatars/motions?name=  VRMA bytes, GET …/avatars/motions/<mid>.vrma
 //   GET    …/avatars/settings, PATCH …/avatars/settings                agent and image settings
-//   GET    …/avatars/versions, POST …/avatars/<id>/versions/<n>/pick  the finished VRM versions (characters/project.ts,
-//                                                                    editor.ts read them through avatarRoutes())
+//   GET    …/avatars/versions, POST …/avatars/<id>/versions/<n>/pick  the finished VRM versions (characters/project.ts)
 //
 // U4.9: this file is the one HTTP client of these routes. `avatarRoutes(project).call()` is the only fetch of a route
-// (the workspace's AvatarApi, the Nhân vật items' versions, the data-only editor), `fileBytes()` the only fetch of a file
+// (the workspace's AvatarApi, the Nhân vật items' versions), `fileBytes()` the only fetch of a file
 // a character lists; both throw AvatarError, and errorWords() is the one way an error becomes words, so no code, HTTP
 // status or developer's message reaches a toast (a SaidError carries words of ours). A call takes an AbortSignal: an abort is AvatarError "aborted", which a
 // caller drops silently (isAbort), and a time limit set by the caller (the poll's) is AvatarError "timeout".

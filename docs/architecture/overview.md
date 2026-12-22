@@ -52,7 +52,8 @@ The Studio does not import the backend. The browser only reads and writes projec
 
 1. The launcher reads installed metadata and calls `GET /__studio/projects` for local entries. Creating a project assigns a random local ID. Opening another project navigates to its entry page.
 2. Vite discovers `projects/<id>/project.json` and registers the package's `studio/index.ts`. Only the selected package loads. `apps/studio/boot.ts` makes the canvas and the loading frame, then runs the project session (see [Project API](#project-api)). Legacy QA links resolve to the one package marked `legacy`.
-3. `VITE_EDITOR_ONLY=1` disables package registration and public copying. The same two HTML pages and JS bundles run when the projects directory is absent. `editor.html` loads `apps/studio/editor.ts`, which gets models, annotations and workshop data by local project ID.
+3. `VITE_EDITOR_ONLY=1` disables package registration and public copying. The same two HTML pages and JS bundles run when the projects directory is absent.
+4. A project made in the Studio (`local-<uuid>`) opens at `editor.html`, a page that holds nothing but `apps/studio/boot.ts`: the same boot, session and shell as an installed project (U4.8). `/?project=<id>` and `/studio?project=<id>` lead there. `localProject()` in `apps/studio/project/installed.ts` finds it in the local store and gives it one capability, `avatar`; it has no integration, so `start()` is skipped and the shell mounts on the neutral stage. What it shows comes from its data: the saved models and the characters finished in **Xưởng nhân vật** as items, its notes and its working document. The rail has **Nhân vật**, **Xưởng nhân vật** and **Hoạt ảnh**. `editor.html?project=<installed id>` leads to that package's own page.
 
 ### Opening a project
 
