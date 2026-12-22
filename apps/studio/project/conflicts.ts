@@ -42,6 +42,7 @@ export function askConflicts(conflicts: Conflict[]): Promise<Choices | null> {
       kind: 'alert',
       title: 'Hai cửa sổ cùng sửa một phần',
       description: 'Phần khác nhau đã được ghép lại. Với mỗi phần dưới đây, chọn bản được giữ.',
+      name: 'project-conflicts',
       className: 'project-conflicts w-[min(560px,calc(100vw-32px))]',
       body: h('div', { class: 'flex max-h-[50vh] flex-col gap-4 overflow-auto p-0.5' }, rows),
       footer: [cancel, save],

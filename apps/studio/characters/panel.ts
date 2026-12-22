@@ -90,15 +90,15 @@ export function characterPanel(
 ) {
   const { all: BOOK, characters: CHARACTERS, bookOf } = o.book;
   const about = h("div", { class: "ch-about flex flex-col gap-1" });
-  const figures = h("dl", { class: "ch-figures m-0 grid grid-cols-2 gap-2" });
+  const figures = h("dl", { data: { hook: "item-figures" }, class: "ch-figures m-0 grid grid-cols-2 gap-2" });
   const versions = h("div", { class: PART, hidden: true });
   const gear = h("div", { class: PART, hidden: true });
-  const rows = h("dl", { class: ROWS });
-  const stats = h("dl", { class: ROWS });
+  const rows = h("dl", { class: ROWS, data: { hook: "item-facts" } });
+  const stats = h("dl", { class: ROWS, data: { hook: "item-facts" } });
   const files = h("p", { class: HINT });
-  const spine = h("textarea", { class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": "Ghi chú Spine 4.1 (chỉ đọc)" });
+  const spine = h("textarea", { data: { hook: "spine-note" }, class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": "Ghi chú Spine 4.1 (chỉ đọc)" });
   const table = h("div", { class: "lab-scroll" });
-  const hint = h("p", { class: HINT });
+  const hint = h("p", { class: HINT, data: { hook: "item-hint" } });
   const file = h("input", { type: "file", accept: ".glb,.gltf,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": "Chọn model GLB hoặc GLTF" });
   const localList = h("div", { class: "ch-local flex flex-col gap-2 empty:hidden" });
   const part = (title: string, ...body: Node[]) => h("section", { class: PART }, h("h4", { class: HEAD }, title), ...body);
@@ -251,7 +251,7 @@ export function characterPanel(
         : "Bản build không có số của file: chạy npm run studio:assets ở bản chạy trên máy (npm run dev). Dưới đây là số đọc từ cảnh.";
       const rows = r.skeletons.map((s) => h("tr", null, h("td", null, s.root), h("td", null, num(s.joints)), h("td", null, num(r.meshes.filter((m) => s.meshes.includes(m.name)).reduce((n, m) => n + m.triangles, 0)))));
       if (!rows.length) rows.push(h("tr", null, h("td", { colspan: 3 }, "Mục này không có bộ xương trên sân.")));
-      table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "scene" } }, h("tr", null, h("th", null, "Bộ xương"), h("th", null, "Xương"), h("th", null, "Tam giác")), ...rows));
+      table.replaceChildren(h("table", { class: "lab-table ch-table", data: { hook: "skeleton-table", from: "scene" } }, h("tr", null, h("th", null, "Bộ xương"), h("th", null, "Xương"), h("th", null, "Tam giác")), ...rows));
       if (assets) table.append(button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, "Đọc lại"));
       return;
     }
@@ -282,7 +282,7 @@ export function characterPanel(
           ),
         );
       }
-    table.replaceChildren(h("table", { class: "lab-table ch-table", data: { from: "manifest" } }, head, ...rows), button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, "Đọc lại"));
+    table.replaceChildren(h("table", { class: "lab-table ch-table", data: { hook: "skeleton-table", from: "manifest" } }, head, ...rows), button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, "Đọc lại"));
   }
 
   function drawLocal() {
@@ -291,7 +291,7 @@ export function characterPanel(
       ...list.map((m) =>
         h(
           "div",
-          { class: "ch-model flex flex-wrap items-center gap-1.5 rounded-xl bg-inset p-3", data: { id: m.entry.id } },
+          { class: "ch-model flex flex-wrap items-center gap-1.5 rounded-xl bg-inset p-3", data: { hook: "model-card", id: m.entry.id } },
           h("span", { class: "min-w-0 flex-1 truncate text-sm font-medium", title: m.entry.name }, m.entry.name),
           button({ variant: "outline", size: "sm", cmd: "item.choose", args: m.entry.id }, "Xem"),
           button({ variant: "ghost", size: "sm", cmd: "char.drop", args: m.entry.id, attrs: { title: "Bỏ model này và trả lại bộ nhớ GPU của nó" } }, "Bỏ"),

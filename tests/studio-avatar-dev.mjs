@@ -82,7 +82,7 @@ try {
       ws: document.querySelector('#studio').dataset.ws,
       api: s.api,
       characters: s.characters.map((c) => c.name),
-      rows: [...document.querySelectorAll('#studio [data-ui="browser"] .av-row')].filter((r) => r.checkVisibility()).map((r) => r.querySelector('.av-name')?.textContent),
+      rows: [...document.querySelectorAll('#studio [data-ui="browser"] [data-avatar]')].filter((r) => r.checkVisibility()).map((r) => r.querySelector('[data-hook="avatar-name"]')?.textContent),
     }
   })
   say('open', JSON.stringify(opened))
@@ -92,7 +92,7 @@ try {
   assert.deepEqual(opened.rows, ['Thu VRM'])
   assert.equal(await v((id) => window.__studio.commands.run('avatar.pick', id), created.id), true)
   await page.waitForFunction(() => window.__studio.avatar.early.state().loaded, null, { timeout: 20000 })
-  assert.equal(await v(() => document.querySelector('#studio .st-title strong').textContent), 'Thu VRM', 'the top bar does not name the character')
+  assert.equal(await v(() => document.querySelector('#studio [data-hook="title"] strong').textContent), 'Thu VRM', 'the top bar does not name the character')
 
   // ---- source ----
   const took = await v(async () => {
@@ -125,7 +125,7 @@ try {
   // ---- leave ----
   await v(() => window.__studio.ui.show('ws:character'))
   await page.waitForTimeout(500)
-  const back = await v(() => ({ ws: document.querySelector('#studio').dataset.ws, name: document.querySelector('#studio .st-title strong').textContent }))
+  const back = await v(() => ({ ws: document.querySelector('#studio').dataset.ws, name: document.querySelector('#studio [data-hook="title"] strong').textContent }))
   say('back', JSON.stringify(back))
   assert.equal(back.ws, 'character')
   assert.notEqual(back.name, 'Thu VRM', 'the top bar still names the workshop\'s character')

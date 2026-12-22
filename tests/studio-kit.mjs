@@ -111,12 +111,12 @@ try {
   if (arrowOk) await page.keyboard.press('ArrowLeft')
   await page.focus(`${sel('dialog')} [data-kit-open="dialog"]`)
   await page.keyboard.press('Enter')
-  await page.waitForSelector('.ui-dialog:not([data-kit-page])')
+  await page.waitForSelector('[data-dialog]:not([data-kit-page])')
   await page.keyboard.press('Escape')
-  const escOk = !(await page.$('.ui-dialog:not([data-kit-page])'))
-  if (!escOk) await page.click('.ui-dialog:not([data-kit-page]) > .ui-dialog-x')
+  const escOk = !(await page.$('[data-dialog]:not([data-kit-page])'))
+  if (!escOk) await page.click('[data-dialog]:not([data-kit-page]) > [data-hook="dialog-close"]')
   report.legacyConflicts = { space: !spaceOk, arrows: !arrowOk, escape: !escOk }
-  assert.deepEqual(report.legacyConflicts, { space: false, arrows: false, escape: false }, 'the Studio keymap takes keys from inside .ui-portal')
+  assert.deepEqual(report.legacyConflicts, { space: false, arrows: false, escape: false }, 'the Studio keymap takes keys from inside a kit popup')
   ok('the keymap leaves portal keys to the kit')
 
   // ---- Button: Enter and Space press it
@@ -244,7 +244,7 @@ try {
     const trigger = `${sel('dialog')} [data-kit-open="${kind}"]`
     await page.focus(trigger)
     await page.keyboard.press('Enter')
-    const d = `.ui-dialog:not([data-kit-page])[role=${role}]`
+    const d = `[data-dialog]:not([data-kit-page])[role=${role}]`
     await page.waitForSelector(d)
     const named = await page.$eval(d, (e) => ({ modal: e.getAttribute('aria-modal'), name: document.getElementById(e.getAttribute('aria-labelledby'))?.textContent, desc: document.getElementById(e.getAttribute('aria-describedby'))?.textContent }))
     assert(named.modal === 'true' && named.name && named.desc, kind + ' not named ' + JSON.stringify(named))
@@ -265,7 +265,7 @@ try {
     assert(!(await page.$eval('[data-kit-page]', (e) => !!e.closest('[inert]'))), kind + ': kit page still inert')
   }
   await page.click(`${sel('dialog')} [data-kit-open="dialog"]`)
-  await page.click('.ui-dialog:not([data-kit-page]) .ui-dialog-footer .ui-btn:last-child')
+  await page.click('[data-dialog]:not([data-kit-page]) [data-hook="dialog-footer"] button:last-child')
   assert.match(await outText(page, 'dialog'), /Đã lưu: Huyết Nhật/)
   ok('dialog, alert, sheet: trap, Esc, focus return')
 
@@ -330,7 +330,7 @@ try {
   await page.fill(box, '')
   await page.keyboard.type('zzz')
   assert.deepEqual(await visible(), [])
-  assert.equal(await page.$eval(`${sel('command')} .ui-command-empty`, (e) => e.hidden), false)
+  assert.equal(await page.$eval(`${sel('command')} [data-hook="command-empty"]`, (e) => e.hidden), false)
   await page.fill(box, '')
   await page.keyboard.press('Backspace')
   assert.equal((await visible()).length, 9)
@@ -448,7 +448,7 @@ try {
   await page.screenshot({ path: report.screenshot })
 
   // ---- Close button; nothing left inert; kit() opens again; Esc closes
-  await page.click('[data-kit-page] > .ui-dialog-x')
+  await page.click('[data-kit-page] > [data-hook="dialog-close"]')
   await page.waitForSelector('[data-kit-page]', { state: 'detached' })
   assert.equal(await page.$$eval('[inert]', (e) => e.length), 0, 'elements left inert')
   await page.evaluate(() => window.__studio.ui.kit())

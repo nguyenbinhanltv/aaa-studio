@@ -108,8 +108,8 @@ const broken = (page) => page.evaluate(() => {
     r.selectNodeContents(el)
     return new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size
   }
-  const labels = [...pane.querySelectorAll('.ch-entry dt, .ch-figures dt')].filter((e) => e.checkVisibility())
-  const cells = [...pane.querySelectorAll('.ch-table td:first-child')].filter((e) => e.checkVisibility() && e.textContent.trim().split(/\s+/).length > 1)
+  const labels = [...pane.querySelectorAll('[data-hook="item-facts"] dt, [data-hook="item-figures"] dt')].filter((e) => e.checkVisibility())
+  const cells = [...pane.querySelectorAll('[data-hook="skeleton-table"] td:first-child')].filter((e) => e.checkVisibility() && e.textContent.trim().split(/\s+/).length > 1)
   return {
     labels: labels.length,
     cells: cells.length,
@@ -129,10 +129,10 @@ try {
     const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.textContent.trim())
     return {
       ws: document.querySelector('#studio').dataset.ws,
-      parts: [...document.querySelectorAll('#studio [data-ui="browser"] .sh-column > [data-part]')].filter(shown).map((n) => n.dataset.part),
+      parts: [...document.querySelectorAll('#studio [data-ui="browser"] [data-hook="browser-column"] > [data-part]')].filter(shown).map((n) => n.dataset.part),
       inspector: tabs('inspector'),
       dock: tabs('dock'),
-      rows: [...document.querySelectorAll('#studio [data-ui="browser"] .st-item[data-item]')].filter(shown).map((b) => b.dataset.item),
+      rows: [...document.querySelectorAll('#studio [data-ui="browser"] [data-hook="tree-item"][data-item]')].filter(shown).map((b) => b.dataset.item),
     }
   })
   report.contract = look
@@ -205,14 +205,14 @@ try {
     const tabs = await ev(() => {
       const pane = document.querySelector('#studio [data-pane="Vật liệu"]')
       const lod = document.querySelector('#studio [data-pane="LOD"]')
-      const rows = (t) => [...t.querySelectorAll('tbody tr:not(.ui-table-empty)')]
+      const rows = (t) => [...t.querySelectorAll('tbody tr:not([data-hook="table-empty"])')]
       return {
-        cards: pane.querySelectorAll('.ch-material').length,
-        typed: [...pane.querySelectorAll('.ch-material')].every((c) => c.dataset.type && c.querySelector('.ui-badge')?.textContent === c.dataset.type),
+        cards: pane.querySelectorAll('[data-material]').length,
+        typed: [...pane.querySelectorAll('[data-material]')].every((c) => c.dataset.type && c.querySelector('[data-hook="badge"]')?.textContent === c.dataset.type),
         materials: pane.querySelector('dd[data-stat="materials"]')?.textContent,
         textures: pane.querySelector('dd[data-stat="textures"]')?.textContent,
-        textureRows: rows(pane.querySelector('.ch-textures')).length,
-        lod: rows(lod.querySelector('.ch-lod')).map((tr) => [...tr.children].map((c) => c.textContent)),
+        textureRows: rows(pane.querySelector('[data-table="char-textures"]')).length,
+        lod: rows(lod.querySelector('[data-table="char-lod"]')).map((tr) => [...tr.children].map((c) => c.textContent)),
       }
     })
     Object.assign(r, { book: book1, tabs })
@@ -275,7 +275,7 @@ try {
   await page.waitForTimeout(1500)
   const local = await ev(() => {
     const m = window.__studio.characters.model(), id = window.__studio.characters.local()[0].entry.id
-    return { id, item: window.__studio.state().item, triangles: m.triangles, bones: m.bones, roots: m.roots, button: !!document.querySelector(`#studio .ch-model[data-id="${id}"]`) && !!document.querySelector(`#studio .st-item[data-item="${id}"]`), shown: window.__studio.characters.shown().triangles }
+    return { id, item: window.__studio.state().item, triangles: m.triangles, bones: m.bones, roots: m.roots, button: !!document.querySelector(`#studio [data-hook="model-card"][data-id="${id}"]`) && !!document.querySelector(`#studio [data-hook="tree-item"][data-item="${id}"]`), shown: window.__studio.characters.shown().triangles }
   })
   report.local = { ...local, file: { triangles: file.triangles, joints: file.joints } }
   say('local', JSON.stringify(report.local))
@@ -284,23 +284,23 @@ try {
   assert.equal(local.triangles, file.triangles, 'local triangles')
   assert.equal(local.bones, file.joints, 'local bones')
   assert.equal(digits(local.shown), file.triangles, 'local triangles shown')
-  await page.click(`#studio .ch-model[data-id="${local.id}"] [data-cmd="char.drop"]`)
+  await page.click(`#studio [data-hook="model-card"][data-id="${local.id}"] [data-cmd="char.drop"]`)
   await page.waitForTimeout(800)
-  assert(!(await ev((id) => !!document.querySelector(`#studio .ch-model, #studio .st-item[data-item="${id}"]`), local.id)), 'the local model stays after Bỏ')
+  assert(!(await ev((id) => !!document.querySelector(`#studio [data-hook="model-card"], #studio [data-hook="tree-item"][data-item="${id}"]`), local.id)), 'the local model stays after Bỏ')
 
   // ---- 6. the grid, the stage's switches, the cost, no inert button ----
   await pick(page, 'hiyuki')
   await page.waitForTimeout(2500) // a second unchanged in the whole-body shot, then the picture
   const cards = () => ev(() => {
-    const tree = document.querySelector('#studio .st-tree')
-    return { view: tree.dataset.view, pictures: Object.fromEntries([...tree.querySelectorAll('.st-item')].filter((b) => b.checkVisibility()).map((b) => [b.dataset.item, b.querySelector('.st-pic img')?.src.length ?? 0])) }
+    const tree = document.querySelector('#studio [data-hook="tree"]')
+    return { view: tree.dataset.view, pictures: Object.fromEntries([...tree.querySelectorAll('[data-hook="tree-item"]')].filter((b) => b.checkVisibility()).map((b) => [b.dataset.item, b.querySelector('[data-hook="item-picture"] img')?.src.length ?? 0])) }
   })
   const grid = await cards()
   assert.equal(grid.view, 'grid', 'Nhân vật opens as a grid')
   for (const id of ['hiyuki', 'tacet', 'w:xuyen-vu']) if (!report.items[id].skipped) assert(grid.pictures[id] > 2000, `${id}: no picture in the grid ` + JSON.stringify(grid))
   assert.equal(new Set(Object.values(grid.pictures).filter(Boolean)).size, Object.values(grid.pictures).filter(Boolean).length, 'two items with one picture')
   const focus = () => ev(() => document.activeElement?.dataset.item ?? document.activeElement?.textContent.trim())
-  await page.focus('#studio .st-item[data-item="hiyuki"]')
+  await page.focus('#studio [data-hook="tree-item"][data-item="hiyuki"]')
   const walk = []
   for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp']) { await page.keyboard.press(k); walk.push(await focus()) }
   assert.deepEqual(walk, ['ta-hoi-yen', 'hiyuki', 'Boss', 'tacet', 'Boss', 'hiyuki'], 'the arrows of the grid')
@@ -318,13 +318,13 @@ try {
   await tab(page, 'ws:character')
   await page.click('#studio [data-cmd="tree.view"]')
 
-  const bar = () => ev(() => { const b = document.querySelector('#studio .sh-rig'); return [b.checkVisibility(), ...[...b.querySelectorAll('button')].map((x) => x.getAttribute('aria-pressed'))] })
+  const bar = () => ev(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return [b.checkVisibility(), ...[...b.querySelectorAll('button')].map((x) => x.getAttribute('aria-pressed'))] })
   const stageBar = {}
   await pick(page, 'w:xuyen-vu'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
   await tab(page, 'tab:Rig')
-  stageBar.weaponRig = await ev(() => [...document.querySelectorAll('#studio [data-pane="Rig"] .chips button')].filter((b) => !b.disabled).map((b) => b.dataset.cmd))
+  stageBar.weaponRig = await ev(() => [...document.querySelectorAll('#studio :is([data-hook="rig-actions"], [data-hook="rig-modes"]) button')].filter((b) => !b.disabled).map((b) => b.dataset.cmd))
   await pick(page, 'hiyuki'); await page.waitForTimeout(1200); stageBar.off = await bar()
-  await page.click('#studio .sh-rig [data-cmd="rig.skeleton"]'); await page.click('#studio .sh-rig [data-cmd="rig.wire"]'); stageBar.on = await bar()
+  await page.click('#studio [data-ui="rig"] [data-cmd="rig.skeleton"]'); await page.click('#studio [data-ui="rig"] [data-cmd="rig.wire"]'); stageBar.on = await bar()
   stageBar.added = await ev(() => window.__studio.rig.added())
   await tab(page, 'ws:animation'); stageBar.elsewhere = await bar()
   await tab(page, 'ws:character')
@@ -342,8 +342,8 @@ try {
   await tab(page, 'dock:Hiệu năng')
   await page.waitForTimeout(2600)
   const cost = await ev(() => ({
-    title: document.querySelector('#studio .ch-cost h4')?.textContent,
-    tiles: Object.fromEntries([...document.querySelectorAll('#studio .ch-cost dd')].map((d) => [d.dataset.cost, d.textContent])),
+    title: document.querySelector('#studio [data-hook="item-cost"] h4')?.textContent,
+    tiles: Object.fromEntries([...document.querySelectorAll('#studio [data-hook="item-cost"] dd')].map((d) => [d.dataset.cost, d.textContent])),
     buttons: [...document.querySelectorAll('#studio [data-pane="Hiệu năng"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd),
     table: document.querySelector('#studio [data-pane="Hiệu năng"] table')?.checkVisibility() ?? false,
     again: window.__studio.perf.item(),
@@ -355,7 +355,7 @@ try {
   assert.equal(cost.table, false, "the moves' table shows in Nhân vật")
   assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
   await tab(page, 'ws:vfx'); await tab(page, 'dock:Hiệu năng')
-  assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio .ch-cost').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
+  assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
   await page.close()
 
   // ---- 4. labels, and the pictures ----
@@ -365,7 +365,7 @@ try {
     await tab(page, 'tab:Sổ nhân vật')
     const seen = await ev2(page, () => {
       const box = document.querySelector('#studio [data-ui="inspector"]').getBoundingClientRect()
-      return [...document.querySelectorAll('#studio .ch-figures dd')].map((d) => { const r = d.getBoundingClientRect(); return d.textContent !== '' && r.top >= box.top && r.bottom <= box.bottom })
+      return [...document.querySelectorAll('#studio [data-hook="item-figures"] dd')].map((d) => { const r = d.getBoundingClientRect(); return d.textContent !== '' && r.top >= box.top && r.bottom <= box.bottom })
     })
     assert.deepEqual(seen, [true, true, true, true], `${w}x${h}: the four key numbers need scrolling`)
     await ev2(page, () => { document.querySelector('#studio [data-fold="tech"]').open = true })

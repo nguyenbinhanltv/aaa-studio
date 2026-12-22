@@ -75,7 +75,7 @@ function matchWord(w: string, l: Folded, keys: string): { score: number; marks: 
 export function command(o: { label: string; placeholder?: string; empty?: string; groups: CommandGroup[]; ranked?: boolean; onSelect?: (id: string) => void }) {
   const listId = uid("cmd-list");
   const input = h("input", {
-    class: "ui-command-input",
+    data: { hook: "command-input" }, class: "ui-command-input",
     type: "text",
     role: "combobox",
     "aria-label": o.label,
@@ -90,9 +90,9 @@ export function command(o: { label: string; placeholder?: string; empty?: string
   const rows: Row[] = [];
   const build = (g: CommandGroup) => {
     const headId = uid("cmd-group");
-    const group = h("div", { class: "ui-command-group", role: "group", "aria-labelledby": headId }, h("div", { class: "ui-command-heading", id: headId, "aria-hidden": "true" }, g.heading));
+    const group = h("div", { data: { hook: "command-group" }, class: "ui-command-group", role: "group", "aria-labelledby": headId }, h("div", { data: { hook: "command-heading" }, class: "ui-command-heading", id: headId, "aria-hidden": "true" }, g.heading));
     for (const item of g.items) {
-      const name = h("span", { class: "ui-command-label" }, item.label);
+      const name = h("span", { data: { hook: "command-label" }, class: "ui-command-label" }, item.label);
       const el = h(
         "div",
         {
@@ -101,7 +101,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
           id: uid("cmd-item"),
           "aria-selected": "false",
           "aria-disabled": item.disabled ? "true" : undefined,
-          data: { id: item.id },
+          data: { hook: "command-item", id: item.id },
           on: { pointermove: () => !item.disabled && activate(el), click: () => run(item) },
         },
         item.hint ? h("span", { class: "ui-command-text" }, name, h("small", { class: "ui-command-hint" }, item.hint)) : name,
@@ -116,9 +116,9 @@ export function command(o: { label: string; placeholder?: string; empty?: string
   // U3.12: the matches of a ranked list, in score order. After the groups, which hide while it shows, so the first
   // group in the list is still the first heading with nothing typed.
   const bestId = uid("cmd-group");
-  const best = h("div", { class: "ui-command-group", role: "group", "aria-labelledby": bestId, hidden: true }, h("div", { class: "ui-command-heading", id: bestId, "aria-hidden": "true" }, "Khớp nhất"));
-  const empty = h("div", { class: "ui-command-empty", role: "presentation", hidden: true }, o.empty ?? "Không có kết quả.");
-  const list = h("div", { class: "ui-command-list", role: "listbox", id: listId, "aria-label": o.label }, groups, best, empty);
+  const best = h("div", { data: { hook: "command-group" }, class: "ui-command-group", role: "group", "aria-labelledby": bestId, hidden: true }, h("div", { data: { hook: "command-heading" }, class: "ui-command-heading", id: bestId, "aria-hidden": "true" }, "Khớp nhất"));
+  const empty = h("div", { data: { hook: "command-empty" }, class: "ui-command-empty", role: "presentation", hidden: true }, o.empty ?? "Không có kết quả.");
+  const list = h("div", { data: { hook: "command-list" }, class: "ui-command-list", role: "listbox", id: listId, "aria-label": o.label }, groups, best, empty);
   const root = h("div", { class: "ui-command" }, h("div", { class: "ui-command-search" }, glyph("search"), input), list);
 
   let active: HTMLElement | null = null;
@@ -159,7 +159,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
         to = l.to[b - 1];
       if (to <= from) continue;
       if (from > at) out.push(s.slice(at, from));
-      out.push(h("mark", { class: "ui-command-match" }, s.slice(from, to)));
+      out.push(h("mark", { data: { hook: "command-match" }, class: "ui-command-match" }, s.slice(from, to)));
       at = to;
     }
     if (at < s.length) out.push(s.slice(at));

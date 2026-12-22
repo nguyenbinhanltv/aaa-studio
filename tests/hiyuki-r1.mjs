@@ -69,7 +69,7 @@ try {
     ['Hiyuki_Hoa_Luan',251,[5,37,56,68,72,79,128,225]],
   ]) {
     console.log('Selecting',id)
-    await page.click('.st-clip[data-clip="'+id+'"]')
+    await page.click('[data-clip="'+id+'"]')
     await page.waitForFunction(() => tracks.some(a => !a.paused && a.currentTime > 0 && a.readyState >= 2), null, { timeout: 15000 })
     assert.equal(Math.round((await page.evaluate(() => __studio.now().dur))*60), frames)
     const cue = {416:192,451:101,251:37}[frames]

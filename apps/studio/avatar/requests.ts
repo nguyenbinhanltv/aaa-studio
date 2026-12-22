@@ -113,8 +113,8 @@ export function requestFlow(c: RequestContext) {
     const box = textarea({ value: draft.text, rows: 10, spellcheck: "false", class: "av-request-text", data: { field: "request-text" } });
     const f = field({ label: "Lời nhờ gửi agent", control: box, hint: "Sửa được trước khi chép. Chép rồi dán vào Claude Code hoặc Codex; agent báo tiến độ về Xưởng." });
     const reset = button({ variant: "outline", size: "sm", onClick: () => ((box.value = draft.text), box.focus()), attrs: { data: { act: "reset-request" }, title: "Đặt lại lời nhờ như server đã soạn" } }, "Đặt lại lời nhờ");
-    const problem = h("p", { class: "av-request-error", role: "alert", hidden: true });
-    const draftView = h("div", { class: "av-request-body" }, h("p", { class: "av-request-route" }, h("strong", null, "Bước: "), route), f.root, h("div", { class: "av-request-row" }, reset), problem);
+    const problem = h("p", { data: { hook: "request-error" }, class: "av-request-error", role: "alert", hidden: true });
+    const draftView = h("div", { class: "av-request-body" }, h("p", { data: { hook: "request-route" }, class: "av-request-route" }, h("strong", null, "Bước: "), route), f.root, h("div", { class: "av-request-row" }, reset), problem);
     const waitLine = h("p", { class: "av-request-wait", role: "status" }, "Đang chờ agent nhận việc…");
     const manual = h("div", { class: "av-request-body", hidden: true });
     const waitView = h(
@@ -135,6 +135,7 @@ export function requestFlow(c: RequestContext) {
     const d = dialog({
       title: `Nhờ agent: ${k.title}`,
       description: k.makes,
+      name: "request",
       className: "av-request",
       body: [draftView, waitView],
       footer: draftFoot,
@@ -253,8 +254,8 @@ export function requestFlow(c: RequestContext) {
   // ---- the notice: Bước and Tiến trình ------------------------------------------------------------------------------
   /** Where the request stands, in words, with its buttons. `mine`: only for the chosen character (Bước). */
   function notice(mine: boolean) {
-    const say = h("p", { class: "av-notice-text" });
-    const fault = h("p", { class: "av-error", role: "alert", hidden: true });
+    const say = h("p", { data: { hook: "notice-text" }, class: "av-notice-text" });
+    const fault = h("p", { data: { hook: "request-fault" }, class: "av-error", role: "alert", hidden: true });
     const stopB = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { data: { act: "stop" } } }, "Dừng việc của agent");
     const recopyB = button({ variant: "outline", size: "sm", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: "Chép lời nhờ vào bộ nhớ tạm lần nữa" } }, "Chép lại");
     const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" }, title: "Kết thúc việc quá hạn, giữ những gì agent đã lưu" } }, "Đóng việc");
@@ -305,7 +306,7 @@ export function requestFlow(c: RequestContext) {
   // ---- the free request's panel -------------------------------------------------------------------------------------
   const skills = h(
     "div",
-    { class: "av-skills", role: "group", "aria-label": "Loại việc" },
+    { data: { hook: "request-skills" }, class: "av-skills", role: "group", "aria-label": "Loại việc" },
     FREE_SKILLS.map(([id, words, hint]) => button({ variant: "outline", size: "sm", cmd: "avatar.freeSkill", args: id, attrs: { data: { skill: id }, title: hint } }, words)),
   );
   effect(() => {

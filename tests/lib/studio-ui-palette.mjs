@@ -39,9 +39,9 @@ export async function palette({ open, outDir }) {
     await page.keyboard.press('Backspace')
     await page.keyboard.type(text, { delay: 10 })
     await wait(80)
-    return ev(() => window.__studio.palette.find(document.querySelector('.ui-palette .ui-command-input').value))
+    return ev(() => window.__studio.palette.find(document.querySelector('[data-dialog="palette"] [data-hook="command-input"]').value))
   }
-  const groups = () => ev(() => [...document.querySelectorAll('.ui-palette .ui-command-group')].filter((g) => !g.hidden).map((g) => g.querySelector('.ui-command-heading')?.textContent))
+  const groups = () => ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-group"]')].filter((g) => !g.hidden).map((g) => g.querySelector('[data-hook="command-heading"]')?.textContent))
 
   await ev(() => window.__studio.choose('tacet'))
   await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
@@ -52,15 +52,15 @@ export async function palette({ open, outDir }) {
   await openIt()
   const all = await ev(() => window.__studio.palette.find(''))
   const rows = await typed('do tat ca')
-  const marks = await ev(() => [...document.querySelectorAll('.ui-palette .ui-command-item:not([hidden])')][0]?.querySelectorAll('mark.ui-command-match').length)
-  const markText = await ev(() => [...([...document.querySelectorAll('.ui-palette .ui-command-item:not([hidden])')][0]?.querySelectorAll('mark.ui-command-match') ?? [])].map((m) => m.textContent))
+  const marks = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')][0]?.querySelectorAll('mark[data-hook="command-match"]').length)
+  const markText = await ev(() => [...([...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')][0]?.querySelectorAll('mark[data-hook="command-match"]') ?? [])].map((m) => m.textContent))
   const typingGroups = await groups()
   const lockedFirst = rows.findIndex((r) => r.disabled), openLast = rows.findLastIndex((r) => !r.disabled)
   const initials = (await typed('dtc')).slice(0, 3).map((r) => r.id)
   await typed('do tat ca')
   // ---- moves: the same words again, with a space: no row moves ----
   const moved = await ev(async () => {
-    const list = document.querySelector('.ui-palette .ui-command-list'), input = document.querySelector('.ui-palette .ui-command-input')
+    const list = document.querySelector('[data-dialog="palette"] [data-hook="command-list"]'), input = document.querySelector('[data-dialog="palette"] [data-hook="command-input"]')
     const log = []
     const mo = new MutationObserver((m) => log.push(...m.filter((x) => x.type === 'childList')))
     mo.observe(list, { childList: true, subtree: true })
@@ -95,14 +95,14 @@ export async function palette({ open, outDir }) {
   const key = await ev(() => Object.keys(localStorage).find((k) => k.endsWith(':vesper_studio_palette_v1')))
   const saved = await ev((k) => JSON.parse(localStorage.getItem(k)), key)
   await openIt()
-  const firstRow = await ev(() => { const g = [...document.querySelectorAll('.ui-palette .ui-command-group')].find((x) => !x.hidden); return { heading: g?.querySelector('.ui-command-heading')?.textContent, id: g?.querySelector('.ui-command-item')?.dataset.id } })
+  const firstRow = await ev(() => { const g = [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-group"]')].find((x) => !x.hidden); return { heading: g?.querySelector('[data-hook="command-heading"]')?.textContent, id: g?.querySelector('[data-hook="command-item"]')?.dataset.id } })
   const recentWhileTyping = (await typed('chan dung')).filter((r) => r.id.startsWith('recent:')).length
   await closeIt()
   const recentIds = async (value) => {
     await ev(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [key, value])
     await openIt()
-    const ids = await ev(() => [...document.querySelectorAll('.ui-palette .ui-command-item')].map((e) => e.dataset.id).filter((id) => id.startsWith('recent:')))
-    const label = await ev(() => document.querySelector('.ui-palette .ui-command-item[data-id^="recent:"] .ui-command-label')?.textContent ?? null)
+    const ids = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]')].map((e) => e.dataset.id).filter((id) => id.startsWith('recent:')))
+    const label = await ev(() => document.querySelector('[data-dialog="palette"] [data-hook="command-item"][data-id^="recent:"] [data-hook="command-label"]')?.textContent ?? null)
     await closeIt()
     return { ids, label }
   }
@@ -121,18 +121,18 @@ export async function palette({ open, outDir }) {
   await ev(() => window.__studio.choose('hiyuki'))
   await page.waitForFunction(() => window.__studio.state().item === 'hiyuki', null, { timeout: 30000 })
   await openIt()
-  const idleNames = await ev(() => [...document.querySelectorAll('.ui-palette .ui-command-item:not([hidden])')].filter((e) => /^find\.open#/.test(e.dataset.id)).length)
+  const idleNames = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')].filter((e) => /^find\.open#/.test(e.dataset.id)).length)
   await closeIt()
   const byName = async (words, want) => {
     await openIt()
     await typed(words)
     // Sounds and effects load with the first letter.
-    await page.waitForFunction((want) => document.querySelector('.ui-palette .ui-command-item:not([hidden])')?.textContent.includes(want), want, { timeout: 15000 }).catch(() => {})
-    const first = await ev(() => { const e = document.querySelector('.ui-palette .ui-command-item:not([hidden])'); return e && [e.querySelector('.ui-command-label')?.textContent, e.textContent] })
+    await page.waitForFunction((want) => document.querySelector('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')?.textContent.includes(want), want, { timeout: 15000 }).catch(() => {})
+    const first = await ev(() => { const e = document.querySelector('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])'); return e && [e.querySelector('[data-hook="command-label"]')?.textContent, e.textContent] })
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => !window.__studio.palette.shown)
     await wait(1500)
-    return { first, ...(await ev(() => ({ ws: document.querySelector('#studio').dataset.ws, item: window.__studio.state().item, active: window.__studio.vfx.active()?.name ?? null, sound: document.querySelector('#studio .sfx-row[aria-pressed="true"]')?.dataset.sfx ?? null, room: window.__studio.vfx.room()?.id ?? null }))) }
+    return { first, ...(await ev(() => ({ ws: document.querySelector('#studio').dataset.ws, item: window.__studio.state().item, active: window.__studio.vfx.active()?.name ?? null, sound: document.querySelector('#studio [data-sfx][aria-pressed="true"]')?.dataset.sfx ?? null, room: window.__studio.vfx.room()?.id ?? null }))) }
   }
   report.names = {
     idleNames,
@@ -174,7 +174,7 @@ export async function palette({ open, outDir }) {
   // ---- focus goes back ----
   const from = await ev(() => { const b = document.querySelector('#studio [data-ui="ws:animation"]'); b.focus(); return document.activeElement === b })
   await openIt()
-  const inBox = await ev(() => document.activeElement?.classList.contains('ui-command-input'))
+  const inBox = await ev(() => document.activeElement?.matches('[data-hook="command-input"]'))
   await closeIt()
   await wait(100)
   const back = await ev(() => document.activeElement === document.querySelector('#studio [data-ui="ws:animation"]'))

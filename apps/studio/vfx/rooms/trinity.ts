@@ -120,7 +120,7 @@ export function trinityRoom(): LabHost {
       const opening = () => preset().strike + 0.26;
       const now = { t: opening(), hit: true, layers: LAYERS.map(() => true) };
       const bloom = { strength: 0.29, radius: 0.25, threshold: 0.58, on: true };
-      const phase = ctx.panel.appendChild(h("strong", { class: "vx-head" }));
+      const phase = ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }));
       function pose() {
         const q = fx.seek(now.t, { camera, aspect: camera.aspect, hit: now.hit, layers: now.layers.slice(0, 5), locked: look.fixed });
         bloom.on = now.layers[5];
@@ -180,9 +180,9 @@ export function trinityRoom(): LabHost {
       });
 
       // ---- 41-49: the presets, their settings and files. Every change is a whole preset through validate().
-      const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head" }, text));
-      const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note" }, text));
-      const hint = h("em", { class: "vx-note" });
+      const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
+      const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
+      const hint = h("em", { data: { hook: "room-note" }, class: "vx-note" });
       head("49 Cấu hình chiêu");
       const names = presets.map((p, i) =>
         ctx.command("room.preset", p.title, () => pick(i), `${p.title}: tới ${Math.round((p.strike + 0.26) * 1000)} ms sau lúc chạm và vẽ mặt nạ của nó`),
@@ -296,8 +296,8 @@ export function trinityRoom(): LabHost {
 
       // ---- 50: three moments compared, and the 30-frame measure as a row of the room's table.
       head("50 Đánh giá");
-      const report = ctx.panel.appendChild(h("output", { class: "vx-note" }, "Chọn một phép đo để xem số liệu ở kích thước hiện tại."));
-      const table = h("table", { class: "vx-bench" }, h("thead", null, h("tr", null, ...["Chiêu", "Trung vị", "p95", "Lệnh vẽ", "△"].map((c) => h("th", null, c)))));
+      const report = ctx.panel.appendChild(h("output", { data: { hook: "room-note" }, class: "vx-note" }, "Chọn một phép đo để xem số liệu ở kích thước hiện tại."));
+      const table = h("table", { data: { hook: "bench" }, class: "vx-bench" }, h("thead", null, h("tr", null, ...["Chiêu", "Trung vị", "p95", "Lệnh vẽ", "△"].map((c) => h("th", null, c)))));
       const rows = h("tbody");
       table.append(rows);
       let result: Record<string, unknown> | null = null;

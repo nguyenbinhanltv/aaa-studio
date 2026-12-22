@@ -13,11 +13,13 @@ or remove anything a test could select. This page is the short version for build
 | A part of the browser | `sh.section(el, "<part>")`, which sets `data-part`, and the part in each contract that shows it. |
 | A list row | `data-<thing>="<id>"` with a stable id (`data-item`, `data-clip`, `data-fx`, `data-sfx`), not the words it shows. |
 | A table | `dataTable({ id })` (`apps/studio/ui/table.ts`): `data-table="<id>"`, sortable headers with `data-col`. |
+| A part a test looks for, with none of the above | `data: { hook: "<name>" }` (`hook` on a kit field or an empty state), and its name in the table under "Named parts" of `docs/development/studio-hooks.md`. |
+| A dialog | `dialog({ name: "<name>" })`: `data-dialog="<name>"`, and its name in the table under "Dialogs" there. |
 | A state a test reads | a member of `__studio` (add it to `apps/studio/api.ts` or the v1 object in `apps/studio/studio.ts`) rather than a class to scrape. |
 
 ## Do not hold on to
 
-- Classes (`.st-*`, `.sh-*`, `.ui-*`): styling, renamed freely.
+- Classes (`.st-*`, `.sh-*`, `.ui-*`): styling, renamed freely. `tools/test/studio-hooks.mjs` fails on a test that looks for one.
 - Words on screen: they follow the glossary and get re-worded (tests match `data-*`, not text; a document quoting a label
   changes in the same commit as the label).
 - Element order, nth-child, generated ids (`ui-tabs-3-t0`).

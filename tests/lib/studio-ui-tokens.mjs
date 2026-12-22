@@ -210,7 +210,7 @@ export async function tokens({ open, outDir, colorScheme }) {
 
   // Icons: play and one-frame-forward are two different pictures; icon-only buttons have a name.
   report.icons = await page.evaluate(() => {
-    const html = (s) => document.querySelector(`#studio .st-timeline [data-act="${s}"]`)?.innerHTML ?? ''
+    const html = (s) => document.querySelector(`#studio [data-hook="timeline"] [data-act="${s}"]`)?.innerHTML ?? ''
     const iconOnly = [...document.querySelectorAll('#studio button')].filter((b) => b.querySelector('svg') && !b.textContent.trim())
     return {
       playVsFwd: html('play') !== html('fwd') && html('play').includes('<svg') && html('fwd').includes('<svg'),

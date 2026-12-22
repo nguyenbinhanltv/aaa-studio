@@ -98,7 +98,7 @@ try {
   await page.addInitScript(() => {
     window.__toasts = []
     new MutationObserver((list) => {
-      for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains('st-flash')) window.__toasts.push(n.textContent)
+      for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.matches('[data-hook="toast"]')) window.__toasts.push(n.textContent)
     }).observe(document, { childList: true, subtree: true })
   })
   await page.goto(demoURL(base + '?ws=animation'))
@@ -116,13 +116,13 @@ try {
     await frames()
   }
   const enabled = (id) => v((id) => window.__studio.commands.list().find((c) => c.id === id).enabled, id)
-  const toasts = () => v(() => [...window.__toasts, ...[...document.querySelectorAll('.st-flash')].map((n) => n.textContent)])
+  const toasts = () => v(() => [...window.__toasts, ...[...document.querySelectorAll('[data-hook="toast"]')].map((n) => n.textContent)])
   const notice = () =>
     v(() => {
-      const n = document.querySelector('#studio .av-pane .av-notice')
-      return n && !n.hidden ? { state: n.dataset.notice, text: n.querySelector('.av-notice-text').textContent, error: n.querySelector('.av-error').hidden ? '' : n.querySelector('.av-error').textContent, buttons: [...n.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.dataset.act + ':' + b.textContent) } : null
+      const n = document.querySelector('#studio [data-hook="avatar-pane"] [data-notice]')
+      return n && !n.hidden ? { state: n.dataset.notice, text: n.querySelector('[data-hook="notice-text"]').textContent, error: n.querySelector('[data-hook="request-fault"]').hidden ? '' : n.querySelector('[data-hook="request-fault"]').textContent, buttons: [...n.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.dataset.act + ':' + b.textContent) } : null
     })
-  const row = (id) => v((id) => document.querySelector(`#studio .av-row[data-avatar="${id}"] .av-state`)?.textContent ?? '', id)
+  const row = (id) => v((id) => document.querySelector(`#studio [data-avatar="${id}"] [data-hook="avatar-state"]`)?.textContent ?? '', id)
   await v(() => window.__studio.ui.show('panel:dock'))
   await v(() => window.__studio.ui.show('panel:inspector'))
   await v(() => window.__studio.ui.show('ws:charakuru'))
@@ -142,26 +142,26 @@ try {
   /** Ask for a kind through the dialog and copy: { id, text, url }. */
   const ask = async (kind, o = {}) => {
     const asked = run('avatar.ask', kind)
-    await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 10000 })
-    const text = await v(() => document.querySelector('.av-request [data-field="request-text"]').value)
+    await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 10000 })
+    const text = await v(() => document.querySelector('[data-dialog="request"] [data-field="request-text"]').value)
     if (o.edit) await o.edit(text)
-    await page.click('.av-request [data-act="copy-request"]')
+    await page.click('[data-dialog="request"] [data-act="copy-request"]')
     await asked
     if (o.refused) return { text }
     await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 10000 })
-    await page.waitForSelector('.av-request[data-stage="copied"] [data-act="recopy"]', { timeout: 10000 })
+    await page.waitForSelector('[data-dialog="request"][data-stage="copied"] [data-act="recopy"]', { timeout: 10000 })
     const id = (await st()).request.id
     if (o.keep !== true) {
-      await page.click('.av-request [data-act="hide"]')
-      await page.waitForSelector('.av-request', { state: 'detached', timeout: 5000 })
+      await page.click('[data-dialog="request"] [data-act="hide"]')
+      await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
     }
     return { id, text, url: parseRequestText(text).url }
   }
   /** Answer the alert the command opened: the button with these words. */
   const answer = async (words) => {
     await page.waitForSelector('[role="alertdialog"]', { timeout: 5000 })
-    const title = await v(() => document.querySelector('[role="alertdialog"] .ui-dialog-title').textContent)
-    await page.click(`[role="alertdialog"] .ui-dialog-footer button:has-text("${words}")`)
+    const title = await v(() => document.querySelector('[role="alertdialog"] [data-hook="dialog-title"]').textContent)
+    await page.click(`[role="alertdialog"] [data-hook="dialog-footer"] button:has-text("${words}")`)
     await page.waitForSelector('[role="alertdialog"]', { state: 'detached', timeout: 5000 })
     return title
   }
@@ -177,19 +177,19 @@ try {
 
   // ---- dialog: read, edit, reset, copy, wait
   const asked = run('avatar.ask', 'images')
-  await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 10000 })
+  await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 10000 })
   await asked
-  const dialogUi = await v(() => ({ title: document.querySelector('.av-request .ui-dialog-title').textContent, route: document.querySelector('.av-request .av-request-route').textContent, text: document.querySelector('.av-request [data-field="request-text"]').value }))
+  const dialogUi = await v(() => ({ title: document.querySelector('[data-dialog="request"] [data-hook="dialog-title"]').textContent, route: document.querySelector('[data-dialog="request"] [data-hook="request-route"]').textContent, text: document.querySelector('[data-dialog="request"] [data-field="request-text"]').value }))
   const original = dialogUi.text
   assert(dialogUi.title === 'Nhờ agent: Vẽ 8 ảnh và 3 ảnh ba mặt' && /Bước 1 · Nguồn → Bước 2 · Ảnh/.test(dialogUi.route), 'the dialog: ' + JSON.stringify(dialogUi))
   const parsed = parseRequestText(original)
   assert(parsed.characterId === A && parsed.kind === 'images' && parsed.url === routes.replace(/\/$/, '') && original.includes(`agent-session.mjs begin ${parsed.url} ${parsed.requestId}`), 'the server\'s text: ' + original)
-  await axe('dialog: draft', '.av-request')
+  await axe('dialog: draft', '[data-dialog="request"]')
   const edited = original + '\nGhi chú của người dùng: giữ màu tóc.'
-  await page.fill('.av-request [data-field="request-text"]', original + '\nsẽ bỏ')
-  await page.click('.av-request [data-act="reset-request"]')
-  assert.equal(await v(() => document.querySelector('.av-request [data-field="request-text"]').value), original, 'Đặt lại does not bring the server\'s text back')
-  await page.fill('.av-request [data-field="request-text"]', edited)
+  await page.fill('[data-dialog="request"] [data-field="request-text"]', original + '\nsẽ bỏ')
+  await page.click('[data-dialog="request"] [data-act="reset-request"]')
+  assert.equal(await v(() => document.querySelector('[data-dialog="request"] [data-field="request-text"]').value), original, 'Đặt lại does not bring the server\'s text back')
+  await page.fill('[data-dialog="request"] [data-field="request-text"]', edited)
   // Windows' clipboard keeps line ends as CRLF.
   const clipboard = async () => (await v(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')
   // U0.5: the server keeps the request before it is copied. Refused (request_busy here), the dialog says why and the
@@ -197,20 +197,20 @@ try {
   const requestsRoute = '**/studio-api/v1/projects/studio-demo/avatars/requests'
   await v(() => navigator.clipboard.writeText('giữ nguyên'))
   await page.route(requestsRoute, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'request_busy' } }) }) : route.fallback()))
-  await page.click('.av-request [data-act="copy-request"]')
-  await page.waitForSelector('.av-request .av-request-error:not([hidden])', { timeout: 5000 })
-  assert.equal(await v(() => document.querySelector('.av-request .av-request-error').textContent), 'Chưa nhờ được: Agent đang làm nhân vật khác. Chờ việc đó xong.', 'a refused request in words')
+  await page.click('[data-dialog="request"] [data-act="copy-request"]')
+  await page.waitForSelector('[data-dialog="request"] [data-hook="request-error"]:not([hidden])', { timeout: 5000 })
+  assert.equal(await v(() => document.querySelector('[data-dialog="request"] [data-hook="request-error"]').textContent), 'Chưa nhờ được: Agent đang làm nhân vật khác. Chờ việc đó xong.', 'a refused request in words')
   assert.equal(await clipboard(), 'giữ nguyên', 'a refused request reached the clipboard')
-  assert.equal(await v(() => document.querySelector('.av-request').dataset.stage), 'preview', 'a refused request left the draft')
+  assert.equal(await v(() => document.querySelector('[data-dialog="request"]').dataset.stage), 'preview', 'a refused request left the draft')
   await page.unroute(requestsRoute)
-  await page.click('.av-request [data-act="copy-request"]')
-  await page.waitForSelector('.av-request[data-stage="copied"] [data-act="recopy"]', { timeout: 10000 })
+  await page.click('[data-dialog="request"] [data-act="copy-request"]')
+  await page.waitForSelector('[data-dialog="request"][data-stage="copied"] [data-act="recopy"]', { timeout: 10000 })
   assert.equal(await clipboard(), edited, 'the clipboard does not hold the edited text')
   let cur = (await http('GET', '/requests/current')).json
   assert(cur.stage === 'copied' && cur.id === parsed.requestId && cur.text === edited, 'the request is not the edited one: ' + JSON.stringify(cur))
-  await axe('dialog: waiting', '.av-request')
-  await page.click('.av-request [data-act="hide"]')
-  await page.waitForSelector('.av-request', { state: 'detached', timeout: 5000 })
+  await axe('dialog: waiting', '[data-dialog="request"]')
+  await page.click('[data-dialog="request"] [data-act="hide"]')
+  await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
   await refresh()
   let n = await notice()
   assert(n?.state === 'copied' && n.buttons.some((b) => b.startsWith('recopy')) && n.buttons.some((b) => b === 'stop:Rút lại'), 'closing the dialog lost the request: ' + JSON.stringify(n))
@@ -218,7 +218,7 @@ try {
   assert.equal(await run('avatar.recopy'), true, 'avatar.recopy')
   assert.equal(await clipboard(), edited, 'avatar.recopy does not copy the request')
   await v(() => window.__studio.ui.show('dock:Tiến trình'))
-  assert.equal(await v(() => document.querySelector('#studio .av-current [data-field="request-copied"]')?.value), edited, 'Tiến trình does not show the copied text')
+  assert.equal(await v(() => document.querySelector('#studio [data-hook="request-now"] [data-field="request-copied"]')?.value), edited, 'Tiến trình does not show the copied text')
   await axe('notice: copied')
   report.dialog = { route: dialogUi.route, edited: true }
   say('dialog: route, server text, edit, Đặt lại, copied edited text, waiting, closed and kept, Chép lại')
@@ -243,7 +243,7 @@ try {
   assert.equal(r.code, 0, 'progress: ' + r.err)
   await refresh()
   // Each item starts with its mark (✓ ▸ ·).
-  const dock = await v(() => ({ now: document.querySelector('#studio .av-worklist li[data-state="now"]')?.textContent.slice(1), all: [...document.querySelectorAll('#studio .av-worklist li')].map((li) => li.textContent.slice(1)), line: document.querySelector('#studio .av-line')?.textContent, task: window.__studio.tasks.list()[0]?.done }))
+  const dock = await v(() => ({ now: document.querySelector('#studio [data-hook="request-steps"] li[data-state="now"]')?.textContent.slice(1), all: [...document.querySelectorAll('#studio [data-hook="request-steps"] li')].map((li) => li.textContent.slice(1)), line: document.querySelector('#studio [data-hook="request-line"]')?.textContent, task: window.__studio.tasks.list()[0]?.done }))
   assert(dock.now === 'Vẽ đầu bốn hướng' && dock.all.length === 5 && dock.line === 'vẽ đầu' && dock.task === 2, 'progress in Tiến trình: ' + JSON.stringify(dock))
   assert((await st()).log.some((l) => l === 'Bước 2/5: Vẽ đầu bốn hướng · vẽ đầu'), 'the log does not follow the steps in Vietnamese')
   report.progress = dock
@@ -268,7 +268,7 @@ try {
   let q = await ask('images', { keep: true })
   assert.equal((await agent('begin', q.url, q.id)).code, 0)
   await refresh()
-  await page.waitForSelector('.av-request', { state: 'detached', timeout: 5000 })
+  await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
   r = await node('pipelines/avatar/register-images.mjs', folderOf(A), imagesConfig())
   assert.equal(r.code, 0, 'register-images: ' + r.err)
   assert.equal((await agent('progress', q.url, q.id, '--step', '5/5', '--line', 'ghi ảnh')).code, 0)
@@ -287,16 +287,16 @@ try {
   n = await notice()
   assert(n.state === 'failed' && n.error === 'Agent báo lỗi: Tripo hết lượt' && n.buttons.includes('stop:Đóng lỗi') && (await row(A)) === 'Lỗi' && !(await st()).locked, 'fail: ' + JSON.stringify(n))
   await axe('notice: failed')
-  await page.click('#studio .av-pane .av-notice [data-act="stop"]')
+  await page.click('#studio [data-hook="avatar-pane"] [data-notice] [data-act="stop"]')
   await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
   say('fail: the reason until Đóng lỗi')
 
   // ---- take back from the waiting dialog
   q = await ask('models', { keep: true })
-  await page.click('.av-request [data-act="withdraw"]')
+  await page.click('[data-dialog="request"] [data-act="withdraw"]')
   await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
   await refresh()
-  await page.waitForSelector('.av-request', { state: 'detached', timeout: 5000 })
+  await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
   r = await agent('begin', q.url, q.id)
   assert(r.code === 2 && (await toasts()).includes('Đã rút lời nhờ.'), 'take back: ' + r.code + ' ' + JSON.stringify(await toasts()))
   say('take back: Rút lại in the dialog, begin is told to stop')
@@ -313,11 +313,11 @@ try {
   await refresh()
   n = await notice()
   await page.unroute(routes)
-  const staleUi = { notice: n, row: await row(A), dock: await v(() => document.querySelector('#studio .av-current-head .av-muted')?.textContent), close: await enabled('avatar.closeRequest') }
+  const staleUi = { notice: n, row: await row(A), dock: await v(() => document.querySelector('#studio [data-hook="request-stage"]')?.textContent), close: await enabled('avatar.closeRequest') }
   assert(n.state === 'stale' && /chưa báo gì từ .*quá 30 phút/.test(n.text) && n.buttons.includes('stop:Rút lại') && n.buttons.includes('close:Đóng việc') && staleUi.row === 'Quá hạn, agent chưa báo' && staleUi.dock === 'Quá hạn, agent chưa báo' && staleUi.close, 'time limit: ' + JSON.stringify(staleUi))
   assert((await st()).locked, 'time limit: unlocked by itself')
   await axe('notice: stale')
-  await page.click('#studio .av-pane .av-notice [data-act="close"]')
+  await page.click('#studio [data-hook="avatar-pane"] [data-notice] [data-act="close"]')
   assert.equal(await answer('Đóng việc'), 'Đóng việc quá hạn?')
   await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
   await refresh()
@@ -335,7 +335,7 @@ try {
   age()
   await refresh()
   assert.equal((await notice()).state, 'stale')
-  await page.click('#studio .av-pane .av-notice [data-act="stop"]')
+  await page.click('#studio [data-hook="avatar-pane"] [data-notice] [data-act="stop"]')
   assert.equal(await answer('Dừng việc'), 'Dừng việc của agent?')
   await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
   await refresh()
@@ -361,7 +361,7 @@ try {
   assert(await run('avatar.pick', F))
   await refresh()
   assert.equal((await st()).place, 'finished')
-  const freeUi = await v(() => ({ shown: !document.querySelector('#studio [data-slot="free-request"]').hidden, skills: [...document.querySelectorAll('#studio .av-skills button')].map((b) => b.dataset.skill + ':' + b.getAttribute('aria-pressed')), attach: document.querySelector('#studio .av-free [role="switch"]').getAttribute('aria-checked'), ask: document.querySelector('#studio [data-ask="free"]')?.disabled }))
+  const freeUi = await v(() => ({ shown: !document.querySelector('#studio [data-slot="free-request"]').hidden, skills: [...document.querySelectorAll('#studio [data-hook="request-skills"] button')].map((b) => b.dataset.skill + ':' + b.getAttribute('aria-pressed')), attach: document.querySelector('#studio [data-slot="free-request"] [role="switch"]').getAttribute('aria-checked'), ask: document.querySelector('#studio [data-ask="free"]')?.disabled }))
   assert(freeUi.shown && freeUi.skills.length === 5 && freeUi.skills[0] === 'color:true' && freeUi.attach === 'true' && freeUi.ask === true, 'the free request panel: ' + JSON.stringify(freeUi))
   await run('avatar.ask', 'free')
   assert((await toasts()).includes('Chưa nhờ được: chưa ghi việc cần làm.'), 'the free request went without words')
@@ -407,18 +407,18 @@ try {
   // ---- errors in words
   await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED', requestId: 'r1', retryable: false, fieldErrors: [] }) }))
   await refresh()
-  const keyLine = await v(() => document.querySelector('#studio .av-browser [role="alert"]')?.textContent)
+  const keyLine = await v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent)
   await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
   await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.abort('connectionrefused'))
   await refresh()
-  const downLine = await v(() => document.querySelector('#studio .av-browser [role="alert"]')?.textContent)
+  const downLine = await v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent)
   await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
   await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }))
   await refresh()
-  const gatewayLine = await v(() => document.querySelector('#studio .av-browser [role="alert"]')?.textContent)
+  const gatewayLine = await v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent)
   await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
   await refresh()
-  const fine = await v(() => document.querySelector('#studio .av-browser [role="alert"]')?.hidden)
+  const fine = await v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.hidden)
   q = await ask('images') // A is back at Nguồn
   const words = await v(async ([rid]) => {
     const api = window.__studio.avatar.api

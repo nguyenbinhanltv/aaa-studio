@@ -55,7 +55,7 @@ const look = (page) => page.evaluate(() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }
   const c = document.getElementById('field'), s = window.__studio.ui.viewport()
   const ins = document.querySelector('#studio [data-ui="inspector"]')
-  const panel = ins && !ins.hidden ? [...ins.querySelectorAll('.ui-tabpanel > section.sh-panel')].find((p) => p.checkVisibility()) : null
+  const panel = ins && !ins.hidden ? [...ins.querySelectorAll('[role="tabpanel"] > section[data-pane]')].find((p) => p.checkVisibility()) : null
   // The open tab's parts: how many distinct left edges they start at.
   const parts = panel ? [...panel.children].filter((k) => k.checkVisibility()).map(box) : []
   return {
@@ -131,7 +131,7 @@ export async function viewport({ browser, base, outDir, errors }) {
     await page.waitForTimeout(1500)
     const textures = () => ev(() => window.__studio.perf.live().textures)
     const before = { textures: await textures(), width: await ev(() => document.getElementById('field').width) }
-    const bar = await ev(() => { const r = document.querySelector('#studio [data-ui="inspector"] > .ui-splitter').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })
+    const bar = await ev(() => { const r = document.querySelector('#studio [data-ui="inspector"] > [data-hook="splitter"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })
     await page.mouse.move(bar[0], bar[1])
     await ev(() => Object.assign(window.__l9, { on: true, writes: [], links: 0 }))
     await page.mouse.down()

@@ -47,11 +47,11 @@ try {
   await page.evaluate(() => __studio.choose('hiyuki'))
   await show(page, 'Hoạt ảnh')
   await page.waitForSelector('[data-clip="Hiyuki_Jade"]', { timeout: 30000 })
-  assert.equal(await page.locator('.st-clip[data-clip^=U], .st-clip[data-clip^=J]').count(), 23)
-  assert.equal(await page.locator('.st-clip[data-clip^=D], .st-clip[data-clip^=N], .st-clip[data-clip^=L]:not([data-clip^=LT])').count(), 35)
-  assert.equal(await page.locator('.st-clip[data-clip^=LT]').count(), 4)
-  assert.equal(await page.locator('.st-clip[data-clip^=WS]').count(), 5)
-  assert(await page.locator('.st-clip').count() >= 70)
+  assert.equal(await page.locator('[data-clip^=U], [data-clip^=J]').count(), 23)
+  assert.equal(await page.locator('[data-clip^=D], [data-clip^=N], [data-clip^=L]:not([data-clip^=LT])').count(), 35)
+  assert.equal(await page.locator('[data-clip^=LT]').count(), 4)
+  assert.equal(await page.locator('[data-clip^=WS]').count(), 5)
+  assert(await page.locator('[data-clip]').count() >= 70)
   console.log('All seven HIYUKI katana sets available')
   for (const [id, frame, part, start, frames] of [
     ['Hiyuki_Violet', 179, 'D07', 166, 360],
@@ -62,7 +62,7 @@ try {
     ['Hiyuki_Lightning', 159, 'LT04', 145, 326],
     ['Hiyuki_Water', 661, 'WS04', 576, 1080],
   ]) {
-    await page.click('.st-clip[data-clip="' + id + '"]')
+    await page.click('[data-clip="' + id + '"]')
     await page.waitForFunction(() => tracks.some(a => !a.paused && a.currentTime > 0 && a.readyState >= 2), null, { timeout: 10000 })
     const duration = await page.evaluate(() => __studio.now().dur)
     assert.equal(Math.round(duration * 60), frames)
@@ -86,7 +86,7 @@ try {
     await snap(frame)
     await page.evaluate(() => __studio.tl.step(1))
     assert.equal(await page.evaluate(() => Math.round(__studio.now().t * 60)), frame + 1)
-    assert.equal(await page.evaluate(() => Number(document.querySelector('.st-scrub').step)), 1 / 60)
+    assert.equal(await page.evaluate(() => Number(document.querySelector('[data-hook="scrub"]').step)), 1 / 60)
     await page.evaluate(() => { __studio.tl.setSpeed(0.5); __studio.tl.stop(false) })
     await page.waitForTimeout(520)
     const status = await page.evaluate(() => tracks.filter(a => !a.paused).map(a => [a.playbackRate, a.currentTime - __studio.now().t]))

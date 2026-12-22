@@ -98,11 +98,11 @@ try {
     return { ctx, p }
   }
   let { ctx, p } = await context()
-  const el = (name) => p.locator('.project-editor [data-' + name + ']')
+  const el = (name) => p.locator('[data-dialog="project"] [data-' + name + ']')
   const check = async (message) => {
     try {
       await p.waitForFunction(
-        (msg) => document.querySelector('.project-editor [data-status]')?.textContent.includes(msg),
+        (msg) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent.includes(msg),
         message,
         { timeout: 15000 },
       )
@@ -111,7 +111,7 @@ try {
     }
   }
   const panel = async (inStudio = false) => {
-    await p.click(inStudio ? '.project-menu' : '#manage-project')
+    await p.click(inStudio ? '[data-cmd="project.edit"]' : '#manage-project')
     await el('status').waitFor({ timeout: 15000 })
   }
   const pending = async () => {
@@ -134,7 +134,7 @@ try {
   await p.goto(base + 'studio')
   await p.waitForTimeout(5100)
   assert.deepEqual(await p.evaluate(() => window.activity), [])
-  assert.equal(await p.locator('.project-row:visible').count(), 1)
+  assert.equal(await p.locator('[data-project]:visible').count(), 1)
   await panel()
   await check('Chưa kết nối')
   offline = false
@@ -241,7 +241,7 @@ try {
   await p.goto(base + '?project=p6-trong')
   await p.locator('#home-hint').getByText('Không tìm thấy dự án').waitFor()
   await quiet()
-  assert.equal(await p.locator('.project-row:visible').count(), 1)
+  assert.equal(await p.locator('[data-project]:visible').count(), 1)
   console.log('Closing during a model load, then an empty test project, passed')
 
   // Restart the app and the API, reopen studio-demo.
@@ -250,7 +250,7 @@ try {
   server = await start()
   ;({ ctx, p } = await context())
   await p.goto(base + 'studio')
-  assert.equal(await p.locator('.project-row:visible').count(), 1)
+  assert.equal(await p.locator('[data-project]:visible').count(), 1)
   await panel()
   await check('Đã lưu trên máy')
   assert.equal(await el('note').inputValue(), 'Vòng đời P6 sau khi API dừng')
