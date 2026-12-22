@@ -245,6 +245,7 @@ Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are
 | POST `<base>` | `{name?}` | 201, the new character |
 | POST `<base>/import` | `.charakit` bytes | 201, the imported character (new id) |
 | GET, PATCH, DELETE `<base>/<id>` | PATCH `{name}` | GET adds `files: {source, vrm, expressions}`, `info`, `vrmSize`, `gazeScale`, `integrated`, `warnings`; DELETE moves it to `.trash` and answers `{ok, id}` |
+| POST `<base>/<id>/restore` | — | the character, back from `.trash` with everything its folder held (the one deleted last under this id); 404 when there is none, 409 when the id is in use |
 | POST `<base>/<id>/duplicate` | — | 201, the copy |
 | PUT `<base>/<id>/thumbnail?kind=custom\|snapshot` | image or video bytes | the character |
 | GET `<base>/<id>/files/<path>` | — | a file the character lists (Range supported) |

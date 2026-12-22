@@ -4,7 +4,7 @@
 //   <base> = /studio-api/v1/projects/<project>/avatars      maps to the engine's routes (server-*.mjs):
 //   <base>                        /api/characters             GET list, POST {name?} create
 //   <base>/import                 /api/characters/import      POST .charakit bytes
-//   <base>/<c_id>[/...]           /api/characters/<c_id>/...  detail, rename, delete, duplicate, thumbnail, files,
+//   <base>/<c_id>[/...]           /api/characters/<c_id>/...  detail, rename, delete, restore, duplicate, thumbnail, files,
 //                                                             export.vrm|charakit, remake, early, info, gaze, review, finish
 //   <base>/requests[/...]         /api/requests/...           the agent request flow (the screen's side and the agent's)
 //   <base>/motions[/...]          /api/motions/...            VRMA motions of the project

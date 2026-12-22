@@ -41,7 +41,8 @@ const token = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)
 const clone = <T>(v: T): T => structuredClone(v);
 
 export function mockAvatarApi(o: { seed?: boolean } = {}) {
-  const rows = new Map<string, Row>();
+  const rows = new Map<string, Row>(),
+    bin = new Map<string, Row>();
   let current: Live | null = null;
   let clock = Date.parse("2026-12-21T09:00:00Z");
   const now = () => new Date((clock += 1000)).toISOString();
@@ -166,11 +167,19 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       return item(copy);
     },
     async deleteCharacter(id) {
-      row(id);
+      const r = row(id);
       writable(id);
+      bin.set(id, r);
       rows.delete(id);
       if (current?.characterId === id) current = null;
       return { ok: true, id };
+    },
+    async restoreCharacter(id) {
+      const r = bin.get(id) ?? fail("not_found");
+      if (rows.has(id)) fail("conflict");
+      bin.delete(id);
+      rows.set(id, r);
+      return item(r);
     },
     async setThumbnail(id) {
       const r = row(id);

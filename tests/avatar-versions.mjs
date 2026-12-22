@@ -169,6 +169,16 @@ try {
   same([list[0].status, list[0].versions.length], ['trashed', 3], 'deleted: trashed, the versions kept')
   row = avatarIndex(store, P)[0]
   same([row.status, row.current], ['trashed', 3], 'SQLite: trashed, version 3')
+  // The bin gives it back: the same id, name and versions, once; not over a character that is there.
+  const back = await api('POST', `${base}/${A}/restore`)
+  same([back.status, back.json.id, back.json.name], [200, A, list[0].name], 'restore the deleted character')
+  list = await versions()
+  same([list[0].status, list[0].current, list[0].versions.length], ['active', 3, 3], 'restored: in use, version 3, the versions kept')
+  same((await api('POST', `${base}/${A}/restore`)).status, 404, 'nothing left in the bin under this id')
+  fs.cpSync(path.join(root, A), path.join(root, '.trash', `${A}-20260101000000`), { recursive: true })
+  same((await api('POST', `${base}/${A}/restore`)).status, 409, 'a restore over a character that is there')
+  same((await api('DELETE', `${base}/${A}`)).status, 200, 'delete it again')
+  same((await versions())[0].status, 'trashed', 'deleted again: trashed')
   say('versions', JSON.stringify(list[0].versions.map((v) => [v.version, v.hash.slice(0, 12), v.bytes])))
 } finally {
   if (server) await new Promise((r) => server.close(r))

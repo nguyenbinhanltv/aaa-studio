@@ -141,6 +141,21 @@ export async function trashCharacter(root,id){
  return target;
 }
 
+// Bring back the character deleted last under this id, with everything its folder held.
+export async function restoreCharacter(root,id){
+ const folder=characterFolder(id,root),bin=trashDir(root);
+ const last=(await fs.readdir(bin).catch(e=>{if(e.code==='ENOENT')return [];throw e;})).filter(n=>n.startsWith(id+'-')&&/^\d{14}$/.test(n.slice(id.length+1))).sort().at(-1);
+ if(!last)throw new StoreError('not_found','キャラクターが見つかりません。');
+ if(await exists(folder))throw new StoreError('conflict','同じキャラクターがすでにあります。');
+ try{await rename(path.join(bin,last),folder);}
+ catch(e){
+  if(e.code==='ENOENT')throw new StoreError('not_found','キャラクターが見つかりません。');
+  if(['EPERM','EBUSY','EACCES'].includes(e.code))throw new StoreError('busy','ファイルが使用中です。もう一度お試しください。');
+  throw e;
+ }
+ return id;
+}
+
 // A .charakit (2.0.0 or 1.1.x v4-v6) becomes a new character. The bytes are read
 // from memory; the file the user picked is never touched.
 export async function importCharacter(root,bytes){

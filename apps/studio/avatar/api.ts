@@ -8,6 +8,7 @@
 //   GET    …/avatars/<id>                                             one character with files, info, gazeScale (Detail)
 //   PATCH  …/avatars/<id>               {name}                        rename (refused while locked)
 //   DELETE …/avatars/<id>                                             to the trash ({ok, id}; refused while locked)
+//   POST   …/avatars/<id>/restore                                     back from the trash (Character)
 //   POST   …/avatars/<id>/duplicate                                   copy (201 Character)
 //   PUT    …/avatars/<id>/thumbnail?kind=custom|snapshot  image bytes   Character
 //   GET    …/avatars/<id>/files/<rel>                                 a file the character lists
@@ -152,6 +153,8 @@ export interface AvatarApi {
   renameCharacter(id: string, name: string): Promise<Character>;
   duplicateCharacter(id: string): Promise<Character>;
   deleteCharacter(id: string): Promise<{ ok: true; id: string }>;
+  /** Bring back the character deleted last under this id. */
+  restoreCharacter(id: string): Promise<Character>;
   setThumbnail(id: string, file: Blob, kind?: "custom" | "snapshot"): Promise<Character>;
   importKit(file: Blob): Promise<Character>;
   exportVrmUrl(id: string): string;
@@ -349,6 +352,7 @@ export function httpAvatarApi(project: string): AvatarApi {
     renameCharacter: (id, name) => call("PATCH", `/${enc(id)}`, { json: { name } }),
     duplicateCharacter: (id) => call("POST", `/${enc(id)}/duplicate`),
     deleteCharacter: (id) => call("DELETE", `/${enc(id)}`),
+    restoreCharacter: (id) => call("POST", `/${enc(id)}/restore`),
     setThumbnail: (id, file, kind = "custom") => call("PUT", `/${enc(id)}/thumbnail?kind=${kind}`, bytes(file)),
     importKit: (file) => call("POST", "/import", { body: file, type: "application/octet-stream" }),
     exportVrmUrl: (id) => `${base}/${enc(id)}/export.vrm`,

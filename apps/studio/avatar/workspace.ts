@@ -101,7 +101,7 @@ export function avatarWorkshop(o: {
   /** The workspace is on screen. */
   shown: Read<boolean>;
   stage: ReturnType<typeof avatarStage>;
-  toast(text: string): void;
+  toast(text: string, o?: { action?: { label: string; run(): void } }): void;
   /** The top bar's name and line under it. */
   title(name: string, sub: string): void;
   /** Round A7: the next drawn frame of the stage (the free request's picture). */
@@ -282,12 +282,27 @@ export function avatarWorkshop(o: {
   async function remove(sure = false) {
     const c = chosen();
     if (!c) return;
-    if (!sure && !(await confirmDialog(t("Delete {name}?", { name: c.name }), t("The character goes to the project's bin."), t("Delete")))) return;
+    if (!sure && !(await confirmDialog(t("Delete {name}?", { name: c.name }), keyText(t("The character goes to the project's bin. Ctrl+Z brings it back while this page is open.")), t("Delete")))) return;
+    if (!(await trash(c))) return;
+    // By the workspace: another character is chosen by now, or none.
+    const entry = history.push({ label: t("Delete {name}", { name: c.name }), by: "workspace", undo: () => void bringBack(c), redo: () => void trash(c) });
+    o.toast(t("Deleted {name}", { name: c.name }), { action: { label: t("Undo"), run: () => history.take(entry) } });
+    return true;
+  }
+  async function trash(c: Character) {
     const done = await attempt(t("Could not delete it"), () => api.deleteCharacter(c.id));
-    if (!done) return;
+    if (!done) return false;
     note(t("Deleted {name}", { name: c.name }));
     await refresh();
     return true;
+  }
+  /** Take a deleted character out of the project's bin and choose it, as it was before. */
+  async function bringBack(c: Character) {
+    const back = await attempt(t("Could not bring {name} back", { name: c.name }), () => api.restoreCharacter(c.id));
+    if (!back) return;
+    note(t("Brought {name} back", { name: c.name }));
+    await refresh();
+    choose(c.id);
   }
   const picker = h("input", { type: "file", accept: ".charakit", hidden: true, tabIndex: -1, "aria-hidden": "true" });
   picker.addEventListener("change", () => {
