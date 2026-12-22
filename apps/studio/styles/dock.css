@@ -1,3 +1,4 @@
+@layer studio {
 /* Studio v2 L5: the dock's tables (apps/studio/ui/table.ts), timeline lanes (apps/studio/ui/lanes.ts) and the
    Compare row (apps/studio/compare.ts). Tokens from styles/tokens.css. */
 
@@ -403,4 +404,5 @@
 }
 #studio .ui-table tr[aria-current="true"] > :first-child {
   box-shadow: var(--st-mark);
+}
 }

@@ -1,3 +1,4 @@
+@layer studio {
 /* The studio's measuring drawers (perf, rig, motion, shader lab). Same themes as studio.css (styles/tokens.css). */
 #studio .lab-now {
   display: grid;
@@ -84,11 +85,6 @@
   color: var(--foreground);
   font: inherit;
 }
-#studio .lab-tabs {
-  margin-bottom: 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
-}
 #studio .lab-scroll {
   overflow-x: auto;
 }
@@ -152,4 +148,5 @@
   white-space: nowrap;
   color: var(--st-tick-phase);
   pointer-events: none;
+}
 }

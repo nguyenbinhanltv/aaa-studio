@@ -1,5 +1,6 @@
 // Both the motion tracks and the sword path use the local clock of the full clip.
 import * as T from "three";
+import { darkSurroundings } from "../../../../../packages/project-api/environment";
 import { combatAudio } from "../../../runtime/audio/combatAudioEngine";
 import type { Clip } from "../../../../../packages/project-api/scene";
 import { create as rose } from "../../effects/hiyuki-twin/rose.mjs";
@@ -82,8 +83,8 @@ function kit(data: Motion, url: URL, track: string, create: typeof rose, shift: 
   floor.material.customProgramCacheKey = () => full.name;
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  const backdrop = new T.Mesh(new T.SphereGeometry(42, 24, 12),
-    new T.MeshBasicMaterial({ side: T.BackSide, color: 0x090c15, fog: false }));
+  const backdrop = darkSurroundings(new T.Mesh(new T.SphereGeometry(42, 24, 12),
+    new T.MeshBasicMaterial({ side: T.BackSide, color: 0x090c15, fog: false })));
   const elevation = green ? 0.50 : create === moon ? 0.24 : create === star ? 0.28 : 0.33;
   const sound = new Audio();
   sound.preload = "none";

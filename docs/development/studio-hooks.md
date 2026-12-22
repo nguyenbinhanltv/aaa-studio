@@ -38,6 +38,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-fx="<id>"]` | A row of the move list (`E`, `R`, `chain`); `[data-slow]`, `[data-loop]` are the row's small buttons. |
 | `[data-cmd="practice.hoiYen"]`, `[data-cmd="practice.standIn"]` | The fighter cards of **Phòng tập** (`.st-pp-fighter[data-fighter]`, `aria-pressed` on the one who fights): Tạ Hồi Yến, or the stand-in, who also fights for any other item. |
 | `#hud[data-boss]` | `fights` while the opponent fights back, `still` when it does not. |
+| `[data-cmd="arena.follow"]` | UX14, in **Cảnh**: **Theo giao diện**, the stage takes the theme's mode (`aria-pressed`). |
 | `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera angle, speed, test backdrop, **Sáng** and **Tối** (light and dark) of the shared stage, the **Phòng tập** opponent. Since U3.2 `[data-shot]` is on the `<option>`s of the one shot select, `select[data-act="shot"]` (choose with `selectOption`, read its `value`); since UX5 it lies on the picture, in `[data-ui="viewport"] > [data-ui="camera"]` with `[data-act="spin"]` and **Cảnh**, and `[data-speed]` is on the `<option>`s of `select[data-act="speed"]`, in the group `.st-tl-rate` with `[data-act="loop"]` and `[data-act="still"]`. |
 | `[data-act="frame-field"]` | U3.2: the typed frame field that takes the readout's place (Enter holds the clip on that frame). |
 | `[data-act="lane-scrub"]` | U3.3: the range input in frames over the ruler and the lanes of **Dòng thời gian** (`.ui-lanes-scrub`; a press or drag seeks, arrows step). |
@@ -72,7 +73,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-ui="avatar-late"]`, `[data-late="<phần>"]` | The tools of steps 5 to 7 and **Đã xong** in the Bước tab (`apps/studio/avatar/steps/`): groups `rig`, `face`, `motion`, `file`; sections `rig-show`, `rig-test`, `face-list`, `face-strength`, `face-mouth`, `face-blink`, `face-gaze`, `motion-list`, `file-facts`; `export-ready` the line about export, `frame` the line in the viewport's frame, `no-vrm` the line while there is no VRM. |
 | `[data-joint="<khớp>"]`, `[data-face="<tên>"]`, `[data-gaze="<hướng>"]`, `[data-motion="<id>"]`, `[data-fact="<khóa>"]` | A joint slider of **Thử khớp** (`arm`, `elbow`, `knee`, `twist`, `tilt`); an expression button (its VRM name, `""` for **Không biểu cảm**; `aria-pressed` the one on view); a gaze direction (`front`, `up`, `down`, `left`, `right`); a motion (`walk`, `idle`, `pose` or an added VRMA's id); a value of **Tệp VRM** (`spec`, `bones`, `springs`, `chains`, `expressions`, `gaze`, `size`). |
 | `.av-request [data-act="copy-request"]` | **Chép lời nhờ** in the request dialog: copies the text and makes the request. |
-| `.st-guide section[data-src="keymap"]` | A part of the guide card built from the command table (`apps/studio/guide.ts`); `data-src="other"` for the mouse and the components' keys. |
+| `.st-guide section[data-src="keymap"]` | A part of the guide card built from the command table (`apps/studio/guide.ts`); `data-src="other"` for the mouse and the components' keys. Its `dt[data-key]` holds the key as this repository writes it (`Ctrl+Z`); the text is the computer's own name (⌘Z on a Mac). |
 
 ## Page state
 

@@ -4,7 +4,6 @@
 // Choosing runs the tree's own command, item.choose, so a pick is the same as a click on a row (load cover, history).
 // An item of another kind that is on stage anyway (a link, the palette, a weapon chosen in Nhân vật) shows under
 // "Đang mở", so the picker always names what is on stage.
-import "./picker.css";
 import { h } from "./ui/dom";
 import { commands } from "./ui/commands";
 import { selectField } from "./ui/field";
@@ -23,7 +22,7 @@ export function itemPicker(o: {
 }) {
   const f = selectField({
     label: "Nhân vật",
-    class: "ui-numfield st-picker",
+    class: "ui-numfield st-picker m-0 flex-none overflow-visible border-0 border-b border-solid border-line px-2 py-1.5 [&>.ui-label]:flex-none [&>.ui-label]:text-dim",
     options: [],
     onChange: (id) => void commands.run("item.choose", id),
   });

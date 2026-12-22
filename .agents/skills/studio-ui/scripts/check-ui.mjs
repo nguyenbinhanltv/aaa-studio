@@ -7,6 +7,7 @@
 //   colour          a colour written any other way there: rgb(), hsl(), oklch() and the like, white, black (use a token, or
 //                   color-mix() of tokens; each theme gives the token its own value)
 //   backdropFilter  backdrop-filter in CSS, or backdropFilter in code (the theme is solid surfaces)
+//   layer           a stylesheet whose rules are not all in `@layer studio` (outside it they win over the utilities)
 //   smallFont       a font-size under 12 px (px, or rem/em under 0.75) in CSS
 //   shouty          text-transform: uppercase or a positive letter-spacing in CSS (Vietnamese marks collide)
 //   setInterval     a setInterval() call (poll with every() of apps/studio/ui/store.ts, or react to a signal)
@@ -58,7 +59,9 @@ for (const line of terms.split('\n')) {
   }
 }
 
-const found = { hex: [], colour: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
+/** Read before the page's scripts, or what the layers are made of: these name no layer or their own. */
+const UNLAYERED = [TOKENS, 'styles/theme.css', 'styles/tailwind.css', 'boot-screen.css']
+const found = { hex: [], colour: [], layer: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
 const ok = (line) => /check-ui: ok\b/.test(line)
 for (const p of mine) {
   const r = rel(p)
@@ -70,6 +73,10 @@ for (const p of mine) {
     let depth = 0
     css.forEach((l, i) => {
       if (ok(lines[i])) return
+      // At the top: @import, @source, @reference and @layer lines, then one `@layer studio {` with every rule in it.
+      if (!depth && l.trim() && !UNLAYERED.includes(r) && !/^(@(import|source|reference)\b|@layer [\w, ]+;|\})/.test(l.trim())) {
+        if (!/^@layer studio \{$/.test(l.trim())) found.layer.push(`${r}:${i + 1}: ${l.trim()}`)
+      }
       const inside = depth > 0 || l.includes('{')
       depth += (l.match(/\{/g) || []).length - (l.match(/\}/g) || []).length
       const decl = inside ? l.replace(/^[^{]*\{/, '') : ''
