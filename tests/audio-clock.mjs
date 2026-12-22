@@ -6,8 +6,8 @@ const {outputFiles}=await build({
   stdin:{resolveDir:process.cwd(),contents:`
     export {katanaSfx} from './projects/studio-demo/content/characters/hiyuki-katana/sfx'
     export {CUES} from './projects/studio-demo/content/characters/hiyuki-katana/sfx-cues'
-    export {combatAudio as engine} from './packages/audio/combatAudioEngine'
-    export {COMBAT_AUDIO_SLOTS as slots} from './projects/studio-demo/content/audio/combatAudioSlots'
+    export {combatAudio as engine} from './projects/studio-demo/runtime/audio/combatAudioEngine'
+    export {COMBAT_AUDIO_SLOTS as slots} from './projects/studio-demo/content/audio/registry'
   `}, write:false,format:'iife',globalName:'lib',bundle:true,logLevel:'silent',
 })
 const fixture={
@@ -28,7 +28,7 @@ const fixture={
 }
 runInNewContext(outputFiles[0].text,fixture)
 const {katanaSfx,CUES,engine,slots}=fixture.lib
-assert.equal(Object.keys(slots).length,27)
+assert.equal(Object.keys(slots).length,15)
 for(const id of ['sfx_rin_slash_light','sfx_rin_slash_heavy','sfx_eclipse_rush','sfx_eclipse_drop','sfx_cutscene_whoosh']) {
   assert.equal(Object.hasOwn(slots,id),false,id)
 }

@@ -15,7 +15,7 @@ Agents check by measurement; the user decides by ear. The Studio must be silent 
 | Sound calls for the game and the Studio | `projects/studio-demo/runtime/audio/sound.ts` |
 | Foley model (contact point, contact pulse, material resonance) | `packages/audio/foley.ts` |
 | Mixing recordings with synthesized layers | `projects/studio-demo/runtime/audio/recordings.ts` |
-| 27 slots and slot gains | `projects/studio-demo/content/audio/combatAudioSlots.ts` |
+| The sound registry: one row per sound (source, recipe or file, loudness, slot gain and voice rules, reverb send, Foley map, owner, who plays it), read by the engine, the bake, the Foley mix, the Thư viện SFX and the project levels | `projects/studio-demo/content/audio/registry.ts` |
 | Foley bank and index | `projects/studio-demo/content/audio/foley-bank.wav`, `projects/studio-demo/content/audio/foley-index.json` |
 | Iai cues | `projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts`, `projects/studio-demo/content/characters/hiyuki-katana/sfx.ts` |
 | Studio SFX library | `apps/studio/sfx/` |
@@ -24,8 +24,9 @@ Agents check by measurement; the user decides by ear. The Studio must be silent 
 
 - **Format.** Stereo, 48 kHz, in layers: attack, body, tail, sub. Metal, ice and stone are banks of decaying resonators (`modal`) with slightly detuned pairs. Wind is filtered noise that follows the blade, three noise bands driven by the motion. The guqin is a plucked string loop with a movable delay. The two channels differ, but the mono fold-down stays clean.
 - **Synthesized Foley.** It models the contact point on the blade, a contact pulse of finite length, the damping of the grip, and the resonance of steel, ice, stone and the struck object. Footsteps come from four buffers, with separate slide and landing sounds.
-- **Levels.** The `LOUD` table at the top of `sfxSynth.ts` is the mix: it sets the loudness of the loudest 100 ms of each sound. The slot gain in `combatAudioSlots.ts` adds on top.
-- **Reverb.** One convolver for every effect. `REVERB` in the engine sets the send level per slot and returns to the SFX bus, so the SFX slider controls the reverb too.
+- **Levels.** Each row's `loud` in `registry.ts` sets the loudness of the loudest 100 ms of the sound; its slot `gain` adds on top at play time. A project's own level per sound (the `cue-levels` part of its working document, set in Thư viện SFX) multiplies in on every play path: slots, extras, clip cues, spoken lines and clip soundtracks.
+- **Adding a sound.** One row in `registry.ts`; a new procedural sound also needs its recipe in `sfxSynth.ts` `RECIPES`, and a new Foley layering its map in `recordings.ts` `FOLEY`. A fighter names its move cues' sounds by registry key in its data file (`FighterData.sounds`). `tests/sound-registry.mjs` proves one row is enough.
+- **Reverb.** One convolver for every effect. Each row's `reverb` picks the send level and returns to the SFX bus, so the SFX slider controls the reverb too.
 - **Controls.** Two sliders, Master and SFX, plus the M key or the speaker button `#mute`. The `bgm` value saved by old builds is ignored.
 
 ## Pre-recorded Foley

@@ -127,8 +127,8 @@ html.studio-shell #notice {
 #studio .sh-panel details[open] > summary::after {
   rotate: 225deg;
 }
-/* The old panel's key hints: the studio has the buttons. */
-#studio .sh-panel kbd {
+/* The old panel's key hints: the studio has the buttons. The kit's own (.ui-kbd, the timeline's hint) show. */
+#studio .sh-panel kbd:not([class]) {
   display: none;
 }
 #studio .st-soon {

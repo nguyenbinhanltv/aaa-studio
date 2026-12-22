@@ -138,7 +138,7 @@ export function actingLayer(rig: T.Object3D, body: T.Group, motions: Awaited<Ret
       const offset = resume ?? t - cue.start;
       resume = undefined;
       if (buffer && offset < buffer.duration && !combatAudio.isMuted) {
-        speech = combatAudio.playDialogue(buffer, .72 * cue.gain, offset);
+        speech = combatAudio.playDialogue(buffer, .72 * cue.gain, offset, "hiyuki-performance-" + current);
         origin = now - offset;
       }
     }

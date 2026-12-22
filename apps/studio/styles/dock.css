@@ -150,6 +150,7 @@
   color: var(--muted-foreground);
 }
 #studio .ui-ruler {
+  container-type: inline-size;
   position: relative;
   flex: 1;
   min-width: 0;
@@ -169,6 +170,11 @@
   line-height: var(--st-leading-xs);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+/* A label that would run past the ruler's end is left out whole (its line stays): the clamp is 8ch or nothing. */
+#studio .ui-tick > * {
+  max-width: clamp(0px, ((1 - var(--at)) * (100cqw - 12px) - 8ch) * 999, 8ch);
+  overflow: hidden;
 }
 #studio .ui-tick b {
   color: var(--foreground);

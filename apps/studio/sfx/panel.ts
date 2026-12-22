@@ -155,7 +155,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     meta.replaceChildren(badge(SOURCES[s.source], "secondary"), badge(s.group, "outline"));
     key.textContent = s.key;
     asPlayed.hidden = !performs?.(s);
-    levels.show(performs?.(s) ? s.key : null);
+    levels.show(s.sample ? null : s.key);
     takes.replaceChildren();
     if (s.variants > 1)
       takes.append(

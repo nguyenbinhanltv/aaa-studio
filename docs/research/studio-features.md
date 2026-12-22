@@ -1562,8 +1562,8 @@ Area E covers how the Studio makes and judges sound, and the one place where you
 - **Size.** About 7.1k lines of TS/CSS in the core modules, plus about 2.2k lines of arena scenery (`projects/studio-demo/studio/arena/{sanctuary,grove,ink,sky,world,warm,…}.ts`):
   - SFX UI: `apps/studio/sfx/` 783 lines (`panel.ts` 366, `measure.ts` 226, `sfx.css` 191)
   - DSP: `packages/audio/` 600 lines (`dsp.ts` 538, `foley.ts` 62)
-  - Audio runtime: `projects/studio-demo/studio/audio/` 1,123 lines (`combatAudioEngine.ts` 575, `catalogue.ts` 180, `recordings.ts` 154, `audio-ui.ts` 99, `uses.ts` 39)
-  - Sound content: `projects/studio-demo/content/audio/` 829 lines (`sfxSynth.ts` 575, `combatAudioSlots.ts` 253)
+  - Audio runtime: `projects/studio-demo/studio/audio/` 1,123 lines (`combatAudioEngine.ts` 575, `catalogue.ts` 180, `recordings.ts` 154, `audio-ui.ts` 99, the uses table 39, gone since U4.7)
+  - Sound content: `projects/studio-demo/content/audio/` 829 lines (`sfxSynth.ts` 575, the slot table 253, now `registry.ts`)
   - Practice shell: `apps/studio/arenas/` 576 lines
   - Practice content: `projects/studio-demo/content/practice/` 886 lines
   - Fight runtime: `projects/studio-demo/studio/arena/fight/` 1,103 lines (`frame.ts` 393, `studio-host.ts` 239, `runtime.ts` 167, `input.ts` 136)
@@ -1595,16 +1595,16 @@ Area E covers how the Studio makes and judges sound, and the one place where you
 
 **Coverage.** `tests/studio-sfx.mjs` checks:
 - `list`: rows match the sources exactly.
-- `uses`: each `uses.ts` row names a file that still calls its sound.
+- `uses`: each the uses table (gone since U4.7) row names a file that still calls its sound.
 - `lazy`: the chunk loads only when the workspace opens.
 - `search`/`groups`.
 
-The sweep only opens the workspace. Nothing checks that `uses.ts` is complete.
+The sweep only opens the workspace. Nothing checks that the uses table (gone since U4.7) is complete.
 
 **Logic findings**
-1. **The "Ai dùng" grouping can be wrong without any test failing (med).** `uses.ts:21-33` is typed by hand. The test only checks the rows that exist (`tests/studio-sfx.mjs:63-80`). Example: the Echo (Q) plays `sound("warn")` → `sfx_boss_telegraph_dodge` (`projects/studio-demo/content/practice/skills.ts:57`, `combatAudioSlots.ts:251`), yet `uses.ts` lists that slot only as the boss's dodge warning.
+1. **The "Ai dùng" grouping can be wrong without any test failing (med).** the hand-kept uses table (gone since U4.7) is typed by hand. The test only checks the rows that exist (`tests/studio-sfx.mjs:63-80`). Example: the Echo (Q) plays `sound("warn")` → `sfx_boss_telegraph_dodge` (`projects/studio-demo/content/practice/skills.ts:57`, the slot table, gone since U4.7), yet the uses table (gone since U4.7) lists that slot only as the boss's dodge warning.
 2. **"Every sound" is not every sound (med).** HIYUKI's recorded takes and voice lines are absent: `hiyuki-combat/sound.ts:65`, `hiyuki-combat/voice.ts:69`, `hiyuki-performance/index.ts:141`, `hiyuki-katana/sfx.ts:107`. So are the clip soundtracks (`hiyuki-r1/index.ts:42`, `hiyuki-twin/index.ts:150`) and `sora-freeze.wav`. They all play through the same engine, but none can be browsed or measured.
-3. **Five slots are listed, baked at start-up and offered in project levels, but nothing plays them (low):** `sfx_perfect_dodge_slowmo`, `sfx_quick_swap_burst`, `sfx_env_tile_shift`, `sfx_env_grapple_hook`, `sfx_ui_skill_ready`. A grep for `playSlot`/`sound(` finds no caller. They remain in `combatAudioSlots.ts` and `sfxSynth.ts:105,354,430,461,497`.
+3. **Five slots are listed, baked at start-up and offered in project levels, but nothing plays them (low):** `sfx_perfect_dodge_slowmo`, `sfx_quick_swap_burst`, `sfx_env_tile_shift`, `sfx_env_grapple_hook`, `sfx_ui_skill_ready`. A grep for `playSlot`/`sound(` finds no caller. They remain in the slot table (now `registry.ts`) and `sfxSynth.ts:105,354,430,461,497`.
 4. **Dead leftovers (low).** `SLOT_NAMES.sfx_cutscene_whoosh` has no slot (`combatAudioSlots.ts:38`). The Rin category check is dead, since `AudioCategory` no longer has "rin" (`catalogue.ts:48-49`).
 5. **The HIYUKI cue label is written twice (low).** It is hard-coded in `catalogue.ts:20` ("Cue HIYUKI · Kiếm Iai") and passed again as `cueOwner`/`cueGroup` (`scene.ts:68`). A second character's cues would need both changed.
 
@@ -1616,7 +1616,7 @@ The sweep only opens the workspace. Nothing checks that `uses.ts` is complete.
 5. **The viewport is wasted.** At both resolutions it shows HIYUKI playing a 736-frame clip with the transport row (`sfx-1920x1080.png`). For this workspace the stage adds nothing; about 60% of the screen is unrelated.
 
 **Score.** Logic 3/5, UI/UX 3/5. Top fixes:
-- (a) Derive "who uses it" from a single cue registry instead of `uses.ts` (M).
+- (a) Derive "who uses it" from a single cue registry instead of the uses table (gone since U4.7) (M).
 - (b) Add the recorded, voice and soundtrack assets as a fifth source (M).
 - (c) Add an `sfx=` deep-link and snapshot field plus an `offer("sfx.pick")` (S).
 
@@ -1762,7 +1762,7 @@ Nothing checks accuracy against a reference (for example a 1 kHz sine at −20 d
 1. **The levels reach only one playback path (med).** Only `play(slot)` applies them. `playExtra` (footsteps, `:398`), `playBuffer` (HIYUKI combat and katana cues, the SFX library, `:410`) and `playDialogue` (`:416`) ignore them. Most of what HIYUKI plays cannot be levelled per project.
 2. **A level is only heard after Save (med).** The slider edits local `state` (`project/panel.ts:176-178`); the level applies only after save through `accept()`. There is no audition, so you cannot hear a level before committing a revision.
 3. **The picker offers slots nothing plays (low).** It lists all 15 slots, including the five unused ones (Logic 3 under the sound list), keyed by raw slot id (`projects/studio-demo/studio/index.ts:12`).
-4. **Adding a sound means editing five places in code (med).** A new fighter's sound needs edits in `combatAudioSlots.ts` (type, spec, `SLOT_NAMES`), `sfxSynth.ts` (recipe and loudness table), `combatAudioEngine.ts:74-90` (`REVERB`, a `Record<SfxSlot,…>` so the compiler forces it), `recordings.ts` `mixFoley` (an id switch) and `uses.ts`. There is no data file per sound or per move.
+4. **Adding a sound means editing five places in code (med).** A new fighter's sound needs edits in the slot table (type, spec, `SLOT_NAMES`), `sfxSynth.ts` (recipe and loudness table), `combatAudioEngine.ts:74-90` (`REVERB`, a `Record<SfxSlot,…>` so the compiler forces it), `recordings.ts` `mixFoley` (an id switch) and the uses table (gone since U4.7). There is no data file per sound or per move.
 5. **The levels are not shown where sounds are judged (med).** Thư viện SFX neither shows nor applies the project's level (Logic 1 under Âm đang chọn), so the library and the project dialog disagree about how loud a slot is.
 6. **`dilate()` is never called (low).** The master muffle for slow-motion (`combatAudioEngine.ts:543-558`, `sound.ts:60-62`) is dead since the perfect dodge went.
 
@@ -1971,7 +1971,7 @@ Only in Phòng tập, and only before taking control. Leaving Phòng tập retur
 ### Cross-cutting findings for this area
 
 1. **The game's old DOM still lives inside the Studio.** `#audioMix`, `#test`, `#reset`, `#mapBloom` and `#reduceFlash` are game markup moved by id (`studio.ts:446-451, 457-458, 486`), translated by a MutationObserver (`words.ts`), bound to commands by stamping `data-cmd` (`studio.ts:1507-1514`) and driven by `press(id)` (`:692`). Every English string visible in this area comes through that path: "Hybrid · 15 slots", aria "Mute", "Reset", "Free training", "BREAK". The kit rules (`.agents/skills/studio-ui/SKILL.md` §2, §4) are bypassed.
-2. **Sound data is spread across code.** A sound is defined in about five places (slot type and spec, names, synth recipe and loudness, reverb send, Foley map), and who plays it in a sixth (`uses.ts`). Nothing ties the project levels, the library and the engine paths together. That makes per-project mixing partial (levels reach only `play()`) and leaves "Ai dùng" unchecked.
+2. **Sound data is spread across code.** A sound is defined in about five places (slot type and spec, names, synth recipe and loudness, reverb send, Foley map), and who plays it in a sixth (the uses table (gone since U4.7)). Nothing ties the project levels, the library and the engine paths together. That makes per-project mixing partial (levels reach only `play()`) and leaves "Ai dùng" unchecked.
 3. **The fight's contract is not designed for a next fighter.** The stand-in keeps Qingxiao's interface alive (`party`). Tạ Hồi Yến uses a cleaner side door (`PracticeFighter`). The HUD, the hit-stop probe and `__qa` read the stand-in. Data such as attacks, cooldowns, keys and boss stats is constants in code, repeated across files.
 4. **Practice logic sits in `studio.ts`.** Opponent, HUD key, `prepareFighter`, workspace hand-off and fight-button wiring add about 140 lines there. `practice-panel.ts` is a view that receives foreign DOM.
 5. **Tests check text, not what is shown.** `practice.mjs` asserts `#target` text and the English "Reset"; `studio-sfx.mjs` asserts determinism, not accuracy. The volume layer has no functional test.
@@ -1987,7 +1987,7 @@ Only in Phòng tập, and only before taking control. Leaving Phòng tập retur
 | 4 | **Turn Âm đang chọn into a real audition and mix panel.** "Nghe mẫu" (dry) and "Nghe như trong trận" (through `play()` with reverb send, spread and project level); a key for Nghe/Dừng and auto-play on pick; the project's **Mức phát** slider in place, with live audition and save through the project session; typed gain and frame fields. | High: one place to judge and set a sound | M | Âm đang chọn Logic 1–2, UI 1; Per-project Logic 1–2, 5, UI 1 |
 | 5 | **Make Đo âm meet the project's own audio rules.** True peak (dBTP, 4× oversampled), axes and grids, a "measure when shown" gate; A/B of two takes, loudness-matched to ±0.5 LU, with a ballot. This brings `work/sfx-pilot` into the Studio. | High for audio decisions | M (A/B: L) | Đo âm Logic 1, 3, UI 1–3 |
 | 6 | **One fighter contract.** `PracticeFighter` for everyone (the stand-in implements it); remove `party`; boss stats and move tables in data; an action map from data; per-move cue tables played through the engine. The HUD, `__qa`, the hit-stop probe and Kiểm thử read the contract. | Very high: the prerequisite for building the next fighter | L | Fighters Logic 1–3, HUD Logic 2, Kiểm thử Logic 1, 3, Cross 3 |
-| 7 | **A sound registry per project.** One table per sound: source, recipe or file, reverb send, Foley map, level, owner and move. `uses.ts`, the five dead slots and the label parsing go away. The library lists recorded, voice and soundtrack assets too. | High | L | List Logic 1–5, Per-project Logic 3–4, Cross 2 |
+| 7 | **A sound registry per project.** One table per sound: source, recipe or file, reverb send, Foley map, level, owner and move. the uses table (gone since U4.7), the five dead slots and the label parsing go away. The library lists recorded, voice and soundtrack assets too. | High | L | List Logic 1–5, Per-project Logic 3–4, Cross 2 |
 | 8 | **Phòng tập panel UX.** An "Đấu sĩ vào trận" radio list that shows what will fight when a non-fighter is on stage; wider cards; real button styling for Đặt lại; HUD bars visible on every backdrop. | Med | M | Practice UI 1–3, HUD Logic 1 |
 | 9 | **Kiểm thử as practice tools.** A hit log table (`dataTable`) with time, move, damage, hit-stop, cancel and combo; practice state in the QA bundle. | Med | M | Kiểm thử Logic 1–2, UI 1 |
 | 10 | **Use the SFX workspace's viewport.** A large waveform or spectrogram in place of the 3D stage, or at least stop the clip playing there. | Med | M | List UI 5, Đo âm UI 1 |
