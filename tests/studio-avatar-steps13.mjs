@@ -72,9 +72,9 @@ try {
   const lastLog = async () => (await st()).log[0]
   const ask = async (args) => {
     const asked = run('avatar.ask', args)
-    await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
-    const text = await v(() => document.querySelector('.av-request textarea').value)
-    await page.click('.av-request [data-act="copy-request"]')
+    await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 5000 })
+    const text = await v(() => document.querySelector('[data-dialog="request"] textarea').value)
+    await page.click('[data-dialog="request"] [data-act="copy-request"]')
     await asked
     await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
     return { id: (await st()).request.id, text }
@@ -109,8 +109,8 @@ try {
   await frames()
   const empty = await v(() => ({
     wide: 'wide' in document.querySelector('#studio [data-ui="avatar-frame"]').dataset,
-    drop: !!document.querySelector('#studio .av-drop')?.checkVisibility(),
-    tips: [...document.querySelectorAll('#studio .av-tips li strong')].filter((n) => n.checkVisibility()).map((n) => n.textContent),
+    drop: !!document.querySelector('#studio [data-act="source-drop"]')?.checkVisibility(),
+    tips: [...document.querySelectorAll('#studio [data-hook="avatar-tips"] li strong')].filter((n) => n.checkVisibility()).map((n) => n.textContent),
     features: !!document.querySelector('#studio [data-field="features"]')?.checkVisibility(),
   }))
   const imagesButton = () => v(() => { const b = document.querySelector('#studio [data-ask="images"]'); return b && { disabled: b.disabled, title: b.title } })
@@ -142,8 +142,8 @@ try {
   await refresh()
   const withSource = await v(() => ({
     size: document.querySelector('#studio [data-source="size"]')?.textContent,
-    img: !!document.querySelector('#studio .av-checker img')?.checkVisibility(),
-    drop: !!document.querySelector('#studio .av-drop')?.checkVisibility(),
+    img: !!document.querySelector('#studio [data-hook="avatar-source"] img')?.checkVisibility(),
+    drop: !!document.querySelector('#studio [data-act="source-drop"]')?.checkVisibility(),
     features: !!document.querySelector('#studio [data-field="features"]')?.checkVisibility(),
   }))
   report.source = { ...withSource, log: await lastLog() }
@@ -169,18 +169,18 @@ try {
   // ---- images ----
   await frames()
   const sheet = await v(() => ({
-    figs: [...document.querySelectorAll('#studio .av-sheet button.av-fig')].filter((n) => n.checkVisibility()).map((n) => n.dataset.image),
+    figs: [...document.querySelectorAll('#studio [data-hook="avatar-images"] button[data-image]')].filter((n) => n.checkVisibility()).map((n) => n.dataset.image),
     models: (() => { const b = document.querySelector('#studio [data-ask="models"]'); return b && !b.disabled })(),
     fix: !!document.querySelector('#studio [data-ask="image-fix"]'),
   }))
   report.sheet = sheet
   assert.deepEqual(sheet.figs, ['source', 'head-front', 'head-left', 'head-right', 'head-back', 'body-front', 'body-left', 'body-right', 'body-back'])
   assert(sheet.models && !sheet.fix, 'with 8 images and no marks, models is asked (and not image-fix): ' + JSON.stringify(sheet))
-  await page.click('#studio .av-sheet button.av-fig[data-image="head-front"]')
+  await page.click('#studio [data-hook="avatar-images"] button[data-image="head-front"]')
   await frames()
   assert.equal((await early()).open, 'head-front')
   let box
-  const measure = async () => (box = await v(() => { const r = document.querySelector('#studio .av-art .av-svg').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }))
+  const measure = async () => (box = await v(() => { const r = document.querySelector('#studio [data-hook="avatar-art"] [data-hook="avatar-ink"]').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }))
   await measure()
   const at = (fx, fy) => [box.x + box.w * fx, box.y + box.h * fy]
   const drag = async (from, to, steps = 12) => {
@@ -204,7 +204,7 @@ try {
   report.drawn = e.marks
   assert.deepEqual(e.marks.map((m) => [m.n, m.key, m.type]), [[1, 'head-front', 'pen'], [2, 'head-front', 'ring'], [3, 'head-front', 'arrow'], [4, 'head-front', 'pin']], 'the marks: ' + JSON.stringify(e.marks))
   assert(e.marks[0].points > 2 && e.marks[1].points === 2 && e.marks[3].points === 1, 'the points: ' + JSON.stringify(e.marks))
-  const svgMarks = await shown('#studio .av-art .av-mk')
+  const svgMarks = await shown('#studio [data-hook="avatar-art"] [data-hook="avatar-mark"]')
   assert.equal(svgMarks, 4, 'the marks drawn over the image')
   // The pin's note took the focus; write it.
   assert.equal(await v(() => document.activeElement?.dataset.note), e.marks[3].id, 'the new mark\'s note is not focused')
@@ -238,7 +238,7 @@ try {
   assert.equal((await early()).marks.length, 6)
   await v(() => document.activeElement?.blur())
   await run('avatar.markTool', 'erase')
-  const pin = await v(() => { const r = document.querySelector('#studio .av-art .av-mk circle').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })
+  const pin = await v(() => { const r = document.querySelector('#studio [data-hook="avatar-art"] [data-hook="avatar-mark"] circle').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })
   await page.mouse.click(...pin)
   await frames()
   assert.equal((await early()).marks.length, 5, 'erase did not remove the pin')
@@ -251,7 +251,7 @@ try {
   assert.equal(await run('avatar.image', 'head-front'), true)
   assert.equal(await run('avatar.compare'), true)
   await frames()
-  assert.equal(await shown('#studio .av-ref img'), 1, 'Đặt cạnh ảnh nguồn')
+  assert.equal(await shown('#studio [data-hook="avatar-reference"] img'), 1, 'Đặt cạnh ảnh nguồn')
   await frames()
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps13-image.png') })
   await run('avatar.compare')
@@ -267,9 +267,9 @@ try {
   const withMarks = await v(() => ({
     models: !!document.querySelector('#studio [data-ask="models"]'),
     fix: document.querySelector('#studio [data-ask="image-fix"]')?.textContent,
-    notes: [...document.querySelectorAll('#studio .av-note .av-nimg strong')].map((n) => n.textContent),
-    count: document.querySelector('#studio .av-fig[data-image="head-front"] .av-cnt')?.textContent,
-    whole: !!document.querySelector('#studio .av-fig[data-image="head-front"] .av-whole')?.checkVisibility(),
+    notes: [...document.querySelectorAll('#studio [data-hook="avatar-note"] [data-hook="avatar-note-image"] strong')].map((n) => n.textContent),
+    count: document.querySelector('#studio [data-image="head-front"] [data-hook="avatar-image-count"]')?.textContent,
+    whole: !!document.querySelector('#studio [data-image="head-front"] [data-hook="avatar-redo"]')?.checkVisibility(),
   }))
   report.withMarks = withMarks
   assert(!withMarks.models && withMarks.fix === 'Nhờ agent: Vẽ lại ảnh đã đánh dấu (5)', 'the agent buttons with marks: ' + JSON.stringify(withMarks))
@@ -328,9 +328,9 @@ try {
   assert.equal(await run('avatar.meshSpin'), true)
   // Dựng lại thân.
   const regen = run('avatar.ask', { kind: 'regenerate', input: { part: 'body' } })
-  await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
-  const regenText = await v(() => document.querySelector('.av-request textarea').value)
-  await page.click('.av-request [data-act="copy-request"]')
+  await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 5000 })
+  const regenText = await v(() => document.querySelector('[data-dialog="request"] textarea').value)
+  await page.click('[data-dialog="request"] [data-act="copy-request"]')
   await regen
   await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
   const rid = (await st()).request.id
@@ -360,7 +360,7 @@ try {
   await frames()
   await measure()
   assert.equal(await enabled('avatar.markTool'), false, 'marks can be made while looking back')
-  assert.equal(await shown('#studio .av-art + *, #studio [aria-label="Công cụ đánh dấu"]'), 0, 'the marking tools show while looking back')
+  assert.equal(await shown('#studio [data-hook="avatar-art"] + *, #studio [aria-label="Công cụ đánh dấu"]'), 0, 'the marking tools show while looking back')
   const n0 = (await early()).marks.length
   await page.mouse.click(...at(0.5, 0.5))
   assert.equal((await early()).marks.length, n0, 'a mark was made while looking back')

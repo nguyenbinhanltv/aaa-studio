@@ -371,7 +371,7 @@ try {
       }, [shot.lab[0].toString(), shot.lab[1]])
       // The room's cell takes the lab's drawing buffer size in CSS pixels (the page runs at a pixel ratio of 1).
       const ours = await studio.evaluate(async ([fn, arg, w, h]) => {
-        const c = document.querySelector('canvas.vx-view')
+        const c = document.querySelector('canvas[data-hook="view"]')
         Object.assign(c.parentElement.style, { width: w + 'px', height: h + 'px' })
         await new Function('return (' + fn + ')')()(arg)
         return { url: c.toDataURL(), width: c.width, height: c.height, gl: window.__studio.vfx.probe().glError }

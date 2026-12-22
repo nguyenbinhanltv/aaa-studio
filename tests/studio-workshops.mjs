@@ -202,7 +202,7 @@ async function arena() {
   await wait(300)
 
   // Typing in a field (the Kiểm thử tab's frame count, a field of the Phòng tập): 1 2 3 are digits.
-  const countBox = '#studio .qa-pane input[type="number"]'
+  const countBox = '#studio [data-hook="qa"] input[type="number"]'
   await show(page, 'tab:Kiểm thử')
   await ev((s) => { document.querySelector(s).value = '' }, countBox)
   await page.focus(countBox)
@@ -306,7 +306,7 @@ async function character() {
   // Studio v3 W2: the weapons are in the book too, as equipment, after the characters and bosses.
   assert.deepEqual(r.book.map((e) => e[0]), ['hiyuki', 'ta-hoi-yen', 'tacet', 'w:xuyen-vu'], 'the book')
   assert(r.book.every((e) => e[1] === 'repo'), 'origin')
-  r.panel = await ev(() => ({ spine: document.querySelector('#studio .ch-spine')?.value, readonly: document.querySelector('#studio .ch-spine')?.readOnly, from: document.querySelector('#studio .ch-table')?.dataset.from, hint: document.querySelector('#studio .ch-hint')?.textContent }))
+  r.panel = await ev(() => ({ spine: document.querySelector('#studio [data-hook="spine-note"]')?.value, readonly: document.querySelector('#studio [data-hook="spine-note"]')?.readOnly, from: document.querySelector('#studio [data-hook="skeleton-table"]')?.dataset.from, hint: document.querySelector('#studio [data-hook="item-hint"]')?.textContent }))
   assert(r.panel.readonly && /^Spine 4\.1/.test(r.panel.spine), 'the Spine notes ' + JSON.stringify(r.panel))
   // A build has no asset server: the table holds the scene's numbers.
   assert.equal(r.panel.from, 'scene', 'the asset table of a build')
@@ -376,7 +376,7 @@ async function character() {
     const d = box.querySelector('[data-pane="Rig"] details')
     d.open = true
     await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
-    const groups = [...d.querySelectorAll('.rig-group')].map((g) => g.dataset.group)
+    const groups = [...d.querySelectorAll('[data-hook="rig-group"]')].map((g) => g.dataset.group)
     const input = d.querySelector('input[type=range]')
     const records = []
     const watch = new MutationObserver((list) => records.push(...list))
@@ -421,10 +421,10 @@ async function character() {
   assert.deepEqual(r.local.requests, [], 'requests for the file')
   assert.equal((await ev(() => window.__studio.characters.list())).length, r.book.length + 1, 'the local entry is not in the book')
   keep('character-local.png', await page.screenshot())
-  await page.click(`#studio .ch-model[data-id="${m.entry.id}"] [data-cmd="char.drop"]`)
+  await page.click(`#studio [data-hook="model-card"][data-id="${m.entry.id}"] [data-cmd="char.drop"]`)
   await wait(1200)
   r.local.after = await mem()
-  r.local.left = await ev(() => [window.__studio.characters.local().length, window.__studio.state().item, !!document.querySelector('#studio .st-item[data-item^="local:"]')])
+  r.local.left = await ev(() => [window.__studio.characters.local().length, window.__studio.state().item, !!document.querySelector('#studio [data-hook="tree-item"][data-item^="local:"]')])
   assert.deepEqual(r.local.after, r.local.before, 'GPU memory after Bỏ')
   assert.deepEqual(r.local.left, [0, 'hiyuki', false], 'after Bỏ')
   await page.close()
@@ -468,7 +468,7 @@ async function inspect() {
     if (!(await seen(pane))) {
       const at = await ev((ui) => {
         // a tab, or its button in the status bar while the bottom panel is closed
-        const b = [...document.querySelectorAll(`#studio [data-ui="${ui}"], #studio .sh-shortcuts button`)].find((e) => e.checkVisibility() && (e.dataset.ui || 'dock:' + e.textContent) === ui), r = b?.getBoundingClientRect()
+        const b = [...document.querySelectorAll(`#studio [data-ui="${ui}"], #studio [data-hook="shortcuts"] button`)].find((e) => e.checkVisibility() && (e.dataset.ui || 'dock:' + e.textContent) === ui), r = b?.getBoundingClientRect()
         return r && r.right <= innerWidth && r.bottom <= innerHeight ? [r.x + r.width / 2, r.y + r.height / 2] : null
       }, tab + ':' + pane)
       assert(at, pane + ': its tab is not on screen')
@@ -483,7 +483,7 @@ async function inspect() {
   }
   assert.equal(r.tools['Soi clip'], 0, 'Soi clip is not the tab Hoạt ảnh opens on')
   await ev(() => window.__studio.ui.show('tab:Soi clip'))
-  r.about = await ev(() => ({ rows: [...document.querySelectorAll('#studio .st-clip em')].map((e) => e.textContent), facts: document.querySelector('#studio [data-ui="clip-facts"] p').textContent, bones: document.querySelector('#studio section[data-pane="Soi clip"] select').options.length }))
+  r.about = await ev(() => ({ rows: [...document.querySelectorAll('#studio [data-clip] em')].map((e) => e.textContent), facts: document.querySelector('#studio [data-ui="clip-facts"] p').textContent, bones: document.querySelector('#studio section[data-pane="Soi clip"] select').options.length }))
   assert(r.about.rows.length > 5 && r.about.rows.every((t) => /^\d+\.\d\d s$/.test(t)), 'clip rows: ' + r.about.rows.slice(0, 3))
   assert.match(r.about.facts, /^12\.27 s · 736 frame · 60 FPS$/)
   assert(r.about.bones > 20, 'the bone list is empty: ' + r.about.bones)
@@ -550,7 +550,7 @@ async function inspect() {
     const s = window.__studio, i = s.inspect
     i.markers({ bones, feet: true })
     const samples = await i.bake()
-    return { samples: samples.length, still: s.tl.still, frames: Math.round(s.tl.current.dur * 60), bones: samples.every((x) => x.bones?.length === bones.length), locks: i.locks(), motion: s.motion.locks(samples).map((l) => l.length), carry: s.motion.carry(samples), drawn: i.drawn(), lane: document.querySelectorAll('#studio .ui-lane-mark[data-kind="lock"]').length, rows: document.querySelectorAll('#studio [data-table="footlocks"] tbody tr:not(.ui-table-empty)').length }
+    return { samples: samples.length, still: s.tl.still, frames: Math.round(s.tl.current.dur * 60), bones: samples.every((x) => x.bones?.length === bones.length), locks: i.locks(), motion: s.motion.locks(samples).map((l) => l.length), carry: s.motion.carry(samples), drawn: i.drawn(), lane: document.querySelectorAll('#studio [data-hook="lane-mark"][data-kind="lock"]').length, rows: document.querySelectorAll('#studio [data-table="footlocks"] tbody tr:not([data-hook="table-empty"])').length }
   }, BONES)
   console.log('walk', JSON.stringify(r.walk))
   assert(r.walk.still, 'the jog is not on the spot')
@@ -592,8 +592,8 @@ async function inspect() {
   r.scrub = await ev(async () => {
     const s = window.__studio
     s.inspect.pause()
-    const input = document.querySelector('#studio .st-scrub')
-    const box = document.querySelector('#studio .st-tl-time')
+    const input = document.querySelector('#studio [data-hook="scrub"]')
+    const box = document.querySelector('#studio [data-cmd="time.goto"]')
     // Each write of the box, stamped with the frame it was made in (document.timeline's time is the frame's).
     const stamps = new Map()
     const note = (list) => { const at = document.timeline.currentTime; stamps.set(at, (stamps.get(at) || 0) + list.length) }

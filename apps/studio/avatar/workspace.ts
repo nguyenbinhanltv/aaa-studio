@@ -835,7 +835,7 @@ export function avatarWorkshop(o: {
 
   // ---- dock: Tiến trình --------------------------------------------------------------------------------------------
   const reqTitle = h("strong");
-  const reqStage = h("span", { class: "av-muted" });
+  const reqStage = h("span", { class: "av-muted", data: { hook: "request-stage" } });
   const reqBar = progress("Tiến độ của agent", 100);
   const reqSteps = h("ol", { data: { hook: "request-steps" }, class: "av-worklist" });
   const reqLine = h("p", { data: { hook: "request-line" }, class: "av-muted av-line" });

@@ -154,7 +154,7 @@ try {
   // ---- Nhân vật: the item, version 2 on stage, the book.
   await ws('character')
   await page.waitForFunction((i) => window.__studio.characters.project.probe(i)?.current === 2, ITEM, { timeout: 20000 })
-  same(await v((i) => !!document.querySelector(`[data-ui="browser"] .st-item[data-item="${i}"]`), ITEM), true, 'Nhân vật: the item is in the tree')
+  same(await v((i) => !!document.querySelector(`[data-ui="browser"] [data-hook="tree-item"][data-item="${i}"]`), ITEM), true, 'Nhân vật: the item is in the tree')
   await v((i) => window.__studio.choose(i), ITEM)
   let p = await showing(2)
   same([p.name, p.versions, p.error], ['Mẫu hai', [2, 1], ''], 'Nhân vật: version 2 on stage')
@@ -162,7 +162,7 @@ try {
   const book = async () => {
     await page.waitForFunction((i) => document.querySelector(`[data-versions="${i}"] [data-version="1"]`)?.checkVisibility(), ITEM, { timeout: 10000 })
     return v((i) => ({
-      inBook: !!document.querySelector(`[data-ui="browser"] .st-item[data-item="${i}"]`),
+      inBook: !!document.querySelector(`[data-ui="browser"] [data-hook="tree-item"][data-item="${i}"]`),
       versions: [...document.querySelectorAll(`[data-versions="${i}"] [data-version]`)].map((b) => [b.dataset.version, b.getAttribute('aria-pressed')]),
       model: window.__studio.characters.model(),
     }), ITEM)

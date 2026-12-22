@@ -173,20 +173,20 @@ export async function keyboard({ open, outDir, errors }) {
   // 9. The guide: ? opens, Esc closes.
   at = keys
   await press('Shift+Slash')
-  await page.waitForSelector('.st-guide', { state: 'visible', timeout: 5000 })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'visible', timeout: 5000 })
   await press('Escape')
-  await page.waitForSelector('.st-guide', { state: 'hidden', timeout: 5000 })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'hidden', timeout: 5000 })
   step('mở và đóng hướng dẫn', at)
   report.keys = keys
 
   // Single-character shortcuts off from the guide's switch, by keyboard; R then does nothing, Ctrl+K still opens.
   await press('Shift+Slash')
-  await page.waitForSelector('.st-guide', { state: 'visible' })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'visible' })
   for (let i = 0; i < 20 && !(await ev(() => document.activeElement?.dataset.cmd === 'keys.single')); i++) await press('Tab')
   await press('Space')
   report.singleOff = await ev(() => ({ saved: JSON.parse(localStorage.getItem('vesper_studio_keys_v1') || '{}').single, checked: document.querySelector('[data-cmd="keys.single"]').getAttribute('aria-checked') }))
   await press('Escape')
-  await page.waitForSelector('.st-guide', { state: 'hidden' })
+  await page.waitForSelector('[data-dialog="guide"]', { state: 'hidden' })
   // A stopped clip on the bar: R would start it again from its first frame. (The construct's strike lasts 1.25 s.)
   await palette('clip strike_dodge')
   await press('Escape')

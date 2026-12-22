@@ -43,12 +43,12 @@ const STEP_NAMES: Record<BootStep, string> = { gpu: "Khởi tạo đồ họa", 
 function buildFrame(name?: string) {
   const have = document.querySelector<HTMLElement>(".st-boot");
   if (have) return have;
-  const blank = (cls: string, hook?: string) => h("div", { class: cls, "aria-hidden": "true", data: { hook } });
+  const blank = (cls: string, data?: { hook: string }) => h("div", { class: cls, "aria-hidden": "true", data });
   const frame = h(
     "div",
     { id: "studio", class: "st-boot", data: { boot: "gpu" } },
     h("header", { data: { hook: "boot-top" }, class: "bt-top" }, h("i", { class: "bt-mark" }), h("b", null, "Vesper Studio"), h("span", null, name ? `Đang mở ${name}…` : "Đang mở…")),
-    blank("bt-rail", "boot-rail"),
+    blank("bt-rail", { hook: "boot-rail" }),
     blank("bt-side"),
     h(
       "main",

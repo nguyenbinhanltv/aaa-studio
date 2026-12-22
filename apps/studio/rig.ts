@@ -493,7 +493,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
 
   // ---- Drawer ----------------------------------------------------------------
   const head0 = h("div", { class: "chips", data: { hook: "rig-actions" } });
-  const modeRow = h("div", { class: "chips rig-modes", role: "group", "aria-label": "Chế độ vật liệu" });
+  const modeRow = h("div", { class: "chips rig-modes", data: { hook: "rig-modes" }, role: "group", "aria-label": "Chế độ vật liệu" });
   const summary = h("dl", { class: "lab-now" });
   const boneField = selectField({ label: "Xương xem trọng số", class: "ui-numfield lab-body", options: [], onChange: (v) => pickBone(v) });
   const boneSelect = boneField.select;

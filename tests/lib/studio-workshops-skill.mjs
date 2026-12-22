@@ -59,11 +59,11 @@ export async function skillPart({ open, base, report }) {
     await ev(() => window.__studio.ui.show('ws:vfx'))
     await ev(() => window.__studio.ui.show('tab:Kỹ năng'))
     // UX10: the seed, the curve's points, the tuned fields and the JSON file are folded under Nâng cao.
-    await ev(() => (document.querySelector('#studio .sk-pane [data-fold="advanced"]').open = true))
+    await ev(() => (document.querySelector('#studio [data-hook="skill-pane"] [data-fold="advanced"]').open = true))
     await wait(300)
   }
   await showTab()
-  assert(await ev(() => !!document.querySelector('#studio [data-ui="inspector"] .sk-pane')?.checkVisibility()), 'no Kỹ năng tab in the inspector of Kỹ năng VFX')
+  assert(await ev(() => !!document.querySelector('#studio [data-ui="inspector"] [data-hook="skill-pane"]')?.checkVisibility()), 'no Kỹ năng tab in the inspector of Kỹ năng VFX')
 
   // ---- The shockwave name table ----
   await ev(() => window.__studio.choose('tacet'))
@@ -140,13 +140,13 @@ export async function skillPart({ open, base, report }) {
   r.blade = await ev(async () => {
     const s = window.__studio, k = s.skill
     await k.hold(0.5)
-    const fields = ['erosion: số', 'ink (r g b) x', 'qi (r g b) z'].map((l) => document.querySelector(`#studio [data-ui="inspector"] .sk-pane [aria-label="${l}"]`)?.disabled)
+    const fields = ['erosion: số', 'ink (r g b) x', 'qi (r g b) z'].map((l) => document.querySelector(`#studio [data-ui="inspector"] [data-hook="skill-pane"] [aria-label="${l}"]`)?.disabled)
     return { blade: k.blade(), key: k.progressKey(), held: s.shader.heldValues(), uniforms: k.current().uniforms ?? null, fields }
   })
   console.log('blade', JSON.stringify(r.blade))
   assert.deepEqual(r.blade, { blade: null, key: null, held: {}, uniforms: null, fields: [true, true, true] }, 'a blade without a blade style in the scene')
   // U2.5: the fight's item shows its layers and shake; no blade style, no Kiếm section.
-  r.sections = await ev(() => [...document.querySelectorAll('#studio [data-ui="inspector"] .sk-pane .sk-section')].map((x) => [x.querySelector('h3').textContent, x.checkVisibility()]))
+  r.sections = await ev(() => [...document.querySelectorAll('#studio [data-ui="inspector"] [data-hook="skill-pane"] [data-hook="skill-section"]')].map((x) => [x.querySelector('h3').textContent, x.checkVisibility()]))
   assert.deepEqual(r.sections.filter(([n]) => n === 'Lớp' || n === 'Kiếm'), [['Lớp', true], ['Kiếm', false]], 'sections on the construct: ' + JSON.stringify(r.sections))
   await ev(() => window.__studio.skill.hold(null))
 
@@ -244,8 +244,8 @@ export async function skillPart({ open, base, report }) {
   await raf(10)
   r.inert = await ev(() => {
     const seen = (el) => !!el && el.checkVisibility()
-    const head = document.querySelector('#studio .st-fxhead'), moves = head.parentElement
-    const pane = document.querySelector('#studio [data-ui="inspector"] .sk-pane')
+    const head = document.querySelector('#studio [data-hook="moves-head"]'), moves = head.parentElement
+    const pane = document.querySelector('#studio [data-ui="inspector"] [data-hook="skill-pane"]')
     const off = (b) => b.disabled || b.getAttribute('aria-disabled') === 'true'
     const controls = [...moves.querySelectorAll('button, input'), ...pane.querySelectorAll('button, input')].filter(seen)
     return {
@@ -253,8 +253,8 @@ export async function skillPart({ open, base, report }) {
       hidden: { dummy: !seen(head.querySelector('[data-act="dummy"]')), hitstop: !seen(head.querySelector('[data-cmd="arena.hitstop"]')), shake: !seen(head.querySelector('[data-cmd="arena.shake"]')), layers: !pane.querySelector('[data-cmd="skill.layer"]')?.checkVisibility(), gain: !seen(pane.querySelector('[data-skill="gain"]')), hold: !seen(pane.querySelector('[data-skill="hold"]')) },
       off: controls.filter(off).map((b) => b.dataset.cmd || b.dataset.skill || b.getAttribute('aria-label') || b.textContent.trim().slice(0, 20)),
       count: controls.length,
-      source: pane.querySelector('.sk-source').textContent,
-      note: seen(pane.querySelector('.sk-none')),
+      source: pane.querySelector('[data-hook="skill-source"]').textContent,
+      note: seen(pane.querySelector('[data-hook="skill-fight-note"]')),
     }
   })
   console.log('HIYUKI in Kỹ năng VFX', JSON.stringify(r.inert))

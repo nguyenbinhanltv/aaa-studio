@@ -68,12 +68,12 @@ const oldWords = (page) =>
     return found
   }, LEGACY)
 // Studio v3 W7: what of the fight the Cảnh layer holds (it opens it first), and where the fight's buttons are.
-const FIGHT_IN_SCENE = ['#test', '#reset', '#theme', '#bossPick', '#foxDebug', '.st-backdrop', '[data-arena]', '[data-opponent]', '[data-act="practice"]', '[data-act="hud"]', '[data-cmd^="fight."]', '[data-cmd^="practice."]']
+const FIGHT_IN_SCENE = ['#test', '#reset', '#theme', '#bossPick', '#foxDebug', '[data-hook="backdrop"]', '[data-arena]', '[data-opponent]', '[data-act="practice"]', '[data-act="hud"]', '[data-cmd^="fight."]', '[data-cmd^="practice."]']
 const sceneFight = async (page) => {
   await page.evaluate(() => window.__studio.ui.show('panel:scene'))
   await page.waitForTimeout(200)
   const r = await page.evaluate((sels) => {
-    const layer = document.querySelector('#studio .sh-pop[data-ui="panel:scene"]')
+    const layer = document.querySelector('#studio [data-hook="pop"][data-ui="panel:scene"]')
     const text = layer?.innerText ?? ''
     return {
       open: !!layer?.checkVisibility(),

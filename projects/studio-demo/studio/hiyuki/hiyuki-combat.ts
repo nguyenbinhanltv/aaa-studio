@@ -23,7 +23,7 @@ export const combatPanel: CombatPanel = (refresh, queue) => {
   const link = h("button", { type: "button", title: "Bắt đầu từ thế thủ" }, "Tự nối đòn");
   const status = h("output", {});
   const branches = h("div", { class: "hyk-branches" });
-  const root = h("div", { class: "hyk-tools" },
+  const root = h("div", { data: { hook: "hiyuki-tools" }, class: "hyk-tools" },
     h("div", {}, mode, view),
     h("div", {}, h("label", {}, fx, "Vệt kiếm"), h("label", {}, inspect, "Điểm khớp")),
     h("div", {}, status, link), branches,

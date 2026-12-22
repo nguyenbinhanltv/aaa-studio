@@ -47,7 +47,7 @@ try {
     await page.evaluate((id) => window.__studio.choose(id), id)
     await wait(900)
     // HIYUKI's GLB loads the first time she is chosen; her clips are listed once it is in.
-    if (id === 'hiyuki') await page.waitForFunction(() => document.querySelectorAll('#studio .st-clip').length > 0, null, { timeout: 60000 })
+    if (id === 'hiyuki') await page.waitForFunction(() => document.querySelectorAll('#studio [data-clip]').length > 0, null, { timeout: 60000 })
   }
   // One of HIYUKI's combat clips (60 fps, 1.9 s, three hits).
   const CLIP = 'HYK_CHAIN_1'
@@ -77,7 +77,7 @@ try {
     // The drawer shows the live numbers and one row per record.
     await section(page, 'Hiệu năng')
     await wait(600)
-    const drawer = await page.evaluate(() => ({ live: [...document.querySelectorAll('#studio .lab-now dd')].filter((d) => d.checkVisibility()).length, rows: document.querySelectorAll('#studio .lab-table tr').length }))
+    const drawer = await page.evaluate(() => ({ live: [...document.querySelectorAll('#studio [data-hook="perf-now"] dd')].filter((d) => d.checkVisibility()).length, rows: document.querySelectorAll('#studio [data-pane="Hiệu năng"] table tr').length }))
     assert(drawer.live === 7 && drawer.rows >= 4, 'cost drawer ' + JSON.stringify(drawer))
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'lab-perf.jpg'), type: 'jpeg', quality: 80 })
     await toggle(page, 'panel:dock')
@@ -175,7 +175,7 @@ try {
         i.play('hiyuki:' + c)
         if (!s.tl.still) await s.commands.run('play.still')
         const samples = await i.bake()
-        out[c] = { still: s.tl.still, samples: samples?.length ?? 0, spans: samples ? s.motion.locks(samples).map((l) => l.length) : null, carry: samples ? s.motion.carry(samples) : null, lane: document.querySelectorAll('#studio .ui-lane-mark[data-kind="lock"]').length }
+        out[c] = { still: s.tl.still, samples: samples?.length ?? 0, spans: samples ? s.motion.locks(samples).map((l) => l.length) : null, carry: samples ? s.motion.carry(samples) : null, lane: document.querySelectorAll('#studio [data-hook="lane-mark"][data-kind="lock"]').length }
       }
       i.markers({ bones: [], feet: false })
       return out
@@ -230,11 +230,11 @@ try {
       await choose(id)
       const rows = await page.evaluate(async () => {
         const s = window.__studio, out = []
-        for (const b of document.querySelectorAll('#studio .st-clip')) {
+        for (const b of document.querySelectorAll('#studio [data-clip]')) {
           const name = b.dataset.clip
           if (!name || !s.tl.pick(name)) continue
           await new Promise((r) => setTimeout(r, 60))
-          const n = (c) => document.querySelectorAll('#studio .st-timeline .' + c).length
+          const n = (c) => document.querySelectorAll('#studio [data-hook="timeline"] .' + c).length
           out.push({ name, hits: n('st-tl-hit'), stops: n('st-tl-stop'), cancel: n('st-tl-cancel') })
         }
         return out
@@ -416,7 +416,7 @@ try {
     await show(page, 'panel:browser')
     await page.click('#studio [data-act="practice"]')
     await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
-    const bar = await page.isVisible('#studio .st-practice')
+    const bar = await page.isVisible('#studio [data-hook="practice-bar"]')
     await page.click('#studio [data-act="leave"]')
     await page.waitForFunction(() => !window.__studio.practice.captured)
     const back = await page.isVisible('#studio [data-act="practice"]')
@@ -556,7 +556,7 @@ try {
     // Studio U0.3: on HIYUKI's 60 fps clip the readout's clip frame is the transport's frame, and a held video writes
     // nothing into the drawer (the readout is written only when its text changes).
     await page.evaluate(() => window.__studio.tl.seek(0.5)); await wait(400)
-    const readout = await page.evaluate(() => ({ ref: document.querySelector('#studio [data-pane="Tham khảo"] > p.st-soon').textContent, bar: document.querySelector('#studio .st-tl-time').textContent, fps: window.__studio.tl.fps }))
+    const readout = await page.evaluate(() => ({ ref: document.querySelector('#studio [data-pane="Tham khảo"] > [data-hook="ref-readout"]').textContent, bar: document.querySelector('#studio [data-cmd="time.goto"]').textContent, fps: window.__studio.tl.fps }))
     const clipFrame = +readout.ref.match(/clip frame (\d+)/)?.[1], barFrame = +readout.bar.match(/frame (\d+)\//)?.[1]
     const quiet = await page.evaluate(() => new Promise((ok) => {
       const seen = { childList: 0, all: 0 }
@@ -595,7 +595,7 @@ try {
     const tall = await m()
     // The ruler is drawn: some of the overlay is painted.
     const painted = await page.evaluate(() => {
-      const c = document.querySelector('#studio canvas.lab-overlay'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data
+      const c = document.querySelector('#studio canvas[data-hook="measure-overlay"]'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data
       let n = 0
       for (let i = 3; i < d.length; i += 16) if (d[i]) n++
       return n
@@ -695,7 +695,7 @@ try {
     await solo.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await solo.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     const ready = await solo.evaluate(() => window.__studio.ready)
-    await solo.waitForFunction(() => document.querySelectorAll('#studio .st-clip').length > 0, null, { timeout: 60000 })
+    await solo.waitForFunction(() => document.querySelectorAll('#studio [data-clip]').length > 0, null, { timeout: 60000 })
     await solo.waitForTimeout(1500)
     const first = await solo.evaluate(() => window.__studio.state())
     // Her clips play.
@@ -717,8 +717,8 @@ try {
     // down the cover's text (and whether the rows are locked) each time it changes.
     await solo.evaluate(() => {
       window.__sameDocument = true
-      const c = document.querySelector('.st-loadcover'), seen = (window.__covers = [])
-      new MutationObserver(() => { if (!c.hidden) seen.push({ text: c.textContent, inert: !!document.querySelector('.st-tree')?.inert }) }).observe(c, { attributes: true, childList: true, characterData: true, subtree: true })
+      const c = document.querySelector('[data-hook="load-cover"]'), seen = (window.__covers = [])
+      new MutationObserver(() => { if (!c.hidden) seen.push({ text: c.textContent, inert: !!document.querySelector('[data-hook="tree"]')?.inert }) }).observe(c, { attributes: true, childList: true, characterData: true, subtree: true })
     })
     const t0 = Date.now()
     const tacetIn = await solo.evaluate(() => window.__studio.choose('tacet').then(() => 'resolved', (e) => String(e?.message ?? e)))
@@ -726,7 +726,7 @@ try {
     const covers = await solo.evaluate(() => window.__covers)
     const seen = new Set(covers.map((c) => c.text)), locked = new Set(covers.map((c) => c.inert))
     await solo.waitForTimeout(900)
-    const inPage = await solo.evaluate(() => ({ item: window.__studio.state().item, loaded: window.__studio.loaded('tacet'), cover: !!document.querySelector('.st-loadcover')?.checkVisibility(), inert: !!document.querySelector('.st-tree')?.inert }))
+    const inPage = await solo.evaluate(() => ({ item: window.__studio.state().item, loaded: window.__studio.loaded('tacet'), cover: !!document.querySelector('[data-hook="load-cover"]')?.checkVisibility(), inert: !!document.querySelector('[data-hook="tree"]')?.inert }))
     const tacetMoves = await moves(solo)
     const tacetShotIn = await solo.evaluate(() => window.__studio.replay.shot('parry', 45))
     say('load choose(tacet) in the page', JSON.stringify({ tacetIn, ms: tacetMs, cover: [...seen], locked: [...locked], navigated: navigated.slice(before), inPage, moves: tacetMoves }))
@@ -740,7 +740,7 @@ try {
     // (What its moves linked or allocated is judged at the end of the part, after the yardstick page.)
     // Back to HIYUKI and her clip: she still plays.
     await solo.evaluate(() => window.__studio.choose('hiyuki'))
-    await solo.waitForFunction(() => document.querySelectorAll('#studio .st-clip').length > 0, null, { timeout: 60000 })
+    await solo.waitForFunction(() => document.querySelectorAll('#studio [data-clip]').length > 0, null, { timeout: 60000 })
     await solo.evaluate((c) => window.__studio.tl.pick(c), CLIP)
     await solo.waitForTimeout(400)
     assert.equal(await solo.evaluate(() => window.__studio.now().name), CLIP, 'her clip after the fight loaded in the page')

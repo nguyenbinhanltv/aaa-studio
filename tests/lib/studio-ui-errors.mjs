@@ -30,10 +30,10 @@ export async function errors({ open, outDir }) {
   const wait = (ms) => page.waitForTimeout(ms)
   /** The messages showing: text without the button, role, action label, data-ms. */
   const toasts = () =>
-    ev((sel) => [...document.querySelectorAll(sel + ' .st-flash')].map((t) => ({ text: t.querySelector('span').textContent, role: t.getAttribute('role'), action: t.querySelector('button')?.textContent ?? null, ms: +t.dataset.ms })), REGION)
+    ev((sel) => [...document.querySelectorAll(sel + ' [data-hook="toast"]')].map((t) => ({ text: t.querySelector('span').textContent, role: t.getAttribute('role'), action: t.querySelector('button')?.textContent ?? null, ms: +t.dataset.ms })), REGION)
   const find = async (start) => (await toasts()).find((t) => t.text.startsWith(start)) ?? null
   /** Wait until the stack is empty (each part starts from no message). */
-  const drain = () => page.waitForFunction((sel) => !document.querySelector(sel + ' .st-flash'), REGION, { timeout: 20000 })
+  const drain = () => page.waitForFunction((sel) => !document.querySelector(sel + ' [data-hook="toast"]'), REGION, { timeout: 20000 })
 
   // ---- U1.3: one persistent live region ----
   report.region = await ev((sel) => {
@@ -64,7 +64,7 @@ export async function errors({ open, outDir }) {
   assert.equal(d.find((t) => t.text === 'Hỏng.').role, 'alert', 'an error is not role=alert')
   assert.equal(d.find((t) => t.text === 'Đã xóa.').role, null, 'a message that is not an error has a live role of its own inside the live region')
   await ev(() => window.__studio.toast('x'.repeat(400), { ms: 600 }))
-  assert.equal(await ev((sel) => +[...document.querySelectorAll(sel + ' .st-flash')].at(-1)?.dataset.ms, REGION), 600, 'ms given is kept')
+  assert.equal(await ev((sel) => +[...document.querySelectorAll(sel + ' [data-hook="toast"]')].at(-1)?.dataset.ms, REGION), 600, 'ms given is kept')
   await drain()
 
   // ---- U1.3: axe with a plain, an error and an action message showing ----
@@ -87,7 +87,7 @@ export async function errors({ open, outDir }) {
 
   // ---- U1.3: timers pause on hover ----
   await ev(() => window.__studio.toast('Dừng khi rê chuột.', { ms: 1200 }))
-  await page.hover(REGION + ' .st-flash')
+  await page.hover(REGION + ' [data-hook="toast"]')
   await wait(2200)
   report.hover = { held: !!(await find('Dừng khi rê chuột.')), paused: await ev((sel) => document.querySelector(sel).hasAttribute('data-paused'), REGION) }
   await page.mouse.move(683, 700)
@@ -99,7 +99,7 @@ export async function errors({ open, outDir }) {
 
   // ---- U1.3: timers pause while the focus is in the stack ----
   await ev(() => window.__studio.toast('Dừng khi có focus.', { action: 'Hoàn tác', ms: 1200 }))
-  await ev((sel) => document.querySelector(sel + ' .st-flash button').focus(), REGION)
+  await ev((sel) => document.querySelector(sel + ' [data-hook="toast"] button').focus(), REGION)
   await wait(2200)
   report.focus = { held: !!(await find('Dừng khi có focus.')) }
   await ev(() => document.activeElement.blur())
@@ -129,7 +129,7 @@ export async function errors({ open, outDir }) {
   await page.waitForSelector('[data-ui="palette"]')
   await ev(() => window.__studio.toast('Trong bảng lệnh.', { action: 'Đóng thử', ms: 30000 }))
   report.dialog = { inert: await ev((sel) => document.querySelector(sel).inert, REGION) }
-  await page.locator(REGION + ' .st-flash', { hasText: 'Trong bảng lệnh.' }).getByRole('button', { name: 'Đóng thử' }).click({ timeout: 3000 })
+  await page.locator(REGION + ' [data-hook="toast"]', { hasText: 'Trong bảng lệnh.' }).getByRole('button', { name: 'Đóng thử' }).click({ timeout: 3000 })
   report.dialog.pressed = !(await find('Trong bảng lệnh.'))
   report.dialog.palette = await ev(() => window.__studio.palette.shown)
   assert.deepEqual(report.dialog, { inert: false, pressed: true, palette: true }, 'a message with the palette open: ' + JSON.stringify(report.dialog))
@@ -158,7 +158,7 @@ export async function errors({ open, outDir }) {
     window.__copied = null
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => void (window.__copied = t) } })
   })
-  await page.locator(REGION + ' .st-flash', { hasText: btn.title + ': ' }).getByRole('button', { name: 'Chép chi tiết' }).click()
+  await page.locator(REGION + ' [data-hook="toast"]', { hasText: btn.title + ': ' }).getByRole('button', { name: 'Chép chi tiết' }).click()
   const copied = await ev(() => window.__copied)
   report.command.copied = copied?.split('\n').slice(0, 3)
   assert(copied && copied.includes('Ở: ' + btn.title) && copied.includes('Lỗi: Lỗi thử của lệnh ' + btn.id) && copied.includes('Stack:') && copied.includes('Địa chỉ: '), 'Chép chi tiết: ' + copied)

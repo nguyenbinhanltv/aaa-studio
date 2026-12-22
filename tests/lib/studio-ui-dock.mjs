@@ -47,11 +47,11 @@ export async function dock({ open, browser, outDir, errors }) {
     const t = document.querySelector(`#studio [data-table="${name}"]`), panel = t.closest('[role="tabpanel"]')
     const pr = panel.getBoundingClientRect()
     const heads = [...t.querySelectorAll('thead th')].map((th) => { const r = th.getBoundingClientRect(); return { text: th.textContent.trim(), sort: th.getAttribute('aria-sort'), shown: th.checkVisibility() && r.left >= pr.left - 0.5 && r.right <= pr.right + 0.5 && r.width > 8 } })
-    const rows = [...t.querySelectorAll('tbody tr:not(.ui-table-empty)')]
+    const rows = [...t.querySelectorAll('tbody tr:not([data-hook="table-empty"])')]
     return {
       heads,
       rows: rows.length,
-      flagged: rows.filter((r) => r.dataset.flag !== undefined).map((r) => ({ why: r.dataset.flag, icon: !!r.querySelector('.ui-flag svg'), text: r.querySelector('.ui-flag')?.textContent.trim() ?? '' })),
+      flagged: rows.filter((r) => r.dataset.flag !== undefined).map((r) => ({ why: r.dataset.flag, icon: !!r.querySelector('[data-hook="flag"] svg'), text: r.querySelector('[data-hook="flag"]')?.textContent.trim() ?? '' })),
       panel: { scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth, scrollHeight: panel.scrollHeight, clientHeight: panel.clientHeight },
       table: { scrollWidth: t.scrollWidth, width: t.getBoundingClientRect().width },
     }
@@ -110,16 +110,16 @@ export async function dock({ open, browser, outDir, errors }) {
   await ev(() => window.__studio.tl.pick('Strike_Parry')); await wait(300)
   const lanes = () => ev(() => {
     const pane = document.querySelector('#studio [data-pane="Dòng thời gian"]')
-    const rows = [...pane.querySelectorAll('[data-table="marks"] tbody tr:not(.ui-table-empty)')]
+    const rows = [...pane.querySelectorAll('[data-table="marks"] tbody tr:not([data-hook="table-empty"])')]
     return {
-      labels: [...pane.querySelectorAll('.ui-lane:not(.ui-lane-ruler)')].filter((l) => l.checkVisibility()).map((l) => l.querySelector('.ui-lane-label').textContent.trim()),
+      labels: [...pane.querySelectorAll('[data-hook="lane"]')].filter((l) => l.checkVisibility()).map((l) => l.querySelector('[data-hook="lane-label"]').textContent.trim()),
       rows: rows.length,
       current: rows.findIndex((r) => r.getAttribute('aria-current') === 'true'),
-      marks: pane.querySelectorAll('.ui-lane-mark').length,
-      ticks: document.querySelectorAll('#studio .st-timeline .st-tl-tick, #studio .st-timeline .st-tl-mark').length,
-      hits: document.querySelectorAll('.st-tl-hit').length,
-      ruler: pane.querySelectorAll('.ui-tick').length,
-      label: document.querySelector('.st-tl-time').textContent,
+      marks: pane.querySelectorAll('[data-hook="lane-mark"]').length,
+      ticks: document.querySelectorAll('#studio [data-hook="timeline"] [data-tick]').length,
+      hits: document.querySelectorAll('[data-tick="hit"]').length,
+      ruler: pane.querySelectorAll('[data-hook="ruler-tick"]').length,
+      label: document.querySelector('[data-cmd="time.goto"]').textContent,
     }
   })
   const l0 = await lanes()
@@ -129,8 +129,8 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(l0.labels.every((s) => s.length > 0), 'a lane without a name')
   // Studio U0.6: each lane's key is a small swatch and its name is drawn beside it, inside the label column (the
   // Hit-stop key once filled the column and hid "Hit-stop").
-  report.keys = await ev(() => [...document.querySelectorAll('#studio [data-pane="Dòng thời gian"] .ui-lane:not(.ui-lane-ruler)')].filter((l) => l.checkVisibility()).map((l) => {
-    const label = l.querySelector('.ui-lane-label'), key = label.querySelector('.ui-lane-key'), words = document.createRange()
+  report.keys = await ev(() => [...document.querySelectorAll('#studio [data-pane="Dòng thời gian"] [data-hook="lane"]')].filter((l) => l.checkVisibility()).map((l) => {
+    const label = l.querySelector('[data-hook="lane-label"]'), key = label.querySelector('[data-hook="lane-key"]'), words = document.createRange()
     words.selectNodeContents(label); words.setStartAfter(key)
     const k = key.getBoundingClientRect(), w = words.getBoundingClientRect(), c = label.getBoundingClientRect()
     return { name: label.textContent.trim(), key: Math.round(k.width), clear: w.width > 8 && w.left >= k.right - 0.5 && w.right <= c.right + 0.5 }
@@ -139,7 +139,7 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(report.keys.every((k) => k.key <= 14 && k.clear), 'a lane key covers its name: ' + JSON.stringify(report.keys))
   assert.equal(l0.rows, l0.ticks, 'the marks table and the scrub bar\'s ticks')
   assert.equal(l0.marks, l0.rows, 'marks on the lanes and rows in the table')
-  assert.equal(l0.hits, 1, '.st-tl-hit on the whole page with Strike_Parry')
+  assert.equal(l0.hits, 1, '[data-tick="hit"] on the whole page with Strike_Parry')
   assert(l0.ruler >= 2, 'no ruler')
   // Ctrl+→ from the first frame: every mark in turn, in time order; then nothing past the last; Ctrl+← back.
   await ev(() => document.activeElement?.blur())
@@ -158,7 +158,7 @@ export async function dock({ open, browser, outDir, errors }) {
   await page.keyboard.press('Control+ArrowLeft'); await wait(120)
   assert.equal((await lanes()).current, l0.rows - 2, 'Ctrl+← does not go to the mark before')
   // A lane mark goes to its frame: the blow at 1.14 s, frame 34 of 38.
-  await page.click('#studio [data-pane="Dòng thời gian"] .ui-lane-mark[data-kind="hit"]'); await wait(150)
+  await page.click('#studio [data-pane="Dòng thời gian"] [data-hook="lane-mark"][data-kind="hit"]'); await wait(150)
   report.hitLabel = (await lanes()).label
   assert.match(report.hitLabel, /frame 34\//, 'the hit mark does not go to frame 34: ' + report.hitLabel)
 
@@ -167,8 +167,8 @@ export async function dock({ open, browser, outDir, errors }) {
   // whose options carry [data-shot]; speed, Lặp and Tại chỗ are one group; the readout opens a typed frame field.
   report.transport = await ev(() => {
     const row = document.querySelector('#studio [data-ui="transport"]').getBoundingClientRect()
-    const scrub = document.querySelector('#studio .st-scrub').getBoundingClientRect()
-    const sel = document.querySelector('#studio select[data-act="shot"]'), group = document.querySelector('#studio .st-tl-rate')
+    const scrub = document.querySelector('#studio [data-hook="scrub"]').getBoundingClientRect()
+    const sel = document.querySelector('#studio select[data-act="shot"]'), group = document.querySelector('#studio [data-hook="rate"]')
     return {
       row: Math.round(row.width), scrub: Math.round(scrub.width),
       shots: sel ? [...sel.options].map((o) => o.dataset.shot) : [], shotButtons: document.querySelectorAll('#studio button[data-shot]').length,
@@ -196,27 +196,27 @@ export async function dock({ open, browser, outDir, errors }) {
   await ev(() => window.__studio.commands.run('camera.shot', 'full')); await wait(100)
   assert.equal(await ev(() => document.querySelector('#studio select[data-act="shot"]').value), 'full', 'the shot select does not follow camera.shot')
   // The typed frame: a click on the readout, 20, Enter.
-  const readout = () => ev(() => document.querySelector('#studio .st-tl-time').textContent)
-  await page.click('#studio .st-tl-time'); await wait(150)
-  report.frameField = await ev(() => { const f = document.querySelector('#studio [data-act="frame-field"]'); return { shown: f.checkVisibility(), focused: document.activeElement === f, readout: document.querySelector('#studio .st-tl-time').checkVisibility() } })
+  const readout = () => ev(() => document.querySelector('#studio [data-cmd="time.goto"]').textContent)
+  await page.click('#studio [data-cmd="time.goto"]'); await wait(150)
+  report.frameField = await ev(() => { const f = document.querySelector('#studio [data-act="frame-field"]'); return { shown: f.checkVisibility(), focused: document.activeElement === f, readout: document.querySelector('#studio [data-cmd="time.goto"]').checkVisibility() } })
   assert.deepEqual(report.frameField, { shown: true, focused: true, readout: false }, 'the readout does not open the frame field')
   await page.keyboard.type('20'); await page.keyboard.press('Enter'); await wait(200)
   report.typed = await readout()
   assert.match(report.typed, /frame 20\//, 'typing 20 and Enter does not go to frame 20: ' + report.typed)
-  assert.deepEqual(await ev(() => ({ field: document.querySelector('#studio [data-act="frame-field"]').checkVisibility(), readout: document.querySelector('#studio .st-tl-time').checkVisibility(), stopped: window.__studio.tl.stopped })), { field: false, readout: true, stopped: true }, 'the field does not give the readout back')
+  assert.deepEqual(await ev(() => ({ field: document.querySelector('#studio [data-act="frame-field"]').checkVisibility(), readout: document.querySelector('#studio [data-cmd="time.goto"]').checkVisibility(), stopped: window.__studio.tl.stopped })), { field: false, readout: true, stopped: true }, 'the field does not give the readout back')
 
   // The ruler seeks where it is clicked; a drag over a lane's empty track scrubs; with the focus on the scrub, → steps
   // one frame and Shift+→ ten.
   const frameNow = async () => +(await readout()).match(/frame (\d+)\//)[1]
   const frames = await ev(() => Math.round(window.__studio.tl.current.dur * window.__studio.tl.fps))
-  const ruler = await ev(() => { const r = document.querySelector('#studio [data-pane="Dòng thời gian"] .ui-ruler').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width } })
+  const ruler = await ev(() => { const r = document.querySelector('#studio [data-pane="Dòng thời gian"] [data-hook="ruler"]').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width } })
   const xOf = (frac) => ruler.x + 6 + frac * (ruler.w - 12)
   await page.mouse.click(xOf(0.5), ruler.y); await wait(200)
   report.rulerClick = { frame: await frameNow(), want: Math.round(frames / 2), stopped: await ev(() => window.__studio.tl.stopped) }
   assert(Math.abs(report.rulerClick.frame - report.rulerClick.want) <= 1 && report.rulerClick.stopped, 'a click on the ruler does not seek there: ' + JSON.stringify(report.rulerClick))
   const lane = await ev(() => {
     // The emptiest visible lane, and a point on it at least 12 px from any mark.
-    const tracks = [...document.querySelectorAll('#studio [data-pane="Dòng thời gian"] .ui-lane:not(.ui-lane-ruler)')].filter((l) => l.checkVisibility()).map((l) => l.querySelector('.ui-lane-track'))
+    const tracks = [...document.querySelectorAll('#studio [data-pane="Dòng thời gian"] [data-hook="lane"]')].filter((l) => l.checkVisibility()).map((l) => l.querySelector('[data-hook="lane-track"]'))
     const t = tracks.sort((a, b) => a.children.length - b.children.length)[0], r = t.getBoundingClientRect()
     const marks = [...t.children].map((m) => m.getBoundingClientRect())
     const free = (x) => marks.every((m) => x < m.left - 12 || x > m.right + 12)
@@ -239,7 +239,7 @@ export async function dock({ open, browser, outDir, errors }) {
   report.laneKeys = [f0, f1, f2]
   assert.deepEqual(report.laneKeys, [f0, f0 - 1, f0 - 11], 'the lanes\' scrub does not step with ← and Shift+←: ' + report.laneKeys)
   // The lanes' marks take no Tab: the scrub is the timeline's one stop, the table has a button per mark.
-  assert.equal(await ev(() => [...document.querySelectorAll('#studio .ui-lane-mark')].filter((b) => b.tabIndex >= 0).length), 0, 'a lane mark is a Tab stop')
+  assert.equal(await ev(() => [...document.querySelectorAll('#studio [data-hook="lane-mark"]')].filter((b) => b.tabIndex >= 0).length), 0, 'a lane mark is a Tab stop')
   await ev(() => document.activeElement?.blur())
 
   // An idle clip (no combat mark): no empty combat lane, one line that says so, the ruler still scrubs.
@@ -253,10 +253,10 @@ export async function dock({ open, browser, outDir, errors }) {
   await ui('show', 'dock:Dòng thời gian'); await wait(200)
   report.idle = await ev(() => {
     const pane = document.querySelector('#studio [data-pane="Dòng thời gian"]')
-    const shown = [...pane.querySelectorAll('.ui-lane:not(.ui-lane-ruler)')].filter((l) => l.checkVisibility())
+    const shown = [...pane.querySelectorAll('[data-hook="lane"]')].filter((l) => l.checkVisibility())
     return {
-      lanes: shown.map((l) => ({ name: l.querySelector('.ui-lane-label').textContent.trim(), marks: l.querySelectorAll('.ui-lane-mark').length })),
-      none: pane.querySelector('.ui-lanes-none').checkVisibility(), ruler: pane.querySelector('.ui-ruler').checkVisibility(), scrub: pane.querySelector('[data-act="lane-scrub"]').checkVisibility(),
+      lanes: shown.map((l) => ({ name: l.querySelector('[data-hook="lane-label"]').textContent.trim(), marks: l.querySelectorAll('[data-hook="lane-mark"]').length })),
+      none: pane.querySelector('[data-hook="lanes-none"]').checkVisibility(), ruler: pane.querySelector('[data-hook="ruler"]').checkVisibility(), scrub: pane.querySelector('[data-act="lane-scrub"]').checkVisibility(),
     }
   })
   say('idle clip', idle, JSON.stringify(report.idle))
@@ -285,16 +285,16 @@ export async function dock({ open, browser, outDir, errors }) {
   await p2.waitForTimeout(200)
   report.compare = await p2.evaluate(() => {
     const d = document.querySelector('#studio > [data-ui="dock"]').getBoundingClientRect()
-    const row = document.querySelector('#studio .lab-compare'), rr = row.getBoundingClientRect()
-    const view = row.querySelector('.lab-view [data-compare]'), vr = view.getBoundingClientRect()
+    const row = document.querySelector('#studio [data-hook="compare"]'), rr = row.getBoundingClientRect()
+    const view = row.querySelector('[data-hook="compare-view"] [data-compare]'), vr = view.getBoundingClientRect()
     const se = document.scrollingElement
     return {
       dock: Math.round(d.height),
       view: { kind: view.dataset.compare, w: vr.width, h: vr.height, canvases: view.querySelectorAll('canvas').length },
-      steps: [...row.querySelectorAll('.lab-steps [data-step]')].map((b) => b.getAttribute('aria-pressed')),
+      steps: [...row.querySelectorAll('[data-hook="compare-steps"] [data-step]')].map((b) => b.getAttribute('aria-pressed')),
       row: { inDock: rr.left >= d.left - 0.5 && rr.right <= d.right + 0.5 && rr.top >= d.top - 0.5 },
       page: { scrollWidth: se.scrollWidth, scrollHeight: se.scrollHeight, W: innerWidth, H: innerHeight },
-      table: document.querySelectorAll('#studio [data-table="compare"] tbody tr:not(.ui-table-empty)').length,
+      table: document.querySelectorAll('#studio [data-table="compare"] tbody tr:not([data-hook="table-empty"])').length,
     }
   })
   say('So sánh', JSON.stringify(report.compare), 'changed', diffs.map((x) => x.changed.toFixed(3)).join(' '))
@@ -305,20 +305,20 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.equal(c.steps.filter((x) => x === 'true').length, 1, 'one step is shown')
   assert(c.view.kind === 'split' && c.view.canvases === 2 && c.view.w >= 300 && c.view.h >= 160, 'the Compare picture: ' + JSON.stringify(c.view))
   assert(c.row.inDock, 'the Compare row leaves the dock: ' + JSON.stringify(c.row))
-  const split = () => p2.evaluate(() => document.querySelectorAll('#studio .lab-view canvas')[1].style.clipPath)
+  const split = () => p2.evaluate(() => document.querySelectorAll('#studio [data-hook="compare-view"] canvas')[1].style.clipPath)
   const half = await split()
-  await p2.focus('#studio .lab-view [data-act="split"]'); await p2.keyboard.press('Home')
+  await p2.focus('#studio [data-hook="compare-view"] [data-act="split"]'); await p2.keyboard.press('Home')
   assert(half !== (await split()) && / 0(%|px)?\)$/.test(await split()), 'the divider does not follow the keys: ' + half + ' ' + (await split()))
   await p2.evaluate(() => window.__studio.commands.run('compare.diff'))
-  assert.equal(await p2.getAttribute('#studio .lab-view [data-compare]', 'data-compare'), 'diff', 'Chỗ khác nhau shows no difference picture')
+  assert.equal(await p2.getAttribute('#studio [data-hook="compare-view"] [data-compare]', 'data-compare'), 'diff', 'Chỗ khác nhau shows no difference picture')
   await p2.evaluate(() => window.__studio.commands.run('compare.diff'))
   assert(c.page.scrollWidth <= c.page.W && c.page.scrollHeight <= c.page.H, 'the page scrolls: ' + JSON.stringify(c.page))
   assert.equal(c.table, steps, 'one table row per step')
-  await p2.click('#studio .lab-compare [data-cmd="compare.zoom"]'); await p2.waitForTimeout(250)
-  const big = await p2.evaluate(() => { const c = document.querySelector('.lab-zoom [data-compare] canvas'); return c ? c.getBoundingClientRect().width : 0 })
+  await p2.click('#studio [data-hook="compare"] [data-cmd="compare.zoom"]'); await p2.waitForTimeout(250)
+  const big = await p2.evaluate(() => { const c = document.querySelector('[data-dialog="compare-zoom"] [data-compare] canvas'); return c ? c.getBoundingClientRect().width : 0 })
   assert(big > 400, 'a Compare picture does not open large: ' + big)
   await p2.keyboard.press('Escape'); await p2.waitForTimeout(200)
-  assert(!(await p2.$('.lab-zoom')), 'Esc does not close the large picture')
+  assert(!(await p2.$('[data-dialog="compare-zoom"]')), 'Esc does not close the large picture')
   await p2.close()
 
   assert.deepEqual(errors, [], 'page errors')

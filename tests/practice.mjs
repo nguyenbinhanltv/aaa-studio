@@ -167,9 +167,9 @@ try {
   await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
   assert(page.requests.some(practiceJs), 'the practice chunk was not loaded on enter')
   const ui = {
-    tree: await seen('#studio .st-tree'), drawers: await seen('#studio .st-drawers'), timeline: await seen('#studio .st-timeline'),
-    search: await seen('#studio .sh-search'), camera: await seen('#studio .sh-camera'),
-    bar: await seen('#studio .st-practice'), mute: await seen('#mute'), muteRight: (await muteShows()) === (await muted()),
+    tree: await seen('#studio [data-hook="tree"]'), drawers: await seen('#studio .st-drawers'), timeline: await seen('#studio [data-hook="timeline"]'),
+    search: await seen('#studio [data-hook="search"]'), camera: await seen('#studio [data-ui="camera"]'),
+    bar: await seen('#studio [data-hook="practice-bar"]'), mute: await seen('#mute'), muteRight: (await muteShows()) === (await muted()),
   }
   report.captureUi = ui
   assert(!ui.tree && !ui.drawers && !ui.timeline && !ui.search && !ui.camera && ui.bar && ui.mute && ui.muteRight, 'captured UI: ' + JSON.stringify(ui))
@@ -205,7 +205,7 @@ try {
   // ---- 5 s of the stand-in against the construct, then Esc, with one of HIYUKI's clips held ----
   await choose('hiyuki')
   await show(page, 'ws:animation')
-  await page.waitForFunction((c) => !!document.querySelector(`#studio .st-clip[data-clip="${c}"]`), HELD, { timeout: 30000 })
+  await page.waitForFunction((c) => !!document.querySelector(`#studio [data-clip="${c}"]`), HELD, { timeout: 30000 })
   // A clip with a clock (an attack, not a loop), held 0.4 s in at ¼.
   await ev((c) => { window.__studio.tl.pick(c); window.__studio.tl.setSpeed(0.25) }, HELD)
   await wait(300)
@@ -246,7 +246,7 @@ try {
   assert(report.echo.length > 0, 'Q did not bring the Echo out: ' + JSON.stringify({ vis0, vis1 }))
   assert.deepEqual(refused, { e: true, f: true, r: true }, 'E F R in the Phòng tập do not say the stand-in has no moves')
   // The construct fights back (the Tacet chip): its warning comes, and the fight goes on while the keys are pressed.
-  await page.click('#studio .st-practice [data-opponent="tacet"]')
+  await page.click('#studio [data-hook="practice-bar"] [data-opponent="tacet"]')
   const fighting = await ev(() => document.getElementById('hud')?.dataset.boss === 'fights')
   const warned = new Set()
   const t0 = Date.now()
@@ -312,7 +312,7 @@ try {
     r.panel = await e((s) => {
       const root = document.querySelector(s), seen = (q) => !!root.querySelector(q)?.checkVisibility()
       return {
-        shown: root.checkVisibility(), fighter: root.querySelector('.st-pp-fighter[aria-pressed="true"] strong')?.textContent,
+        shown: root.checkVisibility(), fighter: root.querySelector('[data-fighter][aria-pressed="true"] strong')?.textContent,
         // UX13: the stage shows who the card names: the stand-in, with HIYUKI put away, and one Vào trận.
         enters: [...document.querySelectorAll('#studio [data-cmd="practice.enter"]')].filter((b) => b.checkVisibility()).length,
         opponents: [...root.querySelectorAll('[data-opponent]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.opponent),
@@ -331,7 +331,7 @@ try {
     await p.click(`${panel} [data-act="practice"]`)
     await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 30000 })
     await w(300)
-    r.entered = { test: await testOn(), bar: await e(() => document.querySelector('#studio .st-practice [data-opponent="tacet"]')?.getAttribute('aria-pressed')), hud: await onPage() }
+    r.entered = { test: await testOn(), bar: await e(() => document.querySelector('#studio [data-hook="practice-bar"] [data-opponent="tacet"]')?.getAttribute('aria-pressed')), hud: await onPage() }
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
     await w(400)
@@ -355,7 +355,7 @@ try {
     // choice is kept for the next page.
     await e(() => window.__studio.practice.enter())
     await p.waitForFunction(() => window.__studio.practice.captured)
-    const says = () => e((s) => ({ test: document.getElementById('hud')?.dataset.boss === 'fights', bar: document.querySelector('#studio .st-practice [aria-pressed="true"]')?.dataset.opponent, card: document.querySelector(s + ' [data-opponent][aria-pressed="true"]')?.dataset.opponent, kept: JSON.parse(localStorage.getItem('studio-demo:vesper_studio_practice_v1') || '{}').opponent }), panel)
+    const says = () => e((s) => ({ test: document.getElementById('hud')?.dataset.boss === 'fights', bar: document.querySelector('#studio [data-hook="practice-bar"] [aria-pressed="true"]')?.dataset.opponent, card: document.querySelector(s + ' [data-opponent][aria-pressed="true"]')?.dataset.opponent, kept: JSON.parse(localStorage.getItem('studio-demo:vesper_studio_practice_v1') || '{}').opponent }), panel)
     const swap = []
     for (let i = 0; i < 3; i++) { if (i) { await p.keyboard.press('t'); await w(200) } swap.push(await says()) }
     const words = await e(() => document.getElementById('hud').innerText)
@@ -406,7 +406,7 @@ try {
     await p.click('[data-part="practice"] [data-cmd="practice.hoiYen"]')
     await p.waitForFunction(() => window.__studio.tl.list().some(c => c.name === 'combo'))
     // UX13: her card and she on stage; the stand-in's card puts her away and hides the clip bar, her card brings her back.
-    const room = () => p.evaluate(() => ({ card: document.querySelector('[data-part="practice"] .st-pp-fighter[aria-pressed="true"]')?.dataset.fighter, high: Math.round(window.__studio.view().at[1]), bar: document.querySelector('#st-transport').checkVisibility() }))
+    const room = () => p.evaluate(() => ({ card: document.querySelector('[data-part="practice"] [data-fighter][aria-pressed="true"]')?.dataset.fighter, high: Math.round(window.__studio.view().at[1]), bar: document.querySelector('#st-transport').checkVisibility() }))
     await p.waitForTimeout(700)
     const seenRoom = [await room()]
     await p.screenshot({ path: path.join(outDir, 'practice-own.png') })
