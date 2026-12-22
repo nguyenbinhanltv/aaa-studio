@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The full test gate: type-check, build into work/<name> (never dist/), run every game test on that
 # build, then the Studio's interface baseline. Headless and muted.
-#   bash tools/test/suite.sh <name> [build|nobuild] [--failed] [--only <text>]...
+#   bash tools/test/suite.sh <name> [build|nobuild] [--failed] [--only <text>]... [--keep]
 # Takes over 10 minutes. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
 # Run it without a lock: each browser test queues for a test slot on its own (q, tools/test/queued.sh), so other
 # runs go between them, and the tests that measure frame times take every slot (qx). Type-check, build, docs and
@@ -12,9 +12,12 @@
 # The failed steps are listed in work/logs/<name>.failed. --failed runs only those again, --only only the steps whose
 # command contains the text (repeatable); both add to the log instead of starting it over. Pass nobuild with them to
 # test the build already in work/<name>.
+# When every step has passed, the build the gate made is deleted (about 50 MB each, and nothing else removes it); the
+# reports and screenshots beside it stay. --keep leaves it, for a golden baseline or a look in the browser. A run with
+# --only, or with nobuild and no --failed, never deletes the build.
 set -u
 cd "$(dirname "$0")/../.."
-[ $# -ge 1 ] || { sed -n 2,13p "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n 2,17p "$0"; exit 2; }
 NAME="$1"
 shift
 export DIST="work/$NAME"
@@ -22,9 +25,11 @@ MODE=build
 case "${1:-}" in build | nobuild) MODE="$1"; shift ;; esac
 ONLY=()
 RERUN_FAILED=
+KEEP=
 while [ $# -gt 0 ]; do
   case "$1" in
     --failed) RERUN_FAILED=1 ;;
+    --keep) KEEP=1 ;;
     --only) [ $# -ge 2 ] || { echo "suite.sh: --only needs a text" >&2; exit 2; }; ONLY+=("$2"); shift ;;
     *) echo "suite.sh: unknown argument $1" >&2; exit 2 ;;
   esac
@@ -97,6 +102,13 @@ qx() { runl "$*" exclusive "${QX_TIMEOUT:-1200}" env LOCK_EXCLUSIVE=1 LOCK_NAME=
 # The verdict stays the last lines of the log (tools/studio/merge-batch.sh reads the list after "=== FAILED:").
 # A rerun keeps the earlier failures it did not run again in the list, and reports on the whole list.
 ran_now() { local r; for r in ${RAN[@]+"${RAN[@]}"}; do [ "$r" = "$1" ] && return 0; done; return 1; }
+# Only what `vite build` writes, by name: the reports the steps left in $DIST stay.
+clear_build() {
+  [ -z "$KEEP" ] && [ ${#ONLY[@]} = 0 ] || return 0
+  [ "$MODE" = build ] || [ -n "$RERUN_FAILED" ] || return 0
+  rm -rf "$DIST/assets" "$DIST/projects" "$DIST/studio" "$DIST/index.html" "$DIST/editor.html"
+  echo "Deleted the build in $DIST, kept its reports (--keep leaves the build)" | tee -a "$LOG"
+}
 finish() {
   rm -f "$REC"
   local f
@@ -110,7 +122,11 @@ finish() {
   fi
   printf '%s\n' ${FAILED[@]+"${FAILED[@]}"} | sed '/^$/d' > "$FAILED_LIST"
   node tools/test/times.mjs "$NAME" --top 10 | tee -a "$LOG"
-  if [ ${#FAILED[@]} = 0 ]; then echo "=== ALL PASSED" | tee -a "$LOG"; exit 0; fi
+  if [ ${#FAILED[@]} = 0 ]; then
+    clear_build
+    echo "=== ALL PASSED" | tee -a "$LOG"
+    exit 0
+  fi
   echo "Run only the failed steps again: bash tools/test/suite.sh $NAME nobuild --failed" | tee -a "$LOG"
   echo "=== FAILED: ${#FAILED[@]}" | tee -a "$LOG"
   printf '  %s\n' "${FAILED[@]}" | tee -a "$LOG"
