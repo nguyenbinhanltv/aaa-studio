@@ -5,7 +5,7 @@
 //             keeps the header row's top on the top of the dock's content area; a click or Enter on a header sorts
 //             and sets aria-sort; every flagged row has its icon and a reason in words (one slow frame is forced);
 //   lanes     the construct's Strike_Parry in "Dòng thời gian" (a clip that declares no foot locks): the six lanes carry their
-//             names, the marks' table has as many rows as the scrub bar has ticks, Ctrl+→ from the first frame visits
+//             names, each beside a key of 14 px or less (U0.6; the diamond turned 45°), the marks' table has as many rows as the scrub bar has ticks, Ctrl+→ from the first frame visits
 //             every mark in order and stops at the last, Ctrl+← comes back, a lane mark goes to its frame (the blow
 //             at 1.14 s is frame 34), and .st-tl-hit on the whole page is still 1;
 //   (since 2026-12-21 the construct's two strikes are the only moves: the cost rows are eight runs of them; the motion
@@ -120,6 +120,16 @@ export async function dock({ open, browser, outDir, errors }) {
   report.lanes = l0
   for (const name of LANES) assert(l0.labels.includes(name), `no lane named ${name}: ${l0.labels}`)
   assert(l0.labels.every((s) => s.length > 0), 'a lane without a name')
+  // Studio U0.6: each lane's key is a small swatch and its name is drawn beside it, inside the label column (the
+  // Hit-stop key once filled the column and hid "Hit-stop").
+  report.keys = await ev(() => [...document.querySelectorAll('#studio [data-pane="Dòng thời gian"] .ui-lane:not(.ui-lane-ruler)')].filter((l) => l.checkVisibility()).map((l) => {
+    const label = l.querySelector('.ui-lane-label'), key = label.querySelector('.ui-lane-key'), words = document.createRange()
+    words.selectNodeContents(label); words.setStartAfter(key)
+    const k = key.getBoundingClientRect(), w = words.getBoundingClientRect(), c = label.getBoundingClientRect()
+    return { name: label.textContent.trim(), key: Math.round(k.width), clear: w.width > 8 && w.left >= k.right - 0.5 && w.right <= c.right + 0.5 }
+  }))
+  say('lane keys', JSON.stringify(report.keys))
+  assert(report.keys.every((k) => k.key <= 14 && k.clear), 'a lane key covers its name: ' + JSON.stringify(report.keys))
   assert.equal(l0.rows, l0.ticks, 'the marks table and the scrub bar\'s ticks')
   assert.equal(l0.marks, l0.rows, 'marks on the lanes and rows in the table')
   assert.equal(l0.hits, 1, '.st-tl-hit on the whole page with Strike_Parry')
