@@ -32,7 +32,7 @@ export async function palette({ open, outDir }) {
     await page.waitForFunction(() => !window.__studio.palette.shown)
   }
   const typed = async (text) => {
-    await page.keyboard.press('Control+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Backspace')
     await page.keyboard.type(text, { delay: 10 })
     await wait(80)
