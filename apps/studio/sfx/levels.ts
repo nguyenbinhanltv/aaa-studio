@@ -28,7 +28,7 @@ export function soundLevels() {
     step: 1,
     unit: "%",
     value: 100,
-    attrs: { title: "Mức của âm này trong dự án, nghe được ở Nghe như trong trận và Phòng tập" },
+    attrs: { title: "Mức của âm này trong dự án, nghe được ở mọi nơi dự án phát nó: Phòng tập, các clip và Nghe như trong trận" },
     onInput(v) {
       if (!key) return;
       changed[key] = v / 100;

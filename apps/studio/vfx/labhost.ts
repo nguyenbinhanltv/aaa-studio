@@ -1,7 +1,6 @@
-// Rooms in the Studio (docs/roadmap.md section 8, loop V2). A room is not an item of the tree: it mounts over the
-// stage area through a LabHost, draws with its own renderer (viewport.ts) and hands its effects to the player as
-// sources. Until the docked shell (L4) has a [data-ui="viewport"] region, the room covers the stage area the Studio
-// keeps free of panels, and rooms open only through window.__studio.vfx (open, close, rooms).
+// Rooms in the Studio (docs/roadmap.md section 8, loop V2). A room is not an item of the tree: it mounts in the shell's
+// viewport cell through a LabHost, draws with its own renderer (viewport.ts), which follows the cell's size, and hands
+// its effects to the player as sources.
 //
 // Studio v3 N2: a room stands on the shared stage (apps/studio/stagekit/, docs/roadmap.md 2.3). It builds no backdrop,
 // floor or fog of its own and sets no background: it asks ctx.stage.dress() for the stage (the cyclorama, the floor
@@ -149,34 +148,34 @@ export interface LabHost {
   pad?(): PadInfo | null;
 }
 
-/** The part of the Studio the rooms need. */
-export interface ShellHost {
+/** What the Studio gives the test rooms (U4.3), beside the player's own host (player.ts PlayerHost). */
+export interface RoomHost {
+  /** The cell a room draws in: the shell's viewport region. */
+  viewport: HTMLElement;
   /** The project's rooms and the ones it supplies itself (its effects capability). */
   rooms: readonly RoomInfo[];
   castRoom?(id: string): Promise<CastRoom | undefined>;
   /** The project declares the reference library ("vfx-library"): every room of it opens, listed or not (rooms.ts). */
   library?: boolean;
-  /** The stage area left free by the panels. */
-  safe(): { left: number; top: number; right: number; bottom: number };
-  /** Where the room's controls go. */
-  panel: HTMLElement;
-  /** The game's playback rate: 0 while a room is open, back after. */
+  /** The game's playback rate (without an argument, just read it): 0 while a room is open, back after. */
   rate(r?: number): number;
   /** A short message; `error` for a room that could not open or close cleanly, with **Thử lại** for one that could
    *  not open (apps/studio/toast.ts). */
   toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): void;
-  /** Sample the room's frames in the Lab's cost meter (apps/studio/perf.ts); returns the undo. */
+  /** Sample the room's frames in the Lab's cost meter (apps/studio/perf.ts watch); returns the undo. */
   watch(scene: T.Scene): () => void;
+  /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */
+  toRoom?(): void;
+}
+/** What the player gives the rooms: where their controls go, and the source on the bar, as LabCtx hands it on. */
+export interface RoomPlayer extends Pick<LabCtx, "clock" | "seek" | "outcome" | "layer" | "refresh"> {
+  /** Where the room's controls go. */
+  panel: HTMLElement;
   add(s: EffectSource): void;
   remove(s: EffectSource): void;
   activate(s: EffectSource): Promise<void>;
   /** The source playing now. */
   current(): EffectSource | null;
-  clock: LabCtx["clock"];
-  seek(frame: number): void;
-  outcome(o: Outcome): void;
-  layer(id: string, on: boolean): void;
-  refresh(): void;
   /** The room `id` is about to close; `canvas` still holds its last frame (UX11). */
   leaving?(id: string, canvas: HTMLCanvasElement): void;
   /** A room has opened, or closed (null). */
@@ -202,19 +201,17 @@ interface Opened {
   id: string;
   room: LabHost | null;
   view: RoomView | null;
-  stage: HTMLElement | null;
   panel: HTMLElement | null;
   /** The game's rate before the room set it to 0; null until it did. */
   rate: number | null;
   unwatch: (() => void) | null;
-  follow: number;
   dressings: Set<Dressing>;
   infos: Map<Dressing, () => StageInfo>;
   /** The room's sources were handed to the player. */
   added: boolean;
 }
 
-export function labShell(host: ShellHost) {
+export function labShell(host: RoomHost, player: RoomPlayer) {
   /** The room that is open, set only once it has opened completely. */
   let open: (Opened & { room: LabHost; view: RoomView; panel: HTMLElement }) | null = null;
   /** The comparison with the sealed labs (tests only): rooms opened while it is on wear their lab's backdrop. */
@@ -223,31 +220,14 @@ export function labShell(host: ShellHost) {
   // What the last room's renderer still held after the room and the viewport's passes were disposed (a leak check).
   let left: { room: string; geometries: number; textures: number } | null = null;
 
-  /** The cell the room draws in: the shell's viewport region, or a box over the free stage area. */
-  function cell() {
-    const region = document.querySelector<HTMLElement>('[data-ui="viewport"]');
-    if (region) return { cell: region, stage: null };
-    const stage = h("div", { class: "vx-stage" });
-    stage.dataset.room = "";
-    document.body.insertBefore(stage, document.getElementById("studio"));
-    return { cell: stage, stage };
-  }
-  function place(stage: HTMLElement) {
-    const s = host.safe();
-    const box = `${Math.round(s.left)}|${Math.round(s.top)}|${Math.round(s.right)}|${Math.round(s.bottom)}`;
-    if (stage.dataset.box === box) return;
-    stage.dataset.box = box;
-    Object.assign(stage.style, { left: s.left + "px", top: s.top + "px", width: Math.max(1, s.right - s.left) + "px", height: Math.max(1, s.bottom - s.top) + "px" });
-  }
-
   /** Open a room. A throw at any step (a chunk that does not load, the viewport, the room's mount, its first source)
    *  undoes everything done so far, leaves no room open, toasts the reason and throws it on. */
   async function openRoom(id: string, state?: unknown) {
     await closeRoom();
-    const t: Opened = { id, room: null, view: null, stage: null, panel: null, rate: null, unwatch: null, follow: 0, dressings: new Set(), infos: new Map(), added: false };
+    const t: Opened = { id, room: null, view: null, panel: null, rate: null, unwatch: null, dressings: new Set(), infos: new Map(), added: false };
     try {
       const done = await mountRoom(t, state);
-      host.changed?.(id);
+      player.changed?.(id);
       return done;
     } catch (e) {
       if (open === t) open = null;
@@ -263,10 +243,7 @@ export function labShell(host: ShellHost) {
     const id = t.id;
     const [{ room: factory }, { roomViewport }] = await Promise.all([import("./rooms"), import("./viewport")]);
     const make = await factory(id, host.rooms, host.castRoom, host.library);
-    const { cell: box, stage } = cell();
-    t.stage = stage;
-    if (stage) place(stage);
-    const view = (t.view = roomViewport(box));
+    const view = (t.view = roomViewport(host.viewport));
     const room = (t.room = make());
     const lab = frozen ? await import("./frozen") : null;
     const dressings = t.dressings;
@@ -338,13 +315,13 @@ export function labShell(host: ShellHost) {
     };
     const panel = h("div", { data: { hook: "room-panel" }, class: "chips vx-roompanel" });
     panel.dataset.room = id;
-    host.panel.append(panel);
+    player.panel.append(panel);
     t.panel = panel;
     t.rate = host.rate();
     host.rate(0);
     const progress = h("output", { data: { hook: "progress" }, class: "vx-progress" });
     progress.hidden = true;
-    await room.mount(box, {
+    await room.mount(host.viewport, {
       panel,
       view,
       command(cmd, label, run, title) {
@@ -444,21 +421,21 @@ export function labShell(host: ShellHost) {
         panel.append(b, input);
         return b;
       },
-      clock: host.clock,
-      seek: host.seek,
-      outcome: host.outcome,
-      layer: host.layer,
+      clock: player.clock,
+      seek: player.seek,
+      outcome: player.outcome,
+      layer: player.layer,
       toast: host.toast,
       progress(text) {
         if (!progress.isConnected) panel.append(progress);
         progress.hidden = text === null;
         progress.textContent = text ?? "";
       },
-      refresh: host.refresh,
+      refresh: player.refresh,
       async swap(old, next) {
-        if (old) host.remove(old);
-        host.add(next);
-        await host.activate(next);
+        if (old) player.remove(old);
+        player.add(next);
+        await player.activate(next);
       },
       initial: state,
       stage: stageOf,
@@ -488,18 +465,10 @@ export function labShell(host: ShellHost) {
       panel.prepend(row);
     }
     t.unwatch = host.watch(view.meter);
-    const opened = (open = Object.assign(t, { room, view, panel }));
-    // The free stage area moves with the panels: follow it.
-    const follow = () => {
-      if (open !== opened) return;
-      if (stage) place(stage);
-      opened.follow = requestAnimationFrame(follow);
-    };
-    follow();
-    opened.added = true;
-    for (const s of room.sources()) host.add(s);
+    open = Object.assign(t, { room, view, panel, added: true });
+    for (const s of room.sources()) player.add(s);
     const first = room.sources()[0];
-    if (first && host.current() !== first) await host.activate(first);
+    if (first && player.current() !== first) await player.activate(first);
     return room;
   }
   /** Undo what opening a room did, each part on its own: a part that throws keeps neither the others nor the game's
@@ -513,15 +482,13 @@ export function labShell(host: ShellHost) {
         first ??= e;
       }
     };
-    cancelAnimationFrame(o.follow);
-    if (o.room && o.added) step(() => o.room!.sources().forEach((s) => step(() => host.remove(s))));
+    if (o.room && o.added) step(() => o.room!.sources().forEach((s) => step(() => player.remove(s))));
     if (o.unwatch) step(o.unwatch);
     if (o.room) step(() => o.room!.unmount());
     for (const d of [...o.dressings]) step(() => d.dispose());
     roomRuns.clear();
     roomValues.clear();
     if (o.view) step(() => void (left = { room: o.id, ...o.view!.dispose() }));
-    o.stage?.remove();
     o.panel?.remove();
     if (o.rate !== null) step(() => host.rate(o.rate!));
     return first;
@@ -532,10 +499,10 @@ export function labShell(host: ShellHost) {
     if (!o) return;
     // UX11: the room's last picture, for its card (its canvas keeps the frame); never the sealed labs' of the tests.
     const canvas = frozen ? null : o.view.canvas;
-    if (canvas) host.leaving?.(o.id, canvas);
+    if (canvas) player.leaving?.(o.id, canvas);
     open = null;
     const e = teardown(o);
-    host.changed?.(null);
+    player.changed?.(null);
     if (e === null) return;
     console.error(e);
     host.toast(`Phòng ${o.room.title} đóng chưa sạch: ${reason(e)}`, { error: true });

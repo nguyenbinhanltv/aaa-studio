@@ -9,10 +9,7 @@ import { mixFoley, type Bank } from '../../runtime/audio/recordings'
 //
 // Pure functions of (slot, variant): see dsp.ts for where this runs.
 import { contact, footstep } from '../../../../packages/audio/foley'
-import {
-  COMBAT_AUDIO_SLOTS,
-  type SfxSlot,
-} from './combatAudioSlots'
+import { EXTRA_ROWS, SLOT_ROWS, rowOf, type ExtraRow, type ExtraSound, type SfxSlot, type SlotRow } from './registry'
 import {
   TAU,
   ar,
@@ -53,33 +50,13 @@ const hash = (s: string) => {
 
 type Build = (s: number, v: number) => Pcm
 
-// The mix, in one place: level of the loudest 100 ms of each sound, dB RMS.
-// Slot gains in combatAudioSlots.ts apply on top of these at play time.
-const LOUD: Record<SfxSlot | ExtraSound, number> = {
-  sfx_dodge_whoosh: -12.5,
-  sfx_perfect_dodge_slowmo: -9,
-  sfx_parry_clang: -10,
-  sfx_hit_light: -13.3,
-  sfx_hit_heavy: -10.5,
-  sfx_hit_crit_spark: -16.5,
-  sfx_stagger_break: -9.5,
-  sfx_player_hurt: -10,
-  sfx_quick_swap_burst: -12.3,
-  sfx_boss_telegraph_parry: -15.5,
-  sfx_boss_telegraph_dodge: -12.3,
-  sfx_env_tile_shift: -9.8,
-  sfx_env_grapple_hook: -13,
-  sfx_ui_click_confirm: -21,
-  sfx_ui_skill_ready: -13.4,
-  step: -17, stepB: -17, stepC: -17, stepD: -17, land: -14, skid: -18,
-  rise: -12,
-}
-
+// The level of each take (its row's `loud`, content/audio/registry.ts) is set before its recipe runs.
 let level = -12
 const render = (seconds: number, make: (ch: Ch) => Gen, o: RenderOpts = {}) =>
   renderPcm(seconds, make, { loud: level, ...o })
 
-const SFX: Record<SfxSlot, Build> = {
+/** The procedural recipes, by name: a registry row names one (`recipe`, its own key when absent). */
+export const RECIPES: Record<string, Build> = {
   // ---------------------------------------------------------------- core combat
   sfx_dodge_whoosh: (s, v) => {
     const dur = 0.3
@@ -507,21 +484,22 @@ const SFX: Record<SfxSlot, Build> = {
   },
 }
 
+/** One take of a slot, from its row's recipe at its row's level; seeded by the key, so a row reusing a recipe differs. */
 export function synthSfx(slot: SfxSlot, variant: number): Pcm {
-  level = LOUD[slot]
-  return SFX[slot]((hash(slot) + variant * 977) >>> 0, variant)
+  const row = rowOf(slot) as SlotRow
+  level = row.loud
+  return RECIPES[row.recipe ?? slot]((hash(slot) + variant * 977) >>> 0, variant)
 }
 
-export const STEPS = ['step', 'stepB', 'stepC', 'stepD'] as const
-export const EXTRAS = [...STEPS, 'land', 'skid', 'rise'] as const
-export type ExtraSound = typeof EXTRAS[number]
+export type { ExtraSound }
 
 /** Sounds that are not slots: the footstep and the riser. */
 export function synthExtra(name: ExtraSound): Pcm {
   const s = hash(name)
-  level = LOUD[name]
-  if (name !== 'rise') {
-    const kind = name === 'land' || name === 'skid' ? name : 'step'
+  const row = rowOf(name) as ExtraRow
+  level = row.loud
+  if (row.recipe !== 'rise') {
+    const kind = row.recipe
     return render(kind === 'step' ? .19 : .36, ch => footstep(s, ch, kind), { fadeOut: .04 })
   }
   return render(
@@ -548,8 +526,6 @@ export type SynthMsg =
   | { kind: 'ir'; pcm: Pcm }
   | { kind: 'done'; ms: number }
 
-export const SFX_SLOTS = Object.keys(COMBAT_AUDIO_SLOTS) as SfxSlot[]
-
 export function* synthJobs(
   contextRate: number,
   now: () => number = Date.now,
@@ -557,13 +533,15 @@ export function* synthJobs(
 ): Generator<SynthMsg> {
   const t0 = now()
   yield { kind: 'ir', pcm: reverbIR(contextRate) }
-  for (const id of EXTRAS) if (id !== 'rise') yield { kind: 'extra', id, pcm: mixFoley(synthExtra(id), bank, id) }
-  for (const id of SFX_SLOTS) {
+  // Extras with recorded layers first, then the slots, then the plain ones (the riser): the shortest wait for steps.
+  for (const r of EXTRA_ROWS) if (r.foley) yield { kind: 'extra', id: r.key as ExtraSound, pcm: mixFoley(synthExtra(r.key as ExtraSound), bank, r.key) }
+  for (const r of SLOT_ROWS) {
+    const id = r.key as SfxSlot
     const variants: Pcm[] = []
-    for (let v = 0; v < COMBAT_AUDIO_SLOTS[id].variants; v++) variants.push(mixFoley(synthSfx(id, v), bank, id, v))
+    for (let v = 0; v < r.variants; v++) variants.push(mixFoley(synthSfx(id, v), bank, id, v))
     yield { kind: 'sfx', id, variants }
   }
-  yield { kind: 'extra', id: 'rise', pcm: synthExtra('rise') }
+  for (const r of EXTRA_ROWS) if (!r.foley) yield { kind: 'extra', id: r.key as ExtraSound, pcm: synthExtra(r.key as ExtraSound) }
   yield { kind: 'done', ms: now() - t0 }
 }
 

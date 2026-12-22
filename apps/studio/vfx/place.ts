@@ -15,7 +15,8 @@ export const ANCHORS: Record<AnchorKind, string> = { pos: "Vị trí nhân vật
 const SOCKET = /hand|weapon|socket|grip|tip|attach|holster|sheath/i,
   FINGER = /(index|middle|ring|pinky|little|thumb)\d/i;
 
-/** What the Studio lends a placed effect (apps/studio/vfx/player.ts VfxHost). */
+/** The stage as an effect uses it (apps/studio/vfx/player.ts PlayerHost.stage): its scene and renderer, where the subject
+ *  stands, the points a placed effect follows and the clip's time. */
 export interface PlaceHost {
   scene: T.Scene;
   device(): { gl: T.WebGLRenderer; camera: T.Camera } | null;

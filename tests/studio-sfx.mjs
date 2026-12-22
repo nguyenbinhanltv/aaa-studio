@@ -1,11 +1,12 @@
 // Studio v3 W5: the Thư viện SFX workspace (apps/studio/sfx/), on a build served by vite preview (headless, muted,
 // port 14283). The bars of docs/roadmap.md round W5:
-//   list     every procedural slot but Rin's (category "rin"), every extra sound, every region of the Foley bank and
-//            every HIYUKI cue is a row (the truth is read from the source modules, bundled in memory by esbuild)
-//   uses     each row of projects/studio-demo/studio/audio/uses.ts whose sound exists names a file that still calls that sound (Node)
+//   list     every row of the sound registry (projects/studio-demo/content/audio/registry.ts: procedural slots and
+//            extras, recorded files), every region of the Foley bank and every HIYUKI cue is a row (the truth is read
+//            from the source modules, bundled in memory by esbuild)
+//   uses     tests/sound-registry.mjs checks each registry row's uses against the file that plays it (Node)
 //   lazy     the workspace's chunk is not asked for before the workspace opens, and is once it does; with a base build
 //            as second argument, the gzip bytes of what `/` asks for first are compared (within 1 KB)
-//   search   accents optional ("trung nhe" finds "Trúng nhẹ"); grouping by who plays a sound shows each "who" of uses.ts,
+//   search   accents optional ("trung nhe" finds "Trúng nhẹ"); grouping by who plays a sound shows each "who" of the registry,
 //            HIYUKI's cues and the moves no row names
 //   measure  one slot measured twice gives the same numbers (waveform, spectrum, loudness), also a cue and a take of a
 //            slot with variants; a Foley region, an extra and a cue measure to finite numbers; the main region draws them (UX12)
@@ -15,13 +16,13 @@
 //   volume   (UX12) the layer's sliders and number boxes set the mix; while muted a drag changes the level and the
 //            sound stays off
 //   level    (UX12) Mức phát of a combat slot: typed, kept by Lưu trên máy (the run's only POST, to a throwaway store) and
-//            there after a reload; a Foley region has none
+//            there after a reload; a Foley region has none; a clip's cue, a footstep and a recorded line have one (U4.7)
 //   disk     `git status` is the same after the run, and the page sent no request other than GET but that save
 //   node tests/studio-sfx.mjs <buildDir> [baseBuildDir]
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { buildDir, launch } from './lib/studio-page.mjs'
@@ -37,14 +38,13 @@ const statusBefore = gitStatus()
 // ---- truth, from the sources ----
 // The three source modules bundled by esbuild into memory and imported from a data: URL (vite's SSR loader timed
 // out on a busy machine).
-let expected, liveKeys
+let expected
 {
   const { build } = await import('esbuild')
   const out = await build({
     stdin: {
       contents: [
-        "export { COMBAT_AUDIO_SLOTS } from './projects/studio-demo/content/audio/combatAudioSlots.ts'",
-        "export { EXTRAS } from './projects/studio-demo/content/audio/sfxSynth.ts'",
+        "export { SOUNDS } from './projects/studio-demo/content/audio/registry.ts'",
         "export { CUES } from './projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts'",
       ].join('\n'),
       resolveDir: process.cwd(),
@@ -56,36 +56,13 @@ let expected, liveKeys
     write: false,
     logLevel: 'error',
   })
-  const { COMBAT_AUDIO_SLOTS, EXTRAS, CUES } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
+  const { SOUNDS, CUES } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
   const regions = JSON.parse(readFileSync('projects/studio-demo/content/audio/foley-index.json', 'utf8'))
-  const slots = Object.values(COMBAT_AUDIO_SLOTS).filter((s) => s.category !== 'rin').map((s) => s.id)
-  const rin = Object.values(COMBAT_AUDIO_SLOTS).filter((s) => s.category === 'rin').length
-  expected = [...slots.map((k) => 'slot:' + k), ...EXTRAS.map((k) => 'extra:' + k), ...Object.keys(regions).map((k) => 'foley:' + k), ...CUES.map((c) => 'cue:' + c.id)]
-  liveKeys = new Set([...slots, ...EXTRAS])
-  report.truth = { slots: slots.length, rinSkipped: rin, extras: EXTRAS.length, foley: Object.keys(regions).length, cues: CUES.length, total: expected.length }
+  const of = (source) => SOUNDS.filter((r) => r.source === source).map((r) => source + ':' + r.key)
+  const slots = of('slot'), extras = of('extra'), recorded = of('recorded')
+  expected = [...slots, ...extras, ...Object.keys(regions).map((k) => 'foley:' + k), ...CUES.map((c) => 'cue:' + c.id), ...recorded]
+  report.truth = { slots: slots.length, extras: extras.length, foley: Object.keys(regions).length, cues: CUES.length, recorded: recorded.length, total: expected.length }
   say('sources:', JSON.stringify(report.truth))
-}
-
-// ---- uses (Node) ----
-{
-  const text = readFileSync('projects/studio-demo/studio/audio/uses.ts', 'utf8')
-  const rows = [...text.matchAll(/^\s*\["([\w-]+)", (?:\w+|"[^"]*"), "[^"]*", "([^"]+)"\],$/gm)].map((m) => [m[1], m[2]])
-  // Every row of the table is read (a row the pattern misses would go unchecked), and the table is not emptied: 9 rows
-  // since the old fighter's, the fox boss's, the parry's and the perfect dodge's went on 2026-12-21.
-  const lines = text.split('\n').filter((l) => /^\s*\["/.test(l)).length
-  assert.equal(rows.length, lines, 'uses.ts: ' + rows.length + ' of its ' + lines + ' rows read')
-  assert(rows.length >= 9, 'uses.ts: only ' + rows.length + ' rows read')
-  let checked = 0
-  for (const [sound, file] of rows) {
-    if (!liveKeys.has(sound)) continue // a sound that went (Rin's, R0) is never shown
-    assert(existsSync(file), `uses.ts names ${file} for ${sound}: no such file`)
-    const src = readFileSync(file, 'utf8')
-    assert(src.includes(`'${sound}'`) || src.includes(`"${sound}"`), `uses.ts: ${file} does not play ${sound}`)
-    checked++
-  }
-  assert.equal(checked, rows.length, 'uses.ts names a sound that is not in the catalogue')
-  report.uses = { rows: rows.length, checked }
-  say('uses:', checked, 'of', rows.length, 'rows checked against their files')
 }
 
 // The workspace's chunk: the build file that registers sfx.pick (the search box runs it too, from the first chunk).
@@ -160,7 +137,7 @@ try {
   await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'who')
   await page.waitForTimeout(100)
   const groups = await v(() => [...document.querySelectorAll('#studio [data-hook="sfx-group"]')].map((t) => t.textContent))
-  for (const who of ['HIYUKI (', 'Mọi nhân vật (', 'Giao diện (', 'HIYUKI · Kiếm Iai (', 'Chưa chiêu nào gọi ('])
+  for (const who of ['HIYUKI (', 'Tạ Hồi Yến (', 'Mọi nhân vật (', 'Giao diện (', 'HIYUKI · Kiếm Iai (', 'Chưa chiêu nào gọi ('])
     assert(groups.some((g) => g.startsWith(who)), `groups by who: no "${who.slice(0, -2)}" in ` + groups.join(' | '))
   await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'source')
   report.search = { found: found.length, groupsByWho: groups }
@@ -186,7 +163,7 @@ try {
     cue2 = await run('sfx.measure', 'cue:iai-boom')
   assert.deepEqual(cue2, cue1, 'cue iai-boom measured twice gives different numbers')
   const others = {}
-  for (const id of ['foley:blade0', 'extra:step', 'extra:rise', 'cue:cut1']) {
+  for (const id of ['foley:blade0', 'extra:step', 'extra:rise', 'cue:cut1', 'recorded:hiyuki-combat-parry']) {
     const m = await run('sfx.measure', id)
     assert(Number.isFinite(m.peakDb) && Number.isFinite(m.lufs) && m.seconds > 0, id + ': ' + JSON.stringify({ ...m, wave: undefined, spectrum: undefined }))
     others[id] = { seconds: m.seconds, peakDb: m.peakDb, lufs: m.lufs, centroidHz: m.centroidHz }
@@ -317,6 +294,12 @@ try {
   await pickHeavy()
   await row.waitFor({ state: 'visible', timeout: 10000 })
   assert.equal(await levelBox.inputValue(), '140', 'the level after a reload')
+  // U4.7: a clip's cue, a footstep and a recorded line have a level too (every play path applies it)
+  for (const id of ['cue:cut1-air', 'extra:step', 'recorded:hiyuki-combat-parry']) {
+    await page.click(`#studio [data-sfx="${id}"]`)
+    await row.waitFor({ state: 'visible', timeout: 10000 })
+    assert.equal(await levelBox.inputValue(), '100', id + ': its level')
+  }
   methods.length = 0
   report.level = 140
   say('level: 140 % typed, saved on this machine and there after a reload')

@@ -17,7 +17,7 @@ const PAGE = 'docs/development/studio-hooks.md'
 /** Attributes that are not the Studio's: a test puts them on the page itself, or its fixture does. */
 const OWN = new Set(['data-focus-probe', 'data-tabid', 'data-test-fail', 'data-fixture', 'data-started'])
 /** Classes of parts that are gone. A test may say they stay gone; none may be in the source. */
-const RETIRED = ['st-ck-dev', 'st-ck-panel', 'st-coming', 'st-drawers', 'st-kitmark', 'st-vrm', 'st-vrm-slot']
+const RETIRED = ['st-ck-dev', 'st-ck-panel', 'st-coming', 'st-drawers', 'st-kitmark', 'st-vrm', 'st-vrm-slot', 'vx-stage']
 /** The prefixes of the Studio's classes, and its bare state and row classes when they stand in a selector. */
 const CLASS = /\.((?:st|sh|ui|av|avl|bt|ch|hyk|insp|lab|pe|pf|project|qa|rig|sfx|sk|skill|vx)-[a-z0-9-]*[a-z0-9])(?![\w-])(?!\.(?:ts|mjs|js|css|json|md)\b)/g
 const BARE = /(?:^|[\s\])>+~,])\.(on|chips)(?![\w-])/g

@@ -1268,58 +1268,66 @@ export function mount(session: ProjectSession) {
   });
 
   // ---- Effect sources (Studio v2 V1) -------------------------------------------
-  vfx = studioVfx({
-    scene: host.scene,
-    rooms: ROOMS,
-    castRoom: effects?.castRoom ? (id) => effects.castRoom!(id) : undefined,
-    takes: effects?.takes,
-    library: session.declares("vfx-library"),
-    item: () => item.id,
-    fx: () => fxOf(),
-    // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
-    clips: () => avatarOn(item) ? avatar.clips().filter(c => c.name === showcaseClip || c.fps === 60 && !!c.hits)
-      : isBoss() || apart() ? [] : host.clips().filter((c) => !!c.cues?.length || !!c.stops?.length),
-    run: (f) => {
-      looped = null;
-      fresh(f);
+  // U4.3: two hosts of at most ten members (tests/studio-vfx-hosts.mjs): the player's, then the test rooms'.
+  vfx = studioVfx(
+    {
+      // Where a scene source stands, and what a placed reference effect follows (Studio v2 V4).
+      stage: {
+        scene: host.scene,
+        device: () => perf.device,
+        at: () => subject.at,
+        tip: host.tip,
+        hilt: host.hilt,
+        bones: () => rig.bones(),
+        now: () => ((n) => (n.t === undefined ? null : { t: n.t }))(nowOf()),
+      },
+      item: () => item.id,
+      moves: {
+        list: () => fxOf(),
+        run: (f) => {
+          looped = null;
+          fresh(f);
+        },
+        hold: (f, n) => fightFirst().then(() => replay.holdAt(() => ((looped = null), fresh(f)), n)),
+        layers: moveLayers.layers,
+        setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
+      },
+      clips: {
+        // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
+        list: () => avatarOn(item) ? avatar.clips().filter(c => c.name === showcaseClip || c.fps === 60 && !!c.hits)
+          : isBoss() || apart() ? [] : host.clips().filter((c) => !!c.cues?.length || !!c.stops?.length),
+        playClip: name => avatarOn(item) ? avatar.play(name) : host.playClip(name),
+        seek: t => avatarOn(item) ? avatar.seek(t) : host.seek(t),
+      },
+      takes: effects?.takes,
+      replay,
+      timeline: () => tl,
+      cost: (r) => perf.cost(r),
+      shown: computed(() => sh.ws() === "vfx"),
+      // U2.2: the speed curve runs over a scrubbable source as over a move; the Kỹ năng tab and Phát lại name it.
+      began(s) {
+        if (curveFor === s.id || sh.ws.peek() === "vfx") skill?.start(stepsOf(s));
+        if (curveFor === s.id) curveFor = null;
+        if (s.id === begun) return;
+        begun = s.id;
+        skill?.sync();
+        headChips();
+      },
     },
-    hold: (f, n) => fightFirst().then(() => replay.holdAt(() => ((looped = null), fresh(f)), n)),
-    holding: () => replay.remaining,
-    release: () => replay.release(),
-    playClip: name => avatarOn(item) ? avatar.play(name) : host.playClip(name),
-    seekClip: t => avatarOn(item) ? avatar.seek(t) : host.seek(t),
-    at: () => subject.at,
-    timeline: () => tl,
-    device: () => perf.device,
-    grab: () => replay.grab(),
-    compare: replay.compare,
-    toast,
-    rate: host.rate,
-    safe: () => safe,
-    watch: (s) => perf.watch(s),
-    // Studio v2 V4: anchors and the cost meter for the reference cards.
-    tip: host.tip,
-    hilt: host.hilt,
-    bones: () => rig.bones(),
-    now: () => ((n) => (n.t === undefined ? null : { t: n.t }))(nowOf()),
-    cost: (r) => perf.cost(r),
-    layers: moveLayers.layers,
-    setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
-    toRoom() {
-      if (sh.ws.peek() !== "library") setWorkspace("library");
-      sh.playing(true);
+    {
+      viewport: sh.viewport,
+      rooms: ROOMS,
+      castRoom: effects?.castRoom ? (id) => effects.castRoom!(id) : undefined,
+      library: session.declares("vfx-library"),
+      rate: host.rate,
+      toast,
+      watch: (s) => perf.watch(s),
+      toRoom() {
+        if (sh.ws.peek() !== "library") setWorkspace("library");
+        sh.playing(true);
+      },
     },
-    shown: computed(() => sh.ws() === "vfx"),
-    // U2.2: the speed curve runs over a scrubbable source as over a move; the Kỹ năng tab and Phát lại name it.
-    began(s) {
-      if (curveFor === s.id || sh.ws.peek() === "vfx") skill?.start(stepsOf(s));
-      if (curveFor === s.id) curveFor = null;
-      if (s.id === begun) return;
-      begun = s.id;
-      skill?.sync();
-      headChips();
-    },
-  });
+  );
   // U2.5: the move head first, then the source head and the takes, then the moves.
   fx.insertBefore(vfx.root, fxList);
   sh.transport.append(vfx.holdChip);
