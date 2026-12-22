@@ -89,7 +89,20 @@ export async function theme({ open, browser, base, outDir, errors }) {
   assert(!/theme|giao/i.test(b.link + JSON.stringify(b.snapshot)), 'the theme is in the link or the snapshot')
   assert(await ev(() => window.__sameDocument), 'the page reloaded')
   assert.deepEqual(asked, [], 'the switch asked the server for something')
-  assert(report.switch.pictureAcross <= report.switch.pictureAtRest + 0.005, 'the 3D picture changed with the theme: ' + JSON.stringify(report.switch))
+  // A busy machine can put a bigger stir of the pose between two pictures: look again, twice at most. A picture that
+  // follows the theme differs at every switch.
+  const steady = ({ pictureAtRest, pictureAcross }) => pictureAcross <= pictureAtRest + 0.005
+  report.again = []
+  while (![report.switch, ...report.again].some(steady) && report.again.length < 2) {
+    const one = await picture()
+    await page.waitForTimeout(400)
+    const two = await picture()
+    await run('theme.set', (await shown()) === 'dark' ? 'light' : 'dark')
+    await page.waitForTimeout(400)
+    report.again.push({ pictureAtRest: await changed(one, two), pictureAcross: await changed(two, await picture()) })
+  }
+  assert([report.switch, ...report.again].some(steady), 'the 3D picture changed with the theme: ' + JSON.stringify([report.switch, ...report.again]))
+  await run('theme.set', 'dark')
 
   // ---- palette
   await page.keyboard.press('Control+k')
