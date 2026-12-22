@@ -5,10 +5,11 @@ import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { effect, type Read } from "../ui/store";
-import { STAGE_ITEM } from "./cast";
+import { STAGE_ITEM, type Cast } from "./cast";
 import type { Shell } from "./parts";
 
-export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; onStage: Read<string> }) {
+export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast, "find">; onStage: Read<string> }) {
+  if (!o.cast.find(STAGE_ITEM)) return;
   const root = h(
     "section",
     { class: "pointer-events-none absolute inset-0 grid place-items-center overflow-auto p-6", "aria-label": "Sân trống", hidden: true, data: { ui: "stage-empty" } },

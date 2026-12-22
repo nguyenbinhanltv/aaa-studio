@@ -391,7 +391,7 @@ export function mount(session: ProjectSession) {
   // Browser: the tree, then the workspace's own list; each workspace's contract names the parts it shows (Studio v3
   // W1). All of them stay in the DOM in every workspace.
   sh.section(tree.root, "tree");
-  emptyStage({ sh, onStage }); // U4.8: where a project with nothing on its stage begins
+  emptyStage({ sh, cast, onStage }); // U4.8: where a project with nothing on its stage begins
   // Studio v3 W4: the one-row picker of the same items, where a workspace has it in place of the tree (Hoạt ảnh).
   const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => itemKind(id), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
