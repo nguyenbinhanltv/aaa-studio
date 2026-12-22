@@ -409,6 +409,8 @@ html.studio-practice #studio .sh-capture {
   html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside)),
   html.studio-practice #studio :is(.sh-camera, .sh-rig),
   #studio > [data-ui="viewport"]:has(> canvas.vx-view) > :is(.sh-camera, .sh-rig),
+  /* UX8: a step of the workshop, or its first page, lies over the whole picture. */
+  #studio > [data-ui="viewport"]:has(> :is(.av-frame[data-wide], .av-start):not([hidden])) > .sh-camera,
   html.studio-practice #studio .sh-pop {
     display: none !important;
   }

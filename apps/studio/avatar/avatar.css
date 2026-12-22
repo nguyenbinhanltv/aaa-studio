@@ -3,7 +3,7 @@
 /* ---- browser ---- */
 #studio .av-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--st-space-3);
 }
@@ -25,18 +25,6 @@
 /* Under the toolbar's class, to outweigh the panels' "#studio .sh-panel button" (full width). */
 #studio .sh-panel .av-tools button {
   width: auto;
-  min-height: var(--st-control-sm);
-}
-/* "#studio button" takes the kit's outline away; the workshop's secondary actions keep a visible edge. */
-#studio :is(.av-tools, .av-pane, .av-current) .ui-btn[data-variant="outline"] {
-  justify-content: center;
-  padding: 0 var(--st-space-3);
-  border: 1px solid var(--st-border-strong);
-  border-radius: var(--st-radius-sm);
-}
-#studio :is(.av-tools, .av-pane, .av-current) .ui-btn[data-variant="outline"]:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--accent-foreground);
 }
 #studio .av-list {
   display: flex;
@@ -47,7 +35,7 @@
 }
 #studio .sh-panel button.av-row {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
   gap: var(--st-space-3);
   min-height: 48px;
@@ -84,6 +72,9 @@
   flex-direction: column;
   min-width: 0;
 }
+#studio .av-state:not(:empty) {
+  margin-top: var(--st-space-1);
+}
 #studio .av-name {
   overflow: hidden;
   font-size: var(--st-text-sm);
@@ -91,73 +82,7 @@
   white-space: nowrap;
 }
 
-/* ---- viewport: the strip of steps and the step's frame (the cell lets the mouse through; these take it) ---- */
-#studio .av-steps {
-  position: absolute;
-  top: var(--st-space-4);
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: var(--st-space-3);
-  max-width: calc(100% - 2 * var(--st-space-4));
-  padding: var(--st-space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--st-radius-lg);
-  background: var(--st-surface-1);
-  pointer-events: auto;
-}
-#studio .av-strip {
-  display: flex;
-  gap: var(--st-space-1);
-  margin: 0;
-  padding: 0;
-  overflow-x: auto;
-  list-style: none;
-}
-#studio button.av-stepbtn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--st-space-2);
-  min-height: var(--st-control-md);
-  padding: 0 var(--st-space-3);
-  border: 1px solid transparent;
-  border-radius: var(--st-radius-md);
-  background: none;
-  color: var(--foreground);
-  font-size: var(--st-text-sm);
-  white-space: nowrap;
-}
-#studio button.av-stepbtn:hover:not(:disabled) {
-  background: var(--accent);
-}
-#studio button.av-stepbtn:disabled {
-  color: var(--st-text-disabled);
-}
-#studio button.av-stepbtn[aria-pressed="true"] {
-  border-color: var(--st-border-strong);
-  background: var(--secondary);
-}
-#studio .av-n {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  border: 1px solid var(--st-border-strong);
-  border-radius: 999px;
-  font-size: var(--st-text-xs);
-}
-#studio button.av-stepbtn[data-state="done"] .av-n,
-#studio button.av-stepbtn[aria-current="step"] .av-n {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-#studio .av-lock {
-  color: var(--muted-foreground);
-  font-size: var(--st-text-xs);
-  white-space: nowrap;
-}
+/* ---- viewport: the step's frame (the cell lets the mouse through; the strip is in Tailwind, workspace.ts) ---- */
 #studio .av-frame {
   position: absolute;
   left: var(--st-space-4);
@@ -197,13 +122,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--st-space-2);
-}
-#studio .av-actions .ui-btn {
-  justify-content: flex-start;
-  height: auto;
-  min-height: var(--st-control-lg);
-  white-space: normal;
-  text-align: start;
 }
 
 /* ---- dock: Tiến trình ---- */
@@ -275,9 +193,9 @@
   flex-direction: column;
   gap: var(--st-space-2);
   padding: var(--st-space-3);
-  border: 1px solid var(--st-border-strong);
-  border-radius: var(--st-radius-sm);
-  background: var(--st-surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-lg);
+  background: var(--st-surface-2);
 }
 #studio .av-notice[hidden] {
   display: none;
