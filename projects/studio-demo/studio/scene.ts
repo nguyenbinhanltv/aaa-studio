@@ -100,7 +100,7 @@ export async function start(services: StudioServices) {
       },
       audio: {
         async sounds() {
-          return (await import("./audio/library")).soundLibrary()
+          return (await import("./audio/sounds")).soundLibrary()
         },
       },
       environment: {
