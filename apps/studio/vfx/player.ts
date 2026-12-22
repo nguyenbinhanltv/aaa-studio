@@ -73,7 +73,7 @@ const SCRUB_NOTE: Record<Scrub, string> = {
   live: t("This move runs in the fight: it only plays from the start"),
 };
 const ORIGIN: Record<EffectSource["origin"], string> = {
-  game: t("The game's"),
+  game: t("From the game"),
   spec: t("Frame contract"),
   library: t("VFX library"),
   vendor: t("Reference, not an effect of Vesper"),

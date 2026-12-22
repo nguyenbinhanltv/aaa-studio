@@ -1,5 +1,5 @@
 // The interface language (docs/planning/languages.md, L1), for tests/studio-ui.mjs:
-//   first     the page speaks Vietnamese until someone chooses; the browser's own language changes nothing; `lang` on
+//   first     the page speaks English until someone chooses; the browser's own language changes nothing; `lang` on
 //             <html> is right before the first paint
 //   switch    the rail's button and lang.set load the page again in the other language on the same item, clip and frame,
 //             paused as it was; the next page and the project list keep it
@@ -10,12 +10,12 @@
 //             a command by its name in either
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
+import { LANG_KEY as KEY } from './vietnamese.mjs'
 
-const KEY = 'aaa_studio_lang_v1'
 
 export async function language({ browser, base, errors }) {
   const fresh = async (options = {}) => {
-    const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, ...options })
+    const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, studioLang: null, ...options })
     const page = await context.newPage()
     page.on('pageerror', (e) => errors.push(e.message))
     page.asked = []
@@ -32,14 +32,14 @@ export async function language({ browser, base, errors }) {
   })
 
   // ---- first
-  const page = await fresh({ locale: 'en-US' })
+  const page = await fresh({ locale: 'vi-VN' })
   await page.addInitScript(() => {
     const seen = (window.__langs = [])
     requestAnimationFrame(() => seen.push(document.documentElement.lang))
   })
   await page.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
   await ready(page)
-  assert.deepEqual(await face(page), ['vi', 'Tiếng Việt', 'Ngôn ngữ: Tiếng Việt'])
+  assert.deepEqual(await face(page), ['en', 'English', 'Language: English'])
 
   // ---- switch
   const model = await page.waitForSelector('[data-clip]', { state: 'attached', timeout: 20000 }).then(() => true, () => false)
@@ -54,9 +54,12 @@ export async function language({ browser, base, errors }) {
   await ready(page)
   if (model) await page.waitForFunction((c) => window.__studio.snapshot().clip === c, before.clip, { timeout: 30000 })
   await page.waitForTimeout(500)
-  assert.deepEqual(await face(page), ['en', 'English', 'Language: English'])
+  assert.deepEqual(await face(page), ['vi', 'Tiếng Việt', 'Ngôn ngữ: Tiếng Việt'])
   assert.deepEqual(await place(), before, 'the other language opened another place')
-  assert.deepEqual(await page.evaluate(() => window.__langs), ['en'], 'the first frame had the other language')
+  assert.deepEqual(await page.evaluate(() => window.__langs), ['vi'], 'the first frame had the other language')
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => void window.__studio.commands.run('lang.set', 'en'))])
+  await ready(page)
+  assert.deepEqual(await face(page), ['en', 'English', 'Language: English'])
   console.log('switch ok', JSON.stringify({ clip: before.clip, t: before.t, fps: before.fps }))
 
   // ---- ids: the page is English here, and an old Vietnamese name still opens its tab
@@ -87,8 +90,7 @@ export async function language({ browser, base, errors }) {
 
   // ---- fits: one page a language, side by side
   await Promise.all(['vi', 'en'].map(async (lang) => {
-    const p = await fresh()
-    await p.addInitScript(([k, l]) => localStorage.setItem(k, l), [KEY, lang])
+    const p = await fresh({ studioLang: lang })
     await p.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
     await ready(p)
     for (const [width, height] of [[1024, 700], [1366, 768], [1920, 1080]]) {
@@ -110,7 +112,7 @@ export async function language({ browser, base, errors }) {
     await p.context().close()
   }))
 
-  const without = await fresh()
+  const without = await fresh({ studioLang: 'vi' })
   await without.route(/\/vi(-[\w-]+)?\.js$/, (r) => r.abort())
   await without.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
   await ready(without)

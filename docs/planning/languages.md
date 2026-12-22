@@ -1,6 +1,6 @@
 # Interface languages: English and Vietnamese
 
-The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: approved by the user on 2026-12-22, with both choices at the end. Built: L0 to L7. Left: L8, where English becomes the default; until then the default is Vietnamese.**
+The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: approved by the user on 2026-12-22, with both choices at the end. Built: L0 to L8. English is the default; Vietnamese is one click away.**
 
 ## What was measured
 
@@ -51,11 +51,11 @@ Also found: dates and numbers are fixed to Vietnamese formats in about 20 places
 
 ### Main terms
 
-The glossary (`.agents/skills/studio-ui/references/terms.md`) gets an English column and becomes the source for both languages. First proposal:
+The glossary (`.agents/skills/studio-ui/references/terms.md`) is the source for both languages. Its main terms:
 
 | Vietnamese | English | Id |
 |---|---|---|
-| Nhân vật | Characters | `character` |
+| Nhân vật | Character | `character` |
 | Xưởng nhân vật | Character workshop | `charakuru` |
 | Hoạt ảnh | Animation | `animation` |
 | Kỹ năng VFX | Skill VFX | `vfx` |
@@ -66,12 +66,12 @@ The glossary (`.agents/skills/studio-ui/references/terms.md`) gets an English co
 | Soi clip | Clip inspector | `clip` |
 | Ghi chú | Notes | `notes` |
 | Hiệu năng | Performance | `performance` |
-| Trúng đòn, Vung, Hủy đòn | Hit, Swing, Cancel window | |
+| Trúng đòn, Vung, Hủy đòn | Hit, Swing, Cancel | |
 | Theo máy, Sáng, Tối | System, Light, Dark | |
 
 ## Rounds
 
-One pull request each. The interface stays Vietnamese by default until L8, so `main` never shows half a translation; anyone can try English from L1 on.
+The interface stayed Vietnamese by default until L8, so `main` never showed half a translation. L0 and L2 to L6 went in as one pull request, the others one each.
 
 | Round | Work | Done when |
 |---|---|---|
@@ -82,7 +82,7 @@ One pull request each. The interface stays Vietnamese by default until L8, so `m
 | L4 | **VFX.** Kỹ năng VFX (moves, shader, dossier, compare), then Thư viện VFX and its rooms: two pull requests | |
 | L5 | **Xưởng nhân vật.** Seven steps, marks, requests to an agent, error words | An agent request is complete in each language |
 | L6 | **Sounds, practice, Studio Demo.** Thư viện SFX, Phòng tập, fight HUD, the project's labels through `Text` | A package with plain strings still passes `projects-matrix.mjs` |
-| L7 | **Landing page.** Both languages in the page, the wrong one hidden before the first paint, English without scripts. Done; its pictures of the Studio's screens follow in L8 | `tests/landing.mjs` passes in both; the headline fits from 320 px |
+| L7 | **Landing page.** Both languages in the page, the wrong one hidden before the first paint, English without scripts. Done | `tests/landing.mjs` passes in both; the headline fits from 320 px |
 | L8 | **English by default.** API messages, the guide, README, `$studio-ui`, the landing page's pictures of the Studio; the default flips; the full gate and the whole-Studio sweep in both languages | No Vietnamese on an English screen outside names and what the user wrote |
 
 L2 to L7 each end with the same check in both languages: no text cut off at 1024x700, 1366x768 and 1920x1080, axe clean, light and dark. English is often longer on buttons and shorter in sentences, so widths are measured, not assumed.
@@ -90,16 +90,15 @@ L2 to L7 each end with the same check in both languages: no text cut off at 1024
 ## Checks
 
 - **`tools/test/words.mjs`, part of the gate.** Reads the code's syntax tree: every `t()` has a Vietnamese entry with the same `{values}`, no entry is unused, and the count of Vietnamese literals left in each folder may only go down. That last rule keeps new Vietnamese text out while other sessions work.
-- **Stretched English.** A test language that lengthens every text by 30 % and marks it. Text not passing through `t()` stands out at once.
-- **Existing tests** choose Vietnamese in one shared place, so they stay valid through the rounds. A test that looks for a control moves to its command or `data-*` hook when its round touches it. The English screens get their own sweep.
+- **`tests/studio-ui.mjs` `screens`, light and dark.** Opens every workspace, tab and test room in both languages: no Vietnamese on an English screen but names, no text or placeholder cut off, axe clean, and the same parts under each move. This took the place of the planned test language with stretched English, which measures invented widths.
+- **Existing tests** choose Vietnamese in one shared place, `tests/lib/vietnamese.mjs`: every browser context starts with it unless the test asks for `studioLang: 'en'`, or `null` for a browser that never chose. A test that looks for a control should use its command or `data-*` hook, never its words.
+- **What no check sees: a wrong meaning.** One Vietnamese word can need two English ones: "Đỉnh" is a vertex of a mesh and the peak of a sound, "Làm lại" is Redo and Go back. Read the English on the screen it stands on.
 
 ## Working beside the upgrade loop
 
-The Windows session is splitting `apps/studio/studio.ts` (U4.2, PR #56) and has two more pull requests open (#49, #55). L0 touches the same lines, so it starts after #56 is merged. After that one round holds a folder at a time, recorded in the [loop state](../studio-loop-state.md), and both sessions write new texts through `t()` from L1 on.
-
-L0, L1 and L2 go one after another. L3 to L7 touch separate folders and can run side by side; only *vi.json* is shared, so each round keeps its entries in its own block.
+Both sessions write new texts through `t()`, with the Vietnamese in *vi.json*, in the block of the folder the text stands in. Two branches that add entries to the same block meet in a conflict that keeps both lines.
 
 ## Decided by the user (2026-12-22)
 
 1. **Names of moves in English:** the name stays ("Hồng Nguyệt") with its English meaning under it.
-2. **English becomes the default in L8**, when every screen is translated. Until then Vietnamese is the default and English can be chosen from L1 on.
+2. **English becomes the default in L8**, when every screen is translated.

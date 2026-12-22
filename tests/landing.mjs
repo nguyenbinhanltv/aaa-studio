@@ -48,8 +48,9 @@ if (does('list')) {
   const said = (l) => [...html.matchAll(new RegExp(`<(\\w+) data-l="${l}"`, 'g'))].filter((m) => m[1] !== 'small').length
   assert.equal(said('en'), said('vi'), 'a text stands in one language only')
   for (const w of works.moves) check(w, moves.get(w.id)[3], moves.get(w.id)[2], moves.get(w.id)[5], moves.get(w.id)[4])
-  for (const s of works.screens) for (const t of ['light', 'dark']) assert(fs.existsSync(media(`man-${s.id}-${t}.jpg`)), s.id + ' ' + t)
-  const known = new Set([...works.works, ...works.moves].flatMap((w) => [w.id + '.jpg', w.id + '.mp4']).concat(works.screens.flatMap((s) => [`man-${s.id}-light.jpg`, `man-${s.id}-dark.jpg`])))
+  const shots = works.screens.flatMap((s) => ['en', 'vi'].flatMap((l) => ['light', 'dark'].map((t) => `man-${s.id}-${l}-${t}.jpg`)))
+  for (const f of shots) assert(fs.existsSync(media(f)) && html.includes('media/' + f), f)
+  const known = new Set([...works.works, ...works.moves].flatMap((w) => [w.id + '.jpg', w.id + '.mp4']).concat(shots))
   assert.deepEqual(fs.readdirSync(folder + 'media').filter((f) => !known.has(f)), [], 'media/ holds files no work names')
   console.log('list ok:', links.size, 'works,', moves.size, 'moves,', works.screens.length, 'screens')
 }
@@ -63,8 +64,7 @@ const base = server.resolvedUrls.local[0]
 const browser = await launch()
 const errors = []
 async function open(url = base, { lang, ...options } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', ...options })
-  if (lang) await context.addInitScript((l) => localStorage.setItem('aaa_studio_lang_v1', l), lang)
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', studioLang: lang ?? null, ...options })
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
@@ -143,8 +143,8 @@ try {
       await page.waitForTimeout(300)
       const bad = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target + ' ' + (n.any[0]?.message ?? ''))))
       assert.deepEqual(bad, [], lang + ' ' + theme)
-      const shot = await page.evaluate(() => [...document.querySelectorAll('.shot')].filter((i) => i.checkVisibility()).map((i) => /light|dark/.exec(i.src)[0]))
-      assert.deepEqual(shot, [theme], 'the Studio picture of the other theme')
+      const shot = await page.evaluate(() => [...document.querySelectorAll('.shot')].filter((i) => i.checkVisibility()).map((i) => /(en|vi)-(light|dark)/.exec(i.src)[0]))
+      assert.deepEqual(shot, [lang + '-' + theme], 'the Studio picture of another language or theme')
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; scrollTo(0, 0) })
     await page.click('.bar [data-page-theme]')
@@ -175,7 +175,7 @@ try {
       if (width === 1280) {
         await p.waitForTimeout(1500)
         assert.deepEqual([await playing(p), await p.textContent('#hold')], [[], lang === 'vi' ? 'Cho chạy' : 'Play pictures'])
-        const words = await p.evaluate(() => [document.querySelector('.bar .go').innerText, document.querySelector('.bar [data-page-lang]').textContent, document.querySelector('.shot').alt.slice(0, 10), getComputedStyle(document.querySelector('.tile small')).display])
+        const words = await p.evaluate(() => [document.querySelector('.bar .go').innerText, document.querySelector('.bar [data-page-lang]').textContent, [...document.querySelectorAll('.shot')].find((i) => i.checkVisibility()).alt.slice(0, 10), getComputedStyle(document.querySelector('.tile small')).display])
         assert.deepEqual(words, lang === 'vi' ? ['Vào Studio', 'Tiếng Việt', 'Màn Hoạt ả', 'none'] : ['Open the Studio', 'English', 'The Studio', 'block'])
       }
       await p.context().close()

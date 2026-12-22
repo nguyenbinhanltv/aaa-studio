@@ -60,7 +60,7 @@ export function projectEditor(registry: StudioRegistry): Plugin {
       }
       if (decision.status !== "available") return fail(decision.http, decision.code, decision.message);
       if (!decision.editable)
-        return fail(403, "NOT_EDITABLE", "Dự án chỉ có dữ liệu (AAA_PROJECTS), không có không gian chỉnh sửa Studio.");
+        return fail(403, "NOT_EDITABLE", "The project has data only (AAA_PROJECTS) and no Studio workspace to edit it in.");
       const lib = await import(
         pathToFileURL(resolve("apps/api/editor.ts")).href
       );

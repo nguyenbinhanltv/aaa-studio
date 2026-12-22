@@ -2,6 +2,7 @@
 //   node tools/test/loadtime.mjs <outDir> [runs=3] [mbps=50]
 // Headless Chrome with --mute-audio; a fresh browser context per run, so nothing is cached.
 import { demoURL } from '../../tests/lib/demo-url.mjs'
+import '../../tests/lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 

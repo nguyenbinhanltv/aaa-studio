@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import './lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 

@@ -1,4 +1,71 @@
 const el = (id) => document.getElementById(id)
+// The page is written in English. In Vietnamese each text, title and placeholder is looked up here; the choice is this
+// page's own, because the store has an address of its own (docs/planning/languages.md).
+const LANG = 'aaa_studio_lang_v1'
+const VI = {
+  'Disconnect': 'Ngắt kết nối',
+  'SESSION': 'PHIÊN LÀM VIỆC',
+  'Asset store': 'Kho tài nguyên',
+  "Open the file owner.key at the path the terminal shows. The key is kept only in this page's memory.": 'Mở file owner.key theo đường dẫn hiện trong terminal. Khóa chỉ được giữ trong bộ nhớ của trang.',
+  'project id': 'mã dự án',
+  'Session key': 'Khóa phiên',
+  'Connect': 'Kết nối',
+  'Assets': 'Tài nguyên',
+  'Find by id': 'Tìm theo mã',
+  'Show more': 'Xem thêm',
+  'Import a version': 'Nhập phiên bản',
+  'Asset id': 'Mã tài nguyên',
+  'Base version': 'Phiên bản gốc',
+  'Source': 'Nguồn',
+  'Right to use': 'Quyền sử dụng',
+  'Private': 'Riêng tư',
+  'Local tests only': 'Chỉ thử local',
+  'May be distributed': 'Được phân phối',
+  'Proof of the right': 'Bằng chứng quyền',
+  'Choose files': 'Chọn file',
+  'Add to the store': 'Nhập vào kho',
+  'VERSION DETAILS': 'CHI TIẾT PHIÊN BẢN',
+  'Choose an asset': 'Chọn tài nguyên',
+  '← Previous version': '← Bản trước',
+  'Current version': 'Bản hiện tại',
+  'Have a worker check the files': 'Gửi worker kiểm file',
+  'Status': 'Trạng thái',
+  'Cancel the job': 'Hủy việc',
+  'Notes by frame': 'Ghi chú theo frame',
+  'Save the note': 'Lưu ghi chú',
+  'Note': 'Ghi chú',
+  'Review': 'Kiểm duyệt',
+  'Check and freeze the version': 'Kiểm tra và đóng băng phiên bản',
+  'Ask for changes': 'Yêu cầu sửa',
+  'Approve the content': 'Duyệt nội dung',
+  'Approve the release': 'Duyệt phát hành',
+  'Release number': 'Số bản phát hành',
+  'Export a local package': 'Xuất gói local',
+  'Project': 'Dự án',
+  'The owner.key is needed': 'Cần khóa owner.key',
+  'No asset matches.': 'Chưa có tài nguyên phù hợp.',
+  'The file is too large': 'File quá lớn',
+  'The decision is recorded.': 'Đã ghi quyết định.',
+  'AAA Studio · Local store': 'AAA Studio · Kho local',
+  'Confirm {decision} · {step} · {bundle}?': 'Xác nhận {decision} · {step} · {bundle}?',
+  'Exported package v{version} · SHA-256 {hash}': 'Đã xuất gói v{version} · SHA-256 {hash}',
+}
+const vi = localStorage.getItem(LANG) === 'vi'
+const t = (text, values = {}) => ((vi && VI[text]) || text).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all)
+if (vi) {
+  document.documentElement.lang = 'vi'
+  document.title = t(document.title)
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  while (walk.nextNode()) {
+    const node = walk.currentNode
+    const text = node.data.trim().replace(/\s+/g, ' ')
+    const [, before, words] = /^((?:\d+\s+\/\s+)?)(.*)$/.exec(text)
+    if (VI[words]) node.data = before + t(words)
+  }
+  for (const node of document.querySelectorAll('[aria-label], [placeholder]'))
+    for (const name of ['aria-label', 'placeholder']) if (node.hasAttribute(name)) node.setAttribute(name, t(node.getAttribute(name)))
+}
+
 let project, key, cursor, selected, head, review, job
 const show = (msg, error = false) => {
   el('message').textContent = msg
@@ -38,11 +105,16 @@ function bind(node, fn, event = 'click') {
 }
 const click = (id, fn) => bind(el(id), fn)
 const form = (id, fn) => bind(el(id), fn, 'submit')
+el('lang').textContent = vi ? 'English' : 'Tiếng Việt'
+click('lang', () => {
+  localStorage.setItem(LANG, vi ? 'en' : 'vi')
+  location.reload()
+})
 form('connect', async (data) => {
   project = data.project
   key = data.key.trim()
   const cap = await api('capabilities')
-  if (cap.access !== 'owner') throw Error('Cần khóa owner.key')
+  if (cap.access !== 'owner') throw Error(t('The owner.key is needed'))
   el('connect').reset()
   el('login').hidden = true
   el('desk').hidden = el('logout').hidden = false
@@ -56,7 +128,7 @@ async function browse(more = false) {
   )
   cursor = r.next
   if (!more) el('items').replaceChildren()
-  if (!more && !r.items.length) el('items').textContent = 'Chưa có tài nguyên phù hợp.'
+  if (!more && !r.items.length) el('items').textContent = t('No asset matches.')
   for (const item of r.items) {
     const button = document.createElement('button')
     button.textContent = item.asset + '  ·  v' + item.head
@@ -88,7 +160,7 @@ click('latest', () => select(selected.asset, head, head))
 form('upload', async ({ asset, source, scope, proof, base }) => {
   const files = []
   for (const file of el('upload').elements.files.files) {
-    if (file.size > 24 * 1024 * 1024) throw Error('File quá lớn')
+    if (file.size > 24 * 1024 * 1024) throw Error(t('The file is too large'))
     const data = await new Promise((ok, fail) => {
       const fr = new FileReader()
       fr.onload = () => ok(fr.result)
@@ -136,15 +208,15 @@ click('prepare', async () => {
   el('approval').hidden = false
 })
 async function decide(step, decision) {
-  if (!confirm('Xác nhận ' + decision + ' · ' + step + ' · ' + review.bundle.slice(0, 12) + '?')) return
+  if (!confirm(t('Confirm {decision} · {step} · {bundle}?', { decision, step, bundle: review.bundle.slice(0, 12) }))) return
   await api('reviews/' + review.bundle + '/decisions', { step, decision, preview: review.preview })
   await refresh()
-  show('Đã ghi quyết định.')
+  show(t('The decision is recorded.'))
 }
 click('reject', () => decide('content', 'changes_requested'))
 click('approve', () => decide('content', 'approved'))
 click('release', () => decide('publish', 'approved'))
 form('publish', async ({ version }) => {
   const r = await api('releases', { bundle: review.bundle, version: Number(version) })
-  show('Đã xuất gói v' + version + ' · SHA-256 ' + r.hash)
+  show(t('Exported package v{version} · SHA-256 {hash}', { version, hash: r.hash }))
 })

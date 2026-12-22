@@ -139,7 +139,8 @@ try {
   async function enter(id, state) {
     await show(page, 'VFX')
     const before = { canvases: await canvasCount(), programs: await settled() }
-    await v(([id, state]) => window.__studio.vfx.open(id, state), [id, state])
+    // The frame it opens on is read in the page, at once: the room plays on while the test asks.
+    before.frame = await v(async ([id, state]) => { await window.__studio.vfx.open(id, state); return window.__studio.vfx.active()?.frame }, [id, state])
     await v(() => window.__studio.tl.stop(true))
     assert.equal(await v(() => document.querySelectorAll('canvas:not([data-hook="room-panel"] *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
     assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
@@ -198,7 +199,7 @@ try {
     check.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.length], ['lib:prism', 180, 'pure', 'library', 'room', 0])
     // The player opens every source at its start and plays (the lab opened 1340 ms in, held); a theme goes to its
     // opening moment, held.
-    check(a.frame < 10, 'the room does not open at its start: frame ' + a.frame)
+    check(before.frame < 10, 'the room does not open at its start: frame ' + before.frame)
     const ids = (await v(() => window.__studio.vfx.layers())).map((l) => l.id)
     check.deepEqual(ids, ['slash', 'bloom', 'dissolve', 'shards', 'network', 'world'])
     // studio-test.mjs: each of the six switches changes the picture at 1580 ms; the three themes are three pictures.

@@ -1,91 +1,91 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>AAA Studio · Kho local</title>
+    <title>AAA Studio · Local store</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
     <header>
       <strong><i>AAA</i> Studio</strong><span>LOCAL / SQLITE</span
-      ><button id="logout" hidden>Ngắt kết nối</button>
+      ><button id="lang"></button><button id="logout" hidden>Disconnect</button>
     </header>
     <main>
       <section id="login">
-        <small>01 &nbsp; / &nbsp; PHIÊN LÀM VIỆC</small>
-        <h1>Kho tài nguyên</h1>
+        <small>01 &nbsp; / &nbsp; SESSION</small>
+        <h1>Asset store</h1>
         <p>
-          Mở file owner.key theo đường dẫn hiện trong terminal. Khóa chỉ được giữ trong bộ nhớ của trang.
+          Open the file owner.key at the path the terminal shows. The key is kept only in this page's memory.
         </p>
         <form id="connect">
-          <label>Dự án<input name="project" placeholder="mã dự án" required pattern="[a-z0-9_\-]+" /></label
-          ><label>Khóa phiên<input type="password" name="key" autocomplete="off" required /></label
-          ><button class="primary">Kết nối</button>
+          <label>Project<input name="project" placeholder="project id" required pattern="[a-z0-9_\-]+" /></label
+          ><label>Session key<input type="password" name="key" autocomplete="off" required /></label
+          ><button class="primary">Connect</button>
         </form>
       </section>
       <div id="desk" hidden>
         <aside>
           <small id="project"></small>
-          <h2>Tài nguyên</h2>
-          <input id="search" type="search" placeholder="Tìm theo mã" aria-label="Tìm theo mã" />
+          <h2>Assets</h2>
+          <input id="search" type="search" placeholder="Find by id" aria-label="Find by id" />
           <div id="items"></div>
-          <button id="next" hidden>Xem thêm</button>
+          <button id="next" hidden>Show more</button>
           <details>
-            <summary>Nhập phiên bản</summary>
+            <summary>Import a version</summary>
             <form id="upload">
-              <label>Mã tài nguyên<input name="asset" required pattern="[a-z0-9_\-]+" /></label
-              ><label>Phiên bản gốc<input type="number" min="0" name="base" value="0" required /></label>
-              <label>Nguồn<input name="source" required /></label
+              <label>Asset id<input name="asset" required pattern="[a-z0-9_\-]+" /></label
+              ><label>Base version<input type="number" min="0" name="base" value="0" required /></label>
+              <label>Source<input name="source" required /></label
               ><label
-                >Quyền sử dụng<select name="scope">
-                  <option value="private">Riêng tư</option>
-                  <option value="local-test">Chỉ thử local</option>
-                  <option value="redistributable">Được phân phối</option>
+                >Right to use<select name="scope">
+                  <option value="private">Private</option>
+                  <option value="local-test">Local tests only</option>
+                  <option value="redistributable">May be distributed</option>
                 </select></label
               >
-              <label>Bằng chứng quyền<input name="proof" required /></label
-              ><input aria-label="Chọn file" type="file" multiple required name="files" /><button>
-                Nhập vào kho
+              <label>Proof of the right<input name="proof" required /></label
+              ><input aria-label="Choose files" type="file" multiple required name="files" /><button>
+                Add to the store
               </button>
             </form>
           </details>
         </aside>
         <article>
-          <small>CHI TIẾT PHIÊN BẢN</small>
-          <h1 id="title">Chọn tài nguyên</h1>
+          <small>VERSION DETAILS</small>
+          <h1 id="title">Choose an asset</h1>
           <div id="selection" hidden>
             <div class="row">
-              <button id="prev">← Bản trước</button><button id="latest">Bản hiện tại</button
-              ><button id="verify">Gửi worker kiểm file</button><button id="check" hidden>Trạng thái</button
-              ><button id="cancel" hidden>Hủy việc</button>
+              <button id="prev">← Previous version</button><button id="latest">Current version</button
+              ><button id="verify">Have a worker check the files</button><button id="check" hidden>Status</button
+              ><button id="cancel" hidden>Cancel the job</button>
             </div>
             <pre id="info"></pre>
             <details>
-              <summary>Ghi chú theo frame</summary>
+              <summary>Notes by frame</summary>
               <div id="notes"></div>
               <form id="addNote">
                 <input aria-label="Frame" type="number" min="0" value="0" name="frame" required /><textarea
-                  aria-label="Ghi chú"
+                  aria-label="Note"
                   required
                   name="body"
                 ></textarea
-                ><button>Lưu ghi chú</button>
+                ><button>Save the note</button>
               </form>
             </details>
-            <h2>Kiểm duyệt</h2>
-            <button id="prepare">Kiểm tra và đóng băng phiên bản</button>
+            <h2>Review</h2>
+            <button id="prepare">Check and freeze the version</button>
             <div id="approval" hidden>
               <pre id="evidence"></pre>
               <div class="row">
-                <button id="reject">Yêu cầu sửa</button><button id="approve">Duyệt nội dung</button
-                ><button id="release">Duyệt phát hành</button>
+                <button id="reject">Ask for changes</button><button id="approve">Approve the content</button
+                ><button id="release">Approve the release</button>
               </div>
               <form id="publish">
                 <label
-                  >Số bản phát hành<input name="version" type="number" min="1" value="1" required /></label
-                ><button class="primary">Xuất gói local</button>
+                  >Release number<input name="version" type="number" min="1" value="1" required /></label
+                ><button class="primary">Export a local package</button>
               </form>
             </div>
           </div>

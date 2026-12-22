@@ -1,6 +1,7 @@
 // Load a side build headless (muted) and print console errors, failed requests and whether it got ready.
 //   node tools/test/probe-load.mjs <outDir>
 import { demoURL } from '../../tests/lib/demo-url.mjs'
+import '../../tests/lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 const outDir = process.argv[2] || 'dist'
