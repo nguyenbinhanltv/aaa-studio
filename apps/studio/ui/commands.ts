@@ -1,5 +1,8 @@
 // Studio v2 L1: one table of commands. A button (data-cmd), a key (apps/studio/ui/keymap.ts) and a call from
 // window.__studio.commands.run(id) all reach the same run().
+// U1.1: a button or a key runs it through fire(): a failure shows as an error message with the command's title
+// (apps/studio/ui/errors.ts) and still rejects, as before, for the console and the tests.
+import { report } from "./errors";
 /** Where a key works: anywhere outside text fields, with the stage focused, in a list or tree, while typing,
  *  or while the Phòng tập has the controls (apps/studio/arenas/mode.ts). */
 export type Scope = "global" | "viewport" | "list" | "text" | "captured";
@@ -30,6 +33,8 @@ export interface CommandInfo {
 }
 
 const all = new Map<string, Command>();
+/** U1.1 tests (__studio.errors.failCommand): commands whose next run throws before it starts. */
+const faults = new Set<string>();
 const scopes = (c: Command): Scope[] => (Array.isArray(c.scope) ? c.scope : [c.scope ?? "global"]);
 
 export const commands = {
@@ -49,16 +54,30 @@ export const commands = {
     const c = all.get(id);
     if (!c) throw new Error("no such command: " + id);
     if (c.enabled && !c.enabled()) return undefined;
+    if (faults.delete(id)) throw new Error("Lỗi thử của lệnh " + id);
     return c.run(args);
   },
+  /** For the tests: the next run of `id` throws, without running it. */
+  fault(id: string) {
+    faults.add(id);
+  },
 };
+
+/** Run a command from a button or a key: a failure is shown with the command's title, then rejects on (unhandled, as a
+ *  plain `void commands.run()` did), so the console and the tests still see it. */
+export function fire(id: string, args?: unknown) {
+  return commands.run(id, args).catch((e: unknown) => {
+    report(all.get(id)?.title ?? id, e);
+    throw e;
+  });
+}
 
 /** Make a button run a command: it carries the command's id in data-cmd. */
 export function bind<B extends HTMLElement>(b: B, id: string, args?: unknown, stop = false) {
   b.dataset.cmd = id;
   b.onclick = (e) => {
     if (stop) e.stopPropagation();
-    void commands.run(id, args);
+    void fire(id, args);
   };
   return b;
 }

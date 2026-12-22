@@ -1,38 +1,98 @@
 // The studio's own short messages, in place of the game's banner (#notice is hidden by studio.css).
-// Studio v2 L3b, after shadcn/ui's Toast (Sonner, MIT, LICENSES/shadcn-ui.txt): a stack of at most three at the top
-// of the window, newest last; each is role=status (an error is role=alert) and may carry one action button, such as
-// "Hoàn tác" after a delete that can be taken back (8 s, plan section 6). A plain message goes after 1.8 s.
+// Studio v2 L3b, after shadcn/ui's Toast (Sonner, MIT, LICENSES/shadcn-ui.txt): a stack at the top of the viewport,
+// newest last; a message may carry one action button, such as "Hoàn tác" after a delete that can be taken back.
+// U1.3 (docs/planning/studio-upgrade.md, Toasts L1-L2):
+//   - one live region, `section[data-ui="toasts"]` (aria-live polite), made once and kept: a screen reader hears each
+//     message added to it. An error is role=alert, read at once;
+//   - a message stays by its length: 1.5 s plus 60 ms a character, at least 4 s (8 s for an error or a message with an
+//     action), at most 12 s. Every timer pauses while the pointer is over the stack or the focus is in it;
+//   - at most three. A new message pushes out the oldest one without an action; an action is pushed out only by a newer
+//     action (three actions and a plain message make four for a while).
+// U1.1: showFaults() turns the error channel (apps/studio/ui/errors.ts) into error messages with "Chép chi tiết".
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
+import { onFault, report } from "./ui/errors";
 
 interface ToastOptions {
-  /** An error is read out at once (role=alert) and stays 6 s. */
+  /** An error is read out at once (role=alert). */
   error?: boolean;
   /** One button; pressing it runs `run` and closes the message. */
   action?: { label: string; run(): void };
-  /** How long it stays, ms. */
+  /** How long it stays, ms (by default from its length). */
   ms?: number;
 }
 
 const MAX = 3;
+interface Shown {
+  el: HTMLElement;
+  action: boolean;
+  timer: number;
+  /** Time left, ms, counted from `since` while the timer runs. */
+  left: number;
+  since: number;
+}
+const shown: Shown[] = [];
 let stack: HTMLElement | null = null;
-const shown: { el: HTMLElement; timer: number }[] = [];
+let hovered = false,
+  focused = false;
 
-function drop(t: { el: HTMLElement; timer: number }) {
+/** How long a message stays, ms. */
+const lasts = (text: string, o: ToastOptions) => o.ms ?? Math.max(o.action || o.error ? 8000 : 4000, Math.min(12000, 1500 + 60 * text.length));
+
+function start(t: Shown) {
+  t.since = performance.now();
+  t.timer = window.setTimeout(() => drop(t), t.left);
+}
+/** Pause every timer while the stack is pointed at or focused; start them again, at least 1.5 s each, when it is not. */
+function sync() {
+  const held = hovered || focused,
+    now = performance.now();
+  for (const t of shown) {
+    if (held && t.timer) {
+      clearTimeout(t.timer);
+      t.timer = 0;
+      t.left = Math.max(1500, t.left - (now - t.since));
+    } else if (!held && !t.timer) start(t);
+  }
+  stack?.toggleAttribute("data-paused", held);
+}
+
+function drop(t: Shown) {
   const i = shown.indexOf(t);
   if (i < 0) return;
   shown.splice(i, 1);
   clearTimeout(t.timer);
+  // The focus inside a message that goes (its action pressed) leaves no focus to wait for; nor does a pointer over an
+  // empty stack.
+  const hadFocus = t.el.contains(document.activeElement);
   t.el.remove();
+  if (hadFocus) focused = false;
+  if (!shown.length) hovered = false;
+  sync();
+}
+
+/** The live region, made once and kept in the page. */
+function region() {
+  if (!stack) {
+    const s = (stack = h("section", { class: "st-toasts", "aria-label": "Thông báo", "aria-live": "polite", data: { ui: "toasts" } }));
+    const set = (hover: boolean, focus: boolean) => ((hovered = hover), (focused = focus), sync());
+    s.addEventListener("pointerenter", () => set(true, focused));
+    s.addEventListener("pointerleave", () => set(false, focused));
+    s.addEventListener("focusin", () => set(hovered, true));
+    s.addEventListener("focusout", (e) => set(hovered, s.contains(e.relatedTarget as Node | null)));
+  }
+  if (!stack.isConnected) document.body.append(stack);
+  return stack;
 }
 
 /** Show a message; returns the function that closes it early. */
 export function toast(text: string, o: ToastOptions = {}) {
-  if (!stack) document.body.append((stack = h("section", { class: "st-toasts", "aria-label": "Thông báo" })));
-  let t!: { el: HTMLElement; timer: number };
+  const root = region();
+  const ms = lasts(text, o);
+  let t!: Shown;
   const el = h(
     "div",
-    { class: "st-flash", role: o.error ? "alert" : "status", data: { kind: o.error ? "error" : undefined } },
+    { class: "st-flash", role: o.error ? "alert" : undefined, data: { kind: o.error ? "error" : undefined, ms } },
     h("span", null, text),
     o.action &&
       button(
@@ -47,10 +107,52 @@ export function toast(text: string, o: ToastOptions = {}) {
         o.action.label,
       ),
   );
-  t = { el, timer: 0 };
-  stack.append(el);
+  t = { el, action: !!o.action, timer: 0, left: ms, since: 0 };
+  root.append(el);
   shown.push(t);
-  while (shown.length > MAX) drop(shown[0]);
-  t.timer = window.setTimeout(() => drop(t), o.ms ?? (o.action ? 8000 : o.error ? 6000 : 1800));
+  while (shown.length > MAX) {
+    const out = shown.find((x) => !x.action && x !== t) ?? (t.action ? shown[0] : null);
+    if (!out) break;
+    drop(out);
+  }
+  if (!hovered && !focused) start(t);
   return () => drop(t);
+}
+
+/** U1.1: from now on, errors become error messages: "<where>: <message>" with "Chép chi tiết" (where, message, address,
+ *  time, browser, stack). The same text shows at most once in 10 s. Errors nothing caught count too, once the boot
+ *  screen (apps/studio/boot-screen.ts, which shows its own) has gone; they still reach the console as before.
+ *  Returns the list of what was shown (the last 20), for __studio.errors.list(). */
+export function showFaults() {
+  region();
+  const log: { title: string; message: string; at: string }[] = [];
+  const last = new Map<string, number>();
+  onFault(({ title, error }) => {
+    const e = error instanceof Error ? error : new Error(String(error));
+    const message = e.message || "Lỗi không rõ",
+      text = `${title}: ${message}`,
+      now = performance.now();
+    if (now - (last.get(text) ?? -Infinity) < 10000) return;
+    last.set(text, now);
+    const at = new Date().toISOString();
+    log.push({ title, message, at });
+    if (log.length > 20) log.shift();
+    const details = ["Vesper Studio: lỗi", `Ở: ${title}`, `Lỗi: ${message}`, `Địa chỉ: ${location.href}`, `Lúc: ${at}`, `Trình duyệt: ${navigator.userAgent}`, "Stack:", e.stack ?? "(không có)"].join("\n");
+    toast(text, { error: true, action: { label: "Chép chi tiết", run: () => void copy(details) } });
+  });
+  const booting = () => !!document.getElementById("st-boot");
+  addEventListener("unhandledrejection", (ev) => void (booting() || report("Có lỗi", ev.reason)));
+  // A ResizeObserver loop note and other errors without an error object are left to the console.
+  addEventListener("error", (ev) => void (ev.error != null && !booting() && report("Có lỗi", ev.error)));
+  return log;
+}
+
+async function copy(details: string) {
+  try {
+    await navigator.clipboard.writeText(details);
+    toast("Đã chép chi tiết lỗi.");
+  } catch {
+    console.info(details);
+    toast("Không chép được. Chi tiết đã ghi vào Console (F12).");
+  }
 }

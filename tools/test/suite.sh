@@ -179,9 +179,10 @@ q node tests/studio-ui.mjs "$DIST" viewport # Studio v2 L9: the canvas is the vi
 q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspaces, their contracts, Alt+1..7, old links
 q node tests/studio-ui.mjs "$DIST" a11y # Studio v3 F2: axe on 11 states, 0 serious or critical, no old English words
 q node tests/studio-ui.mjs "$DIST" keyboard # Studio v3 F2: the main tasks by keyboard only, the key count, docs key table
+q node tests/studio-ui.mjs "$DIST" errors # U1.1, U1.3: forced throws show error messages; the messages' live region, timers and axe
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
-q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost
+q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
 q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$DIST"
 q node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
