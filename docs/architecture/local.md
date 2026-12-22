@@ -158,12 +158,22 @@ Over HTTP, the create-revision command also needs an `If-Match` header equal to 
 
 `tools/vite-project.ts` accepts installed packages and IDs from `editor_projects`. A read-only listing leaves an absent store untouched. If the local API owns the writer lock, the bridge uses the local create key for `POST /studio-api/v1/editor-projects`. The new project gets independent role keys. Project credentials and the create key stay on the machine. The per-project owner route handles saves and rejects stale revisions.
 
-`editor()` in `apps/api/editor.ts` saves the state of the selected project as a `private` revision of the `studio-editor` asset, in the file workspace.json: notes, labels, cue levels, presets, views and the model list.
+`editor()` in `apps/api/editor.ts` saves the state of the selected project as a `private` revision of the `studio-editor` asset, in the file workspace.json. The shared document holds what every project has: the note, labels, removed catalog items, the view and the model list; the revision, backups and permissions are the store's. Each tool's data is a part of it ([document extensions](#document-extensions)).
 
 - **Save** names the base revision and a request id. Repeating the same request id returns the revision already written. An uploaded GLB model becomes a `local-<uuid>` asset, up to 22 MB, with no external URIs.
 - **Reset** writes a copy of the current document to `backups/`, checks its hash, writes an `editor-reset` event to `audit_events`, then saves an empty document.
 - **Restore** only accepts a revision that has a copy from an earlier reset.
 - Every write command is refused when less than 128 MB of disk is left (`DISK_FULL`, 507).
+
+### Document extensions
+
+A tool's data is a part, `extensions[id] = { version, data }`. The contract is `DocumentExtension` in `apps/studio/project/extensions.ts`: an `id` (lowercase words joined by dots, never renamed), a `label` for messages, the `version` it writes, a `limit`, `empty()`, `valid(data)`, an optional `upgrade(data, from)` for parts saved at a lower version, and optional `apply(data)` (an opened document reaches the tool) and `capture()` (the tool's data on save). A tool calls `registerExtension()` from its own module; it edits neither the document type (`apps/studio/project/session.ts`) nor the API schema.
+
+- **The server** checks only a part's id, its version (an integer from 1) and its size: at most 500,000 characters (a string's length, other data's JSON), at most 64 parts. It never reads the data and keeps every part it holds or is sent. A bad id or shape answers `BAD_EXTENSION` (422), a part or count over the limit `EXTENSION_LIMIT` (413); the whole save is refused and the document stays at its revision.
+- **The Studio** saves each registered tool's `capture()` and every other part exactly as it came, so a part whose tool is not installed on the page survives the save and comes back when the tool returns. A part that is too large or fails `valid()` keeps its saved value and the panel names it in Vietnamese after the save; a part saved by a newer version of its tool is kept and not overwritten.
+- **The Studio's own parts** (`apps/studio/project/parts.ts`): `cue-levels` (the project's cue levels, 0 to 2, set in the project panel and applied through `Integration.resources().levels`) and three presets that tools keep in this browser, mirrored to the browser key whether or not the tool's code is loaded: `vfx.presets` (Kỹ năng VFX), `shader.presets` (Shader) and `prism.presets` (the Prism room). On a Studio page an opened document replaces those keys and a save reads them; the launcher reads them only for a project's first save.
+- **Format 1.** Before parts, those four were fields of workspace.json (`cues`, `presets`, `shaders`, `prism`). They stay the stored form of their parts at version 1: a document that uses no other part is written byte for byte as before and older builds still open it. Other parts, or one of the four at another version or with data a format 1 field cannot hold, go under `extensions` after the format 1 fields. Reading format 1 is the migration: each field becomes its part. The API still sends the four fields for older readers and accepts them on save: a field that is sent and differs from the held part replaces it at version 1, a field that is left out keeps the part, and a save without `extensions` keeps every part held. The Studio sends only `extensions`, and when an older editor server sends no `extensions` it reads and saves the four fields instead.
+- **Backups.** A reset copies the stored document (format 1 fields and `extensions`) to `backups/`; restore brings every part back exactly. No SQL migration was added: the order stays `001` to `007`.
 
 ## Review and release
 
