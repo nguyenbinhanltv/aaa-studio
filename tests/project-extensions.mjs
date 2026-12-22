@@ -182,9 +182,9 @@ try {
   refuse([], 'BAD_EXTENSION')
   refuse(Object.fromEntries(Array.from({ length: 65 }, (_, i) => ['test.p' + i, { version: 1, data: i }])), 'EXTENSION_LIMIT')
   assert.deepEqual(head(), before, 'a refused save changes nothing')
-  const panel = readFileSync(new URL('apps/studio/project/panel.ts', root), 'utf8')
+  const words = readFileSync(new URL('apps/studio/project/errors.ts', root), 'utf8')
   for (const code of ['EXTENSION_LIMIT', 'BAD_EXTENSION'])
-    assert.match(panel, new RegExp(code + ": 'Dữ liệu của một công cụ [^']+'"), 'the panel names ' + code + ' in Vietnamese')
+    assert.match(words, new RegExp(code + ": 'Dữ liệu của một công cụ [^']+'"), 'the panel names ' + code + ' in Vietnamese')
   // A part saved by a newer build is kept, not overwritten by an older tool.
   remove = ext.registerExtension({ ...spec, apply: (d) => (applied = d) })
   const newer = { ...before.state.extensions, 'test.tool': { version: 9, data: { future: true } } }

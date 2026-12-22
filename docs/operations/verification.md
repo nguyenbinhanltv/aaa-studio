@@ -63,6 +63,7 @@ Each required test in the [demo plan](../planning/studio-demo.md), part by part,
 | Save errors and recovery | Request does not reach the API | `tests/project.mjs` | Passed |
 | | API wrote but the response was lost; API stopped while a save was pending, then restarted; changes stay pending, retry writes exactly once | `tests/project-lifecycle.mjs`; `apps/api/tests/editor.test.ts` (repeated request) | Passed after fix `4b4e8e5` |
 | | Two windows on the same revision: one after the other and at the same time | `tests/project.mjs`; `tests/project-server.mjs` (exactly one 200, one 412); `apps/api/tests/editor.test.ts` | Passed |
+| | Two windows with edits of their own: told at once, joined by field, asked where both changed one | `tests/project-windows.mjs`; `tests/project-rebase.mjs` | Passed |
 | | Studio update keeps data | `apps/api/tests/core.test.ts` (schema 1 up to current, with a copy from before the upgrade); `tests/project-lifecycle.mjs` (restart) | Passed |
 | | Cancel reset, failed backup, reset, restore from backup | `tests/project.mjs`; `apps/api/tests/editor.test.ts` (BACKUP_FAILED leaves the project unchanged) | Passed |
 | Close and switch fast | 10 rounds of opening to ready then closing from the **Dự án** menu; no RAF, worker, canvas or `__studio` on the home page within 3 s; after GC, document, listener and heap counts return to the home page level | `tests/project-lifecycle.mjs` | Passed |

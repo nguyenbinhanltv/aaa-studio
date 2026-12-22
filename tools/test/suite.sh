@@ -155,6 +155,8 @@ run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
 q node tests/project.mjs "$DIST"
 q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once
+run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
+q node tests/project-windows.mjs "$DIST" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
 q node tests/project-lifecycle.mjs "$DIST" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
 run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library
 run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 98 reference effects, byte for byte, none in the build

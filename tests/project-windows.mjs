@@ -1,0 +1,464 @@
+// U4.5, project lifecycle v2: what closing would lose is asked or kept, a second window is told at once, and a save
+// joins what two windows changed (apps/studio/project/session.ts, rebase.ts, windows.ts, conflicts.ts, errors.ts).
+//   node tests/project-windows.mjs <buildDir> [close|windows|errors|editor]
+// Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
+// windows are two pages of one browser context, so they share localStorage and the BroadcastChannel as two real windows
+// do; "another browser" is a save sent straight to the store.
+//   close    opening and closing asks nothing; with a changed view Đóng dự án names it and keeps the page; Hủy, Lưu and
+//            Bỏ thay đổi do what they say; a tab closed with a changed view offers it back; an unsaved preset is still
+//            there after a reload and goes only by Bỏ thay đổi; a level moved in the Thư viện SFX is named and saved
+//   windows  the other window is told within a second of the save and has the new document; a clean panel shows it, an
+//            edited one keeps its edits; different fields are joined, one field changed twice is asked by name, Hủy
+//            keeps the edits, each side can be kept, axe-core finds nothing in either theme; the same from another browser; a reset waits for a second look; a
+//            disposed session holds no channel
+//   errors   each refusal of the store is said in its own words, never as a code or as a lost connection
+//   editor   the data-only editor (a project made in the browser): the same notice, the same question on closing
+import './lib/tmp.mjs'
+import assert from 'node:assert/strict'
+import { mkdtempDisposableSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { launch, buildDir } from './lib/studio-page.mjs'
+
+const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|errors|editor]', true)
+const parts = process.argv.slice(3)
+const wants = (part) => !parts.length || parts.includes(part)
+using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-windows-'))
+process.env.AAA_HOME = join(tmp.path, 'store')
+process.env.STUDIO_NOTES_DIR = join(tmp.path, 'notes')
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14277, strictPort: true } })
+const base = server.resolvedUrls.local[0]
+const home = base + '?project=studio-demo'
+const say = (...a) => console.log('[project-windows]', ...a)
+const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
+const editor = base + '__studio/projects/studio-demo/editor'
+/** The store as another browser or a tool on this machine sees it. */
+const stored = async () => (await fetch(editor, { headers })).json()
+async function saveElsewhere(change) {
+  const doc = await stored()
+  const { cues, presets, shaders, prism, ...state } = doc.state
+  change(state)
+  const res = await fetch(editor, { method: 'POST', headers, body: JSON.stringify({ action: 'save', base: doc.revision, state }) })
+  assert.equal(res.status, 200, await res.clone().text())
+  return res.json()
+}
+let browser
+try {
+  browser = await launch()
+  const leaks = [], errors = []
+  const context = async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })
+    await ctx.route('**/*', (route) => {
+      const url = route.request().url()
+      if (!url.startsWith(base) && /^https?:/.test(url)) return leaks.push(url), route.abort()
+      return route.continue()
+    })
+    // The channels a page holds open.
+    await ctx.addInitScript(() => {
+      window.channels = new Set()
+      window.BroadcastChannel = class extends BroadcastChannel {
+        constructor(name) {
+          super(name)
+          window.channels.add(this)
+        }
+        close() {
+          super.close()
+          window.channels.delete(this)
+        }
+      }
+    })
+    return ctx
+  }
+  const page = async (ctx, url = home) => {
+    const p = await ctx.newPage()
+    p.on('pageerror', (e) => errors.push(e.message))
+    await open(p, url)
+    return p
+  }
+  const open = async (p, url = home) => {
+    await p.goto(url)
+    await p.waitForFunction(() => !!window.__studio?.ready, null, { timeout: 120000 })
+    await p.evaluate(() => window.__studio.ready)
+  }
+  const el = (p, name) => p.locator(`.project-editor [data-${name}]`)
+  const status = (p) => el(p, 'status').textContent()
+  const check = async (p, text) => {
+    try {
+      await p.waitForFunction((t) => document.querySelector('.project-editor [data-status]')?.textContent.includes(t), text, { timeout: 15000 })
+    } catch {
+      throw Error(`"${text}" expected, got "${await status(p)}" ${errors.join(', ')}`)
+    }
+  }
+  const panel = async (p) => {
+    await p.click('.project-menu')
+    await el(p, 'note').waitFor({ timeout: 15000 })
+  }
+  const save = async (p) => {
+    await el(p, 'save').click()
+    await check(p, 'Đã lưu')
+  }
+  const item = (p) => p.evaluate(() => window.__studio.state().item)
+  const choose = (p, id) => p.evaluate((id) => window.__studio.choose(id), id)
+  const toasts = (p) => p.locator('[data-ui="toasts"] > *')
+  const told = async (p, text) => {
+    const at = toasts(p).filter({ hasText: text })
+    await at.first().waitFor({ timeout: 5000 }).catch(async () => {
+      throw Error(`message "${text}" expected, got ${JSON.stringify(await toasts(p).allInnerTexts())}`)
+    })
+    return at.first()
+  }
+
+  if (wants('close')) {
+    const ctx = await context()
+    const p = await page(ctx)
+    const first = await item(p)
+    // Nothing changed: watching the idle clip play is no work. A project never saved asks nothing either.
+    await p.waitForTimeout(1500)
+    await panel(p)
+    await check(p, 'Sẵn sàng')
+    await el(p, 'home').click()
+    await p.waitForURL(base)
+    say('a project opened and closed asks nothing')
+
+    // A changed view: named, and the page stays until it is answered.
+    await open(p)
+    const other = first === 'tacet' ? 'hiyuki' : 'tacet'
+    await choose(p, other)
+    await panel(p)
+    await check(p, 'Chưa lưu: Góc nhìn')
+    await el(p, 'home').click()
+    await check(p, 'Bạn có thay đổi chưa lưu: Góc nhìn.')
+    assert.equal(new URL(p.url()).searchParams.get('project'), 'studio-demo', 'the page waits for the answer')
+    await el(p, 'cancel').click()
+    assert.ok(await el(p, 'note').isVisible())
+    // Closing the panel alone loses nothing of the Studio's, so it does not ask.
+    await el(p, 'done').click()
+    await p.locator('.project-editor').waitFor({ state: 'detached' })
+    await panel(p)
+    await el(p, 'home').click()
+    await el(p, 'save').click()
+    await p.waitForURL(base)
+    assert.equal(JSON.parse((await stored()).state.view).item, other, 'Lưu keeps the view, then closes')
+    await open(p)
+    assert.equal(await item(p), other, 'the project opens on the saved view')
+    await panel(p)
+    await el(p, 'home').click()
+    await p.waitForURL(base)
+    say('a changed view is asked about; saved, the project opens on it and closes without a question')
+
+    // Turned away from: the view goes, and nothing is offered afterwards.
+    await open(p)
+    await choose(p, first)
+    await panel(p)
+    await el(p, 'home').click()
+    await check(p, 'Góc nhìn')
+    await el(p, 'discard').click()
+    await p.waitForURL(base)
+    await open(p)
+    assert.equal(await item(p), other)
+    assert.equal(await toasts(p).filter({ hasText: 'Lần trước' }).count(), 0, 'what was given up is not offered back')
+
+    // The camera is part of the view: dragged with the mouse, then the tab goes with no question at all.
+    const box = await p.locator('canvas#field').boundingBox()
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await p.mouse.down()
+    await p.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 4 })
+    await p.mouse.up()
+    const cam = await p.evaluate(() => window.__studio.snapshot().cam)
+    await p.goto(base)
+    await open(p)
+    assert.notDeepEqual(await p.evaluate(() => window.__studio.snapshot().cam), cam)
+    await (await told(p, 'Lần trước bạn rời dự án khi chưa lưu')).getByRole('button', { name: 'Về chỗ đó' }).click()
+    await p.waitForFunction((cam) => JSON.stringify(window.__studio.snapshot().cam) === JSON.stringify(cam), cam, { timeout: 5000 })
+    say('a tab closed with a changed view offers it back')
+
+    // A preset made and never saved, on a project with a saved document: a reload does not take it away.
+    const presets = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('studio-demo:studio_skill_presets_v1') || '{}')))
+    await choose(p, 'tacet')
+    await p.evaluate(async () => {
+      const api = window.__studio
+      await api.ui.show('ws:vfx')
+      await api.ui.show('tab:Kỹ năng')
+      await api.fx('parry')
+    })
+    await p.waitForFunction(() => !!window.__studio.skill?.current())
+    await p.evaluate(() => window.__studio.skill.save('chua-luu'))
+    await open(p)
+    assert.deepEqual(await presets(), ['chua-luu'], 'the unsaved preset is still there after a reload')
+    await told(p, 'Chưa lưu vào dự án: Preset Kỹ năng VFX')
+    // A second window opening on the project does not take it away either.
+    const second = await page(ctx)
+    assert.deepEqual(await presets(), ['chua-luu'], 'nor does a second window')
+    await second.close()
+    await panel(p)
+    await check(p, 'Preset Kỹ năng VFX')
+    await el(p, 'home').click()
+    await el(p, 'discard').click()
+    await p.waitForURL(base)
+    await open(p)
+    assert.deepEqual(await presets(), [], 'Bỏ thay đổi takes it away')
+    say('an unsaved preset lives until it is saved or given up')
+
+    // A level moved in the Thư viện SFX and not saved there: named, and the panel's save carries it.
+    await p.evaluate(async () => {
+      await window.__studio.ui.show('ws:sfx')
+    })
+    await p.locator('#studio .sfx-row').first().waitFor({ timeout: 20000 })
+    const cue = await p.evaluate(async () => {
+      const ids = [...document.querySelectorAll('#studio .sfx-row')].map((r) => r.dataset.sfx)
+      for (const id of ids) {
+        await window.__studio.commands.run('sfx.pick', id)
+        await new Promise((r) => setTimeout(r, 60))
+        if (document.querySelector('#studio .sfx-level')?.checkVisibility()) return id
+      }
+    })
+    assert.ok(cue, 'a sound with a level of its own')
+    const number = p.locator('#studio .sfx-level input').first()
+    await number.fill('42')
+    await number.press('Enter')
+    await panel(p)
+    await check(p, 'Mức âm thanh dự án')
+    await save(p)
+    assert.ok(Object.values((await stored()).state.extensions['cue-levels'].data).includes(0.42), 'the level is in the document')
+    await el(p, 'done').click()
+    await p.waitForFunction(() => document.querySelector('#studio .sfx-level button[data-act="save-level"]')?.disabled)
+    say('a level not saved in the Thư viện SFX is saved with the project')
+    await ctx.close()
+  }
+
+  if (wants('windows')) {
+    const ctx = await context()
+    const a = await page(ctx),
+      b = await page(ctx)
+    // Told at once: the time from the store's answer in A to the message in B.
+    await b.evaluate(() => {
+      new MutationObserver(() => {
+        window.heard ??= [...document.querySelectorAll('[data-ui="toasts"] > *')].some((t) => t.textContent.includes('cửa sổ khác')) ? Date.now() : undefined
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    await panel(a)
+    await el(a, 'note').fill('Từ cửa sổ A')
+    await save(a)
+    const saved = await a.evaluate(() => Date.now())
+    await told(b, 'Dự án vừa được lưu ở cửa sổ khác: Ghi chú dự án')
+    const late = Math.max(0, (await b.evaluate(() => window.heard)) - saved)
+    assert.ok(late < 1000, `told ${late} ms after the first window said it had saved`)
+    await panel(b)
+    assert.equal(await el(b, 'note').inputValue(), 'Từ cửa sổ A', 'the second window has the new document without a reload')
+    say(`the second window is told ${late} ms after the first one says it has saved, and has the document`)
+
+    // Its panel open and clean: shown at once.
+    await el(a, 'note').fill('A lần hai')
+    await save(a)
+    await check(b, 'Bảng này đã nạp bản mới')
+    assert.equal(await el(b, 'note').inputValue(), 'A lần hai')
+    // Edited: the edits stay, and different fields are joined by the save.
+    await b.locator('.pe-item').first().click()
+    const asset = await b.locator('.pe-item[aria-selected="true"]').getAttribute('data-asset')
+    await el(b, 'name').fill('Tên từ B')
+    await el(a, 'note').fill('A lần ba')
+    await save(a)
+    await check(b, 'Thay đổi của bạn vẫn còn')
+    assert.equal(await el(b, 'name').inputValue(), 'Tên từ B')
+    await save(b)
+    assert.match(await status(b), /Đã ghép từ cửa sổ khác: Ghi chú dự án/)
+    let doc = await stored()
+    assert.equal(doc.state.note, 'A lần ba')
+    assert.equal(doc.state.labels[asset], 'Tên từ B')
+    await check(a, 'Bảng này đã nạp bản mới')
+    say('different fields of two windows are joined, and said')
+
+    // One field changed in both: asked by name, nothing chosen beforehand.
+    const conflict = b.locator('.project-conflicts')
+    await el(b, 'note').fill('B viết')
+    await el(a, 'note').fill('A viết')
+    await save(a)
+    await check(b, 'Thay đổi của bạn vẫn còn')
+    await el(b, 'save').click()
+    await conflict.waitFor()
+    assert.deepEqual(await conflict.locator('[data-conflict]').evaluateAll((n) => n.map((e) => e.dataset.conflict)), ['note'])
+    const words = await conflict.innerText()
+    for (const w of ['Ghi chú dự án', 'B viết', 'A viết']) assert.ok(words.includes(w), w + ' in ' + words)
+    assert.ok(await conflict.locator('[data-keep]').isDisabled(), 'nothing is chosen for the user')
+    await b.addScriptTag({ path: AXE })
+    for (const theme of ['light', 'dark']) {
+      await b.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
+      await b.waitForTimeout(250)
+      if (process.env.STUDIO_PROJECT_SHOTS) await b.screenshot({ path: `work/project-conflict-${theme}.png` })
+      const bad = await b.evaluate(async () =>
+        (await window.axe.run('.project-conflicts', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target)))
+      assert.deepEqual(bad, [], 'the question in ' + theme)
+    }
+    assert.equal(await b.evaluate(() => document.activeElement.textContent), 'Hủy')
+    await b.keyboard.press('Escape')
+    await check(b, 'Chưa lưu. Thay đổi của bạn vẫn còn')
+    assert.equal(await el(b, 'note').inputValue(), 'B viết')
+    assert.equal((await stored()).state.note, 'A viết', 'nothing was written')
+    await el(b, 'save').click()
+    await conflict.locator('[data-value="mine"]').click()
+    await conflict.locator('[data-keep]').click()
+    await check(b, 'Đã lưu')
+    assert.equal((await stored()).state.note, 'B viết')
+    // And the other side.
+    await check(a, 'Bảng này đã nạp bản mới')
+    await el(a, 'note').fill('A giữ')
+    await el(b, 'note').fill('B đổi')
+    await save(b)
+    await check(a, 'Thay đổi của bạn vẫn còn')
+    await el(a, 'save').click()
+    await a.locator('.project-conflicts [data-value="theirs"]').click()
+    await a.locator('.project-conflicts [data-keep]').click()
+    await check(a, 'Đã lưu')
+    assert.equal((await stored()).state.note, 'B đổi')
+    assert.equal(await el(a, 'note').inputValue(), 'B đổi')
+    say('a field both changed is asked by name; Hủy keeps the edits, either side can be kept')
+
+    // Both windows moved to a view of their own: the saved view is a field like the others.
+    await el(a, 'done').click()
+    await el(b, 'done').click()
+    const [one, two] = ['tacet', 'hiyuki']
+    await choose(a, one)
+    await a.evaluate(() => window.__studio.commands.run('camera.shot', 'back'))
+    await choose(b, two)
+    await b.evaluate(() => window.__studio.commands.run('camera.shot', 'portrait'))
+    await panel(a)
+    await save(a)
+    await told(b, 'Trùng với phần bạn chưa lưu: Góc nhìn đã lưu')
+    await panel(b)
+    await el(b, 'save').click()
+    await conflict.waitFor()
+    assert.deepEqual(await conflict.locator('[data-conflict]').evaluateAll((n) => n.map((e) => e.dataset.conflict)), ['view'])
+    await conflict.locator('[data-value="theirs"]').click()
+    await conflict.locator('[data-keep]').click()
+    await check(b, 'Đã lưu')
+    const kept = JSON.parse((await stored()).state.view)
+    assert.deepEqual([kept.item, kept.shot], [one, 'back'])
+    assert.equal(await item(b), two, 'the stage itself is not touched')
+
+    // Another browser: no message comes, the save finds it (STALE_BASE) and joins all the same.
+    await saveElsewhere((s) => (s.note = 'Trình duyệt khác'))
+    await b.locator('.pe-item').first().click()
+    await el(b, 'name').fill('Tên B hai')
+    await save(b)
+    assert.match(await status(b), /Đã ghép từ cửa sổ khác: Ghi chú dự án/)
+    doc = await stored()
+    assert.equal(doc.state.note, 'Trình duyệt khác')
+    assert.equal(doc.state.labels[asset], 'Tên B hai')
+    // Saved over by yet another save while the question is open: only what changed again is asked again.
+    await saveElsewhere((s) => (s.note = 'X1'))
+    await el(b, 'note').fill('B cuối')
+    await el(b, 'save').click()
+    await conflict.waitFor()
+    await saveElsewhere((s) => (s.labels.hit = 'Đòn'))
+    await conflict.locator('[data-value="mine"]').click()
+    await conflict.locator('[data-keep]').click()
+    await check(b, 'Đã lưu')
+    doc = await stored()
+    assert.equal(doc.state.note, 'B cuối')
+    assert.equal(doc.state.labels.hit, 'Đòn')
+    say("another browser's save is joined at the next save")
+
+    // A reset over a document nobody here has seen: refused, shown, and asked again.
+    await check(a, 'Bảng này đã nạp bản mới')
+    await saveElsewhere((s) => (s.note = 'Chưa ai thấy'))
+    await a.click('.project-editor summary')
+    await el(a, 'reset').click()
+    await el(a, 'proceed').click()
+    await check(a, 'nên chưa đặt lại')
+    assert.equal(await el(a, 'note').inputValue(), 'Chưa ai thấy')
+    assert.equal((await stored()).state.note, 'Chưa ai thấy')
+    // Closing the page lets the channel go.
+    assert.equal(await a.evaluate(() => window.channels.size), 1)
+    assert.equal(await a.evaluate(() => (dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })), window.channels.size)), 0)
+    await ctx.close()
+  }
+
+  if (wants('errors')) {
+    const ctx = await context()
+    const p = await page(ctx)
+    await panel(p)
+    let answer
+    await p.route(editor, (route) => (answer && route.request().method() === 'POST' ? answer(route) : route.continue()))
+    const refuse = (status, code) => (route) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ code }) })
+    const cases = [
+      [refuse(409, 'UNKNOWN_MODEL'), /không còn trong kho/],
+      [refuse(409, 'BAD_MODEL'), /model trong kho không đọc được/],
+      [refuse(409, 'PROJECT_CONFLICT'), /không phải tài liệu của Studio/],
+      [refuse(503, 'STORE_UNAVAILABLE'), /có trả lời nhưng không mở được/],
+      [refuse(503, 'PROJECT_NOT_OPEN_IN_API'), /chưa mở dự án này/],
+      [refuse(409, 'DISK_FULL'), /không đủ chỗ/],
+      [refuse(500, 'SOMETHING_NEW'), /một lỗi chưa rõ/],
+      [(route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }), /Chưa kết nối được kho/],
+      [(route) => route.abort(), /Chưa kết nối được kho/],
+    ]
+    for (const [reply, expected] of cases) {
+      answer = reply
+      await el(p, 'note').fill('lỗi ' + expected.source)
+      await el(p, 'save').click()
+      await p.waitForFunction((re) => new RegExp(re).test(document.querySelector('.project-editor [data-status]').textContent), expected.source, { timeout: 5000 }).catch(async () => {
+        throw Error(`${expected} expected, got "${await status(p)}"`)
+      })
+      assert.doesNotMatch(await status(p), /[A-Z]{3,}_[A-Z]/, 'a code reached the panel')
+    }
+    answer = undefined
+    // A view too large for the document: the rest is saved, and the view is named as the part that was not.
+    await p.evaluate(() => {
+      const api = window.__studio, was = api.snapshot
+      api.snapshot = () => ({ ...was(), held: { x: 'y'.repeat(17000) } })
+    })
+    await save(p)
+    assert.match(await status(p), /Góc nhìn dài 1\d nghìn ký tự/)
+    assert.match((await stored()).state.note, /^lỗi/)
+    say(cases.length + ' refusals of the store in words, and a view too large named')
+    await ctx.close()
+  }
+  if (wants('editor')) {
+    const ctx = await context()
+    const made = await (await fetch(base + '__studio/projects', { method: 'POST', headers, body: JSON.stringify({ name: 'Hai cửa sổ' }) })).json()
+    const url = base + 'editor.html?project=' + made.id
+    const a = await page(ctx, url),
+      b = await page(ctx, url)
+    const assets = async (p) => {
+      await p.click('[data-cmd="project.edit"]')
+      await el(p, 'note').waitFor()
+    }
+    await assets(a)
+    await el(a, 'note').fill('Từ A')
+    await save(a)
+    await told(b, 'Dự án vừa được lưu ở cửa sổ khác: Ghi chú dự án')
+    if (process.env.STUDIO_PROJECT_SHOTS) await b.screenshot({ path: 'work/project-editor-notice.png' })
+    await assets(b)
+    assert.equal(await el(b, 'note').inputValue(), 'Từ A')
+    await el(b, 'done').click()
+    // The view of this editor: the stage's light. Given up, the project closes and opens as it was.
+    await b.click('[data-cmd="stage.mode"]')
+    const mode = await b.evaluate(() => window.__studio.snapshot().mode)
+    await assets(b)
+    await el(b, 'home').click()
+    await check(b, 'Bạn có thay đổi chưa lưu: Góc nhìn.')
+    await el(b, 'cancel').click()
+    await el(b, 'done').click()
+    // Gone without an answer (the header's link to the list): offered back.
+    await b.click('header a[href="/"]')
+    await b.waitForURL(base)
+    await open(b, url)
+    assert.notEqual(await b.evaluate(() => window.__studio.snapshot().mode), mode)
+    await (await told(b, 'Lần trước bạn rời dự án khi chưa lưu')).getByRole('button', { name: 'Về chỗ đó' }).click()
+    await b.waitForFunction((mode) => window.__studio.snapshot().mode === mode, mode, { timeout: 5000 })
+    await assets(b)
+    await el(b, 'home').click()
+    await el(b, 'discard').click()
+    await b.waitForURL(base)
+    say('the data-only editor tells and asks the same')
+    await ctx.close()
+  }
+  assert.deepEqual(leaks, [], 'requests off the machine')
+  assert.deepEqual(errors, [], 'page errors')
+  console.log('project-windows: passed')
+} finally {
+  await browser?.close()
+  await server.close()
+}
