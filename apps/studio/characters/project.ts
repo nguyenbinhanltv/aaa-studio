@@ -14,6 +14,7 @@ import { commands } from "../ui/commands";
 import { offer } from "../ui/palette";
 import { signal } from "../ui/store";
 import type { CharacterEntry } from "./registry";
+import type { LevelFile } from "./lods";
 import type { VrmCharacter, VrmRow, vrmStand } from "../vrm-stand";
 
 export interface ProjectVersion {
@@ -23,6 +24,8 @@ export interface ProjectVersion {
   /** ms since 1970. */
   created: number;
   url: string;
+  /** Its lower levels, once pipelines/avatar/lod.mjs made them. */
+  levels?: LevelFile[];
 }
 export interface ProjectCharacter {
   id: string;
@@ -66,7 +69,8 @@ export function projectCharacters(o: {
   const rev = signal(0);
   let asking: Promise<boolean> | null = null;
 
-  const url = (c: ProjectCharacter) => c.versions.find((v) => v.version === c.current)?.url ?? null;
+  const used = (c: ProjectCharacter) => c.versions.find((v) => v.version === c.current);
+  const url = (c: ProjectCharacter) => used(c)?.url ?? null;
 
   /** Bring one character in, or up to date: its item, its stand and the version it shows. */
   function keep(c: ProjectCharacter) {
@@ -80,6 +84,7 @@ export function projectCharacters(o: {
     const swap = !!s && shown.get(item) !== file;
     if (!s) stands.set(item, o.stand({ id: item, name: c.name, source: () => file, rows: ROWS, motion: () => WALK, size: { tall: 1.6, wide: 1.2 } }));
     else if (swap) s.swap(() => file);
+    stands.get(item)!.levels(used(c)?.levels ?? []);
     shown.set(item, file);
     if (!before || before.name !== c.name) o.added({ id: item, name: c.name });
     if (swap) o.swapped(item);

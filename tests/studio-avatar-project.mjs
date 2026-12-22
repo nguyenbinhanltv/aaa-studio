@@ -14,6 +14,10 @@
 //   look      (U2.7) the same VRM, version 1, in Nhân vật and in the workshop's Đã xong: the same MToon colours, and the
 //             blue cloth's mean colour in the 16:9 frame within 14 of 255 (the file's own colours, the look before, burn
 //             the cloth out of the blue pixels)
+//   levels    pipelines/avatar/lod.mjs makes the lower levels of version 1 (into the character's work folder): the versions
+//             route names them, the LOD tab lists LOD0 to LOD2 with their distances, far away the T.LOD draws LOD2 (one set
+//             of bones and materials for all, a blink reaches LOD2), and version 2, which has none, lists one level; the
+//             renderer's geometries come back
 //   reopen    a new page with ?item=avatar:<id> opens on version 1
 // No page error. Writes <buildDir>/studio-avatar-project.json and .png.
 //   node tests/studio-avatar-project.mjs <buildDir>
@@ -241,6 +245,56 @@ try {
   ok(report.look.apart <= LOOK_LIMIT, `look: the cloth's colour matches within ${LOOK_LIMIT} (${report.look.apart})`)
   // At the file's colours the cloth burns towards white: it leaves the blue pixels (most of them) or shifts their colour.
   ok(undimmed.n < inCharacter.cloth.n / 2 || report.look.undimmedApart > LOOK_LIMIT, `look: the measure tells the look before U2.7 (${undimmed.n} of ${inCharacter.cloth.n} blue px, ${report.look.undimmedApart} apart)`)
+
+  // ---- levels: the lower levels of version 1 on the stage and in the LOD tab.
+  const { makeLevels, lodFolder } = await import('../pipelines/avatar/lod.mjs')
+  const one = (await versions())[0].versions.find((x) => x.version === 1)
+  ok(!one.levels, 'levels: none before the tool ran')
+  const bytes = Buffer.from(await (await fetch(origin + one.url)).arrayBuffer())
+  await makeLevels(bytes, lodFolder(characterFolder(A, store), one.hash), { images: false })
+  const named = (await versions())[0].versions
+  same(named.map((x) => [x.version, x.levels?.map((l) => l.distance) ?? null]), [[2, null], [1, [6, 15]]], 'levels: the versions route names them')
+  const file = await fetch(origin + named[1].levels[1].url)
+  same([file.status, (await fetch(origin + named[1].levels[1].url, { headers: { 'If-None-Match': file.headers.get('etag') } })).status], [200, 304], 'levels: the file, then not modified')
+  same((await fetch(origin + named[0].url.replace('.vrm', '/lod/1.glb'))).status, 404, 'levels: version 2 has none')
+  await ws('character')
+  await v((i) => window.__studio.choose(i), ITEM)
+  await showing(1)
+  const plain = await geometries()
+  await v(() => window.__studio.characters.project.refresh())
+  const lodOf = () =>
+    v((i) => {
+      const lod = window.__studio.characters.project.stand(i)?.vrm?.scene.children.find((o) => o.isLOD)
+      return lod ? { level: lod.getCurrentLevel(), shown: lod.levels.map((l) => l.object.visible), meshes: lod.levels.map((l) => l.object.children.length) } : null
+    }, ITEM)
+  await page.waitForFunction((i) => window.__studio.characters.project.stand(i)?.vrm?.scene.children.some((o) => o.isLOD), ITEM, { timeout: 20000 })
+  await v(() => window.__studio.ui.show('dock:lod'))
+  await page.waitForFunction(() => document.querySelectorAll('[data-table="char-lod"] tbody tr:not([data-hook="table-empty"])').length === 3, null, { timeout: 10000 })
+  report.levels = await v(() => [...document.querySelectorAll('[data-table="char-lod"] tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent)))
+  same(report.levels.map((r) => r[0]), ['VRM · LOD0', 'VRM · LOD1', 'VRM · LOD2'], 'levels: the LOD tab lists three')
+  same((await lodOf()).shown, [true, false, false], 'levels: near, the full model')
+  // Far away, and a blink on the full model's face.
+  const far = await v((i) => {
+    const vrm = window.__studio.characters.project.stand(i).vrm
+    const lod = vrm.scene.children.find((o) => o.isLOD)
+    vrm.expressionManager.setValue('blink', 1)
+    lod.levels.forEach((l, k) => (l.distance = k * 0.01)) // the stage's camera stays: the limits come to it
+    return new Promise((done) => setTimeout(() => {
+      const used = (o) => o.children.flatMap((m) => [...(m.morphTargetInfluences ?? [])]).filter((x) => x > 0.99).length
+      done({ level: lod.getCurrentLevel(), shown: lod.levels.map((l) => l.object.visible), blink: lod.levels.map((l) => used(l.object)), bones: new Set(lod.levels.flatMap((l) => l.object.children.map((m) => m.skeleton.uuid))).size === new Set(lod.levels[0].object.children.map((m) => m.skeleton.uuid)).size })
+    }, 600))
+  }, ITEM)
+  same([far.level, far.shown, far.bones], [2, [false, false, true], true], 'levels: far away LOD2 is drawn, on the same bones')
+  ok(far.blink[0] > 0 && far.blink[2] === far.blink[0], 'levels: the blink reaches LOD2 ' + JSON.stringify(far.blink))
+  await page.screenshot({ path: path.join(outDir, 'studio-avatar-levels.png') })
+  await run('char.version', { item: ITEM, version: 2 })
+  await showing(2)
+  same(await lodOf(), null, 'levels: version 2 has no LOD')
+  await page.waitForFunction(() => document.querySelectorAll('[data-table="char-lod"] tbody tr:not([data-hook="table-empty"])').length === 1, null, { timeout: 10000 })
+  const back = await geometries()
+  ok(plain === null || back <= plain, `levels: given back with the version (geometries ${plain} → ${back})`)
+  await run('char.version', { item: ITEM, version: 1 })
+  await showing(1)
 
   // ---- reopen: the address opens the item at the version in use.
   await open(`avatars=http&item=${encodeURIComponent(ITEM)}`)

@@ -4,6 +4,7 @@ export type {VrmCharacter, VrmRow} from "../../packages/project-api/characters"
 import type { VRM } from "@pixiv/three-vrm";
 import { freeVrm, loadVrm, loadVrma, studioLook, vrmLoader, vrmaClip } from "./characters/vrm";
 import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
+import { addLevels, type LevelFile, type Levels } from "./characters/lods";
 import type { Clip } from "./timeline";
 import { STAND_FLOOR } from "./stagekit/palette";
 
@@ -69,6 +70,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
   /** Where the file comes from now (swap() changes it); a load started for another one is dropped. */
   let source = character.source;
   let token = 0;
+  /** The lower levels of the file (levels()), and those on the model now. */
+  let lower: readonly LevelFile[] = [];
+  let lods: Levels | null = null;
   const v = new T.Vector3();
 
   function hipsAt(out: T.Vector3) {
@@ -140,6 +144,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
             entries.set(name, { name, label, loop, dur, parts: [], files: [], group: rig!.group, fps: rig!.fps, speed: 0, marks });
           }
         }
+        void hang();
         return true;
       })
       .catch((e) => {
@@ -152,9 +157,26 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     return loading;
   }
 
+  /** Put the lower levels on the model. Without them (or when one fails) it draws in full at every distance. */
+  async function hang() {
+    const model = vrm;
+    if (!model || !lower.length || lods) return;
+    const my = token,
+      files = lower;
+    try {
+      const made = await addLevels(model, files);
+      if (my !== token || files !== lower || lods) made.drop();
+      else (lods = made).show();
+    } catch (e) {
+      console.warn(character.name + ": its lower levels did not load:", e);
+    }
+  }
+
   /** Give back the VRM on the spot and forget its clips (the next load starts over). */
   function unload() {
     token++;
+    lods?.drop();
+    lods = null;
     loading = null;
     error = "";
     mixer?.stopAllAction();
@@ -315,6 +337,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
       if (holder.visible) void load();
       return true;
     },
+    /** The lower levels of the file it shows, nearest first (none: one level at every distance). */
+    levels(next: readonly LevelFile[]) {
+      if (next.map((l) => l.url).join() === lower.map((l) => l.url).join()) return;
+      lods?.drop();
+      lods = null;
+      lower = next;
+      void hang();
+    },
     unload,
     rest,
     /** Lend the exact preview rig to a project's fighter (practice capability): posed in the rig's idle, its warm takes
@@ -390,6 +420,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
       clock += dt;
       if (playing) pose(dt);
       else vrm?.update(dt);
+      lods?.sync();
     },
     elevation: () => 0,
     closeUp: (): { point: T.Vector3; angle: number } | undefined => undefined,

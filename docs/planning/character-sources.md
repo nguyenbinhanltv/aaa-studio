@@ -20,7 +20,7 @@ The seven steps of the workshop stay as they are. See the [workshop plan](charak
 | Scripts exist for landmark fitting, hair locks, garment shells, contact checks, comparison sheets and LOD trials | [`aaa-character-3d`](../../.agents/skills/aaa-character-3d/SKILL.md) |
 | Codex draws with its built-in image tool. The default for Claude Code is Tripo Studio's image page, which uses Tripo credits | [`character-images`](../../.agents/skills/character-images/SKILL.md) |
 | Nothing in the interface chooses a source, and the mesh and material requests are written for Tripo | `apps/api/avatar/requests/kinds/models.mjs`, `apps/api/avatar/requests/kinds/materials.mjs` |
-| No model has LODs. The Studio already shows LOD levels and a model budget table | [Studio guide](../studio/guide.md) |
+| A finished character gets three levels, packed GLB files and a check table from one command, and the Studio's LOD tab lists them (round 4) | `pipelines/avatar/lod.mjs`, [assets](../production/assets.md#levels-of-a-finished-character) |
 
 **A character was made this way before.** Tuyết Ly was built in Blender from a concept, without Tripo or the kit: a VRM 1.0 with MToon, 23 spring chains, expressions and 109,121 triangles. She was removed on 2026-12-21 at the user's word. Her build log and scripts are in the archive on the Windows machine, so this plan has not read them: how long she took, how many corrections she needed and why she was removed are unknown.
 
@@ -141,9 +141,11 @@ Meshy's terms allow training on user data unless the user opts out, while its AP
 | LOD1, play distance | 25,000–45,000 | Same skeleton and expression names |
 | LOD2, far | 10,000–20,000 | Fewer spring chains, only blink and mouth shapes |
 
-- **Face:** the existing trial script leaves meshes with expressions unreduced. For agent-built characters the head topology never changes, so a lighter head can be made once and refitted to each character. Other sources need a reduced head per character.
-- **Files:** one GLB per level in the character's folder. Nothing goes to `public/` without approval. Compress with `tools/glb-meshopt-lossless.mjs`, which changes no value.
-- **Check table:** triangles, bones, draw calls, texture size, bytes, weights that sum to 1, expression names, and the outline against LOD0 from 8 cameras.
+Built on 2026-12-23 as `pipelines/avatar/lod.mjs`; how to run it and what it writes is in [assets](../production/assets.md#levels-of-a-finished-character).
+
+- **Face:** no lighter head has to be made by hand. The reduction only picks among the model's own vertices and is stricter where shapes move them, so every expression that is kept stays exact. This works for every source.
+- **First result:** the round 0 character went from 55,484 to 34,960 and 14,970 triangles in 4 seconds, 4.2, 1.6 and 0.7 MB, with 99.3% of the outline kept in the worst view.
+- **Not shown yet:** how the levels look while the character moves, and with a painted texture. The round 0 character has flat colours.
 
 ## Rounds
 
@@ -156,7 +158,7 @@ Meshy's terms allow training on user data unless the user opts out, while its AP
 | Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop |
 | 2 · Skill | Turn the pilot into a skill in `.agents/skills` and scripts in `pipelines/avatar`, with the recipe format | A second character passes with a new recipe and no script edits |
 | 3 · Source choice | A source choice in Ảnh (Tripo, agent-built, FBX file), an upload for FBX files, and requests that do not assume Tripo | Each source reaches Tỉ lệ in the workshop tests; the Tripo path behaves as before |
-| 4 · Shared ending | LOD, GLB and check table for a finished character; LOD levels shown in Nhân vật | The table passes, and the LOD tab lists three levels |
+| 4 · Shared ending | LOD, GLB and check table for a finished character; LOD levels shown in Nhân vật. **Done on 2026-12-23** | The table passes, and the LOD tab lists three levels |
 | 5 · Meshy | One test character through the FBX source, then the API if it passes | The user approves the mesh and the cost |
 
 Round 4 does not depend on the pilot and can run beside it. Round 3 touches `apps/studio/avatar/`. The two-language interface it had to wait for reached `main` with [nguyenbinhanltv/aaa-studio#62](https://github.com/nguyenbinhanltv/aaa-studio/pull/62), so round 3 starts from the new `main`.

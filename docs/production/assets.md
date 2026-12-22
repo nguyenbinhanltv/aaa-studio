@@ -62,6 +62,22 @@ The Iai clip `ue_katana_iai` is in HIYUKI.glb. Her other clips are compressed da
 
 **Do not quantize positions, and do not run gltfpack or `gltf-transform meshopt`** on the effect meshes. Their shaders read `position` in meters and the custom attributes `_CORE`, `_FINISH`, `_INKW`, `_INKC`. Those tools break them without reporting an error. The arena is compressed with meshopt, and its loader needs that.
 
+## Levels of a finished character
+
+After **Hoàn tất**, `node pipelines/avatar/lod.mjs <character folder>` makes the files for Three.js and a check table, whatever source the meshes came from (no service, a few seconds; Blender only shrinks the textures). They go to `work/lod/<sha256 of the VRM>/` in the character's folder, never to `public/`.
+
+| File | Triangles | What it keeps |
+|---|---|---|
+| `lod0` (GLB) | up to 100,000 | the finished VRM, packed without changing a value |
+| `lod1` (GLB) | 25,000–45,000 (35,000) | skeleton, springs, every shape and expression; textures up to 2048 px |
+| `lod2` (GLB) | 10,000–20,000 (15,000) | skeleton, the longest third of the spring chains, the blink and mouth shapes; textures up to 1024 px. The other expression names stay and do nothing |
+
+The JSON report beside them holds the table: triangles, bones, draw calls, largest texture, bytes, weights, expression names, spring chains, and the outline of each level against the full model from 8 cameras (98% for LOD1, 96% for LOD2). The command prints it and exits 1 when a row fails. The reduction only picks among the model's own vertices, so weights, UVs and shapes stay exact. The files use `EXT_meshopt_compression`: the loader needs `setMeshoptDecoder`.
+
+The **LOD** tab in **Nhân vật** lists the levels of a finished character, and the stage switches between them by distance.
+
+## Packing a model without loss
+
 To shrink such a model without changing any value: `node tools/glb-meshopt-lossless.mjs <in.glb> <out.glb>`. The command compresses geometry, morph targets and animation with no quantization, no filtering and no reordering, and checks that every buffer view decompresses to the original bytes.
 
 `gltf-transform webp` on a meshopt file writes the geometry back uncompressed. Use `tools/glb-splice-images.py` to put the new images into the original file.

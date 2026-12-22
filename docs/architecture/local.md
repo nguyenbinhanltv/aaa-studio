@@ -268,6 +268,7 @@ Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are
 | GET `<base>/versions` | — | the characters with at least one finished VRM: `{id, name, status, current, versions: [{version, hash, bytes, created, url}]}`, versions newest first (read from SQLite, not the engine) |
 | GET `<base>/<id>/versions/<n>.vrm` | — | that version's VRM from `objects/`, `ETag` its hash (304 when unchanged) |
 | POST `<base>/<id>/versions/<n>/pick` | `{}` | the character as in `<base>/versions`, with `current` = n; 404 for a version it does not have |
+| GET `<base>/<id>/versions/<n>/lod/<1 or 2>.glb` | — | a lower level of that version, with an `ETag`; 404 until `pipelines/avatar/lod.mjs` made it. `<base>/versions` then lists the version's `levels` (URL, distance, triangles) |
 
 Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` ([operations](../operations/local.md#copying-the-kits-old-characters)). Tests: `tests/avatar-store.mjs` (two projects, the import, dev, preview and the local API, the index), `tests/avatar-versions.mjs` (the versions on the local API and in SQLite), `tests/avatar-requests.mjs` (every state of a request with a simulated agent, the time limit, the errors) and `tests/studio-guard.mjs` (the refusals).
 

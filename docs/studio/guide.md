@@ -252,7 +252,7 @@ The camera's bar lies on the picture, bottom right; the transport row under it i
   - **Hướng nhìn** (Look-at): a yellow ray from the head bone to the target point; drag the yellow ring to move the target; a line of numbers reads the angle offset.
   - Blendshapes in the groups Mắt, Miệng, Mày, Khác (eyes, mouth, brows, other); sliders and number fields hold values over the game; the reset button (the counter-clockwise arrow) gives them back to the game. Changing items releases everything.
 - **Vật liệu** (read-only): material count, textures and estimated texture memory; one card per material; a sortable texture table.
-- **LOD** (bottom panel, read-only): each level of `T.LOD` with distance, triangles, meshes. Today no model has LODs: the table has one row "Gốc · LOD0" (Original · LOD0).
+- **LOD** (bottom panel, read-only): each level of `T.LOD` with distance, triangles, meshes. A character finished in Xưởng nhân vật has three once `node pipelines/avatar/lod.mjs <character folder>` ran ([assets.md](../production/assets.md#levels-of-a-finished-character)): the stage then draws LOD1 from 6 m and LOD2 from 15 m. Any other model has none: the table has one row "Gốc · LOD0" (Original · LOD0).
 
 ## Workspace Hoạt ảnh
 
