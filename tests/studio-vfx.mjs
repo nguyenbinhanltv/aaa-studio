@@ -1488,7 +1488,7 @@ try {
     // U2.2: step 20 takes every pure or resim source. A HIYUKI take has no layers of its own: it is measured whole, one
     // mode ("Đủ lớp"), a cold run and three repeats, and perf.md says so.
     const take = 'clip:hiyuki:HYK_CHAIN_1'
-    const itemBefore = await v(() => window.__studio.item())
+    const itemBefore = await v(() => window.__studio.state().item)
     await v(() => window.__studio.choose('hiyuki'))
     await page.waitForFunction((id) => window.__studio.vfx.sources('clip').some((s) => s.id === id), take, { timeout: 60000 })
     await v((id) => window.__studio.vfx.pick(id), take)
