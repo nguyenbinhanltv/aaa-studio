@@ -25,6 +25,10 @@ import { characterPanel } from "./characters/panel";
 import { readModel } from "./characters/model";
 import { lodPanel, materialPanel } from "./characters/materials";
 import { PROJECT_ITEM, projectCharacters } from "./characters/project";
+import { isModelItem, savedModels } from "./characters/saved";
+import { studioLook } from "./characters/vrm";
+import { connect, modelBytes, watchDocument, type Model } from "./project/session";
+import { resources } from "./project/installed";
 import { vrmStand } from "./vrm-stand";
 import { studioGuide } from "./guide";
 import { showFaults, toast } from "./toast";
@@ -180,12 +184,56 @@ export function mount(session: ProjectSession) {
   const avatarOn = (it = item) => !!AVATAR && it.id === AVATAR.id;
   // Studio v2 A2: models opened from this machine, on a spot of their own.
   const local = localStand(host.scene, host.lights.light("stand")!);
-  const localOn = (it = item) => it.id.startsWith("local:");
+  // U2.3: the models saved through Tài nguyên, items `model:<id>` (apps/studio/characters/saved.ts): a VRM on a stand of
+  // its own, a GLB on the local models' spot with its clips. They come with the project's document (watched below).
+  const savedItem = (id: string, name: string, sub: string): Item => ({ id: id as ItemId, group: "Model của dự án", name, sub, box: [0, 1.8, 1.2] });
+  const saved = savedModels({
+    bytes: (id) => modelBytes(id).then((b) => b.buffer as ArrayBuffer),
+    stand(c) {
+      const s = vrmStand(host.scene, host.lights.light("stand")!, c);
+      vrmStands.push(s);
+      floors.add(s.holder);
+      return s;
+    },
+    open: (file, id) => local.open(file, id),
+    drop: (id) => void local.drop(id),
+    added({ id, name, sub }) {
+      const at = ITEMS.findIndex((i) => i.id === id);
+      if (at >= 0) {
+        Object.assign(ITEMS[at], { name, sub });
+        tree.remove(id);
+      } else ITEMS.push(savedItem(id, name, sub));
+      tree.add(ITEMS.find((i) => i.id === id)!);
+    },
+    removed(id) {
+      if (item.id === id) choose(ITEMS[0]);
+      const at = ITEMS.findIndex((i) => i.id === id);
+      if (at >= 0) ITEMS.splice(at, 1);
+      tree.remove(id);
+    },
+    changed(id) {
+      if (item.id === id) queueMicrotask(() => item.id === id && choose(item));
+    },
+    toast,
+  });
+  /** The project's document read (once) and the saved models' items brought up to date with the latest one. */
+  const documentNow = () =>
+    connect().then(
+      () => synced,
+      () => {},
+    );
+  /** The saved models' items, the pinned ones left out (a character of the project, found by its SHA-256). */
+  async function syncSaved(doc: { state: { models: Model[] }; modelHashes?: Record<string, string> }) {
+    const { pins } = await resources();
+    saved.sync(doc.state.models.filter((m) => !(doc.modelHashes?.[m.id] && pins[doc.modelHashes[m.id]])));
+  }
+  const localOn = (it = item) => it.id.startsWith("local:") || saved.glb(it.id);
   // Round A3: Xưởng nhân vật's spot on the shared stage (apps/studio/avatar/stage.ts); while its workspace shows, it is
   // the subject the camera frames and the item is put away (the effect after the shell).
-  const workshopSpot = avatarStage(host.scene);
+  // U2.7: the VRM of steps 5-7 takes the look the VRM stands give it (apps/studio/characters/vrm.ts).
+  const workshopSpot = avatarStage(host.scene, { look: studioLook });
   let inWorkshop = false;
-  const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? null);
+  const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? saved.stand(it.id) ?? null);
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
   const fxOf = (it = item): Fx[] => FX[it.id] ?? [];
@@ -271,6 +319,8 @@ export function mount(session: ProjectSession) {
     // Tạ Hồi Yến's sword clips run on wall time like HIYUKI; the characters finished in Xưởng nhân vật take the
     // fight's step.
     for (const stand of vrmStands) stand.tick(authored.has(stand) ? wall : raw, avatarRate);
+    // U2.6: the clip of a GLB on the local models' spot, on the fight's step like the characters above.
+    local.tick(raw, avatarRate);
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
     follow.frame(measured.travels() ? measured.root(floorAt) : null);
@@ -349,11 +399,13 @@ export function mount(session: ProjectSession) {
   const shell = sh.root;
   const { name: titleName, sub: titleSub } = sh.title;
 
-  // Each row has a kind and a workspace lists only its own kinds (apps/studio/workspaces.ts).
+  // Each row has a kind and a workspace lists only its own kinds (apps/studio/workspaces.ts). U2.3: a saved model is a
+  // model of this machine's kind, in Nhân vật and Hoạt ảnh (a VRM or a GLB, told once its file is read).
+  const itemKind = (id: string) => (isModelItem(id) ? "local" : kindOf(id, BOSSES.includes(id as ItemId)));
   const tree = itemTree([...ITEMS, ...skillRows(effects?.videos)], (id) => {
     if (id.startsWith("skill:")) return skills?.show(id.slice(6));
     choose(ITEMS.find((i) => i.id === id)!);
-  }, (id) => kindOf(id, BOSSES.includes(id as ItemId)));
+  }, (id) => itemKind(id));
   effect(() => tree.only(workspace(sh.ws()).items));
   // Round A3: the Xưởng nhân vật workspace (id `charakuru`, apps/studio/avatar/). Its regions are the shell's (the
   // browser part `charakuru`, the inspector's Bước and Thông tin VRM, the dock's Tiến trình) and its 3D is a spot of the
@@ -397,6 +449,8 @@ export function mount(session: ProjectSession) {
       avatar.show(false);
       for (const s of vrmStands) s.show(false);
       local.show(null);
+      // U2.7: the stand key lights the workshop's VRM as it lights the stands of Nhân vật (one look).
+      host.lights.light("stand")!.intensity = 2.2;
       clean();
       workshopRate = host.rate();
       host.rate(0);
@@ -456,7 +510,7 @@ export function mount(session: ProjectSession) {
   // W1). All of them stay in the DOM in every workspace.
   sh.section(tree.root, "tree");
   // Studio v3 W4: the one-row picker of the same items, where a workspace has it in place of the tree (Hoạt ảnh).
-  const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => kindOf(id, BOSSES.includes(id as ItemId)), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
+  const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => itemKind(id), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
   const fx = sh.section(paneOf("VFX"), "moves");
   // Studio v3 W6: the rooms (the Twin Casts among them) and their panel are the Thư viện VFX's only.
@@ -551,7 +605,7 @@ export function mount(session: ProjectSession) {
   const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => item.id, shownSection("Rig"), onStage, {
     canvas: host.canvas,
     facing: () => subject.facing(),
-    entry: () => characterOf(item.id) ?? local.list().find((m) => m.entry.id === item.id)?.entry,
+    entry: () => characterOf(item.id) ?? local.entry(item.id),
   });
   // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
   // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),
@@ -565,6 +619,12 @@ export function mount(session: ProjectSession) {
   materialPanel(sh.tabs.inspector.pane("Vật liệu"), { stage: onStage, shown: shownSection("Vật liệu"), model: modelNow });
   lodPanel(sh.tabs.dock.pane("LOD"), { stage: onStage, shown: shownSection("LOD"), model: modelNow });
   // Studio v2 A2: the book of characters, the asset table and the models opened from this machine.
+  const bookRev = signal(0);
+  effect(() => {
+    made.rev();
+    saved.rev();
+    bookRev.set(bookRev.peek() + 1);
+  });
   const chars = characterPanel(sh.tabs.inspector.pane("Sổ nhân vật"), {
     item: () => item.id,
     shown: shownSection("Sổ nhân vật"),
@@ -572,7 +632,8 @@ export function mount(session: ProjectSession) {
     stand: local,
     model: modelNow,
     rig: () => rig.info(),
-    project: made,
+    // U2.3: the saved models are in the book too, beside the characters finished in Xưởng nhân vật.
+    project: { ...made, rev: bookRev, entries: () => [...made.entries(), ...saved.entries()] },
     book,
     opened(m) {
       const it: Item = { id: m.entry.id as ItemId, group: "Model từ máy", name: m.entry.name, sub: "Trên máy này", box: [0, 1.8, 1.2] };
@@ -596,10 +657,24 @@ export function mount(session: ProjectSession) {
     looped = null;
     drawFx();
   };
+  // U2.6: a model from this machine or a saved GLB plays its own clips on the editor's mixer (characters/mixer.ts);
+  // its root moves with a clip's root motion while "Tại chỗ" is off, and the floor follows it.
+  const modelKind: SubjectKind = {
+    kind: "model",
+    on: () => localOn(),
+    root: (out) => local.root(out),
+    travels: true,
+    clips: () => local.clips(),
+    now: () => local.now(),
+    play: (name) => local.play(name),
+    seek: (t) => local.seek(t),
+    inPlace: (on) => local.inPlace(on),
+    settle: () => local.settle(),
+  };
   const propKind: SubjectKind = {
     kind: "prop",
-    on: () => !!weaponOf() || localOn(),
-    root: (out) => out.copy(weaponOf() ? stand.at : local.at),
+    on: () => !!weaponOf(),
+    root: (out) => out.copy(stand.at),
     travels: false,
     clips: () => [],
     now: () => IDLE,
@@ -664,7 +739,7 @@ export function mount(session: ProjectSession) {
       host.settle();
     },
   };
-  const measured = subjects({ kinds: [propKind, standKind, bossKind, fighterKind], clocks: [() => insp, () => vfx], rate: host.rate, bones: () => rig.bones() });
+  const measured = subjects({ kinds: [modelKind, propKind, standKind, bossKind, fighterKind], clocks: [() => insp, () => vfx], rate: host.rate, bones: () => rig.bones() });
   const nowOf = (): Now => measured.now();
   const motion = studioMotion(host.scene, labSection("Chuyển động"), {
     root: (out) => measured.root(out),
@@ -734,7 +809,7 @@ export function mount(session: ProjectSession) {
     tl: () => tl!,
     item: () => item.id,
     key: () => item.id,
-    entry: () => characterOf(item.id) ?? local.list().find((m) => m.entry.id === item.id)?.entry,
+    entry: () => characterOf(item.id) ?? local.entry(item.id),
     clips: () => tl?.list() ?? [],
     bones: () => rig.bones(),
     rate: host.rate,
@@ -1388,6 +1463,12 @@ export function mount(session: ProjectSession) {
   /** choose() for callers that wait: resolves once the item is on stage, loading it in the page first if it must. */
   function pick(it: Item | undefined, openIai = false): Promise<void> {
     if (!it) return Promise.reject(new Error("no such item"));
+    // U2.3: a saved model's file is fetched and read the first time it is chosen (a failure was told already).
+    if (saved.has(it.id) && !saved.ready(it.id))
+      return saved.prepare(it.id).then((ok) => {
+        if (!ok) throw new Error(`model ${it.id} did not open`);
+        choose(it, openIai);
+      });
     if (loaded(it.id)) {
       choose(it, openIai);
       return Promise.resolve();
@@ -1411,7 +1492,7 @@ export function mount(session: ProjectSession) {
   function choose(it: Item, openIai = false) {
     if (vfx?.api.room()) void vfx.api.close();
     // Studio v2 G9c: an item the page has not loaded yet loads in the page first; the page never reloads.
-    if (!loaded(it.id)) return void pick(it, openIai).catch(() => {});
+    if (!loaded(it.id) || (saved.has(it.id) && !saved.ready(it.id))) return void pick(it, openIai).catch(() => {});
     // Studio v3 W3: an item asked for in Xưởng nhân vật is looked at in Nhân vật; the workshop closes on the way.
     if (sh.ws.peek() === "charakuru") setWorkspace("character");
     // A move still being played out belongs to the item before, and so does the speed curve running over it.
@@ -1446,7 +1527,7 @@ export function mount(session: ProjectSession) {
           void o.load().then((ok) => {
             if (own() !== o || control.captured) return;
             if (!ok && playable.has(it.id)) return toast("Không tải được "+it.name+". Trong Dự án, nhập đúng "+playable.get(it.id)!.entry.file+", lưu rồi mở lại.");
-            if (!ok && made.has(it.id)) return toast(`Không tải được VRM của ${it.name}: ${o.error}`, { error: true });
+            if (!ok && (made.has(it.id) || saved.has(it.id))) return toast(`Không tải được VRM của ${it.name}: ${o.error}`, { error: true });
             if (!ok) return toast(`Chưa có file ${AVATAR?.url ?? it.name}: dựng lại theo docs/production/assets.md`);
             if (o === avatar) {
               vfx?.clipsReady();
@@ -1952,8 +2033,16 @@ export function mount(session: ProjectSession) {
         return !!w && (setWorkspace(w), true);
       },
       async item(s) {
+        // U2.3: a saved model's item comes with the project's document.
+        if (s.item && isModelItem(s.item) && !ITEMS.some((i) => i.id === s.item)) await documentNow();
         const it = ITEMS.find((i) => i.id === s.item);
         if (!it) return false;
+        if (saved.has(it.id)) {
+          if (it !== item || !saved.ready(it.id)) await pick(it).catch(() => {});
+          if (!saved.ready(it.id)) return false;
+          const o = own(it);
+          return o ? await o.load() : true;
+        }
         // An item the page has not loaded (Studio v2 G9c): it loads in the page first. If it cannot, the rest of the
         // state is skipped and the message's button opens the whole state on a page that has it; the page itself stays.
         if (!loaded(it.id))
@@ -2088,12 +2177,12 @@ export function mount(session: ProjectSession) {
   offer("practice.opponent", () => OPPONENTS.map(([args, label]) => ({ args, label })));
   offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
-  offer("clip.play", () => (weaponOf() || localOn() ? [] : own() ? own()!.clips() : isBoss() ? STRIKES : host.clips()).map((c) => ({ args: c.name, label: c.name })));
+  offer("clip.play", () => (weaponOf() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : isBoss() ? STRIKES : host.clips()).map((c) => ({ args: c.name, label: c.name })));
   finder({
     // The avatar's moves with their effects, as the Kỹ năng VFX's list has them.
     sources: () => (avatarOn(item) && AVATAR ? vfx!.api.sources("clip") : []).map((s) => ({ id: s.id, name: s.name, of: AVATAR!.name })),
     moves: () => ITEMS.flatMap((i) => fxOf(i).map((f) => ({ id: f.id, name: f.name, item: i.id, of: i.name }))),
-    clips: () => (weaponOf() || localOn() || isBoss() ? [] : own() ? own()!.clips() : host.clips()),
+    clips: () => (weaponOf() || isBoss() ? [] : localOn() ? local.clips() : own() ? own()!.clips() : host.clips()),
     rooms: ROOMS.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
     // A project without the audio capability or the VFX library lists none of them.
     sounds: async () => (sounds ? (await sounds.sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })) : []),
@@ -2125,6 +2214,10 @@ export function mount(session: ProjectSession) {
     const ws = sh.ws();
     if (ws === "character" || ws === "animation") void made.refresh();
   });
+  // U2.3: the saved models follow the project's document: each one the Studio accepts (read once the address is
+  // applied, saved, reset or replaced in Tài nguyên) brings their items up to date.
+  let synced: Promise<void> = Promise.resolve();
+  session.own(watchDocument((doc) => void (synced = syncSaved(doc).catch((e) => console.warn("saved models", e)))));
   const opening = ITEMS.find((i) => i.id === first) ?? ITEMS[0];
   // Studio v2 A1: the other arenas (the old one with the construct it shows), their backgrounds and every weapon of the
   // stand compiled now, hidden, so no switch links a program; again once HIYUKI, when the page opens on her, has loaded
@@ -2147,6 +2240,17 @@ export function mount(session: ProjectSession) {
     }
     catch { toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại.") }
   }).then(() => ({ item: item.id, set: { ...host.items } }));
+  /** U2.3: Tài nguyên's Xem 3D and ?model=: the saved model on stage, in Nhân vật unless Hoạt ảnh shows. False for a
+   *  model the project pins (it opens as its character) or one not in the document. */
+  async function showSaved(model: Model) {
+    await documentNow();
+    const id = saved.itemOf(model);
+    if (!id) return false;
+    const ws = sh.ws.peek();
+    if (ws !== "character" && ws !== "animation") setWorkspace("character");
+    await pick(ITEMS.find((i) => i.id === id));
+    return true;
+  }
   // For tests and tools: version 1 as before but `safe` (tests/contracts/studio-api.json), plus versions 2 and 3 (apps/studio/api.ts).
   Object.assign(window, {
     __studio: studioApi({
@@ -2228,7 +2332,9 @@ export function mount(session: ProjectSession) {
       rig,
       // Studio v2 A2: the book of characters (apps/studio/characters/).
       // Round A8: .project, the characters finished in Xưởng nhân vật (refresh, pick, list, probe).
-      characters: Object.assign(chars, { project: made }),
+      // U2.3: .show(model) puts a saved model on stage (Tài nguyên's Xem 3D, ?model=), false for one the project pins;
+      // .saved, the saved models' items (list, probe).
+      characters: Object.assign(chars, { project: made, saved, show: showSaved }),
       motion,
       // Studio v2 A3: clips at their own rate, bone and foot-lock markers, quick attach (apps/studio/inspect.ts).
       inspect: insp.api,

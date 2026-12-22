@@ -172,8 +172,12 @@ try {
   assert.equal(await el("note").inputValue(), "Bài kiểm local");
   await p.getByText("Xem 3D", { exact: true }).click();
   await p.locator(".project-editor").waitFor({state:"detached"});
+  // U2.3: the saved model is the project item model:<id> on stage (no longer a transient "Model từ máy").
   await p.waitForFunction(
-    () => window.__studio.characters.local().length === 1,
+    () => {
+      const item = window.__studio.state().item;
+      return item.startsWith("model:") && window.__studio.characters.saved.probe(item)?.kind === "glb" && window.__studio.characters.local().length === 0;
+    },
     null,
     { timeout: 30000 },
   );
