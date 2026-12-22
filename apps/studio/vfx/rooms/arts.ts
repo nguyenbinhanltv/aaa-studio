@@ -181,6 +181,7 @@ export function artsRoom(): LabHost {
       );
       const tip = document.createElement("em");
       tip.className = "vx-note";
+      tip.dataset.hook = "room-note";
       tip.textContent = "Kéo trong khung để xoay, cuộn để thu phóng. Hiệu ứng không gian và điện ảnh hợp góc nhìn chính diện.";
       ctx.panel.append(tip);
       unmount = () => {

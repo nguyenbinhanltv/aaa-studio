@@ -26,7 +26,7 @@ export function glyph(name: keyof typeof GLYPHS, cls = "") {
 }
 
 export type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
-export const badge = (label: string, variant: BadgeVariant = "default") => h("span", { class: "ui-badge", data: { variant } }, label);
+export const badge = (label: string, variant: BadgeVariant = "default") => h("span", { class: "ui-badge", data: { hook: "badge", variant } }, label);
 
 /** Card with header (title, description, optional action), content and footer. */
 export function card(o: { title: string; description?: string; action?: Node; content?: Node | Node[]; footer?: Node | Node[] }) {
@@ -42,7 +42,7 @@ export function card(o: { title: string; description?: string; action?: Node; co
 
 /** What a panel shows while it has nothing (UX3): a line icon, one sentence that says what to do, and at most two
  *  buttons that do it. `compact` drops the picture, for a list or a table with no row. */
-export function emptyState(o: { icon?: Node; say: string | Node; actions?: Node[]; compact?: boolean; class?: string; hidden?: boolean }) {
+export function emptyState(o: { icon?: Node; say: string | Node; actions?: Node[]; compact?: boolean; class?: string; hook?: string; hidden?: boolean }) {
   return h(
     "div",
     {
@@ -51,7 +51,7 @@ export function emptyState(o: { icon?: Node; say: string | Node; actions?: Node[
         o.compact ? "items-start gap-2 py-2 text-left" : "items-center gap-4 px-4 py-8 text-center",
         o.class ?? "",
       ].join(" "),
-      hidden: o.hidden, data: { size: o.compact ? "compact" : "panel" },
+      hidden: o.hidden, data: { size: o.compact ? "compact" : "panel", hook: o.hook },
     },
     !o.compact && o.icon && h("span", { class: "grid size-12 place-items-center rounded-pill bg-inset [&_svg]:size-5", "aria-hidden": "true" }, o.icon),
     h("p", { class: "m-0 max-w-lg" }, o.say),

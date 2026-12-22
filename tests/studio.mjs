@@ -83,11 +83,11 @@ try {
   assert(first.item === 'hiyuki' && first.backdrop === 'studio', 'studio opens on ' + JSON.stringify(first))
   assert.deepEqual(page.ready, { item: 'hiyuki', set: { fight: false } }, '__studio.ready on /studio')
   assert(await page.evaluate(() => window.__studio.notes.online), 'notes server not found')
-  assert.deepEqual(await page.$$eval('.st-item', (n) => n.map((b) => b.dataset.item)), ITEMS)
+  assert.deepEqual(await page.$$eval('[data-hook="tree-item"]', (n) => n.map((b) => b.dataset.item)), ITEMS)
   for (const group of SOURCES) {
     const ids = await page.evaluate((g) => window.__studio.vfx.sources(g).map((s) => s.id), group)
     assert(!ids.some((id) => ITEMS.includes(id)), `a ${group} source is a stage item`)
-    assert.equal(await page.$$eval('.st-item', (n, ids) => n.filter((b) => ids.includes(b.dataset.item)).length, ids), 0, `a ${group} source shows in the tree`)
+    assert.equal(await page.$$eval('[data-hook="tree-item"]', (n, ids) => n.filter((b) => ids.includes(b.dataset.item)).length, ids), 0, `a ${group} source shows in the tree`)
   }
 
   // Every item stands in the canvas, which is the part of the window no panel covers (Studio v2 L9: __studio.ui.viewport() is the
@@ -140,11 +140,11 @@ try {
   report.vfx = 0
   for (const [id, want] of Object.entries(FX)) {
     await choose(id)
-    assert.deepEqual(await page.$$eval('.st-fx', (n) => n.map((b) => b.dataset.fx)), Object.keys(want), 'VFX list of ' + id)
+    assert.deepEqual(await page.$$eval('[data-cmd="fx.play"]', (n) => n.map((b) => b.dataset.fx)), Object.keys(want), 'VFX list of ' + id)
     for (const [f, w, dummy] of Object.entries(want)) {
       await page.evaluate((on) => window.__studio.dummy(on), !!dummy)
       await choose(id, 500)
-      if (!dummy) assert(!(await page.evaluate(() => document.querySelector('[data-act="dummy"]').classList.contains('on'))), 'the target an entry brought out stays, before ' + f)
+      if (!dummy) assert(!(await page.evaluate(() => document.querySelector('[data-act="dummy"]').getAttribute('aria-pressed') === 'true')), 'the target an entry brought out stays, before ' + f)
       const got = await page.evaluate(async ([f, w]) => {
         const clips = new Set(), from = window.__studio.now().name, t0 = performance.now()
         // The construct's strike keeps its name after it ended; only one with a clock is playing.
@@ -171,7 +171,7 @@ try {
 
   // Timeline: play, seek, step, hold, loop, in place.
   await tab('Hoạt ảnh')
-  const line = () => page.evaluate(() => ({ clip: document.documentElement.dataset.studioClip, label: document.querySelector('.st-tl-time').textContent, t: +document.querySelector('.st-scrub').value }))
+  const line = () => page.evaluate(() => ({ clip: document.documentElement.dataset.studioClip, label: document.querySelector('[data-cmd="time.goto"]').textContent, t: +document.querySelector('[data-hook="scrub"]').value }))
   // Studio v2 L5: frame numbers and the arrows' step follow the clip's own rate: 60 for HIYUKI's combat clips (as the
   // clip inspector reads them); the construct's strikes have none of their own and step at the timeline's 30.
   for (const [id, clip, least, rate] of [['hiyuki', CLIP, 100, 60], ['tacet', 'Strike_Parry', 2, 30]]) {
@@ -179,10 +179,10 @@ try {
     const read = await page.evaluate(async (clip) => { await window.__studio.inspect.ready(); return window.__studio.inspect.clips().find((c) => c.name === clip)?.fps ?? null }, clip)
     assert(id !== 'hiyuki' || read === rate, `${id} ${clip}: ${read} fps, not ${rate}`)
     const fps = rate
-    const n = await page.locator('.st-clip').count()
+    const n = await page.locator('[data-clip]').count()
     assert(n >= least, `${id}: ${n} clips`)
-    assert(await page.evaluate(() => [...document.querySelectorAll('.st-clip')].slice(0, 5).every((b) => b.getBoundingClientRect().height >= 20)), 'clip rows are squashed')
-    await page.click(`.st-clip[data-clip="${clip}"]`); await wait(250)
+    assert(await page.evaluate(() => [...document.querySelectorAll('[data-clip]')].slice(0, 5).every((b) => b.getBoundingClientRect().height >= 20)), 'clip rows are squashed')
+    await page.click(`[data-clip="${clip}"]`); await wait(250)
     assert((await line()).t > 0.05, clip + ' does not play')
     assert.equal(await page.evaluate(() => window.__studio.tl.fps), fps, clip + ': the timeline steps at another rate')
     await page.evaluate(() => window.__studio.tl.seek(0.3)); await wait(200)
@@ -194,15 +194,15 @@ try {
     assert(Math.abs(s1 - s0 - 1 / fps) < 1e-3, `${clip}: one → moved ${(s1 - s0).toFixed(4)} s, not 1/${fps}`)
     await key('ArrowRight'); await key('ArrowLeft'); await wait(300)
     assert.match((await line()).label, new RegExp(`frame ${f + 1}/`), clip + ' frame steps')
-    await page.click('.st-timeline [data-act="play"]')
+    await page.click('[data-hook="timeline"] [data-act="play"]')
   }
   // HIYUKI's HYK_CHAIN_1 lands three times; a click on a hit tick goes to its frame.
-  const names0 = () => page.$$eval('.st-clip', (n) => n.map((b) => b.dataset.clip))
-  const groups = () => page.$$eval('.st-clipgroup', (n) => n.map((b) => b.textContent))
+  const names0 = () => page.$$eval('[data-clip]', (n) => n.map((b) => b.dataset.clip))
+  const groups = () => page.$$eval('[data-hook="clip-group"]', (n) => n.map((b) => b.textContent))
   await choose('hiyuki')
   await page.evaluate((c) => window.__studio.tl.pick(c), CLIP); await wait(200)
-  assert.equal(await page.locator('.st-tl-hit').count(), 3, CLIP + ' lands three times')
-  await page.locator('.st-tl-hit').first().click(); await wait(200)
+  assert.equal(await page.locator('[data-tick="hit"]').count(), 3, CLIP + ' lands three times')
+  await page.locator('[data-tick="hit"]').first().click(); await wait(200)
   {
     const t = await page.evaluate(() => window.__studio.now().t), f = +(await line()).label.match(/frame (\d+)\//)[1]
     assert(t > 0.05 && Math.abs(f - t * 60) <= 1, `${CLIP}'s first contact: ${(await line()).label} at ${t} s`)
@@ -243,15 +243,15 @@ try {
       assert(found.includes('Biểu cảm') && rows > 0, '"bieu cam" finds no Biểu cảm clip: ' + found + ', ' + rows + ' rows')
     }
     await page.evaluate((c) => window.__studio.tl.pick(c), { hiyuki: CLIP, tacet: 'Strike_Parry' }[id]); await wait(150)
-    assert.equal(await page.locator('.st-tl-hit').count(), id === 'tacet' ? 1 : 3, id + ' hit ticks')
+    assert.equal(await page.locator('[data-tick="hit"]').count(), id === 'tacet' ? 1 : 3, id + ' hit ticks')
   }
 
   // A VFX row: slow play, loop, and which kit it is from.
   await choose('tacet'); await tab('VFX')
   const speed = () => page.evaluate(() => window.__studio.tl.speed)
-  await page.click('.st-fxrow:has([data-fx="parry"]) [data-slow="0.25"]'); await wait(400)
+  await page.click('[data-hook="move-row"]:has([data-fx="parry"]) [data-slow="0.25"]'); await wait(400)
   assert.deepEqual([await speed(), (await now()).name, (await now()).t < 0.2], [0.25, 'Strike_Parry', true], '¼ on a row: ' + JSON.stringify(await now()))
-  await page.click('.st-fxrow:has([data-fx="parry"]) [data-slow="0.25"]'); await wait(200)
+  await page.click('[data-hook="move-row"]:has([data-fx="parry"]) [data-slow="0.25"]'); await wait(200)
   assert.equal(await speed(), 1, '¼ again does not go back to full speed')
   for (const [id, f, clip] of [['tacet', 'parry', 'Strike_Parry'], ['tacet', 'dodge', 'Strike_Dodge']]) {
     await choose(id)
@@ -280,41 +280,41 @@ try {
   // played from the list that travelled), and whether a frame looks the same however it was reached with her blade's
   // tip (__studio.tip() is the stand-in fighter's hand now, which no clip of the Studio moves).
   await choose('hiyuki')
-  await page.click('.st-timeline [data-act="still"]')
+  await page.click('[data-hook="timeline"] [data-act="still"]')
   assert.equal(await page.evaluate(() => window.__studio.tl.still), false, 'the in-place switch does not turn off')
-  await page.click('.st-timeline [data-act="still"]')
+  await page.click('[data-hook="timeline"] [data-act="still"]')
   assert.equal(await page.evaluate(() => window.__studio.tl.still), true, 'the in-place switch does not turn on again')
 
   // The tree chooses a character, from a weapon or a boss too (Studio v2 L1: 1 and 2 no longer do; tests/practice.mjs
   // checks that 1 2 3 leave the item alone). Studio v3 W4: the tree is Nhân vật's; Hoạt ảnh has its one-row picker.
   await tab('ws:character')
   for (const [from, to] of [['tacet', 'ta-hoi-yen'], ['w:xuyen-vu', 'hiyuki']]) {
-    await choose(from); await page.click(`.st-item[data-item="${to}"]`); await wait(500)
+    await choose(from); await page.click(`[data-hook="tree-item"][data-item="${to}"]`); await wait(500)
     const s = await state()
-    assert.deepEqual([s.item, await page.getAttribute('.st-item.on', 'data-item')], [to, to], `the tree, ${to} from ${from}`)
+    assert.deepEqual([s.item, await page.getAttribute('[data-hook="tree-item"][aria-selected="true"]', 'data-item')], [to, to], `the tree, ${to} from ${from}`)
   }
   await tab('ws:animation')
   for (const [from, to] of [['tacet', 'ta-hoi-yen'], ['w:xuyen-vu', 'hiyuki']]) {
-    await choose(from); await page.selectOption('#studio .st-picker select', to); await wait(500)
+    await choose(from); await page.selectOption('#studio [data-hook="picker"] select', to); await wait(500)
     const s = await state()
-    assert.deepEqual([s.item, await page.$eval('#studio .st-picker select', (e) => e.value)], [to, to], `the picker, ${to} from ${from}`)
+    assert.deepEqual([s.item, await page.$eval('#studio [data-hook="picker"] select', (e) => e.value)], [to, to], `the picker, ${to} from ${from}`)
   }
 
   // Notes: write on a frame, come back to it, the answer, OK.
   const saved = () => JSON.parse(fs.readFileSync(path.join(notesDir, 'notes.json'), 'utf-8'))
   await page.evaluate((c) => (window.__studio.tl.pick(c), window.__studio.tl.seek(0.5), window.__studio.shot('portrait')), CLIP); await wait(700)
   const view = (await state()).cam
-  await key('n'); await page.waitForSelector('.st-note textarea')
+  await key('n'); await page.waitForSelector('[data-dialog="note"] textarea')
   await page.keyboard.type('h? cổ tay'); await page.keyboard.press('Control+Enter')
-  await page.waitForSelector('.st-note', { state: 'detached' }); await wait(500)
+  await page.waitForSelector('[data-dialog="note"]', { state: 'detached' }); await wait(500)
   const [note] = saved()
   assert(note.item === 'hiyuki' && note.clip === CLIP && note.frame === 30 && note.fps === 60 && note.text === 'h? cổ tay', JSON.stringify(note))
   assert(fs.statSync(path.join(notesDir, note.shot)).size > 20000, 'no picture with the note')
-  assert.equal(await page.locator('.st-tl-mark').count(), 1, 'no tick on the timeline')
-  assert.equal(await page.textContent('.st-item[data-item="hiyuki"] .st-count'), '1', 'no count in the tree')
+  assert.equal(await page.locator('[data-tick="note"]').count(), 1, 'no tick on the timeline')
+  assert.equal(await page.textContent('[data-hook="tree-item"][data-item="hiyuki"] [data-hook="open-notes"]'), '1', 'no count in the tree')
   await choose('tacet'); await page.evaluate(() => window.__studio.shot('back'))
   await tab('Ghi chú')
-  const filter = async (f) => { await page.click(`[data-filter="${f}"]`); return page.locator('.st-notecard').count() }
+  const filter = async (f) => { await page.click(`[data-filter="${f}"]`); return page.locator('[data-note]').count() }
   assert.deepEqual([await filter('new'), await filter('item'), await filter('all')], [1, 0, 1], 'note filters')
   assert(!(await seen(page, '[data-filter="done"]')), 'a filter for a state no note is in')
   await filter('open'); await page.click(`[data-note="${note.id}"] [data-cmd="notes.go"]`); await wait(900)
@@ -322,33 +322,33 @@ try {
   assert(back.item === 'hiyuki' && Math.abs(back.cam.yaw - view.yaw) < 1e-3 && /frame 30\//.test((await line()).label), 'the note does not lead back: ' + JSON.stringify(back))
   execFileSync('node', ['tools/studio-note.mjs', 'set', note.id, 'fixed', 'xong'], { env: process.env })
   await page.evaluate(() => window.__studio.notes.reload()); await wait(400)
-  assert(await seen(page, `[data-note="${note.id}"] .st-reply`), 'the answer does not show')
-  await page.click(`[data-note="${note.id}"] .st-notecard-act button:first-child`); await wait(400)
+  assert(await seen(page, `[data-note="${note.id}"] [data-hook="note-reply"]`), 'the answer does not show')
+  await page.click(`[data-note="${note.id}"] [data-hook="note-actions"] button:first-child`); await wait(400)
   assert.equal(saved()[0].status, 'done', 'OK does not close the note')
   assert.deepEqual([await filter('done'), await filter('open')], [1, 0], 'filters after OK')
   // A note about an item the Studio no longer has stands under its own heading, leads nowhere and can be closed.
   fs.writeFileSync(path.join(notesDir, 'notes.json'), JSON.stringify([...saved(), { ...saved()[0], id: 'n20261218-000000-gon', item: 'sov', itemName: 'Sovereign', status: 'reopened' }]))
   await page.evaluate(() => window.__studio.notes.reload()); await wait(400)
-  assert.deepEqual([await filter('open'), await page.textContent('.st-notegroup')], [1, 'Mục đã bỏ khỏi Studio'], 'a note about a removed item')
+  assert.deepEqual([await filter('open'), await page.textContent('[data-hook="note-group"]')], [1, 'Mục đã bỏ khỏi Studio'], 'a note about a removed item')
   const here0 = (await state()).item
   await page.click('[data-note="n20261218-000000-gon"] [data-cmd="notes.go"]'); await wait(300)
   assert.equal((await state()).item, here0, 'a note about a removed item leads somewhere')
-  await page.click('[data-note="n20261218-000000-gon"] .st-notecard-act button'); await wait(400)
+  await page.click('[data-note="n20261218-000000-gon"] [data-hook="note-actions"] button'); await wait(400)
   assert.equal(saved().find((n) => n.id === 'n20261218-000000-gon').status, 'done', 'a note about a removed item does not close')
-  assert.deepEqual([await filter('open'), await page.locator('.st-notegroup').count()], [0, 0], 'after closing it')
+  assert.deepEqual([await filter('open'), await page.locator('[data-hook="note-group"]').count()], [0, 0], 'after closing it')
 
   // Keys: Esc closes a floating layer and no docked panel (Studio v2 L4), H and ? open the studio's guide, the game
   // never pauses behind it.
-  await tab('panel:scene'); await wait(150); assert(await seen(page, '#studio .sh-pop[data-ui="panel:scene"]'), 'Cảnh does not open as a floating layer')
+  await tab('panel:scene'); await wait(150); assert(await seen(page, '#studio [data-hook="pop"][data-ui="panel:scene"]'), 'Cảnh does not open as a floating layer')
   await page.evaluate(() => document.activeElement?.blur())
-  await key('Escape'); assert(!(await seen(page, '#studio .sh-pop')), 'Esc leaves the floating layer open')
-  await key('Escape'); assert(await seen(page, '#studio [data-ui="inspector"] .st-notelist, #studio [data-ui="inspector"] [role="tablist"]'), 'Esc closes a docked panel')
-  await key('h'); assert(await seen(page, '.st-guide'), 'H does not open the guide')
-  await key('Escape'); assert(!(await seen(page, '.st-guide')), 'Esc leaves the guide open')
+  await key('Escape'); assert(!(await seen(page, '#studio [data-hook="pop"]')), 'Esc leaves the floating layer open')
+  await key('Escape'); assert(await seen(page, '#studio [data-ui="inspector"] [role="tablist"]'), 'Esc closes a docked panel')
+  await key('h'); assert(await seen(page, '[data-dialog="guide"]'), 'H does not open the guide')
+  await key('Escape'); assert(!(await seen(page, '[data-dialog="guide"]')), 'Esc leaves the guide open')
   await key('Escape'); assert(!(await seen(page, '#controls')), 'the game paused behind the studio')
   // The guide is a dialog of the kit (L3b): it fades in over 150 ms, as a key press's wait allows for.
-  await page.click('#help'); await wait(200); assert(await seen(page, '.st-guide'), 'the ? button does not open the guide'); await key('?')
-  assert(!(await seen(page, '.st-guide')) && !(await seen(page, '#notice')), 'the guide or the game banner stays')
+  await page.click('#help'); await wait(200); assert(await seen(page, '[data-dialog="guide"]'), 'the ? button does not open the guide'); await key('?')
+  assert(!(await seen(page, '[data-dialog="guide"]')) && !(await seen(page, '#notice')), 'the guide or the game banner stays')
 
   // The stage takes the mouse: drag turns, the wheel zooms, nothing attacks.
   await choose('hiyuki'); await page.evaluate(() => window.__studio.shot('full'))
@@ -367,9 +367,9 @@ try {
   await tab('panel:scene'); await wait(700)
   const aside = await framed()
   assert(Math.abs(aside.mid - mid) < 1 && Math.abs(aside.x - aside.mid) < 12, 'the Cảnh layer moves her: ' + [mid, aside.mid, aside.x])
-  assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory|Cho boss đánh|Đặt lại trận đấu|Bảng màu/.test(await page.innerText('#studio .sh-pop[data-ui="panel:scene"]')), 'English or the fight in Cảnh')
+  assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory|Cho boss đánh|Đặt lại trận đấu|Bảng màu/.test(await page.innerText('#studio [data-hook="pop"][data-ui="panel:scene"]')), 'English or the fight in Cảnh')
   // Studio v3 N1: the arena row is the Phòng tập's; elsewhere Bloom, Độ nét, Giảm chớp and the stage's Sáng / Tối.
-  assert(!(await seen(page, '#studio .st-backdrop')) && (await seen(page, '#studio [data-ground="dark"]')), 'the arena row shows outside the Phòng tập, or no Sáng / Tối')
+  assert(!(await seen(page, '#studio [data-hook="backdrop"]')) && (await seen(page, '#studio [data-ground="dark"]')), 'the arena row shows outside the Phòng tập, or no Sáng / Tối')
   await page.evaluate(() => window.__studio.commands.run('ws.show', 'arena')); await wait(300)
   await page.evaluate(() => window.__studio.ui.show('panel:browser')); await wait(300)
   await page.click('[data-arena="legacy-game-arena"]'); await wait(700)
@@ -392,8 +392,8 @@ try {
     const fit = await p.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect()
       // Studio v3 W4: Hoạt ảnh (where the Studio opens) has the one-row picker in place of the tree.
-      const row = box('#studio [data-ui="transport"]'), cell = box('#studio [data-ui="viewport"]'), br = box('#studio [data-ui="browser"]'), t = box('#studio .st-picker')
-      const parts = [...document.querySelectorAll('#studio [data-ui="transport"] button, #studio [data-ui="transport"] :is(input, select)')].filter((n) => n.checkVisibility() && !n.closest('.sh-pop')).map((n) => n.getBoundingClientRect())
+      const row = box('#studio [data-ui="transport"]'), cell = box('#studio [data-ui="viewport"]'), br = box('#studio [data-ui="browser"]'), t = box('#studio [data-hook="picker"]')
+      const parts = [...document.querySelectorAll('#studio [data-ui="transport"] button, #studio [data-ui="transport"] :is(input, select)')].filter((n) => n.checkVisibility() && !n.closest('[data-hook="pop"]')).map((n) => n.getBoundingClientRect())
       return { under: Math.abs(row.left - cell.left) < 1 && Math.abs(row.right - cell.right) < 1 && Math.abs(row.top - cell.bottom) < 1 && row.bottom <= innerHeight,
         tree: t.width > 100 && t.left >= br.left && t.right <= br.right && t.top >= br.top && t.bottom <= br.bottom,
         spill: parts.some((r) => r.left < row.left - 0.5 || r.right > row.right + 0.5),

@@ -11,6 +11,7 @@ import * as T from "three";
 import { ink, palettes, type Element } from "../../../../packages/vfx/library/bloom.mjs";
 import { regalia } from "../../../../packages/vfx/library/bloom-stage.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
+import { h } from "../../ui/dom";
 import { paintPad, type PaintPad } from "../paintpad";
 import type { LabHost } from "../labhost";
 import type { EffectSource } from "../source";
@@ -124,7 +125,7 @@ export function bloomRoom(): LabHost {
         b.classList.toggle("on", on);
         b.setAttribute("aria-pressed", String(on));
       };
-      const note = (text: string) => ctx.panel.appendChild(Object.assign(document.createElement("em"), { className: "vx-note", textContent: text }));
+      const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note", data: { hook: "room-note" } }, text));
       const elements = ELEMENTS.map((name, i) => {
         const b = ctx.command(
           "room.element",

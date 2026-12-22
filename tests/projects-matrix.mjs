@@ -276,7 +276,7 @@ async function configB() {
         const s = window.__studio, x = s.snapshot()
         return {
           commands: ['scene.bloom', 'scene.quality', 'scene.reduceFlash', 'fight.test', 'fight.reset', 'audio.mixMute'].filter((c) => s.commands.has(c)),
-          elements: [...document.querySelectorAll('#studio .st-ctl-range, #studio .st-ctl-check, #studio .st-ctl-switch')].length,
+          elements: [...document.querySelectorAll('#studio [data-hook^="control-"]')].length,
           bloom: x.bloom, q: x.q,
         }
       })

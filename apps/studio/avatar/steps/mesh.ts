@@ -18,6 +18,7 @@ import { commands, type Command } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal } from "../../ui/store";
+import { tokenColour } from "../../ui/token-colour";
 import { errorWords, fileBytes } from "../api";
 import { RUNNING } from "../steps";
 import type { EarlyState, Workshop } from "./steps13";
@@ -60,8 +61,8 @@ async function loadModel(d: ModelFile) {
 }
 const matsOf = (m: T.Mesh) => [m.material].flat().filter(Boolean) as T.Material[];
 /** The shape alone: one neutral grey, both sides, pushed back a little so the wireframe drawn over it shows. */
-const solid = new T.MeshStandardMaterial({ color: 0xc4c7cd, roughness: 0.78, metalness: 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-const wireMaterial = new T.LineBasicMaterial({ color: 0x4b62d6, transparent: true, opacity: 0.38 });
+const solid = new T.MeshStandardMaterial({ color: 0xc4c7cd, roughness: 0.78, metalness: 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); // check-ui: ok a material under the stage's lights
+const wireMaterial = new T.LineBasicMaterial({ transparent: true, opacity: 0.38 });
 function makeSolid(o: T.Object3D) {
   const old = new Set<T.Material>();
   o.traverse((n) => {
@@ -93,6 +94,7 @@ function stats(o: T.Object3D) {
 function setWire(o: T.Object3D, on: boolean) {
   if (on && !o.userData.wired) {
     o.userData.wired = true;
+    wireMaterial.color.set(tokenColour("--st-ink-mesh-wire"));
     const meshes: T.Mesh[] = [];
     o.traverse((n) => (n as T.Mesh).isMesh && !n.userData.wire && meshes.push(n as T.Mesh));
     for (const m of meshes) {

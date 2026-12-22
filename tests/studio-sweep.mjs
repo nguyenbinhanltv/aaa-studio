@@ -141,7 +141,7 @@ async function layer(page, ws, t) {
 const escaped = (page) => page.evaluate(() => {
   const out = []
   for (const c of document.querySelectorAll('#studio canvas')) {
-    const region = c.closest('[data-ui="browser"], [data-ui="inspector"], [data-ui="dock"], .sh-pop')
+    const region = c.closest('[data-ui="browser"], [data-ui="inspector"], [data-ui="dock"], [data-hook="pop"]')
     if (!region || !c.checkVisibility()) continue
     const r = c.getBoundingClientRect(), g = region.getBoundingClientRect()
     const x = r.left + r.width / 2, y = r.top + r.height / 2

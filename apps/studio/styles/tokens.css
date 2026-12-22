@@ -143,6 +143,45 @@
   --st-gaze: oklch(0.9 0.17 100);
   --st-picture: oklch(0.17 0.03 265);
 
+  /* What the Studio's tools draw on the 3D picture, a canvas or a scene helper, whatever the theme: TypeScript reads them
+     with tokenColour() (apps/studio/ui/token-colour.ts). Hex only, three.js reads no oklch(). Words on the picture and the line round them. */
+  --st-ink-words: #ffffff;
+  --st-ink-halo: #00000099;
+  /* Đo trên màn: the ruler in H, the measured line. */
+  --st-ink-ruler: #ffd34d;
+  --st-ink-line: #4dd2ff;
+  /* The red pen on a note's picture. */
+  --st-ink-pen: #ff2d55;
+  /* Chuyển động: the root's path and the planted frames. */
+  --st-ink-path: #2f6bff;
+  --st-ink-print: #ff5a1f;
+  /* Soi clip: the trails of up to six bones; a planted foot that holds, slides a little, slides. */
+  --st-ink-bone-1: #60a5fa;
+  --st-ink-bone-2: #f472b6;
+  --st-ink-bone-3: #a78bfa;
+  --st-ink-bone-4: #34d399;
+  --st-ink-bone-5: #fbbf24;
+  --st-ink-bone-6: #f87171;
+  --st-ink-held: #4ade80;
+  --st-ink-slips: #fbbf24;
+  --st-ink-slides: #f87171;
+  /* The wireframe of the Rig tab, and the one over the grey solid in Kiểm mesh. */
+  --st-ink-wire: #7dd3fc;
+  --st-ink-mesh-wire: #4b62d6;
+  /* Xưởng nhân vật, Tỉ lệ: the ruler with its words, the gizmo's arrows in Blender's colours, its ring and ball. */
+  --st-ink-height: #70d1d4;
+  --st-ink-height-words: #bff0f1;
+  --st-ink-height-halo: #141725;
+  --st-ink-axis-x: #ef5b6b;
+  --st-ink-axis-y: #3fbf74;
+  --st-ink-axis-z: #4f8cf7;
+  --st-ink-handle: #ffffff;
+  /* Xưởng nhân vật, Hiện xương: a bone and a spring bone, each with its edges. */
+  --st-ink-joint: #dfe3f2;
+  --st-ink-joint-edge: #2c3150;
+  --st-ink-spring: #ffb04a;
+  --st-ink-spring-edge: #9a4d00;
+
   /* Studio v3 N1: the shared stage (apps/studio/stagekit/palette.ts has the same values; tests/studio-stagekit.mjs
      checks they agree). The cyclorama of each mode, top / horizon / bottom; the floor, its grid and the turntable. */
   --st-stage-light-top: #a7abb1;
