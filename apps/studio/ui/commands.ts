@@ -37,6 +37,49 @@ const all = new Map<string, Command>();
 const faults = new Set<string>();
 const scopes = (c: Command): Scope[] => (Array.isArray(c.scope) ? c.scope : [c.scope ?? "global"]);
 
+/** U3.12: two commands that one key press could both reach. */
+export interface KeyConflict {
+  key: string;
+  ids: [string, string];
+  /** Where both fit: the places of where() in apps/studio/ui/keymap.ts. */
+  where: string[];
+}
+/** A key in one spelling: modifiers in a fixed order, a letter in capitals, no Shift on a symbol (keymap.ts takes "?"
+ *  as typed, whatever Shift it took). */
+const spelling = (spec: string) => {
+  const parts = spec.split("+"),
+    base = parts.pop()!,
+    symbol = base.length === 1 && !/[A-Za-z0-9]/.test(base);
+  return [...["Ctrl", "Alt", "Shift"].filter((m) => parts.includes(m) && !(symbol && m === "Shift")), base.length === 1 ? base.toUpperCase() : base].join("+");
+};
+/** The places a key works for these scopes, as fits() in keymap.ts reads them. */
+const reach = (s: readonly Scope[]) =>
+  [
+    s.includes("captured") && "captured",
+    s.includes("text") && "text",
+    (s.includes("global") || s.includes("list")) && "list",
+    (s.includes("global") || s.includes("viewport")) && "viewport",
+    s.includes("global") && "control",
+  ].filter((x): x is string => !!x);
+/** U3.12 (A Palette L2): pairs of commands with the same key in a place both reach. The keymap runs the one registered
+ *  first, so the other never runs from its key. `tests/studio-ui.mjs keys` fails on any pair. */
+export function keyConflicts(list: readonly { id: string; keys: readonly string[]; scope: readonly Scope[] }[]): KeyConflict[] {
+  const out: KeyConflict[] = [],
+    seen = new Map<string, { id: string; where: string[] }[]>();
+  for (const c of list) {
+    const where = reach(c.scope);
+    for (const key of new Set(c.keys.map(spelling))) {
+      const before = seen.get(key) ?? [];
+      for (const b of before) {
+        const both = b.where.filter((w) => where.includes(w));
+        if (both.length) out.push({ key, ids: [b.id, c.id], where: both });
+      }
+      seen.set(key, [...before, { id: c.id, where }]);
+    }
+  }
+  return out;
+}
+
 export const commands = {
   /** Register commands; the returned function takes these same ones out again (a project session's dispose). */
   add(...list: Command[]) {
@@ -44,6 +87,8 @@ export const commands = {
       if (all.has(c.id)) throw new Error("command registered twice: " + c.id);
       all.set(c.id, c);
     }
+    // U3.12: a key another command already takes in the same place, told while developing (the keys test fails on it).
+    if (import.meta.env.DEV) for (const k of commands.conflicts()) if (list.some((c) => k.ids.includes(c.id))) console.warn(`key ${k.key}: ${k.ids.join(" and ")} (${k.where.join(", ")})`);
     return () => {
       for (const c of list) if (all.get(c.id) === c) all.delete(c.id);
     };
@@ -53,6 +98,8 @@ export const commands = {
   scopes,
   list: (): CommandInfo[] =>
     [...all.values()].map((c) => ({ id: c.id, title: c.title, group: c.group, keys: c.keys ?? [], scope: scopes(c), enabled: c.enabled?.() ?? true })),
+  /** U3.12: the key conflicts of the table as it is now (a workspace or a room that registers later counts once it has). */
+  conflicts: () => keyConflicts([...all.values()].map((c) => ({ id: c.id, keys: c.keys ?? [], scope: scopes(c) }))),
   /** Runs at once (up to its first await), so a click's effects are there when it returns. */
   async run(id: string, args?: unknown) {
     const c = all.get(id);

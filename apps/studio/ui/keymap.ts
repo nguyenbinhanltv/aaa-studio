@@ -9,7 +9,7 @@
 // keys to that component (Studio v2 L3b); only when the popup is one of the Studio's own cards (the guide, a note) do
 // its `dialog` commands still run there (Ctrl+Enter saves a note, ? closes the guide), and Esc is always the popup's. A mouse click on a Studio button (or the scrub bar) gives the focus back to the stage, so Space and
 // the arrows reach the timeline again; Enter or Space on a focused button keeps it there.
-// Studio v2 L6: a treeitem with the focus keeps its arrows, Home, End and letters (not M and C); Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
+// Studio v2 L6: a treeitem with the focus keeps its arrows, Home, End and letters (not M); Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
 // (apps/studio/studio.ts) are "global", so they undo and redo anywhere but in a text field, where the field's own undo runs.
 // Studio v3 F2 (v2 L8, WCAG 2.1.4): single-character shortcuts (a letter, digit or symbol with no Ctrl or Alt: R, N, M,
 // ?, 1, [) can be turned off with the command keys.single (the switch in the guide), kept in localStorage under
@@ -73,7 +73,7 @@ const typing = (n: Element | null) =>
   !!n && (n.tagName === "TEXTAREA" || (n as HTMLElement).isContentEditable || (n.tagName === "INPUT" && TEXT.test((n as HTMLInputElement).type)));
 
 /** Keys a focused ARIA tree keeps: arrows, Home, End and letters (to jump to a row), with no Ctrl, Alt or Cmd.
- *  The keys that work everywhere, even while the Phòng tập has the controls (M mutes, C the palette), stay theirs. */
+ *  The keys that work everywhere, even while the Phòng tập has the controls (M mutes), stay theirs. */
 const ownKeys = (e: KeyboardEvent) =>
   e.target instanceof Element &&
   e.target.matches('[role="treeitem"]') &&
@@ -169,9 +169,10 @@ export function keymap(opts: {
     { id: "list.prev", title: "Dòng trước trong danh sách", group: "Điều hướng", keys: ["ArrowUp", "ArrowLeft"], scope: "list", repeat: true, run: () => move(-1) },
   );
 
-  // A pointer click (detail > 0) on a button or the scrub bar: the focus goes back to the stage. Keyboard presses keep it.
+  // A pointer click (detail > 0) on a button, the scrub bar or the lanes' scrub (U3.3): the focus goes back to the stage.
+  // Keyboard presses keep it.
   opts.shell.addEventListener("click", (e) => {
-    const b = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, .st-scrub");
+    const b = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, .st-scrub, .ui-lanes-scrub");
     if (e.detail > 0 && b && document.activeElement === b) b.blur();
   });
 }

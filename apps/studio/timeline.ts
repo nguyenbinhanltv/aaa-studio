@@ -1,7 +1,7 @@
 // Studio timeline (step 4): the clip list of the fighter on the stage, a
 // scrub bar with frame steps, speed, loop and "in place", and ticks where the
 // clip swings, hits or cuts.
-import { commands } from "./ui/commands";
+import { commands, fire } from "./ui/commands";
 import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
@@ -100,7 +100,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       },
     }),
     timeText = document.createTextNode("—"),
-    label = h("span", { class: "st-tl-time" }, timeText),
+    // Studio U3.2: the readout is a button (time.goto) that becomes a typed frame field in its place: no width of its
+    // own. Its text is two lines, seconds over the frame, so the scrub keeps the row.
+    label = button({ variant: "bare", cmd: "time.goto", attrs: { class: "st-tl-time", data: { act: "frame" } } }, timeText),
+    frameBox = h("input", { class: "ui-input st-tl-frame", type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": "Tới frame", hidden: true, data: { act: "frame-field" } }),
     speeds = h("div", { class: "st-tl-speed" }),
     // On a narrow window only the icon shows (studio.css).
     barToggle = (cmd: string, act: string, pic: "repeat" | "inPlace", word: string, what: string) =>
@@ -121,7 +124,41 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     sync();
   }
   const track = h("div", { class: "st-track" }, scrub.root);
-  bar.append(play, back, track, fwd, label, speeds, loopB, stillB);
+  // Studio U3.2: the steps round the play button, the scrub takes what is left of the row, then the frame, then speed,
+  // Lặp and Tại chỗ in one compact group.
+  const rate = h("div", { class: "st-tl-rate", role: "group", "aria-label": "Tốc độ, Lặp và Tại chỗ" }, speeds, loopB, stillB);
+  bar.append(back, play, fwd, track, label, frameBox, rate);
+  /** The typed frame field (U3.2): in the readout's place, the frame shown, selected. */
+  function openFrame() {
+    if (!clip) return false;
+    frameBox.value = String(Math.max(0, shownFrame));
+    label.hidden = true;
+    frameBox.hidden = false;
+    frameBox.focus();
+    frameBox.select();
+    return true;
+  }
+  function closeFrame() {
+    if (frameBox.hidden) return;
+    frameBox.hidden = true;
+    label.hidden = false;
+  }
+  /** Hold the clip on frame `f` of its own rate. */
+  function goFrame(f: number) {
+    if (!clip || !Number.isFinite(f)) return false;
+    stop(true);
+    seek(Math.round(f) / fpsOf(clip));
+    return true;
+  }
+  // Enter goes there; leaving the field (Tab, a click away, Esc through ui.escape) puts the readout back.
+  frameBox.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const f = parseInt(frameBox.value.trim(), 10);
+    frameBox.blur();
+    if (Number.isFinite(f)) void fire("time.goto", f);
+  });
+  frameBox.addEventListener("blur", closeFrame);
 
   let panel: HTMLElement | undefined;
   let revision = -1;
@@ -189,6 +226,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     { ...time, id: "time.forward10", title: "Tới 10 frame", keys: ["]", "."], repeat: true, run: () => step(10) },
     { ...time, id: "time.start", title: "Frame đầu", keys: ["Home"], run: () => (stop(true), seek(0)) },
     { ...time, id: "time.end", title: "Frame cuối", keys: ["End"], run: () => (stop(true), seek(clip!.dur)) },
+    // Studio U3.2: with a frame number, hold the clip there; without one (the readout, the palette), the typed field.
+    { ...time, id: "time.goto", title: "Tới frame…", run: (f) => (f === undefined ? openFrame() : goFrame(Number(f))) },
     { id: "clip.prev", title: "Clip trước", group: time.group, scope: time.scope, keys: ["PageUp"], run: () => next(-1) },
     { id: "clip.next", title: "Clip sau", group: time.group, scope: time.scope, keys: ["PageDown"], run: () => next(1) },
     {
@@ -255,7 +294,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     const dur = clip?.dur ?? 0;
     scrub.range(0, dur || 1, 1 / fpsOf(clip));
     if (scrub.root.disabled !== !clip) scrub.root.disabled = !clip;
-    attr(label, "title", clip ? null : "Chọn một clip ở ngăn Hoạt ảnh");
+    attr(label, "title", clip ? "Gõ số frame để tới (Enter)" : "Chọn một clip ở ngăn Hoạt ảnh");
+    if (!clip) closeFrame();
     setIcon(play, stopped ? "play" : "pause", stopped ? "Chạy" : "Dừng");
     for (const b of speeds.children) pressed(b as HTMLElement, Number((b as HTMLElement).dataset.speed) === speed);
     loopB.classList.toggle("on", loop);
@@ -292,7 +332,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (f !== shownFrame) wroteAt = stamp;
     shownFrame = f;
     scrub.root.value = String(t);
-    const s = clip ? `${t.toFixed(2)} s · frame ${f}/${Math.round(clip.dur * fpsOf(clip))}` : "Chưa chọn clip";
+    // Two lines (U3.2): the seconds over the frame; read as one ("1.51 s frame 91/736") by the tests and a screen reader.
+    const s = clip ? `${t.toFixed(2)} s\nframe ${f}/${Math.round(clip.dur * fpsOf(clip))}` : "Chưa chọn clip";
     if (timeText.data !== s) timeText.data = s;
   }
   /** A mark on the track at `at` seconds; a click goes there. */

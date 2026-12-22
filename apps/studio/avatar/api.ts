@@ -30,7 +30,14 @@
 //   POST   …/avatars/requests/<rid>/begin | progress | complete | fail    the agent's side (pipelines/avatar/agent-session.mjs)
 //   GET    …/avatars/motions, POST …/avatars/motions?name=  VRMA bytes, GET …/avatars/motions/<mid>.vrma
 //   GET    …/avatars/settings, PATCH …/avatars/settings                agent and image settings
+//   GET    …/avatars/versions, POST …/avatars/<id>/versions/<n>/pick  the finished VRM versions (characters/project.ts,
+//                                                                    editor.ts read them through avatarRoutes())
 //
+// U4.9: this file is the one HTTP client of these routes. `avatarRoutes(project).call()` is the only fetch of a route
+// (the workspace's AvatarApi, the Nhân vật items' versions, the data-only editor), `fileBytes()` the only fetch of a file
+// a character lists; both throw AvatarError, and errorWords() is the one way an error becomes words, so no code, HTTP
+// status or English message reaches a toast. A call takes an AbortSignal: an abort is AvatarError "aborted", which a
+// caller drops silently (isAbort), and a time limit set by the caller (the poll's) is AvatarError "timeout".
 // Every call sends X-Studio: 1 (the guard of /studio-api). Errors are {error: {code, message}} from the engine, or
 // {code, requestId} from the local API's own guards (no key, wrong key, another origin); the code picks the Vietnamese
 // words here, whatever language the server's message is in, and an unknown code is named by its HTTP status class.
@@ -130,11 +137,17 @@ export interface Motion {
   createdAt: string;
 }
 
+/** What a read can be given: a signal that aborts it. */
+export interface Ask {
+  signal?: AbortSignal;
+}
+
 export interface AvatarApi {
   /** "http": the project's routes (the default); "mock": the in-browser mock (`?avatars=mock`, for the tests). */
   readonly kind: "mock" | "http";
-  listCharacters(): Promise<Character[]>;
-  getCharacter(id: string): Promise<Detail>;
+  /** The reads the workspace repeats (the poll, the chosen character) take a signal: leaving or choosing again aborts them. */
+  listCharacters(o?: Ask): Promise<Character[]>;
+  getCharacter(id: string, o?: Ask): Promise<Detail>;
   createCharacter(name?: string): Promise<Character>;
   renameCharacter(id: string, name: string): Promise<Character>;
   duplicateCharacter(id: string): Promise<Character>;
@@ -146,7 +159,7 @@ export interface AvatarApi {
   previewRequest(characterId: string, kind: KindId, input?: Record<string, unknown>): Promise<{ request: Request; text: string }>;
   requestJob(characterId: string, kind: KindId, o?: { id?: string; text?: string; input?: Record<string, unknown> }): Promise<{ request: Request; text: string }>;
   attachRequest(requestId: string, file: Blob): Promise<{ ok: true; name: string }>;
-  currentRequest(): Promise<Request | null>;
+  currentRequest(o?: Ask): Promise<Request | null>;
   cancelJob(requestId: string): Promise<null>;
   dismissFailure(requestId: string): Promise<null>;
   /** Round A7: end a request past its time limit, keeping what the agent saved. */
@@ -156,7 +169,7 @@ export interface AvatarApi {
   advanceToReview(id: string): Promise<{ ok: true; id: string; step: "review" }>;
   patchInfo(id: string, info: Partial<Info>): Promise<{ info: Info }>;
   patchGaze(id: string, scale: number): Promise<{ gazeScale: number }>;
-  getEarly(id: string): Promise<Early>;
+  getEarly(id: string, o?: Ask): Promise<Early>;
   patchEarly(id: string, patch: EarlyPatch): Promise<Early>;
   putSource(id: string, file: Blob, name?: string): Promise<Early>;
   putOverlay(id: string, key: string, png: Blob): Promise<{ ok: true }>;
@@ -164,6 +177,14 @@ export interface AvatarApi {
   addMotion(file: Blob, name?: string): Promise<Motion>;
   getSettings(): Promise<Record<string, unknown>>;
   patchSettings(patch: Record<string, unknown>): Promise<Record<string, unknown>>;
+}
+
+/** What a call of a route can carry besides its signal. */
+interface CallOptions extends Ask {
+  json?: unknown;
+  body?: Blob;
+  type?: string;
+  headers?: Record<string, string>;
 }
 
 /** The kit's error codes (charakuru/server-api.mjs STATUS), in the Studio's words. */
@@ -195,6 +216,9 @@ const ERROR_WORDS: Record<string, string> = {
   internal: "Có lỗi. Thử lại.",
   network: "Không kết nối được tới server của Studio.",
   request_gone: "Không còn việc này: agent hoặc thao tác khác vừa kết thúc nó.",
+  // The client's own (U4.9): a call its caller aborted, and one past the caller's time limit.
+  aborted: "Đã dừng.",
+  timeout: "Server của Studio không trả lời kịp. Thử lại.",
   // The local API's guards (apps/api/server.ts), as {code, requestId}.
   UNAUTHORIZED: "Thiếu khóa của dự án: mở lại Studio từ server của dự án.",
   FORBIDDEN: "Khóa này không được ghi vào dự án.",
@@ -220,6 +244,10 @@ const ERROR_WORDS: Record<string, string> = {
   project_not_authorized: "Dự án không nằm trong danh sách được mở (AAA_PROJECTS).",
   project_not_open_in_api: "Server của Studio chưa mở dự án này.",
 };
+/** The words of a code: its own row, else the same code in the other case (the registry's codes come in both). */
+const wordsOf = (code: string): string | undefined => ERROR_WORDS[code] ?? ERROR_WORDS[code.toUpperCase()] ?? ERROR_WORDS[code.toLowerCase()];
+/** A Vietnamese letter: text with one is the Studio's own words (safe to show); text without is a developer's message. */
+const VIETNAMESE = /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i;
 /** Words for a code this table does not know, by the HTTP status. */
 const statusWords = (status: number) =>
   status === 401 || status === 403
@@ -240,30 +268,45 @@ export class AvatarError extends Error {
     message?: string,
     readonly status = 0,
   ) {
-    super(message ?? ERROR_WORDS[code] ?? (status ? statusWords(status) : ERROR_WORDS.internal));
+    super(message ?? wordsOf(code) ?? (status ? statusWords(status) : ERROR_WORDS.internal));
   }
 }
-/** The words for an error code, as the browser and the toasts show them: never a bare HTTP status. */
-export const errorWords = (e: unknown) => (e instanceof AvatarError ? (ERROR_WORDS[e.code] ?? e.message) : e instanceof Error ? e.message : String(e));
+/** The words for an error, as the browser, the notes and the toasts show them: never a code, a bare HTTP status or a
+ *  developer's English message (that one goes to the console). */
+export function errorWords(e: unknown): string {
+  if (e instanceof AvatarError) return wordsOf(e.code) ?? (VIETNAMESE.test(e.message) ? e.message : e.status ? statusWords(e.status) : ERROR_WORDS.internal);
+  if (e instanceof DOMException && e.name === "AbortError") return ERROR_WORDS.aborted;
+  // fetch() itself refuses with a TypeError when the server cannot be reached.
+  if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return ERROR_WORDS.network;
+  const text = e instanceof Error ? e.message : typeof e === "string" ? e : "";
+  if (VIETNAMESE.test(text)) return text;
+  console.warn("[Xưởng nhân vật]", e);
+  return ERROR_WORDS.internal;
+}
+/** An abort its caller asked for (leaving the workspace, choosing another character): nothing to tell the user. */
+export const isAbort = (e: unknown) => (e instanceof AvatarError && e.code === "aborted") || (e instanceof DOMException && e.name === "AbortError");
+/** A signal's abort as an AvatarError: the reason its caller gave (the poll's time limit), else "aborted". */
+const abortOf = (signal: AbortSignal) => (signal.reason instanceof AvatarError ? signal.reason : new AvatarError("aborted"));
 
-/** The client of the planned routes, for the project this page opened. */
-export function httpAvatarApi(project: string): AvatarApi {
+/** The routes of one project's avatars. `call()` is the one fetch of a route: X-Studio, no cache, no redirect, an
+ *  AbortSignal, and every failure an AvatarError whose words come from its code (or its HTTP status). */
+export function avatarRoutes(project: string) {
   const base = `/studio-api/v1/projects/${encodeURIComponent(project)}/avatars`;
-  const enc = encodeURIComponent;
-  async function call<T>(method: string, path: string, o: { json?: unknown; body?: Blob; type?: string; headers?: Record<string, string> } = {}): Promise<T> {
-    let res: Response;
+  async function call<T>(method: string, path: string, o: CallOptions = {}): Promise<T> {
+    let res: Response, text: string;
     try {
       res = await fetch(base + path, {
         method,
         cache: "no-store",
         redirect: "error",
+        signal: o.signal,
         headers: { "X-Studio": "1", ...(o.json !== undefined ? { "Content-Type": "application/json" } : o.type ? { "Content-Type": o.type } : {}), ...o.headers },
         body: o.json !== undefined ? JSON.stringify(o.json) : o.body,
       });
+      text = await res.text();
     } catch {
-      throw new AvatarError("network");
+      throw o.signal?.aborted ? abortOf(o.signal) : new AvatarError("network");
     }
-    const text = await res.text();
     let data: unknown = null;
     try {
       data = text ? JSON.parse(text) : null;
@@ -276,18 +319,39 @@ export function httpAvatarApi(project: string): AvatarApi {
       let code = d?.error?.code ?? (typeof d?.code === "string" ? d.code : undefined);
       // A request id the server no longer knows: the request ended meanwhile (not a missing character or file).
       if (code === "not_found" && path.startsWith("/requests/")) code = "request_gone";
-      // Unknown codes and non-JSON answers get words by their status; the server's own message is in its store's
-      // language, so it is shown only for a code with no words here and a message to show.
-      const words = code && ERROR_WORDS[code] ? undefined : d?.error?.message && !code ? d.error.message : statusWords(res.status);
+      // Unknown codes and non-JSON answers get words by their status. The server's own message is in its store's
+      // language: it is shown only when it has no code and is in Vietnamese.
+      const message = d?.error?.message;
+      const words = code && wordsOf(code) ? undefined : !code && message && VIETNAMESE.test(message) ? message : statusWords(res.status);
       throw new AvatarError(code ?? "http_" + res.status, words, res.status);
     }
     return data as T;
   }
+  return { base, call };
+}
+
+/** The bytes of a file a character lists (a model, a VRM, a motion): the one fetch of such a file, failures as
+ *  AvatarError (a missing file is `missing_file`). */
+export async function fileBytes(url: string, o: Ask & { cache?: RequestCache } = {}): Promise<ArrayBuffer> {
+  try {
+    const res = await fetch(url, { cache: o.cache ?? "default", signal: o.signal });
+    if (!res.ok) throw new AvatarError(res.status === 404 ? "missing_file" : "http_" + res.status, undefined, res.status);
+    return await res.arrayBuffer();
+  } catch (e) {
+    if (e instanceof AvatarError) throw e;
+    throw o.signal?.aborted ? abortOf(o.signal) : new AvatarError("network");
+  }
+}
+
+/** The client of the planned routes, for the project this page opened. */
+export function httpAvatarApi(project: string): AvatarApi {
+  const { base, call } = avatarRoutes(project);
+  const enc = encodeURIComponent;
   const bytes = (file: Blob) => ({ body: file, type: file.type || "application/octet-stream" });
   return {
     kind: "http",
-    listCharacters: () => call("GET", ""),
-    getCharacter: (id) => call("GET", `/${enc(id)}`),
+    listCharacters: (o) => call("GET", "", o),
+    getCharacter: (id, o) => call("GET", `/${enc(id)}`, o),
     createCharacter: (name) => call("POST", "", { json: name ? { name } : {} }),
     renameCharacter: (id, name) => call("PATCH", `/${enc(id)}`, { json: { name } }),
     duplicateCharacter: (id) => call("POST", `/${enc(id)}/duplicate`),
@@ -299,7 +363,7 @@ export function httpAvatarApi(project: string): AvatarApi {
     previewRequest: (characterId, kind, input) => call("POST", "/requests", { json: { characterId, kind, input, preview: true } }),
     requestJob: (characterId, kind, o = {}) => call("POST", "/requests", { json: { characterId, kind, input: o.input, id: o.id, text: o.text } }),
     attachRequest: (requestId, file) => call("PUT", `/requests/${enc(requestId)}/attachment`, { body: file, type: file.type || "image/png" }),
-    currentRequest: () => call("GET", "/requests/current"),
+    currentRequest: (o) => call("GET", "/requests/current", o),
     cancelJob: (requestId) => call("POST", `/requests/${enc(requestId)}/cancel`, { json: {} }),
     dismissFailure: (requestId) => call("POST", `/requests/${enc(requestId)}/dismiss`, { json: {} }),
     closeRequest: (requestId) => call("POST", `/requests/${enc(requestId)}/close`, { json: {} }),
@@ -308,7 +372,7 @@ export function httpAvatarApi(project: string): AvatarApi {
     advanceToReview: (id) => call("POST", `/${enc(id)}/review`),
     patchInfo: (id, info) => call("PATCH", `/${enc(id)}/info`, { json: info }),
     patchGaze: (id, scale) => call("PATCH", `/${enc(id)}/gaze`, { json: { scale } }),
-    getEarly: (id) => call("GET", `/${enc(id)}/early`),
+    getEarly: (id, o) => call("GET", `/${enc(id)}/early`, o),
     patchEarly: (id, patch) => call("PATCH", `/${enc(id)}/early`, { json: patch }),
     putSource: (id, file, name) => call("PUT", `/${enc(id)}/early/source`, { ...bytes(file), headers: name ? { "X-Filename": enc(name) } : {} }),
     putOverlay: (id, key, png) => call("PUT", `/${enc(id)}/early/overlay/${enc(key)}`, { body: png, type: "image/png" }),
