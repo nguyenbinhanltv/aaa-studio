@@ -376,7 +376,7 @@ try {
       return {
         on: p.checkVisibility() && p.querySelector('[data-source][aria-pressed="true"]').dataset.source,
         says: p.querySelector('[data-hook="mesh-source"]').textContent,
-        files: seen('#studio [data-file]').map((n) => n.textContent),
+        files: seen('#studio [data-mesh-file]').map((n) => n.textContent),
         ask: seen('#studio [data-ask="models"]').length,
         next: seen('#studio [data-cmd="avatar.toMeshes"]').map((b) => !b.disabled),
       }

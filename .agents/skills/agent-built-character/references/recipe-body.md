@@ -69,8 +69,8 @@ Small hard pieces: `name` and `pieces`, each `box`, `plate` (`points`, `depth`),
 "sway": {
  "hair": [{"name": "back", "parts": ["Hair_Back"], "around": 8, "joints": 2, "root": 1.62},
           {"name": "side_L", "parts": ["Hair_SideL"], "joints": 3, "root": 1.58}],
- "skirt": {"kind": "skirt", "parts": ["Skirt"], "around": 10, "joints": 3, "root": 0.95, "bone": "hips"}
+ "skirt": {"kind": "skirt", "parts": ["Skirt"], "around": 14, "joints": 3, "root": 0.95, "bone": "hips", "stiffness": 1.2, "gravityPower": 0.4}
 }
 ```
 
-`hair` is a list of chains; every other name is one piece of cloth. `parts`: beginnings of object names. `around`: that many chains side by side with blended weights (a bob, a fringe, a skirt); without it one chain down the middle (a tail, a braid, a side lock). `kind: "skirt"` also puts a capsule in each thigh and a wall behind each chain, so the legs push the cloth; give it at least 3 `joints`. `root`: height (metres, in the build) where it starts to move. Also `stiffness`, `gravityPower`, `dragForce`, `hitRadius`, `loose`. Hair that no chain names stays fixed to the head.
+`hair` is a list of chains; every other name is one piece of cloth. `parts`: beginnings of object names. `around`: that many chains side by side with blended weights (a bob, a fringe, a skirt); without it one chain down the middle (a tail, a braid, a side lock). `kind: "skirt"` also puts a capsule in each thigh and a wall behind each chain, so the legs lift the cloth and it lies on the thighs when she sits; give it at least 3 `joints` and 14 chains (`around`), or a thigh shows between two chains. `root`: height (metres, in the build) where it starts to move. Also `stiffness`, `gravityPower`, `dragForce`, `hitRadius`, `loose`. Hair that no chain names stays fixed to the head.

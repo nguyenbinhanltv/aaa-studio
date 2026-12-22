@@ -150,7 +150,7 @@ def skirt_config():
         if not name:continue
         half=max(abs(l[1].x) for n,l,_ in bones if n[0].startswith('Cloth_'+name));x=line[1].x;hit=sway[name].get('hitRadius',.012)
         chosen.append(dict(name=names[0][:-2].lower(),mid=names[1],end=names[2],owners=['left','right'] if abs(x)<half*.35 else ['left'] if x>0 else ['right']))
-    return dict(armature=rig.name,legs=dict(left=['upper_leg.L','lower_leg.L'],right=['upper_leg.R','lower_leg.R']),body_origin=[0,joint('hips').y,0],parameters=dict(capsuleStart=.08,capsuleEnd=.95,capsuleRadius=round(thick,4),wallRadius=.45,hitRadius=hit,clearance=.01),chains=chosen,straps=[],output_blend=str(note/'skirt.blend'))
+    return dict(armature=rig.name,legs=dict(left=['upper_leg.L','lower_leg.L'],right=['upper_leg.R','lower_leg.R']),body_origin=[0,joint('hips').y,0],parameters=dict(capsuleStart=.08,capsuleEnd=.95,capsuleRadius=round(thick,4),wallRadius=3,hitRadius=hit,clearance=.03),chains=chosen,straps=[],lean=2,square=0,output_blend=str(note/'skirt.blend'))
 (note/'skirt-config.json').unlink(missing_ok=True);(note/'skirt.blend').unlink(missing_ok=True);plan=skirt_config()
 if plan:(note/'skirt-config.json').write_text(json.dumps(plan,indent=1));print('SWAY thigh',plan['parameters']['capsuleRadius'],'chains against the legs',len(plan['chains']))
 (note/'spring-config.json').write_text(json.dumps(dict(armature=rig.name,chains=chains,targets=targets)));(note/'sway.json').write_text(json.dumps(said,indent=1))

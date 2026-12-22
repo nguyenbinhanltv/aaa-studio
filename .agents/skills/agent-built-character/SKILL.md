@@ -51,7 +51,7 @@ Pictures are named `head-front`, `head-left`, `head-right`, `head-back`, `head-l
 
 ## Request `rig`
 
-`run.mjs rig CHAR F`: joints from the build, weights, swaying hair and cloth from the recipe (`sway`), springs, review VRM. Then `run.mjs stances CHAR F` and look at `F/look/stances.png`: nothing torn, no part left behind, no skin through the cloth. A little volume lost in a deep hip bend is normal. Then check it as `avatar-rigging`, `avatar-weight-transfer` and `avatar-spring-setup` say: arms down, elbows and knees bent, head turned, hair and skirt moving without going through the body. The stances show the pose only: a skirt that the legs push is seen moving in Chạy thử.
+`run.mjs rig CHAR F`: joints from the build, weights, swaying hair and cloth from the recipe (`sway`), springs, review VRM. Then `run.mjs stances CHAR F` and look at `F/look/stances.png`: nothing torn, no part left behind, no skin through the cloth. A little volume lost in a deep hip bend is normal. Then check it as `avatar-rigging`, `avatar-weight-transfer` and `avatar-spring-setup` say: arms down, elbows and knees bent, head turned, hair and skirt moving without going through the body. The stances run the springs and colliders too; look at the skirt when she bends a knee and sits.
 
 ## Request `expressions`
 

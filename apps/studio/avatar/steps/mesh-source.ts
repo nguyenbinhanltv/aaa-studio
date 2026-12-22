@@ -137,7 +137,7 @@ export function meshSource(w: Workshop, E: EarlyState) {
   const choices = MESH_SOURCES.map((s) => button({ variant: "outline", size: "sm", cmd: "avatar.meshSource", args: s, attrs: { data: { source: s }, title: SAYS[s] } }, NAMES[s]));
   const says = h("p", { class: "av-muted", "aria-live": "polite", data: { hook: "mesh-source" } });
   const rows = PARTS.map((p) => {
-    const name = h("dd", { data: { file: p }, class: "truncate" });
+    const name = h("dd", { data: { "mesh-file": p }, class: "truncate" });
     const pick = button({ variant: "outline", size: "sm", cmd: "avatar.meshFile", args: p, attrs: { data: { pick: p } } }, PICK[p]);
     return { p, name, pick };
   });
