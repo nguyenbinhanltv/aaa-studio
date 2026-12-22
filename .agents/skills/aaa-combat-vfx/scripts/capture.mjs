@@ -72,9 +72,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     await page.addStyleTag({ content: "body > :not(canvas) { visibility: hidden !important; }" });
     await page.evaluate(async ({ who, move, distance, design }) => {
       const q = __qa, S = q.fight;
-      // "cd.E": 0 in the config sets S.cd.E = 0
+      // "cd.skill": 0 in the config sets S.cd.skill = 0 (cooldowns go by the fighter's action names)
       const put = (values) => { for (const [path, value] of Object.entries(values ?? {})) { const keys = path.split("."), end = keys.pop(); keys.reduce((o, k) => o[k], S)[end] = value; } };
-      const calm = () => { S.attackTime = 0; S.hp = 12000; S.invincible = 1; S.life = Math.max(S.life, 50000); put(who.hold); };
+      const calm = () => { S.attackTime = 0; S.hp = q.fighter().data.hp; S.invincible = 1; S.life = Math.max(S.life, 50000); put(who.hold); };
       const V = q.camera.position.constructor, fwd = new V();
       const layer = () => q.scene.getObjectByName(who.layer);
       // the effect layer: its own switch when it has one (userData.vfx.enabled), else its visibility

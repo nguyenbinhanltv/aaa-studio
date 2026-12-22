@@ -6,7 +6,7 @@
 // 1. The table holds: keys unique across rows, aliases and cue tables, each a valid project-level key (the cue-levels
 //    document's rule); every recipe and Foley map a row names exists; every recorded row's file exists and every audio
 //    file under content/characters/ has a row (the library lists recorded audio); each use names a file that still plays
-//    the sound by that name; a fighter's cue sounds (FighterData.sounds) are slots of the table.
+//    the sound by that name; the sounds of a fighter's moves and actions (its data file) are slots of the table.
 // 2. Nothing else lists sounds: no module imports the old slot table or uses.ts, no Record keyed by every slot outside
 //    the registry, and no Studio code reads a level or a frame back out of a display label.
 // 3. A table row is all it takes: with one slot, one extra and one recorded row appended to the table (and nothing
@@ -184,19 +184,9 @@ try {
       const code = fs.readdirSync(path.join(CHARACTERS, folder)).filter((f) => f.endsWith('.ts')).map((f) => fs.readFileSync(path.join(CHARACTERS, folder, f), 'utf8')).join('\n')
       assert(code.includes(`"${r.key}"`) || code.includes(`"${folder}-" +`), `${r.key}: ${folder}/ never passes this key`)
     }
-    // A fighter's cue sounds (FighterData.sounds) are slots of the registry.
+    // The sounds of a fighter's moves and actions (its data file) are slots of the registry, and the library joins them
+    // as uses of those sounds (studio/audio/catalogue.ts fighterUses over each data file).
     const fighters = path.join(DEMO, 'content/practice/fighters')
-    let cueSounds = 0
-    for (const d of fs.readdirSync(fighters)) {
-      const f = path.join(fighters, d, 'data.ts')
-      if (!fs.existsSync(f)) continue
-      for (const [, k] of fs.readFileSync(f, 'utf8').matchAll(/\bsound: "([\w-]+)"/g)) {
-        assert.equal(m.registry.rowOf(k)?.source, 'slot', `${d}: its cue sound ${k} is not a slot of the registry`)
-        cueSounds++
-      }
-    }
-    assert(cueSounds >= 3, 'Tạ Hồi Yến names her three cue sounds in her data')
-    // The library joins them as uses of those sounds (studio/audio/catalogue.ts fighterUses over each data file).
     const datas = {}
     for (const d of fs.readdirSync(fighters)) {
       const f = path.join(fighters, d, 'data.ts')
@@ -207,10 +197,16 @@ try {
       datas[rel(f)] = (await import(pathToFileURL(file).href)).data
     }
     const joined = m.cat.fighterUses(datas)
+    let fighterSounds = 0
     for (const [file, d] of Object.entries(datas))
-      for (const [cue, snd] of Object.entries(d.sounds ?? {}))
-        assert(joined.get(snd.sound)?.some((u) => u.who === d.name && u.file === file), `${d.name}'s ${cue} is not a use of ${snd.sound}`)
-    report.table = { rows: SOUNDS.length, cues: cues.length, recorded: listed.size, uses, cueSounds }
+      for (const [name, { sound: snd }] of [...Object.entries(d.actions), ...Object.entries(d.moves)]) {
+        if (!snd) continue
+        assert.equal(m.registry.rowOf(snd.sound)?.source, 'slot', `${d.name}: the sound of ${name}, ${snd.sound}, is not a slot of the registry`)
+        assert.equal(joined.get(snd.sound)?.filter((u) => u.who === d.name && u.file === file && u.move === snd.label).length, 1, `${d.name}'s ${name} is not one use of ${snd.sound}`)
+        fighterSounds++
+      }
+    assert(fighterSounds >= 4, 'Tạ Hồi Yến names the sounds of her dash and her three cuts in her data')
+    report.table = { rows: SOUNDS.length, cues: cues.length, recorded: listed.size, uses, fighterSounds }
     say('table:', SOUNDS.length, 'rows and', cues.length, 'cues, keys unique and valid;', listed.size, 'recorded files, all listed;', uses, 'uses checked')
   }
 

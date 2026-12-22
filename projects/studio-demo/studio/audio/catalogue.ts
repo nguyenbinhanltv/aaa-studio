@@ -11,7 +11,7 @@ import { mixFoley, type Bank } from "../../runtime/audio/recordings";
 import { render, SR, type Pcm } from "../../../../packages/audio/dsp";
 import regions from "../../content/audio/foley-index.json";
 import type { Cue } from "../../content/characters/hiyuki-katana/sfx-cues";
-import type { FighterCue, FighterData } from "../../../../packages/project-api/practice";
+import type { FighterData } from "../../../../packages/project-api/practice";
 
 import type { Sound, Param } from "../../../../packages/project-api/audio";
 /** The library's sources (sounds.ts maps them onto the Studio's contract). */
@@ -146,7 +146,6 @@ const cues = (tables: CueTables): Sound[] =>
     }),
   );
 
-const CUE_MOVES: Record<FighterCue, string> = { dash: "Lướt né trong Phòng tập", swing: "Nhát chém", heavy: "Nhát chém nặng" };
 type Use = { who: string; move: string; file: string };
 /** The sounds this Studio layer plays itself (the registry, being content, does not name Studio files). */
 export const STUDIO_USES: Readonly<Record<string, readonly Use[]>> = {
@@ -155,13 +154,15 @@ export const STUDIO_USES: Readonly<Record<string, readonly Use[]>> = {
     { who: "Giao diện", move: "Bấm nút của bảng Phòng tập", file: "projects/studio-demo/studio/arena/fight/frame.ts" },
   ],
 };
-/** The uses the fighters' data add (FighterData.sounds), by sound key: `data` by the path of each fighter's data file. */
+/** The uses the fighters' data add (the sounds of their actions and moves), by sound key: `data` by the path of each
+ *  fighter's data file. Moves that share one label are one use. */
 export function fighterUses(data: Record<string, FighterData>): Map<string, Use[]> {
   const out = new Map<string, Use[]>();
   for (const [file, d] of Object.entries(data))
-    for (const [cue, s] of Object.entries(d.sounds ?? {}) as [FighterCue, { sound: string }][]) {
+    for (const { sound: s } of [...Object.values(d.actions), ...Object.values(d.moves)]) {
+      if (!s) continue;
       const list = out.get(s.sound) ?? [];
-      list.push({ who: d.name, move: CUE_MOVES[cue] ?? cue, file });
+      if (!list.some((u) => u.who === d.name && u.move === s.label)) list.push({ who: d.name, move: s.label, file });
       out.set(s.sound, list);
     }
   return out;

@@ -3,8 +3,8 @@
 // level and its voice rules), who owns it and which moves play it. Everything else is read from here: the engine's
 // slot specs and reverb sends (runtime/audio/combatAudioEngine.ts), the bake (sfxSynth.ts synthJobs), the Foley mix
 // (runtime/audio/recordings.ts), the Thư viện SFX catalogue and its "Ai dùng" (studio/audio/), and the keys the
-// project's levels (the "cue-levels" part of the working document) may name. A fighter names the sounds of its move
-// cues in its own data (FighterData.sounds), by these keys; the project's Studio layer lists the sounds it plays itself
+// project's levels (the "cue-levels" part of the working document) may name. A fighter names the sounds of its moves
+// and actions in its own data (FighterData), by these keys; the project's Studio layer lists the sounds it plays itself
 // (studio/audio/catalogue.ts), since content does not name Studio files. Adding a sound is one row here (plus, for a
 // new procedural sound, its recipe). The HIYUKI katana cues keep their own table, one row per cue, in
 // characters/hiyuki-katana/sfx-cues.ts; CUE_TABLES joins it in.
@@ -118,7 +118,7 @@ export const SOUNDS = [
   {
     source: 'slot', key: 'sfx_dodge_whoosh', label: 'Gió né', group: CORE, owner: ARENA, loud: -12.5, foley: 'whoosh', reverb: 1,
     bus: 'sfx', gain: 0.85, pitchSpread: 0.06, gainSpread: 0.06, variants: 2, maxVoices: 3, cooldownMs: 35,
-    // The fighters' cues add their own uses (FighterData.sounds, joined by the library).
+    // The fighters' moves and actions add their own uses (their data files, joined by the library).
     uses: [],
   },
   {
@@ -144,7 +144,7 @@ export const SOUNDS = [
   {
     source: 'slot', key: 'sfx_hit_crit_spark', label: 'Chí mạng (tia lửa)', group: CORE, owner: ARENA, loud: -16.5, foley: null, reverb: 2,
     bus: 'detail', gain: 0.72, pitchSpread: 0.07, gainSpread: 0.06, variants: 2, maxVoices: 3, cooldownMs: 30,
-    uses: [use(ALL, 'Chí mạng', COMBAT)],
+    uses: [],
   },
   {
     source: 'slot', key: 'sfx_stagger_break', label: 'Phá thế', group: CORE, owner: ARENA, loud: -9.5, foley: 'shatter', reverb: 3,

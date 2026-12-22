@@ -70,6 +70,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Studio deep dive and upgrade plan](planning/studio-upgrade.md)
 - [Studio interface redesign: light and dark](planning/studio-redesign.md)
 - [Landing page: concept and plan](planning/landing.md)
+- [Interface languages: English and Vietnamese](planning/languages.md)
 - [Studio Demo's files in `work/`: the cleanup and what is left](planning/work-cleanup.md)
 - [Cloud · On hold](planning/cloud.md)
 
