@@ -10,7 +10,8 @@ RECIPE.json, all lengths in the metres of the build:
     "skirt": {"kind":"skirt","parts":["Skirt"],"around":10,"joints":3,"root":0.9,"bone":"hips"} }     any other name is one cloth
 Optional per entry: stiffness, gravityPower, dragForce, hitRadius, loose (how far below `root` it starts to give, metres).
 Parts of the hair that no entry names stay fixed to the head.
-Writes work/character.blend (swaying parts bound, colliders and MToon set) and work/scripted/sway.json."""
+A cloth of kind `skirt` gets a capsule in each thigh and a wall for each chain (apply-skirt-colliders.py, run next), so the legs push it.
+Writes work/scripted/sway-start.blend (swaying parts bound, colliders and MToon set), spring-config.json, sway.json, skirt-config.json."""
 import bpy,sys,json,math,uuid,importlib.util
 from pathlib import Path
 from mathutils import Vector
@@ -134,6 +135,24 @@ for name in('Cube','Light','Camera'):
     o=bpy.data.objects.get(name)
     if o and o.parent is None and not o.find_armature():bpy.data.objects.remove(o,do_unlink=True)
 module('mtoon',REPO/'pipelines/avatar/mtoon-export.py').apply_mtoon([o for o in bpy.data.objects if o.type=='MESH' and o.find_armature()==rig])
+def skirt_config():
+    """What apply-skirt-colliders.py needs: the thickness of the thighs and, for each chain, the legs that can reach it."""
+    skirts=[n for n,e in sway.items() if e.get('kind')=='skirt' and e.get('joints',2)>2]
+    if not skirts:return None
+    a,b=joint('upper_leg.L'),joint('lower_leg.L');axis=(b-a).normalized();mine=[o for o in bpy.data.objects if o.type=='MESH' and o.find_armature()==rig and o.name in soft];far=[]
+    for o in mine:
+        for v in o.data.vertices:
+            p=o.matrix_world@v.co;t=(p-a).dot(axis)/(b-a).length
+            if .35<t<.85 and p.x>0:far.append((p-a-axis*(p-a).dot(axis)).length)
+    far.sort();thick=far[int(len(far)*.8)] if far else .07*SCALE;chosen=[];hit=None
+    for names,line,hang in bones:
+        name=next((n for n in skirts if names[0].startswith('Cloth_'+n)),None)
+        if not name:continue
+        half=max(abs(l[1].x) for n,l,_ in bones if n[0].startswith('Cloth_'+name));x=line[1].x;hit=sway[name].get('hitRadius',.012)
+        chosen.append(dict(name=names[0][:-2].lower(),mid=names[1],end=names[2],owners=['left','right'] if abs(x)<half*.35 else ['left'] if x>0 else ['right']))
+    return dict(armature=rig.name,legs=dict(left=['upper_leg.L','lower_leg.L'],right=['upper_leg.R','lower_leg.R']),body_origin=[0,joint('hips').y,0],parameters=dict(capsuleStart=.08,capsuleEnd=.95,capsuleRadius=round(thick,4),wallRadius=.45,hitRadius=hit,clearance=.01),chains=chosen,straps=[],output_blend=str(note/'skirt.blend'))
+(note/'skirt-config.json').unlink(missing_ok=True);(note/'skirt.blend').unlink(missing_ok=True);plan=skirt_config()
+if plan:(note/'skirt-config.json').write_text(json.dumps(plan,indent=1));print('SWAY thigh',plan['parameters']['capsuleRadius'],'chains against the legs',len(plan['chains']))
 (note/'spring-config.json').write_text(json.dumps(dict(armature=rig.name,chains=chains,targets=targets)));(note/'sway.json').write_text(json.dumps(said,indent=1))
 bpy.ops.wm.save_as_mainfile(filepath=str(note/'sway-start.blend'),copy=True)
 print('SWAY',json.dumps(said),'softened',soft,'chains',len(chains),'bones',len(rig.data.bones))

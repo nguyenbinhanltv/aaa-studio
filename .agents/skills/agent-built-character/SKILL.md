@@ -11,7 +11,8 @@ Everything goes through one command, `node pipelines/avatar/scripted/run.mjs <st
 
 | File | Read it when |
 |---|---|
-| [references/recipe.md](references/recipe.md) | You write or change the recipe |
+| [references/recipe.md](references/recipe.md) | You write or change the recipe: pictures, face, hair |
+| [references/recipe-body.md](references/recipe-body.md) | You build the body, the clothes, or set what sways |
 | [references/pictures.md](references/pictures.md) | Pictures are missing or disagree |
 | `pipelines/avatar/scripted/example.json` | You want a whole recipe that builds |
 
@@ -38,7 +39,7 @@ Pictures are named `head-front`, `head-left`, `head-right`, `head-back`, `head-l
 1. **Measure.** Write `pictures` of the recipe (scale, landmarks, colours). `run.mjs base F`, then `run.mjs measure F head` and `run.mjs measure F body --step 20`. Every number of the recipe comes from here or from a picture you looked at.
 2. **Head.** Face first (`run.mjs head F --no-hair`), until the landmarks are within 1% of the head height and front and side outlines of the face agree. Then the hair, from the large masses to the small locks. `run.mjs head F`, `run.mjs look F head`, open `F/look/head/sheet.png`, correct, repeat. The third column shows the differences: red is only in the picture, blue only in the model. Fix the largest area first; look at every view, also those without a picture. Combed-back hair and tails have their own short entries (`combs`, `tails`).
 3. **Body.** Only when the head passes. Read [recipe-body.md](references/recipe-body.md). `run.mjs body F`, `run.mjs look F body`, correct, repeat.
-4. **Self-check.** Outline at least 0.90 from the front, both sides and the back. No `WARNING` lines. The view you kept aside looks like the picture. Triangles: at most 60,000 for the head and 35,000 for the body. If another agent is at hand, give it only the pictures and the sheets and ask for at most five faults, each with angle and place.
+4. **Self-check.** Outline at least 0.90 from the front, both sides and the back. `moved … mm` says how far a picture had to slide before it was scored: up to about 30 mm in a body side view is a drawing that leans; more, or any in the front view, is a wrong scale or place. No `WARNING` lines. The view you kept aside looks like the picture. Triangles: at most 60,000 for the head and 35,000 for the body. If another agent is at hand, give it only the pictures and the sheets and ask for at most five faults, each with angle and place.
 5. **Hand over.** `run.mjs export F`, then `run.mjs models CHAR F`, then `complete`. The user decides on the meshes in the Studio.
 
 `regenerate` is the same for one part: change the recipe, build that part, export, `run.mjs models CHAR F`.
@@ -50,7 +51,7 @@ Pictures are named `head-front`, `head-left`, `head-right`, `head-back`, `head-l
 
 ## Request `rig`
 
-`run.mjs rig CHAR F`: joints from the build, weights, swaying hair and cloth from the recipe (`sway`), springs, review VRM. Then `run.mjs stances CHAR F` and look at `F/look/stances.png`: nothing torn, no part left behind, no skin through the cloth. A little volume lost in a deep hip bend is normal. Then check it as `avatar-rigging`, `avatar-weight-transfer` and `avatar-spring-setup` say: arms down, elbows and knees bent, head turned, hair and skirt moving without going through the body.
+`run.mjs rig CHAR F`: joints from the build, weights, swaying hair and cloth from the recipe (`sway`), springs, review VRM. Then `run.mjs stances CHAR F` and look at `F/look/stances.png`: nothing torn, no part left behind, no skin through the cloth. A little volume lost in a deep hip bend is normal. Then check it as `avatar-rigging`, `avatar-weight-transfer` and `avatar-spring-setup` say: arms down, elbows and knees bent, head turned, hair and skirt moving without going through the body. The stances show the pose only: a skirt that the legs push is seen moving in Chạy thử.
 
 ## Request `expressions`
 

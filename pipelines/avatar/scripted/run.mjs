@@ -52,12 +52,14 @@ function python(){
 const steps={
  example(){run('example',python(),['-I',here('example.py'),F],/^EXAMPLE/);},
  base(){fs.mkdirSync(at('base'),{recursive:true});blender('base',path.join(UP,'..','..','packages','avatar','assets','donor','weighted-body.blend'),here('base.py'),[at('base')],/^BASE/);},
- measure(){const part=args[1]==='body'?'body':'head';need(at('recipe.json'));run('measure-'+part,python(),['-I',here('measure.py'),at('pictures'),at('measure-'+part+'.json'),'--frame',part,'--recipe',at('recipe.json'),...args.slice(2)],/./);},
+ measure(){const part=args[1]==='body'?'body':'head';need(at('recipe.json'));run('measure-'+part,python(),['-I',here('measure.py'),at('pictures'),at('measure-'+part+'.json'),'--frame',part,'--recipe',at('recipe.json'),...args.slice(2)],/./);
+  if(part==='body'&&JSON.parse(fs.readFileSync(at('recipe.json'),'utf8')).pictures?.body)run('measure-body-tables',python(),['-I',here('body_measure.py'),at('pictures'),at('recipe.json'),at('measure-body-tables.json')],/./);   // trunk, legs, arms
+ },
  head(){need(at('recipe.json'));need(at('base','base-head.blend'));blender('head',at('base','base-head.blend'),here('head.py'),[at('recipe.json'),at('head.blend'),...args.slice(1)],/^(HEAD|WARNING)/);},
  body(){
   need(at('recipe.json'));need(at('base','base-body.blend'));const tables=at('measure-body-tables.json');
   run('measure-body-tables',python(),['-I',here('body_measure.py'),at('pictures'),at('recipe.json'),tables],/^left and right/);
-  blender('body',at('base','base-body.blend'),here('body.py'),[at('recipe.json'),at('pictures'),tables,at('body.blend')],/^(BODY|WARNING)/);
+  blender('body',at('base','base-body.blend'),here('body.py'),[at('recipe.json'),at('pictures'),tables,at('body.blend')],/^(BODY|WARNING|JOINTS|under)/);
  },
  look(){
   const part=args[1]==='body'?'body':'head',out=at('look',part);need(at(part+'.blend'));fs.mkdirSync(out,{recursive:true});
@@ -75,6 +77,10 @@ const steps={
   node('weights',path.join(UP,'rig.mjs'),'weights',C);
   blender('sway',work('weighted.blend'),here('sway.py'),[C,at('recipe.json')],/^SWAY/);
   blender('springs',work('scripted','sway-start.blend'),path.join(UP,'spring-setup.py'),['setup',work('scripted','spring-config.json'),work('character.blend'),work('spring-plan.json')],/WARNING/);
+  if(fs.existsSync(work('scripted','skirt-config.json'))){   // the legs push the skirt
+   blender('skirt',work('character.blend'),path.join(UP,'apply-skirt-colliders.py'),[work('scripted','skirt-config.json')],/WARNING/);
+   fs.copyFileSync(work('scripted','skirt.blend'),work('character.blend'));
+  }
   node('finish',path.join(UP,'rig.mjs'),'finish',C);
  },
  stances(){blender('stances',path.join(C,'work','character.blend'),here('stances.py'),[at('look','stances.png')],/^STANCES/);},

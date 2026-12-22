@@ -50,6 +50,8 @@ def columns(x,rows):
 for x in np.arange(*Q['arm'],.007):
     for k,q in zip(A,(x,*columns(x,Q['arm_above']))):A[k].append(q)
 for x in np.arange(.04,Q['arm'][0],.006):S['x'].append(x);S['top'].append(columns(x,Q['arm_above'])[0])
+for i,z in enumerate(T['z']):          # above this height the outline holds the arms: the trunk keeps its last width there
+    if z>Q['arm_above'] and i:T['half'][i]=T['half'][i-1]
 out={'about':'outer edge of the drawn outline in metres, mean of the pictures that show it','trunk':put(T),'leg':put(G),'arm':put(A),'shoulder':put(S),'picture':{v:{'row0':q['r'],'metres_per_pixel':round(q['k'],8),'zero_column':round(q['c'],2)} for v,q in V.items()}}
 OUT.write_text('{\n'+',\n'.join(json.dumps(k)+':'+json.dumps(v) for k,v in out.items())+'\n}\n')
 for n in('trunk','leg','arm','shoulder'):

@@ -3,7 +3,7 @@
 //   pictures   measure.py and compare.py on a drawn figure with known sizes: runs in millimetres, a light area inside the
 //              outline belongs to the figure, identical pictures give 1.0, a figure 10% too wide does not
 //   head       example.json (run.mjs example) builds without a WARNING; Head keeps the vertices and faces of the kit's head; locks closed
-//   body       the dressed body builds without a WARNING; the armature is the kit's
+//   body       the dressed body, with a skirt over the trousers, builds without a WARNING; the armature is the kit's
 //   workshop   export, models, materials, rig, face through run.mjs: four texture groups, every bone, 26 expressions
 // `pictures` needs Python with Pillow and NumPy, the rest Blender too: a part whose program is missing is skipped with a line.
 //   node tests/avatar-scripted.mjs
@@ -74,6 +74,17 @@ else {
   fs.mkdirSync(F)
   step('example', F)
   step('base', F)
+  // The example wears trousers. Here a short skirt hangs over them: it needs `under`, a painted polygon and legs that push cloth.
+  const wear = read(F, 'recipe.json'), { body: dress } = wear
+  dress.parts = dress.parts.filter((p) => p.name !== 'Pouch')
+  dress.tubes.find((g) => g.name === 'Trousers').under = ['Skirt']
+  dress.tubes.push({
+    name: 'Skirt', group: 'lower_body', axis: 'trunk', close: 'wall', thickness: 0.003, z: [1.085, 1.065, 1.04, 1.01, 0.98, 0.95, 0.92, 0.89, 0.86],
+    profile: [[1.085, 0.132, -0.094, 0.092], [1.0, 0.176, -0.106, 0.142], [0.86, 0.215, -0.15, 0.17]], folds: { count: 12, depth: 0.005, from: 1.06, to: 1.0 },
+  })
+  dress.paint.Skirt = { size: [1024, 512], views: { front: { area: [[[-0.1, 0.9], [0.1, 0.9], [0, 1.05]]] }, back: { area: [[-0.1, 0.9, 0.1, 1.0]] }, left: { area: [[-0.05, 0.9, 0.05, 1.0]] } } }
+  wear.sway.skirt = { kind: 'skirt', parts: ['Skirt'], around: 8, joints: 3, root: 1.04, bone: 'hips' }
+  fs.writeFileSync(path.join(F, 'recipe.json'), JSON.stringify(wear))
   const counts = (file) => JSON.parse(run(blender, ['--background', file, '--python-expr', `
 import bpy, json
 o = bpy.data.objects.get('Head'); r = bpy.data.objects.get('Rig')
@@ -98,7 +109,9 @@ print('COUNT', json.dumps(dict(head=o and [len(o.data.vertices), len(o.data.poly
   const p = read(C, 'project.json')
   same(Object.keys(p.expressionAuthoring.keys).length, 26, '26 expressions')
   same(fs.readFileSync(path.join(C, p.reviewVRM.path)).subarray(0, 4).toString(), 'glTF', 'a review VRM')
-  ok(p.springs.length > 0 || p.springSetup, 'springs')
+  const vrm = fs.readFileSync(path.join(C, p.reviewVRM.path)), sway = JSON.parse(vrm.subarray(20, 20 + vrm.readUInt32LE(12))).extensions.VRMC_springBone
+  same(sway.colliders.filter((c) => c.shape.capsule).length, 2, 'a capsule in each thigh')
+  same(sway.springs.filter((q) => q.colliderGroups?.some((g) => sway.colliderGroups[g].colliders.some((c) => sway.colliders[c].shape.capsule))).length, 8, 'the legs push all eight chains of the skirt')
 }
 fs.rmSync(tmp, { recursive: true, force: true })
 say(`${checks} checks passed`)

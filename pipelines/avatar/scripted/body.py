@@ -11,8 +11,9 @@ Recipe (metres and degrees; "angle" is counted from the front, + toward her left
   body.tubes[]             garments made of rings. axis trunk | leg | arm; z or x = ring positions; measured:true reads the pictures' measures (offset = outwards);
                            profile = rows that overrule them (null = keep measured): trunk [z,half,front,back] leg [z,in,out,front,back] arm [x,top,bottom,y,half depth];
                            sides, power (corner roundness [[z,n]]), form ([[z,share of the form's own section]]), bridge (cloth spans hollows 0..1), smooth (passes over the form's sections), tilt ([[z,rise from front to back,rise at the sides]]),
-                           arms {z,rows,columns,back (hole moved this many columns to the back),front_top,back_top,sleeve{x}|absent=open hole}, neck {half,front,back,z_front,z_side,z_back,rows,rise}, legs {bridge,sag,z,blend},
-                           opening [[z,from,to]], folds {count,depth,from,to,turn}, close lip|wall|solid (lip = edge turned in and capped inside; wall = full inner skin, for bands, open fronts and skirts that legs pass through), thickness, lip (depth of the turned-in edge), pair (makes _L and _R)
+                           arms {z,rows,columns,back (hole moved this many columns to the back),soft,relax (reach in metres and passes of the smoothing round the hole),front_top,back_top,sleeve{x}|absent=open hole}, neck {half,front,back,z_front,z_side,z_back,rows,rise}, legs {bridge,sag,z,blend},
+                           opening [[z,from,to]], folds {count,depth,from,to,turn}, close lip|wall|solid (lip = edge turned in and capped inside; wall = full inner skin, for bands, open fronts and skirts that legs pass through), thickness, lip (depth of the turned-in edge), pair (makes _L and _R),
+                           under [names] + under_gap (.004): lies under those garments: wherever it comes closer than the gap it is pushed in
   body.feet[]              boots and shoes: a leg tube that ends in a foot: z, foot_from, width [[y,half]], centre [[y,dx]], sole {top [[y,z]], bottom [[y,z]], welt, breast}
   body.skin[]              pieces cut from the form: axis, from, to, max_radius [[z,r]], pair
   body.parts[]             name + pieces[] of kind box | plate | disc | ring: size, points, bevel, dome, bar, corner, bend; place {on,z,angle|x,gap,facing,lean} or {at,facing,lean}; move [u,v,w]; turn; picture {view,quad} or colour
@@ -50,7 +51,7 @@ def make_warp(w):
 
 # ---------------------------------------------------------------- a mesh made of grids
 class Shell:
-    def __init__(s,name):s.name=name;s.P=np.zeros((0,3));s.loc=np.zeros((0,3));s.g=[];s.isl=[];s.src=[None]
+    def __init__(s,name):s.name=name;s.fit=None;s.P=np.zeros((0,3));s.loc=np.zeros((0,3));s.g=[];s.isl=[];s.src=[None]
     def add(s,p,loc=None):
         p=np.asarray(p,float);n=len(s.P);q=p.reshape(-1,3);s.P=np.r_[s.P,q];s.loc=np.r_[s.loc,np.zeros_like(q) if loc is None else np.asarray(loc,float).reshape(-1,3)];return np.arange(n,n+len(q)).reshape(p.shape[:-1])
     def grid(s,G,src=0,scale=1.,skip=()):s.isl.append(scale);s.g.append((np.asarray(G),src,len(s.isl)-1,set(skip)))
@@ -84,6 +85,7 @@ class Shell:
 wrap=lambda r:np.concatenate([r,r[...,:1]],-1)
 def close(s,ends,mode,t,scale=.3):
     """lip: the edge is turned in by t, runs `lip` deep inside and is capped there. wall: a full inner skin. solid: the end is only capped."""
+    if s.fit:s.fit(s)
     F=s.faces();N=s.normals(F);edge={}
     for f,*_ in F:
         for a,b in zip(f,f[1:]+f[:1]):edge[(a,b)]=1
@@ -111,6 +113,29 @@ def close(s,ends,mode,t,scale=.3):
             I=[s.add(s.P[r]-sg*N[r]*t) for r in used];mid=s.add((p+s.P[I[0]])/2+unit(p-q)*t*.3)
             s.grid(np.stack([wrap(R[0]),wrap(mid),wrap(I[0])]),0,.6);s.grid(np.stack([wrap(i) for i in I]),-1,scale);c=I[-1]
         h=len(c)//2;s.grid(np.stack([c[:h],c[::-1][:h]],1),-1 if mode!='solid' else 0,scale)
+
+def tuck(trees,gap,reach=.012,deep=.004):
+    """Fitting of a garment that lies under others: along its own normal it keeps `gap` metres from their inner side. The push fades out softly.
+    A surface met at a slant (the rim of a hole that a sleeve comes out of) does not push, nor one that already lies more than `deep` further in: that is a sleeve outside the hole, or a fault for the profile."""
+    def fit(s):
+        F=s.faces();ids=sorted({i for f,*_ in F for i in f});nb={i:set() for i in ids};most=0
+        for f,*_ in F:
+            for a,b in zip(f,f[1:]+f[:1]):nb[a].add(b);nb[b].add(a)
+        for _ in range(5):
+            N=s.normals(F);N=N*(1 if (N[ids]*(s.P[ids]-s.P[ids].mean(0))).sum()>0 else -1);need=np.zeros(len(s.P))
+            for i in ids:
+                for t in trees:
+                    h=t.ray_cast(Vector(s.P[i]-N[i]*reach),Vector(N[i]),reach+gap)
+                    if h[0] is not None and abs(h[1].dot(Vector(N[i])))>.7 and h[3]>reach-deep:need[i]=max(need[i],reach+gap-h[3])
+                    q,_,_,far=t.find_nearest(Vector(s.P[i]),gap)
+                    if q is not None and (q-Vector(s.P[i])).dot(Vector(N[i]))>-.3*far:need[i]=max(need[i],gap-far)
+            if need.max()<2e-4:break
+            d=need.copy()
+            for _ in range(2):d=np.array([max(d[i],.8*max(d[j] for j in nb[i])) if i in nb and nb[i] else d[i] for i in range(len(d))])
+            for _ in range(4):d=np.array([max(need[i],np.mean([d[j] for j in nb[i]])) if i in nb and nb[i] else d[i] for i in range(len(d))])
+            most=max(most,need.max());s.P-=N*d[:,None]
+        if most:print(f'under: {s.name} pushed in by up to {1000*most:.1f} mm')
+    return fit
 
 # ---------------------------------------------------------------- sections
 def hull_radius(X,Y):
@@ -258,11 +283,11 @@ def part(s,g,built):
         if 'on' in pl:
             z=pl['z'];o=np.array([math.sin(a),-math.cos(a),0]);tree,yc=built[pl['on']];st=np.array([0,yc,z])+o
             if 'x' in pl:st=np.array([pl['x'],-1.,z]);o=np.array([0,-1.,0])
-            hit=tree.ray_cast(Vector(st),Vector(-o))[0]
-            if hit is None:raise SystemExit(f"{g['name']}: nothing of {pl['on']} at z {z}")
-            org=np.array(hit)
-        else:org=np.array(pl['at'],float)
-        f=math.radians(pl.get('facing',pl.get('angle',0)));e=math.radians(pl.get('lean',0));out=np.array([math.sin(f),-math.cos(f),0]);u=np.array([math.cos(f),math.sin(f),0]);v=np.array([0,0,1.]);v,out=v*math.cos(e)-out*math.sin(e),out*math.cos(e)+v*math.sin(e)
+            hit=tree.ray_cast(Vector(st),Vector(-o))
+            if hit[0] is None:raise SystemExit(f"{g['name']}: nothing of {pl['on']} at z {z}")
+            org=np.array(hit[0]);n=hit[1]*(1 if hit[1].dot(Vector(o))>0 else -1);surface=math.degrees(math.atan2(n.x,-n.y))
+        else:surface=None;org=np.array(pl['at'],float)
+        f=math.radians(pl.get('facing',surface if surface is not None and 'x' not in pl else pl.get('angle',0)));e=math.radians(pl.get('lean',0));out=np.array([math.sin(f),-math.cos(f),0]);u=np.array([math.cos(f),math.sin(f),0]);v=np.array([0,0,1.]);v,out=v*math.cos(e)-out*math.sin(e),out*math.cos(e)+v*math.sin(e)
         r=math.radians(pc.get('turn',0));u,v=u*math.cos(r)+v*math.sin(r),v*math.cos(r)-u*math.sin(r);A=np.stack([u,v,out]);org=org+out*pl.get('gap',0)
         s.src.append(pc);src=len(s.src)-1;pc['_out']=out;kind=pc['kind']
         def world(V):
@@ -298,6 +323,8 @@ class Pictures:
     def px(s,v,h,z):
         m=s.meta[v];return m['zero_column']+(h if v in('front','left') else -np.asarray(h))/m['metres_per_pixel']-.5,m['row0']-np.asarray(z)/m['metres_per_pixel']
     def box(s,v,b,shape):
+        if isinstance(b[0],(list,tuple)):          # a polygon [[h,z],...] instead of a box [h0,z0,h1,z1]
+            q=np.array(b,float);c,r=s.px(v,q[:,0],q[:,1]);J,I=np.meshgrid(np.arange(shape[1])+.5,np.arange(shape[0])+.5);return in_poly(J,I,np.stack([c,r],1))
         c,r=s.px(v,np.array([b[0],b[2]]),np.array([b[1],b[3]]));M=np.zeros(shape,bool);c0,c1=sorted(c);r0,r1=sorted(r);M[max(0,round(r0)):max(0,round(r1)),max(0,round(c0)):max(0,round(c1))]=1;return M
     def plate(s,v,q,erode):
         a,m=s.raw(v);m=m.copy();a=a.copy()
@@ -479,7 +506,18 @@ def run(recipe,folder,measures,out):
             s=Shell(g['name']+sf);make(s)
             if sg<0:s.P=s.P*MIRROR
             keep(s,paint[s.name] if s.name in paint else paint[g['name']],group=g.get('group'))
-    for g in B['tubes']:both(g,(lambda s:trunk_tube(s,g,M,form,inset)) if g['axis']=='trunk' else (lambda s:limb_tube(s,g,M,inset,g['axis'])))
+    names=[g['name'] for g in B['tubes']];queue=list(B['tubes']);tubes=[]          # what lies under something is built after it
+    for g in queue:
+        for u in g.get('under',[]):
+            if u not in names:raise SystemExit(f"{g['name']}: under '{u}': no such garment")
+    while queue:
+        ready=[g for g in queue if not any(q['name'] in g.get('under',[]) for q in queue)]
+        if not ready:raise SystemExit('under: these garments lie under each other in a circle: '+', '.join(g['name'] for g in queue))
+        tubes+=ready;queue=[g for g in queue if g not in ready]
+    def fitted(s,g):
+        if g.get('under'):s.fit=tuck([built[n][0] for n in built for u in g['under'] if n==u or n.startswith(u+'_')],g.get('under_gap',.004))
+        return s
+    for g in tubes:both(g,(lambda s:trunk_tube(fitted(s,g),g,M,form,inset)) if g['axis']=='trunk' else (lambda s:limb_tube(fitted(s,g),g,M,inset,g['axis'])))
     for g in B.get('feet',[]):both(g,lambda s:foot_tube(s,g,M,inset))
     for g in B.get('skin',[]):
         for sf,sg in((('_L',1),('_R',-1)) if g.get('pair') else (('',1),)):n=g['name']+sf;keep(Shell(n),paint.get(n,paint.get(g['name'])),mesh=skin_piece(n,g,fm,warp,sg),group=g.get('group'))
@@ -491,7 +529,7 @@ def run(recipe,folder,measures,out):
     for b in E_:b.roll=J[b.name][2]
     bpy.ops.object.mode_set(mode='OBJECT')
     # checks
-    total=0
+    total=0;joints_line(rig,M,R['pictures']['body'].get('legs_below',.8))
     for n,o in objs.items():
         bm=bmesh.new();bm.from_mesh(o.data);bad=sum(len(e.link_faces)!=2 for e in bm.edges);loose=sum(not v.link_faces for v in bm.verts);tiny=sum(f.calc_area()<1e-10 for f in bm.faces);neg=0
         for i in islands(bm):neg+=sum(f.calc_center_median().dot(f.normal)*f.calc_area() for f in i)<0
@@ -503,7 +541,7 @@ def run(recipe,folder,measures,out):
     for i,a in enumerate(ks):
         for b in ks[i+1:]:
             h=built[a][0].overlap(built[b][0])
-            if h:p=np.mean([objs[a].data.polygons[q[0]].center for q in h[:200]],0);warn(f'{a} and {b} cut through each other in {len(h)} face pairs near {np.round(p,3).tolist()}')
+            if h:warn(f'{a} and {b} cut through each other in {len(h)} face pairs: '+places([objs[a].data.polygons[q[0]].center for q in h]))
     for b in rig.data.bones:
         if b.name.split('.')[0] in('upper_arm','lower_arm','hand','upper_leg','lower_leg','foot','hips','spine','chest','neck'):
             if not any(inside(t[0],b.head_local) for t in built.values()) and not near_axis(objs,b.head_local):warn(f'joint {b.name} lies outside the limbs')
@@ -515,6 +553,22 @@ def run(recipe,folder,measures,out):
             if not q.users:d.remove(q)
     bpy.ops.wm.save_as_mainfile(filepath=str(Path(out).resolve()),compress=True)
     print(f"BODY {R.get('name','')} objects {len(objs)} triangles {total} warnings {len(WARN)} | "+' '.join(f'{n} {len(o.data.loop_triangles)}' for n,o in objs.items()))
+def places(P,reach=.05,most=4):
+    """Where a fault sits: points closer than `reach` count as one place, the largest places first."""
+    out=[]
+    for p in np.array(P):
+        k=next((c for c in out if np.linalg.norm(np.mean(c,0)-p)<reach),None)
+        if k is None:out.append([p])
+        else:k.append(p)
+    out.sort(key=len,reverse=True);return ', '.join(f'{len(c)} near {np.round(np.mean(c,0),3).tolist()}' for c in out[:most])+(f' and {len(out)-most} more places' if len(out)>most else '')
+def joints_line(rig,M,hem):
+    """How far each joint lies from the middle of the drawn limb, to correct `warp` by."""
+    out=[];q=lambda t,k,x:float(np.interp(x,M[t][next(iter(M[t]))],M[t][k]));b=rig.data.bones
+    for n,say in(('lower_leg.L','knee'),('foot.L','ankle')):
+        if n in b and (p:=b[n].head_local).z<hem:out.append(f"{say} x {1000*(p.x-(q('leg','inner',p.z)+q('leg','outer',p.z))/2):+.0f} y {1000*(p.y-(q('leg','front',p.z)+q('leg','back',p.z))/2):+.0f}")
+    for n,say in(('lower_arm.L','elbow'),('hand.L','wrist')):
+        if n in b:p=b[n].head_local;out.append(f"{say} z {1000*(p.z-(q('arm','top',p.x)+q('arm','bottom',p.x))/2):+.0f}")
+    print('JOINTS off the middle of the drawn limb (mm): '+' | '.join(out))
 def near_axis(objs,p):
     """A joint in the hollow inside a garment also counts: surface on all four sides within reach."""
     n=0
