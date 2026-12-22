@@ -9,7 +9,6 @@ import "./styles/base.css";
 import "./ui/ui.css";
 import "./styles/tailwind.css";
 import "./studio.css";
-import { icon } from "./ui/icons";
 import type { Shot } from "./camera";
 import type { Backdrop } from "./stage";
 import { SHOTS } from "./stagekit/shots";
@@ -37,7 +36,7 @@ import { activeProject } from "./project/storage";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/practice";
-import { bind, commands, type Command } from "./ui/commands";
+import { bind, commands } from "./ui/commands";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
@@ -48,11 +47,10 @@ import { h } from "./ui/dom";
 import { studioShell } from "./ui/shell";
 import { THEME_NAMES } from "./ui/theme";
 import { themeCommands } from "./ui/theme-switch";
-import { WORKSPACES, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
+import { WORKSPACES, workspace, type WorkspaceId } from "./workspaces";
 import { computed, effect, signal } from "./ui/store";
-import { startTask, taskInfo } from "./ui/tasks";
-import { lockWhileBusy, taskPanel } from "./ui/progress";
-import { history } from "./ui/history";
+import { taskInfo } from "./ui/tasks";
+import { taskPanel } from "./ui/progress";
 import { offer, palette } from "./ui/palette";
 import { finder } from "./finder";
 import { viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
@@ -80,6 +78,9 @@ import { noteHost } from "./mount/notehost";
 import { effectPlayer } from "./mount/effects";
 import { itemStage } from "./mount/onstage";
 import { cameraBar, topBar } from "./mount/topbar";
+import { clipBar } from "./mount/clipbar";
+import { pageCommands, shellCommands } from "./mount/commands";
+import { moveCosts } from "./mount/costs";
 import { stageModes } from "./mount/stagemode";
 import { stateHost } from "./mount/statehost";
 import { staging } from "./mount/staging";
@@ -104,7 +105,6 @@ export function mount(session: ProjectSession) {
   const access = workspaceAccess(session);
   const STRIKES = host.boss?.clips ?? [];
   const book = characterBook(characters);
-  const characterOf = book.characterOf;
   const root = document.documentElement;
   root.classList.add("studio-shell");
   // U1.1: errors after start-up show as messages (apps/studio/toast.ts, apps/studio/ui/errors.ts).
@@ -317,113 +317,17 @@ export function mount(session: ProjectSession) {
   const { motion, shader, measure } = labTools({ panes, host, cast, stage, subject, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
-  insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
-    scene: host.scene,
-    tl: () => tl!,
-    item: () => cast.item.id,
-    key: () => cast.item.id,
-    entry: () => characterOf(cast.item.id) ?? local.entry(cast.item.id),
-    clips: () => tl?.list() ?? [],
-    bones: () => rig.bones(),
-    rate: host.rate,
-    now: nowOf,
-    motion,
-    shown: panes.shown("Soi clip"),
-    book: book.characters,
-  });
-  // U2.1: the subject answers the bar (apps/studio/subject.ts), the six-way branch on the item kind is gone.
-  tl = timeline(
-    {
-      clips: () => measured.clips(),
-      hidden: (name: string) => measured.hidden(name),
-      play: (name: string) => measured.play(name),
-      now: nowOf,
-      seek: (t: number) => measured.seek(t),
-      rate: (r?: number) => measured.rate(r),
-      inPlace: (on: boolean) => measured.inPlace(on),
-      other: () => (sh.ws.peek() === "sfx" && commands.has("sfx.toggle") ? () => void commands.run("sfx.toggle") : null),
-    },
-    anim,
-    tbar,
-  );
-  lanes = timelineLanes(sh.tabs.dock.pane("Dòng thời gian"), {
-    clip: () => tl?.current ?? null,
-    t: () => {
-      const n = nowOf();
-      return tl?.clip === n.name ? n.t : undefined;
-    },
-    seek: (t) => tl?.seek(t),
-    shown: panes.shown("Dòng thời gian"),
-    feet: () => insp?.feet() ?? null,
-  });
+  // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
+  const bar = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar });
+  ({ insp, tl, lanes } = bar);
   document.body.append(shell);
   sh.layout();
   themeCommands();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
   keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
-  const press = (id: string) => document.getElementById(id)?.click();
-  session.own(commands.add(
-    { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
-    // Studio v2 L6: undo and redo outside text fields (a text field keeps its own Ctrl+Z).
-    {
-      id: "history.undo",
-      title: "Hoàn tác",
-      group: "Sửa",
-      keys: ["Ctrl+Z"],
-      enabled: () => history.list().undo.length > 0,
-      why: () => "chưa có gì để hoàn tác",
-      run() {
-        const label = history.list().undo.at(-1);
-        const ok = history.undo();
-        if (ok) toast(`Đã hoàn tác: ${label}`);
-        return ok;
-      },
-    },
-    {
-      id: "history.redo",
-      title: "Làm lại",
-      group: "Sửa",
-      keys: ["Ctrl+Shift+Z", "Ctrl+Y"],
-      enabled: () => history.list().redo.length > 0,
-      why: () => "chưa có gì để làm lại",
-      run() {
-        const label = history.list().redo.at(-1);
-        const ok = history.redo();
-        if (ok) toast(`Đã làm lại: ${label}`);
-        return ok;
-      },
-    },
-    { id: "guide.toggle", title: "Mở hoặc đóng hướng dẫn", group: "Trợ giúp", keys: ["?", "H"], dialog: true, enabled: () => !notes.writing, run: () => guide.toggle() },
-    {
-      id: "ui.escape",
-      title: "Đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở",
-      group: "Điều hướng",
-      keys: ["Escape"],
-      scope: ["global", "text"],
-      dialog: true,
-      run() {
-        if (notes.writing) notes.close();
-        else if (guide.shown) guide.close();
-        else if (tree.clear()) return;
-        // Studio v2 L4: Esc closes floating layers only ("Cảnh", "Âm thanh", the browser where it floats); panels stay.
-        else if (sh.closeFloating()) return;
-        // Nothing floating: the focus goes back to the stage.
-        else (document.activeElement as HTMLElement | null)?.blur?.();
-      },
-    },
-    ...room.keys,
-    {
-      id: "play.replay",
-      title: "Phát lại clip hoặc chiêu đang chọn",
-      group: "Phát",
-      keys: ["R"],
-      run() {
-        if (tl?.clip) tl.pick(tl.clip);
-        else if (moves.last && moves.of().includes(moves.last)) moves.run(moves.last);
-      },
-    },
-  ));
+  // The commands every page has (apps/studio/mount/commands.ts): sound, undo, the guide, Esc, the fight's keys, R.
+  session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
   ref = studioRefVideo(refPane, shell, {
     now: () => nowOf(),
     stopped: () => tl?.stopped ?? true,
@@ -432,36 +336,8 @@ export function mount(session: ProjectSession) {
     safe: () => safe,
   });
 
-  /** Every entry of the item in turn, each measured to its end; a task (n of N, "Dừng" stops after the move playing). */
-  async function measureAll() {
-    const list = moves.of();
-    moves.once();
-    const t = startTask("Đo tất cả", list.length);
-    try {
-      for (const f of list) {
-        if (t.signal.aborted) break;
-        await moves.run(f);
-        t.step();
-        if (!t.signal.aborted) await new Promise((r) => setTimeout(r, 250));
-      }
-    } finally {
-      t.end();
-    }
-    return perf.costs.slice(0, t.done.peek()).reverse();
-  }
-  let measuring = false;
-  const measureButton = perf.button("perf.measureAll", "Đo tất cả", "Phát lần lượt mọi chiêu của mục này và đo từng chiêu", () => {
-    if (measuring) return;
-    measuring = true;
-    void measureAll().finally(() => (measuring = false));
-  }, true);
-  measureButton.prepend(icon("play"));
-  lockWhileBusy(measureButton);
-  // UX7: no move, nothing to measure; Nhân vật plays none and shows the item's own cost instead (below).
-  effect(() => {
-    onStage();
-    measureButton.disabled = !moves.of().length;
-  });
+  // Hiệu năng's buttons: every move of the item measured in turn (apps/studio/mount/costs.ts).
+  const costs = moveCosts({ perf, moves, onStage });
   // Runs in fixed steps for the tools: sources, replays, baselines, seeds, the speed curve (apps/studio/mount/runs.ts).
   const runs = effectRuns({ host, cast, moves, replay, now: nowOf, tl: () => tl, vfx: () => vfx, skill: () => skill, fight: () => fightFirst(), cut: () => cam.cut() });
   const compare = studioCompare(panes.lab("So sánh"), panes.shown("So sánh"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
@@ -475,10 +351,7 @@ export function mount(session: ProjectSession) {
     state: () => read(),
     heldAt: (id) => runs.sources.heldAt(id),
   });
-  const clearCosts = perf.button("perf.clear", "Xóa", "Xóa bảng số đo", () => perf.clear());
-  const saveCosts = perf.button("perf.save", "Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
-  perf.onRecords(clearCosts, saveCosts);
-  const measureItem = character.cost(perf, [measureButton, clearCosts, saveCosts]);
+  const measureItem = character.cost(perf, costs.records());
 
   // The effect player, the Kỹ năng tab and Hồ sơ (apps/studio/mount/effects.ts), then the grid of Thư viện VFX.
   const player = effectPlayer({
@@ -534,41 +407,10 @@ export function mount(session: ProjectSession) {
   // The project's controls bring their own commands (apps/studio/controls.ts); #mute is the project page's speaker.
   // What ui.show, ui.toggle, a link's tabs and __studio.ui open, by id (apps/studio/mount/targets.ts).
   const opens = targets({ sh, setWorkspace });
-  const { panelOf, need, isShown, openPanel, showTarget, hideTarget, panelTab, uiChoices } = opens;
   const speakerButton = document.getElementById("mute");
   if (speakerButton) speakerButton.dataset.cmd = "audio.mute";
   session.own(commands.add(
-    { id: "camera.shot", title: "Góc máy", group: "Camera", run: (s) => (cam.setShot(s as Shot), sync()) },
-    { id: "camera.spin", title: "Tự quay vòng", group: "Camera", run: () => ((cam.spin = !cam.spin), sync()) },
-    { id: "project.edit", title: "Dự án · Tài nguyên", group: "Điều hướng", run: async () => (await import("./project/panel")).openProject(true) },
-    { id: "ui.show", title: "Mở workspace, tab, bảng hoặc lớp nổi", group: "Điều hướng", run: (id) => showTarget(need(id)) },
-    {
-      id: "ui.toggle",
-      title: "Mở, hoặc đóng khi đang mở",
-      group: "Điều hướng",
-      run(id) {
-        const t = need(id);
-        if (isShown(t)) hideTarget(t);
-        else showTarget(t);
-      },
-    },
-    // Studio v2 L4: workspaces (Alt+1 .. Alt+7 since Studio v3 W1), the panels, and F6 between the regions.
-    {
-      id: "ws.show",
-      title: "Mở workspace theo id",
-      group: "Điều hướng",
-      run(id) {
-        const w = workspaceOf(id);
-        if (!w) throw new Error("no such workspace: " + id);
-        setWorkspace(w);
-      },
-    },
-    ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: "Điều hướng", keys: [`Alt+${i + 1}`], scope: ["global", "text"], enabled: () => access.has(w.id), why: () => access.why(w.id), run: () => setWorkspace(w.id) })),
-    { id: "panel.toggle", title: "Hiện hoặc ẩn bảng Danh mục, Thuộc tính hoặc Công cụ đo", group: "Điều hướng", run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
-    { id: "panels.toggle", title: "Ẩn hoặc hiện mọi bảng", group: "Điều hướng", keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
-    { id: "rail.labels", title: "Hiện hoặc ẩn chữ ở thanh bên", group: "Điều hướng", run: () => sh.labels() },
-    { id: "region.next", title: "Sang vùng kế", group: "Điều hướng", keys: ["F6"], scope: ["global", "text"], run: () => sh.focusRegion(1) },
-    { id: "region.prev", title: "Về vùng trước", group: "Điều hướng", keys: ["Shift+F6"], scope: ["global", "text"], run: () => sh.focusRegion(-1) },
+    ...shellCommands({ sh, access, cam, sync, opens, setWorkspace }),
     ...rows.commands,
     ...library.commands,
     { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
@@ -597,7 +439,7 @@ export function mount(session: ProjectSession) {
       },
       wantDummy: rows.wantDummy,
     },
-    go: { workspace: setWorkspace, choose: (it) => choose(it), pick: (it) => pick(it), arena: setArena, allowedKey, tab: panelTab, sync },
+    go: { workspace: setWorkspace, choose: (it) => choose(it), pick: (it) => pick(it), arena: setArena, allowedKey, tab: opens.panelTab, sync },
   });
   // Ctrl+K (apps/studio/ui/palette.ts): every command; those that take an argument list their choices here.
   const commandPalette = palette();
@@ -609,8 +451,8 @@ export function mount(session: ProjectSession) {
   // ("Đo tất cả"), with a row per choice.
   offer("item.choose", () => ITEMS.map((i) => ({ args: i.id, label: i.sub ? `${i.name} (${i.sub})` : i.name })));
   offer("task.cancel", () => taskInfo().map((t) => ({ args: t.id, label: t.label })));
-  offer("ui.show", uiChoices);
-  offer("ui.toggle", uiChoices);
+  offer("ui.show", opens.uiChoices);
+  offer("ui.toggle", opens.uiChoices);
   offer("panel.toggle", choicesOf([["browser", "Danh mục"], ["inspector", "Thuộc tính"], ["dock", "Bảng dưới"]]));
   offer("fx.play", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.loop", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
@@ -768,7 +610,7 @@ export function mount(session: ProjectSession) {
       tl,
       now: nowOf,
       looped: () => moves.looped?.id ?? null,
-      perf: { item: measureItem, live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
+      perf: { item: measureItem, live: perf.live, costs: () => perf.costs, all: costs.all, busy: () => perf.busy },
       rig,
       // Studio v2 A2: the book of characters (apps/studio/characters/).
       // Round A8: .project, the characters finished in Xưởng nhân vật (refresh, pick, list, probe).
@@ -811,7 +653,7 @@ export function mount(session: ProjectSession) {
       kit: () => import("./ui/kit").then((m) => m.kit()), // L3a: the component kit page, its own chunk
       show: (id) => commands.run("ui.show", id).then(() => undefined),
       toggle: (id) => commands.run("ui.toggle", id).then(() => undefined),
-      has: (id) => !!panelOf(id),
+      has: (id) => !!opens.panelOf(id),
       list: opens.list,
       /** Show the stage where the workspace has a page of its own over it (UX11), or that page. */
       stage: (on: boolean) => sh.stage(on),
