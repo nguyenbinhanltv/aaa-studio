@@ -5,7 +5,7 @@ description: Build a whole workshop character (Xưởng nhân vật) from its pi
 
 # Agent-built character
 
-The pictures decide, the recipe describes, the scripts build. You write one file, `recipe.json`. If a character needs a script to be changed, say so in the report: that is a fault of the scripts.
+The pictures decide, the recipe describes, the scripts build. You write one file, `F/recipe.json`. If a character needs a script to be changed, say so in the report: that is a fault of the scripts.
 
 Everything goes through one command, `node pipelines/avatar/scripted/run.mjs <step> …`. It needs Blender 5.2 or newer and, for `measure` and `look`, a Python with Pillow and NumPy (`AVATAR_PYTHON` can name it). Nothing calls a service and nothing costs credit. The one exception is drawing pictures with your image tool.
 
@@ -29,7 +29,7 @@ Everything goes through one command, `node pipelines/avatar/scripted/run.mjs <st
 
 ## The build folder
 
-`CHAR/work/scripted-build/` (call it `F`): `pictures/`, `recipe.json`, `passes.md`, and what the steps write. `CHAR` is the character's folder; the start command of the request prints it.
+`CHAR/work/scripted-build/` (call it `F`): `pictures/`, `F/recipe.json`, `passes.md`, and what the steps write. `CHAR` is the character's folder; the start command of the request prints it.
 
 Pictures are named `head-front`, `head-left`, `head-right`, `head-back`, `head-left45`, `head-above`, … and `body-front`, `body-left`, `body-right`, `body-back`, all `.png`. "Left" is her left side. Copy the approved images of the character there. Keep one angled view of the head out of `pictures/` until the end: it shows whether the shape holds where nobody aimed.
 
@@ -46,7 +46,7 @@ Pictures are named `head-front`, `head-left`, `head-right`, `head-back`, `head-l
 ## Request `materials`
 
 - **Source `agent`:** `run.mjs export F` if anything changed, then `run.mjs materials CHAR F`. It names the parts, makes the four texture groups (hair, head, upper body, lower body), assembles, and puts the head on the body. Read its output: `warnings` must be empty. The user then moves head and body in Tỉ lệ.
-- **Source `file`:** the user's FBX has no `parts.json`. Open it in Blender in the background, list the loose parts with their boxes, render each kind of part once, and name them. Then follow the steps of `tripo-agent-workflow` from 「パーツを分類する」 on with the local commands: Smart UV in Blender instead of the Tripo call, and your image tool for the colours if the file has none. Vertices and faces of the user's mesh stay as they are.
+- **Source `file`:** the user's FBX has no `F/parts.json`. Open it in Blender in the background, list the loose parts with their boxes, render each kind of part once, and name them. Then follow the steps of `tripo-agent-workflow` from 「パーツを分類する」 on with the local commands: Smart UV in Blender instead of the Tripo call, and your image tool for the colours if the file has none. Vertices and faces of the user's mesh stay as they are.
 
 ## Request `rig`
 

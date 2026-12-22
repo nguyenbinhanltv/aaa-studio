@@ -2,7 +2,7 @@
 
 Metres and degrees here (the head sections use millimetres). x to her left, y to her back, z up, soles at 0. Angles count from the front, plus towards her left. The `body` of `pipelines/avatar/scripted/example.json` is a jacket, trousers, belt, boots, buckle and pouch that builds without a warning: start from it.
 
-`run.mjs body F` first turns the four body pictures into tables (`measure-body-tables.json`), then builds. `measured: true` reads those tables, so most garments need no numbers of their own.
+`run.mjs body F` first turns the four body pictures into tables (`F/measure-body-tables.json`), then builds. `measured: true` reads those tables, so most garments need no numbers of their own.
 
 ## `pictures.body`
 
