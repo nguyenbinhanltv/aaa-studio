@@ -66,13 +66,13 @@ try {
       return get.apply(this, args);
     };
   });
-  const el = (name) => p.locator(".project-editor [data-" + name + "]");
+  const el = (name) => p.locator("[data-dialog='project'] [data-" + name + "]");
   const click = async (name) => el(name).click();
   const check = async (message) => {
     try {
       await p.waitForFunction(
         (msg) =>
-          document.querySelector(".project-editor [data-status]")?.textContent.includes(msg),
+          document.querySelector("[data-dialog='project'] [data-status]")?.textContent.includes(msg),
         message,
         { timeout: 10000 },
       );
@@ -113,7 +113,7 @@ try {
   await new Promise((r) => setTimeout(r, 5100));
   assert.deepEqual(await p.evaluate(() => window.activity), []);
   if (process.env.STUDIO_PROJECT_SHOTS) await p.screenshot({path:"work/project-home.png"});
-  assert.equal(await p.locator(".project-row:visible").count(), 1);
+  assert.equal(await p.locator("[data-project]:visible").count(), 1);
   for (const path of [
     "studio",
     "?item=ta-hoi-yen",
@@ -122,11 +122,11 @@ try {
   ]) {
     await p.goto(base + path);
     assert.equal(await p.locator("canvas,#studio").count(), 0);
-    assert.equal(await p.locator(".project-row:visible").count(), 1);
+    assert.equal(await p.locator("[data-project]:visible").count(), 1);
   }
   assert.deepEqual(
     requests.filter(
-      (x) => !/^($|studio$|\?|__studio\/projects$|assets\/(home-|theme-|preload-helper-))/.test(x),
+      (x) => !/^($|studio$|\?|__studio\/projects$|assets\/(home-|opened-|theme-|preload-helper-))/.test(x),
     ),
     [],
   );
@@ -148,21 +148,21 @@ try {
   await el("note").fill("Bài kiểm local");
   await el("gain").press("ArrowLeft");
   // The grid: the first asset is chosen, the arrows walk the cards, a kind's tab shows only that kind (UX6).
-  const picked = () => p.evaluate(() => document.querySelector('.pe-item[aria-selected="true"]')?.dataset.asset);
+  const picked = () => p.evaluate(() => document.querySelector('[data-asset][aria-selected="true"]')?.dataset.asset);
   const first = await picked();
-  await p.locator('.pe-item[aria-selected="true"]').focus();
+  await p.locator('[data-asset][aria-selected="true"]').focus();
   await p.keyboard.press("ArrowRight");
   assert.notEqual(await picked(), first, "the right arrow does not choose the next card");
   await p.keyboard.press("ArrowDown");
   await p.keyboard.press("Home");
   assert.equal(await picked(), first);
-  const total = await p.locator(".pe-item").count();
+  const total = await p.locator("[data-asset]").count();
   await p.getByRole("tab", { name: /^Âm thanh/ }).click();
-  const sounds = await p.locator(".pe-item").evaluateAll((n) => n.map((e) => e.dataset.kind));
+  const sounds = await p.locator("[data-asset]").evaluateAll((n) => n.map((e) => e.dataset.kind));
   assert(sounds.length > 0 && sounds.length < total && sounds.every((k) => k === "audio"), "the tab Âm thanh");
   await p.getByRole("tab", { name: /^Tất cả/ }).click();
-  assert.equal(await p.locator(".pe-item").count(), total);
-  await p.locator(".pe-item").first().click();
+  assert.equal(await p.locator("[data-asset]").count(), total);
+  await p.locator("[data-asset]").first().click();
   await el("remove").click();
   // Files dropped on the panel wait for the save; one that is no model is refused by name.
   await p.evaluate(async () => {
@@ -170,7 +170,7 @@ try {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([bytes], "tha-vao.glb"));
     dataTransfer.items.add(new File(["x"], "ghi-chu.txt"));
-    const at = document.querySelector(".project-editor");
+    const at = document.querySelector("[data-dialog='project']");
     for (const type of ["dragover", "drop"]) at.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
   });
   await check("Không nhận ghi-chu.txt");
@@ -188,8 +188,8 @@ try {
   // U4.5: the second window is told at once, keeps its edit, and its save asks about the note both changed.
   await stale.getByText(/cửa sổ khác.*Thay đổi của bạn vẫn còn/).waitFor({ timeout: 6000 });
   await stale.click("[data-save]");
-  await stale.locator('.project-conflicts [data-conflict="note"]').waitFor({ timeout: 6000 });
-  await stale.click(".project-conflicts [data-cancel]");
+  await stale.locator('[data-dialog="project-conflicts"] [data-conflict="note"]').waitFor({ timeout: 6000 });
+  await stale.click("[data-dialog='project-conflicts'] [data-cancel]");
   await stale.getByText(/Chưa lưu\. Thay đổi của bạn vẫn còn/).waitFor({ timeout: 6000 });
   assert.equal(await stale.inputValue("[data-note]"), "khác");
   await stale.close();
@@ -201,7 +201,7 @@ try {
   assert.equal(await p.getByText("Đưa lại", { exact: true }).count(), 1);
   await p.getByRole("tab", { name: /^Tất cả/ }).click();
   assert.equal(await p.getByText("Xem 3D", { exact: true }).count(), 1);
-  await p.click(".project-editor summary");
+  await p.click("[data-dialog='project'] summary");
   await click("reset");
   await click("stay");
   await click("reset");
@@ -220,11 +220,11 @@ try {
     timeout: 180000,
   });
   await p.evaluate(() => window.__studio.ready);
-  await p.click(".project-menu");
+  await p.click("[data-cmd='project.edit']");
   await el("note").waitFor();
   assert.equal(await el("note").inputValue(), "Bài kiểm local");
   await p.getByText("Xem 3D", { exact: true }).click();
-  await p.locator(".project-editor").waitFor({state:"detached"});
+  await p.locator("[data-dialog='project']").waitFor({state:"detached"});
   // U2.3: the saved model is the project item model:<id> on stage (no longer a transient "Model từ máy").
   await p.waitForFunction(
     () => {
@@ -243,11 +243,11 @@ try {
   });
   await p.waitForFunction(() => !!window.__studio.skill?.current());
   await p.evaluate(() => window.__studio.skill.save("local-test"));
-  assert.ok(await p.locator('.project-menu').evaluate(button=>{
+  assert.ok(await p.locator('[data-cmd="project.edit"]').evaluate(button=>{
     const rect=button.getBoundingClientRect();
     return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
   }),"VFX controls must not cover the project menu");
-  await p.click(".project-menu");
+  await p.click("[data-cmd='project.edit']");
   assert.equal(await el("remove").textContent(), "Xóa");
   await el("remove").click();
   await save();
@@ -268,7 +268,7 @@ try {
   await p.goto(base + "?project=studio-demo&ws=vfx&item=tacet&fx=parry");
   await p.waitForFunction(() => !!window.__studio?.ready, null, {timeout:120000});
   await p.evaluate(() => window.__studio.ready.then(() => window.__studio.skill.save("first-edit")));
-  await p.click(".project-menu");
+  await p.click("[data-cmd='project.edit']");
   await el("note").waitFor();
   await save();
   await click("done");
@@ -278,7 +278,7 @@ try {
     await window.__studio.ready;
     return !!JSON.parse(localStorage.getItem("studio-demo:studio_skill_presets_v1") || "{}")["first-edit"];
   }));
-  await p.click(".project-menu");
+  await p.click("[data-cmd='project.edit']");
   await el("note").waitFor();
   await click("home");
   await p.waitForURL(base);
@@ -299,7 +299,7 @@ try {
   // Two files at once: each is saved, one after the other.
   await el("file").setInputFiles(["a.glb", "b.glb"].map((name) => ({ name, mimeType: "model/gltf-binary", buffer: readFileSync("public/assets/dummy.glb") })));
   await save();
-  assert.equal(await p.locator('.pe-item[data-kind="local"]').count(), 2, "two files, two models");
+  assert.equal(await p.locator('[data-asset][data-kind="local"]').count(), 2, "two files, two models");
   assert.equal(await el("note").inputValue(), "Bài kiểm local");
   assert.deepEqual(leaks, []);
   assert.deepEqual(errors, []);

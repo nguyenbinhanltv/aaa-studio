@@ -109,7 +109,7 @@ export async function theme({ open, browser, base, outDir, errors }) {
   await page.keyboard.press('Control+k')
   await page.keyboard.type('chon giao dien')
   await page.waitForTimeout(300)
-  report.palette = await ev(() => [...document.querySelectorAll('.ui-command-item')].filter((e) => e.checkVisibility()).map((e) => e.textContent).slice(0, 6))
+  report.palette = await ev(() => [...document.querySelectorAll('[data-hook="command-item"]')].filter((e) => e.checkVisibility()).map((e) => e.textContent).slice(0, 6))
   for (const name of ['Sáng', 'Tối', 'Theo máy']) assert(report.palette.some((t) => t.includes('Chọn giao diện') && t.includes(name)), `Ctrl+K has no "${name}": ` + report.palette.join(' | '))
   await page.keyboard.press('Escape')
 
@@ -145,11 +145,11 @@ export async function theme({ open, browser, base, outDir, errors }) {
 
   // ---- canvas
   await run('ws.show', 'sfx')
-  await page.waitForSelector('button.sfx-row', { timeout: 20000 })
-  await page.click('button.sfx-row')
+  await page.waitForSelector('button[data-sfx]', { timeout: 20000 })
+  await page.click('button[data-sfx]')
   await ev(() => window.__studio.ui.show('panel:dock'))
   const ink = () => ev(() => {
-    const c = document.querySelector('canvas.sfx-canvas')
+    const c = document.querySelector('canvas[data-hook="sfx-canvas"]')
     if (!c || !c.width) return null
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = {}
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) { const k = [d[i], d[i + 1], d[i + 2]].join(); n[k] = (n[k] || 0) + 1 }

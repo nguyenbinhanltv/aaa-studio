@@ -66,8 +66,8 @@ try {
   await page.evaluate(() => window.__studio.tl.stop(true))
   const results = await page.evaluate(async (assets) => {
     const x = window.__studio.vfx, run = window.__studio.commands.run
-    const $ = (s) => document.querySelector('#studio .vx-roompanel ' + s)
-    const gl = document.querySelector('canvas.vx-view').getContext('webgl2')
+    const $ = (s) => document.querySelector('#studio [data-hook="room-panel"] ' + s)
+    const gl = document.querySelector('canvas[data-hook="view"]').getContext('webgl2')
     const capture = () => {
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, data = new Uint8Array(w * h * 4)
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data)
@@ -106,7 +106,7 @@ try {
       }
       x.seek(3)
       const after = colours()
-      rows.push({ id: a.id, colors, after, clips: clips.length, status: $('output.vx-stats').textContent, gl: gl.getError(), loaded: x.room().id === 'materials' })
+      rows.push({ id: a.id, colors, after, clips: clips.length, status: $('output[data-hook="room-stats"]').textContent, gl: gl.getError(), loaded: x.room().id === 'materials' })
     }
     return rows
   }, assets)
@@ -114,16 +114,16 @@ try {
   console.log('Samples', results.length, 'clip selections', results.reduce((s, r) => s + (r.clips || 0), 0), 'errors', errors.length, 'weak frames', JSON.stringify(bad))
   // The search finds the two dragons without diacritics; cast_fireball fires its release.
   await page.evaluate(() => window.__studio.commands.run('room.find', 'rong'))
-  const dragons = await page.$$eval('#studio .vx-roompanel button[data-cmd="room.sample"]:not([hidden])', (b) => b.map((n) => n.dataset.id))
+  const dragons = await page.$$eval('#studio [data-hook="room-panel"] button[data-cmd="room.sample"]:not([hidden])', (b) => b.map((n) => n.dataset.id))
   assert.deepEqual(dragons, ['divine-flame-dragon', 'fire-dragon'], 'the search for "rong" found ' + dragons.join(' '))
-  await page.click('#studio .vx-roompanel button[data-cmd="room.sample"]:not([hidden]) >> nth=0')
+  await page.click('#studio [data-hook="room-panel"] button[data-cmd="room.sample"]:not([hidden]) >> nth=0')
   await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'mat:divine-flame-dragon', null, { timeout: 20000 })
-  assert.match(await page.textContent('#studio .vx-roompanel .vx-head'), /Dragon/)
+  assert.match(await page.textContent('#studio [data-hook="room-panel"] [data-hook="room-head"]'), /Dragon/)
   await page.click('#studio [data-cmd="room.again"]')
   await page.evaluate(() => window.__studio.commands.run('room.anim', 'cast_fireball'))
   await page.evaluate(() => window.__studio.tl.stop(false))
-  await page.waitForFunction(() => document.querySelector('#studio .vx-roompanel output.vx-event').textContent.includes('fireball_release'), null, { timeout: 9000 })
-  console.log('Live signal', await page.textContent('#studio .vx-roompanel output.vx-event'))
+  await page.waitForFunction(() => document.querySelector('#studio [data-hook="room-panel"] output[data-hook="room-event"]').textContent.includes('fireball_release'), null, { timeout: 9000 })
+  console.log('Live signal', await page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-event"]'))
   await page.evaluate(() => window.__studio.tl.stop(true))
   await page.evaluate(() => window.__studio.commands.run('room.find', ''))
   await page.evaluate(() => window.__studio.vfx.close())

@@ -106,7 +106,7 @@ export function studioShell(o: {
       variant: "bare",
       cmd: "palette.open",
       attrs: {
-        class: "sh-search flex h-9 min-w-40 flex-[0_1_560px] cursor-text items-center gap-3 rounded-xl border border-edge bg-panel px-4 text-left text-md text-dim shadow-float hover:border-accent",
+        data: { hook: "search" }, class: "sh-search flex h-9 min-w-40 flex-[0_1_560px] cursor-text items-center gap-3 rounded-xl border border-edge bg-panel px-4 text-left text-md text-dim shadow-float hover:border-accent",
         title: keyText("Tìm mọi thứ (Ctrl+K)"),
         "aria-haspopup": "dialog",
       },
@@ -116,12 +116,12 @@ export function studioShell(o: {
     kbd(keyText("Ctrl+K")),
   );
   // The browser's head: the workspace, and the item it is about.
-  const crumb = h("h2", { class: "sh-crumb m-0 truncate font-sans text-md font-semibold text-fg" }),
+  const crumb = h("h2", { data: { hook: "crumb" }, class: "sh-crumb m-0 truncate font-sans text-md font-semibold text-fg" }),
     name = h("strong", { class: "font-medium text-fg" }),
     sub = h("span", { class: "sh-sub" }),
     about = h("p", { class: "m-0 truncate text-xs text-dim" }, name, " ", sub);
   const link = button({ variant: "ghost", size: "icon", cmd: "link.copy", label: "Sao chép liên kết", attrs: { title: "Sao chép liên kết tới đúng chỗ này: mục, clip, frame, sân, camera" } }, icon("link"));
-  const title = h("div", { class: "st-title flex flex-none items-center gap-2 border-0 border-b border-solid border-line py-1.5 pr-2 pl-4" }, h("div", { class: "min-w-0 flex-1" }, crumb, about), link);
+  const title = h("div", { data: { hook: "title" }, class: "st-title flex flex-none items-center gap-2 border-0 border-b border-solid border-line py-1.5 pr-2 pl-4" }, h("div", { class: "min-w-0 flex-1" }, crumb, about), link);
   const switches = {} as Record<PanelId, HTMLButtonElement>;
   for (const [id, pic, label] of [["browser", "panelLeft", "Danh mục"], ["dock", "panelBottom", "Công cụ đo"], ["inspector", "panelRight", "Thuộc tính"]] as const) {
     switches[id] = button({ variant: "bare", cmd: o.panelCmd, args: id, attrs: { class: LAYOUT_ROW, title: `Hiện hoặc ẩn bảng ${label}`, "aria-controls": "st-" + id, data: { ui: "panel:" + id } } }, icon(pic), "Bảng " + label);
@@ -148,7 +148,7 @@ export function studioShell(o: {
     value: ws,
     items: RAIL.flatMap((g) => g.items.map(workspace)).map((w) => ({
       id: w.id,
-      label: [icon(w.icon), h("span", { class: "sh-rail-label" }, w.label)],
+      label: [icon(w.icon), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, w.label)],
       cmd: o.wsCmd,
       args: w.id,
       attrs: { title: `${w.label} (${keyText("Alt+" + (WORKSPACES.indexOf(w) + 1))})`, "aria-label": w.label, data: { ui: "ws:" + w.id } },
@@ -158,20 +158,20 @@ export function studioShell(o: {
   });
   // A workspace the project cannot use is not on the rail (its tab stays, hidden, so Alt+<n> keeps its number).
   if (o.offers) for (const w of WORKSPACES) if (!o.offers(w.id)) railTabs.root.querySelector<HTMLElement>(`[data-ui="ws:${w.id}"]`)?.setAttribute("hidden", "");
-  for (const g of RAIL) if (!o.offers || g.items.some(o.offers)) railTabs.tab(g.items[0])!.before(h("div", { class: "sh-rail-group", "aria-hidden": "true" }, h("span", { class: "sh-rail-label" }, g.label)));
-  const project = button({ variant: "bare", cmd: "project.edit", label: "Dự án", attrs: { class: "project-menu sh-rail-row", title: "Dự án · " + (o.project ?? "chưa chọn"), "aria-haspopup": "dialog" } }, icon("folder"), h("span", { class: "sh-rail-label" }, "Dự án"));
+  for (const g of RAIL) if (!o.offers || g.items.some(o.offers)) railTabs.tab(g.items[0])!.before(h("div", { class: "sh-rail-group", "aria-hidden": "true" }, h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, g.label)));
+  const project = button({ variant: "bare", cmd: "project.edit", label: "Dự án", attrs: { class: "project-menu sh-rail-row", title: "Dự án · " + (o.project ?? "chưa chọn"), "aria-haspopup": "dialog" } }, icon("folder"), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, "Dự án"));
   // The foot: the guide, and the interface theme (UX2).
   const foot = h("div", { class: "sh-rail-foot" });
   if (help) {
     help.className = "sh-rail-row";
-    help.replaceChildren(icon("help"), h("span", { class: "sh-rail-label" }, "Hướng dẫn"));
+    help.replaceChildren(icon("help"), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, "Hướng dẫn"));
     foot.append(help);
   }
   foot.append(themeButton());
   rail.append(project, railTabs.root, foot);
 
   // Browser: sections stacked in one column; each is a part the workspaces that want it name in their contract.
-  const column = h("div", { class: "sh-column" });
+  const column = h("div", { data: { hook: "browser-column" }, class: "sh-column" });
   const sections: { el: HTMLElement; part: BrowserPart }[] = [];
   /** Put a section in the browser as `part`. */
   function section<E extends HTMLElement>(el: E, part: BrowserPart) {
@@ -386,7 +386,7 @@ export function studioShell(o: {
     dock: splitter({ label: "Chiều cao bảng Công cụ đo", controls: "st-dock", orientation: "horizontal", grows: -1, size: () => size.dock, min: () => limits("dock")[0], max: () => limits("dock")[1], set: resize("dock") }),
   };
   // A closed dock's tabs, one press away.
-  const shortcuts = h("div", { class: "sh-shortcuts flex items-center gap-1", role: "group", "aria-label": "Mở công cụ đo" });
+  const shortcuts = h("div", { data: { hook: "shortcuts" }, class: "sh-shortcuts flex items-center gap-1", role: "group", "aria-label": "Mở công cụ đo" });
   status.prepend(shortcuts);
   browser.append(title, column, bars.browser.root);
   inspector.append(bars.inspector.root, inspectorTabs.root);
@@ -401,7 +401,7 @@ export function studioShell(o: {
   const pops = new Map<string, { el: HTMLElement; set(on: boolean): void; readonly shown: boolean }>();
   let stack: string[] = [];
   function popover(p: { id: string; label: string; anchor: HTMLElement; /** The layer goes after this element (the button itself if left out). */ after?: HTMLElement; side: "above" | "below"; align: "start" | "end" }, ...content: Node[]) {
-    const el = h("div", { id: "st-pop-" + p.id, class: "sh-pop sh-panel", role: "dialog", "aria-label": p.label, hidden: true, data: { ui: "panel:" + p.id, side: p.side, align: p.align } }, content);
+    const el = h("div", { id: "st-pop-" + p.id, class: "sh-pop sh-panel", role: "dialog", "aria-label": p.label, hidden: true, data: { hook: "pop", ui: "panel:" + p.id, side: p.side, align: p.align } }, content);
     p.anchor.setAttribute("aria-haspopup", "dialog");
     p.anchor.setAttribute("aria-controls", el.id);
     p.anchor.setAttribute("aria-expanded", "false");

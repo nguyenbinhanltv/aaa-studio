@@ -151,7 +151,7 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     everything = false;
     filter();
   }
-  const card = dialog({ title: "Hướng dẫn studio", className: "st-guide w-[min(860px,92vw)] max-w-none max-h-[90vh]", body: [h("div", { class: "flex flex-col gap-4" }, head, single, none, cols)], footer: button({ variant: "secondary", cmd: "guide.close" }, "Đóng") });
+  const card = dialog({ title: "Hướng dẫn studio", name: "guide", className: "st-guide w-[min(860px,92vw)] max-w-none max-h-[90vh]", body: [h("div", { class: "flex flex-col gap-4" }, head, single, none, cols)], footer: button({ variant: "secondary", cmd: "guide.close" }, "Đóng") });
   const close = () => card.close();
   const pick = (all: boolean) => {
     everything = all;

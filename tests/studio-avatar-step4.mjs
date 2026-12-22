@@ -95,7 +95,7 @@ try {
     return {
       shown: !!root?.checkVisibility(),
       dims: Object.fromEntries([...root.querySelectorAll('[data-dim]')].map((d) => [d.dataset.dim, d.textContent])),
-      note: document.querySelector('#studio .av-frame-note')?.textContent,
+      note: document.querySelector('#studio [data-hook="avatar-frame-note"]')?.textContent,
       views: [...document.querySelectorAll('#studio [data-ui="avatar-views"] figcaption')].map((f) => f.textContent),
     }
   })

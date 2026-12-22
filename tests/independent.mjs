@@ -108,7 +108,7 @@ try {
     await p.waitForFunction(() => window.__studio?.ready, null, { timeout: 45000 })
     await p.evaluate(() => window.__studio.ready)
   }
-  const items = () => p.$$eval('.st-tree [data-item]', (rows) => rows.map((r) => r.dataset.item))
+  const items = () => p.$$eval('[data-hook="tree"] [data-item]', (rows) => rows.map((r) => r.dataset.item))
   const workspace = async (id) => {
     await p.click(`#studio [data-ui="ws:${id}"]`)
     await p.waitForFunction((id) => document.querySelector('#studio').dataset.ws === id, id)
@@ -137,12 +137,12 @@ try {
   await p.waitForFunction(() => document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
   await p.click('[data-done]')
   await workspace('character')
-  await p.click('.st-tree [data-item^="model:"]')
+  await p.click('[data-hook="tree"] [data-item^="model:"]')
   await p.waitForFunction(() => window.__studio.characters.model().triangles === 1)
   assert.ok(await p.isHidden('[data-ui="stage-empty"]'))
   // The browser's head names the model, Sổ nhân vật shows its own figures.
-  assert.match(await p.textContent('#studio .st-title'), /actor\.glb/)
-  await p.waitForFunction(() => document.querySelector('.ch-figures [data-stat="triangles"]')?.textContent === '1')
+  assert.match(await p.textContent('#studio [data-hook="title"]'), /actor\.glb/)
+  await p.waitForFunction(() => document.querySelector('[data-hook="item-figures"] [data-stat="triangles"]')?.textContent === '1')
   await workspace('animation')
   await p.click('[data-clip="Rise"]')
   await p.evaluate(() => window.__studio.timeline.seek(0.5))

@@ -6,6 +6,10 @@
 //   hex             a hex colour in a stylesheet's declarations outside apps/studio/styles/tokens.css (use a token)
 //   colour          a colour written any other way there: rgb(), hsl(), oklch() and the like, white, black (use a token, or
 //                   color-mix() of tokens; each theme gives the token its own value)
+//   hexCode         a colour written in TypeScript (a hex string, 0xrrggbb, rgb(), oklch() and the like): read the token
+//                   with tokenColour() of apps/studio/ui/token-colour.ts. Colours that are content are let through by file
+//                   (CONTENT below, each with its reason) or by line
+//   token           a --st-* name, or a name given to tokenColour(), in TypeScript that tokens.css does not declare
 //   backdropFilter  backdrop-filter in CSS, or backdropFilter in code (the theme is solid surfaces)
 //   layer           a stylesheet whose rules are not all in `@layer studio` (outside it they win over the utilities)
 //   smallFont       a font-size under 12 px (px, or rem/em under 0.75) in CSS
@@ -29,6 +33,20 @@ const SRC = path.join(ROOT, 'apps/studio')
  *  fighter's gauges, went with her on 2026-12-21). The old VRM workshop (vrm/) was removed in round A9. */
 const SKIP = ['arenas/legacy-game-arena/', 'words.ts', 'style.css']
 const TOKENS = 'styles/tokens.css'
+/** TypeScript whose colours are content, not interface: a scene's lights and materials, an effect, a picture that is saved
+ *  or sent. A theme never changes them, so they are no tokens. A file here that has no such colour any more fails. */
+const CONTENT = {
+  'avatar/stage.ts': 'materials of the workshop stand: its floor, the grey placeholder models and cards',
+  'avatar/steps/marks.ts': 'the ink of the marks: saved with each mark (data-color) and drawn into the picture the agent gets',
+  'avatar/steps/sample.ts': 'the sample character of the mock: pictures and textures',
+  'project/neutral.ts': 'the neutral stage of a project that brings none: lights and ground',
+  'stagekit/palette.ts': 'the stage: tests/studio-stagekit.mjs checks it equals the --st-stage-* tokens',
+  'vfx/adapters/': 'effects: lights and a sample material',
+  'vfx/frozen.ts': 'effects: the approved looks of the frozen rooms',
+  'vfx/library.ts': 'effects: the lights the thumbnails are drawn under',
+  'vfx/paintpad.ts': 'data: a direction or a height written as the colour of a texel',
+  'vfx/rooms/': 'effects: each room\'s lights, materials and sample textures',
+}
 
 const files = []
 const walk = (d) => {
@@ -59,9 +77,14 @@ for (const line of terms.split('\n')) {
   }
 }
 
+const declared = new Set([...fs.readFileSync(path.join(SRC, TOKENS), 'utf8').matchAll(/^\s*(--[\w-]+):/gm)].map((m) => m[1]))
+/** The strings and templates of a line, and what is a colour in one. */
+const LITERAL = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g
+const COLOUR = /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/
 /** Read before the page's scripts, or what the layers are made of: these name no layer or their own. */
 const UNLAYERED = [TOKENS, 'styles/theme.css', 'styles/tailwind.css', 'boot-screen.css']
-const found = { hex: [], colour: [], layer: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
+const contentUsed = new Set()
+const found = { hex: [], colour: [], hexCode: [], token: [], layer: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
 const ok = (line) => /check-ui: ok\b/.test(line)
 for (const p of mine) {
   const r = rel(p)
@@ -94,7 +117,15 @@ for (const p of mine) {
   // Code: comments out (line by line is enough for these patterns), then calls and literals.
   lines.forEach((l, i) => {
     if (ok(l)) return
-    const code = l.replace(/\/\/.*$/, '').replace(/^\s*\*.*$/, '')
+    const code = l.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, '').replace(/^\s*\*.*$/, '')
+    const literals = code.match(LITERAL) ?? []
+    if (/\b0x[0-9a-fA-F]{6}\b/.test(code) || literals.some((s) => COLOUR.test(s))) {
+      const file = Object.keys(CONTENT).find((c) => r.startsWith(c))
+      if (file) contentUsed.add(file)
+      else found.hexCode.push(`${r}:${i + 1}: ${l.trim()}`)
+    }
+    for (const s of literals) for (const [name] of s.matchAll(/(?<![\w-])--st-[\w-]*\w(?![\w-]|\$)/g)) if (!declared.has(name)) found.token.push(`${r}:${i + 1}: ${name}`)
+    for (const [, name] of code.matchAll(/\btokenColour\(["'](--[\w-]+)["']/g)) if (!declared.has(name)) found.token.push(`${r}:${i + 1}: ${name}`)
     for (const name of ['setInterval', 'prompt', 'confirm'])
       if (new RegExp(`(?<![.\\w$])(?:window\\.)?${name}\\s*\\(`).test(code)) found[name].push(`${r}:${i + 1}: ${l.trim()}`)
     if (/backdropFilter/.test(code)) found.backdropFilter.push(`${r}:${i + 1}: ${l.trim()}`)
@@ -105,6 +136,7 @@ for (const p of mine) {
     }
   })
 }
+for (const c of Object.keys(CONTENT)) if (!contentUsed.has(c)) found.hexCode.push(`${c} has no colour any more: take it off CONTENT in check-ui.mjs`)
 const counts = Object.fromEntries(Object.entries(found).map(([k, v]) => [k, v.length]))
 const total = Object.values(counts).reduce((a, b) => a + b, 0)
 if (process.argv.includes('--json')) console.log(JSON.stringify({ files: mine.length, skipped: SKIP, glossary: { exact: exact.size, anywhere: anywhere.size }, counts, found }, null, 2))

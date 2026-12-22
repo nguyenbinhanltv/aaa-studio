@@ -430,8 +430,8 @@ export function mount(session: ProjectSession) {
         m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: session.own }),
       ),
   });
-  const fxHead = h("div", { class: "chips st-fxhead" }),
-    fxList = h("div", { class: "st-fxlist my-2 flex flex-col gap-2" }),
+  const fxHead = h("div", { data: { hook: "moves-head" }, class: "chips st-fxhead" }),
+    fxList = h("div", { data: { hook: "move-list" }, class: "st-fxlist my-2 flex flex-col gap-2" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
     target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt hình nộm trước mặt (không đánh trả, không gục)" } }, icon("target"), "Hình nộm");
   fxHead.append(again, target);
@@ -625,7 +625,7 @@ export function mount(session: ProjectSession) {
   sh.lead.append(taskBadge(sh.seen("dock")));
   sh.tools.prepend(undoButton, redoButton);
   sh.tools.append(noteButton);
-  const tbar = h("div", { class: "st-timeline flex min-w-0 flex-1 items-center gap-1" });
+  const tbar = h("div", { data: { hook: "timeline" }, class: "st-timeline flex min-w-0 flex-1 items-center gap-1" });
   sh.transport.append(tbar);
   sh.viewport.append(camera);
   // The Phòng tập's own way in: in the viewport of its workspace (plan section 6, the table's last row), for a project
@@ -969,7 +969,7 @@ export function mount(session: ProjectSession) {
   function fxRow(f: Fx) {
     const row = h(
       "div",
-      { class: "st-fxrow flex items-center gap-0.5 rounded-xl border border-solid border-line bg-inset pr-1.5 data-[on=true]:border-accent data-[on=true]:bg-tint" },
+      { data: { hook: "move-row" }, class: "st-fxrow flex items-center gap-0.5 rounded-xl border border-solid border-line bg-inset pr-1.5 data-[on=true]:border-accent data-[on=true]:bg-tint" },
       button(
         { variant: "bare", cmd: "fx.play", args: f.id, attrs: { class: "st-fx flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0 rounded-xl border-0 bg-transparent px-3 py-2 text-left font-sans text-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus", data: { fx: f.id } } },
         h("span", { lang: langOf(f.name) }, f.name),

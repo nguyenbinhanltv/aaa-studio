@@ -83,13 +83,13 @@ try {
     const strip = document.querySelector('#studio [data-ui="avatar-steps"]')
     const sr = strip?.getBoundingClientRect()
     const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.textContent.trim())
-    const rows = [...document.querySelectorAll('#studio [data-part="charakuru"] .av-row')].filter(shown)
+    const rows = [...document.querySelectorAll('#studio [data-part="charakuru"] [data-avatar]')].filter(shown)
     const text = document.querySelector('#studio').innerText
     return {
-      crumb: document.querySelector('#studio .sh-crumb')?.textContent,
+      crumb: document.querySelector('#studio [data-hook="crumb"]')?.textContent,
       rail: document.querySelector('#studio [data-ui="ws:charakuru"]')?.getAttribute('aria-label'),
-      rows: rows.map((r) => ({ id: r.dataset.avatar, step: r.dataset.step, name: r.querySelector('.av-name')?.textContent, stepText: r.querySelector('.av-step')?.textContent, thumb: shown(r.querySelector('.av-thumb')) })),
-      strip: shown(strip) ? [...strip.querySelectorAll('[data-step]')].map((b) => [b.dataset.step, b.querySelector('.av-label').textContent]) : null,
+      rows: rows.map((r) => ({ id: r.dataset.avatar, step: r.dataset.step, name: r.querySelector('[data-hook="avatar-name"]')?.textContent, stepText: r.querySelector('[data-hook="avatar-step"]')?.textContent, thumb: shown(r.querySelector('[data-hook="avatar-thumb"]')) })),
+      strip: shown(strip) ? [...strip.querySelectorAll('[data-step]')].map((b) => [b.dataset.step, b.querySelector('[data-hook="avatar-step-label"]').textContent]) : null,
       stripInTop: !!sr && sr.top >= vp.top && sr.top < vp.top + 60 && sr.left >= vp.left && sr.right <= vp.right,
       frame: shown(document.querySelector('#studio [data-ui="avatar-frame"]')),
       inspector: tabs('inspector'),
@@ -173,7 +173,7 @@ try {
   assert(copy && copy !== made && (await byName('Thử đổi tên (bản sao)')), 'duplicate')
   // Delete asks first: the dialog, then Hủy keeps it.
   const asking = run('avatar.delete')
-  await page.waitForSelector('.ui-dialog[role="alertdialog"]', { timeout: 5000 })
+  await page.waitForSelector('[data-dialog][role="alertdialog"]', { timeout: 5000 })
   await page.keyboard.press('Escape')
   await asking
   assert((await st()).characters.some((x) => x.id === copy), 'Hủy deleted the character')
@@ -201,8 +201,8 @@ try {
         inside: r.height > 0 && r.top >= pane.top && r.bottom <= pane.bottom + 1,
         note: note.checkVisibility() ? note.textContent : '',
         progress: bar.checkVisibility() ? bar.getAttribute('aria-valuenow') : null,
-        step: document.querySelector('#studio .av-steps [aria-current="step"]')?.dataset.step,
-        camera: document.querySelector('#studio .sh-camera').checkVisibility(),
+        step: document.querySelector('#studio [data-ui="avatar-steps"] [aria-current="step"]')?.dataset.step,
+        camera: document.querySelector('#studio [data-ui="camera"]').checkVisibility(),
       }
     })
   report.foot = {}
@@ -218,10 +218,10 @@ try {
   say('foot:', JSON.stringify(report.foot))
   await run('avatar.pick', b.id)
   const asked = run('avatar.ask', 'materials')
-  await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
-  const draftText = await v(() => document.querySelector('.av-request textarea').value)
+  await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 5000 })
+  const draftText = await v(() => document.querySelector('[data-dialog="request"] textarea').value)
   assert(/Tách phần, UV, texture và ghép/.test(draftText), 'the draft: ' + draftText)
-  await page.click('.av-request [data-act="copy-request"]')
+  await page.click('[data-dialog="request"] [data-act="copy-request"]')
   await asked
   await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
   const rid = (await st()).request.id
@@ -232,7 +232,7 @@ try {
     strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled),
     rename: window.__studio.commands.list().find((c) => c.id === 'avatar.rename').enabled,
     tasks: window.__studio.tasks.list().map((t) => t.label),
-    row: document.querySelector(`#studio .av-row[aria-pressed="true"]`)?.dataset.job,
+    row: document.querySelector(`#studio [data-avatar][aria-pressed="true"]`)?.dataset.job,
   }))
   report.locked = lockedUi
   assert(s.locked && lockedUi.strip && !lockedUi.rename && lockedUi.row === 'lock', 'begin does not lock: ' + JSON.stringify({ s, lockedUi }))
@@ -242,7 +242,7 @@ try {
   const working = await foot()
   assert(working.progress === '43' && !working.main.length && working.inside, 'the progress beside the step: ' + JSON.stringify(working))
   await v(() => window.__studio.ui.show('dock:Tiến trình'))
-  const dock = await v(() => ({ now: document.querySelector('#studio .av-worklist li[data-state="now"]')?.textContent, line: document.querySelector('#studio .av-line')?.textContent, task: window.__studio.tasks.list()[0] }))
+  const dock = await v(() => ({ now: document.querySelector('#studio [data-hook="request-steps"] li[data-state="now"]')?.textContent, line: document.querySelector('#studio [data-hook="request-line"]')?.textContent, task: window.__studio.tasks.list()[0] }))
   assert(/Trải UV/.test(dock.now) && dock.line === 'đang trải UV' && dock.task.done === 3, 'progress in the dock: ' + JSON.stringify(dock))
   await v(() => window.__studio.tasks.cancel(window.__studio.tasks.list()[0].id))
   await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
@@ -251,8 +251,8 @@ try {
   assert(!s.locked && s.place === 'candidates' && !(await v(() => window.__studio.tasks.list().length)), 'Dừng: ' + JSON.stringify(s))
   // Again, to the end.
   const again = run('avatar.ask', 'materials')
-  await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
-  await page.click('.av-request [data-act="copy-request"]')
+  await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 5000 })
+  await page.click('[data-dialog="request"] [data-act="copy-request"]')
   await again
   await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
   const rid2 = (await st()).request.id
@@ -264,15 +264,15 @@ try {
   assert(!s.request && s.place === 'proportion', 'complete does not move the character on: ' + JSON.stringify(s))
   // A failure stays until closed.
   const third = run('avatar.ask')
-  await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
-  await page.click('.av-request [data-act="copy-request"]')
+  await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 5000 })
+  await page.click('[data-dialog="request"] [data-act="copy-request"]')
   await third
   await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
   const rid3 = (await st()).request.id
   await agent('begin', rid3)
   await agent('fail', rid3, 'Tripo hết lượt')
   await refresh()
-  const failed = await v(() => document.querySelector('#studio .av-error')?.textContent)
+  const failed = await v(() => document.querySelector('#studio [data-hook="request-fault"]')?.textContent)
   assert(/Tripo hết lượt/.test(failed), 'the failure is not shown: ' + failed)
   assert.equal(await run('avatar.stop'), true)
   assert(!(await st()).request, 'avatar.stop did not close the failure')
@@ -362,15 +362,15 @@ try {
       said: document.querySelector('#studio').innerText.match(/Chưa có nhân vật/g)?.length ?? 0,
       chosen: /Chưa chọn nhân vật/.test(document.querySelector('#studio').innerText),
       cards: [...box.querySelectorAll('button')].map((n) => n.dataset.cmd),
-      road: [...document.querySelectorAll('#studio .av-road li')].filter(seen).length,
-      rest: ['.av-steps', '.av-frame', '.av-tools', '.sh-camera', '[data-ui="avatar-action"]'].filter((q) => [...document.querySelectorAll('#studio ' + q)].some(seen)),
+      road: [...document.querySelectorAll('#studio [data-hook="avatar-road"] li')].filter(seen).length,
+      rest: ['[data-ui="avatar-steps"]', '[data-ui="avatar-frame"]', '[data-hook="avatar-tools"]', '[data-ui="camera"]', '[data-ui="avatar-action"]'].filter((q) => [...document.querySelectorAll('#studio ' + q)].some(seen)),
     }
   })
   report.start = start
   assert.deepEqual(start, { shown: true, said: 1, chosen: false, cards: ['avatar.create', 'avatar.import'], road: 7, rest: [] }, 'the first page')
   await page.click('#studio [data-ui="avatar-start"] [data-cmd="avatar.create"]')
   await page.waitForFunction(() => window.__studio.avatar.state().characters.length === 1, null, { timeout: 5000 })
-  await page.waitForSelector('#studio .av-drop', { state: 'visible', timeout: 5000 })
+  await page.waitForSelector('#studio [data-act="source-drop"]', { state: 'visible', timeout: 5000 })
   assert.equal(await v(() => document.querySelector('#studio [data-ui="avatar-start"]').checkVisibility()), false, 'the cards stay after the first character')
   say('start: one message, two cards, seven steps; a card made the first character')
   await page.close()

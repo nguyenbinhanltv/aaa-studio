@@ -181,8 +181,8 @@ own: `LOCK_NAME=<name> bash tools/test/queued.sh node tests/studio-ui.mjs work/<
 
 The mutation budget: 0 childList records in the panels while a move plays, the Perf HUD at most 40 records in 10 s
 (`tests/studio-workshops.mjs`), and the `baseline` numbers should not rise. Also run `npx tsc --noEmit`,
-`node tools/test/deadcode.mjs`, `node tools/test/docs.mjs` and `node .agents/skills/studio-ui/scripts/check-ui.mjs`
-(hex, backdrop-filter, small fonts, uppercase or letter-spacing, setInterval, prompt, confirm, glossary words; exit 1
+`node tools/test/deadcode.mjs`, `node tools/test/docs.mjs`, `node tools/test/studio-hooks.mjs` and `node .agents/skills/studio-ui/scripts/check-ui.mjs`
+(colours in CSS and in TypeScript, unknown tokens, backdrop-filter, small fonts, uppercase or letter-spacing, setInterval, prompt, confirm, glossary words; exit 1
 on any).
 The whole gate is `tools/test/suite.sh`.
 
@@ -193,6 +193,6 @@ The whole gate is `tools/test/suite.sh`.
 - [ ] A command with an argument has a palette offer.
 - [ ] Tokens only; `check-ui.mjs` reports 0.
 - [ ] Nothing written per frame; polls run only while their panel shows.
-- [ ] New hooks are `data-*` with stable ids and are in `docs/development/studio-hooks.md`; renamed ones keep an alias a round.
+- [ ] New hooks are `data-*` with stable ids and are in `docs/development/studio-hooks.md` (`node tools/test/studio-hooks.mjs`); renamed ones keep an alias a round.
 - [ ] `tsc`, `deadcode.mjs`, `docs.mjs` pass; the `studio-ui.mjs` parts you touched pass, plus `a11y` for anything visible.
 - [ ] Docs changed with the code; each file's line endings kept; only your own files staged, by path.

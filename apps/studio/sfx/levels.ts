@@ -41,7 +41,7 @@ export function soundLevels(own: (cleanup: () => void) => void) {
       note.textContent = "Chưa lưu";
     },
   });
-  const root = h("div", { class: "sfx-level flex flex-wrap items-center gap-3", hidden: true }, h("div", { class: "min-w-64 flex-1" }, level.root), save, note);
+  const root = h("div", { data: { hook: "sfx-level" }, class: "sfx-level flex flex-wrap items-center gap-3", hidden: true }, h("div", { class: "min-w-64 flex-1" }, level.root), save, note);
 
   // A document came (saved here or in Tài nguyên, or by another window): what it has is no longer this page's, the rest
   // is heard on top of it.

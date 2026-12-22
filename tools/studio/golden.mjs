@@ -133,7 +133,7 @@ try {
   // ---- Moves: every row of the VFX drawer, from rest, at the baseline's fixed steps ----
   for (const item of items) {
     await choose(item)
-    const moves = await page.$$eval('#studio .st-fx[data-fx]', (b) => b.map((x) => x.dataset.fx).filter((id) => id !== 'hand'))
+    const moves = await page.$$eval('#studio [data-cmd="fx.play"][data-fx]', (b) => b.map((x) => x.dataset.fx).filter((id) => id !== 'hand'))
     for (const fx of moves) {
       const t = Date.now()
       const got = await page.evaluate(async ([item, fx, database]) => {

@@ -156,8 +156,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
       if (!natural.peek()[k] && img.naturalHeight) natural.set({ ...natural.peek(), [k]: img.naturalWidth / img.naturalHeight });
     });
     const svg = svgEl("svg", { class: "av-over", "aria-hidden": "true" });
-    const count = h("b", { class: "av-cnt", hidden: true });
-    const whole = h("span", { class: "av-whole", hidden: true }, "Làm lại cả ảnh");
+    const count = h("b", { data: { hook: "avatar-image-count" }, class: "av-cnt", hidden: true });
+    const whole = h("span", { data: { hook: "avatar-redo" }, class: "av-whole", hidden: true }, "Làm lại cả ảnh");
     const cap = h("span", { class: "av-cap" }, k === "source" ? IMAGE_NAMES.source : VIEW_NAMES[k.split("-")[1]]);
     const b = button({ variant: "bare", cmd: "avatar.image", args: k, attrs: { class: "av-fig", data: { image: k } } }, img, cap, " ", whole, " ", count);
     // The marks lie over the button, not in it: their numbers are not part of its name.
@@ -193,7 +193,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   const row = (name: string, keys: ImageKey[]) => h("div", { class: "av-g4", role: "group", "aria-label": name }, h("span", { class: "av-rowname" }, name), keys.map((k) => cells.find(([x]) => x === k)![1].el));
   const sheet = h(
     "div",
-    { class: "av-sheet" },
+    { data: { hook: "avatar-images" }, class: "av-sheet" },
     h("div", { class: "av-srcfig" }, cells[0][1].el),
     h("div", { class: "av-g8" }, row("Đầu", IMAGE_KEYS.slice(0, 4) as ImageKey[]), row("Thân", IMAGE_KEYS.slice(4) as ImageKey[])),
   );
@@ -214,7 +214,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   const bar = h("div", { class: "av-bar", role: "toolbar", "aria-label": "Ảnh đang mở" }, back, prev, next, cmpButton, wholeButton);
   const caption = h("span", { class: "av-icap", "aria-live": "polite" });
   const refImg = h("img", { alt: "Ảnh nguồn để so", draggable: "false" });
-  const ref = h("figure", { class: "av-ref" }, refImg, h("figcaption", { class: "av-cap" }, IMAGE_NAMES.source));
+  const ref = h("figure", { data: { hook: "avatar-reference" }, class: "av-ref" }, refImg, h("figcaption", { class: "av-cap" }, IMAGE_NAMES.source));
   const artImg = h("img", { alt: "", draggable: "false" });
   artImg.addEventListener("load", () => {
     const k = big.peek();
@@ -222,8 +222,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   });
   const marksLayer = svgEl("g", {});
   const draftLayer = svgEl("g", { class: "av-draft" });
-  const svg = svgEl("svg", { class: "av-svg" }, marksLayer, draftLayer);
-  const art = h("div", { class: "av-art", tabIndex: 0, role: "group" }, artImg, svg);
+  const svg = svgEl("svg", { class: "av-svg", "data-hook": "avatar-ink" }, marksLayer, draftLayer);
+  const art = h("div", { data: { hook: "avatar-art" }, class: "av-art", tabIndex: 0, role: "group" }, artImg, svg);
   const artBox = h("div", { class: "av-artbox" }, art);
   const large = h("div", { class: "av-big" }, h("div", { class: "av-bars" }, tools, bar), h("div", { class: "av-stage2d" }, ref, artBox), caption);
   const view = h("div", { class: "av-images", data: { pane: "images" } }, sheet, large);
@@ -342,7 +342,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   const before = new Map<string, string>();
   const noteItem = (m: Mark) => {
     const num = h("span", { class: "av-num", "aria-hidden": "true" });
-    const open = button({ variant: "bare", cmd: "avatar.image", args: m.key, attrs: { class: "av-nimg" } }, h("strong"), " ", h("span", { class: "av-muted" }));
+    const open = button({ variant: "bare", cmd: "avatar.image", args: m.key, attrs: { data: { hook: "avatar-note-image" }, class: "av-nimg" } }, h("strong"), " ", h("span", { class: "av-muted" }));
     const del = button({ variant: "outline", size: "sm", cmd: "avatar.markDelete", args: m.id, attrs: { title: "Xóa dấu này", class: "av-ndel" } }, "Xóa");
     const box = textarea({ rows: 2, maxLength: NOTE_LIMIT, placeholder: "Cần sửa gì ở đây", data: { note: m.id } });
     box.addEventListener("focus", () => before.set(m.id, box.value));
@@ -369,7 +369,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
       };
       history.push({ label: "Ghi chú của dấu", undo: put(old), redo: put(now) });
     });
-    const li = h("li", { class: "av-note", data: { mark: m.id } }, h("div", { class: "av-nh" }, num, open, del), box);
+    const li = h("li", { class: "av-note", data: { hook: "avatar-note", mark: m.id } }, h("div", { class: "av-nh" }, num, open, del), box);
     li.addEventListener("pointerenter", () => hot.set(m.id));
     li.addEventListener("pointerleave", () => hot.peek() === m.id && hot.set(""));
     li.addEventListener("focusin", () => hot.set(m.id));

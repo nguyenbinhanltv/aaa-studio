@@ -41,8 +41,8 @@ try {
   const list = () => v(() => window.__studio.history.list())
   const ground = () => v(() => window.__studio.arena().key)
   // The newest message's words, cleared before each press so a message is the press's own.
-  const clearToasts = () => v(() => document.querySelectorAll('.st-flash').forEach((n) => n.remove()))
-  const lastToast = () => v(() => [...document.querySelectorAll('.st-flash span')].at(-1)?.textContent ?? '')
+  const clearToasts = () => v(() => document.querySelectorAll('[data-hook="toast"]').forEach((n) => n.remove()))
+  const lastToast = () => v(() => [...document.querySelectorAll('[data-hook="toast"] span')].at(-1)?.textContent ?? '')
   const key = async (k) => {
     await v(() => document.activeElement?.blur())
     await clearToasts()

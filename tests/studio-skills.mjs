@@ -20,11 +20,11 @@ try {
   page.on("response", r => { if (r.status() >= 400) console.error(r.status(), r.url()); });
   await page.addInitScript(() => localStorage.setItem("vesper_audio_mix_v1", JSON.stringify({ muted: true })));
   await page.goto(demoURL(server.resolvedUrls.local[0] + "studio?item=skill:umbra"), { waitUntil: "commit" });
-  const modal = page.locator(".skill-viewer[open]");
+  const modal = page.locator("[data-dialog='skill'][open]");
   await modal.waitFor({ timeout: 120000 });
   console.log("Studio opened");
   const playing = (frames) => page.waitForFunction((total) => {
-    const v = document.querySelector(".skill-viewer video");
+    const v = document.querySelector("[data-dialog='skill'] video");
     return v.muted && !v.paused && v.currentTime > .04 && Math.round(v.duration * 60) === total;
   }, frames);
   await playing(1200);
@@ -46,18 +46,18 @@ try {
   assert(Math.abs(state[3] - before - 1/60) < .0001);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "hidden" });
-  await page.waitForFunction(() => !document.querySelector(".skill-viewer video").hasAttribute("src"));
+  await page.waitForFunction(() => !document.querySelector("[data-dialog='skill'] video").hasAttribute("src"));
   // Studio v3 W1: the "Skill của tôi" rows are in the Kỹ năng VFX's tree only (the page opens in Hoạt ảnh).
   await page.locator('[data-ui="ws:vfx"]').click();
   await page.locator('[data-item="skill:emberfall"]').click();
   await playing(456);
   await modal.locator("header button").click();
-  await page.locator(".st-fxhead button", { hasText: "Skill của tôi" }).click();
+  await page.locator("[data-hook='moves-head'] button", { hasText: "Skill của tôi" }).click();
   await playing(456);
   assert(await video.evaluate(v => v.getBoundingClientRect().bottom <= v.nextElementSibling.nextElementSibling.getBoundingClientRect().top));
   if (process.argv[2]) {
     await video.evaluate(v => { v.pause(); v.currentTime = 3.7; });
-    await page.waitForFunction(() => !document.querySelector(".skill-viewer video").seeking);
+    await page.waitForFunction(() => !document.querySelector("[data-dialog='skill'] video").seeking);
     await page.screenshot({ path: process.argv[2] });
   }
   assert.deepEqual(errors, []);

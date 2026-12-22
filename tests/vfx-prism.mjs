@@ -73,7 +73,7 @@ try {
   // ---- Pictures: the room canvas read now, kept in the page; compared with a tolerance.
   /** Read the room canvas; returns its index and its numbers (mean, bright pixels, near-white share, colours, GL error). */
   const grab = () => v(() => {
-    const c = document.querySelector('canvas.vx-view'), g = c.getContext('webgl2')
+    const c = document.querySelector('canvas[data-hook="view"]'), g = c.getContext('webgl2')
     const w = g.drawingBufferWidth, hgt = g.drawingBufferHeight, px = new Uint8Array(w * hgt * 4)
     g.readPixels(0, 0, w, hgt, g.RGBA, g.UNSIGNED_BYTE, px)
     const kept = (window.__v9shots ??= [])
@@ -141,10 +141,10 @@ try {
     const before = { canvases: await canvasCount(), programs: await settled() }
     await v(([id, state]) => window.__studio.vfx.open(id, state), [id, state])
     await v(() => window.__studio.tl.stop(true))
-    assert.equal(await v(() => document.querySelectorAll('canvas:not(.vx-roompanel *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
+    assert.equal(await v(() => document.querySelectorAll('canvas:not([data-hook="room-panel"] *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
     assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
-    assert(await page.isVisible('canvas.vx-view'), id + ': the room canvas does not show')
-    const loose = await v(() => [...document.querySelectorAll('#studio .vx-roompanel :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
+    assert(await page.isVisible('canvas[data-hook="view"]'), id + ': the room canvas does not show')
+    const loose = await v(() => [...document.querySelectorAll('#studio [data-hook="room-panel"] :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
     assert.deepEqual(loose, [], id + ': a control of the room is not a command')
     return before
   }
@@ -179,7 +179,7 @@ try {
   }
   /** A stroke on the paint pad with the mouse, between two points given as fractions of the pad's canvas. */
   async function stroke(x0, y0, x1, y1) {
-    const pad = page.locator('#studio canvas.vx-pad-canvas')
+    const pad = page.locator('#studio canvas[data-hook="paint-pad"]')
     await pad.scrollIntoViewIfNeeded()
     const b = await pad.boundingBox()
     await page.mouse.move(b.x + b.width * x0, b.y + b.height * y0)
@@ -188,7 +188,7 @@ try {
     await page.mouse.up()
   }
   const pad = () => v(() => window.__studio.vfx.pad())
-  const stats = () => page.textContent('#studio .vx-roompanel output.vx-stats')
+  const stats = () => page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-stats"]')
 
   if (parts.includes('prism')) {
     const { recipes, budget } = await import('../packages/vfx/library/prism.mjs')
@@ -243,7 +243,7 @@ try {
     // Thang xám is the canvas's look only; the picture read stays in colour.
     const colour = await shot(at(1340))
     await cmd('room.gray', true)
-    check.equal(await page.$eval('canvas.vx-view', (c) => c.style.filter), 'grayscale(1)')
+    check.equal(await page.$eval('canvas[data-hook="view"]', (c) => c.style.filter), 'grayscale(1)')
     await same(await shot(at(1340)), colour, 'Thang xám changed the picture read')
     await cmd('room.gray', false)
     // 63: another seed, other colours, more emission: other pictures; the field is a 256 x 256 PNG.
@@ -381,9 +381,9 @@ try {
     const asked = []
     page.on('request', (r) => { const u = new URL(r.url()).pathname; if (/^\/(vfx-)?vendor\/00gamedevs-materials\//.test(u)) asked.push(u.split('/').pop()) })
     const before = await enter('materials')
-    check.match(await page.textContent('#studio .vx-roompanel .vx-reference'), /^Tham khảo, không phải hiệu ứng của Vesper$/)
-    check.equal(await page.locator('#studio .vx-roompanel button[data-cmd="room.sample"]').count(), 66)
-    check.equal(await page.locator('#studio .vx-roompanel :text("Đặt vào cảnh")').count(), 0, 'a material sample offers "Đặt vào cảnh"')
+    check.match(await page.textContent('#studio [data-hook="room-panel"] [data-hook="reference"]'), /^Tham khảo, không phải hiệu ứng của Vesper$/)
+    check.equal(await page.locator('#studio [data-hook="room-panel"] button[data-cmd="room.sample"]').count(), 66)
+    check.equal(await page.locator('#studio [data-hook="room-panel"] :text("Đặt vào cảnh")').count(), 0, 'a material sample offers "Đặt vào cảnh"')
     // The room opens on Pixel Outline, and asks for that file only.
     check.equal((await v(() => window.__studio.vfx.active())).id, 'mat:pixel-outline')
     check.deepEqual(asked, ['pixel-outline.js'], 'opening the room asked for ' + asked.join(' '))
@@ -432,7 +432,7 @@ try {
         check(release, 'no fireball_release marker')
         for (let f = 0; f <= Math.ceil(release.frame) + 2; f += 4) await v((f) => window.__studio.vfx.seek(f), f)
         await v((f) => window.__studio.vfx.seek(f), Math.ceil(release.frame) + 2)
-        check.match(await page.textContent('#studio .vx-roompanel output.vx-event'), /fireball_release · \d\.\d\d s/)
+        check.match(await page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-event"]'), /fireball_release · \d\.\d\d s/)
       }
       const linked = (await v(() => window.__studio.vfx.roomPrograms())) - p0
       check.equal(linked, 0, id + ': playing after warm() linked ' + linked + ' programs')
@@ -460,7 +460,7 @@ try {
     for (const id of ['eclipse', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'prism', 'materials']) {
       await v((id) => window.__studio.vfx.open(id), id)
       await v(() => window.__studio.tl.stop(true))
-      check.equal(await v(() => document.querySelectorAll('canvas.vx-view').length), 1, id + ': not exactly one room canvas')
+      check.equal(await v(() => document.querySelectorAll('canvas[data-hook="view"]').length), 1, id + ': not exactly one room canvas')
       const p = await shot(40)
       check(p.colors >= 3, id + ' draws nothing: ' + JSON.stringify(p))
       if (seen.length) check.deepEqual(await v(() => window.__studio.vfx.left()), { room: seen.at(-1), geometries: 0, textures: 0 }, seen.at(-1) + ' left geometries or textures on its renderer')
@@ -469,7 +469,7 @@ try {
     await v(() => window.__studio.vfx.close())
     await page.waitForTimeout(200)
     check.deepEqual(await v(() => window.__studio.vfx.left()), { room: 'materials', geometries: 0, textures: 0 })
-    const after = await v(() => ({ all: document.querySelectorAll('canvas').length, room: document.querySelectorAll('canvas.vx-view, canvas.vx-pad-canvas, .vx-roompanel canvas').length, game: document.querySelectorAll('canvas[data-ready]').length }))
+    const after = await v(() => ({ all: document.querySelectorAll('canvas').length, room: document.querySelectorAll('canvas[data-hook="view"], canvas[data-hook="paint-pad"], [data-hook="room-panel"] canvas').length, game: document.querySelectorAll('canvas[data-ready]').length }))
     check.deepEqual(after, { all: before.canvases, room: 0, game: 1 }, 'the rooms left a canvas behind')
     check.equal(await v(() => window.__studio.vfx.programs()), before.programs, 'the main renderer linked programs for the rooms')
     report.tour = { rooms: seen.length, canvases: after.all, kept: await v(() => [...document.querySelectorAll('canvas')].map((c) => c.id || c.className || 'canvas')) }
@@ -489,7 +489,7 @@ try {
       room: window.__studio.vfx.room(),
       stage: window.__studio.vfx.roomStage(),
       panels: document.querySelectorAll('div[data-room]').length,
-      views: document.querySelectorAll('canvas.vx-view').length,
+      views: document.querySelectorAll('canvas[data-hook="view"]').length,
       canvases: document.querySelectorAll('canvas').length,
       rate: window.__studio.vfx.gameRate(),
       commands: window.__studio.commands.list().filter((c) => c.group === 'Phòng' && c.enabled).map((c) => c.id),
@@ -524,11 +524,11 @@ try {
       await show(small, 'panel:browser')
       await small.evaluate((id) => window.__studio.vfx.open(id), id)
       await small.evaluate(() => window.__studio.tl.stop(true))
-      const box = await small.$eval('canvas.vx-view', (c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })
+      const box = await small.$eval('canvas[data-hook="view"]', (c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })
       check(box[0] >= 300 && box[1] >= 200, id + ': the room picture is ' + box.join(' x ') + ' at 1024 x 768')
-      const spill = await small.$eval('#studio .vx-roompanel', (p) => p.scrollWidth - p.clientWidth)
+      const spill = await small.$eval('#studio [data-hook="room-panel"]', (p) => p.scrollWidth - p.clientWidth)
       check(spill <= 1, id + ': the room panel spills ' + spill + ' px sideways at 1024 x 768')
-      const target = small.locator(`#studio .vx-roompanel [data-cmd="${last}"]`).first()
+      const target = small.locator(`#studio [data-hook="room-panel"] [data-cmd="${last}"]`).first()
       if (id === 'materials') await small.evaluate(() => window.__studio.commands.run('room.sample', 'Spatial distortion shader'))
       if (id === 'materials') await small.waitForFunction(() => window.__studio.vfx.active()?.id === 'mat:custom-distortion', null, { timeout: 20000 })
       await target.scrollIntoViewIfNeeded()
