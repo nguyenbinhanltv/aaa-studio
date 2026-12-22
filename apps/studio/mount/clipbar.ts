@@ -61,8 +61,8 @@ export function clipBar(o: {
   const lanes = timelineLanes(sh.tabs.dock.pane("timeline"), {
     clip: () => tl.current ?? null,
     t: () => {
-      const n = measured.now();
-      return tl.ended ? tl.current!.dur : tl.clip === n.name ? n.t : undefined;
+      const n = tl.at();
+      return tl.clip === n.name ? n.t : undefined;
     },
     seek: (t) => tl.seek(t),
     shown: o.panes.shown("timeline"),

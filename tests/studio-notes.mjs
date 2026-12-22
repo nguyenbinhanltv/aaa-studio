@@ -13,6 +13,8 @@
 //              the same note through a redraw caused by a change on disk
 //   discard    Esc on a note with text asks (alertdialog .st-note-discard), Esc keeps writing, Bỏ ghi chú closes and
 //              saves nothing; Esc on an empty note closes at once
+//   end        a note written when a clip has just run out with Lặp off keeps the clip and its last frame, and Về chỗ
+//              ghi chú này goes back there
 //   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
 //              and a ring drawn over the picture lies where it was drawn
 //   reload     F5 with words on the card asks and, stayed, keeps them; with an empty card, or once saved, it does not
@@ -270,6 +272,28 @@ try {
   await off.waitForSelector(`${PANE} [data-note="${fresh}"] img`)
   assert((await off.getAttribute(`${PANE} [data-note="${fresh}"] img`, 'src')).startsWith('data:image/jpeg'), 'the new picture does not show')
   await off.close()
+
+  // ---- a note written when a clip has just run out (Lặp off) keeps the clip and its last frame, and goes back there ----
+  const ran = await open()
+  // The item's own first clip starts once its file is in: after that, the clip asked for here stays.
+  await ran.waitForFunction(() => window.__studio?.ready && window.__studio.tl.clip, null, { timeout: 60000 })
+  await ran.evaluate(() => window.__studio.ready)
+  const spot = () => ran.evaluate(() => { const n = window.__studio.notes.notes.at(-1); return { clip: n.clip, frame: n.frame, bar: document.querySelector('[data-cmd="time.goto"]').textContent.replace(/\s+/g, ' '), button: document.querySelector('[data-act="play"]').getAttribute('aria-label') } })
+  await ran.evaluate(() => { const s = window.__studio; if (s.tl.loop) s.commands.run('play.loop'); s.commands.run('clip.play', 'greet') })
+  await ran.waitForFunction(() => /144\/144/.test(document.querySelector('[data-cmd="time.goto"]').textContent), null, { timeout: 8000 })
+  await ran.evaluate(() => window.__studio.commands.run('notes.open'))
+  await ran.locator('[data-dialog="note"] textarea').fill('tư thế cuối')
+  await ran.keyboard.press('Control+Enter')
+  await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
+  report.atEnd = { wrote: await spot() }
+  await ran.evaluate(() => window.__studio.commands.run('clip.play', 'idle'))
+  await ran.waitForTimeout(500)
+  await ran.evaluate(() => window.__studio.commands.run('notes.go', window.__studio.notes.notes.at(-1).id))
+  await ran.waitForTimeout(900)
+  report.atEnd.back = await spot()
+  const theEnd = { clip: 'greet', frame: 144, bar: '2.40 s frame 144/144', button: 'Chạy' }
+  assert.deepEqual(report.atEnd, { wrote: theEnd, back: theEnd }, 'a note at the end of a clip: ' + JSON.stringify(report.atEnd))
+  await ran.close()
 
   // ---- the card fits the window ----
   const fit = await open()

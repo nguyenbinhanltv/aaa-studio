@@ -4,7 +4,6 @@ import { t } from "../lang";
 import { studioNotes, type Note } from "../notes";
 import type { ShellHost } from "../project/host";
 import type { StudioState } from "../state";
-import type { Now } from "../subject";
 import { toast } from "../toast";
 import { commands } from "../ui/commands";
 import type { Cast } from "./cast";
@@ -17,13 +16,12 @@ export function noteHost(o: {
   stage: Pick<Stage, "key">;
   cam: Pick<Camera, "state" | "restore">;
   panes: Panes;
-  tl: Pick<Timeline, "clip" | "fps" | "speed" | "pick" | "seek">;
+  tl: Pick<Timeline, "at" | "clip" | "fps" | "speed" | "pick" | "seek">;
   vfx: Pick<Player, "canvas" | "state" | "restore" | "rate">;
   /** The names of the project's arenas. */
   arenas: Record<string, string> | undefined;
   /** The project's one palette, by name. */
   palette(): string | undefined;
-  now(): Now;
   read(): StudioState;
   restore(s: StudioState): Promise<unknown>;
   copyLink(s?: StudioState): Promise<unknown>;
@@ -45,7 +43,7 @@ export function noteHost(o: {
         return vfx.canvas() ?? host.canvas;
       },
       where() {
-        const c = o.now(),
+        const c = tl.at(),
           // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
           fps = tl.clip === c.name ? tl.fps : 30;
         return {

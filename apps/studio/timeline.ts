@@ -231,9 +231,12 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   function seek(t: number) {
     if (!clip) return;
     t = Math.min(Math.max(0, t), clip.dur - 1e-3);
-    ran = ended = false;
+    ended = false;
     if (host.now().name !== clip.name) host.play(clip.name);
     host.seek(t);
+    // Sought to its last moment and played on, it runs out before the bar's next frame: it has run all the same.
+    const n = host.now();
+    ran = n.name === clip.name && n.t !== undefined;
     sync();
   }
   host.inPlace(still);
@@ -466,10 +469,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     get stopped() {
       return stopped;
     },
-    /** The clip ran out with Lặp off: the bar stands at its end. */
-    get ended() {
-      return ended;
-    },
+    /** Where the bar stands: the host's clock, and the end of a clip that ran out with Lặp off. Notes, links and the lanes
+     *  keep this place; what waits for a clip to end reads the host. */
+    at: (): { name: string; t?: number; dur?: number } => (ended && clip ? { name: clip.name, t: clip.dur, dur: clip.dur } : host.now()),
     /** "Tại chỗ": the fighter is held where the clip started. */
     get still() {
       return still;

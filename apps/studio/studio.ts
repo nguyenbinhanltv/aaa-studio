@@ -390,7 +390,6 @@ export function mount(session: ProjectSession) {
     copyLink: (s) => copyLink(s),
     arenas: environment?.names,
     palette: () => effects?.palette?.(),
-    now: nowOf,
     choose: (it) => choose(it),
     restore: (state) => stateApi.restore(state),
     pane: notePane,
@@ -423,7 +422,6 @@ export function mount(session: ProjectSession) {
   const { read, stateApi, copyLink } = stateHost({
     sh, cam, stage, tl, vfx, skill, shader, replay, ctl, cast, dummy,
     palette: () => effects?.palette?.() ?? "",
-    now: nowOf,
     loaded,
     bring,
     captured: () => control.captured,
