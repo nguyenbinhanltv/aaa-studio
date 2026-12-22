@@ -4,7 +4,7 @@ import type { studioGuide } from "../guide";
 import { t } from "../lang";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
-import type { Command } from "../ui/commands";
+import { commands, type Command } from "../ui/commands";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
@@ -61,7 +61,7 @@ export function pageCommands(o: {
 
 /** The camera, Dự án, workspaces, panels and regions. */
 export function shellCommands(o: {
-  sh: Pick<Shell, "seen" | "open" | "bare" | "labels" | "focusRegion">;
+  sh: Pick<Shell, "ws" | "seen" | "open" | "bare" | "labels" | "focusRegion">;
   access: { has(id: WorkspaceId): boolean; why(id: WorkspaceId): string | undefined };
   cam: Pick<Camera, "setShot" | "spin">;
   /** The camera's buttons follow. */
@@ -103,5 +103,9 @@ export function shellCommands(o: {
     { id: "rail.labels", title: "Hiện hoặc ẩn chữ ở thanh bên", group: "Điều hướng", run: () => sh.labels() },
     { id: "region.next", title: "Sang vùng kế", group: "Điều hướng", keys: ["F6"], scope: ["global", "text"], run: () => sh.focusRegion(1) },
     { id: "region.prev", title: "Về vùng trước", group: "Điều hướng", keys: ["Shift+F6"], scope: ["global", "text"], run: () => sh.focusRegion(-1) },
+    // U4.8: the three names the data-only editor had for these; to be removed in the round after 26.
+    { id: "editor.workshop", old: true, title: "", group: "", run: () => setWorkspace(sh.ws.peek() === "charakuru" ? "character" : "charakuru") },
+    { id: "stage.mode", old: true, title: "", group: "", run: () => commands.run("arena.ground") },
+    { id: "stage.frame", old: true, title: "", group: "", run: () => commands.run("camera.shot", "full") },
   ];
 }

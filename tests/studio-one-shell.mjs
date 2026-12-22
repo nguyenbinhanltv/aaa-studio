@@ -275,6 +275,22 @@ try {
   ok(Math.abs((await cam()).yaw - was.yaw) > 0.1, 'stage: a drag turns the camera')
   await run('camera.shot', 'full')
   same(await cam(), was, 'stage: Góc máy puts it back')
+  // The old page's three commands still run for a round, and no list shows them.
+  const names = ['editor.workshop', 'stage.mode', 'stage.frame']
+  same(await v((n) => [n.map((id) => window.__studio.commands.has(id)), window.__studio.commands.list().filter((c) => n.includes(c.id)).length, n.map((id) => window.__studio.palette.find(id).length)], names), [[true, true, true], 0, [0, 0, 0]], 'old names: known, not listed')
+  await run('stage.mode')
+  same(await mode(), 'dark', 'old names: stage.mode')
+  await run('stage.mode')
+  await run('camera.shot', 'back')
+  await run('stage.frame')
+  same(await cam(), was, 'old names: stage.frame')
+  const wsNow = () => v(() => document.querySelector('#studio').dataset.ws)
+  await run('editor.workshop')
+  same(await wsNow(), 'charakuru', 'old names: editor.workshop opens the workshop')
+  await run('editor.workshop')
+  same(await wsNow(), 'character', 'old names: and closes it')
+  await workspace('animation')
+  await page.click('[data-clip="Đi"]')
   // Closed with a view, opened where it was left.
   await v(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(0.5)))
   await run('arena.ground', 'dark')
