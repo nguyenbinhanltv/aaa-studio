@@ -94,7 +94,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     const browser = document.querySelector('#studio [data-ui="browser"]')
     const parts = [...browser.querySelectorAll('[data-hook="browser-column"] > [data-part]')].filter(shown).map((n) => n.dataset.part)
     const rows = [...browser.querySelectorAll('[data-hook="tree-item"][data-item]')]
-    const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.textContent.trim())
+    const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.dataset.ui.replace(/^\w+:/, ''))
     const coming = [...browser.querySelectorAll('.st-coming')].filter(shown)
     return {
       contract: window.__studio.ui.workspace(),

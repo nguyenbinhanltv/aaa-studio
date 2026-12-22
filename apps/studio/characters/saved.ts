@@ -6,6 +6,7 @@
 // opens on the local models' spot (./local.ts) with its own clips (U2.6). A model the project pins (a character of the
 // project, found by its SHA-256) is that character's file, not an item of its own. Thay tệp gives the item the new file;
 // Xóa takes it away.
+import { t } from "../lang";
 import type { Model } from "../project/session";
 import { signal } from "../ui/store";
 import { errorWords } from "../avatar/api";
@@ -52,7 +53,7 @@ export function savedModels(o: {
   /** Changes when the list or an item's kind changes (Sổ nhân vật redraws). */
   const rev = signal(0);
   const bump = () => rev.set(rev.peek() + 1);
-  const subOf = (s: Saved) => (s.kind === "vrm" ? "VRM · Tài nguyên" : s.kind === "glb" ? "GLB · Tài nguyên" : "Tài nguyên");
+  const subOf = (s: Saved) => (s.kind === "vrm" ? t("VRM · Assets") : s.kind === "glb" ? t("GLB · Assets") : t("Assets"));
 
   /** Give back what the item holds on stage (its stand stays, for the next file). */
   function release(item: string, s: Saved) {
@@ -139,7 +140,7 @@ export function savedModels(o: {
         return true;
       } catch (e) {
         s.error = errorWords(e);
-        o.toast(`Không mở được ${s.model.label}: ${s.error}`, { error: true });
+        o.toast(t("{label} could not be opened: {error}", { label: s.model.label, error: s.error }), { error: true });
         return false;
       } finally {
         s.preparing = undefined;
@@ -169,7 +170,7 @@ export function savedModels(o: {
         item,
         files: [s.model.label],
         origin: "repo",
-        notes: "Model lưu trong Tài nguyên của dự án: còn sau khi tải lại trang. Thay tệp hay xóa nó trong Tài nguyên.",
+        notes: t("A model saved in the project's Assets: it stays after a reload. Replace its file or delete it in Assets."),
       })),
     /** What a saved item is now, for the tests (__studio.characters.saved.probe()). */
     probe(item: string) {

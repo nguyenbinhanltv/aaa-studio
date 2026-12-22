@@ -1,6 +1,7 @@
 // U4.5: what a page does once its project is open on its view, the same in the packaged Studio (apps/studio/mount/startup.ts)
 // and the data-only editor (editor.ts): from now on another view is unsaved work (Đóng dự án asks, session.ts
 // trackPlace), what another window saves is told at once, and what an earlier page of this browser left unsaved is said.
+import { t } from '../lang'
 import { commands } from '../ui/commands'
 import type { toast } from '../toast'
 import { projectErrorWords } from './errors'
@@ -18,7 +19,7 @@ export function followProject(o: {
   /** The page opened on the project's own view, not on one its address asked for: the view left behind is offered. */
   bare?: boolean
 }) {
-  const open = { label: 'Mở Dự án', run: () => void commands.run('project.edit') }
+  const open = { label: t('Open Project'), run: () => void commands.run('project.edit') }
   o.own(trackPlace(o.place))
   // One message at a time: the next save's takes the place of the last one's.
   let close = () => {}
@@ -27,14 +28,13 @@ export function followProject(o: {
       close()
       close =
         'error' in news
-          ? o.toast(`Dự án vừa được lưu ở cửa sổ khác nhưng chưa đọc được bản mới. ${projectErrorWords(news.error)}`, { error: true, action: open })
+          ? o.toast(t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: projectErrorWords(news.error) }), { error: true, action: open })
           : o.toast(
-              `Dự án vừa được lưu ở cửa sổ khác: ${news.changed.join(', ')}. ` +
-                (news.clash.length ? `Trùng với phần bạn chưa lưu: ${news.clash.join(', ')}; lúc lưu Studio sẽ hỏi giữ bản nào.` : 'Cửa sổ này đã nạp bản mới.'),
+              t('The project was just saved in another window: {changed}. {x}', { changed: news.changed.join(', '), x: news.clash.length ? t('It clashes with what you have not saved: {clash}; when you save, the Studio asks which to keep.', { clash: news.clash.join(', ') }) : t('This window now shows the new version.') }),
             )
     }),
   )
-  if (o.kept?.length) o.toast(`Chưa lưu vào dự án: ${o.kept.join(', ')}. Bản của lần trước vẫn còn ở đây.`, { action: open })
+  if (o.kept?.length) o.toast(t('Not saved into the project: {kept}. What you had last time is still here.', { kept: o.kept.join(', ') }), { action: open })
   const left = o.bare ? leftPlace() : undefined
-  if (left) o.toast(`Lần trước bạn rời dự án khi chưa lưu, ở ${left.name}.`, { action: { label: 'Về chỗ đó', run: () => void o.restore(left.view) } })
+  if (left) o.toast(t('Last time you left the project without saving, at {name}.', { name: left.name }), { action: { label: t('Go back there'), run: () => void o.restore(left.view) } })
 }

@@ -43,6 +43,7 @@
 // words here, whatever language the server's message is in, and an unknown code is named by its HTTP status class.
 // Round A2 serves these routes on the Vite server (dev and preview) and the local API; since A7 the workspace uses this
 // client by default, and `?avatars=mock` picks the in-browser mock (apps/studio/avatar/mock.ts) for the tests.
+import { t } from "../lang";
 import type { KindId, Place, Stage, StepId } from "./steps";
 
 export interface Thumb {
@@ -189,58 +190,58 @@ interface CallOptions extends Ask {
 
 /** The kit's error codes (charakuru/server-api.mjs STATUS), in the Studio's words. */
 const ERROR_WORDS: Record<string, string> = {
-  bad_request: "Yêu cầu không hợp lệ.",
-  invalid_name: "Tên cần từ 1 tới 200 ký tự.",
-  invalid_setting: "Giá trị cài đặt không hợp lệ.",
-  invalid_kit: "Tệp này không nhập được như một tệp .charakit.",
-  invalid_thumbnail: "Ảnh nhỏ cần là ảnh (PNG, JPEG, WebP, GIF) hoặc video (MP4, WebM).",
-  invalid_project: "Dữ liệu nhân vật định lưu không hợp lệ.",
-  forbidden: "Server của Studio từ chối thao tác này.",
-  not_found: "Không tìm thấy nhân vật hoặc tệp.",
-  method_not_allowed: "Thao tác này không được hỗ trợ.",
-  busy: "Đang có lần lưu khác. Thử lại sau giây lát.",
-  conflict: "Nhân vật vừa bị thao tác khác thay đổi. Tải lại rồi thử lại.",
-  in_use: "Có tệp đang được dùng nên chưa xóa được. Đóng ứng dụng khác (như Blender) rồi thử lại.",
-  not_finished: "Chỉ nhân vật đã xong mới xuất được VRM.",
-  no_vrm: "Chưa có VRM để xuất.",
-  missing_file: "Thiếu một tệp của nhân vật này.",
-  locked: "Agent đang làm nhân vật này. Chờ xong hoặc dừng việc rồi mới sửa được.",
-  request_busy: "Agent đang làm nhân vật khác. Chờ việc đó xong.",
-  cancelled: "Việc đã bị dừng.",
-  request_done: "Việc này đã kết thúc.",
-  not_ready: "Kết quả chưa đủ để sang bước sau.",
-  bad_stage: "Việc này không làm được thao tác đó lúc này.",
-  too_large: "Tệp quá lớn.",
-  broken: "Không đọc được dữ liệu nhân vật.",
-  broken_file: "Một tệp của nhân vật bị hỏng.",
-  internal: "Có lỗi. Thử lại.",
-  network: "Không kết nối được tới server của Studio.",
-  request_gone: "Không còn việc này: agent hoặc thao tác khác vừa kết thúc nó.",
+  bad_request: t("The request is not valid."),
+  invalid_name: t("The name needs 1 to 200 characters."),
+  invalid_setting: t("The setting's value is not valid."),
+  invalid_kit: t("This file cannot be imported as a .charakit file."),
+  invalid_thumbnail: t("The thumbnail must be a picture (PNG, JPEG, WebP, GIF) or a video (MP4, WebM)."),
+  invalid_project: t("The character data to save is not valid."),
+  forbidden: t("The Studio's server refused this action."),
+  not_found: t("The character or file was not found."),
+  method_not_allowed: t("This action is not supported."),
+  busy: t("Another save is running. Try again in a moment."),
+  conflict: t("Something else just changed the character. Reload, then try again."),
+  in_use: t("A file is in use, so nothing was deleted. Close the other app (such as Blender), then try again."),
+  not_finished: t("Only a finished character can export a VRM."),
+  no_vrm: t("There is no VRM to export yet."),
+  missing_file: t("One of this character's files is missing."),
+  locked: t("The agent is working on this character. Wait for it, or stop the task, before editing."),
+  request_busy: t("The agent is working on another character. Wait for that task to finish."),
+  cancelled: t("The task was stopped."),
+  request_done: t("This task has ended."),
+  not_ready: t("The result is not enough for the next step yet."),
+  bad_stage: t("This task cannot do that now."),
+  too_large: t("The file is too large."),
+  broken: t("The character's data cannot be read."),
+  broken_file: t("One of the character's files is damaged."),
+  internal: t("Something went wrong. Try again."),
+  network: t("The Studio's server cannot be reached."),
+  request_gone: t("This task is gone: the agent or something else just ended it."),
   // The client's own (U4.9): a call its caller aborted, and one past the caller's time limit.
-  aborted: "Đã dừng.",
-  timeout: "Server của Studio không trả lời kịp. Thử lại.",
+  aborted: t("Stopped."),
+  timeout: t("The Studio's server did not answer in time. Try again."),
   // The local API's guards (apps/api/server.ts), as {code, requestId}.
-  UNAUTHORIZED: "Thiếu khóa của dự án: mở lại Studio từ server của dự án.",
-  FORBIDDEN: "Khóa này không được ghi vào dự án.",
-  BAD_ORIGIN: "Server của dự án chỉ nhận yêu cầu từ chính nó.",
-  NOT_FOUND: "Không tìm thấy dự án hoặc đường dẫn này.",
-  BAD_METHOD: "Thao tác này không được hỗ trợ.",
-  BAD_TYPE: "Kiểu dữ liệu gửi đi không đúng.",
-  BAD_INPUT: "Dữ liệu gửi đi không hợp lệ.",
-  BODY_LIMIT: "Tệp quá lớn.",
-  DISK_FULL: "Ổ đĩa đã đầy.",
-  BUSY: "Server của dự án đang bận. Thử lại sau giây lát.",
-  INTERNAL: "Server của dự án gặp lỗi. Thử lại.",
+  UNAUTHORIZED: t("The project's key is missing: open the Studio again from the project's server."),
+  FORBIDDEN: t("This key may not write to the project."),
+  BAD_ORIGIN: t("The project's server only takes requests from itself."),
+  NOT_FOUND: t("This project or path was not found."),
+  BAD_METHOD: t("This action is not supported."),
+  BAD_TYPE: t("The type of the data sent is wrong."),
+  BAD_INPUT: t("The data sent is not valid."),
+  BODY_LIMIT: t("The file is too large."),
+  DISK_FULL: t("The disk is full."),
+  BUSY: t("The project's server is busy. Try again in a moment."),
+  INTERNAL: t("The project's server had an error. Try again."),
   // The project registry's answers (apps/api/registry.ts, tools/vite-project.ts, tools/project-scope.ts, packages/project-api).
   // They may come in either case; wordsOf() finds them both ways.
-  BAD_PROJECT_ID: "Mã dự án không hợp lệ.",
-  PROJECT_NOT_FOUND: "Không tìm thấy dự án này.",
-  PROJECT_NOT_AUTHORIZED: "Studio chưa được phép dùng dự án này: mở lại Studio từ server của dự án.",
-  PROJECT_NOT_OPEN_IN_API: "Dự án chưa mở trên server của dự án: mở dự án ở đó rồi thử lại.",
-  PROJECT_UNSUPPORTED: "Studio này chưa hỗ trợ kiểu dự án này.",
-  PROJECT_INVALID: "Dữ liệu của dự án không hợp lệ.",
-  NOT_EDITABLE: "Dự án này chỉ xem được, không sửa được.",
-  CAPABILITY_MISSING: "Dự án này không có phần cần cho thao tác này.",
+  BAD_PROJECT_ID: t("The project's id is not valid."),
+  PROJECT_NOT_FOUND: t("This project was not found."),
+  PROJECT_NOT_AUTHORIZED: t("The Studio may not use this project yet: open the Studio again from the project's server."),
+  PROJECT_NOT_OPEN_IN_API: t("The project is not open on its server: open it there, then try again."),
+  PROJECT_UNSUPPORTED: t("This Studio does not support this kind of project yet."),
+  PROJECT_INVALID: t("The project's data is not valid."),
+  NOT_EDITABLE: t("This project can be viewed but not edited."),
+  CAPABILITY_MISSING: t("This project does not have the part this action needs."),
 };
 /** The words of a code: its own row, else the same code in the other case (the registry's codes come in both). */
 const wordsOf = (code: string): string | undefined => ERROR_WORDS[code] ?? ERROR_WORDS[code.toUpperCase()] ?? ERROR_WORDS[code.toLowerCase()];
@@ -249,16 +250,16 @@ const VIETNAMESE = /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽ�
 /** Words for a code this table does not know, by the HTTP status. */
 const statusWords = (status: number) =>
   status === 401 || status === 403
-    ? "Server của Studio từ chối thao tác này."
+    ? t("The Studio's server refused this action.")
     : status === 404
-      ? "Không tìm thấy nội dung cần dùng trên server."
+      ? t("What this needs was not found on the server.")
       : status === 409
-        ? "Thao tác vướng một việc khác. Tải lại rồi thử lại."
+        ? t("This clashed with something else. Reload, then try again.")
         : status === 413
-          ? "Tệp quá lớn."
+          ? t("The file is too large.")
           : status >= 500
-            ? "Server của Studio gặp lỗi hoặc không trả lời. Thử lại."
-            : "Yêu cầu không hợp lệ.";
+            ? t("The Studio's server had an error or did not answer. Try again.")
+            : t("The request is not valid.");
 
 export class AvatarError extends Error {
   constructor(
@@ -278,7 +279,7 @@ export function errorWords(e: unknown): string {
   if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return ERROR_WORDS.network;
   const text = e instanceof Error ? e.message : typeof e === "string" ? e : "";
   if (VIETNAMESE.test(text)) return text;
-  console.warn("[Xưởng nhân vật]", e);
+  console.warn(t("[Character workshop]"), e);
   return ERROR_WORDS.internal;
 }
 /** An abort its caller asked for (leaving the workspace, choosing another character): nothing to tell the user. */

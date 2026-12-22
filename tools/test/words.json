@@ -3,10 +3,8 @@
   "left": {
     "apps/api": 44,
     "apps/studio": 1,
-    "apps/studio/avatar": 86,
-    "apps/studio/characters": 7,
+    "apps/studio/avatar": 21,
     "apps/studio/mount": 2,
-    "apps/studio/project": 85,
     "apps/studio/ui": 194,
     "projects/studio-demo": 1,
     "projects/studio-demo/content/characters": 3,
