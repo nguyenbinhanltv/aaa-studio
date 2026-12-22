@@ -69,7 +69,7 @@ import { skillWorkshop } from "./vfx/skill";
 import { baselineSteps, effectSources, GROUP_NAMES, stepsOf } from "./vfx/sources";
 
 import { h } from "./ui/dom";
-import { studioShell, type PanelId } from "./ui/shell";
+import { studioShell } from "./ui/shell";
 import { THEME_NAMES } from "./ui/theme";
 import { themeCommands } from "./ui/theme-switch";
 import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
@@ -94,6 +94,7 @@ import { emptyStand, shellHost, type ShellHost } from "./project/host";
 import { workspaceAccess } from "./project/capabilities";
 import { projectLink } from "./project/links";
 import { renderHooks } from "./renderhooks";
+import { targets } from "./mount/targets";
 export type StudioHost = ShellHost;
 type ItemId = string;
 type SlotId = "fight";
@@ -1891,69 +1892,9 @@ export function mount(session: ProjectSession) {
   // Every button of the shell runs one of these (data-cmd); the timeline, notes and Lab tools add their own.
   // The project's controls bring their own commands (apps/studio/controls.ts); #mute is the project page's speaker.
   const fxById = (id: unknown) => fxOf().find((f) => f.id === id);
-  // What __studio.ui and the commands ui.show and ui.toggle open (plan section 6): "ws:<id>", "tab:<inspector tab>",
-  // "dock:<dock tab>", "panel:<browser | inspector | dock | scene | audio | layout>". A bare name finds any. The old drawers'
-  // ids ("tab:Hoạt ảnh", "tab:VFX", "tab:Cảnh", "tab:Âm thanh", "tab:Lab", "dock:Rig", "dock:Shader") went in Studio v3
-  // F2 (v2 L8); a bare "VFX" or "Hoạt ảnh" is still its workspace.
-  type Target = { kind: "ws"; id: WorkspaceId } | { kind: "tab"; panel: "inspector" | "dock"; id: string } | { kind: "panel"; id: PanelId } | { kind: "pop"; id: string };
-  function panelOf(id: string): Target | null {
-    const m = /^(ws|tab|dock|panel):(.+)$/.exec(id);
-    if (!m) {
-      for (const kind of ["tab", "dock", "panel", "ws"]) {
-        const t = panelOf(`${kind}:${id}`);
-        if (t) return t;
-      }
-      const w = WORKSPACES.find((x) => x.label === id);
-      return w ? { kind: "ws", id: w.id } : null;
-    }
-    const name = m[2];
-    if (m[1] === "ws") {
-      const w = workspaceOf(name);
-      return w ? { kind: "ws", id: w } : null;
-    }
-    if (m[1] === "tab") return sh.tabs.inspector.has(name) ? { kind: "tab", panel: "inspector", id: name } : null;
-    // UX11: the cards' old dock tab, for links and notes: they are the workspace's page now.
-    if (m[1] === "dock" && name === "Thư viện") return { kind: "ws", id: "library" };
-    if (m[1] === "dock" && name === "Đo âm") return { kind: "ws", id: "sfx" };
-    if (m[1] === "dock") return sh.tabs.dock.has(name) ? { kind: "tab", panel: "dock", id: name } : null;
-    if (name === "browser" || name === "inspector" || name === "dock") return { kind: "panel", id: name };
-    return sh.pop(name) ? { kind: "pop", id: name } : null;
-  }
-  const need = (id: unknown) => {
-    const t = panelOf(String(id));
-    if (!t) throw new Error("no such panel: " + id);
-    return t;
-  };
-  const isShown = (t: Target) =>
-    t.kind === "ws"
-      ? sh.ws.peek() === t.id
-      : t.kind === "tab"
-        ? sh.seen(t.panel).peek() && sh.tabs[t.panel].value() === t.id
-        : t.kind === "panel"
-          ? sh.seen(t.id).peek()
-          : sh.pop(t.id)!.shown;
-  /** Open a docked panel; in a window too small for it (the viewport keeps 560 x 360) say so. */
-  function openPanel(p: PanelId) {
-    sh.open(p, true);
-    if (!sh.seen(p).peek()) toast("Cửa sổ quá nhỏ để mở bảng này: viewport cần ít nhất 560 x 360.");
-  }
-  function showTarget(t: Target) {
-    if (t.kind === "ws") setWorkspace(t.id);
-    else if (t.kind === "tab") {
-      // A tab another workspace has: go to the first one that shows it.
-      const where = sh.tabs[t.panel].where(t.id);
-      if (where.length && !where.includes(sh.ws.peek())) setWorkspace(where[0]);
-      sh.tabs[t.panel].select(t.id);
-      openPanel(t.panel);
-    } else if (t.kind === "panel") openPanel(t.id);
-    else sh.pop(t.id)!.set(true);
-  }
-  function hideTarget(t: Target) {
-    if (t.kind === "ws") return;
-    else if (t.kind === "tab") sh.open(t.panel, false);
-    else if (t.kind === "panel") sh.open(t.id, false);
-    else sh.pop(t.id)!.set(false);
-  }
+  // What ui.show, ui.toggle, a link's tabs and __studio.ui open, by id (apps/studio/mount/targets.ts).
+  const opens = targets({ sh, setWorkspace });
+  const { panelOf, need, isShown, openPanel, showTarget, hideTarget, panelTab, uiChoices } = opens;
   const speakerButton = document.getElementById("mute");
   if (speakerButton) speakerButton.dataset.cmd = "audio.mute";
   session.own(commands.add(
@@ -2195,11 +2136,6 @@ export function mount(session: ProjectSession) {
     if (replay.seed !== SEED) s.seed = replay.seed;
     return s;
   }
-  const panelTab = (where: "inspector" | "dock", id: string | undefined) => {
-    if (!id || !sh.tabs[where].has(id)) return false;
-    showTarget({ kind: "tab", panel: where, id });
-    return true;
-  };
   /** The parts of a state, in the words of the guide's link table, for the message naming what a restore skipped. */
   const PART_NAMES: Record<string, string> = {
     ws: "workspace", item: "mục", arena: "sân", pal: "bảng màu", bloom: "Bloom", q: "Độ nét", dummy: "Hình nộm",
@@ -2358,13 +2294,6 @@ export function mount(session: ProjectSession) {
   // ("Đo tất cả"), with a row per choice.
   offer("item.choose", () => ITEMS.map((i) => ({ args: i.id, label: i.sub ? `${i.name} (${i.sub})` : i.name })));
   offer("task.cancel", () => taskInfo().map((t) => ({ args: t.id, label: t.label })));
-  const uiChoices = () => [
-    ...WORKSPACES.map((w) => ({ args: "ws:" + w.id, label: "Workspace " + w.label })),
-    ...(["inspector", "dock"] as const).flatMap((p) => [...sh.tabs[p].list.querySelectorAll<HTMLElement>("[data-ui]")].map((t) => ({ args: t.dataset.ui!, label: `Tab ${t.dataset.ui!.slice(p === "inspector" ? 4 : 5)}` }))),
-    { args: "panel:scene", label: "Lớp Cảnh" },
-    { args: "panel:audio", label: "Bảng âm lượng" },
-    { args: "panel:layout", label: "Lớp Bố cục bảng" },
-  ];
   offer("ui.show", uiChoices);
   offer("ui.toggle", uiChoices);
   offer("panel.toggle", choicesOf([["browser", "Danh mục"], ["inspector", "Thuộc tính"], ["dock", "Bảng dưới"]]));
@@ -2574,13 +2503,7 @@ export function mount(session: ProjectSession) {
       show: (id) => commands.run("ui.show", id).then(() => undefined),
       toggle: (id) => commands.run("ui.toggle", id).then(() => undefined),
       has: (id) => !!panelOf(id),
-      // Studio v3 F2: every workspace and every tab the shell has, in the rail's and the tab rows' order.
-      list: () => [
-        ...WORKSPACES.map((w) => "ws:" + w.id),
-        ...sh.tabs.inspector.ids().map((n) => "tab:" + n),
-        ...sh.tabs.dock.ids().map((n) => "dock:" + n),
-        ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
-      ],
+      list: opens.list,
       /** Show the stage where the workspace has a page of its own over it (UX11), or that page. */
       stage: (on: boolean) => sh.stage(on),
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),
