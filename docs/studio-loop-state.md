@@ -46,7 +46,7 @@ The [interface redesign](planning/studio-redesign.md) (rounds UX1 to UX15, appro
 | undo | Scoped undo | U4.4 | todo | | |
 | project-lifecycle | Project lifecycle v2 | U4.5 | todo | | |
 | fighter | One fighter contract | U4.6 | merged | 19 | #44 (first part) |
-| sound-registry | A sound registry per project | U4.7 | doing | 20 | |
+| sound-registry | A sound registry per project | U4.7 | merged | 20 | #51 |
 | one-shell | One shell for both editors | U4.8 | todo | | |
 | avatar-client | One HTTP client for the workshop | U4.9 | merged | 10 | #24 |
 | hooks-colours | Hooks documented, tokens for canvas colours | U4.10 | todo | | |
