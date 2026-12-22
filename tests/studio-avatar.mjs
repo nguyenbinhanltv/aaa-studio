@@ -195,7 +195,7 @@ try {
         pane = document.querySelector('#studio [data-ui="inspector"]').getBoundingClientRect(),
         r = box.getBoundingClientRect(),
         bar = box.querySelector('[role="progressbar"]'),
-        note = document.querySelector('#studio [data-ui="inspector"] [data-note="step-action"]')
+        note = document.querySelector('#studio [data-ui="inspector"] [data-why="step-action"]')
       return {
         main: seen.filter((n) => n.dataset.variant === 'default').map((n) => [n.textContent, n.disabled]),
         inside: r.height > 0 && r.top >= pane.top && r.bottom <= pane.bottom + 1,
