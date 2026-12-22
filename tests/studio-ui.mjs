@@ -119,7 +119,8 @@ async function keys() {
     if (where === 'page') await ev(() => document.activeElement?.blur())
     // Studio v3 W4: Hoạt ảnh has no tree, so its clip list is the list.
     if (where === 'list') await ev(() => [...document.querySelectorAll('#studio .st-item.on, #studio .st-clip')].find((n) => n.checkVisibility()).focus())
-    if (where === 'stage') await page.click('#studio [data-shot="full"]')
+    // Studio U3.2: the shots are a select now; 1x is a button that changes nothing here.
+    if (where === 'stage') await page.click('#studio [data-speed="1"]')
     const focus = await ev(() => document.activeElement === document.body ? 'body' : document.activeElement.className || document.activeElement.tagName)
     const m0 = await muted()
     await page.keyboard.press('m'); await wait(200)
