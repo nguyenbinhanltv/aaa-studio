@@ -464,7 +464,8 @@ async function inspect() {
     let clicks = 0
     if (!(await seen(pane))) {
       const at = await ev((ui) => {
-        const b = [...document.querySelectorAll(`#studio [data-ui="${ui}"]`)].find((e) => e.checkVisibility()), r = b?.getBoundingClientRect()
+        // a tab, or its button in the status bar while the bottom panel is closed
+        const b = [...document.querySelectorAll(`#studio [data-ui="${ui}"], #studio .sh-shortcuts button`)].find((e) => e.checkVisibility() && (e.dataset.ui || 'dock:' + e.textContent) === ui), r = b?.getBoundingClientRect()
         return r && r.right <= innerWidth && r.bottom <= innerHeight ? [r.x + r.width / 2, r.y + r.height / 2] : null
       }, tab + ':' + pane)
       assert(at, pane + ': its tab is not on screen')
