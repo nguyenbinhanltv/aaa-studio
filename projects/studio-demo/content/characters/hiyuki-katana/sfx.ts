@@ -1,16 +1,21 @@
 // Schedule a short window of clip time. Pause, seek and speed changes invalidate pending starts.
-import { combatAudio, type AudioVoiceHandle } from "../../../studio/audio/combatAudioEngine";
+import { combatAudio, type AudioVoiceHandle } from "../../../runtime/audio/combatAudioEngine";
 import { render, type Pcm } from "../../../../../packages/audio/dsp";
-import { loadBank, mixFoley, type Bank } from "../../../studio/audio/recordings";
+import { loadBank, mixFoley, type Bank } from "../../../runtime/audio/recordings";
 import { CUES } from "./sfx-cues";
-import type { iaiAudition } from "./audition";
 
 // 「凍れ。」 VOICEVOX:九州そら, ノーマル 16. Skip the pre-roll from pipelines/voice/voicevox/sora.py.
 const FREEZE_FRAME = 128;
 const FREEZE_OFFSET = 2344 / 24000;
 const FREEZE_GAIN = 0.7071 * 10 ** (-5.1 / 20);
 
-export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: ReturnType<typeof iaiAudition>) {
+/** An optional local mix that replaces cues (the Studio's Iai audition, studio/hiyuki/audition.ts). */
+export type Audition = {
+  load(): Promise<void>;
+  buffer(id: string, openingDraw?: boolean): AudioBuffer | undefined;
+};
+
+export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: Audition) {
   const buffers = new Map<string, AudioBuffer>();
   let started = false;
   let last = -1;

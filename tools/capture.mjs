@@ -1,12 +1,16 @@
 // Slow-motion capture of every move for visual review:
-//   npm run build && node tools/capture.mjs <out dir> [scenario,scenario]
+//   npm run build && node tools/capture.mjs [--project <id>] [<out dir>] [scenario,scenario]
+// The project (tools/project-cli.mjs) must declare "practice"; with no --project or AAA_PROJECT, the legacy package
+// (said on stderr). Frames go to work/<id>/capture unless an out dir is given.
 // Frames are written as <scenario>_NN.jpg; stitch them with pipelines/blender/stitch.py
 // or any contact-sheet tool. Uses the ?rate= debug switch in src/main.ts.
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { mkdirSync } from "node:fs";
-const out = process.argv[2] || "work/capture",
-  only = process.argv[3]?.split(","),
+import { cliProject, orExit } from "./project-cli.mjs";
+const project = orExit(() => cliProject({ tool: "capture", needs: ["practice"], fallback: "legacy" }));
+const out = project.out(project.args[0], "capture"),
+  only = project.args[1]?.split(","),
   RATE = 0.2;
 mkdirSync(out, { recursive: true });
 const server = await preview({ preview: { host: "127.0.0.1", port: 4182 } });
@@ -22,7 +26,7 @@ try {
   page.on("console", (m) => m.type() === "error" && console.log(m.text()));
   await page.goto(
     server.resolvedUrls.local[0] +
-      "?project=studio-demo&practice&rate=" +
+      "?project=" + project.id + "&practice&rate=" +
       RATE +
       (process.env.QUERY || ""),
   );

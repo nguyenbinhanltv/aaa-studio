@@ -1,0 +1,10 @@
+{
+  "note": "a project looks up the Studio's .st-boot",
+  "expect": [
+    {
+      "rule": "studio-dom",
+      "match": ".st-boot"
+    }
+  ],
+  "only": true
+}

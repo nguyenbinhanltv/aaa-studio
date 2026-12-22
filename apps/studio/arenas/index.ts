@@ -3,7 +3,7 @@
 // the Studio mounts and compiled (renderer.compileAsync, into the target the game draws to, each arena as it stands when
 // shown, its backgrounds drawn once) before the first switch, and again once the first item is fully on stage if it
 // brought a light of its own, so switching arenas or the stage's mode links no shader program. They share the game's
-// environment probe, baked from the Torii sanctuary (projects/studio-demo/studio/arena/world.ts): reflections on the grid carry Torii's
+// environment probe, baked from the Torii sanctuary (projects/studio-demo/runtime/world/world.ts): reflections on the grid carry Torii's
 // colours, which keeps the baseline pictures comparable.
 // Studio v3 N1: arena 1 is the shared stage (apps/studio/stagekit/), where every item opens; the ink-wash stage and the
 // old arena are test backdrops the Phòng tập picks (apps/studio/studio.ts).
@@ -11,18 +11,22 @@ import * as T from "three";
 import "./index.css";
 import type { LightRig } from "../../../packages/core/lights";
 import { stageKit } from "../stagekit";
-import {sceneTools, type Arena, type ArenaId} from "../../../packages/project-api/scene"
-export type {Arena, ArenaId, Ground} from "../../../packages/project-api/scene"
+import type {Arena, ArenaId, EnvironmentCapability} from "../../../packages/project-api/environment"
+export type {Arena, ArenaId, Ground} from "../../../packages/project-api/environment"
 
 /** How long a light takes to fade on a switch. */
 const FADE_MS = 160;
 
-export function arenaBook(scene: T.Scene, objects: T.Object3D[], rig: LightRig) {
+/** `env`: the project's environment capability; without it the shared stage is the only arena. */
+export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapability | undefined) {
   const neutral = stageKit(scene),
-    {backdrops,environment:legacy} = sceneTools().arenas(scene, objects);
-  const list: Arena[] = [neutral, ...backdrops, legacy];
-  // The scene as the game left it.
-  let current: Arena = legacy;
+    objects = env?.objects ?? [],
+    made = env?.arenas(scene, objects),
+    backdrops = made?.backdrops ?? [],
+    legacy: Arena | undefined = made?.environment;
+  const list: Arena[] = [neutral, ...backdrops, ...(legacy ? [legacy] : [])];
+  // The scene as the game left it (the shared stage on a project without an environment).
+  let current: Arena = legacy ?? neutral;
   let floorOn = true;
 
   // The renderer, the camera and the target the scene is drawn into.

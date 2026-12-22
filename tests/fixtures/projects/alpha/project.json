@@ -1,0 +1,7 @@
+{
+  "id": "alpha",
+  "name": "Alpha",
+  "entry": "/projects/alpha/index.html",
+  "integration": "studio/index.ts",
+  "capabilities": []
+}

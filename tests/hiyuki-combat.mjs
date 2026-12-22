@@ -183,7 +183,7 @@ try {
   // Drive the actual player synchronously while the timeline is stopped.
   // Inspect mixer calls, retaining --mute-audio on the browser throughout.
   await page.evaluate(async()=>{
-    const {combatAudio: audio}=await import('/projects/studio-demo/studio/audio/combatAudioEngine.ts')
+    const {combatAudio: audio}=await import('/projects/studio-demo/runtime/audio/combatAudioEngine.ts')
     const saved=[audio.playBuffer,audio.playDialogue,audio.play]
     const calls=[], winds=[]
     let stops=0

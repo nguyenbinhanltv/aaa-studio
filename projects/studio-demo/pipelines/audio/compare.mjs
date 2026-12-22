@@ -44,7 +44,7 @@ try {
     const { outputFiles } = await build({
       stdin:{resolveDir:version==='old'?base:resolve('projects/studio-demo'),contents:version==='old'
         ? "export {CombatAudioEngine} from './combatAudioEngine'; export {synthJobs} from './sfxSynth'"
-        : "export {CombatAudioEngine} from './studio/audio/combatAudioEngine'; export {synthJobs} from './content/audio/sfxSynth'"},
+        : "export {CombatAudioEngine} from './runtime/audio/combatAudioEngine'; export {synthJobs} from './content/audio/sfxSynth'"},
       format:'iife',globalName:'bank',write:false,bundle:true,logLevel:'silent',
     })
     await page.addScriptTag({content:outputFiles[0].text})

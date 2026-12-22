@@ -1,10 +1,10 @@
 // Studio v2 G6: the top bar's speaker button (#mute), the Audio Mix fold and "Giảm chớp", wired once at start-up,
 // before any model loads, on every page (the Studio and the ?qa test page). #mute sits in the top bar outside #hud
 // (index.html), so nothing fading the fight's HUD hides it. M and the Studio's audio.mute command press it.
-import { combatAudio, mute, muted, playSlot, unlock } from "./sound";
+import { combatAudio, mute, muted, playSlot, unlock } from "../../runtime/audio/sound";
 // Studio v3 B3: the Audio Mix and "Giảm chớp" are built in code (legacy-game-arena/hud/page.ts) and may be out of the
 // page here; `$` and byId() find them.
-import { $, byId } from "../../../../packages/core/dom";
+import { $, byId } from "../../runtime/hud/dom";
 const DISPLAY_KEY = "vesper_display_v1";
 
 /** The speaker glyph on #mute: crossed out when muted. */

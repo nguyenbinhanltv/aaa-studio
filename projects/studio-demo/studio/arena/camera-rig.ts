@@ -4,7 +4,7 @@
 // host reach them through this one object, so none of them holds a copy.
 import * as T from "three";
 import { Spring, Recoil } from "../../../../packages/animation/motion";
-import { FLOOR, type FightState } from "./fightstate";
+import { FLOOR, type FightState } from "../../runtime/combat/fightstate";
 
 /** The live third-person view: where the camera is, what it looks at, its lens. */
 export type View = { eye: T.Vector3; look: T.Vector3; fov: number };

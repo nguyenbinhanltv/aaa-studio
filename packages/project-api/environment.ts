@@ -1,0 +1,29 @@
+// Capability: environment, the project's test backdrops beside the Studio's shared stage (docs/architecture/overview.md#project-api).
+// Without it the Studio has its neutral stage alone (apps/studio/stagekit/), in its Sáng and Tối modes.
+import type * as T from 'three'
+
+export type ArenaId = string
+export type Ground = 'light' | 'dark' | 'fixed'
+export interface Arena {
+  readonly id: ArenaId
+  readonly label: string
+  readonly key: '1' | '2' | '3'
+  /** Its own objects, in the scene and hidden while another arena is up. */
+  readonly root: T.Object3D
+  /** The rig's lights it fades to on entering. */
+  readonly lights: Record<string, number>
+  /** Light or dark ground (the grid's switch), or fixed. */
+  readonly ground: Ground
+  readonly ownGround?: boolean
+  enter(): void
+  leave(): void
+}
+
+export interface EnvironmentCapability {
+  /** The project's backdrops and its own environment (the scene as the game builds it), made when the Studio mounts. */
+  arenas(scene: T.Scene, objects: T.Object3D[]): { backdrops: Arena[]; environment: Arena }
+  /** The environment's own objects in the scene, hidden while the shared stage shows. */
+  objects: T.Object3D[]
+  /** What notes call each arena key. */
+  names: Record<string, string>
+}

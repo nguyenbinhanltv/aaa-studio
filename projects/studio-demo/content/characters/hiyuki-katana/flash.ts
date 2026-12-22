@@ -2,8 +2,11 @@ import * as T from "three";
 
 // Share the Studio preference across the four sword players. Read it even
 // while paused so a checkbox change affects the frame already on screen.
-const control = typeof document === "undefined" ? null : document.querySelector<HTMLInputElement>("#reduceFlash");
-export const reducedFlash = () => control?.checked === true;
+// The checkbox may be built after this module loads (the Studio builds the project's controls on mount), so it is
+// looked up until found, then kept.
+let control: HTMLInputElement | null = null;
+const box = () => (control ??= typeof document === "undefined" ? null : (document.getElementById("reduceFlash") as HTMLInputElement | null));
+export const reducedFlash = () => box()?.checked === true;
 const strength = { get value() { return reducedFlash() ? .32 : 1; } };
 const wired = new WeakSet<T.Material>();
 

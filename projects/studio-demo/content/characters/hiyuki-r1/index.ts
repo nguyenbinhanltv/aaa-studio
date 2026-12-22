@@ -1,15 +1,12 @@
 import * as T from "three";
 import { stages, type Id, type SetPiece } from "../../effects/hiyuki-student10/stages.mjs";
-import { combatAudio } from "../../../studio/audio/combatAudioEngine";
+import { combatAudio } from "../../../runtime/audio/combatAudioEngine";
 import { sceneLens } from "../../../../../packages/core/sceneLens";
-import { h } from "../../../../../packages/project-api/elements";
-import {studio} from "../../../studio/services";
 import type { Clip } from "../../../../../packages/project-api/scene";
 import { motion } from "./motion";
 import { petals } from "../../effects/hiyuki-combat/petals.mjs";
 import { battleVoice } from "../hiyuki-combat/voice";
 import { bindFlashes, reducedFlash } from "../hiyuki-katana/flash";
-import "../hiyuki-combat/panel.css";
 
 const catalog: Record<Id, { label: string; audio: URL; beats: [number, string][] }> = {
   "loi-giang": {
@@ -59,7 +56,19 @@ function soundtrack() {
   };
 }
 
-export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group, at: T.Vector3) {
+/** The R1 controls. The project's Studio integration builds them (studio/hiyuki/hiyuki-r1.ts); a test can pass plain values. */
+export type R1Controls = {
+  tools: NonNullable<Clip["tools"]>;
+  view: { value: string };
+  fx: { checked: boolean };
+  mix: { value: string };
+  /** Offer the second mix: only Hỏa Luân has one. */
+  showMix(on: boolean): void;
+  /** Called after the person changes a control. */
+  onChange(listener: (control: "view" | "fx" | "mix") => void): void;
+};
+
+export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group, at: T.Vector3, ui: R1Controls) {
   const data = await motion();
   const sound = soundtrack();
   const voice = battleVoice(model);
@@ -68,14 +77,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
     "anh-liet": ["shadow", 101],
     "hoa-luan": ["fire", 37],
   } as const;
-  const view = h("select", { "aria-label": "Góc máy R1" },
-    h("option", { value: "film" }, "Điện ảnh"), h("option", { value: "wide" }, "Góc rộng"));
-  const fx = h("input", { type: "checkbox", checked: true });
-  const mix = h("select", { "aria-label": "Âm thanh Hỏa Luân" },
-    h("option", { value: "B" }, "B · Va chạm"), h("option", { value: "A" }, "A · Gió xoáy"));
-  const panel = h("div", { class: "hyk-tools", data: { r1: true } },
-    h("div", {}, view, h("label", {}, fx, "VFX")));
-  const tools = { panel, revision: 0 };
+  const { view, fx, mix, tools } = ui;
   const footL = model.getObjectByName("footL")!, footR = model.getObjectByName("footR")!;
   const hips = model.getObjectByName("hips")!;
   const camera = new T.PerspectiveCamera();
@@ -134,8 +136,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
     if (!active) return;
     voice.prepare(lines[active.id][0]);
     set = active.mount();
-    if (active.id === "hoa-luan") panel.append(mix);
-    else mix.remove();
+    ui.showMix(active.id === "hoa-luan");
     selectSound();
   }
   function refresh() {
@@ -175,9 +176,11 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
       last = f;
     }
   }
-  fx.onchange = () => { last = -1; refresh(); };
-  view.onchange = () => { void studio.commands.run("camera.shot", "full"); last = -1; refresh(); };
-  mix.onchange = selectSound;
+  ui.onChange(control => {
+    if (control === "mix") return selectSound();
+    last = -1;
+    refresh();
+  });
   return {
     moves, play, stop, refresh,
     get active() { return !!active; },

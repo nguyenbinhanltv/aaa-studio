@@ -4,11 +4,13 @@
 //   ANY  /studio-api/v1/projects/<project>/avatars[/...]   the engine's routes (apps/api/avatar/studio.mjs lists them);
 //                                                          forwarded to the local API when that holds the Store
 // Only the Studio's own page or a tool on this machine is served (vite-local-guard.ts); a write must carry X-Studio: 1.
+// Which projects: the one registry's decision (apps/api/registry.ts), the same as the editor and tool routes.
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { fromStudio } from './vite-local-guard'
+import type { StudioRegistry } from './project-packages'
 
 type Avatars = {
   AVATAR_ROUTE: RegExp
@@ -32,7 +34,7 @@ function avatarsOf() {
   return avatars
 }
 
-async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
+async function handle(registry: StudioRegistry, req: IncomingMessage, res: ServerResponse, next: () => void) {
   const raw = req.url ?? ''
   if (!ROUTE.test(raw)) return next()
   const write = req.method !== 'GET' && req.method !== 'HEAD'
@@ -40,16 +42,18 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
   try {
     const a = await avatarsOf()
     const [, project, rest = '', search = ''] = a.AVATAR_ROUTE.exec(raw) ?? []
-    if (!project || (process.env.VITE_EDITOR_ONLY === "1" && !/^local-[a-f0-9-]{36}$/.test(project))) return send(res, 404, { error: { code: 'not_found', message: 'Not found' } })
+    if (!project) return send(res, 404, { error: { code: 'not_found', message: 'Not found' } })
+    const decision = await registry.resolve(project)
+    if (decision.status !== 'available') return send(res, decision.http, { error: { code: decision.code.toLowerCase(), message: decision.message } })
     await a.serveStudio(req, res, { project, rest, search })
   } catch (err) {
     if (!res.headersSent) send(res, 500, { error: { code: 'internal', message: err instanceof Error ? err.message : String(err) } })
   }
 }
 
-export function studioAvatars(): Plugin {
+export function studioAvatars(registry: StudioRegistry): Plugin {
   const use = (server: { middlewares: { use: (f: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) => void } }) => {
-    server.middlewares.use((req, res, next) => void handle(req, res, next))
+    server.middlewares.use((req, res, next) => void handle(registry, req, res, next))
   }
   return { name: 'studio-avatars', configureServer: use, configurePreviewServer: use }
 }

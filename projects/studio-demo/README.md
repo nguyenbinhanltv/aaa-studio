@@ -10,7 +10,12 @@ The [project entry](content/characters/ta-hoi-yen.ts) uses the private VRM saved
 
 ## Integration
 
-[studio/index.ts](studio/index.ts) is the only registration entry. It exposes resources separately from the scene. [studio/characters.ts](studio/characters.ts) supplies the cast and practice definitions. The [arena](studio/arena), [effects](studio/effects) and [audio](studio/audio) use shared services from the host. Run scripts in [pipelines](pipelines) from the repository root. [Source declarations](catalog/sources.json) identify the public paths this package uses and the optional external model.
+[studio/index.ts](studio/index.ts) is the only registration entry. It exposes resources separately from the scene. [studio/characters.ts](studio/characters.ts) supplies the cast and practice definitions. The [arena](studio/arena) (fight loop, HUD, Studio host), [effect rooms](studio/effects), [sound browser](studio/audio) and [HIYUKI's tool panels](studio/hiyuki) use shared services from the host. Run scripts in [pipelines](pipelines) from the repository root. [Source declarations](catalog/sources.json) identify the public paths this package uses and the optional external model.
+
+Dependencies point one way: `studio/` composes `runtime/` and `content/`, and neither of those imports `studio/`, not even for a type ([test](tests/boundary.mjs)).
+
+- [runtime](runtime) is the game's own code: the [audio engine](runtime/audio) (playback, recordings, the synthesis worker), the [fight state](runtime/combat/fightstate.ts), the Torii [world](runtime/world) and the shared in-fight [effects](runtime/effects). It reads the project's data in `content/` (slot table, Foley index, synthesis recipes).
+- Character code takes its controls from the integration. The HIYUKI combat kit and R1 receive the panels that [studio/hiyuki](studio/hiyuki) builds, loaded with them as one chunk. The Iai audition (`studio/hiyuki/audition.ts`) reaches the katana sound only through the `Audition` type. None of them run a Studio command.
 
 ## Project data
 

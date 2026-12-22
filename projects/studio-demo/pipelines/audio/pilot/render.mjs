@@ -22,9 +22,9 @@ const scenes = [
 ]
 const versions = ['base','free','a','b']
 const {outputFiles} = await build({stdin:{resolveDir:process.cwd(),contents:`
-  export { CombatAudioEngine } from './projects/studio-demo/studio/audio/combatAudioEngine'
+  export { CombatAudioEngine } from './projects/studio-demo/runtime/audio/combatAudioEngine'
   export { synthJobs, synthSfx } from './projects/studio-demo/content/audio/sfxSynth'
-  export { mixFoley, unpack } from './projects/studio-demo/studio/audio/recordings'
+  export { mixFoley, unpack } from './projects/studio-demo/runtime/audio/recordings'
   export { render, loudest } from './packages/audio/dsp'
   export { CUES } from './projects/studio-demo/content/characters/hiyuki-katana/sfx-cues'
   export { default as index } from './projects/studio-demo/content/audio/foley-index.json'
