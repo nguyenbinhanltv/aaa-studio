@@ -2013,7 +2013,10 @@ export function mount(session: ProjectSession) {
     // U1.1: a link, a note or __studio.restore() that could not be applied whole says which parts it left out; a part
     // that threw makes it an error message with "Chép chi tiết".
     skipped(parts, errors) {
-      const text = "Không khôi phục được " + parts.map((p) => PART_NAMES[p] ?? p).join(", ");
+      // U2.4: the held uniforms name the "<material key>|<uniform>" that found nothing (apps/studio/shaderlab.ts).
+      const missed = shader.missed();
+      const name = (p: string) => (p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? ` và ${missed.length - 3} nữa` : ""})` : PART_NAMES[p] ?? p);
+      const text = "Không khôi phục được " + parts.map(name).join(", ");
       if (errors.length) report(text, errors[0]);
       else toast(text + ".");
     },

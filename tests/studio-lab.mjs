@@ -292,6 +292,85 @@ try {
     assert(Math.abs(r.heldValue - 0.4321) < 1e-6, 'held ' + JSON.stringify(r))
     assert(r.loaded >= 1 && Math.abs(r.back - 0.4321) < 1e-6, 'preset ' + JSON.stringify(r))
     assert(!r.presets.includes('lab-test') && r.held === 0, 'cleanup ' + JSON.stringify(r))
+    // U2.4: stable keys. The parry plays on, so materials show and hide between two scans: no key changes material.
+    const toggled = await page.evaluate(async () => {
+      const s = window.__studio.shader
+      const a = s.scan(), mats = new Map(a.map((e) => [e.key, s.material(e.key)]))
+      const shownA = new Map(a.map((e) => [e.key, e.visible]))
+      let b = a, changed = 0
+      for (let i = 0; i < 12 && !changed; i++) {
+        await new Promise((r) => setTimeout(r, 250))
+        if (i === 6) window.__studio.fx('parry')
+        b = s.scan()
+        changed = b.filter((e) => shownA.has(e.key) && shownA.get(e.key) !== e.visible).length
+      }
+      const moved = b.filter((e) => mats.has(e.key) && s.material(e.key) !== mats.get(e.key)).map((e) => e.key)
+      const legacyMoved = b.filter((e) => a.find((x) => x.key === e.key)?.legacy !== e.legacy).length
+      return { changed, moved, legacyMoved, same: b.every((e) => e.key.startsWith('/')) && a.length === b.length }
+    })
+    say('shader keys: visibility changed on', toggled.changed, 'materials; stable keys moved', toggled.moved.length, '; old keys moved', toggled.legacyMoved)
+    assert(toggled.changed > 0, 'no material showed or hid between the scans ' + JSON.stringify(toggled))
+    assert(toggled.same && !toggled.moved.length, 'a stable key moved with visibility ' + JSON.stringify(toggled))
+    // An old key (a preset or link saved before U2.4) still finds its material, held under the stable key.
+    const legacy = await page.evaluate(([key, name]) => {
+      const s = window.__studio.shader, e = s.scan().find((x) => x.key === key)
+      const ok = s.holdValues({ [`${e.legacy}|${name}`]: 0.25 })
+      const out = { ok, legacy: e.legacy, value: s.value(key, name), held: Object.keys(s.heldValues()), missed: s.missed() }
+      s.release()
+      return out
+    }, [target.key, uniform.name])
+    assert(legacy.ok && Math.abs(legacy.value - 0.25) < 1e-6 && legacy.held.includes(`${target.key}|${uniform.name}`) && !legacy.missed.length, 'old key ' + JSON.stringify(legacy))
+    // Keys that find nothing are named: missed(), the line under the list, and the state's message (studio.ts skipped).
+    const unmatched = await page.evaluate(async () => {
+      const s = window.__studio.shader
+      const ok = s.holdValues({ '/nope/Mat|uProgress': 1, 'OldMissing|uX': 2 })
+      const note = document.querySelector('#studio [data-shader="missed"]')
+      const out = { ok, missed: s.missed(), note: note && !note.hidden ? note.textContent : null }
+      s.release()
+      out.after = note.hidden
+      return out
+    })
+    assert(!unmatched.ok && unmatched.missed.length === 2 && /nope\/Mat\|uProgress/.test(unmatched.note) && unmatched.after, 'unmatched ' + JSON.stringify(unmatched))
+    // A disposed material leaves the held maps and the links (audit Shader L2); a hidden pooled one, so nothing on screen changes.
+    const disposed = await page.evaluate(([key, name]) => {
+      const s = window.__studio.shader, list = s.scan()
+      const e = list.find((x) => x.key !== key && !x.visible && x.uniforms.some((u) => u.kind === 'number')) ?? list.find((x) => x.key !== key && x.uniforms.some((u) => u.kind === 'number'))
+      const u = e.uniforms.find((x) => x.kind === 'number').name
+      s.hold(e.key, u, 0.5)
+      const before = s.held()
+      s.material(e.key).dispose()
+      const out = { key: e.key, before, after: s.held(), links: Object.keys(s.heldValues()), listed: s.scan().some((x) => x.key === e.key) }
+      return out
+    }, [target.key, uniform.name])
+    assert(disposed.before === 1 && disposed.after === 0 && !disposed.links.length, 'dispose ' + JSON.stringify(disposed))
+    // A preset applied after a reload holds the same material, by its key.
+    await page.evaluate(([key, name]) => {
+      const s = window.__studio.shader
+      s.release()
+      s.hold(key, name, 0.4321)
+      s.save('lab-stable')
+      s.release()
+    }, [target.key, uniform.name])
+    await page.reload()
+    await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+    await wait(1500)
+    await choose('tacet')
+    await page.evaluate(() => window.__studio.fx('parry'))
+    await wait(1000)
+    const reloaded = await page.evaluate(async ([key, name]) => {
+      const s = window.__studio.shader
+      s.scan()
+      const loaded = s.load('lab-stable')
+      await new Promise((r) => setTimeout(r, 400))
+      const out = { loaded, missed: s.missed(), value: s.value(key, name), held: s.heldValues() }
+      s.remove('lab-stable')
+      s.release()
+      return out
+    }, [target.key, uniform.name])
+    assert(reloaded.loaded >= 1 && !reloaded.missed.length && Math.abs(reloaded.value - 0.4321) < 1e-6 && `${target.key}|${uniform.name}` in reloaded.held, 'preset after a reload ' + JSON.stringify(reloaded))
+    say('shader: old key held', legacy.legacy, '; disposed', disposed.key, 'left the held maps; preset after a reload held', Object.keys(reloaded.held))
+    r.stable = { toggled, legacy: legacy.legacy, unmatched: unmatched.missed, disposed: disposed.key, reloaded: Object.keys(reloaded.held) }
     report.shader = { materials: list.length, visible: shown.length, uProgress: progress.map((m) => m.key), tried: `${target.key}.${uniform.name}`, ...r }
     if (process.env.SHOTS) {
       await section(page, 'Shader')
