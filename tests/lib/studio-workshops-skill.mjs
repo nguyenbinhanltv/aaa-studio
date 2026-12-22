@@ -57,7 +57,7 @@ export async function skillPart({ open, base, report }) {
   const raf = (n = 1) => ev((n) => new Promise((f) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : f()); go() }), n)
   const showTab = async () => {
     await ev(() => window.__studio.ui.show('ws:vfx'))
-    await ev(() => window.__studio.ui.show('tab:Kỹ năng'))
+    await ev(() => window.__studio.ui.show('tab:skill'))
     // UX10: the seed, the curve's points, the tuned fields and the JSON file are folded under Nâng cao.
     await ev(() => (document.querySelector('#studio [data-hook="skill-pane"] [data-fold="advanced"]').open = true))
     await wait(300)

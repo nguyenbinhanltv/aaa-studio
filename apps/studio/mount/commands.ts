@@ -1,5 +1,6 @@
 // The shell's own commands; taken out of apps/studio/studio.ts (U4.2). mount() adds them beside those of the other parts,
 // in the order Ctrl+K lists them.
+import { t } from "../lang";
 import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
@@ -24,13 +25,13 @@ export function pageCommands(o: {
 }): Command[] {
   const { sh, guide, tree, moves, tl } = o;
   return [
-    { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => document.getElementById("mute")?.click() },
+    { id: "audio.mute", title: t("Mute or unmute"), group: t("Sound"), keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => document.getElementById("mute")?.click() },
     ...undoCommands,
-    { id: "guide.toggle", title: "Mở hoặc đóng hướng dẫn", group: "Trợ giúp", keys: ["?", "H"], dialog: true, enabled: () => !o.notes().writing, run: () => guide.toggle() },
+    { id: "guide.toggle", title: t("Open or close the guide"), group: t("Help"), keys: ["?", "H"], dialog: true, enabled: () => !o.notes().writing, run: () => guide.toggle() },
     {
       id: "ui.escape",
-      title: "Đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở",
-      group: "Điều hướng",
+      title: t("Close the open guide, note or floating layer"),
+      group: t("Navigation"),
       keys: ["Escape"],
       scope: ["global", "text"],
       dialog: true,
@@ -47,8 +48,8 @@ export function pageCommands(o: {
     ...o.room,
     {
       id: "play.replay",
-      title: "Phát lại clip hoặc chiêu đang chọn",
-      group: "Phát",
+      title: t("Replay the chosen clip or move"),
+      group: t("Playback"),
       keys: ["R"],
       run() {
         if (tl.clip) tl.pick(tl.clip);
@@ -71,36 +72,36 @@ export function shellCommands(o: {
   const { sh, access, cam, sync, setWorkspace } = o;
   const { need, isShown, openPanel, showTarget, hideTarget } = o.opens;
   return [
-    { id: "camera.shot", title: "Góc máy", group: "Camera", run: (s) => (cam.setShot(s as Shot), sync()) },
-    { id: "camera.spin", title: "Tự quay vòng", group: "Camera", run: () => ((cam.spin = !cam.spin), sync()) },
-    { id: "project.edit", title: "Dự án · Tài nguyên", group: "Điều hướng", run: async () => (await import("../project/panel")).openProject(true) },
-    { id: "ui.show", title: "Mở workspace, tab, bảng hoặc lớp nổi", group: "Điều hướng", run: (id) => showTarget(need(id)) },
+    { id: "camera.shot", title: t("Camera angle"), group: "Camera", run: (s) => (cam.setShot(s as Shot), sync()) },
+    { id: "camera.spin", title: t("Turn round by itself"), group: "Camera", run: () => ((cam.spin = !cam.spin), sync()) },
+    { id: "project.edit", title: t("Project · Assets"), group: t("Navigation"), run: async () => (await import("../project/panel")).openProject(true) },
+    { id: "ui.show", title: t("Open a workspace, tab, panel or floating layer"), group: t("Navigation"), run: (id) => showTarget(need(id)) },
     {
       id: "ui.toggle",
-      title: "Mở, hoặc đóng khi đang mở",
-      group: "Điều hướng",
+      title: t("Open, or close when open"),
+      group: t("Navigation"),
       run(id) {
-        const t = need(id);
-        if (isShown(t)) hideTarget(t);
-        else showTarget(t);
+        const at = need(id);
+        if (isShown(at)) hideTarget(at);
+        else showTarget(at);
       },
     },
     // Studio v2 L4: workspaces (Alt+1 .. Alt+7 since Studio v3 W1), the panels, and F6 between the regions.
     {
       id: "ws.show",
-      title: "Mở workspace theo id",
-      group: "Điều hướng",
+      title: t("Open a workspace by id"),
+      group: t("Navigation"),
       run(id) {
         const w = workspaceOf(id);
         if (!w) throw new Error("no such workspace: " + id);
         setWorkspace(w);
       },
     },
-    ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: "Điều hướng", keys: [`Alt+${i + 1}`], scope: ["global", "text"], enabled: () => access.has(w.id), why: () => access.why(w.id), run: () => setWorkspace(w.id) })),
-    { id: "panel.toggle", title: "Hiện hoặc ẩn bảng Danh mục, Thuộc tính hoặc Công cụ đo", group: "Điều hướng", run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
-    { id: "panels.toggle", title: "Ẩn hoặc hiện mọi bảng", group: "Điều hướng", keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
-    { id: "rail.labels", title: "Hiện hoặc ẩn chữ ở thanh bên", group: "Điều hướng", run: () => sh.labels() },
-    { id: "region.next", title: "Sang vùng kế", group: "Điều hướng", keys: ["F6"], scope: ["global", "text"], run: () => sh.focusRegion(1) },
-    { id: "region.prev", title: "Về vùng trước", group: "Điều hướng", keys: ["Shift+F6"], scope: ["global", "text"], run: () => sh.focusRegion(-1) },
+    ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: t("Navigation"), keys: [`Alt+${i + 1}`], scope: ["global", "text"], enabled: () => access.has(w.id), why: () => access.why(w.id), run: () => setWorkspace(w.id) })),
+    { id: "panel.toggle", title: t("Show or hide the Browser, Inspector or Tools panel"), group: t("Navigation"), run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
+    { id: "panels.toggle", title: t("Hide or show every panel"), group: t("Navigation"), keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
+    { id: "rail.labels", title: t("Show or hide the words in the sidebar"), group: t("Navigation"), run: () => sh.labels() },
+    { id: "region.next", title: t("Go to the next region"), group: t("Navigation"), keys: ["F6"], scope: ["global", "text"], run: () => sh.focusRegion(1) },
+    { id: "region.prev", title: t("Go to the previous region"), group: t("Navigation"), keys: ["Shift+F6"], scope: ["global", "text"], run: () => sh.focusRegion(-1) },
   ];
 }

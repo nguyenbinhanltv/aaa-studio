@@ -59,7 +59,7 @@ try {
   const st = () => v(() => window.__studio.avatar.state())
   const frames = () => v(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   const toasts = () => v(() => window.__toasts.slice())
-  const line = () => v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent ?? '')
+  const line = () => v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent ?? '')
 
   await v(() => window.__studio.avatar.show())
   await page.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 10000 })
@@ -180,7 +180,7 @@ try {
     const aborted = signal.aborted
     const calls = w.calls
     await new Promise((r) => setTimeout(r, 4500))
-    return { aborted, live: w.live, more: w.calls - calls, failure: document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent ?? '' }
+    return { aborted, live: w.live, more: w.calls - calls, failure: document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent ?? '' }
   })
   report.leave = leave
   say('leave:', JSON.stringify(leave))
@@ -194,7 +194,7 @@ try {
     api.listCharacters = (o = {}) => new Promise((_, fail) => o.signal?.addEventListener('abort', () => fail(o.signal.reason)))
     window.__studio.avatar.show()
   })
-  await page.waitForFunction(() => /không trả lời kịp/.test(document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent ?? ''), null, { timeout: 15000 })
+  await page.waitForFunction(() => /không trả lời kịp/.test(document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent ?? ''), null, { timeout: 15000 })
   const timeoutLine = await line()
   await v(() => {
     const api = window.__studio.avatar.api

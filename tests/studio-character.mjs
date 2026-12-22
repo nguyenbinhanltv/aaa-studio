@@ -102,7 +102,7 @@ async function pick(page, id) {
 const tab = async (page, id) => { await page.evaluate((i) => window.__studio.ui.show(i), id); await page.waitForTimeout(350) }
 /** The labels of the Sổ nhân vật that take more than one line, and the asset table's cells that break a line a word. */
 const broken = (page) => page.evaluate(() => {
-  const pane = document.querySelector('#studio [data-pane="Sổ nhân vật"]')
+  const pane = document.querySelector('#studio [data-pane="book"]')
   const lines = (el) => {
     const r = document.createRange()
     r.selectNodeContents(el)
@@ -122,8 +122,8 @@ try {
   let page = await open(1366, 768)
   const ev = (fn, arg) => page.evaluate(fn, arg)
   await tab(page, 'panel:browser')
-  await tab(page, 'dock:LOD')
-  await tab(page, 'tab:Sổ nhân vật')
+  await tab(page, 'dock:lod')
+  await tab(page, 'tab:book')
   const look = await ev(() => {
     const shown = (n) => n.checkVisibility()
     const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.textContent.trim())
@@ -198,13 +198,13 @@ try {
       assert(m.materials.length > 0 && (largest === 0 || m.textures.length > 0), `${id}: materials ${m.materials.length}, textures ${m.textures.length}`)
     }
     // What the three tabs show.
-    await tab(page, 'tab:Sổ nhân vật')
+    await tab(page, 'tab:book')
     const book1 = await ev(() => window.__studio.characters.shown())
-    await tab(page, 'tab:Vật liệu')
-    await tab(page, 'dock:LOD')
+    await tab(page, 'tab:materials')
+    await tab(page, 'dock:lod')
     const tabs = await ev(() => {
-      const pane = document.querySelector('#studio [data-pane="Vật liệu"]')
-      const lod = document.querySelector('#studio [data-pane="LOD"]')
+      const pane = document.querySelector('#studio [data-pane="materials"]')
+      const lod = document.querySelector('#studio [data-pane="lod"]')
       const rows = (t) => [...t.querySelectorAll('tbody tr:not([data-hook="table-empty"])')]
       return {
         cards: pane.querySelectorAll('[data-material]').length,
@@ -269,7 +269,7 @@ try {
 
   // ---- 5. a model from this machine ----
   const dummy = 'public/assets/dummy.glb', file = readGlb(dummy)
-  await tab(page, 'tab:Sổ nhân vật')
+  await tab(page, 'tab:book')
   await page.setInputFiles('#studio input[type=file][data-local]', dummy)
   await page.waitForFunction(() => window.__studio.characters.local().length === 1, null, { timeout: 30000 })
   await page.waitForTimeout(1500)
@@ -321,7 +321,7 @@ try {
   const bar = () => ev(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return [b.checkVisibility(), ...[...b.querySelectorAll('button')].map((x) => x.getAttribute('aria-pressed'))] })
   const stageBar = {}
   await pick(page, 'w:xuyen-vu'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
-  await tab(page, 'tab:Rig')
+  await tab(page, 'tab:rig')
   stageBar.weaponRig = await ev(() => [...document.querySelectorAll('#studio :is([data-hook="rig-actions"], [data-hook="rig-modes"]) button')].filter((b) => !b.disabled).map((b) => b.dataset.cmd))
   await pick(page, 'hiyuki'); await page.waitForTimeout(1200); stageBar.off = await bar()
   await page.click('#studio [data-ui="rig"] [data-cmd="rig.skeleton"]'); await page.click('#studio [data-ui="rig"] [data-cmd="rig.wire"]'); stageBar.on = await bar()
@@ -339,13 +339,13 @@ try {
   assert.deepEqual(stageBar.next.slice(1), ['false', 'false'], 'the switches do not follow a new item')
 
   await pick(page, 'hiyuki')
-  await tab(page, 'dock:Hiệu năng')
+  await tab(page, 'dock:performance')
   await page.waitForTimeout(2600)
   const cost = await ev(() => ({
     title: document.querySelector('#studio [data-hook="item-cost"] h4')?.textContent,
     tiles: Object.fromEntries([...document.querySelectorAll('#studio [data-hook="item-cost"] dd')].map((d) => [d.dataset.cost, d.textContent])),
-    buttons: [...document.querySelectorAll('#studio [data-pane="Hiệu năng"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd),
-    table: document.querySelector('#studio [data-pane="Hiệu năng"] table')?.checkVisibility() ?? false,
+    buttons: [...document.querySelectorAll('#studio [data-pane="performance"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd),
+    table: document.querySelector('#studio [data-pane="performance"] table')?.checkVisibility() ?? false,
     again: window.__studio.perf.item(),
   }))
   report.cost = cost
@@ -354,7 +354,7 @@ try {
   assert(digits(cost.tiles.calls) > 0 && digits(cost.tiles.triangles) > 1000 && cost.again.calls === digits(cost.tiles.calls), 'the item cost')
   assert.equal(cost.table, false, "the moves' table shows in Nhân vật")
   assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
-  await tab(page, 'ws:vfx'); await tab(page, 'dock:Hiệu năng')
+  await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
   await page.close()
 
@@ -362,7 +362,7 @@ try {
   for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     page = await open(w, h)
     await tab(page, 'panel:browser')
-    await tab(page, 'tab:Sổ nhân vật')
+    await tab(page, 'tab:book')
     const seen = await ev2(page, () => {
       const box = document.querySelector('#studio [data-ui="inspector"]').getBoundingClientRect()
       return [...document.querySelectorAll('#studio [data-hook="item-figures"] dd')].map((d) => { const r = d.getBoundingClientRect(); return d.textContent !== '' && r.top >= box.top && r.bottom <= box.bottom })

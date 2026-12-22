@@ -2,11 +2,10 @@
   "_about": "Vietnamese texts still in the code, per folder (tools/test/words.mjs). They only go down: run it with --write after translating.",
   "left": {
     "apps/api": 44,
-    "apps/studio": 70,
-    "apps/studio/arenas": 1,
+    "apps/studio": 1,
     "apps/studio/avatar": 86,
     "apps/studio/characters": 7,
-    "apps/studio/mount": 111,
+    "apps/studio/mount": 2,
     "apps/studio/project": 85,
     "apps/studio/ui": 194,
     "projects/studio-demo": 1,

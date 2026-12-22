@@ -91,7 +91,7 @@ export async function state({ open, browser, base, outDir, errors }) {
     // restore() skips it).
     ['hiyuki dressed', async () => {
       await clipAt('hiyuki', 'Hiyuki_Loi_Giang', 0.25)
-      await ev(() => { const s = window.__studio; s.commands.run('play.speed', 0.5); s.commands.run('play.loop'); s.ui.show('dock:Hiệu năng'); s.ui.show('tab:Ghi chú') })
+      await ev(() => { const s = window.__studio; s.commands.run('play.speed', 0.5); s.commands.run('play.loop'); s.ui.show('dock:performance'); s.ui.show('tab:notes') })
       await wait(500)
     }],
     // Tacet's strikes are its clips too (the game's clock plays them).
@@ -182,7 +182,7 @@ export async function state({ open, browser, base, outDir, errors }) {
   // The construct's parry (since 2026-12-21 its two strikes are the only moves).
   await choose('tacet')
   await ev(() => window.__studio.ui.show('ws:vfx'))
-  await ev(() => window.__studio.ui.show('tab:Shader'))
+  await ev(() => window.__studio.ui.show('tab:shader'))
   const inspector = () => ev(() => window.__studio.snapshot().tab ?? null)
   assert(await inspector(), 'the inspector is not open before the baseline')
   const saved = await ev(() => window.__studio.compare.save('parry'))
@@ -262,7 +262,7 @@ export async function state({ open, browser, base, outDir, errors }) {
   const note = await ev(() => window.__studio.notes.notes.at(-1))
   assert(note?.state?.item === 'hiyuki' && note.state.clip === where.clip, 'the note does not keep the state: ' + JSON.stringify(note?.state))
   await choose('tacet')
-  await ev(() => window.__studio.ui.show('tab:Ghi chú'))
+  await ev(() => window.__studio.ui.show('tab:notes'))
   await ev(() => window.__studio.commands.run('notes.filter', 'all'))
   const card = page.locator(`#studio [data-note="${note.id}"]`)
   const copyButton = await card.locator('[data-cmd="notes.link"]').count()

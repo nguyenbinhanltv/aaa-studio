@@ -2,6 +2,7 @@
 // The character studio at /studio: the game's engine with a viewer's shell.
 // Loaded on demand from src/main.ts (studio-2), so the game itself carries
 // none of it. Plan: work/studio/PLAN.md.
+import { t } from "./lang";
 import * as T from "three";
 import "./styles/tokens.css";
 import "./styles/base.css";
@@ -205,8 +206,8 @@ export function mount(session: ProjectSession) {
   const helpButton =
     (document.getElementById("help") as HTMLButtonElement | null) ??
     (document.querySelector<HTMLElement>("body > aside") ?? document.body.appendChild(h("aside"))).appendChild(h("button", { id: "help", type: "button" }, "?"));
-  helpButton.title = "Hướng dẫn studio (?)";
-  helpButton.setAttribute("aria-label", "Hướng dẫn studio");
+  helpButton.title = t("Studio guide (?)");
+  helpButton.setAttribute("aria-label", t("Studio guide"));
   bind(helpButton, "guide.toggle");
 
   // ---- Shell ----------------------------------------------------------------
@@ -214,25 +215,25 @@ export function mount(session: ProjectSession) {
   // (apps/studio/workspaces.ts, Studio v3 W1); Hiệu năng is in every dock, Số đo and Tham khảo where a clip or a move is studied.
   const sh = studioShell({
     inspector: [
-      { id: "Sổ nhân vật" },
-      { id: "Rig" },
-      { id: "Shader" },
-      { id: "Kỹ năng" }, // Studio v2 A4: a move's layers, seed, speed curve and presets (apps/studio/vfx/skill.ts)
-      { id: "Hiệu ứng" }, // Studio v2 V4: the picked reference card
-      { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (apps/studio/sfx/panel.ts)
+      { id: "book" },
+      { id: "rig" },
+      { id: "shader" },
+      { id: "skill" }, // Studio v2 A4: a move's layers, seed, speed curve and presets (apps/studio/vfx/skill.ts)
+      { id: "effect" }, // Studio v2 V4: the picked reference card
+      { id: "sound" }, // Studio v3 W5: the sound picked in the Thư viện SFX (apps/studio/sfx/panel.ts)
       // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (apps/studio/qa.ts); the Phòng tập's first tab (Studio v3 W7).
-      { id: "Kiểm thử" },
-      { id: "Soi clip" },
-      { id: "Tham khảo" },
-      { id: "Ghi chú" },
+      { id: "checks" },
+      { id: "clip" },
+      { id: "reference" },
+      { id: "notes" },
     ],
     dock: [
-      { id: "Dòng thời gian" },
-      { id: "Hiệu năng" },
-      { id: "Chuyển động" },
-      { id: "So sánh" },
-      { id: "Số đo" },
-      { id: "Hồ sơ" },
+      { id: "timeline" },
+      { id: "performance" },
+      { id: "motion" },
+      { id: "compare" },
+      { id: "measure" },
+      { id: "dossier" },
     ],
     project: session.project.name,
     offers: access.has,
@@ -269,8 +270,8 @@ export function mount(session: ProjectSession) {
   const camera = cameraBar();
   // U2.2: bumped when the item's effect sources change after it is on stage (HIYUKI's takes come once her file is in).
   const sourcesRev = signal(0);
-  const anim = sh.section(panes.part("Hoạt ảnh"), "clips");
-  const fx = sh.section(panes.part("VFX"), "moves");
+  const anim = sh.section(panes.part("clips"), "clips");
+  const fx = sh.section(panes.part("moves"), "moves");
   // Thư viện VFX (apps/studio/mount/library.ts).
   const hints = pointerHints();
   const library = libraryWorkspace({ sh, session, hints, vfx: () => vfx, setWorkspace });
@@ -280,7 +281,7 @@ export function mount(session: ProjectSession) {
   // The move head and the rows of the item's moves (apps/studio/mount/movelist.ts).
   const rows = moveList({ pane: fx, moves, cast, dummy, tl: () => tl, again: () => runs.again(), replay: (id) => runs.replay(id), videos: !!skills });
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the camera's bar on the picture, the second from the top bar.
-  const scene = panes.part("Cảnh");
+  const scene = panes.part("scene");
   // The stage's mode in every workspace and the Phòng tập's test backdrops (apps/studio/mount/stagemode.ts).
   const modes = stageModes({ stage, ws: () => sh.ws.peek(), clean, sync: () => sync() });
   const { setArena, stageFor, allowedKey } = modes;
@@ -295,14 +296,14 @@ export function mount(session: ProjectSession) {
     open: { choose: (it) => choose(it), workspace: setWorkspace, why: () => access.why("arena"), needFight: (under) => needFight(under) },
     run: () => ({ cam, tl: tl!, frame, each, now: nowOf, looped: () => moves.looped?.id ?? null, loop: moves.resume, sync, snapshot: read, restore: (s) => stateApi.restore(s) }),
   });
-  const audio = panes.part("Âm lượng");
+  const audio = panes.part("audio");
   audio.append(...ctl.place("audio"));
-  const notePane = sh.tabs.inspector.pane("Ghi chú");
+  const notePane = sh.tabs.inspector.pane("notes");
   // A video of the original beside the stage or over it, on the clip's frame (plan C1).
-  const refPane = sh.tabs.inspector.pane("Tham khảo");
+  const refPane = sh.tabs.inspector.pane("reference");
   // Long jobs of the Lab (Studio v2 L3b): a bar each, n of N, with "Dừng" (apps/studio/ui/progress.ts), over the dock's tabs.
   sh.tabs.dock.list.after(taskPanel());
-  const perf = studioPerf(host.scene, panes.lab("Hiệu năng"), panes.shown("Hiệu năng"));
+  const perf = studioPerf(host.scene, panes.lab("performance"), panes.shown("performance"));
   // Nhân vật: the rig, what the item draws, its book (apps/studio/mount/character.ts).
   const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it) });
   const { rig } = character;
@@ -335,7 +336,7 @@ export function mount(session: ProjectSession) {
   const costs = moveCosts({ perf, moves, onStage });
   // Runs in fixed steps for the tools: sources, replays, baselines, seeds, the speed curve (apps/studio/mount/runs.ts).
   const runs = effectRuns({ host, cast, moves, replay, now: nowOf, tl: () => tl, vfx: () => vfx, skill: () => skill, fight: () => fightFirst(), cut: () => cam.cut() });
-  const compare = studioCompare(panes.lab("So sánh"), panes.shown("So sánh"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
+  const compare = studioCompare(panes.lab("compare"), panes.shown("compare"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
     entries: () => runs.sources.entries().map((e) => ({ id: e.id, name: e.name, group: GROUP_NAMES[e.group] })),
     item: () => cast.item.id,
     now: () => vfx?.api.active()?.id.replace(/^game:[^:]+:/, ""),
@@ -407,7 +408,7 @@ export function mount(session: ProjectSession) {
     ...shellCommands({ sh, access, cam, sync, opens, setWorkspace }),
     ...rows.commands,
     ...library.commands,
-    { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
+    { id: "skill.show", title: t("My skills (when run on this machine)"), group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
     ...modes.commands,
     ...room.commands,
     // The project's controls (Studio Demo: fight.reset, scene.quality, scene.bloom, scene.reduceFlash,
@@ -449,7 +450,7 @@ export function mount(session: ProjectSession) {
       if (ws === "library") await libraryPart.open();
     },
   });
-  session.own(commands.add({ id: "link.copy", title: "Sao chép liên kết tới đúng chỗ này", group: "Điều hướng", run: () => copyLink() }));
+  session.own(commands.add({ id: "link.copy", title: t("Copy a link to this exact place"), group: t("Navigation"), run: () => copyLink() }));
 
   // The address applied and the first item on stage (apps/studio/mount/startup.ts).
   const { ready, showSaved } = startUp({

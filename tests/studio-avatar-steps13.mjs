@@ -89,7 +89,7 @@ try {
   await v(() => window.__studio.ui.show('panel:inspector'))
   await v(() => window.__studio.ui.show('ws:charakuru'))
   await page.waitForFunction(() => window.__studio.avatar.state().loaded && window.__studio.avatar.state().chosen, null, { timeout: 15000 })
-  await v(() => window.__studio.ui.show('tab:Bước'))
+  await v(() => window.__studio.ui.show('tab:step'))
   await page.addScriptTag({ path: AXE })
   const axe = async (label) => {
     const r = await v(async () => {

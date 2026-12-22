@@ -3,6 +3,7 @@
 // kinds of item its tree lists; apps/studio/ui/shell.ts shows and hides by it and apps/studio/mount/browser.ts filters the tree.
 // Items are told apart by kind, from their id, so an item that goes (Rin, her weapon, the cutscenes: round R0) needs
 // no change here. Old names of a workspace still open it (workspaceOf), for links, notes and scripts.
+import { t } from "./lang";
 import type { IconName } from "./ui/icons";
 import { fold } from "./ui/command";
 
@@ -28,7 +29,7 @@ export interface Workspace {
   label: string;
   icon: IconName;
   browser: readonly BrowserPart[];
-  /** Its tabs, by name, in the order the shell's tab rows have them. */
+  /** Its tabs, by id (apps/studio/tabnames.ts), in the order the shell's tab rows have them. */
   inspector: readonly string[];
   dock: readonly string[];
   /** Its page in the main region, in place of the 3D view until something plays; none: the picture. */
@@ -42,37 +43,42 @@ export interface Workspace {
 /** The workspaces, in the order of their keys (Alt+1 .. Alt+7). Ghi chú and Hiệu năng are in every one. */
 export const WORKSPACES: readonly Workspace[] = [
   // Studio v3 W2: the book, the rig and the materials of the item on stage; its LOD levels beside Hiệu năng. No clip list.
-  { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Vật liệu", "Ghi chú"], dock: ["Hiệu năng", "LOD"], stage: "light", transport: "always", items: ["character", "boss", "weapon", "local"] },
+  { id: "character", label: t("Character"), icon: "user", browser: ["tree"], inspector: ["book", "rig", "materials", "notes"], dock: ["performance", "lod"], stage: "light", transport: "always", items: ["character", "boss", "weapon", "local"] },
   // Round A3: Xưởng nhân vật (apps/studio/avatar/): the project's characters in the browser, the steps over the viewport,
   // the step on view and the VRM's information in the inspector, the agent's progress in the dock; no tree. The id stays
   // `charakuru` for old links (docs/planning/charakuru.md, decision 1).
-  { id: "charakuru", label: "Xưởng nhân vật", icon: "shirt", browser: ["charakuru"], inspector: ["Bước", "Thông tin VRM", "Ghi chú"], dock: ["Tiến trình", "Hiệu năng"], stage: "light", transport: "never", items: [] },
+  { id: "charakuru", label: t("Character workshop"), icon: "shirt", browser: ["charakuru"], inspector: ["step", "vrm", "notes"], dock: ["progress", "performance"], stage: "light", transport: "never", items: [] },
   // UX9: Soi clip is the first tab, the notes last, as in every workspace.
   // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
-  { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Soi clip", "Tham khảo", "Ghi chú"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", transport: "always", items: ["character", "boss", "cutscene", "local"] },
+  { id: "animation", label: t("Animation"), icon: "film", browser: ["picker", "clips"], inspector: ["clip", "reference", "notes"], dock: ["timeline", "performance", "motion", "measure"], stage: "light", transport: "always", items: ["character", "boss", "cutscene", "local"] },
   // UX10: the one-row picker over the moves, as in Hoạt ảnh, in place of the full tree.
   // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
   // those are the Thư viện VFX's, and the two share no tab but Ghi chú and Hiệu năng (tests/lib/studio-ui-workspaces.mjs).
-  { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["picker", "moves"], inspector: ["Shader", "Kỹ năng", "Tham khảo", "Ghi chú"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", transport: "always", items: ["character", "boss", "skill"] },
-  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], main: "sfx", dock: ["Hiệu năng"], stage: "light", transport: "never", items: [] },
+  { id: "vfx", label: t("Skill VFX"), icon: "sparkles", browser: ["picker", "moves"], inspector: ["shader", "skill", "reference", "notes"], dock: ["timeline", "performance", "compare", "measure", "dossier"], stage: "light", transport: "always", items: ["character", "boss", "skill"] },
+  { id: "sfx", label: t("SFX library"), icon: "audioLines", browser: ["sfx"], inspector: ["sound", "notes"], main: "sfx", dock: ["performance"], stage: "light", transport: "never", items: [] },
   // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
   // the test sources and the reference cards. UX11: the cards and the rooms are one grid in the main region.
-  { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], main: "library", inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Hiệu năng"], stage: "dark", transport: "effect", items: [] },
+  { id: "library", label: t("VFX library"), icon: "library", browser: ["rooms"], main: "library", inspector: ["effect", "notes"], dock: ["performance"], stage: "dark", transport: "effect", items: [] },
   // Studio v3 W7: the fighter (since 2026-12-21 the stand-in) against an opponent; the browser is the practice controls (apps/studio/arenas/practice-panel.ts:
   // fighter, opponent, test backdrop, the fight's buttons, "HUD trận đấu"), no tree; the Kiểm thử tab first.
-  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", transport: "effect", items: [] },
+  { id: "arena", label: t("Training room"), icon: "swords", browser: ["practice"], inspector: ["checks", "notes"], dock: ["performance"], stage: "light", transport: "effect", items: [] },
 ];
 
 /** The rail's groups (UX4). Its order is the user's of 2026-12-22; Alt+1 .. Alt+7 keep the order of WORKSPACES. */
 export const RAIL: readonly { label: string; items: readonly WorkspaceId[] }[] = [
-  { label: "Tạo hình", items: ["character", "charakuru"] },
-  { label: "Diễn và đánh", items: ["animation", "vfx", "arena"] },
-  { label: "Thư viện", items: ["sfx", "library"] },
+  { label: t("Create"), items: ["character", "charakuru"] },
+  { label: t("Animate and fight"), items: ["animation", "vfx", "arena"] },
+  { label: t("Library"), items: ["sfx", "library"] },
 ];
 
 /** Other names a workspace answers to: the ?practice flag's, the VRM workshop's and its label before A3. (The old drawer
  *  "VFX" is the id.) */
-const ALIASES: Record<string, WorkspaceId> = { practice: "arena", vrm: "charakuru", "xuong vrm": "charakuru", "xuong charakuru": "charakuru" };
+const ALIASES: Record<string, WorkspaceId> = {
+  practice: "arena", vrm: "charakuru", "xuong vrm": "charakuru", "xuong charakuru": "charakuru",
+  // The label of the page's other language (L0 of docs/planning/languages.md), folded.
+  characters: "character", "character workshop": "charakuru", "skill vfx": "vfx", "sfx library": "sfx", "vfx library": "library", "training room": "arena",
+  "nhan vat": "character", "xuong nhan vat": "charakuru", "hoat anh": "animation", "ky nang vfx": "vfx", "thu vien sfx": "sfx", "thu vien vfx": "library", "phong tap": "arena",
+};
 
 /** The workspace an id, a label ("Thư viện VFX", any case, with or without marks) or an old name stands for. */
 export function workspaceOf(name: unknown): WorkspaceId | undefined {

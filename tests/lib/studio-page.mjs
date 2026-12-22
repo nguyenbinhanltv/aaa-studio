@@ -1,7 +1,7 @@
 // Shared Studio test helpers (Studio v2, loop L0). Tests reach panels through these instead of clicking
 // navigation selectors, so the shell can change (L1–L9) while each test edits only its own checks.
 //   show(page, id)      open a workspace, tab, panel or floating layer through __studio.ui.show: an id ("ws:vfx",
-//                       "tab:Rig", "dock:Hiệu năng", "panel:scene") or a bare name ("VFX", "Hoạt ảnh", "Rig")
+//                       "tab:rig", "dock:performance", "panel:scene") or a bare name ("VFX", "Hoạt ảnh", "Rig")
 //   section(page, name) the same, for a tab of the inspector or the dock ("Hiệu năng", "Rig", "Shader", ...)
 //   toggle(page, id)    open it, or close it when it is open
 //   has(page, id)       whether that id or name exists
@@ -39,7 +39,7 @@ export const closeLayers = (page) => page.evaluate(async () => {
   for (const e of document.querySelectorAll('#studio [data-hook="pop"]')) if (e.checkVisibility()) await window.__studio.ui.toggle(e.dataset.ui)
 })
 
-/** The inspector's tab names, in order (__studio.ui.list() ids "tab:<name>"). */
+/** The inspector's tab ids, in order (__studio.ui.list(): "tab:<id>"). */
 export const drawers = (page) => page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('tab:')).map((id) => id.slice(4)))
 
 export async function metrics(page) {

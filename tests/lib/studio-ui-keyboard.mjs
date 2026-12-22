@@ -118,7 +118,7 @@ export async function keyboard({ open, outDir, errors }) {
   // 5. Hiệu năng.
   at = keys
   report.perfRow = await palette('workspace tab hieu nang')
-  assert(await ev(() => document.querySelector('#studio [data-ui="dock:Hiệu năng"]').getAttribute('aria-selected') === 'true' && document.querySelector('#studio [data-ui="dock"]').checkVisibility()), 'Hiệu năng is not open: ' + report.perfRow)
+  assert(await ev(() => document.querySelector('#studio [data-ui="dock:performance"]').getAttribute('aria-selected') === 'true' && document.querySelector('#studio [data-ui="dock"]').checkVisibility()), 'Hiệu năng is not open: ' + report.perfRow)
   step('mở Hiệu năng', at)
 
   // 6. "Đo tất cả", then its stop from Ctrl+K.

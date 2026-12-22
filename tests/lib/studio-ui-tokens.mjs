@@ -179,7 +179,7 @@ export async function tokens({ open, outDir, colorScheme }) {
   await show(page, 'VFX')
   report.marks = await page.evaluate(() => {
     const text = 'Ễ Ộ Ử ặ ằ ỡ Huyết Nhật'
-    const host = document.querySelector('#studio [data-pane="VFX"]')
+    const host = document.querySelector('#studio [data-pane="moves"]')
     const chips = document.createElement('div')
     chips.className = 'chips'
     const b = document.createElement('button')

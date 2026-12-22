@@ -14,6 +14,7 @@
 import { workspaceOf, type WorkspaceId } from "./workspaces";
 import type { Shot } from "./camera";
 import { KEPT, projectLink } from "./project/links";
+import { tabId } from "./tabnames";
 import { every, signal } from "./ui/store";
 
 /** Seconds are the measure of time; `step` counts fixed 1/60 s steps from the start of a move. */
@@ -190,6 +191,8 @@ export function studioState(host: StateHost) {
     const p = new URLSearchParams(search),
       s: Partial<StudioState> = {};
     const text = (v: string | null) => v ?? undefined;
+    // A link from before the tabs had ids of their own names one in Vietnamese ("tab=Soi clip").
+    const tabNamed = (v: string | null) => (v ? tabId(v) : undefined);
     const ws = p.get("ws");
     if (ws) s.ws = workspaceOf(ws) ?? (ws as WorkspaceId);
     s.item = text(p.get("item"));
@@ -225,8 +228,8 @@ export function studioState(host: StateHost) {
     s.bloom = flag(p.get("bloom"));
     s.q = text(p.get("q"));
     s.dummy = flag(p.get("dummy"));
-    s.tab = text(p.get("tab"));
-    s.dock = text(p.get("dock"));
+    s.tab = tabNamed(p.get("tab"));
+    s.dock = tabNamed(p.get("dock"));
     try {
       const held = p.get("held");
       if (held) s.held = JSON.parse(held);

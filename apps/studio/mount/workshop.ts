@@ -34,11 +34,11 @@ export function workshopWorkspace(o: {
   const { name: titleName, sub: titleSub } = sh.title;
   const shown = computed(() => sh.ws() === "charakuru");
   // Its part of the browser.
-  const avatarSection = h("section", { class: "sh-panel av-browser", data: { pane: "Xưởng nhân vật" } });
+  const avatarSection = h("section", { class: "sh-panel av-browser", data: { pane: "workshop" } });
   const workshop = avatarWorkshop({
     api: o.data.api,
     browser: avatarSection,
-    panes: { step: sh.tabs.inspector.pane("Bước"), info: sh.tabs.inspector.pane("Thông tin VRM"), progress: sh.tabs.dock.pane("Tiến trình") },
+    panes: { step: sh.tabs.inspector.pane("step"), info: sh.tabs.inspector.pane("vrm"), progress: sh.tabs.dock.pane("progress") },
     viewport: sh.viewport,
     shown,
     stage: o.spot,

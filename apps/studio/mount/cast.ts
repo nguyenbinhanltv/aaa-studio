@@ -2,6 +2,7 @@
 // weapon's stand, the showcase, a VRM stand each for the project's characters, the workshop's finished ones and the saved
 // VRMs, and the spot of the models from this machine; the fighter and the boss have none (they are the practice host's).
 // show(), lift(), ground() and tick() are the one stand interface: a caller never names the kinds one by one.
+import { t } from "../lang";
 import type * as T from "three";
 import { localStand } from "../characters/local";
 import { projectCharacters } from "../characters/project";
@@ -36,7 +37,7 @@ export function stageCast(o: {
   const WEAPONS = characters?.equipment?.models ?? [];
   // The tree's rows: the project's, or one row for its stage when it lists none.
   const ITEMS: Item[] = [...(characters?.items ?? [])];
-  if (!ITEMS.length) ITEMS.push({ id: "stage", group: "Sân", name: session.project.name, sub: "Sân trống", box: [0, 1.7, 2.4] });
+  if (!ITEMS.length) ITEMS.push({ id: "stage", group: t("Stage"), name: session.project.name, sub: t("Empty stage"), box: [0, 1.7, 2.4] });
   let item = ITEMS[0];
   const isBoss = (it = item) => host.bosses.includes(it.id);
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
@@ -54,7 +55,7 @@ export function stageCast(o: {
   };
   // Round A8: the characters finished in Xưởng nhân vật, each on a VRM stand of its own once it has a version, and an
   // item of the list beside ALL (read when Nhân vật or Hoạt ảnh opens; the project's routes only, never the mock).
-  const projectItem = (id: string, name: string): Item => ({ id, group: "Nhân vật", name, sub: "VRM · Xưởng nhân vật", box: [0, 1.7, 1.2] });
+  const projectItem = (id: string, name: string): Item => ({ id, group: t("Character"), name, sub: t("VRM · Character workshop"), box: [0, 1.7, 1.2] });
   /** A project item the address asked for before the list came. */
   let wantedItem: string | null = null;
   const made = projectCharacters({
@@ -97,7 +98,7 @@ export function stageCast(o: {
   const floors = new Set<T.Object3D>([avatar.holder, ...vrmStands.map((s) => s.holder), local.holder]);
   // U2.3: the models saved through Tài nguyên, items `model:<id>` (apps/studio/characters/saved.ts): a VRM on a stand of
   // its own, a GLB on the local models' spot with its clips. They come with the project's document (followDocument()).
-  const savedItem = (id: string, name: string, sub: string): Item => ({ id, group: "Model của dự án", name, sub, box: [0, 1.8, 1.2] });
+  const savedItem = (id: string, name: string, sub: string): Item => ({ id, group: t("The project's models"), name, sub, box: [0, 1.8, 1.2] });
   const saved = savedModels({
     bytes: (id) => modelBytes(id).then((b) => b.buffer as ArrayBuffer),
     stand(c) {

@@ -82,11 +82,11 @@ export function noteHost(o: {
         // A note about an item that was removed has no view to go back to.
         if (!it) return;
         // Picked in the list, the list stays open when the note's place is in another workspace.
-        const listed = o.panes.shown("Ghi chú")();
+        const listed = o.panes.shown("notes")();
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
         if (n.state)
           return void o.restore(n.state).then(() => {
-            if (listed) commands.run("ui.show", "tab:Ghi chú");
+            if (listed) commands.run("ui.show", "tab:notes");
             toast(t("Went to note {id}", { id: n.id }));
           });
         if (it !== cast.item) o.choose(it);
@@ -103,7 +103,7 @@ export function noteHost(o: {
     // The count of open notes shows on the top bar's button.
     () => o.button,
     // U1.5: the list is read again only while its tab shows.
-    o.panes.shown("Ghi chú"),
+    o.panes.shown("notes"),
   );
   frozenAt = 0;
   return notes;

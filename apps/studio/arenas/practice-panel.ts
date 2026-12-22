@@ -90,7 +90,7 @@ export function practicePanel(o: {
 
   const root = h(
     "section",
-    { class: "sh-panel st-pp flex flex-col gap-2 *:flex-none", data: { pane: "Phòng tập" }, "aria-label": t("Training room") },
+    { class: "sh-panel st-pp flex flex-col gap-2 *:flex-none", data: { pane: "practice" }, "aria-label": t("Training room") },
     head(t("Fighter")),
     list,
     help,

@@ -156,7 +156,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     const page = await open(w, h)
     const g = await grid(page)
     sound(`${w}x${h}`, g)
-    await page.evaluate(() => window.__studio.ui.show('dock:Hiệu năng')); await page.waitForTimeout(120)
+    await page.evaluate(() => window.__studio.ui.show('dock:performance')); await page.waitForTimeout(120)
     const g2 = await grid(page)
     sound(`${w}x${h}, dock asked for`, g2)
     report.small[`${w}x${h}`] = { regions: round(g.boxes), dockAskedFor: round(g2.boxes) }
@@ -452,7 +452,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
       await ev((i) => window.__studio.choose(i), item); await wait(700)
       for (const fx of await ev(() => [...document.querySelectorAll('[data-cmd="fx.play"]')].map((b) => b.dataset.fx))) moves.push([item, fx])
     }
-    const state = { A: async () => { await ui('show', 'panel:browser'); await ui('show', 'panel:inspector'); await ui('show', 'dock:Hiệu năng') }, B: async () => { if (!(await run('panels.toggle'))) await run('panels.toggle') } }
+    const state = { A: async () => { await ui('show', 'panel:browser'); await ui('show', 'panel:inspector'); await ui('show', 'dock:performance') }, B: async () => { if (!(await run('panels.toggle'))) await run('panels.toggle') } }
     for (const pass of ['A', 'B', 'A', 'B']) {
       await state[pass](); await wait(200)
       const shown = Object.keys((await grid(page)).boxes).filter((k) => ['browser', 'inspector', 'dock'].includes(k)).length

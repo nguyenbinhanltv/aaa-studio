@@ -109,7 +109,7 @@ async function keys() {
     await ev((i) => window.__studio.choose(i), item); await wait(500)
     for (const id of await ev(() => window.__studio.ui.list())) {
       await ev((id) => window.__studio.ui.show(id), id)
-      if (id === 'dock:Shader') { await ev(() => window.__studio.commands.run('shader.scan')); await wait(200) }
+      if (id === 'dock:shader') { await ev(() => window.__studio.commands.run('shader.scan')); await wait(200) }
       await scan(item + ' ' + id)
     }
   }

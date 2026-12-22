@@ -42,7 +42,7 @@ export async function dock({ open, browser, outDir, errors }) {
   await ev(() => window.__studio.choose('tacet')); await wait(1200)
   await ev(() => setTimeout(() => { const t = performance.now(); while (performance.now() - t < 60); }, 900))
   for (let i = 0; i < 8; i++) await ev(() => window.__studio.perf.all())
-  await ui('show', 'dock:Hiệu năng'); await wait(300)
+  await ui('show', 'dock:performance'); await wait(300)
   const table = (name) => ev((name) => {
     const t = document.querySelector(`#studio [data-table="${name}"]`), panel = t.closest('[role="tabpanel"]')
     const pr = panel.getBoundingClientRect()
@@ -95,7 +95,7 @@ export async function dock({ open, browser, outDir, errors }) {
 
   // The motion table's columns. No item left has feet the motion lab finds (HIYUKI's footL/toesL), so it has no rows.
   await ev(() => window.__studio.choose('hiyuki')); await wait(800)
-  await ui('show', 'dock:Chuyển động'); await wait(300)
+  await ui('show', 'dock:motion'); await wait(300)
   const motion = await table('motion')
   say('Chuyển động', motion.rows, 'rows, columns', motion.heads.map((x) => x.text).join(' | '), JSON.stringify(motion.panel))
   report.motion = motion
@@ -106,10 +106,10 @@ export async function dock({ open, browser, outDir, errors }) {
 
   // ---- Lanes ------------------------------------------------------------------------------------------------
   await ev(() => window.__studio.choose('tacet')); await wait(600)
-  await ui('show', 'ws:animation'); await ui('show', 'dock:Dòng thời gian'); await wait(150)
+  await ui('show', 'ws:animation'); await ui('show', 'dock:timeline'); await wait(150)
   await ev(() => window.__studio.tl.pick('Strike_Parry')); await wait(300)
   const lanes = () => ev(() => {
-    const pane = document.querySelector('#studio [data-pane="Dòng thời gian"]')
+    const pane = document.querySelector('#studio [data-pane="timeline"]')
     const rows = [...pane.querySelectorAll('[data-table="marks"] tbody tr:not([data-hook="table-empty"])')]
     return {
       labels: [...pane.querySelectorAll('[data-hook="lane"]')].filter((l) => l.checkVisibility()).map((l) => l.querySelector('[data-hook="lane-label"]').textContent.trim()),
@@ -129,7 +129,7 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(l0.labels.every((s) => s.length > 0), 'a lane without a name')
   // Studio U0.6: each lane's key is a small swatch and its name is drawn beside it, inside the label column (the
   // Hit-stop key once filled the column and hid "Hit-stop").
-  report.keys = await ev(() => [...document.querySelectorAll('#studio [data-pane="Dòng thời gian"] [data-hook="lane"]')].filter((l) => l.checkVisibility()).map((l) => {
+  report.keys = await ev(() => [...document.querySelectorAll('#studio [data-pane="timeline"] [data-hook="lane"]')].filter((l) => l.checkVisibility()).map((l) => {
     const label = l.querySelector('[data-hook="lane-label"]'), key = label.querySelector('[data-hook="lane-key"]'), words = document.createRange()
     words.selectNodeContents(label); words.setStartAfter(key)
     const k = key.getBoundingClientRect(), w = words.getBoundingClientRect(), c = label.getBoundingClientRect()
@@ -158,7 +158,7 @@ export async function dock({ open, browser, outDir, errors }) {
   await page.keyboard.press('Control+ArrowLeft'); await wait(120)
   assert.equal((await lanes()).current, l0.rows - 2, 'Ctrl+← does not go to the mark before')
   // A lane mark goes to its frame: the blow at 1.14 s, frame 34 of 38.
-  await page.click('#studio [data-pane="Dòng thời gian"] [data-hook="lane-mark"][data-kind="hit"]'); await wait(150)
+  await page.click('#studio [data-pane="timeline"] [data-hook="lane-mark"][data-kind="hit"]'); await wait(150)
   report.hitLabel = (await lanes()).label
   assert.match(report.hitLabel, /frame 34\//, 'the hit mark does not go to frame 34: ' + report.hitLabel)
 
@@ -209,14 +209,14 @@ export async function dock({ open, browser, outDir, errors }) {
   // one frame and Shift+→ ten.
   const frameNow = async () => +(await readout()).match(/frame (\d+)\//)[1]
   const frames = await ev(() => Math.round(window.__studio.tl.current.dur * window.__studio.tl.fps))
-  const ruler = await ev(() => { const r = document.querySelector('#studio [data-pane="Dòng thời gian"] [data-hook="ruler"]').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width } })
+  const ruler = await ev(() => { const r = document.querySelector('#studio [data-pane="timeline"] [data-hook="ruler"]').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width } })
   const xOf = (frac) => ruler.x + 6 + frac * (ruler.w - 12)
   await page.mouse.click(xOf(0.5), ruler.y); await wait(200)
   report.rulerClick = { frame: await frameNow(), want: Math.round(frames / 2), stopped: await ev(() => window.__studio.tl.stopped) }
   assert(Math.abs(report.rulerClick.frame - report.rulerClick.want) <= 1 && report.rulerClick.stopped, 'a click on the ruler does not seek there: ' + JSON.stringify(report.rulerClick))
   const lane = await ev(() => {
     // The emptiest visible lane, and a point on it at least 12 px from any mark.
-    const tracks = [...document.querySelectorAll('#studio [data-pane="Dòng thời gian"] [data-hook="lane"]')].filter((l) => l.checkVisibility()).map((l) => l.querySelector('[data-hook="lane-track"]'))
+    const tracks = [...document.querySelectorAll('#studio [data-pane="timeline"] [data-hook="lane"]')].filter((l) => l.checkVisibility()).map((l) => l.querySelector('[data-hook="lane-track"]'))
     const t = tracks.sort((a, b) => a.children.length - b.children.length)[0], r = t.getBoundingClientRect()
     const marks = [...t.children].map((m) => m.getBoundingClientRect())
     const free = (x) => marks.every((m) => x < m.left - 12 || x > m.right + 12)
@@ -250,9 +250,9 @@ export async function dock({ open, browser, outDir, errors }) {
   })
   assert(idle, 'HIYUKI has no clip without combat marks')
   await ev((n) => window.__studio.tl.pick(n), idle); await wait(300)
-  await ui('show', 'dock:Dòng thời gian'); await wait(200)
+  await ui('show', 'dock:timeline'); await wait(200)
   report.idle = await ev(() => {
-    const pane = document.querySelector('#studio [data-pane="Dòng thời gian"]')
+    const pane = document.querySelector('#studio [data-pane="timeline"]')
     const shown = [...pane.querySelectorAll('[data-hook="lane"]')].filter((l) => l.checkVisibility())
     return {
       lanes: shown.map((l) => ({ name: l.querySelector('[data-hook="lane-label"]').textContent.trim(), marks: l.querySelectorAll('[data-hook="lane-mark"]').length })),
@@ -277,7 +277,7 @@ export async function dock({ open, browser, outDir, errors }) {
   await p2.waitForFunction(() => window.__studio, null, { timeout: 30000 })
   await p2.waitForTimeout(800)
   await p2.evaluate(async () => { await window.__studio.choose('tacet'); window.__studio.ui.show('ws:vfx') })
-  await p2.evaluate(() => window.__studio.ui.show('dock:So sánh'))
+  await p2.evaluate(() => window.__studio.ui.show('dock:compare'))
   await p2.evaluate(() => window.__studio.compare.save('parry'))
   const diffs = await p2.evaluate(() => window.__studio.compare.against('parry'))
   // Studio v2 L7: the move's own steps, as many as its baseline says.

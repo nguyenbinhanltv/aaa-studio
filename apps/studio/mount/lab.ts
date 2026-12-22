@@ -28,7 +28,7 @@ export function labTools(o: {
   setArena(key: string): boolean;
 }) {
   const { host, cast, stage, subject, playback: measured, moves } = o;
-  const motion = studioMotion(host.scene, o.panes.lab("Chuyển động"), {
+  const motion = studioMotion(host.scene, o.panes.lab("motion"), {
     root: (out) => measured.root(out),
     feet: () => measured.feet(),
     now: () => measured.now(),
@@ -38,15 +38,15 @@ export function labTools(o: {
     clips: () => measured.clips(),
     settle: () => measured.settle(),
   });
-  const shader = studioShaderLab(host.scene, o.panes.lab("Shader"), {
-    shown: o.panes.shown("Shader"),
+  const shader = studioShaderLab(host.scene, o.panes.lab("shader"), {
+    shown: o.panes.shown("shader"),
     // Held: the bar is stopped, or "back to frame N" has the fight.
     held: () => !!o.tl()?.clip && (o.tl()!.stopped || o.vfx()?.api.held() !== null),
     playing: () => !!o.tl()?.clip,
     where: () => `${cast.item.id}|${o.tl()?.clip}|${measured.now().t?.toFixed(3)}|${o.vfx()?.api.held() ?? ""}`,
   });
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).
-  const measure = studioMeasure(host.scene, host.canvas, o.panes.lab("Số đo"), o.shell, {
+  const measure = studioMeasure(host.scene, host.canvas, o.panes.lab("measure"), o.shell, {
     at: () => subject.at,
     key: () => cast.item.id,
     now: () => measured.now(),

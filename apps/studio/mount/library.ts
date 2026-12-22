@@ -7,6 +7,7 @@ import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { lazyPart } from "../ui/lazy";
 import { computed, effect } from "../ui/store";
+import { tabName } from "../tabnames";
 import type { WorkspaceId } from "../workspaces";
 import type { Player, Shell } from "./parts";
 
@@ -34,7 +35,7 @@ export function libraryWorkspace(o: {
   const casts = effects?.casts ?? [];
   const ROOMS = effects?.rooms ?? [];
   // Studio v3 W6, UX11: the Thư viện VFX: its groups here, the grid of effects and rooms in the main region.
-  const libGroups = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện VFX" } }), "rooms");
+  const libGroups = sh.section(h("section", { class: "sh-panel", data: { pane: "rooms" } }), "rooms");
   const libBack = button({ variant: "secondary", size: "sm", cmd: "lib.grid", attrs: { class: "sh-back pointer-events-auto absolute top-3 left-3 z-2 shadow-float", title: t("Close the effect on view and go back to the grid") } }, icon("grid"), t("Back to the grid"));
   sh.over(libBack);
   effect(() => {
@@ -46,9 +47,9 @@ export function libraryWorkspace(o: {
   function start(vfx: Player) {
     // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
     return vfx.library({
-      main: sh.main("library", "Thư viện"),
+      main: sh.main("library", t("VFX library")),
       browser: libGroups,
-      inspector: sh.tabs.inspector.pane("Hiệu ứng"),
+      inspector: sh.tabs.inspector.pane("effect"),
       shown: computed(() => sh.ws() === "library"),
       casts,
       reference: session.declares("vfx-library"),
@@ -92,8 +93,8 @@ export function sfxWorkspace(o: { sh: Pick<Shell, "ws" | "section" | "main" | "t
   const { sh } = o;
   // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
-  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }), "sfx");
-  const sfxMain = sh.main("sfx", "Âm đang chọn");
+  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "sounds" } }), "sfx");
+  const sfxMain = sh.main("sfx", tabName("sound"));
   return lazyPart({
     pane: sfxPane,
     shown: computed(() => sh.ws() === "sfx"),
@@ -103,7 +104,7 @@ export function sfxWorkspace(o: { sh: Pick<Shell, "ws" | "section" | "main" | "t
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
       (o.sounds ? Promise.all([import("../sfx/panel"), o.sounds.sounds()]) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
-        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: o.own }),
+        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("sound"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: o.own }),
       ),
   });
 }

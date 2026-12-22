@@ -62,7 +62,7 @@ const oldWords = (page) =>
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement, flat = n.textContent.replace(/\s+/g, '')
       // The book of characters (Studio v3 W2, inspector tab Sổ nhân vật) names the bosses: Studio content, as the browser's are.
-      if (!flat || !el || el.closest('#st-browser, #st-top, [data-ui=palette], [role=tree], [data-pane="Sổ nhân vật"], script, style') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      if (!flat || !el || el.closest('#st-browser, #st-top, [data-ui=palette], [role=tree], [data-pane="book"], script, style') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
       for (const w of legacy) if (flat.includes(w.replace(/\s+/g, ''))) found.push(w + ' in ' + (el.closest('[id], [data-ui]')?.id || el.closest('[data-ui]')?.dataset.ui || el.tagName))
     }
     return found

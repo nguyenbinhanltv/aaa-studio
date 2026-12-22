@@ -29,7 +29,7 @@ export function clipBar(o: {
   transport: HTMLElement;
 }) {
   const { sh, host, cast, book, playback: measured, motion } = o;
-  const insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
+  const insp = studioInspect(sh.tabs.inspector.pane("clip"), {
     scene: host.scene,
     tl: () => tl,
     item: () => cast.item.id,
@@ -40,7 +40,7 @@ export function clipBar(o: {
     rate: host.rate,
     now: () => measured.now(),
     motion,
-    shown: o.panes.shown("Soi clip"),
+    shown: o.panes.shown("clip"),
     book: book.characters,
   });
   // U2.1: the subject answers the bar (apps/studio/subject.ts), the six-way branch on the item kind is gone.
@@ -58,14 +58,14 @@ export function clipBar(o: {
     o.list,
     o.transport,
   );
-  const lanes = timelineLanes(sh.tabs.dock.pane("Dòng thời gian"), {
+  const lanes = timelineLanes(sh.tabs.dock.pane("timeline"), {
     clip: () => tl.current ?? null,
     t: () => {
       const n = measured.now();
       return tl.clip === n.name ? n.t : undefined;
     },
     seek: (t) => tl.seek(t),
-    shown: o.panes.shown("Dòng thời gian"),
+    shown: o.panes.shown("timeline"),
     feet: () => insp.feet() ?? null,
   });
   return { insp, tl, lanes };

@@ -3,6 +3,8 @@
 //             <html> is right before the first paint
 //   switch    the rail's button and lang.set load the page again in the other language on the same item, clip and frame,
 //             paused as it was; the next page and the project list keep it
+//   ids       no tab, pane or panel id has a Vietnamese letter; a link, a snapshot and ui.show with a tab's old Vietnamese
+//             name open the tab (L0)
 //   words     nothing asks for the Vietnamese words in English; without them the interface still opens, in English
 //   fits      the button's name is not cut and the rail stays inside the window, in both languages; the search box finds
 //             a command by its name in either
@@ -56,6 +58,20 @@ export async function language({ browser, base, errors }) {
   assert.deepEqual(await place(), before, 'the other language opened another place')
   assert.deepEqual(await page.evaluate(() => window.__langs), ['en'], 'the first frame had the other language')
   console.log('switch ok', JSON.stringify({ clip: before.clip, t: before.t, fps: before.fps }))
+
+  // ---- ids: the page is English here, and an old Vietnamese name still opens its tab
+  const ids = await page.evaluate(() => [...window.__studio.ui.list(), ...[...document.querySelectorAll('#studio [data-ui], #studio [data-pane], #studio [data-tab]')].flatMap((e) => [e.dataset.ui, e.dataset.pane, e.dataset.tab].filter(Boolean))])
+  assert(ids.length > 40, 'few ids: ' + ids.length)
+  assert.deepEqual(ids.filter((id) => /[^\x20-\x7e]/.test(id)), [], 'an id with a Vietnamese letter')
+  const open = () => page.evaluate(() => { const s = window.__studio.snapshot(); return [s.ws, s.tab, s.dock] })
+  await page.evaluate(() => window.__studio.restore({ ws: 'animation', tab: 'Tham khảo', dock: 'Số đo' }))
+  assert.deepEqual(await open(), ['animation', 'reference', 'measure'], 'a state from before the ids')
+  await page.evaluate(() => window.__studio.ui.show('tab:Soi clip'))
+  assert.equal((await open())[1], 'clip', 'ui.show with the old name')
+  await page.goto(demoURL(base + 'studio?ws=animation&item=hiyuki&tab=Ghi chú&dock=Chuyển động'))
+  await ready(page)
+  await page.waitForTimeout(500)
+  assert.deepEqual(await open(), ['animation', 'notes', 'motion'], 'a link from before the ids')
 
   // ---- words
   page.asked.length = 0

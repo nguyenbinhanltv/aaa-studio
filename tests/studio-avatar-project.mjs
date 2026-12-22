@@ -158,7 +158,7 @@ try {
   await v((i) => window.__studio.choose(i), ITEM)
   let p = await showing(2)
   same([p.name, p.versions, p.error], ['Mẫu hai', [2, 1], ''], 'Nhân vật: version 2 on stage')
-  await v(() => window.__studio.ui.show('tab:Sổ nhân vật'))
+  await v(() => window.__studio.ui.show('tab:book'))
   const book = async () => {
     await page.waitForFunction((i) => document.querySelector(`[data-versions="${i}"] [data-version="1"]`)?.checkVisibility(), ITEM, { timeout: 10000 })
     return v((i) => ({
@@ -179,7 +179,7 @@ try {
   // ---- back: Bản 1.
   await ws('character')
   await v((i) => window.__studio.choose(i), ITEM)
-  await v(() => window.__studio.ui.show('tab:Sổ nhân vật'))
+  await v(() => window.__studio.ui.show('tab:book'))
   await book()
   await page.click(`[data-versions="${ITEM}"] [data-version="1"]`)
   p = await showing(1)

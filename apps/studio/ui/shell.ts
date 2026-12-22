@@ -30,6 +30,7 @@ import { commands } from "./commands";
 import { signal, type Read, type Signal } from "./store";
 import { provideViewSize, windowSize } from "../../../packages/core/view-size";
 import { RAIL, WORKSPACES, workspace, type BrowserPart, type MainPage, type WorkspaceId } from "../workspaces";
+import { tabName } from "../tabnames";
 
 /** The regions that open, close and take a size. */
 export type PanelId = "browser" | "inspector" | "dock";
@@ -205,7 +206,7 @@ export function studioShell(o: {
       class: "sh-tabs",
       items: list.map((x) => ({
         id: x.id,
-        label: x.id,
+        label: tabName(x.id),
         panel: panes.get(x.id)!,
         cmd: o.tabCmd,
         args: `${kind}:${x.id}`,
@@ -467,7 +468,7 @@ export function studioShell(o: {
     for (const s of sections) s.el.hidden = !now.browser.includes(s.part);
     inspectorTabs.enter(id);
     dockTabs.enter(id);
-    shortcuts.replaceChildren(...now.dock.map((name) => button({ variant: "ghost", size: "sm", cmd: o.tabCmd, args: "dock:" + name, attrs: { title: t("Open {name} in the bottom panel", { name }) } }, name)));
+    shortcuts.replaceChildren(...now.dock.map((name) => button({ variant: "ghost", size: "sm", cmd: o.tabCmd, args: "dock:" + name, attrs: { title: t("Open {name} in the bottom panel", { name: tabName(name) }), data: { tab: name } } }, tabName(name))));
     // The item's name, where the workspace is about one and has no picker that names it.
     about.hidden = !now.items.length || now.browser.includes("picker");
     flag(root, "ws", id);
@@ -540,7 +541,7 @@ export function studioShell(o: {
     main(id: MainPage, label: string) {
       let el = mains.get(id);
       if (!el) {
-        el = h("section", { class: "sh-main sh-panel", "aria-label": label, hidden: true, data: { main: id, pane: label } });
+        el = h("section", { class: "sh-main sh-panel", "aria-label": label, hidden: true, data: { main: id, pane: id } });
         mains.set(id, el);
         viewport.append(el);
         showMain();

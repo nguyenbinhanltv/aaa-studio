@@ -31,7 +31,7 @@ const notesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 process.env.STUDIO_NOTES_DIR = notesDir // before Vite reads its config
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-const PANE = 'section[data-pane="Ghi chú"]'
+const PANE = 'section[data-pane="notes"]'
 const FILE = path.join(notesDir, 'notes.json')
 
 const at = '2026-12-22T08:00:00.000Z'
@@ -82,7 +82,7 @@ try {
   assert(await ev(() => window.__studio.notes.online), 'notes server not found')
 
   // ---- freshness ----
-  await show(page, 'tab:Ghi chú')
+  await show(page, 'tab:notes')
   await page.waitForSelector(`${PANE} [data-note="${D}"]`)
   await wait(1500)
   const rev0 = await ev(() => window.__studio.notes.rev)
@@ -115,7 +115,7 @@ try {
   report.freshness.doneMs = Date.now() - t0
   assert.equal(await page.locator(`${PANE} [data-note="${C}"]`).count(), 0, 'a done note stays under Chưa xong')
 
-  await show(page, 'tab:Tham khảo')
+  await show(page, 'tab:reference')
   await wait(300)
   const hiddenStart = reads.length
   agent(D, 'working')
@@ -123,7 +123,7 @@ try {
   report.freshness.hiddenReads = reads.length - hiddenStart
   assert.equal(report.freshness.hiddenReads, 0, 'the list was read while its tab was hidden')
   t0 = Date.now()
-  await show(page, 'tab:Ghi chú')
+  await show(page, 'tab:notes')
   await page.waitForSelector(`${PANE} [data-note="${D}"][data-status="working"]`, { timeout: 2000 })
   report.freshness.backMs = Date.now() - t0
   // The fixed message may still show; let it go before the keyboard part.
@@ -246,7 +246,7 @@ try {
   report.offline = { online: await oev(() => window.__studio.notes.online), moved: await keys() }
   assert.equal(report.offline.online, false, 'the notes server answered')
   assert.deepEqual(report.offline.moved, [old.id], 'the old picture did not move to IndexedDB')
-  await show(off, 'tab:Ghi chú')
+  await show(off, 'tab:notes')
   await off.waitForSelector(`${PANE} [data-note="${old.id}"] img`)
   assert.equal(await off.getAttribute(`${PANE} [data-note="${old.id}"] img`, 'src'), JPEG, 'the moved picture does not show')
   await oev(() => document.activeElement?.blur())

@@ -60,7 +60,7 @@ try {
     assert.ok(Math.abs(now.t * 60 - frame) < .01, JSON.stringify(now))
   }
   // UX10: from the list to a setting of the shader on screen: the move, Dừng hình, and the first row is there to drag.
-  await js(() => __studio.ui.show('tab:Shader'))
+  await js(() => __studio.ui.show('tab:shader'))
   await page.click('[data-hook="take"][data-src="clip:hiyuki:Hiyuki_Lightning"]')
   if (await js(() => __studio.tl.stopped)) await js(() => __studio.tl.toggle())
   await page.waitForFunction(() => __studio.now().t > 2.4, null, { timeout: 20000 })

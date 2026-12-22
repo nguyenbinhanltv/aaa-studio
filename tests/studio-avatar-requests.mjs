@@ -127,7 +127,7 @@ try {
   await v(() => window.__studio.ui.show('panel:inspector'))
   await v(() => window.__studio.ui.show('ws:charakuru'))
   await page.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 15000 })
-  await v(() => window.__studio.ui.show('tab:Bước'))
+  await v(() => window.__studio.ui.show('tab:step'))
   await page.addScriptTag({ path: AXE })
   const axe = async (label, selector = '#studio') => {
     // A dialog fades in: read its colours once every animation in the page has ended.
@@ -217,7 +217,7 @@ try {
   await v(() => navigator.clipboard.writeText(''))
   assert.equal(await run('avatar.recopy'), true, 'avatar.recopy')
   assert.equal(await clipboard(), edited, 'avatar.recopy does not copy the request')
-  await v(() => window.__studio.ui.show('dock:Tiến trình'))
+  await v(() => window.__studio.ui.show('dock:progress'))
   assert.equal(await v(() => document.querySelector('#studio [data-hook="request-now"] [data-field="request-copied"]')?.value), edited, 'Tiến trình does not show the copied text')
   await axe('notice: copied')
   report.dialog = { route: dialogUi.route, edited: true }
@@ -407,18 +407,18 @@ try {
   // ---- errors in words
   await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED', requestId: 'r1', retryable: false, fieldErrors: [] }) }))
   await refresh()
-  const keyLine = await v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent)
+  const keyLine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent)
   await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
   await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.abort('connectionrefused'))
   await refresh()
-  const downLine = await v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent)
+  const downLine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent)
   await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
   await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }))
   await refresh()
-  const gatewayLine = await v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent)
+  const gatewayLine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent)
   await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
   await refresh()
-  const fine = await v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.hidden)
+  const fine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.hidden)
   q = await ask('images') // A is back at Nguồn
   const words = await v(async ([rid]) => {
     const api = window.__studio.avatar.api
