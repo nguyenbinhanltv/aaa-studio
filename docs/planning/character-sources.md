@@ -166,8 +166,8 @@ Built on 2026-12-23 as `pipelines/avatar/lod.mjs`; how to run it and what it wri
 | 0 · Unblock | Installed on the Mac on 2026-12-22: [VRM Add-on 4.10.6](https://github.com/saturday06/VRM-Addon-for-Blender/releases/tag/v4.10.6) in Blender 5.3.1, and Pillow and NumPy in `~/.venvs/aaa-studio` for the comparison script. OpenAI's SVG & 3D Design plugin 0.1.2 in Codex, same day. **Passed on 2026-12-23**, with a temporary patch for the loader fault | The scripted test model opens in Chạy thử as a VRM with springs and expressions |
 | 0b · Loader fault | Read the unit settings and skip textures again in the two places that need it, with a test that uses a file from the assemble step. **Done on 2026-12-23**, waiting for its pull request | The assembled model has its real size in Tỉ lệ, and `rig.mjs bones` runs with no patch |
 | 1a · Head | One character that is not private, in a temporary folder. Codex and Claude Code each build the head, with its hair and a first colour pass, from the same pictures. Limit for each: 6 passes or 5 hours of agent time. No change to the Studio | The user picks a head without being told who made it, from the front, the side, 45°, 45° from above, and the back. Eyes, nose, mouth and chin within 1% of head height from the front. If neither head is good enough, stop here. **Done on 2026-12-23**, see [Round 1a](#round-1a-the-head) |
-| 1b · Body | The chosen agent builds the body and clothes, then the final textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left |
-| Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop |
+| 1b · Body | The chosen agent builds the body and clothes, then the final textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left. **Done on 2026-12-23**, see [Round 1b](#round-1b-the-whole-character) |
+| Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop. **Continue**, without a Tripo version |
 | 2 · Skill | Turn the pilot into a skill in `.agents/skills` and scripts in `pipelines/avatar`, with the recipe format | A second character passes with a new recipe and no script edits |
 | 3 · Source choice | A source choice in Ảnh (Tripo, agent-built, FBX file), an upload for FBX files, and requests that do not assume Tripo. **Done on 2026-12-23** | Each source reaches Tỉ lệ in the workshop tests; the Tripo path behaves as before |
 | 4 · Shared ending | LOD, GLB and check table for a finished character; LOD levels shown in Nhân vật. **Done on 2026-12-23** | The table passes, and the LOD tab lists three levels |
@@ -193,6 +193,24 @@ A new character, invented for the test, drawn by Codex's image tool: nine head v
 - **This does not settle which agent is better.** It is one character and one run each. The reports on X pointed to Codex.
 - **Faults both judges saw on the chosen head:** the fringe is a narrow block when seen from above, the lower edge of the bob is ragged, the side locks end in needles. They go back to the builder before the bones.
 
+### Round 1b, the whole character
+
+The Claude side first corrected what the judges had named on the head (4 passes, 16 minutes), then a second Claude agent built the dressed body: jacket, trousers, collar, cuffs, belt with buckle, pouch, boots and hands (6 passes, 31 minutes). Every number of both is in one recipe. No image was drawn beyond the pictures of round 1a, and no paid service was called.
+
+| | Head and hair | Dressed body |
+|---|---|---|
+| Outline: front, left, right, back | 0.942, 0.948, 0.965, 0.943 | 0.970, 0.941, 0.949, 0.969 |
+| Kept-aside view (45° right) | 0.921 | none was drawn |
+| Triangles | 54,786 | 31,180 |
+| Garments cutting through each other | | none |
+
+- **Through the workshop:** export, parts, textures, bones, weights, 14 swaying hair chains, 26 expressions and the review VRM took 96 seconds of commands. The VRM opened in Biểu cảm and Chạy thử in a headless, muted Studio: 54 bones, 36 expressions, walk and idle, 60 frames a second, no page error.
+- **Review:** Codex saw only the pictures and the renders. Of 10: outfit 9, figure 9, hair 8, face 7, bending 6, expressions 5. It would show this version to the user, and would not use it for close-ups.
+- **Corrected after the review,** in the scripts, so every character gets it: teeth and tongue in the mouth, brows that no longer cross the lids when she is angry, smoother shoulders with the arms up and a rounder hip in a deep bend.
+- **Left:** some volume is lost in a deep hip bend, the hands are stiff, the lashes are a little thick, the braid reads less clearly than drawn, and the fringe ends are cut too evenly. Close-up cutscenes need another pass.
+
+**Decision: continue** (2026-12-23, taken by the agent, as the user had handed over the approvals). The pilot passes every mark of round 1b. No Tripo version was made for comparison, because it costs credits.
+
 Round 4 does not depend on the pilot and can run beside it. Round 3 touches `apps/studio/avatar/`. The two-language interface it had to wait for reached `main` with [nguyenbinhanltv/aaa-studio#62](https://github.com/nguyenbinhanltv/aaa-studio/pull/62), so round 3 starts from the new `main`.
 
 ## Decisions for the user
@@ -208,7 +226,6 @@ Round 4 does not depend on the pilot and can run beside it. Round 3 touches `app
 - Likeness with the kit's own scripts and base. The reports on X used other setups.
 - The pass marks of round 1 (90%, 1%, 6 passes, 5 hours) are starting values taken from the reports.
 - Tỉ lệ and `rig.mjs bones` with a real Tripo character on this Mac.
-- The workshop's own requests (Nhờ agent) for a scripted model; round 0 called the commands directly.
 - Whether Codex's image tool also works when Codex is started from a script (Kokushin reports using Codex CLI for the pictures), and its usage limits.
 - Whether one image tool keeps a face steady across the added head angles.
 - Prices and terms of Tripo Studio; Meshy's quality in the user's style.

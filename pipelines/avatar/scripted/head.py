@@ -361,7 +361,7 @@ def tail(T):
     def line(deg,k,rows):a=math.radians(deg);return (c+k*((O-I)/2*math.cos(a)+S_*[1,0,0]*math.sin(a)+(S_*[0,1,1]-c*[0,1,1])*abs(math.sin(a))))[:rows].tolist()
     keys={k:v for k,v in T.items() if k not in('outer','inner','side','under')};m=len(O)
     yield {**{'locks':18,'layers':[.4,2.8,1.4],'thick':4.6,'taper':.68,'tip':.08,'uneven':.4,'ends':.12,'highlight':150,'overlap':.45,'rings':30,'wave':[7,1.2]},**keys,'closed':True,'out':'own','guides':[line(d,1,m) for d in range(0,360,30)]}
-    yield {'name':T['name']+'In','locks':9,'layers':[0,1.5],'thick':4,'taper':.7,'tip':.2,'highlight':150,'wave':[4,1],**T.get('under',{}),'closed':True,'out':'own','column':6,'guides':[line(d,.86,m-1) for d in range(0,360,45)]}
+    yield {'name':T['name']+'In','locks':11,'layers':[0,1.5],'thick':4,'taper':.6,'tip':.06,'uneven':.3,'ends':.14,'highlight':150,'wave':[4,1],**T.get('under',{}),'closed':True,'out':'own','column':6,'guides':[line(d,.86,m-1) for d in range(0,360,45)]}
 
 
 def keep_clear(V,n,trees,least):

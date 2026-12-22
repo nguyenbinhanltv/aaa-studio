@@ -142,7 +142,7 @@ export function meshSource(w: Workshop, E: EarlyState) {
     return { p, name, pick };
   });
   const own = h("div", { class: "flex flex-col gap-2" }, h("dl", { class: "av-kv" }, rows.map(({ p, name }) => [h("dt", null, p === "head" ? t("Head") : t("Body")), name])), h("div", { class: "av-actions" }, rows.map((r) => r.pick)));
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "mesh-source" }, "aria-label": title }, h("h4", null, title), h("div", { class: "av-actions", role: "group", "aria-label": title }, choices), says, own, picker);
+  const pane = h("section", { class: "av-s13-pane av-sec mb-3", data: { pane: "mesh-source" }, "aria-label": title }, h("h4", null, title), h("div", { class: "av-actions", role: "group", "aria-label": title }, choices), says, own, picker);
   w.stepTools.append(pane);
   effect(() => {
     const s = source(),
