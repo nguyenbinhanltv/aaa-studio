@@ -186,6 +186,8 @@ export default defineConfig({
           if (id.endsWith('/three/build/three.module.js')) return 'webgl'
           // Studio v2 V3: the reference effects' import map points at Pass; kept with three so the first files stay the same.
           if (id.endsWith('/three/examples/jsm/postprocessing/Pass.js')) return 'webgl'
+          // Every page asks for the language first; its file is named after what it is, not after index.ts.
+          if (/\/apps\/studio\/lang\/(index|setting)\.ts$/.test(id)) return 'lang'
         },
       },
     },
