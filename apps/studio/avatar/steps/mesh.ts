@@ -18,7 +18,7 @@ import { commands, type Command } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal } from "../../ui/store";
-import { errorWords } from "../api";
+import { errorWords, fileBytes } from "../api";
 import { RUNNING } from "../steps";
 import type { EarlyState, Workshop } from "./steps13";
 
@@ -44,11 +44,7 @@ const SPIN = 0.45; // rad/s, the kit's turntable
 const TALL = 1.6,
   WIDE = 1.3;
 
-const fetchBytes = async (url: string) => {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return new Uint8Array(await r.arrayBuffer());
-};
+const fetchBytes = async (url: string) => new Uint8Array(await fileBytes(url));
 /** One model file as the kit shows it: normalization, then the recorded source orientation. */
 async function loadModel(d: ModelFile) {
   const { parseModel, orient } = await import("../../../../packages/avatar/models.mjs");

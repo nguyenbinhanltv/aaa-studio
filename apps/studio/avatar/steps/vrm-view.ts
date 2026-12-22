@@ -13,7 +13,7 @@ import * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import type { PreviewAvatar } from "../../../../packages/avatar/preview-avatar.mjs";
 import { effect } from "../../ui/store";
-import { errorWords } from "../api";
+import { errorWords, fileBytes } from "../api";
 
 import { BLINKS, GAZE, VOWELS, type LateContext, type LatePlace, type LateState } from "./state";
 
@@ -25,10 +25,7 @@ const KEEP = 6;
 function bytesOf(url: string) {
   let p = fetched.get(url);
   if (!p) {
-    p = fetch(url, { cache: "no-cache" }).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.arrayBuffer();
-    });
+    p = fileBytes(url, { cache: "no-cache" });
     p.catch(() => fetched.delete(url));
     fetched.set(url, p);
     while (fetched.size > KEEP) fetched.delete(fetched.keys().next().value!);

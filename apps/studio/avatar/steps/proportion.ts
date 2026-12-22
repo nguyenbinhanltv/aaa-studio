@@ -24,7 +24,7 @@ import { numberField, pressed } from "../../ui/field";
 import { history } from "../../ui/history";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal, type Read } from "../../ui/store";
-import { errorWords, type AvatarApi, type Character, type Early } from "../api";
+import { errorWords, fileBytes, type AvatarApi, type Character, type Early } from "../api";
 import type { Place } from "../steps";
 import type { avatarStage } from "../stage";
 import {
@@ -156,9 +156,7 @@ async function loadPart(a: Assembled): Promise<T.Object3D> {
     mesh.castShadow = true;
     model = mesh;
   } else {
-    const res = await fetch(a.url, { cache: "no-store" });
-    if (!res.ok) throw Error(`HTTP ${res.status}`);
-    const bytes = await res.arrayBuffer();
+    const bytes = await fileBytes(a.url, { cache: "no-store" });
     const manager = new T.LoadingManager();
     const dir = a.path.slice(0, a.path.lastIndexOf("/") + 1);
     manager.setURLModifier((url) => {
