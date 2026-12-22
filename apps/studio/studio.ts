@@ -10,8 +10,8 @@ import "./ui/ui.css";
 import "./styles/tailwind.css";
 import "./studio.css";
 import { icon } from "./ui/icons";
-import { studioCamera, type Shot, type Subject } from "./camera";
-import { studioStage, type Backdrop } from "./stage";
+import type { Shot } from "./camera";
+import type { Backdrop } from "./stage";
 import { SHOTS, SPIN, shotOf } from "./stagekit/shots";
 import { studioNotes, type Note } from "./notes";
 import { timeline } from "./timeline";
@@ -37,7 +37,7 @@ import { perfHud } from "./perfhud";
 import { studioQa } from "./qa";
 import { studioRig } from "./rig";
 import { studioMotion } from "./motion";
-import { floorFollow, subjects, type Now, type SubjectKind } from "./subject";
+import { subjects, type Now, type SubjectKind } from "./subject";
 import { studioInspect } from "./inspect";
 import { studioShaderLab } from "./shaderlab";
 import { SEED, studioReplay } from "./replay";
@@ -79,7 +79,7 @@ import { pressed } from "./ui/field";
 import { studioState, type StudioState } from "./state";
 import { offer, palette } from "./ui/palette";
 import { finder } from "./finder";
-import { fixedFrame, viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
+import { viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 import { projectKey } from "./project/storage";
 import { markOpened } from "./project/opened";
 
@@ -91,6 +91,7 @@ import { renderHooks } from "./renderhooks";
 import { pageLoader } from "./mount/loading";
 import { stageCast } from "./mount/cast";
 import { stageModes } from "./mount/stagemode";
+import { staging } from "./mount/staging";
 import { targets } from "./mount/targets";
 export type StudioHost = ShellHost;
 type ItemId = string;
@@ -142,67 +143,13 @@ export function mount(session: ProjectSession) {
   let inRoom = false;
   /** The stand-in picked while a fighter of the project's is the item (command practice.standIn). */
   const standIn = signal(false);
-  /** The target dummy stands in front of the subject (setDummy()). Up here: the Rig tab may ask where the subject is while the Studio still starts. */
-  let dummyOn = false;
   const fxOf = (it = cast.item): Fx[] => FX[it.id] ?? [];
-  const headAt = new T.Vector3();
-  const between = new T.Vector3();
-  const subject: Subject = {
-    get at() {
-      if (inWorkshop) return workshopSpot.at;
-      if (inRoom) return host.pos;
-      if (weaponOf()) return stand.at;
-      if (own()) return own()!.at;
-      if (localOn()) return local.at;
-      // With the target dummy out, the middle of the two.
-      return isBoss() ? host.target : dummyOn ? between.copy(host.pos).lerp(host.target, 0.5) : host.pos;
-    },
-    head() {
-      if (inWorkshop) return workshopSpot.head();
-      if (inRoom) return host.head().getWorldPosition(headAt).y;
-      if (weaponOf()) return stand.at.y + stand.size.hilt;
-      if (own()) return own()!.head() + 0.06;
-      if (localOn()) return local.head();
-      if (isBoss()) return host.target.y + 2;
-      // The fighter's head anchor (the stand-in's is the middle of its head).
-      return host.head().getWorldPosition(headAt).y;
-    },
-    box() {
-      if (inWorkshop) return { low: workshopSpot.at.y, high: workshopSpot.at.y + workshopSpot.top(), wide: workshopSpot.size.wide };
-      if (inRoom) return { low: 0, high: 1.8, wide: 1.2 };
-      if (weaponOf()) return { low: stand.at.y + 0.2, high: stand.at.y + stand.size.tall, wide: stand.size.wide };
-      const o = own();
-      if (o) return { low: o.at.y, high: o.at.y + o.top(), wide: o.size.wide };
-      if (localOn()) return { low: local.at.y, high: local.at.y + local.size.tall + 0.05, wide: local.size.wide };
-      const [low, high, wide] = cast.item.box;
-      // With the target dummy out, stand back to see both.
-      return dummyOn && !isBoss() ? { low: low - 0.5, high: high + 0.9, wide: 4.4 } : { low, high, wide };
-    },
-    near: () => (isBoss() && !inRoom ? 2.6 : 0.95),
-    elevation: () => (inRoom ? 0 : (own()?.elevation() ?? 0)),
-    closeUp: () => (inRoom ? undefined : own()?.closeUp()),
-    // Studio v3 N1: "Xoay" on a weapon turns its turntable, not the camera.
-    turn: (dt) => !inRoom && !!weaponOf() && stage.book.kit.turntable.turn(dt),
-    facing: () => {
-      if (inWorkshop) return 0;
-      if (inRoom) return host.hero.rotation.y;
-      if (own()) return own()!.elevation() ? -0.35 : 0;
-      if (apart()) return 0;
-      if (isBoss()) return host.enemy.rotation.y;
-      // With the dummy out, three-quarter on: it stands in front of her.
-      return host.hero.rotation.y + (dummyOn ? 1.15 : 0);
-    },
-  };
   // Studio v2 L9: the canvas's box in window px, which is the shell's viewport cell (written by the shell below); the
   // reference video and the rooms are placed in it, and __studio.ui.viewport() gives it (Studio v3 F2 took the old name away).
   const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
-  // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (apps/studio/replay.ts).
-  const cam = studioCamera(host.canvas, subject, () => fixedFrame() ?? viewSize()),
-    stage = studioStage(host.scene, host.lights, environment);
-  // U2.8: the stage floor under a stand whose clip travels (Tại chỗ off, or a recording of Chuyển động); clean() says
-  // where it put the floor, each frame moves it after the root (apps/studio/subject.ts).
+  // The camera, the shared stage, what the camera frames and what stands on the stage (apps/studio/mount/staging.ts).
+  const { cam, stage, subject, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: () => inWorkshop, spot: workshopSpot }, room: () => inRoom });
   const floorAt = new T.Vector3();
-  const follow = floorFollow((at) => stage.book.kit.place(at, -0.004));
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
   // Studio v2 L5: the dock's lanes of the clip's marks (apps/studio/ui/lanes.ts).
@@ -232,7 +179,7 @@ export function mount(session: ProjectSession) {
     cast.tick(raw, wall, avatarRate);
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
-    follow.frame(!inRoom && measured.travels() ? measured.root(floorAt) : null);
+    floor(!inRoom && measured.travels() ? measured.root(floorAt) : null);
     insp?.tick();
     // An item put away in the Phòng tập keeps its clip, its move and its place until it is back.
     if (!inRoom || control.captured) tl?.frame();
@@ -880,16 +827,8 @@ export function mount(session: ProjectSession) {
   let lastFx: Fx | null = null,
     // U2.2: the scrubbable source that started last (the player's began).
     begun = "",
-    // The user's own choice; an entry that needs the target brings it out for itself.
-    wanted = false,
     // The entry that plays again and again.
     looped: Fx | null = null;
-  function setDummy(on: boolean) {
-    if (on === dummyOn) return;
-    dummyOn = on;
-    host.dummy(on);
-    clean();
-  }
   // What an entry still has to do, on the game's clock: pausing or slowing it holds these too.
   let queue: { left: number; run: () => void }[] = [],
     ran = 0,
@@ -937,7 +876,7 @@ export function mount(session: ProjectSession) {
     if (!isBoss() && !weaponOf()) {
       host.stance();
       host.settle();
-      setDummy(wanted || !!f.target);
+      dummy.set(dummy.wanted || !!f.target);
     }
     // The move plays on its own: no clip held or looped over it.
     tl?.reset();
@@ -1116,7 +1055,7 @@ export function mount(session: ProjectSession) {
   function headChips() {
     again.disabled = !againId();
     const fight = !apart();
-    pressed(target, dummyOn);
+    pressed(target, dummy.on);
     target.disabled = isBoss() || !fight;
     // Written only when it changes: drawFx runs each time a move starts.
     if (target.hidden !== target.disabled) target.hidden = target.disabled;
@@ -1266,48 +1205,6 @@ export function mount(session: ProjectSession) {
     tl?.markers(times);
     lanes?.refresh(times);
   }
-  let weaponShown = false;
-  /** Show only what the item needs: nothing else stands in the background. */
-  function clean() {
-    if (control.captured && (inRoom || playable.has(cast.item.id))) {
-      stage.spot(null, 0, null, stand.size.wide);
-      follow.reset(null);
-      return;
-    }
-    const bare = stage.mode === "studio",
-      w = apart();
-    // Round A3: Xưởng nhân vật stands on its own spot, high above the fighters as a weapon does in Sáng.
-    if (inWorkshop) {
-      workshopSpot.lift(bare ? 300 : 0);
-      stage.spot(workshopSpot.at, -0.004, null, workshopSpot.size.wide);
-      workshopSpot.ground(!stage.book.current.ownGround);
-      follow.reset(null);
-      return;
-    }
-    if (inRoom) {
-      host.solo(bare);
-      if (weaponShown) cam.cut();
-      stage.spot(null, 0, null, 1.2);
-      follow.reset(null);
-      weaponShown = false;
-      return;
-    }
-    host.solo((bare && !isBoss() && !dummyOn) || (bare && w));
-    // High above the turntable, so nobody stands behind a weapon.
-    const y = bare ? 300 : 0;
-    // A weapon's stage is far from the fighters': cut, do not fly there.
-    if (w !== weaponShown || (w && stand.at.y !== y)) cam.cut();
-    if (w) cast.lift(y);
-    // Studio v3 N1: the shared stage's floor goes with the subject: a weapon on the turntable, a VRM character or a
-    // local model over the disc of its own (4 mm up, so the stage reads the same behind every item); the fighters at the
-    // middle. The stage's floor is dark in both modes.
-    const disc = !!own() || localOn();
-    stage.spot(w ? subject.at : null, disc ? -0.004 : 0, weaponOf() ? stand.holder : null, stand.size.wide);
-    // U2.8: from here the floor follows a stand's root while its clip travels.
-    follow.reset(disc ? subject.at : null);
-    cast.ground(!stage.book.current.ownGround);
-    weaponShown = w;
-  }
   /** UX13: who stands on stage in the Phòng tập: the project's fighter that is the item, else the stand-in, with the item
    *  put away until the workspace or the fighter changes. Asked at once on a change of either, since entering the fight
    *  can end in the same task. */
@@ -1318,7 +1215,7 @@ export function mount(session: ProjectSession) {
       // With the controls the fight's, who stands opposite is the fight's.
       if (!control.captured) {
         if (isBoss()) host.boss?.show(null);
-        if (dummyOn) host.dummy(false);
+        if (dummy.on) host.dummy(false);
       }
     }
     if (on === inRoom) return;
@@ -1326,7 +1223,7 @@ export function mount(session: ProjectSession) {
     if (!on && !inWorkshop) {
       cast.show(cast.item);
       if (isBoss()) host.boss?.show(cast.item.id);
-      else if (dummyOn) host.dummy(true);
+      else if (dummy.on) host.dummy(true);
     }
     clean();
     cam.cut();
@@ -1441,8 +1338,7 @@ export function mount(session: ProjectSession) {
     }
     tl?.reset();
     lastFx = null;
-    dummyOn = wanted && !isBoss();
-    if (!isBoss()) host.dummy(dummyOn);
+    dummy.follow();
     clean();
     drawFx();
     cam.setShot(cam.shot === "back" ? "back" : cam.shot);
@@ -1713,12 +1609,11 @@ export function mount(session: ProjectSession) {
       why: () => "chỉ đặt được trước đấu thủ của trận đấu",
       run() {
         const flip = () => {
-          wanted = !dummyOn;
-          setDummy(wanted);
+          dummy.want(!dummy.on);
           drawFx();
         };
         flip();
-        history.push({ label: dummyOn ? "Đặt hình nộm" : "Cất hình nộm", undo: flip, redo: flip });
+        history.push({ label: dummy.on ? "Đặt hình nộm" : "Cất hình nộm", undo: flip, redo: flip });
       },
     },
     {
@@ -1809,7 +1704,7 @@ export function mount(session: ProjectSession) {
       pal: effects?.palette?.() ?? "",
       bloom: bloomOn(),
       q: qualityOf(),
-      dummy: dummyOn,
+      dummy: dummy.on,
     };
     if (clip) {
       s.clip = clip;
@@ -1899,8 +1794,7 @@ export function mount(session: ProjectSession) {
       q: (s) => ctl.write("q", s.q ?? "auto", "auto"),
       dummy(s) {
         if (isBoss() || apart()) return !s.dummy;
-        wanted = !!s.dummy;
-        setDummy(wanted);
+        dummy.want(!!s.dummy);
         drawFx();
         return true;
       },
@@ -2122,8 +2016,7 @@ export function mount(session: ProjectSession) {
         return true;
       },
       dummy: (on: boolean) => {
-        wanted = on;
-        setDummy(on);
+        dummy.want(on);
         drawFx();
       },
       spin: (on: boolean) => ((cam.spin = on), sync()),
@@ -2238,10 +2131,7 @@ export function mount(session: ProjectSession) {
       looped = null;
       // The project's own probe move (practice.probe): its stance, its target, its attack.
       const probe = practice?.probe?.();
-      if (probe?.target && !dummyOn) {
-        dummyOn = true;
-        clean();
-      }
+      if (probe?.target) dummy.placed();
       tl?.reset();
       cam.cut();
     }),
