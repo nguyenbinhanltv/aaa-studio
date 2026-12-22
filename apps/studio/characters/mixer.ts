@@ -1,6 +1,5 @@
-// U2.6: a glTF's own clips on one AnimationMixer, as the timeline plays them. Written for the data-only editor
-// (apps/studio/editor.ts) and shared with the packaged Studio's models from this machine and the project's saved GLB
-// models (./local.ts), so a GLB's clips play, scrub and hold "Tại chỗ" the same way in both editors.
+// U2.6: a glTF's own clips on one AnimationMixer, as the timeline plays them: the models from this machine and the
+// project's saved GLB models (./local.ts) play, scrub and hold "Tại chỗ" with it.
 // "Tại chỗ" freezes only the horizontal root motion: the take as authored, its vertical motion and every joint track
 // stay. The root is the first position track on the model's root, a child of it, or a bone whose parent is no bone.
 import * as T from "three";
@@ -20,7 +19,6 @@ export function clipMixer(root: T.Object3D, clips: T.AnimationClip[]) {
   let current: T.AnimationAction | undefined;
   let motion: RootMotion | undefined;
   let still = true;
-  let looping = false;
   /** Where the mixer last put the root. It writes a value only when it changes, so the root is given it back before
    *  each step: "Tại chỗ" turned off mid-clip, or a seek to the same time, then shows the root where the clip has it. */
   const raw = new T.Vector3();
@@ -61,7 +59,7 @@ export function clipMixer(root: T.Object3D, clips: T.AnimationClip[]) {
       motion = rootMotion(clip);
       if (motion) raw.copy(motion.node.position);
       current = mixer.clipAction(clip).reset();
-      current.setLoop(looping ? T.LoopRepeat : T.LoopOnce, looping ? Infinity : 1);
+      current.setLoop(T.LoopOnce, 1); // the timeline loops it
       current.clampWhenFinished = true;
       current.play();
       pose(0);
@@ -73,7 +71,7 @@ export function clipMixer(root: T.Object3D, clips: T.AnimationClip[]) {
       return { name: current.getClip().name, t: current.time, dur: current.getClip().duration };
     },
     /** A clip played once has run out (it holds its last frame). */
-    ended: () => !!current && !looping && current.paused && current.time >= current.getClip().duration - 1e-4,
+    ended: () => !!current && current.paused && current.time >= current.getClip().duration - 1e-4,
     seek(t: number) {
       if (!current) return;
       current.time = Math.max(0, Math.min(t, current.getClip().duration));
@@ -87,12 +85,6 @@ export function clipMixer(root: T.Object3D, clips: T.AnimationClip[]) {
     },
     get still() {
       return still;
-    },
-    /** The editor loops in the mixer (its timeline asks each frame); the Studio plays once and lets the timeline loop. */
-    loop(on: boolean) {
-      if (looping === on) return;
-      looping = on;
-      current?.setLoop(on ? T.LoopRepeat : T.LoopOnce, on ? Infinity : 1);
     },
     /** The root the playing clip moves, if any. */
     get motion() {

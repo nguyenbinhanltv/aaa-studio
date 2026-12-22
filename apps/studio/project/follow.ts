@@ -1,6 +1,6 @@
-// U4.5: what a page does once its project is open on its view, the same in the packaged Studio (apps/studio/mount/startup.ts)
-// and the data-only editor (editor.ts): from now on another view is unsaved work (Đóng dự án asks, session.ts
-// trackPlace), what another window saves is told at once, and what an earlier page of this browser left unsaved is said.
+// U4.5: what a page does once its project is open on its view (apps/studio/mount/startup.ts): from now on another view is
+// unsaved work (Đóng dự án asks, session.ts trackPlace), what another window saves is told at once, and what an earlier
+// page of this browser left unsaved is said.
 import { commands } from '../ui/commands'
 import type { toast } from '../toast'
 import { projectErrorWords } from './errors'

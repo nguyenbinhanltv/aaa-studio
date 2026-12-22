@@ -3,7 +3,7 @@
 // used in its own. Reads only, writes nothing (except tools/test/public-api.json with --write-api).
 //   node tools/test/deadcode.mjs              the check
 //   node tools/test/deadcode.mjs --write-api  rewrite tools/test/public-api.json from the installed projects
-// Entry points are the real ones: the home page, the editor and the host (apps/studio/boot.ts, home.ts, editor.ts),
+// Entry points are the real ones: the home page and the host of every project (apps/studio/home.ts, boot.ts),
 // each installed project's studio/index.ts (the official loader registers it), and the avatar engine's Node users
 // (apps/api/avatar, pipelines/avatar). A file counts as reached when the bundle from an entry includes it (static and
 // dynamic imports), when a reachable Vite module imports a local asset glob, when code loads it with
@@ -79,7 +79,7 @@ async function analyse(projects) {
       },
     ],
   })
-  const result = await bundle(['apps/studio/boot.ts', 'apps/studio/home.ts', 'apps/studio/editor.ts', ...projects.map((p) => p + '/studio/index.ts')])
+  const result = await bundle(['apps/studio/boot.ts', 'apps/studio/home.ts', ...projects.map((p) => p + '/studio/index.ts')])
   for (const p of Object.keys(result.metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
   // Vite's code globs (`import.meta.glob("../dir/*/file.ts")`, a registry of folders): esbuild does not expand them. A
   // reached file's glob reaches every source it matches and what those import; each match counts as imported whole.

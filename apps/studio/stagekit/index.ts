@@ -13,7 +13,6 @@
 // A renderer of its own (every VFX room) has none of the main view's post chain: ./look.ts gives it
 // the same stage with that chain drawn in (Studio v3 N3).
 import * as T from "three";
-import "./stage.css";
 import type { Arena, Ground } from "../arenas";
 import { backdrop } from "./backdrop";
 import { floor } from "./floor";

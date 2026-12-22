@@ -14,6 +14,7 @@ import { activeProject } from "../project/storage";
 import { toast } from "../toast";
 import { vrmStand } from "../vrm-stand";
 import { weaponStand } from "../weapons";
+import { STAGE_ITEM } from "../workspaces";
 import type { Item } from "./parts";
 
 export type Cast = ReturnType<typeof stageCast>;
@@ -36,7 +37,7 @@ export function stageCast(o: {
   const WEAPONS = characters?.equipment?.models ?? [];
   // The tree's rows: the project's, or one row for its stage when it lists none.
   const ITEMS: Item[] = [...(characters?.items ?? [])];
-  if (!ITEMS.length) ITEMS.push({ id: "stage", group: "Sân", name: session.project.name, sub: "Sân trống", box: [0, 1.7, 2.4] });
+  if (!ITEMS.length) ITEMS.push({ id: STAGE_ITEM, group: "Sân", name: session.project.name, sub: "Sân trống", box: [0, 1.7, 2.4] });
   let item = ITEMS[0];
   const isBoss = (it = item) => host.bosses.includes(it.id);
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);

@@ -83,6 +83,9 @@ export function workspaceOf(name: unknown): WorkspaceId | undefined {
 
 export const workspace = (id: WorkspaceId) => WORKSPACES.find((w) => w.id === id)!;
 
+/** The one row of a project that lists no items: its stage, empty until a model or a character is chosen. */
+export const STAGE_ITEM = "stage";
+
 /** An item's kind from its id: `w:` weapons, `s:` cutscenes, `local:` models from this machine, `skill:` the dev
  *  rows; a boss is said by the caller (apps/studio/mount/browser.ts). */
 export function kindOf(id: string, boss: boolean): ItemKind {

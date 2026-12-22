@@ -82,7 +82,7 @@ export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | 
     { args: "panel:scene", label: "Lớp Cảnh" },
     { args: "panel:audio", label: "Bảng âm lượng" },
     { args: "panel:layout", label: "Lớp Bố cục bảng" },
-  ];
+  ].filter((c) => panelOf(c.args)); // a project without sound has no Bảng âm lượng
   /** Studio v3 F2: every workspace and every tab the shell has, in the rail's and the tab rows' order. */
   const list = () => [
     ...WORKSPACES.map((w) => "ws:" + w.id),

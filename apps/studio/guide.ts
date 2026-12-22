@@ -50,17 +50,19 @@ function rowsOf(list: CommandInfo[], fight: boolean): Row[] {
   const numbered = (c: CommandInfo) => c.keys.length === 1 && /^(Alt\+)?\d$/.test(c.keys[0]);
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
-    const run = [c];
+    let run = [c];
     while (numbered(c) && list[i + 1] && numbered(list[i + 1]) && list[i + 1].id.split(".")[0] === c.id.split(".")[0]) run.push(list[++i]);
     const where = scopeLabel(c.scope);
     const tail = where && where !== "mọi chỗ trừ lúc gõ chữ" ? ` (${where})` : "";
+    // A numbered row names what the project has: a workspace it does not offer is left out.
+    if (run.some(works)) run = run.filter(works);
     if (run.length > 1) {
       // "Workspace Nhân vật", "Workspace Hoạt ảnh" → "Workspace: Nhân vật, Hoạt ảnh".
       const head = c.title.split(" ")[0];
       const same = run.every((x) => x.title.startsWith(head + " "));
       const names = run.map((x) => (same ? x.title.slice(head.length + 1) : x.title)).join(", ");
       rows.push([`${keyLabel(run[0].keys[0])} … ${keyLabel(run.at(-1)!.keys[0])}`, (same ? `${head}: ${names}` : names) + tail, run.some((x) => isSingle(x.keys[0])), run.some(works)]);
-    } else rows.push([c.keys.map(keyLabel).join(" hoặc "), c.title + tail, c.keys.some(isSingle), works(c)]);
+    } else rows.push([run[0].keys.map(keyLabel).join(" hoặc "), run[0].title + tail, run[0].keys.some(isSingle), works(run[0])]);
   }
   return rows;
 }
@@ -142,7 +144,9 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     const groups = new Map<string, CommandInfo[]>();
     for (const c of commands.list()) if (c.keys.length) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
     const names = [...groups.keys()].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
-    cols.replaceChildren(...names.map((g) => section(g, rowsOf(groups.get(g)!, at.fight), "keymap")), ...OTHER.map(([g, rows]) => section(g, rows, "other")));
+    // The fight's own keys only for a project that has one.
+    const fight = commands.list().some((c) => c.id === "practice.enter" && c.enabled);
+    cols.replaceChildren(...names.map((g) => section(g, rowsOf(groups.get(g)!, at.fight), "keymap")), ...OTHER.map(([g, rows]) => section(g, fight ? rows : rows.filter(([key]) => key !== "Phòng tập"), "other")));
     find.value = asked = "";
     everything = false;
     filter();

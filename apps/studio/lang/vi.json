@@ -6,5 +6,12 @@
     "Language: {name}. Click for {other}.": "Ngôn ngữ: {name}. Bấm để đổi sang {other}.",
     "Switch between English and Vietnamese": "Đổi giữa tiếng Anh và tiếng Việt",
     "This browser keeps no settings, so the language cannot change.": "Trình duyệt này không lưu cài đặt nên chưa đổi được ngôn ngữ."
+  },
+  "project": {
+    "Empty stage": "Sân trống",
+    "Open Assets": "Mở Tài nguyên",
+    "The projects on this computer cannot be read. Check the local service, then reload.": "Chưa kết nối được kho dự án trên máy. Kiểm tra dịch vụ local rồi tải lại.",
+    "The stage is empty. Add a GLB or VRM model in Assets and save, or choose an item that is here.": "Sân trống. Thêm model GLB hoặc VRM trong Tài nguyên rồi lưu, hoặc chọn một mục có sẵn.",
+    "the project has no sound": "dự án không có âm thanh"
   }
 }

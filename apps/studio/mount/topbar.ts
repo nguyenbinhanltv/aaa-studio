@@ -95,10 +95,13 @@ export function topBar(o: {
   sh.popover({ id: "scene", label: "Cảnh", anchor: camera.sceneButton, side: "above", align: "end" }, scene);
   const audioButton = button({ variant: "ghost", size: "icon", cmd: "ui.toggle", args: "panel:audio", label: "Bảng âm lượng", attrs: { title: "Bảng âm lượng" } }, icon("sliders"));
   // Beside #mute, in the corner the page brought (index.html); the layer itself opens under the bar.
+  // U4.8: a project without sound (nothing in the layer) has neither.
   const speaker = sh.corner?.querySelector("#mute");
-  if (speaker) speaker.after(audioButton);
-  else noteButton.before(audioButton);
-  sh.popover({ id: "audio", label: "Âm lượng", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
+  if (audio.childElementCount) {
+    if (speaker) speaker.after(audioButton);
+    else noteButton.before(audioButton);
+    sh.popover({ id: "audio", label: "Âm lượng", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
+  }
   sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, keyText("Ctrl+\\ ẩn hoặc hiện các bảng"))));
   return {
     /** Where the timeline's transport goes. */

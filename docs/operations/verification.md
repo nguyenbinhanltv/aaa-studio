@@ -52,6 +52,7 @@ Each required test in the [demo plan](../planning/studio-demo.md), part by part,
 | Cold start | New context; watch requests and imports until the card is ready, plus 5 seconds; exactly one card; 0 bytes of demo content; no WebGL, AudioContext, worker or RAF | `tests/project.mjs` (cold launch) | Passed |
 | | Retry when the model is missing and when the API is off | `tests/project-lifecycle.mjs` (model returns 404 and API off at the same time, **Thử lại** (Retry)); `tests/project.mjs` (API off) | Passed |
 | Standalone editor build | Build `VITE_EDITOR_ONLY=1` into its own folder. Reject project modules and public files. Create two projects, open a model, test the timeline and reopen. Repeat in the standard build. | `tests/project-server.mjs` and `tests/independent.mjs` | Passed |
+| One shell | A project made in the Studio in the docked shell, beside an installed package: every address, one of each part, what it offers, nothing of the package loaded, models, old views, the workshop | `tests/studio-one-shell.mjs` | Passed |
 | | The default build still has exactly one card; files copied from public/ equal their source in the catalog, same SHA-256 | `tests/project.mjs`; `tests/project-lifecycle.mjs` (42 files) | Passed |
 | Opening the demo | Catalog | `tools/studio/project-catalog.mjs` (59 assets) | Passed |
 | | Clips, sound by cue | `tests/studio-workshops.mjs` inspect, `tests/studio-character.mjs`, `tests/studio-sfx.mjs` | Passed |

@@ -15,6 +15,8 @@ import { announceSave, joinWindows } from './windows'
 // about a field both changed. A save tells the other windows of this browser (windows.ts); followWindows() hears theirs.
 
 export type Model = { id: string; label: string; rev: number }
+/** A saved model as an item of the Studio: `model:<id>` (apps/studio/characters/saved.ts). */
+export const MODEL_ITEM = 'model:'
 /** The shared working document. Each tool's data is a part of `extensions` (extensions.ts), never a field here. */
 export type Workspace = {
   note: string
@@ -84,7 +86,25 @@ function fromServer(state: Workspace & Partial<Record<keyof typeof FORMAT1, unkn
     delete state[field as keyof typeof FORMAT1]
   }
   state.extensions = extensions
+  state.view = viewNow(state.view, state.models)
   return state
+}
+/** U4.8: the data-only editor had a view of its own, `{ item, clip, t, mode }`: read as the state of the one shell it
+ *  stands for (apps/studio/state.ts). The next save writes the shell's. */
+function viewNow(view: string, models: Model[]) {
+  try {
+    const { item, clip, t, mode, ws } = JSON.parse(view)
+    if (ws || (mode !== 'light' && mode !== 'dark')) return view
+    return JSON.stringify({
+      v: 2,
+      ws: 'animation',
+      item: models.some((m) => m.id === item) ? MODEL_ITEM + item : item || undefined,
+      arena: mode === 'dark' ? 'neutral-grid:dark' : 'studio',
+      ...(clip && { clip, t }),
+    })
+  } catch {
+    return view
+  }
 }
 function toFormat1({ extensions, ...state }: Workspace) {
   const field = (id: string, empty: unknown) => (extensions[id]?.version === 1 ? extensions[id].data : empty)
@@ -256,7 +276,7 @@ function leavePlace() {
 export function leftPlace(): { view: unknown; name: string } | undefined {
   const key = projectKey('left')
   try {
-    const view: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
+    const view: unknown = JSON.parse(viewNow(localStorage.getItem(key) ?? 'null', current?.state.models ?? []))
     localStorage.removeItem(key)
     if (view && place && placeKey(view) !== placeKey(place.read())) return { view, name: place.name(view) }
   } catch {
@@ -422,9 +442,9 @@ export async function showModel(item: Model) {
     new File([bytes], item.label.replace(/\.(glb|vrm)$/i, '') + '.glb', { type: 'model/gltf-binary' }),
   )
 }
-/** The page's tools are there: a document read before them (a pinned model at boot, the data-only editor) reaches them
- *  now. Returns the tools whose unsaved data from an earlier page of this browser is still here. */
-export function openTools(): string[] {
+/** The page's tools are there: a document read before them (a pinned model at boot) reaches them now. Returns the tools
+ *  whose unsaved data from an earlier page of this browser is still here. */
+function openTools(): string[] {
   if (!current) return []
   if (applied !== current) deliver(current, remembered())
   if (current.revision) return changedParts().map((e) => e.label)
@@ -442,8 +462,11 @@ export async function resumeProject(): Promise<{ bare: boolean; kept: string[] }
   const kept = openTools()
   const q = initialQuery
   const bare = [...q.keys()].every((k) => k === 'project')
-  const model = saved.state.models.find((m) => m.id === q.get('model'))
+  const asked = q.get('model')
+  const model = saved.state.models.find((m) => m.id === asked)
   if (model) await showModel(model)
+  // A character finished in Xưởng nhân vật, as the data-only editor's addresses named it.
+  else if (asked?.startsWith('avatar:')) await api.restore({ item: asked })
   else if (saved.state.view && bare) await api.restore(JSON.parse(saved.state.view))
   return { bare, kept }
 }

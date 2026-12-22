@@ -84,7 +84,7 @@ export function isVrm(bytes: ArrayBuffer | Uint8Array): boolean {
 // sky, fill and the stand key, about 7.6 in all, then ACES) burns it white; half the lit and shade colours bring back the
 // look of the approved shading. The VRM stands of Nhân vật and Hoạt ảnh (apps/studio/vrm-stand.ts) and Xưởng nhân vật's
 // steps 5-7 on the same stage (apps/studio/avatar/steps/vrm-view.ts, through avatarStage's `look`) take it, so what is
-// approved in Đã xong is what Nhân vật shows. The data-only editor lights its own scene and does not take it.
+// approved in Đã xong is what Nhân vật shows.
 const LOOK = 0.55;
 const looked = new WeakSet<T.Material>();
 /** Fit every MToon material under `root` to the Studio's light rig, once per material. */
