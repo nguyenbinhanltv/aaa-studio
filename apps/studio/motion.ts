@@ -3,6 +3,7 @@
 // (the old fight's foot lock): within 2.5 cm of the foot's lowest point in the clip, moving up or down under 0.3 m/s.
 // See docs/studio/guide.md.
 import * as T from "three";
+import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -185,9 +186,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
 
   // Studio v2 A3: the inspector's markers watch the clip on the bar every drawn frame, root, feet and up to six bones.
   let watching: { bones: T.Bone[]; feet: Feet | null; sink(name: string, s: Sample): void } | null = null;
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (...a) {
-    before.apply(this, a);
+  renderHooks(scene).before("motion.sample", () => {
     const w = watching;
     if (w) {
       const n = host.now();
@@ -223,7 +222,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       feet: r.feet.map(([ankle, toe]) => lower(ankle, toe)),
     });
     if (dur !== undefined && n.t >= dur - 1 / 120) finish();
-  };
+  });
 
   let keepStill = true;
   function finish() {

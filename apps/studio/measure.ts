@@ -3,6 +3,7 @@
 // the reference video. With a reference video loaded (apps/studio/refvideo.ts) the same numbers are read off it, side by
 // side, with the 1:1 tolerances of that script. Plan: docs/roadmap.md, part C2.
 import * as T from "three";
+import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -291,9 +292,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }
   let lastResult: Result | null = null;
 
-  const before = scene.onAfterRender;
-  scene.onAfterRender = function (renderer, s, cam, ...rest) {
-    before.call(this, renderer, s, cam, ...rest);
+  renderHooks(scene).after("measure.read", (_renderer, _scene, cam) => {
     camera = cam;
     if (!rulerOn && !lineOn && !liveOn && !rec) {
       if (drawn) clearOverlay();
@@ -307,7 +306,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       queued = false;
       after(n);
     });
-  };
+  });
   let queued = false;
   function after(n: { name: string; t?: number }) {
     if (liveOn || rec) {

@@ -1,7 +1,8 @@
 // The studio's cost meter: frame time, draw calls, triangles, shader programs, geometries and textures,
-// live and per move. It reads the renderer through the scene's own render callbacks, so the game needs no hook.
+// live and per move. It reads the renderer through the scene's render hooks (apps/studio/renderhooks.ts), so the game needs no hook.
 // See docs/studio/guide.md.
 import * as T from "three";
+import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { job } from "./ui/tasks";
@@ -83,14 +84,12 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
 
   // Studio v2 A5: the Perf HUD (perfhud.ts) hears every sampled frame.
   const listeners = new Set<(s: Sample) => void>();
-  const before = scene.onAfterRender;
-  scene.onAfterRender = function (renderer, ...rest) {
-    before.call(this, renderer, ...rest);
+  renderHooks(scene).after("perf.sample", (renderer, _scene, camera) => {
     if (device !== renderer) track(renderer);
     device = renderer;
-    eye = rest[1];
+    eye = camera;
     if (!watched && !measuring) sample(renderer);
-  };
+  });
   function sample(renderer: T.WebGLRenderer) {
     const now = performance.now();
     const ms = last ? now - last : 0;
@@ -118,13 +117,13 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     watched = w;
     last = 0;
     recent.length = 0;
-    room.onAfterRender = (renderer, _scene, camera) => {
+    const unhook = renderHooks(room).after("perf.room", (renderer, _scene, camera) => {
       w.renderer = renderer;
       w.camera = camera;
       if (!measuring) sample(renderer);
-    };
+    });
     return () => {
-      room.onAfterRender = () => {};
+      unhook();
       if (watched !== w) return;
       finish();
       watched = null;

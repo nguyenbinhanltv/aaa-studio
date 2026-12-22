@@ -11,6 +11,7 @@ import * as T from "three";
 import "./index.css";
 import type { LightRig } from "../../../packages/core/lights";
 import { stageKit } from "../stagekit";
+import { renderHooks } from "../renderhooks";
 import type {Arena, ArenaId, EnvironmentCapability} from "../../../packages/project-api/environment"
 export type {Arena, ArenaId, Ground} from "../../../packages/project-api/environment"
 
@@ -34,22 +35,18 @@ export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapabil
   const seen: (() => void)[] = [];
   // draws(): the arena's own draw calls in one frame, counted while the scene is drawn.
   let counting: { n: number; done: ((n: number) => void) | null } | null = null;
-  const before = scene.onBeforeRender,
-    after = scene.onAfterRender;
-  scene.onBeforeRender = function (...args) {
-    before.apply(this, args);
-    const [r, , camera, target] = args as unknown as [T.WebGLRenderer, T.Scene, T.Camera, T.WebGLRenderTarget | null];
+  const hooks = renderHooks(scene);
+  hooks.before("arenas.device", (r, _scene, camera, target = null) => {
     device = { r, camera, target };
     for (const fn of seen.splice(0)) fn();
     if (counting && counting.n < 0) counting.n = 0;
-  };
-  scene.onAfterRender = function (...args) {
-    after.apply(this, args);
+  });
+  hooks.after("arenas.count", () => {
     if (counting && counting.n >= 0) {
       counting.done!(counting.n);
       counting = null;
     }
-  };
+  });
   const drawn = () => new Promise<void>((resolve) => seen.push(resolve));
 
   function show() {
@@ -76,7 +73,6 @@ export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapabil
   away.position.set(0, -1e5, 0);
   away.lookAt(0, -2e5, 0);
   away.updateMatrixWorld();
-  const quiet = () => {};
   /** What to compile of `o`, already in the scene: compileAsync counts the lights under the object it is given once more
    *  on top of the scene's, so a light (the old arena's sun and sky) and a group holding one are taken apart. */
   const parts = (o: T.Object3D): T.Object3D[] => {
@@ -102,26 +98,25 @@ export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapabil
     const was = r.getRenderTarget(),
       back = current,
       mode = neutral.mode,
-      hooks = [scene.onBeforeRender, scene.onAfterRender] as const,
       hidden = cast.map((o) => o.visible);
     r.setRenderTarget(target);
     // The warm-up frames are not the game's: nothing that watches its frames sees them.
-    scene.onBeforeRender = scene.onAfterRender = quiet;
-    try {
-      for (const a of list) {
-        into(a);
-        for (const o of a === legacy ? cast : []) o.visible = true;
-        fn(a, r, camera);
+    hooks.quiet(() => {
+      try {
+        for (const a of list) {
+          into(a);
+          for (const o of a === legacy ? cast : []) o.visible = true;
+          fn(a, r, camera);
+          cast.forEach((o, i) => (o.visible = hidden[i]));
+        }
+      } finally {
         cast.forEach((o, i) => (o.visible = hidden[i]));
+        neutral.setMode(mode);
+        into(back);
+        show();
+        r.setRenderTarget(was);
       }
-    } finally {
-      cast.forEach((o, i) => (o.visible = hidden[i]));
-      neutral.setMode(mode);
-      into(back);
-      show();
-      [scene.onBeforeRender, scene.onAfterRender] = hooks;
-      r.setRenderTarget(was);
-    }
+    });
   }
   /** One warm-up pass with the lights the scene has now: each arena (the old one with `cast`) compiled, and `extra` in the
    *  arena the page is on; once those programs are built off the main thread, each arena drawn once with `away` per

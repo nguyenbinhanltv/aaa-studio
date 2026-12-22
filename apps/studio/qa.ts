@@ -1,4 +1,5 @@
 import {projectTool} from "./project/storage"
+import { renderHooks } from "./renderhooks";
 // Studio v2 A5: the testing tools (docs/studio/guide.md). Hit-stop on or off and the camera shake's gain for
 // the fight (studioCtl.stop and studioCtl.shake, through host.tuning); "P", a PNG of the drawing buffer read right
 // after the frame was drawn; a run of up to 240 fixed steps, one PNG each; and the QA bundle: the Studio's state, the
@@ -98,15 +99,13 @@ export function studioQa(c: QaCtx) {
   const perFrame = new Set<() => void>();
   let armed = false,
     queued = false;
-  const prev = host.scene.onAfterRender;
-  host.scene.onAfterRender = function (...a) {
-    prev.apply(this, a);
+  renderHooks(host.scene).after("qa.read", () => {
     for (const f of perFrame) f();
     if (armed && want.length && !queued) {
       queued = true;
       queueMicrotask(flush);
     }
-  };
+  });
   function flush() {
     queued = armed = false;
     const list = want.splice(0);
