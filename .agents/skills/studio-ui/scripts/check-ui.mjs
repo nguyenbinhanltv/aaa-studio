@@ -87,6 +87,11 @@ const UNLAYERED = [TOKENS, 'styles/theme.css', 'styles/tailwind.css', 'boot-scre
 const contentUsed = new Set()
 const found = { hex: [], colour: [], hexCode: [], token: [], layer: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
 const ok = (line) => /check-ui: ok\b/.test(line)
+const term = (s, at) => {
+  if (exact.has(s)) found.terms.push(`${at}: "${s}" → ${exact.get(s)}`)
+  for (const [w, use] of anywhere) if (s.includes(w)) found.terms.push(`${at}: "${s.slice(0, 50)}" has "${w}" → ${use}`)
+}
+for (const [block, words] of Object.entries(JSON.parse(fs.readFileSync(path.join(SRC, 'lang/vi.json'), 'utf8')))) for (const said of Object.values(words)) term(said, `lang/vi.json ${block}`)
 for (const p of mine) {
   const r = rel(p)
   const text = fs.readFileSync(p, 'utf8')
@@ -130,11 +135,10 @@ for (const p of mine) {
     for (const name of ['setInterval', 'prompt', 'confirm'])
       if (new RegExp(`(?<![.\\w$])(?:window\\.)?${name}\\s*\\(`).test(code)) found[name].push(`${r}:${i + 1}: ${l.trim()}`)
     if (/backdropFilter/.test(code)) found.backdropFilter.push(`${r}:${i + 1}: ${l.trim()}`)
-    for (const m of code.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\$]|\\.)*)`/g)) {
-      const s = (m[1] ?? m[2] ?? m[3] ?? '').trim()
-      if (exact.has(s)) found.terms.push(`${r}:${i + 1}: "${s}" → ${exact.get(s)}`)
-      for (const [w, use] of anywhere) if (s.includes(w)) found.terms.push(`${r}:${i + 1}: "${s.slice(0, 50)}" has "${w}" → ${use}`)
-    }
+    // t("Cancel") is the English of a text; its Vietnamese stands in lang/vi.json, read below.
+    const Q = `(?:"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')`
+    const vietnamese = code.replace(new RegExp(`\\bt\\(\\s*${Q}(?:,\\s*${Q})?`, 'g'), 't(').replace(new RegExp(`\\btn\\(\\s*${Q},\\s*${Q}`, 'g'), 'tn(')
+    for (const m of vietnamese.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\$]|\\.)*)`/g)) term((m[1] ?? m[2] ?? m[3] ?? '').trim(), `${r}:${i + 1}`)
   })
 }
 for (const c of Object.keys(CONTENT)) if (!contentUsed.has(c)) found.hexCode.push(`${c} has no colour any more: take it off CONTENT in check-ui.mjs`)

@@ -6,6 +6,8 @@
 const vi = typeof document !== "undefined" && document.documentElement.lang === "vi";
 const other = new Map<string, string>();
 
+// Pure for the bundler, so a worker that reads only part of a table (the sound registry) drops the rest of it.
+/* @__NO_SIDE_EFFECTS__ */
 export function say(english: string, vietnamese: string) {
   const shown = vi ? vietnamese : english;
   other.set(shown, vi ? english : vietnamese);
