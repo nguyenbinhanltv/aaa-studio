@@ -215,6 +215,7 @@ html[data-studio-bar="off"].studio-shell #field {
   border-bottom: 1px solid var(--border);
   background: none;
   overflow: hidden;
+  container-type: inline-size;
 }
 #studio .sh-tabs .ui-tab {
   flex: none;
@@ -227,6 +228,12 @@ html[data-studio-bar="off"].studio-shell #field {
   color: var(--muted-foreground);
   font-size: var(--st-text-sm);
   white-space: nowrap;
+}
+/* The inspector's narrowest (280 px, a window of about 1024): Kỹ năng VFX's four tabs fit in one row. */
+@container (max-width: 300px) {
+  #studio .sh-tabs .ui-tab {
+    padding: 0 6px;
+  }
 }
 #studio .sh-tabs .ui-tab[aria-selected="true"] {
   background: var(--st-surface-3);
