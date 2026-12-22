@@ -221,7 +221,7 @@ try {
   say('search: impact-frame 2, "hoa than kiem"', accents, ', group screen 2')
 
   // ---- rooms (UX11): cards of the same grid ----
-  const rooms = await v(async () => ({ shown: await window.__studio.vfx.library().group('rooms'), all: window.__studio.vfx.rooms().filter((r) => r.ready).length }))
+  const rooms = await v(async () => ({ shown: await window.__studio.vfx.library().group('rooms'), all: (await window.__studio.vfx.rooms()).filter((r) => r.ready).length }))
   assert(rooms.shown > 0 && rooms.shown === rooms.all, 'the group Phòng thử: ' + JSON.stringify(rooms))
   await page.click('#studio .vx-card[data-room="eclipse"]')
   await page.click('#studio .vx-cardprops [data-cmd="vfx.room.open"]')
