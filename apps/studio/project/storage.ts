@@ -2,7 +2,7 @@
 // content goes through projectKey(), so another game's Studio never reads this one's notes, presets, baselines or
 // recent commands. App-wide preferences stay global and are not listed here: the layout (vesper_studio_layout_v2), the
 // keys (vesper_studio_keys_v1), the perf HUD, the audio mix and mute (vesper_audio_mix_v1), the display
-// (vesper_display_v1), the VRM language and the VFX rooms' stage tone (vesper_room_stage_v1).
+// (vesper_display_v1), when each project was last opened (aaa_projects_opened_v1, opened.ts), the VRM language and the VFX rooms' stage tone (vesper_room_stage_v1).
 // Xưởng nhân vật (docs/planning/charakuru.md, round A2): the characters, requests, settings and motions are the
 // project's, on the server (/studio-api/v1/projects/<project>/avatars, AAA_HOME/projects/<project>/avatars); what the
 // workshop keeps in the browser goes under projectKey('avatar').

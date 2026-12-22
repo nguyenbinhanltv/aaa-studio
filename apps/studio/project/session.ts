@@ -19,6 +19,8 @@ export type DocumentState = {
   state: Workspace
   modelHashes?: Record<string, string>
   backups: number[]
+  /** When each backup was made (ms), in the same order; an older local API leaves it out. */
+  backupTimes?: number[]
 }
 type Api = {
   ready: Promise<unknown>

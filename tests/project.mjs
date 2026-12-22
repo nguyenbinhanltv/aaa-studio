@@ -1,10 +1,12 @@
 import './lib/tmp.mjs';
 import assert from "node:assert/strict";
-import { mkdtempDisposableSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { launch, buildDir } from "./lib/studio-page.mjs";
 
+const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 using tmp = mkdtempDisposableSync(join(tmpdir(), "studio-demo-e2e-"));
 process.env.AAA_HOME = join(tmp.path, "store");
 process.env.STUDIO_NOTES_DIR = join(tmp.path, "notes");
@@ -92,6 +94,20 @@ try {
     await click("save");
     await check("Đã lưu");
   };
+  // axe-core on what is on screen, in both themes: these pages are outside the Studio that studio-ui a11y scans.
+  const accessible = async (where) => {
+    if (!(await p.evaluate(() => !!window.axe))) await p.addScriptTag({ path: AXE });
+    const was = await p.evaluate(() => document.documentElement.dataset.theme);
+    for (const theme of ["light", "dark"]) {
+      await p.evaluate((t) => { document.documentElement.dataset.theme = t }, theme);
+      await p.waitForTimeout(250);
+      const bad = await p.evaluate(async () =>
+        (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } })).violations
+          .flatMap((v) => v.nodes.map((n) => v.id + " " + n.target + " " + (n.any[0]?.message ?? ""))));
+      assert.deepEqual(bad, [], where + " " + theme);
+    }
+    await p.evaluate((t) => { document.documentElement.dataset.theme = t }, was);
+  };
   offline = true;
   await p.goto(base);
   await new Promise((r) => setTimeout(r, 5100));
@@ -116,19 +132,50 @@ try {
   );
   console.log("Cold launch and legacy URLs passed");
   await p.goto(base);
+  await accessible("Dự án");
   await p.click("#manage-project");
   await check("Chưa kết nối");
   offline = false;
   await click("save");
   await check("Sẵn sàng");
   if (process.env.STUDIO_PROJECT_SHOTS) await p.screenshot({path:"work/project-local.png"});
+  await accessible("Tài nguyên");
   const stale = await ctx.newPage();
   await stale.goto(base);
   await stale.click("#manage-project");
   await stale.waitForSelector("[data-note]");
   await el("note").fill("Bài kiểm local");
   await el("gain").press("ArrowLeft");
-  await p.locator(".pe-item button").first().click();
+  // The grid: the first asset is chosen, the arrows walk the cards, a kind's tab shows only that kind (UX6).
+  const picked = () => p.evaluate(() => document.querySelector('.pe-item[aria-selected="true"]')?.dataset.asset);
+  const first = await picked();
+  await p.locator('.pe-item[aria-selected="true"]').focus();
+  await p.keyboard.press("ArrowRight");
+  assert.notEqual(await picked(), first, "the right arrow does not choose the next card");
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Home");
+  assert.equal(await picked(), first);
+  const total = await p.locator(".pe-item").count();
+  await p.getByRole("tab", { name: /^Âm thanh/ }).click();
+  const sounds = await p.locator(".pe-item").evaluateAll((n) => n.map((e) => e.dataset.kind));
+  assert(sounds.length > 0 && sounds.length < total && sounds.every((k) => k === "audio"), "the tab Âm thanh");
+  await p.getByRole("tab", { name: /^Tất cả/ }).click();
+  assert.equal(await p.locator(".pe-item").count(), total);
+  await p.locator(".pe-item").first().click();
+  await el("remove").click();
+  // Files dropped on the panel wait for the save; one that is no model is refused by name.
+  await p.evaluate(async () => {
+    const bytes = await (await fetch("/assets/dummy.glb")).arrayBuffer();
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([bytes], "tha-vao.glb"));
+    dataTransfer.items.add(new File(["x"], "ghi-chu.txt"));
+    const at = document.querySelector(".project-editor");
+    for (const type of ["dragover", "drop"]) at.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+  });
+  await check("Không nhận ghi-chu.txt");
+  assert.equal(await el("upload").textContent(), "Sẽ thêm tha-vao.glb×");
+  await p.getByRole("button", { name: "Bỏ tha-vao.glb" }).click();
+  assert.equal(await el("upload").textContent(), "");
   await el("file").setInputFiles("public/assets/dummy.glb");
   await click("done");
   await click("cancel");
@@ -147,7 +194,7 @@ try {
   assert.equal(await el("gain").inputValue(), "99");
   await click("bin");
   assert.equal(await p.getByText("Đưa lại", { exact: true }).count(), 1);
-  await click("bin");
+  await p.getByRole("tab", { name: /^Tất cả/ }).click();
   assert.equal(await p.getByText("Xem 3D", { exact: true }).count(), 1);
   await p.click(".project-editor summary");
   await click("reset");
@@ -156,6 +203,7 @@ try {
   await click("proceed");
   await check("Đã lưu");
   assert.equal(await el("note").inputValue(), "");
+  assert.match(await el("restore").locator("li").first().innerText(), /Bản lưu .*\d{1,2}:\d{2}/, "a backup says when it was made");
   await p.click("[data-restore] button");
   await click("proceed");
   await check("Đã lưu");
@@ -191,7 +239,8 @@ try {
     return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
   }),"VFX controls must not cover the project menu");
   await p.click(".project-menu");
-  await el("list").getByRole('button',{ name:"Xóa", exact: true }).click();
+  assert.equal(await el("remove").textContent(), "Xóa");
+  await el("remove").click();
   await save();
   const state = await p.evaluate(
     async () =>
@@ -235,8 +284,13 @@ try {
       false,
     );
   }
+  assert.match(await p.locator("[data-about]").first().innerText(), /^\d+ tài nguyên · Mở hôm nay \d{2}:\d{2}$/);
   await panel();
   assert.equal(await p.getByText("Xem 3D", { exact: true }).count(), 0);
+  // Two files at once: each is saved, one after the other.
+  await el("file").setInputFiles(["a.glb", "b.glb"].map((name) => ({ name, mimeType: "model/gltf-binary", buffer: readFileSync("public/assets/dummy.glb") })));
+  await save();
+  assert.equal(await p.locator('.pe-item[data-kind="local"]').count(), 2, "two files, two models");
   assert.equal(await el("note").inputValue(), "Bài kiểm local");
   assert.deepEqual(leaks, []);
   assert.deepEqual(errors, []);
