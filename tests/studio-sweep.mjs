@@ -49,6 +49,7 @@ const SKIP = [
   [/^(qa\.export|qa\.shot|qa\.sequence|skill\.download|notes\.export|shader\.download|perf\.save)$/, 'downloads a file'],
   [/^(link\.copy|notes\.link)$/, 'writes the clipboard, which headless Chrome refuses without a user gesture'],
   [/^dossier\.(job|perf|stills|create|saveBrief)$/, 'runs the VFX skill scripts or writes a dossier (minutes; covered by tests/studio-vfx.mjs)'],
+  [/^lang\.(next|set)$/, 'reloads the page in the other language (covered by tests/studio-ui.mjs language)'],
   [/reload/i, 'reloads the page'],
 ]
 const LEGACY = ['VESPER', 'Synchronizing', 'Combat Test', 'Reset Fight', 'Tacet Construct', 'Lv. 90', 'Lv. 80', 'Qin Heart', 'Sword Cadence', 'Victory']

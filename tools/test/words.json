@@ -1,0 +1,27 @@
+{
+  "_about": "Vietnamese texts still in the code, per folder (tools/test/words.mjs). They only go down: run it with --write after translating.",
+  "left": {
+    ".": 18,
+    "apps/api": 44,
+    "apps/studio": 738,
+    "apps/studio/arenas": 23,
+    "apps/studio/avatar": 829,
+    "apps/studio/characters": 112,
+    "apps/studio/mount": 239,
+    "apps/studio/project": 162,
+    "apps/studio/sfx": 85,
+    "apps/studio/stagekit": 9,
+    "apps/studio/ui": 328,
+    "apps/studio/vfx": 1023,
+    "projects/studio-demo": 1,
+    "projects/studio-demo/content/audio": 72,
+    "projects/studio-demo/content/characters": 43,
+    "projects/studio-demo/content/practice": 12,
+    "projects/studio-demo/landing": 47,
+    "projects/studio-demo/studio": 24,
+    "projects/studio-demo/studio/arena": 38,
+    "projects/studio-demo/studio/audio": 59,
+    "projects/studio-demo/studio/effects": 77,
+    "projects/studio-demo/studio/hiyuki": 34
+  }
+}

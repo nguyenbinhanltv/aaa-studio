@@ -7,6 +7,7 @@
 // The six brush masks (42) are painted on the paint pad in grey on alpha, as in the lab. 50: three moments compared,
 // and the lab's 30-frame measure (render plus a one-pixel read, three frames to warm) as one row of the room's table:
 // median, p95, draw calls and triangles. The library's pages: .agents/skills/aaa-combat-vfx/references/trinity.md.
+import { num } from "../../lang";
 import * as T from "three";
 import { library, presets, validate, type Preset } from "../../../../packages/vfx/library/trinity-art.mjs";
 import { signature, type Signature } from "../../../../packages/vfx/library/trinity-stage.mjs";
@@ -360,7 +361,7 @@ export function trinityRoom(): LabHost {
         const row: TrinityBench = { preset: p.title, size: base.size, method: "render + synchronous readPixels, ms", median: (sorted[14] + sorted[15]) / 2, p95: sorted[28], draws, triangles, times };
         result = { ...base, ...row, preset: { ...p } };
         report.value = `${p.title} · 30 khung gồm đọc GPU · trung vị ${row.median.toFixed(1)} ms · p95 ${row.p95.toFixed(1)} ms`;
-        rows.prepend(h("tr", { data: { preset: p.style } }, ...[row.preset, row.median.toFixed(1) + " ms", row.p95.toFixed(1) + " ms", String(row.draws), row.triangles.toLocaleString("vi")].map((c) => h("td", null, c))));
+        rows.prepend(h("tr", { data: { preset: p.style } }, ...[row.preset, row.median.toFixed(1) + " ms", row.p95.toFixed(1) + " ms", String(row.draws), num(row.triangles)].map((c) => h("td", null, c))));
         while (rows.children.length > 6) rows.lastElementChild!.remove();
         if (!table.isConnected) report.after(table);
       }

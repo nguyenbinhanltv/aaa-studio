@@ -13,6 +13,7 @@ import { vfxThumbs } from './tools/vite-vfx-thumbs' // Studio v2 V4: their thumb
 import { studioAvatars } from './tools/vite-avatars' // Xưởng nhân vật: the avatar engine's routes per project
 import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
 import { studioAssets } from './tools/vite-studio-assets' // Studio v2 A2: asset manifest and budgets, dev only
+import { langBoot } from './apps/studio/lang/setting'
 import { THEME_BOOT } from './apps/studio/ui/theme'
 import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundles, dev and preview only
 
@@ -82,6 +83,32 @@ function studioTheme(): Plugin {
   }
 }
 
+// The interface language (L1): first in every page's <head> too. A Vietnamese page gets apps/studio/lang/vi.json as a
+// plain script before its modules; an English page asks for nothing. The front page brings its own words.
+function studioWords(): Plugin {
+  const file = resolve('apps/studio/lang/vi.json'),
+    dev = '/apps/studio/lang/vi.js'
+  const script = () => 'self.studioWords=' + JSON.stringify(Object.assign({}, ...Object.values(JSON.parse(readFileSync(file, 'utf8')))))
+  return {
+    name: 'studio-words',
+    configureServer(server) {
+      server.middlewares.use(dev, (_, res) => res.setHeader('content-type', 'text/javascript').setHeader('cache-control', 'no-cache').end(script()))
+      server.watcher.add(file).on('change', (f) => resolve(f) === file && server.ws.send({ type: 'full-reload' }))
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', name: 'vi.js', source: script() })
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_, ctx) {
+        const built = Object.values(ctx.bundle ?? {}).find((f) => f.type === 'asset' && f.names.includes('vi.js'))
+        const words = front && ctx.filename.replaceAll('\\', '/').endsWith(front) ? undefined : built ? '/' + built.fileName : dev
+        return [{ tag: 'script', children: langBoot(words), injectTo: 'head-prepend' }]
+      },
+    },
+  }
+}
+
 export default defineConfig({
   // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
   cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
@@ -91,6 +118,7 @@ export default defineConfig({
     tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css
     studioRoute(),
     studioTheme(),
+    studioWords(),
     projectPackages(installed, front),
     projectEditor(registry), // studio-1
     projectScope(registry),

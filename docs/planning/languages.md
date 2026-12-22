@@ -1,6 +1,6 @@
 # Interface languages: English and Vietnamese
 
-The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: approved by the user on 2026-12-22, with both choices at the end. No round is built yet.**
+The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: approved by the user on 2026-12-22, with both choices at the end. Built: L1, the mechanism and the switch; the default is still Vietnamese.**
 
 ## What was measured
 
@@ -36,11 +36,11 @@ Also found: dates and numbers are fixed to Vietnamese formats in about 20 places
 |---|---|---|
 | Default | English in every browser until the user picks another. The browser's own language is not followed | The user's word |
 | Where the choice lives | This browser, for every project, like the theme. Never in a link, a note or a project | A link from one person must not change another's language |
-| How it is written | The English text stands in the code: `t("Timeline")`. One file, *apps/studio/lang/vi.json*, maps English to Vietnamese | Code reads in the default language; a missing translation shows English, never a key or a blank |
+| How it is written | The English text stands in the code: `t("Timeline")`. One file, `apps/studio/lang/vi.json`, maps English to Vietnamese | Code reads in the default language; a missing translation shows English, never a key or a blank |
 | Same English, two meanings | A context: `t("Light", "stage")` and `t("Light", "theme")` | "Sáng" and "Nhẹ" are both "Light" |
 | Values and plurals | `t("{n} frames at {fps} FPS", { n, fps })`, `tn("{n} frame", "{n} frames", n)` | No glued fragments, so each language keeps its word order. Vietnamese uses one form |
 | Dates and numbers | `Intl` through one helper: `en-US`, `vi-VN` | Replaces the fixed places |
-| Loading | *lang/index.ts* waits for *vi.json* before any module that uses it runs; English loads nothing extra | No flash of the other language. The cost for Vietnamese is measured in L1 against `load-budget.mjs` |
+| Loading | A Vietnamese page gets the words as one plain script before its modules (`studioWords` in `vite.config.ts`, from `apps/studio/lang/vi.json`); English loads nothing extra | No flash of the other language, and `t()` works anywhere. One more file at start-up. An awaited import was tried first: one top-level `await` made Rollup cut the Studio into 19 more files |
 | Switching | The page reloads on the same item, clip, frame and camera, through the state the address already carries. Unsaved work asks first, as when a project closes | Redrawing 3,900 texts live would touch every panel; a reload cannot leave half a screen behind |
 | No library | About 100 lines of our own | Two languages, no grammar beyond a plural |
 | Project content | `packages/project-api` accepts `Text = string \| { en: string; vi: string }` for labels a project gives. A plain string shows as it is | A project written in one language keeps working |
@@ -76,7 +76,7 @@ One pull request each. The interface stays Vietnamese by default until L8, so `m
 | Round | Work | Done when |
 |---|---|---|
 | L0 | **Identifiers.** Fixed ids for tabs, dock tabs and command groups; labels apart from them. Old names stay as aliases for links, notes, snapshots and `__studio.ui` | An old link and an old note with `tab=Soi clip` open the same place; no id contains a Vietnamese letter |
-| L1 | **Language core.** *apps/studio/lang/*, the switch (rail foot, project list, Ctrl+K), `lang` on `<html>`, dates and numbers, the checker below | Both languages switch and come back after a reload on the same frame; load budget kept |
+| L1 | **Language core.** `apps/studio/lang/`, the switch (rail foot, project list, Ctrl+K), `lang` on `<html>`, dates and numbers, the checker below | Both languages switch and come back after a reload on the same frame; load budget kept |
 | L2 | **Frame.** Shell, rail, top bar, palette, commands, guide, dialogs, errors, start-up, project list, project panel | The palette finds a command by its name in either language |
 | L3 | **Nhân vật, Hoạt ảnh.** Book, rig, materials, clip list, transport, timeline, clip inspector, notes, measuring | |
 | L4 | **VFX.** Kỹ năng VFX (moves, shader, dossier, compare), then Thư viện VFX and its rooms: two pull requests | |
@@ -89,7 +89,7 @@ L2 to L7 each end with the same check in both languages: no text cut off at 1024
 
 ## Checks
 
-- ***tools/test/words.mjs*, part of the gate.** Reads the code's syntax tree: every `t()` has a Vietnamese entry with the same `{values}`, no entry is unused, and the count of Vietnamese literals left in each folder may only go down. That last rule keeps new Vietnamese text out while other sessions work.
+- **`tools/test/words.mjs`, part of the gate.** Reads the code's syntax tree: every `t()` has a Vietnamese entry with the same `{values}`, no entry is unused, and the count of Vietnamese literals left in each folder may only go down. That last rule keeps new Vietnamese text out while other sessions work.
 - **Stretched English.** A test language that lengthens every text by 30 % and marks it. Text not passing through `t()` stands out at once.
 - **Existing tests** choose Vietnamese in one shared place, so they stay valid through the rounds. A test that looks for a control moves to its command or `data-*` hook when its round touches it. The English screens get their own sweep.
 

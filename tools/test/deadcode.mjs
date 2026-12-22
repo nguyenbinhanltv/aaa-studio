@@ -8,7 +8,7 @@
 // (apps/api/avatar, pipelines/avatar). A file counts as reached when the bundle from an entry includes it (static and
 // dynamic imports), when a reachable Vite module imports a local asset glob, when code loads it with
 // `new URL("./file", import.meta.url)`, or when it is a .d.ts or .d.mts declaration. packages/avatar's assets/ and
-// PROVENANCE.json are read by path at run time (Blender, Python, the Vite routes, tools/studio/charakuru-check.mjs).
+// PROVENANCE.json, and apps/studio/lang/vi.json (vite.config.ts), are read by path at run time (Blender, Python, the Vite routes, tools/studio/charakuru-check.mjs).
 //
 // The public API. Shared packages serve projects too: a package file or export that only projects use is not dead,
 // it is public API. The check runs twice. With the installed projects, nothing may be dead. Without them (as a Studio
@@ -118,7 +118,7 @@ async function analyse(projects) {
   walkEngine('pipelines/avatar')
   const engine = await build({ absWorkingDir: root, entryPoints: engineEntries, bundle: true, write: false, metafile: true, format: 'esm', platform: 'node', packages: 'external', outdir: 'out', logLevel: 'silent' })
   for (const p of Object.keys(engine.metafile.inputs)) reached.add(resolve(root, p))
-  for (const p of all) if (/^packages\/avatar\/(assets\/|PROVENANCE\.json$)/.test(rel(p))) reached.add(p)
+  for (const p of all) if (/^packages\/avatar\/(assets\/|PROVENANCE\.json$)|^apps\/studio\/lang\/vi\.json$/.test(rel(p))) reached.add(p)
   for (const p of all) if (p.endsWith('.d.mts')) reached.add(p) // declarations of packages/vfx/library/*.mjs, as .d.ts
   const sources = all.filter((p) => /\.ts$/.test(p))
   for (const p of sources) {

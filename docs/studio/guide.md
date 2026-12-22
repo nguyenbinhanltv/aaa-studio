@@ -37,6 +37,7 @@ The Studio is a grid of fixed regions, rounded cards 8 px apart (4 px under 1280
 
 - **Resize:** drag the edge between a panel and the viewport. The edge takes **Tab**: arrows move it 8 px (**Shift**: 32 px), **Home** and **End** go to the smallest and largest size.
 - **Giao diện** (Theme): **Theo máy** (Follow the computer, the default), **Sáng** (Light) or **Tối** (Dark). The button at the foot of the rail goes to the next one; Ctrl+K has **Chọn giao diện: …** for each. The project page and the blank editor have the same button. Nothing reloads, other open tabs follow, and links never carry it. It colours the panels only: the 3D ground is **Phông** in the **Cảnh** layer, which follows the theme when **Theo giao diện** is on there.
+- **Ngôn ngữ** (Language): **Tiếng Việt** or **English**. The button above the theme button switches and loads the page again on the same item, clip and frame; Ctrl+K has a row for each. The project page and the blank editor have the same button. The screens are translated one by one ([plan](../planning/languages.md)): until then most of the English interface still shows Vietnamese.
 - **Bố cục bảng** (Panel layout, in the top bar): shows or hides Danh mục, Công cụ đo and Thuộc tính, puts names on the rail or takes them off (**Chữ ở thanh bên**, remembered), and hides every panel. **Ctrl+\\** hides or shows every panel; **F6** and **Shift+F6** move focus to the next and previous region.
 - Sizes and which panels are open are remembered in the browser (`vesper_studio_layout_v2`).
 - Windows narrower than 1280 px: Danh mục becomes a 240 px floating layer, closed by default; **Bố cục bảng** in the top bar opens it, **Esc** closes it.
@@ -394,7 +395,7 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 
 - **The store on the machine** (SQLite in AAA_HOME): catalog, project notes, sounds, presets, stage state on **Lưu trên máy**; notes on frames in the selected project’s annotations folder. See [data.md](../operations/data.md).
 - **Browser, per project**: keys start with the project id, for example `studio-demo:vesper_studio_notes_v1` (fallback notes, shader and skill presets, collapsed tree groups, reference video settings, the stage of each workspace, recent commands, the **Phòng tập** opponent and HUD); So sánh baselines in the IndexedDB `studio-demo:studio-baselines`, the fallback notes' pictures in `studio-demo:vesper_studio_notes_v1:pictures`. Every key goes through `projectKey()` and `projectDatabase()` in `apps/studio/project/storage.ts`.
-- **Browser, shared**: layout, the theme (`aaa_studio_theme_v1`, nothing kept under **Theo máy**), single-key shortcuts, the performance strip, audio levels and mute (`vesper_audio_mix_v1`), **Giảm chớp**, the VFX room stage tone (`vesper_room_stage_v1`).
+- **Browser, shared**: layout, the theme (`aaa_studio_theme_v1`, nothing kept under **Theo máy**), the language (`aaa_studio_lang_v1`), single-key shortcuts, the performance strip, audio levels and mute (`vesper_audio_mix_v1`), **Giảm chớp**, the VFX room stage tone (`vesper_room_stage_v1`).
 
 ## Console commands
 
