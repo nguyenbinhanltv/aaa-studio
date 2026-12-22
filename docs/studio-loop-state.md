@@ -16,7 +16,9 @@ The loop may merge its own PRs under this gate (user, 2026-12-22). Everything el
 
 ## Modules
 
-Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the upgrade plan.
+Status: `todo`, `doing`, `merged`, `blocked`, `redesign`. The plan items are the IDs in the upgrade plan.
+
+`redesign` belongs to the [interface redesign](planning/studio-redesign.md) (approved 2026-12-22, rounds UX3 to UX15), which runs beside this loop: do not take those modules here. The redesign waits for **subject** (UX9) and **vfx-sources** (UX10), so they come first. **studio-split** and **one-shell** wait until UX4, the new shell, is merged.
 
 | Module | Scope | Plan items | Status | Round | PR |
 |---|---|---|---|---|---|
@@ -31,13 +33,13 @@ Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the 
 | vfx-sources | VFX tools keyed on source kind, fighter-only UI retired | U2.2, U2.5 | todo | | |
 | project-models | Project models as items, local GLB clips, one VRM look | U2.3, U2.6, U2.7 | todo | | |
 | shader | Stable shader material keys | U2.4 | todo | | |
-| workspace-chrome | Workspace-aware controls, empty states, tools reachable at 1366 | U3.1, U3.4 | todo | | |
+| workspace-chrome | Workspace-aware controls, empty states, tools reachable at 1366 | U3.1, U3.4 | redesign | UX4, UX9 | |
 | transport | Transport with the scrub first, a timeline that scrubs | U3.2, U3.3 | merged | 8 | #23 |
-| practice | Phòng tập panel and the leftover game strings | U3.5, U3.7 | todo | | |
-| audio | Bảng âm lượng on the kit, the audition panel | U3.6, U3.11 | todo | | |
-| vfx-library | Thư viện VFX layout | U3.8 | todo | | |
-| assets | Tài nguyên and the project panel on the kit | U3.9 | todo | | |
-| character-sheet | Sổ nhân vật and Hiệu năng | U3.10 | todo | | |
+| practice | Phòng tập panel and the leftover game strings | U3.5, U3.7 | redesign | UX13 | |
+| audio | Bảng âm lượng on the kit, the audition panel | U3.6, U3.11 | redesign | UX12 | |
+| vfx-library | Thư viện VFX layout | U3.8 | redesign | UX11 | |
+| assets | Tài nguyên and the project panel on the kit | U3.9 | redesign | UX6 | |
+| character-sheet | Sổ nhân vật and Hiệu năng | U3.10 | redesign | UX7 | |
 | palette | Command palette quality | U3.12 | merged | 9 | #22 |
 | render-hooks | Render-hook registry | U4.1 | todo | | |
 | studio-split | Split `apps/studio/studio.ts`, split the VFX host | U4.2, U4.3 | todo | | |
