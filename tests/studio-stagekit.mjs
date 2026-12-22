@@ -18,7 +18,8 @@
 //    off their row's median is under 3 % (0.05 % on the stage; 81 % with the old arena's cliff behind it before N1).
 // 5. Sáng and Tối: the Cảnh layer outside the Phòng tập has the two mode buttons, Bloom, Độ nét and Giảm chớp and no
 //    arena row; Tối makes the corners near black and links no program; each workspace keeps its mode (the VFX library
-//    opens on Tối), also after a reload; a test backdrop is chosen only in the Phòng tập, and leaving it brings the stage.
+//    opens on Tối), also after a reload; a test backdrop is chosen only in the Phòng tập, and leaving it brings the stage;
+//    scene.backdrop("arena"), the old name of Đấu trường cũ, likewise (Studio U0.7).
 //    "Nền tối" in Số đo (measure.dark) turns the stage to Tối, in the Phòng tập too: never the old arena or its fight HUD.
 // 6. Studio v3 N3: the VFX library's reference room (a card picked, its own renderer) in Tối and Sáng: the corners of
 //    its canvas are within 2 levels of the main scene's in the same viewport cell and mode. Xưởng nhân vật draws on the
@@ -250,8 +251,17 @@ try {
     await page.waitForTimeout(300)
     r.inkOutside = (await stageNow(page)).arena
     check(r.inkOutside === 'neutral-grid', 'a test backdrop was chosen outside the Phòng tập')
+    // Studio U0.7: the old name "arena" (Đấu trường cũ) through scene.backdrop follows the same rule.
+    await page.evaluate(() => window.__studio.commands.run('scene.backdrop', 'arena'))
+    await page.waitForTimeout(300)
+    r.oldArenaOutside = await stageNow(page)
+    check(r.oldArenaOutside.arena === 'neutral-grid' && !r.oldArenaOutside.legacy, 'scene.backdrop put Đấu trường cũ outside the Phòng tập: ' + JSON.stringify(r.oldArenaOutside))
     await ws('arena')
     r.rowInPractice = await page.evaluate(() => { const s = window.__studio.ui; return s.show('panel:browser').then(() => !!document.querySelector('#studio [data-part="practice"] .st-backdrop')?.checkVisibility()) })
+    await page.evaluate(() => window.__studio.commands.run('scene.backdrop', 'arena'))
+    await page.waitForTimeout(400)
+    r.oldArenaInside = (await stageNow(page)).arena
+    check(r.oldArenaInside !== 'neutral-grid', 'scene.backdrop does not choose Đấu trường cũ in the Phòng tập: ' + r.oldArenaInside)
     await page.evaluate(() => window.__studio.commands.run('arena.ink'))
     await page.waitForTimeout(400)
     r.inkInside = (await stageNow(page)).arena
