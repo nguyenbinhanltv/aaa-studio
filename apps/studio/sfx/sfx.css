@@ -22,6 +22,9 @@
 #studio .sfx-groupby > :last-child {
   flex: 1 1 auto;
 }
+#studio .sfx-groupby select {
+  width: 100%;
+}
 #studio .sfx-list {
   display: flex;
   flex-direction: column;
