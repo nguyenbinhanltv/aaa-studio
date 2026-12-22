@@ -9,6 +9,7 @@
 // hud.ts draws the gauges, names the fighter and, for Tạ Hồi Yến, shows her cut in #cut; hud.css is how it all looks.
 import { adopt } from "../../../../../packages/core/dom";
 import "./hud.css";
+import { studio } from "../../services";
 
 const MARKUP = `
 <section id="panel">
@@ -72,7 +73,8 @@ export function hudPage(onPage = false) {
 export function hudOnPage(on: boolean) {
   const el = hudPage();
   if (on === el.isConnected) return;
-  if (on) document.getElementById("field")!.after(el);
+  // Over the viewport's canvas, which the Studio made and handed over (StudioServices.canvas).
+  if (on) studio.canvas.after(el);
   else el.remove();
 }
 

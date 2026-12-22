@@ -2,7 +2,7 @@
 // with an ink pool and an ensō stroke where the fighter stands, and one band of mist hiding the floor's rim. Every texture is
 // painted here on a canvas (seeded, so each page paints the same); nothing comes from public/.
 import * as T from "three";
-import type { Arena } from "../../../../packages/project-api/scene";
+import type { Arena } from "../../../../packages/project-api/environment";
 
 const PAPER = "#efe7d6",
   INK = "30, 32, 36";

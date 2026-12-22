@@ -6,7 +6,7 @@
 // page.ts's, found through `$` (packages/core/dom.ts) whether the HUD is in the page or not.
 import * as T from "three";
 import { $, note } from "../../../../../packages/core/dom";
-import type { PracticeFighter } from "../../../../../packages/project-api/scene";
+import type { PracticeFighter } from "../../../../../packages/project-api/practice";
 import { h } from "../../../../../packages/project-api/elements";
 import { viewSize } from "../../../../../packages/core/view-size";
 import "./hud.css";

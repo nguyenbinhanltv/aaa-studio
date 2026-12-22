@@ -15,6 +15,7 @@ import * as T from "three";
 import { lookColour, ownStage, modeLabel, type StageMode } from "../stagekit";
 import type { EffectSource, Outcome } from "./source";
 import type { RoomView } from "./viewport";
+import type { CastRoom, RoomInfo } from "../../../packages/project-api/effects";
 import type { PadInfo } from "./paintpad";
 import { commands } from "../ui/commands";
 import { button } from "../ui/button";
@@ -149,6 +150,9 @@ export interface LabHost {
 
 /** The part of the Studio the rooms need. */
 export interface ShellHost {
+  /** The project's rooms and the ones it supplies itself (its effects capability). */
+  rooms: readonly RoomInfo[];
+  castRoom?(id: string): Promise<CastRoom | undefined>;
   /** The stage area left free by the panels. */
   safe(): { left: number; top: number; right: number; bottom: number };
   /** Where the room's controls go. */
@@ -246,7 +250,7 @@ export function labShell(host: ShellHost) {
   async function mountRoom(t: Opened, state: unknown) {
     const id = t.id;
     const [{ room: factory }, { roomViewport }] = await Promise.all([import("./rooms"), import("./viewport")]);
-    const make = await factory(id);
+    const make = await factory(id, host.rooms, host.castRoom);
     const { cell: box, stage } = cell();
     t.stage = stage;
     if (stage) place(stage);

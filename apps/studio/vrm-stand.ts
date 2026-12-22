@@ -1,6 +1,7 @@
 import * as T from "three";
-import type {PracticeFighter, VrmCharacter, VrmRow, RigMotion, MotionPlayer, FighterBuilder} from "../../packages/project-api/scene"
-export type {VrmCharacter, VrmRow} from "../../packages/project-api/scene"
+import type {VrmCharacter, VrmRow, RigMotion, MotionPlayer} from "../../packages/project-api/characters"
+import type {PracticeFighter, FighterBuilder} from "../../packages/project-api/practice"
+export type {VrmCharacter, VrmRow} from "../../packages/project-api/characters"
 import type { VRM } from "@pixiv/three-vrm";
 import { freeVrm, loadVrm, loadVrma, vrmLoader, vrmaClip } from "./characters/vrm";
 import type { Clip } from "./timeline";
@@ -250,7 +251,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
   function rest() {
     if (!vrm || !player || !standPose || !playing) return;
     playing = "";
-    player.sword.removeFromParent();
+    player.held?.removeFromParent();
     if (fittingSword) vrm.humanoid.getRawBoneNode("rightHand")!.add(fittingSword);
     vrm.humanoid.setNormalizedPose(standPose);
     vrm.expressionManager?.resetValues();
@@ -268,9 +269,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     mixer.stopAllAction();
     if (program && vrm && !playing) {
       standPose = vrm.humanoid.getNormalizedPose();
-      fittingSword = vrm.scene.getObjectByName(rig!.attachment)?.removeFromParent();
+      fittingSword = rig?.attachment ? vrm.scene.getObjectByName(rig.attachment)?.removeFromParent() : undefined;
       if (player && gripPose) {
-        vrm.humanoid.getNormalizedBoneNode("rightHand")!.add(player.sword);
+        if (player.held) vrm.humanoid.getNormalizedBoneNode("rightHand")!.add(player.held);
         vrm.humanoid.setNormalizedPose(gripPose);
       } else {
         vrm.humanoid.resetNormalizedPose();

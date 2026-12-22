@@ -1,4 +1,6 @@
-import type { CharacterEntry, Clip, SceneItem, Weapon } from "../../../packages/project-api/scene"
+import type { Clip, SceneItem } from "../../../packages/project-api/scene"
+import type { CharacterEntry, EquipmentModel as Weapon, VrmCharacter } from "../../../packages/project-api/characters"
+import type { FighterEntry } from "../../../packages/project-api/practice"
 import { AVATAR } from "./avatar"
 import { TA_HOI_YEN } from "../content/characters/ta-hoi-yen"
 import { xuyenVu } from "../content/weapons/xuyen-vu"
@@ -84,17 +86,16 @@ export const opponents: readonly (readonly [string,string,string])[] = [
   ["tacet", "Tacet đánh trả", "Tacet Construct đánh trả: báo trước vàng thì đỡ, đỏ thì né"],
 ];
 
-import type { FighterEntry } from "../../../packages/project-api/scene"
 import { fitXuyenVu } from "../content/characters/ta-hoi-yen-fit"
 
-export function fighters(pinned: (pin:typeof TA_HOI_YEN)=>Promise<ArrayBuffer>): FighterEntry[] {
+/** The VRM characters (the characters capability): Tạ Hồi Yến, from the model pinned in the project's editor. Her
+ *  motion holds Xuyên Vũ in her right hand while a take plays (MotionPlayer.held). */
+export function vrms(pinned: (pin:typeof TA_HOI_YEN)=>Promise<ArrayBuffer>): VrmCharacter[] {
   const fitting = new URLSearchParams(location.search).get("equip") === "xuyen-vu"
   return [{
-    ...TA_HOI_YEN,
+    id:TA_HOI_YEN.id,name:TA_HOI_YEN.name,file:TA_HOI_YEN.file,
     source:()=>pinned(TA_HOI_YEN),rows:[],motion:f=>f,
     size:{tall:1.607,wide:fitting?1.82:1.45},
-    command:"practice.hoiYen",weapon:"Kiếm Xuyên Vũ",
-    help:"WASD để chạy, Shift để lướt. Bấm chuột trái từng nhát hoặc giữ để chém liên tiếp 3 nhát.",
     rig:{
       group:"Xuyên Vũ",fps:60,idle:"idle",warm:["run","dash","combo"],attachment:"XuyenVu",
       fit(model){ if(fitting)fitXuyenVu(model) },
@@ -102,9 +103,26 @@ export function fighters(pinned: (pin:typeof TA_HOI_YEN)=>Promise<ArrayBuffer>):
       height:name=>name==="combo"||name==="atk3"?2.8:name.startsWith("atk")?2.45:1.72,
       async motion(){
         const m=await import("../content/characters/ta-hoi-yen-motion")
-        return {takes:m.yenTakes,travel:m.yenTravel,create:m.createYenMotion}
+        return {takes:m.yenTakes,travel:m.yenTravel,create:(model)=>{
+          const player=m.createYenMotion(model)
+          return Object.assign(player,{held:player.sword})
+        }}
       }
     },
-    build:async()=> (await import("../content/practice/ta-hoi-yen")).yenFighter
+  }]
+}
+
+type YenMotion = ReturnType<typeof import("../content/characters/ta-hoi-yen-motion").createYenMotion>
+/** Who fights in the Phòng tập (the practice capability): Tạ Hồi Yến, on her VRM's stand, with her own motion. */
+export function fighters(): FighterEntry[] {
+  return [{
+    id:TA_HOI_YEN.id,name:TA_HOI_YEN.name,
+    command:"practice.hoiYen",weapon:"Kiếm Xuyên Vũ",
+    help:"WASD để chạy, Shift để lướt. Bấm chuột trái từng nhát hoặc giữ để chém liên tiếp 3 nhát.",
+    // The player the stand made is her motion (vrms() above): the same object, with its sword.
+    build:async()=> {
+      const {yenFighter}=await import("../content/practice/ta-hoi-yen")
+      return (hero,target,player,release)=>yenFighter(hero,target,player as YenMotion,release)
+    }
   }]
 }

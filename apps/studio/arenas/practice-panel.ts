@@ -17,15 +17,16 @@ import { icon } from "../ui/icons";
 import { effect, type Read } from "../ui/store";
 import { switchControl } from "../ui/toggle";
 
-import {sceneTools, type FighterEntry} from "../../../packages/project-api/scene"
+import type { FighterEntry, PracticeCapability } from "../../../packages/project-api/practice"
 export type Opponent = string
-export const OPPONENTS = sceneTools().opponents
-export const isOpponent = (k: unknown): k is Opponent => OPPONENTS.some(([id]) => id === k);
+export const isOpponent = (opponents: PracticeCapability["opponents"], k: unknown): k is Opponent => opponents.some(([id]) => id === k);
 
 export function practicePanel(o: {
   /** The stand-in's name and what it is ("Đấu thủ tạm", "Chưa có chiêu"). */
   fighter: { name: string; sub: string };
   fighters: FighterEntry[];
+  /** The project's opponents (its practice capability). */
+  opponents: PracticeCapability["opponents"];
   /** The item on stage, the opponent kept for the fight, the switch's state, and whether the workspace shows. */
   onStage: Read<string>;
   opponent: Read<Opponent>;
@@ -56,7 +57,7 @@ export function practicePanel(o: {
   // ---- Đối thủ ----
   const chips = h("div", { class: "chips st-pp-opponents", role: "group", "aria-label": "Đối thủ" });
   const chip = new Map<Opponent, HTMLButtonElement>();
-  for (const [kind, label, title] of OPPONENTS) {
+  for (const [kind, label, title] of o.opponents) {
     const b = button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label);
     chip.set(kind, b);
     chips.append(b);

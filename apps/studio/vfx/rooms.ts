@@ -1,14 +1,13 @@
-import {sceneTools} from "../../../packages/project-api/scene"
 // The library's rooms (docs/studio/guide.md), from the `tabs` table of the skill's offline studio-build.mjs,
 // and the loader of each room that runs in the Studio. Loaded with import() when a room is first asked for, so the
 // Studio carries none of this, nor packages/vfx/library/, until then.
 import type { LabHost } from "./labhost";
-import { ROOMS } from "./room-list";
-export { ROOMS };
+import type { CastRoom, RoomInfo } from "../../../packages/project-api/effects";
 
 /** The room's factory; each room module is its own chunk. */
-export async function room(id: string): Promise<() => LabHost> {
-  const loaded = await sceneTools().castRoom(id)
+/** `rooms` and `castRoom`: the project's effects capability (its list, and the rooms it supplies itself). */
+export async function room(id: string, rooms: readonly RoomInfo[], castRoom?: (id: string) => Promise<CastRoom | undefined>): Promise<() => LabHost> {
+  const loaded = await castRoom?.(id)
   if (loaded) return () => loaded
   switch (id) {
     case "eclipse":
@@ -38,6 +37,6 @@ export async function room(id: string): Promise<() => LabHost> {
     case "materials":
       return (await import("./rooms/materials")).materialsRoom;
   }
-  const r = ROOMS.find((x) => x.id === id);
+  const r = rooms.find((x) => x.id === id);
   throw Error(r ? `Phòng "${r.title}" chưa vào Studio (vòng ${r.loop})` : `Không có phòng "${id}"`);
 }

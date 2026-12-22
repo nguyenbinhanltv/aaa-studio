@@ -207,6 +207,18 @@ const ERROR_WORDS: Record<string, string> = {
   DISK_FULL: "Ổ đĩa đã đầy.",
   BUSY: "Server của dự án đang bận. Thử lại sau giây lát.",
   INTERNAL: "Server của dự án gặp lỗi. Thử lại.",
+  // The project registry's answers (apps/api/registry.ts, tools/vite-project.ts, tools/project-scope.ts).
+  BAD_PROJECT_ID: "Mã dự án không hợp lệ.",
+  PROJECT_NOT_FOUND: "Không có dự án này trên máy.",
+  PROJECT_NOT_AUTHORIZED: "Dự án có trên máy nhưng không nằm trong danh sách được mở (AAA_PROJECTS).",
+  PROJECT_NOT_OPEN_IN_API: "Server của Studio chưa mở dự án này.",
+  PROJECT_UNSUPPORTED: "Dự án chưa có phần tích hợp Studio.",
+  PROJECT_INVALID: "project.json của dự án sai quy tắc.",
+  NOT_EDITABLE: "Dự án chỉ có dữ liệu, không sửa được trong Studio.",
+  CAPABILITY_MISSING: "Dự án chưa khai báo tính năng này trong project.json.",
+  project_not_found: "Không có dự án này trên máy.",
+  project_not_authorized: "Dự án không nằm trong danh sách được mở (AAA_PROJECTS).",
+  project_not_open_in_api: "Server của Studio chưa mở dự án này.",
 };
 /** Words for a code this table does not know, by the HTTP status. */
 const statusWords = (status: number) =>

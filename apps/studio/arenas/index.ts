@@ -11,18 +11,22 @@ import * as T from "three";
 import "./index.css";
 import type { LightRig } from "../../../packages/core/lights";
 import { stageKit } from "../stagekit";
-import {sceneTools, type Arena, type ArenaId} from "../../../packages/project-api/scene"
-export type {Arena, ArenaId, Ground} from "../../../packages/project-api/scene"
+import type {Arena, ArenaId, EnvironmentCapability} from "../../../packages/project-api/environment"
+export type {Arena, ArenaId, Ground} from "../../../packages/project-api/environment"
 
 /** How long a light takes to fade on a switch. */
 const FADE_MS = 160;
 
-export function arenaBook(scene: T.Scene, objects: T.Object3D[], rig: LightRig) {
+/** `env`: the project's environment capability; without it the shared stage is the only arena. */
+export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapability | undefined) {
   const neutral = stageKit(scene),
-    {backdrops,environment:legacy} = sceneTools().arenas(scene, objects);
-  const list: Arena[] = [neutral, ...backdrops, legacy];
-  // The scene as the game left it.
-  let current: Arena = legacy;
+    objects = env?.objects ?? [],
+    made = env?.arenas(scene, objects),
+    backdrops = made?.backdrops ?? [],
+    legacy: Arena | undefined = made?.environment;
+  const list: Arena[] = [neutral, ...backdrops, ...(legacy ? [legacy] : [])];
+  // The scene as the game left it (the shared stage on a project without an environment).
+  let current: Arena = legacy ?? neutral;
   let floorOn = true;
 
   // The renderer, the camera and the target the scene is drawn into.

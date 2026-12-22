@@ -18,7 +18,7 @@ import { commands } from "../ui/commands";
 import { input, textarea } from "../ui/field";
 import { select } from "../ui/select";
 import { dataTable, int, measure } from "../ui/table";
-import { check } from "../../../.agents/skills/aaa-combat-vfx/scripts/spec-core.mjs";
+import { check } from "../../../packages/vfx/spec.mjs";
 import { effect, type Read } from "../ui/store";
 import type { Cost } from "../perf";
 import type { EffectSource } from "./source";

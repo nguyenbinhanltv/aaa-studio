@@ -17,6 +17,6 @@ export const integration: Integration = {
   async start(services) {
     connect(services)
     const scene=await import('./scene')
-    await scene.start(services.boot)
+    await scene.start(services)
   },
 }

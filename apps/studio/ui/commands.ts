@@ -33,11 +33,15 @@ const all = new Map<string, Command>();
 const scopes = (c: Command): Scope[] => (Array.isArray(c.scope) ? c.scope : [c.scope ?? "global"]);
 
 export const commands = {
+  /** Register commands; the returned function takes these same ones out again (a project session's dispose). */
   add(...list: Command[]) {
     for (const c of list) {
       if (all.has(c.id)) throw new Error("command registered twice: " + c.id);
       all.set(c.id, c);
     }
+    return () => {
+      for (const c of list) if (all.get(c.id) === c) all.delete(c.id);
+    };
   },
   has: (id: string) => all.has(id),
   all: () => all.values(),

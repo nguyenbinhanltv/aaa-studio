@@ -14,8 +14,7 @@
 import type * as T from "three";
 import type { Layer } from "./source";
 
-import {sceneTools} from "../../../packages/project-api/scene"
-const {SHOCK,POOL,BASE}=sceneTools().layers
+import type { EffectsCapability } from "../../../packages/project-api/effects";
 type Held = number | number[] | string;
 type Uniforms = Record<string, T.IUniform>;
 export interface LayerHost {
@@ -28,6 +27,8 @@ export interface LayerHost {
   };
   /** The camera shake's gain, 0 to 1 (A5's arena.shake). */
   shake: { get(): number; set(v: number): void };
+  /** The project's layer objects (its effects capability); none without it. */
+  set?: EffectsCapability["layers"];
 }
 export interface BladeValues {
   ink: [number, number, number];
@@ -38,6 +39,7 @@ export interface BladeValues {
 const HIDES = ["blade", "trail", "shockwave"];
 
 export function skillLayers(host: LayerHost) {
+  const { SHOCK, POOL, BASE } = host.set ?? { SHOCK: [], POOL: "", BASE: [] };
   const off = new Set<string>();
   // The shake's gain is A5's field itself while the layer is on; switched off, the field is 0 and the gain waits here.
   let parked = 1;
@@ -61,7 +63,7 @@ export function skillLayers(host: LayerHost) {
       else if (objects.has(o.name)) {
         c.shockwave.push(o);
         seen.add(o.name);
-      } else if (o.name === POOL) pool.push(o as T.Mesh);
+      } else if (POOL && o.name === POOL) pool.push(o as T.Mesh);
       const u = ((o as T.Mesh).material as T.ShaderMaterial | undefined)?.uniforms;
       if (!u) return;
       if (u.uInk && u.uQi && u.uErosion) {

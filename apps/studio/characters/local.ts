@@ -33,8 +33,9 @@ interface Loaded extends LocalModel {
   size: { tall: number; wide: number };
 }
 
-/** The budget a model of no budget of its own gets: tools/studio/budgets.json `default`, read on first use (its own chunk). */
-const budget = () => import("../../../tools/studio/budgets.json").then((m) => m.default.default as { maxBytes: number; maxTexture: number });
+/** The limits a model opened from this machine is held to: the Studio's own, the same numbers as the asset tools' default
+ *  (tools/studio/budgets.json `default`), which the Studio no longer reads (round 5: no Studio code imports tools data). */
+const LOCAL_LIMITS = { maxBytes: 8 * 1024 * 1024, maxTexture: 2048 } as const;
 
 /** Triangles of a mesh as drawn (a non-indexed geometry draws every three positions). */
 function triangles(m: T.Mesh) {
@@ -124,7 +125,7 @@ export function localStand(scene: T.Scene, key: T.Light) {
     holder.add(root);
     holder.updateMatrixWorld(true);
     box.setFromObject(root);
-    const limits = await budget();
+    const limits = LOCAL_LIMITS;
     const over: LocalModel["over"] = [];
     if (stats.bytes > limits.maxBytes) over.push("bytes");
     if (stats.texture > limits.maxTexture) over.push("texture");

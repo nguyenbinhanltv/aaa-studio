@@ -52,6 +52,8 @@ The rail has seven workspaces, keys **Alt+1** to **Alt+7**. Each workspace decid
 | **Thư viện VFX** (VFX library, `library`, **Tối** stage) | test rooms, test sources, the 98 reference effects button | Hiệu ứng (effect), Ghi chú | Thư viện (library), Hiệu năng |
 | **Phòng tập** (Practice room, `arena`) | fighter, opponent, fight, test backdrop | Kiểm thử (testing), Ghi chú | Hiệu năng |
 
+A workspace shows only when the open project has what it needs ([Project API](../architecture/overview.md#project-api)): **Phòng tập** needs a practice room, **Thư viện SFX** a sound library, **Kỹ năng VFX** moves, **Thư viện VFX** rooms or the reference library, **Xưởng nhân vật** the `avatar` capability. **Nhân vật** and **Hoạt ảnh** are always there; a project with no characters shows one row for its stage. A hidden workspace keeps its **Alt** number; its key and a link to it say why it is not offered.
+
 Ghi chú and Hiệu năng are in every workspace. A `?ws=` link accepts the id, the display name (with or without diacritics) and old names: `ws=practice` is **Phòng tập**, `ws=vrm` and `ws=xuong charakuru` are **Xưởng nhân vật**.
 
 ## Keyboard shortcuts

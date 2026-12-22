@@ -7,36 +7,12 @@
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <canvas id="field"></canvas>
-    <!-- Studio v3 B3: the fight's HUD and the old panel are built in code (apps/studio/arenas/legacy-game-arena/hud/
-         page.ts), in the page only on ?qa and in the Phòng tập. projects/studio-demo/studio/scene.ts preloads the start-up models. -->
-    <!-- Studio v3 B1: the Studio's frame, painted before any script (apps/studio/boot-screen.css, in the first style
-         sheet). apps/studio/boot-screen.ts runs its steps and its error screen, then hands over to the shell. The rail
-         is left empty: the shell fills it with its workspaces. -->
-    <div id="studio" class="st-boot" data-boot="gpu">
-      <header class="bt-top"><i class="bt-mark"></i><b>Vesper Studio</b><span>Đang mở…</span></header>
-      <div class="bt-rail" aria-hidden="true"></div>
-      <div class="bt-side" aria-hidden="true"></div>
-      <main class="bt-view">
-        <div class="bt-card" role="status" aria-live="polite">
-          <b class="bt-head">Đang mở Studio</b>
-          <ol class="bt-steps">
-            <li data-step="gpu" data-state="now">Khởi tạo đồ họa</li>
-            <li data-step="cast">Tải nhân vật</li>
-            <li data-step="stage">Dựng sân</li>
-            <li data-step="warm">Làm nóng shader</li>
-            <li data-step="studio">Mở Studio</li>
-          </ol>
-        </div>
-      </main>
-      <div class="bt-insp" aria-hidden="true"></div>
-      <div class="bt-trans" aria-hidden="true"></div>
-      <div class="bt-status" aria-hidden="true"></div>
-    </div>
-    <!-- Studio v2 G6: the top bar sits outside #hud, so nothing fading the HUD hides #mute (projects/studio-demo/studio/audio/audio-ui.ts). -->
+    <!-- What Studio Demo brings to its page: its frame-rate readout and its speaker button (#mute), wired by its own
+         runtime before any model loads, on the Studio page and on the ?qa test page alike
+         (projects/studio-demo/studio/audio/audio-ui.ts, studio/arena/fight/frame.ts). The Studio makes everything else:
+         the canvas, the loading frame and the shell (apps/studio/boot.ts); the shell's top bar takes this corner in. -->
     <aside>
-      <span id="fps">—</span> FPS <button aria-label="Mute" id="mute"></button
-      ><button id="help" aria-label="Controls">?</button>
+      <span id="fps">—</span> FPS <button aria-label="Mute" id="mute"></button>
     </aside>
     <!-- studio entry -->
   </body>

@@ -27,7 +27,7 @@ import { previews } from "./fight";
 import { In, Mv } from "./flags";
 import type { Fight, FightCore } from "./runtime";
 import { studioControl } from "./studio-ctl";
-import { studioHost } from "./studio-host";
+import { studioHost, type StageParts } from "./studio-host";
 
 const V = T.Vector3,
   { exp, PI } = Math;
@@ -43,8 +43,6 @@ export interface Stage {
   r: ReturnType<typeof renderer>;
   cast: Awaited<ReturnType<typeof actors>>;
   environment: Awaited<ReturnType<typeof world>>;
-  /** The Torii arena's own objects. */
-  toriiStage: T.Object3D[];
   fx: ReturnType<typeof effects>;
   vfx: ReturnType<typeof havoc>;
   /** Studio v3 B2: the fight's item slot (projects/studio-demo/content/items.ts). It is in it when the page's set had it,
@@ -63,12 +61,12 @@ export interface StageFrame {
   exposeQa(): void;
   /** Start the browser's frame loop. */
   start(): void;
-  /** Load the Studio's shell and hand it the host (every page but ?qa). */
-  mount(lights: Lights): void;
+  /** Load the Studio's shell and hand it the stage (every page but ?qa). */
+  mount(lights: Lights, parts: StageParts): void;
 }
 
 export function stageFrame(st: Stage): StageFrame {
-  const { studioPage, audio, baking, r, cast, environment, toriiStage, fx, vfx, slots, kit } = st;
+  const { studioPage, audio, baking, r, cast, environment, fx, vfx, slots, kit } = st;
   /** Studio v3 B2: the fight, if it is loaded (start-up or in the page). */
   const fightNow = () => slots.fight.value;
   const { camera, scene, canvas, render, quality, warmup, waves, device } = r;
@@ -348,7 +346,7 @@ export function stageFrame(st: Stage): StageFrame {
     if (S.flash > 0) S.flash--;
   }
   // The Studio's host (fight/studio-host.ts): mount(), which loads the shell and hands it the StudioHost.
-  const { mount: mountStudio } = studioHost({ scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, head, handHilt, party, slots, fx, vfx, kit, toriiStage, toggleTest, reset, preview, press });
+  const { mount: mountStudio } = studioHost({ scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, head, handHilt, party, slots, fx, vfx, kit, toggleTest, reset, preview, press });
 
   // The Studio's fixed lights, once the start-up warm-up made them (none on ?qa).
   let fixed: LightRig | null = null;
@@ -388,6 +386,6 @@ export function stageFrame(st: Stage): StageFrame {
     exposeQa: () => fightNow()?.exposeQa(),
     start: () => requestAnimationFrame(loop),
     // studio-2: the studio shell, loaded on every page but ?qa.
-    mount: (lights) => mountStudio(lights!),
+    mount: (lights, parts) => mountStudio(lights!, parts),
   };
 }

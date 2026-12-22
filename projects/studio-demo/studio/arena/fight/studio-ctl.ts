@@ -4,7 +4,7 @@
 // studioHide(). The "studio-N" tags name the feature each field or hook serves.
 import * as T from "three";
 import type { FightState } from "../../../runtime/combat/fightstate";
-import type { PracticeFighter } from "../../../../../packages/project-api/scene";
+import type { PracticeFighter } from "../../../../../packages/project-api/practice";
 
 const V = T.Vector3;
 

@@ -54,6 +54,10 @@ export function studioShell(o: {
   panelCmd: string;
   /** The viewport cell's box in window px, whenever it changes. */
   viewport(box: DOMRect): void;
+  /** The open project's name, for the project menu's title. */
+  project?: string;
+  /** The workspaces the project can use (apps/studio/project/capabilities.ts); the rail shows only these. */
+  offers?: (id: WorkspaceId) => boolean;
 }) {
   const html = document.documentElement;
   const root = h("div", { id: "studio" });
@@ -85,7 +89,7 @@ export function studioShell(o: {
   const crumb = h("span", { class: "sh-crumb" }),
     name = h("strong"),
     sub = h("span", { class: "sh-sub" });
-  const project = button({ variant: "bare", cmd: "project.edit", attrs: { class: "project-menu", title: "Dự án · Studio Demo", "aria-haspopup": "dialog" } }, "Dự án");
+  const project = button({ variant: "bare", cmd: "project.edit", attrs: { class: "project-menu", title: "Dự án · " + (o.project ?? "chưa chọn"), "aria-haspopup": "dialog" } }, "Dự án");
   const title = h("div", { class: "st-title" }, project, crumb, name, sub);
   const tools = h("div", { class: "sh-tools" });
   const switches = {} as Record<PanelId, HTMLButtonElement>;
@@ -117,6 +121,8 @@ export function studioShell(o: {
     // The arrows of the row select as they move: the same command as a click.
     onChange: (id) => void (id !== ws && commands.run(o.wsCmd, id)),
   });
+  // A workspace the project cannot use is not on the rail (its tab stays, hidden, so Alt+<n> keeps its number).
+  if (o.offers) for (const w of WORKSPACES) if (!o.offers(w.id)) railTabs.root.querySelector<HTMLElement>(`[data-ui="ws:${w.id}"]`)?.setAttribute("hidden", "");
   rail.append(railTabs.root);
 
   // Browser: sections stacked in one column; each is a part the workspaces that want it name in their contract.

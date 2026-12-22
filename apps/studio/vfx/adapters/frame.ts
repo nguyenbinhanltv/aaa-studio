@@ -2,8 +2,8 @@
 // (.agents/skills/aaa-combat-vfx/references/frame-authoring.md), as an effect source. Pure: any frame, any order.
 import type * as THREE from "three";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, Points, RingGeometry, Scene, ShaderMaterial } from "three";
-import { create } from "../../../../.agents/skills/aaa-combat-vfx/assets/effect.sample.mjs";
-import { check, type SeekReport } from "../../../../.agents/skills/aaa-combat-vfx/scripts/seek-core.mjs";
+import { create } from "../../../../packages/vfx/frame-sample.mjs";
+import { check, type SeekReport } from "../../../../packages/vfx/seek.mjs";
 import { layerSet, type EffectSource, type SeekState } from "../source";
 
 type Factory = typeof create;

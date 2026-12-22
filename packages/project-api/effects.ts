@@ -140,3 +140,44 @@ export interface RoomInfo {
   loop: string
   ready: boolean
 }
+
+/** What an effect entry may ask the Studio while it plays: start one of the item's clips on the timeline. */
+export interface FxHost {
+  play(clip: string): void
+}
+type FxStep = [at: number, run: (h: FxHost) => void]
+/** An entry of Kỹ năng VFX's move list. */
+export interface Fx {
+  id: string
+  name: string
+  /** What the player does to get it. */
+  how: string
+  steps: FxStep[]
+  /** Seconds it takes, when it outlasts its clip. */
+  lasts?: number
+  /** Needs a target out: it plays round it, or only counts when it lands. */
+  target?: boolean
+}
+
+/** Capability: effects (docs/architecture/overview.md#project-api). Kỹ năng VFX shows only with moves; Thư viện VFX
+ *  with rooms, casts or the reference library ("vfx-library" in project.json). */
+export interface EffectsCapability {
+  /** Each tree item's entries. */
+  moves: Record<string, Fx[]>
+  /** Rooms of the library the project lists, and the casts it supplies (their room comes from castRoom). */
+  rooms?: RoomInfo[]
+  casts?: readonly Cast[]
+  castRoom?(id: string): Promise<CastRoom | undefined>
+  /** Start the project's audio for a cast (a click unlocks it). */
+  unlockAudio?(): void
+  /** The name of the palette the project's effects draw with, kept in notes, links and QA bundles. */
+  palette?(): string
+  /** The scene objects that make the move layers of the Kỹ năng tab (apps/studio/vfx/layers.ts). */
+  layers?: {
+    SHOCK: readonly { name: string; kind: 'object' | 'geometry'; file: string }[]
+    POOL: string
+    BASE: { id: string; name: string; hint: string }[]
+  }
+  /** Exported videos of the project's own skills (dev pages only): sets, clips, the chapter's heading, their folder. */
+  videos?: { sets: string[][]; clips: string[][]; chapter: string; folder: string }
+}

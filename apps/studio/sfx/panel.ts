@@ -21,13 +21,16 @@ import { effect, signal } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
 
-import {sceneTools} from "../../../packages/project-api/scene"
-const {combatAudio,loadBank,catalogue,foleyOf,renderSound,SOURCES,usesOf,cueOwner,cueGroup} = await sceneTools().sounds()
+import type { SoundLibrary } from "../../../packages/project-api/audio"
 
 type GroupBy = "source" | "who";
 const NO_USE = "Chưa chiêu nào gọi";
 
-export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; dock: HTMLElement }) {
+/** `library`: the project's sound library (its audio capability), loaded by the caller. */
+export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; dock: HTMLElement; library: SoundLibrary }) {
+  const { output: combatAudio, loadBank, catalogue, foleyOf, renderSound, SOURCES, usesOf } = o.library;
+  const cueOwner = o.library.cues?.owner ?? "",
+    cueGroup = o.library.cues?.group ?? "";
   const sounds = catalogue();
   const byId = new Map(sounds.map((s) => [s.id, s]));
   const bank = loadBank();

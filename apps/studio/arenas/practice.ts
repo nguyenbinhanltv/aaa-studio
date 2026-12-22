@@ -5,8 +5,8 @@
 // the way out. Kept beside it: the fighter's ground position (the fight's, not the Studio's) and the VFX row that
 // played again and again.
 import "./arenas.css";
-import type { StudioHost } from "../studio";
-import { sceneTools, type PracticeFighter } from "../../../packages/project-api/scene";
+import type { CameraFrame, ProjectStage } from "../../../packages/project-api";
+import type { PracticeCapability, PracticeFighter } from "../../../packages/project-api/practice";
 import type { studioCamera } from "../camera";
 import type { timeline } from "../timeline";
 import type { StudioState } from "../state";
@@ -14,16 +14,18 @@ import { mode } from "./mode";
 
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
-import { OPPONENTS, type Opponent } from "./practice-panel";
+import type { Opponent } from "./practice-panel";
 
 export interface PracticeCtx {
-  host: StudioHost;
+  /** The project's stage and its practice capability (the Phòng tập loads only with one). */
+  stage: ProjectStage;
+  practice: PracticeCapability;
   shell: HTMLElement;
   cam: ReturnType<typeof studioCamera>;
   tl: ReturnType<typeof timeline>;
   /** The Studio's camera frame and its per-frame hook (which keeps running here). */
-  frame: NonNullable<Parameters<StudioHost["view"]>[0]>;
-  each: Parameters<StudioHost["view"]>[1];
+  frame: CameraFrame;
+  each: (raw: number) => number;
   now(): { name: string; t?: number };
   item(): string;
   choose(id: string): void;
@@ -40,7 +42,8 @@ export interface PracticeCtx {
 }
 
 export function practice(c: PracticeCtx) {
-  const { host, tl, cam } = c,
+  const { practice, stage, tl, cam } = c,
+    host = practice.host,
     root = document.documentElement;
   let saved: { state: StudioState; looped: string | null; pos: number[] } | null = null;
 
@@ -50,7 +53,7 @@ export function practice(c: PracticeCtx) {
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", "Phòng tập");
   const chips = h("div", { class: "chips" });
-  for (const [kind, label, title] of OPPONENTS) {
+  for (const [kind, label, title] of practice.opponents) {
     // Studio v2 L1: commands of apps/studio/studio.ts (practice.opponent, practice.leave).
     chips.append(button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }
@@ -80,11 +83,11 @@ export function practice(c: PracticeCtx) {
     host.settle();
     if (start) host.fighter(start());
     cam.detach();
-    host.view(null, c.each);
+    stage.view(null, c.each);
     face(c.against());
     mode.set(true);
     // Studio v2 G8: the fight's keys and mouse listen only from here to leave() (fight/input.ts).
-    sceneTools().capture(true);
+    practice.capture(true);
     root.classList.add("studio-practice");
     bar.hidden = false;
   }
@@ -95,12 +98,12 @@ export function practice(c: PracticeCtx) {
     saved = null;
     host.fighter(null);
     mode.set(false);
-    sceneTools().capture(false);
+    practice.capture(false);
     root.classList.remove("studio-practice");
     bar.hidden = true;
     host.opponent(null);
     host.settle();
-    host.view(c.frame, c.each);
+    stage.view(c.frame, c.each);
     cam.attach();
     c.choose(s.state.item);
     // "Tại chỗ" last, after the position: it holds the fighter where she stands then.
