@@ -114,7 +114,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   let fps = 30,
     offset = 0,
     tall = 0;
-  const followB = button({ variant: "bare", cmd: "ref.follow", attrs: { data: { act: "ref-follow" }, title: t("The video runs on the clip's frame. Turn it off to scrub the video yourself and find where the move starts, then press Match") } }, "Theo clip");
+  const followB = button({ variant: "bare", cmd: "ref.follow", attrs: { data: { act: "ref-follow" }, title: t("The video runs on the clip's frame. Turn it off to scrub the video yourself and find where the move starts, then press Match") } }, t("Follow the clip"));
   const matchB = button({ variant: "bare", cmd: "ref.match", attrs: { data: { act: "ref-match" }, title: t("The video frame shown now goes with the clip frame shown now (sets the offset)") } }, t("Match this frame"));
   const minus = button({ variant: "bare", cmd: "ref.nudge", args: -1, attrs: { title: t("Video 1 frame earlier than the clip") } }, "−1f"),
     plus = button({ variant: "bare", cmd: "ref.nudge", args: 1, attrs: { title: t("Video 1 frame later than the clip") } }, "+1f");
@@ -123,7 +123,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   // Free mode: the video's own scrub and frame steps.
   const own = h("div", { class: "flex items-center gap-1 [&>button]:w-auto" }),
     back = button({ variant: "bare", cmd: "ref.step", args: -1, label: t("Video back 1 frame"), attrs: { class: TOOL, title: t("Video back 1 frame") } }, icon("stepBack")),
-    seekBar = slider({ label: "Tua video", look: "native", min: 0, max: 1, step: 0.001, onInput: (v) => seekVideo(v) }),
+    seekBar = slider({ label: t("Scrub the video"), look: "native", min: 0, max: 1, step: 0.001, onInput: (v) => seekVideo(v) }),
     scrub = seekBar.root,
     fwd = button({ variant: "bare", cmd: "ref.step", args: 1, label: t("Video forward 1 frame"), attrs: { class: TOOL, title: t("Video forward 1 frame") } }, icon("stepForward"));
   scrub.addEventListener("keydown", quiet);
@@ -152,7 +152,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
         draw();
       },
     },
-    { id: "ref.follow", title: "Video theo clip", group, run: () => setFollow(!follow) },
+    { id: "ref.follow", title: t("The video follows the clip"), group, run: () => setFollow(!follow) },
     { id: "ref.match", title: t("Match the video frame with the clip frame"), group, run: () => match() },
     { id: "ref.nudge", title: t("Shift the video by 1 frame"), group, run: (by) => nudge(Number(by) < 0 ? -1 : 1) },
     { id: "ref.step", title: t("Video back or forward 1 frame"), group, run: (by) => stepVideo(Number(by) < 0 ? -1 : 1) },

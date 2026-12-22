@@ -177,9 +177,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
       parts.push(users.length ? h("div", { class: "sfx-links" }, users.map(pickButton)) : h("p", { data: { hook: "sfx-note" }, class: "sfx-note" }, t("No sound mixes this sample yet.")));
     } else {
       parts.push(h("h3", null, t("Moves that use this sound")));
-      if (s.cue) parts.push(h("ul", null, h("li", null, h("strong", null, s.cue.owner), " · " + s.cue.group + ", khung ", s.cue.frame)));
+      if (s.cue) parts.push(h("ul", null, h("li", null, h("strong", null, s.cue.owner), " · " + t("{group}, frame {frame}", { group: s.cue.group, frame: s.cue.frame }))));
       else if (uses.length) parts.push(h("ul", null, uses.map((u) => h("li", null, h("strong", null, u.who), " · ", u.move, " ", h("code", { class: "sfx-file" }, u.file)))));
-      else parts.push(h("p", { data: { hook: "sfx-note" }, class: "sfx-note" }, NO_USE + " trong Studio."));
+      else parts.push(h("p", { data: { hook: "sfx-note" }, class: "sfx-note" }, t("No move plays it in the Studio.")));
       if (hasSamples) {
         const used = [...new Set(Array.from({ length: s.variants }, (_, v) => samplesOf(s.key, v)).flat())];
         parts.push(h("h3", null, t("Foley samples mixed in")));

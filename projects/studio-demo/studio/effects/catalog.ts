@@ -3,16 +3,16 @@ import {casts} from "./casts"
 import type {MoveLayer, RoomInfo, ShaderTune} from "../../../../packages/project-api/effects"
 const row = (id: string, range: string, title: string, topics: string, loop: string, ready = false): RoomInfo => ({ id, range, title, topics, loop, ready, summary:id==="materials"?say("66 samples", "66 mẫu"):id==="huyet-hoa"?say("10 moves", "10 chiêu"):undefined });
 export const ROOMS: RoomInfo[] = [
-  row("huyet-hoa", "10", "Huyết Hoa", say("sword, petals, moon, vortex, lightning", "kiếm, cánh hoa, trăng, xoáy, sét"), "VFX", true),
+  row("huyet-hoa", "10", "Huyết Hoa", say("sword, petals, moon, vortex, lightning", "kiếm, cánh hoa, trăng, xoáy, sét"), "VFX", true), // words: name
   row("eclipse", "LAB", say("Eclipse", "Nhật thực"), say("duel, magic circle, ultimate", "duel, vòng phép, chiêu cuối"), "V2", true),
   row("arts", "ART", say("Six Arts", "Lục thức"), say("move set, elemental, vfx", "bộ chiêu, elemental, vfx"), "V7", true),
   row("brush", "05–08", say("Slash Strokes", "Nét chém"), say("brush, flipbook, slash, impact", "cọ, flipbook, slash, impact"), "V7", true),
-  row("tempest", "09–13", "Thiên Lôi", say("particle flow, lightning, refraction", "dòng hạt, sét, khúc xạ"), "V7", true),
-  row("bloom", "14–20", "Tứ Linh", say("elements, aura, breaking rock", "nguyên tố, hào quang, vỡ đá"), "V7", true),
-  row("moon", "21–30", "Nguyệt Môn", say("gate, VAT, afterimage, smoke, grass", "cổng, VAT, ảnh dư, khói, cỏ"), "V8", true),
-  row("wyrm", "31–40", "Long Ấn", say("dragon, plasma, frame drawing, node", "rồng, plasma, vẽ khung, node"), "V8", true),
-  row("trinity", "41–50", "Tam Ấn", say("fire, ice, lightning, benchmark", "lửa, băng, sét, benchmark"), "V8", true),
-  row("koi", "51–60", "Cẩm Lý", say("sword, flow map, spirit beast, socket, animation", "kiếm, flow map, linh thú, socket, animation"), "V8", true),
+  row("tempest", "09–13", "Thiên Lôi", say("particle flow, lightning, refraction", "dòng hạt, sét, khúc xạ"), "V7", true), // words: name
+  row("bloom", "14–20", "Tứ Linh", say("elements, aura, breaking rock", "nguyên tố, hào quang, vỡ đá"), "V7", true), // words: name
+  row("moon", "21–30", "Nguyệt Môn", say("gate, VAT, afterimage, smoke, grass", "cổng, VAT, ảnh dư, khói, cỏ"), "V8", true), // words: name
+  row("wyrm", "31–40", "Long Ấn", say("dragon, plasma, frame drawing, node", "rồng, plasma, vẽ khung, node"), "V8", true), // words: name
+  row("trinity", "41–50", "Tam Ấn", say("fire, ice, lightning, benchmark", "lửa, băng, sét, benchmark"), "V8", true), // words: name
+  row("koi", "51–60", "Cẩm Lý", say("sword, flow map, spirit beast, socket, animation", "kiếm, flow map, linh thú, socket, animation"), "V8", true), // words: name
   row("prism", "61–70", say("Mixing Desk", "Bàn phối"), say("HDR, dissolve, GPU shards, surroundings, many characters, preset", "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset"), "V9", true),
   // The 66 material samples of 00GameDevs (MIT): reference only, as the 98 effects of the shelf.
   row("materials", "MIT", say("Material Samples", "Mẫu vật liệu"), say("shader, object, oil paint, pixel outline, reference", "shader, vật thể, sơn dầu, viền pixel, tham khảo"), "V9", true),
@@ -35,7 +35,7 @@ export const LAYERS: readonly MoveLayer[] = [
   { id: "blade", name: say("Sword", "Kiếm"), hint: say("Blade drawn by BladeStyleConfig: ink, qi, erosion", "Thân kiếm vẽ bằng BladeStyleConfig: ink, qi, erosion"), uniforms: BLADE },
   { id: "trail", name: say("Trail", "Vệt"), hint: say("The blade trail ribbon of effects() (projects/studio-demo/runtime/effects/fx.ts)", "Dải vệt lưỡi kiếm của effects() (projects/studio-demo/runtime/effects/fx.ts)"), objects: ["fx_trail"] },
   { id: "shockwave", name: say("Shockwave", "Sóng xung kích"), hint: say("The rings and domes of projects/studio-demo/runtime/effects/fx.ts, projects/studio-demo/content/vfx/havoc.ts and projects/studio-demo/runtime/effects/impact.ts, by the table of names", "Vòng và vòm của projects/studio-demo/runtime/effects/fx.ts, projects/studio-demo/content/vfx/havoc.ts, projects/studio-demo/runtime/effects/impact.ts theo bảng tên"), named: SHOCK, pool: "impact_pool" },
-  { id: "shake", name: "Rung camera", hint: say("How much a hit shakes the camera (0 to 1)", "Hệ số rung camera khi trúng đòn (0 đến 1)"), shake: true },
+  { id: "shake", name: say("Camera shake", "Rung camera"), hint: say("How much a hit shakes the camera (0 to 1)", "Hệ số rung camera khi trúng đòn (0 đến 1)"), shake: true },
 ];
 
 /** A HIYUKI take that is a whole move rather than a piece of one (the Kỹ năng VFX's take list, the showcase's rows). */

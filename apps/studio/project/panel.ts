@@ -359,7 +359,7 @@ export async function openProject(inStudio: boolean) {
       h(
         'div',
         { class: 'flex flex-wrap gap-2' },
-        model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model) }, 'Xem 3D'),
+        model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model) }, t('View in 3D')),
         model && button({ variant: 'outline', size: 'sm', attrs: data('replace'), onClick: () => pick(model.id) }, t('Replace the file')),
         button(
           {

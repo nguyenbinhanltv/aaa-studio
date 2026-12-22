@@ -340,7 +340,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         value: (m) => m.feet[0].planted + m.feet[1].planted,
         cell: (m) => `${Math.round(m.feet[0].planted * 100)}/${Math.round(m.feet[1].planted * 100)}\u00a0%`,
       },
-      { id: "carry", label: "Mang", title: t("The common speed of the two planted feet (the travel the clip does not hold), m/s"), num: true, value: (m) => m.carry, cell: (m) => unit(m.carry, 2, "m/s") },
+      { id: "carry", label: t("Travel"), title: t("The common speed of the two planted feet (the travel the clip does not hold), m/s"), num: true, value: (m) => m.carry, cell: (m) => unit(m.carry, 2, "m/s") },
     ],
     flag: (m) => {
       const worst = Math.max(m.feet[0].skate, m.feet[1].skate);

@@ -231,7 +231,7 @@ export function dossierJobs(ctx: JobsContext) {
     drawJob();
     const end = await poll();
     const lines = end.log ?? [];
-    return { ok: end.state === "done", status: 200, log: lines, text: end.state === "done" ? `${r.tool} xong.` : t("{tool} failed (code {code}): {at}", { tool: r.tool, code: end.code ?? "?", at: lines.at(-1) ?? "" }) };
+    return { ok: end.state === "done", status: 200, log: lines, text: end.state === "done" ? t("{tool} is done.", { tool: r.tool }) : t("{tool} failed (code {code}): {at}", { tool: r.tool, code: end.code ?? "?", at: lines.at(-1) ?? "" }) };
   }
   async function runStep(key: string) {
     const p = plan(key);
@@ -256,7 +256,7 @@ export function dossierJobs(ctx: JobsContext) {
       }
       // audit's exit 1 is a trace with errors, not a failed script: its report is in the log.
       const report = p.runs[0].tool === "audit" ? auditReport(r.log) : null;
-      const text = report ? report.text : r.ok ? `Xong: ${p.runs.map((x) => x.tool).join(", ")}.` : r.text;
+      const text = report ? report.text : r.ok ? t("Done: {tools}.", { tools: p.runs.map((x) => x.tool).join(", ") }) : r.text;
       last.set(step, { ok: r.ok || !!report, text, log: r.log });
       ctx.say(text, !(r.ok || report?.clean));
     } finally {

@@ -232,7 +232,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       group: ROOMS_GROUP,
       room: r,
       cmd: ctx.casts.some((c) => c.id === r.id) ? "vfx.cast." + r.id : "vfx.room.open",
-      hay: fold(["phong thu", r.id, r.title, r.range, r.topics].join(" ")),
+      hay: fold(["phong thu test room", r.id, r.title, r.range, r.topics].join(" ")),
     }));
   const cards = [...effects, ...rooms];
   const atlas = base.replace(/00gamedevs\/$/, "thumbs/") + "00gamedevs.webp";

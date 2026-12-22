@@ -280,7 +280,7 @@ export function koiRoom(): LabHost {
         if (!sockets.isConnected) recorder.after(sockets);
         redraw();
       }
-      const recorder = ctx.command("room.sockets", "Ghi socket", record, t("Record the hilt and tip of the sword 200 times a second over the whole 2.4 seconds, shown at six marks"));
+      const recorder = ctx.command("room.sockets", t("Record sockets"), record, t("Record the hilt and tip of the sword 200 times a second over the whole 2.4 seconds, shown at six marks"));
       show();
 
       unmount = () => {

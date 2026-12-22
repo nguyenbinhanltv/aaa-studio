@@ -346,7 +346,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
         className: "lab-overwrite",
         footer: [
           button({ variant: "outline", onClick: () => say(false) }, t("Cancel")),
-          button({ variant: "destructive", onClick: () => void put({ ...old, key: key(id) + "|trước" }).then(() => say(true)) }, t("Replace")),
+          button({ variant: "destructive", onClick: () => void put({ ...old, key: key(id) + "|trước" }).then(() => say(true)) }, t("Replace")), // words: name
         ],
         onClose: () => said || answer(false),
       });

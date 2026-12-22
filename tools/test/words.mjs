@@ -17,9 +17,10 @@ import ts from 'typescript'
 const VI = 'apps/studio/lang/vi.json'
 const LEFT = 'tools/test/words.json'
 const MARKED = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i
-// Words that Vietnamese writes with no mark at all, when they are the whole text.
-const PLAIN = /^(Kho foley|Khung trong clip|Cam|Cao|Khoanh|Ngang( vai)?|Nghe|Quay|Rung|Sau( vai)?|Tia|Tua|Vui|Xanh|Xem|Xoay( quanh)?|Xong)$/
-const LETTER = { test: (text) => MARKED.test(text) || PLAIN.test(text) }
+// Words that Vietnamese writes with no mark at all: some only when they are the whole text, some anywhere in it.
+const PLAIN = /^(Kho foley|Cam|Cao|Khoanh|Ngang|Quay|Rung|Tia|Vui|Xanh)$/
+const PLAIN_IN = /(?<![\w./#-])(ghi socket|khi|khung|mang|nghe|rung camera|sau|soi|theo|trong|tua|vung|xem|xoay|xong)(?![\w./-])/i
+const LETTER = { test: (text) => MARKED.test(text) || PLAIN.test(text) || PLAIN_IN.test(text) }
 const args = process.argv.slice(2)
 const problems = []
 const fail = (text) => problems.push(text)

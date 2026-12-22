@@ -244,7 +244,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // Studio U3.2: with a frame number, hold the clip there; without one (the readout, the palette), the typed field.
     { ...time, id: "time.goto", title: t("Go to frame…"), run: (f) => (f === undefined ? openFrame() : goFrame(Number(f))) },
     { id: "clip.prev", title: t("Previous clip"), group: time.group, scope: time.scope, keys: ["PageUp"], run: () => next(-1) },
-    { id: "clip.next", title: "Clip sau", group: time.group, scope: time.scope, keys: ["PageDown"], run: () => next(1) },
+    { id: "clip.next", title: t("Next clip"), group: time.group, scope: time.scope, keys: ["PageDown"], run: () => next(1) },
     {
       id: "clip.play",
       title: t("Play the clip from its first frame"),

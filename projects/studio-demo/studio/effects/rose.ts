@@ -6,7 +6,7 @@ import { stageSource } from "../../../../packages/project-api/stage-source";
 import type { CastRoom as LabHost, EffectSource } from "../../../../packages/project-api/effects";
 
 const names: Record<string, string> = {
-  crescent: say("Crescent moon", "Trăng khuyết"), lances: say("Blood lances", "Thương máu"), vortex: say("Red vortex", "Xoáy đỏ"), rose: "Huyết Hoa",
+  crescent: say("Crescent moon", "Trăng khuyết"), lances: say("Blood lances", "Thương máu"), vortex: say("Red vortex", "Xoáy đỏ"), rose: "Huyết Hoa", // words: name
   wings: say("Wings", "Đôi cánh"), spiral: say("Spiral", "Xoắn ốc"), rift: say("Rift", "Khe nứt"), eclipse: say("Eclipse", "Nhật thực"),
   arrival: say("Arrival", "Giáng lâm"), ember: say("Embers", "Tàn lửa"),
 };
@@ -16,7 +16,7 @@ export function huyetHoaRoom(): LabHost {
   let close = () => {};
   let state: () => unknown = () => null;
   return {
-    id: "huyet-hoa", title: "Huyết Hoa", sources: () => sources,
+    id: "huyet-hoa", title: "Huyết Hoa", sources: () => sources, // words: name
     state: () => state(), unmount: () => close(),
     async mount(_, ctx) {
       const { view } = ctx;

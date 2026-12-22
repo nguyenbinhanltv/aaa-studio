@@ -629,14 +629,14 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     rateSeen = rate;
     if (host.shown.peek()) drawBones();
     clipName.textContent = c ? (c.label ?? c.name.replace(/_/g, " ")) : t("No clip on the transport bar");
-    clipFacts.textContent = c ? `${c.dur.toFixed(2)} s · ${Math.round(c.dur * rate)} frame · ${rate} FPS` : t("Choose a clip in the list.");
+    clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : t("Choose a clip in the list.");
   }
   drawChips();
   drawLocks();
   drawAttach();
 
   // ---- Commands ----------------------------------------------------------------------------------------------
-  const group = "Soi clip";
+  const group = t("Clip inspector");
   function setBones(on: boolean, names?: string[]) {
     marks.bonesOn = on;
     if (names) {

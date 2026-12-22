@@ -239,7 +239,7 @@ export function wyrmRoom(): LabHost {
         if (frame >= 0) tiles[frame].style.backgroundImage = "";
         frame = i;
         thumbs.forEach((t, j) => mark(t.b, j === i));
-        board.attach({ canvas: tiles[i], erase: "clear", file: `strike-${i + 1}.png`, name: `Khung ${i + 1} / 6` });
+        board.attach({ canvas: tiles[i], erase: "clear", file: `strike-${i + 1}.png`, name: t("Frame {n} / 6", { n: i + 1 }) });
         onion();
       }
       const board = (pad = paintPad(ctx, {

@@ -249,7 +249,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   // ---- commands -----------------------------------------------------------------------------------------------------
   const why = () => (!here() ? t("only in the Check meshes step") : !files() ? t("there is no mesh yet") : undefined);
   const list: Command[] = [
-    { id: "avatar.meshPart", title: "Xem mesh", group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (part.set(p), p) : false) },
+    { id: "avatar.meshPart", title: t("View the mesh"), group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (part.set(p), p) : false) },
     { id: "avatar.meshSpin", title: t("Turn the mesh slowly, or stop it"), group: GROUP, keys: ["Shift+Space"], enabled: () => !why(), why, run: () => (spin.set(!spin.peek()), spin.peek()) },
     {
       id: "avatar.meshFront",
@@ -269,12 +269,12 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   offer("avatar.meshPart", () => (["head", "body"] as const).map((p) => ({ args: p, label: PART_NAMES[p] })));
 
   // ---- the frame: which part, the turn, the wireframe ----------------------------------------------------------------
-  const partButtons = (["head", "body"] as const).map((p) => button({ variant: "outline", size: "sm", cmd: "avatar.meshPart", args: p, attrs: { data: { part: p }, title: "Xem mesh " + PART_NAMES[p].toLowerCase() } }, PART_NAMES[p]));
+  const partButtons = (["head", "body"] as const).map((p) => button({ variant: "outline", size: "sm", cmd: "avatar.meshPart", args: p, attrs: { data: { part: p }, title: p === "head" ? t("View the head mesh") : t("View the body mesh") } }, PART_NAMES[p]));
   const spinButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshSpin", attrs: { title: t("Turn slowly (Shift+Space)") } }, t("Turn slowly"));
   const frontButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshFront", attrs: { title: t("Turn to the front") } }, t("Front view"));
   const wireButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshWire", attrs: { title: "Wireframe (Shift+L)" } }, "Wireframe");
   const line = h("p", { class: "av-muted", "aria-live": "polite", data: { mesh: "status" } });
-  const tools = h("div", { class: "av-bar", role: "toolbar", "aria-label": "Xem mesh" }, h("span", { class: "av-sws", role: "group", "aria-label": t("Part") }, partButtons), spinButton, frontButton, wireButton);
+  const tools = h("div", { class: "av-bar", role: "toolbar", "aria-label": t("View the mesh") }, h("span", { class: "av-sws", role: "group", "aria-label": t("Part") }, partButtons), spinButton, frontButton, wireButton);
   const view = h("div", { class: "av-mesh", data: { pane: "candidates" } }, tools, line);
   box.append(view);
   effect(() => {

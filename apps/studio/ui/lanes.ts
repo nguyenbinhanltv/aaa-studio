@@ -45,7 +45,7 @@ export type MeasuredLocks = readonly (readonly [foot: 0 | 1, from: number, to: n
 /** The lanes, top to bottom; each kind's place breaks ties between marks on one frame. */
 const LANES: [MarkKind, string][] = [
   ["hit", t("Hit")],
-  ["swing", "Vung"],
+  ["swing", t("Swing")],
   ["stop", "Hit-stop"],
   ["cancel", t("Cancel", "move")],
   ["cut", t("Camera cut")],
@@ -165,10 +165,10 @@ export function timelineLanes(
     { class: "ui-lanes-hint" },
     kbd(keyText("Ctrl+←")),
     kbd(keyText("Ctrl+→")),
-    t(" previous and next mark (with the focus on the picture) · click a mark to go to it · click or drag on the ruler and the lanes to scrub, "),
+    t(" previous and next mark (on the picture) · click a mark to go to it · click or drag to scrub, "),
     kbd("←"),
     kbd("→"),
-    t(" step one frame with the focus on the ruler"),
+    t(" one frame (on the ruler)"),
   );
   pane.append(head, empty, grid, none, hint, table.root);
 

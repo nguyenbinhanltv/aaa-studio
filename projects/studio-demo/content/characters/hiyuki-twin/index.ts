@@ -105,7 +105,7 @@ function kit(data: Motion, url: URL, track: string, create: typeof rose, shift: 
     const info: Clip = {
       name, fps: FPS, dur: (end - start) / FPS,
       label: index ? name + " · " + named(label) : named(label),
-      group: "Tuyết Mai · " + (index ? data.parts[0].label : say("Sword", "Kiếm")),
+      group: "Tuyết Mai · " + (index ? data.parts[0].label : say("Sword", "Kiếm")), // words: name
       hits: data.hits.filter((f) => f >= start && f < end).map((f) => (f - start) / FPS),
       phases: index ? undefined : beats.map((i) => [data.parts[i].start / FPS, named(data.parts[i].label)]),
     };
@@ -128,7 +128,7 @@ function kit(data: Motion, url: URL, track: string, create: typeof rose, shift: 
     for (const version of [2, 3]) {
       const name = full.name + "_0" + version;
       const clip = new T.AnimationClip(name, full.duration, full.tracks);
-      parts.push({ clip, start: 0, info: { ...parts[0].info, name, label: named(data.parts[0].label) + " · V0" + version, group: say("Tuyết Mai · Hồng Nguyệt · Variants", "Tuyết Mai · Hồng Nguyệt · Biến thể"), phases: undefined } });
+      parts.push({ clip, start: 0, info: { ...parts[0].info, name, label: named(data.parts[0].label) + " · V0" + version, group: say("Tuyết Mai · Hồng Nguyệt · Variants", "Tuyết Mai · Hồng Nguyệt · Biến thể"), phases: undefined } }); // words: name
     }
   }
   function stop() {

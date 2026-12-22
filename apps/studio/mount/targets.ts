@@ -30,8 +30,8 @@ export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | 
     }
     if (m[1] === "tab") return sh.tabs.inspector.has(name) ? { kind: "tab", panel: "inspector", id: name } : null;
     // UX11: the cards' old dock tab, for links and notes: they are the workspace's page now.
-    if (m[1] === "dock" && name === "Thư viện") return { kind: "ws", id: "library" };
-    if (m[1] === "dock" && name === "Đo âm") return { kind: "ws", id: "sfx" };
+    if (m[1] === "dock" && name === "Thư viện") return { kind: "ws", id: "library" }; // words: name
+    if (m[1] === "dock" && name === "Đo âm") return { kind: "ws", id: "sfx" }; // words: name
     if (m[1] === "dock") return sh.tabs.dock.has(name) ? { kind: "tab", panel: "dock", id: name } : null;
     if (name === "browser" || name === "inspector" || name === "dock") return { kind: "panel", id: name };
     return sh.pop(name) ? { kind: "pop", id: name } : null;

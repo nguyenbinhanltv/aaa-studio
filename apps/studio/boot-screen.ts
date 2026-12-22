@@ -146,7 +146,7 @@ export function bootScreen(name?: string) {
       t("Step: {name} ({STEPS})", { name, STEPS: STEPS[at] }),
       t("Error: {error}", { error: error.message }),
       t("Address: {href}", { href: location.href }),
-      `Sau: ${after} s`,
+      t("After: {after} s", { after }),
       t("Browser: {userAgent}", { userAgent: navigator.userAgent }),
       `GPU: ${gpu()}`,
       "Stack:",

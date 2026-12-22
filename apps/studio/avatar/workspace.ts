@@ -165,7 +165,7 @@ export function avatarWorkshop(o: {
         if (now && now.index >= 0 && now.index !== before?.index && now.steps[now.index]) note(t("Step {index}/{n}: {now}{x}", { index: now.index + 1, n: now.steps.length, now: workList(now)[now.index], x: now.line ? " · " + now.line : "" }));
         if (!now && before) {
           const c = items.find((x) => x.id === before.characterId);
-          note(c && before.to && c.step === before.to && RUNNING.includes(before.stage) ? `${ENDED_WORDS.done}: sang ${placeName(placeOf(c))}` : ENDED_WORDS.cancelled);
+          note(c && before.to && c.step === before.to && RUNNING.includes(before.stage) ? t("{ended}: on to {place}", { ended: ENDED_WORDS.done, place: placeName(placeOf(c)) }) : ENDED_WORDS.cancelled);
         }
         lastStage = key;
       }
@@ -376,7 +376,7 @@ export function avatarWorkshop(o: {
     const c = chosen();
     if (!c) return;
     if (await attempt(t("Could not go on to Test run"), () => api.advanceToReview(c.id))) {
-      note(`${c.name}: sang ${placeName("review")}`);
+      note(t("{ended}: on to {place}", { ended: c.name, place: placeName("review") }));
       await refresh();
       return true;
     }
@@ -870,7 +870,7 @@ export function avatarWorkshop(o: {
       if (li.dataset.state !== state) {
         li.dataset.state = state;
         li.querySelector(".av-mark")!.textContent = state === "done" ? "✓" : state === "now" ? "▸" : "·";
-        li.setAttribute("aria-label", `${x.s}: ${state === "done" ? "xong" : state === "now" ? t("working") : t("not started")}`);
+        li.setAttribute("aria-label", `${x.s}: ${state === "done" ? t("done") : state === "now" ? t("working") : t("not started")}`);
       }
     });
     if (reqLine.textContent !== r.line) reqLine.textContent = r.line;

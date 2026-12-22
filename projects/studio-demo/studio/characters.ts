@@ -9,7 +9,7 @@ import { TACET } from "../content/practice/tacet.data"
 import { xuyenVu } from "../content/weapons/xuyen-vu"
 
 export const WEAPONS: Weapon[] = [{
-  id: "xuyen-vu", name: "Xuyên Vũ", sub: TA_HOI_YEN.name + " · katana", owner: TA_HOI_YEN.id,
+  id: "xuyen-vu", name: "Xuyên Vũ", sub: TA_HOI_YEN.name + " · katana", owner: TA_HOI_YEN.id, // words: name
   model() {
     const { sword, saya } = xuyenVu()
     saya.position.x = .125
@@ -98,7 +98,7 @@ export function vrms(pinned: (pin:typeof TA_HOI_YEN)=>Promise<ArrayBuffer>): Vrm
     source:()=>pinned(TA_HOI_YEN),rows:[],motion:f=>f,
     size:{tall:1.607,wide:fitting?1.82:1.45},
     rig:{
-      group:"Xuyên Vũ",fps:60,idle:"idle",warm:["run","dash","combo"],fitted:["XuyenVu"],
+      group:"Xuyên Vũ",fps:60,idle:"idle",warm:["run","dash","combo"],fitted:["XuyenVu"], // words: name
       fit(model){ if(fitting)fitXuyenVu(model) },
       width:name=>name==="idle"?1.95:name==="run"?2.85:3.3,
       height:name=>name==="combo"||name==="atk3"?2.8:name.startsWith("atk")?2.45:1.72,
