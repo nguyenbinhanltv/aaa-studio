@@ -6,6 +6,8 @@ import { commands, fire } from "./ui/commands";
 import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
 import { button, TOOL } from "./ui/button";
+import { emptyState } from "./ui/bits";
+import { searchField } from "./ui/field";
 import { select } from "./ui/select";
 import { slider } from "./ui/slider";
 import { history } from "./ui/history";
@@ -59,18 +61,26 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   let toShow = false;
 
   // ---- Clip list ------------------------------------------------------------
-  const search = h("input", { class: "st-search" });
-  search.placeholder = t("Find a clip…");
-  search.oninput = () => {
-    // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
+  const look = () => {
     filter = search.value.trim();
     // The box cleared: the whole list again, at the clip on the bar (the one just found, most often).
     if (!filter) toShow = true;
     drawList();
   };
+  // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
+  const search = searchField({ label: t("Find a clip"), placeholder: t("Find a clip…"), class: "st-search", onInput: look });
   search.onkeydown = (e) => e.stopPropagation();
+  const clear = () => {
+    search.value = "";
+    look();
+  };
+  commands.add({ id: "clip.clearFind", title: t("Clear the clip search"), group: t("Timeline"), enabled: () => !!filter, run: () => (clear(), search.focus()) });
   const rows = h("div", { class: "st-clips" });
-  list.prepend(search, rows);
+  // Nothing matches: which words, and a way out. They stay when another item comes on stage, whose clips have other names.
+  const noneText = document.createTextNode(""),
+    none = emptyState({ compact: true, hidden: true, hook: "clip-none", say: noneText, actions: [button({ variant: "outline", size: "sm", cmd: "clip.clearFind" }, t("Clear the search"))] });
+  none.setAttribute("role", "status");
+  list.prepend(search, none, rows);
   /** The clips the search keeps, each group's clips together (Studio U0.2: a group whose clips are not next to each
    *  other no longer gets a second header). Groups keep the order of their first clip; clips keep theirs. */
   const shown = () => {
@@ -100,6 +110,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       if (clip?.name === c.name) b.setAttribute("aria-current", "true");
       rows.append(b);
     }
+    none.hidden = !filter || !!rows.childElementCount;
+    if (!none.hidden) noneText.data = t("No clip matches “{text}”.", { text: filter });
   }
 
   // ---- Bar ------------------------------------------------------------------
@@ -455,6 +467,13 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     step,
     toggle,
     setSpeed,
+    /** Esc in the find box: true if there was something to clear. */
+    clearFind() {
+      if (document.activeElement !== search || !filter) return false;
+      clear();
+      search.blur();
+      return true;
+    },
     /** Studio v2 G5: the Phòng tập turns loop and "Tại chỗ" off and back on. */
     setLoop(on: boolean) {
       loop = on;

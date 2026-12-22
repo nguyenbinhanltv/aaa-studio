@@ -1,7 +1,7 @@
 // Every search box answers one query alike (apps/studio/ui/find.ts), for tests/studio-ui.mjs: a name typed as it is
 // written, without its marks, with spaces round and inside it, its words the other way round and in capitals finds the
 // same rows in the clip list, the item tree, the move list, Thư viện SFX, Thư viện VFX and Tài nguyên; an empty box
-// shows every row again. The clip list brings the clip on the bar into view when another one comes on it.
+// shows every row again. A clip search that finds nothing says so and can be cleared. The clip list brings the clip on the bar into view when another one comes on it.
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
 
@@ -44,10 +44,41 @@ export async function search({ browser, base, errors }) {
     assert(Object.values(found).every((x) => x === n), `${where}: one name, different answers: ${JSON.stringify(found)}`)
     assert.equal(report[where].again, all, `${where}: an empty box does not show every row again`)
   }
-  // The clip list keeps the clip on the bar in view: one found and chosen, once the box is cleared; one that came from
-  // Ctrl+K or a link; one chosen while the list was away. R and the user's own scrolling leave the list where it is.
+  // Nothing matches: the clip list says which words, also when they were typed for the item before, and gives a way out by
+  // the button (the focus goes back to the box) and by Esc.
   await page.keyboard.press('Escape')
   await page.evaluate(() => window.__studio.ui.show('ws:animation'))
+  const clips = page.getByPlaceholder('Tìm clip…')
+  const blank = () => page.evaluate(() => {
+    const n = document.querySelector('[data-hook="clip-none"]')
+    return { says: n?.checkVisibility() ? n.querySelector('p').textContent : null, rows: [...document.querySelectorAll('[data-ui="browser"] [data-clip]')].length, focus: document.activeElement?.getAttribute('aria-label') ?? null }
+  })
+  await clips.fill('iai')
+  await page.waitForTimeout(200)
+  report.blank = { some: (await blank()).says }
+  await page.evaluate(() => window.__studio.choose('tacet'))
+  await page.waitForFunction(() => window.__studio.state().item === 'tacet' && window.__studio.tl.list().length === 2, null, { timeout: 60000 })
+  await page.waitForTimeout(400)
+  report.blank.item = await blank()
+  await page.locator('[data-hook="clip-none"] button').click()
+  await page.waitForTimeout(200)
+  report.blank.cleared = await blank()
+  await clips.fill('không có')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(200)
+  report.blank.esc = { ...(await blank()), text: await clips.inputValue() }
+  assert.deepEqual(report.blank, {
+    some: null,
+    item: { says: 'Không có clip nào khớp “iai”.', rows: 0, focus: report.blank.item.focus },
+    cleared: { says: null, rows: 2, focus: 'Tìm clip' },
+    esc: { says: null, rows: 2, focus: null, text: '' },
+  }, 'a clip search that finds nothing: ' + JSON.stringify(report.blank))
+  await page.evaluate(() => window.__studio.choose('hiyuki'))
+  await page.waitForFunction(() => window.__studio.tl.list().length > 80, null, { timeout: 60000 })
+  await page.waitForTimeout(500)
+
+  // The clip list keeps the clip on the bar in view: one found and chosen, once the box is cleared; one that came from
+  // Ctrl+K or a link; one chosen while the list was away. R and the user's own scrolling leave the list where it is.
   const names = await page.evaluate(() => [...document.querySelectorAll('[data-ui="browser"] [data-clip]')].map((e) => e.dataset.clip))
   const inView = async () => {
     await page.waitForTimeout(300)

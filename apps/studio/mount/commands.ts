@@ -19,7 +19,7 @@ export function pageCommands(o: {
   /** Esc empties the tree's search first. */
   tree: { clear(): boolean };
   moves: Pick<Moves, "last" | "of" | "run">;
-  tl: Pick<Timeline, "clip" | "pick">;
+  tl: Pick<Timeline, "clearFind" | "clip" | "pick">;
   /** The Phòng tập's keys, before R. */
   room: Command[];
 }): Command[] {
@@ -38,7 +38,7 @@ export function pageCommands(o: {
       run() {
         if (o.notes().writing) o.notes().close();
         else if (guide.shown) guide.close();
-        else if (tree.clear()) return;
+        else if (tree.clear() || tl.clearFind()) return;
         // Studio v2 L4: Esc closes floating layers only ("Cảnh", "Âm thanh", the browser where it floats); panels stay.
         else if (sh.closeFloating()) return;
         // Nothing floating: the focus goes back to the stage.
