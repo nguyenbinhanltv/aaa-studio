@@ -73,11 +73,11 @@ export async function openProject(inStudio: boolean) {
       </div>
       <div class="pe-col">
         <label>Ghi chú dự án<textarea rows="4" maxlength="16000" placeholder="Ghi chú trên máy này…" data-note></textarea></label>
-        <label>Âm thanh chiến đấu<select data-slot></select></label>
+        <label>Âm thanh dự án<select data-slot></select></label>
         <label>Mức phát <output data-level></output><input type="range" min="0" max="200" data-gain></label>
         <p data-preset></p>
         <details><summary>Khôi phục dữ liệu</summary>
-          <p>Đặt lại sẽ sao lưu trạng thái đã lưu, sau đó đưa catalog, ghi chú, âm thanh và preset về ban đầu.</p>
+          <p>Đặt lại sẽ tạo bản sao lưu rồi đưa tài nguyên và thiết lập về trạng thái ban đầu.</p>
           <button data-reset>Đặt lại demo</button><div data-restore></div>
         </details>
       </div>
@@ -294,7 +294,9 @@ export async function openProject(inStudio: boolean) {
     replace = undefined
     get('upload').textContent = ''
     status.textContent = doc.revision ? 'Đã lưu trên máy' : 'Sẵn sàng chỉnh sửa'
-    get('preset').textContent = inStudio
+    get('preset').textContent = !catalog.assets.length
+      ? 'Lưu kèm mô hình đang chọn, clip và thời điểm trên dòng thời gian.'
+      : inStudio
       ? 'Lưu kèm trạng thái sân và các preset đã tạo trong Kỹ năng VFX.'
       : 'Gỡ khỏi catalog giữ tệp nguồn cho các chiêu đang dùng. Mở Studio để sửa preset VFX và tư thế.'
     get('reset').disabled = !doc.revision

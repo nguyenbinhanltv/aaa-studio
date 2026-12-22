@@ -125,6 +125,7 @@ run node tools/test/docs.mjs
 run node tools/test/layout.mjs
 run node tools/test/project-boundary.mjs
 q node tests/independent.mjs
+q node tests/independent.mjs "$DIST"
 run node tools/test/deadcode.mjs
 run node tools/studio/project-catalog.mjs
 run node tests/project-server.mjs

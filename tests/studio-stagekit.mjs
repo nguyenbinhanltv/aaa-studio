@@ -163,9 +163,11 @@ try {
     const s = await stageNow(pg)
     const r = (report.items[id] = { page: '?item=' + id, corners: corners(f), stage: { arena: s.arena, legacy: s.legacy } })
     r.apart = apart(r.corners, ref)
-    // Then away and back on the same page: nothing new.
-    await pick(pg, first)
-    await pick(pg, id)
+    // A first visit to a lazy character compiles its own materials. Round-trip through a
+    // prewarmed item to measure just the programs of the stage and the item under test.
+    const away = items.find(other => other !== id && !lazy.has(other))
+    check(!!away && await pick(pg, away), 'a prewarmed item must be available to leave ' + id)
+    check(await pick(pg, id), 'must return to ' + id)
     r.linked2 = (await programs(pg)) - p1
     check(s.arena === 'neutral-grid', `${id} does not open on the shared stage: ${s.arena}`)
     check(!s.legacy, `${id}: ${s.legacy} objects of the old arena show`)

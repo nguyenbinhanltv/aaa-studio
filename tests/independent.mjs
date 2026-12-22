@@ -8,29 +8,34 @@ import { build, preview } from 'vite'
 
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-independent-'))
 process.env.AAA_HOME = join(tmp.path, 'store')
-process.env.VITE_EDITOR_ONLY = '1'
-const outDir = join(tmp.path, 'editor')
-await build({
-  logLevel: 'error',
-  build: { outDir },
-  plugins: [
-    {
-      name: 'assert-no-project',
-      enforce: 'pre',
-      load(id) {
-        assert.ok(!id.replaceAll('\\', '/').includes('/projects/'), id)
+const existing = process.argv[2]
+const outDir = existing || join(tmp.path, 'editor')
+if (!existing) {
+  process.env.VITE_EDITOR_ONLY = '1'
+  await build({
+    logLevel: 'error',
+    build: { outDir },
+    plugins: [
+      {
+        name: 'assert-no-project',
+        enforce: 'pre',
+        load(id) {
+          assert.ok(!id.replaceAll('\\', '/').includes('/projects/'), id)
+        },
       },
-    },
-  ],
-})
-for (const file of readdirSync(outDir, { recursive: true })) {
-  if (/\.(js|html|css)$/.test(file))
-    assert.ok(
-      !/ta-hoi-yen|hiyuki\/HIYUKI|studio-demo\/content|boss_fox|sanctuary\.glb/i.test(
-        readFileSync(join(outDir, file), 'utf8'),
-      ),
-      file,
-    )
+    ],
+  })
+  for (const file of readdirSync(outDir, { recursive: true })) {
+    if (/\.(js|html|css)$/.test(file))
+      assert.ok(
+        !/ta-hoi-yen|hiyuki\/HIYUKI|studio-demo\/content|boss_fox|sanctuary\.glb/i.test(
+          readFileSync(join(outDir, file), 'utf8'),
+        ),
+        file,
+      )
+  }
+} else {
+  assert.ok(readdirSync(outDir).includes('projects'))
 }
 function triangle() {
   const data = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0]).buffer)
@@ -148,10 +153,13 @@ try {
   assert.equal((await (await fetch(notes(a))).json())[0].text, note.text)
   assert.deepEqual(await (await fetch(notes(b))).json(), [])
   assert.equal((await fetch(base + '__studio/projects/unknown/notes')).status, 404)
-  assert.equal(
-    (await fetch(base + '__studio/projects/studio-demo/editor', { headers: { 'X-Studio': '1' } })).status,
-    404,
-  )
+  if (!existing) {
+    assert.equal(
+      (await fetch(base + '__studio/projects/studio-demo/editor', { headers: { 'X-Studio': '1' } })).status,
+      404,
+    )
+    assert.equal((await fetch(base + 'studio-api/v1/projects/studio-demo/avatars')).status, 404)
+  }
   await p.click('[data-cmd="project.edit"]')
   await p.waitForSelector('[data-note]')
   assert.equal(await p.inputValue('[data-note]'), '')

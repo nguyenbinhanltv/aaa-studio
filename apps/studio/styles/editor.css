@@ -31,3 +31,14 @@
   #studio.editor {grid-template-columns: 160px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;}
   .editor #inspector { grid-column:1/-1; max-height:24vh; }
 }
+
+.editor #inspector :is(input:not([type=checkbox]):not([type=radio]), textarea, select) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.editor #models .st-clip { gap: 10px; }
+.editor #models .st-clip em { flex: none; }
+.editor #models .st-clip span { overflow: hidden; text-overflow: ellipsis; }
+.editor #transport button { border-radius: var(--st-radius-sm); padding: 4px 6px; }
+.editor #entries [aria-current=true] { box-shadow: inset 2px 0 0 var(--primary); }

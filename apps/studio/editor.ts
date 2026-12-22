@@ -101,9 +101,21 @@ async function start() {
   function focus() {
     const at = shown() ? spot.at : new T.Vector3()
     stage.place(at)
-    const h = shown() ? 1.8 : height
+    let h = shown() ? 1.8 : height
     controls.target.copy(at).y += h / 2
-    camera.position.copy(controls.target).add(new T.Vector3(0, h * 0.08, h * 1.9))
+    if (!shown() && subject) {
+      const bounds = new T.Box3().setFromObject(subject)
+      if (!bounds.isEmpty()) {
+        bounds.getCenter(controls.target)
+        const size = bounds.getSize(new T.Vector3())
+        h = Math.max(0.1, size.y, size.z, size.x / camera.aspect)
+      }
+    }
+    const distance = h * 2
+    camera.far = Math.max(200, distance * 6)
+    camera.near = Math.min(0.01, distance / 500)
+    camera.updateProjectionMatrix()
+    camera.position.copy(controls.target).add(new T.Vector3(0, h * 0.08, distance))
     controls.update()
   }
   focus()
@@ -198,7 +210,6 @@ async function start() {
     if (!box.isEmpty()) subject.position.sub(new T.Vector3(center.x, box.min.y, center.z))
     scene.add(subject)
     subject.visible = !shown()
-    focus()
     const stats = readModel([subject])
     el('#selection').textContent = label
     el('#empty').hidden = true
@@ -222,6 +233,8 @@ async function start() {
     mixer = new T.AnimationMixer(subject)
     tl.reset()
     if (clips.length) tl.pick(clips[0].name)
+    focus()
+    list()
     status(label)
   }
   async function choose(id: string) {
@@ -245,7 +258,11 @@ async function start() {
   function list() {
     const rows = [...models().map((m) => [m.id, m.label]), ...[...versions].map(([id, v]) => [id, v.name])]
     el('#entries').replaceChildren(
-      ...rows.map(([id, name]) => button({ cmd: 'item.choose', args: id, variant: 'ghost' }, name)),
+      ...rows.map(([id, name]) => {
+        const row=button({ cmd: 'item.choose', args: id, variant: 'ghost' }, name)
+        row.setAttribute('aria-current',String(id===selected))
+        return row
+      }),
     )
   }
   async function refresh() {
@@ -314,7 +331,10 @@ async function start() {
   }
   async function restore(state: ReturnType<typeof snapshot>) {
     if (state.mode === 'dark' || state.mode === 'light') stage.setMode(state.mode)
-    if (state.item && (await choose(state.item)) && state.clip && tl.pick(state.clip)) tl.seek(state.t)
+    if (state.item && (await choose(state.item)) && state.clip && tl.pick(state.clip)) {
+      tl.seek(state.t)
+      focus()
+    }
   }
   const q = new URLSearchParams(location.search)
   let revision = saved.revision

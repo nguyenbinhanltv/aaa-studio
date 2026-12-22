@@ -40,7 +40,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
   try {
     const a = await avatarsOf()
     const [, project, rest = '', search = ''] = a.AVATAR_ROUTE.exec(raw) ?? []
-    if (!project) return send(res, 404, { error: { code: 'not_found', message: 'Not found' } })
+    if (!project || (process.env.VITE_EDITOR_ONLY === "1" && !/^local-[a-f0-9-]{36}$/.test(project))) return send(res, 404, { error: { code: 'not_found', message: 'Not found' } })
     await a.serveStudio(req, res, { project, rest, search })
   } catch (err) {
     if (!res.headersSent) send(res, 500, { error: { code: 'internal', message: err instanceof Error ? err.message : String(err) } })

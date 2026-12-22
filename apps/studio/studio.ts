@@ -1106,6 +1106,8 @@ export function mount(host: StudioHost) {
   function toWs(id: WorkspaceId) {
     if (id !== sh.ws.peek()) remember();
     sh.setWs(id);
+    // Capture can finish in the same task. Mount the requested HUD before returning control.
+    hudOnPage(id === "arena" && hudShown.peek());
     const k = stageFor(id);
     if (stage.key !== k) setArena(k);
   }

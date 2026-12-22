@@ -204,6 +204,23 @@ try {
   );
   assert.ok(JSON.parse(state.presets)["local-test"]);
   assert.ok(JSON.parse(state.view).item);
+  await click("done");
+  // A ready handler can save immediately. No pending restoration may overwrite its first edit.
+  await p.goto(base + "?project=studio-demo&ws=vfx&item=tacet&fx=parry");
+  await p.waitForFunction(() => !!window.__studio?.ready, null, {timeout:120000});
+  await p.evaluate(() => window.__studio.ready.then(() => window.__studio.skill.save("first-edit")));
+  await p.click(".project-menu");
+  await el("note").waitFor();
+  await save();
+  await click("done");
+  await p.reload();
+  await p.waitForFunction(() => !!window.__studio?.ready, null, {timeout:120000});
+  assert.ok(await p.evaluate(async () => {
+    await window.__studio.ready;
+    return !!JSON.parse(localStorage.getItem("studio-demo:studio_skill_presets_v1") || "{}")["first-edit"];
+  }));
+  await p.click(".project-menu");
+  await el("note").waitFor();
   await click("home");
   await p.waitForURL(base);
   assert.equal(await p.locator("canvas").count(), 0);
