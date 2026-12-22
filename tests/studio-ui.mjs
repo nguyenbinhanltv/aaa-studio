@@ -14,6 +14,7 @@
 //   node tests/studio-ui.mjs <buildDir> tasks          (U1.4, U1.7) exclusive tasks, the top-bar task, the hold's end in tests/lib/studio-ui-tasks.mjs
 //   node tests/studio-ui.mjs <buildDir> theme          (UX2) the interface theme's switch, first paint and memory in tests/lib/studio-ui-theme.mjs
 //   node tests/studio-ui.mjs <buildDir> palette        (U3.12) Ctrl+K ranked with marks, Vừa dùng by argument, guarded storage, focus in tests/lib/studio-ui-palette.mjs
+//   node tests/studio-ui.mjs <buildDir> links          (U1.6) link hygiene: portable stage mode, kept parameters, project, item before ws in tests/lib/studio-ui-links.mjs
 // Every part runs in the light theme (a headless Chrome's computer is light, and the Studio follows the computer); with
 // `dark` after the part's name the computer is dark: the gate runs tokens and a11y in both.
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
@@ -39,11 +40,12 @@ import { errors as errorsPart } from './lib/studio-ui-errors.mjs'
 import { tasks as tasksPart } from './lib/studio-ui-tasks.mjs'
 import { palette as palettePart } from './lib/studio-ui-palette.mjs'
 import { theme as themePart } from './lib/studio-ui-theme.mjs'
+import { links as linksPart } from './lib/studio-ui-links.mjs'
 
 const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks]', true)
 const part = process.argv[3] || 'baseline'
 const colorScheme = process.argv[4] === 'dark' ? 'dark' : 'light'
-if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard', 'errors', 'tasks', 'palette', 'theme'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks|palette|theme] [dark]'); process.exit(2) }
+if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard', 'errors', 'tasks', 'palette', 'theme', 'links'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks|palette|theme|links] [dark]'); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
@@ -259,6 +261,7 @@ try {
   else if (part === 'tasks') await tasksPart({ open, outDir })
   else if (part === 'palette') await palettePart({ open, outDir })
   else if (part === 'theme') await themePart({ open, browser, base, outDir, errors })
+  else if (part === 'links') await linksPart({ open, browser, base, outDir, errors })
   else if (part === 'tokens') {
     await tokens({ open, outDir, colorScheme })
     assert.deepEqual(errors, [], 'page errors')

@@ -182,6 +182,7 @@ q node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes
 q node tests/studio-ui.mjs "$DIST" fields # Studio v2 L6: inspector controls, the tree's roles, undo and redo
 q node tests/studio-ui.mjs "$DIST" state # Studio v2 L7: state round trips, links, baselines, the Phòng tập, Ctrl+K
 q node tests/studio-ui.mjs "$DIST" palette # U3.12: ranked matches, marks, recents, one row a target
+q node tests/studio-ui.mjs "$DIST" links # U1.6: portable stage mode, kept parameters, project in every link, item before ws
 q node tests/studio-ui.mjs "$DIST" viewport # Studio v2 L9: the canvas is the viewport cell, one resize a frame, ultra-wide
 q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspaces, their contracts, Alt+1..7, old links
 q node tests/studio-ui.mjs "$DIST" a11y # Studio v3 F2: axe on 11 states, 0 serious or critical, no old English words
