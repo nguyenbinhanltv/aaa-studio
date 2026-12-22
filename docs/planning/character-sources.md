@@ -1,6 +1,6 @@
 # Character sources: Tripo, Meshy and the agent-built route
 
-**Plan · round 0 passed on 2026-12-23, round 1 not started.** Xưởng nhân vật (character workshop) makes its meshes with Tripo only. This plan adds two more sources and one shared ending:
+**Plan · round 0 passed and its loader fault fixed on 2026-12-23, round 1 not started.** Xưởng nhân vật (character workshop) makes its meshes with Tripo only. This plan adds two more sources and one shared ending:
 
 - **Agent-built:** Claude Code or Codex, with an image tool, does every step from the source picture to the final 3D model.
 - **Meshy:** a second mesh service, tried after the agent-built route.
@@ -35,15 +35,15 @@ A script built a head (kit head plus 22 hair locks) and a body (kit body plus a 
 | Classify, export texture groups | Passed, no warnings |
 | UV and a 4096 px texture per group from a script | Passed: all four groups matched the original geometry |
 | Assemble | Passed, no warnings, once the VRM Add-on was installed |
-| Tỉ lệ | **Broken in the Studio:** the model is drawn 100 times too small and cannot be seen (head 0.3 cm). See the fault below |
-| Joints from the kit skeleton | 17 of 17 required bones, 55 in all. The command itself fails without a workaround: same fault |
+| Tỉ lệ | Broken in round 0: the model was drawn 100 times too small and could not be seen (head 0.3 cm). With the fix below it stands at 1.75 m |
+| Joints from the kit skeleton | 17 of 17 required bones, 55 in all. The command itself needed a workaround in round 0: same fault |
 | Weights | Passed, no warnings, every finger weighted |
 | Springs | Passed: 22 hair chains and 10 skirt chains, 19 colliders, every chain moves |
 | Expressions and gaze | Passed: 26 shapes, 31 VRM expressions, eyes turn 12° out and 8° in. No limit of the tools was loosened |
 | VRM | 55,484 triangles, 177 joints in the largest skin, 11.4 MB. Before the expressions it was 3.2 MB, so the shapes are most of the file |
 | Biểu cảm and Chạy thử in the Studio | Passed in a headless, muted browser on a temporary data folder: expressions show, the walk and the idle play, no page errors |
 
-**A fault in the workshop, for every source.** The kit came with its own copy of three.js's FBX loader, which adds an option to skip textures and passes on the file's unit settings. The Studio uses the copy from npm (three 0.180), which has neither. `packages/avatar/models.mjs` and `apps/studio/avatar/steps/proportion.ts` still rely on both. The files written by the assemble step declare a unit of 100, so Tỉ lệ shows them 100 times too small, and `rig.mjs bones` stops with `window is not defined` on a file with embedded textures. Round 0 got past it with a temporary patch outside the repo. Still present on `main` on 2026-12-23. Seen with the test model only; by the code, a Tripo character meets it too. The tests missed it because their sample model does not come from the assemble step.
+**A fault in the workshop, for every source, fixed on 2026-12-23** (branch `fix/avatar-fbx-units`, not merged yet). The kit came with its own copy of three.js's FBX loader, which adds an option to skip textures and passes on the file's unit settings. The Studio uses the copy from npm (three 0.180), which has neither. `packages/avatar/models.mjs` and `apps/studio/avatar/steps/proportion.ts` relied on both. The assemble step writes every file with a unit of 100, for Tripo characters too, so Tỉ lệ showed them 100 times too small, and `rig.mjs bones` stopped with `window is not defined` on a file with embedded textures. Round 0 got past it with a temporary patch outside the repo. The fix reads both from the file. Joints and weights of the test model then ran with no patch. The tests had missed it because their sample model did not come from the assemble step; two now use such a file.
 
 Round 0 proves the file path, not the look. The face is the kit's own, the hair is a plain row of locks, the colours are flat, the shirt cuts into the skirt at the waist, and nothing was fitted to a picture. The commands were run by hand, not through the workshop's requests. **Likeness is the open risk of this route**, and round 1 exists to answer it. The reports below lower that risk; they do not remove it.
 
@@ -150,7 +150,7 @@ Meshy's terms allow training on user data unless the user opts out, while its AP
 | Round | Work | Done when |
 |---|---|---|
 | 0 · Unblock | Installed on the Mac on 2026-12-22: [VRM Add-on 4.10.6](https://github.com/saturday06/VRM-Addon-for-Blender/releases/tag/v4.10.6) in Blender 5.3.1, and Pillow and NumPy in `~/.venvs/aaa-studio` for the comparison script. OpenAI's SVG & 3D Design plugin 0.1.2 in Codex, same day. **Passed on 2026-12-23**, with a temporary patch for the loader fault | The scripted test model opens in Chạy thử as a VRM with springs and expressions |
-| 0b · Loader fault | Read the unit settings and skip textures again in the two places that need it, with a test that uses a file from the assemble step | The assembled model has its real size in Tỉ lệ, and `rig.mjs bones` runs with no patch |
+| 0b · Loader fault | Read the unit settings and skip textures again in the two places that need it, with a test that uses a file from the assemble step. **Done on 2026-12-23**, waiting for its pull request | The assembled model has its real size in Tỉ lệ, and `rig.mjs bones` runs with no patch |
 | 1a · Head | One character that is not private, in a temporary folder. Codex and Claude Code each build the head, with its hair and a first colour pass, from the same pictures. Limit for each: 6 passes or 5 hours of agent time. No change to the Studio | The user picks a head without being told who made it, from the front, the side, 45°, 45° from above, and the back. Eyes, nose, mouth and chin within 1% of head height from the front. If neither head is good enough, stop here |
 | 1b · Body | The chosen agent builds the body and clothes, then the final textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left |
 | Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop |
@@ -163,7 +163,7 @@ Round 4 does not depend on the pilot and can run beside it. Round 3 touches `app
 
 ## Decisions for the user
 
-1. **Loader fault (round 0b):** a change to the workshop's code, so it needs the user's word. Round 1b and every new Tripo character need it.
+1. **Merge the loader fix (round 0b).** Round 1b and every new Tripo character need it.
 2. **Pilot character:** a source picture that may be sent to the image tool.
 3. **Where the agent stops.** Proposed: only at Kiểm mesh, Tỉ lệ and Chạy thử, with a self-check in between. The `aaa-character-3d` skill asks for approval at every one of its 13 steps, so this route needs an exception.
 4. **Blender by script in free edits:** the `avatar-free-edit` rules ask for Computer Use. The agent-built route runs scripts in the background, so later edits of these characters should be allowed to do the same.
