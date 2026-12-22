@@ -62,6 +62,12 @@ The Iai clip `ue_katana_iai` is in HIYUKI.glb. Her other clips are compressed da
 
 **Do not quantize positions, and do not run gltfpack or `gltf-transform meshopt`** on the effect meshes. Their shaders read `position` in meters and the custom attributes `_CORE`, `_FINISH`, `_INKW`, `_INKC`. Those tools break them without reporting an error. The arena is compressed with meshopt, and its loader needs that.
 
+## A character built by scripts
+
+`node pipelines/avatar/scripted/run.mjs <step> …` builds a workshop character from its pictures without a mesh service: head and body out of a recipe (JSON), compared with the pictures, exported, then parts, bones, springs and expressions up to the review VRM. The steps are listed at the top of that file; the skill `agent-built-character` tells an agent how to use them and what the recipe holds; `pipelines/avatar/scripted/example.json` is a whole recipe. It needs Blender 5.2 or newer; comparing the pictures also needs Python with Pillow and NumPy.
+
+The head and the hands come from the kit's body (`packages/avatar/assets/donor/`), so the terms in `LICENSES/charakuru.md` hold for every character built this way.
+
 ## Levels of a finished character
 
 After **Hoàn tất**, `node pipelines/avatar/lod.mjs <character folder>` makes the files for Three.js and a check table, whatever source the meshes came from (no service, a few seconds; Blender only shrinks the textures). They go to `work/lod/<sha256 of the VRM>/` in the character's folder, never to `public/`.

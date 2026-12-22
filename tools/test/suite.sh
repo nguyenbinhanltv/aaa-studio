@@ -168,6 +168,7 @@ run node tests/avatar-fbx.mjs # an FBX keeps its size: the unit the assemble ste
 run node tests/avatar-engine.mjs # Charakuru A1: the engine in the repo: create, requests, the 9 kinds, remake, save, .charakit
 run node tests/avatar-export.mjs # Round A6: the exported VRM opens in the Studio (three-vrm) and the kit (its validators); .charakit back in with the same sha256
 run node tests/avatar-lod.mjs # the three levels of a finished character and their check table
+run node tests/avatar-scripted.mjs # a character built by scripts, from the recipe to the review VRM (Blender; skipped without it)
 run node tests/avatar-store.mjs # Xưởng nhân vật A2: per-project store, legacy import by copy, dev/preview/local API, SQLite index
 run node tests/avatar-versions.mjs # Xưởng nhân vật A8: finished VRM versions on the local API and in SQLite, going back to an earlier one
 run node tests/avatar-requests.mjs # Xưởng nhân vật A7: every state of an agent request on the real routes, a simulated agent (agent-session.mjs), time limit, errors

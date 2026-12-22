@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent-built character"
+  short_description: "Builds a workshop character from its pictures with Blender scripts and a recipe, without Tripo"
+  default_prompt: "Use agent-built-character for the model request in this message."
