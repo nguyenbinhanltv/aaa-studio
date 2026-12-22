@@ -194,7 +194,7 @@ export async function openProject(inStudio: boolean) {
   window.addEventListener('beforeunload', before)
   function leave(mode: 'project' | 'panel') {
     box.close()
-    if (mode === 'project') location.replace('/')
+    if (mode === 'project') location.replace('/studio')
   }
   function close(mode: 'project' | 'panel') {
     if (busy) return

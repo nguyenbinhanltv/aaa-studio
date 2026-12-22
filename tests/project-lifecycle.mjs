@@ -131,7 +131,7 @@ try {
 
   // Cold launch with the models missing and the API off, then the API back.
   missing = offline = true
-  await p.goto(base)
+  await p.goto(base + 'studio')
   await p.waitForTimeout(5100)
   assert.deepEqual(await p.evaluate(() => window.activity), [])
   assert.equal(await p.locator('.project-row:visible').count(), 1)
@@ -216,7 +216,7 @@ try {
       await check('Đã lưu')
     }
     await el('home').click()
-    await p.waitForURL(base)
+    await p.waitForURL(base + 'studio')
     await quiet()
     rounds.push(await settle())
   }
@@ -249,7 +249,7 @@ try {
   await server.close()
   server = await start()
   ;({ ctx, p } = await context())
-  await p.goto(base)
+  await p.goto(base + 'studio')
   assert.equal(await p.locator('.project-row:visible').count(), 1)
   await panel()
   await check('Đã lưu trên máy')
