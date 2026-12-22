@@ -3,11 +3,11 @@
   "left": {
     ".": 18,
     "apps/api": 44,
-    "apps/studio": 918,
+    "apps/studio": 738,
     "apps/studio/arenas": 23,
     "apps/studio/avatar": 829,
     "apps/studio/characters": 112,
-    "apps/studio/mount": 59,
+    "apps/studio/mount": 239,
     "apps/studio/project": 162,
     "apps/studio/sfx": 85,
     "apps/studio/stagekit": 9,

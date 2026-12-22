@@ -84,7 +84,7 @@ const FIELDS: Record<Part, (keyof StudioState)[]> = {
   seed: ["seed"],
 };
 
-/** What apps/studio/studio.ts gives: the state now, and how to apply each part (false: it could not). */
+/** What apps/studio/mount/statehost.ts gives: the state now, and how to apply each part (false: it could not). */
 export interface StateHost {
   read(): StudioState;
   apply: Record<Part, (s: Partial<StudioState>) => unknown>;
@@ -94,7 +94,7 @@ export interface StateHost {
   skipped(parts: Part[], errors: unknown[]): void;
 }
 
-/** The stage a workspace opens on when this browser remembers none (apps/studio/studio.ts stageFor), and what a link
+/** The stage a workspace opens on when this browser remembers none (apps/studio/mount/stagemode.ts stageFor), and what a link
  *  that names no `arena` stands for, in every browser: Tối for Thư viện VFX, the studio's Sáng elsewhere. */
 export const fixedArena = (ws: string): string => (ws === "library" ? "neutral-grid:dark" : "studio");
 

@@ -114,8 +114,8 @@ inside `#studio`; `apps/studio/words.ts` translates the old buttons the Phòng t
 
 ## 7. The `__studio` contract
 
-`window.__studio` (`apps/studio/api.ts`, the v1 object in `apps/studio/studio.ts`) is how tests and agents drive the
-page: `commands`, `ui`, `choose`, `fx`, `tl`, `now`, `snapshot`/`restore`/`link`, `history`, `tasks`, `palette`.
+`window.__studio` (`apps/studio/api.ts`, the v1 members in `apps/studio/mount/handle.ts` and `apps/studio/studio.ts`) is how
+tests and agents drive the page: `commands`, `ui`, `choose`, `fx`, `tl`, `now`, `snapshot`/`restore`/`link`, `history`, `tasks`, `palette`.
 `version` is `"3.0.0"`; the locked members are in `tests/contracts/studio-api.json`.
 
 To drop or rename a member or hook: keep the old one as an alias for one round (comment which round removes it), move
@@ -152,7 +152,9 @@ if it takes an argument, `offer(id, () => [{ args, label }])`. Run the `keys` pa
 and list it in `docs/studio/guide.md`. `__studio.ui.show("dock:<Tab>")` opens it; the `workspaces` part checks contracts.
 
 **A workspace.** A new entry in `WORKSPACES` (`id`, `label`, `icon` from `icons.ts`, `browser` parts, `inspector`,
-`dock`, `stage`, `items`); its command `ws.<id>` and Alt key come from its place in that list (`apps/studio/studio.ts`). Update `docs/studio/guide.md`, the
+`dock`, `stage`, `items`); its command `ws.<id>` and Alt key come from its place in that list (`apps/studio/mount/commands.ts`).
+Its parts go in a module of their own in `apps/studio/mount/`, called from `mount()` in `apps/studio/studio.ts`; what it puts on or takes off
+the stage goes in `enter` and `leave` of `onWorkspace()` (`apps/studio/mount/router.ts`). Update `docs/studio/guide.md`, the
 `workspaces` and `shell` parts' expectations and the a11y states (`WORKSPACE_IDS` in `tests/lib/studio-ui-a11y.mjs`).
 
 **A VFX room through LabHost.** A room is a `LabHost` (`apps/studio/vfx/labhost.ts`): `mount(el, ctx)` builds in the

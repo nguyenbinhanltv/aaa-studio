@@ -177,7 +177,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     { id: "vfx.pick", title: "Chọn nguồn hiệu ứng", group, run: (id) => pick(String(id)) },
   );
   live.append(goto, gotoB, resume, progress);
-  // U1.7: while the game is held, the transport says so with its own Tiếp (studio.ts puts the chip in the row), so a
+  // U1.7: while the game is held, the transport says so with its own Tiếp (apps/studio/mount/effects.ts puts the chip in the row), so a
   // hold is never out of sight of the scrub bar it stops.
   const holdText = h("span", { data: { hook: "hold-text" }, class: "vx-hold-text" }),
     holdChip = h(
@@ -551,7 +551,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     },
     /** UX5: the transport row is ours: a source of our own on it, a room open, or one on its way in. */
     onRow: () => !!own(active) || !!shell.room || coming > 0,
-    /** For the timeline (studio.ts): the own-clip source playing, as the fighter's clip would be. */
+    /** For the timeline (apps/studio/mount/playback.ts): the own-clip source playing, as the fighter's clip would be. */
     now() {
       if (!own(active) || !active) return null;
       return { name: active.id, t: Math.max(0, shown) / active.fps, dur: active.frames / active.fps };
@@ -607,7 +607,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     /** Where the player is, for a note. */
     state,
     restore,
-    /** A VFX drawer entry was played (studio.ts runFx). */
+    /** A VFX drawer entry was played (apps/studio/mount/moves.ts run). */
     ran(f: Fx) {
       if (!host.replay.remaining) release();
       refresh();
