@@ -1,6 +1,6 @@
 # Being found: search engines (SEO) and AI answers (AEO)
 
-The user asked for this plan on 2026-12-23. **Status: waiting for the user's approval. Nothing is built.**
+The user asked for this plan on 2026-12-23 and approved it the same day. **Status: S1 is being built.**
 
 It covers the public front page, `https://studio3d.alandev.io.vn/`. The Studio behind the login stays private and out of every index.
 
