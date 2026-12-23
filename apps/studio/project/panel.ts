@@ -18,6 +18,7 @@ import { projectErrorWords as message } from './errors'
 import { askConflicts } from './conflicts'
 import { differences } from './rebase'
 import { samePlace } from './place'
+import { drawPictures, pictureOf, readPictures, type Pictured } from './pictures'
 import {
   catchUp,
   connect,
@@ -25,6 +26,7 @@ import {
   draft,
   followWindows,
   lastSaved,
+  modelBytes,
   replaceDocument,
   saveDocument,
   showModel,
@@ -53,7 +55,8 @@ const CARD =
   'pe-item group flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-panel p-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-selected:border-transparent aria-selected:bg-tint aria-selected:shadow-glow'
 const HEAD = 'm-0 text-sm font-semibold text-fg'
 
-type Row = { id: string; name: string; label: string; kind: string; removed: boolean; model?: Model }
+/** `hash`: a model's file, which its picture goes by (./pictures.ts); `url`: where a packaged one is read from. */
+type Row = { id: string; name: string; label: string; kind: string; removed: boolean; model?: Model; hash?: string; url?: string }
 
 function encode(file: File) {
   return new Promise<string>((ok, fail) => {
@@ -107,7 +110,7 @@ export async function openProject(inStudio: boolean) {
   })
   kinds.list.classList.add('flex-wrap', 'h-auto!')
   const list = h('div', {
-    class: 'grid auto-rows-min grid-cols-[repeat(auto-fill,minmax(128px,1fr))] content-start gap-2 p-0.5',
+    class: 'grid auto-rows-min grid-cols-[repeat(auto-fill,minmax(128px,1fr))] content-start items-start gap-2 p-0.5',
     role: 'listbox',
     'aria-label': t('Assets'),
     ...data('list'),
@@ -249,10 +252,11 @@ export async function openProject(inStudio: boolean) {
   // ---- the grid ----
   const all = (): Row[] =>
     [
-      ...state.models.map((m) => ({ id: m.id, name: m.label, label: m.label, kind: 'local', removed: false, model: m })),
+      ...state.models.map((m) => ({ id: m.id, name: m.label, label: m.label, kind: 'local', removed: false, model: m, hash: lastSaved()?.modelHashes?.[m.id] })),
       ...catalog.assets.map((a) => {
         const name = a.source.split('/').pop()!
-        return { id: a.id, name, label: state.labels[a.id] ?? name, kind: a.category, removed: state.removed.includes(a.id) }
+        const model = a.category === 'models' && /^public\/.+\.(glb|vrm)$/i.test(a.source) && { hash: a.sha256, url: a.source.slice('public'.length) }
+        return { id: a.id, name, label: state.labels[a.id] ?? name, kind: a.category, removed: state.removed.includes(a.id), ...model }
       }),
     ].sort((a, b) => order(a) - order(b))
   // By kind in the order of the tabs; the catalogue's own order inside a kind.
@@ -287,10 +291,10 @@ export async function openProject(inStudio: boolean) {
             title: r.label,
             tabIndex: r.id === chosen ? 0 : -1,
             'aria-selected': String(r.id === chosen),
-            data: { asset: r.id, kind: r.kind },
+            data: { asset: r.id, kind: r.kind, hash: r.hash },
             on: { click: () => choose(r.id, true), dblclick: () => r.model && void view(r.model) },
           },
-          h('span', { class: 'grid h-14 place-items-center rounded-lg bg-inset text-dim group-aria-selected:bg-panel group-aria-selected:text-accent [&_svg]:size-5', 'aria-hidden': 'true' }, icon(KINDS[r.kind]?.icon ?? 'folder')),
+          picture(r, 'h-14 group-aria-selected:bg-panel group-aria-selected:text-accent', 'aspect-3/4'),
           h('span', { class: 'truncate px-1 text-sm text-fg', data: { label: '' } }, r.label),
           h('span', { class: 'truncate px-1 pb-0.5 text-xs text-dim' }, KINDS[r.kind]?.label ?? r.kind),
         ),
@@ -299,6 +303,47 @@ export async function openProject(inStudio: boolean) {
     none.hidden = shown.length > 0
     if (focused) options().find((e) => e.dataset.asset === chosen)?.focus()
     showDetail()
+  }
+  /** A model's picture, or the icon of its kind until it has one. A model's place is as tall as its picture either way. */
+  function picture(r: Row, plain: string, tall: string) {
+    const src = pictureOf(r.hash)
+    return h(
+      'span',
+      { class: 'grid grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-lg bg-inset text-dim [&_svg]:size-5 ' + (r.hash ? tall : plain), 'aria-hidden': 'true', data: { picture: src ? 'drawn' : 'icon' } },
+      src ? h('img', { class: 'size-full object-contain', src, alt: '' }) : icon(KINDS[r.kind]?.icon ?? 'folder'),
+    )
+  }
+  /** The pictures of the models here: read from the store, and in the Studio the missing ones drawn, in the cards' order. */
+  async function pictures() {
+    const models = all().filter((r) => r.hash)
+    const seen = (hash: string) => {
+      for (const r of models)
+        if (r.hash === hash)
+          for (const old of box.root.querySelectorAll<HTMLElement>(`[data-asset="${r.id}"] [data-picture], [data-detail][data-of="${r.id}"] [data-picture]`)) {
+            const now = picture(r, '', '')
+            now.className = old.className
+            old.replaceWith(now)
+          }
+    }
+    await readPictures(models.map((r) => r.hash!))
+    for (const r of models) if (pictureOf(r.hash)) seen(r.hash!)
+    if (!studio()) return
+    const missing = models.flatMap((r): Pictured[] =>
+      pictureOf(r.hash)
+        ? []
+        : [
+            {
+              hash: r.hash!,
+              bytes: async () => {
+                if (r.model) return (await modelBytes(r.id)).buffer as ArrayBuffer
+                const file = await fetch(r.url!)
+                if (!file.ok) throw Error(r.url + ' ' + file.status)
+                return file.arrayBuffer()
+              },
+            },
+          ],
+    )
+    await drawPictures(missing, () => box.opened, seen)
   }
   function choose(id: string, focus = false) {
     chosen = id
@@ -353,8 +398,10 @@ export async function openProject(inStudio: boolean) {
       change()
     }
     const { model } = r
+    detail.dataset.of = r.id
     detail.replaceChildren(
       h('h3', { class: HEAD }, KINDS[r.kind]?.label ?? r.kind),
+      r.hash ? picture(r, '', 'h-56 bg-panel') : '',
       field({ label: t('Name'), control: name, hint: r.name === r.label ? undefined : t('Original file: {name}', { name: r.name }) }).root,
       h(
         'div',
@@ -451,6 +498,7 @@ export async function openProject(inStudio: boolean) {
     queue = []
     showQueue()
     rows()
+    void pictures()
     const left = unsaved()
     status.textContent = left.length ? t('Not saved: {left}', { left: left.join(', ') }) : doc.revision ? t('Saved') : t('Ready to edit')
     preset.textContent = !catalog.assets.length

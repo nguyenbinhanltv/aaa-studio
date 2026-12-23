@@ -14,6 +14,39 @@ import { register } from '../catalog.ts'
 import { createProject, listProjects } from '../projects.ts'
 import { snapshot, restore } from '../backup.ts'
 
+test('model pictures: by the file, replaceable, only pictures, out of a backup', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-pictures-'))
+  const s = new Store(join(tmp.path, 'home'))
+  try {
+    const contract = init(s, demoId)
+    const ask = (input: unknown) => editor(s, contract, input) as any
+    const [one, two] = ['a', 'b'].map((c) => c.repeat(64))
+    const png = Buffer.from('89504e470d0a1a0a00', 'hex').toString('base64')
+    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')]).toString('base64')
+    assert.deepEqual(ask({ action: 'pictures', hashes: [one] }), { pictures: {} })
+    assert.deepEqual(ask({ action: 'picture', hash: one, base64: png }), { saved: one })
+    ask({ action: 'picture', hash: one, base64: webp })
+    ask({ action: 'picture', hash: two, base64: png })
+    assert.deepEqual(ask({ action: 'pictures', hashes: [one, two, 'c'.repeat(64)] }), {
+      pictures: { [one]: 'data:image/webp;base64,' + webp, [two]: 'data:image/png;base64,' + png },
+    })
+    assert.throws(() => ask({ action: 'picture', hash: one, base64: Buffer.from('<svg/>').toString('base64') }), /BAD_PICTURE/)
+    assert.throws(() => ask({ action: 'picture', hash: one, base64: Buffer.alloc(128 * 1024 + 1, 1).toString('base64') }), /BODY_LIMIT/)
+    assert.throws(() => ask({ action: 'picture', hash: '../' + one.slice(3), base64: png }))
+    assert.equal(ask(undefined).revision, 0)
+    await snapshot(s, join(tmp.path, 'save'))
+    restore(join(tmp.path, 'save'), join(tmp.path, 'restored'))
+  } finally {
+    s.close()
+  }
+  const other = new Store(join(tmp.path, 'restored'))
+  try {
+    assert.deepEqual(editor(other, init(other, demoId), { action: 'pictures', hashes: ['a'.repeat(64)] }), { pictures: {} })
+  } finally {
+    other.close()
+  }
+})
+
 test('local defaults, durable in-place edits, conflicting tabs, reversible reset and portable backup', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-project-'))
   const root = join(tmp.path, 'home')

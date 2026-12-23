@@ -414,6 +414,10 @@ export async function modelBytes(id: string) {
   const res = await request<{ base64: string }>({ action: 'model', id })
   return Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0))
 }
+/** The pictures the store has of these model files, by SHA-256 (./pictures.ts). */
+export const modelPictures = (hashes: string[]) =>
+  request<{ pictures: Record<string, string> }>({ action: 'pictures', hashes }).then((r) => r.pictures)
+export const savePicture = (hash: string, base64: string) => request<unknown>({ action: 'picture', hash, base64 })
 export async function pinnedModel(pin: { sha256: string; file: string; legacyLabel: string }) {
   const { modelHashes, state } = await connect()
   // Older editor servers only send labels. These are hints, never proof of identity.

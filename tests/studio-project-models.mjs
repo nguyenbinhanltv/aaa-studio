@@ -12,6 +12,9 @@
 //   show      __studio.characters.show(model) puts a saved model on stage
 //   reload    a new page with ?ws=animation&item=model:<vrm> opens on the VRM with its walk; a plain reload lists both
 //   removed   a model taken out of the document is no row after a reload
+//   pictures  Tài nguyên in the Studio draws a picture of each model (a fresh store has none) and keeps it; the project
+//             page of another browser shows the same ones without any 3D; a replaced file gets its own; a file nothing can
+//             be drawn from keeps its icon, and the others are drawn all the same
 // No page error. Writes <buildDir>/studio-project-models.json.
 //   node tests/studio-project-models.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -163,6 +166,62 @@ try {
   same(await v((b) => window.__studio.characters.saved.list().includes(b), GLB), false, 'removed: the GLB taken out is no item')
   await ws('character')
   same(await row('browser', GLB), false, 'removed: no row')
+
+  // ---- pictures
+  const cards = (on = page) =>
+    on.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-dialog="project"] [data-asset][data-hash]')].map((e) => [e.dataset.asset, e.querySelector('[data-picture="drawn"] img')?.src ?? 'icon'])))
+  const assets = async () => {
+    await v(() => void window.__studio.commands.run('project.edit'))
+    await page.waitForSelector('[data-dialog="project"] [data-asset]')
+  }
+  const drawn = (ids, on = page) =>
+    on
+      .waitForFunction((want) => want.every((id) => document.querySelector(`[data-dialog="project"] [data-asset="${id}"] [data-picture="drawn"] img`)?.naturalWidth === 384), ids, { timeout: 40000 })
+      .catch(async (e) => {
+        throw new Error('no picture: ' + JSON.stringify(await cards(on)).slice(0, 400) + ' ' + e.message)
+      })
+  // A GLB that is a file of the right kind and shows nothing.
+  const nothing = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [] }], scene: 0 }).padEnd(72, ' '))
+  const head = Buffer.alloc(20)
+  head.write('glTF', 0), head.writeUInt32LE(2, 4), head.writeUInt32LE(20 + nothing.length, 8), head.writeUInt32LE(nothing.length, 12), head.write('JSON', 16)
+  const empty = (await upload('Trống.glb', Buffer.concat([head, nothing]))).state.models.at(-1)
+  const box2 = (await upload('Hộp.glb', clipGlb())).state.models.at(-1)
+  await open()
+  await assets()
+  await drawn([vrmModel.id, box2.id])
+  const first = await cards()
+  same(first[empty.id], 'icon', 'pictures: a file that shows nothing keeps its icon')
+  ok(first[vrmModel.id] !== first[box2.id], 'pictures: each model has its own')
+  await page.waitForFunction((id) => document.querySelector(`[data-detail][data-of="${id}"] [data-picture="drawn"]`), vrmModel.id, { timeout: 5000 })
+  const kept = fs.readdirSync(path.join(home, 'projects', 'studio-demo', 'pictures'))
+  const held = (await localEditor()).modelHashes
+  ok([vrmModel.id, box2.id].every((id) => kept.includes(held[id])) && !kept.includes(held[empty.id]), 'pictures: kept in the store by the file ' + kept.length)
+  const other = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  const home2 = await other.newPage()
+  home2.on('pageerror', (e) => errors.push(e.message))
+  await home2.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (...a) {
+      window.drew = true
+      return get.apply(this, a)
+    }
+  })
+  await home2.goto(origin + '/studio')
+  await home2.click('#manage-project')
+  await home2.waitForSelector('[data-dialog="project"] [data-asset]')
+  await drawn([vrmModel.id, box2.id], home2)
+  const there = await cards(home2)
+  same([there[vrmModel.id], there[box2.id], there[empty.id]], [first[vrmModel.id], first[box2.id], 'icon'], 'pictures: the project page of another browser shows the same')
+  same(await home2.evaluate(() => !!window.drew), false, 'pictures: the project page draws nothing itself')
+  await other.close()
+  // Thay tệp: the box becomes the VRM's file, whose picture is there already.
+  const before = await localEditor()
+  await localEditor({ action: 'save', base: before.revision, state: before.state, upload: { label: 'Hộp.glb', replace: box2.id, base64: Buffer.from(sampleVRM({ name: 'Khác' })).toString('base64') } })
+  await open()
+  await assets()
+  await drawn([box2.id])
+  ok((await cards())[box2.id] !== first[box2.id], 'pictures: a replaced file has its own picture')
+  report.pictures = kept.length
   await page.close()
   same(errors, [], 'no page error')
 } finally {

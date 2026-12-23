@@ -136,6 +136,7 @@ erDiagram
   projects/<project>/published.json                  list of published releases
   projects/<project>/backups/<uuid>.json             copy taken before the working document is reset
   projects/<project>/annotations/                    Studio notes and images
+  projects/<project>/pictures/<sha256>               a model's picture, by the SHA-256 of its file; drawn again when lost, in no backup
   projects/<project>/avatars/c_xxxxxxxx/             one character: project.json and its files
   projects/<project>/avatars/settings.json  request.json  motions/  .trash/
 ```

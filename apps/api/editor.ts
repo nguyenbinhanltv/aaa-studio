@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { Store, ensure, id, createFile, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
 import { client } from './client.ts'
+import { pictureCommand, pictures } from './pictures.ts'
 
 // Default only for callers of the original single-project API: the package whose project.json says "legacy": true
 // (registry.ts). Every newer caller names its project.
@@ -225,6 +226,8 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
     ensure(m, 'NOT_FOUND', 404)
     return { base64: modelFile(s, project, m).toString('base64') }
   }
+  const picture = pictureCommand.safeParse(input)
+  if (picture.success) return pictures(s, project, picture.data)
   const cmd = write.parse(input)
   const disk = statfsSync(s.root)
   ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL', 507)
