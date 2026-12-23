@@ -41,7 +41,7 @@ In the diagram: the Studio in the browser calls the Vite plugin, for the working
 | Editor | `apps/api/editor.ts` | Working documents of local and installed projects. The `tools/vite-project.ts` plugin calls it in dev and preview |
 | Characters | `apps/api/avatar/studio.mjs`, `apps/api/avatars.ts` | The character workshop's routes for each project and their SQLite index ([Characters](#characters)). The `tools/vite-avatars.ts` plugin and `server.ts` mount them |
 | Node client | `apps/api/client.ts` | HTTP client with a session key, used by MCP, the worker and the editor |
-| MCP | `apps/mcp/index.ts` | Eight read-only tools over stdio |
+| MCP | `apps/mcp/index.mjs` | What an agent sees of a project, over stdio; reading only ([MCP](#mcp)) |
 | Worker | `apps/worker/index.ts` | Takes file-check jobs, sends reports |
 | Backup | `apps/api/backup.ts` | Snapshot, check, restore. Works while the server is stopped |
 
@@ -289,7 +289,22 @@ Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` 
 
 ## MCP
 
-`apps/mcp/index.ts` uses the `read` key of the project in `AAA_PROJECT` (required, no default; a project the API did not open says so instead of a file error). Eight tools, all marked read-only: `studio_capabilities`, `asset_search`, `asset_inspect`, `bundle_validate`, `review_get`, `bundle_resolve`, `request_plan`, `job_status`. Errors return the backend's code or `BACKEND_UNAVAILABLE`. There are no tools to write, review, release, submit jobs or run commands.
+The server `aaa-studio` shows an agent what a project contains. Its tools are on [a page made from the code](../reference/mcp-tools.md); how to connect it is under [the local store](../operations/local.md#mcp). It speaks the specification of 2026-07-28 and the older handshake, through version 2 of the MCP library.
+
+| File | Does |
+|---|---|
+| `index.mjs` | Starts it. Plain JavaScript with no package: on a clone without its packages, or with an older Node, it still answers, with one tool that says what to run |
+| `server.ts` | Offers the tools, the documents (`studio://docs/…`) and the skills of `.agents/skills`; holds the words every agent reads first |
+| `tools.ts` | The nine tools: name, description, what each takes and answers |
+| `pages.ts` | The documents by path, a long one by its headings |
+| `packages.ts` | The eight tools for release packages, only with `--packages` |
+| `api.ts` | The one way to the store: HTTP with the project's `read` key, and only the rows of the route table marked `look` |
+
+- **It starts the API** (`apps/api/server.ts`) when none answers on `AAA_PORT`, as its child. The API ends with the server, also when that is killed, and after five minutes without a call. The Studio's dev server uses it while it runs, as it does any other. Two servers share one API; when the first ends, the second starts its own.
+- **The project** is an argument of every tool, else `--project` or `AAA_PROJECT`, else the one installed package.
+- **A private model** is its id and its name. A note's picture is not sent when the note names such a model: a picture goes to whoever runs the agent's model.
+- **An answer** stays under 24,000 characters, about 6,000 tokens. Lists have pages. A refusal is a sentence that says what to do.
+- **Nothing writes.** `api.ts` refuses every row that is not `look`, and the key could not do more.
 
 ## Backup and checks
 
@@ -305,5 +320,5 @@ Commands: [AAA Studio local](../operations/local.md).
 
 - Local projects and packages save their working document and character index in SQLite. Notes with pictures are files in the project's `annotations/`. Finished VRM versions have their own index.
 - If the Vite server's own index write and an editor save meet on `writer.lock` in the same instant, one of them is skipped (the index catches up at the next change) or answers `STORE_UNAVAILABLE`.
-- The worker only has the `verify` runner. MCP has no write tools.
+- The worker only has the `verify` runner. MCP has no write tools yet ([plan](../planning/agent-access.md)).
 - One Windows user, many projects. Isolation per project is logical: anyone who can read the DB file can read every project.

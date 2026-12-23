@@ -22,7 +22,7 @@ The worker runs in another terminal, in the same folder: `$env:AAA_PROJECT='stud
 |---|---|
 | AAA_HOME | `%LOCALAPPDATA%\AAAStudio\local`. Each store has only one writer. Put it outside the repo, on a local drive |
 | AAA_PORT | 47831, host fixed at 127.0.0.1 |
-| AAA_PROJECT | Required when running MCP or the worker; without it the command stops and asks you to pick a project |
+| AAA_PROJECT | Required when running the worker; without it the command stops and asks you to pick a project. For MCP, the project its tools mean when a call names none |
 | AAA_PROJECTS | The backend's project list, comma-separated. When set, only these packages and the projects made in the Studio are opened. Defaults to AAA_PROJECT if set, otherwise every installed package and every project made in the Studio ([policy](../architecture/local.md#projects)) |
 
 ### On macOS
@@ -59,25 +59,25 @@ node pipelines/avatar/import-legacy.mjs --project studio-demo c_6omuh0o7 c_qels1
 
 `--from <folder>` names another kit data folder (default `%APPDATA%\Charakuru`). Each line of the output is `{"from":"c_…","to":"c_…","name":"…"}`, or `{"from":"c_…","skipped":"…"}`. The three ids are the user's choice of 2026-12-21: `c_6omuh0o7` (the source of HIYUKI), `c_qels1j72`, and a copy of `c_i34pcif2` (the HIYUKI being rigged, which stays untouched in the kit's folder). The copies do not carry the kit's thumbnails; the source picture stands in until a new thumbnail is set.
 
-## MCP and HTTP
+## MCP
 
-Start the stdio process with `node mcp/index.ts` once the backend is ready. In the configuration below, replace `<repository>` with the full path of the repository, with forward slashes on Windows too. Do not copy the key into the configuration.
+An agent opened in the repository has the Studio's tools at once: `.mcp.json` tells Claude Code and `.codex/config.toml` tells Codex to start the server `aaa-studio`. Both ask you once: Claude Code for the server, Codex whether the folder is trusted. Nothing else has to run; the server starts the API itself. What the tools are: [MCP tools](../reference/mcp-tools.md).
+
+For another program, or from another folder, give it this command, with the full path of the repository in place of `<repository>` (forward slashes on Windows too):
 
 ```json
-{
-  "mcpServers": {
-    "aaa-local": {
-      "command": "node",
-      "args": ["<repository>/apps/mcp/index.ts"],
-      "env": { "AAA_PROJECT": "studio-demo" }
-    }
-  }
-}
+{ "mcpServers": { "aaa-studio": { "command": "node", "args": ["<repository>/apps/mcp/index.mjs"] } } }
 ```
 
-Eight tools: `studio_capabilities`, `asset_search`, `asset_inspect`, `bundle_validate`, `review_get`, `bundle_resolve`, `request_plan`, `job_status`. They have no right to approve, run a shell, submit, cancel or publish. Set `AAA_HOME` and `AAA_PORT` the same as the backend if you change the defaults.
+- `--project <id>` after the path names the project the tools mean when a call names none; `AAA_PROJECT` does the same. Without either it is the installed one.
+- `--packages` adds the eight tools for release packages.
+- With a store or a port of your own, give the server the same `AAA_HOME` and `AAA_PORT` as the Studio. `STUDIO` is the address its links begin with, when that is not `http://127.0.0.1:5173`. Never copy a key into a configuration.
+- **It says that packages are missing:** run `npm --prefix apps ci --ignore-scripts` in the repository and start the program again.
+- **A backup says `WRITER_BUSY`** while an agent is connected: its server holds the store through the API for up to five minutes after the last call. Close the agent's program first.
 
-The HTTP contract is in [server.ts](../../apps/api/server.ts), the client in [client.ts](../../apps/api/client.ts), and a working example in [api.test.ts](../../apps/api/tests/api.test.ts). The prefix is `/studio-api/v1/projects/{project}`, with a separate bearer per project and role. Writes use JSON with a unique `Idempotency-Key`; an identical payload may be resent with the same key. Importing a revision needs `If-Match` in the form `"0"` matching the base. Code 412 means read the head again; for code 409, look at the specific error code. Revoke with POST `releases/{name}/{version}/revoke` and the body `{}`. Rights are checked on install or rollback. HTML builds already delivered and network-independent caches do not receive a later revocation.
+## HTTP
+
+Every call is on [its own page](../reference/http-api.md), the server is [server.ts](../../apps/api/server.ts), the client [client.ts](../../apps/api/client.ts), and a working example in [api.test.ts](../../apps/api/tests/api.test.ts). The prefix is `/studio-api/v1/projects/{project}`, with a separate bearer per project and role. Writes use JSON with a unique `Idempotency-Key`; an identical payload may be resent with the same key. Importing a revision needs `If-Match` in the form `"0"` matching the base. Code 412 means read the head again; for code 409, look at the specific error code. Revoke with POST `releases/{name}/{version}/revoke` and the body `{}`. Rights are checked on install or rollback. HTML builds already delivered and network-independent caches do not receive a later revocation.
 
 ## Verification
 

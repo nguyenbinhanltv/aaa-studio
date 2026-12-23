@@ -13,7 +13,7 @@ Read in the code and tried on 2026-12-23 with an empty store.
 
 | | Today | Where |
 |---|---|---|
-| 1 | **MCP has eight tools and shows almost nothing.** All read only, no field described, no answer format, no instructions. A search answers an empty list, although Studio Demo has characters, clips, effects and 59 catalogued files: the tools read the release catalogue, not the project | `apps/mcp/index.ts` |
+| 1 | **MCP has eight tools and shows almost nothing.** All read only, no field described, no answer format, no instructions. A search answers an empty list, although Studio Demo has characters, clips, effects and 59 catalogued files: the tools read the release catalogue, not the project | `apps/mcp` |
 | 2 | **It is hard to start.** It needs `AAA_PROJECT` and a running API. Without them the agent's program sees only "Connection closed"; the reason goes to a log. The repository holds no ready configuration, and the documented one names a Windows folder of the old repository | `apps/api/client.ts`, [local operations](../operations/local.md#mcp-and-http) |
 | 3 | **Its library is a generation old.** It uses version 1 of the MCP library (1.32.3). Version 2 carries the specification of 2026-07-28; version 1 is promised fixes for at least six months from 2026-07-27, so until the end of January 2027 | `apps/package.json` |
 | 4 | **The HTTP API describes itself nowhere.** Its routes live in three places, the store's, the workshop's and the development server's, and a program can read none of them. The store's errors are a code without a sentence | `apps/api/server.ts`, `apps/api/avatar/studio.mjs`, `tools/vite-project.ts` |

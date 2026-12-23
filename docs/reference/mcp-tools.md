@@ -71,7 +71,7 @@ What an item is, its clips with frame rate, length and the frames blows land on,
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `item`, needed | string | An id of list_contents, such as "hiyuki", "model:<id>" or "avatar:<id>". |
+| `item`, needed | string | Its id, as list_contents or find gives it. A saved model is "model:<id>", a character of the workshop "avatar:<id>". |
 | `clip` | string | The name of one of its clips, such as "idle". |
 | `frame` | integer | Of the clip, for the link. |
 | `group` | string | Only the clips of groups whose name contains this. |

@@ -230,7 +230,7 @@ export const TOOLS: Tool[] = [
     title: 'One item and its clips',
     description: 'What an item is, its clips with frame rate, length and the frames blows land on, and a link that opens it in the Studio. Name a clip to get all about that one, with its phases, and a link to a frame of it.',
     input: z.object({
-      item: z.string().max(120).describe('An id of list_contents, such as "hiyuki", "model:<id>" or "avatar:<id>".'),
+      item: z.string().max(120).describe('Its id, as list_contents or find gives it. A saved model is "model:<id>", a character of the workshop "avatar:<id>".'),
       clip: z.string().max(120).optional().describe('The name of one of its clips, such as "idle".'),
       frame: z.number().int().nonnegative().optional().describe('Of the clip, for the link.'),
       group: z.string().max(80).optional().describe('Only the clips of groups whose name contains this.'),
