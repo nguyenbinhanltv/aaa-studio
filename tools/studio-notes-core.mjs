@@ -15,6 +15,12 @@ export const STATUS = {
   reopened: "Mở lại",
 };
 
+// Where a note was taken, in the words of its card (whereText() in apps/studio/notes.ts); the code stands beside each name,
+// because the files and commands know the thing by its code. The palette stays in notes.json: a project has one.
+const STAGE = { studio: "Sân chung: Sáng", "neutral-grid:dark": "Sân chung: Tối" };
+const roomOf = (n) => (n.state?.room ?? n.vfx?.room)?.id;
+const named = (name, code) => (name ? `${name} (${code})` : code);
+
 export function markdown(notes) {
   const lines = [
     "# Ghi chú từ studio",
@@ -25,7 +31,8 @@ export function markdown(notes) {
   ];
   const groups = new Map();
   for (const n of notes) {
-    const key = n.itemName || n.item;
+    // A test room's note is the room's, not the item's chosen before.
+    const key = roomOf(n) ? "Phòng thử `" + roomOf(n) + "`" : n.itemName || n.item;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(n);
   }
@@ -33,12 +40,11 @@ export function markdown(notes) {
     lines.push("## " + name, "");
     for (const n of list) {
       const where = [
-        n.clip && "clip `" + n.clip + "`",
+        n.clip && named(n.clipName, "clip `" + n.clip + "`"),
         typeof n.t === "number" && n.t.toFixed(2) + " s",
         typeof n.frame === "number" && `frame ${n.frame} (${n.fps ?? 30} fps)`, // the clip's own rate since Studio v2 L5; 30 before
         typeof n.speed === "number" && n.speed !== 1 && n.speed + "x",
-        n.backdrop && "nền " + n.backdrop,
-        n.palette,
+        n.backdrop && named(STAGE[n.backdrop], "nền `" + n.backdrop + "`"),
       ]
         .filter(Boolean)
         .join(" · ");

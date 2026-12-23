@@ -21,6 +21,8 @@
 //   whose      a note in a test room is the room's: under Mục đang xem and on the time line there, whichever item was chosen
 //              before, not in that item's count in the tree, and Ctrl+K names the room; a note on a clip counts for its item
 //              and has its tick, also one written before notes kept the Studio's state
+//   notes.md   what agents read has the card's words with the code beside them (Chào đón (clip `greet`), Sân chung: Sáng
+//              (nền `studio`)), a room's notes under the room, and no palette
 //   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
 //              and a ring drawn over the picture lies where it was drawn
 //   stage      the card's line and the list, for a note written now or by an older Studio, call the stage what its buttons in
@@ -393,6 +395,15 @@ try {
   report.whose.tacet = await whose()
   const tree = mine.length, room = { tree, ticks: 1, view: 1 }
   assert.deepEqual(report.whose, { clip: { tree, ticks: 3, view: saved().filter((n) => n.item === 'hiyuki' && !n.state?.room).length }, room, palette: 'Về chỗ ghi chú: ' + petals.slice(0, 47) + '… · ' + names.roomTitle, tacet: room }, 'whose the notes are: ' + JSON.stringify(report.whose))
+  // What agents read of the same notes.
+  const md = fs.readFileSync(path.join(notesDir, 'notes.md'), 'utf-8'), part = (head) => md.split('\n## ').find((s) => s.startsWith(head)) ?? ''
+  report.md = {
+    clip: part('HIYUKI · Avatar VRM').includes('- Ở đâu: Chào đón (clip `greet`) · 2.40 s · frame 144 (60 fps) · Sân chung: Sáng (nền `studio`)\n'),
+    room: part('Phòng thử `bloom`').includes(petals) && part('Phòng thử `bloom`').includes('- Ở đâu: Tứ Linh (clip `lib:bloom`) · '),
+    old: part('Tacet Construct').includes('- Ở đâu: Sân chung: Tối (nền `neutral-grid:dark`)\n') && part('HIYUKI · thử').includes('- Ở đâu: clip `greet` · 1.00 s · frame 30 (30 fps)\n'),
+    palette: md.includes('Havoc'),
+  }
+  assert.deepEqual(report.md, { clip: true, room: true, old: true, palette: false }, 'notes.md: ' + JSON.stringify(report.md) + '\n' + md)
   await ran.close()
 
   // ---- the card fits the window ----
