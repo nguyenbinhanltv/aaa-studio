@@ -10,20 +10,20 @@
 // Zones. studio: apps/studio, index.html, editor.html. backend: apps/api, apps/mcp, apps/worker. package: packages/<p>.
 // build: vite.config.ts, tools/vite-*.ts, tools/project-*.ts. tool: the rest of tools/ (tools/test is not scanned).
 // project: projects/<id>/<layer>, layer studio (the one integration point), runtime, content, catalog, pipelines,
-// tests, root. integration: integrations/<id> (an optional connector for project <id>).
+// tests, root.
 //
 // Rules (docs/development/testing.md#project-boundaries):
 //   studio-to-project   Studio, backend, build or a shared tool imports or names a file of a specific project
 //   package-to-project  a shared package imports a project;  package-to-app: a shared package imports apps/
-//   project-to-studio   a project or connector imports apps/studio;  project-to-app: imports apps/api, mcp, worker
+//   project-to-studio   a project imports apps/studio;  project-to-app: imports apps/api, mcp, worker
 //   content-to-studio   projects/<id>/content -> projects/<id>/studio;  runtime-to-studio: runtime -> studio
-//   cross-project       project A (or connector A) -> project B
+//   cross-project       project A -> project B
 //   to-skills           code imports .agents/skills, or Studio, packages and projects read a path in it; a build
 //                       plugin may run skill scripts only when a declared capability switches it on
 //   shared-literal      a string (not a comment) in Studio, backend, build, packages or shared tools names an installed
 //                       project: its id or name, its public asset files, its characters, weapons or effects
-//   optional-extension  the build or the Studio depends on vendor/<x> or integrations/<x> unless a project declares the
-//                       capability that needs it (apps/api/registry.ts CAPABILITIES)
+//   optional-extension  the build or the Studio depends on vendor/<x> unless a project declares the capability that
+//                       needs it (apps/api/registry.ts CAPABILITIES)
 //   studio-dom          a project uses a class or id that the Studio's CSS or shell HTML owns and the project does not
 //   game-dom            the Studio looks up a DOM id or class that only a project creates
 //   optional-api        packages/project-api requires a combat member, or a fixture project in tests/fixtures/projects
@@ -43,7 +43,7 @@ import { dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const SCAN = ['apps', 'packages', 'projects', 'integrations', 'tools', 'vite.config.ts', 'index.html', 'editor.html']
+const SCAN = ['apps', 'packages', 'projects', 'tools', 'vite.config.ts', 'index.html', 'editor.html']
 const SKIP_DIR = new Set(['node_modules', 'dist', 'out', 'work', '.git', '__pycache__'])
 const CODE = /\.(?:[cm]?[jt]sx?)$/
 const FAILING = new Set(['runtime', 'type-only'])
@@ -100,7 +100,6 @@ export function zoneOf(f) {
     if (!parts[1]) return { zone: 'projects' } // the folder itself: discovery, not a dependency on one project
     return { zone: 'project', id: parts[1], layer: parts.length > 3 ? parts[2] : 'root' }
   }
-  if ((m = /^integrations\/([^/]+)\//.exec(f))) return { zone: 'integration', id: m[1] }
   if ((m = /^vendor\/([^/]+)/.exec(f))) return { zone: 'vendor', name: m[1] }
   if (f.startsWith('.agents/skills/')) return { zone: 'skills' }
   if (f === 'vite.config.ts' || /^tools\/(vite-|project-)[^/]+\.ts$/.test(f)) return { zone: 'build' }
@@ -111,7 +110,7 @@ const SHARED = new Set(['studio', 'backend', 'package', 'build', 'tool'])
 // The layers of a project that run inside the Studio's page. pipelines/, tests/ and tools/ are the project's own
 // authoring scripts and lab pages: they may use the agents' skills and have their own DOM.
 const IN_PAGE = new Set(['studio', 'runtime', 'content', 'root'])
-const inPage = (z) => z.zone === 'integration' || (z.zone === 'project' && IN_PAGE.has(z.layer))
+const inPage = (z) => z.zone === 'project' && IN_PAGE.has(z.layer)
 
 // ---------------------------------------------------------------- what installed projects call themselves
 function projectsIn(root) {
@@ -217,10 +216,7 @@ export async function check(root = REPO, { repo = REPO } = {}) {
   }
   const vocab = new Map(projects.map((p) => [p.id, vocabulary(root, p)]))
   const allWords = wordRegex([...new Set([...vocab.values()].flat())], projects.flatMap((p) => [p.id, typeof p.meta.name === 'string' ? p.meta.name : '']).filter(Boolean))
-  const extensions = new Set([
-    ...(existsSync(join(root, 'vendor')) ? readdirSync(join(root, 'vendor'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => 'vendor/' + e.name) : []),
-    ...(existsSync(join(root, 'integrations')) ? readdirSync(join(root, 'integrations'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => 'integrations/' + e.name) : []),
-  ])
+  const extensions = new Set(existsSync(join(root, 'vendor')) ? readdirSync(join(root, 'vendor'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => 'vendor/' + e.name) : [])
   let registry = null
   for (const r of [root, repo]) {
     const p = join(r, 'apps/api/registry.ts')
@@ -301,7 +297,7 @@ export async function check(root = REPO, { repo = REPO } = {}) {
     if (spec.startsWith('/')) return spec.slice(1)
     return null // a bare package name
   }
-  const PATH = /(?:^|[\s"'`(=:,])((?:\.\.?\/)*(?:projects\/[a-z0-9][\w-]*|\.agents\/skills|vendor\/[\w.-]+|integrations\/[\w-]+)(?:\/[^\s"'`)]*)?)/g
+  const PATH = /(?:^|[\s"'`(=:,])((?:\.\.?\/)*(?:projects\/[a-z0-9][\w-]*|\.agents\/skills|vendor\/[\w.-]+)(?:\/[^\s"'`)]*)?)/g
   const pathTargets = (from, text) =>
     [...text.matchAll(PATH)].map((m) => (m[1].startsWith('.') ? posix.normalize(posix.join(posix.dirname(from), m[1])) : m[1]))
 
@@ -319,12 +315,12 @@ export async function check(root = REPO, { repo = REPO } = {}) {
         if (t.id !== z.id) add('cross-project', f, line, detail, klass)
         else if (t.layer === 'studio' && z.layer === 'content') add('content-to-studio', f, line, detail, klass)
         else if (t.layer === 'studio' && z.layer === 'runtime') add('runtime-to-studio', f, line, detail, klass)
-      } else if (z.zone === 'integration' && t.id !== z.id) add('cross-project', f, line, detail, klass)
+      }
     }
     // Into an app
     if ((t.zone === 'studio' && target.startsWith('apps/')) || t.zone === 'backend' || (t.zone === 'fixture' && target.startsWith('apps/'))) {
       if (z.zone === 'package' && isImport) add('package-to-app', f, line, detail, klass)
-      if ((z.zone === 'project' || z.zone === 'integration') && isImport)
+      if (z.zone === 'project' && isImport)
         add(t.zone === 'studio' ? 'project-to-studio' : 'project-to-app', f, line, detail, klass)
     }
     // Into the agents' skills
@@ -332,18 +328,18 @@ export async function check(root = REPO, { repo = REPO } = {}) {
       const plugin = plugins.get(f)
       if (z.zone === 'project' && !inPage(z)) {
         // a project's own authoring script
-      } else if (isImport || ['studio', 'package', 'project', 'integration', 'backend'].includes(z.zone)) add('to-skills', f, line, detail, klass)
+      } else if (isImport || ['studio', 'package', 'project', 'backend'].includes(z.zone)) add('to-skills', f, line, detail, klass)
       else if (z.zone === 'build' && !plugin?.gated)
         add('to-skills', f, line, detail + (plugin ? `; ${plugin.name}() is switched on by ${plugin.condition || 'nothing (always)'}, not by a declared capability` : '; no capability switches this module on'), klass)
     }
-    // Into an optional extension: vendor/<x>, integrations/<x>
+    // Into an optional extension: vendor/<x>
     const ext = [...extensions].find((e) => target === e || target.startsWith(e + '/'))
     if (ext && ['studio', 'package'].includes(z.zone)) add('optional-extension', f, line, detail + ': the Studio must build without ' + ext, klass)
   }
 
   for (const f of files) {
     const z = zoneOf(f)
-    if (!['studio', 'backend', 'fixture', 'package', 'project', 'integration', 'build', 'tool'].includes(z.zone)) continue
+    if (!['studio', 'backend', 'fixture', 'package', 'project', 'build', 'tool'].includes(z.zone)) continue
     if (!CODE.test(f) && !/\.(html|css)$/.test(f)) continue
     const text = read(f)
     const lineAt = (i) => text.slice(0, i).split('\n').length

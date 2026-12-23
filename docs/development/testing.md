@@ -21,14 +21,14 @@ Run it from the worktree root; you do not need to hold a lock. The command type-
 
 | Command | Runs | Needs |
 |---|---|---|
-| `npm run test:studio` | `tsc --noEmit`, `tools/test/docs.mjs`, `tools/test/layout.mjs`, `tools/test/project-boundary.mjs` and its `--self-test`, `.agents/skills/studio-ui/scripts/check-ui.mjs`, `tools/test/studio-hooks.mjs --self-test`, `tools/test/deadcode.mjs`, `tools/test/words.mjs`, `tests/studio-render-hooks.mjs` and `tests/studio-vfx-hosts.mjs` (Node parts), `tests/studio-mount.mjs` | Nothing but the Studio: it passes with no `projects/`, `integrations/` or `public/` |
+| `npm run test:studio` | `tsc --noEmit`, `tools/test/docs.mjs`, `tools/test/layout.mjs`, `tools/test/project-boundary.mjs` and its `--self-test`, `.agents/skills/studio-ui/scripts/check-ui.mjs`, `tools/test/studio-hooks.mjs --self-test`, `tools/test/deadcode.mjs`, `tools/test/words.mjs`, `tests/studio-render-hooks.mjs` and `tests/studio-vfx-hosts.mjs` (Node parts), `tests/studio-mount.mjs` | Nothing but the Studio: it passes with no `projects/` or `public/` |
 | `npm run test:project` | `tools/test/projects.mjs`: for each package the registry finds, its manifest, its catalog (`tools/studio/project-catalog.mjs --project <id>`), its own `projects/<id>/tests/*.mjs`, and the root tests written for it (for studio-demo: `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`) | The installed projects; with none it passes and says so |
 | `npm run check:layout` | docs, layout, project-boundary, check-ui, studio-hooks, deadcode, words, the render-hook check (`tests/studio-render-hooks.mjs`, Node part), the VFX host check (`tests/studio-vfx-hosts.mjs`, Node part), the check of the shell's parts (`tests/studio-mount.mjs`), and `tools/test/projects.mjs --no-tests` (per project: manifest, catalog and its own `projects/<id>/tests/boundary*.mjs`, which run in Node with no browser) | — |
 | `npm run test:matrix` | `tests/projects-matrix.mjs`: the checks above, a production build and the editor in three physical copies (no project, the minimal fixture, alpha and beta); see [the project matrix](#the-project-matrix) | A few minutes, one headless Chrome |
 
 ## Project boundaries
 
-`tools/test/project-boundary.mjs` decides which way every dependency points. It reads imports (type-only ones too), workers, `new URL`, globs, HTML and CSS references, path strings, DOM lookups and `packages/project-api`'s interfaces, in `apps/`, `packages/`, `projects/`, `integrations/`, `tools/` (not `tools/test`) and the root pages. `--report` prints a count per rule and class, `--json` the whole result, `--root <dir>` checks another tree.
+`tools/test/project-boundary.mjs` decides which way every dependency points. It reads imports (type-only ones too), workers, `new URL`, globs, HTML and CSS references, path strings, DOM lookups and `packages/project-api`'s interfaces, in `apps/`, `packages/`, `projects/`, `tools/` (not `tools/test`) and the root pages. `--report` prints a count per rule and class, `--json` the whole result, `--root <dir>` checks another tree.
 
 | Rule | A violation |
 |---|---|
@@ -39,7 +39,7 @@ Run it from the worktree root; you do not need to hold a lock. The command type-
 | `cross-project` | One project (or connector) reaches another |
 | `to-skills` | Code imports `.agents/skills`; Studio, packages or a project's page code read a path in it; a build plugin runs skill scripts without a declared capability switching it on. A project's `pipelines/` may use the skills |
 | `shared-literal` | A string (not a comment) in shared code names an installed project: its id or name, its public asset files, its characters, weapons or effects. A single word counts only as a whole string or between code separators, so a project called alpha does not flag "kênh alpha" |
-| `optional-extension` | Studio imports `vendor/` or `integrations/`, or `vite.config.ts` switches on a plugin that needs them by anything but a declared capability (`apps/api/registry.ts` `CAPABILITIES`) |
+| `optional-extension` | Studio imports `vendor/`, or `vite.config.ts` switches on a plugin that needs it by anything but a declared capability (`apps/api/registry.ts` `CAPABILITIES`) |
 | `studio-dom` | Page code of a project uses an id or class that the Studio's CSS or shell HTML owns and the project does not |
 | `game-dom` | The Studio looks up an id or class only a project creates |
 | `optional-api` | `packages/project-api` requires a combat member (hero, fighter, boss, sword, combatAudio…) outside a combat interface, or a fixture project in `tests/fixtures/projects/` does not type-check against it |
@@ -57,7 +57,7 @@ Each hit is classed runtime, type-only or fixture (backend tests). Runtime and t
 LOCK_NAME=matrix bash tools/test/queued.sh node tests/projects-matrix.mjs [A] [B] [C] [--keep] [--no-browser]
 ```
 
-Each configuration is a physical copy of the checkout's tracked and unignored files without `projects/`, `integrations/` and `public/`, with `node_modules` linked, a fresh `AAA_HOME` outside the copy, and only the fixtures it names from `tests/fixtures/projects/` installed. Copies go to `MATRIX_TMP` (default the system temp folder) and are deleted unless `--keep`. The result is in `work/logs/projects-matrix.json`.
+Each configuration is a physical copy of the checkout's tracked and unignored files without `projects/` and `public/`, with `node_modules` linked, a fresh `AAA_HOME` outside the copy, and only the fixtures it names from `tests/fixtures/projects/` installed. Copies go to `MATRIX_TMP` (default the system temp folder) and are deleted unless `--keep`. The result is in `work/logs/projects-matrix.json`.
 
 | Config | Projects | Checks |
 |---|---|---|

@@ -16,28 +16,21 @@ import {
 } from './db.ts'
 import { readClosure, ref, type Ref } from './catalog.ts'
 
-import { connector } from './packages.ts'
-
 export function candidate(s: Store, p: string, input: Ref) {
   const root = ref.parse(input)
-  const { items, files } = readClosure(s, p, root)
+  const { items } = readClosure(s, p, root)
   const contract = items[0].contract
   ensure(
     items.every((i) => i.contract === contract),
     'MIXED_CONTRACT',
   )
-  const { profile, spec } = s.one(
-    'select profile,spec from move_contracts where project=? and hash=?',
-    p,
-    contract,
-  )
-  const rigHash = connector(p)?.validate(files, JSON.parse(spec), { ensure, fingerprint, z }) ?? null
+  const { profile } = s.one('select profile from move_contracts where project=? and hash=?', p, contract)
   const summary = {
     projectId: p,
     root,
     gameProfileHash: profile,
     moveContractHash: contract,
-    rigHash,
+    rigHash: null, // always null; it stays because the bundle's hash is taken over it, and stored bundles are checked again
     dependencies: items.map(({ asset, rev, hash, dependencies }) => ({ asset, rev, hash, dependencies })),
     files: items.flatMap((i) =>
       i.files.map((f) => ({
@@ -109,22 +102,17 @@ export const decision = z
     preview: digest,
   })
   .strict()
-/** Nothing leaves the store unless it is marked "may be shared". The connector's own test package, which the test alone
- *  approves, holds only files marked for testing. */
-function mayLeave(files: { scope: string }[], actor: string) {
-  ensure(files.every((f) => f.scope === (actor === 'fixture-test' ? 'local-test' : 'redistributable')), 'RIGHTS_DENIED', 403)
+/** Nothing leaves the store unless it is marked "may be shared". */
+function mayLeave(files: { scope: string }[]) {
+  ensure(files.every((f) => f.scope === 'redistributable'), 'RIGHTS_DENIED', 403)
 }
-export function decide(s: Store, p: string, b: string, input: unknown, actor = 'local-owner') {
+export function decide(s: Store, p: string, b: string, input: unknown) {
+  const actor = 'local-owner'
   const d = decision.parse(input)
   const c = current(s, p, b)
   ensure(c.preview === d.preview, 'STALE_PREVIEW', 409)
   if (d.step === 'publish') ensure(c.content?.decision === 'approved', 'CONTENT_REQUIRED', 409)
-  if (d.step === 'publish' && d.decision === 'approved' && actor !== 'fixture-test') mayLeave(c.summary.files, actor)
-  if (actor === 'fixture-test')
-    ensure(
-      c.summary.files.every((f) => f.scope === 'local-test'),
-      'TEST_ONLY',
-    )
+  if (d.step === 'publish' && d.decision === 'approved') mayLeave(c.summary.files)
   s.tx(() => {
     s.run(
       'insert into approvals(project,bundle,step,preview,actor,decision,created) values(?,?,?,?,?,?,?)',
@@ -190,7 +178,7 @@ export function publish(s: Store, p: string, b: string, v: number) {
     updateIndex(s, p)
     return r
   }
-  mayLeave(summary.files, release.actor)
+  mayLeave(summary.files)
   if (!prior)
     ensure(
       v ===

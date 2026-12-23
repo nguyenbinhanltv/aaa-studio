@@ -36,7 +36,6 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 | Group | Guide |
 |---|---|
 | Sample project | [Studio Demo](../projects/studio-demo/README.md) |
-| Optional integration | [Tu Tiên](../integrations/tutien3d/README.md) |
 | Swordplay | [Combat](../projects/studio-demo/pipelines/hiyuki-combat/README.md) · [Iai](../projects/studio-demo/pipelines/hiyuki-iai/README.md) · [Twin swords](../projects/studio-demo/pipelines/hiyuki-twin/README.md) |
 | Moves | [Ảnh Liệt](../projects/studio-demo/pipelines/hiyuki-anh-liet/README.md) · [Hỏa Luân](../projects/studio-demo/pipelines/hiyuki-hoa-luan/README.md) · [Lôi Giáng](../projects/studio-demo/pipelines/hiyuki-loi-giang/README.md) · [Lôi Trảm](../projects/studio-demo/pipelines/hiyuki-lightning/README.md) · [Thủy Trảm](../projects/studio-demo/pipelines/hiyuki-water/README.md) |
 | Effects | [Nhật thực](../projects/studio-demo/pipelines/eclipse-three/README.md) · [Twin Casts](../projects/studio-demo/pipelines/twin-casts/README.md) |
@@ -57,7 +56,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 
 - [Data and ownership](operations/data.md): Git, AAA_HOME, production sources, file cleanup
 - [The Studio on the server](operations/hosted.md): a new version, the nightly copy, going back
-- [Local AAA Studio · Windows](operations/local.md): API, MCP, worker, Tu Tiên integration checks, backups
+- [Local AAA Studio · Windows](operations/local.md): API, MCP, worker, backups
 - [Verification and handoff](operations/verification.md): commands to run, reports, latest evidence
 
 ## Topic plans
