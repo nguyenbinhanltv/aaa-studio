@@ -4,6 +4,8 @@
 //                 shows and, on a Vietnamese page, the words (the file at `u`) before any module runs
 //   langNow()     the language of this page, fixed from its load to its end
 //   setLang(l)    keep the choice and load the page again; its address already holds the item, the clip and the frame
+//   keepLang(l)   keep the choice alone: the front page has an address for each language
+//   keptLang      the choice as a script in a page's <head> reads it (tools/front-page.ts)
 // Loaded by vite.config.ts and by pages without the kit: no kit, no store, nothing touches the page while it loads.
 export type Lang = 'en' | 'vi'
 
@@ -20,6 +22,9 @@ export const langBoot = (words?: string) => `(function(d,l){try{l=localStorage.g
 l=d.documentElement.lang=l==="vi"||l==="en"?l:l==="long"?"en":"${DEFAULT_LANG}";
 ${words ? `self.studioWordsAt="${words}";if(l==="vi")d.write('<script charset="utf-8" src="${words}"><\\/script>')` : ''}})(document)`
 
+/** It throws where the browser keeps nothing. */
+export const keptLang = `localStorage.getItem("${KEY}")`
+
 function stored(): string | null {
   try {
     return localStorage.getItem(KEY)
@@ -33,14 +38,20 @@ export const LONG = kept === 'long'
 const now: Lang = LONG ? 'en' : isLang(kept) ? kept : DEFAULT_LANG
 export const langNow = (): Lang => now
 
-/** False when the browser keeps nothing: the page could not come back in the other language. */
-export function setLang(l: Lang): boolean {
-  if (l === now && !LONG) return true
+/** False when the browser keeps nothing. */
+export function keepLang(l: Lang): boolean {
   try {
     localStorage.setItem(KEY, l)
+    return true
   } catch {
     return false
   }
+}
+
+/** False when the browser keeps nothing: the page could not come back in the other language. */
+export function setLang(l: Lang): boolean {
+  if (l === now && !LONG) return true
+  if (!keepLang(l)) return false
   // The address bar follows the Studio every 300 ms (apps/studio/state.ts); one more round, so the frame is the last one.
   setTimeout(() => location.reload(), 350)
   return true

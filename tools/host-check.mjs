@@ -18,10 +18,19 @@ const check = (ok, what) => {
 }
 const ask = (path, options) => fetch(site + path, { redirect: 'manual', signal: AbortSignal.timeout(20000), ...options })
 
-const front = await ask('/')
-const page = await front.text()
-check(front.status === 200 && page.includes('data-site'), `/ answers ${front.status}, not the public front page`)
-const files = [...new Set([...page.matchAll(/(?:src|href|poster)="(\/landing\/[^"?]+)"/g)].map((m) => m[1]))]
+const [page, vi] = await Promise.all([['/', 'en'], ['/vi', 'vi']].map(async ([path, lang]) => {
+  const front = await ask(path)
+  const text = await front.text()
+  check(front.status === 200 && text.includes(`<html data-site lang="${lang}">`), `${path} answers ${front.status}, not the public front page in ${lang}`)
+  check(text.includes(`<link rel="canonical" href="${site}${path}">`), `${path} does not name itself as its address`)
+  return text
+}))
+// Words another site adds to a link must not lead to the login.
+for (const path of ['/?fbclid=x', '/?utm_source=x']) check((await (await ask(path)).text()) === page, `${path} is not the front page`)
+const [robots, map] = await Promise.all(['/robots.txt', '/sitemap.xml'].map(async (path) => (await ask(path)).text()))
+check(robots.includes(`Sitemap: ${site}/sitemap.xml`), 'robots.txt does not name the sitemap')
+check(map.includes(`<loc>${site}/</loc>`) && map.includes(`<loc>${site}/vi</loc>`), 'the sitemap does not name both pages')
+const files = [...new Set([...(page + vi).matchAll(/(?:src|href|poster)="(\/landing\/[^"?]+)"/g)].map((m) => m[1]))]
 check(files.length > 40, `the front page names ${files.length} files of its own`)
 await Promise.all(files.map(async (f) => {
   const r = await ask(f)

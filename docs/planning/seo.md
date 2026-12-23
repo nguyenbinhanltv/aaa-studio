@@ -1,6 +1,6 @@
 # Being found: search engines (SEO) and AI answers (AEO)
 
-The user asked for this plan on 2026-12-23 and approved it the same day. **Status: S1 is being built.**
+The user asked for this plan on 2026-12-23 and approved it the same day. **Status: S1 is built (2026-12-23); S2 to S5 are open.**
 
 It covers the public front page, `https://studio3d.alandev.io.vn/`. The Studio behind the login stays private and out of every index.
 
@@ -10,9 +10,9 @@ The Studio on that site is private, so a visitor cannot use it there. A visit is
 
 **The name does not help.** An "AAA studio" is what people call a large game company. A search for the name with "3D character editor browser" returned 20 other pages and not this one (checked 2026-12-23, results for the United States). People who do not know the project will find it by what it does, so the page has to say that in plain words.
 
-## What is there today
+## What was there before
 
-Checked on the live site on 2026-12-23.
+Checked on the live site on 2026-12-23, before S1.
 
 | # | Finding | Effect |
 |---|---|---|
@@ -58,7 +58,7 @@ The large headline ("Make characters. Build moves. Fight.") stays: it is the pag
 
 | Round | Work | Done when |
 |---|---|---|
-| **S1 · Every visitor arrives** | Only the Studio's own parameters (`project`, `ws`, `item` and the rest of its links) lead to `/studio`; anything else opens the front page. `/` is English, `/vi` Vietnamese, both made from the one `page.html`, each with only its own language in the file. The language button becomes a link and still sets the Studio's language; nobody is redirected by their browser's language. Title, description, canonical address, language links with `x-default`, `/sitemap.xml`, `robots.txt` that names it | The three addresses of finding 1 behave; each language's HTML holds no text of the other; `host-check` still finds every private address closed; `landing`, `hosted` and the gate pass |
+| **S1 · Every visitor arrives** · done | Only the Studio's own links (`project`, `ws`, `item`, and the two QA hooks) lead to `/studio`; anything else opens the front page. `/` is English, `/vi` Vietnamese, both made from the one `page.html`, each with only its own language in the file. The language button becomes a link and still sets the Studio's language; nobody is redirected by their browser's language, and only someone who chose Vietnamese here before gets it at `/`. Title, description, canonical address, language links with `x-default`, `/sitemap.xml`, `robots.txt` that names it | The three addresses of finding 1 behave; each language's HTML holds no text of the other; `host-check` still finds every private address closed; `landing`, `hosted` and the gate pass |
 | **S2 · The page answers** | A short part "What is AAA Studio?" with two or three plain sentences, then five or six questions people ask: can I use it here, how do I run it, which files does it open, can it start from a drawing, what is it made with, may I use it in my game. Every answer checked against the [guide](../studio/guide.md). Picture texts that say what is shown | Each answer stands alone when quoted; no number, claim or review that is not in the repository; both languages; the first screen unchanged; the page's accessibility checks pass |
 | **S3 · A link that looks good** | The 1200 × 630 share picture ([logo, B5](logo.md#rounds)), its tags in both languages, `WebSite` and `SoftwareApplication` data without a rating | Previews show the picture and the right language; the markup has no errors in Google's rich results test |
 | **S4 · The rest of the web agrees** | The README's first lines, the repository's description and its link say the same as the page; `alandev.io.vn/lab/aaa-studio/` links to the page as the project's home, and back | One description everywhere. The lab page is in another repository: a separate change |
@@ -66,7 +66,7 @@ The large headline ("Make characters. Build moves. Fight.") stays: it is the pag
 
 S1 to S3 are one build and one deployment each, in this order. S4 can run beside them.
 
-**Files for S1:** `vite.config.ts` and `projects/studio-demo/landing/` (two pages from one source), `apps/host/server.ts` (query rule, `/vi`, sitemap, robots), `k8s/ingress.yaml` (two more exact public paths), `tools/host-check.mjs`, `tests/landing.mjs`, `tests/hosted.mjs`. The ingress decides what is public, so both new paths are `Exact`, never `Prefix`.
+**Where S1 is:** `tools/front-page.ts` cuts `projects/studio-demo/landing/page.html` into the two pages and writes `robots.txt` and the sitemap; `opensStudio` in `tools/project-route.ts` tells a Studio link from any other; `apps/host/server.ts` serves them. The ingress decides what is public, so `/vi` and `/sitemap.xml` are `Exact` there, never `Prefix`.
 
 ## Only the user can do
 
