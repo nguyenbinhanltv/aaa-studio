@@ -181,5 +181,8 @@ assert.equal(placeKey({ ...view, run: undefined, t: 0 }), at, 'a clip that stand
 for (const change of [{ item: 'y' }, { ws: 'vfx' }, { clip: 'walk' }, { cam: [0.1, 0, 1] }, { arena: 'studio' }, { fx: 'E' }, { run: undefined, t: 1 }, { held: { 'a|b': 1 } }, { room: { id: 'r' } }])
   assert.notEqual(placeKey({ ...view, ...change }), at, JSON.stringify(change))
 assert.equal(placeKey({ ...view, cam: [2, 0, 1] }, true), placeKey(view, true), 'a camera going round by itself')
+const empty = { ...view, item: 'stage', clip: undefined, t: undefined, run: undefined }
+assert.equal(placeKey({ ...empty, ws: 'character', shot: 'back', cam: [1, 0, 1] }), placeKey(empty), 'looking around an empty stage')
+assert.notEqual(placeKey({ ...empty, arena: 'neutral-grid:dark' }), placeKey(empty), 'its light is a place')
 assert.ok(samePlace('', '') && !samePlace('', '{"item":"x"}') && samePlace('{"item":"a","t":1}', '{"item":"a","t":2}'))
 console.log('project-rebase: every field joins by itself, a field both changed waits for a choice, and playing moves no place')

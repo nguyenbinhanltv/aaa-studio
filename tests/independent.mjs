@@ -127,7 +127,23 @@ try {
     return base + 'editor.html?project=' + (await p.evaluate(() => window.__studio.project))
   }
   const a = await create('Sân A')
+  // It opens where its first model will stand, and Vật liệu says once that there is none.
+  assert.equal(await p.evaluate(() => document.querySelector('#studio').dataset.ws), 'character')
+  await p.click('#studio [data-ui="tab:materials"]')
+  assert.equal(await p.evaluate(() => document.querySelector('#studio [data-pane="materials"]').innerText.trim().split(/\s*\n\s*/).join(' | ')), 'Vật liệu của model | Chưa có model trên sân.')
+  // At 1024 px the list opens over the picture: the cards that say how to begin stand beside it.
+  await p.setViewportSize({ width: 1024, height: 768 })
+  for (const [id, card] of [['charakuru', 'avatar-start'], ['animation', 'stage-empty'], ['character', 'stage-empty']]) {
+    await workspace(id)
+    await p.waitForFunction((c) => document.querySelector(`[data-ui="${c}"]`).checkVisibility(), card)
+    const at = await p.evaluate((c) => { const list = document.querySelector('#studio [data-ui="browser"]'), r = (e) => e.getBoundingClientRect(); return { open: list.checkVisibility(), list: r(list).right, card: r(document.querySelector(`[data-ui="${c}"] > div`)).left, wide: document.querySelector(`[data-ui="${c}"]`).scrollWidth - document.querySelector(`[data-ui="${c}"]`).clientWidth } }, card)
+    assert.ok(at.open && at.card >= at.list && !at.wide, `the list covers the card of ${id}: ` + JSON.stringify(at))
+  }
+  await p.setViewportSize({ width: 1366, height: 768 })
+  // Looking around an empty stage is nothing to save.
   await p.click('[data-ui="stage-empty"] [data-cmd="project.edit"]')
+  await p.waitForSelector('[data-note]')
+  assert.equal(await p.textContent('[data-status]'), 'Sẵn sàng chỉnh sửa')
   await p.setInputFiles('[data-file]', {
     name: 'actor.glb',
     mimeType: 'model/gltf-binary',

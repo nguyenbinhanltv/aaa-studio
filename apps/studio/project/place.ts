@@ -4,6 +4,7 @@
 // only the page's frame (which tab a panel shows) is no change, so opening a project and watching it play never asks
 // about unsaved work. Pure, so tests run it in Node (tests/project-rebase.mjs).
 import { canonical } from './rebase'
+import { STAGE_ITEM } from '../workspaces'
 
 /** The page's frame and what plays: never part of the comparison. `pal` is kept only for old links (state.ts). */
 const FRAME = ['v', 't', 'run', 'fps', 'tab', 'dock', 'pal'] as const
@@ -17,6 +18,8 @@ export function placeKey(view: unknown, turning = false): string {
   const heldAt = 'v' in s && !s.run && typeof s.t === 'number' && s.t > 0 ? s.t : undefined
   for (const k of FRAME) delete s[k]
   if (turning) delete s.cam
+  // An empty stage has nothing to look at: the workspace on screen and where the camera stands there are no place.
+  if (s.item === STAGE_ITEM) for (const k of ['ws', 'shot', 'cam']) delete s[k]
   return canonical({ ...s, heldAt })
 }
 

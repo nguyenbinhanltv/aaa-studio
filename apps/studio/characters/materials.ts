@@ -54,10 +54,8 @@ export function materialPanel(pane: HTMLElement, o: Common) {
       { id: "bytes", label: "GPU", num: true, title: t("An estimate: 4 bytes a pixel, a third more with mipmaps"), value: (t) => t.bytes, cell: (t) => MB(t.bytes) },
     ],
   });
-  pane.append(
-    h("div", { class: "lab-section" }, h("h4", null, t("The model's materials")), head, list),
-    h("div", { class: "lab-section" }, h("h4", null, "Texture"), h("div", { class: "lab-scroll" }, textures.root)),
-  );
+  const texture = h("div", { class: "lab-section" }, h("h4", null, "Texture"), h("div", { class: "lab-scroll" }, textures.root));
+  pane.append(h("div", { class: "lab-section" }, h("h4", null, t("The model's materials")), head, list), texture);
 
   const card = (m: MaterialRow) =>
     h(
@@ -89,6 +87,7 @@ export function materialPanel(pane: HTMLElement, o: Common) {
           : h("p", { data: { hook: "item-hint" }, class: "ch-hint" }, t("No model on stage yet.")),
       );
       list.replaceChildren(...m.materials.map(card));
+      texture.hidden = !m.meshes;
       textures.set(m.textures);
     },
   );

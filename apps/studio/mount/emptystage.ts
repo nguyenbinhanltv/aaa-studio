@@ -1,7 +1,7 @@
 // U4.8: what the picture says while the stage stands empty. A project that lists no items (one made in the Studio, or a
 // package that contributes none) has one row for its stage (STAGE_ITEM, ../workspaces.ts); this says where a model comes from.
 import { t } from "../lang";
-import { emptyState } from "../ui/bits";
+import { BESIDE_LIST, emptyState } from "../ui/bits";
 import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
@@ -15,7 +15,7 @@ export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast,
   const words = document.createTextNode("");
   const root = h(
     "section",
-    { class: "pointer-events-none absolute inset-0 grid place-items-center overflow-auto p-6", "aria-label": t("Empty stage"), hidden: true, data: { ui: "stage-empty" } },
+    { class: "pointer-events-none absolute inset-0 grid place-items-center overflow-auto p-6 " + BESIDE_LIST, "aria-label": t("Empty stage"), hidden: true, data: { ui: "stage-empty" } },
     h(
       "div",
       { class: "pointer-events-auto w-full max-w-sm rounded-2xl bg-ground shadow-float" },

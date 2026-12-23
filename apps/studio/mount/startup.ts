@@ -14,7 +14,7 @@ import { toast } from "../toast";
 import { commands } from "../ui/commands";
 import { report } from "../ui/errors";
 import { effect } from "../ui/store";
-import { workspace, workspaceOf, type WorkspaceId } from "../workspaces";
+import { STAGE_ITEM, workspace, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Camera, Item, Shell, Stage } from "./parts";
 
@@ -63,6 +63,8 @@ export function startUp(o: {
   // applied, saved, reset or replaced in Tài nguyên) brings their items up to date.
   session.own(cast.followDocument());
   const opening = ITEMS.find((i) => i.id === first) ?? ITEMS[0];
+  // A project with nothing in it has no clip to look at: it opens in Nhân vật, where its first model will stand.
+  if (opening.id === STAGE_ITEM && !Object.keys(asked).length) asked.ws = "character";
   // Studio v2 A1: the other arenas (the old one with the construct it shows), their backgrounds and every weapon of the
   // stand compiled now, hidden, so no switch links a program; again once HIYUKI, when the page opens on her, has loaded
   // with her katana light.
