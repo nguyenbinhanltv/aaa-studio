@@ -75,13 +75,22 @@ Three layers, each for something else. The first two lie on the same disk as the
 
 ### The database, to a moment
 
-Stop the Studio first: `kubectl --context alandev -n aaa-studio scale deploy/studio --replicas 0`
+<a id="stopping-the-studio"></a>Stop the Studio first. Argo CD starts again what is stopped by hand, so it has to look away before:
+
+```bash
+kubectl --context alandev -n argocd patch application aaa-studio --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+```
+
+```bash
+kubectl --context alandev -n aaa-studio scale deploy/studio --replicas 0
+```
 
 1. To go to a moment before a mistake, add under `recovery` in `k8s/data-restore/kustomization.yaml`: `recoveryTarget: { targetTime: "2026-12-24T09:30:00Z" }`. Without it everything comes back that was sent.
 2. Delete what is there: `kubectl --context alandev -n aaa-studio delete cluster studio-db`. Its volumes stay behind as `Released`; delete them in Longhorn when all is well again.
 3. Bring it back: `kubectl --context alandev kustomize k8s/data-restore | kubectl --context alandev apply --server-side --force-conflicts -f -`
 4. When it is healthy, make a base backup at once: `kubectl --context alandev create -f k8s/data-restore/backup.yaml`. The new database writes its backups to `studio-db-2`, beside the old ones.
 5. Put the same `serverName: studio-db-2` into `k8s/data/postgres.yaml` in a pull request, before anybody presses Sync. The next restore reads from there and writes to `studio-db-3`.
+6. Let Argo CD look after the Studio again, which also starts it: `kubectl --context alandev apply -f k8s/argocd.yaml`
 
 ### One file
 
