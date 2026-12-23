@@ -848,13 +848,12 @@ try {
       await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
       await page.waitForFunction(() => window.__studio.ref.state().loaded, null, { timeout: 15000 })
     }
+    // Coverage is a share of the picture: read with the inspector beside it, whatever the parts before left open.
+    await show(page, 'tab:reference')
     // Her combat clip is the move measured (measure.move() plays the clip picked again).
     await page.evaluate((c) => { window.__studio.ref.follow(true); window.__studio.tl.pick(c) }, CLIP)
     await wait(2500)
-    // Coverage is the widest frame seen, and her trail is that wide for a tenth of a second: a busy machine draws too few
-    // frames to catch it. Another reading can only come nearer to it, never past it.
-    let res
-    for (let i = 0; i < 3 && !(res?.game?.cover > 0.3); i++) res = await page.evaluate(() => window.__studio.measure.move())
+    const res = await page.evaluate(() => window.__studio.measure.move())
     say('measure ' + CLIP, JSON.stringify(res?.game), 'video', JSON.stringify(res?.video), JSON.stringify(res?.checks.map((c) => c.key + (c.ok ? ':ok' : ':off'))))
     assert(res && res.game && res.game.samples > 20 && res.game.cover > 0.3 && res.game.life > 0, 'game reading ' + JSON.stringify(res))
     assert(res.game.coverH > 0, 'coverage in H² ' + JSON.stringify(res.game))
