@@ -475,8 +475,15 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       return !!run;
     },
     button: add,
-    clear() {
-      costs.length = 0;
+    /** Drop these records, all of them by default. */
+    clear(list: readonly Cost[] = costs.slice()) {
+      costs.splice(0, costs.length, ...costs.filter((c) => !list.includes(c)));
+      draw();
+    },
+    /** Put cleared records back, under the ones measured since; no more than the table keeps. */
+    restore(list: readonly Cost[]) {
+      costs.push(...list.filter((c) => !costs.includes(c)));
+      if (costs.length > 60) costs.length = 60;
       draw();
     },
     /** The records as a JSON file. */
