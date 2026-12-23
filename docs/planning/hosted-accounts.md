@@ -14,7 +14,7 @@ After [H0](#what-h0-found), the same day:
 3. **The copy outside the cluster is in two places, both encrypted.** The user's Mac keeps the database dumps and the user's own account. Cloudflare R2 holds everything from the day the first friend comes in, because the Mac is not always on and has no room for full accounts. R2 has 10 GB free, then 0.015 USD per GB and month: about 1.7 USD a month for 125 GB. Only this copy leaves the user's own machines, readable only with the user's key.
 4. **The plans and the price** are those of [the table](#free-and-premium), with a limit on deleted versions: at most 10 Premium and 50 Free accounts at first, 99,000 đ a month or 990,000 đ a year, nothing charged before H10. Everything promised then fits on 69 % of the space for accounts.
 5. **The local Studio stays on SQLite**, with no database server, Docker or account. The price is two adapters, held together by one set of tests.
-6. **The repository stays public, with AGPL-3.0 for the code:** whoever offers a changed Studio as a service must give its users the changed source. Models, pictures and sound stay outside that licence, each under its own terms. The author of Charakuru is asked first ([still open](#open-decisions)).
+6. **The repository stays public, with AGPL-3.0 for the code:** whoever offers a changed Studio as a service must give its users the changed source. Models, pictures and sound stay outside that licence, each under its own terms. The author of Charakuru agreed the same day that others may reuse the kit's parts under it (told by the user).
 
 ## In short
 
@@ -409,7 +409,7 @@ New network paths, each with its own policy:
 
 | Subject | What is missing |
 |---|---|
-| Rights | Tacet Construct's mesh, the katana and the scabbard: still unclear after [a search in H0](#rights-of-the-three-files). Verify or replace them |
+| Rights | Tacet Construct's mesh, the katana and the scabbard are [the user's own and stay](#rights-of-the-three-files). Left: a credit to Meshy if the katana was made on its free plan |
 | Private models | HIYUKI and Tạ Hồi Yến only in the user's account; a stranger's and a friend's request are both tried |
 | Personal data | Vietnam's law on personal data, in force since 2026-01-01, asks for consent and for a report within 72 hours of a leak. A privacy page in both languages says what is kept, where, for how long, and that copies leave the cluster |
 | Reports | An address for abuse and copyright, and a way to block an account or a file |
@@ -417,14 +417,9 @@ New network paths, each with its own policy:
 
 ### Rights of the three files
 
-`projects/studio-demo/catalog/sources.json` calls all three `unrecorded`. H0 looked in the files, the Git history, the documents and the services' terms. **None is proven, so none is changed there; only the user can record them.** The three files are in the public repository already, so this is not only a question of friends.
+`dummy.glb` (Tacet Construct), `katana.glb` and `saya.glb` were `unrecorded` in `projects/studio-demo/catalog/sources.json`, and H0 found no proof of who made them. **The user made all three, with Tripo and Meshy, and keeps them** (user, 2026-12-24). The [record](../../LICENSES/user-models.md) says so, and the catalogue points to it.
 
-| File | Found | Still unclear |
-|---|---|---|
-| `dummy.glb`, Tacet Construct | Made with Tripo: its node and material carry a Tripo task number whose time is 2026-12-13 | Which plan the account had that day. The plan "was bought again" on 2026-12-20. Tripo's paid plans are described as giving commercial use; for the free plan its own pages disagree, one says CC BY 4.0 and one says Tripo keeps all rights. Its terms refused to be read by a program |
-| `katana.glb`, `saya.glb`, Meshy's Shadow Katana | Added on 2026-12-19. The files name no maker. The Meshy account that could be read lists no such model | Whose model it was. Made on a paid plan it is the user's; on the free plan it is Meshy's under CC BY 4.0 and needs a credit; from Meshy's Community page it is CC0; from a shared link it is for personal use only |
-
-What would settle it: Tripo's invoice or plan page for 2026-12-13, and the page the Shadow Katana was downloaded from. Without them, replace the files before the first friend comes in.
+One detail is left: whether the accounts were on a paid or a free plan at the time. A model from Meshy's free plan needs a credit to Meshy. For Tripo's free plan its own pages disagree: one says CC BY 4.0, one says Tripo keeps all rights.
 
 ## Risks
 
@@ -441,8 +436,7 @@ What would settle it: Tripo's invoice or plan page for 2026-12-13, and the page 
 
 The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What is left needs the user, not a choice between ways:
 
-- **The author of Charakuru.** The [recorded grant](../../LICENSES/charakuru.md) allows releasing the kit with the Studio and does not say whether others may be licensed to reuse it. The licence file waits for the answer. Until then nobody else has the right to use or change the code, not even friends who want a Studio of their own.
-- **The three files without a proven right:** [what would settle it](#rights-of-the-three-files).
+- **The plan behind the user's models:** [paid or free](#rights-of-the-three-files) when Tacet Construct and the katana were made.
 - **The word to begin** H1, and separately H3, which is the first to touch the cluster.
 
 ## Not checked
