@@ -95,7 +95,7 @@ const POLL_MS = 4000;
 /** A save without an answer for this long has failed: its card holds the words, and gives them back. */
 const SAVE_MS = 10_000;
 /** A message the user can show: the first line of a note, cut short. */
-const gist = (n: Note) => {
+export const gist = (n: Note) => {
   const line = n.text.split("\n")[0].trim();
   return line.length > 48 ? line.slice(0, 47) + "…" : line;
 };

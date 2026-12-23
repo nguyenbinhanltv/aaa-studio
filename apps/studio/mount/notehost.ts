@@ -1,7 +1,7 @@
 // What Ghi chú writes down of where the Studio is, how it holds the picture while one is written, and going back to a
 // note's place; taken out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
-import { studioNotes, type Note } from "../notes";
+import { gist, studioNotes, type Note } from "../notes";
 import type { ShellHost } from "../project/host";
 import type { StudioState } from "../state";
 import { toast } from "../toast";
@@ -89,7 +89,7 @@ export function noteHost(o: {
         if (n.state)
           return void o.restore(held(n.state)).then(() => {
             if (listed) commands.run("ui.show", "tab:notes");
-            toast(t("Went to note {id}", { id: n.id }));
+            toast(t("Went to the note “{n}”", { n: gist(n) }));
           });
         if (it !== cast.item) o.choose(it);
         if (n.backdrop) o.setArena(o.allowedKey(n.backdrop));
@@ -98,7 +98,7 @@ export function noteHost(o: {
         // A note written on an effect source (a room's, Studio v2 V2) goes back to it, and its room.
         if (n.vfx) void vfx.restore(n.vfx);
         o.sync();
-        toast(t("Went to note {id}", { id: n.id }));
+        toast(t("Went to the note “{n}”", { n: gist(n) }));
       },
     },
     o.pane,

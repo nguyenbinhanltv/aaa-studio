@@ -30,6 +30,7 @@
 //              and the message goes when the next save starts
 //   saving     while a save is on its way the card says so (role status) and takes no more words or rings, so none are lost
 //              with it; a server that never answers is told within 10 s, and the card takes words again
+//   told       going to a note says so in the note's own words, cut to 48 letters, not by its id
 //   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
 //   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
@@ -194,6 +195,8 @@ try {
   assert.deepEqual(await active(), { cmd: 'notes.go', note: B }, 'the arrows do not reach the Tacet note')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 5000 })
+  const wentTo = (page, words) => page.waitForFunction((w) => [...document.querySelectorAll('section[data-ui="toasts"] [data-hook="toast"]')].some((e) => e.textContent === w), `Đã về chỗ ghi chú “${words}”`, { timeout: 5000 }).then(() => true, () => false)
+  report.told = { old: await wentTo(page, 'vai lệch') } // written before notes kept the Studio's state
   report.stage = {
     back: await ev(() => window.__studio.snapshot().arena),
     list: await ev((id) => document.querySelector(`[data-note="${id}"] [data-cmd="notes.go"] small`).textContent, B),
@@ -340,11 +343,12 @@ try {
   assert.deepEqual(report.atEnd, { wrote: theEnd, back: theEnd, space: report.atEnd.space }, 'a note at the end of a clip: ' + JSON.stringify(report.atEnd))
   assert(report.atEnd.space > 5 && report.atEnd.space < 100, 'Space on the last frame: ' + JSON.stringify(report.atEnd))
   // A note in a test room, and back to it from another workspace.
+  const petals = 'cánh hoa thưa quá, thêm chừng gấp đôi ở vòng ngoài và bay chậm hơn'
   await ran.evaluate(() => window.__studio.commands.run('vfx.room.open', 'bloom'))
   await ran.waitForFunction(() => window.__studio.snapshot().t > 0.2 && window.__studio.tl.clip === 'lib:bloom', null, { timeout: 30000 })
   await ran.evaluate(() => window.__studio.commands.run('notes.open'))
   report.names.room = await line()
-  await ran.locator('[data-dialog="note"] textarea').fill('cánh hoa thưa')
+  await ran.locator('[data-dialog="note"] textarea').fill(petals)
   await ran.keyboard.press('Control+Enter')
   await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
   report.names.roomTitle = await ran.evaluate(() => document.querySelector('section[data-pane="effect"] h3')?.textContent)
@@ -352,6 +356,8 @@ try {
   await ran.waitForFunction(() => !window.__studio.snapshot().room, null, { timeout: 8000 })
   await ran.evaluate(() => window.__studio.commands.run('notes.go', window.__studio.notes.notes.at(-1).id))
   await ran.waitForFunction(() => window.__studio.snapshot().room?.id === 'bloom', null, { timeout: 30000 })
+  report.told.long = await wentTo(ran, petals.slice(0, 47) + '…')
+  assert.deepEqual(report.told, { old: true, long: true }, 'the message after going to a note: ' + JSON.stringify(report.told))
   await ran.waitForTimeout(900)
   report.names.back = await ran.evaluate(() => Math.round(window.__studio.snapshot().t * 60) - window.__studio.notes.notes.at(-1).frame)
   const { names } = report
