@@ -683,6 +683,35 @@ try {
     const again = { ...(await inPane()), offset: await page.evaluate(() => window.__studio.ref.state().offsetFrames) }
     assert(again.focus === 'ref.open' && again.shown && again.offset === matched.offsetFrames, 'the video opened again: ' + JSON.stringify(again))
     say('ref place', JSON.stringify({ seenIn, taken, again }))
+    // A file that is no video leaves the one in use where it was; Khớp frame này is one step of the history.
+    await page.evaluate((c) => { const tl = window.__studio.tl; tl.pick(c); tl.stop(true); tl.seek(0.5) }, CLIP)
+    await wait(300)
+    const now = () => page.evaluate(() => { const s = window.__studio.ref.state(), b = document.querySelector('#studio [data-pane="reference"] [data-cmd="ref.match"]'); return { name: s.name, loaded: s.loaded, offset: s.offsetFrames, shown: window.__studio.ref.video.checkVisibility(), match: b.disabled ? b.title : true } })
+    const kept = { was: await now() }
+    await page.setInputFiles('#studio [data-act="ref-file"]', { name: 'hong.webm', mimeType: 'video/webm', buffer: Buffer.from('not a video') })
+    await page.waitForFunction(() => /hong\.webm/.test(document.querySelector('[data-ui="toasts"]').textContent) && window.__studio.ref.state().loaded, null, { timeout: 10000 }).catch(() => {})
+    kept.bad = await now()
+    kept.said = await page.evaluate(() => document.querySelector('[data-ui="toasts"]').textContent)
+    assert.deepEqual(kept.bad, kept.was, 'a file that is no video takes the one in use away')
+    assert(/Không mở được hong\.webm\. Vẫn giữ studio-ref\.webm\./.test(kept.said), 'the file that did not open is not told: ' + kept.said)
+    await page.evaluate(() => { const r = window.__studio.ref; r.step(1); r.step(1) })
+    await wait(200)
+    await page.click('#studio [data-pane="reference"] [data-cmd="ref.match"]')
+    await wait(200)
+    kept.matched = (await now()).offset
+    await page.keyboard.press('Control+z')
+    await wait(200)
+    kept.undone = (await now()).offset
+    await page.keyboard.press('Control+Shift+z')
+    await wait(200)
+    kept.redone = (await now()).offset
+    await choose('tacet')
+    await wait(300)
+    kept.noClip = (await now()).match
+    say('ref kept', JSON.stringify(kept))
+    assert.deepEqual([kept.was.match, kept.matched, kept.undone, kept.redone], [true, kept.was.offset + 2, kept.was.offset, kept.was.offset + 2], 'Khớp frame này cannot be taken back')
+    assert.equal(kept.noClip, 'Chọn một clip trước: chưa có frame clip nào để khớp', 'Khớp frame này with no clip on the bar does nothing and does not say why')
+    await choose('hiyuki')
     await toggle(page, 'Tham khảo')
     report.ref = { held: held.map((h) => [h.clip, h.shown]), led: led.shown, matched: matched.offsetFrames, drift: +drift.toFixed(2) }
   }
