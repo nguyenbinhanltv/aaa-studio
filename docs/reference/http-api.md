@@ -56,6 +56,7 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
 | [document.read](#documentread) | `GET /studio-api/v1/projects/{project}/editor` | owner | edit | The working document at its newest revision. |
+| [document.events](#documentevents) | `GET /studio-api/v1/projects/{project}/events` | owner, read | look | Tells each save of the working document as it happens, whoever made it, until the caller hangs up. |
 | [document.save](#documentsave) | `POST /studio-api/v1/projects/{project}/editor` | owner | edit | Saves the working document as a new revision; with "upload", also a new model, or a new version of one. |
 | [document.reset](#documentreset) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Empties the working document, after keeping a copy of it. |
 | [document.restore](#documentrestore) | `POST /studio-api/v1/projects/{project}/editor` | owner | edit | Brings back the copy a reset kept, as a new revision. |
@@ -368,6 +369,18 @@ The working document at its newest revision.
 GET /studio-api/v1/projects/my-game/editor
 
 {"project":"my-game","revision":8,"state":{"note":"Second pass on the sword","removed":[],"labels":{"sword":"Long sword"},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","label":"Sword","rev":1}],"extensions":{"effects.levels":{"version":1,"data":{"slash":0.8}}}},"modelHashes":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},"modelRights":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":{"scope":"private","author":"","source":"","licence":"","forbids":false}},"backups":[5],"backupTimes":[1798000000000]}
+```
+
+#### document.events
+
+`GET /studio-api/v1/projects/{project}/events`, on the Studio's server `GET /__studio/projects/{project}/events`
+
+Tells each save of the working document as it happens, whoever made it, until the caller hangs up. The first event is the save the project has now; a project never saved has none yet. Read the document again when "revision" is above the one you have. A client that lost the line calls again and is told the newest.
+
+- Get Server-Sent Events named `saved`; the data of each is `{project, revision, at, by}`, as in history.
+
+```http
+GET /studio-api/v1/projects/my-game/events
 ```
 
 #### document.save

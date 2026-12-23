@@ -26,12 +26,12 @@ export function followProject(o: {
   o.own(
     followWindows((news) => {
       close()
-      close =
-        'error' in news
-          ? o.toast(t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: projectErrorWords(news.error) }), { error: true, action: open })
-          : o.toast(
-              t('The project was just saved in another window: {changed}. {x}', { changed: news.changed.join(', '), x: news.clash.length ? t('It clashes with what you have not saved: {clash}; when you save, the Studio asks which to keep.', { clash: news.clash.join(', ') }) : t('This window now shows the new version.') }),
-            )
+      if ('error' in news) {
+        close = o.toast(t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: projectErrorWords(news.error) }), { error: true, action: open })
+        return
+      }
+      const what = { changed: news.changed.join(', '), x: news.clash.length ? t('It clashes with what you have not saved: {clash}; when you save, the Studio asks which to keep.', { clash: news.clash.join(', ') }) : t('This window now shows the new version.') }
+      close = o.toast(news.by ? t('{by} just saved the project: {changed}. {x}', { by: news.by, ...what }) : t('The project was just saved in another window: {changed}. {x}', what))
     }),
   )
   if (o.kept?.length) o.toast(t('Not saved into the project: {kept}. What you had last time is still here.', { kept: o.kept.join(', ') }), { action: open })

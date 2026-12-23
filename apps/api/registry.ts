@@ -266,6 +266,9 @@ export function describeProjects(ctx: Context) {
 export const homeDir = (env: Env = process.env) =>
   resolve(env.AAA_HOME || join(env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local'))
 
+/** The asset that holds a project's working document (editor.ts). */
+export const STATE = 'studio-editor'
+
 /** The projects made in this editor, from a store's studio.sqlite (read only; none when there is no store yet). */
 export function localProjectsAt(file: string): { id: string; name: string }[] {
   if (!existsSync(file)) return []

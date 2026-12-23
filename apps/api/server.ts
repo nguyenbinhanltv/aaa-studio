@@ -12,6 +12,7 @@ import { authorizedProjects, context, editableProject, legacyProject, projectInf
 import { insertProject, projectKeyFile } from './projects.ts'
 import { contents, history, index, noteOn } from './contents.ts'
 import { author, editor } from './editor.ts'
+import { tellSaves } from './events.ts'
 import { answerNote, newNote, notesStore, signed } from './notes.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
@@ -274,6 +275,11 @@ export async function start(s: Store, projects: string[], n = port()) {
         return
       }
       ensure(url.startsWith(prefix) && !/[\\%]|\.\./.test(url.split('?')[0]), 'NOT_FOUND')
+      if (open?.name === 'document.events') {
+        ensure(role !== 'worker', 'FORBIDDEN')
+        ensure(editableProject(s, p), 'NOT_EDITABLE')
+        return tellSaves(res, p, s.root)
+      }
       const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
       const { row, result } = answer(
         { s, p, contract, role, body, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string },

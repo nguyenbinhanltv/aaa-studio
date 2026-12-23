@@ -21,6 +21,7 @@
 import { constants, accessSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import { isAbsolute, join, resolve } from 'node:path'
+import { hangUp } from '../api/events.ts'
 import { refusalOf, workshopRefusal, type Code } from '../api/faults.ts'
 import { studioRegistry } from '../../tools/project-packages'
 import { opensStudio, pageFor } from '../../tools/project-route'
@@ -69,6 +70,7 @@ function listen(server: http.Server, n: number, host: string, what: string) {
   for (const signal of ['SIGTERM', 'SIGINT'] as const)
     process.once(signal, () => {
       server.close(() => process.exit(0))
+      hangUp()
       server.closeIdleConnections()
       setTimeout(() => process.exit(0), 8000).unref()
     })
@@ -119,6 +121,8 @@ const OWN_MACHINE = /^\/studio-api\/v1\/projects\/[^/?#]+\/avatars\/(?:requests|
 
 /** Addresses that open the store. */
 const STORE = /^\/+(?:__studio|studio-api)\//
+/** The one that stays open and only looks at the store: a nightly copy neither waits for it nor holds it up. */
+const EVENTS = /^\/__studio\/projects\/[^/?]+\/events(?:\?|$)/
 
 function studio() {
   const given = process.env.AAA_ORIGIN || stop('AAA_ORIGIN is not set')
@@ -188,7 +192,7 @@ function studio() {
         next(e)
       }
     }
-    if (STORE.test(decode(req.url ?? ''))) turn(res, next)
+    if (STORE.test(decode(req.url ?? '')) && !EVENTS.test(req.url ?? '')) turn(res, next)
     else next()
   })
   // A saved project may hold large models, and the workshop's files are larger: a slow line needs its time.

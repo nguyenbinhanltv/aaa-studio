@@ -1,6 +1,8 @@
 import type { Plugin, Connect } from "vite";
+import type { ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { tellSaves } from "../apps/api/events.ts";
 import { failureOf, refusalOf, type Code } from "../apps/api/faults.ts";
 import { fromStudio } from "./vite-local-guard";
 import type { StudioRegistry } from "./project-packages";
@@ -12,11 +14,12 @@ import type { StudioRegistry } from "./project-packages";
 //   GET  /__studio/projects/<id>            the registry's decision on <id>: {id,status,kind,editable,capabilities,code,message}
 //   GET  /__studio/registry                 every project known here, with its decision
 //   GET|POST /__studio/projects/<id>/editor the project's working document (installed or local projects only)
+//   GET  /__studio/projects/<id>/events     each save of that document as it happens (apps/api/events.ts)
 // A refusal has the status, the sentence and the hint its code has everywhere (apps/api/faults.ts).
 export function projectEditor(registry: StudioRegistry): Plugin {
   const handler: Connect.NextHandleFunction = async (req, res, next) => {
     const path = (req.url ?? "").split("?")[0];
-    const match = /^\/__studio\/projects(?:\/([^/]+)(\/editor)?)?$/.exec(path);
+    const match = /^\/__studio\/projects(?:\/([^/]+)(\/editor|\/events)?)?$/.exec(path);
     if (!match && path !== "/__studio/registry") return next();
     const project = match?.[1];
     res.setHeader("Cache-Control", "no-store");
@@ -26,8 +29,11 @@ export function projectEditor(registry: StudioRegistry): Plugin {
       res.statusCode = status;
       res.end(JSON.stringify({ code, message, hint }));
     };
-    if (!fromStudio(req) || req.headers["x-studio"] !== "1")
+    // A page's EventSource sends no header of its own; it only reads.
+    const events = match?.[2] === "/events";
+    if (!fromStudio(req) || (req.headers["x-studio"] !== "1" && !events))
       return fail("FORBIDDEN");
+    if (events && req.method !== "GET") return fail("BAD_METHOD");
     if (req.method !== "GET" && req.method !== "POST")
       return fail("BAD_METHOD");
     try {
@@ -64,6 +70,7 @@ export function projectEditor(registry: StudioRegistry): Plugin {
       if (decision.status !== "available") return fail(decision.code as Code, decision.message);
       if (!decision.editable)
         return fail("NOT_EDITABLE");
+      if (events) return tellSaves(res as ServerResponse, project);
       const lib = await import(
         pathToFileURL(resolve("apps/api/editor.ts")).href
       );

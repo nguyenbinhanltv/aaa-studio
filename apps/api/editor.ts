@@ -13,9 +13,9 @@ import { characterRights, checkRights, fileTerms, proofOf, rights, rightsOf, sam
 // Default only for callers of the original single-project API: the package whose project.json says "legacy": true
 // (registry.ts). Every newer caller names its project.
 import { legacyProject } from './packages.ts'
+import { STATE } from './registry.ts'
 export const demoId = legacyProject() ?? ''
 /** The asset whose versions are the working document's. */
-export const STATE = 'studio-editor'
 const positive = z.number().int().positive()
 const short = z.string().trim().min(1).max(120)
 const model = z.object({ id, label: short, rev: positive }).strict()

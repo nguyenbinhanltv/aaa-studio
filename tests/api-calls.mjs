@@ -56,7 +56,7 @@ const plain = (v) => {
 }
 const calls = []
 /** One call. `server` holds the address, the key and a name; `as` says what is special about this call. */
-async function call(server, method, at, { as = '', body, raw, type, headers = {}, fresh = false } = {}) {
+async function call(server, method, at, { as = '', body, raw, type, headers = {}, fresh = false, until } = {}) {
   const given = body !== undefined ? JSON.stringify(body) : raw
   const r = await fetch(server.origin + at, {
     method,
@@ -64,7 +64,10 @@ async function call(server, method, at, { as = '', body, raw, type, headers = {}
     body: given,
     redirect: 'manual',
   })
-  const bytes = Buffer.from(await r.arrayBuffer())
+  // A stream has no end of its own: read up to what is waited for.
+  const parts = []
+  if (until && r.ok) for await (const part of r.body) if (parts.push(part) && Buffer.concat(parts).includes(until)) break
+  const bytes = until && r.ok ? Buffer.concat(parts) : Buffer.from(await r.arrayBuffer())
   const sort = (r.headers.get('content-type') ?? '').split(';')[0]
   let doc
   if (sort === 'application/json' && bytes.length) doc = JSON.parse(bytes.toString())
@@ -235,6 +238,8 @@ async function theStore() {
     for (const at of ['studio-notes', 'studio-notes?status=fixed&item=hiyuki', 'studio-notes?status=closed', `studio-notes/${hers}/picture`, 'studio-notes/n20261224-093000-zzz/picture', 'studio-notes/nothing/picture']) await newCall(look, 'GET', at)
     await newCall(look, 'POST', 'studio-notes', writeNew({ body: foot }))
     await newCall(read, 'GET', 'studio-notes')
+    await newCall(look, 'GET', 'events', { until: 'event: saved' })
+    await newCall(read, 'GET', 'events')
     for (const at of ['contents', 'history']) for (const who of [read, api.as('worker', P)]) await newCall(who, 'GET', at)
     // The workshop, on the same server.
     await workshopCalls({ ...doc, name: 'store owner@studio-demo' }, 'avatars', path.join(process.env.AAA_HOME, 'projects', P, 'avatars'))
@@ -518,6 +523,9 @@ async function theStudio() {
     await call(off, 'POST', at + 'vfx/job', { as: 'unknown tool', body: { tool: 'dance', args: [] } })
     await call(off, 'GET', at + 'assets', { as: 'not read, only asked', headers: { Origin: 'http://evil.invalid' } })
     await call(off, 'GET', at + 'qa')
+    await newCall(bare, 'GET', at + 'events', { until: 'event: saved' })
+    await newCall(bare, 'GET', at + 'events', { as: 'another site', headers: { Origin: 'http://evil.invalid' } })
+    await newCall(off, 'POST', at + 'events', { body: {} })
     await call(off, 'POST', at + 'qa/file?name=2026-12-23/one.json', { raw: '{}' })
     await call(off, 'POST', at + 'qa/file?name=one.json', { raw: '{}' })
     await call(off, 'GET', at + 'qa/file?name=one.json')

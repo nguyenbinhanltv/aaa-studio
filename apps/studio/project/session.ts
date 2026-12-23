@@ -13,7 +13,8 @@ import { announceSave, joinWindows } from './windows'
 //             store changed, which keeps the older one until a save asks (rebase.ts)
 //   place     the view as it was when the project opened or was last saved (trackPlace)
 // saveDocument() is the one way to save: it joins this window's edits with what another window saved meanwhile and asks
-// about a field both changed. A save tells the other windows of this browser (windows.ts); followWindows() hears theirs.
+// about a field both changed. A save tells the other windows of this browser (windows.ts); followWindows() hears theirs, and
+// those made outside this browser.
 
 export type Model = { id: string; label: string; rev: number }
 /** A saved model as an item of the Studio: `model:<id>` (apps/studio/characters/saved.ts). */
@@ -435,22 +436,27 @@ export async function catchUp() {
   const { conflicts } = rebase(start, mine, doc.state, { viewTouched, sameView: samePlace })
   return { changed: differences(before.state, doc.state, samePlace), clash: conflicts.map((c) => c.label) }
 }
-export type News = { changed: string[]; clash: string[] } | { error: unknown }
-/** Another window of this browser saved the project: its document is read at once and what it changed is told (a save
- *  that changed nothing is not). The returned function stops. */
+/** `by`: the name of the program that saved; none when it was the Studio, or gave no name. */
+export type News = { changed: string[]; clash: string[]; by?: string } | { error: unknown }
+/** The project was saved outside this window: its document is read at once and what it changed is told (a save that
+ *  changed nothing is not). The returned function stops. */
 export function followWindows(told: (news: News) => void): () => void {
-  return joinWindows(async (revision) => {
+  const ready = new Promise<void>((ok) => watchers.add(function first() {
+    watchers.delete(first)
+    ok()
+  }))
+  return joinWindows(async (revision, by) => {
     await saving // a save running here joins the two by itself
     await inFlight?.catch(() => {}) // the page is still reading the document, maybe the older one
     if (!current || revision <= current.revision) return
     try {
       const news = await catchUp()
-      if (news?.changed.length) told(news)
+      if (news?.changed.length) told({ ...news, by: by === 'Studio' ? undefined : by })
     } catch (error) {
       // Coming back from the back-forward cache is no news by itself.
       if (revision !== Infinity) told({ error })
     }
-  })
+  }, current ? Promise.resolve() : ready)
 }
 /** A saved model's file: the version the store's document uses, or the one asked for. */
 export async function modelBytes(id: string, rev?: number) {

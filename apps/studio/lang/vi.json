@@ -247,6 +247,7 @@
     "A backup of this project needs this model. Nothing was deleted.": "Một bản sao lưu của dự án cần model này. Chưa xóa gì.",
     "Delete for good": "Xóa hẳn",
     "Deleted when you save the project. After that it can still be put back.": "Sẽ xóa khi bạn lưu dự án. Sau đó vẫn đưa lại được.",
+    "{by} just saved the project: {changed}. {x}": "{by} vừa lưu dự án: {changed}. {x}",
     "{n} versions are still kept, {size}.": "Còn giữ {n} bản, {size}.",
     "A backup of this project needs it, so it cannot be deleted for good.": "Một bản sao lưu của dự án cần nó nên không xóa hẳn được.",
     "Delete {name} for good? Its {n} versions ({size}) cannot be brought back.": "Xóa hẳn {name}? Không lấy lại được {n} bản của nó ({size}).",

@@ -3,11 +3,11 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { ensure, type Store } from './db.ts'
 import { inspect } from './catalog.ts'
-import { STATE, headOf, savedAt } from './editor.ts'
+import { headOf, savedAt } from './editor.ts'
 import { facts, finished, modelHash } from './models.ts'
 import { placeOf, type Listed } from './notes.ts'
 import { projectInfo } from './packages.ts'
-import { packageContents } from './registry.ts'
+import { STATE, packageContents } from './registry.ts'
 import { characterRights, gltfHead, rightsOf, type Rights } from './rights.ts'
 
 /** The commit this server was started from; null for a copy without its Git history. */

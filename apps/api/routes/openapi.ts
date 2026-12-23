@@ -84,7 +84,8 @@ function operation(names: RouteName[], servers: Json[], onStudio: boolean, shape
     }
   const header = (name: string, description: string, required = true) => parameters.push({ name, in: 'header', required, description, schema: { type: 'string' } })
   if (r.once) header('Idempotency-Key', 'A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.')
-  if (onStudio && r.hosted && !r.says && !isWorkshop(r)) header('X-Studio', '1')
+  // A page's EventSource sends no header of its own.
+  if (onStudio && r.hosted && !r.says && !isWorkshop(r) && !(isBytes(r.answer) && r.answer.type === 'text/event-stream')) header('X-Studio', '1')
   for (const [name, what] of Object.entries(r.headers ?? {})) header(name, what, !/optional$/.test(what))
   const either = (schemas: Json[]) => (schemas.length > 1 ? { anyOf: schemas } : schemas[0])
   const examples = Object.fromEntries(names.map((n) => [n, { summary: ROUTES[n].does, value: ROUTES[n].example.body }]))
