@@ -499,7 +499,7 @@ try {
   for (let i = 0; i < 8 && reached.at(-1) !== 'picture'; i++) { await page.keyboard.press('F6'); reached.push(await ev(() => document.activeElement?.dataset.hook ?? '')) }
   assert.equal(reached.at(-1), 'picture', 'F6 does not come to the picture: ' + reached)
   const said = await ev(() => { const p = document.activeElement; return [p.getAttribute('role'), p.getAttribute('aria-label'), ...p.getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id).textContent)] })
-  assert.deepEqual(said, ['application', 'Hình trên sân', 'HIYUKI', 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Ctrl+↑ ↓ lại gần hoặc ra xa'])
+  assert.deepEqual(said, ['application', 'Hình trên sân', 'HIYUKI', (await page.evaluate(() => /mac/i.test(navigator.platform))) ? '⌘⇧← → ↑ ↓ xoay góc nhìn, ⌘↑ ↓ lại gần hoặc ra xa' : 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Ctrl+↑ ↓ lại gần hoặc ra xa'])
   const each = {}
   for (const key of ['Control+Shift+ArrowLeft', 'Control+Shift+ArrowRight', 'Control+Shift+ArrowUp', 'Control+Shift+ArrowDown', 'Control+ArrowUp', 'Control+ArrowDown', 'ArrowLeft', 'ArrowUp']) {
     const a = (await view()).cam

@@ -137,7 +137,7 @@ export async function fields({ open, outDir, errors }) {
     const now = async () => JSON.stringify([await at.inputValue(), await value(), (await rows()).undo.length])
     const was = await now()
     await at.focus()
-    await page.keyboard.press('Control+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('7')
     const typed = await at.inputValue()
     await page.keyboard.press('Escape'); await wait(150)
@@ -149,7 +149,7 @@ export async function fields({ open, outDir, errors }) {
   const uniform = (key, name) => () => ev(([k, n]) => window.__studio.shader.value(k, n), [key, name])
   await half('a uniform', box, uniform(prog.key, uname))
   await box.focus()
-  await page.keyboard.press('Control+a')
+  await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('0.25')
   await page.keyboard.press('Enter')
   await page.keyboard.type('9')
@@ -177,7 +177,7 @@ export async function fields({ open, outDir, errors }) {
 
   // ---- Ctrl+Z in the box ------------------------------------------------------------------------------------------
   report.box = {}
-  const type = async (at, text) => { await at.focus(); await page.keyboard.press('Control+a'); await page.keyboard.type(text) }
+  const type = async (at, text) => { await at.focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type(text) }
   const within = async (name, at, value, by, steps) => {
     // What the box says, what its slider says (the box again without one), and what is set.
     const now = async () => [+(await at.inputValue()), +(await at.evaluate((b) => (b.parentElement.querySelector('input[type="range"]') ?? b).value)), +(await value())]
@@ -218,7 +218,7 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => void window.__studio.commands.run('shader.savePreset'))
   const nameBox = page.locator('[data-dialog="shader-preset"] input')
   await nameBox.waitFor()
-  await nameBox.press('Control+a')
+  await nameBox.press('ControlOrMeta+a')
   await nameBox.press('Backspace')
   await ev(() => {
     const e = document.querySelector('[data-dialog="shader-preset"] [data-hook="field-error"]')

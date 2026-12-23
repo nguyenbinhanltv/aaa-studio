@@ -498,7 +498,7 @@ try {
   await v((x) => window.__studio.vfx.library().view(x), id)
   const box = page.locator('#studio [data-ui="inspector"]').getByLabel('Tỉ lệ: số')
   await box.click()
-  await page.keyboard.press('Control+a')
+  await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('2')
   const esc = []
   for (let i = 0; i < 3; i++) {
