@@ -47,7 +47,7 @@ One registry, `apps/api/registry.ts`, decides which projects exist and which a p
 |---|---|---|
 | installed | `projects/<id>/project.json` with `"integration": "studio/index.ts"`: trusted code checked into the repository | Yes, unless the allow list leaves it out. Has a working document |
 | local | A project made in this editor: `local-<uuid>`, a row of `editor_projects` in `AAA_HOME` | Yes. Data only; has a working document |
-| listed | An id the owner names in `AAA_PROJECTS` that is neither of the above (a game profile such as `tutien3d`, a character store) | Yes, data only: catalog API and characters, no working document (`NOT_EDITABLE` in Vite, `FORBIDDEN` in the API) |
+| listed | An id the owner names in `AAA_PROJECTS` that is neither of the above (a character store, for example) | Yes, data only: catalog API and characters, no working document (`NOT_EDITABLE` in Vite, `FORBIDDEN` in the API) |
 | not authorized | An installed package the allow list leaves out | No: `403 PROJECT_NOT_AUTHORIZED` on every route |
 | unsupported | `project.json` without an integration | No: `404 PROJECT_UNSUPPORTED` on every route, unless listed |
 | invalid | A manifest that claims an integration but breaks a rule; two packages with `"legacy": true` | No: `422 PROJECT_INVALID`; a build stops on it |
@@ -197,7 +197,7 @@ The store takes one save per revision, so two windows on one project meet at the
 
 In `apps/api/release.ts`:
 
-1. `candidate()` takes the exact set of revisions and dependencies of an asset and computes the bundle hash and the preview hash. For `tutien3d`, the bundle must have exactly body.glb, clips.json, effects.json and cues.json, match the motion contract, have every socket and a valid node tree.
+1. `candidate()` takes the exact set of revisions and dependencies of an asset and computes the bundle hash and the preview hash.
 2. `prepare()` writes the bundle, the two review steps `content` and `publish` tied to the preview hash, and one QA run.
 3. `decide()` adds a decision. A changed preview returns `STALE_PREVIEW`. The `publish` step needs the `content` step approved.
 4. `publish()` writes a `publishing` release, builds the folder in `staging/`, writes manifest.json, renames it to the release folder, checks every file again, then commits `published` and updates published.json.
@@ -219,7 +219,7 @@ In `apps/api/jobs.ts`. There is currently only the `verify` runner: it checks th
 
 ## HTTP API
 
-Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates three random keys per project and writes them to `sessions/<project>/`. Projects come from the registry's policy ([Projects](#projects)): every installed package and local project, or the allow list in `AAA_PROJECTS` (or `AAA_PROJECT`) plus the local projects. `tutien3d` is registered with the contract `integrations/tutien3d/motion.json`.
+Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates three random keys per project and writes them to `sessions/<project>/`. Projects come from the registry's policy ([Projects](#projects)): every installed package and local project, or the allow list in `AAA_PROJECTS` (or `AAA_PROJECT`) plus the local projects.
 
 | Key | May call |
 |---|---|
@@ -295,10 +295,6 @@ Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` 
 - **Check** reports free space, WAL size, the last backup, expired leases, missing objects and orphan objects, along with an integrity check.
 
 Commands: [AAA Studio local](../operations/local.md).
-
-## Tu Tiên integration
-
-`node tools/connector-host.ts tutien3d` runs the integration on a test store in `pilot/run-*`, using the game repo at `AAA_GAME` (default: the `tutien3d` folder next to the repo). The run takes fixtures from the game, loads two revisions of the `guardian` bundle, runs a check job, reviews, releases, backs up and restores. Adding `--verify` then has the game's importer load the bundle from the restored store. The game owns the importer, cache, lock and rollback: [Tu Tiên](../../integrations/tutien3d/README.md).
 
 ## Current limits
 

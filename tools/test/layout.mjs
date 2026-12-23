@@ -12,7 +12,7 @@ const check = (ok, message) => {
   if (!ok) errors.push(message)
 }
 const read = (p) => readFileSync(join(root, p), 'utf8')
-// A Studio checkout may have no projects/ or integrations/ at all: a missing folder holds nothing to check.
+// A Studio checkout may have no projects/ at all: a missing folder holds nothing to check.
 function walk(dir) {
   if (!existsSync(join(root, dir))) return []
   return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => {
@@ -25,7 +25,7 @@ for (const f of readdirSync(root)) {
   if (/\.md$/i.test(f)) check(['AGENTS.md', 'README.md'].includes(f), 'Unexpected document at root: ' + f)
   check(!['src', 'huyet-hoa', 'vfx-1215'].includes(f), 'Superseded root directory: ' + f)
 }
-// A reference into a project, connector or public/ asset folder that a physical copy of the Studio does not have is the
+// A reference into a project or public/ asset folder that a physical copy of the Studio does not have is the
 // business of that package's own checks (tests/projects-matrix.mjs). In this repository's git checkout every path counts.
 let gitTop = ''
 try {
@@ -33,10 +33,10 @@ try {
 } catch {}
 const isRepo = !!gitTop && resolve(gitTop) === resolve(root)
 const uninstalled = (p) => {
-  const top = /^(projects|integrations)\/[^/]+/.exec(p)?.[0] ?? /^(projects|integrations|public)(?=\/|$)/.exec(p)?.[0] ?? null
+  const top = /^projects\/[^/]+/.exec(p)?.[0] ?? /^(projects|public)(?=\/|$)/.exec(p)?.[0] ?? null
   return !isRepo && top !== null && !existsSync(join(root, top))
 }
-const dirs = ['docs', 'apps', 'packages', 'pipelines', 'projects', 'integrations', 'tools', 'tests']
+const dirs = ['docs', 'apps', 'packages', 'pipelines', 'projects', 'tools', 'tests']
 const all = dirs.flatMap(walk)
 const names = new Set(all)
 const index = read('docs/README.md')
@@ -48,7 +48,7 @@ for (const f of all) {
     check(!seen.has(digest), 'Duplicate document: ' + f + ' and ' + seen.get(digest))
     seen.set(digest, f)
   }
-  if (/^(docs|apps|packages|projects|integrations|pipelines|tests|tools)\//.test(f)) {
+  if (/^(docs|apps|packages|projects|pipelines|tests|tools)\//.test(f)) {
     check(
       !/(^|[._/-])(v\d+|old|new|latest|final|copy|backup)(?=[._/-])/i.test(f) || f === 'apps/api/backup.ts',
       'Versioned name: ' + f,
@@ -80,7 +80,7 @@ for (const f of all) {
     const p = relative(root, resolve(root, dirname(mounted), spec))
       .split(sep)
       .join('/')
-    if (!/^(apps|packages|pipelines|tools|projects|integrations|tests)\//.test(p)) {
+    if (!/^(apps|packages|pipelines|tools|projects|tests)\//.test(p)) {
       check(!/^(src|vfx-1215|huyet-hoa)\//.test(p), f + ' imports an obsolete path ' + spec)
       return
     }

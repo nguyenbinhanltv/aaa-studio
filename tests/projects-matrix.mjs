@@ -1,5 +1,5 @@
 // The project matrix: the same Studio in three physical copies of this checkout, each built and checked on its own.
-//   A  no projects at all: no projects/, no integrations/, no public/ (every file there belongs to a project)
+//   A  no projects at all: no projects/, no public/ (every file there belongs to a project)
 //   B  only tests/fixtures/projects/minimal: one model, no combat, HUD, avatar, audio or VFX, no page of its own
 //   C  only tests/fixtures/projects/alpha and beta: two independent projects, the local API off, on by default and on
 //      with an explicit allow list; switching, two tabs, and every store either one writes kept apart
@@ -41,7 +41,7 @@ const tail = (s, n = 14) => s.trim().split(/\r?\n/).slice(-n).join('\n')
 function sources() {
   return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: repo, encoding: 'utf8', maxBuffer: 64 << 20 })
     .split('\0')
-    .filter((f) => f && !/^(projects|integrations|public|work|dist|exports|node_modules)\//.test(f) && !f.includes('/node_modules/') && existsSync(join(repo, f)) && statSync(join(repo, f)).isFile())
+    .filter((f) => f && !/^(projects|public|work|dist|exports|node_modules)\//.test(f) && !f.includes('/node_modules/') && existsSync(join(repo, f)) && statSync(join(repo, f)).isFile())
 }
 function makeCopy(name, fixtures) {
   mkdirSync(TMP, { recursive: true })
@@ -236,13 +236,13 @@ const dumpStorage = (page) =>
 async function configA() {
   const dir = makeCopy('a', [])
   const home = storeDir()
-  record('A', 'copy has no projects/, integrations/ or public/', ['projects', 'integrations', 'public'].every((d) => !existsSync(join(dir, d))))
+  record('A', 'copy has no projects/ or public/', ['projects', 'public'].every((d) => !existsSync(join(dir, d))))
   const out = staticChecks('A', dir, home)
   if (!out) return
   const leak = []
   for (const f of readdirSync(out, { recursive: true }))
     if (/\.(js|html|css)$/.test(f)) {
-      const m = /studio-demo|hiyuki\/HIYUKI|ta-hoi-yen|sanctuary\.glb|tutien3d/i.exec(readFileSync(join(out, f), 'utf8'))
+      const m = /studio-demo|hiyuki\/HIYUKI|ta-hoi-yen|sanctuary\.glb/i.exec(readFileSync(join(out, f), 'utf8'))
       if (m) leak.push(`${f} contains "${m[0]}"`)
     }
   record('A', 'build output names no project', !leak.length, leak.slice(0, 5).join('\n'))

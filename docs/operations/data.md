@@ -14,7 +14,6 @@
 | Old notes | `notes/studio` | Owner not assigned: see [old notes](#old-notes). Kept as they are in the main checkout. Do not move, import or delete them |
 | Running work | `work` | Test cells, trial builds, logs, measurements, pipeline data. Worktrees link `work` to the main checkout. Delete only classified output: `node tools/work-prune.mjs <folder>` lists first; add `--apply` to actually delete. `--builds` takes whole old builds. See the [cleanup record](../planning/work-cleanup.md) |
 | Third-party tools | `vendor` and `LICENSES` | Keep bytes, names and licenses unchanged. Do not merge them into released assets |
-| Optional connectors | `integrations/<id>` (code and contract, in Git); its pilot's test stores in `pilot/run-*` next to AAA_HOME | See [connectors](#connectors) |
 
 ## Public sources
 
@@ -36,10 +35,6 @@ Studio Demo declares 14 public files. Eleven are made by its own pipelines (the 
 ## Old notes
 
 `notes/studio` holds 9 tracked files: `notes/studio/notes.json`, `notes/studio/notes.md` and 7 shots in `notes/studio/shots/`, committed on 2026-12-18 when the notes left the ignored `work/` folder. They were written before projects existed and mention items of several eras, some of them removed characters, so no project can claim them yet. The owner is not assigned: the user decides. Nothing reads them: the notes server writes `AAA_HOME/projects/<id>/annotations` (frame notes, above) and the tests use a temporary folder. The main checkout has uncommitted edits of the user's in them. Do not move, import, rewrite or delete them until the user names the project.
-
-## Connectors
-
-An optional connector (`integrations/<id>/`, today only Tu Tiên) is trusted code in Git: its contract, its `validate()` and its pilot. The backend loads it from one registration point, `apps/api/packages.ts` `connector()`, only when the folder is there, so removing it changes no build. A connector imports nothing of `apps/`: it is handed the validation helpers by the backend and typed by the backend's one documented surface for connectors, `tools/connector-host.ts`, which also runs its pilot (`node tools/connector-host.ts <id> [--verify]`) on a new test store in `pilot/run-*` next to AAA_HOME. Game sources, private files and tokens stay in the game's own repository.
 
 ## On this Windows machine
 

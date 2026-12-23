@@ -1,5 +1,5 @@
 // Are the documents still true? Checks README.md, AGENTS.md, docs/**/*.md and every tracked .md under
-// .agents/skills, pipelines, projects, integrations and LICENSES (a skill's own paths may be written from
+// .agents/skills, pipelines, projects and LICENSES (a skill's own paths may be written from
 // its folder, so `references/x.md` in .agents/skills/<name>/ counts when it is there):
 //   - every path in backticks or in a command exists (placeholders such as <name> or * are skipped);
 //   - every file named without its folder exists somewhere in the project;
@@ -11,7 +11,7 @@
 // Paths into folders outside git (work/, assets/, dist/, exports/) are checked only where that folder
 // is there, so a fresh clone passes. work/ also holds what the gate writes (logs, builds, test output),
 // so it counts as there only with the pipeline data in it: work/hiyuki-katana, which docs/production/assets.md keeps.
-// A physical copy of the Studio without projects/, integrations/ or public/ (tests/projects-matrix.mjs) skips the facts
+// A physical copy of the Studio without projects/ or public/ (tests/projects-matrix.mjs) skips the facts
 // only an absent package can prove: its paths and links, file names and ?switches nothing left in the tree reads.
 // Outside a git checkout the tracked .md files are the ones on disk. In the git checkout nothing is skipped.
 //   node tools/test/docs.mjs
@@ -26,7 +26,7 @@ const read = (p) => readFileSync(at(p), 'utf8')
 
 const walk = (dir) => !existsSync(at(dir)) ? [] : readdirSync(at(dir), { withFileTypes: true }).filter(e => e.name !== 'node_modules' && !e.isSymbolicLink()).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
 // Tracked files only: untracked skills someone keeps beside the repo are theirs, not the project's.
-const own = ['.agents/skills', 'pipelines', 'projects', 'integrations', 'LICENSES']
+const own = ['.agents/skills', 'pipelines', 'projects', 'LICENSES']
 let top = ''
 try { top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch {}
 // In this repository's own git checkout every tracked path must be there. Outside one (a physical copy of the Studio,
@@ -35,16 +35,16 @@ const isRepo = !!top && resolve(top) === resolve(root)
 const tracked = (isRepo
   ? execFileSync('git', ['ls-files', '--', ...own], { cwd: root, encoding: 'utf8' }).split('\n')
   : own.flatMap(walk)).filter((f) => f.endsWith('.md'))
-// Paths into a project, connector or asset folder this checkout does not have.
+// Paths into a project or asset folder this checkout does not have.
 const uninstalled = (p) => {
-  const head = /^(projects|integrations)\/[^/]+/.exec(p)?.[0] ?? /^(projects|integrations|public)(?=\/|$)/.exec(p)?.[0] ?? null
+  const head = /^projects\/[^/]+/.exec(p)?.[0] ?? /^(projects|public)(?=\/|$)/.exec(p)?.[0] ?? null
   return !isRepo && head !== null && !existsSync(at(head))
 }
 let skipped = 0
 const docs = ['README.md','AGENTS.md',...walk('docs').filter(f => f.endsWith('.md')), ...tracked]
-// A copy is partial when a project or connector the docs describe is not in it: then names that only that package
+// A copy is partial when a project the docs describe is not in it: then names that only that package
 // defines (a file name, a ?switch) cannot be proven here.
-const partial = !isRepo && docs.some((d) => [...read(d).matchAll(/\b(?:projects|integrations)\/[a-z0-9][\w-]*(?=\/)/g)].some((m) => uninstalled(m[0])))
+const partial = !isRepo && docs.some((d) => [...read(d).matchAll(/\bprojects\/[a-z0-9][\w-]*(?=\/)/g)].some((m) => uninstalled(m[0])))
 const skillDir = (doc) => doc.match(/^\.agents\/skills\/[^/]+/)?.[0]
 const exists = (doc, path) => existsSync(at(path)) || (skillDir(doc) !== undefined && existsSync(at(skillDir(doc) + '/' + path)))
 // The avatar skills (the ones packages/avatar/PROVENANCE.json lists) run inside a character folder: their
