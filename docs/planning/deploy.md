@@ -1,6 +1,6 @@
 # Deploying the Studio to the k3s cluster
 
-The user asked for this plan on 2026-12-23: the Studio on their own k3s cluster, namespace `aaa-studio`, at `https://studio3d.alandev.io.vn`. **Status: D0 to D5 are done; the site runs since 2026-12-23.** D6, the backup, is next.
+The user asked for this plan on 2026-12-23: the Studio on their own k3s cluster, namespace `aaa-studio`, at `https://studio3d.alandev.io.vn`. **Status: D0 to D5 are done; the site runs since 2026-12-23.** Of D6, the nightly copy on the server is written; where copies go outside the server is the user's choice and still open.
 
 This is a smaller job than [Cloud](cloud.md), which stays on hold: one user, one server process, the same SQLite store. No PostgreSQL, no S3, no accounts of our own. The approval lifts two lines for this deployment only: "Do not turn on remote services or change cluster configuration" in the [roadmap](../roadmap.md), and "Out of scope" in [AAA Studio local](../operations/local.md).
 
@@ -89,7 +89,7 @@ Each round is one pull request or one approved change on the cluster.
 | D3 · done | GitHub Actions (`.github/workflows/studio.yml`): on a pull request, types, the quick checks and the server's own test on the folder the image is made of; on a button, image → GHCR → the `deploy` branch | The first run of the button writes a manifest that names the image by commit |
 | D4 · done | First start on the cluster with an empty store: namespace, Secret (typed by the user), the Argo CD application, certificate | Signed out: the front page opens; every other address answers with the login page or 401, also for a picture fetched a minute earlier while signed in. A second GitHub account is refused. The Studio opens signed in |
 | D5 · done | The private data: a snapshot of the user's store (`apps/api/backup.ts`) restored on the volume, the character folders `projects/<project>/avatars` copied beside it (a snapshot leaves them out), and `HIYUKI.glb` copied with its SHA-256 checked | Same record counts and hashes as the source; both characters open; a saved change is still there after the pod restarts |
-| D6 | Backup and care: a nightly snapshot with the character folders, made by the running server (today's command wants it stopped), copied off the node; a restore drill; how to go back a version; [operations](../operations/local.md) gets its own page for this | A snapshot restored into a second volume opens with the same counts |
+| D6 · part | Backup and care. Written: a nightly copy with the character folders, made while the server runs (`apps/host/nightly.ts`); how to go back to a copy or a version ([the Studio on the server](../operations/hosted.md)). Open: copies outside the server, the restore drill | A snapshot restored into a second volume opens with the same counts |
 
 D2 and D3 can go side by side. Nothing touches the cluster before D4, and D4 starts only on the user's word.
 
@@ -121,7 +121,7 @@ From that day there are two stores, and nothing syncs them.
 
 **Deploying is a button, not every merge.** Two machines merge into `main` several times a day, and the full browser gate does not run on GitHub. The user picks the commit.
 
-**Going back.** Revert the commit on the `deploy` branch; Argo CD puts the earlier image back. A database migration does not go back with it: the store keeps the database from before an upgrade, so D6 says how to use it.
+**Going back**, and everything else about running it, is in [the Studio on the server](../operations/hosted.md).
 
 **Sizes to start with.** Studio: 100m CPU and 256 MiB requested, 1 GiB limit. Login: 10m and 32 MiB, 128 MiB limit. Volume: 20 GiB, can grow. The user's store is 16 MB today.
 
@@ -130,7 +130,7 @@ From that day there are two stores, and nothing syncs them.
 | Risk | Answer |
 |---|---|
 | Two stores drift apart: the user's machine and the server | They are separate copies; nothing syncs or merges them. The user names the one they work in. Models and projects move by export and import |
-| The one node or its disk fails | The volume has one copy on that disk. Until D6 copies snapshots elsewhere, the store on the user's machine is the only other copy |
+| The one node or its disk fails | The volume has one copy on that disk, and the nightly copies are on the same disk. Until they also go elsewhere, the store on the user's machine is the only other copy |
 | Large uploads | Cloudflare's free plan stops a request at 100 MB, and ingress-nginx at 1 MB unless told otherwise. The ingress is set to 100 MB; the workshop's 256 MB model step stays on the user's machine |
 | The login proxy is misconfigured | `--github-user` allows one name. D4's checks run signed out, with other account names and against the edge cache, and are repeated after every change to the login |
 | A new release breaks saving | Snapshot before every deploy, then a save and a reload as the smoke test |
