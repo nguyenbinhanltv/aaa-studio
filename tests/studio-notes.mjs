@@ -402,6 +402,24 @@ try {
   report.whose.tacet = await whose()
   const tree = mine.length, room = { tree, ticks: 1, view: 1 }
   assert.deepEqual(report.whose, { clip: { tree, ticks: 3, view: saved().filter((n) => n.item === 'hiyuki' && !n.state?.room).length }, room, palette: 'Về chỗ ghi chú: ' + petals.slice(0, 47) + '… · ' + names.roomTitle, tacet: room }, 'whose the notes are: ' + JSON.stringify(report.whose))
+  // A room that shows one of many: a note on a material sample is that sample's, not the next one's.
+  await ran.evaluate(() => window.__studio.commands.run('vfx.room.open', 'materials'))
+  const samples = () => ran.evaluate(() => [...document.querySelectorAll('#studio [data-cmd="room.sample"]')].map((b) => b.dataset.id))
+  await ran.waitForFunction(() => window.__studio.vfx.room()?.state?.id, null, { timeout: 30000 })
+  const [one, next] = await samples()
+  const sample = async (id) => {
+    await ran.evaluate((i) => window.__studio.vfx.open('materials', { id: i }), id)
+    await ran.waitForFunction((i) => window.__studio.vfx.room()?.state?.id === i, id, { timeout: 30000 })
+    await ran.waitForTimeout(700)
+    return (await whose()).view
+  }
+  report.samples = [await sample(one)]
+  await ran.evaluate(() => window.__studio.commands.run('notes.open'))
+  await ran.locator('[data-dialog="note"] textarea').fill('mẫu này sáng quá')
+  await ran.keyboard.press('Control+Enter')
+  await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
+  report.samples.push(await sample(one), await sample(next), await sample(one))
+  assert.deepEqual(report.samples, [0, 1, 0, 1], 'whose the note on a sample is: ' + JSON.stringify([one, next, report.samples]))
   // What agents read of the same notes.
   const md = fs.readFileSync(path.join(notesDir, 'notes.md'), 'utf-8'), part = (head) => md.split('\n## ').find((s) => s.startsWith(head)) ?? ''
   report.md = {
