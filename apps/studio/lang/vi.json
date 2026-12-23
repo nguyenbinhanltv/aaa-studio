@@ -845,6 +845,10 @@
     "{n} LOD groups, {m} levels at most. Read from the model's T.LOD.": "{n} nhóm LOD, nhiều nhất {m} mức. Đọc từ T.LOD của model."
   },
   "sounds": {
+    "Not saved yet: {names}": "Chưa lưu: {names}",
+    "Not saved yet: {names} and {n} more": "Chưa lưu: {names} và {n} âm khác",
+    "Every level is saved": "Mọi mức đã được lưu",
+    "Save every level changed here into the project on this machine": "Lưu mọi mức đã đổi ở đây vào dự án trên máy này",
     "Not saved yet": "Chưa lưu"
   },
   "vfx": {

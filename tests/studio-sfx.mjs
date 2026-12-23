@@ -283,6 +283,18 @@ try {
   assert.equal(await levelBox.inputValue(), '100')
   await levelBox.fill('140')
   await levelBox.press('Enter')
+  // The line says whose level is not saved: this sound's needs no name, another's is named; back at the saved level, nothing is.
+  const line = () => row.locator('[role="status"]').textContent()
+  assert.equal(await line(), 'Chưa lưu')
+  await page.click('#studio [data-sfx="slot:sfx_hit_light"]')
+  await page.waitForFunction(() => document.querySelector('#studio [data-hook="sfx-level"] input[type="number"]').value === '100', null, { timeout: 5000 })
+  assert.equal(await line(), 'Chưa lưu: Trúng nặng', 'beside a sound that was not changed')
+  await levelBox.fill('90'); await levelBox.press('Enter')
+  assert.equal(await line(), 'Chưa lưu: Trúng nặng, Trúng nhẹ')
+  await levelBox.fill('100'); await levelBox.press('Enter')
+  assert.equal(await line(), 'Chưa lưu: Trúng nặng', 'a level typed back to the saved one')
+  await pickHeavy()
+  await page.waitForFunction(() => document.querySelector('#studio [data-hook="sfx-level"] input[type="number"]').value === '140', null, { timeout: 5000 })
   // Not saved: a reload asks first, and staying keeps the level. Once it is saved the reload below goes at once.
   const leaving = []
   const answer = (d) => (leaving.push(d.type()), leaving.length > 1 ? d.accept() : d.dismiss())

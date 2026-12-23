@@ -212,7 +212,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   const facts = h("dl", { class: "sfx-facts m-0 grid grid-cols-2 gap-3 @min-[560px]:grid-cols-4" });
   const numbers = h("table", { data: { hook: "sfx-numbers" }, class: "sfx-numbers" });
   const plot = (name: string, ...kids: Node[]) => h("figure", { class: "m-0 flex min-h-0 flex-col gap-1" }, h("figcaption", { class: "text-xs text-dim" }, name), ...kids);
-  const levels = soundLevels(o.own);
+  const levels = soundLevels(o.own, (key) => sounds.find((s) => !s.sample && s.key === key)?.label ?? key);
   const stage = h(
     "div",
     { data: { hook: "sfx-stage" }, class: "sfx-stage flex min-h-full flex-col gap-4 p-5", hidden: true },
