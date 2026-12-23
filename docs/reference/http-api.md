@@ -48,7 +48,7 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 | [contents](#contents) | `GET /studio-api/v1/projects/{project}/contents` | owner, read | look | What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, and the models and characters saved in it. |
 | [history](#history) | `GET /studio-api/v1/projects/{project}/history` | owner, read | look | When the working document was saved and who said they saved it, newest first, 50 at a time. |
 | [registry](#registry) | `GET /__studio/registry` | - | look | Every project this computer knows, also one that does not open, and why. |
-| [projects.list](#projectslist) | `GET /__studio/projects` | - | look | The projects made in the Studio. |
+| [projects.list](#projectslist) | `GET /__studio/projects` | - | look | The projects made in the Studio, and no installed one; registry lists every project. |
 | [projects.read](#projectsread) | `GET /__studio/projects/{project}` | - | look | Whether one project opens here, and why not. The status of the answer is that of its "code". |
 
 ### Working document
@@ -1769,7 +1769,7 @@ GET /__studio/registry
 
 `GET /__studio/projects`, on the Studio's server
 
-The projects made in the Studio.
+The projects made in the Studio, and no installed one; registry lists every project.
 
 - Get `{ id: string, name: string, models: integer }[]`
 

@@ -126,7 +126,7 @@ export function notesStore(id: string, legacy = false, home = homeDir()) {
     writeFileSync(resolve(shots, note + '.jpg'), jpeg)
     return `shots/${note}.jpg`
   }
-  return { load, change, picture, keepPicture }
+  return { dir, load, change, picture, keepPicture }
 }
 
 /** What can be written on, as the project's contents name it. */

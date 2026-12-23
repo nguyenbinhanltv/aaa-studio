@@ -5,6 +5,7 @@
 //   --project <id> (or AAA_PROJECT)  the project, as in every tool (tools/project-cli.mjs)
 //   --at <address> (or STUDIO)       ask the Studio running there, whichever store it has; without it, the store in AAA_HOME
 //   --by <name>                      who writes ("agent"); the note keeps it
+// Which store it used, and that there was nothing to list, goes to stderr.
 // Items and clips are named by id, as `/?item=…&clip=…` does; a shipped project's stand in its catalog/contents.json.
 import { parseArgs } from 'node:util'
 import { STATUS, answerNote, newNote, notesStore, placeOf } from '../apps/api/notes.ts'
@@ -29,11 +30,13 @@ function open() {
   if (!opt.at) {
     const p = orExit(() => cliProject({ tool: 'studio-note', fallback: 'legacy', local: true, env: picked ? { ...process.env, AAA_PROJECT: picked } : process.env, args: [] }))
     const store = notesStore(p.id, p.package?.legacy === true)
+    console.error(`studio-note: the notes of ${p.id} in ${store.dir}`)
     return { project: p.id, load: store.load, change: async (edit) => store.change(edit) }
   }
   const project = picked ?? process.env.AAA_PROJECT ?? stop('name a project with --project <id> or AAA_PROJECT')
   const url = new URL(`/__studio/projects/${encodeURIComponent(project)}/notes`, opt.at)
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) stop('only a Studio on this computer: ' + url.hostname)
+  console.error(`studio-note: the notes of ${project} in the Studio at ${url.origin}`)
   const ask = async (note) => {
     const r = await fetch(url, note && { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) }).catch(() => stop(`nothing answers at ${url.origin}: start the Studio with npm run dev, or leave --at and STUDIO out`))
     const said = await r.json().catch(() => ({}))
@@ -53,11 +56,13 @@ const notes = open()
 
 if (cmd === 'list') {
   if (id && !(id in STATUS)) usage()
-  for (const n of await notes.load())
-    if (!id || n.status === id) {
-      const at = [n.itemName, n.clip, typeof n.frame === 'number' && `frame ${n.frame}`].filter(Boolean).join(' · ')
-      console.log(`${n.id}  [${STATUS[n.status] ?? n.status}]  ${at}\n    ${String(n.text).replace(/\n/g, '\n    ')}`)
-    }
+  const indent = (text) => '    ' + String(text).replace(/\n/g, '\n    ')
+  const found = (await notes.load()).filter((n) => !id || n.status === id)
+  for (const n of found) {
+    const at = [n.itemName, n.clip, typeof n.frame === 'number' && `frame ${n.frame}`, n.created && String(n.created).slice(0, 16).replace('T', ' ') + ' UTC'].filter(Boolean).join(' · ')
+    console.log([`${n.id}  [${STATUS[n.status] ?? n.status}]  ${at}`, indent(n.text), ...(n.reply ? [indent('Answer: ' + n.reply)] : [])].join('\n'))
+  }
+  if (!found.length) console.error(`studio-note: no ${id ? `note is "${id}"` : 'notes'}`)
 } else if (cmd === 'add') {
   const text = words.join(' ').trim(), frame = opt.frame === undefined ? undefined : Number(opt.frame)
   if (!id || !text || (frame !== undefined && !(opt.clip && Number.isInteger(frame) && frame >= 0))) usage()

@@ -11,7 +11,8 @@ import { answerNote, newNote, notesStore, placeOf, signed, type Note } from '../
 
 const root = join(import.meta.dirname, '../../..')
 const node = promisify(execFile)
-const cli = async (home: string, ...args: string[]) => (await node(process.execPath, ['tools/studio-note.mjs', ...args], { cwd: root, env: { ...process.env, AAA_HOME: home, STUDIO: '', STUDIO_NOTES_DIR: '', AAA_PROJECT: '' } })).stdout.trim()
+const run = (home: string, ...args: string[]) => node(process.execPath, ['tools/studio-note.mjs', ...args], { cwd: root, env: { ...process.env, AAA_HOME: home, STUDIO: '', STUDIO_NOTES_DIR: '', AAA_PROJECT: '' } })
+const cli = async (home: string, ...args: string[]) => (await run(home, ...args)).stdout.trim()
 const P = ['--project', 'studio-demo']
 
 test('a note says who wrote each entry; the Studio\'s own are the user\'s', () => {
@@ -43,9 +44,13 @@ test('programs that write at once lose nothing, and one that was stopped holds n
 
 test('the command line lists, adds and answers in English, in the store or through a running Studio', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-note-cli-'))
+  const none = await run(tmp.path, 'list', ...P)
+  assert.equal(none.stdout, '')
+  assert.ok(none.stderr.includes('studio-demo in ' + join(tmp.path, 'projects/studio-demo/annotations')) && none.stderr.includes('no notes'), none.stderr)
   const id = await cli(tmp.path, 'add', 'hiyuki', 'The left foot slides', '--clip', 'idle', '--frame', '30', '--by', 'Helper', ...P)
-  assert.match(await cli(tmp.path, 'list', 'new', ...P), new RegExp(`^${id}  \\[New\\]  HIYUKI · idle · frame 30\n    The left foot slides$`))
+  assert.match(await cli(tmp.path, 'list', 'new', ...P), new RegExp(`^${id}  \\[New\\]  HIYUKI · idle · frame 30 · [-\\d]{10} [:\\d]{5} UTC\n    The left foot slides$`))
   assert.equal(await cli(tmp.path, 'set', id, 'fixed', 'held', 'still', ...P), `${id} -> Fixed, waiting for you`)
+  assert.match(await cli(tmp.path, 'list', 'fixed', ...P), /The left foot slides\n    Answer: held still$/)
   const file = join(tmp.path, 'projects/studio-demo/annotations/notes')
   const [note] = JSON.parse(readFileSync(file + '.json', 'utf8'))
   assert.deepEqual([note.fps, note.t, note.reply, note.history.map((h: any) => [h.status, h.by])], [60, 0.5, 'held still', [['new', 'Helper'], ['fixed', 'agent']]])
@@ -72,7 +77,9 @@ test('the command line lists, adds and answers in English, in the store or throu
     const other = join(tmp.path, 'empty')
     const there = await cli(other, 'add', 'tacet', 'Too fast', ...at)
     await cli(other, 'set', there, 'working', ...at)
-    assert.match(await cli(other, 'list', ...at), /\[Being fixed\] {2}Tacet Construct/)
+    const list = await run(other, 'list', ...at)
+    assert.match(list.stdout, /\[Being fixed\] {2}Tacet Construct/)
+    assert.ok(list.stderr.includes('in the Studio at ' + at[1]), list.stderr)
     assert.ok(theirs.length === 1 && !existsSync(other))
   } finally {
     studio.close()

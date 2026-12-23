@@ -70,7 +70,7 @@ export const STUDIO = {
   }),
   'projects.list': route({
     group: 'Projects', ...HERE, method: 'GET', studio: '/__studio/projects', agent: 'look',
-    does: 'The projects made in the Studio.',
+    does: 'The projects made in the Studio, and no installed one; registry lists every project.',
     answer: z.array(z.strictObject({ id: z.string(), name: z.string(), models: z.number().int().describe('How many models it has.') })),
     example: { answer: [{ id: LOCAL, name: 'My game', models: 2 }] },
   }),
