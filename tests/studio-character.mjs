@@ -41,6 +41,9 @@
 // 12. By keyboard in Hoạt ảnh the focus stays where the work is: on the row of the clip Enter played (a click of the mouse
 //    leaves it to the stage), on the next trace when one is taken off, or on Thêm, and on Gắn after Bỏ gắn. A source with no
 //    clip in it says so.
+// 13. Long names at 1024x700 (a file of 100 letters, a character of 80, a clip of 60): nothing scrolls sideways, and each is whole
+//    on the sheet, on its card, in the grid, over its clips and in the message; in the list it is cut with "…" inside its row,
+//    whole while the row has the keyboard, and in the tooltip of the list's head.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -647,6 +650,64 @@ try {
   say('view', JSON.stringify(report.view))
   await page.close()
 
+  // ---- 13. long names ----
+  {
+    const FILE = 'nhan_vat_phu_canh_mo_dau_ban_dung_thu_lan_thu_muoi_hai_toc_dai_ao_choang_do_kiem_dai_ban_cuoi_cung.glb'
+    const NAME = 'Công chúa Nguyễn Phúc Hoàng Anh Thư của Vương quốc Biển Đông và Quần đảo Bình Minh.vrm'
+    const CLIP = 'Chém xoay hai vòng rồi lùi ba bước về thế thủ bên trái, lần 7'
+    /** The GLB with its first clip called `name`. */
+    const renamed = (glb, name) => {
+      const b = Buffer.from(glb), n = b.readUInt32LE(12), json = JSON.parse(b.subarray(20, 20 + n).toString()), bin = b.subarray(20 + n), head = Buffer.from(b.subarray(0, 20))
+      json.animations[0].name = name
+      let text = Buffer.from(JSON.stringify(json)); text = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 32)])
+      head.writeUInt32LE(20 + text.length + bin.length, 8); head.writeUInt32LE(text.length, 12)
+      return Buffer.concat([head, text, bin])
+    }
+    page = await open(1024, 700)
+    const long = (report.long = {})
+    for (const [name, buffer] of [[NAME, Buffer.from(sampleVRM({ name: 'Mẫu' }))], [FILE, renamed(clipGlb(), CLIP)]]) {
+      await page.setInputFiles('#studio input[type=file][data-local]', { name, mimeType: 'model/gltf-binary', buffer })
+      await page.waitForFunction((n) => document.title.endsWith(n), name, { timeout: 20000 })
+    }
+    await page.waitForTimeout(500)
+    /** Of the elements of `sel` that show: the text, and whether any of it is out of sight (its own box, or one round it, cuts it). */
+    const whole = (sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => {
+      const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect()
+      let cut = 0
+      for (let p = e; p && p !== document.body; p = p.parentElement) if (/hidden|clip|auto|scroll/.test(getComputedStyle(p).overflowX)) cut = Math.max(cut, b.right - p.getBoundingClientRect().right, e === p ? b.bottom - p.getBoundingClientRect().bottom : 0)
+      return [e.textContent.trim().slice(0, 12), cut <= 1.5]
+    }), sel)
+    const sideways = () => page.evaluate(() => [...document.querySelectorAll('#studio [data-ui="browser"] *, #studio [data-ui="inspector"] *')].filter((e) => e.checkVisibility() && /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map((e) => e.dataset.hook ?? e.className))
+    await tab(page, 'tab:book')
+    long.sheet = await whole('#studio [data-pane="book"] h3')
+    long.cards = await whole('#studio [data-hook="model-card"] > span')
+    await tab(page, 'panel:browser')
+    const row = (id) => `#studio [data-hook="tree-item"][data-item="${id}"]`
+    long.grid = [await whole(`${row('local:1')} > span > span, ${row('local:2')} > span > span`), await sideways()]
+    await page.click('#studio [data-cmd="tree.view"]')
+    await page.focus(row('local:1')); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(150)
+    long.list = [await whole(`${row('local:1')} > span > *`), await whole(`${row('local:2')} > span > span`), await sideways()]
+    // A short name is never the one that gives way: a hair less than its width is already an "…".
+    long.short = await page.evaluate(() => [...document.querySelectorAll('#studio [data-hook="tree-item"]:not([data-item^="local:"])')].filter((b) => b.checkVisibility()).filter((b) => { const e = b.querySelector(':scope > span').firstElementChild, r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.01 }).map((b) => b.dataset.item))
+    await page.hover('#studio [data-hook="title"] strong')
+    long.head = ((await page.getAttribute('#studio [data-hook="title"] p', 'title')) ?? '').startsWith(FILE)
+    await page.click('#studio [data-cmd="tree.view"]')
+    await tab(page, 'ws:animation'); await tab(page, 'panel:browser'); await page.waitForTimeout(300)
+    long.clips = [await whole('#studio [data-hook="clip-group"], #studio [data-clip] > span'), await sideways()]
+    await tab(page, 'ws:character'); await tab(page, 'tab:book')
+    await page.evaluate(() => window.__studio.commands.run('char.drop', 'local:2')); await page.waitForTimeout(500)
+    long.message = await whole('[data-hook="toast"] > span')
+    say('long names', JSON.stringify(long))
+    const [f, n, c] = [FILE, NAME, CLIP].map((x) => x.slice(0, 12))
+    assert.deepEqual([long.sheet, long.cards], [[[f, true]], [[n, true], [f, true]]], 'a long name is cut on the sheet')
+    assert.deepEqual(long.grid, [[[n, true], [f, true]], []], 'a long name is cut in the grid, or makes it scroll sideways')
+    assert.deepEqual(long.list, [[[n, true], ['Trên máy này', true]], [[f, false]], []], 'a long name in the list runs out of its row, or is not whole with the keyboard on it')
+    assert.deepEqual(long.short, [], 'a short name is cut for the line beside it')
+    assert.equal(long.head, true, 'the head of the list has no tooltip with the whole name')
+    assert.deepEqual(long.clips, [[[f, true], [c, true], ['Đi', true]], []], 'a long name over the clips, or of a clip')
+    assert.deepEqual(long.message, [['Đã bỏ nhan_v', true]], 'the message about a long name')
+    await page.close()
+  }
   // ---- 4. labels, and the pictures ----
   for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     page = await open(w, h)

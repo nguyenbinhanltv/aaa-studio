@@ -293,8 +293,8 @@ export function characterPanel(
       list.map((m) =>
         h(
           "div",
-          { class: "ch-model flex flex-wrap items-center gap-1.5 rounded-xl bg-inset p-3 [&>button]:w-auto", data: { hook: "model-card", id: m.entry.id } },
-          h("span", { class: "min-w-0 flex-1 truncate text-sm font-medium", title: m.entry.name }, m.entry.name),
+          { class: "ch-model flex flex-wrap items-center justify-end gap-1.5 rounded-xl bg-inset p-3 [&>button]:w-auto", data: { hook: "model-card", id: m.entry.id } },
+          h("span", { class: "max-w-full flex-auto text-sm font-medium [overflow-wrap:anywhere]" }, m.entry.name),
           button({ variant: "outline", size: "sm", cmd: "item.choose", args: m.entry.id, label: t("See {name}", { name: m.entry.name }) }, t("See")),
           button({ variant: "ghost", size: "sm", cmd: "char.drop", args: m.entry.id, label: t("Remove {name}", { name: m.entry.name }), attrs: { title: t("Remove this model and give its GPU memory back") } }, t("Remove")),
           h(

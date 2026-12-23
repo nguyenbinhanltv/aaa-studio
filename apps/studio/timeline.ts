@@ -108,7 +108,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     const list: HTMLElement[] = [];
     let group = "";
     for (const c of shown()) {
-      if (c.group && c.group !== group) list.push(h("h4", { data: { hook: "clip-group" }, class: "st-clipgroup" }, (group = c.group)));
+      if (c.group && c.group !== group) list.push(h("h4", { data: { hook: "clip-group" }, class: "st-clipgroup [overflow-wrap:anywhere]" }, (group = c.group)));
       const b = button(
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: t("{dur} frames at {c} FPS", { dur: Math.round(c.dur * fpsOf(c)), c: fpsOf(c) }), data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
