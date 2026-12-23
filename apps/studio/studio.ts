@@ -308,7 +308,7 @@ export function mount(session: ProjectSession) {
   sh.tabs.dock.list.after(taskPanel());
   const perf = studioPerf(host.scene, panes.lab("performance"), panes.shown("performance"));
   // Nhân vật: the rig, what the item draws, its book (apps/studio/mount/character.ts).
-  const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it) });
+  const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it), hasMoves: access.has("vfx") });
   const { rig } = character;
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
   const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones() });

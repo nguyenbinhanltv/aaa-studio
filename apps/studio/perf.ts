@@ -412,11 +412,11 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   };
   /** UX7 (U3.10): in a workspace that plays no move, the cost of the item on stage in place of the moves' table: the
    *  same frame drawn with it and without it (cost()), again when the item changes. `noMoves`: where neither a move nor
-   *  an item is chosen the live numbers stand alone. */
-  function itemCost(o: { on: Read<boolean>; noMoves: Read<boolean>; now(): { key: string; name: string; roots: T.Object3D[]; bytes: number } | null; hide: HTMLElement[] }) {
+   *  an item is chosen the live numbers stand alone. `moves`: the project has Kỹ năng VFX, where each is measured. */
+  function itemCost(o: { on: Read<boolean>; noMoves: Read<boolean>; moves: boolean; now(): { key: string; name: string; roots: T.Object3D[]; bytes: number } | null; hide: HTMLElement[] }) {
     const title = h("h4", { class: "m-0 text-sm font-semibold text-fg" }, t("Cost of the item")),
       list = h("dl", { class: "m-0 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2" });
-    itemBox.append(title, list, h("p", { class: "m-0 text-xs text-dim" }, t("Compares the same frame with and without this item, the shadow pass included. Measured again whenever the item changes, while Skeleton and the Rig modes are off. To measure each move, open Skill VFX.")));
+    itemBox.append(title, list, h("p", { class: "m-0 text-xs text-dim" }, t("Compares the same frame with and without this item, the shadow pass included. Measured again whenever the item changes, while Skeleton and the Rig modes are off.") + (o.moves ? " " + t("To measure each move, open Skill VFX.") : "")));
     let done = "",
       last = "";
     function measureItem() {

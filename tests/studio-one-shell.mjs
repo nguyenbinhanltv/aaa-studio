@@ -8,7 +8,7 @@
 //              keys), N writes a note that lands in the one Ghi chú list and in this project's notes alone, Ctrl+Z and
 //              Ctrl+Shift+Z walk the one history; nothing of the old page (its bar, its lists, its footer) is there
 //   offers     the rail shows Nhân vật, Xưởng nhân vật and Hoạt ảnh; the others are off with a reason, a link to one opens
-//              the default; no Bảng âm lượng and no sound key in a project without sound
+//              the default, and no panel names one; no Bảng âm lượng and no sound key in a project without sound
 //   demo       the page asks for no file or chunk of Studio Demo
 //   stage      an empty project says where a model comes from; Sáng and Tối draw the shared stage's own backdrop (a stage
 //              without the project's arenas stayed near black), and the page's ground keeps the theme's; Góc máy puts the
@@ -174,6 +174,25 @@ try {
   const offered = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.ui.slice(3)))
   same(offered, ['character', 'charakuru', 'animation'], 'offers: the rail')
   same(await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-hook="rail-label"]')].some((e) => e.textContent === 'Thư viện')), false, 'offers: no heading over nothing')
+  // No panel sends the user to a workspace the project does not have.
+  const closed = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"][hidden]')].map((e) => e.getAttribute('aria-label') || e.textContent.trim()))
+  ok(closed.length === 4, 'offers: the workspaces it does not have: ' + closed)
+  const sent = []
+  for (const ws of offered) {
+    await workspace(ws)
+    await run('ui.show', 'panel:dock')
+    for (const region of ['inspector', 'dock']) {
+      const tabs = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
+      for (let i = 0, n = await tabs.count(); i < n; i++) {
+        await tabs.nth(i).click()
+        await page.waitForTimeout(150)
+        const words = await v((r) => [...document.querySelectorAll(`#studio [data-ui="${r}"] [role="tabpanel"]`)].filter((e) => e.checkVisibility()).map((e) => e.innerText).join(' '), region)
+        for (const name of closed) if (words.includes(name)) sent.push(`${ws}, ${(await tabs.nth(i).textContent()).trim()}: ${name}`)
+      }
+    }
+  }
+  same(sent, [], 'offers: a panel names a workspace the project does not have')
+  await workspace('character')
   const at = () => v(() => document.querySelector('#studio').dataset.ws)
   const before = await at()
   await page.keyboard.press('Alt+7')
