@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aaa-studio
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    # It holds the Secret made by hand and the project store: Argo CD may never delete it.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false

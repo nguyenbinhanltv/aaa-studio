@@ -1,0 +1,47 @@
+# The front page, for everyone: its own small build, no volume, no Secret, no way to the Studio's program.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: landing
+  labels: { app: landing }
+spec:
+  replicas: 1
+  strategy: { type: RollingUpdate, rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  revisionHistoryLimit: 5
+  selector: { matchLabels: { app: landing } }
+  template:
+    metadata:
+      labels: { app: landing }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: landing
+          image: ghcr.io/nguyenbinhanltv/aaa-studio:RELEASE
+          args: [landing]
+          env: [{ name: PORT, value: "8080" }]
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20, failureThreshold: 3 }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: landing
+  labels: { app: landing }
+spec:
+  selector: { app: landing }
+  ports: [{ name: http, port: 80, targetPort: http }]
