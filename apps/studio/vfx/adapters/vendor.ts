@@ -8,6 +8,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { Pass } from "three/addons/postprocessing/Pass.js";
 import type { EffectSource } from "../source";
+import type { Tweak } from "../tweaks";
 
 export interface VendorEntry {
   /** Whose effect it is (vendor/<from>). */
@@ -18,6 +19,11 @@ export interface VendorEntry {
   /** Eteru: how much its engine leaves out in the Studio's scene (its detail levels, 0 all to 3 least), for an effect
    *  that costs more than a skill may when a fight is watched close (docs/planning/vfx-library.md). */
   sceneDetail?: number;
+  /** Eteru: its preset's element, whether it goes on until it is stopped, and its three colours (dark, main, bright).
+   *  The other source's are in tags.ts. */
+  element?: string;
+  loop?: boolean;
+  colors?: string[];
   name: string;
   category: string;
   seconds: number;
@@ -39,6 +45,8 @@ export type VendorSource = EffectSource & {
   seconds: () => number;
   own(): boolean;
   blank(on: boolean): void;
+  /** Eteru: build it again with these settings over its preset's, in place. */
+  retune?(tweak: Tweak): void;
 };
 /** What the files export: duck-typed, since every file is its own module. */
 interface Vfx {

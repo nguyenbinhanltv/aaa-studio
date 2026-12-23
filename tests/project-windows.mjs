@@ -6,7 +6,8 @@
 // do; "another browser" is a save sent straight to the store.
 //   close    opening and closing asks nothing; with a changed view Đóng dự án names it and keeps the page; Hủy, Lưu and
 //            Bỏ thay đổi do what they say; a tab closed with a changed view offers it back; an unsaved preset is still
-//            there after a reload and goes only by Bỏ thay đổi; a level moved in the Thư viện SFX is named and saved
+//            there after a reload and goes only by Bỏ thay đổi; a level moved in the Thư viện SFX and an effect
+//            changed in the Thư viện VFX are named and saved
 //   windows  the other window is told within a second of the save and has the new document; a clean panel shows it, an
 //            edited one keeps its edits; different fields are joined, one field changed twice is asked by name, Hủy
 //            keeps the edits, each side can be kept, axe-core finds nothing in either theme; the same from another browser; a reset waits for a second look; a
@@ -232,6 +233,21 @@ try {
     await el(p, 'done').click()
     await p.waitForFunction(() => document.querySelector('#studio [data-hook="sfx-level"] button[data-act="save-level"]')?.disabled)
     say('a level not saved in the Thư viện SFX is saved with the project')
+
+    // An effect changed in the Thư viện VFX (V3): named after a reload, and the panel's save carries it.
+    await p.evaluate(async () => {
+      const x = window.__studio
+      await x.ui.show('ws:library')
+      while (!x.vfx.library()) await new Promise((r) => setTimeout(r, 50))
+      await x.vfx.library().view('eteru-haste-amber')
+      await x.commands.run('lib.tweak', { key: 'density', value: 1.5 })
+    })
+    await open(p)
+    await told(p, 'Chưa lưu vào dự án: Hiệu ứng đã chỉnh trong Thư viện VFX')
+    await panel(p)
+    await save(p)
+    assert.deepEqual(JSON.parse((await stored()).state.extensions['vfx.effects'].data), { 'eteru-haste-amber': { density: 1.5 } })
+    say('an effect changed in the Thư viện VFX is saved with the project')
     await ctx.close()
   }
 

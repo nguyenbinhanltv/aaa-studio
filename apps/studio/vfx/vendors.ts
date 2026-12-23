@@ -4,12 +4,13 @@ import type * as T from "three";
 import { base } from "virtual:vfx-vendor";
 import { vendorSource, type Placed, type VendorEntry, type VendorSource } from "./adapters/vendor";
 import { eteruSource, type EteruModule, type Preset } from "./adapters/eteru";
+import { tweakOf } from "./tweaks";
 
 export type Source = VendorEntry["from"];
 /** `site`: how the link to the original page reads. `sheet`: the source's picture sheet and its index. */
-export const SOURCES: Record<Source, { licence: string; site: string; sheet: string; index: string }> = {
-  "00gamedevs": { licence: "MIT · © 2026 00GameDevs", site: "00gamedevs.com", sheet: "00gamedevs.webp", index: "thumbs.json" },
-  eteru: { licence: "Apache-2.0 · SunneV, Eteru-ThreeJS-VFX", site: "sunnev.github.io", sheet: "eteru.webp", index: "eteru.json" },
+export const SOURCES: Record<Source, { name: string; licence: string; site: string; sheet: string; index: string }> = {
+  "00gamedevs": { name: "00GameDevs", licence: "MIT · © 2026 00GameDevs", site: "00gamedevs.com", sheet: "00gamedevs.webp", index: "thumbs.json" },
+  eteru: { name: "Eteru", licence: "Apache-2.0 · SunneV, Eteru-ThreeJS-VFX", site: "sunnev.github.io", sheet: "eteru.webp", index: "eteru.json" },
 };
 
 /** An effect ready to be put in a scene drawn by `gl` (adapters/vendor.ts vendorSource). */
@@ -36,7 +37,7 @@ async function eteru() {
 export async function loadEffect(entry: VendorEntry): Promise<Build> {
   if (entry.from === "eteru") {
     const [module, presets] = await eteru();
-    return (...at) => eteruSource(entry, module, presets[entry.preset!], ...at);
+    return (...at) => eteruSource(entry, module, presets[entry.preset!], tweakOf(entry.id), ...at);
   }
   const { default: make } = (await import(/* @vite-ignore */ `${base}${entry.from}/${entry.id}.js`)) as { default: (options: object) => unknown };
   return (...at) => vendorSource(entry, make, ...at);

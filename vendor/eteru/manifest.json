@@ -22,7 +22,7 @@
       "id": "eteru-rock-splitter-iron",
       "preset": 1981,
       "name": "Rock Splitter · Iron",
-      "category": "trial",
+      "category": "melee",
       "seconds": 1.94,
       "sceneDetail": 2,
       "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=1981"
@@ -31,7 +31,7 @@
       "id": "eteru-contact-spark",
       "preset": 4794,
       "name": "Contact spark",
-      "category": "trial",
+      "category": "hit",
       "seconds": 0.88,
       "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4794"
     },
@@ -39,7 +39,7 @@
       "id": "eteru-splash-crown",
       "preset": 4545,
       "name": "Splash Crown",
-      "category": "trial",
+      "category": "water",
       "seconds": 3.2,
       "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4545"
     },
@@ -47,7 +47,7 @@
       "id": "eteru-hiking-boots-clay",
       "preset": 2302,
       "name": "Hiking boots · Clay",
-      "category": "trial",
+      "category": "step",
       "seconds": 5.865,
       "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2302"
     },
@@ -55,7 +55,7 @@
       "id": "eteru-haste-amber",
       "preset": 2597,
       "name": "Haste · amber",
-      "category": "trial",
+      "category": "buff",
       "seconds": 2.72,
       "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2597"
     }
