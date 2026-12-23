@@ -1,10 +1,11 @@
 // The versions of a project's saved models (docs/planning/model-library.md, M2). Every file ever saved is a revision of
 // its asset `local-<uuid>` (catalog.ts) and stays until the model is deleted for good; the working document names the one
 // in use. A model the document no longer names is "deleted": it can be put back as long as its revisions are here.
-import { closeSync, openSync, readSync, rmSync } from 'node:fs'
+import { rmSync } from 'node:fs'
 import { z } from 'zod'
 import { Store, ensure, id } from './db.ts'
 import { inspect } from './catalog.ts'
+import { fileTerms, gltfHead, rightsOf } from './rights.ts'
 
 const rev = z.number().int().positive()
 export const modelCommand = z.discriminatedUnion('action', [
@@ -29,7 +30,6 @@ export function modelHash(s: Store, project: string, item: { id: string; rev: nu
   const data = inspect(s, project, item.id, item.rev)
   ensure(
     item.id.startsWith('local-') &&
-      data.scope === 'private' &&
       data.metadata.editor === true &&
       data.files.length === 1 &&
       data.files[0].name === 'model.glb',
@@ -42,16 +42,11 @@ export function modelHash(s: Store, project: string, item: { id: string; rev: nu
 export const heldModel = (s: Store, project: string, item: { id: string; rev: number }) =>
   item.id.startsWith('local-') && !!s.get('select 1 from asset_versions where project=? and asset=? and rev=?', project, item.id, item.rev)
 
-/** What a GLB holds, from its JSON alone: no geometry is read. Null for a file that says nothing sensible. */
-function facts(file: string) {
-  const fd = openSync(file, 'r')
+/** What a GLB holds, from its JSON alone. Null for a file that says nothing sensible. */
+function facts(doc: Record<string, any> | null) {
+  if (!doc) return null
+  const count = (accessor: number | undefined) => Number(doc.accessors?.[accessor as number]?.count ?? 0)
   try {
-    const head = Buffer.alloc(20)
-    readSync(fd, head, 0, 20, 0)
-    const text = Buffer.alloc(head.readUInt32LE(12))
-    readSync(fd, text, 0, text.length, 20)
-    const doc = JSON.parse(text.toString())
-    const count = (accessor: number | undefined) => Number(doc.accessors?.[accessor as number]?.count ?? 0)
     const uses = new Map<number, number>()
     for (const n of doc.nodes ?? []) if (Number.isInteger(n.mesh)) uses.set(n.mesh, (uses.get(n.mesh) ?? 0) + 1)
     let triangles = 0
@@ -67,8 +62,6 @@ function facts(file: string) {
     }
   } catch {
     return null
-  } finally {
-    closeSync(fd)
   }
 }
 
@@ -94,7 +87,9 @@ export function models(s: Store, project: string, cmd: z.infer<typeof modelComma
         created: Number(v.created),
         hash: String(v.hash),
         bytes: Number(v.bytes),
-        ...facts(s.object(project, v.hash)),
+        ...facts(gltfHead(s.object(project, v.hash))),
+        rights: rightsOf(s, project, inspect(s, project, cmd.id, Number(v.rev))),
+        forbids: fileTerms(s, project, String(v.hash)).forbids,
       })),
     }
   }

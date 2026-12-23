@@ -47,6 +47,24 @@ test('model pictures: by the file, replaceable, only pictures, out of a backup',
   }
 })
 
+/** A GLB of its JSON alone, as the store reads one. */
+const glbOf = (doc: object) => {
+  const json = Buffer.from(JSON.stringify(doc))
+  const file = Buffer.concat([Buffer.alloc(20), json, Buffer.alloc((4 - (json.length % 4)) % 4, ' ')])
+  file.write('glTF', 0)
+  file.writeUInt32LE(2, 4)
+  file.writeUInt32LE(file.length, 8)
+  file.writeUInt32LE(file.length - 20, 12)
+  file.write('JSON', 16)
+  return file.toString('base64')
+}
+/** One with a mesh of `n` triangles, one bone and `clips` clips; `name` makes its bytes its own. */
+const glb = (name: string, n: number, clips = 0) =>
+  glbOf({
+    asset: { version: '2.0', generator: name }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }, {}],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }], accessors: [{ count: 4 }, { count: n * 3 }],
+    skins: [{ joints: [1] }], animations: Array.from({ length: clips }, () => ({})),
+  })
 test('model versions: listed with their numbers, gone back to, put back after a delete, deleted for good', () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-versions-'))
   const s = new Store(join(tmp.path, 'home'))
@@ -54,23 +72,6 @@ test('model versions: listed with their numbers, gone back to, put back after a 
     const contract = init(s, demoId)
     const ask = (input?: unknown) => editor(s, contract, input) as any
     const save = (state: any, upload?: unknown) => ask({ action: 'save', base: ask().revision, state, ...(upload ? { upload } : {}) })
-    /** A GLB with a square of `n` triangles, one bone and `clips` clips; `name` makes its bytes its own. */
-    const glb = (name: string, n: number, clips = 0) => {
-      const json = Buffer.from(
-        JSON.stringify({
-          asset: { version: '2.0', generator: name }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }, {}],
-          meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }], accessors: [{ count: 4 }, { count: n * 3 }],
-          skins: [{ joints: [1] }], animations: Array.from({ length: clips }, () => ({})),
-        }),
-      )
-      const file = Buffer.concat([Buffer.alloc(20), json, Buffer.alloc((4 - (json.length % 4)) % 4, ' ')])
-      file.write('glTF', 0)
-      file.writeUInt32LE(2, 4)
-      file.writeUInt32LE(file.length, 8)
-      file.writeUInt32LE(file.length - 20, 12)
-      file.write('JSON', 16)
-      return file.toString('base64')
-    }
     const [one, two, three] = [glb('một', 2), glb('hai', 5, 1), glb('ba', 7)]
     let doc = save(ask().state, { label: 'Hộp', base64: one })
     const { id } = doc.state.models[0]
@@ -114,6 +115,73 @@ test('model versions: listed with their numbers, gone back to, put back after a 
     ask({ action: 'reset', base: ask().revision })
     assert.equal(ask({ action: 'deleted' }).deleted[0].inBackup, true)
     assert.throws(() => ask({ action: 'purge', id: copy.id }), /MODEL_IN_BACKUP/)
+    verifyStore(s)
+  } finally {
+    s.close()
+  }
+})
+
+test('rights: a file says who made it, a person says what it may be used for, and each change is a version', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-rights-'))
+  const s = new Store(join(tmp.path, 'home'))
+  try {
+    const contract = init(s, demoId)
+    const ask = (input?: unknown) => editor(s, contract, input) as any
+    const save = (state: any, more: object = {}) => ask({ action: 'save', base: ask().revision, state, ...more })
+    const vrm = (name: string, extensions: object) => glbOf({ asset: { version: '2.0', generator: name }, scenes: [{}], extensions })
+    const meta = { name: 'A', authors: ['An', '__CHARAKIT_REVIEW__', 'Bình'], references: ['https://example.test/a'], licenseUrl: 'https://vrm.dev/licenses/1.0/' }
+    const add = (label: string, base64: string) => save(ask().state, { upload: { label, base64 } }).state.models.at(-1).id as string
+    const plain = add('Hộp', glb('hộp', 2)),
+      open = add('Mở', vrm('mở', { VRMC_vrm: { meta: { ...meta, allowRedistribution: true } } })),
+      shut = add('Kín', vrm('kín', { VRMC_vrm: { meta } })),
+      old = add('Cũ', vrm('cũ', { VRM: { meta: { author: 'Chi', licenseName: 'CC_BY' } } })),
+      never = add('Cấm', vrm('cấm', { VRM: { meta: { author: 'Chi', licenseName: 'Redistribution_Prohibited' } } }))
+    // Every new model is only for here, also one whose own terms let it go further.
+    assert.deepEqual(ask().modelRights, {
+      [plain]: { scope: 'private', author: '', source: '', licence: '', forbids: false },
+      [open]: { scope: 'private', author: 'An, Bình', source: 'https://example.test/a', licence: 'https://vrm.dev/licenses/1.0/', forbids: false },
+      [shut]: { scope: 'private', author: 'An, Bình', source: 'https://example.test/a', licence: 'https://vrm.dev/licenses/1.0/', forbids: true },
+      [old]: { scope: 'private', author: 'Chi', source: '', licence: 'CC BY', forbids: false },
+      [never]: { scope: 'private', author: 'Chi', source: '', licence: 'Redistribution prohibited', forbids: true },
+    })
+    const say = (id: string, change: object) => {
+      const { state, modelRights, modelHashes } = ask()
+      const { forbids: _, ...now } = modelRights[id]
+      return save(state, { rights: [{ id, hash: modelHashes[id], ...now, ...change }] })
+    }
+    const rev = (id: string) => ask().state.models.find((m: any) => m.id === id).rev
+    // May be shared: a maker, a licence, and a file that allows it. A refusal leaves nothing behind.
+    const before = ask().revision
+    assert.throws(() => say(plain, { scope: 'redistributable' }), /RIGHTS_INCOMPLETE/)
+    assert.throws(() => say(plain, { scope: 'redistributable', author: 'Tôi' }), /RIGHTS_INCOMPLETE/)
+    for (const id of [shut, never]) assert.throws(() => say(id, { scope: 'redistributable' }), /RIGHTS_FORBIDDEN/)
+    assert.throws(() => save(ask().state, { rights: [{ id: 'local-none', hash: ask().modelHashes[plain], scope: 'private', author: '', source: '', licence: '' }] }), /UNKNOWN_MODEL/)
+    assert.throws(() => save(ask().state, { rights: [{ id: plain, hash: ask().modelHashes[plain], scope: 'public', author: '', source: '', licence: '' }] }))
+    assert.throws(() => say(plain, { hash: ask().modelHashes[open], author: 'Tôi' }), /RIGHTS_STALE/)
+    assert.deepEqual([ask().revision, rev(plain), rev(shut)], [before, 1, 1])
+    // A change is a new version with the same file, and the list says what it was.
+    say(plain, { scope: 'redistributable', author: '  Tôi  ', licence: 'CC0' })
+    assert.deepEqual([rev(plain), ask().modelRights[plain]], [2, { scope: 'redistributable', author: 'Tôi', source: '', licence: 'CC0', forbids: false }])
+    const list = ask({ action: 'versions', id: plain }).versions
+    assert.deepEqual(list.map((v: any) => [v.rev, v.rights.scope, v.hash === list[0].hash, v.forbids]), [[2, 'redistributable', true, false], [1, 'private', true, false]])
+    assert.equal(ask({ action: 'versions', id: shut }).versions[0].forbids, true)
+    // Said again, it is no change; for testing asks for nothing.
+    say(plain, {})
+    assert.equal(rev(plain), 2)
+    say(shut, { scope: 'local-test' })
+    assert.equal(ask().modelRights[shut].scope, 'local-test')
+    say(old, { scope: 'redistributable' })
+    // A new file is only for here again. One that names nobody keeps the maker that was written.
+    save(ask().state, { upload: { label: 'Hộp', replace: plain, base64: glb('hộp hai', 3) } })
+    assert.deepEqual(ask().modelRights[plain], { scope: 'private', author: 'Tôi', source: '', licence: 'CC0', forbids: false })
+    save(ask().state, { upload: { label: 'Cũ', replace: old, base64: vrm('mới', { VRMC_vrm: { meta: { ...meta, authors: ['Dũng'] } } }) } })
+    assert.deepEqual(ask().modelRights[old], { scope: 'private', author: 'Dũng', source: 'https://example.test/a', licence: 'https://vrm.dev/licenses/1.0/', forbids: true })
+    // Back to an older version: its own record with it.
+    save({ ...ask().state, models: ask().state.models.map((m: any) => (m.id === plain ? { ...m, rev: 2 } : m)) })
+    assert.equal(ask().modelRights[plain].scope, 'redistributable')
+    // A changed record on an older version is the newest version, not the one after it.
+    say(plain, { licence: 'CC BY' })
+    assert.deepEqual([rev(plain), ask().modelRights[plain].licence], [4, 'CC BY'])
     verifyStore(s)
   } finally {
     s.close()

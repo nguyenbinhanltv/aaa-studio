@@ -38,7 +38,10 @@ import {
   watchDocument,
   type DeletedModel,
   type Model,
+  type ModelRights,
   type ModelVersion,
+  type Rights,
+  type Scope,
 } from './session'
 
 // Tài nguyên (UX6, U3.9): the project's assets as a filtered grid with the chosen one's details beside it, models to
@@ -49,6 +52,8 @@ import {
 // M2 (docs/planning/model-library.md): the chosen model's versions with their pictures and numbers, an older one to look
 // at or go back to, and under Đã gỡ the deleted models, to put back or to delete for good. Going back and putting back
 // wait for the save like every edit here; only deleting for good is done at once, after a question.
+// M3: the chosen model's rights: what it may be used for, who made it, under which licence. The store keeps the rules
+// (apps/api/rights.ts); here "May be shared" cannot be chosen for a file that forbids it, and asks for the two names.
 
 const KINDS: Record<string, { label: string; icon: IconName }> = {
   local: { label: t('Your models'), icon: 'user' },
@@ -57,6 +62,11 @@ const KINDS: Record<string, { label: string; icon: IconName }> = {
   audio: { label: t('Sound'), icon: 'audioLines' },
   vfx: { label: 'VFX', icon: 'sparkles' },
   environments: { label: t('Environment'), icon: 'image' },
+}
+const SCOPES: Record<Scope, { name: string; say: string }> = {
+  private: { name: t('Only here'), say: t('Stays in this project.') },
+  'local-test': { name: t('For testing'), say: t('May go into a test package, never into a published one.') },
+  redistributable: { name: t('May be shared'), say: t('May go out in a published package.') },
 }
 const MAX_BYTES = 22 * 1024 ** 2
 const CARD =
@@ -198,6 +208,9 @@ export async function openProject(inStudio: boolean) {
   /** The versions read since the last save, by model; the one looked at, of the chosen model. */
   const versions = new Map<string, ModelVersion[]>()
   let looked = { id: '', rev: 0 }
+  /** Rights written and not saved yet, by model, each for the file it is of; whether the card stands open. */
+  const written = new Map<string, Rights & { hash: string }>()
+  let rightsOpen = false
   let deleted: DeletedModel[] = []
   /** What to stop when the panel goes: the document's news. */
   const stops: (() => void)[] = []
@@ -459,10 +472,84 @@ export async function openProject(inStudio: boolean) {
         gone?.stored && !gone.stored.inBackup && button({ variant: 'destructive', size: 'sm', attrs: data('purge'), onClick: () => purge(gone.stored!) }, t('Delete for good')),
       ),
       gone ? h('p', { class: 'm-0 text-xs text-dim', ...data('gone') }, kept(gone.stored)) : '',
+      model ? h('div', { class: 'empty:hidden', ...data('rights') }) : '',
       model ? h('div', { class: 'flex flex-col gap-2 empty:hidden', ...data('versions') }) : '',
     )
-    if (model) showVersions(model)
+    if (!model) return
+    showRights(model)
+    showVersions(model)
   }
+
+  // ---- the chosen model's rights ----
+  /** The record of the version in use: as the versions tell it, or the document. */
+  function recordOf({ id, rev }: Model): ModelRights | undefined {
+    const doc = lastSaved()
+    const v = versions.get(id)?.find((x) => x.rev === rev)
+    return v ? { ...v.rights, forbids: v.forbids } : doc?.state.models.some((m) => m.id === id && m.rev === rev) ? doc.modelRights?.[id] : undefined
+  }
+  const incomplete = (r: Rights) => r.scope === 'redistributable' && !(r.author.trim() && r.licence.trim())
+  function showRights(model: Model) {
+    const root = detail.querySelector<HTMLElement>('[data-rights]')!
+    const record = recordOf(model),
+      hash = hashOf(model)
+    if (!record || !hash) return root.replaceChildren()
+    const { forbids, ...saved } = record
+    const now: Rights = { ...(written.get(model.id) ?? { ...saved, hash }) }
+    // The file goes with the next save: what it may be used for is written once it is in.
+    const leaving = queue.some((u) => u.replace === model.id)
+    const answer = h('span', { class: 'font-normal text-dim', ...data('scope') }, SCOPES[now.scope].name)
+    const put = () => {
+      if ((Object.keys(saved) as (keyof Rights)[]).every((k) => saved[k] === now[k].trim())) written.delete(model.id)
+      else written.set(model.id, { ...now, hash })
+      answer.textContent = SCOPES[now.scope].name
+      for (const f of names) f.need()
+      change()
+    }
+    const line = (key: 'author' | 'source' | 'licence', label: string, needed: boolean) => {
+      const control = input({ value: now[key], maxLength: 300, disabled: leaving, ...data(key) })
+      const f = field({ label, control })
+      control.oninput = () => {
+        now[key] = control.value
+        put()
+      }
+      const need = () => f.error(needed && now.scope === 'redistributable' && !control.value.trim() ? t('Needed before the model may be shared.') : null)
+      return { root: f.root, need }
+    }
+    const names = [line('author', t('Made by'), true), line('source', t('Source'), false), line('licence', t('Licence'), true)]
+    for (const f of names) f.need()
+    const scopes = (Object.keys(SCOPES) as Scope[]).map((scope) => {
+      const shut = scope === 'redistributable' && forbids
+      return h(
+        'label',
+        { class: 'flex cursor-pointer items-start gap-2 rounded-lg p-1.5 text-sm hover:bg-hover has-checked:bg-panel has-disabled:cursor-default has-disabled:hover:bg-transparent' },
+        h('input', {
+          type: 'radio',
+          name: 'model-rights',
+          class: 'mt-0.5 size-4 shrink-0 accent-accent',
+          checked: scope === now.scope,
+          disabled: leaving || shut,
+          data: { right: scope },
+          on: { change: () => ((now.scope = scope), put()) },
+        }),
+        h('span', { class: 'flex min-w-0 flex-col' }, h('span', { class: 'text-fg' }, SCOPES[scope].name), h('span', { class: 'text-xs text-dim' }, shut ? t("The terms inside the model's file do not allow sharing it.") : SCOPES[scope].say)),
+      )
+    })
+    root.replaceChildren(
+      h(
+        'details',
+        { class: 'text-sm', open: rightsOpen, on: { toggle: (e: Event) => (rightsOpen = (e.target as HTMLDetailsElement).open) } },
+        h('summary', { class: 'min-h-6 cursor-pointer rounded-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus' }, t('Rights') + ': ', answer),
+        h(
+          'div',
+          { class: 'mt-2 flex flex-col gap-3' },
+          leaving && h('p', { class: 'm-0 text-xs text-dim', ...data('leaving') }, t('The file is being replaced. Save first; the new file starts as Only here.')),
+          h('div', { class: 'flex flex-col gap-1', role: 'radiogroup', 'aria-label': t('What {name} may be used for', { name: model.label }) }, ...scopes),
+          ...names.map((f) => f.root),
+        ),
+      ),
+    )
+  }
+
   const kept = (m?: DeletedModel) =>
     !m
       ? t('Deleted when you save the project. After that it can still be put back.')
@@ -505,6 +592,8 @@ export async function openProject(inStudio: boolean) {
         (found) => {
           versions.set(model.id, found)
           if (!box.opened || detail.dataset.of !== model.id) return
+          // A model just put back has its record from here; one being written stays as it is.
+          if (!detail.querySelector('[data-rights]')!.children.length) showRights(model)
           showVersions(model)
           void pictures(found.map((v) => ({ id: model.id, rev: v.rev, hash: v.hash })))
         },
@@ -568,6 +657,7 @@ export async function openProject(inStudio: boolean) {
           figure(t('Triangles'), (v) => count(v.triangles)),
           figure(t('Bones'), (v) => count(v.bones)),
           figure(t('Clips'), (v) => count(v.clips)),
+          figure(t('Rights'), (v) => SCOPES[v.rights.scope].name),
         ),
       ),
       seen === used
@@ -580,6 +670,7 @@ export async function openProject(inStudio: boolean) {
               onClick: () =>
                 again(() => {
                   model.rev = seen.rev
+                  written.delete(model.id)
                   change()
                   rows()
                 }),
@@ -599,7 +690,7 @@ export async function openProject(inStudio: boolean) {
           'span',
           { class: 'inline-flex max-w-full items-center gap-1 rounded-pill bg-tint py-0.5 pr-1 pl-3 text-xs text-accent' },
           h('span', { class: 'truncate' }, say),
-          button({ variant: 'bare', label: t('Leave out {name}', { name: u.file.name }), attrs: { class: 'grid size-6 cursor-pointer place-items-center rounded-pill border-0 bg-transparent p-0 text-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus' }, onClick: () => ((queue = queue.filter((x) => x !== u)), showQueue(), add.focus()) }, '×'),
+          button({ variant: 'bare', label: t('Leave out {name}', { name: u.file.name }), attrs: { class: 'grid size-6 cursor-pointer place-items-center rounded-pill border-0 bg-transparent p-0 text-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus' }, onClick: () => ((queue = queue.filter((x) => x !== u)), showQueue(), showDetail(), add.focus()) }, '×'),
         )
       }),
     )
@@ -617,6 +708,7 @@ export async function openProject(inStudio: boolean) {
     }
     if (taken) change()
     showQueue()
+    if (replace) showDetail()
     if (bad.length) status.textContent = t('Not accepted: {bad}. Choose GLB or VRM files of 22 MiB at most.', { bad: bad.join(', ') })
   }
   file.onchange = () => {
@@ -656,6 +748,7 @@ export async function openProject(inStudio: boolean) {
     showLevel()
     queue = []
     showQueue()
+    written.clear()
     versions.clear()
     looked = { id: '', rev: 0 }
     rows()
@@ -733,6 +826,18 @@ export async function openProject(inStudio: boolean) {
         status.textContent = t('This model has no name yet. Name it, then save.')
         return
       }
+      for (const id of written.keys()) if (!state.models.some((m) => m.id === id)) written.delete(id)
+      const unsaid = [...written].find(([, r]) => incomplete(r))
+      if (unsaid) {
+        rightsOpen = true
+        kinds.select('local')
+        filter.value = ''
+        rows()
+        choose(unsaid[0])
+        detail.querySelector<HTMLElement>('[data-rights] [aria-invalid]')?.focus()
+        status.textContent = t('A model that may be shared needs the name of its maker and its licence.')
+        return
+      }
     }
     busy = save.disabled = true
     work.inert = true
@@ -756,6 +861,7 @@ export async function openProject(inStudio: boolean) {
             state: structuredClone(state),
             id: attempt.id,
             // The store takes a name of 120 characters.
+            rights: written.size ? [...written].map(([id, r]) => ({ id, ...r })) : undefined,
             upload: up && { label: up.file.name.slice(0, 120), base64: await encode(up.file), replace: up.replace },
             names,
             ask: askConflicts,
@@ -765,6 +871,7 @@ export async function openProject(inStudio: boolean) {
           for (const name of done.joined) joined.add(name)
         } else await replaceDocument(action, attempt.id, revision)
         attempt = undefined
+        written.clear()
         ;({ from, state } = draft())
         at = lastSaved()!.revision
         if (up) queue.shift()
@@ -778,6 +885,10 @@ export async function openProject(inStudio: boolean) {
     } catch (e) {
       const stale = action !== 'save' && (e as Error).message === 'STALE_BASE'
       status.textContent = message(e)
+      if ((e as Error).message === 'RIGHTS_STALE') {
+        written.clear()
+        showDetail()
+      }
       if (stale) {
         await catchUp().catch(() => {})
         refresh()

@@ -32,6 +32,7 @@ export type DocumentState = {
   revision: number
   state: Workspace
   modelHashes?: Record<string, string>
+  modelRights?: Record<string, ModelRights>
   backups: number[]
   /** When each backup was made (ms), in the same order; an older local API leaves it out. */
   backupTimes?: number[]
@@ -327,6 +328,8 @@ export function saveDocument(o: {
   state: Workspace
   id: string
   upload?: { label: string; base64: string; replace?: string }
+  /** What some models may be used for from now on, each for the file it was written for. */
+  rights?: (Rights & { id: string; hash: string })[]
   names?: Names
   ask(conflicts: Conflict[]): Promise<Choices | null>
 }): Promise<{ doc: DocumentState; refused: Refusal[]; joined: string[] }> {
@@ -347,8 +350,10 @@ export function saveDocument(o: {
       for (const name of differences(state, next.state, samePlace)) joined.add(name)
       // Thay tệp of a model another window deleted: the file comes in as a model of its own.
       const upload = o.upload && { ...o.upload, replace: next.state.models.some((m) => m.id === o.upload!.replace) ? o.upload.replace : undefined }
+      // A model another window deleted takes its record with it.
+      const rights = o.rights?.filter((r) => next.state.models.some((m) => m.id === r.id))
       try {
-        const doc = await request({ action: 'save', base: head.revision, request: id, state: next.state, upload })
+        const doc = await request({ action: 'save', base: head.revision, request: id, state: next.state, upload, rights })
         announceSave(doc.revision)
         // The tools' data may have moved on while the save ran: what was captured is what it started from.
         accept(doc, { extensions: o.state.extensions, view: next.state.view })
@@ -416,6 +421,18 @@ export async function modelBytes(id: string, rev?: number) {
   return Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0))
 }
 /** One version of a saved model, with the numbers in its file (none for a file that says nothing sensible). */
+/** What a model may be used for: only in this project, in a test package too, or in a published one. */
+export type Scope = 'private' | 'local-test' | 'redistributable'
+export interface Rights {
+  scope: Scope
+  author: string
+  source: string
+  licence: string
+}
+/** `forbids`: the file's own terms say it may not be passed on. */
+export interface ModelRights extends Rights {
+  forbids: boolean
+}
 export interface ModelVersion {
   rev: number
   created: number
@@ -424,6 +441,8 @@ export interface ModelVersion {
   triangles?: number
   bones?: number
   clips?: number
+  rights: Rights
+  forbids: boolean
 }
 /** A saved model the document no longer names, as it was last: its file is there until it is deleted for good. */
 export interface DeletedModel extends Model {

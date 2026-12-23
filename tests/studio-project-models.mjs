@@ -18,8 +18,12 @@
 //   versions  a file replaced twice leaves three versions with their numbers side by side; an older one is looked at, then
 //             used and saved: after a reload it is on the stage and all three are still listed. A deleted model stands
 //             under Đã gỡ, comes back with its version, and deleted for good leaves neither its files nor its row
+//   rights    the card says what a model may be used for: a new one only here. A maker and a licence are asked for before
+//             it may be shared, and the save makes a version with the same file. A VRM's own terms fill in the names and
+//             shut "Được chia sẻ" when they forbid it. A replaced file starts at only here again. What was written for a
+//             file another window has replaced meanwhile is left out
 // No page error. Writes <buildDir>/studio-project-models.json.
-//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions]   (stage: tree to removed; all without)
+//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights]   (stage: tree to removed; all without)
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -230,27 +234,28 @@ try {
     ok((await cards())[box2.id] !== first[box2.id], 'pictures: a replaced file has its own picture')
     report.pictures = kept.length
   }
+  // ---- Tài nguyên, for the two parts below
+  const d = (rest) => page.locator('[data-dialog="project"] ' + rest)
+  /** Save the panel, and wait for the store to have it: what the panel says next depends on what stands on the stage. */
+  const save = async () => {
+    const { revision } = await localEditor()
+    await d('[data-save]').click()
+    for (let n = 0; n < 150 && (await localEditor()).revision === revision; n++) await page.waitForTimeout(100)
+    ok((await localEditor()).revision > revision, 'not saved: ' + (await d('[data-status]').textContent()))
+    await page.waitForFunction(() => !document.querySelector('[data-dialog="project"] [data-save]').disabled, null, { timeout: 15000 })
+  }
+  const says = (text) =>
+    page
+      .waitForFunction((t) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent.includes(t), text, { timeout: 15000 })
+      .catch(async (e) => {
+        throw new Error(`the panel does not say "${text}" but "${await v(() => document.querySelector('[data-dialog="project"] [data-status]')?.textContent)}"; dialogs ${await v(() => [...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].map((x) => x.dataset.dialog + ': ' + x.textContent.slice(0, 200)).join(' | '))}; ${e.message}`)
+      })
+  const put = async (label, bytes, replace) => {
+    const { revision, state } = await localEditor()
+    return localEditor({ action: 'save', base: revision, state, upload: { label, replace, base64: Buffer.from(bytes).toString('base64') } })
+  }
   if (does('versions')) {
     // ---- versions
-    const d = (rest) => page.locator('[data-dialog="project"] ' + rest)
-    /** Save the panel, and wait for the store to have it: what the panel says next depends on what stands on the stage. */
-    const save = async () => {
-      const { revision } = await localEditor()
-      await d('[data-save]').click()
-      for (let n = 0; n < 150 && (await localEditor()).revision === revision; n++) await page.waitForTimeout(100)
-      ok((await localEditor()).revision > revision, 'versions: not saved: ' + (await d('[data-status]').textContent()))
-      await page.waitForFunction(() => !document.querySelector('[data-dialog="project"] [data-save]').disabled, null, { timeout: 15000 })
-    }
-    const says = (text) =>
-      page
-        .waitForFunction((t) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent.includes(t), text, { timeout: 15000 })
-        .catch(async (e) => {
-          throw new Error(`the panel does not say "${text}" but "${await v(() => document.querySelector('[data-dialog="project"] [data-status]')?.textContent)}"; dialogs ${await v(() => [...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].map((x) => x.dataset.dialog + ': ' + x.textContent.slice(0, 200)).join(' | '))}; ${e.message}`)
-        })
-    const put = async (label, bytes, replace) => {
-      const { revision, state } = await localEditor()
-      return localEditor({ action: 'save', base: revision, state, upload: { label, replace, base64: Buffer.from(bytes).toString('base64') } })
-    }
     const three = (await put('Ba bản.glb', clipGlb({ boxes: 2 }))).state.models.at(-1)
     await put('Ba bản.glb', clipGlb({ boxes: 3 }), three.id)
     await put('Ba bản.glb', clipGlb({ boxes: 4 }), three.id)
@@ -275,7 +280,7 @@ try {
       return b.top >= box.top && b.bottom <= box.bottom
     }), 'versions: the button to use it is in sight')
     const figures = await d('[data-compare] tbody tr').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent)))
-    same(figures.map((r) => r[0]), ['Dung lượng', 'Tam giác', 'Xương', 'Clip'], 'versions: what is compared')
+    same(figures.map((r) => r[0]), ['Dung lượng', 'Tam giác', 'Xương', 'Clip', 'Quyền sử dụng'], 'versions: what is compared')
     same(figures[1].slice(1), [String(files[0].triangles), String(files[2].triangles)], 'versions: the numbers of the files')
     // Looked at: the older file is on the stage, and the project keeps the newest.
     await d('[data-view]').click()
@@ -328,6 +333,68 @@ try {
     ok(files.every((f) => !objects.some((o) => o.endsWith(f.hash))), 'versions: its files and pictures are gone from the disk')
     same(await d(`[data-asset="${three.id}"]`).count(), 0, 'versions: no row is left')
     report.versions = files.length
+  }
+  if (does('rights')) {
+    // ---- rights: the window opened by its address
+    const model = async (id) => {
+      const { modelRights, state, modelHashes } = await localEditor()
+      return { ...modelRights[id], rev: state.models.find((m) => m.id === id).rev, hash: modelHashes[id] }
+    }
+    const pick = (id) => d(`[data-asset="${id}"]`).click()
+    const card = (rest) => d('[data-rights] ' + rest)
+    await page.goto(origin + '/?project=studio-demo&manage')
+    await d(`[data-asset="${glbModel.id}"]`).waitFor({ timeout: 30000 })
+    await pick(glbModel.id)
+    same(await card('[data-scope]').textContent(), 'Chỉ dùng ở đây', 'rights: a new model is only for here')
+    await card('summary').click()
+    same(await card('[data-right]').evaluateAll((all) => all.map((e) => [e.dataset.right, e.checked, e.disabled])), [['private', true, false], ['local-test', false, false], ['redistributable', false, false]], 'rights: three answers')
+    // May be shared: the two names are asked for, at the field that lacks one.
+    const { rev, hash } = await model(glbModel.id)
+    await card('[data-right="redistributable"]').check()
+    same(await card('[aria-invalid]').count(), 2, 'rights: the maker and the licence are asked for')
+    await d('[data-save]').click()
+    await says('phải có tên người làm và giấy phép')
+    same(await v(() => 'author' in document.activeElement.dataset), true, 'rights: the focus is on the first one missing')
+    same((await model(glbModel.id)).scope, 'private', 'rights: nothing was saved')
+    await page.keyboard.type('Xưởng nhỏ')
+    await card('[data-licence]').fill('CC BY 4.0')
+    same(await card('[aria-invalid]').count(), 0, 'rights: nothing is missing any more')
+    await save()
+    same(await model(glbModel.id), { scope: 'redistributable', author: 'Xưởng nhỏ', source: '', licence: 'CC BY 4.0', forbids: false, rev: rev + 1, hash }, 'rights: a version of its own, the same file')
+    await d(`[data-version="${rev}"]`).check()
+    same(await d('[data-compare] tbody tr:last-child').evaluate((r) => [...r.children].map((c) => c.textContent)), ['Quyền sử dụng', 'Được chia sẻ', 'Chỉ dùng ở đây'], 'rights: the versions say what changed')
+    // Typed and taken back: no change is left to save.
+    await card('[data-source]').fill('x')
+    await card('[data-source]').fill('')
+    await save()
+    same((await model(glbModel.id)).rev, rev + 1, 'rights: no version for no change')
+    // A new file for it: written once it is in, and only for here again, with the maker kept.
+    await d('[data-file]').evaluate((e) => (e.value = ''))
+    const chooser = page.waitForEvent('filechooser')
+    await d('[data-replace]').click()
+    await (await chooser).setFiles({ name: 'Hộp mới.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(clipGlb({ boxes: 5 })) })
+    same(await card('[data-right]:disabled').count(), 3, 'rights: the leaving file is not written about')
+    await save()
+    const swapped = await model(glbModel.id)
+    same([swapped.scope, swapped.author, swapped.hash === hash], ['private', 'Xưởng nhỏ', false], 'rights: the new file is only for here')
+    // A VRM says who made it, and that it may not be passed on.
+    await pick(vrmModel.id)
+    same([await card('[data-author]').inputValue(), await card('[data-licence]').inputValue()], ['', 'https://vrm.dev/licenses/1.0/'], "rights: the VRM's own licence, and no maker while nobody is named")
+    same(await card('[data-right="redistributable"]').isDisabled(), true, 'rights: a file that forbids it cannot be shared')
+    await card('[data-right="local-test"]').check()
+    await save()
+    same((await model(vrmModel.id)).scope, 'local-test', 'rights: for testing')
+    // Another window replaces the file while this one writes about the old one.
+    await pick(glbModel.id)
+    await card('[data-right="redistributable"]').check()
+    await put('Hộp có clip.glb', clipGlb({ boxes: 6 }), glbModel.id)
+    await d('[data-save]').click()
+    await says('đã được bỏ ra')
+    same((await model(glbModel.id)).scope, 'private', 'rights: the newer file did not get what was written for the old one')
+    await d('[data-save]').click()
+    await page.waitForFunction(() => !document.querySelector('[data-dialog="project"] [data-save]').disabled, null, { timeout: 15000 })
+    same((await model(glbModel.id)).scope, 'private', 'rights: nor with the next save')
+    report.rights = 1
   }
   await page.close()
   same(errors, [], 'no page error')

@@ -2,11 +2,12 @@
 import { randomUUID } from 'node:crypto'
 import { statfsSync, readFileSync } from 'node:fs'
 import { z } from 'zod'
-import { Store, ensure, id, createFile, hash, Fault } from './db.ts'
+import { Store, ensure, id, createFile, digest, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
 import { heldModel, modelCommand, modelHash, models } from './models.ts'
+import { checkRights, fileTerms, proofOf, rights, rightsOf, sameRights, termsOf, type Rights } from './rights.ts'
 
 // Default only for callers of the original single-project API: the package whose project.json says "legacy": true
 // (registry.ts). Every newer caller names its project.
@@ -131,6 +132,9 @@ const write = z.discriminatedUnion('action', [
         .object({ label: short, base64: z.string().base64(), replace: id.optional() })
         .strict()
         .optional(),
+      // What the document's models may be used for: a record that differs from its version's makes a new version. `hash`
+      // is the file it was written for, so that it never lands on one another window has put in since.
+      rights: z.array(rights.extend({ id, hash: digest })).max(100).optional(),
     })
     .strict(),
   z.object({ action: z.literal('reset'), base: positive, request }).strict(),
@@ -199,6 +203,9 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
       state: view(state),
       // Derived from the selected versions, never accepted as editable state.
       modelHashes: Object.fromEntries(state.models.map((m) => [m.id, modelHash(s, project, m)])),
+      modelRights: Object.fromEntries(
+        state.models.map((m) => [m.id, { ...rightsOf(s, project, inspect(s, project, m.id, m.rev)), forbids: fileTerms(s, project, modelHash(s, project, m)).forbids }]),
+      ),
       backups: kept.map((b) => b.revision),
       // When each of them was made (ms), in the same order.
       backupTimes: kept.map((b) => b.at),
@@ -226,13 +233,13 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
     }
     ensure(head() === cmd.base, 'STALE_BASE', 412)
     const current = at(s, project, cmd.base)
-    const put = (asset: string, base: number, name: string, base64: string) =>
+    const put = (asset: string, base: number, name: string, base64: string, r?: Rights) =>
       loadRevision(s, project, asset, contract, {
         base,
         source: 'local-editor',
-        scope: 'private',
-        proof: 'Local workspace only',
-        metadata: { editor: true, base, ...(cmd.request && asset === stateId && { request: cmd.request, action: cmd.action }) },
+        scope: r?.scope ?? 'private',
+        proof: r ? proofOf(r) : 'Local workspace only',
+        metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...(cmd.request && asset === stateId && { request: cmd.request, action: cmd.action }) },
         files: [{ name, base64 }],
       })
     let state = empty()
@@ -245,14 +252,28 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
           new Set(state.models.map((m) => m.id)).size === state.models.length,
         'UNKNOWN_MODEL',
       )
+      const latest = (asset: string) => Number(s.one('select head from assets where project=? and asset=?', project, asset).head)
+      for (const { id: asset, hash: file, ...asked } of cmd.rights ?? []) {
+        const m = state.models.find((x) => x.id === asset)
+        ensure(m, 'UNKNOWN_MODEL')
+        ensure(modelHash(s, project, m) === file, 'RIGHTS_STALE', 409)
+        if (sameRights(asked, rightsOf(s, project, inspect(s, project, asset, m.rev)))) continue
+        checkRights(s, project, asked, file)
+        const row = put(asset, latest(asset), 'model.glb', modelFile(s, project, m).toString('base64'), asked)
+        state.models = state.models.map((x) => (x === m ? { ...m, rev: row.rev } : x))
+      }
       if (cmd.upload) {
         const upload = cmd.upload
-        checkGlb(Buffer.from(upload.base64, 'base64'))
+        const bytes = Buffer.from(upload.base64, 'base64')
+        checkGlb(bytes)
         const old = state.models.find((m) => m.id === upload.replace)
         ensure(!upload.replace || old, 'UNKNOWN_MODEL')
         const a = old?.id ?? 'local-' + randomUUID()
-        const base = old ? s.one('select head from assets where project=? and asset=?', project, a).head : 0
-        const row = put(a, base, 'model.glb', upload.base64)
+        // A new file is only for here until someone says otherwise. Its own terms name the maker; a file that names none
+        // keeps what was written of the one it replaces.
+        const terms = termsOf(JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))))
+        const kept = old && !terms.author && !terms.licence && rightsOf(s, project, inspect(s, project, a, old.rev))
+        const row = put(a, old ? latest(a) : 0, 'model.glb', upload.base64, kept ? { ...kept, scope: 'private' } : undefined)
         state.models = state.models
           .filter((m) => m.id !== a)
           .concat({ id: a, label: upload.label, rev: row.rev })
