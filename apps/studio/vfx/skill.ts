@@ -18,6 +18,7 @@ import { h } from "../ui/dom";
 import { field, input, numberField, numbersField, pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
+import { refill } from "../ui/refill";
 import { takeNames } from "./browser";
 import { FLAT, POINTS, RATE, SCHEMA, flat, keep, own, rampFault, rampSteps, rateAt, stepper, stored, validate, type Ramp, type SkillPreset } from "./preset";
 import type { skillLayers } from "./layers";
@@ -268,6 +269,7 @@ export function skillWorkshop(host: SkillHost) {
     fightNote = h("p", { data: { hook: "skill-fight-note" }, class: "sk-none " + NOTE, hidden: true }, t("Layers and camera shake belong to the fight's moves; this item has none. The seed and the speed curve apply to the open source."));
   // The curves asked for most, one click each; the plot and the points change them from there.
   const shapes = SHAPES.map(([name, points, title]) => ({ points, b: button({ variant: "secondary", size: "sm", cmd: points ? "skill.ramp" : "skill.rampReset", args: points, attrs: { title } }, name) }));
+  const advanced = h("summary", null, t("Advanced"));
   pane.append(
     head,
     fightNote,
@@ -277,7 +279,7 @@ export function skillWorkshop(host: SkillHost) {
     h(
       "details",
       { data: { fold: "advanced" } },
-      h("summary", null, t("Advanced")),
+      advanced,
       h(
         "div",
         { class: "flex flex-col gap-4 pt-2" },
@@ -429,9 +431,8 @@ export function skillWorkshop(host: SkillHost) {
       chips.push(add("skill.preset", name, t("Apply this preset"), name));
       if (!old) chips.push(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
     }
-    presetList.replaceChildren(
-      ...[...groups].filter(([, chips]) => chips.length).map(([of, chips]) => h("div", { data: { hook: "skill-presets" }, class: "flex flex-col gap-1", role: "group", "aria-label": of }, h("p", { class: NOTE }, of), h("div", { class: "chips" }, chips))),
-    );
+    const shown = [...groups].filter(([, chips]) => chips.length);
+    refill(presetList, shown.map(([of, chips]) => h("div", { data: { hook: "skill-presets" }, class: "flex flex-col gap-1", role: "group", "aria-label": of }, h("p", { class: NOTE }, of), h("div", { class: "chips" }, chips))), advanced);
   }
   /** Save as a preset. One of that name (any move's) is replaced, and the history can put it back. */
   function save(name: string) {
@@ -520,13 +521,15 @@ export function skillWorkshop(host: SkillHost) {
       id: "skill.removePreset",
       title: t("Delete a skill preset"),
       group,
+      // At once, with "Hoàn tác" in the message, as in the Shader tab.
       run(name) {
         const p = stored("").find((x) => x.name === name && !x.old)?.preset;
         if (!p) return false;
         const n = String(name);
         keep(n, null);
         drawPresets();
-        history.push({ label: t("Delete the preset {n}", { n }), undo: () => (keep(n, p), drawPresets()), redo: () => (keep(n, null), drawPresets()) });
+        const e = history.push({ label: t("Delete the preset {n}", { n }), undo: () => (keep(n, p), drawPresets()), redo: () => (keep(n, null), drawPresets()) });
+        toast(t("Deleted the preset \"{name}\"", { name: n }), { action: { label: t("Undo"), run: () => history.take(e) } });
         return true;
       },
     },

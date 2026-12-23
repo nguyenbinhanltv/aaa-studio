@@ -22,6 +22,7 @@ import { colorField, field, input, numberField, numbersField, selectField } from
 import { history } from "./ui/history";
 import { toast } from "./toast";
 import { icon } from "./ui/icons";
+import { refill } from "./ui/refill";
 import { every, type Read } from "./ui/store";
 import { projectKey } from "./project/storage";
 import { findEntry, placeOf, scanMaterials, titleOf, type MaterialEntry } from "./shaderkeys";
@@ -296,11 +297,13 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const more = h("div", { class: "flex flex-wrap gap-2 pt-1 [&>button]:w-auto" });
   const note = h("p", { class: "m-0 text-xs text-danger", role: "status", "data-shader": "missed", hidden: true });
   const foot = h("p", { class: "m-0 pt-2 text-xs text-dim" }, t("A value dragged here is held over the one the game writes each frame; ↺ gives it back to the game."));
-  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, pickField.root, list, othersFold, note, tools, presets, h("details", { data: { fold: "advanced" } }, h("summary", null, t("Advanced")), more, foot));
+  const advanced = h("summary", null, t("Advanced"));
+  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, pickField.root, list, othersFold, note, tools, presets, h("details", { data: { fold: "advanced" } }, advanced, more, foot));
   pane.append(body);
   // Studio v2 L1: every button runs a command.
-  const add = (parent: HTMLElement, id: string, text: string, title: string, args?: unknown) => {
-    const b = button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
+  const make = (id: string, text: string, title: string, args?: unknown) => button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
+  const add = (parent: HTMLElement, id: string, text: string, title: string) => {
+    const b = make(id, text, title);
     parent.append(b);
     return b;
   };
@@ -415,12 +418,12 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       if (first) pick.value = first.key;
     }
     drawUniforms();
-    presets.replaceChildren();
-    for (const name of Object.keys(store())) {
-      add(presets, "shader.preset", name, t("Apply this preset"), name);
-      // Deleting is a button of its own, seen and reached by Tab (no right click, no confirm box).
-      presets.append(button({ variant: "bare", cmd: "shader.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
-    }
+    // Deleting is a button of its own, seen and reached by Tab (no right click, no confirm box).
+    const chips = (name: string) => [
+      make("shader.preset", name, t("Apply this preset"), name),
+      button({ variant: "bare", cmd: "shader.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")),
+    ];
+    refill(presets, Object.keys(store()).flatMap(chips), advanced);
   }
   /** "Lưu preset": the name in a dialog, with the next free "preset N" filled in. */
   function askName() {

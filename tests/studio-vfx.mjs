@@ -196,6 +196,16 @@ try {
     await v((id) => window.__studio.vfx.pick(id), clips[0].id)
     await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, clips[0].id, { timeout: 20000 })
     assert.deepEqual(await whose(), [['Của chiêu này', 'a'], ['Của chiêu ' + src[0].name, 'c'], ['Của chiêu ' + two, 'b']], 'the presets keep the move before')
+    // Deleted with the keyboard: told, with Hoàn tác, and the focus goes on to the next preset's button.
+    const place = () => v(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent)
+    await page.locator('#studio [data-hook="skill-presets"] [data-cmd="skill.preset"]').first().focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    assert.equal(await place(), 'Xóa preset c', 'the focus is lost with a deleted preset')
+    const told = page.locator('[data-hook="toast"]').last()
+    assert.equal(await told.textContent(), 'Đã xóa preset "a"Hoàn tác', 'a skill preset goes without a word')
+    await told.locator('button').click()
+    assert.deepEqual((await whose())[0], ['Của chiêu này', 'a'], 'Hoàn tác does not bring the preset back')
     for (const n of ['a', 'b', 'c']) await v((x) => window.__studio.commands.run('skill.removePreset', x), n)
     report.sources = { game: src.length, clips: clips.length }
   }

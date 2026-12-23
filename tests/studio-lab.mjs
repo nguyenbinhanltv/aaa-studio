@@ -299,6 +299,19 @@ try {
     assert(!opened.standing.includes('/Hiyuki_Hoa_Luan_fx/') && opened.move.includes('/Hiyuki_Hoa_Luan_fx/') && opened.says.endsWith('· Hiyuki_Hoa_Luan_fx') && opened.type === 0 && opened.kept, 'the material the Shader tab opens on: ' + JSON.stringify(opened))
     assert(opened.hidden.own > 20 && opened.hidden.first === opened.hidden.own && opened.hidden.left === 0, 'the hidden materials of the Shader tab: ' + JSON.stringify(opened.hidden))
     say('shader: a held move opens on', opened.says, '; hidden, its own first', JSON.stringify(opened.hidden))
+    // Applied or deleted with the keyboard, a preset leaves the focus in the list: on itself, on the next one's button,
+    // and after the last one on what follows the list.
+    await fresh.evaluate(() => {
+      const s = window.__studio.shader, key = document.querySelector('#studio [data-pane="shader"] select').value
+      s.hold(key, s.uniforms(key).find((u) => u.kind === 'number').name, 0.3); s.save('x'); s.save('y')
+    })
+    const place = []
+    await fresh.locator('#studio [data-pane="shader"] [data-cmd="shader.preset"]').first().focus()
+    for (const key of ['Tab', 'Shift+Tab', 'Enter', 'Tab', 'Enter', 'Enter']) {
+      await fresh.keyboard.press(key)
+      place.push(await fresh.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent))
+    }
+    assert.deepEqual(place.slice(2), ['x', 'Xóa preset x', 'Xóa preset y', 'Nâng cao'], 'a preset of the Shader tab loses the focus: ' + JSON.stringify(place))
     await fresh.close()
     // Mid-way through the parried strike: its warning is on stage.
     await page.evaluate(() => window.__studio.fx('parry'))
