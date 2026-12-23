@@ -160,6 +160,19 @@ try {
   await p.keyboard.press("ArrowDown");
   await p.keyboard.press("Home");
   assert.equal(await picked(), first);
+  // Each kind begins a row of its own; down goes to the card under this one, at the end of a kind's short row too, and up back.
+  const places = await p.locator("[data-asset]").evaluateAll((n) => n.map((e) => ({ id: e.dataset.asset, kind: e.dataset.kind, x: e.offsetLeft, y: e.offsetTop })));
+  assert(places.every((c, i) => c.kind === places[i - 1]?.kind || c.x === places[0].x), "a kind begins in the middle of a row");
+  assert(new Set(places.map((c) => c.y)).size === new Set(places.map((c) => c.kind + c.y)).size, "two kinds in one row");
+  const second = places.find((c) => c.y > places[0].y);
+  assert.notEqual(second.kind, places[0].kind);
+  await p.keyboard.press("ArrowRight");
+  const beside = await picked();
+  await p.keyboard.press("ArrowDown");
+  assert.equal(await picked(), places.find((c) => c.y === second.y && c.x === places[1].x).id, "down from the second card");
+  await p.keyboard.press("ArrowUp");
+  assert.equal(await picked(), beside);
+  await p.keyboard.press("Home");
   const total = await p.locator("[data-asset]").count();
   await p.getByRole("tab", { name: /^Âm thanh/ }).click();
   const sounds = await p.locator("[data-asset]").evaluateAll((n) => n.map((e) => e.dataset.kind));

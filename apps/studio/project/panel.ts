@@ -358,11 +358,12 @@ export async function openProject(inStudio: boolean) {
     if (!shown.some((r) => r.id === chosen)) chosen = shown[0]?.id ?? ''
     const focused = list.contains(document.activeElement)
     list.replaceChildren(
-      ...shown.map((r) =>
+      ...shown.map((r, i) =>
         h(
           'div',
           {
-            class: CARD,
+            // Each kind begins a row: a model's tall card and a clip's low one in one row left a hole under the low one.
+            class: CARD + (r.kind === shown[i - 1]?.kind ? '' : ' col-start-1'),
             role: 'option',
             title: twin(r, every) || r.label,
             tabIndex: r.id === chosen ? 0 : -1,
@@ -435,8 +436,14 @@ export async function openProject(inStudio: boolean) {
     const cards = options(),
       at = cards.findIndex((c) => c.dataset.asset === chosen)
     if (at < 0) return
-    const across = Math.max(1, cards.filter((c) => c.offsetTop === cards[0].offsetTop).length)
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: at + across, ArrowUp: at - across, Home: 0, End: cards.length - 1 }[e.key]
+    /** The card of the row above or below that is nearest to this one: the last row of a kind may be a short one. */
+    const row = (by: 1 | -1) => {
+      const tops = [...new Set(cards.map((c) => c.offsetTop))],
+        top = tops[tops.indexOf(cards[at].offsetTop) + by],
+        off = (c: HTMLElement) => Math.abs(c.offsetLeft - cards[at].offsetLeft)
+      return cards.indexOf(cards.filter((c) => c.offsetTop === top).sort((a, b) => off(a) - off(b))[0])
+    }
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: row(1), ArrowUp: row(-1), Home: 0, End: cards.length - 1 }[e.key]
     if (to !== undefined) {
       e.preventDefault()
       if (cards[to]) choose(cards[to].dataset.asset!, true)
