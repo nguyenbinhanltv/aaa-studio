@@ -426,8 +426,9 @@ export function studioShell(o: {
 
   // ---- Floating layers -----------------------------------------------------------
   // A panel that hangs from a button of the top bar or the transport row. It stays inside #studio, right after
-  // its button, so Tab walks into it; Esc closes the one opened last.
-  const pops = new Map<string, { el: HTMLElement; set(on: boolean): void; readonly shown: boolean }>();
+  // its button, so Tab walks into it; Esc closes the one opened last and gives the keyboard back to its button. Tab or F6
+  // out of a layer and its button closes it too; a press of the mouse elsewhere leaves it open, to see what it does.
+  const pops = new Map<string, { el: HTMLElement; anchor: HTMLElement; set(on: boolean): void; readonly shown: boolean }>();
   let stack: string[] = [],
     // The layers open as the Phòng tập took the controls.
     kept: string[] = [];
@@ -439,6 +440,7 @@ export function studioShell(o: {
     (p.after ?? p.anchor).after(el);
     const api = {
       el,
+      anchor: p.anchor,
       get shown() {
         return !el.hidden;
       },
@@ -458,7 +460,9 @@ export function studioShell(o: {
   function closeFloating() {
     const last = stack[stack.length - 1];
     if (last) {
-      pops.get(last)!.set(false);
+      const { el, anchor, set } = pops.get(last)!;
+      if (el.querySelector(":focus-visible")) anchor.focus();
+      set(false);
       return true;
     }
     if (float && seen.browser) {
@@ -469,6 +473,14 @@ export function studioShell(o: {
     }
     return false;
   }
+  /** The layer the focus is in, or on the button of. */
+  let within: string | undefined;
+  root.addEventListener("focusin", ({ target }) => {
+    const to = target as HTMLElement,
+      was = within;
+    within = [...pops.keys()].find((id) => pops.get(id)!.anchor === to || pops.get(id)!.el.contains(to));
+    if (was && was !== within && to.matches(":focus-visible")) pops.get(was)!.set(false);
+  });
   /** The rail's lit button says whether the list it opens is open; only where pressing it does that. */
   function tellRail() {
     for (const w of WORKSPACES) {

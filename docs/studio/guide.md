@@ -30,7 +30,7 @@ The Studio is a grid of fixed regions, rounded cards 8 px apart (4 px under 1280
 | Rail | left edge, 176 px with names from 1600 px, else 56 px with icons (48 px under 1280 px) | the **Project** button; seven workspaces in three groups, **Create**, **Animate and fight**, **Library**; at the foot **Guide** and **Theme** |
 | Browser | next to the rail, 232 px (280 px from 1800 px); drag 200–420 px | at its head the workspace, the item on view where the list below does not name it, and **Copy the link**; under it the workspace's parts: item tree, clip list, move list, VFX rooms… |
 | Viewport | in the middle, no smaller than 560 x 360 | the stage: drag to turn the view, scroll to zoom; from the keyboard, with the picture (F6) or nothing focused, Ctrl+Shift+arrows turn it and Ctrl+↑ ↓ move closer or away |
-| Camera | on the picture, bottom right | camera angle, **Turn**, **Scene** |
+| Camera | on the picture, bottom right | camera angle, **Turn**, **Scene**; a floating layer (**Scene**, **Volume panel**, **Panel layout**) closes with Esc, or when Tab or F6 leaves it |
 | Transport row | under the viewport, 40 px; not in **Character workshop** and **SFX library**, and in **VFX library** only while an effect or a room plays | play, frame steps, scrub bar, speed, **Loop**, **In place** |
 | Inspector | right edge, 304 px (280 px under 1280 px, 360 px from 1800 px, two columns from 2400 px); drag 280–520 px per column | the workspace's tabs |
 | Tools | under the transport row, 200 px (260 px and open by default when the window is 1000 px tall or more); drag 160 px up to 60% of the height | the workspace's measuring tabs |
