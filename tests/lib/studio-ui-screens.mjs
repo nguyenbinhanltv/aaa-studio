@@ -145,6 +145,19 @@ export async function screens({ browser, base, errors, colorScheme }) {
     await page.waitForTimeout(700)
     await look('the Rig tab of an item with no skeleton')
     await page.evaluate(() => window.__studio.choose('hiyuki'))
+    // Its weights, bone by bone: the select has room for the longest name.
+    await page.evaluate(() => window.__studio.commands.run('rig.mode', 'weight'))
+    await page.waitForFunction(() => document.querySelector('#studio [data-hook="rig-bone"]')?.checkVisibility(), null, { timeout: 20000 })
+    await page.waitForTimeout(400)
+    await look('the Rig tab, weights')
+    const names = await page.evaluate(() => {
+      const s = document.querySelector('#studio [data-hook="rig-bone"] select'), g = getComputedStyle(s), pen = document.createElement('canvas').getContext('2d')
+      pen.font = g.font
+      const room = s.clientWidth - parseFloat(g.paddingLeft) - parseFloat(g.paddingRight)
+      return { of: s.options.length, cut: [...s.options].filter((o) => pen.measureText(o.text).width > room + 1).map((o) => o.text) }
+    })
+    if (names.of < 20 || names.cut.length) cut.set(`${names.cut.length} of ${names.of} names of bones are longer than the select: ${names.cut[0]}`, 'the Rig tab, weights')
+    await page.evaluate(() => window.__studio.commands.run('rig.mode', 'base'))
     // HIYUKI's own tools stand under the clip list (shut in a window under 1280 px) while a combat clip or an R1 move is on
     // the bar.
     await page.setViewportSize({ width: 1366, height: 768 })
