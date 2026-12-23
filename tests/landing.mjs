@@ -3,7 +3,8 @@
 //   list    page.html says the same as works.json in both languages, and every picture and loop is there
 //   dev     on the development server too (`npm run dev`, no build read) `/` has its styles, pictures and script
 //   page    addresses, first screen, widths, bytes, one loop at a time, the button that stops them, reduced motion, both
-//           languages and both themes with axe, English without scripts
+//           languages and both themes with axe, English without scripts; without HIYUKI's model her pictures say so
+//           before they open an empty stage, and an effect's picture opens
 //   loops   no loop flashes more than three times in a second, its restart counted
 //   links   a picture opens the Studio on the frame just seen, held: a clip, a room (skipped without HIYUKI.glb), and
 //           what a visitor without the model sees
@@ -211,6 +212,25 @@ try {
       }
       await p.context().close()
     } }))
+
+    // Without HIYUKI's model (not in Git), lost as a 404 or as a page: her pictures say so and stay; a room's opens.
+    for (const [lang, lost] of [['vi', { status: 404, body: '' }], ['en', { status: 200, contentType: 'text/html', body: '<!doctype html>' }]]) {
+      const p = await open(base, { lang })
+      await p.context().route(/HIYUKI[.]glb/, (r) => r.fulfill(lost))
+      const card = p.locator('#without'), tile = p.locator('.tile:has(img[src*="ngoc-liet"])')
+      await tile.focus()
+      await p.keyboard.press('Enter')
+      await card.waitFor({ timeout: 5000 })
+      assert.match(await card.innerText(), lang === 'vi' ? /MÁY NÀY CHƯA CÓ HIYUKI|Máy này chưa có HIYUKI/ : /HIYUKI is not on this machine/i)
+      assert.match(await card.locator('a').getAttribute('href'), /clip=Hiyuki_Jade/, 'the way on is another picture')
+      await p.addScriptTag({ path: axe })
+      assert.deepEqual(await p.evaluate(async () => (await window.axe.run('#without', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.map((v) => v.id)), [])
+      await p.keyboard.press('Escape')
+      assert.deepEqual([await card.isVisible(), new URL(p.url()).search, await tile.evaluate((e) => e === document.activeElement)], [false, '', true], 'Esc does not go back to the picture')
+      await p.locator('.tile:has(img[src*="tu-linh"])').click()
+      await p.waitForURL(/room=bloom/, { timeout: 15000 })
+      await p.context().close()
+    }
 
     // Without scripts: the pictures, the words and the links.
     const plain = await open(base, { javaScriptEnabled: false })

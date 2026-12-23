@@ -84,7 +84,7 @@ The exact times, crops and frame rates are `landing/works.json`, the one list be
 
 Checked on 2026-12-22 against a build of `main` at `15c3c9e0`: clip links open and hold the frame (`?ws=animation&item=hiyuki&clip=Hiyuki_Moon&t=1.4`). Room links hold it too when they name the clip as the Studio's own links do (`?ws=library&item=hiyuki&room=wyrm&clip=lib:wyrm&src=lib:wyrm&t=2.2`); an earlier version of this page said they play on, from an address without `clip`.
 
-On a machine without `HIYUKI.glb` the clip links open Hoạt ảnh with an empty stage and the Studio's own message naming the missing file. The page itself does not depend on the model.
+On a machine without `HIYUKI.glb` the clip links would open Hoạt ảnh with an empty stage, so a click on one of HIYUKI's pictures first says that her model is missing and which pictures open without it (`page.ts`, asked for at the first click). The page itself does not depend on the model.
 
 ## Steps
 
