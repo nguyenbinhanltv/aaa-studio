@@ -107,6 +107,8 @@ export function avatarWorkshop(o: {
   toast(text: string, o?: { action?: { label: string; run(): void } }): void;
   /** The top bar's name and line under it. */
   title(name: string, sub: string): void;
+  /** The step on the stage, or null: no character, or the workspace is not on screen. */
+  onStep(p: Place | null): void;
   /** Round A7: the next drawn frame of the stage (the free request's picture). */
   picture?(): Promise<HTMLCanvasElement>;
 }) {
@@ -227,7 +229,9 @@ export function avatarWorkshop(o: {
 
   // ---- the stage and the top bar ----------------------------------------------------------------------------------
   effect(() => {
-    o.stage.show(o.shown() ? view() : null);
+    const p = o.shown() ? view() : null;
+    o.stage.show(p);
+    o.onStep(p);
   });
   effect(() => {
     if (!o.shown()) return;

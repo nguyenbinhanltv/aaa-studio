@@ -181,6 +181,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext) {
   let sayT = -1;
   let clock = 0;
   const blink = new Blink();
+  const headAt = new T.Vector3();
 
   async function load(next: string | null) {
     url = next;
@@ -368,6 +369,10 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext) {
     root,
     tick,
     loading: () => loading > 0,
+    head() {
+      const head = player?.vrm?.humanoid.getNormalizedBoneNode("head");
+      return head ? head.getWorldPosition(headAt).y + 0.06 : null;
+    },
     dispose() {
       disposed = true;
       token++;

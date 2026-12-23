@@ -110,6 +110,8 @@ export interface StepView {
   dispose(): void;
   /** Still fetching or parsing what it shows. */
   loading?(): boolean;
+  /** Where the head of its figure is (world y), for the close shot; null while there is none. */
+  head?(): number | null;
 }
 
 export function avatarStage(
@@ -232,7 +234,7 @@ export function avatarStage(
     },
     /** The turn (rad) that shows the front of what stands on the spot to the camera. */
     facing: () => (camera ? Math.atan2(camera.position.x - at.x, camera.position.z - at.z) : 0),
-    head: () => at.y + 1.55,
+    head: () => view?.head?.() ?? at.y + 1.55,
     top: () => size.tall + 0.1,
     /** Where the meshes of the step lie on the page (px), vertex by vertex: for the tests, not for a frame. */
     figure() {

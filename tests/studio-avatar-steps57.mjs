@@ -322,7 +322,8 @@ try {
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps57.png') })
 
   // ---- clear ----
-  // The first look shows the whole figure: the strip of steps not over its head, the step's frame not over its feet.
+  // The first look shows the whole figure: the strip of steps not over its head, the step's frame not over its feet. Biểu
+  // cảm opens on the head and shoulders, close; Toàn thân there shows the whole figure, and the next step does again.
   report.clear = {}
   for (const [width, height] of [[1024, 700], [1366, 768]]) {
     await page.setViewportSize({ width, height })
@@ -330,13 +331,20 @@ try {
       await run('avatar.step', p)
       await loaded(p)
       await page.waitForTimeout(900)
-      const at = await v(() => {
+      const look = () => v(() => {
         const box = (ui) => document.querySelector(`#studio [data-ui="${ui}"]`).getBoundingClientRect()
         const f = window.__studio.avatar.figure()
-        return { head: Math.round(f.top - box('avatar-steps').bottom), feet: Math.round(box('avatar-frame').top - f.bottom), height: Math.round(f.bottom - f.top) }
+        return { head: Math.round(f.top - box('avatar-steps').bottom), feet: Math.round(box('avatar-frame').top - f.bottom), height: Math.round(f.bottom - f.top), shot: document.querySelector('#studio [data-act="shot"]').value }
       })
+      if (p === 'expressions') {
+        const close = (report.clear[`${p} ${width}, close`] = await look())
+        assert(close.shot === 'portrait' && close.head >= 0 && close.height > 1000, `Biểu cảm does not open on the head at ${width}x${height}: ` + JSON.stringify(close))
+        await run('camera.shot', 'full')
+        await page.waitForTimeout(900)
+      }
+      const at = await look()
       report.clear[`${p} ${width}`] = at
-      assert(at.head >= 0 && at.feet >= 0 && at.height > 250, `the figure in ${p} at ${width}x${height}: ` + JSON.stringify(at))
+      assert(at.shot === 'full' && at.head >= 0 && at.feet >= 0 && at.height > 250, `the figure in ${p} at ${width}x${height}: ` + JSON.stringify(at))
     }
   }
   say('clear of the strip and the frame:', JSON.stringify(report.clear))
