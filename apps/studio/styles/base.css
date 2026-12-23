@@ -28,6 +28,14 @@ aside button:focus-visible {
 #studio :is(button, a, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
   outline: none;
 }
+/* A list or a table that scrolls cuts what is outside it, and its rows are as wide as it is: the ring is drawn inside
+   them. So it is in a tab's panel, the box that scrolls itself. */
+#studio :is(.st-clips, .sfx-list, .vx-samples, .ui-table) {
+  --st-focus-offset: calc(-1 * var(--st-focus-width));
+}
+#studio .ui-tabpanel:focus-visible {
+  outline-offset: calc(-1 * var(--st-focus-width));
+}
 
 /* Motion (--st-motion-fast, --st-motion) is none at all when the system asks for less. */
 @media (prefers-reduced-motion: reduce) {

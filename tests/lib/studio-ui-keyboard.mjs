@@ -229,6 +229,25 @@ export async function keyboard({ open, outDir, errors }) {
   report.singleOff = { ...report.singleOff, rDidNothing: r0 === r1, paletteOpens }
   assert.deepEqual(report.singleOff, { saved: false, checked: 'true', rDidNothing: true, paletteOpens: true }, 'single-character shortcuts off: ' + JSON.stringify(report.singleOff))
 
+  // The focus ring of a row stands whole inside the list that scrolls it, and that of a tab's panel inside the panel.
+  const rings = {}
+  for (const [ws, what] of [['animation', '[data-cmd="clip.play"]'], ['animation', '[data-ui="inspector"] [role="tabpanel"]'], ['sfx', '[data-cmd="sfx.pick"]']]) {
+    await ev((w) => window.__studio.ui.show('ws:' + w), ws)
+    await page.waitForFunction((what) => [...document.querySelectorAll('#studio ' + what)].some((x) => x.checkVisibility()), what, { timeout: 20000 })
+    await wait(300)
+    rings[ws + ' ' + what] = await ev((what) => {
+      const e = [...document.querySelectorAll('#studio ' + what)].find((x) => x.checkVisibility())
+      e.focus({ focusVisible: true })
+      const s = getComputedStyle(e), out = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset)
+      let box = e
+      while (!/auto|scroll|hidden|clip/.test(getComputedStyle(box).overflowX)) box = box.parentElement
+      const r = e.getBoundingClientRect(), k = box.getBoundingClientRect()
+      return [s.outlineStyle, box === e ? out <= 0 : r.left - out >= k.left - 0.5 && r.right + out <= k.left + box.clientWidth + 0.5]
+    }, what)
+  }
+  report.rings = rings
+  assert(Object.values(rings).every(([style, whole]) => style === 'solid' && whole), 'a focus ring is cut by its list: ' + JSON.stringify(rings))
+
   // The key table of docs/studio/guide.md is the English guide's.
   const english = await open(1366, 768, '', { studioLang: 'en' })
   const want = await guideTable(english), have = docTable()
