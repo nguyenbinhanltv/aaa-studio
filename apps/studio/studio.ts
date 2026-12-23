@@ -358,6 +358,8 @@ export function mount(session: ProjectSession) {
     pane: fx,
     rooms: library.rooms,
     now: nowOf,
+    playback: measured,
+    dummy,
     tl: () => tl,
     bones: () => rig.bones(),
     fight: () => fightFirst(),
