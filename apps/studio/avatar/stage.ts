@@ -8,6 +8,7 @@
 // (round A4: steps 1-3, apps/studio/avatar/steps/).
 import { t } from "../lang";
 import * as T from "three";
+import { renderHooks } from "../renderhooks";
 import { placeName, type Place } from "./steps";
 
 const GREY = 0xb9bcc3,
@@ -145,6 +146,15 @@ export function avatarStage(
     return n;
   };
   const size = { tall: 1.7, wide: 1.4 };
+  /** The Studio's camera, as it drew the last picture of the spot. */
+  let camera: T.PerspectiveCamera | null = null;
+  /** What a step does before each picture (the gizmo of Tỉ lệ), with the camera it is drawn with. */
+  const before: ((renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) => void)[] = [];
+  renderHooks(scene).before("proportion.gizmo", (renderer, _scene, c) => {
+    if (!holder.visible) return;
+    camera = c as T.PerspectiveCamera;
+    for (const f of before) f(renderer, camera);
+  });
   /** A step's own content in place of its placeholder (rounds A4-A6): a group, filled now or once its files load. */
   const builders: Partial<Record<Place, () => T.Group>> = {};
   return {
@@ -192,6 +202,9 @@ export function avatarStage(
     ground(dark: boolean) {
       floorMaterial.color.set(dark ? 0x232427 : PAPER);
     },
+    before: (f: (typeof before)[number]) => void before.push(f),
+    /** The turn (rad) that shows the front of what stands on the spot to the camera. */
+    facing: () => (camera ? Math.atan2(camera.position.x - at.x, camera.position.z - at.z) : 0),
     head: () => at.y + 1.55,
     top: () => size.tall + 0.1,
     /** What is on the spot now, for __studio.avatar.stage(). */

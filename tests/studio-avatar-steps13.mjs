@@ -16,7 +16,8 @@
 //             while looking back
 //   mesh      after the agent's models: the head and body FBX read through the engine (packages/avatar/models.mjs), a
 //             grey solid on the turntable of the shared stage, the file's vertices, triangles and materials; Thân,
-//             Wireframe, Xoay chậm, Chính diện; Dựng lại thân asks regenerate {part: body}, the screen says the agent
+//             Wireframe, Xoay chậm, Chính diện (still, the front to the camera, wherever the view was turned); Xoay 90°
+//             of the user's own file does the same and is undone; Dựng lại thân asks regenerate {part: body}, the screen says the agent
 //             remakes it and shows the new mesh after complete; read-only while the agent works
 //   gpu       one WebGL context; going through steps 1-3 three times leaves the geometries and textures as they were
 //   idle      an idle step writes no DOM (childList) in the panels, the strip or the frame
@@ -342,7 +343,17 @@ try {
   assert(g1 > g0, 'Wireframe adds nothing: ' + g0 + ' -> ' + g1)
   assert.equal(await run('avatar.meshWire'), false)
   assert.equal(await run('avatar.meshSpin'), false)
+  const stage = await v(() => { const r = document.querySelector('canvas[data-ready]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 3 } })
+  await page.mouse.move(stage.x, stage.y)
+  await page.mouse.down()
+  await page.mouse.move(stage.x + 150, stage.y, { steps: 4 })
+  await page.mouse.up()
+  await page.waitForTimeout(900)
+  assert.equal((await early()).front, false, 'the view did not turn')
+  assert.equal(await run('avatar.meshSpin'), true)
   assert.equal(await run('avatar.meshFront'), true)
+  await page.waitForTimeout(300)
+  assert.equal((await early()).front, true, 'Chính diện does not show the front')
   assert.equal(await run('avatar.meshSpin'), true)
   // Dựng lại thân.
   const regen = run('avatar.ask', { kind: 'regenerate', input: { part: 'body' } })
@@ -480,6 +491,26 @@ try {
   await page.waitForFunction((k) => { const m = window.__studio.avatar.early.state().meshes.head; return m.key !== k && m.state === 'ready' }, key0, { timeout: 15000 })
   assert(/@0,0,180$/.test((await early()).meshes.head.key), 'the head is turned: ' + (await early()).meshes.head.key)
   assert(await holds('#studio [data-hook="mesh-turn"][data-part="head"]'), 'the turn button lost the keyboard: a second press turns nothing')
+  // A turn is judged from the front, and Ctrl+Z takes it back, on the part it turned; a press meanwhile waits its turn.
+  const seen = async () => { const { part, spin, front } = await early(); return { part, spin, front } }
+  const turnedTo = (deg) => page.waitForFunction((k) => { const m = window.__studio.avatar.early.state().meshes.head; return m.key.endsWith(k) && m.state === 'ready' }, '@0,0,' + deg, { timeout: 15000 })
+  assert.deepEqual(await seen(), { part: 'head', spin: false, front: true }, 'after a turn the mesh does not stand still with its front to the camera')
+  await run('avatar.meshPart', 'body')
+  await run('avatar.meshSpin')
+  await v(() => document.activeElement.blur())
+  await page.keyboard.press('Control+z')
+  await turnedTo(90)
+  assert.deepEqual(await seen(), { part: 'head', spin: false, front: true }, 'Ctrl+Z does not show what it turned back')
+  await page.keyboard.press('Control+Shift+z')
+  await page.keyboard.press('Control+z')
+  await turnedTo(180)
+  await turnedTo(90)
+  await page.keyboard.press('Control+Shift+z')
+  await turnedTo(180)
+  await page.waitForFunction(() => window.__studio.commands.list().find((c) => c.id === 'avatar.meshFile').enabled, null, { timeout: 5000 })
+  assert.equal(await give('head', 'dau-khac.fbx'), true)
+  await turnedTo(0)
+  await leaves('tệp mesh đã đổi sau đó', async () => (await early()).meshes.head.key)
   await axe('mesh check, my files')
   await finish((await ask('materials')).id)
   assert.equal((await st()).place, 'proportion', 'my files reach Tỉ lệ')

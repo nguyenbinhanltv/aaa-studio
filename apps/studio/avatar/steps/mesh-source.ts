@@ -104,6 +104,33 @@ export function meshSource(w: Workshop, E: EarlyState) {
   }
 
   // ---- the user's files ----
+  /** How often a file was given for a mesh of a character: a turn is of the file it turned, and only that. */
+  const given = new Map<string, number>();
+  /** The part turned last, by a press or by Ctrl+Z: Meshes shows it from the front (./mesh.ts). */
+  const turned = signal<{ part: Part } | null>(null);
+  /** `times` quarter turns of a file, one save each: the server turns it one way only. */
+  async function quarters(part: Part, times: number) {
+    turned.set({ part });
+    reading.set(part);
+    const turnOne = (id: string) => w.api.patchEarly(id, { turn: part });
+    const ok = await save(
+      async (id) => {
+        for (let i = 1; i < times; i++) await turnOne(id);
+        return turnOne(id);
+      },
+      (e) => t("Could not turn the mesh: {e}", { e }),
+    );
+    reading.set(null);
+    return ok;
+  }
+  async function turn(part: Part) {
+    const key = E.id() + part,
+      was = given.get(key),
+      scope = changeScope(w, w.place.peek(), () => (source.peek() === "file" && given.get(key) === was ? undefined : t("a mesh file changed since")));
+    if (!(await quarters(part, 1))) return false;
+    history.push({ label: part === "head" ? t("Turn the head") : t("Turn the body"), scope, undo: () => void quarters(part, 3), redo: () => void quarters(part, 1) });
+    return true;
+  }
   let asked: Part = "head";
   const picker = h("input", { type: "file", accept: ".fbx", hidden: true, tabIndex: -1, "aria-hidden": "true" });
   picker.addEventListener("change", () => {
@@ -112,12 +139,16 @@ export function meshSource(w: Workshop, E: EarlyState) {
     if (f) void upload(asked, f);
   });
   async function upload(part: Part, file: Blob) {
-    const name = (file as File).name ?? "";
+    const name = (file as File).name ?? "",
+      key = E.id() + part;
     reading.set(part);
     const ok = await save((id) => w.api.putModel(id, part, file, name), (e) => (part === "head" ? t("Could not use this file for the head: {e}", { e }) : t("Could not use this file for the body: {e}", { e })));
     reading.set(null);
-    if (ok) w.note(part === "head" ? t("The head mesh is now the file {name}.", { name }) : t("The body mesh is now the file {name}.", { name }));
-    return ok;
+    if (!ok) return false;
+    given.set(key, (given.get(key) ?? 0) + 1);
+    history.moved();
+    w.note(part === "head" ? t("The head mesh is now the file {name}.", { name }) : t("The body mesh is now the file {name}.", { name }));
+    return true;
   }
 
   commands.add(
@@ -150,7 +181,7 @@ export function meshSource(w: Workshop, E: EarlyState) {
       group: GROUP,
       enabled: () => !fileWhy() && both(),
       why: () => fileWhy() ?? (!both() ? t("both the head and body meshes are needed") : undefined),
-      run: (part) => (part === "head" || part === "body" ? save((id) => w.api.patchEarly(id, { turn: part }), (e) => t("Could not turn the mesh: {e}", { e })) : false),
+      run: (part) => (part === "head" || part === "body" ? turn(part) : false),
     },
     {
       id: "avatar.toMeshes",
@@ -201,6 +232,6 @@ export function meshSource(w: Workshop, E: EarlyState) {
       offWhy(pick, off(pick));
     }
   });
-  return { source, both, off, reading, CHANGE };
+  return { source, both, off, reading, turned, CHANGE };
 }
 export type MeshSourceState = ReturnType<typeof meshSource>;

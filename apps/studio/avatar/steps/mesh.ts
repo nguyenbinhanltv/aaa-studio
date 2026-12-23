@@ -4,7 +4,8 @@
 // unit, the recorded normalization and source orientation), shown one at a time on the workshop's spot of the shared
 // stage, drawn by the Studio's one renderer:
 //   - a plain grey solid for the whole mesh, both sides of the faces, to find faults (the file's own materials are
-//     only counted); the wireframe over it; turning slowly (0.45 rad/s) or still; Chính diện faces front;
+//     only counted); the wireframe over it; turning slowly (0.45 rad/s) or still;
+//   - Chính diện, and each Xoay 90°, stop the turning with the front to the camera, wherever the user has turned the view;
 //   - standing on the floor, fitted to the spot's height (as the kit's turntable frames each candidate);
 //   - the numbers in the Bước pane: vertices, triangles, materials of the file;
 //   - Dựng lại đầu, Dựng lại thân ask for the regenerate request with that part; Tách phần, UV, texture và ghép
@@ -248,6 +249,20 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       raf = requestAnimationFrame(turn);
     }
   });
+  /** The front to the camera, standing still: on a mesh that goes on turning nobody can tell which side is the front. */
+  function front() {
+    spin.set(false);
+    angle = w.stage.facing();
+    if (table) table.rotation.y = angle;
+    return true;
+  }
+  // A quarter turn of the user's own file is judged by its front.
+  effect(() => {
+    const now = from.turned();
+    if (!now) return;
+    part.set(now.part);
+    front();
+  });
 
   // ---- commands -----------------------------------------------------------------------------------------------------
   const why = () => (!here() ? t("only in the Meshes step") : !files() ? t("there is no mesh yet") : undefined);
@@ -260,11 +275,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       group: GROUP,
       enabled: () => !why(),
       why,
-      run: () => {
-        angle = 0;
-        if (table) table.rotation.y = 0;
-        return true;
-      },
+      run: front,
     },
     { id: "avatar.meshWire", title: t("Turn the mesh's wireframe on or off"), group: GROUP, keys: ["Shift+L"], enabled: () => !why(), why, run: () => (wire.set(!wire.peek()), wire.peek()) },
   ];
@@ -357,5 +368,5 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   w.askGate.regenerate = () => ({ hidden: true, why: !both() ? t("both the head and body meshes are needed") : undefined });
   w.askGate.materials = () => (!both() ? { why: t("both the head and body meshes are needed") } : {});
 
-  return { state: () => ({ part: part.peek(), spin: spin.peek(), wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
+  return { state: () => ({ part: part.peek(), spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
 }

@@ -844,7 +844,7 @@ export function proportionStep(o: {
   };
   const gizmoOn = () => !!gizmo && !!fit && !!prop.peek() && ready.peek() && !ro.peek() && !!mainCam && !!canvasRect;
   const hooks = renderHooks(scene);
-  hooks.before("proportion.gizmo", (renderer, _scene, camera) => {
+  o.stage.before((renderer, camera) => {
     if (!own || drawing) return;
     if (!canvas) {
       canvas = renderer.domElement;
