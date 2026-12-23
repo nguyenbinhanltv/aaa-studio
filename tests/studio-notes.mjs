@@ -23,6 +23,8 @@
 //              when its card is dropped leaves the next card open with its text; a save whose answer was lost, saved
 //              again, is still one note; without an answer the card says why in Vietnamese (role alert), keeps the words,
 //              and the message goes when the next save starts
+//   saving     while a save is on its way the card says so (role status) and takes no more words or rings, so none are lost
+//              with it; a server that never answers is told within 10 s, and the card takes words again
 //   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
 //   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
@@ -394,10 +396,12 @@ try {
 
   // ---- one card is one note, however the save goes ----
   const slow = await open()
-  let answer = 'late', posts = 0
+  let answer = 'late', posts = 0, release
   await slow.route(/\/notes$/, async (route) => {
     if (route.request().method() !== 'POST') return route.continue()
     posts++
+    if (answer === 'never') return
+    if (answer === 'held') await new Promise((ok) => (release = ok))
     if (answer === 'late') await new Promise((ok) => setTimeout(ok, 1200))
     if (answer !== 'lost') return route.continue()
     await route.fetch() // the server writes the note, and its answer never comes back
@@ -414,6 +418,45 @@ try {
   for (let i = 0; i < 3; i++) await slow.keyboard.press('Control+Enter')
   await done()
   report.oneNote = { posts, late: many('lưu ba lần') }
+  // While a save is on its way the card says so and takes nothing more: it would not be in the note.
+  const taken = () => slow.evaluate((c) => {
+    const d = document.querySelector(c), s = d.querySelector('[data-hook="note-saving"]'), ink = d.querySelectorAll('[data-hook="note-picture"] canvas')[1]
+    return {
+      says: s?.checkVisibility() ? s.textContent : '', role: s?.getAttribute('role'), words: d.querySelector('textarea').value,
+      ring: ink.getContext('2d').getImageData(0, 0, ink.width, ink.height).data.some(Boolean),
+      off: [...d.querySelectorAll('[data-hook="dialog-footer"] button:disabled')].map((b) => b.dataset.cmd),
+    }
+  }, CARD)
+  const more = async () => {
+    await slow.locator(CARD + ' textarea').press('End')
+    await slow.keyboard.type(' thêm')
+    const b = await slow.locator('[data-hook="note-picture"] canvas').first().boundingBox()
+    await slow.mouse.move(b.x + 40, b.y + 40)
+    await slow.mouse.down()
+    await slow.mouse.move(b.x + 160, b.y + 160, { steps: 4 })
+    await slow.mouse.up()
+    return taken()
+  }
+  answer = 'held'
+  await write('chờ máy chủ')
+  await slow.keyboard.press('Control+Enter')
+  report.saving = await more()
+  release()
+  await done()
+  report.saving.saved = saved().at(-1).text
+  assert.deepEqual(report.saving, { says: 'Đang lưu ghi chú…', role: 'status', words: 'chờ máy chủ', ring: false, off: ['notes.unmark', 'notes.save'], saved: 'chờ máy chủ' }, 'the card while its note is being saved: ' + JSON.stringify(report.saving))
+  // A server that never answers: told within 10 s, and the card takes words and rings again.
+  answer = 'never'
+  await write('không trả lời')
+  await slow.keyboard.press('Control+Enter')
+  await slow.waitForSelector(CARD + ' [data-hook="note-problem"]:not([hidden])', { timeout: 13000 }).catch(() => {})
+  report.never = await more()
+  answer = 'now'
+  await slow.keyboard.press('Control+Enter')
+  await done()
+  report.never.saved = many('không trả lời thêm')
+  assert.deepEqual(report.never, { says: '', role: 'status', words: 'không trả lời thêm', ring: true, off: [], saved: 1 }, 'the card of a save nobody answered: ' + JSON.stringify(report.never))
+  answer = 'late'
   // A save still on its way does not close the card opened after it.
   await write('bỏ khi đang lưu')
   await slow.keyboard.press('Control+Enter')

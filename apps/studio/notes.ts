@@ -18,7 +18,7 @@ import {projectTool} from "./project/storage"
 import { toast } from "./toast";
 import { commands } from "./ui/commands";
 import { h, keyed } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, offWhy } from "./ui/button";
 import { emptyState } from "./ui/bits";
 import { icon } from "./ui/icons";
 import { dialog } from "./ui/dialog";
@@ -89,6 +89,8 @@ const API = projectTool("notes");
 const LOCAL = projectKey("notes");
 /** How often the list is read again while the Ghi chú tab shows (U1.5: a change on disk shows within 5 s). */
 const POLL_MS = 4000;
+/** A save without an answer for this long has failed: its card holds the words, and gives them back. */
+const SAVE_MS = 10_000;
 /** A message the user can show: the first line of a note, cut short. */
 const gist = (n: Note) => {
   const line = n.text.split("\n")[0].trim();
@@ -274,6 +276,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       toast(t("{n} notes fixed, waiting for you{x}", { n: fixed.length, x: moved.length > fixed.length ? t(", {n} done", { n: moved.length - fixed.length }) : "" }), { action: { label: t("See"), run: () => void commands.run("notes.filter", "fixed") } });
     } else toast(t("{n} notes done", { n: moved.length }));
   }
+  /** The browser's own words ("Failed to fetch") say neither what is gone nor what to look at. */
+  function noAnswer(): never {
+    throw new Error(t("The project server does not answer. Check that the Studio is still running on this machine."));
+  }
   async function put(n: Note, image?: string) {
     n.updated = new Date().toISOString();
     writes++;
@@ -283,12 +289,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ note: n, image }),
-        }).catch(() => {
-          // The browser's own words ("Failed to fetch") say neither what is gone nor what to look at.
-          throw new Error(t("The project server does not answer. Check that the Studio is still running on this machine."));
-        });
+          signal: AbortSignal.timeout(SAVE_MS),
+        }).catch(noAnswer);
         if (!r.ok) throw new Error(t("Could not save (the server answered {status}).", { status: r.status }));
-        const saved = (await r.json()) as Note;
+        const saved = (await r.json().catch(noAnswer)) as Note;
         const at = notes.findIndex((x) => x.id === n.id);
         if (at >= 0) notes[at] = saved;
         else notes.push(saved);
@@ -395,6 +399,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     };
     const box = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
     ink.onpointerdown = (e) => {
+      if (saving) return;
       from = at(e);
       ink.setPointerCapture(e.pointerId);
     };
@@ -406,9 +411,12 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       from = null;
       paint();
     };
-    const text = textarea({ placeholder: keyText(t("What needs fixing? (Ctrl+Enter to save)")), "aria-label": t("Note text") });
-    const save = button({ cmd: "notes.save" }, t("Save"));
+    const text = textarea({ class: "read-only:text-dim", placeholder: keyText(t("What needs fixing? (Ctrl+Enter to save)")), "aria-label": t("Note text") });
+    const save = button({ cmd: "notes.save" }, t("Save")),
+      unmark = button({ variant: "outline", cmd: "notes.unmark" }, t("Clear the ring"));
     const hint = h("small", { class: "st-note-hint" }, t("Drag on the picture to ring what needs fixing."));
+    // Says that the note is being saved, in the hint's place.
+    const status = h("p", { data: { hook: "note-saving" }, class: "m-0 text-sm", role: "status" });
     // A save that failed: why, and that nothing is lost. Read out at once; gone when the next save starts.
     const why = h("strong", { class: "font-semibold" });
     const problem = h("p", { data: { hook: "note-problem" }, class: "m-0 flex flex-col gap-1 text-sm text-danger", role: "alert", hidden: true }, why, h("span", null, t("Your note is still here: press Save to try again.")));
@@ -417,8 +425,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       description: whereText(where, host.arenas),
       name: "note",
       className: "st-note",
-      body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint, problem)),
-      footer: [button({ variant: "outline", cmd: "notes.unmark" }, t("Clear the ring")), button({ variant: "outline", cmd: "notes.close" }, t("Cancel")), save],
+      body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint, status, problem)),
+      footer: [unmark, button({ variant: "outline", cmd: "notes.close" }, t("Cancel")), save],
       // Esc, the X and the overlay: ask first when there is something to lose.
       canClose() {
         if (!sheet?.typed()) return true;
@@ -440,13 +448,21 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const card = modal,
       id = newId();
     let saving = false;
+    // Nothing more is taken while the save is on its way: words typed and rings drawn then would not be in the note, and
+    // would go with the card.
+    const lock = (on: boolean) => {
+      saving = text.readOnly = hint.hidden = on;
+      status.textContent = on ? t("Saving the note…") : "";
+      for (const b of [save, unmark]) offWhy(b, on && t("The note is being saved"));
+    };
     const commit = async () => {
       if (saving) return;
       if (!text.value.trim()) {
         text.focus();
         return;
       }
-      saving = save.disabled = problem.hidden = true;
+      problem.hidden = true;
+      lock(true);
       const out = h("canvas");
       out.width = frame.width;
       out.height = frame.height;
@@ -468,9 +484,11 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         card.close();
         toast(t("Note saved{x}", { x: online ? "" : t(" (in the browser)") }));
       } catch (e) {
-        saving = save.disabled = false;
+        lock(false);
         why.textContent = failure(e);
         problem.hidden = false;
+        // The button pressed went off and lost the focus.
+        if (!card.content.contains(document.activeElement)) save.focus();
       }
     };
     // Ctrl+Enter is the command notes.save (apps/studio/ui/keymap.ts lets a card's own commands through); Esc closes
@@ -479,6 +497,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       save: commit,
       typed: () => !!text.value.trim() || marks.length > 0,
       unmark() {
+        if (saving) return;
         marks = [];
         paint();
       },
