@@ -3,8 +3,10 @@
 //   node server.mjs landing   the front page, for everyone. It holds a small build of its own and nothing else: no store,
 //                             no Studio, no secret. `/` is English and `/vi` Vietnamese. Every link of the page that
 //                             opens the Studio is `/?project=…`, and goes to /studio.
-//   node server.mjs studio    the Studio and its project store, for the one person the login proxy lets through. It
-//                             listens on 127.0.0.1 only: the proxy runs in the same pod, and there is no other way in.
+//   node server.mjs studio    the Studio and its project store. With AAA_AUTH_SECRET it asks people itself who they are
+//                             (people.ts) and everybody works in an account of their own. Without it, it is for the one
+//                             person a login proxy lets through, and listens on 127.0.0.1 only: the proxy runs in the
+//                             same pod, and there is no other way in.
 //
 // The store's routes are the ones of `npm run dev` (tools/vite-*.ts), mounted here as they are. What needs the user's
 // own machine is refused in words: an agent's step in the Character workshop, opening a folder. The VFX skill's jobs,
@@ -18,7 +20,12 @@
 //                         an optional file of a project's catalogue, with the SHA-256 the catalogue gives
 //   AAA_DATABASE_URL  studio  PostgreSQL, signed in as studio_app, straight and not through a pooler (apps/api/saves.ts)
 //     AAA_S3_ENDPOINT, AAA_S3_BUCKET, AAA_S3_KEY, AAA_S3_SECRET   the files
-//     AAA_ACCOUNT         the account everybody who passes the login works in, a UUID (one, until round H6)
+//     then one of the two:
+//     AAA_ACCOUNT         the account everybody who passes the login proxy works in, a UUID
+//     AAA_AUTH_SECRET     32 characters or more that sign the cookies; with it
+//       AAA_GOOGLE_ID, AAA_GOOGLE_SECRET, AAA_GITHUB_ID, AAA_GITHUB_SECRET   one pair or both; they send people back to
+//                         <AAA_ORIGIN>/auth/callback/google and /auth/callback/github
+//       AAA_CONTACT       the e-mail address on the page about personal data
 //
 //   AAA_BUILD     both    the build to serve; default dist/studio or dist/landing
 //   PORT          both    default 8080
@@ -42,6 +49,7 @@ import { studioNotes } from '../../tools/vite-studio-notes'
 import { eteruCatalog, vendorCatalog } from '../../tools/vite-vfx-vendor'
 import { THUMBS } from '../../tools/vite-vfx-thumbs'
 import { eachNight, nightly } from './nightly'
+import { doors } from './people'
 import { filesOf, made, send, served, sha256, type Files } from './files'
 
 type Step = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
@@ -134,6 +142,7 @@ function folder(wanted: Map<string, string>) {
     homeOf: thisComputer,
     files: privateFiles(wanted),
     own: undefined as Step | undefined,
+    doors: undefined as ReturnType<typeof doors> | undefined,
     turn: backups ? nightly(home, backups, say) : (_: ServerResponse, go: () => void) => go(),
     alive: writable,
     ready: writable,
@@ -141,27 +150,37 @@ function folder(wanted: Map<string, string>) {
   }
 }
 
-/** The store when it is PostgreSQL and a bucket: an account of it. Copies are made in the cluster, not here. */
-async function servers(wanted: Map<string, string>) {
+/** The store when it is PostgreSQL and a bucket: the accounts of it. Copies are made in the cluster, not here. */
+async function servers(wanted: Map<string, string>, origin: string) {
   if (process.env.AAA_HOME) stop('AAA_HOME and AAA_DATABASE_URL are both set: which store is it?')
-  const tenant = process.env.AAA_ACCOUNT ?? ''
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(tenant)) stop('AAA_ACCOUNT is not a UUID')
-  const { openAccounts, serversOf, sweepAccount } = (await api('account.ts')) as typeof import('../api/account.ts')
-  let at
+  const { openAccounts, serversOf } = (await api('account.ts')) as typeof import('../api/account.ts')
+  const { signIn, signInOf } = (await api('signin.ts')) as typeof import('../api/signin.ts')
+  let at, who
   try {
     at = serversOf()
+    who = signInOf(origin)
   } catch (e) {
     return stop((e as Error).message)
   }
-  const accounts = openAccounts(at)
-  const homeOf = (): Account => accounts.of(tenant)
-  eachNight(async () => `swept ${await sweepAccount(homeOf())} files that nothing names`, say)
+  const tenant = process.env.AAA_ACCOUNT ?? ''
+  if (who && tenant) stop('AAA_ACCOUNT and AAA_AUTH_SECRET are both set: does a login proxy stand before this, or not?')
+  if (!who && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(tenant)) stop('AAA_ACCOUNT is not a UUID')
+  const contact = process.env.AAA_CONTACT ?? ''
+  if (who && !/^\S+@\S+$/.test(contact)) stop('AAA_CONTACT is not an e-mail address')
+  const accounts = openAccounts(at), sign = who && signIn(who, at.database)
+  const people = sign && doors({ sign, home: accounts.of, origin, contact, refuse, say })
+  const homeOf = people ? (req: IncomingMessage): Account => accounts.of(people.who(req).id) : (): Account => accounts.of(tenant)
+  eachNight(async () => {
+    if (people) return 'tidied: ' + ((await people.night()) ?? 'another server does it')
+    const { tidy } = (await api('tidy.ts')) as typeof import('../api/tidy.ts')
+    return `swept ${(await tidy(accounts.of(tenant), undefined)).unnamed} files that nothing names`
+  }, say)
   // A file that is one account's alone: the account has it, and it is the one the catalogue means.
   const own: Step = (req, res, next) => {
     const path = decode((req.url ?? '').split('?')[0])
     const want = wanted.get(path)
     if (!want || (req.method !== 'GET' && req.method !== 'HEAD')) return next()
-    homeOf()
+    homeOf(req)
       .own(path.slice(1))
       .then((file) => (file?.hash === want ? sendKept(req, res, file, 'model/gltf-binary') : next()))
       .catch(next)
@@ -170,10 +189,14 @@ async function servers(wanted: Map<string, string>) {
     homeOf,
     files: new Map() as Files,
     own: own as Step | undefined,
+    doors: people,
     turn: (_: ServerResponse, go: () => void) => go(),
     alive: async () => {},
     ready: accounts.ready,
-    close: accounts.close,
+    close: async () => {
+      await sign?.close()
+      await accounts.close()
+    },
   }
 }
 
@@ -205,8 +228,11 @@ async function studio() {
   const { installed } = registry
   const built = filesOf(build('studio'), 'assets')
   const wanted = optionalFiles(installed.map((p) => p.id))
-  const store = process.env.AAA_DATABASE_URL ? await servers(wanted) : folder(wanted)
+  const store = process.env.AAA_DATABASE_URL ? await servers(wanted, given) : folder(wanted)
   const files = new Map([...built, ...store.files])
+  // With accounts the page knows it: it links to the person's own, and leaves out what they have no file for (project-api, lacks()).
+  if (store.doors)
+    for (const [at, f] of built) if (at.endsWith('.html')) files.set(at, made(readFileSync(f.path, 'utf8').replace('<html ', '<html data-account="/account" '), f.type))
   if (registry.uses('vfx-library')) {
     const { dir, assets } = vendorCatalog()
     for (const { id } of assets) files.set(`/vfx-vendor/00gamedevs/${id}.js`, served(join(dir, id + '.js')))
@@ -239,13 +265,8 @@ async function studio() {
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
     // Every address, files too: the one Host, and never a page of another site.
     if (!sameHost(req)) return refuse(res, 'FORBIDDEN')
-    if (OWN_MACHINE.test(decode(req.url ?? '')) && req.method !== 'GET') {
-      if (!fromStudio(req)) return refuse(res, 'FORBIDDEN')
-      const { status, message, hint } = workshopRefusal('hosted')!
-      return json(res, status, { error: { code: 'hosted', message, hint } })
-    }
     let i = 0
-    const next = (err?: unknown) => {
+    function next(err?: unknown) {
       if (err) {
         console.error('studio-host:', err)
         return res.headersSent ? void res.destroy() : refuse(res, failureOf(err)?.code ?? 'INTERNAL')
@@ -257,12 +278,24 @@ async function studio() {
         next(e)
       }
     }
-    if (STORE.test(decode(req.url ?? '')) && !EVENTS.test(req.url ?? '')) store.turn(res, next)
-    else next()
+    function work() {
+      const address = decode(req.url ?? '')
+      if (OWN_MACHINE.test(address) && req.method !== 'GET') {
+        if (!fromStudio(req)) return refuse(res, 'FORBIDDEN')
+        const { status, message, hint } = workshopRefusal('hosted')!
+        return json(res, status, { error: { code: 'hosted', message, hint } })
+      }
+      const large = store.doors?.body(req)
+      if (large) return refuse(res, large)
+      if (STORE.test(address) && !EVENTS.test(req.url ?? '')) store.turn(res, next)
+      else next()
+    }
+    if (store.doors) store.doors.enter(req, res, (err) => (err ? next(err) : work()))
+    else work()
   })
   // A saved project may hold large models, and the workshop's files are larger: a slow line needs its time.
   server.requestTimeout = 15 * 60000
-  listen(server, port('PORT', 8080), '127.0.0.1', `Studio for ${given}`, store.close)
+  listen(server, port('PORT', 8080), store.doors ? '0.0.0.0' : '127.0.0.1', `Studio for ${given}`, store.close)
 
   const health = http.createServer((req, res) => {
     const look = req.method !== 'GET' ? undefined : req.url === '/healthz' ? store.alive : req.url === '/readyz' ? store.ready : undefined

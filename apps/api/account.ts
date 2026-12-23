@@ -1,6 +1,5 @@
 // The Studio's routes on the server's store: the home (home.ts) of one account, in PostgreSQL and a bucket.
 import { Bucket, type BucketAt } from './bucket.ts'
-import { sweep } from './catalog.ts'
 import type { Store } from './db.ts'
 import { modelFileAt, studioEditor } from './editor.ts'
 import type { Source } from './events.ts'
@@ -10,6 +9,7 @@ import { rowNotes } from './notes-rows.ts'
 import { connect, ServerStore } from './postgres.ts'
 import { insertProject, listed } from './projects.ts'
 import { hearSaves } from './saves.ts'
+import { guardOf } from './usage.ts'
 
 // JavaScript, so loaded by URL.
 const [{ serveAvatars }, { RowShelf }] = await Promise.all(['studio.mjs', 'store/rows.mjs'].map((name) => import(new URL('./avatar/' + name, import.meta.url).href)))
@@ -37,6 +37,7 @@ export function homeOn(store: Store, notes: (project: string) => Notes, shelf: (
 
 export interface Account extends Home {
   store: ServerStore
+  bucket: Bucket
   /** A file that is this account's alone, by the address it is asked for under; undefined when it has none. */
   own(name: string): Promise<KeptFile | undefined>
 }
@@ -44,6 +45,7 @@ export function accountOn(store: ServerStore, saves?: Source): Account {
   return {
     ...homeOn(store, (p) => rowNotes(store, p), (p) => new RowShelf(store, p), saves),
     store,
+    bucket: store.files,
     async own(name) {
       const f = await store.get('select hash,bytes from private_files where name=?', name)
       return f && { files: store.files, name: privateOf(f.hash), hash: f.hash, bytes: f.bytes }
@@ -75,6 +77,7 @@ export function openAccounts(at: Servers) {
       let home = homes.get(tenant)
       if (!home) {
         const store = new ServerStore(pool, tenant, new Bucket(at.bucket, tenant))
+        store.guard = guardOf(tenant)
         homes.set(tenant, (home = accountOn(store, heard.of(store))))
       }
       return home
@@ -94,11 +97,4 @@ export function openAccounts(at: Servers) {
       await pool.end()
     },
   }
-}
-
-/** Once a night: files that a stopped save left and no row names, a week later. Two servers at once do no harm. */
-export async function sweepAccount({ store }: Account, before?: number) {
-  let files = 0
-  for (const { id } of await store.all('select id from projects')) files += (await sweep(store, id, before)) + (await new RowShelf(store, id).sweep(before))
-  return files
 }

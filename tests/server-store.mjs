@@ -10,7 +10,7 @@ import { studioServers } from './lib/servers.mjs'
 
 const APPS = path.resolve(import.meta.dirname, '../apps')
 const { migrate } = await import('../apps/api/postgres.ts')
-const FILES = ['core', 'contents', 'editor', 'store', 'server', 'workshop', 'notes', 'move']
+const FILES = ['core', 'contents', 'editor', 'store', 'server', 'workshop', 'notes', 'move', 'plans']
 const asked = process.argv.slice(2)
 const wanted = readdirSync(path.join(APPS, 'api/tests')).filter((f) => FILES.includes(f.split('.')[0]) && f.endsWith('.test.ts') && (!asked.length || asked.some((a) => f.includes(a))))
 
@@ -20,7 +20,7 @@ process.once('SIGINT', quit).once('SIGTERM', quit)
 let code = 1
 try {
   await migrate(running.owner)
-  const env = { ...process.env, AAA_TEST_SERVERS: JSON.stringify({ app: running.app, owner: running.owner, bucket: running.s3 }) }
+  const env = { ...process.env, AAA_TEST_SERVERS: JSON.stringify({ app: running.app, owner: running.owner, bucket: running.s3, container: running.container }) }
   code = await new Promise((ok) =>
     spawn(process.execPath, ['--test', '--test-timeout=240000', ...wanted.map((f) => 'api/tests/' + f)], { cwd: APPS, env, stdio: 'inherit' }).once('exit', (c) => ok(c ?? 1)),
   )

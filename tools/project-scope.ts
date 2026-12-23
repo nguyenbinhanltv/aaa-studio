@@ -3,6 +3,7 @@ import type { Connect, Plugin } from 'vite'
 import { refusalOf, type Code } from '../apps/api/faults.ts'
 import type { Capability } from '../apps/api/registry.ts'
 import type { StudioRegistry } from './project-packages'
+import type { HomeOf } from '../apps/api/home.ts'
 import { thisComputer } from './vite-home'
 import { fromStudio } from './vite-local-guard'
 
@@ -25,7 +26,7 @@ const NEEDS: Record<string, { editable: true } | { capability: Capability }> = {
 // /__studio/projects/<id>/<tool> is decided by the one registry (apps/api/registry.ts), as the editor and avatar routes
 // are. The old /__studio/<tool> without a project still means the legacy package (old links keep working; documented
 // in docs/architecture/local.md#projects); with no legacy package it is refused.
-export function projectScope(registry: StudioRegistry, homeOf = thisComputer): Plugin {
+export function projectScope(registry: StudioRegistry, homeOf: HomeOf = thisComputer): Plugin {
   const legacy = registry.installed.find((p) => p.legacy)
   const handle: Connect.NextHandleFunction = async (req, res, next) => {
     const m = /^\/__studio\/(?:projects\/([^/]+)\/)?(notes|vfx|assets|qa)(?=[/?]|$)/.exec(req.url ?? '')

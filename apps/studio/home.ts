@@ -2,6 +2,7 @@ import { t, tn } from './lang'
 import './styles/home.css'
 import type { Project } from '../../packages/project-api'
 import './ui/page-theme'
+import { projectErrorWords } from './project/errors'
 import { lastOpened, whenOpened } from './project/opened'
 
 // The project page (UX6): a card per project, the last opened one first, and the card that makes a new one. It loads
@@ -106,6 +107,16 @@ function say(text: string) {
 }
 nameField.oninput = () => say('')
 document.title = t('Projects') + ' · AAA Studio'
+// A hosted Studio with accounts has a page about the person's own (apps/host/people.ts); its server marks this one.
+const { account } = document.documentElement.dataset
+if (account) {
+  const link = document.createElement('a')
+  link.href = account
+  link.textContent = t('Account')
+  link.className =
+    'inline-flex h-8 items-center rounded-pill bg-inset px-4 text-sm font-medium whitespace-nowrap text-fg no-underline max-[480px]:px-3 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus'
+  document.querySelector('header')!.append(link)
+}
 show(installed)
 if (params.has('project')) message.textContent = t('That project is not here. Choose one from the list.')
 else if (!installed.length) message.textContent = t('Create an empty project to start.')
@@ -117,15 +128,16 @@ async function directory(name?: string) {
     cache: 'no-store',
     body: name ? JSON.stringify({ name }) : undefined,
   })
-  if (!response.ok) throw Error('PROJECT_DIRECTORY')
-  return response.json()
+  const answer = await response.json()
+  if (!response.ok) throw Error(answer.code)
+  return answer
 }
 directory()
   .then((projects: Row[]) => {
     if (projects.length) show([...installed, ...projects.map((p) => ({ ...p, entry: '/editor.html' }))])
   })
-  .catch(() => {
-    message.textContent = t('The project store does not answer yet.')
+  .catch((error) => {
+    message.textContent = projectErrorWords(error, t('The project store does not answer yet.'))
   })
 form.onsubmit = async (event) => {
   event.preventDefault()
@@ -141,8 +153,8 @@ form.onsubmit = async (event) => {
   try {
     const { id } = await directory(name)
     location.assign('/editor.html?project=' + encodeURIComponent(id))
-  } catch {
-    say(t('The project was not created. Check the project store and try again.'))
+  } catch (error) {
+    say(projectErrorWords(error, t('The project was not created. Check the project store and try again.')))
     submit.disabled = false
   }
 }

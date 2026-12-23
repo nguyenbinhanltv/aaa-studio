@@ -13,7 +13,7 @@ import './style.css'
 import { bootScreen } from './boot-screen'
 import { activeProject } from './project/storage'
 import { integration, localProject } from './project/installed'
-import { pinnedModel } from './project/session'
+import { lacks, pinnedModel } from './project/session'
 import { projectSession, type ProjectSession } from './project/lifecycle'
 import { commands } from './ui/commands'
 import { button } from './ui/button'
@@ -58,6 +58,7 @@ async function open() {
     commands,
     button,
     pinnedModel,
+    lacks,
     async mount(stage: ProjectStage) {
       if (mounted) throw Error('mount() called twice')
       mounted = true

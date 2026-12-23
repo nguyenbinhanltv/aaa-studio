@@ -29,9 +29,9 @@ await Promise.all([vite('studio', {}), vite('landing', { VITE_FRONT_ONLY: '1' })
 
 // The server, the modules it imports by path while it runs (tools/vite-home.ts, apps/api/account.ts), and the programs an
 // operator runs in the image (docs/operations/hosted.md), with everything they import. A package from npm goes in whole; its licence with it.
-await build({ entryPoints: ['apps/host/server.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24', outfile: join(out, 'server.mjs'), logLevel: 'warning' })
+await build({ entryPoints: ['apps/host/server.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24', loader: { '.css': 'text' }, outfile: join(out, 'server.mjs'), logLevel: 'warning' })
 const { metafile } = await build({
-  entryPoints: ['account.ts', 'avatar/store/rows.mjs', 'avatar/studio.mjs', 'backup.ts', 'editor.ts', 'local.ts', 'move.ts', 'postgres.ts', 'projects.ts', 'uploads.ts'].map((f) => 'apps/api/' + f),
+  entryPoints: ['account.ts', 'avatar/store/rows.mjs', 'avatar/studio.mjs', 'backup.ts', 'editor.ts', 'export.ts', 'invite.ts', 'local.ts', 'move.ts', 'postgres.ts', 'projects.ts', 'signin.ts', 'tidy.ts', 'uploads.ts', 'usage.ts'].map((f) => 'apps/api/' + f),
   bundle: true, write: false, metafile: true, platform: 'node', format: 'esm', outdir: join(out, 'unused'), logLevel: 'warning', preserveSymlinks: true,
 })
 const npm = new Set()

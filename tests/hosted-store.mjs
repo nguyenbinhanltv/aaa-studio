@@ -109,7 +109,7 @@ try {
   const account = randomUUID()
   const store = { AAA_ORIGIN: SITE, AAA_DATABASE_URL: db.app, AAA_S3_ENDPOINT: db.s3.endpoint, AAA_S3_BUCKET: db.s3.bucket, AAA_S3_KEY: db.s3.accessKey, AAA_S3_SECRET: db.s3.secretKey, AAA_ACCOUNT: account }
   const operator = (args, more) => promisify(execFile)(process.execPath, args, { cwd: at('app'), env: { ...clean, ...store, AAA_DATABASE_URL: db.owner, ...more } })
-  assert.match((await operator(['apps/api/postgres.ts', 'migrate'])).stdout, /version 3/)
+  assert.match((await operator(['apps/api/postgres.ts', 'migrate'])).stdout, /version 4/)
   const move = (cmd, more) => operator(['apps/api/move.ts', cmd, at('backups', copy), at('private')], more)
   assert.match((await move('import')).stdout, /the same\s*$/)
   // A trial beside it, in an account of its own, says the same and changes nothing here.

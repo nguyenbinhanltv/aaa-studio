@@ -2,6 +2,7 @@ import type { Plugin, Connect } from "vite";
 import type { ServerResponse } from "node:http";
 import { tellSaves } from "../apps/api/events.ts";
 import { failureOf, refusalOf, type Code } from "../apps/api/faults.ts";
+import type { HomeOf } from "../apps/api/home.ts";
 import { sendKept } from "../apps/api/ranges.ts";
 import { api, thisComputer } from "./vite-home";
 import { fromStudio } from "./vite-local-guard";
@@ -19,7 +20,7 @@ import type { StudioRegistry } from "./project-packages";
 //   GET  /__studio/projects/<id>/events     each save of that document as it happens (apps/api/events.ts)
 // A refusal has the status, the sentence and the hint its code has everywhere (apps/api/faults.ts).
 // `homeOf`: whose store a request means (apps/api/home.ts).
-export function projectEditor(registry: StudioRegistry, homeOf = thisComputer): Plugin {
+export function projectEditor(registry: StudioRegistry, homeOf: HomeOf = thisComputer): Plugin {
   const handler: Connect.NextHandleFunction = async (req, res, next) => {
     const [path, query = ""] = (req.url ?? "").split("?");
     const match = /^\/__studio\/projects(?:\/([^/]+)(\/editor|\/events|\/models)?(?:(?<=\/models)\/([^/]+))?)?$/.exec(path);

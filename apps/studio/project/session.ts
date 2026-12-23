@@ -568,6 +568,12 @@ export async function pinnedModel(pin: { sha256: string; file: string; legacyLab
   if (hex !== pin.sha256) throw Error('STALE_BASE')
   return bytes.buffer
 }
+/** StudioServices.lacks (packages/project-api): the server of accounts marks its pages (apps/host/server.ts). */
+export async function lacks(file: string | { sha256: string }) {
+  if (!document.documentElement.dataset.account) return false
+  if (typeof file === 'string') return (await fetch(file, { method: 'HEAD' })).status === 404
+  return !Object.values((await connect()).modelHashes ?? {}).includes(file.sha256)
+}
 /** Put a finished character on stage at the version in use, or open it in the workshop, where it is changed. */
 export async function showCharacter(id: string, where: 'stage' | 'workshop') {
   const api = studio()

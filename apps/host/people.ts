@@ -1,0 +1,257 @@
+// Who asks, on a hosted Studio that knows its people: the pages for signing in and for an account (pages.ts), and the
+// question every other address begins with. Nothing here takes an account's id from an address or a body but the owner's
+// page, and that only from the owner.
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import type { Account } from '../api/account.ts'
+import type { Person } from '../api/people.ts'
+import type { SignIn } from '../api/signin.ts'
+import type { Code } from '../api/faults.ts'
+import { planOf } from '../api/plans.ts'
+import { api } from '../../tools/vite-home'
+import { accountPage, gonePage, peoplePage, privacyPage, signInPage, styles, type Around, type Lang } from './pages'
+import { made, send } from './files'
+
+type Step = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
+export interface Doors {
+  sign: SignIn
+  home(id: string): Account
+  origin: string
+  /** Where a person writes to when something is wrong. */
+  contact: string
+  refuse(res: ServerResponse, code: Code): void
+  say(...what: unknown[]): void
+}
+const FORM = 10000
+const YEAR = 365 * 24 * 3600
+/** Google and GitHub are where a form here ends up. */
+const RULES = "default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com https://github.com; frame-ancestors 'none'; base-uri 'none'"
+
+export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
+  const { auth, people, providers } = sign
+  // Loaded while it runs, as everything of the store is (tools/vite-home.ts).
+  const load = async <T>(name: string) => (await api(name)) as T
+  const asked = new WeakMap<IncomingMessage, Person>()
+  const css = made(styles, 'text/css; charset=utf-8')
+
+  const headersOf = (req: IncomingMessage) => {
+    const h = new Headers()
+    for (const name of ['cookie', 'origin', 'user-agent'] as const) if (req.headers[name]) h.set(name, req.headers[name]!)
+    return h
+  }
+  const cookies = (res: ServerResponse, from: Headers) => {
+    for (const c of from.getSetCookie()) res.appendHeader('Set-Cookie', c)
+  }
+  /** Who is signed in, by the cookie. The library makes a session longer that is used, and then sends a new cookie. */
+  async function session(req: IncomingMessage, res: ServerResponse) {
+    if (!req.headers.cookie?.includes('__Host-studio')) return
+    const { response, headers } = await auth.api.getSession({ headers: headersOf(req), returnHeaders: true })
+    if (!response) return
+    const person = await people.person(response.user.id)
+    if (!person || person.blocked || person.leaving) return
+    cookies(res, headers)
+    return { person, id: response.session.id }
+  }
+  const page = (res: ServerResponse, html: string, status = 200) => {
+    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': RULES, 'Referrer-Policy': 'same-origin' })
+    res.end(html)
+  }
+  const go = (res: ServerResponse, to: string, status = 303) => void res.writeHead(status, { Location: to, 'Cache-Control': 'no-store' }).end()
+  async function form(req: IncomingMessage) {
+    let body = ''
+    for await (const part of req) if ((body += part).length > FORM) return
+    return new URLSearchParams(body)
+  }
+  /** Where to go after signing in: the Studio or a page of this file, whatever a link says. */
+  const inside = (to?: string | null) => {
+    const at = to && URL.canParse(to, origin) ? new URL(to, origin) : undefined
+    return at?.origin === origin && /^\/(?:studio(?:\/.*)?|account|people)$/.test(at.pathname) ? at.pathname + at.search : '/studio'
+  }
+
+  function around(req: IncomingMessage, res: ServerResponse, url: URL, person?: Person): Around {
+    const chosen = url.searchParams.get('lang') ?? /(?:^|; )lang=(en|vi)/.exec(req.headers.cookie ?? '')?.[1]
+    const lang: Lang = chosen === 'vi' || chosen === 'en' ? chosen : /^\s*vi\b/i.test(req.headers['accept-language'] ?? '') ? 'vi' : 'en'
+    if (url.searchParams.has('lang')) {
+      res.appendHeader('Set-Cookie', `lang=${lang}; Path=/; Max-Age=${YEAR}; Secure; SameSite=Lax`)
+      url.searchParams.delete('lang')
+    }
+    // A link may carry an invitation or an error to the other language, and nothing else it was given.
+    const kept = new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to'].includes(k)))
+    return { lang, here: url.pathname + (kept.size ? '?' + kept : ''), person }
+  }
+
+  /** The way to Google or GitHub: the answer of the library names the address, and its cookie remembers this browser. */
+  async function leave(res: ServerResponse, answer: Response, more: string[] = []) {
+    const { url } = (await answer.json().catch(() => ({}))) as { url?: string }
+    if (!answer.ok || !url) return go(res, '/sign-in?error=other')
+    cookies(res, answer.headers)
+    for (const c of more) res.appendHeader('Set-Cookie', c)
+    go(res, url)
+  }
+
+  async function account(req: IncomingMessage, res: ServerResponse, at: Around & { person: Person }, session: string) {
+    const { person } = at
+    const show = async (error?: string) => {
+      const { useOf } = await load<typeof import('../api/usage.ts')>('usage.ts')
+      const [use, identities, sessions] = await Promise.all([useOf(home(person.id).store), people.identities(person.id), people.sessions(person.id)])
+      page(res, accountPage(at, { use, identities, providers, sessions, session, error }), error ? 400 : 200)
+    }
+    if (req.method !== 'POST') return show(new URL(req.url!, origin).searchParams.get('error') ?? undefined)
+    const f = await form(req)
+    const provider = f?.get('provider') as 'google' | 'github'
+    switch (f?.get('do')) {
+      case 'link':
+        if (!providers.includes(provider)) return refuse(res, 'BAD_INPUT')
+        if ((await people.identities(person.id)).includes(provider)) return go(res, '/account') // one of each
+        return leave(res, await auth.api.linkSocialAccount({ body: { provider, callbackURL: '/account', errorCallbackURL: '/account' }, headers: headersOf(req), asResponse: true }))
+      case 'unlink':
+        await people.unlink(person.id, provider)
+        return go(res, '/account')
+      case 'end': {
+        const id = f.get('session') ?? ''
+        if (!/^[0-9a-f-]{36}$/.test(id)) return refuse(res, 'BAD_INPUT')
+        await people.signOut(person.id, id)
+        return go(res, '/account')
+      }
+      case 'end-all':
+        await people.signOut(person.id)
+        return go(res, '/sign-in')
+      case 'delete':
+        if (person.role === 'owner') return refuse(res, 'FORBIDDEN')
+        if (f.get('confirm')?.trim().toLowerCase() !== person.email.toLowerCase()) return show('confirm')
+        await people.leave(person.id)
+        void erase(person.id)
+        return page(res, gonePage({ ...at, person: undefined }))
+    }
+    refuse(res, 'BAD_INPUT')
+  }
+
+  /** What a person asked for who left. A night does it again, should the server stop in the middle. */
+  async function erase(id: string) {
+    try {
+      const { eraseAccount } = await load<typeof import('../api/tidy.ts')>('tidy.ts')
+      await eraseAccount(home(id))
+      await people.forget(id)
+      say('an account was deleted')
+    } catch (e) {
+      console.error('studio-host: an account could not be deleted yet:', e)
+    }
+  }
+
+  async function owner(req: IncomingMessage, res: ServerResponse, at: Around) {
+    const { useOf } = await load<typeof import('../api/usage.ts')>('usage.ts')
+    const show = async (link?: string) => {
+      const [everybody, invites] = await Promise.all([people.everybody(), people.invites()])
+      const all = []
+      for (const person of everybody) all.push({ person, use: await useOf(home(person.id).store) })
+      page(res, peoplePage(at, { people: all, invites, link }))
+    }
+    if (req.method !== 'POST') return show()
+    const f = await form(req), what = f?.get('do'), id = f?.get('account') ?? ''
+    if (what === 'invite' && f!.get('note')?.trim()) return show(`${origin}/sign-in?invite=${await people.invite({ note: f!.get('note')!.trim().slice(0, 80) })}`)
+    if (what === 'withdraw') await people.withdraw(f!.get('invite') ?? '')
+    else if (!/^[0-9a-f-]{36}$/.test(id) || !(await people.person(id))) return refuse(res, 'BAD_INPUT')
+    else if (what === 'block' || what === 'unblock') await people.block(id, what === 'block')
+    else if (what === 'premium' && ['1', '6', '12'].includes(f!.get('months') ?? '')) await people.give(id, Number(f!.get('months')))
+    else if (what === 'end-premium') await people.endPremium(id)
+    else return refuse(res, 'BAD_INPUT')
+    go(res, '/people')
+  }
+
+  async function open(req: IncomingMessage, res: ServerResponse, next: () => void) {
+    const url = new URL(req.url ?? '/', origin), path = url.pathname, read = req.method === 'GET' || req.method === 'HEAD'
+    if (path === '/people.css' && read) return send(req, res, css, 'public')
+    const OURS = ['/sign-in', '/sign-out', '/privacy', '/account', '/account/export', '/people']
+    if (OURS.includes(path) && !read) {
+      // A form of these pages, never one of another site: a browser says where it comes from, and here it must.
+      if (req.method !== 'POST') return refuse(res, 'BAD_METHOD')
+      if (req.headers.origin !== origin) return refuse(res, 'FORBIDDEN')
+    }
+    if (/^\/auth\/callback\/(?:google|github)$/.test(path) && read) {
+      const answer = await auth.handler(new Request(url, { headers: headersOf(req) }))
+      cookies(res, answer.headers)
+      res.appendHeader('Set-Cookie', '__Host-studio.invite=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax')
+      const to = answer.headers.get('location')
+      if (!to) console.error('studio-host: a sign-in ended with', answer.status, await answer.text())
+      return go(res, to ?? '/sign-in?error=other', 302)
+    }
+    const who = await session(req, res)
+    if (path === '/privacy') return read ? page(res, privacyPage(around(req, res, url, who?.person), contact)) : refuse(res, 'BAD_METHOD')
+    if (path === '/sign-out') {
+      if (read) return refuse(res, 'BAD_METHOD')
+      if (who) await people.signOut(who.person.id, who.id)
+      res.appendHeader('Set-Cookie', '__Host-studio.session_token=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax')
+      return go(res, '/sign-in')
+    }
+    if (path === '/sign-in') {
+      const at = around(req, res, url)
+      if (read) {
+        if (who) return go(res, inside(url.searchParams.get('to')), 302)
+        const invite = url.searchParams.get('invite') ?? undefined
+        const bad = invite && !(await people.good(invite))
+        const error = bad ? 'bad_invite' : (url.searchParams.get('error') ?? undefined)
+        return page(res, signInPage(at, providers, { invite: bad ? undefined : invite, error, to: inside(url.searchParams.get('to')) }))
+      }
+      const f = await form(req), provider = f?.get('provider') as 'google' | 'github', invite = f?.get('invite') ?? undefined, to = inside(f?.get('to'))
+      if (!f || !providers.includes(provider)) return refuse(res, 'BAD_INPUT')
+      const back = { ...at, here: '/sign-in' }
+      if (invite && !(await people.good(invite))) return page(res, signInPage(back, providers, { error: 'bad_invite', to }), 400)
+      if (invite && f.get('agree') !== 'yes') return page(res, signInPage(back, providers, { invite, error: 'agree', to }), 400)
+      const answer = await auth.api.signInSocial({ body: { provider, callbackURL: to, errorCallbackURL: '/sign-in' }, headers: headersOf(req), asResponse: true })
+      return leave(res, answer, invite && /^[\w-]{1,64}$/.test(invite) ? [`__Host-studio.invite=${invite}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`] : [])
+    }
+    if (!who) {
+      // A person who follows a link is asked to sign in; a call of the Studio's page is told so.
+      const visit = read && (req.headers['sec-fetch-mode'] ? req.headers['sec-fetch-mode'] === 'navigate' : /text\/html/.test(req.headers.accept ?? ''))
+      return visit ? go(res, '/sign-in' + (inside(url.pathname + url.search) === '/studio' ? '' : '?to=' + encodeURIComponent(url.pathname + url.search)), 302) : refuse(res, 'SIGN_IN')
+    }
+    const { person } = who
+    if (path === '/account') return account(req, res, { ...around(req, res, url, person), person }, who.id)
+    if (path === '/account/export') {
+      if (!read) return refuse(res, 'BAD_METHOD')
+      const { takeAway } = await load<typeof import('../api/export.ts')>('export.ts')
+      res.writeHead(200, { 'Content-Type': 'application/x-tar', 'Content-Disposition': `attachment; filename="aaa-studio-${new Date().toISOString().slice(0, 10)}.tar"`, 'Cache-Control': 'private, no-store' })
+      return req.method === 'HEAD' ? void res.end() : pipeline(Readable.from(takeAway(home(person.id), person), { objectMode: false }), res).catch(() => void res.destroy())
+    }
+    if (path === '/people') return person.role === 'owner' ? owner(req, res, around(req, res, url, person)) : refuse(res, 'NOT_FOUND')
+    asked.set(req, person)
+    next()
+  }
+
+  // What an account sent today. It holds back who fills the disk by uploading and deleting; a restart forgets it.
+  const sent = new Map<string, number>()
+  let today = ''
+  return {
+    enter: ((req, res, next) => void open(req, res, next).catch(next)) as Step,
+    who(req: IncomingMessage) {
+      const person = asked.get(req)
+      if (!person) throw Error('nobody was asked who this is')
+      return person
+    },
+    /** Whether the plan allows a body as large as this call has. */
+    body(req: IncomingMessage): Code | undefined {
+      const person = asked.get(req), plan = person && planOf(person.plan)
+      if (!plan || req.method === 'GET' || req.method === 'HEAD') return
+      if (req.headers['transfer-encoding']) return 'BODY_LIMIT' // it does not say how large it is
+      const bytes = Number(req.headers['content-length'] ?? 0), day = new Date().toISOString().slice(0, 10)
+      if (bytes > plan.file) return 'PLAN_FILE'
+      if (day !== today) sent.clear(), (today = day)
+      const all = (sent.get(person.id) ?? 0) + bytes
+      if (all > 2 * plan.storage) return 'PLAN_TODAY'
+      sent.set(person.id, all)
+    },
+    /** For every account: what its plan does not keep, and what is left of one that was deleted. */
+    async night() {
+      return people.alone('night', async () => {
+        const { tidy } = await load<typeof import('../api/tidy.ts')>('tidy.ts')
+        const sum: Record<string, number> = {}
+        for (const person of await people.everybody()) {
+          if (person.leaving) await erase(person.id)
+          else for (const [what, n] of Object.entries(await tidy(home(person.id), planOf(person.plan)))) sum[what] = (sum[what] ?? 0) + n
+        }
+        return Object.entries(sum).map(([what, n]) => `${n} ${what}`).join(', ')
+      })
+    },
+  }
+}

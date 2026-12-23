@@ -9,7 +9,9 @@ import { mkdirSync, mkdtempDisposableSync, readFileSync, renameSync, rmSync, wri
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { accountOn, sweepAccount } from '../account.ts'
+import { accountOn } from '../account.ts'
+import { sweep } from '../catalog.ts'
+import { tidy } from '../tidy.ts'
 import { snapshot } from '../backup.ts'
 import { Bucket } from '../bucket.ts'
 import { loadRevision } from '../catalog.ts'
@@ -129,7 +131,8 @@ else {
       assert.deepEqual(await shelf.character(c).read('work/ghi chú.txt'), Buffer.alloc(0))
     }
     // The nightly sweep, also one for which a week is over, takes nothing that is named.
-    assert.equal(await sweepAccount(home, Date.now() + 1000), 0)
+    for (const { id } of await store.all('select id from projects')) assert.equal((await sweep(store, id, Date.now() + 1000)) + (await new RowShelf(store, id).sweep(Date.now() + 1000)), 0)
+    assert.deepEqual(await tidy(home, undefined), { deleted: 0, revisions: 0, unnamed: 0, versions: 0 })
     // What was done there since is found, and in words.
     await assert.rejects(move('compare'), (e: { stderr: string }) => /DIFFERENT asset_versions: \d+ rows/.test(e.stderr) && /DIFFERENT characters: a row is not the same/.test(e.stderr))
     // The account beside it has nothing of all this.
