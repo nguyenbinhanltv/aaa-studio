@@ -1,6 +1,6 @@
 # VFX library: new sources
 
-**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V1 is built. V3 to V7 wait for V2's numbers and the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
+**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V1 and V2 are built; V2's numbers are [below](#what-v2-found). V3 to V7 wait for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
 
 ## What is there today
 
@@ -39,6 +39,29 @@ Each round is one pull request with its own tests, and is useful alone.
 
 V1 stands alone. V2 decides whether V3 to V6 happen: if the five look flat without the author's film pass, or cost too much, the plan stops there and says so.
 
+## What V2 found
+
+Five effects of Eteru play in the library, in the group **Eteru, on trial**. Measured on this Mac (M4) at 1920 x 1080 on 2026-12-23: the effect's own GPU time, without the scene, taken at 16 moments of its length. **Library** is about the framing of its card; **close** is a camera 7 m away, where a fight is watched.
+
+| Effect | Draws | Triangles | Library: middle, highest | Close: middle, highest | Twenty at once |
+|---|---|---|---|---|---|
+| Rock Splitter | 7 | 5,278 | 0.1, 1.1 ms | 0.3, **5.7 ms** | 14.1 ms |
+| Contact Spark | 3 | 1,082 | 0.0, 0.1 ms | 0.0, 0.1 ms | 0.1 ms |
+| Splash Crown | 6 | 34,808 | 0.6, 1.0 ms | 1.1, 2.0 ms | 12.2 ms |
+| Boot Prints in Clay | 2 | 52,208 | 0.3, 1.0 ms | 0.4, 1.0 ms | 2.1 ms |
+| Haste | 8 | 9,116 | 0.3, 0.7 ms | 1.1, 1.3 ms | 3.3 ms |
+
+For comparison, four effects of 00GameDevs in their cards' framing: Fireball 0.1, Frostcrystal Dart 0.2, Fire Explosion 0.2, Meteor Strike 1.3 ms at the highest.
+
+- **It runs on three r180** without an error, adds no light to the scene, and gives all its memory back when it is closed.
+- **It looks as on the author's site**: the same shapes, colours and glow at three moments of each effect. Without the author's film pass the glow is gone but the shapes hold, so the room uses that pass and the scene uses the Studio's own glow. The film pass costs 3 to 10 ms, in the room only.
+- **Any second can be sought**: every number of the effect is the same when it is sought again. The picture differs in at most 4 pixels of 10,000, by the GPU's rounding.
+- **The first play of an effect waits** 0.2 to 0.9 s for its shaders, once in a browser; the page stands still for up to 0.4 s of it. Later effects share some. In the scene the shaders are ready before the effect plays: the second play compiles nothing.
+- **Twenty at once** compile nothing more and take 1 to 13 MB of the GPU.
+- **Over the budget: Rock Splitter close up.** Its smoke covers the picture. The engine's lower detail level (2 of 0 to 3) keeps the bolt, the cracks and the dust and brings it to 1.3 ms, inside the budget. So the room shows all of it, the Studio's scene plays the lighter one (`sceneDetail` in the manifest), and its card says so.
+
+**What this means for V3 to V6:** Eteru holds. Each batch measures its effects close up. One above 2 ms is tried at a lower detail level by eye, as here; what still costs more stays in the room. Twenty at once stay under a frame's 16.7 ms, but Rock Splitter and Splash Crown take most of it: a fight should not play them in crowds.
+
 ## How Eteru comes in
 
 1. **One module, many settings.** The module is 4.28 MB, 1.29 MB compressed, once for all effects. It loads when the first Eteru effect is tried, never at start. Each effect is then a few hundred bytes of settings.
@@ -51,14 +74,14 @@ V1 stands alone. V2 decides whether V3 to V6 happen: if the five look flat witho
 - Third-party files stay byte for byte. A changed byte stops the build.
 - Reference effects are not part of a character's moves until the user says so (V7).
 - An effect goes in the scene only after the scene check: no new shader compiles on the second play, no change to the scene's lights.
-- Budgets, checked in V2 and written here with the numbers: a small effect (hit, step, status) at most 6 draws and 1 ms; a skill at most 12 draws and 2 ms; an ultimate alone on the stage at most 4 ms. Whatever is over stays in the library, marked **heavy**, and is not offered for the scene.
+- Budgets, checked in V2 and written here with the numbers: a small effect (hit, step, status) at most 6 draws and 1 ms; a skill at most 12 draws and 2 ms; an ultimate alone on the stage at most 4 ms. Whatever is over plays in the scene at its engine's lower detail level, if that holds by eye; otherwise it stays in the library, marked **heavy**, and is not offered for the scene.
 - The Studio gives names of its own where the original recalls a known series.
 - New words in English and Vietnamese, both themes ([studio-ui](../../.agents/skills/studio-ui/SKILL.md)); effect work follows [aaa-combat-vfx](../../.agents/skills/aaa-combat-vfx/SKILL.md).
 
 ## Risks
 
-- **Three r180.** Eteru is written for r187. Every name it uses exists here, but it has not run here. V2 answers this before anything is built on it.
-- **Flatter than on the author's site.** Its film pass adds bloom and lens effects. The library room shows effects without bloom today. V2 compares both and proposes one.
+- **Three r180.** Eteru is written for r187. V2 answered this: the five run here without an error. Each new one is played in the room and in the scene before it is listed.
+- **Flatter than on the author's site.** Its film pass adds bloom and lens effects. V2 compared both: Eteru's effects go through it in the room, the other source's stay as they were.
 - **First play stutters.** Many shaders compile on the first play. The library already warms an effect before it is placed; the same is used here.
 - **Hard edges on smoke and water** without the scene's depth. Soft edges are left out at first.
 - **Size of the repository**: about 4.6 MB more, against 45 MB of vendor files today.

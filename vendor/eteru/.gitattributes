@@ -1,0 +1,5 @@
+*.mjs -text whitespace=-trailing-space,-space-before-tab
+LICENSE -text
+NOTICE -text
+THIRD_PARTY.md -text
+presets.json -text

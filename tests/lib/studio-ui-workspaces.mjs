@@ -223,7 +223,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     // UX11: the rooms, the Twin Casts among them, are cards of the grid, under the group Phòng thử.
     assert(split.library.buttons.some((b) => /^lib\.group Phòng thử/.test(b)), 'no Phòng thử group in Thư viện VFX: ' + split.library.buttons)
     assert(!cmds('library').includes('fx.play'), 'the move list in Thư viện VFX')
-    assert(!split.vfx.buttons.some((b) => /Mẫu hợp đồng khung hình|00GameDevs/.test(b)), 'Kỹ năng VFX shows the test sample or the 00GameDevs shelf: ' + split.vfx.buttons)
+    assert(!split.vfx.buttons.some((b) => /Mẫu hợp đồng khung hình|00GameDevs|Hiệu ứng tham khảo/.test(b)), 'Kỹ năng VFX shows the test sample or the shelf of reference effects: ' + split.vfx.buttons)
   }
 
   // ---- picker (Studio v3 W4): each character and boss changes the clip list ----

@@ -28,9 +28,10 @@ import { fromStudio } from '../../tools/vite-local-guard'
 import { studioAvatars } from '../../tools/vite-avatars'
 import { projectEditor } from '../../tools/vite-project'
 import { studioNotes } from '../../tools/vite-studio-notes'
-import { vendorCatalog } from '../../tools/vite-vfx-vendor'
+import { eteruCatalog, vendorCatalog } from '../../tools/vite-vfx-vendor'
+import { THUMBS } from '../../tools/vite-vfx-thumbs'
 import { nightly } from './nightly'
-import { filesOf, send, served, sha256, type Files } from './files'
+import { filesOf, made, send, served, sha256, type Files } from './files'
 
 type Step = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
 
@@ -125,7 +126,8 @@ function studio() {
   if (registry.uses('vfx-library')) {
     const { dir, assets } = vendorCatalog()
     for (const { id } of assets) files.set(`/vfx-vendor/00gamedevs/${id}.js`, served(join(dir, id + '.js')))
-    for (const name of ['00gamedevs.webp', 'thumbs.json']) files.set('/vfx-vendor/thumbs/' + name, served(resolve('vendor/thumbs', name)))
+    for (const [name, { type, body }] of Object.entries(eteruCatalog().served)) files.set('/vfx-vendor/eteru/' + name, made(body, type))
+    for (const name of Object.keys(THUMBS)) files.set('/vfx-vendor/thumbs/' + name, served(resolve('vendor/thumbs', name)))
   }
   const pages = { installed, list: '/studio/index.html' }
 

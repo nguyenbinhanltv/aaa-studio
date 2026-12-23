@@ -34,7 +34,7 @@ const LOCAL = /^local-[a-f0-9-]{36}$/
 
 /** What a package may declare. Unknown names are refused, so a typo is an error, not a silently missing service. */
 export const CAPABILITIES = {
-  'vfx-library': 'the 00GameDevs reference effects and material samples (vendor/, SHA-256 and MIT licence checked) and their thumbnails',
+  'vfx-library': 'the reference effects of 00GameDevs and Eteru and the material samples (vendor/, SHA-256 and licence checked) and their thumbnails',
   'vfx-jobs': 'the VFX skill scripts as jobs and dossiers (/__studio/vfx)',
   'asset-budgets': 'the asset manifest and budgets (/__studio/assets; catalog/sources.json and catalog/budgets.json)',
   practice: 'a Phòng tập (?practice): capture, probe and trace drive it',
