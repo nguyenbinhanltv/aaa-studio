@@ -222,6 +222,21 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     ticks();
     sync();
   }
+  /** The clip on the bar was an effect's own (Thư viện VFX), and the effect has left the stage: the bar is about the
+   *  item again, on the clip that plays now, as it plays, or on none. */
+  function giveBack(name: string) {
+    clip = host.clips().find((c) => c.name === name) ?? null;
+    ran = ended = once = false;
+    if (!clip) {
+      stopped = false;
+      host.rate(speed);
+    }
+    toShow = true;
+    updateTools();
+    drawList();
+    ticks();
+    sync();
+  }
   /** The clip before or after this one on the list, round its ends. */
   function next(by: number) {
     const all = shown();
@@ -442,6 +457,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         rows.querySelector(".on")?.scrollIntoView({ block: "nearest" });
       }
       const n = host.now();
+      if (n.name !== clip.name && !host.hidden(clip.name)) return giveBack(n.name);
       if (clip.tools && revision !== clip.tools.revision) {
         updateTools();
         ticks();

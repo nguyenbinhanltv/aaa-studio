@@ -219,6 +219,25 @@ export async function dock({ open, browser, outDir, errors }) {
   await bare.waitForTimeout(300)
   report.noClip.space = await row()
   assert.deepEqual(report.noClip, { start: { clip: null, play: 'Chạy', off: ['back', 'fwd'] }, space: { clip: 'Strike_Parry', play: 'Dừng', off: [] } }, 'the transport with no clip chosen: ' + JSON.stringify(report.noClip))
+  // An effect of Thư viện VFX borrows the row; in another workspace the row is about the item on stage again, on the clip
+  // it plays (a stand) or on none (the boss at rest), and Space holds or plays that one.
+  report.afterEffect = {}
+  for (const item of ['tacet', 'hiyuki']) {
+    await bare.evaluate(async (id) => { await window.__studio.ui.show('ws:animation'); await window.__studio.choose(id); await window.__studio.ui.show('ws:library') }, item)
+    await bare.locator('section[data-main="library"] [data-hook="card"]').first().click()
+    await bare.evaluate(() => window.__studio.commands.run('lib.room'))
+    await bare.waitForFunction(() => /^vendor:/.test(window.__studio.tl.clip ?? ''), null, { timeout: 20000 })
+    await bare.evaluate(() => window.__studio.ui.show('ws:animation'))
+    await bare.waitForTimeout(700)
+    const at = () => bare.evaluate(() => ({ clip: window.__studio.tl.clip, now: window.__studio.now().name, stopped: window.__studio.tl.stopped, facts: document.querySelector('#studio [data-ui="clip-facts"] h3').textContent }))
+    const back = await at()
+    await bare.evaluate(() => document.activeElement?.blur())
+    await bare.keyboard.press('Space')
+    await bare.waitForTimeout(300)
+    report.afterEffect[item] = { back, space: await at() }
+  }
+  const { tacet, hiyuki } = report.afterEffect
+  assert(tacet.back.clip === null && tacet.space.clip === 'Strike_Parry' && hiyuki.back.clip === 'idle' && hiyuki.back.now === 'idle' && hiyuki.back.facts === 'Đứng chờ' && hiyuki.space.clip === 'idle' && hiyuki.space.stopped, 'the row after an effect: ' + JSON.stringify(report.afterEffect))
   await bare.close()
 
   // With Lặp off a clip that runs out leaves the bar and the lanes at its last frame, with Chạy on the button; ← steps
