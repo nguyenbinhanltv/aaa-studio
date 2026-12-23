@@ -276,21 +276,29 @@ try {
     const opened = await fresh.evaluate(async () => {
       const s = window.__studio, pick = document.querySelector('#studio [data-pane="shader"] select'), rest = (ms) => new Promise((r) => setTimeout(r, ms))
       const now = () => pick.selectedOptions[0]
+      const until = async (ok) => { for (let i = 0; i < 150 && !ok(); i++) await rest(100) }
+      // Stopped, and the tab has listed that frame's materials (each scan writes the options anew).
+      const hold = async () => { const was = pick.firstElementChild; s.tl.stop(true); await until(() => pick.firstElementChild !== was) }
+      const midway = async (clip, t) => { await s.commands.run('vfx.pick', 'clip:hiyuki:' + clip); await until(() => s.now().name === clip && s.now().t > t); await hold() }
       const out = {}
-      await s.choose('hiyuki'); await rest(1500)
-      s.tl.stop(true); await rest(900)
+      await s.choose('hiyuki'); await until(() => s.tl.clip); await rest(1500)
+      await hold()
       out.standing = now().value
-      await s.commands.run('vfx.pick', 'clip:hiyuki:Hiyuki_Hoa_Luan'); await rest(1900)
-      s.tl.stop(true); await rest(900)
+      await midway('Hiyuki_Hoa_Luan', 1)
       out.move = now().value; out.says = now().textContent
       out.type = [...pick.options].filter((o) => o.textContent.includes('ShaderMaterial')).length
       const other = [...pick.querySelector('optgroup').children].at(-1).value
       pick.value = other; pick.dispatchEvent(new Event('change', { bubbles: true }))
       s.shader.scan(); out.kept = now().value === other
+      // Hidden at this frame: the character's own materials stand before the pools shared by every fight, and none is left out.
+      await midway('ue_katana_iai', 1.8)
+      const own = [...[...pick.querySelectorAll('optgroup')].at(-1).children].map((o) => o.value.startsWith('/studio_avatar/'))
+      out.hidden = { own: own.filter(Boolean).length, first: own.indexOf(false), left: s.shader.scan().length - pick.options.length }
       return out
     })
     assert(!opened.standing.includes('/Hiyuki_Hoa_Luan_fx/') && opened.move.includes('/Hiyuki_Hoa_Luan_fx/') && opened.says.endsWith('· Hiyuki_Hoa_Luan_fx') && opened.type === 0 && opened.kept, 'the material the Shader tab opens on: ' + JSON.stringify(opened))
-    say('shader: a held move opens on', opened.says)
+    assert(opened.hidden.own > 20 && opened.hidden.first === opened.hidden.own && opened.hidden.left === 0, 'the hidden materials of the Shader tab: ' + JSON.stringify(opened.hidden))
+    say('shader: a held move opens on', opened.says, '; hidden, its own first', JSON.stringify(opened.hidden))
     await fresh.close()
     // Mid-way through the parried strike: its warning is on stage.
     await page.evaluate(() => window.__studio.fx('parry'))

@@ -54,6 +54,14 @@ assert.deepEqual(first.map(titleOf), ['uProgress · Trail', 'Spark · pool', 'Sp
   at('node_01a26e75-a6b6-77d7-a36c-85b1e5a0cd81', mat('', { time: { value: 0 } }))
   assert.deepEqual(scanMaterials(s).sort((a, b) => placeOf(a) - placeOf(b)).map(titleOf), ['time · node', 'strength', 'studio-grid · stage:floor'])
 }
+// Of the hidden ones, the parts of what stands on stage come before what draws nothing: a pool's free slots, an item
+// away (its group shows, with everything in it hidden). The scene has them the other way round.
+{
+  const s = new T.Scene(), group = (name, ...kids) => Object.assign(new T.Group(), { name }).add(...kids)
+  const part = (name, u, visible) => Object.assign(new T.Mesh(new T.PlaneGeometry(), mat('', { [u]: { value: 0 } })), { name, visible })
+  s.add(part('slot', 'sheet', false), part('slot', 'sheet', false), group('boss', part('cape', 'tint', false)), group('hero', group('hero_fx', part('', 'glow', false), part('', 'flow', true))))
+  assert.deepEqual(scanMaterials(s).sort((a, b) => placeOf(a) - placeOf(b)).map((e) => titleOf(e) + (e.visible ? '' : ' (hidden)')), ['glow · hero_fx (hidden)', 'flow · hero_fx', 'sheet · slot (hidden)', 'sheet #2 · slot (hidden)', 'tint · cape (hidden)'])
+}
 
 // Toggling visibility: another spark shows, the first one too, the effect group hides. No key moves.
 const byMaterial = (list) => new Map(list.map((e) => [e.material, e.key]))
