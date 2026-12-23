@@ -74,10 +74,13 @@ export function palette() {
   let d: ReturnType<typeof dialog> | null = null;
   let list: ReturnType<typeof command> | null = null;
 
-  /** The name on the Studio's own button for a command (its title is often the longer tooltip). */
+  /** The name on the Studio's own button for a command (its title is often the longer tooltip), without the key and the
+   *  second line on it. */
   function buttonName(id: string) {
     for (const b of document.querySelectorAll<HTMLElement>(`#studio [data-cmd="${CSS.escape(id)}"]`)) {
-      const t = (b.textContent ?? "").replace(/\s+/g, " ").trim();
+      const name = b.cloneNode(true) as HTMLElement;
+      for (const e of name.querySelectorAll("kbd, small")) e.remove();
+      const t = (name.textContent ?? "").replace(/\s+/g, " ").trim();
       if (t && t.length <= 32) return t;
     }
     return "";

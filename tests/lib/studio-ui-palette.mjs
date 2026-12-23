@@ -17,6 +17,8 @@
 //   project   in a project made in the Studio, with no moves, sounds, effects or Training room, each of those four
 //             workspaces has one row, locked with its reason, and no other row names it or a tab only it has; Studio
 //             Demo, which has all seven, keeps every row
+//   long      a model with a name of 150 letters keeps the rows inside the search box: two lines of it, all of it on the
+//             row one is on; a row called by its button has no key or second line run into its name
 //   nothing   "Không thấy gì khớp" shows when no row does, and not under locked rows that match
 // The key conflict check is in the keys part. Writes <buildDir>/studio-ui-palette.json.
 import assert from 'node:assert/strict'
@@ -184,6 +186,34 @@ export async function palette({ open, outDir }) {
   const back = await ev(() => document.activeElement === document.querySelector('#studio [data-ui="ws:animation"]'))
   report.focus = { from, inBox, back }
   assert.deepEqual(report.focus, { from: true, inBox: true, back: true }, 'focus in and back: ' + JSON.stringify(report.focus))
+
+  // ---- a long file name, at 1024x700 ----
+  const small = await open(1024, 700)
+  small.on('pageerror', (e) => seen.push(e.message))
+  await small.evaluate(async () => (await window.__studio.ready, window.__studio.ui.show('ws:character')))
+  const longName = 'nhan_vat_' + 'ten_dai_'.repeat(18) + 'cuoi.glb'
+  await small.setInputFiles('#studio input[type=file][data-local]', { name: longName, mimeType: 'model/gltf-binary', buffer: fs.readFileSync('public/assets/dummy.glb') })
+  await small.waitForFunction(() => window.__studio.state().item.startsWith('local:'), null, { timeout: 30000 })
+  await small.keyboard.press('Control+k')
+  await small.keyboard.type('nhan vat ten dai')
+  const long = '[data-dialog="palette"] [data-hook="command-item"][data-id^="item.choose#local:"]'
+  await small.waitForSelector(long + '[aria-selected="true"]', { timeout: 10000 })
+  const fits = () => small.evaluate((q) => {
+    const box = document.querySelector('[data-dialog="palette"]').getBoundingClientRect(), input = document.querySelector('[data-dialog="palette"] [data-hook="command-input"]').getBoundingClientRect()
+    const row = document.querySelector(q), name = row.querySelector('[data-hook="command-label"]'), words = document.createRange()
+    words.selectNodeContents(name)
+    return { on: row.getAttribute('aria-selected') === 'true', inside: input.left > box.left && [row, name, words].every((e) => { const r = e.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right }), lines: Math.round(name.clientHeight / parseFloat(getComputedStyle(name).lineHeight)), whole: name.scrollHeight <= name.clientHeight + 1 }
+  }, long)
+  report.long = [await fits()]
+  // Every item's row: the first is the one chosen, and the long one keeps to two lines.
+  await small.fill('[data-dialog="palette"] [data-hook="command-input"]', 'chon muc')
+  await small.waitForFunction((q) => document.querySelector(q)?.getAttribute('aria-selected') === 'false', long, { timeout: 10000 })
+  report.long.push(await fits())
+  const called = await small.evaluate(() => (window.__studio.palette.find(''), ['practice.standIn', 'fight.reset'].map((id) => document.querySelector(`[data-dialog="palette"] [data-id="${id}"] [data-hook="command-label"]`).textContent)))
+  await small.close()
+  assert.deepEqual(report.long.map((x) => [x.on, x.inside]), [[true, true], [false, true]], 'a long file name in the search: ' + JSON.stringify(report.long))
+  assert(report.long[0].whole && report.long[1].lines === 2, 'a long file name in the search: ' + JSON.stringify(report.long))
+  assert.deepEqual(called, ['Đấu thủ tạm', 'Đặt lại trận đấu'], 'a row called by its button')
 
   // ---- a project without some of the workspaces ----
   const leads = async (p) => {
