@@ -4,8 +4,9 @@
 //   node tools/studio/look.mjs '?project=studio-demo' --run 'return studio.commands.list().map((c) => c.id)'
 //   --at <address>   the server (default: STUDIO, else http://127.0.0.1:5173, as npm run dev prints); this computer only
 //   --run <script>   the body of an async function given `studio` (window.__studio); what it returns is printed
-//   --out <file>     the page as a PNG; --stage saves only the picture of the stage
+//   --out <file>     the page as a PNG; --stage saves only the stage, without the panels, buttons and messages over it
 //   --size 1366x768  the window's size
+//   --limit <s>      give up after so many seconds (100) and say at which step
 // The browser starts empty and is thrown away: a change the script makes is lost unless it saves the project.
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -13,10 +14,10 @@ import { parseArgs } from 'node:util'
 import { chromium } from 'playwright-core'
 
 const fail = (why) => (console.error('look: ' + why), process.exit(1))
-const usage = (why) => (console.error(`look: ${why}\nusage: node tools/studio/look.mjs '<?query or path>' [--at http://127.0.0.1:5173] [--run '<script>'] [--out <file.png> [--stage]] [--size 1366x768]`), process.exit(2))
+const usage = (why) => (console.error(`look: ${why}\nusage: node tools/studio/look.mjs '<?query or path>' [--at http://127.0.0.1:5173] [--run '<script>'] [--out <file.png> [--stage]] [--size 1366x768] [--limit 100]`), process.exit(2))
 let args
 try {
-  args = parseArgs({ allowPositionals: true, options: { at: { type: 'string', default: process.env.STUDIO || 'http://127.0.0.1:5173' }, run: { type: 'string' }, out: { type: 'string' }, stage: { type: 'boolean' }, size: { type: 'string', default: '1366x768' } } })
+  args = parseArgs({ allowPositionals: true, options: { at: { type: 'string', default: process.env.STUDIO || 'http://127.0.0.1:5173' }, run: { type: 'string' }, out: { type: 'string' }, stage: { type: 'boolean' }, size: { type: 'string', default: '1366x768' }, limit: { type: 'string', default: '100' } } })
 } catch (e) {
   usage(e.message)
 }
@@ -24,6 +25,7 @@ const { values: opt, positionals } = args
 const [width, height] = opt.size.split('x').map(Number)
 if (positionals.length !== 1) usage('name one address, starting with ?project=<id>')
 if (!(width >= 320 && height >= 240)) usage('--size is <width>x<height>')
+if (!(opt.limit > 0)) usage('--limit is a number of seconds')
 const url = new URL(positionals[0], opt.at)
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) usage('only a Studio on this computer: ' + url.hostname)
 if (!url.searchParams.get('project')) usage('the address names no project: add ?project=<id>')
@@ -33,30 +35,41 @@ const known = await fetch(new URL('/__studio/projects/' + encodeURIComponent(url
 if (!known) fail(`nothing answers at ${url.origin}: start the Studio with npm run dev, or name its address with --at`)
 if (known.status !== 'available') fail(`${known.code}: ${known.message}`)
 
-const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', args: ['--mute-audio'] })
-let code = 0
+// A hidden browser that nobody closes would stay: the end is certain, and names the step that did not come back.
+let step = 'starting Chrome'
+setTimeout(() => fail(`no end after ${opt.limit} s, while ${step}`), opt.limit * 1000)
+let browser, page, code = 0
 try {
-  const page = await browser.newPage({ viewport: { width, height } })
+  // On a busy computer Chrome now and then starts and never opens a window: once more with a new one.
+  for (let tries = 0; !page && tries < 2; tries++) {
+    browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', args: ['--mute-audio'] })
+    page = await Promise.race([browser.newPage({ viewport: { width, height } }), new Promise((done) => setTimeout(done, 20000))])
+  }
+  if (!page) throw Error('Chrome does not open a window')
   page.on('pageerror', (e) => console.error('page error: ' + e.message))
+  step = 'opening the page'
   await page.goto(url.href, { timeout: 30000 })
   await page.waitForFunction(() => window.__studio && document.querySelector('canvas[data-ready]'), null, { timeout: 90000 }).catch(async () => {
     throw Error('the Studio did not open: ' + (await page.evaluate(() => document.body.innerText.trim().slice(0, 400))))
   })
+  step = 'loading what the address names'
   await page.evaluate(() => window.__studio.ready) // the item the address names, with its clips
   if (opt.run) {
+    step = 'running the script'
     const answer = await page.evaluate((body) => new (Object.getPrototypeOf(async function () {}).constructor)('studio', body)(window.__studio), opt.run)
     console.log(JSON.stringify(answer ?? null, null, 1))
   }
   if (opt.out) {
+    step = 'taking the picture'
     const box = opt.stage && (await page.evaluate(() => { const { x, y, width, height } = window.__studio.ui.viewport(); return { x, y, width, height } }))
     mkdirSync(dirname(resolve(opt.out)), { recursive: true })
-    await page.screenshot({ path: opt.out, ...(box ? { clip: box } : {}) })
+    await page.screenshot({ path: opt.out, ...(box ? { clip: box, style: 'body * { visibility: hidden !important } canvas[data-ready] { visibility: visible !important }' } : {}) })
     console.error('picture: ' + opt.out)
   }
 } catch (e) {
   console.error('look: ' + e.message.split('\n')[0])
   code = 1
-} finally {
-  await browser.close()
 }
-process.exit(code)
+step = 'closing Chrome'
+await Promise.race([browser?.close(), new Promise((done) => setTimeout(done, 5000))])
+process.exit(code) // Playwright ends a Chrome that is still there
