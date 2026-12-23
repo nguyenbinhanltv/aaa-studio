@@ -1,0 +1,377 @@
+// What an agent can look at, tool by tool. Each says what it is for, what it takes and what it answers; the program that
+// serves them is server.ts, and docs/reference/mcp-tools.md is written from this list.
+//
+// None changes anything: ask() (api.ts) refuses an address that is not marked for looking.
+import { z } from 'zod'
+import { Refused, ask, here } from './api.ts'
+import { pages, readPage } from './pages.ts'
+
+/** What a tool answers: the described data, and maybe a picture beside it. */
+export interface Tool {
+  name: string
+  title: string
+  description: string
+  input: z.ZodObject
+  output: z.ZodObject
+  /** It may answer with a picture. A program that takes the described data leaves pictures out, so these answers are
+   *  sent as text and picture only. */
+  pictures?: true
+  read: (args: any) => Promise<{ data: unknown; picture?: Buffer }>
+}
+const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
+  name: string
+  title: string
+  description: string
+  input: I
+  output: O
+  pictures?: true
+  read: (args: z.output<I>) => Promise<z.input<O> | { data: z.input<O>; picture?: Buffer }>
+}): Tool => ({
+  ...t,
+  read: async (args) => {
+    const said = await t.read(args)
+    return 'data' in said ? (said as { data: unknown; picture?: Buffer }) : { data: said }
+  },
+})
+
+// ---- The project a call means -------------------------------------------------------------------------------------
+/** Named when this server was started. */
+let given: string | undefined
+export const useProject = (id?: string) => void (given = id)
+const project = z.string().max(64).optional().describe('The id of the project; left out, the one studio_start names as "project".')
+async function chosen(id?: string) {
+  if (id ?? given) return (id ?? given)!
+  const { projects } = await here()
+  const shipped = projects.filter((p) => p.kind === 'package')
+  const one = shipped.length === 1 ? shipped[0] : projects.length === 1 ? projects[0] : undefined
+  if (!one) throw new Refused(`Say which project. Open here: ${projects.map((p) => `${p.id} (${p.name})`).join(', ') || 'none'}.`)
+  return one.id
+}
+
+// ---- Lists --------------------------------------------------------------------------------------------------------
+const PAGE = 100
+const page = z.number().int().positive().default(1).describe('Long lists come in pages of ' + PAGE + '; from 1.')
+const paged = { total: z.number().int(), page: z.number().int(), pages: z.number().int().describe('Ask for the next page while "page" is below this.') }
+function cut<T>(all: T[], n: number, size = PAGE) {
+  const count = Math.max(1, Math.ceil(all.length / size))
+  if (n > count) throw new Refused(`There are ${count} pages.`)
+  return { total: all.length, page: n, pages: count, rows: all.slice((n - 1) * size, n * size) }
+}
+/** The lists as an agent sees them, and as the API names them: two would be taken for the characters on the stage. */
+const LISTS = ['items', 'effects', 'sounds', 'arenas', 'rooms', 'saved_models', 'workshop_characters'] as const
+type List = (typeof LISTS)[number]
+const API = { items: 'items', effects: 'effects', sounds: 'sounds', arenas: 'arenas', rooms: 'rooms', saved_models: 'models', workshop_characters: 'characters' } as const
+type Contents = Awaited<ReturnType<typeof ask<'contents'>>>
+type Item = NonNullable<Contents['items']>[number]
+type Clip = Item['clips'][number]
+
+const Entry = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  nameVi: z.string().optional().describe('Its name in Vietnamese, where that differs.'),
+  kind: z.string().optional().describe('Of an item: character, boss, weapon.'),
+  group: z.string().optional(),
+  about: z.string().optional(),
+  private: z.literal(true).optional().describe('Only for this computer: nothing more is told.'),
+  clips: z.number().int().optional().describe('How many clips it has; describe_item lists them.'),
+  moves: z.number().int().optional(),
+  seconds: z.number().optional(),
+  from: z.string().optional().describe('The library an effect comes from.'),
+  placeable: z.literal(true).optional().describe('The effect can stand in the scene, on a character.'),
+  level: z.string().optional().describe('The key of a sound\'s level; without one the level cannot be changed.'),
+  rev: z.number().int().optional(),
+  scope: z.string().optional().describe('Who may have it: local-test or redistributable.'),
+  triangles: z.number().int().optional(),
+  bones: z.number().int().optional(),
+})
+const FIELDS = Object.keys(Entry.shape) as (keyof typeof Entry.shape)[]
+/** A line of a list: what tells one entry from another. */
+function entry(list: List, x: Record<string, unknown>): z.input<typeof Entry> {
+  const out: Record<string, unknown> = {}
+  for (const k of FIELDS) if (x[k] !== undefined) out[k] = Array.isArray(x[k]) ? (x[k] as unknown[]).length || undefined : x[k]
+  if ((list === 'saved_models' || list === 'workshop_characters') && !x.scope) out.private = true
+  // The id under which the stage and a note know it.
+  if (list === 'saved_models') out.id = 'model:' + x.id
+  if (list === 'workshop_characters') out.id = 'avatar:' + x.id
+  return JSON.parse(JSON.stringify(out))
+}
+const listed = (c: Contents, list: List) => (c[API[list]] ?? []).map((x) => ({ list, x: x as Record<string, unknown>, e: entry(list, x) }))
+
+// ---- Words --------------------------------------------------------------------------------------------------------
+/** Lower case and without accents, so that "cau lua" finds "Cầu lửa". */
+const bare = (s: unknown) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase()
+/** How well an entry fits all the words: 0 not at all, 3 its id or a name exactly. */
+function fits(words: string, names: unknown[], rest: unknown[]) {
+  const all = bare(words).split(/\s+/).filter(Boolean)
+  const n = names.filter(Boolean).map(bare)
+  const text = [...n, ...rest.filter(Boolean).map(bare)].join(' ')
+  if (!all.every((w) => text.includes(w))) return 0
+  return n.includes(all.join(' ')) ? 3 : all.every((w) => n.some((x) => x.includes(w))) ? 2 : 1
+}
+
+// ---- Clips --------------------------------------------------------------------------------------------------------
+const Shown = z.strictObject({
+  name: z.string().describe('What a link and a note call it.'),
+  label: z.string().optional(),
+  labelVi: z.string().optional(),
+  group: z.string().optional(),
+  fps: z.number(),
+  frames: z.number().int(),
+  seconds: z.number(),
+  hits: z.array(z.number().int()).optional().describe('The frames its blows land on.'),
+  phases: z.array(z.string()).optional().describe('What begins at which frame.'),
+})
+/** A clip in a list: short, for an item may have more than a hundred; the rest comes with the clip that is named. */
+const short = ({ name, label, group, fps, frames, seconds, hits }: Clip): z.input<typeof Shown> => ({ name, label, group, fps, frames, seconds, hits })
+const whole = ({ groupVi, phases, ...c }: Clip): z.input<typeof Shown> => ({ ...c, ...(phases && { phases: phases.map((p) => `${p.frame}: ${p.label}`) }) })
+const CLIPS = 150
+/** A link that opens the Studio there. The address is the usual one of npm run dev. */
+const STUDIO = (process.env.STUDIO ?? 'http://127.0.0.1:5173').replace(/\/$/, '')
+const link = (project: string, at: Record<string, string | undefined> = {}) => `${STUDIO}/?${new URLSearchParams(Object.entries({ project, ...at }).filter((e): e is [string, string] => e[1] !== undefined))}`
+
+// ---- Notes --------------------------------------------------------------------------------------------------------
+type Note = Awaited<ReturnType<typeof ask<'notes.list'>>>[number]
+const Told = z.strictObject({
+  id: z.string(),
+  status: z.enum(['new', 'working', 'fixed', 'done', 'reopened']).describe('"fixed" is an agent\'s word, "done" only the user\'s.'),
+  text: z.string().describe('What the user wrote.'),
+  item: z.string(),
+  itemName: z.string(),
+  clip: z.string().optional(),
+  frame: z.number().optional(),
+  fps: z.number().optional(),
+  written: z.string(),
+  answer: z.string().optional().describe('The last answer.'),
+  picture: z.boolean().describe('read_note shows it.'),
+  open: z.string().describe('The link that opens the place it is about, once the Studio runs (npm run dev); "t" is in seconds.'),
+})
+const seconds = (frame: number, fps: number) => String(+(frame / fps).toFixed(4))
+const told = (project: string, n: Note): z.input<typeof Told> => ({
+  id: n.id, status: n.status, text: n.text, item: n.item, itemName: n.itemName, clip: n.clip, frame: n.frame, fps: n.fps, written: n.created, answer: n.reply, picture: !!n.shot,
+  open: link(project, { item: n.item, clip: n.clip, t: n.clip && n.frame !== undefined ? seconds(n.frame, n.fps ?? 30) : undefined }),
+})
+
+const iso = (ms: number) => new Date(ms).toISOString()
+
+export const TOOLS: Tool[] = [
+  tool({
+    name: 'studio_start',
+    title: 'What is here',
+    description: 'Call this first. It names the projects on this computer, says how much the chosen one contains and when it was last saved, and which page explains how to work with the Studio.',
+    input: z.object({ project }),
+    output: z.strictObject({
+      project: z.string().describe('The project the other tools mean when none is named.'),
+      projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.string().describe('package: comes with the Studio; local: made in the Studio.') })),
+      contains: z.record(z.string(), z.number().int()).describe('How many entries each list of list_contents has.'),
+      notes: z.record(z.string(), z.number().int()).describe('The user\'s notes by state.'),
+      saved: z.strictObject({ revision: z.number().int(), at: z.string(), by: z.string().nullable() }).nullable().describe('The last save; null for a project never saved.'),
+      open: z.string().describe('The link that opens the project, once the Studio runs (npm run dev).'),
+      next: z.string(),
+    }),
+    async read(a) {
+      const [{ projects }, id] = await Promise.all([here(), chosen(a.project)])
+      const info = await ask('capabilities', id)
+      const [c, h, notes] = await Promise.all([ask('contents', id), ask('history', id), info.editable ? ask('notes.list', id) : []])
+      const count: Record<string, number> = {}
+      for (const n of notes) count[n.status] = (count[n.status] ?? 0) + 1
+      const last = h.revisions[0]
+      return {
+        project: id,
+        projects: projects.map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+        contains: Object.fromEntries(LISTS.map((l) => [l, c[API[l]]?.length ?? 0])),
+        notes: count,
+        saved: last ? { revision: last.revision, at: iso(last.at), by: last.by } : null,
+        open: link(id),
+        next: 'read_page with page "docs/studio/agents.md" says how to do the usual tasks and what is never an agent\'s to do. These tools only look: a change goes through the scripts on that page, or the user makes it in the Studio.',
+      }
+    },
+  }),
+  tool({
+    name: 'list_contents',
+    title: 'List what a project contains',
+    description:
+      'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model that is only for this computer. Use find when you know a word of the name, and describe_item for an item\'s clips.',
+    input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
+    output: z.strictObject({ project: z.string(), list: z.enum(LISTS), ...paged, groups: z.record(z.string(), z.number().int()).optional().describe('How many entries each group has, on the first page.'), entries: z.array(Entry) }),
+    async read(a) {
+      const id = await chosen(a.project)
+      const all = listed(await ask('contents', id, { query: { only: API[a.list] } }), a.list)
+      const groups: Record<string, number> = {}
+      for (const { x } of all) if (x.group) groups[String(x.group)] = (groups[String(x.group)] ?? 0) + 1
+      const { rows, ...n } = cut(all.filter(({ x }) => !a.group || bare(x.group).includes(bare(a.group)) || bare(x.groupVi).includes(bare(a.group))), a.page)
+      return { project: id, list: a.list, ...n, ...(Object.keys(groups).length && !a.group && a.page === 1 && { groups }), entries: rows.map((r) => r.e) }
+    },
+  }),
+  tool({
+    name: 'find',
+    title: 'Find by name',
+    description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last.',
+    input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "cầu lửa".'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
+    output: z.strictObject({
+      project: z.string(),
+      ...paged,
+      found: z.array(z.strictObject({ list: z.enum([...LISTS, 'clips']), id: z.string().describe('Of a clip, its name.'), name: z.string().optional(), nameVi: z.string().optional(), group: z.string().optional(), about: z.string().optional().describe('Where the words were found, when not in a name.'), item: z.string().optional().describe('The item a clip belongs to.') })),
+    }),
+    async read(a) {
+      const id = await chosen(a.project)
+      const c = await ask('contents', id)
+      const hits = [
+        ...LISTS.flatMap((l) => (a.list && a.list !== l ? [] : listed(c, l)).map(({ x, e }) => ({ fit: fits(a.words, [e.id, x.id, x.name, x.nameVi], [x.group, x.groupVi, x.about, x.aboutVi, x.kind]), list: l as List | 'clips', id: e.id, name: e.name, nameVi: e.nameVi, group: e.group, about: e.about }))),
+        ...(a.list && a.list !== 'clips' ? [] : (c.items ?? [])).flatMap((i) => i.clips.map((k) => ({ fit: fits(a.words, [k.name, k.label, k.labelVi], [k.group, k.groupVi, i.id, i.name]), list: 'clips' as const, id: k.name, name: k.label, nameVi: k.labelVi, group: k.group, about: undefined, item: i.id }))),
+      ]
+        .filter((h) => h.fit)
+        .sort((x, y) => y.fit - x.fit)
+      const { rows, ...n } = cut(hits, a.page)
+      return { project: id, ...n, found: rows.map(({ fit, about, ...h }) => ({ ...h, ...(fit === 1 && about && { about }) })) }
+    },
+  }),
+  tool({
+    name: 'describe_item',
+    title: 'One item and its clips',
+    description: 'What an item is, its clips with frame rate, length and the frames blows land on, and a link that opens it in the Studio. Name a clip to get all about that one, with its phases, and a link to a frame of it.',
+    input: z.object({
+      item: z.string().max(120).describe('An id of list_contents, such as "hiyuki", "model:<id>" or "avatar:<id>".'),
+      clip: z.string().max(120).optional().describe('The name of one of its clips, such as "idle".'),
+      frame: z.number().int().nonnegative().optional().describe('Of the clip, for the link.'),
+      group: z.string().max(80).optional().describe('Only the clips of groups whose name contains this.'),
+      page,
+      project,
+    }),
+    output: z.strictObject({
+      project: z.string(),
+      item: Entry,
+      moves: z.array(z.strictObject({ id: z.string(), name: z.string(), nameVi: z.string().optional(), fps: z.number(), frames: z.number().int() })).optional().describe('Attacks that bring their own effects.'),
+      ...paged,
+      groups: z.record(z.string(), z.number().int()).optional().describe('How many clips each group has, on the first page.'),
+      rates: z.record(z.string(), z.number().int()).optional().describe('How many clips play at each number of frames a second.'),
+      clips: z.array(Shown),
+      open: z.string().describe('The link that opens it, once the Studio runs (npm run dev).'),
+    }),
+    async read(a) {
+      const id = await chosen(a.project)
+      const list: List = a.item.startsWith('model:') ? 'saved_models' : a.item.startsWith('avatar:') ? 'workshop_characters' : 'items'
+      const found = listed(await ask('contents', id, { query: { only: API[list] } }), list).find((r) => r.e.id === a.item)
+      if (!found) throw new Refused(`No item "${a.item}" in ${id}. list_contents gives the ids.`)
+      const item = found.x as Partial<Item>
+      const clips = list === 'items' ? (item.clips ?? []) : []
+      const one = clips.find((c) => c.name === a.clip)
+      if (a.clip && !one) throw new Refused(clips.length ? `${a.item} has no clip "${a.clip}". Call this again without a clip, or find it by a word.` : `The clips of ${a.item} are not listed: only the open Studio knows them.`)
+      if (a.frame !== undefined && !(one && a.frame < one.frames)) throw new Refused(one ? `"${one.name}" has the frames 0 to ${one.frames - 1}.` : 'A frame needs its clip.')
+      const groups: Record<string, number> = {}
+      for (const c of clips) if (c.group) groups[c.group] = (groups[c.group] ?? 0) + 1
+      const { rows, ...n } = cut(one ? [one] : clips.filter((c) => !a.group || bare(c.group).includes(bare(a.group)) || bare(c.groupVi).includes(bare(a.group))), a.page, CLIPS)
+      const rates: Record<string, number> = {}
+      for (const c of clips) rates[c.fps] = (rates[c.fps] ?? 0) + 1
+      return {
+        project: id,
+        item: found.e,
+        ...(item.moves?.length && list === 'items' && !one && { moves: item.moves }),
+        ...n,
+        ...(!one && !a.group && a.page === 1 && clips.length && { groups, rates }),
+        clips: rows.map(one ? whole : short),
+        open: link(id, { item: a.item, clip: one?.name, t: one && a.frame !== undefined ? seconds(a.frame, one.fps) : undefined }),
+      }
+    },
+  }),
+  tool({
+    name: 'list_notes',
+    title: 'The user\'s notes',
+    description: 'The notes the user wrote in the Studio, the newest first, each with the item, clip and frame it is about and the last answer. A note tells what the user saw; what to do about it, the user decides in the conversation with you.',
+    input: z.object({ status: z.enum(['waiting', 'new', 'working', 'fixed', 'done', 'reopened']).optional().describe('Left out: all. "waiting" is new and reopened together: those that wait for an answer.'), item: z.string().max(120).optional().describe('Only the notes about this item.'), page, project }),
+    output: z.strictObject({ project: z.string(), ...paged, notes: z.array(Told) }),
+    async read(a) {
+      const id = await chosen(a.project)
+      const { rows, ...n } = cut((await ask('notes.list', id, { query: { status: a.status === 'waiting' ? undefined : a.status, item: a.item } })).filter((x) => a.status !== 'waiting' || x.status === 'new' || x.status === 'reopened').reverse(), a.page, 30)
+      return { project: id, ...n, notes: rows.map((x) => told(id, x)) }
+    },
+  }),
+  tool({
+    name: 'read_note',
+    pictures: true,
+    title: 'One note with its picture',
+    description: 'One note: every answer on it with who wrote it, and the picture of the moment it was written on, with what the user drew.',
+    input: z.object({ note: z.string().max(40).describe('An id of list_notes, such as "n20261224-093000-k3f".'), project }),
+    output: z.strictObject({
+      project: z.string(),
+      note: Told,
+      history: z.array(z.strictObject({ at: z.string(), by: z.string().describe('"user" for the user.'), status: z.string(), text: z.string().optional() })),
+      shown: z.string().describe('Whether the picture is here, and why not.'),
+    }),
+    async read(a) {
+      const id = await chosen(a.project)
+      const n = (await ask('notes.list', id)).find((x) => x.id === a.note)
+      if (!n) throw new Refused(`No note "${a.note}" in ${id}. list_notes gives the ids.`)
+      // A picture goes to whoever runs the agent's model, so one with a model that is only for this computer stays here.
+      const c = await ask('contents', id)
+      const mine = [...(c.items ?? []).filter((i) => i.private), ...(c.models ?? []).filter((m) => !m.scope), ...(c.characters ?? []).filter((m) => !m.scope)].map((m) => m.id)
+      const all = JSON.stringify(n)
+      const kept = mine.some((m) => all.includes(m))
+      const picture = n.shot && !kept ? await ask('notes.picture', id, { params: { note: n.id } }) : undefined
+      const history = n.history.map((h) => ({ at: h.at, by: h.by, status: h.status, text: h.text }))
+      return {
+        data: {
+          project: id,
+          note: told(id, n),
+          history,
+          shown: picture ? 'Yes, below.' : kept && n.shot ? 'No: a model in it is only for this computer. Ask the user what it shows.' : 'The note has no picture.',
+        },
+        picture,
+      }
+    },
+  }),
+  tool({
+    name: 'project_history',
+    title: 'When a project was saved',
+    description: 'The saves of a project, newest first: revision, time and who said they saved it. It does not tell what a save changed.',
+    input: z.object({ before: z.number().int().positive().optional().describe('"next" of the answer before, for older saves.'), project }),
+    output: z.strictObject({ project: z.string(), saves: z.array(z.strictObject({ revision: z.number().int(), at: z.string(), by: z.string().nullable().describe('"Studio" for the user\'s window; null when no name was given.'), action: z.string().nullable() })), next: z.number().int().nullable() }),
+    async read(a) {
+      const id = await chosen(a.project)
+      const h = await ask('history', id, { query: { before: a.before } })
+      return { project: id, saves: h.revisions.map((r) => ({ ...r, at: iso(r.at) })), next: h.next }
+    },
+  }),
+  tool({
+    name: 'workshop_status',
+    title: 'The character workshop',
+    description: 'The characters being made in the workshop, each with the step it has reached, and the request an agent is working on now, if there is one.',
+    input: z.object({ page, project }),
+    output: z.strictObject({
+      project: z.string(),
+      ...paged,
+      characters: z.array(z.strictObject({ id: z.string(), name: z.string(), step: z.string().describe('source, images, candidates, proportion, rig, expressions, review or finished.'), changed: z.string(), error: z.string().optional() })),
+      request: z.strictObject({ id: z.string(), character: z.string(), kind: z.string(), stage: z.string(), asked: z.string() }).nullable(),
+    }),
+    async read(a) {
+      const id = await chosen(a.project)
+      const { features } = await ask('capabilities', id)
+      if (!(features as string[]).includes('avatar')) throw new Refused(`${id} has no character workshop.`)
+      const [all, r] = await Promise.all([ask('characters.list', id), ask('requests.current', id)])
+      const { rows, ...n } = cut(all, a.page)
+      return {
+        project: id,
+        ...n,
+        characters: rows.map((c) => ({ id: c.id, name: c.name, step: c.step, changed: c.updatedAt, error: c.error })),
+        request: r && { id: r.id, character: r.characterId, kind: r.kind, stage: r.stage, asked: r.createdAt },
+      }
+    },
+  }),
+  tool({
+    name: 'read_page',
+    title: 'Read the documents',
+    description: 'The Studio\'s documents. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.',
+    input: z.object({ page: z.string().max(120).optional().describe('A path from the list, such as "docs/studio/agents.md".'), heading: z.string().max(200).optional().describe('Only the part under this heading.') }),
+    output: z.strictObject({
+      page: z.string().optional(),
+      pages: z.array(z.strictObject({ page: z.string(), title: z.string() })).optional(),
+      headings: z.array(z.strictObject({ heading: z.string(), characters: z.number().int() })).optional().describe('The page is long, or has no such heading: ask again with one of these.'),
+      text: z.string().optional(),
+    }),
+    async read(a) {
+      if (!a.page) return { pages: pages() }
+      const got = readPage(a.page, a.heading)
+      if (!got) throw new Refused(`No page "${a.page}". Call read_page without a page for the list.`)
+      return { page: a.page, ...got }
+    },
+  }),
+]
