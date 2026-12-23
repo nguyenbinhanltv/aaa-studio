@@ -16,7 +16,7 @@
 //   volume   (UX12) the layer's sliders and number boxes set the mix; while muted a drag changes the level and the
 //            sound stays off
 //   level    (UX12) Mức phát of a combat slot: typed, kept by Lưu trên máy (the run's only POST, to a throwaway store) and
-//            there after a reload; a Foley region has none; a clip's cue, a footstep and a recorded line have one (U4.7)
+//            there after a reload, which asks first while it is not saved; a Foley region has none; a clip's cue, a footstep and a recorded line have one (U4.7)
 //   disk     `git status` is the same after the run, and the page sent no request other than GET but that save
 //   node tests/studio-sfx.mjs <buildDir> [baseBuildDir]
 import { demoURL } from './lib/demo-url.mjs'
@@ -283,10 +283,19 @@ try {
   assert.equal(await levelBox.inputValue(), '100')
   await levelBox.fill('140')
   await levelBox.press('Enter')
+  // Not saved: a reload asks first, and staying keeps the level. Once it is saved the reload below goes at once.
+  const leaving = []
+  const answer = (d) => (leaving.push(d.type()), leaving.length > 1 ? d.accept() : d.dismiss())
+  page.on('dialog', answer)
+  await v(() => setTimeout(() => location.reload(), 0))
+  await page.waitForTimeout(1200)
+  assert.deepEqual([leaving, await levelBox.inputValue()], [['beforeunload'], '140'], 'a reload with a level not saved')
   await row.locator('button').click()
   await page.waitForFunction(() => /Đã lưu/.test(document.querySelector('#studio [data-hook="sfx-level"] [role="status"]').textContent), null, { timeout: 15000 })
   assert(methods.length === 1 && /^POST .*\/editor$/.test(methods[0]), 'the save: ' + methods.join(', '))
   await page.reload()
+  assert.equal(leaving.length, 1, 'a reload asks though the level is saved')
+  page.off('dialog', answer)
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)
   await v(() => window.__studio.ui.show('ws:sfx'))

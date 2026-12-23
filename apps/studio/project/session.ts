@@ -230,8 +230,19 @@ export interface UnsavedWork {
 }
 const works = new Set<UnsavedWork>()
 export function trackUnsaved(work: UnsavedWork) {
+  if (!works.size) addEventListener('beforeunload', askToLeave)
   works.add(work)
-  return () => void works.delete(work)
+  return () => {
+    works.delete(work)
+    if (!works.size) removeEventListener('beforeunload', askToLeave)
+  }
+}
+/** A reload, a closed tab or another address: the browser asks first while a tool holds work only this page has. The
+ *  parts stay in the browser's storage and the view is kept for the next page (leavePlace), so they need no question. */
+function askToLeave(e: BeforeUnloadEvent) {
+  if (![...works].some((w) => w.changed())) return
+  e.preventDefault()
+  e.returnValue = ''
 }
 /** The page's view: `read()` gives it as a save would, `name` says one in words; `turning`: the camera goes round by
  *  itself now, so where it looks from is no change. */
