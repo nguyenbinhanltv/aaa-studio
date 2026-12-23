@@ -307,8 +307,12 @@ try {
     await d(`[data-asset="${three.id}"]`).click()
     await d('[data-version="1"]').waitFor({ timeout: 10000 })
     same(await d('[data-version]').evaluateAll((all) => all.map((e) => [e.dataset.version, e.checked])), [['3', false], ['2', false], ['1', true]], 'versions: all three are still there')
-    // Deleted, put back, deleted for good.
-    await d('[data-remove]').click()
+    // Deleted, put back, deleted for good. The project may open on it, and is then asked about (`list` reads the question).
+    const away = async () => {
+      await d('[data-remove]').click()
+      if (await d('[data-proceed]').isVisible()) await d('[data-proceed]').click()
+    }
+    await away()
     await d('[data-bin]').click()
     await d(`[data-asset="${three.id}"]`).click()
     same(await d('[data-purge]').count(), 0, 'versions: not deleted for good before the save')
@@ -321,7 +325,7 @@ try {
     await save()
     same((await localEditor()).state.models.find((m) => m.id === three.id), { id: three.id, label: 'Ba bản.glb', rev: 1 }, 'versions: put back as it was')
     await d(`[data-asset="${three.id}"]`).click()
-    await d('[data-remove]').click()
+    await away()
     await save()
     await d('[data-bin]').click()
     await d(`[data-asset="${three.id}"]`).click()
