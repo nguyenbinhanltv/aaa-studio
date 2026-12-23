@@ -352,6 +352,10 @@
   flex-direction: column;
   font-size: var(--st-text-sm);
 }
+/* A name in a list, lighter than the heading over the list. */
+#studio .av-tips strong {
+  font-weight: 500;
+}
 #studio .av-tips span {
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);

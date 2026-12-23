@@ -34,6 +34,19 @@ const outOfButtons = (page) =>
     return out
   })
 
+/** Words under a heading that are heavier than it, at its size or over: they would read as the heading. */
+const heavyWords = (page) =>
+  page.evaluate(() => {
+    const out = []
+    let head = null
+    for (const e of document.querySelectorAll('#studio *, [data-dialog] *')) {
+      if (![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || !e.checkVisibility()) continue
+      const s = getComputedStyle(e), of = e.closest('[data-ui], [data-dialog]')
+      if (e.closest('h1, h2, h3, h4, h5, summary')) head = { of, words: e.textContent.trim(), weight: +s.fontWeight, size: parseFloat(s.fontSize) }
+      else if (head?.of === of && !e.closest('button, [role="tab"], label, input, select, td, th') && +s.fontWeight > head.weight && parseFloat(s.fontSize) >= head.size) out.push(`"${e.textContent.trim().slice(0, 40)}" is heavier than its heading "${head.words.slice(0, 40)}"`)
+    }
+    return out
+  })
 /** Checkboxes and switches of the kit that a rule of their panel has bent: beside a copy that stands outside the Studio. */
 const bentBoxes = (page) =>
   page.evaluate(() => {
@@ -115,7 +128,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
       // Counts are grouped by a narrow space (12 345, apps/studio/lang/index.ts int): in Vietnamese a dot there reads as a decimal.
       // Not the name of a material (tripo_mat_01a28d91.002), nor the fight's own HUD (12.000 / 12.000).
       if (lang === 'vi') for (const t of seen.texts) if (!/^[\d.,]+ \/ [\d.,]+$/.test(t) && /(?<![\w.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.,]*\d|\s?s\b)/.test(t) && !cut.has('a count grouped by a dot: ' + t)) cut.set('a count grouped by a dot: ' + t, at)
-      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page))]) if (!cut.has(c)) cut.set(c, at)
+      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page)), ...(await heavyWords(page))]) if (!cut.has(c)) cut.set(c, at)
     }
     const tabs = async (at, region) => {
       const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
@@ -192,7 +205,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
         for (const step of await page.evaluate(() => [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].filter((b) => !b.disabled).map((b) => b.dataset.step))) {
           await page.evaluate((x) => window.__studio.commands.run('avatar.step', x), step)
           await page.waitForTimeout(200)
-          for (const c of [...(await outOfButtons(page)), ...(await bentBoxes(page))]) if (!cut.has(c)) cut.set(c, `${size} workshop step ${step}`)
+          for (const c of [...(await outOfButtons(page)), ...(await bentBoxes(page)), ...(await heavyWords(page))]) if (!cut.has(c)) cut.set(c, `${size} workshop step ${step}`)
           // The strip of steps shows its eight entries whole: none is scrolled out of it.
           const strip = await page.evaluate(() => {
             const all = [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')], k = all[0].closest('ol').getBoundingClientRect()
