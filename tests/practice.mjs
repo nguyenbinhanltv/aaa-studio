@@ -379,7 +379,7 @@ try {
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
     await w(400)
-    assert.equal(r.keys, 'WASD để đi, Shift để chạy, Q gọi Tiếng Vọng. Đấu thủ tạm chưa có đòn đánh.', 'the keys on the bar of the fight')
+    assert.equal(r.keys, 'WASD để đi, Shift để chạy, Q gọi Tiếng Vọng. Đấu thủ tạm chưa có đòn đánh. Tab Khóa hoặc thả mục tiêu Alt Bật hoặc tắt nhìn tự do', 'the keys on the bar of the fight')
     r.status.after = await status()
     assert.deepEqual(r.status, { fight: ['Kéo để xoay', 'Đặt lại trận đấu X'], walked: true, back: true, after: ['Kéo để xoay', 'Cuộn để zoom', 'F6 sang vùng kế', 'Ctrl+\\ ẩn hoặc hiện các bảng'] }, 'the status bar: ' + JSON.stringify(r.status))
     assert.deepEqual(r.entered, { test: true, bar: 'true', hud: true }, 'entering did not face the opponent kept: ' + JSON.stringify(r.entered))
@@ -427,7 +427,7 @@ try {
     r.guide = { fight: await keysShown() }
     await p.keyboard.press('Escape'); await w(200)
     r.guide.stays = [await e(() => window.__studio.practice.captured), (await keysShown()).length]
-    assert.deepEqual(r.guide, { fight: ['M', 'T', 'Esc', 'Đấu thủ tạm', 'X', 'Kéo trên khung hình'], stays: [true, 0] }, 'the guide in the fight: ' + JSON.stringify(r.guide))
+    assert.deepEqual(r.guide, { fight: ['M', 'T', 'Esc', 'Đấu thủ tạm', 'Tab', 'Alt', 'X', 'Kéo trên khung hình'], stays: [true, 0] }, 'the guide in the fight: ' + JSON.stringify(r.guide))
     const bars = await e(() => ['#player', '#target'].map((q) => document.querySelector(q).checkVisibility()))
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)

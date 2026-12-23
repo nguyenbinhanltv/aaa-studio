@@ -251,13 +251,15 @@ export function practiceRoom(o: {
     /** Another item came on stage: it fights as itself when it can. */
     own: () => standIn.set(false),
     opponents: OPPONENTS,
-    /** The fight's own keys, for the guide: those of who fights, then the project's fight buttons that have one. */
+    /** The fight's own keys, for the guide: those of who fights, those of the fight, then the project's fight buttons that
+     *  have one. */
     fightKeys(): [key: string, what: string][] {
       if (!practice) return [];
       const id = roomFighter.peek(),
         buttons = session.caps.controls?.list ?? [];
       return [
         [fighterOf.get(id)?.name ?? STAND_IN.name, keysOf(practice.fighters, id)],
+        ...(practice.keys ?? []).map(([key, what]): [string, string] => [key, what]),
         ...buttons.flatMap((c): [string, string][] => (c.kind === "action" && c.place === "practice" && c.key ? [[c.key, c.label]] : [])),
       ];
     },
