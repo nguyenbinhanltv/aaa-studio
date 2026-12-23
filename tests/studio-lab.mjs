@@ -661,6 +661,28 @@ try {
     const onCanvas = Math.abs(over.x - over.safe.left) <= 1 && Math.abs(over.y - over.safe.top) <= 1 && Math.abs(over.x + over.w - over.safe.right) <= 1 && Math.abs(over.y + over.h - over.safe.bottom) <= 1
     assert(!over.hidden && onCanvas && over.o < 1, 'over box ' + JSON.stringify(over))
     assert(off.hidden, 'hidden ' + JSON.stringify(off))
+    // It stays with the workspaces that have its tab: in another one nothing could hide it or take it off the picture.
+    const seenIn = {}
+    for (const ws of ['character', 'charakuru', 'arena', 'vfx', 'animation']) {
+      await page.evaluate((w) => window.__studio.ui.show('ws:' + w), ws)
+      await wait(400)
+      seenIn[ws] = await page.evaluate(() => window.__studio.ref.video.checkVisibility())
+    }
+    assert.deepEqual(seenIn, { character: false, charakuru: false, arena: false, vfx: true, animation: true }, 'the reference video on the picture of a workspace without its tab, or missing where it has one')
+    // Bỏ, with the keyboard: the panel is back at its first button, which has the focus; the same file comes back matched.
+    await page.evaluate(() => window.__studio.ui.show('tab:reference'))
+    const inPane = () => page.evaluate(() => ({ focus: document.activeElement?.dataset.cmd ?? document.activeElement?.tagName, shown: window.__studio.ref.video.checkVisibility(), buttons: [...document.querySelectorAll('#studio [data-pane="reference"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd) }))
+    await page.focus('#studio [data-pane="reference"] [data-cmd="ref.close"]')
+    await page.keyboard.press('Enter')
+    await wait(300)
+    const taken = await inPane()
+    assert.deepEqual(taken, { focus: 'ref.open', shown: false, buttons: ['ref.open'] }, 'Bỏ leaves the video, or loses the keyboard')
+    await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
+    await page.waitForFunction(() => window.__studio.ref.state().loaded, null, { timeout: 15000 })
+    await wait(300)
+    const again = { ...(await inPane()), offset: await page.evaluate(() => window.__studio.ref.state().offsetFrames) }
+    assert(again.focus === 'ref.open' && again.shown && again.offset === matched.offsetFrames, 'the video opened again: ' + JSON.stringify(again))
+    say('ref place', JSON.stringify({ seenIn, taken, again }))
     await toggle(page, 'Tham khảo')
     report.ref = { held: held.map((h) => [h.clip, h.shown]), led: led.shown, matched: matched.offsetFrames, drift: +drift.toFixed(2) }
   }

@@ -12,6 +12,7 @@ import { emptyState } from "./ui/bits";
 import { icon } from "./ui/icons";
 import { slider } from "./ui/slider";
 import { projectKey } from "./project/storage";
+import { workspace, type WorkspaceId } from "./workspaces";
 
 export type RefMode = "side" | "over" | "off";
 interface RefHost {
@@ -63,16 +64,15 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   file.accept = "video/*";
   file.hidden = true;
   file.dataset.act = "ref-file";
+  // Taken off, the file's own name still brings back how it was matched.
+  const removeB = button({ variant: "ghost", size: "sm", cmd: "ref.close", attrs: { title: t("Take the video off the stage. Its offset and FPS are kept by its file name") } }, t("Remove"));
   const openB = button({ variant: "outline", size: "sm", cmd: "ref.open", attrs: { title: t("Choose a video on this machine. It opens in this browser only: it is not uploaded anywhere and is not part of a build") } }, t("Change the video…"));
-  const name = h("span", { class: "min-w-0 flex-1 truncate text-sm font-semibold text-fg" });
-  const top = h("div", { class: "flex items-center gap-2 [&>button]:w-auto" }, name, openB);
+  const name = h("span", { class: "min-w-0 basis-full truncate text-sm font-semibold text-fg" });
+  const top = h("div", { class: "flex flex-wrap items-center gap-2 [&>button]:w-auto" }, name, openB, removeB);
   // UX9: until a video is in, the panel is one sentence and one button; its settings come with the video.
   const said = h("span");
-  const empty = emptyState({
-    icon: icon("video"),
-    say: said,
-    actions: [button({ cmd: "ref.open", attrs: { title: t("Choose a video on this machine. It opens in this browser only: it is not uploaded anywhere") } }, t("Open a video…"))],
-  });
+  const firstB = button({ cmd: "ref.open", attrs: { title: t("Choose a video on this machine. It opens in this browser only: it is not uploaded anywhere") } }, t("Open a video…"));
+  const empty = emptyState({ icon: icon("video"), say: said, actions: [firstB] });
 
   const modes = h("div", { class: "chips" });
   for (const [m, text, what] of [
@@ -131,6 +131,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   const group = t("Reference");
   commands.add(
     { id: "ref.open", title: t("Open a reference video"), group, run: () => file.click() },
+    { id: "ref.close", title: t("Remove the reference video"), group, enabled: () => loaded, why: () => t("no reference video yet"), run: () => close() },
     {
       id: "ref.mode",
       title: t("Video beside the stage, over the picture or hidden"),
@@ -208,6 +209,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     const f = file.files?.[0];
     if (f) open(f, f.name);
     file.value = "";
+    // Asked for by its name (Ctrl+K) somewhere else: go where it shows, and where what went wrong is said.
+    if (f && !pane.checkVisibility()) void commands.run("ui.show", "tab:reference");
   };
   function open(src: Blob, label: string) {
     if (url) URL.revokeObjectURL(url);
@@ -235,6 +238,16 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
         ok(false);
       };
     });
+  }
+  function close() {
+    video.onloadeddata = video.onerror = null;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+    url = fileName = "";
+    loaded = failed = false;
+    draw();
   }
   /** The frame a time falls in; a seek goes to its middle, so the decoder never shows the one before. */
   const frameAt = (t: number) => Math.floor(t * fps + 1e-4);
@@ -293,8 +306,11 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   function draw() {
     name.textContent = name.title = fileName;
     said.textContent = failed ? t("Could not open {fileName}. Choose another video.", { fileName }) : fileName ? t("Opening {fileName}…", { fileName }) : t("Open the original video to compare size, coverage and length 1:1 with the clip.");
+    // The part that goes hands the keyboard's place to the one that comes.
+    const had = (loaded ? empty : settings).contains(document.activeElement);
     empty.hidden = loaded;
     settings.hidden = readout.hidden = !loaded;
+    if (had) (loaded ? openB : firstB).focus();
     opacityRow.hidden = saved.mode !== "over";
     sizeRow.hidden = saved.mode !== "side";
     // Studio v2 L6: toggles say so with aria-pressed, beside the old class.
@@ -306,7 +322,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     for (const b of [matchB, minus, plus, back, fwd, followB]) b.disabled = !loaded;
     scrub.disabled = !loaded;
     rate.value = String(fps);
-    video.hidden = !loaded || saved.mode === "off";
+    video.hidden = !loaded || !here || saved.mode === "off";
     video.classList.toggle("over", saved.mode === "over");
     video.style.opacity = saved.mode === "over" ? String(saved.opacity) : "1";
     video.style.mixBlendMode = saved.mode === "over" && saved.diff ? "difference" : "normal";
@@ -334,9 +350,22 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     );
   }
 
+  /** The workspace on show has this tab (Hoạt ảnh, Kỹ năng VFX). In another one nothing could hide the video or take it
+   *  off, so it waits there, off the picture. */
+  let here = false,
+    ws = "";
   /** Each frame, from the studio's loop: hold the video on the clip's frame, or let it play at the clip's speed. */
   function frame() {
     if (!loaded) return;
+    if (shell.dataset.ws !== ws) {
+      ws = shell.dataset.ws ?? "";
+      here = !!ws && workspace(ws as WorkspaceId).inspector.includes("reference");
+      draw();
+    }
+    if (!here) {
+      if (!video.paused) video.pause();
+      return;
+    }
     if (saved.mode === "side") place();
     if (!follow) {
       scrub.value = String(video.currentTime);
