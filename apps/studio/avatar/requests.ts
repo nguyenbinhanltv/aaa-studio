@@ -74,6 +74,21 @@ async function copyText(text: string, host: HTMLElement) {
   return ok;
 }
 
+/** What is typed for the agent is about one character: another one chosen has its own words, kept while the page is
+ *  open, and never those of the one before. */
+export function ownWords(box: HTMLTextAreaElement, chosen: Read<Character | null>) {
+  const kept = new Map<string, string>();
+  let id = "";
+  effect(() => {
+    const now = chosen()?.id ?? "";
+    if (now === id) return;
+    kept.set(id, box.value);
+    id = now;
+    box.value = kept.get(now) ?? "";
+    box.dispatchEvent(new Event("input"));
+  });
+}
+
 export function requestFlow(c: RequestContext) {
   const api = c.api;
 
@@ -340,6 +355,7 @@ export function requestFlow(c: RequestContext) {
   });
   const freeBox = textarea({ rows: 4, maxLength: 4000, placeholder: t("For example: cut the fringe a little shorter"), data: { field: "free-text" } });
   freeBox.addEventListener("input", () => freeText.set(freeBox.value));
+  ownWords(freeBox, c.chosen);
   const attachSwitch = switchControl({ label: t("Send a picture of the screen now with it") });
   bind(attachSwitch.root, "avatar.freeAttach");
   effect(() => attachSwitch.set(attach()));

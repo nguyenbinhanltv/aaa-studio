@@ -65,7 +65,8 @@ export function expressionTools(s: LateState, c: LateContext) {
         waiting = [];
         const answer = (saved: boolean) => all.forEach((d) => d(saved));
         try {
-          const r = await c.api.patchGaze(id, s.gazeScale.peek());
+          // The value of this change: the slider may show another character's by now, or the saved one read again.
+          const r = await c.api.patchGaze(id, next);
           const d = s.detail.peek();
           if (d?.id === id) d.gazeScale = r.gazeScale;
           answer(true);

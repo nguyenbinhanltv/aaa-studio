@@ -34,7 +34,7 @@ import { computed, effect, poll, signal, text, type Read } from "../ui/store";
 import { startTask, type Task } from "../ui/tasks";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Info, type Request } from "./api";
 import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
-import { requestFlow } from "./requests";
+import { ownWords, requestFlow } from "./requests";
 import { changeScope } from "./scope";
 import { road, startCards } from "./start";
 import type { avatarStage } from "./stage";
@@ -866,6 +866,7 @@ export function avatarWorkshop(o: {
   const redoBox = textarea({ rows: 3, maxLength: 4000 });
   const redoField = field({ label: t("What to change in the expressions"), control: redoBox });
   askInput["expressions-redo"] = () => ({ note: redoBox.value.trim() });
+  ownWords(redoBox, chosen);
   const agentButtons = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Ask the agent") });
   const flowButtons = h("div", { class: "flex gap-2 [&>*]:min-w-0 [&>*]:flex-1 " + WRAP, role: "group", "aria-label": t("Change step") });
   const remakeButton = button({ cmd: "avatar.remake", attrs: { title: t("Go back to the step on show (Shift+R)") } }, t("Go back to this step"));

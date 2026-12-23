@@ -11,7 +11,8 @@
 //             puts it back; Lắc thử moves the swaying hair
 //   faces     on Biểu cảm an expression moves its morph, at the strength set; the eyes turn left; blink switches
 //   flow      remake from Rig; the agent's expressions request (begin locks Độ xoay mắt, complete moves on); Độ xoay mắt
-//             scales the eyes' turn, is saved, undone (Ctrl+Z) and redone; Sang Chạy thử
+//             scales the eyes' turn, is saved, undone (Ctrl+Z) and redone; set, and a note for the agent typed, then
+//             another character chosen at once: both stay with the first one; Sang Chạy thử
 //   motion    Chạy thử: walk runs, pauses (Shift+U) and goes on, Đứng chờ and Đứng yên; a VRMA added runs; a file that
 //             is not a VRMA is refused with the Vietnamese words; Hoàn tất asks first (Hủy keeps Chạy thử, U0.5)
 //   clear     in each of the four steps the whole figure stands between the strip and the step's frame, at 1024x700 and
@@ -254,6 +255,22 @@ try {
   assert.equal(await saved(), 2, 'the redone gaze range is not saved')
   report.gaze = { outer: [outer1, p.lookOuter], eye: [at1, p.leftEye] }
   say('gaze range: outer', outer1, '->', p.lookOuter, '· eye', at1, '->', p.leftEye, '· saved, undone, redone')
+  // Another character chosen at once: the range just set and the note just typed stay with the one they were for.
+  const twin = await v((id) => window.__studio.avatar.api.duplicateCharacter(id, 'Bản thứ hai').then((d) => d.id), c.id)
+  await refresh()
+  const note = page.getByLabel('Cần sửa gì ở biểu cảm')
+  await note.fill('Vui: miệng mở to hơn')
+  await v((id) => { const { commands } = window.__studio; void commands.run('avatar.gazeRange', 1.5); void commands.run('avatar.pick', id) }, twin)
+  await page.waitForTimeout(800)
+  await loaded('expressions')
+  report.twin = { saved: await saved(), its: (await late()).gazeScale, note: [await note.inputValue()] }
+  await run('avatar.pick', c.id)
+  await page.waitForTimeout(300)
+  await loaded('expressions')
+  report.twin.note.push(await note.inputValue())
+  assert.deepEqual(report.twin, { saved: 1.5, its: 2, note: ['', 'Vui: miệng mở to hơn'] }, 'a quick change of character')
+  await v((id) => window.__studio.avatar.api.deleteCharacter(id), twin)
+  await refresh()
   assert(await run('avatar.review'))
   await refresh()
   assert.equal((await st()).place, 'review')
