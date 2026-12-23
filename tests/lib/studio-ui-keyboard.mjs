@@ -252,6 +252,31 @@ export async function keyboard({ open, outDir, errors }) {
   report.rings = rings
   assert(Object.values(rings).every(([style, whole]) => style === 'solid' && whole), 'a focus ring is cut by the box round it: ' + JSON.stringify(rings))
 
+  // Going up a list, the row on now stands clear of its group's name, which stays at the top of the list.
+  const under = (row, head) => ev(([row, head]) => {
+    const r = [...document.querySelectorAll('#studio ' + row)].find((x) => x.checkVisibility()).getBoundingClientRect()
+    return Math.max(0, ...[...document.querySelectorAll('#studio ' + head)].filter((h) => h.checkVisibility()).map((h) => h.getBoundingClientRect()).map((h) => Math.min(h.bottom, r.bottom) - Math.max(h.top, r.top)))
+  }, [row, head])
+  const hidden = { clips: 0, sounds: 0 }
+  await ev(async () => { await window.__studio.choose('hiyuki'); await window.__studio.ui.show('ws:animation') })
+  await wait(600)
+  await ev(() => window.__studio.commands.run('clip.play', 'HYK_CHAIN_6'))
+  await wait(500)
+  for (let i = 0; i < 40; i++) {
+    await ev(() => window.__studio.commands.run('clip.prev'))
+    await wait(120)
+    if ((await under('[data-clip][aria-current="true"]', '[data-hook="clip-group"]')) > 3) hidden.clips++
+  }
+  await ev(() => window.__studio.ui.show('ws:sfx'))
+  await wait(500)
+  await ev(() => [...document.querySelectorAll('#studio [data-sfx]')][60].focus())
+  for (let i = 0; i < 30; i++) {
+    await press('ArrowUp')
+    if ((await under('[data-sfx]:focus', '[data-hook="sfx-group"]')) > 3) hidden.sounds++
+  }
+  report.hidden = hidden
+  assert.deepEqual(hidden, { clips: 0, sounds: 0 }, "rows on now behind their group's name: " + JSON.stringify(hidden))
+
   // The key table of docs/studio/guide.md is the English guide's.
   const english = await open(1366, 768, '', { studioLang: 'en' })
   const want = await guideTable(english), have = docTable()

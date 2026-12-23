@@ -386,6 +386,8 @@ html.studio-shell:not(.studio-practice) #notice {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  /* A row scrolled to from below stops under its group's name, which stays at the top, not behind it. */
+  scroll-padding-top: 32px;
   margin: 6px 0;
 }
 #studio .sh-panel button.st-clip {
