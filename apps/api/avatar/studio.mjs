@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
-import {withMount,sendJSON} from './server-api.mjs';
+import {withMount,sendJSON,refuse} from './server-api.mjs';
 import {createSettingsHandler} from './server-settings.mjs';
 import {createCharactersHandler,finishedVRM} from './server-characters.mjs';
 import {createEarlyHandler} from './server-early.mjs';
@@ -103,22 +103,21 @@ function levelsOf(root,avatar,hash){
 }
 async function serveVersions(req,res,{project,m,index,root}){
  const base=baseOf(project),[,avatar,n,what]=m,version=Number(n),method=req.method;
- const fail=(status,code,message)=>sendJSON(res,status,{error:{code,message}});
  const want=what==='/pick'?'POST':'GET';
- if(method!==want&&!(want==='GET'&&method==='HEAD'))return fail(405,'method_not_allowed','Method not allowed');
- if(!index)return fail(503,'store_busy','The Store is busy.');
+ if(method!==want&&!(want==='GET'&&method==='HEAD'))return refuse(res,'method_not_allowed');
+ if(!index)return refuse(res,'store_busy');
  try{
   const out=await index(s=>{
    if(!avatar)return avatarIndex(s,project).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root));
    if(want==='GET'){
     const file=avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];if(!level)return file;
-    const l=levelsOf(root,avatar,file.hash)[level-1];if(!l)throw new Fault('NOT_FOUND',404);
+    const l=levelsOf(root,avatar,file.hash)[level-1];if(!l)throw new Fault('NOT_FOUND');
     return {hash:`${file.hash}-lod${level}-${Math.round(fs.statSync(l.file).mtimeMs)}`,file:l.file};
    }
    pickAvatarVersion(s,project,avatar,version);
    return versionsOf(base,avatarIndex(s,project).find(r=>r.id===avatar),root);
   });
-  if(out===null||out===undefined)return fail(503,'store_busy','The Store is busy.');
+  if(out===null||out===undefined)return refuse(res,'store_busy');
   if(!avatar||want==='POST')return sendJSON(res,200,out);
   const etag=`"${out.hash}"`;
   if(req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag});return res.end();}
@@ -127,7 +126,7 @@ async function serveVersions(req,res,{project,m,index,root}){
   res.end(method==='HEAD'?undefined:bytes);
  }catch(e){
   if(!(e instanceof Fault))throw e;
-  fail(e.status,e.status===404?'not_found':'bad_request',e.message);
+  refuse(res,e.message==='NOT_FOUND'?'not_found':'bad_request');
  }
 }
 
@@ -158,7 +157,7 @@ async function serveEngine(req,res,{project,rest,search,callback,index,root}){
  }
  await withMount({characters:base,api:base,callback},async()=>{
   for(const handle of engine(root))if(await handle(req,res,pathname))return;
-  sendJSON(res,404,{error:{code:'not_found',message:'Not found'}});
+  refuse(res,'not_found');
  });
  if(write&&index&&res.statusCode<400)await syncIndex(index,project,root,finished).catch(e=>console.warn('avatar index: '+e.message));
 }
@@ -211,7 +210,7 @@ function forward(req,res,{key,callback,port}){
   const out=http.request({host:'127.0.0.1',port,method:req.method,path:req.url,headers},back=>{
    res.writeHead(back.statusCode||502,back.headers);back.pipe(res);back.on('end',done);back.on('error',done);
   });
-  out.on('error',()=>{if(!res.headersSent)sendJSON(res,502,{error:{code:'internal',message:'The local API did not answer.'}});else res.destroy();done();});
+  out.on('error',()=>{refuse(res,'internal','The local API did not answer.');done();});
   req.pipe(out);
  });
 }
@@ -220,19 +219,18 @@ function forward(req,res,{key,callback,port}){
 export async function serveStudio(req,res,{project,rest='',search=''}){
  try{
   const access=projectAccess(project);
-  if(access.status!=='available')return sendJSON(res,access.http,{error:{code:access.code.toLowerCase(),message:access.message}});
+  if(access.status!=='available')return refuse(res,access.code.toLowerCase(),access.message);
   const callback=callbackFor(req,project),port=apiPort();
   if(storeHeld()){
    const key=ownerKey(project),up=await apiUp(port);
    if(key&&up)return await forward(req,res,{key,callback,port});
    // The API holds the Store but opened no session for this project (started with another AAA_PROJECTS): writing
    // here would bypass the one writer, so say so, as the editor route does.
-   if(up)return sendJSON(res,503,{error:{code:'project_not_open_in_api',message:'The local API holds the store but has not opened this project. Start the API again with the same list of projects.'}});
+   if(up)return refuse(res,'project_not_open_in_api');
   }
   await serveAvatars(req,res,{project,rest,search,callback,index:localIndex});
  }catch(e){
-  if(res.headersSent)return void res.destroy();
-  const status=e instanceof Fault?e.status:500;
-  sendJSON(res,status,{error:{code:status===500?'internal':'bad_request',message:e instanceof Fault?e.message:'Something went wrong.'}});
+  if(!(e instanceof Fault))console.error(e);
+  refuse(res,e instanceof Fault?'bad_request':'internal');
  }
 }

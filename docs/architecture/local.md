@@ -229,7 +229,7 @@ Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates th
 
 - The server checks that `Host` and `Origin` are exactly `127.0.0.1:<cổng>` (`<cổng>` = the port), accepts only GET and POST, JSON bodies up to 32 MB, a 30 s timeout, and sends a strict CSP. `/health` needs no key.
 - Owner write commands must have an `Idempotency-Key`. Results are stored in `requests`. Sending the same key again returns the old result. The same key with different content returns `KEY_CONFLICT`.
-- Errors return `{code, requestId, retryable, fieldErrors}`: 401 missing key, 403 wrong permission or wrong origin, 404 not found or outside the project, 409 conflict or busy, 412 wrong base revision, 413 body too large, 415 wrong type, 422 invalid data, 507 disk full.
+- A refusal returns `{code, message, hint, requestId, retryable, fieldErrors}`: a stable code, what happened, and what to do. `apps/api/faults.ts` is the one table of codes. A code has the same status, sentence and hint on the local API, the development server and the hosted server; the workshop's codes (lower case, `{error: {code, message, hint}}`) are in the same file.
 - The admin page (`apps/api/index.html`, `apps/api/app.js`, `apps/api/style.css`) is at the backend's `/`. The machine owner pastes the owner key to view the catalog, prepare bundles, review, release, submit jobs and write notes.
 
 ## Characters

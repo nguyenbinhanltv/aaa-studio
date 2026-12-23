@@ -158,6 +158,7 @@ run node tools/test/projects.mjs # per installed project: manifest, catalog, pro
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
+run node tests/api-calls.mjs # 466 calls to the store's server and the Studio's answer as they did before the table of routes
 q node tests/project-registry.mjs # the one project registry: Vite, the API and the avatar routes give the same answer; a build with a wrong package stops
 run node tests/project-session.mjs # a project's lifecycle and the workspaces its capabilities open
 run node tests/e-sources.mjs # 14 seeded breaks of a project's sources manifest are caught

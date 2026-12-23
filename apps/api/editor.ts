@@ -31,7 +31,7 @@ const measure = (data: unknown) => (typeof data === 'string' ? data.length : JSO
 function parts(input: unknown): Parts {
   ensure(input && typeof input === 'object' && !Array.isArray(input), 'BAD_EXTENSION')
   const entries = Object.entries(input)
-  ensure(entries.length <= PARTS, 'EXTENSION_LIMIT', 413)
+  ensure(entries.length <= PARTS, 'EXTENSION_LIMIT')
   const out: Parts = {}
   for (const [key, part] of entries) {
     ensure(partId.test(key) && part && typeof part === 'object' && !Array.isArray(part), 'BAD_EXTENSION')
@@ -40,7 +40,7 @@ function parts(input: unknown): Parts {
       Number.isInteger(version) && (version as number) >= 1 && (version as number) <= 1e6 && data !== undefined && !Object.keys(rest).length,
       'BAD_EXTENSION',
     )
-    ensure(measure(data) <= PART_LIMIT, 'EXTENSION_LIMIT', 413)
+    ensure(measure(data) <= PART_LIMIT, 'EXTENSION_LIMIT')
     out[key] = { version: version as number, data }
   }
   return out
@@ -150,7 +150,6 @@ const at = (s: Store, project: string, rev: number): Doc => {
       entry.metadata.editor === true &&
       entry.files[0]?.name === 'workspace.json',
     'PROJECT_CONFLICT',
-    409,
   )
   return fromStored(JSON.parse(s.bytes(project, entry.files[0].hash).toString()))
 }
@@ -174,14 +173,14 @@ function merge(held: Parts, input: z.infer<typeof changes>): Parts {
     } else if (isDeepStrictEqual(value, defaults[field])) continue
     out[id] = { version: 1, data: value }
   }
-  ensure(Object.keys(out).length <= PARTS, 'EXTENSION_LIMIT', 413)
+  ensure(Object.keys(out).length <= PARTS, 'EXTENSION_LIMIT')
   return out
 }
 function modelFile(s: Store, project: string, item: z.infer<typeof model>) {
   return s.bytes(project, modelHash(s, project, item))
 }
 function checkGlb(bytes: Buffer) {
-  ensure(bytes.length <= 22 * 1024 ** 2, 'BODY_LIMIT', 413)
+  ensure(bytes.length <= 22 * 1024 ** 2, 'BODY_LIMIT')
   ensure(
     bytes.length > 20 &&
       bytes.toString('ascii', 0, 4) === 'glTF' &&
@@ -237,13 +236,13 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
   if (picture.success) return pictures(s, project, picture.data)
   const cmd = write.parse(input)
   const disk = statfsSync(s.root)
-  ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL', 507)
+  ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL')
   return s.tx(() => {
     if (cmd.request && head() === cmd.base + 1) {
       const last = inspect(s, project, stateId, head()).metadata
       if (last.request === cmd.request && last.action === cmd.action && last.base === cmd.base) return result(head())
     }
-    ensure(head() === cmd.base, 'STALE_BASE', 412)
+    ensure(head() === cmd.base, 'STALE_BASE')
     const current = at(s, project, cmd.base)
     const put = (asset: string, base: number, name: string, base64: string, r?: Rights) =>
       loadRevision(s, project, asset, contract, {
@@ -275,7 +274,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
           put(asset, latest(asset), 'model.vrm', s.bytes(project, file).toString('base64'), asked)
           continue
         }
-        ensure(modelHash(s, project, m) === file, 'RIGHTS_STALE', 409)
+        ensure(modelHash(s, project, m) === file, 'RIGHTS_STALE')
         if (sameRights(asked, rightsOf(s, project, inspect(s, project, asset, m.rev)))) continue
         checkRights(s, project, asked, file)
         const row = put(asset, latest(asset), 'model.glb', modelFile(s, project, m).toString('base64'), asked)
@@ -306,7 +305,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
         createFile(file, copy)
         ensure(hash(readFileSync(file)) === hash(Buffer.from(copy)), 'BACKUP_FAILED')
       } catch {
-        throw new Fault('BACKUP_FAILED', 503)
+        throw new Fault('BACKUP_FAILED')
       }
       s.audit(project, 'editor-reset', stateId, { revision: cmd.base })
     } else {

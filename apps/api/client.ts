@@ -53,7 +53,7 @@ export function client(role: Role, p = project(), secret = sessionKey(role, p), 
       signal: AbortSignal.timeout(30000),
     })
     const data = await res.json()
-    if (!res.ok) throw new Error(data.code)
+    if (!res.ok) throw Object.assign(new Error(data.code), { said: data.message }) // the store's sentence, with the field that is wrong
     return data
   }
 }

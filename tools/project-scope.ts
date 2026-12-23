@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Connect, Plugin } from 'vite'
+import { refusalOf, type Code } from '../apps/api/faults.ts'
 import type { Capability } from '../apps/api/registry.ts'
 import type { StudioRegistry } from './project-packages'
 import { fromStudio } from './vite-local-guard'
@@ -28,10 +29,11 @@ export function projectScope(registry: StudioRegistry): Plugin {
   const handle: Connect.NextHandleFunction = async (req, res, next) => {
     const m = /^\/__studio\/(?:projects\/([^/]+)\/)?(notes|vfx|assets|qa)(?=[/?]|$)/.exec(req.url ?? '')
     if (!m) return next()
-    const fail = (status: number, code: string, message: string) => {
+    const fail = (code: Code, message: string) => {
+      const { status, hint } = refusalOf(code)
       res.statusCode = status
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
-      res.end(JSON.stringify({ code, message }))
+      res.end(JSON.stringify({ code, message, hint }))
     }
     if (!fromStudio(req)) {
       res.statusCode = 403
@@ -39,18 +41,17 @@ export function projectScope(registry: StudioRegistry): Plugin {
       return
     }
     const id = m[1] ?? legacy?.id
-    if (!id) return fail(404, 'PROJECT_NOT_FOUND', 'No project is chosen.')
+    if (!id) return fail('PROJECT_NOT_FOUND', 'No project is chosen.')
     let decision
     try {
       decision = await registry.resolve(id)
     } catch (e) {
       return next(e)
     }
-    if (decision.status !== 'available') return fail(decision.http, decision.code, decision.message)
+    if (decision.status !== 'available') return fail(decision.code as Code, decision.message)
     const need = NEEDS[m[2]]
     if ('editable' in need ? !decision.editable : !decision.capabilities.includes(need.capability))
       return fail(
-        404,
         'CAPABILITY_MISSING',
         'editable' in need
           ? 'The project has data only and no Studio workspace.'

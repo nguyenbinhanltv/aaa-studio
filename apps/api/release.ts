@@ -90,7 +90,7 @@ export function review(s: Store, p: string, b: string) {
 function current(s: Store, p: string, b: string) {
   const r = review(s, p, b)
   const result = candidate(s, p, r.summary.root)
-  ensure(result.bundle === b && r.steps.every((x) => x.preview === result.preview), 'STALE_PREVIEW', 409)
+  ensure(result.bundle === b && r.steps.every((x) => x.preview === result.preview), 'STALE_PREVIEW')
   const content = r.history.findLast((a) => a.step === 'content')
   const release = r.history.findLast((a) => a.step === 'publish')
   return { ...result, content, release }
@@ -104,14 +104,14 @@ export const decision = z
   .strict()
 /** Nothing leaves the store unless it is marked "may be shared". */
 function mayLeave(files: { scope: string }[]) {
-  ensure(files.every((f) => f.scope === 'redistributable'), 'RIGHTS_DENIED', 403)
+  ensure(files.every((f) => f.scope === 'redistributable'), 'RIGHTS_DENIED')
 }
 export function decide(s: Store, p: string, b: string, input: unknown) {
   const actor = 'local-owner'
   const d = decision.parse(input)
   const c = current(s, p, b)
-  ensure(c.preview === d.preview, 'STALE_PREVIEW', 409)
-  if (d.step === 'publish') ensure(c.content?.decision === 'approved', 'CONTENT_REQUIRED', 409)
+  ensure(c.preview === d.preview, 'STALE_PREVIEW')
+  if (d.step === 'publish') ensure(c.content?.decision === 'approved', 'CONTENT_REQUIRED')
   if (d.step === 'publish' && d.decision === 'approved') mayLeave(c.summary.files)
   s.tx(() => {
     s.run(
@@ -133,14 +133,14 @@ export function releaseDir(s: Store, p: string, name: string, v: number) {
 }
 export function checkRelease(dir: string, expected: string) {
   const raw = readFileSync(guardPath(join(dir, 'manifest.json')))
-  ensure(hash(raw) === expected, 'MANIFEST_MISMATCH', 409)
+  ensure(hash(raw) === expected, 'MANIFEST_MISMATCH')
   const m = JSON.parse(raw.toString())
   for (const f of m.files) {
     ensure(/^[a-z0-9_-]+\.[a-z0-9]+$/.test(f.path), 'BAD_PATH')
     const file = guardPath(join(dir, f.path))
-    ensure(existsSync(file), 'MISSING_ARTIFACT', 409)
+    ensure(existsSync(file), 'MISSING_ARTIFACT')
     const data = readFileSync(file)
-    ensure(data.length === f.bytes && hash(data) === f.sha256, 'CHECKSUM_FAILED', 409)
+    ensure(data.length === f.bytes && hash(data) === f.sha256, 'CHECKSUM_FAILED')
   }
   ensure(readdirSync(dir).length === m.files.length + 1, 'EXTRA_FILE')
   return m
@@ -152,7 +152,7 @@ export function resolveRelease(s: Store, p: string, name: string, v: number, exp
     name,
     v,
   )
-  ensure(!expected || row.hash === expected, 'MANIFEST_MISMATCH', 409)
+  ensure(!expected || row.hash === expected, 'MANIFEST_MISMATCH')
   return { hash: row.hash, manifest: checkRelease(releaseDir(s, p, name, v), row.hash) }
 }
 function updateIndex(s: Store, p: string) {
@@ -167,12 +167,11 @@ export function publish(s: Store, p: string, b: string, v: number) {
   ensure(
     content?.decision === 'approved' && release?.decision === 'approved' && release.seq > content.seq,
     'APPROVAL_REQUIRED',
-    409,
   )
   const name = summary.root.asset
   const dir = releaseDir(s, p, name, v)
   const prior = s.get('select * from releases where project=? and name=? and version=?', p, name, v)
-  ensure(!prior || (prior.bundle === b && prior.status !== 'revoked'), 'VERSION_CONFLICT', 409)
+  ensure(!prior || (prior.bundle === b && prior.status !== 'revoked'), 'VERSION_CONFLICT')
   if (prior?.status === 'published') {
     const r = resolveRelease(s, p, name, v)
     updateIndex(s, p)
@@ -184,7 +183,6 @@ export function publish(s: Store, p: string, b: string, v: number) {
       v ===
         s.one('select coalesce(max(version),0)+1 n from releases where project=? and name=?', p, name).n,
       'VERSION_CONFLICT',
-      409,
     )
   const approvals = [content.seq, release.seq]
   const studioCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
@@ -205,7 +203,7 @@ export function publish(s: Store, p: string, b: string, v: number) {
       sdkRange: '1.x',
       approvals,
     })
-  ensure(fingerprint(JSON.parse(manifest).approvals) === fingerprint(approvals), 'APPROVAL_CHANGED', 409)
+  ensure(fingerprint(JSON.parse(manifest).approvals) === fingerprint(approvals), 'APPROVAL_CHANGED')
   const h = hash(manifest)
   if (!prior) s.run('insert into releases values(?,?,?,?,?,?,?)', p, name, v, b, h, manifest, 'publishing')
   if (!existsSync(dir)) {
@@ -230,7 +228,6 @@ export function revoke(s: Store, p: string, name: string, v: number) {
     ensure(
       s.run("update releases set status='revoked' where project=? and name=? and version=?", p, name, v),
       'NOT_FOUND',
-      404,
     )
     s.audit(p, 'revoke', name, { v })
     // Fail closed if the consumer index cannot be updated.

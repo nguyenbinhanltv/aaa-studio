@@ -21,6 +21,7 @@
 import { constants, accessSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import { isAbsolute, join, resolve } from 'node:path'
+import { refusalOf, workshopRefusal, type Code } from '../api/faults.ts'
 import { studioRegistry } from '../../tools/project-packages'
 import { opensStudio, pageFor } from '../../tools/project-route'
 import { projectScope } from '../../tools/project-scope'
@@ -47,6 +48,11 @@ const port = (name: string, otherwise: number) => {
 const json = (res: ServerResponse, status: number, data: unknown) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' })
   res.end(JSON.stringify(data))
+}
+/** A refusal in the words every server uses (apps/api/faults.ts). */
+const refuse = (res: ServerResponse, code: Code) => {
+  const { status, message, hint } = refusalOf(code)
+  json(res, status, { code, message, hint })
 }
 const build = (name: string) => {
   const dir = resolve(process.env.AAA_BUILD || 'dist/' + name)
@@ -145,11 +151,11 @@ function studio() {
   }
   const answer: Step = (req, res) => {
     const target = req.url ?? '/'
-    if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { code: 'BAD_METHOD' })
+    if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(res, 'BAD_METHOD')
     const path = (pageFor(target, pages) ?? target).split('?')[0]
     const file = files.get(decode(path))
     if (file) send(req, res, file, 'private')
-    else json(res, 404, { code: 'NOT_FOUND' })
+    else refuse(res, 'NOT_FOUND')
   }
   steps.push(answer)
 
@@ -163,16 +169,17 @@ function studio() {
     res.setHeader('Cache-Control', 'private, no-store')
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
     // Every address, files too: the one Host, and never a page of another site.
-    if (!sameHost(req)) return json(res, 403, { code: 'FORBIDDEN' })
+    if (!sameHost(req)) return refuse(res, 'FORBIDDEN')
     if (OWN_MACHINE.test(decode(req.url ?? '')) && req.method !== 'GET') {
-      if (!fromStudio(req)) return json(res, 403, { code: 'FORBIDDEN' })
-      return json(res, 403, { error: { code: 'hosted', message: 'This step runs on your own machine, not on the server.' } })
+      if (!fromStudio(req)) return refuse(res, 'FORBIDDEN')
+      const { status, message, hint } = workshopRefusal('hosted')!
+      return json(res, status, { error: { code: 'hosted', message, hint } })
     }
     let i = 0
     const next = (err?: unknown) => {
       if (err) {
         console.error('studio-host:', err)
-        return res.headersSent ? void res.destroy() : json(res, 500, { code: 'INTERNAL' })
+        return res.headersSent ? void res.destroy() : refuse(res, 'INTERNAL')
       }
       // A step that throws ends its own request, never the program: an address such as `//` is no URL.
       try {

@@ -1,0 +1,575 @@
+// The API as programs call it: a fixed list of calls to the store's server (apps/api/server.ts) and to the Studio's
+// (tools/vite-*.ts, with the store's server off and then on), each answer compared with the one written down in
+// tests/fixtures/api-calls.json, and each address, answer and error compared with the one table of routes
+// (apps/api/routes.ts). No browser, nothing outside a temporary folder.
+//   node tests/api-calls.mjs
+//   node tests/api-calls.mjs --root <checkout> --write     write the answers of another checkout's code: what the API
+//                                                          answered before a change that must not be felt
+// The list was written down with the code before the table existed (commit 82c1d9ee), so it says what "answers as before"
+// means: the same status and the same body. An error may say more than it did (a sentence, a hint). CHANGED holds each
+// answer that is different on purpose, and why.
+import './lib/tmp.mjs'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
+
+const HERE = path.resolve(import.meta.dirname, '..')
+const flag = (name) => process.argv.includes(name) && process.argv[process.argv.indexOf(name) + 1]
+const ROOT = path.resolve(flag('--root') || HERE)
+const WRITE = process.argv.includes('--write')
+const FIXTURE = path.join(HERE, 'tests/fixtures/api-calls.json')
+process.chdir(ROOT)
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'api-calls-'))
+for (const k of ['AAA_PROJECT', 'AAA_PROJECTS', 'AAA_PORT', 'STUDIO_NOTES_DIR', 'STUDIO_QA_DIR', 'AAA_ORIGIN']) delete process.env[k]
+process.env.AAA_HOME = path.join(tmp, 'home')
+process.env.STUDIO_VFX_REF = path.join(tmp, 'vfx-ref')
+process.env.STUDIO_QA_DIR = path.join(tmp, 'qa')
+const from = (file) => import(pathToFileURL(path.join(ROOT, file)).href)
+const P = 'studio-demo'
+
+// ---- Calling, and what an answer is reduced to: what changes from run to run (ids, times, hashes) has a name instead.
+const NEW = [
+  [/\blocal-[0-9a-f]{8}-[0-9a-f-]{27}\b/g, '<local>'],
+  [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, '<uuid>'],
+  [/\b[0-9a-f]{64}\b/g, '<sha256>'],
+  [/\b[0-9a-f]{40}\b/g, '<commit>'],
+  [/\bc_[0-9a-z]{8}\b/g, '<character>'],
+  [/\br_[0-9a-z]{10}\b/g, '<request>'],
+  [/\bm_[0-9a-f]{10}\b/g, '<motion>'],
+  [/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z\b/g, '<time>'],
+  [/127\.0\.0\.1:\d+/g, '<host>'],
+  [/\?v=\d+/g, '?v=<version>'],
+]
+const plain = (v) => {
+  if (typeof v === 'string') {
+    let s = v.replace(/(?:\.\.\/)+\S*\/api-calls-\w+\//, '<tmp>/').replaceAll(tmp, '<tmp>').replaceAll(ROOT, '<root>')
+    for (const [re, name] of NEW) s = s.replace(re, name)
+    return s.length > 400 ? `${s.slice(0, 80)}… (${s.length > 2000 ? 'long' : s.length})` : s
+  }
+  if (typeof v === 'number') return v > 1.6e12 && v < 4e12 ? '<ms>' : v
+  if (Array.isArray(v)) return v.map(plain)
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [plain(k), plain(x)]))
+  return v
+}
+const calls = []
+/** One call. `server` holds the address, the key and a name; `as` says what is special about this call. */
+async function call(server, method, at, { as = '', body, raw, type, headers = {} } = {}) {
+  const given = body !== undefined ? JSON.stringify(body) : raw
+  const r = await fetch(server.origin + at, {
+    method,
+    headers: { ...server.headers, ...(given !== undefined && { 'Content-Type': type ?? 'application/json' }), ...headers },
+    body: given,
+    redirect: 'manual',
+  })
+  const bytes = Buffer.from(await r.arrayBuffer())
+  const sort = (r.headers.get('content-type') ?? '').split(';')[0]
+  let doc
+  if (sort === 'application/json' && bytes.length) doc = JSON.parse(bytes.toString())
+  const named = `${server.name} ${method} ${plain(at)}${as ? ' · ' + as : ''}`
+  const n = calls.filter((c) => c.named === named).length + 1
+  const name = n > 1 ? `${named} (${n})` : named
+  calls.push({ name, named, server: server.kind, method, at, status: r.status, type: sort, doc, answer: doc === undefined ? (bytes.length ? '<bytes>' : '') : plain(doc) })
+  return { status: r.status, doc, bytes, headers: r.headers }
+}
+
+// ---- The store's server -----------------------------------------------------------------------------------------------
+const { Store } = await from('apps/api/db.ts')
+const { start } = await from('apps/api/server.ts')
+const { keyPath } = await from('apps/api/client.ts')
+const { chooseParts, glb, png } = files()
+const close = (s) => new Promise((ok) => (s.closeAllConnections?.(), s.close(ok)))
+
+async function storeServer() {
+  const store = new Store()
+  const http = await start(store, [P, 'alpha'], 0)
+  const origin = 'http://127.0.0.1:' + http.address().port
+  const key = (role, p) => fs.readFileSync(keyPath(role, p, process.env.AAA_HOME), 'utf8')
+  /** An owner's write names itself, so a repeat is the same write. */
+  const as = (role, p = 'alpha') => ({ kind: 'store', name: `store ${role}${p === 'alpha' ? '' : '@' + p}`, origin: origin + '/studio-api/v1/projects/' + p + '/', headers: { Authorization: 'Bearer ' + key(role, p) } })
+  const nobody = { kind: 'store', name: 'store nobody', origin, headers: {} }
+  return { store, http, origin, as, nobody, key, stop: async () => (await close(http), store.close()) }
+}
+
+async function theStore() {
+  const api = await storeServer()
+  const owner = api.as('owner'), read = api.as('read'), worker = api.as('worker')
+  let n = 0
+  const write = (more = {}) => ({ ...more, headers: { 'Idempotency-Key': 'call-' + ++n, ...more.headers } })
+  try {
+    // Outside a project, and who may come in at all.
+    await call(api.nobody, 'GET', '/health')
+    await call(api.nobody, 'GET', '/')
+    await call(api.nobody, 'GET', '/app.js')
+    await call(api.nobody, 'GET', '/style.css')
+    await call(api.nobody, 'GET', '/nothing')
+    await call(api.nobody, 'PUT', '/health')
+    await call(api.nobody, 'GET', '/studio-api/v1/projects/alpha/assets')
+    await call(api.nobody, 'GET', '/health', { as: 'another site', headers: { Origin: 'http://evil.invalid' } })
+    const other = { ...read, name: "store alpha's key", origin: api.as('read', P).origin }
+    await call(other, 'GET', 'assets')
+    for (const who of [owner, read, worker]) for (const at of ['capabilities', 'nothing', 'assets/a/b/c/d', 'as%73ets']) await call(who, 'GET', at)
+    for (const who of [owner, read, worker]) await call(who, 'POST', 'nothing', write({ body: {} }))
+    await call(owner, 'POST', 'nothing', { as: 'no key', body: {} })
+    await call(owner, 'POST', 'notes', { as: 'text', raw: 'x', type: 'text/plain' })
+    await call(owner, 'POST', 'notes', write({ as: 'not JSON', raw: '{' }))
+
+    // The catalogue.
+    const files = [{ name: 'sample.json', base64: 'e30=' }]
+    const revision = { base: 0, scope: 'redistributable', proof: 'test', source: 'qa', files }
+    const at0 = { 'If-Match': '"0"' }
+    await call(owner, 'GET', 'assets', { as: 'empty' })
+    await call(read, 'POST', 'assets/sample/versions', write({ body: revision, headers: at0 }))
+    await call(owner, 'POST', 'assets/sample/versions', write({ as: 'no If-Match', body: revision }))
+    await call(owner, 'POST', 'assets/sample/versions', { as: 'no key', body: revision, headers: at0 })
+    await call(owner, 'POST', 'assets/sample/versions', write({ as: 'bad', body: { ...revision, files: [] }, headers: at0 }))
+    const once = write({ as: 'first', body: revision, headers: at0 })
+    await call(owner, 'POST', 'assets/sample/versions', once)
+    await call(owner, 'POST', 'assets/sample/versions', { ...once, as: 'again' })
+    await call(owner, 'POST', 'assets/sample/versions', { ...once, as: 'its key, other content', body: { ...revision, proof: 'other' } })
+    await call(owner, 'POST', 'assets/sample/versions', write({ as: 'stale', body: { ...revision, proof: 'other' }, headers: at0 }))
+    await call(owner, 'POST', 'assets/only-here/versions', write({ body: { ...revision, scope: 'private', files: [{ name: 'only.json', base64: 'e30=' }] }, headers: at0 }))
+    await call(owner, 'POST', 'assets/sample/versions', write({ as: 'twice the file', body: { ...revision, base: 1, files: [...files, ...files] }, headers: { 'If-Match': '"1"' } }))
+    await call(api.as('owner', P), 'POST', 'assets/studio-editor/versions', write({ body: revision, headers: at0 }))
+    for (const at of ['assets', 'assets?q=only', 'assets?cursor=only-here', 'assets/', 'assets/sample', 'assets/sample/versions/1', 'assets/sample/versions/9', 'assets/sample/versions/x', 'assets/Sample/versions/1', 'assets/none/versions/1']) await call(read, 'GET', at)
+
+    // Notes on a version, and a tester's record.
+    const one = { asset: 'sample', rev: 1 }
+    await call(owner, 'POST', 'notes', write({ body: { ...one, frame: 12, body: 'first' } }))
+    await call(owner, 'POST', 'notes', write({ as: 'no such version', body: { asset: 'sample', rev: 5, frame: 12, body: 'first' } }))
+    await call(read, 'POST', 'notes', write({ body: { ...one, frame: 12, body: 'first' } }))
+    for (const who of [owner, read]) for (const at of ['notes?asset=sample&rev=1', 'notes?asset=sample&rev=5', 'notes']) await call(who, 'GET', at)
+
+    // Packages.
+    for (const who of [read, owner, worker]) await call(who, 'POST', 'bundles/validate', { body: one })
+    await call(read, 'POST', 'bundles/validate', { as: 'only here', body: { asset: 'only-here', rev: 1 } })
+    await call(read, 'POST', 'bundles/validate', { as: 'bad', body: { asset: 'sample' } })
+    await call(read, 'POST', 'bundles/prepare', write({ body: one }))
+    const { bundle, preview } = (await call(owner, 'POST', 'bundles/prepare', write({ body: one }))).doc
+    await call(read, 'GET', 'reviews/' + bundle)
+    await call(read, 'GET', 'reviews/' + 'a'.repeat(64), { as: 'none' })
+    await call(read, 'GET', 'reviews/short')
+    await call(owner, 'POST', 'releases', write({ as: 'not approved', body: { bundle, version: 1 } }))
+    await call(owner, 'POST', `reviews/${bundle}/decisions`, write({ as: 'publish first', body: { step: 'publish', preview, decision: 'approved' } }))
+    await call(owner, 'POST', `reviews/${bundle}/decisions`, write({ as: 'another preview', body: { step: 'content', preview: 'b'.repeat(64), decision: 'approved' } }))
+    for (const step of ['content', 'publish']) await call(owner, 'POST', `reviews/${bundle}/decisions`, write({ as: step, body: { step, preview, decision: 'approved' } }))
+    await call(owner, 'POST', 'releases', write({ as: 'version 5', body: { bundle, version: 5 } }))
+    const publish = write({ as: 'version 1', body: { bundle, version: 1 } })
+    const { hash } = (await call(owner, 'POST', 'releases', publish)).doc
+    await call(owner, 'POST', 'releases', { ...publish, as: 'version 1 again' })
+    for (const at of ['releases/sample/1', 'releases/sample/1/manifest', `releases/sample/1?hash=${hash}`, 'releases/sample/1?hash=' + 'c'.repeat(64), 'releases/sample/2', 'releases/sample', 'releases/sample/x']) await call(read, 'GET', at, { as: at.includes('ccc') ? 'another hash' : '' })
+    await call(read, 'POST', 'releases/sample/1/revoke', write({ body: {} }))
+    await call(owner, 'POST', 'releases/sample/1/revoke', write({ body: {} }))
+    await call(owner, 'POST', 'releases/sample/7/revoke', write({ body: {} }))
+    await call(read, 'GET', 'releases/sample/1', { as: 'taken back' })
+    const seen = { bundle, replayId: 'r1', tick: 3, actorId: 'a1', cameraProfile: 'side', outcome: 'ok', expected: 'x', actual: 'x' }
+    await call(owner, 'POST', 'qa-runs', write({ body: seen }))
+    await call(owner, 'POST', 'qa-runs', write({ as: 'bad', body: { ...seen, tick: -1 } }))
+
+    // Jobs, and the worker's side.
+    await call(read, 'POST', 'plans', { body: one })
+    await call(owner, 'POST', 'plans', { body: one })
+    await call(read, 'POST', 'jobs', write({ body: one }))
+    const submit = write({ body: one })
+    const job = (await call(owner, 'POST', 'jobs', submit)).doc.id
+    await call(owner, 'POST', 'jobs', { ...submit, as: 'again' })
+    await call(read, 'GET', 'jobs/' + job)
+    await call(read, 'GET', 'jobs/none')
+    await call(worker, 'POST', 'worker/claim', { as: 'bad', body: {} })
+    const task = (await call(worker, 'POST', 'worker/claim', { body: { worker: 'w1' } })).doc
+    await call(worker, 'POST', 'worker/claim', { as: 'nothing to do', body: { worker: 'w1' } })
+    await call(read, 'POST', 'worker/claim', write({ body: { worker: 'w1' } }))
+    const lease = { worker: 'w1', attempt: task.attempt, token: task.token }
+    const attempt = (what, body, as = '') => call(worker, 'POST', `attempts/${job}/${what}`, { as, body })
+    await attempt('input', lease)
+    await attempt('heartbeat', lease)
+    await attempt('heartbeat', { ...lease, token: '00000000-0000-4000-8000-000000000000' }, 'another token')
+    await attempt('dance', lease)
+    await attempt('complete', { ...lease, report: [] }, 'wrong report')
+    await attempt('complete', { ...lease, report: task.payload.files })
+    await attempt('fail', lease, 'over')
+    await call(read, 'GET', 'jobs/' + job, { as: 'done' })
+    const second = (await call(owner, 'POST', 'jobs', write({ as: 'second', body: one }))).doc.id
+    await call(owner, 'POST', `jobs/${second}/cancel`, write({ body: {} }))
+    await call(read, 'POST', `jobs/${second}/cancel`, write({ body: {} }))
+
+    // A new project of the Studio's.
+    await call(api.nobody, 'POST', '/studio-api/v1/editor-projects', { body: { name: 'One' } })
+    const create = { kind: 'store', name: 'store create', origin: api.origin, headers: { Authorization: 'Bearer ' + fs.readFileSync(path.join(process.env.AAA_HOME, 'sessions/create.key'), 'utf8') } }
+    await call(create, 'POST', '/studio-api/v1/editor-projects', { body: { name: 'One' } })
+    await call(create, 'POST', '/studio-api/v1/editor-projects', { as: 'no name', body: {} })
+    await call(create, 'POST', '/studio-api/v1/editor-projects', { as: 'long', body: { name: 'x'.repeat(2000) } })
+
+    // The working document, straight from the store. The dev server's calls below go through all of it.
+    const doc = api.as('owner', P)
+    await call(owner, 'GET', 'editor')
+    await call(api.as('read', P), 'GET', 'editor')
+    await call(api.as('worker', P), 'POST', 'editor', { body: { action: 'characters' } })
+    await call(doc, 'GET', 'capabilities')
+    await editorCalls(doc, 'editor')
+    // The workshop, on the same server.
+    await workshopCalls({ ...doc, name: 'store owner@studio-demo' }, 'avatars', path.join(process.env.AAA_HOME, 'projects', P, 'avatars'))
+    await call(api.as('read', P), 'GET', 'avatars')
+    await call(api.as('read', P), 'POST', 'avatars', { body: {} })
+    await call(api.as('worker', P), 'GET', 'avatars')
+  } finally {
+    await api.stop()
+  }
+}
+
+/** The working document's calls, at `at` of a server. */
+async function editorCalls(who, at) {
+  const send = (as, body, more) => call(who, 'POST', at, { as, body, ...more })
+  const first = (await call(who, 'GET', at, { as: 'opened' })).doc
+  const base = () => last.revision
+  let last = first
+  const save = async (as, change = {}, more = {}) => {
+    const r = await send(as, { action: 'save', base: base(), state: { ...last.state, ...change }, ...more })
+    if (r.status === 200) last = r.doc
+    return r
+  }
+  await save('save', { note: 'một', cues: { hit: 0.5 }, presets: '{}' }, { request: '6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11' })
+  await send('save repeated', { action: 'save', base: base() - 1, request: '6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11', state: { ...last.state, note: 'một' } })
+  await send('save stale', { action: 'save', base: base() - 1, state: last.state })
+  await save('save old form', { note: 'hai', extensions: undefined, shaders: '{"s":1}' })
+  await save('save new form', { cues: undefined, presets: undefined, shaders: undefined, prism: undefined, extensions: { ...last.state.extensions, 'test.tool': { version: 1, data: { n: 1 } } } })
+  await save('save a bad part', { extensions: { 'Bad Id': { version: 1, data: 1 } } })
+  await save('save a large part', { extensions: { 'test.tool': { version: 1, data: 'x'.repeat(500001) } } })
+  await save('save an unknown field', { more: 1 })
+  await save('save an unknown model', { models: [{ id: 'local-none', label: 'x', rev: 1 }] })
+  await save('upload', {}, { upload: { label: 'Bia', base64: glb } })
+  await save('upload no GLB', {}, { upload: { label: 'Bia', base64: 'AQID' } })
+  await save('upload with a file outside', {}, { upload: { label: 'Bia', base64: chooseParts.external } })
+  const { id } = last.state.models[0], hash = last.modelHashes[id]
+  await save('rights without a maker', {}, { rights: [{ id, hash, scope: 'redistributable', author: '', source: '', licence: '' }] })
+  await save('rights of another file', {}, { rights: [{ id, hash: 'a'.repeat(64), scope: 'local-test', author: '', source: '', licence: '' }] })
+  await save('rights', {}, { rights: [{ id, hash, scope: 'redistributable', author: 'Maker', source: '', licence: 'CC0' }] })
+  await send('model', { action: 'model', id })
+  await send('model of a version', { action: 'model', id, rev: 1 })
+  await send('no such model', { action: 'model', id: 'local-none' })
+  await send('versions', { action: 'versions', id })
+  await send('versions of nothing', { action: 'versions', id: 'none' })
+  await send('characters', { action: 'characters' })
+  await send('deleted', { action: 'deleted' })
+  await send('purge one in use', { action: 'purge', id })
+  await send('pictures', { action: 'pictures', hashes: [hash] })
+  await send('picture', { action: 'picture', hash, base64: png })
+  await send('picture that is none', { action: 'picture', hash, base64: 'AQID' })
+  await send('nonsense', { action: 'dance' })
+  await send('restore without a copy', { action: 'restore', base: base(), revision: 1 })
+  last = (await send('reset', { action: 'reset', base: base() })).doc
+  await send('purge one in a backup', { action: 'purge', id })
+  last = (await send('restore', { action: 'restore', base: base(), revision: last.backups[0] })).doc
+  await save('model taken out', { models: [] })
+  await send('deleted, one', { action: 'deleted' })
+  await call(who, 'GET', at, { as: 'at the end' })
+}
+
+/** The workshop's calls under `at`; `folder` is where its characters lie, to finish one without the agent. */
+async function workshopCalls(who, at, folder) {
+  const go = (method, rest, o) => call(who, method, at + rest, o)
+  const put = (rest, raw, type = 'application/octet-stream', as = '') => go('PUT', rest, { as, raw, type })
+  await go('GET', '', { as: 'empty' })
+  await go('GET', '/versions', { as: 'empty' })
+  await go('PATCH', '', { body: {} })
+  const A = (await go('POST', '', { body: { name: 'Mẫu' } })).doc.id
+  await go('POST', '', { as: 'bad name', body: { name: 5 } })
+  await go('GET', '')
+  await go('GET', '/' + A)
+  await go('GET', '/c_none0000')
+  await go('GET', '/nonsense')
+  await go('POST', '/' + A, { body: {} })
+  await go('PATCH', '/' + A, { body: { name: 'Mẫu hai' } })
+  await go('PATCH', '/' + A, { as: 'no name', body: { size: 3 } })
+  const B = (await go('POST', `/${A}/duplicate`, { body: {} })).doc.id
+  await go('GET', `/${A}/duplicate`)
+  await go('DELETE', '/' + B, { as: 'the copy' })
+  await go('POST', `/${B}/restore`, { as: 'the copy', body: {} })
+  await go('POST', `/${B}/restore`, { as: 'the copy, there', body: {} })
+  await go('DELETE', '/' + B, { as: 'the copy again' })
+  await go('POST', '/c_none0000/restore', { body: {} })
+  await put(`/${A}/thumbnail?kind=custom`, Buffer.from(png, 'base64'))
+  await put(`/${A}/thumbnail?kind=other`, Buffer.from(png, 'base64'))
+  await put(`/${A}/thumbnail`, Buffer.from('nothing'), undefined, 'no picture')
+  const { thumb } = (await go('GET', '/' + A, { as: 'with a picture' })).doc
+  await call({ ...who, origin: new URL(who.origin).origin }, 'GET', thumb.url)
+  await go('GET', `/${A}/files/project.json`)
+  await go('GET', `/${A}/export.vrm`)
+  await go('GET', `/${A}/export.charakit`)
+  await go('POST', '/import', { raw: Buffer.from('nothing'), type: 'application/octet-stream' })
+  await go('GET', '/import')
+  await go('POST', `/${A}/remake`, { body: { from: 'source' } })
+  // Steps 1 to 4, and the last ones.
+  await go('GET', `/${A}/early`)
+  await go('PATCH', `/${A}/early`, { body: { features: 'tóc dài' } })
+  await go('PATCH', `/${A}/early`, { as: 'nothing', body: {} })
+  await put(`/${A}/early/source`, Buffer.from(chooseParts.png, 'base64'), 'image/png')
+  await put(`/${A}/early/source`, Buffer.from('nothing'), 'image/png', 'no picture')
+  await put(`/${A}/early/overlay/none`, Buffer.from(png, 'base64'), 'image/png')
+  await put(`/${A}/early/overlay/head-front`, Buffer.from(chooseParts.png, 'base64'), 'image/png')
+  await put(`/${A}/early/model/head`, Buffer.from('nothing'))
+  await go('POST', `/${A}/early/model`, { body: {} })
+  await go('PATCH', `/${A}/info`, { body: { author: 'Maker' } })
+  await go('PATCH', `/${A}/info`, { as: 'unknown', body: { size: 1 } })
+  await go('PATCH', `/${A}/gaze`, { body: { scale: 1.2 } })
+  await go('PATCH', `/${A}/gaze`, { as: 'too far', body: { scale: 9 } })
+  await go('POST', `/${A}/review`, { body: {} })
+  await go('POST', `/${A}/finish`, { body: {} })
+  // A request to the agent, and its side.
+  await go('GET', '/requests/current', { as: 'none' })
+  await go('POST', '/requests', { as: 'unknown kind', body: { characterId: A, kind: 'dance' } })
+  await go('POST', '/requests', { as: 'draft', body: { characterId: A, kind: 'images', preview: true } })
+  const made = await go('POST', '/requests', { body: { characterId: A, kind: 'images' } })
+  const R = made.doc?.request?.id ?? 'r_none000000'
+  await go('GET', '/requests/current')
+  await go('GET', `/requests/${R}/begin`)
+  await put(`/requests/${R}/attachment`, Buffer.from(png, 'base64'), 'image/png')
+  await put(`/requests/${R}/attachment`, Buffer.from('x'), 'image/png', 'no picture')
+  await go('POST', `/requests/${R}/begin`, { body: {} })
+  await go('PATCH', '/' + A, { as: 'locked', body: { name: 'x' } })
+  await go('POST', `/requests/${R}/progress`, { body: { step: 1, steps: 2, line: 'đang làm' } })
+  await go('POST', `/requests/${R}/complete`, { body: {} })
+  await go('POST', `/requests/${R}/close`, { body: {} })
+  await go('POST', `/requests/${R}/fail`, { body: { reason: 'hỏng' } })
+  await go('POST', `/requests/${R}/dismiss`, { body: {} })
+  await go('POST', `/requests/${R}/cancel`, { body: {} })
+  await go('POST', `/requests/${R}/dance`, { body: {} })
+  // Motions, settings, which engine.
+  await go('GET', '/motions', { as: 'empty' })
+  await go('POST', '/motions?name=v%E1%BA%ABy', { raw: Buffer.from(chooseParts.vrma, 'base64'), type: 'application/octet-stream' })
+  await go('POST', '/motions', { as: 'no motion', raw: Buffer.from('x'), type: 'application/octet-stream' })
+  const [motion] = (await go('GET', '/motions')).doc
+  await go('GET', `/motions/${motion.id}.vrma`)
+  await go('GET', '/motions/m_0000000000.vrma', { as: 'none' })
+  await go('GET', '/settings')
+  await go('PATCH', '/settings', { body: { agent: 'claude' } })
+  await go('PATCH', '/settings', { as: 'unknown', body: { color: 'red' } })
+  await go('GET', '/settings/open-folder')
+  await go('GET', '/app')
+  await go('POST', '/app', { body: {} })
+  // Finished, as the agent would leave it: versions, going back.
+  const C = (await go('POST', '', { as: 'to finish', body: { name: 'Xong' } })).doc.id
+  await finish(folder, C)
+  await go('GET', '/' + C, { as: 'at expressions' })
+  await go('PATCH', `/${C}/info`, { as: 'all of it', body: { name: 'Xong', author: 'Maker', version: '1', contact: '', avatar: 'onlyAuthor', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' } })
+  await go('POST', `/${C}/review`, { as: 'ready', body: {} })
+  await go('POST', `/${C}/finish`, { as: 'ready', body: {} })
+  await go('GET', `/${C}/export.vrm`, { as: 'finished' })
+  await go('GET', '/versions')
+  const { headers } = await go('GET', `/${C}/versions/1.vrm`)
+  await go('GET', `/${C}/versions/1.vrm`, { as: 'unchanged', headers: { 'If-None-Match': headers.get('etag') ?? '' } })
+  await go('GET', `/${C}/versions/9.vrm`)
+  await go('GET', `/${C}/versions/1/lod/1.glb`)
+  await go('POST', `/${C}/versions/1/pick`, { body: {} })
+  await go('POST', `/${C}/versions/9/pick`, { body: {} })
+  await go('GET', `/${C}/versions/1/pick`)
+  await go('POST', `/${C}/remake`, { as: 'a copy', body: { from: 'expressions', copy: true, name: 'Làm lại' } })
+}
+async function finish(root, id) {
+  const { characterFolder } = await from('apps/api/avatar/store/characters.mjs')
+  const { updateCharacter } = await from('pipelines/avatar/early-store.mjs')
+  const { sampleVRM } = await from('packages/avatar/sample-vrm.mjs')
+  const sample = await import('./lib/avatar-sample.mjs')
+  await updateCharacter(characterFolder(id, root), (p, f) => {
+    sample.models(p, f)
+    sample.materials(p, f)
+    sample.rig(p, f, sampleVRM({ name: 'Xong', expressions: false }))
+    sample.expressions(p, f, sampleVRM({ name: 'Xong' }))
+    p.app = { ...p.app, step: 'expressions' }
+  }, { root })
+}
+
+// ---- The Studio's server ----------------------------------------------------------------------------------------------
+async function studioServer() {
+  const { preview } = await import('vite')
+  const tool = (f) => JSON.stringify(path.join(ROOT, 'tools', f).replaceAll('\\', '/'))
+  const scratch = fs.mkdtempSync(path.join(tmp, 'config-'))
+  fs.mkdirSync(path.join(scratch, 'dist'))
+  fs.writeFileSync(path.join(scratch, 'dist/index.html'), '<!doctype html><title>home</title>')
+  fs.writeFileSync(
+    path.join(scratch, 'vite.config.mjs'),
+    `import { studioRegistry } from ${tool('project-packages.ts')}
+import { projectEditor } from ${tool('vite-project.ts')}
+import { projectScope } from ${tool('project-scope.ts')}
+import { studioAvatars } from ${tool('vite-avatars.ts')}
+import { studioNotes } from ${tool('vite-studio-notes.ts')}
+import { studioVfx } from ${tool('vite-studio-vfx.ts')}
+import { studioAssets } from ${tool('vite-studio-assets.ts')}
+import { studioQa } from ${tool('vite-studio-qa.ts')}
+const registry = studioRegistry(false)
+// The budgets answer on the development server only; here it is asked like the others.
+const assets = studioAssets()
+export default { logLevel: 'error', root: ${JSON.stringify(ROOT)}, plugins: [projectEditor(registry), projectScope(registry), studioNotes(), studioAvatars(registry), studioVfx(), studioQa(), { ...assets, apply: undefined, configurePreviewServer: assets.configureServer }] }
+`,
+  )
+  const server = await preview({ configFile: path.join(scratch, 'vite.config.mjs'), cacheDir: path.join(tmp, 'vite'), build: { outDir: path.join(scratch, 'dist') }, preview: { host: '127.0.0.1', port: 0 } })
+  return { server, origin: server.resolvedUrls.local[0].replace(/\/$/, ''), stop: () => server.close() }
+}
+
+async function theStudio() {
+  const { origin, stop } = await studioServer()
+  const at = `/__studio/projects/${P}/`
+  const studio = (name) => ({ kind: 'studio', name, origin, headers: { 'X-Studio': '1' } })
+  const off = studio('studio')
+  const bare = { ...off, name: 'studio bare', headers: {} }
+  try {
+    await call(bare, 'GET', '/__studio/registry')
+    await call(off, 'GET', '/__studio/registry')
+    await call(off, 'POST', '/__studio/registry', { body: {} })
+    await call(off, 'GET', '/__studio/projects', { as: 'empty' })
+    await call(off, 'PUT', '/__studio/projects', { body: {} })
+    for (const id of [P, 'nope', 'Bad']) await call(off, 'GET', '/__studio/projects/' + id)
+    await call(off, 'POST', '/__studio/projects/' + P, { body: {} })
+    for (const id of ['nope', 'Bad']) for (const what of ['editor', 'notes']) await call(off, 'GET', `/__studio/projects/${id}/${what}`)
+    await call(bare, 'GET', at + 'editor')
+    await call(off, 'GET', at + 'editor', { as: 'another site', headers: { Origin: 'http://evil.invalid' } })
+    await call(off, 'POST', at + 'editor', { as: 'not JSON', raw: '{' })
+    await call(off, 'POST', at + 'editor', { as: 'text', raw: '{}', type: 'text/plain' })
+    await editorCalls(off, at + 'editor')
+    const made = await call(off, 'POST', '/__studio/projects', { body: { name: 'Hai' } })
+    await call(off, 'POST', '/__studio/projects', { as: 'no name', body: {} })
+    await call(off, 'GET', '/__studio/projects')
+    await call(off, 'GET', '/__studio/projects/' + made.doc.id)
+    await call(off, 'GET', `/__studio/projects/${made.doc.id}/editor`)
+    await call(off, 'GET', `/__studio/projects/${made.doc.id}/vfx/effects`)
+
+    // The tools: notes, the effects' dossiers and jobs, budgets, QA files.
+    const note = { id: 'n20261223-120000-abc', created: '2026-12-23T12:00:00.000Z', status: 'new', text: 'cổ tay gập quá', item: 'hiyuki', itemName: 'HIYUKI', history: [{ at: '2026-12-23T12:00:00.000Z', status: 'new' }] }
+    await call(bare, 'GET', at + 'notes')
+    await call(off, 'GET', at + 'notes', { as: 'empty' })
+    await call(bare, 'POST', at + 'notes', { body: { note, image: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' } })
+    await call(off, 'POST', at + 'notes', { as: 'fixed', body: { note: { ...note, status: 'fixed', reply: 'xong' } } })
+    await call(off, 'POST', at + 'notes', { as: 'bad id', body: { note: { ...note, id: 'x' } } })
+    await call(off, 'POST', at + 'notes', { as: 'bad picture', body: { note, image: 'x' } })
+    await call(off, 'PUT', at + 'notes', { body: {} })
+    await call(off, 'GET', at + 'notes')
+    await call(off, 'GET', '/__studio/notes')
+    await call(off, 'GET', at + `notes/shots/${note.id}.jpg`)
+    await call(off, 'GET', at + 'notes/shots/none.jpg')
+    await call(off, 'GET', at + 'vfx/effects', { as: 'empty' })
+    await call(off, 'POST', at + 'vfx/effect', { as: 'bad', body: { character: 'A' } })
+    await call(off, 'POST', at + 'vfx/effect', { body: { character: 'sample', effect: 'slash', from: { origin: 'game', id: 'game:x', name: 'X' } } })
+    await call(off, 'POST', at + 'vfx/effect', { as: 'again', body: { character: 'sample', effect: 'slash', from: { origin: 'game', id: 'game:x', name: 'X' } } })
+    await call(off, 'GET', at + 'vfx/effects')
+    await call(off, 'GET', at + 'vfx/effect?id=sample/slash')
+    await call(off, 'GET', at + 'vfx/effect?id=sample/none')
+    await call(off, 'PUT', at + 'vfx/file?path=sample/slash/spec.json', { raw: '{"a":1}' })
+    await call(off, 'PUT', at + 'vfx/file?path=sample/slash/log.md', { raw: 'x' })
+    await call(off, 'POST', at + 'vfx/file?path=sample/slash/pose-1.png', { raw: Buffer.from(png, 'base64'), type: 'image/png' })
+    await call(off, 'GET', at + 'vfx/file?path=sample/slash/pose-1.png')
+    await call(off, 'GET', at + 'vfx/file?path=sample/slash/clean.mp4')
+    await call(off, 'GET', at + 'vfx/job')
+    await call(off, 'POST', at + 'vfx/job', { as: 'unknown tool', body: { tool: 'dance', args: [] } })
+    await call(off, 'GET', at + 'assets', { as: 'not read, only asked', headers: { Origin: 'http://evil.invalid' } })
+    await call(off, 'GET', at + 'qa')
+    await call(off, 'POST', at + 'qa/file?name=2026-12-23/one.json', { raw: '{}' })
+    await call(off, 'POST', at + 'qa/file?name=one.json', { raw: '{}' })
+    await call(off, 'GET', at + 'qa/file?name=one.json')
+    await call(off, 'GET', at + 'qa/none')
+    await call(off, 'GET', at + 'nothing')
+
+    const avatars = `/studio-api/v1/projects/${P}/avatars`
+    await workshopCalls(off, avatars, path.join(process.env.AAA_HOME, 'projects', P, 'avatars'))
+    await call(off, 'GET', '/studio-api/v1/projects/nope/avatars')
+    await call(bare, 'POST', avatars, { body: {} })
+
+    // The same with the store's server running: everything that writes goes through it.
+    const api = await storeServer()
+    process.env.AAA_PORT = String(api.http.address().port)
+    try {
+      const on = studio('studio over the store')
+      await editorCalls(on, at + 'editor')
+      await call(on, 'POST', '/__studio/projects', { body: { name: 'Ba' } })
+      await call(on, 'GET', avatars)
+      await call(on, 'GET', avatars + '/c_none0000')
+      await call(on, 'GET', `/__studio/projects/nope/editor`)
+    } finally {
+      delete process.env.AAA_PORT
+      await api.stop()
+    }
+  } finally {
+    await stop()
+  }
+}
+
+function files() {
+  const glbOf = (doc) => {
+    const json = Buffer.from(JSON.stringify(doc))
+    const file = Buffer.concat([Buffer.alloc(20), json, Buffer.alloc((4 - (json.length % 4)) % 4, ' ')])
+    file.write('glTF', 0)
+    file.writeUInt32LE(2, 4)
+    file.writeUInt32LE(file.length, 8)
+    file.writeUInt32LE(file.length - 20, 12)
+    file.write('JSON', 16)
+    return file.toString('base64')
+  }
+  // One white pixel; and one of 64 by 64, for the workshop's source picture.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg=='
+  return {
+    png,
+    glb: glbOf({ asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }], accessors: [{ count: 4 }, { count: 6 }] }),
+    chooseParts: {
+      png,
+      external: glbOf({ asset: { version: '2.0' }, scenes: [{}], buffers: [{ uri: 'other.bin', byteLength: 1 }] }),
+      vrma: glbOf({ asset: { version: '2.0' }, scenes: [{}], extensions: { VRMC_vrm_animation: { specVersion: '1.0' } } }),
+    },
+  }
+}
+
+// ---- Run, then write down or compare ------------------------------------------------------------------------------------
+const warn = console.warn
+console.warn = () => {}
+try {
+  await theStore()
+  fs.rmSync(process.env.AAA_HOME, { recursive: true, force: true })
+  await theStudio()
+} finally {
+  console.warn = warn
+  process.chdir(HERE)
+  fs.rmSync(tmp, { recursive: true, force: true })
+}
+if (WRITE) {
+  fs.writeFileSync(FIXTURE, '[\n' + calls.map(({ name, status, type, answer }) => JSON.stringify({ name, status, type, answer })).join(',\n') + '\n]\n')
+  console.log(`api-calls: ${calls.length} answers of ${ROOT} written to tests/fixtures/api-calls.json`)
+  process.exit(0)
+}
+
+// What is different on purpose.
+/** The Studio's server answered 409 to nearly every refusal of the store; now a code has one status everywhere, the store's. */
+const STATUS = { NOT_FOUND: 404, BODY_LIMIT: 413, EXTENSION_LIMIT: 413, BAD_INPUT: 422, BAD_EXTENSION: 422, BAD_PICTURE: 422, EXTERNAL_URI: 422, INVALID_GLB: 422, NO_BACKUP: 422, RIGHTS_INCOMPLETE: 422, UNKNOWN_MODEL: 422 }
+/** Messages that were a code or a developer's word are a sentence now. */
+const NO_SENTENCE = ['NOT_FOUND', 'Method not allowed', 'local only']
+/** An error without what it may say on top of before. */
+function less(now, was) {
+  if (!now || !was || typeof now !== 'object' || typeof was !== 'object') return now
+  if (now.error && typeof now.error === 'object') return { ...now, error: less(now.error, was.error) }
+  const { hint, message, ...rest } = now
+  return message === undefined || !('message' in was) ? rest : { ...rest, message: NO_SENTENCE.includes(was.message) ? was.message : message }
+}
+const before = new Map(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).map((c) => [c.name, c]))
+const wrong = []
+for (const c of calls) {
+  const old = before.get(c.name)
+  if (!old) {
+    wrong.push(`${c.name}: not in the fixture`)
+    continue
+  }
+  before.delete(c.name)
+  const status = c.server === 'studio' && old.status === 409 ? (STATUS[old.answer.code] ?? 409) : old.status
+  if (c.status !== status) wrong.push(`${c.name}: ${c.status}, was ${old.status}`)
+  if (c.type !== old.type) wrong.push(`${c.name}: ${c.type}, was ${old.type}`)
+  const answer = c.status >= 400 ? less(c.answer, old.answer) : c.answer
+  if (!isDeepStrictEqual(sorted(answer), sorted(old.answer))) wrong.push(`${c.name}:\n    now ${JSON.stringify(answer).slice(0, 400)}\n    was ${JSON.stringify(old.answer).slice(0, 400)}`)
+}
+for (const name of before.keys()) wrong.push(`${name}: not called any more`)
+if (wrong.length) {
+  console.error(`api-calls: ${wrong.length} of ${calls.length} answers are not as before\n  ${wrong.join('\n  ')}`)
+  process.exit(1)
+}
+console.log(`api-calls: ${calls.length} calls answer as before`)
+
+function sorted(v) {
+  if (Array.isArray(v)) return v.map(sorted)
+  return v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v
+}

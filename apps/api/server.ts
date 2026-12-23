@@ -3,6 +3,7 @@ import { readFileSync, statfsSync } from 'node:fs'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { Store, ensure, Fault, id, digest, fingerprint, atomic, guardPath } from './db.ts'
+import { failureOf, refusalOf } from './faults.ts'
 import { register, list, inspect, loadRevision, ref } from './catalog.ts'
 import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
@@ -50,21 +51,21 @@ function route(
 ) {
   const url = new URL('http://localhost/' + path)
   const [group, a, b, c, ...rest] = url.pathname.slice(1).split('/')
-  ensure(!rest.length, 'NOT_FOUND', 404)
+  ensure(!rest.length, 'NOT_FOUND')
   const post = req.method === 'POST'
   const editable = editableProject(s, p)
   if (path === 'editor') {
-    ensure(role === 'owner' && editable, 'FORBIDDEN', 403)
+    ensure(role === 'owner' && editable, 'FORBIDDEN')
     return editor(s, contract, post ? body : undefined, p)
   }
   const key = req.headers['idempotency-key']
   const query = (name: string) => url.searchParams.get(name) ?? ''
   if (role === 'worker') {
-    ensure(post, 'FORBIDDEN', 403)
+    ensure(post, 'FORBIDDEN')
     if (group === 'worker' && a === 'claim' && !b)
       return queue.claim(s, p, z.object({ worker: id }).strict().parse(body).worker)
     if (group === 'attempts' && a && b && !c) return queue.attempt(s, p, id.parse(a), b, body)
-    throw new Fault('FORBIDDEN', 403)
+    throw new Fault('FORBIDDEN')
   }
   if (!post) {
     if (group === 'capabilities' && !a) {
@@ -107,14 +108,14 @@ function route(
   } else {
     if (group === 'bundles' && a === 'validate' && !b) return bundle.candidate(s, p, ref.parse(body))
     if (group === 'plans' && !a) return queue.plan(s, p, body)
-    ensure(role === 'owner', 'FORBIDDEN', 403)
+    ensure(role === 'owner', 'FORBIDDEN')
     const fs = statfsSync(s.root)
-    ensure(fs.bavail * fs.bsize > 128 * 1024 ** 2, 'DISK_FULL', 507)
+    ensure(fs.bavail * fs.bsize > 128 * 1024 ** 2, 'DISK_FULL')
     const requestKey = id.parse(key)
     const payload = fingerprint([path, body])
     const prior = s.get('select * from requests where project=? and key=?', p, requestKey)
     if (prior) {
-      ensure(prior.payload === payload, 'KEY_CONFLICT', 409)
+      ensure(prior.payload === payload, 'KEY_CONFLICT')
       const result = JSON.parse(prior.result)
       if (group === 'releases' && !a)
         return bundle.resolveRelease(s, p, result.manifest.bundleId, result.manifest.version, result.hash)
@@ -130,7 +131,7 @@ function route(
       return s.tx(() => remember(queue.cancel(s, p, id.parse(a))))
     if (group === 'assets' && a && b === 'versions' && !c) {
       ensure(!editable || (a !== 'studio-editor' && !a.startsWith('local-')), 'RESERVED_ASSET')
-      ensure(req.headers['if-match'] === '"' + String((body as any)?.base) + '"', 'BASE_REQUIRED', 412)
+      ensure(req.headers['if-match'] === '"' + String((body as any)?.base) + '"', 'BASE_REQUIRED')
       return remember(loadRevision(s, p, id.parse(a), contract, body))
     }
     if (group === 'bundles' && a === 'prepare' && !b) return remember(bundle.prepare(s, p, ref.parse(body)))
@@ -168,11 +169,11 @@ function route(
           Date.now(),
         )
         result = { saved: true }
-      } else throw new Fault('NOT_FOUND', 404)
+      } else throw new Fault('NOT_FOUND')
       return remember(result)
     })
   }
-  throw new Fault('NOT_FOUND', 404)
+  throw new Fault('NOT_FOUND')
 }
 export async function start(s: Store, projects: string[], n = port()) {
   const sessions = new Map<string, { p: string; role: Role; contract: string }>()
@@ -209,12 +210,11 @@ export async function start(s: Store, projects: string[], n = port()) {
       ensure(
         req.headers.host === host && (!req.headers.origin || req.headers.origin === 'http://' + host),
         'BAD_ORIGIN',
-        403,
       )
       const url = req.url || ''
       // The character workshop's routes also take PUT, PATCH, DELETE and HEAD, and bodies that are not JSON.
       const avatar = /^\/studio-api\/v1\/projects\/[^/?#]+\/avatars(?:[/?#]|$)/.test(url)
-      ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD', 405)
+      ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD')
       if (req.method === 'GET') {
         if (url === '/health') {
           res.end('{"ready":true}')
@@ -231,13 +231,13 @@ export async function start(s: Store, projects: string[], n = port()) {
         }
       }
       if (url === '/studio-api/v1/editor-projects' && req.method === 'POST') {
-        ensure(req.headers.authorization === 'Bearer ' + createKey, 'UNAUTHORIZED', 401)
-        ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE', 415)
+        ensure(req.headers.authorization === 'Bearer ' + createKey, 'UNAUTHORIZED')
+        ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE')
         const parts: Buffer[] = []
         let length = 0
         for await (const chunk of req) {
           length += chunk.length
-          ensure(length <= 1024, 'BODY_LIMIT', 413)
+          ensure(length <= 1024, 'BODY_LIMIT')
           parts.push(chunk)
         }
         const created = insertProject(s, JSON.parse(Buffer.concat(parts).toString()))
@@ -246,15 +246,14 @@ export async function start(s: Store, projects: string[], n = port()) {
         return
       }
       const session = sessions.get(req.headers.authorization ?? '')
-      ensure(session, 'UNAUTHORIZED', 401)
+      ensure(session, 'UNAUTHORIZED')
       const { p, role, contract } = session
       const prefix = '/studio-api/v1/projects/' + p + '/'
       if (avatar) {
-        ensure(url.startsWith(prefix + 'avatars'), 'NOT_FOUND', 404)
+        ensure(url.startsWith(prefix + 'avatars'), 'NOT_FOUND')
         ensure(
           role === 'owner' || (role === 'read' && (req.method === 'GET' || req.method === 'HEAD')),
           'FORBIDDEN',
-          403,
         )
         const a = await avatars()
         const [, , rest = '', search = ''] = a.AVATAR_ROUTE.exec(url) ?? []
@@ -270,15 +269,15 @@ export async function start(s: Store, projects: string[], n = port()) {
         })
         return
       }
-      ensure(url.startsWith(prefix) && !/[\\%]|\.\./.test(url.split('?')[0]), 'NOT_FOUND', 404)
+      ensure(url.startsWith(prefix) && !/[\\%]|\.\./.test(url.split('?')[0]), 'NOT_FOUND')
       let body
       if (req.method === 'POST') {
-        ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE', 415)
+        ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE')
         const parts: Buffer[] = []
         let size = 0
         for await (const chunk of req) {
           size += chunk.length
-          ensure(size <= 32 * 1024 ** 2, 'BODY_LIMIT', 413)
+          ensure(size <= 32 * 1024 ** 2, 'BODY_LIMIT')
           parts.push(chunk)
         }
         body = JSON.parse(Buffer.concat(parts).toString())
@@ -291,26 +290,10 @@ export async function start(s: Store, projects: string[], n = port()) {
       }
       res.end(JSON.stringify(result))
     } catch (e) {
-      const err = e as NodeJS.ErrnoException & { errcode?: number }
-      const failure =
-        e instanceof Fault
-          ? e
-          : e instanceof z.ZodError || e instanceof SyntaxError
-            ? new Fault('BAD_INPUT')
-            : err.code === 'ENOSPC' || err.errcode === 13
-              ? new Fault('DISK_FULL', 507)
-              : err.errcode === 5
-                ? new Fault('BUSY', 409)
-                : new Fault('INTERNAL', 500)
-      res.statusCode = failure.status
-      res.end(
-        JSON.stringify({
-          code: failure.message,
-          requestId,
-          retryable: failure.message === 'BUSY',
-          fieldErrors: e instanceof z.ZodError ? e.issues.map((i) => i.path) : [],
-        }),
-      )
+      const f = failureOf(e) ?? { ...refusalOf('INTERNAL'), code: 'INTERNAL', fields: [] }
+      if (f.code === 'INTERNAL') console.error(e)
+      res.statusCode = f.status
+      res.end(JSON.stringify({ code: f.code, message: f.message, hint: f.hint, requestId, retryable: f.code === 'BUSY', fieldErrors: f.fields }))
     }
   })
   http.requestTimeout = 30000
