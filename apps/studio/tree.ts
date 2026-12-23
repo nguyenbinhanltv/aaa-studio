@@ -35,11 +35,14 @@ const GROUP = "st-treegroup flex flex-col gap-1 empty:hidden group-data-[view=gr
 const HEAD =
   "st-group group/head flex min-h-7 w-full cursor-pointer items-center justify-between rounded-md border-0 bg-transparent px-2 text-left font-sans text-xs font-semibold text-dim hover:text-fg focus-visible:outline-2 focus-visible:outline-focus";
 const ITEM =
-  "st-item relative flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-solid border-transparent bg-transparent px-2 py-1 text-left font-sans text-sm text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus aria-selected:bg-tint aria-selected:font-semibold aria-selected:text-accent aria-selected:shadow-glow group-data-[view=grid]/tree:flex-col group-data-[view=grid]/tree:items-stretch group-data-[view=grid]/tree:justify-start group-data-[view=grid]/tree:gap-1.5 group-data-[view=grid]/tree:rounded-xl group-data-[view=grid]/tree:border-line group-data-[view=grid]/tree:p-1.5 group-data-[view=grid]/tree:aria-selected:border-transparent";
+  "st-item group/row relative flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-solid border-transparent bg-transparent px-2 py-1 text-left font-sans text-sm text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus aria-selected:bg-tint aria-selected:font-semibold aria-selected:text-accent aria-selected:shadow-glow group-data-[view=grid]/tree:flex-col group-data-[view=grid]/tree:items-stretch group-data-[view=grid]/tree:justify-start group-data-[view=grid]/tree:gap-1.5 group-data-[view=grid]/tree:rounded-xl group-data-[view=grid]/tree:border-line group-data-[view=grid]/tree:p-1.5 group-data-[view=grid]/tree:aria-selected:border-transparent";
 const PICTURE =
   "st-pic grid h-9 w-7 flex-none place-items-center overflow-hidden rounded-md bg-inset text-dim group-data-[view=rows]/tree:hidden group-data-[view=grid]/tree:aspect-[3/4] group-data-[view=grid]/tree:h-auto group-data-[view=grid]/tree:w-full group-data-[view=grid]/tree:rounded-lg group-data-[view=grid]/tree:[&_svg]:size-6";
+/** A name takes the row before the words beside it. One too long for it is cut, and whole while the row has the keyboard:
+ *  the words go under it then. */
 const NAME =
-  "flex min-w-0 flex-1 items-baseline justify-between gap-2 whitespace-nowrap group-data-[view=grid]/tree:flex-col group-data-[view=grid]/tree:items-stretch group-data-[view=grid]/tree:justify-start group-data-[view=grid]/tree:gap-0 group-data-[view=grid]/tree:px-1 group-data-[view=grid]/tree:whitespace-normal";
+  "group-focus-visible/row:flex-wrap flex min-w-0 overflow-hidden flex-1 items-baseline justify-between gap-2 whitespace-nowrap group-data-[view=grid]/tree:flex-col group-data-[view=grid]/tree:items-stretch group-data-[view=grid]/tree:justify-start group-data-[view=grid]/tree:gap-0 group-data-[view=grid]/tree:px-1 group-data-[view=grid]/tree:whitespace-normal";
+const WHOLE = "group-focus-visible/row:whitespace-normal group-focus-visible/row:[overflow-wrap:anywhere] group-data-[view=grid]/tree:whitespace-normal";
 const COUNT =
   "st-count flex-none rounded-pill bg-danger-fill px-1.5 text-xs font-normal text-danger-text empty:hidden group-data-[view=grid]/tree:absolute group-data-[view=grid]/tree:top-2.5 group-data-[view=grid]/tree:right-2.5";
 
@@ -81,7 +84,7 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
       b = button(
         { variant: "bare", cmd: "item.choose", args: it.id, attrs: { class: ITEM, role: "treeitem", "aria-level": "2", "aria-selected": "false", tabindex: "-1", data: { hook: "tree-item", item: it.id, kind: kind || undefined }, title: it.name + " · " + it.sub } },
         h("i", { data: { hook: "item-picture" }, class: PICTURE, "aria-hidden": "true" }, icon(ICONS[kind] ?? "user")),
-        h("span", { class: NAME }, it.name, h("em", { class: "truncate text-xs font-normal text-dim not-italic group-data-[view=grid]/tree:line-clamp-2 group-data-[view=grid]/tree:whitespace-normal" }, it.sub)),
+        h("span", { class: NAME }, h("span", { class: "max-w-full shrink-0 truncate group-data-[view=grid]/tree:[overflow-wrap:anywhere] " + WHOLE }, it.name), h("em", { class: "truncate text-xs font-normal text-dim not-italic group-data-[view=grid]/tree:line-clamp-2 " + WHOLE }, it.sub)),
         count,
       );
     g.group.append(b);

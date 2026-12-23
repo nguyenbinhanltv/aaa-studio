@@ -27,7 +27,7 @@ export function characterWorkspace(o: {
   sh: Pick<Shell, "tabs" | "viewport" | "ws">;
   panes: Panes;
   host: Pick<ShellHost, "scene" | "canvas" | "enemy" | "hero">;
-  cast: Pick<Cast, "items" | "item" | "isBoss" | "weaponOf" | "own" | "localOn" | "stand" | "local" | "floors" | "made" | "saved" | "playable" | "avatar" | "showcase">;
+  cast: Pick<Cast, "items" | "item" | "isBoss" | "weaponOf" | "own" | "localOn" | "stand" | "local" | "floors" | "made" | "saved" | "playable" | "missing">;
   subject: Subject;
   /** The id of the item on stage. */
   onStage: Read<string>;
@@ -41,19 +41,12 @@ export function characterWorkspace(o: {
   const { sh, host, cast, subject, book } = o;
   const { items: ITEMS, isBoss, weaponOf, own, localOn, stand, local, floors, made, saved } = cast;
   // ---- An item whose file did not come: nothing stands there, and the picture and the Rig tab say so while it is chosen --
-  /** What to do about it, as its message said (./onstage.ts); empty while the item is there, on its way or put away. */
-  function missing() {
-    const it = cast.item,
-      who = own();
-    if (!who?.error || who.ready || !who.holder.visible) return "";
-    const file = cast.playable.get(it.id)?.entry.file;
-    if (file) return t("Could not load {name}. In Project, import exactly {file}, save, then open it again.", { name: it.name, file });
-    if (who === cast.avatar) return t("The file {url} is missing: rebuild it by docs/production/assets.md", { url: cast.showcase!.url });
-    return t("Could not load the VRM of {name}: {error}", { name: it.name, error: who.error });
-  }
+  /** Empty too while the item is put away. */
+  const missing = () => (own()?.holder.visible ? cast.missing() : "");
   // The class of the rig's bar: away with it under a page, a room or the fight.
-  const empty = h("section", { class: "sh-rig pointer-events-none absolute inset-0 grid place-items-center overflow-auto p-6", "aria-label": t("Empty stage"), hidden: true, data: { ui: "stage-missing" } });
-  sh.viewport.append(empty);
+  const empty = h("section", { class: "absolute inset-0 grid place-items-center overflow-auto p-6", "aria-label": t("Empty stage"), hidden: true, data: { ui: "stage-missing" } });
+  // It is the one place that says it (./onstage.ts shows no message beside it), so it is read out as it comes.
+  sh.viewport.append(h("div", { class: "sh-rig pointer-events-none absolute inset-0", role: "status" }, empty));
   // Thư viện VFX plays its effects on that stage: there it is no matter.
   const looked = computed(() => !workspace(sh.ws()).main);
   let said = "";
@@ -132,7 +125,7 @@ export function characterWorkspace(o: {
     },
   });
   // The same from a file dropped where the picture is an item's: Nhân vật, Hoạt ảnh and Kỹ năng VFX.
-  modelDrop({ cell: sh.viewport, on: () => !!workspace(sh.ws.peek()).items.length, open: chars.open });
+  modelDrop({ cell: sh.viewport, on: () => !!workspace(sh.ws.peek()).items.length, place: () => workspace(sh.ws.peek()).label, open: chars.open });
   /** What the item costs a frame, in Hiệu năng while Nhân vật shows; `hide` are the buttons of the moves. */
   const cost = (perf: Perf, hide: HTMLElement[]) => perf.itemCost({
     on: o.inCharacter,

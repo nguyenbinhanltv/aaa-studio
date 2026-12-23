@@ -92,7 +92,7 @@ export function staging(o: {
     commands.add({
       id: "camera." + id,
       title,
-      group: "Camera",
+      group: t("Camera"),
       keys: [key],
       scope: "viewport",
       repeat: true,

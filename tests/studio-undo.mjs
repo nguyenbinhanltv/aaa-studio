@@ -9,9 +9,11 @@
 //   character another character of the workshop cannot undo the first one's field; the message names that character
 //   redo      back on the first character, Ctrl+Z undoes its two steps in order; an edit in Nhân vật leaves its redo,
 //             and Ctrl+Shift+Z there gives the field back
+//   english   the count of the steps elsewhere: "1 step", "2 steps"
 //   message   two deletes, each with a message and its Hoàn tác: Ctrl+Z takes the last one back and its message with it,
 //             the other message stays and its button still brings its character back
-//   refused   Ctrl+Shift+Z of a delete that the server refuses says only that, and the step stays to be done again
+//   refused   Ctrl+Shift+Z of a delete, or Ctrl+Z of a field or of the marks on an image, that the server refuses says
+//             only that, and the step stays with what it changed
 // Writes <buildDir>/studio-undo.json.
 //   node tests/studio-undo.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -158,6 +160,46 @@ try {
   await key('Control+z')
   say('newer, item, character, redo: ok')
 
+  // ---- a field the server refuses: only that is said, and the step stays ----
+  await ws('charakuru')
+  await run('avatar.pick', a.id)
+  await v(() => window.__studio.ui.show('tab:step'))
+  await setFeatures('Áo choàng trắng')
+  await v(() => { const api = window.__studio.avatar.api; window.__patch = api.patchEarly; api.patchEarly = () => Promise.reject(new Error('no')) })
+  await key('Control+z')
+  const told = await v(() => [...document.querySelectorAll('[data-hook="toast"] span')].map((n) => n.textContent))
+  report.refusedField = { told, value: await features(), undo: (await list()).undo.at(-1) }
+  assert(told.length === 1 && told[0].startsWith('Không lưu được đặc điểm') && report.refusedField.value === 'Áo choàng trắng' && report.refusedField.undo === 'Đặc điểm cần giữ', 'a refused field: ' + JSON.stringify(report.refusedField))
+  await v(() => (window.__studio.avatar.api.patchEarly = window.__patch))
+  assert.equal(await key('Control+z'), 'Đã hoàn tác: Đặc điểm cần giữ', 'the same step once the server takes it')
+  assert.notEqual(await features(), 'Áo choàng trắng')
+
+  // ---- the marks on an image are saved a moment later: the same, for one step and for two at once ----
+  const marked = await v(async (id) => { const c = await window.__studio.avatar.api.remake(id, 'images', true, 'Bản có dấu'); await window.__studio.avatar.refresh(); return c.id }, b.id)
+  await run('avatar.pick', marked)
+  await page.waitForFunction(() => window.__studio.avatar.early.state().images.length === 8, null, { timeout: 10000 })
+  await run('avatar.image', 'head-front')
+  await run('avatar.whole')
+  await page.locator(`#studio textarea[data-note]`).fill('Mắt xanh')
+  await v(() => document.activeElement.blur())
+  await v(() => window.__studio.avatar.early.flush())
+  const steps = ['Làm lại cả ảnh', 'Ghi chú của dấu']
+  assert.deepEqual((await list()).undo, steps, 'the two changes of the marks')
+  await v(() => { const api = window.__studio.avatar.api; api.patchEarly = () => Promise.reject(new Error('no')) })
+  report.refusedMarks = []
+  for (const presses of [1, 2]) {
+    await clearToasts()
+    for (let i = 0; i < presses; i++) await page.keyboard.press('Control+z')
+    await page.waitForTimeout(900)
+    report.refusedMarks.push({ told: await v(() => [...document.querySelectorAll('[data-hook="toast"] span')].map((n) => n.textContent)), notes: await v(() => window.__studio.avatar.early.state().marks.map((m) => m.note)), list: await list() })
+  }
+  for (const r of report.refusedMarks) assert(r.told.length === 1 && r.told[0].startsWith('Không lưu được dấu') && r.notes.join() === 'Mắt xanh' && r.list.undo.join() === steps.join() && !r.list.redo.length, 'refused marks: ' + JSON.stringify(r))
+  await v(() => (window.__studio.avatar.api.patchEarly = window.__patch))
+  await key('Control+z')
+  await page.waitForFunction(() => document.querySelector('[data-hook="toast"] span')?.textContent === 'Đã hoàn tác: Ghi chú của dấu', null, { timeout: 5000 })
+  assert.deepEqual(await v((id) => window.__studio.avatar.api.getEarly(id).then((e) => e.marks.items.map((m) => m.note)), marked), [''], 'the note is undone in the store too')
+  await run('avatar.pick', a.id)
+
   // ---- message ----
   await ws('charakuru')
   await clearToasts()
@@ -192,6 +234,31 @@ try {
   assert.deepEqual(await refused(), ['Đã làm lại: Xóa Nhân vật mẫu A'], 'the same step once the server takes it')
   assert(!(await names()).includes(a.name))
   say('refused:', JSON.stringify(report.refused))
+
+  // ---- english ----
+  const english = await browser.newPage({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })
+  english.on('pageerror', (e) => errors.push(e.message))
+  await english.goto(demoURL(base + '?ws=charakuru&avatars=mock'))
+  await english.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await english.evaluate(() => window.__studio.ready)
+  await english.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 15000 })
+  report.english = []
+  for (const text of ['Silver hair', 'Blue eyes']) {
+    await english.evaluate(async ([t, n]) => {
+      const st = window.__studio
+      st.ui.show('ws:charakuru')
+      await st.commands.run('avatar.pick', st.avatar.state().characters.find((c) => c.place === 'source').id)
+      const e = document.querySelector('#studio [data-field="features"]')
+      e.value = t
+      e.dispatchEvent(new Event('change'))
+      while (st.history.list().undo.length < n) await new Promise((r) => setTimeout(r, 50))
+      st.ui.show('ws:character')
+    }, [text, report.english.length + 1])
+    await english.waitForTimeout(600)
+    report.english.push(await english.evaluate(() => document.querySelector('#studio [data-cmd="history.undo"]').title))
+  }
+  assert.deepEqual(report.english, ['Nothing left to undo here (1 step in Character workshop)', 'Nothing left to undo here (2 steps in Character workshop)'], 'the count in English: ' + JSON.stringify(report.english))
+  await english.close()
 
   assert.deepEqual(errors, [], 'page errors: ' + errors.join(' | '))
   report.ok = true

@@ -185,6 +185,10 @@ try {
     // The Kỹ năng tab says whose each preset is before it is pressed: the move on the bar's first, the others under
     // their moves' names, also after another move came on the bar.
     await v(() => window.__studio.ui.show('tab:skill'))
+    // The speed curve that is on looks chosen: only a screen reader was told.
+    const curves = await page.$$eval('#studio :is([data-cmd="skill.rampReset"], [data-cmd="skill.ramp"])', (l) => l.map((b) => [b.getAttribute('aria-pressed'), getComputedStyle(b).color]))
+    const chosen = curves.filter(([on]) => on === 'true')
+    assert(curves.length === 4 && chosen.length === 1 && curves.every(([on, colour]) => on === 'true' || colour !== chosen[0][1]), 'the speed curve that is on looks like the others: ' + JSON.stringify(curves))
     const whose = () => page.$$eval('#studio [data-hook="skill-presets"]', (l) => l.map((g) => [g.querySelector('p').textContent, ...[...g.querySelectorAll('[data-cmd="skill.preset"]')].map((b) => b.textContent)]))
     const [one, two] = clips.map((c) => c.name.replace(/ \([\d.,]+ s\)$/, ''))
     await preset('a')
@@ -592,6 +596,7 @@ try {
     const lit = () => moves.locator('[aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.dataset.src))
     assert(await moves.isVisible(), 'the panel does not list the moves of the room')
     assert.equal(await moves.locator('[data-hook="room-head"]').textContent(), src.length + ' chiêu trong phòng')
+    assert((await page.textContent('#studio [data-hook="card-facts"]')).includes(`Phòng thử · ${src.length} chiêu`), 'the card does not say how many moves the room has')
     assert.deepEqual(await moves.locator('button').evaluateAll((l) => l.map((b) => b.dataset.src)), src.map((s) => s.id))
     await moves.locator('button').nth(4).click()
     await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[4].id)
@@ -654,6 +659,9 @@ try {
   async function padChecks(id, { ink, rub, file }) {
     const start = await pad(), drawn = await picture()
     assert.deepEqual([start.steps, start.erasing], [0, false], id + ': the pad does not start clean')
+    // The original already: Đặt lại adds no step.
+    await page.click('#studio [data-cmd="pad.reset"]')
+    assert.deepEqual([(await pad()).steps, (await pad()).hash], [0, start.hash], id + ': resetting an untouched mask adds an undo step')
     assert.equal(await page.isDisabled('#studio [data-cmd="pad.undo"]'), true, id + ': undo is enabled with nothing to undo')
     await stroke(...ink)
     const one = await pad(), onePicture = await picture()
@@ -716,6 +724,12 @@ try {
     // The import can be undone, and so can the reset.
     await cmd('pad.undo')
     assert.equal((await pad()).hash, start.hash)
+    // The same file dropped on the pad goes in too, and the browser does not open it in place of the Studio.
+    const cdp = await page.context().newCDPSession(page), onto = await page.locator('#studio canvas[data-hook="paint-pad"]').boundingBox(), was = (await pad()).changes
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: onto.x + onto.width / 2, y: onto.y + onto.height / 2, data: { items: [], files: [path.resolve(png)], dragOperationsMask: 19 } })
+    await page.waitForFunction((n) => window.__studio.vfx.pad().changes > n, was, { timeout: 10000 }).catch(() => {})
+    assert.deepEqual([(await pad()).hash, page.context().pages().length], [painted.hash, 1], id + ': a PNG dropped on the pad')
+    await cmd('pad.undo')
     await cmd('pad.undo')
     assert.equal((await pad()).hash, painted.hash)
     return { width: start.width, height: start.height, png: fs.statSync(png).size }

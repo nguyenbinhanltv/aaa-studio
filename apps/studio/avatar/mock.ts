@@ -160,9 +160,9 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       r.name = clean(name);
       return item(r);
     },
-    async duplicateCharacter(id) {
+    async duplicateCharacter(id, name = row(id).name + " (copy)") {
       const r = row(id);
-      const copy = row(add(r.name + " (bản sao)", r.step, r.finished));
+      const copy = row(add(clean(name), r.step, r.finished));
       Object.assign(copy, { features: r.features, info: { ...r.info }, gazeScale: r.gazeScale, prop: clone(r.prop), early: copyEarly(r.early) });
       return item(copy);
     },
@@ -231,11 +231,11 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       current = null;
       return null;
     },
-    async remake(id, from, copy) {
+    async remake(id, from, copy, name = row(id).name + " (copy)") {
       const r = row(id);
       if (!copy) writable(id);
       if (placeIndex(from) >= placeIndex(place(r))) fail("bad_request");
-      const target = copy ? row(add(r.name + " (bản sao)")) : r;
+      const target = copy ? row(add(clean(name))) : r;
       Object.assign(target, { step: from, finished: false, features: r.features, info: { ...r.info }, early: copy ? copyEarly(await filled(r.early)) : await filled(r.early) });
       undoAfter(target.early, from);
       // Back before step 4 undoes the assembly: the next materials request makes new placements.

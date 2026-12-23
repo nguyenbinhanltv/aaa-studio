@@ -6,6 +6,7 @@
 //   ids       no tab, pane or panel id has a Vietnamese letter; a link, a snapshot and ui.show with a tab's old Vietnamese
 //             name open the tab (L0)
 //   words     nothing asks for the Vietnamese words in English; without them the interface still opens, in English
+//   said      no command says a word twice ("Shared stage stage"), and the fight's health is written the page's way
 //   fits      the button's name is not cut and the rail stays inside the window, in both languages; the search box finds
 //             a command by its name in either
 import assert from 'node:assert/strict'
@@ -30,6 +31,15 @@ export async function language({ browser, base, errors }) {
     const b = document.querySelector('#studio [data-ui="rail"] [data-cmd="lang.next"]')
     return [document.documentElement.lang, b.textContent, b.getAttribute('aria-label')]
   })
+
+  const twice = (page) => page.evaluate(() => window.__studio.commands.list().map((c) => c.title).filter((s) => /(^|\s)(\p{L}+) \2(?=\s|$)/iu.test(s)))
+  const health = async (page) => {
+    await page.evaluate(() => window.__studio.ui.show('ws:arena'))
+    await page.waitForFunction(() => /\d/.test(document.getElementById('health')?.textContent ?? ''), null, { timeout: 15000 })
+    const text = await page.evaluate(() => document.getElementById('health').textContent)
+    await page.evaluate(() => window.__studio.ui.show('ws:animation'))
+    return text
+  }
 
   // ---- first
   const page = await fresh({ locale: 'vi-VN' })
@@ -56,11 +66,17 @@ export async function language({ browser, base, errors }) {
   await page.waitForTimeout(500)
   assert.deepEqual(await face(page), ['vi', 'Tiếng Việt', 'Ngôn ngữ: Tiếng Việt'])
   assert.deepEqual(await place(), before, 'the other language opened another place')
+  assert.deepEqual(await twice(page), [], 'a command that says a word twice, in Vietnamese')
   assert.deepEqual(await page.evaluate(() => window.__langs), ['vi'], 'the first frame had the other language')
   await Promise.all([page.waitForEvent('load'), page.evaluate(() => void window.__studio.commands.run('lang.set', 'en'))])
   await ready(page)
   assert.deepEqual(await face(page), ['en', 'English', 'Language: English'])
   console.log('switch ok', JSON.stringify({ clip: before.clip, t: before.t, fps: before.fps }))
+
+  // ---- said
+  assert.deepEqual(await twice(page), [], 'a command that says a word twice, in English')
+  const hp = await health(page)
+  assert.match(hp, /^\d{1,3}(,\d{3})+ \/ \d{1,3}(,\d{3})+$/, 'the health of the fight on an English page: ' + hp)
 
   // ---- ids: the page is English here, and an old Vietnamese name still opens its tab
   const ids = await page.evaluate(() => [...window.__studio.ui.list(), ...[...document.querySelectorAll('#studio [data-ui], #studio [data-pane], #studio [data-tab]')].flatMap((e) => [e.dataset.ui, e.dataset.pane, e.dataset.tab].filter(Boolean))])
@@ -79,11 +95,13 @@ export async function language({ browser, base, errors }) {
   // ---- words
   page.asked.length = 0
   await page.goto(base + 'studio')
-  assert.deepEqual([await page.evaluate(() => document.documentElement.lang), await page.textContent('[data-page-lang]')], ['en', 'English'])
+  // The project list's button names the language it changes to, in that language, as the front page's does.
+  const button = () => page.evaluate(() => { const b = document.querySelector('[data-page-lang]'); return [document.documentElement.lang, b.textContent, b.lang] })
+  assert.deepEqual(await button(), ['en', 'Tiếng Việt', 'vi'])
   await page.waitForLoadState('networkidle')
   assert.deepEqual(page.asked, [], 'English asked for the Vietnamese words')
   await Promise.all([page.waitForEvent('load'), page.click('[data-page-lang]')])
-  assert.equal(await page.textContent('[data-page-lang]'), 'Tiếng Việt')
+  assert.deepEqual(await button(), ['vi', 'English', 'en'])
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), KEY), 'vi')
 
   await page.context().close()
@@ -113,10 +131,13 @@ export async function language({ browser, base, errors }) {
   }))
 
   const without = await fresh({ studioLang: 'vi' })
+  const logged = []
+  without.on('console', (m) => logged.push(m.text()))
   await without.route(/\/vi(-[\w-]+)?\.js$/, (r) => r.abort())
   await without.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
   await ready(without)
   assert.equal((await face(without))[2], 'Language: Tiếng Việt', 'a missing translation did not show its English')
+  assert(logged.some((x) => x.startsWith('The Vietnamese words did not load')), 'the words that did not come are not told')
   await without.context().close()
   console.log('language ok')
 }

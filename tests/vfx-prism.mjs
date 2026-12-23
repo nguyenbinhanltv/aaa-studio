@@ -364,7 +364,10 @@ try {
     await page.locator('section[data-ui="toasts"] button', { hasText: 'Hoàn tác' }).last().click({ timeout: 5000 }).catch((e) => check(false, 'a deleted copy cannot be taken back: ' + e.message.split('\n')[0]))
     check.deepEqual(await copies(), five, 'Hoàn tác does not bring the copy back')
     check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 5, 'the copy that came back does not show')
+    const dropOff = () => page.$eval('#studio button[data-cmd="room.drop"]', (b) => [b.disabled, b.title])
+    check.deepEqual(await dropOff(), [false, 'Xóa bản đã lưu đang chọn khỏi trình duyệt'], 'Xóa bản with a copy chosen')
     if ((await copies()).length === 5) await cmd('room.drop')
+    check.deepEqual(await dropOff(), [true, 'Chọn một bản đã lưu để xóa.'], 'Xóa bản with no copy chosen')
     // The mask of a copy opened, in a room nothing was drawn in, is there again when the room is, and a reload asks nothing:
     // the set holds it.
     await leave('prism', before)
@@ -472,8 +475,31 @@ try {
       check.equal(linked, 0, id + ': playing after warm() linked ' + linked + ' programs')
       rows.push([id, first.colors, await stats()])
     }
-    // The tint, on a sample that has one; the backdrop switch only shows for the distortion sample.
+    // The backdrop switch only shows for the distortion sample.
     check.equal(await page.isVisible('#studio [data-cmd="room.backdrop"]'), false)
+    // The search as in the Studio's other lists: the words in any order, ArrowDown to the first found, Enter takes it.
+    const find = page.locator('#studio [data-cmd="room.find"]')
+    await find.fill('spell indicator')
+    const found = await page.$$eval('#studio button[data-cmd="room.sample"]:not([hidden])', (b) => b.map((e) => e.dataset.id))
+    await find.fill('indicator spell')
+    check.deepEqual(await page.$$eval('#studio button[data-cmd="room.sample"]:not([hidden])', (b) => b.map((e) => e.dataset.id)), found, 'two words the other way round')
+    check(found.length > 0 && found.length < 66, 'the search finds ' + found.length)
+    await find.press('ArrowDown')
+    check.equal(await v(() => document.activeElement.dataset.id), found[0], 'ArrowDown does not go to the first sample found')
+    await find.press('Enter')
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === 'mat:' + id, found[0], { timeout: 5000 }).catch(() => check(false, 'Enter does not open the first sample found'))
+    // A colour picked for a sample is there again when the room is.
+    await cmd('room.sample', manifest.assets.find((a) => a.id === 'custom-fire').name)
+    await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'mat:custom-fire', null, { timeout: 20000 })
+    await v(() => window.__studio.tl.stop(true))
+    const own = await shot(20)
+    await cmd('room.tint', '#00ff00')
+    const green = await shot(20)
+    await differ(green, own, 'the main colour')
+    await leave('materials', before)
+    await enter('materials')
+    check.deepEqual([(await v(() => window.__studio.vfx.active())).id, await page.inputValue('#studio [data-cmd="room.tint"]')], ['mat:custom-fire', '#00ff00'], 'the room does not open again as it was left')
+    await same(await shot(20), green, 'the colour picked, after a look away from the room')
     const left = await leave('materials', before)
     // A note's state opens the room on its sample and animation.
     await enter('materials', { id: 'orc-warlord', view: 'after', animation: manifest.assets.find((a) => a.id === 'orc-warlord').animations[1] })
@@ -522,7 +548,7 @@ try {
     const after = await v(() => ({
       room: window.__studio.vfx.room(),
       stage: window.__studio.vfx.roomStage(),
-      panels: document.querySelectorAll('div[data-room]').length,
+      panels: document.querySelectorAll('[data-hook="room-panel"]').length,
       views: document.querySelectorAll('canvas[data-hook="view"]').length,
       canvases: document.querySelectorAll('canvas').length,
       rate: window.__studio.vfx.gameRate(),
@@ -538,7 +564,7 @@ try {
     // The shell is not wedged: a room opens (the game stops) and closes (the game gets its rate back).
     await v(() => window.__studio.vfx.open('eclipse'))
     check.equal(await v(() => window.__studio.vfx.gameRate()), 0, 'the game runs under an open room')
-    check.equal(await v(() => document.querySelectorAll('div[data-room]').length), 1, 'not one room panel after a failed open')
+    check.equal(await v(() => document.querySelectorAll('[data-hook="room-panel"]').length), 1, 'not one room panel after a failed open')
     await v(() => window.__studio.vfx.close())
     check.equal(await v(() => window.__studio.vfx.gameRate()), before.rate, 'closing the room does not give the game its rate back')
     report.fail = { toast: after.toast, rate: before.rate }
@@ -555,11 +581,11 @@ try {
     // What one uses first shows, the rest folds: these panels were up to 2.4 times as long as their view, and nothing folded.
     // A section opened is open again with its room.
     const sections = () => small.$$eval('#studio [data-hook="room-panel"] details', (all) => all.map((d) => [d.dataset.fold, d.open]))
-    for (const id of ['wyrm', 'trinity', 'koi', 'prism']) {
+    for (const [id, folded] of [['brush', 2], ['bloom', 1], ['moon', 2], ['wyrm', 2], ['trinity', 2], ['koi', 2], ['prism', 4]]) {
       await small.evaluate((id) => window.__studio.vfx.open(id), id)
       const long = await small.$eval('#studio [data-hook="room-panel"]', (p) => { while (!/auto|scroll/.test(getComputedStyle(p).overflowY)) p = p.parentElement; return p.scrollHeight / p.clientHeight })
       const folds = await sections()
-      check(folds.length >= 2 && folds.every(([, open]) => !open) && long < 1.5, id + ': the panel is ' + long.toFixed(2) + ' times its view, its sections ' + JSON.stringify(folds))
+      check(folds.length === folded && folds.every(([, open]) => !open) && long < 1.5, id + ': the panel is ' + long.toFixed(2) + ' times its view, its sections ' + JSON.stringify(folds))
       rows.push([id, +long.toFixed(2), folds.length])
     }
     await small.click('#studio [data-hook="room-panel"] details[data-fold="mask"] > summary')
@@ -577,6 +603,21 @@ try {
       const spill = await small.$eval('#studio [data-hook="room-panel"]', (p) => p.scrollWidth - p.clientWidth)
       check(spill <= 1, id + ': the room panel spills ' + spill + ' px sideways at 1024 x 768')
       const target = small.locator(`#studio [data-hook="room-panel"] [data-cmd="${last}"]`).first()
+      if (id === 'materials') {
+        // A sample on its way says so in the view, not at the foot of a panel longer than it.
+        const file = (u) => u.pathname.endsWith('/custom-shield.js')
+        await small.route(file, async (r) => { await new Promise((done) => setTimeout(done, 1500)); await r.continue() })
+        await small.locator('#studio [data-cmd="room.sample"][data-id="custom-shield"]').click()
+        const line = await small.locator('#studio [data-hook="room-panel"] [data-hook="progress"]').evaluate((p) => {
+          const r = p.getBoundingClientRect()
+          let view = p
+          while (!/auto|scroll/.test(getComputedStyle(view).overflowY)) view = view.parentElement
+          return { text: p.textContent, seen: !p.hidden && document.elementFromPoint(r.left + 8, r.top + r.height / 2) === p && r.bottom <= view.getBoundingClientRect().bottom + 0.5 }
+        })
+        check(line.seen && line.text.startsWith('Đang tải '), 'the line of a sample on its way: ' + JSON.stringify(line))
+        await small.waitForFunction(() => window.__studio.vfx.active()?.id === 'mat:custom-shield', null, { timeout: 20000 })
+        await small.unroute(file)
+      }
       if (id === 'materials') await small.evaluate(() => window.__studio.commands.run('room.sample', 'Spatial distortion shader'))
       if (id === 'materials') await small.waitForFunction(() => window.__studio.vfx.active()?.id === 'mat:custom-distortion', null, { timeout: 20000 })
       await target.scrollIntoViewIfNeeded()

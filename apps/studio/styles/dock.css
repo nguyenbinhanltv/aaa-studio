@@ -2,6 +2,11 @@
 /* Studio v2 L5: the dock's tables (apps/studio/ui/table.ts), timeline lanes (apps/studio/ui/lanes.ts) and the
    Compare row (apps/studio/compare.ts). Tokens from styles/tokens.css. */
 
+/* ---- The running tasks, over the open tab: as far in as its content ---- */
+#studio [data-ui="dock"] .ui-tasks {
+  padding: var(--st-space-4) var(--st-space-5) 0;
+}
+
 /* ---- Data table ---- */
 #studio .ui-table {
   width: 100%;
@@ -21,6 +26,13 @@
 }
 #studio .ui-table .ui-num {
   text-align: right;
+}
+/* The panel grows with the window; a table's row and a line of words only as far as the eye follows them. */
+#studio [data-ui="dock"] :is(.ui-table, .lab-table) {
+  max-width: 960px;
+}
+#studio [data-ui="dock"] .ui-tabpanel p {
+  max-width: 100ch;
 }
 /* The header row stays at the top of the dock panel while the rows scroll under it: it is solid, and its line is a
    shadow (a sticky cell's own border scrolls away). */

@@ -109,7 +109,8 @@ export function createCharactersHandler({root=dataRoot()}={}){
    }
    if(action==='duplicate'&&parts.length===2){
     if(method!=='POST')throw new ApiError('method_not_allowed');
-    const copy=await duplicateCharacter(root,id,{suffix:COPY_SUFFIX[await language()]||' (copy)'});
+    const {name}=await readJSON(req);
+    const copy=await duplicateCharacter(root,id,{suffix:COPY_SUFFIX[await language()]||' (copy)',name});
     return sendJSON(res,201,await item(root,copy)),true;
    }
    if(action==='thumbnail'&&parts.length===2){

@@ -143,7 +143,8 @@ export function studioShell(o: {
   const crumb = h("h2", { data: { hook: "crumb" }, class: "sh-crumb m-0 truncate font-sans text-md font-semibold text-fg" }),
     name = h("strong", { id: "st-picture-item", class: "font-medium text-fg" }),
     sub = h("span", { class: "sh-sub" }),
-    about = h("p", { class: "m-0 truncate text-xs text-dim" }, name, " ", sub);
+    // One line, so a long name is cut: the whole of it to the mouse, and by keyboard in the tree and on the sheet.
+    about = h("p", { class: "m-0 truncate text-xs text-dim", on: { pointerenter: () => (about.title = `${name.textContent} ${sub.textContent}`.trim()) } }, name, " ", sub);
   const link = button({ variant: "ghost", size: "icon", cmd: "link.copy", label: t("Copy the link"), attrs: { title: t("Copy a link to this exact place: item, clip, frame, stage, camera") } }, icon("link"));
   const title = h("div", { data: { hook: "title" }, class: "st-title flex flex-none items-center gap-2 border-0 border-b border-solid border-line py-1.5 pr-2 pl-4" }, h("div", { class: "min-w-0 flex-1" }, crumb, about), link);
   const switches = {} as Record<PanelId, HTMLButtonElement>;
@@ -158,7 +159,12 @@ export function studioShell(o: {
     fps.nextSibling?.remove(); // The word after it in the page.
     status.append(h("span", { class: "order-last tabular-nums" }, fps, " FPS"));
   }
-  if (corner) tools.append(corner);
+  if (corner) {
+    // The page's own <aside>: here a group of the bar, not one more part of the page with no name.
+    corner.setAttribute("role", "group");
+    corner.setAttribute("aria-label", t("Sound"));
+    tools.append(corner);
+  }
   top.append(lead, search, tools);
 
   // Rail: the workspaces, a vertical tab row.

@@ -163,6 +163,7 @@ export function bloomRoom(): LabHost {
         t("Added to the robe's dissolve threshold (percent); not used with the Dissolve layer off"),
       );
       note(t("0 ms Charge · 1,120 ms Seal opens · 1,880 ms Dissolve."));
+      ctx.fold("mask", t("Brush mask"));
       const board = (pad = paintPad(ctx, {
         changed() {
           texture.needsUpdate = true;

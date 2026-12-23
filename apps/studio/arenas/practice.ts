@@ -63,7 +63,8 @@ export function practice(c: PracticeCtx) {
   }
   const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", args: true, attrs: { title: t("Give the keyboard, mouse and camera back to the Studio (Esc)"), data: { act: "leave" } } }, t("Leave control "), h("kbd", null, "Esc"));
   // The browser that says them is folded away in the fight: a narrow window breaks this line in two, never the buttons.
-  const keys = h("p", { data: { hook: "practice-keys" }, class: "m-0 min-w-0 text-xs text-dim" });
+  const help = h("span", { class: "mr-2" }),
+    keys = h("p", { data: { hook: "practice-keys" }, class: "m-0 min-w-0 text-xs text-dim" }, help, ...(practice.keys ?? []).flatMap(([key, what]) => [" ", h("span", { class: "mr-2 whitespace-nowrap" }, h("kbd", null, key), " " + what)]));
   bar.append(h("strong", { class: "flex-none" }, t("Training room")), keys, chips, h("span", { class: "flex-none text-xs text-dim" }, t("Key "), h("kbd", null, "T"), t(" changes the opponent")), out);
   c.shell.append(bar);
 
@@ -92,7 +93,7 @@ export function practice(c: PracticeCtx) {
     cam.detach();
     stage.view(null, c.each);
     face(against);
-    keys.textContent = keysOf(practice.fighters, start ? original : "");
+    help.textContent = keysOf(practice.fighters, start ? original : "");
     mode.set(true);
     // Studio v2 G8: the fight's keys and mouse listen only from here to leave() (fight/input.ts).
     practice.capture(true);

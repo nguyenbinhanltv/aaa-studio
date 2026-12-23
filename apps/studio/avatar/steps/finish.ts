@@ -1,12 +1,12 @@
 // Xưởng nhân vật, Chạy thử and Đã xong (round A6): what the VRM file holds (Tệp VRM), read from the file itself when it
 // loads, and what export still needs. The information written into the exported VRM is the workspace's Thông tin VRM
 // pane; export is avatar.exportVrm and avatar.exportKit (Shift+E, Shift+K).
-import { t } from "../../lang";
+import { num, t } from "../../lang";
 import { h } from "../../ui/dom";
 import { effect } from "../../ui/store";
 import { put, section, type LateContext, type LateState } from "./state";
 
-const size = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const size = (n: number) => (n >= 1048576 ? `${num(n / 1048576, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 export function fileFacts(s: LateState, c: LateContext) {
   const rows: [string, string][] = [

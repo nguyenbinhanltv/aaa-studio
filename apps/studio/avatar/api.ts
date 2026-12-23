@@ -9,11 +9,11 @@
 //   PATCH  …/avatars/<id>               {name}                        rename (refused while locked)
 //   DELETE …/avatars/<id>                                             to the trash ({ok, id}; refused while locked)
 //   POST   …/avatars/<id>/restore                                     back from the trash (Character)
-//   POST   …/avatars/<id>/duplicate                                   copy (201 Character)
+//   POST   …/avatars/<id>/duplicate     {name?}                       copy, under that name (201 Character)
 //   PUT    …/avatars/<id>/thumbnail?kind=custom|snapshot  image bytes   Character
 //   GET    …/avatars/<id>/files/<rel>                                 a file the character lists
 //   GET    …/avatars/<id>/export.vrm | export.charakit                downloads (a finished character for the VRM)
-//   POST   …/avatars/<id>/remake        {from, copy}                  make again from a step (Character; 201 with copy)
+//   POST   …/avatars/<id>/remake        {from, copy, name?}           make again from a step (Character; 201 with copy)
 //   GET    …/avatars/<id>/early                                       the data of steps 1-4 (Early)
 //   PATCH  …/avatars/<id>/early         {features?, marks?, proportion?, threeView?, meshSource?, turn?}   autosave (Early)
 //   PUT    …/avatars/<id>/early/source  image bytes, X-Filename       the source picture (Early)
@@ -160,7 +160,7 @@ export interface AvatarApi {
   getCharacter(id: string, o?: Ask): Promise<Detail>;
   createCharacter(name?: string): Promise<Character>;
   renameCharacter(id: string, name: string): Promise<Character>;
-  duplicateCharacter(id: string): Promise<Character>;
+  duplicateCharacter(id: string, name?: string): Promise<Character>;
   deleteCharacter(id: string): Promise<{ ok: true; id: string }>;
   /** Bring back the character deleted last under this id. */
   restoreCharacter(id: string): Promise<Character>;
@@ -176,7 +176,8 @@ export interface AvatarApi {
   dismissFailure(requestId: string): Promise<null>;
   /** Round A7: end a request past its time limit, keeping what the agent saved. */
   closeRequest(requestId: string): Promise<null>;
-  remake(id: string, from: StepId, copy: boolean): Promise<Character>;
+  /** `name`: the copy's. */
+  remake(id: string, from: StepId, copy: boolean, name?: string): Promise<Character>;
   finishCharacter(id: string): Promise<{ ok: true; id: string; finished: true }>;
   advanceToReview(id: string): Promise<{ ok: true; id: string; step: "review" }>;
   patchInfo(id: string, info: Partial<Info>): Promise<{ info: Info }>;
@@ -366,7 +367,7 @@ export function httpAvatarApi(project: string): AvatarApi {
     getCharacter: (id, o) => call("GET", `/${enc(id)}`, o),
     createCharacter: (name) => call("POST", "", { json: name ? { name } : {} }),
     renameCharacter: (id, name) => call("PATCH", `/${enc(id)}`, { json: { name } }),
-    duplicateCharacter: (id) => call("POST", `/${enc(id)}/duplicate`),
+    duplicateCharacter: (id, name) => call("POST", `/${enc(id)}/duplicate`, { json: { name } }),
     deleteCharacter: (id) => call("DELETE", `/${enc(id)}`),
     restoreCharacter: (id) => call("POST", `/${enc(id)}/restore`),
     setThumbnail: (id, file, kind = "custom") => call("PUT", `/${enc(id)}/thumbnail?kind=${kind}`, bytes(file)),
@@ -380,7 +381,7 @@ export function httpAvatarApi(project: string): AvatarApi {
     cancelJob: (requestId) => call("POST", `/requests/${enc(requestId)}/cancel`, { json: {} }),
     dismissFailure: (requestId) => call("POST", `/requests/${enc(requestId)}/dismiss`, { json: {} }),
     closeRequest: (requestId) => call("POST", `/requests/${enc(requestId)}/close`, { json: {} }),
-    remake: (id, from, copy) => call("POST", `/${enc(id)}/remake`, { json: { from, copy } }),
+    remake: (id, from, copy, name) => call("POST", `/${enc(id)}/remake`, { json: { from, copy, name } }),
     finishCharacter: (id) => call("POST", `/${enc(id)}/finish`),
     advanceToReview: (id) => call("POST", `/${enc(id)}/review`),
     patchInfo: (id, info) => call("PATCH", `/${enc(id)}/info`, { json: info }),

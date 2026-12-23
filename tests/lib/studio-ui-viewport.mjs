@@ -111,7 +111,14 @@ export async function viewport({ browser, base, outDir, errors }) {
     await ui('show', 'tab:clip'); await settle(page)
     const notes = await look(page)
     assert.equal(notes.cols, cols, `${size}: the inspector's open tab (${notes.panel}) has ${notes.cols} columns, the table says ${cols}`)
-    if (cols === 2) assert(notes.lefts >= 2, `${size}: the parts of ${notes.panel} do not sit side by side`)
+    if (cols === 2) {
+      assert(notes.lefts >= 2, `${size}: the parts of ${notes.panel} do not sit side by side`)
+      // A heading does not end the first column while its buttons start the second (Kiểm thử's Chụp ảnh).
+      await ui('show', 'ws:arena'); await ui('show', 'tab:checks'); await page.waitForTimeout(600)
+      const alone = await page.evaluate(() => [...document.querySelectorAll('#studio [data-hook="qa"] h3')].filter((e) => Math.abs(e.getBoundingClientRect().left - e.nextElementSibling.getBoundingClientRect().left) > 100).map((e) => e.textContent))
+      assert.deepEqual(alone, [], `${size}: a heading of Kiểm thử is not over its part`)
+      await ui('show', 'ws:animation'); await settle(page)
+    }
     report.sizes[size] = { canvas: g.canvas.map(Math.round), buffer: g.buffer, ratio, inspector: g.inspector, columns: notes.cols }
 
     await ui('toggle', 'panel:dock'); await settle(page)

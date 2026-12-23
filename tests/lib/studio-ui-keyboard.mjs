@@ -7,6 +7,7 @@
 //   "do tat ca tung chieu", then Ctrl+K "dung viec"), type a
 //   uniform's value (Alt+4, Ctrl+K "workspace tab shader", Ctrl+K "quet vat lieu", F6 to the inspector, Tab to the first number
 //   box, the value, Enter), undo it (Esc, Ctrl+Z), open and close the guide (?, Esc).
+//   Then on the transport bar: with the focus on Play, Space presses it and ← → go frame by frame, the focus staying.
 // Then: single-character shortcuts turned off by keyboard (the guide's switch) leave R doing nothing and Ctrl+K working,
 // and on again; docs/studio/guide.md's key table equals the guide's (tools/studio/keys-doc.mjs). The number of key presses
 // is printed and written to <buildDir>/studio-ui-keyboard.json.
@@ -103,6 +104,15 @@ export async function keyboard({ open, outDir, errors }) {
   report.frame = [f0, f1]
   assert(f0.stopped && f1.stopped && Math.abs((f1.t - f0.t) * f0.fps - 1) < 0.05, 'Space then →: ' + JSON.stringify(report.frame))
   step('tới một frame', at)
+
+  // The same from Play on the transport bar: Space is the button's, the arrows go frame by frame, the focus stays.
+  await page.focus('#studio [data-ui="transport"] [data-act="play"]')
+  const onBar = () => ev(() => ({ stopped: window.__studio.tl.stopped, frame: Math.round(window.__studio.now().t * window.__studio.tl.fps), act: document.activeElement.dataset.act }))
+  const bar = [await onBar()]
+  for (const k of ['ArrowLeft', 'Space', 'Space', 'ArrowRight']) { await page.keyboard.press(k); await wait(200); bar.push(await onBar()) }
+  report.bar = bar
+  assert(bar.every((b) => b.act === 'play') && bar.map((b) => +b.stopped).join('') === '11011' && bar[1].frame === bar[0].frame - 1 && bar[4].frame === bar[3].frame + 1, 'the keys on the transport bar: ' + JSON.stringify(bar))
+  await press('Escape')
 
   // 4. A note: N, the words, Ctrl+Enter.
   at = keys

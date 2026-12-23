@@ -164,13 +164,15 @@ function newId() {
     Math.random().toString(36).slice(2, 5).padEnd(3, "0")
   );
 }
+const roomIn = (n: Partial<Note>): { id: string; state?: unknown } | null | undefined => n.state?.room ?? (n.vfx as { room?: { id: string } | null } | undefined)?.room;
 /** The test room a note was written in: the note is the room's, and the item chosen before is only where to go back to.
  *  One from before `state` has its room in `vfx`. */
-export const roomOf = (n: Partial<Note>): string | undefined => (n.state?.room ?? (n.vfx as { room?: { id: string } | null } | undefined)?.room)?.id;
-/** What a note is about, or what is on view: a room, else an item. */
+export const roomOf = (n: Partial<Note>): string | undefined => roomIn(n)?.id;
+/** What a note is about, or what is on view: a room, else an item. A room that shows one of many (a reference effect, a
+ *  material sample) names it in its state: the note is that one's. */
 const about = (n: Partial<Note>) => {
-  const room = roomOf(n);
-  return room ? "room:" + room : n.item;
+  const room = roomIn(n);
+  return room ? `room:${room.id}:${(room.state as { id?: string } | null | undefined)?.id ?? ""}` : n.item;
 };
 /** `arenas`: what the project calls its own arena keys (its environment capability). */
 export function whereText(n: Partial<Note>, arenas: Record<string, string> = {}) {

@@ -24,7 +24,7 @@ export function stateHost(o: {
   replay: Pick<Replay, "heldAt" | "seed">;
   /** The project's controls that carry a link field (bloom, q). */
   ctl: Pick<Controls, "read" | "write">;
-  cast: Pick<Cast, "items" | "item" | "put" | "isBoss" | "apart" | "own" | "saved" | "made" | "documentNow">;
+  cast: Pick<Cast, "items" | "item" | "put" | "isBoss" | "apart" | "own" | "saved" | "made" | "documentNow" | "missing">;
   dummy: { readonly on: boolean };
   /** The project's one palette, by name. */
   palette(): string;
@@ -110,12 +110,17 @@ export function stateHost(o: {
     src: t("effect source"), clip: "clip", speed: t("speed"), loop: t("Loop"), still: t("In place"), fx: t("move"), shot: t("camera angle"),
     cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed",
   };
+  /** The item the last state named is on stage, but its file did not come. */
+  let unread = false;
   const stateApi = studioState({
     read,
     follow: () => !o.captured(),
     // U1.1: a link, a note or __studio.restore() that could not be applied whole says which parts it left out; a part
     // that threw makes it an error message with "Chép chi tiết".
     skipped(parts, errors) {
+      // The picture says what that item is missing (./character.ts), and its clips are in the same file.
+      if (unread && cast.missing() && !errors.length) parts = parts.filter((p) => p !== "item" && p !== "clip");
+      if (!parts.length) return;
       // U2.4: the held uniforms name the "<material key>|<uniform>" that found nothing (apps/studio/shaderlab.ts).
       const missed = shader.missed();
       const name = (p: string) => (p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? t(" and {n} more", { n: missed.length - 3 }) : ""})` : PART_NAMES[p] ?? p);
@@ -129,6 +134,7 @@ export function stateHost(o: {
         return !!w && (go.workspace(w), true);
       },
       async item(s) {
+        unread = false;
         // U2.3: a saved model's item comes with the project's document.
         if (s.item && isModelItem(s.item) && !items.some((i) => i.id === s.item)) await cast.documentNow();
         // U4.8: a character finished in Xưởng nhân vật comes with the project's list of them.
@@ -157,8 +163,10 @@ export function stateHost(o: {
           return true;
         }
         if (it !== cast.item) go.choose(it);
-        const o = cast.own(it);
-        return o ? await o.load() : true;
+        const o = cast.own(it),
+          ok = o ? await o.load() : true;
+        unread = !ok;
+        return ok;
       },
       arena: (s) => go.arena(go.allowedKey(s.arena!)),
       // Studio v3 W7: the project keeps one palette (its effects capability names it); an old link's name changes nothing.

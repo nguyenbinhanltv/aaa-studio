@@ -16,6 +16,7 @@ import { paintBrush } from "../../../../packages/vfx/library/brushes.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
+import { offWhy } from "../../ui/button";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
 import { projectKey } from "../../project/storage";
@@ -397,8 +398,7 @@ export function prismRoom(): LabHost {
       // ---- 70: snapshots in this browser, out and in as JSON.
       ctx.fold("copies", t("Collection"));
       const title = ctx.text("room.name", t("Name"), p.name, (v) => (draft = v), t("The name of the saved copy (42 characters)"));
-      // A name, not a search: Esc does not empty it.
-      Object.assign(title.root.querySelector("input")!, { type: "text", maxLength: 42 });
+      title.root.querySelector("input")!.maxLength = 42;
       const shelf = h("div", { class: "chips vx-shelf" });
       ctx.panel.append(shelf);
       let items: PrismItem[] = [],
@@ -429,6 +429,7 @@ export function prismRoom(): LabHost {
             return b;
           }),
         );
+        offWhy(drop, chosen < 0 && t("Choose a saved copy to delete."));
         if (!items.length) shelf.append(h("em", { data: { hook: "room-note" }, class: "vx-note" }, t("No saved copies yet.")));
         // Opening one by keyboard keeps the keyboard on it.
         (shelf.children[focused] as HTMLElement | undefined)?.focus();
@@ -463,7 +464,7 @@ export function prismRoom(): LabHost {
         },
         t("Keep the recipe, the six layers and the mask being drawn in this browser (24 at most)"),
       );
-      ctx.command(
+      const drop = ctx.command(
         "room.drop",
         t("Delete the copy"),
         () => {

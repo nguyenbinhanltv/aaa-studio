@@ -3,6 +3,8 @@
 //   grid     a card for every effect of manifest.json; "impact-frame" leaves 2; the group screen leaves 2; opening the grid asks for exactly one image,
 //            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; (UX11) at 1366 x 768 at least 12 cards are
 //            whole in the main region and a scroll of 120 frames has a median frame of at most 17.5 ms
+//            "chém lửa" and "fire slash" find what they mean, on an English page too, a name with the word itself first
+//            Hiệu ứng kế goes through the cards found, not the whole catalogue
 //   filters  (V3) "water" and "continuous" are two clicks and leave the one effect that is both; the groups count what is
 //            left; a chip pressed again is off; Bỏ lọc clears; the filters are not over the test rooms
 //   adjust   (V3) an Eteru effect on the stage has three colours and five numbers: a colour changes the picture and links no
@@ -10,14 +12,20 @@
 //            changes are copied as the engine reads them and a reload keeps them (the card says "Đã sửa" and the new
 //            length); an effect of 00GameDevs has no such controls. That they are saved: tests/project-windows.mjs
 //   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, Về lưới
-//            brings the grid back, and the card keeps the room's last picture
+//            brings the grid back, and the card keeps the room's last picture. A room not opened yet has its cell of the
+//            project's one picture, at most 200 kB, asked for when the group shows; a room the project has none of, the icon
+//   groups   while a room or an effect shows, the list marks the group it is in, and Về lưới comes back to its card; a
+//            group pressed then goes back to the grid, on that group
 //   card     choosing a card asks for nothing, Thử trên sân for exactly its one effect file (an Eteru card: the engine and its
 //            presets); the inspector shows the source's licence ("MIT · © 2026 00GameDevs", "Apache-2.0 · SunneV, …"), the
 //            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
 //   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
+//   place    with no anchor chosen an effect goes to the grip of HIYUKI's katana, on a clip that starts again; the fight's
+//            blade is not offered, 300 m from her
 //   scene    fireball at the tip anchor while HIYUKI's ue_katana_iai plays: within 5 cm of host.tip() at three sampled
 //            frames; its second play links 0 programs; the scene's lights stay as many. host.tip() is the fight's
 //            fighter's (the stand-in's, which stands still), not HIYUKI's katana: the anchor is checked, not the swing
+//   left     a reload brings back the group, the card chosen and where it goes on the character
 //   cost     the frame-contract sample at frame 44 adds 2 draw calls
 //   panel    with the effect on the stage every control of Hiệu ứng has a name in words, a list's arrow is in its box and
 //            the link has the text's colour
@@ -150,6 +158,23 @@ async function failures() {
   }
 }
 
+// ---- english: an English page finds by the Vietnamese words too ----
+async function english() {
+  const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })).newPage()
+  try {
+    await p.goto(demoURL(base + 'studio?item=hiyuki&ws=library'))
+    await p.waitForFunction(() => window.__studio?.vfx?.library(), null, { timeout: 90000 })
+    await p.click('#studio [data-hook="library-search"]')
+    await p.keyboard.type('kiếm lửa')
+    await p.waitForSelector('#studio [data-hook="card"][data-fx="fire-god-sword"]', { timeout: 5000 }).catch(() => {})
+    const cards = await p.$$eval('#studio [data-hook="card"][data-fx]', (l) => l.map((c) => c.dataset.fx))
+    assert(cards.length > 0 && cards.length < 10 && cards.includes('fire-god-sword'), '"kiếm lửa" on an English page finds ' + cards)
+    say('english', cards.join(' '))
+  } finally {
+    await p.context().close()
+  }
+}
+
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14247, strictPort: true } })
 const base = server.resolvedUrls.local[0]
@@ -231,6 +256,33 @@ try {
   assert.deepEqual(shownIds.sort(), ['impact-frame', 'impact-frame-2'], 'cards left: ' + shownIds)
   const accents = await v(() => window.__studio.vfx.library().search('hoa than kiem'))
   assert(accents >= 1, '"hoa than kiem" finds ' + accents + ' (Hỏa thần kiếm)')
+  // The words of a wish, in either language: no name has them both, their meaning does; a name that has the word comes first.
+  const wishes = await v(async () => {
+    const out = {}
+    for (const q of ['chém lửa', 'kiếm lửa', 'fire slash', 'sword']) {
+      await window.__studio.vfx.library().search(q)
+      out[q] = [...document.querySelectorAll('#studio [data-hook="card"][data-fx]')].map((c) => [c.getBoundingClientRect(), c.dataset.fx]).sort(([a], [b]) => a.top - b.top || a.left - b.left).map(([, id]) => id)
+    }
+    return out
+  })
+  for (const q of ['chém lửa', 'kiếm lửa', 'fire slash']) assert(wishes[q].includes('fire-god-sword'), `"${q}" finds ` + wishes[q])
+  assert(['fire-god-sword', 'energy-sword-wave', 'precision-sword-rain'].every((id) => wishes.sword.slice(0, 3).includes(id)) && wishes.sword.includes('weapon-smear'), '"sword" finds ' + wishes.sword)
+  // Hiệu ứng kế steps through what the grid lists, in its order.
+  const turn = await v(async () => {
+    const wait = (n) => new Promise((r) => setTimeout(r, n))
+    await window.__studio.vfx.library().search('impact-frame')
+    const seen = [], now = () => window.__studio.vfx.room()?.state?.id
+    await window.__studio.vfx.library().view('impact-frame')
+    for (let i = 0; i < 2; i++) {
+      const was = now()
+      document.querySelector('#studio [data-cmd="room.next"]').click()
+      for (let k = 0; k < 100 && now() === was; k++) await wait(50)
+      seen.push(now())
+    }
+    await window.__studio.commands.run('lib.grid')
+    return seen
+  })
+  assert.deepEqual(turn, ['impact-frame-2', 'impact-frame'], 'Hiệu ứng kế among the two found')
   await v(() => window.__studio.vfx.library().search(''))
   const screen = await v(() => window.__studio.vfx.library().group('screen'))
   assert.equal(screen, 2, 'group screen leaves ' + screen)
@@ -238,8 +290,29 @@ try {
   say('search: impact-frame 2, "hoa than kiem"', accents, ', group screen 2')
 
   // ---- rooms (UX11): cards of the same grid ----
-  const rooms = await v(async () => ({ shown: await window.__studio.vfx.library().group('rooms'), all: (await window.__studio.vfx.rooms()).filter((r) => r.ready).length }))
+  // One room is left without its picture, as in a project that has made none.
+  const bare = 'materials'
+  const rooms = await v(async (bare) => {
+    const all = (await window.__studio.vfx.rooms()).filter((r) => r.ready), pictured = all.filter((r) => r.picture).length
+    delete all.find((r) => r.id === bare).picture
+    return { shown: await window.__studio.vfx.library().group('rooms'), all: all.length, pictured }
+  }, bare)
   assert(rooms.shown > 0 && rooms.shown === rooms.all, 'the group Phòng thử: ' + JSON.stringify(rooms))
+  await wait(500)
+  const roomCards = await v(() => [...document.querySelectorAll('#studio [data-hook="card"][data-room]')].map((c) => {
+    const look = getComputedStyle(c.firstElementChild)
+    return { id: c.dataset.room, icon: !!c.querySelector('svg'), cell: look.backgroundImage === 'none' ? null : look.backgroundPosition }
+  }))
+  // A search above may have shown rooms, and effects of the other source with their own sheet.
+  const sheet = asked.paths.slice(before).filter((p) => /\.(webp|png|jpe?g|avif|gif)$/.test(p) && !p.startsWith('/vfx-vendor/thumbs/'))
+  assert.equal(rooms.pictured, rooms.all, 'rooms with no picture: run tools/studio/vfx-thumbs.mjs --rooms')
+  assert.equal(roomCards.length, rooms.all, 'every room card is in the DOM')
+  assert.deepEqual(roomCards.filter((c) => c.icon || !c.cell).map((c) => [c.id, c.icon, c.cell]), [[bare, true, null]], 'the only card with an icon and no picture')
+  assert.equal(new Set(roomCards.map((c) => c.cell)).size, rooms.all, 'two rooms show the same cell: ' + JSON.stringify(roomCards))
+  assert.equal(sheet.length, 1, 'the rooms asked for these images: ' + sheet)
+  const sheetBytes = (await (await page.request.get(base.replace(/\/$/, '') + sheet[0])).body()).length
+  assert(sheetBytes > 0 && sheetBytes <= 200 * 1024, "the rooms' picture " + sheetBytes + ' B')
+  say('room cards', roomCards.length, 'one picture', sheetBytes, 'B')
   await page.click('#studio [data-hook="card"][data-room="eclipse"]')
   await page.click('#studio [data-hook="card-facts"] [data-cmd="vfx.room.open"]')
   await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse' && document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
@@ -268,6 +341,28 @@ try {
   await v(() => window.__studio.commands.run('lib.grid'))
   await v(() => window.__studio.vfx.library().group(''))
   say('rooms', JSON.stringify(rooms))
+
+  // ---- groups: where one is while something shows, and the way back by a group ----
+  const where = async () => {
+    await wait(400)
+    return v(() => {
+      const marked = [...document.querySelectorAll('#studio [data-cmd="lib.group"][aria-pressed="true"]')].map((b) => b.dataset.group).join()
+      if (document.querySelector('#studio [data-main="library"]').hidden) return [marked, window.__studio.vfx.room()?.id ?? null, 'stage']
+      return [marked, window.__studio.vfx.room()?.id ?? null, 'grid', document.querySelector('#studio [data-hook="card"][aria-selected="true"]')?.dataset.room ?? null]
+    })
+  }
+  const walk = {}
+  await v(() => window.__studio.commands.run('vfx.room.open', 'moon'))
+  walk.room = await where()
+  await page.click('#studio [data-cmd="lib.grid"]')
+  walk.back = await where()
+  await v(() => window.__studio.vfx.library().group('smoke'))
+  await v(() => window.__studio.commands.run('lib.room', 'ice-shard'))
+  walk.effect = await where()
+  await page.click('#studio [data-cmd="lib.group"][data-group="beam"]')
+  walk.group = await where()
+  assert.deepEqual(walk, { room: ['rooms', 'moon', 'stage'], back: ['rooms', null, 'grid', 'moon'], effect: ['projectile', 'vendor', 'stage'], group: ['beam', null, 'grid', null] }, 'the group marked, the room, what shows, the card chosen')
+  await v(() => window.__studio.vfx.library().group(''))
 
   // ---- card ----
   const id = 'fireball'
@@ -457,6 +552,25 @@ try {
   const CLIP = 'ue_katana_iai'
   await v((c) => window.__studio.tl.pick(c), CLIP)
   await wait(300)
+  // With nothing chosen the effect goes where the character on the stage holds her sword, and the clip starts again: it is seen
+  // at once. The fight's blade, 300 m away, is not offered.
+  await page.waitForFunction(() => window.__studio.now().t > 4, null, { timeout: 15000 })
+  await page.click('#studio [data-cmd="lib.place"]')
+  await page.waitForFunction(() => window.__studio.vfx.library().placed(), null, { timeout: 15000 })
+  const first = await v(() => ({ ...window.__studio.vfx.library().placed(), t: window.__studio.now().t, off: [...document.querySelectorAll('#studio [data-hook="card-facts"] select')][0].selectedOptions[0].parentElement.querySelectorAll('option:disabled').length }))
+  // Its settings go to the clipboard, to write down.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.click('#studio [data-cmd="lib.copy"]')
+  await wait(200)
+  const copied = await v(async () => [await navigator.clipboard.readText(), [...document.querySelectorAll('[data-hook="toast"]')].map((x) => x.textContent).at(-1)])
+  assert.deepEqual([JSON.parse(copied[0] || 'null'), copied[1]], [{ effect: id, name: 'Blazing Fireball', anchor: 'socket', bone: 'katana_gripR', offset: [0, 0, 0], scale: 1 }, 'Đã chép thông số.'], 'Chép thông số')
+  await v(() => window.__studio.vfx.library().place({ kind: 'pos' }))
+  const ground = await v(() => window.__studio.vfx.library().placed().at)
+  await v(() => window.__studio.vfx.library().unplace())
+  const reach = Math.hypot(...first.at.map((x, i) => x - ground[i]))
+  say('placed first', JSON.stringify({ anchor: first.anchor, reach: +reach.toFixed(2), t: +first.t.toFixed(2), off: first.off }))
+  assert.deepEqual([first.anchor.kind, first.anchor.bone, first.off], ['socket', 'katana_gripR', 2], 'the anchor nobody chose: ' + JSON.stringify(first))
+  assert(reach < 4 && first.t < 3, `the effect is ${reach.toFixed(2)} m from the character, the clip at ${first.t.toFixed(2)} s`)
   const lights0 = await v(() => window.__studio.vfx.library().lights())
   const placedOk = await v(() => window.__studio.vfx.library().place({ kind: 'tip', offset: [0, 0, 0], scale: 1 }))
   assert(placedOk, 'placing ' + id + ' failed')
@@ -529,10 +643,32 @@ try {
   })
   if (live) assert(live.whole, 'a live move is not reported as the whole frame: ' + JSON.stringify(live))
 
+  // ---- left ----
+  const asLeft = async () => ({
+    copy: JSON.parse((await v(() => window.__studio.commands.run('lib.copy'))) ?? 'null'),
+    ...(await v(() => ({ group: document.querySelector('#studio [data-cmd="lib.group"][aria-pressed="true"]')?.firstChild.textContent, scale: +[...document.querySelectorAll('#studio [data-hook="card-facts"] input[type="number"]')].at(-1).value }))),
+  })
+  await v(() => window.__studio.ui.show('ws:library'))
+  await v(() => window.__studio.commands.run('lib.group', 'projectile'))
+  await v((x) => window.__studio.vfx.library().pick(x), id)
+  for (const a of [{ kind: 'pos' }, { offset: 1, value: 0.3 }, { scale: 1.4 }]) await v((x) => window.__studio.commands.run('lib.anchor', x), a)
+  const left = await asLeft()
+  await page.reload()
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await v(() => window.__studio.ui.show('ws:library'))
+  await page.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 30000 })
+  await wait(500)
+  const back = await asLeft()
+  say('left', JSON.stringify(back))
+  assert.deepEqual([left.copy.effect, left.copy.anchor, left.copy.offset, left.copy.scale, left.scale], [id, 'pos', [0, 0.3, 0], 1.4, 1.4], 'the settings before the reload: ' + JSON.stringify(left))
+  assert.deepEqual(back, left, 'the library is not as it was left')
+
   assert.deepEqual(errors, [], 'page errors: ' + errors.slice(0, 3).join(' | '))
   await page.close()
   page = null
   await failures()
+  await english()
   console.log('vfx-library passed')
 } catch (e) {
   console.error('FAILED', e.message)

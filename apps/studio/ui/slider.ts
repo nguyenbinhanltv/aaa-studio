@@ -15,6 +15,9 @@ interface SliderOptions {
   disabled?: boolean;
   /** "kit" (default): the kit's track and thumb; "native": the browser's, styled by the stylesheet around it. */
   look?: "kit" | "native";
+  /** The value in words, with its unit: a screen reader says it in place of the bare number. Not for a value written every
+   *  frame. */
+  say?: (v: number) => string;
   onInput?: (v: number) => void;
   onChange?: (v: number) => void;
   /** Any other attribute: class, data-*, title, ... */
@@ -27,6 +30,10 @@ export function slider(o: SliderOptions) {
     step = o.step ?? 1;
   const kit = o.look !== "native";
   const paint = () => kit && el.style.setProperty("--ui-fill", `${((+el.value - min) / (max - min || 1)) * 100}%`);
+  const tell = () => {
+    const text = o.say?.(+el.value);
+    if (text !== undefined && el.getAttribute("aria-valuetext") !== text) el.setAttribute("aria-valuetext", text);
+  };
   const set = (v: number, fire = false) => {
     const was = el.value;
     el.value = String(Math.max(min, Math.min(max, Math.round((v - min) / step) * step + min)));
@@ -35,6 +42,7 @@ export function slider(o: SliderOptions) {
       o.onInput?.(+el.value);
       o.onChange?.(+el.value);
     }
+    tell();
   };
   const el = h("input", {
     ...o.attrs,
@@ -46,7 +54,7 @@ export function slider(o: SliderOptions) {
     "aria-label": o.label,
     disabled: o.disabled,
     on: {
-      input: () => (paint(), o.onInput?.(+el.value)),
+      input: () => (paint(), o.onInput?.(+el.value), tell()),
       change: () => o.onChange?.(+el.value),
       keydown: (e: KeyboardEvent) => {
         const big = step * 10;

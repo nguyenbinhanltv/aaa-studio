@@ -44,6 +44,12 @@ export interface Anchor {
 /** The subject's socket bones, by name. */
 export const socketsOf = (host: PlaceHost) => (host.bones?.() ?? []).filter((b) => SOCKET.test(b.name) && !FINGER.test(b.name));
 
+/** Whether the fight's weapon point is the subject's own: that sword is within reach of where the subject stands. HIYUKI, on a
+ *  stand of her own, has her hands and the grip of her katana; the fighter's blade is 300 m below her. */
+export const hasBlade = (host: PlaceHost) => !!host.tip && new T.Vector3().fromArray(host.tip()).distanceTo(host.at()) < 5;
+/** The bone of `names` a weapon is held by: the weapon's own, else the right hand, else the first. */
+export const weaponHand = (names: string[]) => names.find((n) => /grip|weapon/i.test(n)) ?? names.find((n) => /hand[_.]?r(ight)?$|right_?hand$|_r_hand$/i.test(n)) ?? names[0];
+
 /** The scene's lights that draw (three counts only visible ones into its programs). */
 export function lightCount(scene: T.Object3D) {
   let n = 0;
@@ -79,6 +85,7 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   }
   const src = build(host.scene, gl, camera, () => {}, {
     origin: here,
+    ground: () => anchor.kind === "pos",
     after(group) {
       group.position.copy(here);
       group.scale.setScalar(scale0 * anchor.scale);

@@ -12,6 +12,7 @@
 import { t } from "../../lang";
 import "./steps13.css";
 import { h } from "../../ui/dom";
+import { history } from "../../ui/history";
 import { computed, effect, signal, type Read } from "../../ui/store";
 import { errorWords, type AvatarApi, type Character, type Early, type Request } from "../api";
 import type { KindId, Place } from "../steps";
@@ -65,6 +66,10 @@ export function earlyState(w: Workshop) {
   const pend = { marks: false };
   let version = 0,
     timer = 0;
+  /** Who waits for the save on its way: every change since the last one goes with it. */
+  const waiting: ((saved: boolean) => void)[] = [];
+  /** The marks before the undo or redo that waits to be saved: refused, its step stays, and so do they. */
+  let before: Marks | null = null;
   const on = computed(() => w.shown() && !!w.view() && MINE.includes(w.view()!));
   /** Nothing may be changed: looking back, or the agent works on the character. */
   const ro = computed(() => w.reviewing() || w.locked());
@@ -92,6 +97,8 @@ export function earlyState(w: Workshop) {
   // Fetch when another character opens or this one changed on the server.
   function follow(c: { id: string }) {
     if (c.id !== forId) {
+      // Marks and notes that wait are saved now, on the character they were made on.
+      if (pend.marks && forId) void send(forId, version);
       forId = c.id;
       stamp = null;
       pend.marks = false;
@@ -117,30 +124,44 @@ export function earlyState(w: Workshop) {
     else if (!data.peek()) await load(c.id);
   }
 
+  function answer(all: typeof waiting, saved: boolean) {
+    for (const done of all) done(saved);
+  }
   async function send(id: string, v: number) {
+    const all = waiting.splice(0),
+      back = before;
+    before = null;
     try {
       const d = await w.api.patchEarly(id, { marks: marks.peek() });
+      answer(all, true);
       if (forId !== id) return;
       if (version === v) pend.marks = false;
       data.set(d);
       stamp = d.updatedAt;
     } catch (e) {
-      if (forId === id && version === v) pend.marks = false;
+      if (forId === id && version === v) {
+        pend.marks = false;
+        if (back) marks.set(back), overlays();
+      }
+      answer(all, false);
       w.toast(t("Could not save the marks: {e}", { e: errorWords(e) }));
       w.note(t("Could not save the marks: {e}", { e: errorWords(e) }));
       void w.refresh();
     }
   }
-  /** Set the marks (an edit on screen): saved a short wait after the last change, the agent's pictures redrawn. */
-  function setMarks(next: Marks) {
+  /** Set the marks (an edit on screen): saved a short wait after the last change, the agent's pictures redrawn.
+   *  Answers whether they were saved. */
+  function setMarks(next: Marks): Promise<boolean> {
     const id = forId;
-    if (!id) return;
+    if (!id) return Promise.resolve(false);
+    before = history.replaying ? (before ?? marks.peek()) : null;
     marks.set(next);
     pend.marks = true;
     const v = ++version;
     clearTimeout(timer);
     timer = window.setTimeout(() => void send(id, v), WAIT.marks);
     overlays();
+    return new Promise((done) => waiting.push(done));
   }
   /** The requests read what the steps saved: send what waits first. */
   async function flush() {
@@ -148,6 +169,8 @@ export function earlyState(w: Workshop) {
       clearTimeout(timer);
       await send(forId, version);
     }
+    clearTimeout(overlayTimer);
+    drawing = drawing.then(() => draw(forId));
     await drawing;
   }
 

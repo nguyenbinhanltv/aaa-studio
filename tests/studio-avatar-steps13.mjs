@@ -13,12 +13,13 @@
 //             locked or not on view, and say so; the marked picture sent for the agent and removed with its marks; with
 //             marks only image-fix shows, with its count, and its input lists the numbered notes and the redo; the
 //             fix gives new versions of the marked images and ends their marks; prev and next go round; read-only
-//             while looking back
+//             while looking back; a note just written is saved when another character is chosen at once; Esc goes back
+//             to the sheet, and drops a stroke being drawn
 //   mesh      the whole mesh stands between the strip and the step's frame;
 //             after the agent's models: the head and body FBX read through the engine (packages/avatar/models.mjs), a
 //             grey solid on the turntable of the shared stage, the file's vertices, triangles and materials; Thân,
 //             Wireframe, Xoay chậm, Chính diện (still, the front to the camera, wherever the view was turned); Xoay 90°
-//             of the user's own file does the same and is undone; Dựng lại thân asks regenerate {part: body}, the screen says the agent
+//             of the user's own file does the same and is undone, as is another file in its place; Dựng lại thân asks regenerate {part: body}, the screen says the agent
 //             remakes it and shows the new mesh after complete; read-only while the agent works
 //   gpu       one WebGL context; going through steps 1-3 three times leaves the geometries and textures as they were
 //   idle      an idle step writes no DOM (childList) in the panels, the strip or the frame
@@ -132,6 +133,9 @@ try {
   const imagesButton = () => v(() => { const b = document.querySelector('#studio [data-ask="images"]'); return b && { disabled: b.disabled, title: b.title } })
   report.sourceEmpty = { ...empty, images: await imagesButton() }
   assert(empty.wide && empty.drop, 'no wide frame or no drop zone: ' + JSON.stringify(empty))
+  // What the pointer does to the picture is said only where there is one to turn: not here, on the mesh.
+  const pointer = () => v(() => [...document.querySelectorAll('#studio [data-hook="status-hints"] span')].filter((e) => e.checkVisibility()).map((e) => e.textContent))
+  report.hints = { source: await pointer() }
   assert.deepEqual(empty.tips, ['Cả người', 'Một nhân vật', 'Ít che khuất', 'Nền đơn giản'])
   assert(!empty.features, 'Đặc điểm cần giữ shows before the source picture')
   assert((await imagesButton()).disabled && /cần ảnh nguồn/.test((await imagesButton()).title), 'the images request is not refused without a picture')
@@ -212,6 +216,13 @@ try {
   await run('avatar.markTool', 'ring')
   await drag([0.3, 0.5], [0.6, 0.7])
   await drag([0.3, 0.5], [0.305, 0.505], 2) // too short: no ring
+  // Nor is a click one, with any tool that is dragged: it says how to draw, once while the message is up.
+  await page.mouse.click(...at(0.7, 0.2))
+  await run('avatar.markTool', 'pen')
+  await page.mouse.click(...at(0.7, 0.2))
+  await frames()
+  report.click = await v(() => [...document.querySelectorAll('[data-hook="toast"]')].map((n) => n.textContent).filter((t) => /kéo để vẽ/.test(t)))
+  assert.deepEqual([report.click, (await early()).marks.length], [['Giữ chuột và kéo để vẽ. Muốn đánh dấu một chỗ bằng một lần bấm, chọn “Ghi chú”.'], 2], 'a click with a tool that is dragged')
   await run('avatar.markTool', 'arrow')
   await run('avatar.markColor', '#3d8bfd')
   await drag([0.8, 0.8], [0.6, 0.6])
@@ -271,6 +282,9 @@ try {
   await page.mouse.click(...pin)
   await frames()
   assert.equal((await early()).marks.length, 5, 'erase did not remove the pin')
+  // On an empty spot it says what it is for.
+  await page.mouse.click(...pin)
+  await page.locator('[data-hook="toast"]').filter({ hasText: 'Ở đây không có dấu nào. Bấm vào một dấu trên ảnh để xóa dấu đó.' }).waitFor({ timeout: 5000 })
   // Prev and next go round through the source and the images.
   assert.equal(await run('avatar.imagePrev'), 'head-front')
   assert.equal(await run('avatar.imagePrev'), 'source')
@@ -296,8 +310,31 @@ try {
   await page.keyboard.press('Shift+G')
   await frames()
   assert.deepEqual([opened, await holder()], ['avatar-art', 'body-left'], 'the keyboard is lost when an image opens or closes')
+  // Esc goes back to the sheet: at once from the image, from a note after a first one that leaves the box.
+  const esc = async () => {
+    await page.keyboard.press('Escape')
+    await frames()
+    return [(await early()).open, await holder()]
+  }
+  await page.keyboard.press('Enter')
+  await frames()
+  assert.deepEqual(await esc(), [null, 'body-left'], 'Esc on an open image')
   assert.equal(await run('avatar.image', 'head-front'), true)
   await frames()
+  await page.focus('#studio textarea[data-note]')
+  assert.deepEqual([await esc(), await esc()], [['head-front', 'BODY'], [null, 'head-front']], 'Esc in a note, then again')
+  // In the middle of a stroke it drops the stroke only.
+  assert.equal(await run('avatar.image', 'head-front'), true)
+  await run('avatar.markTool', 'ring')
+  await frames()
+  await measure()
+  await page.mouse.move(...at(0.2, 0.2))
+  await page.mouse.down()
+  await page.mouse.move(...at(0.6, 0.6), { steps: 4 })
+  const dropped = await esc()
+  await page.mouse.up()
+  await frames()
+  assert.deepEqual([dropped, (await early()).marks.length], [['head-front', 'avatar-art'], 5], 'Esc while a ring is drawn')
   // The marked picture for the agent.
   await page.waitForTimeout(1600)
   const overlays = await agent('overlays', a.id)
@@ -322,7 +359,16 @@ try {
   const before = (await v((id) => window.__studio.avatar.api.getEarly(id), a.id)).images
   const fix = await ask('image-fix')
   assert(/4\. head-front: Thêm nốt ruồi/.test(fix.text) && /5\. head-front: làm lại cả ảnh/.test(fix.text), 'the image-fix input: ' + fix.text)
-  await finish(fix.id)
+  // A note's box while the agent works: it cannot be written in, and looks so.
+  const noteBox = () => v(() => { const e = document.querySelector('#studio [data-hook="avatar-note"] textarea'), c = getComputedStyle(e); return [e.readOnly, c.borderTopColor === 'rgba(0, 0, 0, 0)'] })
+  report.noteBox = [await noteBox()]
+  await agent('begin', fix.id)
+  await refresh()
+  await page.waitForTimeout(250)
+  report.noteBox.push(await noteBox())
+  assert.deepEqual(report.noteBox, [[false, false], [true, true]], 'the box of a note while the agent works: ' + JSON.stringify(report.noteBox))
+  await agent('complete', fix.id)
+  await refresh()
   await page.waitForFunction(() => window.__studio.avatar.early.state().marks.length === 0, null, { timeout: 10000 })
   const after = (await v((id) => window.__studio.avatar.api.getEarly(id), a.id)).images
   assert(after['head-front'].url !== before['head-front'].url && after['head-left'].url === before['head-left'].url, 'image-fix changed the wrong images')
@@ -346,6 +392,22 @@ try {
   await run('avatar.marksClear')
   await page.waitForTimeout(1600)
   assert.deepEqual(await agent('overlays', a.id), {}, 'Xóa mọi dấu left a marked picture')
+  // A note just written, then another character at once: it is saved, and a request finds the marked picture.
+  await page.mouse.click(...at(0.4, 0.4))
+  await frames()
+  await page.keyboard.type('Áo dài')
+  const other = (await byName('Nhân vật mẫu B')).id
+  await run('avatar.pick', other)
+  await page.waitForFunction((id) => window.__studio.avatar.early.state().id === id, other, { timeout: 10000 })
+  const kept = await v((id) => window.__studio.avatar.api.getEarly(id).then((d) => d.marks.items.map((m) => m.note)), a.id)
+  await run('avatar.pick', a.id)
+  await loaded()
+  await v(() => window.__studio.avatar.early.flush())
+  report.left = { kept, overlays: Object.keys(await agent('overlays', a.id)) }
+  assert.deepEqual(report.left, { kept: ['Áo dài'], overlays: ['body-front'] }, 'a mark is lost with a quick change of character')
+  await run('avatar.marksClear')
+  await v(() => window.__studio.avatar.early.flush())
+  assert.deepEqual(await agent('overlays', a.id), {}, 'the marked picture is still there')
   await run('avatar.imageBack')
   say('images: sheet of 9, pen ring arrow pin, a note saved, whole once, undo, erase, round nav, marked picture, image-fix (5), clear')
 
@@ -360,6 +422,8 @@ try {
   report.mesh = { state: e.meshes, spot, turntable: e.turntable }
   assert(!('wide' in (await v(() => ({ ...document.querySelector('#studio [data-ui="avatar-frame"]').dataset })))), 'the frame stays wide on Kiểm mesh')
   assert(e.meshes.head.stats.v > 100 && e.meshes.head.stats.t > 100 && e.meshes.head.stats.m === 1, 'the head numbers: ' + JSON.stringify(e.meshes.head))
+  report.hints.mesh = await pointer()
+  assert.deepEqual(report.hints, { source: [], mesh: ['Kéo để xoay', 'Cuộn để zoom'] }, 'the hints of the status bar: ' + JSON.stringify(report.hints))
   assert(spot.place === 'candidates' && spot.geometries >= 1 && e.turntable === 1, 'the mesh is not on the turntable: ' + JSON.stringify({ spot, e }))
   const statText = await v(() => [...document.querySelectorAll('#studio [data-stat]')].map((n) => n.textContent))
   assert(statText.every((t) => /^[\d.]+$/.test(t)), 'the numbers in the Bước pane: ' + statText)
@@ -479,14 +543,24 @@ try {
   await run('avatar.step', 'images')
   assert(await v(() => window.__studio.history.undo()), 'Ctrl+Z takes the source back')
   await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'tripo', null, { timeout: 5000 })
-  // The saves take a while, as they do with a real file: the button pressed keeps the keyboard meanwhile and after.
+  // The saves take a while, as they do with a real file: the button pressed keeps the keyboard meanwhile and after. What
+  // shows only while one runs is looked at with the save held, so a busy machine cannot miss it.
   await v(() => {
     const api = window.__studio.avatar.api
+    window.__saves = { done: 0, held: null }
     for (const k of ['patchEarly', 'putModel']) {
       const was = api[k]
-      api[k] = (...a) => new Promise((r) => setTimeout(r, 300)).then(() => was.apply(api, a))
+      api[k] = async (...a) => {
+        await new Promise((r) => setTimeout(r, 300))
+        await window.__saves.held
+        const d = await was.apply(api, a)
+        window.__saves.done++
+        return d
+      }
     }
   })
+  const hold = () => v(() => void (window.__saves.held = new Promise((r) => (window.__saves.release = r))))
+  const release = () => v(() => window.__saves.release())
   const press = (sel) => page.focus(sel).then(() => page.keyboard.press('Enter'))
   const holds = (sel) => v((s) => document.activeElement === document.querySelector(s), sel)
   await press('#studio [data-source="file"]')
@@ -499,8 +573,10 @@ try {
   const give = (part, name, bad) => v(([part, name, bad]) => window.__studio.commands.run('avatar.meshFile', { part, file: new File([bad ? 'xin chào' : window.__fbx], name) }), [part, name, bad])
   assert.equal(await give('head', 'a.obj', true), false)
   assert(/Không dùng được tệp này cho đầu: Tệp này không đọc được/.test(await lastLog()), 'a file that is no FBX: ' + (await lastLog()))
+  await hold()
   const given = give('head', 'dau.fbx')
   await filesAre('Đang đọc tệp…,Chưa chọn')
+  await release()
   assert.equal(await given, true)
   assert.equal(await enabled('avatar.toMeshes'), false, 'on with one file')
   assert.equal(await give('body', 'than.fbx'), true)
@@ -543,16 +619,28 @@ try {
   await page.keyboard.press('Control+z')
   await turnedTo(90)
   assert.deepEqual(await seen(), { part: 'head', spin: false, front: true }, 'Ctrl+Z does not show what it turned back')
+  // One quarter forward, then three more back round: four saves, in that order.
+  const saves = await v(() => window.__saves.done)
   await page.keyboard.press('Control+Shift+z')
   await page.keyboard.press('Control+z')
-  await turnedTo(180)
+  await page.waitForFunction((n) => window.__saves.done === n, saves + 4, { timeout: 15000 })
   await turnedTo(90)
   await page.keyboard.press('Control+Shift+z')
   await turnedTo(180)
   await page.waitForFunction(() => window.__studio.commands.list().find((c) => c.id === 'avatar.meshFile').enabled, null, { timeout: 5000 })
+  // Another file for the head: Ctrl+Z gives back the one before, turned as it was, and Ctrl+Shift+Z this one.
   assert.equal(await give('head', 'dau-khac.fbx'), true)
   await turnedTo(0)
-  await leaves('tệp mesh đã đổi sau đó', async () => (await early()).meshes.head.key)
+  const headFile = async () => [...(await v((id) => window.__studio.avatar.api.getEarly(id).then(({ candidates: { head } }) => [head.name, head.orientation[2]]), own)), (await early()).part]
+  await run('avatar.meshPart', 'body')
+  await v(() => document.activeElement.blur())
+  await page.keyboard.press('Control+z')
+  await turnedTo(180)
+  report.replaced = [await headFile()]
+  await page.keyboard.press('Control+Shift+z')
+  await turnedTo(0)
+  report.replaced.push(await headFile())
+  assert.deepEqual(report.replaced, [['dau.fbx', 180, 'head'], ['dau-khac.fbx', 0, 'head']], 'a mesh file replaced cannot be taken back')
   await axe('mesh check, my files')
   await finish((await ask('materials')).id)
   assert.equal((await st()).place, 'proportion', 'my files reach Tỉ lệ')
@@ -583,6 +671,8 @@ try {
       await run('avatar.step', p)
       await page.waitForTimeout(150)
     }
+    await page.waitForFunction(() => window.__studio.avatar.early.state().meshes?.head.state === 'ready', null, { timeout: 15000 })
+    await frames()
   }
   await round()
   const m0 = await mem()

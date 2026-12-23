@@ -141,7 +141,7 @@ try {
   // U2.1: the lab measures the subject (apps/studio/subject.ts), HIYUKI's stand, not the hidden fighter. Đo clip này on
   // her walk and her jog (each played once with its travel): frames, travel, planted frames and foot-lock spans on each
   // foot. Khóa chân (Soi clip's foot markers) on the same clips held on the spot: spans on each foot and a carry (the
-  // travel the spot leaves out) above 0.3 m/s. Quét tất cả, stopped after two clips, returns them (N > 0).
+  // travel the spot leaves out) above 0.3 m/s. Quét tất cả, stopped in a clip after two, ends at once and returns the two.
   // U2.8: with Tại chỗ off her 14.92 m walk stays on the grid: at every twentieth of the clip the stage floor stands
   // within the grid's unfaded radius (3.85 m, apps/studio/stagekit/floor.ts) of her root.
   if (want('motion')) {
@@ -170,6 +170,23 @@ try {
     for (const [id, why] of [['w:xuyen-vu', 'Mục này không có clip nào để đo'], ['tacet', 'Mục này không có bàn chân để đo']])
       for (const b of offs[id]) assert(b.off && b.why === why && b.locked && b.row.includes(why), `a measuring button of Chuyển động on ${id}: ` + JSON.stringify(b))
     assert(offs.hiyuki.every((b) => !b.off && !b.locked), 'the measuring buttons stay off on HIYUKI: ' + JSON.stringify(offs.hiyuki))
+    // A weapon has no clip and no skeleton: the list says so in place of its search box, Soi clip shows no tool for
+    // bones, feet or a clip from elsewhere, and Đo tất cả is off, for it has no move.
+    const has1 = () => page.evaluate(() => {
+      const seen = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility())
+      return { list: seen('#studio [data-part="clips"] [data-hook="clip-without"]').map((e) => e.textContent), search: seen('#studio [data-part="clips"] input').length, facts: seen('#studio [data-ui="clip-facts"] p').map((e) => e.textContent), says: seen('#studio [data-hook="no-bones"]').length, tools: seen('#studio [data-pane="clip"] :is(button, select)').length, moves: window.__studio.commands.list().find((c) => c.id === 'perf.measureAll').enabled }
+    })
+    await show(page, 'tab:clip')
+    await choose('w:xuyen-vu')
+    await wait(600)
+    const weapon = await has1()
+    say('motion a weapon', JSON.stringify(weapon))
+    assert.deepEqual(weapon, { list: ['Mục này không có clip nào.'], search: 0, facts: ['Mục này không có clip nào.'], says: 1, tools: 0, moves: false }, 'a weapon in Hoạt ảnh')
+    await choose('hiyuki')
+    await wait(1500)
+    const back = await has1()
+    assert(!back.list.length && back.search === 1 && !back.says && back.tools > 4, 'the tools do not come back with HIYUKI: ' + JSON.stringify(back))
+    await section(page, 'Chuyển động')
     const subject = await page.evaluate(() => window.__studio.subject())
     say('motion subject', JSON.stringify(subject))
     assert.equal(subject.kind, 'stand', 'HIYUKI is not measured as her stand')
@@ -233,14 +250,17 @@ try {
       const s = window.__studio
       const before = s.motion.results.length, run = s.motion.scan()
       const until = performance.now() + 120000
-      while (s.motion.results.length < before + 2 && performance.now() < until) await new Promise((f) => setTimeout(f, 100))
-      const task = s.tasks.list().find((t) => t.label === 'Quét tất cả')
+      // Two clips measured, and one on the bar with over 3 s to go.
+      const left = () => (s.tl.current?.dur ?? 0) - (s.tl.at().t ?? Infinity)
+      while ((s.motion.results.length < before + 2 || left() < 3) && performance.now() < until) await new Promise((f) => setTimeout(f, 50))
+      const task = s.tasks.list().find((t) => t.label === 'Quét tất cả'), at = performance.now(), had = s.motion.results.length - before
       if (task) s.tasks.cancel(task.id)
       const out = await run
-      return { n: out.length, total: task?.total ?? 0, clips: out.map((m) => m.clip) }
+      return { n: out.length, had, total: task?.total ?? 0, ms: Math.round(performance.now() - at), clips: out.map((m) => m.clip) }
     })
     say('motion Quét tất cả (stopped after two)', JSON.stringify(scan))
     assert(scan.n >= 2 && scan.total > 0, 'Quét tất cả returned nothing: ' + JSON.stringify(scan))
+    assert(scan.n === scan.had && scan.ms < 1500, 'Dừng waits for the clip being measured: ' + JSON.stringify(scan))
     const floor = await page.evaluate(async () => {
       const s = window.__studio, frame = () => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
       s.tl.setStill(false)
@@ -318,7 +338,7 @@ try {
     const opened = await fresh.evaluate(async () => {
       const s = window.__studio, pick = document.querySelector('#studio [data-pane="shader"] select'), rest = (ms) => new Promise((r) => setTimeout(r, ms))
       const now = () => pick.selectedOptions[0]
-      const until = async (ok) => { for (let i = 0; i < 150 && !ok(); i++) await rest(100) }
+      const until = async (ok) => { for (let i = 0; i < 600 && !ok(); i++) await rest(100) }
       // Stopped, and the tab has listed that frame's materials (each scan writes the options anew).
       const hold = async () => { const was = pick.firstElementChild; s.tl.stop(true); await until(() => pick.firstElementChild !== was) }
       const midway = async (clip, t) => { await s.commands.run('vfx.pick', 'clip:hiyuki:' + clip); await until(() => s.now().name === clip && s.now().t > t); await hold() }
@@ -355,9 +375,17 @@ try {
     }
     assert.deepEqual(place.slice(2), ['x', 'Xóa preset x', 'Xóa preset y', 'Nâng cao'], 'a preset of the Shader tab loses the focus: ' + JSON.stringify(place))
     await fresh.close()
-    // Mid-way through the parried strike: its warning is on stage.
-    await page.evaluate(() => window.__studio.fx('parry'))
-    await wait(1000)
+    // Mid-way through the parried strike: its warning is on stage. By the strike's own clock and by frames drawn, never by
+    // a fixed time: a busy computer draws a few frames in the time a free one draws forty.
+    const midParry = async () => {
+      await page.evaluate(() => window.__studio.fx('parry'))
+      await page.waitForFunction(() => { const n = window.__studio.now(); return n.name === 'Strike_Parry' && n.t > 0.5 }, null, { timeout: 30000 })
+    }
+    await page.evaluate(() => {
+      window.__frames = (n = 24) => new Promise((done) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : done()); next() })
+      window.__until = async (ok, ms = 20000) => { for (const t0 = performance.now(); !ok() && performance.now() - t0 < ms; ) await new Promise((r) => setTimeout(r, 50)) }
+    })
+    await midParry()
     const list = await page.evaluate(() => window.__studio.shader.scan())
     const shown = list.filter((m) => m.visible)
     const progress = list.filter((m) => m.uniforms.some((u) => u.name === 'uProgress'))
@@ -367,7 +395,7 @@ try {
     const target = progress[0] ?? list.find((m) => m.uniforms.some((u) => u.kind === 'number'))
     const uniform = target.uniforms.find((u) => u.name === 'uProgress') ?? target.uniforms.find((u) => u.kind === 'number')
     const r = await page.evaluate(async ([key, name]) => {
-      const s = window.__studio.shader, tick = () => new Promise((r) => setTimeout(r, 400))
+      const s = window.__studio.shader, tick = window.__frames
       s.hold(key, name, 0.4321)
       await tick()
       const heldValue = s.value(key, name)
@@ -389,21 +417,21 @@ try {
     // Saving never loses an older preset: the dialog offers a free name, a name used twice is told and undone, and with
     // nothing held there is nothing to save.
     const kept = await page.evaluate(async ([key, name]) => {
-      const s = window.__studio.shader, run = window.__studio.commands.run, tick = () => new Promise((r) => setTimeout(r, 250)), read = () => (s.release(), s.load('preset 2'), s.value(key, name)), out = {}
+      const s = window.__studio.shader, run = window.__studio.commands.run, until = window.__until, dialog = () => document.querySelector('[data-dialog="shader-preset"]'), read = () => (s.release(), s.load('preset 2'), s.value(key, name)), out = {}
       for (const n of ['preset 1', 'preset 2']) s.hold(key, name, 0.21), s.save(n)
       s.remove('preset 1')
       s.hold(key, name, 0.77)
-      await run('shader.savePreset'); await tick()
-      out.offered = document.querySelector('[data-dialog="shader-preset"] input').value
+      await run('shader.savePreset'); await until(dialog)
+      out.offered = dialog().querySelector('input').value
       const last = () => [...document.querySelectorAll('[data-hook="toast"]')].at(-1)?.textContent ?? ''
-      document.querySelector('[data-dialog="shader-preset"] [data-hook="dialog-footer"] button').click(); await tick()
-      await run('shader.savePreset', 'preset 3'); await tick()
+      dialog().querySelector('[data-hook="dialog-footer"] button').click(); await until(() => !dialog())
+      await run('shader.savePreset', 'preset 3'); await until(() => /preset 3/.test(last()))
       out.saved = last()
       s.hold(key, name, 0.77)
-      await run('shader.savePreset', 'preset 2'); await tick()
+      await run('shader.savePreset', 'preset 2'); await until(() => /preset 2/.test(last()))
       out.toast = last()
       out.replaced = read()
-      ;[...document.querySelectorAll('[data-hook="toast"] button')].at(-1).click(); await tick()
+      ;[...document.querySelectorAll('[data-hook="toast"] button')].at(-1).click(); await until(() => read() !== out.replaced)
       out.undone = read()
       s.release()
       try { await run('shader.savePreset', 'preset 2') } catch { /* locked */ }
@@ -420,9 +448,10 @@ try {
       const a = s.scan(), mats = new Map(a.map((e) => [e.key, s.material(e.key)]))
       const shownA = new Map(a.map((e) => [e.key, e.visible]))
       let b = a, changed = 0
-      for (let i = 0; i < 12 && !changed; i++) {
-        await new Promise((r) => setTimeout(r, 250))
-        if (i === 6) window.__studio.fx('parry')
+      // The strike again each time it is over: what it shows and hides comes round.
+      for (const t0 = performance.now(); !changed && performance.now() - t0 < 30000; ) {
+        await window.__frames(12)
+        if (window.__studio.now().t === undefined) window.__studio.fx('parry')
         b = s.scan()
         changed = b.filter((e) => shownA.has(e.key) && shownA.get(e.key) !== e.visible).length
       }
@@ -476,15 +505,15 @@ try {
     await page.reload()
     await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+    await page.evaluate(() => window.__studio.ready)
     await wait(1500)
     await choose('tacet')
-    await page.evaluate(() => window.__studio.fx('parry'))
-    await wait(1000)
+    await midParry()
     const reloaded = await page.evaluate(async ([key, name]) => {
       const s = window.__studio.shader
       s.scan()
       const loaded = s.load('lab-stable')
-      await new Promise((r) => setTimeout(r, 400))
+      for (let n = 24; n--; ) await new Promise((r) => requestAnimationFrame(r))
       const out = { loaded, missed: s.missed(), value: s.value(key, name), held: s.heldValues() }
       s.remove('lab-stable')
       s.release()
@@ -689,6 +718,20 @@ try {
     say('ref readout', JSON.stringify({ ...readout, quiet }))
     assert(readout.fps === 60 && clipFrame === barFrame && clipFrame === 30, 'the readout\'s clip frame is not the transport\'s: ' + JSON.stringify(readout))
     assert.equal(quiet.childList, 0, 'a held reference video writes into the drawer: ' + JSON.stringify(quiet))
+    // To a screen reader each slider says its value with what it counts, the clip's own too, and the video has a name.
+    const spoken = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#studio [data-pane="reference"] input[type="range"], #studio [data-hook="scrub"]')].map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-valuetext')])))
+    const sliders = { held: await spoken(), video: await page.evaluate(() => [window.__studio.ref.video.getAttribute('aria-label'), document.querySelector('#studio [data-pane="reference"] [data-hook="ref-fps"]').textContent.trim()]) }
+    await page.focus('#studio [data-pane="reference"] input[aria-label="Cỡ khung (Cạnh)"]'); await page.keyboard.press('ArrowRight')
+    sliders.moved = (await spoken())['Cỡ khung (Cạnh)']
+    await page.keyboard.press('ArrowLeft')
+    await page.evaluate(() => { document.activeElement?.blur(); window.__studio.tl.stop(false) }); await wait(500)
+    sliders.playing = await spoken()
+    await page.evaluate(() => { window.__studio.tl.stop(true); window.__studio.tl.seek(0.5) }); await wait(400)
+    say('ref sliders', JSON.stringify(sliders))
+    assert.deepEqual(sliders.held, { 'Thời điểm trong clip': readout.bar.replace('\n', ' '), 'Độ mờ (Chồng)': '50%', 'Cỡ khung (Cạnh)': '34%', 'Tua video': `frame ${await page.evaluate(() => window.__studio.ref.state().videoFrame)}/120`, 'FPS của video': null }, 'a slider says a bare number')
+    assert.equal(sliders.moved, '36%', 'the frame size as it moves')
+    assert.deepEqual([sliders.playing['Thời điểm trong clip'], sliders.playing['Tua video']], [null, null], 'a slider is written to while the clip plays')
+    assert.deepEqual(sliders.video, ['Video tham khảo', 'FPS của video'], 'the names of the video and of its rate')
     // The video's rate: Enter with nothing typed keeps the one before, and Ctrl+Z takes a new one back.
     const rateBox = '#studio [data-pane="reference"] [data-hook="ref-fps"] input[type="number"]'
     const rates = []

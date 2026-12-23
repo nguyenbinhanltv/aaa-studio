@@ -7,17 +7,17 @@
 // cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
 // that ignores accents, the groups in the browser, the chosen card's details in the inspector, "Thử trên sân" and "Đặt vào
 // cảnh" (place.ts) for the effects of vfx-scene-ok.json.
-import { num, t } from "../lang";
+import { loadOther, num, otherWords, t } from "../lang";
 import * as T from "three";
 import { base, catalog, sceneOk } from "virtual:vfx-vendor";
 import type { VendorEntry, VendorSource } from "./adapters/vendor";
 import { loadEffect, SOURCES, type Build, type Source } from "./vendors";
-import { GROUPS, shotOf } from "./shots";
+import { GROUPS, meaningsOf, shotOf } from "./shots";
 import { ELEMENTS, elementsOf, goesOn, type Element } from "./tags";
 import { isTweaked, tweakOf } from "./tweaks";
 import { tweakPanel } from "./library-tweaks";
 import type { LabHost } from "./labhost";
-import { ANCHORS, lightCount, placeEffect, socketsOf, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
+import { ANCHORS, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
 import { projectKey } from "../project/storage";
@@ -63,9 +63,11 @@ export interface VendorRoom extends LabHost {
   blank(on: boolean): void;
 }
 
-/** The effect the reference room shows, and who follows it (libraryPanel). */
+/** The effect the reference room shows, who follows it, and the effects its two buttons step through: those the grid lists
+ *  (libraryPanel). */
 let shownNow: VendorSource | null = null,
-  onShown: ((id: string) => void) | null = null;
+  onShown: ((id: string) => void) | null = null,
+  inTurn: () => string[] = () => [];
 
 export function vendorRoom(): VendorRoom {
   let source: VendorSource | null = null;
@@ -104,8 +106,10 @@ export function vendorRoom(): VendorRoom {
       view = ctx.view;
       ctx.view.set({ draw: () => source?.render(), resize: home });
       const step = (by: number) => {
-        const at = entries.findIndex((e) => e.id === source?.entry.id);
-        void select(entries[(at + by + entries.length) % entries.length].id);
+        const now = source?.entry.id ?? "",
+          listed = inTurn(),
+          ids = listed.length > 1 && listed.includes(now) ? listed : entries.map((e) => e.id);
+        void select(ids[(ids.indexOf(now) + by + ids.length) % ids.length]);
       };
       ctx.command("room.prev", t("Previous effect"), () => step(-1));
       ctx.command("room.next", t("Next effect"), () => step(1));
@@ -173,7 +177,7 @@ export function vendorRoom(): VendorRoom {
 
 type Entry = ReturnType<typeof list>[number];
 /** A card of the grid: a reference effect, or a test room of the project. `key` tells them apart ("room:<id>"). */
-type Card = { key: string; id: string; label: string; group: string; hay: string } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
+type Card = { key: string; id: string; label: string; group: string; words: string[]; own: string; hay: string } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
 /** V3: what the chips over the grid ask of an effect; one value of a kind at a time, "" for any. */
 const PLAYS = { once: t("Plays once"), on: t("Continuous") };
 const FILTERS = {
@@ -193,6 +197,8 @@ const ROOMS_GROUP = "rooms";
 const OK = new Set<string>(sceneOk.ok);
 const PROJECT_THREE = `0.${T.REVISION}.0`;
 const sha12 = (e: { sha256: string }) => e.sha256.slice(0, 12);
+/** Where the library was left in this project, in this browser. */
+const LEFT = projectKey("library");
 const costLine = (c: EffectCost) =>
   [...(c.whole ? [t("For the whole picture:")] : []), t("{calls} draw calls, {triangles} triangles, {programs} programs", { calls: int(c.calls), triangles: int(c.triangles), programs: int(c.programs) }), ...(c.linked ? [t("({linked} new programs while measuring)", { linked: c.linked })] : [])].join(" ");
 
@@ -208,6 +214,8 @@ export interface LibraryCtx {
   /** The project uses the reference library: its cards are in the grid. */
   reference: boolean;
   place: PlaceHost;
+  /** Play the clip on the stage from its start, unless it is held on a frame. */
+  begin(): void;
   /** Open the reference room on one effect, or switch the open one. */
   shelf(id: string): Promise<void>;
   closeRoom(): Promise<void>;
@@ -238,7 +246,7 @@ const NOTE = "m-0 text-xs text-dim";
 export function libraryPanel(ctx: LibraryCtx) {
   const cells = new Map(Object.values(THUMBS).flatMap((s) => s.effects.map((t) => [t.id, t.cell])));
   const effects: Card[] = ctx.reference
-    ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, hay: fold([e.id, e.name, e.label, e.group, e.category].join(" ")) }))
+    ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, words: [e.id, e.name, e.label, e.group], own: "", hay: "" }))
     : [];
   const rooms: Card[] = ctx.rooms
     .filter((r) => r.ready)
@@ -249,15 +257,25 @@ export function libraryPanel(ctx: LibraryCtx) {
       group: ROOMS_GROUP,
       room: r,
       cmd: ctx.casts.some((c) => c.id === r.id) ? "vfx.cast." + r.id : "vfx.room.open",
-      hay: fold(["phong thu test room", r.id, r.title, r.range, r.topics].join(" ")),
+      words: [t("Test room"), r.id, r.title, r.range, r.topics],
+      own: "",
+      hay: "",
     }));
   const cards = [...effects, ...rooms];
+  /** What each card is found by: its own words, in both languages, and what they mean. */
+  const index = () => {
+    for (const c of cards) {
+      c.own = fold(c.words.flatMap((w) => [w, otherWords(w)]).join(" "));
+      c.hay = c.own + " " + meaningsOf(c.own);
+    }
+  };
+  index();
   const atlas = sheet("00gamedevs");
-  /** A source's sheet as a card's background: its columns and rows, and where a cell is. */
+  /** A source's sheet, and how many cells it has across and down. */
   const sheetOf = (from: Source) => {
     const { columns, effects: all } = THUMBS[from],
       rows = Math.ceil(all.length / columns) || 1;
-    return { url: `url("${sheet(from)}")`, size: `${columns * 100}% ${rows * 100}%`, columns, rows };
+    return { url: sheet(from), columns, rows };
   };
   const costs = new Map<string, EffectCost>();
   const pictures = roomPictures();
@@ -268,23 +286,32 @@ export function libraryPanel(ctx: LibraryCtx) {
     /** U1.2: the card whose file did not load, and why. */
     failed: { id: string; reason: string } | null = null,
     placed: (Placed & { stop(): void; cost: EffectCost | null }) | null = null;
-  const anchor: Anchor = { kind: "tip", offset: [0, 0, 0], scale: 1 };
+  const anchor: Anchor = { kind: "pos", offset: [0, 0, 0], scale: 1 };
+  /** The user chose where: until then the anchor is the best the subject has. */
+  let anchored = false;
 
   // ---- The main region: search and grid ----
   const metaOf = (c: Card) =>
     "room" in c ? c.room.topics : [isTweaked(c.id) && t("Changed"), c.fx.group, lengthOf(c.fx), costs.get(c.id) && t("{calls} draw calls", { calls: int(costs.get(c.id)!.calls) })].filter(Boolean).join(" · ");
+  /** Show one cell of a picture that many cards share. */
+  const showCell = (el: HTMLElement, sheet: string, cell: number, columns: number, rows: number) => {
+    const at = (n: number, of: number) => (of > 1 ? (n / (of - 1)) * 100 : 0) + "%";
+    el.classList.add("has-atlas");
+    el.style.backgroundImage = `url("${sheet}")`;
+    el.style.backgroundSize = `${columns * 100}% ${rows * 100}%`;
+    el.style.backgroundPosition = `${at(cell % columns, columns)} ${at(Math.floor(cell / columns), rows)}`;
+  };
   const thumbOf = (c: Card) => {
     const thumb = h("span", { class: "vx-thumb", "aria-hidden": "true" });
     if ("room" in c) {
-      const url = pictures.get(c.id);
-      thumb.append(url ? h("img", { class: "size-full object-cover", src: url, alt: "" }) : icon("sparkles"));
+      const url = pictures.get(c.id),
+        p = c.room.picture;
+      if (url) thumb.append(h("img", { class: "size-full object-cover", src: url, alt: "" }));
+      else if (p) showCell(thumb, p.sheet, p.cell, p.columns, p.rows);
+      else thumb.append(icon("sparkles"));
     } else if (c.cell >= 0) {
-      thumb.classList.add("has-atlas");
-      const at = (n: number, of: number) => (of > 1 ? (n / (of - 1)) * 100 : 0) + "%",
-        { url, size, columns, rows } = sheetOf(c.fx.from);
-      thumb.style.setProperty("--thumbs", url);
-      thumb.style.setProperty("--atlas", size);
-      thumb.style.backgroundPosition = `${at(c.cell % columns, columns)} ${at(Math.floor(c.cell / columns), rows)}`;
+      const s = sheetOf(c.fx.from);
+      showCell(thumb, s.url, c.cell, s.columns, s.rows);
     }
     return thumb;
   };
@@ -313,6 +340,8 @@ export function libraryPanel(ctx: LibraryCtx) {
     onInput: (text) => void commands.run("lib.search", text),
     results: () => grid.cursor(),
   });
+  // An English page has the Vietnamese words from the first look at the search on.
+  search.addEventListener("focus", () => void loadOther().then((came) => came && (index(), filter())), { once: true });
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
     count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),
     chips = new Map<string, HTMLButtonElement>(),
@@ -369,13 +398,55 @@ export function libraryPanel(ctx: LibraryCtx) {
         .map(([id, n]) => groupButton(id, nameOf(id), n)),
     ),
   );
+  /** Keep the group, the card chosen and where an effect goes on the character for the next visit. */
+  function keep() {
+    try {
+      localStorage.setItem(LEFT, JSON.stringify({ group, card: picked?.key, anchor: { ...anchor, ...(!anchored && { kind: undefined, bone: undefined }) } }));
+    } catch {
+      // No room: they last as long as the page.
+    }
+  }
+  function putBack() {
+    let was: { group?: unknown; card?: unknown; anchor?: Partial<Anchor> } | null = null;
+    try {
+      was = JSON.parse(localStorage.getItem(LEFT) ?? "null");
+    } catch {
+      // Unreadable: the library starts as new.
+    }
+    if (typeof was?.group === "string" && groupButtons.has(was.group)) group = was.group;
+    picked = cardOf(String(was?.card)) ?? null;
+    if (picked && !inGroup(picked)) group = picked.group;
+    const { kind, bone, offset: off, scale: size } = was?.anchor ?? {};
+    if (Array.isArray(off) && off.length === 3 && off.every(Number.isFinite)) anchor.offset = off;
+    if (Number.isFinite(size)) anchor.scale = Math.min(3, Math.max(0.1, size!));
+    if (kind && kind in ANCHORS) Object.assign(anchor, { kind, bone: typeof bone === "string" ? bone : undefined }), (anchored = true);
+    offset.set(anchor.offset);
+  }
+  const inGroup = (c: Card) => (group ? c.group === group : c.group !== ROOMS_GROUP);
+  /** The card of the room or the effect on the stage. */
+  const onStage = () => {
+    const id = ctx.room();
+    return id ? cardOf(id === "vendor" ? (shownNow?.entry.id ?? "") : "room:" + id) : undefined;
+  };
+  /** The group one is in: the one chosen, or that of what is on the stage when it is of another. */
+  function mark() {
+    const c = onStage(),
+      here = c && !inGroup(c) ? c.group : group;
+    for (const [id, b] of groupButtons) b.setAttribute("aria-pressed", String(id === here));
+  }
+  /** What the grid shows. Without a word, "all" is the effects; a search with no group reads the rooms too, and lists first
+   *  the cards that have the words themselves. */
+  const listed = () => {
+    const words = query.trim(),
+      wanted = finds(words),
+      found = cards.filter((c) => ((words && !group) || inGroup(c)) && (group === ROOMS_GROUP || asked(c)) && wanted(c.hay));
+    return [...found.filter((c) => wanted(c.own)), ...found.filter((c) => !wanted(c.own))];
+  };
   function filter() {
     const words = query.trim(),
-      wanted = finds(words);
-    // Without a word, "all" is the effects; a search with no group reads the rooms too.
-    const rooms = group === ROOMS_GROUP,
+      shown = listed(),
+      rooms = group === ROOMS_GROUP,
       filtered = !rooms && Object.values(filters).some(Boolean);
-    const shown = cards.filter((c) => (group ? c.group === group : words || c.group !== ROOMS_GROUP) && (rooms || asked(c)) && wanted(c.hay));
     grid.set(shown);
     grid.select(picked?.key ?? null);
     title.textContent = nameOf(group);
@@ -384,10 +455,18 @@ export function libraryPanel(ctx: LibraryCtx) {
     clear.hidden = !filtered;
     for (const [key, b] of chips) b.setAttribute("aria-pressed", String(filters[key.slice(0, key.indexOf(":")) as Filter] === key.slice(key.indexOf(":") + 1)));
     // A group says how many of its effects the filters leave.
-    for (const [id, b] of groupButtons) {
-      b.setAttribute("aria-pressed", String(id === group));
-      if (id !== ROOMS_GROUP) b.querySelector("small")!.textContent = String(effects.filter((c) => (!id || c.group === id) && asked(c)).length);
-    }
+    for (const [id, b] of groupButtons) if (id !== ROOMS_GROUP) b.querySelector("small")!.textContent = String(effects.filter((c) => (!id || c.group === id) && asked(c)).length);
+    mark();
+  }
+  /** Something came on the stage or left it. One that the grid does not list (Ctrl+K, a note, the next effect) brings the
+   *  grid to its group, so its card is there on the way back. */
+  function follow() {
+    const c = onStage();
+    if (!c || listed().includes(c)) return mark();
+    group = c.group;
+    query = search.value = "";
+    filters = {};
+    filter();
   }
 
   // ---- Inspector: the picked card ----
@@ -396,16 +475,23 @@ export function libraryPanel(ctx: LibraryCtx) {
   const anchorSelect = selectField({
     label: t("Anchor"),
     value: anchor.kind,
-    options: (Object.keys(ANCHORS) as AnchorKind[]).map((k) => ({ value: k, label: ANCHORS[k], disabled: (k === "tip" && !ctx.place.tip) || (k === "hilt" && !ctx.place.hilt) || (k === "socket" && !ctx.place.bones) })),
+    options: (Object.keys(ANCHORS) as AnchorKind[]).map((k) => ({ value: k, label: ANCHORS[k] })),
     onChange: (v) => void commands.run("lib.anchor", { kind: v }),
   });
   const boneSelect = selectField({ label: t("Bone"), options: [], onChange: (v) => void commands.run("lib.anchor", { bone: v }) });
   const offset = numbersField({ label: t("Offset (m)"), value: anchor.offset, onInput: (v) => v.forEach((value, i) => value !== anchor.offset[i] && void commands.run("lib.anchor", { offset: i, value })) });
   const scale = numberField({ label: t("Scale"), min: 0.1, max: 3, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }) });
-  function fillBones() {
-    const names = socketsOf(ctx.place).map((b) => b.name);
+  /** The anchors the subject on the stage has, and its bones. */
+  function fillAnchors() {
+    const names = socketsOf(ctx.place).map((b) => b.name),
+      blade = hasBlade(ctx.place),
+      has: Record<AnchorKind, boolean> = { pos: true, tip: blade, hilt: blade && !!ctx.place.hilt, socket: names.length > 0 };
+    for (const o of anchorSelect.select.options) o.disabled = !has[o.value as AnchorKind];
+    anchorSelect.select.title = blade ? "" : t("Blade tip and Hilt are for a fighter with its sword on the stage");
+    if (!anchored) anchor.kind = blade ? "tip" : names.length ? "socket" : "pos";
+    anchorSelect.select.value = anchor.kind;
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
-    if (!names.includes(anchor.bone ?? "")) anchor.bone = names[0];
+    if (!names.includes(anchor.bone ?? "")) anchor.bone = weaponHand(names);
     if (anchor.bone) boneSelect.select.value = anchor.bone;
     boneSelect.root.hidden = anchor.kind !== "socket";
     boneSelect.select.disabled = !names.length;
@@ -458,7 +544,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     tweaks.show(adjusts ? e : null);
     // "Đặt vào cảnh" exists only for the effects that passed tests/vfx-vendor-all.mjs in the Studio's scene.
     if (OK.has(c.id)) {
-      fillBones();
+      fillAnchors();
       scale.set(anchor.scale);
       const on = placed?.entry.id === c.id;
       kids.push(
@@ -472,10 +558,11 @@ export function libraryPanel(ctx: LibraryCtx) {
           scale.root,
           h(
             "div",
-            null,
+            { class: "flex flex-col gap-1" },
             on
               ? button({ variant: "outline", size: "sm", cmd: "lib.unplace" }, t("Take it out of the scene"))
               : button({ variant: "secondary", size: "sm", cmd: "lib.place", attrs: { data: { act: "place" } } }, t("Place it in the scene")),
+            button({ variant: "ghost", size: "sm", cmd: "lib.copy", attrs: { title: t("Copy the effect's name, anchor, offset and scale to the clipboard") } }, t("Copy the settings")),
           ),
           h("p", { class: NOTE }, t("In the Studio's scene the colours differ from trying it alone, because ACES and bloom are added.")),
           !!c.fx.sceneDetail && h("p", { class: NOTE }, t("In the scene it plays a lighter version, with less fine detail, so that the fight stays smooth.")),
@@ -494,6 +581,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     failed = null;
     grid.select(c.key);
     drawProps();
+    keep();
   }
   /** Choose a card; while the reference room is open it shows the card too. */
   async function pick(key: string) {
@@ -575,11 +663,15 @@ export function libraryPanel(ctx: LibraryCtx) {
     const c = picked;
     if (!c || !("fx" in c) || !OK.has(c.id)) return null;
     unplace();
+    // The subject may have come, or changed, since the card was drawn.
+    fillAnchors();
     ctx.stage();
     await ctx.closeRoom();
     const p = placeEffect(c.fx, await loadEffect(c.fx), ctx.place, anchor);
     await p.warm();
     placed = Object.assign(p, { stop: ctx.ticker(p.tick), cost: null as EffectCost | null });
+    // The effect plays from the clip's first frame: in the middle of a long clip nothing would show until it came round.
+    ctx.begin();
     drawProps();
     await frames(2);
     if (placed === p) {
@@ -590,18 +682,38 @@ export function libraryPanel(ctx: LibraryCtx) {
     return p;
   }
   function setAnchor(a: { kind?: string; bone?: string; offset?: number; value?: number; scale?: number }) {
-    if (a.kind && a.kind in ANCHORS) anchor.kind = a.kind as AnchorKind;
-    if (a.bone) anchor.bone = a.bone;
+    if (a.kind && a.kind in ANCHORS) {
+      anchor.kind = a.kind as AnchorKind;
+      anchored = true;
+    }
+    if (a.bone) {
+      anchor.bone = a.bone;
+      anchored = true;
+    }
     if (a.offset !== undefined) anchor.offset[a.offset] = a.value ?? 0;
-    if (a.scale !== undefined) anchor.scale = a.scale;
-    anchorSelect.select.value = anchor.kind;
+    if (a.scale !== undefined) scale.set((anchor.scale = a.scale));
     offset.set(anchor.offset);
-    fillBones();
+    fillAnchors();
+    keep();
+  }
+  /** The effect and where it goes on the character, to take into the game's code or a note. */
+  async function copy() {
+    const c = picked;
+    if (!c || !("fx" in c)) return null;
+    const text = JSON.stringify({ effect: c.id, name: c.fx.name, anchor: anchor.kind, ...(anchor.kind === "socket" && { bone: anchor.bone }), offset: anchor.offset, scale: anchor.scale });
+    try {
+      await navigator.clipboard.writeText(text);
+      ctx.toast(t("The settings are copied."));
+    } catch {
+      ctx.toast(t("It could not be copied to the clipboard. The settings: {text}", { text }));
+    }
+    return text;
   }
   const g = t("VFX library");
   commands.add(
     { id: "lib.search", title: t("Find a reference effect or a test room"), group: g, run: (q) => ((query = String(q ?? "")), search.value !== query && (search.value = query), filter()) },
-    { id: "lib.group", title: t("Filter the library by group"), group: g, run: (id) => ((group = String(id ?? "")), filter()) },
+    // A group pressed while an effect or a room shows is a way back to the grid, on that group.
+    { id: "lib.group", title: t("Filter the library by group"), group: g, run: (id) => ((group = String(id ?? "")), filter(), keep(), ctx.main.hidden ? commands.run("lib.grid") : undefined) },
     {
       id: "lib.filter",
       title: t("Show only effects of an element, a way of playing or a source"),
@@ -617,9 +729,11 @@ export function libraryPanel(ctx: LibraryCtx) {
     { id: "lib.pick", title: t("Choose a reference effect or a test room"), group: g, run: (id) => pick(String(id)) },
     { id: "lib.room", title: t("Try the chosen effect on the stage"), group: g, enabled: () => effects.length > 0, run: (id) => view(String(id ?? picked?.id)) },
     { id: "lib.place", title: t("Place the chosen effect in the scene, on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: place },
+    { id: "lib.copy", title: t("Copy the settings of the chosen effect on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: copy },
     { id: "lib.unplace", title: t("Take the effect out of the scene"), group: g, enabled: () => !!placed, run: unplace },
     { id: "lib.anchor", title: t("Anchor, offset and scale of the effect in the scene"), group: g, run: (a) => setAnchor((a ?? {}) as Parameters<typeof setAnchor>[0]) },
   );
+  inTurn = () => listed().flatMap((c) => ("fx" in c ? [c.id] : []));
   offer("lib.filter", () => (Object.keys(FILTERS) as Filter[]).flatMap((kind) => FILTERS[kind].values.filter(([v]) => chips.has(`${kind}:${v}`)).map(([value, label]) => ({ args: { kind, value }, label: `${FILTERS[kind].label}: ${label}` }))));
   offer("lib.group", () => [...groupButtons.keys()].map((id) => ({ args: id, label: nameOf(id) })));
   // The reference room moved to another effect by itself (its two buttons, a note): its card is the chosen one.
@@ -627,7 +741,9 @@ export function libraryPanel(ctx: LibraryCtx) {
     const c = cardOf(id);
     if (c && c !== picked) choose(c);
     else drawProps();
+    follow();
   };
+  putBack();
   filter();
   drawProps();
 
@@ -637,6 +753,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       const c = id && id !== "vendor" ? cardOf("room:" + id) : undefined;
       if (c) choose(c);
       drawProps();
+      follow();
     },
     leaving(id: string, canvas: HTMLCanvasElement) {
       if (cardOf("room:" + id) && pictures.take(id, canvas)) grid.redraw("room:" + id);
@@ -662,6 +779,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       lights: () => lightCount(ctx.place.scene),
       place: async (a?: Partial<Anchor>) => {
         if (a) Object.assign(anchor, a);
+        if (a?.kind) anchored = true;
         return !!(await commands.run("lib.place"));
       },
       placed: () =>
@@ -678,7 +796,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   };
 }
 
-/** The pictures of the test rooms: the last frame each showed before it closed, kept in this browser. */
+/** The user's own pictures of the test rooms: the last frame each showed before it closed, kept in this browser. */
 function roomPictures() {
   const KEY = projectKey("roomPictures"),
     W = 336,
@@ -688,7 +806,7 @@ function roomPictures() {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     if (saved && typeof saved === "object") kept = Object.fromEntries(Object.entries(saved).filter(([, v]) => typeof v === "string" && v.startsWith("data:image/jpeg;")));
   } catch {
-    // Unreadable: the cards start with the icon.
+    // Unreadable: the cards start with the project's pictures.
   }
   return {
     get: (id: string): string | undefined => kept[id],
