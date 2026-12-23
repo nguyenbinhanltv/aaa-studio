@@ -2413,6 +2413,7 @@
     "{name}: uploaded a source picture of {width} × {height} px": "{name}: đã tải ảnh nguồn {width} × {height} px",
     "{n} characters": "{n} nhân vật",
     "{n} drawn marks": "{n} dấu",
+    "Hold the button and drag to draw. To mark one spot with a click, choose “Note”.": "Giữ chuột và kéo để vẽ. Muốn đánh dấu một chỗ bằng một lần bấm, chọn “Ghi chú”.",
     "{shown}. Open it to look": "{shown}. Mở to để xem",
     "{shown}. Open it to mark": "{shown}. Mở to để đánh dấu",
     "{view} (looking back)": "{view} (xem lại)",

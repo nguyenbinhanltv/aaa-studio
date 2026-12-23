@@ -212,6 +212,13 @@ try {
   await run('avatar.markTool', 'ring')
   await drag([0.3, 0.5], [0.6, 0.7])
   await drag([0.3, 0.5], [0.305, 0.505], 2) // too short: no ring
+  // Nor is a click one, with any tool that is dragged: it says how to draw, once while the message is up.
+  await page.mouse.click(...at(0.7, 0.2))
+  await run('avatar.markTool', 'pen')
+  await page.mouse.click(...at(0.7, 0.2))
+  await frames()
+  report.click = await v(() => [...document.querySelectorAll('[data-hook="toast"]')].map((n) => n.textContent).filter((t) => /kéo để vẽ/.test(t)))
+  assert.deepEqual([report.click, (await early()).marks.length], [['Giữ chuột và kéo để vẽ. Muốn đánh dấu một chỗ bằng một lần bấm, chọn “Ghi chú”.'], 2], 'a click with a tool that is dragged')
   await run('avatar.markTool', 'arrow')
   await run('avatar.markColor', '#3d8bfd')
   await drag([0.8, 0.8], [0.6, 0.6])

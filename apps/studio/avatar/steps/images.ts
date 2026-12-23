@@ -6,7 +6,7 @@
 //          Đặt cạnh ảnh nguồn; Làm lại cả ảnh (at most one per image, no points); Ảnh trước, Ảnh sau (through the source
 //          and the images there are, round), Về lưới ảnh
 //   drawing  in a viewBox 1000 wide over the image; a pen line keeps a point every 5 units and needs 3; a ring or an
-//          arrow needs a drag of 18; a pin is a click (or Enter on the image: a pin in its middle)
+//          arrow needs a drag of 18, and a click says so; a pin is a click (or Enter on the image: a pin in its middle)
 // Each mark adds a numbered note (numbers run over all 8 images in the order the marks were made) in the Bước pane,
 // where the note is written and the mark removed; a note and its mark light up together. Marks save 400 ms after the
 // last change, the pictures for the agent 900 ms after (./steps13.ts). Every change of the marks is one entry of the
@@ -293,6 +293,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
 
   // ---- drawing (the kit's onDown, onMove, onUp) ----------------------------------------------------------------------
   let draft: { type: MarkType; color: string; points: number[][] } | null = null;
+  /** When a click was last told that a mark is dragged: not again while that message is still up. */
+  let told = -Infinity;
   const point = (e: PointerEvent) => {
     const r = svg.getBoundingClientRect(),
       vb = svg.viewBox.baseVal;
@@ -337,6 +339,10 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     draftLayer.replaceChildren();
     const [a, b] = m.points;
     if (m.type === "pen" ? m.points.length > 2 : Math.hypot(b[0] - a[0], b[1] - a[1]) > 18) addMark({ type: m.type, color: m.color, points: m.type === "pen" ? m.points : [a, b] });
+    else if (performance.now() - told > 7000) {
+      told = performance.now();
+      w.toast(t("Hold the button and drag to draw. To mark one spot with a click, choose “Note”."));
+    }
   };
   svg.addEventListener("pointerup", up);
   svg.addEventListener("pointercancel", () => {
