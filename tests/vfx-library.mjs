@@ -3,6 +3,12 @@
 //   grid     a card for every effect of manifest.json; "impact-frame" leaves 2; the group screen leaves 2; opening the grid asks for exactly one image,
 //            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; (UX11) at 1366 x 768 at least 12 cards are
 //            whole in the main region and a scroll of 120 frames has a median frame of at most 17.5 ms
+//   filters  (V3) "water" and "continuous" are two clicks and leave the one effect that is both; the groups count what is
+//            left; a chip pressed again is off; Bỏ lọc clears; the filters are not over the test rooms
+//   adjust   (V3) an Eteru effect on the stage has three colours and five numbers: a colour changes the picture and links no
+//            program, Ctrl+Z and "Về bản gốc" give the picture before back exactly, a speed changes the bar's length, the
+//            changes are copied as the engine reads them and a reload keeps them (the card says "Đã sửa" and the new
+//            length); an effect of 00GameDevs has no such controls. That they are saved: tests/project-windows.mjs
 //   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, Về lưới
 //            brings the grid back, and the card keeps the room's last picture
 //   card     choosing a card asks for nothing, Thử trên sân for exactly its one effect file (an Eteru card: the engine and its
@@ -285,6 +291,106 @@ try {
     assert.equal(facts.licence, 'Apache-2.0 · SunneV, Eteru-ThreeJS-VFX')
     assert.equal(facts.page, one.page)
     assert(facts.three.includes(eteru.three) && facts.three.includes('0.180.0'), 'three versions: ' + facts.three)
+  }
+
+  // ---- filters (V3) ----
+  {
+    await v(() => window.__studio.vfx.close())
+    await v(() => window.__studio.ui.show('ws:library'))
+    const chip = (key) => page.click(`#studio [data-hook="library-filters"] [data-filter="${key}"]`)
+    const left = () => v(() => ({
+      ids: window.__studio.vfx.library().shown(),
+      on: [...document.querySelectorAll('#studio [data-hook="library-filters"] [aria-pressed="true"]')].map((b) => b.dataset.filter),
+      groups: Object.fromEntries([...document.querySelectorAll('#studio [data-cmd="lib.group"]')].map((b) => [b.dataset.group, Number(b.querySelector('small').textContent)]).filter(([g, n]) => n && g !== 'rooms')),
+    }))
+    await chip('element:water')
+    await chip('plays:on')
+    const both = await left()
+    assert.deepEqual(both.on, ['element:water', 'plays:on'])
+    assert(both.ids.includes('steam-jet') && !both.ids.includes('tidal-surge') && !both.ids.includes('eteru-splash-crown'), 'water, continuous: ' + both.ids)
+    assert.equal(both.groups.all, both.ids.length, 'the groups count something else: ' + JSON.stringify(both.groups))
+    await chip('plays:on')
+    await chip('source:eteru')
+    const own = await left()
+    assert(own.ids.includes('eteru-splash-crown') && own.ids.every((x) => x.startsWith('eteru-')), 'water, Eteru: ' + own.ids)
+    await page.click('#studio [data-hook="library-filters"] [data-cmd="lib.filter.clear"]')
+    assert.deepEqual(await v(() => [window.__studio.vfx.library().count(), !!document.querySelector('#studio [data-cmd="lib.filter.clear"]')?.checkVisibility()]), [ALL, false], 'Bỏ lọc')
+    await v(() => window.__studio.vfx.library().group('rooms'))
+    assert(await v(() => !document.querySelector('#studio [data-hook="library-filters"]').checkVisibility()), 'the filters stand over the test rooms')
+    await v(() => window.__studio.vfx.library().group(''))
+    say('filters: water + continuous', both.ids.join(), '; water + Eteru', own.ids.join())
+  }
+
+  // ---- adjust (V3) ----
+  {
+    const id = 'eteru-haste-amber', KEY = 'studio-demo:vesper_studio_effect_tweaks_v1'
+    const show = async () => {
+      assert(await v((x) => window.__studio.vfx.library().view(x), id), id + ' does not open')
+      await v(() => window.__studio.tl.stop(true))
+    }
+    /** The picture 40 % into the effect. */
+    const picture = async () => {
+      await v(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      return v(() => {
+        const x = window.__studio.vfx, view = document.querySelector('canvas[data-hook="view"]')
+        x.seek(0.4 * (x.active().frames - 1))
+        const c = new OffscreenCanvas(480, 270).getContext('2d', { willReadFrequently: true })
+        c.drawImage(view, 0, 0, 480, 270)
+        return [...c.getImageData(0, 0, 480, 270).data]
+      })
+    }
+    const apart = (a, b) => a.reduce((n, x, i) => n + (Math.abs(x - b[i]) > 6), 0) / a.length
+    const run = (key, value, at) => v((a) => window.__studio.commands.run('lib.tweak', a), { key, value, at })
+    const kept = () => v((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), KEY)
+    await show()
+    const controls = await v(() => {
+      const p = document.querySelector('#studio [data-hook="tweaks"]')
+      return { colours: p.querySelectorAll('input[type="color"]').length, numbers: [...p.querySelectorAll('[data-hook^="tweak-"]')].map((e) => e.dataset.hook.slice(6)), reset: p.querySelector('[data-cmd="lib.tweak.reset"]').checkVisibility() }
+    })
+    assert.deepEqual(controls, { colours: 3, numbers: ['scale', 'density', 'turbulence', 'rate', 'seed'], reset: false })
+    const first = await picture(), programs = await v(() => window.__studio.vfx.programs())
+    await run('colors', '#0a7cff', 1)
+    const blue = await picture()
+    assert(apart(first, blue) > 0.02, 'another main colour is the same picture')
+    assert.equal(await v(() => window.__studio.vfx.programs()), programs, 'a colour links programs')
+    await v(() => window.__studio.commands.run('history.undo'))
+    assert.equal(apart(first, await picture()), 0, 'undo gives another picture')
+    assert.equal(await kept(), null, 'an effect with nothing changed is kept')
+    await v(() => window.__studio.commands.run('history.redo'))
+    // The slider itself, by the keyboard: five steps of 5 % are one step back.
+    await page.focus('#studio [data-hook="tweak-density"] input[type="range"]')
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
+    assert.deepEqual((await kept())[id].density, 1.25)
+    const frames = await v(() => window.__studio.vfx.active().frames)
+    await run('rate', 0.5)
+    await picture()
+    const slow = await v(() => ({ frames: window.__studio.vfx.active().frames, bar: Number(document.querySelector('#studio [data-ui="transport"] input[type="range"]').max) }))
+    assert(Math.abs(slow.frames - 2 * frames) <= 2 && Math.abs(slow.bar - slow.frames / 60) < 0.02, 'half the speed: ' + frames + ' frames, then ' + JSON.stringify(slow))
+    const text = JSON.parse(await v(() => window.__studio.commands.run('lib.tweak.copy')))
+    assert(text.preset === 2597 && text.colors[1] === '#0a7cff' && text.density === 1.25 && text.rate === 0.5 && !('seed' in text), 'copied ' + JSON.stringify(text))
+    const changed = await picture()
+    await page.reload()
+    await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+    await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
+    await v(() => window.__studio.ready)
+    await wait(800)
+    await v(() => window.__studio.ui.show('ws:library'))
+    await page.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 30000 })
+    await show()
+    assert(apart(changed, await picture()) <= 0.002, 'a reload gives another picture')
+    await v(() => window.__studio.vfx.library().search('tang toc'))
+    await v(() => window.__studio.commands.run('lib.grid'))
+    const meta = await v((x) => document.querySelector(`#studio [data-hook="card"][data-fx="${x}"] [data-hook="card-meta"]`)?.textContent, id)
+    assert(meta?.includes('Đã sửa') && /5[.,]4\d* s/.test(meta), 'its card says ' + meta)
+    await v(() => window.__studio.vfx.library().search(''))
+    await show()
+    await page.click('#studio [data-hook="tweaks"] [data-cmd="lib.tweak.reset"]')
+    assert(apart(first, await picture()) <= 0.002, '"Về bản gốc" gives another picture')
+    assert.equal(await kept(), null)
+    await v(() => window.__studio.vfx.library().view('fireball'))
+    assert.equal(await v(() => document.querySelectorAll('#studio [data-hook="card-facts"] [data-hook="tweaks"]').length), 0, 'an effect of 00GameDevs has controls')
+    await v(() => window.__studio.vfx.close())
+    say('adjust', JSON.stringify({ frames, slow, text, meta }))
   }
 
   // ---- absent ----
