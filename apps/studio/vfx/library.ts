@@ -348,7 +348,8 @@ export function libraryPanel(ctx: LibraryCtx) {
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
     count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),
     chips = new Map<string, HTMLButtonElement>(),
-    clear = button({ variant: "ghost", size: "sm", cmd: "lib.filter.clear", attrs: { class: "h-6 min-h-6 w-auto" } }, t("Clear the filters")),
+    // 28 px among chips of 24: it takes no more height than they do, so the grid stays put when it comes and goes.
+    clear = button({ variant: "ghost", size: "sm", cmd: "lib.filter.clear", attrs: { class: "-my-0.5 w-auto" } }, t("Clear the filters")),
     filterRow = h(
       "div",
       { class: "vx-filters flex flex-wrap items-center gap-x-1 gap-y-1.5", data: { hook: "library-filters" } },

@@ -441,8 +441,11 @@ try {
       return { kinds: kinds.length, lines: new Set(all.map((r) => r.top)).size, gaps, starts: [...new Set(all.map((r) => r.top))].map((top) => Math.min(...all.filter((r) => r.top === top).map((r) => r.left))) }
     })
     assert(row.kinds === 3 && row.lines <= 2 && row.gaps.length > 0 && row.gaps.every((g) => g >= 14) && new Set(row.starts).size === 1, 'the chips at 1366 x 768: ' + JSON.stringify(row))
+    const top = () => v(() => document.querySelector('#studio [data-hook="thumb-grid"]').getBoundingClientRect().top)
+    const rest = await top()
     await chip('element:water')
     await chip('plays:on')
+    assert.equal(await top(), rest, 'the grid moves when a filter comes on')
     const both = await left()
     assert.deepEqual(both.on, ['element:water', 'plays:on'])
     assert(both.ids.includes('steam-jet') && !both.ids.includes('tidal-surge') && !both.ids.includes('eteru-splash-crown'), 'water, continuous: ' + both.ids)
