@@ -226,6 +226,7 @@ q node tests/studio-avatar-project.mjs "$DIST" # Round A8: a character finished 
 q node tests/studio-project-models.mjs "$DIST" pictures # the models' pictures, drawn once and shown by every browser
 q node tests/studio-project-models.mjs "$DIST" versions # their versions: look, compare, go back; put back, delete for good
 q node tests/studio-project-models.mjs "$DIST" rights # their rights: only here at first, what sharing asks for, a file that forbids it, a file replaced meanwhile
+q node tests/studio-project-models.mjs "$DIST" list # one list: the workshop's finished characters beside them, narrowed by rights, and what uses a model
 q node tests/studio-project-models.mjs "$DIST" stage # U2.3, U2.6: models saved through Tài nguyên are tree items after a reload; a VRM's walk, a GLB's own clips in Hoạt ảnh
 q node tests/studio-avatar-requests.mjs "$DIST" # Round A7: the request dialog, lock, progress, stop, fail, time limit, free request with the view's picture, error words, on the real routes with a simulated agent
 q node tests/studio-undo.mjs "$DIST" # U4.4: scoped undo: Ctrl+Z in Nhân vật cannot undo a workshop field, notices, workspace steps across items, per-character steps, redo per scope

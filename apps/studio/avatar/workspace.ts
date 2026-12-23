@@ -891,6 +891,8 @@ export function avatarWorkshop(o: {
     },
     api,
     refresh,
+    /** Choose a character on the list; false for one that is not there. */
+    choose: (id: string) => list.peek().some((c) => c.id === id) && (choose(id), true),
     /** The id of the character chosen (U4.4: the item of the history's scope in this workspace). */
     chosenId: () => chosenId.peek(),
     /** What the workspace shows, plain values (for tests and agents). */

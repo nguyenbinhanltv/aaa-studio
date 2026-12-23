@@ -4,6 +4,7 @@
 import { closeSync, openSync, readSync } from 'node:fs'
 import { z } from 'zod'
 import { Store, ensure, fingerprint } from './db.ts'
+import { inspect } from './catalog.ts'
 
 export const SCOPES = ['private', 'local-test', 'redistributable'] as const
 const text = z.string().trim().max(300)
@@ -82,6 +83,19 @@ export function rightsOf(s: Store, project: string, v: { scope: string; metadata
   const written = v.metadata.rights
   const { author, source, licence } = written ?? fileTerms(s, project, v.files[0].hash)
   return { scope: v.scope as Rights['scope'], author, source, licence }
+}
+/** Of a character finished in the workshop: the record someone wrote for this file, kept as a revision of the character's
+ *  asset with the same file (M4); until then it is only for here. */
+export function characterRights(s: Store, project: string, avatar: string, hash: string): Rights {
+  const { rev } = s.one(
+    'select max(v.rev) rev from asset_versions v join version_files f using(project,asset,rev) where v.project=? and v.asset=? and f.hash=?',
+    project,
+    avatar,
+    hash,
+  )
+  if (rev) return rightsOf(s, project, inspect(s, project, avatar, Number(rev)))
+  const { author, source, licence } = fileTerms(s, project, hash)
+  return { scope: 'private', author, source, licence }
 }
 export const sameRights = (a: Rights, b: Rights) => fingerprint(a) === fingerprint(b)
 

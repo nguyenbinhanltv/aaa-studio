@@ -11,8 +11,8 @@ import { slider } from '../ui/slider'
 import { tabs } from '../ui/tabs'
 import { localProjects, resources } from './installed'
 import { KEPT, projectLink } from './links'
-import { activeProject } from './storage'
-import { readPart, writePart } from './extensions'
+import { activeProject, projectTool } from './storage'
+import { extensions, readPart, writePart } from './extensions'
 import { cueLevels } from './parts'
 import { projectErrorWords as message } from './errors'
 import { askConflicts } from './conflicts'
@@ -20,11 +20,14 @@ import { differences } from './rebase'
 import { samePlace } from './place'
 import { drawPictures, pictureOf, readPictures, type Pictured } from './pictures'
 import {
+  MADE_ITEM,
+  MODEL_ITEM,
   catchUp,
   connect,
   deletedModels,
   discardUnsaved,
   draft,
+  finishedCharacters,
   followWindows,
   lastSaved,
   modelBytes,
@@ -32,10 +35,12 @@ import {
   purgeModel,
   replaceDocument,
   saveDocument,
+  showCharacter,
   showModel,
   studio,
   unsaved,
   watchDocument,
+  type Character,
   type DeletedModel,
   type Model,
   type ModelRights,
@@ -54,6 +59,9 @@ import {
 // wait for the save like every edit here; only deleting for good is done at once, after a question.
 // M3: the chosen model's rights: what it may be used for, who made it, under which licence. The store keeps the rules
 // (apps/api/rights.ts); here "May be shared" cannot be chosen for a file that forbids it, and asks for the two names.
+// M4: the characters finished in the workshop stand among the user's models, with the same picture, versions and rights;
+// the workshop stays the place to change them. A filter by rights; and what in the project uses a model, told beside it
+// and asked about before it is deleted.
 
 const KINDS: Record<string, { label: string; icon: IconName }> = {
   local: { label: t('Your models'), icon: 'user' },
@@ -74,8 +82,9 @@ const CARD =
 const HEAD = 'm-0 text-sm font-semibold text-fg'
 
 /** `hash`: a model's file, which its picture goes by (./pictures.ts); `url`: where a packaged one is read from, `rev`:
- *  the version of a saved one. `gone`: a deleted model; `stored` once the store knows that it is. */
-type Row = { id: string; name: string; label: string; kind: string; removed: boolean; model?: Model; hash?: string; url?: string; rev?: number; gone?: Model & { stored?: DeletedModel } }
+ *  the version of a saved one. `made`: a character finished in the workshop. `gone`: a deleted model; `stored` once the
+ *  store knows that it is. */
+type Row = { id: string; name: string; label: string; kind: string; removed: boolean; model?: Model; made?: Character; hash?: string; url?: string; rev?: number; gone?: Model & { stored?: DeletedModel } }
 /** A model file to show a picture of. */
 type Shown = Pick<Row, 'id' | 'hash' | 'url' | 'rev'>
 
@@ -118,6 +127,19 @@ export async function openProject(inStudio: boolean) {
   }
   const filter = searchField({ label: t('Search assets'), placeholder: t('Find a model, clip, sound…'), class: 'ui-input min-w-40 flex-1', onInput: () => rows() })
   filter.dataset.filter = ''
+  const byRights = select({
+    size: 'sm',
+    label: t('Rights'),
+    options: [{ value: '', label: t('Any rights') }, ...Object.entries(SCOPES).map(([value, s]) => ({ value, label: s.name }))],
+    onChange: () => rows(),
+  })
+  byRights.select.dataset.byRights = ''
+  /** Every kind, no words, any rights: the card is on show. */
+  const showAll = (kind: string) => {
+    kinds.select(kind)
+    filter.value = byRights.select.value = ''
+    rows()
+  }
   const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 22 MiB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
   const upload = h('div', { class: 'flex flex-wrap gap-1.5 empty:hidden', ...data('upload') })
   const kinds = tabs({
@@ -137,7 +159,7 @@ export async function openProject(inStudio: boolean) {
     'aria-label': t('Assets'),
     ...data('list'),
   })
-  const none = emptyState({ compact: true, say: t('No asset matches. Change the words or choose All.'), hidden: true })
+  const none = emptyState({ compact: true, say: t('No asset matches. Change the words or the rights, or choose All.'), hidden: true })
   const detail = h('section', { class: 'flex flex-col gap-3 rounded-xl bg-inset p-3', 'aria-label': t('Selected asset'), ...data('detail') })
   const note = textarea({ rows: 3, maxLength: 16000, placeholder: t('Notes on this project…'), ...data('note') })
   const slot = select({ size: 'sm', options: Object.entries(catalog.cues).map(([value, label]) => ({ value, label: label ?? value })), onChange: () => showLevel() })
@@ -169,7 +191,7 @@ export async function openProject(inStudio: boolean) {
   const work = h(
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
-    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap gap-2' }, filter, add, file), kinds.root, upload, h('div', { class: 'min-h-0 flex-1 overflow-auto max-[760px]:max-h-80' }, list, none)),
+    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: 'min-h-0 flex-1 overflow-auto max-[760px]:max-h-80' }, list, none)),
     h('div', { class: 'flex min-h-0 flex-col gap-5 overflow-auto p-0.5' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, backups),
   )
   const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
@@ -212,6 +234,9 @@ export async function openProject(inStudio: boolean) {
   const written = new Map<string, Rights & { hash: string }>()
   let rightsOpen = false
   let deleted: DeletedModel[] = []
+  let made: Character[] = []
+  /** The notes that are still open, by the item they are about. */
+  let notes: { item: string }[] = []
   /** What to stop when the panel goes: the document's news. */
   const stops: (() => void)[] = []
   // One id per pending write, kept across retries until it succeeds or the edits change.
@@ -282,11 +307,12 @@ export async function openProject(inStudio: boolean) {
   /** The file of a saved model's version, as far as this window knows it. */
   function hashOf({ id, rev }: Model) {
     const doc = lastSaved()
-    return versions.get(id)?.find((v) => v.rev === rev)?.hash ?? (doc?.state.models.some((m) => m.id === id && m.rev === rev) ? doc.modelHashes?.[id] : deleted.find((m) => m.id === id && m.rev === rev)?.hash)
+    return versions.get(id)?.find((v) => v.rev === rev)?.hash ?? made.find((c) => c.id === id && c.rev === rev)?.hash ?? (doc?.state.models.some((m) => m.id === id && m.rev === rev) ? doc.modelHashes?.[id] : deleted.find((m) => m.id === id && m.rev === rev)?.hash)
   }
   const all = (): Row[] =>
     [
       ...state.models.map((m) => ({ id: m.id, name: m.label, label: m.label, kind: 'local', removed: false, model: m, rev: m.rev, hash: hashOf(m) })),
+      ...made.map((c) => ({ id: c.id, name: c.label, label: c.label, kind: 'local', removed: false, made: c, rev: c.rev, hash: c.hash })),
       // Deleted: here since the last save, and before, as the store tells.
       ...[...from.models, ...deleted.filter((m) => !from.models.some((x) => x.id === m.id))]
         .filter((m) => !state.models.some((x) => x.id === m.id))
@@ -320,6 +346,7 @@ export async function openProject(inStudio: boolean) {
       (r) =>
         r.removed === (was === 'removed') &&
         (was === 'all' || was === 'removed' || r.kind === was) &&
+        (!byRights.select.value || scopeOf(r) === byRights.select.value) &&
         (r.label + ' ' + r.name + ' ' + (KINDS[r.kind]?.label ?? '')).toLowerCase().includes(term),
     )
     if (!shown.some((r) => r.id === chosen)) chosen = shown[0]?.id ?? ''
@@ -335,11 +362,11 @@ export async function openProject(inStudio: boolean) {
             tabIndex: r.id === chosen ? 0 : -1,
             'aria-selected': String(r.id === chosen),
             data: { asset: r.id, kind: r.kind, hash: r.hash },
-            on: { click: () => choose(r.id, true), dblclick: () => r.model && void view(r.model) },
+            on: { click: () => choose(r.id, true), dblclick: () => r.model ? void view(r.model) : r.made && void open(r.made, 'stage') },
           },
           picture(r, r.hash ? 'aspect-3/4' : 'h-14 group-aria-selected:bg-panel group-aria-selected:text-accent'),
           h('span', { class: 'truncate px-1 text-sm text-fg', data: { label: '' } }, r.label),
-          h('span', { class: 'truncate px-1 pb-0.5 text-xs text-dim' }, KINDS[r.kind]?.label ?? r.kind),
+          h('span', { class: 'truncate px-1 pb-0.5 text-xs text-dim' }, r.made ? t('Made in the workshop') : (KINDS[r.kind]?.label ?? r.kind)),
         ),
       ),
     )
@@ -406,12 +433,52 @@ export async function openProject(inStudio: boolean) {
       e.preventDefault()
       if (cards[to]) choose(cards[to].dataset.asset!, true)
     } else if (e.key === 'Enter') {
-      const model = state.models.find((m) => m.id === chosen)
+      const model = state.models.find((m) => m.id === chosen),
+        character = made.find((c) => c.id === chosen)
       if (model) void view(model)
+      else if (character) void open(character, 'stage')
     }
   })
 
   // ---- the chosen asset ----
+  /** A finished character on the stage, or in the workshop. */
+  async function open(c: Character, where: 'stage' | 'workshop') {
+    if (dirty) {
+      status.textContent = t('Save before opening the model.')
+      return
+    }
+    try {
+      if (studio()) {
+        await showCharacter(c.id, where)
+        leave('panel')
+      } else location.assign('/?project=' + encodeURIComponent(activeProject()) + '&model=' + encodeURIComponent(MADE_ITEM + c.id) + (where === 'workshop' ? '&ws=charakuru' : ''))
+    } catch (e) {
+      status.textContent = message(e)
+    }
+  }
+  /** What in the project holds this model, in words: the view it opens on, a tool's data, a note, a character of its own. */
+  function usesOf(r: Row): string[] {
+    const item = (r.made ? MADE_ITEM : MODEL_ITEM) + r.id
+    const viewed = () => {
+      try {
+        return JSON.parse(state.view).item === item
+      } catch {
+        return false
+      }
+    }
+    const holds = (data: unknown) => [r.id, ...(r.hash ? [r.hash] : [])].some((x) => (typeof data === 'string' ? data : JSON.stringify(data ?? '')).includes(x))
+    const open = notes.filter((n) => n.item === item).length
+    return [
+      ...(r.hash && catalog.pins[r.hash] ? [t('a character of this project')] : []),
+      ...(viewed() ? [t('the view the project opens on')] : []),
+      ...extensions().filter((e) => holds(state.extensions[e.id]?.data)).map((e) => e.label),
+      ...(open ? [tn('{n} open note', '{n} open notes', open)] : []),
+    ]
+  }
+  function showUses(r: Row) {
+    const uses = r.model || r.made ? usesOf(r) : []
+    detail.querySelector('[data-uses]')?.replaceChildren(uses.length ? t('Used by: {uses}.', { uses: uses.join(', ') }) : '')
+  }
   async function view(model: Model, rev = model.rev) {
     if (dirty) {
       status.textContent = t('Save before opening the model.')
@@ -430,7 +497,7 @@ export async function openProject(inStudio: boolean) {
     const r = all().find((x) => x.id === chosen)
     detail.hidden = !r
     if (!r) return
-    const name = input({ value: r.label, maxLength: 120, disabled: r.removed, ...data('name') })
+    const name = input({ value: r.label, maxLength: 120, disabled: r.removed || !!r.made, ...data('name') })
     name.oninput = () => {
       if (r.model) r.model.label = name.value
       else state.labels[r.id] = name.value
@@ -438,29 +505,42 @@ export async function openProject(inStudio: boolean) {
       if (card) card.title = card.querySelector('[data-label]')!.textContent = name.value
       change()
     }
-    const { model, gone } = r
+    const { model, made: character, gone } = r
+    const mine = model ?? character
     if (looked.id !== r.id) looked = { id: r.id, rev: r.rev ?? 0 }
     detail.dataset.of = r.id
     detail.replaceChildren(
       h('h3', { class: HEAD }, KINDS[r.kind]?.label ?? r.kind),
       r.hash ? h('div', data('look'), picture(r, 'h-48 bg-panel')) : '',
-      field({ label: t('Name'), control: name, hint: r.name === r.label ? undefined : t('Original file: {name}', { name: r.name }) }).root,
+      field({ label: t('Name'), control: name, hint: r.made ? t('Renamed and changed in the Character workshop.') : r.name === r.label ? undefined : t('Original file: {name}', { name: r.name }) }).root,
       h(
         'div',
         { class: 'flex flex-wrap gap-2' },
+        character && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void open(character, 'stage') }, t('View in 3D')),
+        character && button({ variant: 'outline', size: 'sm', attrs: data('workshop'), onClick: () => void open(character, 'workshop') }, t('Open in the workshop')),
         model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model, looked.rev) }, t('View in 3D')),
         model && button({ variant: 'outline', size: 'sm', attrs: data('replace'), onClick: () => pick(model.id) }, t('Replace the file')),
-        button(
+        !character && button(
           {
             variant: 'outline',
             size: 'sm',
             attrs: data('remove'),
             onClick: () => {
+              const uses = model ? usesOf(r) : []
               if (model) {
-                queue = queue.filter((u) => u.replace !== r.id)
-                state.models = state.models.filter((m) => m.id !== r.id)
-                showQueue()
-              } else if (gone) state.models.push({ id: gone.id, label: gone.label, rev: gone.rev })
+                const away = () => {
+                  queue = queue.filter((u) => u.replace !== r.id)
+                  state.models = state.models.filter((m) => m.id !== r.id)
+                  showQueue()
+                  rows()
+                  change()
+                  ;(detail.querySelector<HTMLElement>('[data-remove]') ?? filter).focus()
+                }
+                if (uses.length) ask(t('Delete {name}? It is used by: {uses}.', { name: r.label, uses: uses.join(', ') }), away)
+                else away()
+                return
+              }
+              if (gone) state.models.push({ id: gone.id, label: gone.label, rev: gone.rev })
               else state.removed = r.removed ? state.removed.filter((i) => i !== r.id) : [...state.removed, r.id]
               rows()
               change()
@@ -472,12 +552,14 @@ export async function openProject(inStudio: boolean) {
         gone?.stored && !gone.stored.inBackup && button({ variant: 'destructive', size: 'sm', attrs: data('purge'), onClick: () => purge(gone.stored!) }, t('Delete for good')),
       ),
       gone ? h('p', { class: 'm-0 text-xs text-dim', ...data('gone') }, kept(gone.stored)) : '',
-      model ? h('div', { class: 'empty:hidden', ...data('rights') }) : '',
-      model ? h('div', { class: 'flex flex-col gap-2 empty:hidden', ...data('versions') }) : '',
+      mine ? h('p', { class: 'm-0 text-xs text-dim empty:hidden', ...data('uses') }) : '',
+      mine ? h('div', { class: 'empty:hidden', ...data('rights') }) : '',
+      mine ? h('div', { class: 'flex flex-col gap-2 empty:hidden', ...data('versions') }) : '',
     )
-    if (!model) return
-    showRights(model)
-    showVersions(model)
+    if (!mine) return
+    showUses(r)
+    showRights(mine)
+    showVersions(mine)
   }
 
   // ---- the chosen model's rights ----
@@ -485,8 +567,11 @@ export async function openProject(inStudio: boolean) {
   function recordOf({ id, rev }: Model): ModelRights | undefined {
     const doc = lastSaved()
     const v = versions.get(id)?.find((x) => x.rev === rev)
-    return v ? { ...v.rights, forbids: v.forbids } : doc?.state.models.some((m) => m.id === id && m.rev === rev) ? doc.modelRights?.[id] : undefined
+    const character = made.find((c) => c.id === id && c.rev === rev)
+    return v ? { ...v.rights, forbids: v.forbids } : character ? character.rights : doc?.state.models.some((m) => m.id === id && m.rev === rev) ? doc.modelRights?.[id] : undefined
   }
+  /** By the record saved, so that a card being written stays where it is. */
+  const scopeOf = (r: Row) => (r.removed ? undefined : (r.model ?? r.made) && recordOf((r.model ?? r.made)!)?.scope)
   const incomplete = (r: Rights) => r.scope === 'redistributable' && !(r.author.trim() && r.licence.trim())
   function showRights(model: Model) {
     const root = detail.querySelector<HTMLElement>('[data-rights]')!
@@ -568,6 +653,28 @@ export async function openProject(inStudio: boolean) {
       await removed()
       ;(options().find((e) => e.tabIndex === 0) ?? filter).focus()
     })
+  }
+  /** Read the workshop's finished characters and the open notes again: they change in other places than this one. */
+  async function elsewhere() {
+    const [characters, found] = await Promise.all([
+      finishedCharacters().catch((e) => (console.warn('finished characters', e), made)),
+      // Without the notes' server (a data-only page) there are none to name.
+      fetch(projectTool('notes'), { cache: 'no-store' })
+        .then((r) => (r.ok ? (r.json() as Promise<unknown>) : []))
+        .catch(() => []),
+    ])
+    if (!box.opened) return
+    notes = Array.isArray(found) ? found.filter((n) => n?.item && n.status !== 'done') : []
+    if (JSON.stringify(characters) !== JSON.stringify(made)) {
+      made = characters
+      // The workshop finished another version, or a record was saved: read theirs again.
+      for (const c of made) versions.delete(c.id)
+      rows()
+      void pictures(made)
+    } else {
+      const r = all().find((x) => x.id === chosen)
+      if (r) showUses(r)
+    }
   }
   /** Read the deleted models again. The cards are drawn again only where they show: a name may be being typed. */
   async function removed() {
@@ -662,7 +769,9 @@ export async function openProject(inStudio: boolean) {
       ),
       seen === used
         ? ''
-        : button(
+        : made.some((c) => c.id === model.id)
+          ? h('p', { class: 'm-0 text-xs text-dim', ...data('elsewhere') }, t('To go back to this version, choose it on the character sheet in Character.'))
+          : button(
             {
               variant: 'outline',
               size: 'sm',
@@ -754,6 +863,7 @@ export async function openProject(inStudio: boolean) {
     rows()
     void pictures(all())
     void removed()
+    void elsewhere()
     const left = unsaved()
     status.textContent = left.length ? t('Not saved: {left}', { left: left.join(', ') }) : doc.revision ? t('Saved') : t('Ready to edit')
     preset.textContent = !catalog.assets.length
@@ -818,21 +928,17 @@ export async function openProject(inStudio: boolean) {
       for (const [id, name] of Object.entries(state.labels)) if (!name.trim()) delete state.labels[id]
       const nameless = state.models.find((m) => !m.label.trim())
       if (nameless) {
-        kinds.select('local')
-        filter.value = ''
-        rows()
+        showAll('local')
         choose(nameless.id)
         detail.querySelector<HTMLElement>('[data-name]')?.focus()
         status.textContent = t('This model has no name yet. Name it, then save.')
         return
       }
-      for (const id of written.keys()) if (!state.models.some((m) => m.id === id)) written.delete(id)
+      for (const id of written.keys()) if (![...state.models, ...made].some((m) => m.id === id)) written.delete(id)
       const unsaid = [...written].find(([, r]) => incomplete(r))
       if (unsaid) {
         rightsOpen = true
-        kinds.select('local')
-        filter.value = ''
-        rows()
+        showAll('local')
         choose(unsaid[0])
         detail.querySelector<HTMLElement>('[data-rights] [aria-invalid]')?.focus()
         status.textContent = t('A model that may be shared needs the name of its maker and its licence.')

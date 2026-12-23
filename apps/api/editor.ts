@@ -6,8 +6,8 @@ import { Store, ensure, id, createFile, digest, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
-import { heldModel, modelCommand, modelHash, models } from './models.ts'
-import { checkRights, fileTerms, proofOf, rights, rightsOf, sameRights, termsOf, type Rights } from './rights.ts'
+import { heldCharacter, heldModel, modelCommand, modelHash, models } from './models.ts'
+import { characterRights, checkRights, fileTerms, proofOf, rights, rightsOf, sameRights, termsOf, type Rights } from './rights.ts'
 
 // Default only for callers of the original single-project API: the package whose project.json says "legacy": true
 // (registry.ts). Every newer caller names its project.
@@ -132,7 +132,7 @@ const write = z.discriminatedUnion('action', [
         .object({ label: short, base64: z.string().base64(), replace: id.optional() })
         .strict()
         .optional(),
-      // What the document's models may be used for: a record that differs from its version's makes a new version. `hash`
+      // What the document's models, and the workshop's finished characters, may be used for: a record that differs from its version's makes a new version. `hash`
       // is the file it was written for, so that it never lands on one another window has put in since.
       rights: z.array(rights.extend({ id, hash: digest })).max(100).optional(),
     })
@@ -255,7 +255,14 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
       const latest = (asset: string) => Number(s.one('select head from assets where project=? and asset=?', project, asset).head)
       for (const { id: asset, hash: file, ...asked } of cmd.rights ?? []) {
         const m = state.models.find((x) => x.id === asset)
-        ensure(m, 'UNKNOWN_MODEL')
+        if (!m) {
+          // A finished character: the document does not name it, and the record stands beside the workshop's own versions.
+          ensure(heldCharacter(s, project, asset, file), 'UNKNOWN_MODEL')
+          if (sameRights(asked, characterRights(s, project, asset, file))) continue
+          checkRights(s, project, asked, file)
+          put(asset, latest(asset), 'model.vrm', s.bytes(project, file).toString('base64'), asked)
+          continue
+        }
         ensure(modelHash(s, project, m) === file, 'RIGHTS_STALE', 409)
         if (sameRights(asked, rightsOf(s, project, inspect(s, project, asset, m.rev)))) continue
         checkRights(s, project, asked, file)

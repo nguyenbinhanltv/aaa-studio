@@ -22,8 +22,12 @@
 //             it may be shared, and the save makes a version with the same file. A VRM's own terms fill in the names and
 //             shut "Được chia sẻ" when they forbid it. A replaced file starts at only here again. What was written for a
 //             file another window has replaced meanwhile is left out
+//   list      (M4) a character finished in the workshop stands beside the models with its picture, versions and rights;
+//             it opens on the stage and in the workshop, and is renamed and deleted only there. The list can be narrowed
+//             by rights. A model says what uses it (the view the project opens on, a note, a tool's data), and is
+//             deleted only after those are named
 // No page error. Writes <buildDir>/studio-project-models.json.
-//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights]   (stage: tree to removed; all without)
+//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list]   (stage: tree to removed; all without)
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -395,6 +399,103 @@ try {
     await page.waitForFunction(() => !document.querySelector('[data-dialog="project"] [data-save]').disabled, null, { timeout: 15000 })
     same((await model(glbModel.id)).scope, 'private', 'rights: nor with the next save')
     report.rights = 1
+  }
+  if (does('list')) {
+    // ---- list: a character finished in the workshop (its files made in code, the server's own routes), and two models
+    const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')
+    const { characterFolder } = await import('../apps/api/avatar/store/characters.mjs')
+    const { localIndex } = await import('../apps/api/avatar/studio.mjs')
+    const { addAvatarVersion } = await import('../apps/api/avatars.ts')
+    const sample = await import('./lib/avatar-sample.mjs')
+    const store = path.join(home, 'projects/studio-demo/avatars')
+    const call = async (method, route, body) => {
+      const r = await fetch(`${origin}/studio-api/v1/projects/studio-demo/${route}`, { method, headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
+      ok(r.ok, `${method} ${route}: ${r.status}`)
+      return r.json()
+    }
+    const { id: made } = await call('POST', 'avatars', { name: 'Kiếm khách' })
+    await updateCharacter(characterFolder(made, store), (p, f) => {
+      sample.models(p, f)
+      sample.materials(p, f)
+      sample.rig(p, f, sampleVRM({ name: 'Kiếm khách', expressions: false }))
+      sample.expressions(p, f, sampleVRM({ name: 'Kiếm khách' }))
+      p.app = { ...p.app, step: 'expressions' }
+    }, { root: store })
+    await call('PATCH', `avatars/${made}/info`, { name: 'Kiếm khách', author: 'Xưởng nhỏ', version: '1', contact: '', avatar: 'onlyAuthor', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' })
+    await call('POST', `avatars/${made}/review`, {})
+    await call('POST', `avatars/${made}/finish`, {})
+    // The finish answers before the index is written; the list of versions waits for it.
+    same((await call('GET', 'avatars/versions'))[0].versions.length, 1, 'list: finished in the workshop')
+    // Its second version, as an agent's change to a finished character keeps one.
+    await localIndex((s) => addAvatarVersion(s, 'studio-demo', made, sampleVRM({ name: 'Đổi màu tóc' })))
+    const listed = async () => (await localEditor({ action: 'characters' })).characters
+    same((await listed()).map((c) => [c.id, c.label, c.rev, c.versions, c.rights.scope]), [[made, 'Kiếm khách', 2, 2, 'private']], 'list: the store names the character')
+
+    await open()
+    await assets()
+    const row = d(`[data-asset="${made}"]`)
+    await row.waitFor({ timeout: 15000 })
+    same(await row.evaluate((e) => [e.dataset.kind, e.querySelector('[data-label]').textContent, e.lastElementChild.textContent]), ['local', 'Kiếm khách', 'Làm trong Xưởng'], 'list: it stands with the models')
+    await page.waitForFunction((id) => document.querySelector(`[data-asset="${id}"] img`), made, { timeout: 30000 })
+    checks++
+    await row.click()
+    await d('[data-version="1"]').waitFor({ timeout: 10000 })
+    same([await d('[data-version]').evaluateAll((all) => all.map((e) => [e.dataset.version, e.checked])), await d('[data-name]').isDisabled(), await d('[data-remove], [data-replace]').count()], [[['2', true], ['1', false]], true, 0], 'list: its versions; renamed and deleted in the workshop')
+    await d('[data-version="1"]').check()
+    same([await d('[data-use]').count(), await d('[data-elsewhere]').count(), await d('[data-compare] thead').count()], [0, 1, 1], 'list: an older version is compared here and put back in use on the character sheet')
+    await d('[data-version="2"]').check()
+    // Its rights, and the list narrowed by them.
+    await d('[data-rights] summary').click()
+    same(await d('[data-right="redistributable"]').isDisabled(), true, 'list: the file forbids passing it on')
+    await d('[data-right="local-test"]').check()
+    await save()
+    same((await listed())[0].rights.scope, 'local-test', 'list: its rights are kept')
+    same((await localEditor()).state.models.length, 2, 'list: the document names no more models than before')
+    const shown = () => d('[data-asset]').evaluateAll((all) => all.map((e) => e.dataset.asset))
+    await d('[data-by-rights]').selectOption('local-test')
+    same(await shown(), [made], 'list: only the ones for testing')
+    await d('[data-by-rights]').selectOption('private')
+    same((await shown()).sort(), [vrmModel.id, glbModel.id].sort(), 'list: only the ones for here')
+    await d('[data-by-rights]').selectOption('')
+
+    // On the stage, and in the workshop.
+    await row.click()
+    await d('[data-view]').click()
+    await page.waitForFunction((i) => window.__studio.state().item === i && window.__studio.characters.project.probe(i)?.loaded, 'avatar:' + made, { timeout: 30000 })
+    same(await v(() => window.__studio.ui.workspace().id), 'character', 'list: shown in Nhân vật')
+    await assets()
+    await row.click()
+    await d('[data-workshop]').click()
+    await page.waitForFunction((id) => window.__studio.avatar.state().chosen === id, made, { timeout: 20000 })
+    same(await v(() => window.__studio.ui.workspace().id), 'charakuru', 'list: opened in the workshop')
+    // From the project's page, where there is no stage, each leads to the Studio.
+    await page.goto(origin + '/?project=studio-demo&manage')
+    await row.waitFor({ timeout: 30000 })
+    await row.click()
+    await d('[data-workshop]').click()
+    await page.waitForFunction((id) => window.__studio?.avatar?.state().chosen === id, made, { timeout: 90000 })
+    checks++
+
+    // What uses a model: the view the project opens on, a note, a tool's data.
+    const { state, revision } = await localEditor()
+    await localEditor({ action: 'save', base: revision, state: { ...state, view: JSON.stringify({ ...JSON.parse(state.view || '{}'), item: GLB }) } })
+    const note = await fetch(origin + '/__studio/projects/studio-demo/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: { id: 'n1', item: GLB, text: 'Sửa chân', status: 'open' } }) })
+    ok(note.ok, 'list: a note about the model: ' + note.status)
+    await page.goto(origin + '/?project=studio-demo&manage')
+    await d(`[data-asset="${glbModel.id}"]`).waitFor({ timeout: 30000 })
+    await d(`[data-asset="${glbModel.id}"]`).click()
+    await page.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-uses]')?.textContent, null, { timeout: 10000 })
+    report.uses = await d('[data-uses]').textContent()
+    same(report.uses, 'Đang được dùng ở: góc nhìn khi mở dự án, 1 ghi chú chưa xong.', 'list: what uses it')
+    await d('[data-remove]').click()
+    same(await d('[data-status]').textContent(), 'Xóa Hộp có clip.glb? Model này đang được dùng ở: góc nhìn khi mở dự án, 1 ghi chú chưa xong.', 'list: deleting it names what uses it')
+    await d('[data-confirm] button').last().click()
+    same(await d(`[data-asset="${glbModel.id}"]`).count(), 1, 'list: still there when the answer is no')
+    await d(`[data-asset="${vrmModel.id}"]`).click()
+    same(await d('[data-uses]').textContent(), '', 'list: nothing uses the other')
+    await d('[data-remove]').click()
+    same(await d(`[data-asset="${vrmModel.id}"]`).count(), 0, 'list: and it goes without a question')
+    report.list = 1
   }
   await page.close()
   same(errors, [], 'no page error')

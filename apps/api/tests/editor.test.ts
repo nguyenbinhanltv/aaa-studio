@@ -11,6 +11,7 @@ import { init, start, configuredProjects } from '../server.ts'
 import { client, keyPath, project } from '../client.ts'
 import { editor, demoId, localEditor } from '../editor.ts'
 import { register } from '../catalog.ts'
+import { addAvatarVersion, indexAvatars, pickAvatarVersion } from '../avatars.ts'
 import { createProject, listProjects } from '../projects.ts'
 import { snapshot, restore, verifyStore } from '../backup.ts'
 
@@ -183,6 +184,58 @@ test('rights: a file says who made it, a person says what it may be used for, an
     say(plain, { licence: 'CC BY' })
     assert.deepEqual([rev(plain), ask().modelRights[plain].licence], [4, 'CC BY'])
     verifyStore(s)
+  } finally {
+    s.close()
+  }
+})
+
+test('characters: a finished one stands with the models, its versions are the workshop\'s, its rights are kept beside them', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-characters-'))
+  const s = new Store(join(tmp.path, 'home'))
+  try {
+    const contract = init(s, demoId)
+    const ask = (input?: unknown) => editor(s, contract, input) as any
+    const vrm = (name: string, more: object = {}) =>
+      Buffer.from(glbOf({ asset: { version: '2.0', generator: name }, scenes: [{}], extensions: { VRMC_vrm: { meta: { name, authors: ['An'], licenseUrl: 'https://vrm.dev/licenses/1.0/', ...more } } } }), 'base64')
+    const [done, early] = ['c_aaaaaaa1', 'c_aaaaaaa2']
+    const index = (...ids: string[]) =>
+      indexAvatars(s, demoId, ids.map((id) => ({ id, name: 'Mẫu ' + id.at(-1), step: 'review', level: 1, finished: id === done, updatedAt: '2026-12-23T00:00:00Z' })) as any, null)
+    index(done, early)
+    addAvatarVersion(s, demoId, done, vrm('một', { allowRedistribution: true }))
+    addAvatarVersion(s, demoId, done, vrm('hai'))
+    // One without a finished version is not listed; the version in use is the one that stands there.
+    const list = () => ask({ action: 'characters' }).characters
+    const own = { scope: 'private', author: 'An', source: '', licence: 'https://vrm.dev/licenses/1.0/' }
+    const [two, one] = ask({ action: 'versions', id: done }).versions
+    assert.deepEqual([two.rev, two.forbids, one.rev, one.forbids, one.rights], [2, true, 1, false, own])
+    assert.deepEqual(list(), [{ id: done, label: 'Mẫu 1', rev: 2, hash: two.hash, versions: 2, rights: { ...own, forbids: true } }])
+    assert.equal(hash(Buffer.from(ask({ action: 'model', id: done }).base64, 'base64')), two.hash)
+    assert.equal(hash(Buffer.from(ask({ action: 'model', id: done, rev: 1 }).base64, 'base64')), one.hash)
+    assert.throws(() => ask({ action: 'model', id: done, rev: 3 }), /NOT_FOUND/)
+    for (const id of [early, 'c_aaaaaaa9']) assert.throws(() => ask({ action: 'versions', id }), /NOT_FOUND/)
+    // Its rights are written for a file; the workshop's versions stay as they are.
+    const say = (file: string, change: object) => ask({ action: 'save', base: ask().revision, state: ask().state, rights: [{ id: done, hash: file, ...own, ...change }] })
+    assert.throws(() => say(two.hash, { scope: 'redistributable' }), /RIGHTS_FORBIDDEN/)
+    assert.throws(() => say('f'.repeat(64), { scope: 'local-test' }), /UNKNOWN_MODEL/)
+    say(two.hash, { scope: 'local-test' })
+    say(one.hash, { scope: 'redistributable', source: 'https://example.test/a' })
+    assert.deepEqual(ask().state.models, [])
+    assert.deepEqual(ask({ action: 'versions', id: done }).versions.map((v: any) => [v.rev, v.rights.scope]), [[2, 'local-test'], [1, 'redistributable']])
+    pickAvatarVersion(s, demoId, done, 1)
+    assert.deepEqual([list()[0].rev, list()[0].rights.scope, list()[0].rights.source], [1, 'redistributable', 'https://example.test/a'])
+    // Said again, it is no change; said otherwise, the newest record counts.
+    const kept = () => s.one('select count(*) n from asset_versions where project=? and asset=?', demoId, done).n
+    say(one.hash, { scope: 'redistributable', source: 'https://example.test/a' })
+    assert.equal(kept(), 2)
+    say(one.hash, {})
+    assert.deepEqual([kept(), list()[0].rights.scope], [3, 'private'])
+    // Another version finished in the workshop starts at "only here"; a character deleted there is gone from the list.
+    addAvatarVersion(s, demoId, done, vrm('ba'))
+    assert.deepEqual([list()[0].rev, list()[0].rights.scope], [3, 'private'])
+    assert.deepEqual(ask({ action: 'deleted' }).deleted, [])
+    verifyStore(s)
+    index(early)
+    assert.deepEqual(list(), [])
   } finally {
     s.close()
   }

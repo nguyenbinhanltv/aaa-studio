@@ -1,17 +1,21 @@
 // The versions of a project's saved models (docs/planning/model-library.md, M2). Every file ever saved is a revision of
 // its asset `local-<uuid>` (catalog.ts) and stays until the model is deleted for good; the working document names the one
 // in use. A model the document no longer names is "deleted": it can be put back as long as its revisions are here.
+// M4: the characters finished in the workshop stand in the same list. Their versions are the workshop's (avatars.ts) and
+// are only read here; `rev` is the version's number.
 import { rmSync } from 'node:fs'
 import { z } from 'zod'
 import { Store, ensure, id } from './db.ts'
 import { inspect } from './catalog.ts'
-import { fileTerms, gltfHead, rightsOf } from './rights.ts'
+import { avatarIndex, avatarVersionFile } from './avatars.ts'
+import { characterRights, fileTerms, gltfHead, rightsOf } from './rights.ts'
 
 const rev = z.number().int().positive()
 export const modelCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('model'), id, rev: rev.optional() }).strict(),
   z.object({ action: z.literal('versions'), id }).strict(),
   z.object({ action: z.literal('deleted') }).strict(),
+  z.object({ action: z.literal('characters') }).strict(),
   z.object({ action: z.literal('purge'), id }).strict(),
 ])
 export interface Named {
@@ -41,6 +45,16 @@ export function modelHash(s: Store, project: string, item: { id: string; rev: nu
 /** The store holds this version of a saved model. */
 export const heldModel = (s: Store, project: string, item: { id: string; rev: number }) =>
   item.id.startsWith('local-') && !!s.get('select 1 from asset_versions where project=? and asset=? and rev=?', project, item.id, item.rev)
+
+/** The store holds this file as a finished version of the character. */
+export const heldCharacter = (s: Store, project: string, avatar: string, hash: string) =>
+  !!s.get('select 1 from avatar_versions where project=? and avatar=? and hash=?', project, avatar, hash)
+/** The characters that have a finished version, each at the one in use; one deleted in the workshop is no longer here. */
+const finished = (s: Store, project: string) =>
+  avatarIndex(s, project).flatMap((c) => {
+    const used = c.status !== 'trashed' && c.versions.find((v) => v.version === c.current)
+    return used ? [{ ...c, used }] : []
+  })
 
 /** What a GLB holds, from its JSON alone. Null for a file that says nothing sensible. */
 function facts(doc: Record<string, any> | null) {
@@ -74,24 +88,36 @@ const files = (s: Store, project: string, asset: string) =>
 
 export function models(s: Store, project: string, cmd: z.infer<typeof modelCommand>, docs: Documents) {
   const now = docs.models(docs.head)
+  if (cmd.action === 'characters')
+    return {
+      characters: finished(s, project).map(({ id, name, used, versions }) => ({
+        id,
+        label: name,
+        rev: used.version,
+        hash: used.hash,
+        versions: versions.length,
+        rights: { ...characterRights(s, project, id, used.hash), forbids: fileTerms(s, project, used.hash).forbids },
+      })),
+    }
+  const character = 'id' in cmd ? finished(s, project).find((c) => c.id === cmd.id) : undefined
   if (cmd.action === 'model') {
+    if (character) return { base64: s.bytes(project, avatarVersionFile(s, project, character.id, cmd.rev ?? character.used.version).hash).toString('base64') }
     const item = cmd.rev ? { id: cmd.id, rev: cmd.rev } : now.find((m) => m.id === cmd.id)
     ensure(item && heldModel(s, project, item), 'NOT_FOUND', 404)
     return { base64: s.bytes(project, modelHash(s, project, item)).toString('base64') }
   }
   if (cmd.action === 'versions') {
-    ensure(cmd.id.startsWith('local-'), 'NOT_FOUND', 404)
-    return {
-      versions: files(s, project, cmd.id).map((v) => ({
-        rev: Number(v.rev),
-        created: Number(v.created),
-        hash: String(v.hash),
-        bytes: Number(v.bytes),
-        ...facts(gltfHead(s.object(project, v.hash))),
-        rights: rightsOf(s, project, inspect(s, project, cmd.id, Number(v.rev))),
-        forbids: fileTerms(s, project, String(v.hash)).forbids,
-      })),
-    }
+    ensure(character || cmd.id.startsWith('local-'), 'NOT_FOUND', 404)
+    const all = character
+      ? character.versions.map(({ version, ...v }) => ({ rev: version, ...v, rights: characterRights(s, project, cmd.id, v.hash) }))
+      : files(s, project, cmd.id).map((v) => ({
+          rev: Number(v.rev),
+          created: Number(v.created),
+          hash: String(v.hash),
+          bytes: Number(v.bytes),
+          rights: rightsOf(s, project, inspect(s, project, cmd.id, Number(v.rev))),
+        }))
+    return { versions: all.map((v) => ({ ...v, ...facts(gltfHead(s.object(project, v.hash))), forbids: fileTerms(s, project, v.hash).forbids })) }
   }
   const inBackup = new Set(docs.backups.flatMap((r) => docs.models(r).map((m) => m.id)))
   if (cmd.action === 'deleted') {
