@@ -282,14 +282,18 @@ export async function keyboard({ open, outDir, errors }) {
   await ev(() => document.activeElement.blur())
   const inTree = async (id) => {
     await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 30000 })
-    await wait(400)
-    return ev(() => {
-      const row = document.querySelector('#studio [data-hook="tree"] [aria-selected="true"]'), r = row.getBoundingClientRect()
+    // It comes into view a frame or two later, on a busy machine more; and it stays there.
+    const seen = () => {
+      const row = document.querySelector('#studio [data-hook="tree"] [aria-selected="true"]'), r = row?.getBoundingClientRect()
+      if (!r) return false
       let box = row.parentElement
       while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
       const k = box.getBoundingClientRect()
       return r.height > 0 && r.top >= k.top - 1 && r.bottom <= k.bottom + 1 && box.scrollHeight > box.clientHeight
-    })
+    }
+    await page.waitForFunction(seen, null, { timeout: 5000 }).catch(() => {})
+    await wait(400)
+    return ev(seen)
   }
   const sight = []
   for (const id of ['w:xuyen-vu', 'hiyuki']) {

@@ -302,6 +302,8 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
         if (find.value && r?.b.hidden && (!only || only.includes(r.kind))) (find.value = ""), draw();
       }
       bring();
+      // Away and back between two frames, the list has the size it had: no change to hear of.
+      if (toShow) requestAnimationFrame(bring);
     },
     counts(open: (id: string) => number) {
       for (const [id, { count }] of rows) {
