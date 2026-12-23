@@ -592,7 +592,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (picked === c) return;
     picked = c;
     failed = null;
-    grid.select(c.key);
+    grid.select(c.key, true);
     drawProps();
     keep();
   }
@@ -758,6 +758,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   };
   putBack();
   filter();
+  grid.select((picked as Card | null)?.key ?? null, true);
   drawProps();
 
   return {
