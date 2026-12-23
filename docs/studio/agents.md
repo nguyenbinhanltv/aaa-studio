@@ -9,7 +9,7 @@ AAA Studio is an editor for 3D characters, their motion, effects and sounds. It 
 | Word | Meaning |
 |---|---|
 | Project | One body of work with its own store. `studio-demo` is installed with the code; one made in the Studio is `local-<uuid>` |
-| Item | What stands on the stage: a character (`hiyuki`, `ta-hoi-yen`), a boss (`tacet`), a weapon (`w:xuyen-vu`), a saved model (`model:<id>`), a character finished in the workshop (`avatar:<id>`) |
+| Item | What stands on the stage: a character (`hiyuki`, `ta-hoi-yen`), a boss (`tacet`), a weapon (`w:xuyen-vu`), a saved model (`model:<id>`), a character finished in the workshop (`avatar:<id>`). `skill:<name>` is a reference video of a move, not a model |
 | Clip | One animation of an item, by name, with its length and frame rate. A frame is `t * fps` |
 | Move | An attack that brings its own effects (`fx=parry`), counted in steps of 1/60 s |
 | Effect | One of the 220 reference effects of the VFX library (`fireball`, `eteru-heavy-slash`) or a test room (`room:eclipse`) |
@@ -39,18 +39,24 @@ AAA Studio is an editor for 3D characters, their motion, effects and sounds. It 
 
 ## Six tasks
 
-Run the commands from the repository root with the Studio running. Another address goes in `STUDIO`: `export STUDIO=http://127.0.0.1:5174`.
+Run the commands from the repository root with the Studio running. When it is not at `http://127.0.0.1:5173`, say where: `export STUDIO=http://127.0.0.1:5174`. **`studio-note.mjs` does not ask the server**: it opens the store in `AAA_HOME` itself, so for a Studio with another store set `AAA_HOME` to the same folder too, or you answer in the user's own.
 
 ### 1. List characters, clips and effects
 
 The items of a project, then the clips of one of them:
 
 ```bash
-node tools/studio/look.mjs '?project=studio-demo&ws=animation' --run 'return [...document.querySelectorAll("[data-item]")].map((e) => ({ id: e.dataset.item, kind: e.dataset.kind }))'
-node tools/studio/look.mjs '?project=studio-demo&ws=animation&item=hiyuki&clip=idle' --run 'return studio.timeline.list()'
+node tools/studio/look.mjs '?project=studio-demo&ws=animation' --run 'return [...document.querySelectorAll("[data-item][data-kind]")].map((e) => ({ id: e.dataset.item, kind: e.dataset.kind }))'
+node tools/studio/look.mjs '?project=studio-demo&ws=animation&item=hiyuki&clip=idle' --run 'return studio.timeline.list().map((c) => [c.name, c.label, c.fps, c.dur.toFixed(2)].join(" | "))'
 ```
 
-A clip has `name`, `label`, `group`, `dur` in seconds and, when it is known, `fps`; a strike also has `hits`, the seconds its blows land. `ta-hoi-yen` has clips only when her private model is installed. The effects need no browser: `assets` in `vendor/00gamedevs/manifest.json` (100) and `vendor/eteru/manifest.json` (120), each with `id`, `name`, `category` and `seconds`. The sounds of Studio Demo:
+That is name, label, frame rate and seconds; the strikes of `tacet` also have `hits`, the seconds their blows land. `ta-hoi-yen` has clips only when her private model is installed. The effects need no browser: they are `assets` in `vendor/00gamedevs/manifest.json` (100) and `vendor/eteru/manifest.json` (120).
+
+```bash
+node -e 'for (const v of ["00gamedevs", "eteru"]) for (const e of JSON.parse(fs.readFileSync(`vendor/${v}/manifest.json`)).assets) console.log(e.id, "|", e.name, "|", e.category, "|", e.seconds)'
+```
+
+The sounds of Studio Demo, as `{ id: label }`. Several can fit what the user said (three have to do with a parry): choose by the label, and ask when it does not decide.
 
 ```bash
 node tools/studio/look.mjs '?project=studio-demo' --run 'return (await import("/projects/studio-demo/content/audio/registry.ts")).levelKeys()'
@@ -58,7 +64,7 @@ node tools/studio/look.mjs '?project=studio-demo' --run 'return (await import("/
 
 ### 2. Take a picture, with an effect on a character
 
-Any link gives a picture. `--stage` keeps only the stage:
+Any link gives a picture. `--stage` leaves out the panels and everything that lies over the stage:
 
 ```bash
 node tools/studio/look.mjs '?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30' --out work/look.png --stage
@@ -77,7 +83,7 @@ node tools/studio/look.mjs '?project=studio-demo&ws=library&item=hiyuki&clip=che
   return library.placed()'
 ```
 
-`kind` is where it holds on: `pos` (where the character stands), `socket` (a hand or grip, `bone` names another), `tip` and `hilt` (a sword), `clip` (follows the move). `library.sceneOk()` lists the effects that can be placed. **Two limits, so do not promise more:** the effect always starts at the clip's first frame, and where it was placed is not saved with the project.
+`kind` is where it holds on: `pos` (where the character stands), `socket` (a hand or grip, `bone` names another), `tip` and `hilt` (a sword), `clip` (follows the move). `library.sceneOk()` lists the effects that can be placed. **Look at the picture before you send it.** Many effects show nothing in their first half second or fly in from outside the view (`ice-shard` is empty at frame 30 and full at frame 90): try a later frame. What `placed()` says of the cost is no proof that something is drawn. **Two limits, so do not promise more:** an effect always starts at the clip's first frame, never at the one you show, and where it was placed is not saved with the project.
 
 ### 3. Read the user's notes, answer one, write one
 
@@ -85,7 +91,7 @@ node tools/studio/look.mjs '?project=studio-demo&ws=library&item=hiyuki&clip=che
 node tools/studio-note.mjs list new --project studio-demo
 ```
 
-Answer when the change is done: `node tools/studio-note.mjs set <id> fixed "what changed, in which file" --project studio-demo`. The states are `new`, `working`, `fixed` (waiting for the user), `done` and `reopened`; only the user moves a note to `done`. The Studio shows the answer within 5 seconds. A note's picture and exact place are in **notes.json**, in the project's folder under `AAA_HOME` ([where](../operations/data.md)).
+Answer when the change is done: `node tools/studio-note.mjs set <id> fixed "what changed, in which file" --project studio-demo`. The states are `new`, `working`, `fixed` (waiting for the user), `done` and `reopened`; only the user moves a note to `done`. A note that needs no change gets `fixed` too, with the reason. An empty answer to `list` means that there is no such note. The Studio shows the answer within 5 seconds. A note's picture and exact place are in **notes.json**, in the project's folder under `AAA_HOME` ([where](../operations/data.md)).
 
 To write one, save this as `work/note.mjs`, change the text and run it:
 
@@ -122,7 +128,7 @@ async function ask(path, body) {
 export async function change(project, edit, more = {}) {
   for (let tries = 1; ; tries++) {
     const { revision, state } = await ask(`/${project}/editor`)
-    // The same values stand in `extensions` too. Sent back unchanged, these older copies would win over your edit.
+    // The same values stand in `extensions` too; sent back unchanged, these older copies would win over your edit
     const { cues, presets, shaders, prism, ...next } = state
     edit(next)
     try {
@@ -145,25 +151,26 @@ const saved = await change('studio-demo', (state) => {
 console.log('revision', saved.revision, saved.state.extensions['cue-levels'].data)
 ```
 
-What a saved state holds: `note`, `labels` (names given to assets), `removed`, `view`, `models` and `extensions` (`cue-levels`, `vfx.presets`, `shader.presets`, `prism.presets`, `vfx.effects`). A window that is already open shows your change at its next save or reload, and joins it with the user's own. Tell the user the revision you made.
+What a saved state holds: `note`, `labels` (names given to assets), `removed`, `view`, `models` and `extensions` (`cue-levels`, `vfx.presets`, `shader.presets`, `prism.presets`, `vfx.effects`). A window that is already open shows your change at its next save or reload. It joins the two: what only one side changed is kept, and the user is asked about a value both changed. Tell the user the revision you made.
 
 ### 5. Add a model from a file
 
-A GLB or VRM with everything inside it, at most 22 MiB. It starts as **Only here** (`private`); say who made it, where it came from and its licence, and leave the scope to the user.
+A GLB or VRM with everything inside it, at most 22 MiB. It starts as **Only here** (`private`), and only the user changes that. Say who made it, where it came from (a page, a path or a sentence) and its licence, each as you were told or as the file says; when you do not know, write "not stated" and tell the user. Never guess a licence.
 
 ```js file=model.mjs
 import { readFileSync } from 'node:fs'
 import { change } from './change.mjs'
-const [file, label] = process.argv.slice(2)
+const [file, label, author, source, licence] = process.argv.slice(2)
+if (!licence) throw Error('usage: model.mjs <file> <name> <who made it> <where from> <licence>')
 const added = await change('studio-demo', () => {}, { upload: { label, base64: readFileSync(file).toString('base64') } })
 const { id } = added.state.models.at(-1)
-await change('studio-demo', () => {}, {
-  rights: [{ id, hash: added.modelHashes[id], scope: 'private', author: 'Who made it', source: 'https://example.com', licence: 'CC BY 4.0' }],
+const saved = await change('studio-demo', () => {}, {
+  rights: [{ id, hash: added.modelHashes[id], scope: 'private', author, source, licence }],
 })
-console.log(`/?project=studio-demo&ws=character&item=model:${id}`)
+console.log('revision', saved.revision, `/?project=studio-demo&ws=character&item=model:${id}`)
 ```
 
-Run it with the file and a name, `node work/model.mjs <file> "Crate"`; it prints the link that opens it. Do not use the admin page's asset list for this: a model put there does not show in the Studio.
+It prints the revision and the link that opens the model. Do not use the admin page's asset list for this: a model put there does not show in the Studio.
 
 ### 6. Make a project and see that it opens
 
@@ -173,14 +180,18 @@ const { id } = await create('Trial project')
 console.log(id)
 ```
 
-Then `node tools/studio/look.mjs '?project=<id>' --out work/project.png`. An empty project opens in **Character**, and its stage says where a model comes from. The Studio's own form refuses a name another project has; this address does not check, so look at the list first (`GET /__studio/projects`).
+Then `node tools/studio/look.mjs '?project=<id>' --out work/project.png`. An empty project opens in **Character**, and its stage says where a model comes from. The Studio's own form refuses a name another project has; this address does not check, so look at the names first:
+
+```bash
+node tools/studio/look.mjs '?project=studio-demo' --run 'return (await fetch("/__studio/registry", { headers: { "X-Studio": "1" } })).json()'
+```
 
 ## When it says no
 
 | Answer | Meaning and what to do |
 |---|---|
 | `look: nothing answers` | The Studio is not running. Start `npm run dev` or set `STUDIO` |
-| `PROJECT_NOT_FOUND` | No such project here. `GET /__studio/registry` lists them |
+| `PROJECT_NOT_FOUND` | No such project here. The command at the end of task 6 lists them all |
 | `FORBIDDEN` (403) | The header `X-Studio: 1` is missing, or the address is not this computer |
 | `STALE_BASE` (412) | Someone saved first. Read again, make the same edit, save |
 | `BAD_INPUT` (422) | A field is missing, unknown or out of range. Nothing was saved |

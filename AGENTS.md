@@ -34,7 +34,7 @@ Models of 5 MB or more (`HIYUKI.glb`) are not committed: they are listed in `.gi
 
 ## Where things stand
 
-`docs/overview/current-state.md` records the user's standing decisions, what is shipped, what is still open and how changes are tested. Read it before starting work, and keep it current when asked to save state.
+`docs/overview/current-state.md` records the user's standing decisions, what is shipped, what is still open and how changes are tested. Read it before you change code, documents or content, and keep it current when asked to save state.
 
 ## Project organization
 
