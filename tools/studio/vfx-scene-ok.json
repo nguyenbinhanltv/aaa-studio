@@ -97,7 +97,9 @@
   "rainbow-black-hole",
   "watercolor-rose",
   "stellar-explosion",
-  "impact-frame-2"
+  "impact-frame-2",
+  "rainbow-flame",
+  "precision-sword-rain"
  ],
  "not": {
   "impact-frame": "impact-frame không có group để đặt vào cảnh"

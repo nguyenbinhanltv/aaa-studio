@@ -19,7 +19,7 @@
   {
    "id": "ice-shard",
    "cell": 2,
-   "sha256": "1e4435794dfacfaea3852ca748dc14f6440d17ad1112ebba46c84913ceb02861"
+   "sha256": "a5e2a53fbb8cddd0a47fda275fc145620dede2cfd31f8fe2e610f364c0ac3ff1"
   },
   {
    "id": "arcane-missile",
@@ -495,6 +495,16 @@
    "id": "impact-frame-2",
    "cell": 97,
    "sha256": "d015ddaa6998cf1a7065bdc7f23528eb5e01f1945bc611e8cf8114b935845b4f"
+  },
+  {
+   "id": "rainbow-flame",
+   "cell": 98,
+   "sha256": "425a6f3a7e587a30321188eb4cc709b6330af217197cdfa989089ed8040faaf3"
+  },
+  {
+   "id": "precision-sword-rain",
+   "cell": 99,
+   "sha256": "c4d03aecbebd6574746662064177146502bbf7825352a28342ae53f2c3aa7b65"
   }
  ]
 }

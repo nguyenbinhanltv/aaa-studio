@@ -1,4 +1,4 @@
-// Studio v2 V4: thumbnails of the 98 reference effects of 00GameDevs (vendor/00gamedevs, MIT), for the card grid of
+// Studio v2 V4: thumbnails of the reference effects of 00GameDevs (vendor/00gamedevs, MIT), for the card grid of
 // the "Thư viện VFX" workspace (apps/studio/ui/thumbgrid.ts, apps/studio/vfx/library.ts).
 //   node tools/studio/vfx-thumbs.mjs <buildDir> [--project <id>]   headless, muted, port 14244; run it inside tools/test/locked.sh
 // The Studio is opened for a project that declares "vfx-library" (tools/project-cli.mjs: --project or AAA_PROJECT; with
@@ -39,7 +39,7 @@ const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', 
 const base = server.resolvedUrls.local[0]
 const browser = await launch()
 let page
-// A fresh page every BATCH effects: one page through all 98 at this size runs the GPU process out of memory.
+// A fresh page every BATCH effects: one page through all of them at this size runs the GPU process out of memory.
 const BATCH = 16
 const open = async () => {
   await page?.close()
