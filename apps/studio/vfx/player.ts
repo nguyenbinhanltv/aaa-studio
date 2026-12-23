@@ -699,6 +699,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
             room: () => shell.room?.id ?? null,
             stage: o.stage,
             place: host.stage,
+            begin: () => void (roomHost.rate() && host.clips.seek(0)),
             shelf: async (id) => void (await shelf(id)),
             closeRoom: async () => void (shell.room?.id === "vendor" && (await shell.close())),
             roomCost: cost,

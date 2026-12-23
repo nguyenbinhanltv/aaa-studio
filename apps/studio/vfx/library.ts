@@ -12,7 +12,7 @@ import { base, catalog, sceneOk } from "virtual:vfx-vendor";
 import { vendorSource, type VendorEntry } from "./adapters/vendor";
 import { GROUPS, shotOf } from "./shots";
 import type { LabHost } from "./labhost";
-import { ANCHORS, lightCount, placeEffect, socketsOf, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
+import { ANCHORS, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
 import { projectKey } from "../project/storage";
@@ -186,6 +186,8 @@ export interface LibraryCtx {
   /** The project uses the reference library: its cards are in the grid. */
   reference: boolean;
   place: PlaceHost;
+  /** Play the clip on the stage from its start, unless it is held on a frame. */
+  begin(): void;
   /** Open the reference room on one effect, or switch the open one. */
   shelf(id: string): Promise<void>;
   closeRoom(): Promise<void>;
@@ -237,7 +239,9 @@ export function libraryPanel(ctx: LibraryCtx) {
     /** U1.2: the card whose file did not load, and why. */
     failed: { id: string; reason: string } | null = null,
     placed: (Placed & { stop(): void; cost: EffectCost | null }) | null = null;
-  const anchor: Anchor = { kind: "tip", offset: [0, 0, 0], scale: 1 };
+  const anchor: Anchor = { kind: "pos", offset: [0, 0, 0], scale: 1 };
+  /** The user chose where: until then the anchor is the best the subject has. */
+  let anchored = false;
 
   // ---- The main region: search and grid ----
   const metaOf = (c: Card) =>
@@ -364,16 +368,23 @@ export function libraryPanel(ctx: LibraryCtx) {
   const anchorSelect = selectField({
     label: t("Anchor"),
     value: anchor.kind,
-    options: (Object.keys(ANCHORS) as AnchorKind[]).map((k) => ({ value: k, label: ANCHORS[k], disabled: (k === "tip" && !ctx.place.tip) || (k === "hilt" && !ctx.place.hilt) || (k === "socket" && !ctx.place.bones) })),
+    options: (Object.keys(ANCHORS) as AnchorKind[]).map((k) => ({ value: k, label: ANCHORS[k] })),
     onChange: (v) => void commands.run("lib.anchor", { kind: v }),
   });
   const boneSelect = selectField({ label: t("Bone"), options: [], onChange: (v) => void commands.run("lib.anchor", { bone: v }) });
   const offset = numbersField({ label: t("Offset (m)"), value: anchor.offset, onInput: (v) => v.forEach((value, i) => value !== anchor.offset[i] && void commands.run("lib.anchor", { offset: i, value })) });
   const scale = numberField({ label: t("Scale"), min: 0.1, max: 3, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }) });
-  function fillBones() {
-    const names = socketsOf(ctx.place).map((b) => b.name);
+  /** The anchors the subject on the stage has, and its bones. */
+  function fillAnchors() {
+    const names = socketsOf(ctx.place).map((b) => b.name),
+      blade = hasBlade(ctx.place),
+      has: Record<AnchorKind, boolean> = { pos: true, tip: blade, hilt: blade && !!ctx.place.hilt, socket: names.length > 0 };
+    for (const o of anchorSelect.select.options) o.disabled = !has[o.value as AnchorKind];
+    anchorSelect.select.title = blade ? "" : t("Blade tip and Hilt are for a fighter with its sword on the stage");
+    if (!anchored) anchor.kind = blade ? "tip" : names.length ? "socket" : "pos";
+    anchorSelect.select.value = anchor.kind;
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
-    if (!names.includes(anchor.bone ?? "")) anchor.bone = names[0];
+    if (!names.includes(anchor.bone ?? "")) anchor.bone = weaponHand(names);
     if (anchor.bone) boneSelect.select.value = anchor.bone;
     boneSelect.root.hidden = anchor.kind !== "socket";
     boneSelect.select.disabled = !names.length;
@@ -422,7 +433,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     ];
     // "Đặt vào cảnh" exists only for the effects that passed tests/vfx-vendor-all.mjs in the Studio's scene.
     if (OK.has(c.id)) {
-      fillBones();
+      fillAnchors();
       scale.set(anchor.scale);
       const on = placed?.entry.id === c.id;
       kids.push(
@@ -506,11 +517,15 @@ export function libraryPanel(ctx: LibraryCtx) {
     const c = picked;
     if (!c || !("fx" in c) || !OK.has(c.id)) return null;
     unplace();
+    // The subject may have come, or changed, since the card was drawn.
+    fillAnchors();
     ctx.stage();
     await ctx.closeRoom();
     const p = placeEffect(c.fx, await load(c.id), ctx.place, anchor);
     await p.warm();
     placed = Object.assign(p, { stop: ctx.ticker(p.tick), cost: null as EffectCost | null });
+    // The effect plays from the clip's first frame: in the middle of a long clip nothing would show until it came round.
+    ctx.begin();
     drawProps();
     await frames(2);
     if (placed === p) {
@@ -521,13 +536,18 @@ export function libraryPanel(ctx: LibraryCtx) {
     return p;
   }
   function setAnchor(a: { kind?: string; bone?: string; offset?: number; value?: number; scale?: number }) {
-    if (a.kind && a.kind in ANCHORS) anchor.kind = a.kind as AnchorKind;
-    if (a.bone) anchor.bone = a.bone;
+    if (a.kind && a.kind in ANCHORS) {
+      anchor.kind = a.kind as AnchorKind;
+      anchored = true;
+    }
+    if (a.bone) {
+      anchor.bone = a.bone;
+      anchored = true;
+    }
     if (a.offset !== undefined) anchor.offset[a.offset] = a.value ?? 0;
     if (a.scale !== undefined) anchor.scale = a.scale;
-    anchorSelect.select.value = anchor.kind;
     offset.set(anchor.offset);
-    fillBones();
+    fillAnchors();
   }
   const g = t("VFX library");
   commands.add(
@@ -580,6 +600,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       lights: () => lightCount(ctx.place.scene),
       place: async (a?: Partial<Anchor>) => {
         if (a) Object.assign(anchor, a);
+        if (a?.kind) anchored = true;
         return !!(await commands.run("lib.place"));
       },
       placed: () =>

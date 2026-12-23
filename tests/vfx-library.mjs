@@ -11,6 +11,8 @@
 //   card     choosing a card asks for nothing, Thử trên sân for exactly its one effect file; the inspector shows "MIT · © 2026 00GameDevs", the
 //            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
 //   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
+//   place    with no anchor chosen an effect goes to the grip of HIYUKI's katana, on a clip that starts again; the fight's
+//            blade is not offered, 300 m from her
 //   scene    fireball at the tip anchor while HIYUKI's ue_katana_iai plays: within 5 cm of host.tip() at three sampled
 //            frames; its second play links 0 programs; the scene's lights stay as many. host.tip() is the fight's
 //            fighter's (the stand-in's, which stands still), not HIYUKI's katana: the anchor is checked, not the swing
@@ -361,6 +363,19 @@ try {
   const CLIP = 'ue_katana_iai'
   await v((c) => window.__studio.tl.pick(c), CLIP)
   await wait(300)
+  // With nothing chosen the effect goes where the character on the stage holds her sword, and the clip starts again: it is seen
+  // at once. The fight's blade, 300 m away, is not offered.
+  await page.waitForFunction(() => window.__studio.now().t > 4, null, { timeout: 15000 })
+  await page.click('#studio [data-cmd="lib.place"]')
+  await page.waitForFunction(() => window.__studio.vfx.library().placed(), null, { timeout: 15000 })
+  const first = await v(() => ({ ...window.__studio.vfx.library().placed(), t: window.__studio.now().t, off: [...document.querySelectorAll('#studio [data-hook="card-facts"] select')][0].selectedOptions[0].parentElement.querySelectorAll('option:disabled').length }))
+  await v(() => window.__studio.vfx.library().place({ kind: 'pos' }))
+  const ground = await v(() => window.__studio.vfx.library().placed().at)
+  await v(() => window.__studio.vfx.library().unplace())
+  const reach = Math.hypot(...first.at.map((x, i) => x - ground[i]))
+  say('placed first', JSON.stringify({ anchor: first.anchor, reach: +reach.toFixed(2), t: +first.t.toFixed(2), off: first.off }))
+  assert.deepEqual([first.anchor.kind, first.anchor.bone, first.off], ['socket', 'katana_gripR', 2], 'the anchor nobody chose: ' + JSON.stringify(first))
+  assert(reach < 4 && first.t < 3, `the effect is ${reach.toFixed(2)} m from the character, the clip at ${first.t.toFixed(2)} s`)
   const lights0 = await v(() => window.__studio.vfx.library().lights())
   const placedOk = await v(() => window.__studio.vfx.library().place({ kind: 'tip', offset: [0, 0, 0], scale: 1 }))
   assert(placedOk, 'placing ' + id + ' failed')
