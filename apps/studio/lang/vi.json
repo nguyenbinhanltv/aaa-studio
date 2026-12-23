@@ -942,6 +942,7 @@
     "Dossier": "Hồ sơ",
     "Dossiers exist only while the Studio runs on this machine (vite dev or preview): a static build has no endpoint that writes files.": "Hồ sơ chỉ có khi Studio chạy trên máy này (vite dev hoặc preview): bản build tĩnh không có điểm cuối ghi file.",
     "Drag a point; click an empty place to add one (8 at most); double-click a middle point to remove it": "Kéo điểm; bấm chỗ trống để thêm (tối đa 8); bấm đúp một điểm giữa để bỏ",
+    "Drawing in {rooms} (keep it with Export PNG)": "Hình vẽ ở {rooms} (giữ lại bằng Xuất PNG)",
     "Drawing pad · {name}": "Bảng vẽ · {name}",
     "Dust-Raising Shockwave": "Sóng xung kích cuốn bụi",
     "Effect name": "Tên hiệu ứng",

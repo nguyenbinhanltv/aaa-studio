@@ -40,6 +40,8 @@ export interface PadInfo {
   steps: number;
   /** Strokes, undos, resets and imports finished since the pad was made. */
   changes: number;
+  /** A mask of the room was drawn on and is not its original again. */
+  drawn: boolean;
   erasing: boolean;
   size: number;
   shade: number;
@@ -95,6 +97,13 @@ export function paintPad(
     memory().drawn = true;
     count();
     o.changed();
+  }
+  /** What is on a mask drawn on that is not its original again, else null. One never drawn on is not compared: a canvas may
+   *  read back a little differently the second time. */
+  function drawing(c: HTMLCanvasElement) {
+    const { drawn, original } = kept.get(c)!;
+    const now = drawn ? c.getContext("2d")!.getImageData(0, 0, c.width, c.height) : null;
+    return now?.data.some((v, i) => v !== original.data[i]) ? now : null;
   }
   function put(picture: ImageData) {
     g!.putImageData(picture, 0, 0);
@@ -259,15 +268,14 @@ export function paintPad(
       const c = surface?.canvas;
       let hash = 2166136261;
       if (c) for (let px = all().data, i = 0; i < px.length; i++) hash = Math.imul(hash ^ px[i], 16777619);
-      return { width: c?.width ?? 0, height: c?.height ?? 0, hash: hash >>> 0, steps: c ? memory().undo.length : 0, changes, erasing, size, shade, channel };
+      return { width: c?.width ?? 0, height: c?.height ?? 0, hash: hash >>> 0, steps: c ? memory().undo.length : 0, changes, drawn: [...kept.keys()].some(drawing), erasing, size, shade, channel };
     },
     dispose() {
-      // Left for the next time the room opens: every mask drawn on that is not its original again. One never drawn on is
-      // not compared: a canvas may read back a little differently the second time.
-      for (const [c, { id, original, drawn }] of kept) {
+      // Left for the next time the room opens.
+      for (const [c, { id, drawn }] of kept) {
         if (!drawn) continue;
-        const now = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
-        if (now.data.some((v, i) => v !== original.data[i])) ctx.drawn.set(id, now);
+        const now = drawing(c);
+        if (now) ctx.drawn.set(id, now);
         else ctx.drawn.delete(id);
       }
       if (surface) listen(surface.canvas, false);

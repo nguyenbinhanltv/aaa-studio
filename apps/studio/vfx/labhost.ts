@@ -23,6 +23,7 @@ import { button } from "../ui/button";
 import { slider } from "../ui/slider";
 import { select } from "../ui/select";
 import { h } from "../ui/dom";
+import { trackUnsaved } from "../project/session";
 
 /** A row of a room's panel: the inspector's (ui/field.ts), its control under its name. */
 const row = (label: string, title: string | undefined, ...control: Node[]) => h("label", { class: "ui-numfield vx-row", title }, h("span", { class: "ui-label" }, label), ...control);
@@ -233,6 +234,23 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
   /** The rooms left with something set or drawn by hand, until the page reloads: a look at another workspace or room
    *  closes this one, and it opens again as it was. The reference shelf keeps nothing: its card says what it shows. */
   const leftAs = new Map<string, Left>();
+  /** The rooms with a drawing that only this page has: a reload, a closed tab or closing the project loses it, so each asks
+   *  first. From the first room with a paint pad on. */
+  const drawnIn = () => [...(open?.room.pad?.()?.drawn ? [open.id] : []), ...[...leftAs].filter(([id, l]) => id !== open?.id && l.drawn.size).map(([id]) => id)];
+  let untrack: (() => void) | null = null;
+  const track = () =>
+    (untrack ??= trackUnsaved({
+      get label() {
+        return t("Drawing in {rooms} (keep it with Export PNG)", { rooms: drawnIn().map((id) => host.rooms.find((r) => r.id === id)?.title ?? id).join(", ") });
+      },
+      changed: () => drawnIn().length > 0,
+      into() {}, // the project's document has no place for a picture
+      discard() {
+        // Thrown away with the page, which goes next: it is not asked about twice.
+        untrack?.();
+        untrack = null;
+      },
+    }));
 
   /** Open a room: as it was left, or in `state` (a note's), or as the library has it (null). A throw at any step (a chunk that does not load, the viewport, the room's mount, its first source)
    *  undoes everything done so far, leaves no room open, toasts the reason and throws it on. */
@@ -484,6 +502,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     }
     job.unwatch = host.watch(view.meter);
     open = Object.assign(job, { room, view, panel, added: true });
+    if (room.pad) track();
     for (const s of room.sources()) player.add(s);
     const first = room.sources()[0];
     if (first && player.current() !== first) await player.activate(first);

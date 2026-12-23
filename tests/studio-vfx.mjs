@@ -713,11 +713,17 @@ try {
     // The paint pad paints the mask of the ink shown: its canvas is the texture's image.
     await shot(23, 'hit', still)
     const silk = (await thumbs('room.brush'))[0]
+    /** Would the browser ask before this page goes? Only for a drawing: not for the ink or the slider set above. */
+    const asks = () => v(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented })
+    await cmd('pad.size', 40)
+    assert.equal(await asks(), false, 'a reload asks with nothing drawn')
+    await cmd('pad.size', 17)
     const padReport = await padChecks('brush', { ink: [0.3, 0.12, 0.9, 0.12], rub: [0.2, 0.5, 0.8, 0.5], file: 'net-chem-silk.png' })
     assert.deepEqual([padReport.width, padReport.height], [1024, 256])
     assert.notEqual((await thumbs('room.brush'))[0], silk, 'the ink button does not show what was painted')
     // Each ink keeps its own canvas and undo steps.
     const kept = await pad()
+    assert.equal(await asks(), true, 'a reload does not ask with a drawing in the open room')
     await page.click('#studio [data-cmd="room.brush"][data-brush="quill"]')
     const other = await pad()
     assert(other.hash !== kept.hash && other.steps === 0, 'the pad did not move to the other ink')
@@ -738,6 +744,14 @@ try {
     const left = await leave('brush', before)
     // Left with a stroke drawn on the silk, the room opens again as it was and says so (a look at another workspace lost
     // the drawing before); "Mở từ đầu" gives the library's own mask again, and leaves nothing to come back to.
+    // Until then a reload, which loses it, is asked about first.
+    const leaving = []
+    const stay = (d) => (leaving.push(d.type()), d.dismiss())
+    page.on('dialog', stay)
+    await v(() => setTimeout(() => location.reload(), 0))
+    await page.waitForTimeout(1200)
+    page.off('dialog', stay)
+    assert.deepEqual(leaving, ['beforeunload'], 'a reload does not ask with a drawing in a room left')
     const openBrush = async () => { await v(() => window.__studio.vfx.open('brush')); return (await thumbs('room.brush'))[0] }
     const lines = () => page.locator('[data-hook="toast"]', { hasText: 'mở lại như lúc bạn rời đi' })
     assert.notEqual(await openBrush(), silk, 'what was drawn is lost when the room closes')
@@ -745,6 +759,7 @@ try {
     await lines().last().locator('button').click()
     await page.waitForFunction((hash) => window.__studio.vfx.pad() && window.__studio.vfx.pad().hash !== hash, kept.hash, { timeout: 20000 })
     assert.equal((await thumbs('room.brush'))[0], silk, '"Mở từ đầu" is not the library\'s mask')
+    assert.equal(await asks(), false, 'a reload asks after the drawing is gone')
     await v(() => window.__studio.vfx.close())
     await v(() => document.querySelectorAll('[data-hook="toast"]').forEach((t) => t.remove()))
     assert.equal(await openBrush(), silk)
