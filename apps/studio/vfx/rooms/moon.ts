@@ -29,16 +29,16 @@ const FPS = 60,
   OPENING = 1.52;
 // The lab's ten buttons with their hints, in the order of moonStage()'s `layers`.
 const LAYERS = [
-  { id: "mask", name: t("21 RGB mask"), hint: t("Draw on the mask at 1,420 ms. Turn 21 off to compare with a flat band of colour. Needs 26 on.") },
-  { id: "scarf", name: t("22 VAT scarf"), hint: t("Watch the red scarf. Turn 22 off to hold the first row of data.") },
-  { id: "embers", name: t("23 GPU particles"), hint: t("Scrub back to work the paths out again from the first seed."), resim: true },
-  { id: "rays", name: t("24 Light rays"), hint: t("Watch the moonlight on the layers of mountains with the gate 28 on.") },
-  { id: "burst", name: t("25 Blast and smoke"), hint: t("Compare the flash at 1,520 ms with the smoke at 1,920 ms.") },
-  { id: "trail", name: t("26 Blade trail"), hint: t("The trail joins where the hilt and tip were in the last 520 ms.") },
-  { id: "echoes", name: t("27 Afterimages"), hint: t("At 1,420 ms, compare the three earlier poses with the figure now.") },
-  { id: "gate", name: t("28 Moon gate"), hint: t("The gate shows a mountain scene of its own, its layers moving at different speeds.") },
-  { id: "grass", name: t("29 Grass that answers"), hint: t("At 1,920 ms, watch the grass bend and light up at the front of the wave.") },
-  { id: "camera", name: t("30 Camera"), hint: t("Compare the camera at the charge and at the draw of the sword. Unlock the camera to see it move.") },
+  { id: "mask", name: t("RGB mask"), hint: t("Draw on the mask at 1,420 ms. Turn this layer off to compare with a flat band of colour. Needs the Blade trail layer on.") },
+  { id: "scarf", name: t("VAT scarf"), hint: t("Watch the red scarf. Turn this layer off to hold the first row of data.") },
+  { id: "embers", name: t("GPU particles"), hint: t("Scrub back to work the paths out again from the first seed."), resim: true },
+  { id: "rays", name: t("Light rays"), hint: t("Watch the moonlight on the layers of mountains with the Moon gate layer on.") },
+  { id: "burst", name: t("Blast and smoke"), hint: t("Compare the flash at 1,520 ms with the smoke at 1,920 ms.") },
+  { id: "trail", name: t("Blade trail"), hint: t("The trail joins where the hilt and tip were in the last 520 ms.") },
+  { id: "echoes", name: t("Afterimages"), hint: t("At 1,420 ms, compare the three earlier poses with the figure now.") },
+  { id: "gate", name: t("Moon gate"), hint: t("The gate shows a mountain scene of its own, its layers moving at different speeds.") },
+  { id: "grass", name: t("Grass that answers"), hint: t("At 1,920 ms, watch the grass bend and light up at the front of the wave.") },
+  { id: "camera", name: t("Camera"), hint: t("Compare the camera at the charge and at the draw of the sword. Unlock the camera to see it move.") },
 ];
 // The lab's five moments.
 const MOMENTS: [string, number][] = [
@@ -148,7 +148,7 @@ export function moonRoom(): LabHost {
           look.fixed = on;
           redraw();
         },
-        t("Keep the camera on a fixed view; layer 30 does not run"),
+        t("Keep the camera on a fixed view; the Camera layer does not run"),
       );
       note(fx.gpu ? t("1,024 GPU particles · 30 steps a second") : t("EXT_color_buffer_float is missing. The GPU particles are off."));
       const board = (pad = paintPad(ctx, {
@@ -161,7 +161,7 @@ export function moonRoom(): LabHost {
       }));
       board.attach({ canvas: fx.map.image as HTMLCanvasElement, erase: "black", ink: "rgb", file: "moon-mask.png", name: t("RGB mask") });
       ctx.panel.append(board.root);
-      note(t("Draw one colour channel at a time: the blade trail (26) reads the mask while layer 21 is on. Go to 1,420 ms to see it."));
+      note(t("Draw one colour channel at a time: the blade trail reads the mask while the RGB mask layer is on. Go to 1,420 ms to see it."));
       ctx.command(
         "room.vat",
         t("Download the VAT"),
@@ -197,7 +197,7 @@ export function moonRoom(): LabHost {
           focus();
           redraw();
         },
-        t("The vertical angle (degrees) at the chosen key. Turn 30 on and unlock the camera to see it move between the keys."),
+        t("The vertical angle (degrees) at the chosen key. Turn the Camera layer on and unlock the camera to see it move between the keys."),
       );
       ctx.command(
         "room.track",

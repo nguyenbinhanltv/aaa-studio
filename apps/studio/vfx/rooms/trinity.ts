@@ -22,7 +22,7 @@ const FPS = 60,
   SECONDS = 3.8;
 // The lab's six buttons: five layers of signature().seek and the bloom pass.
 const LAYERS = [
-  { id: "form", name: t("Main shape"), hint: t("Two rows of petals drawn from the brush masks (42).") },
+  { id: "form", name: t("Main shape"), hint: t("Two rows of petals drawn from the brush masks.") },
   { id: "elements", name: t("Particles and elements"), hint: t("Fire Butterfly's sparks and smoke, Thunder Feather's branches of lightning.") },
   { id: "cracks", name: t("Cracks"), hint: t("The cracks under the feet and the pieces that fly on a hit.") },
   { id: "light", name: t("Light", "lamp"), hint: t("A point light in the move's highlight colour.") },
@@ -185,7 +185,7 @@ export function trinityRoom(): LabHost {
       const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
       const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
       const hint = h("em", { data: { hook: "room-note" }, class: "vx-note" });
-      head(t("49 Move settings"));
+      head(t("Move settings"));
       const names = presets.map((p, i) =>
         ctx.command("room.preset", libName(p.title), () => pick(i), t("{title}: go to {strike} ms after the hit and draw its mask", { title: libName(p.title), strike: Math.round((p.strike + 0.26) * 1000) })),
       );
@@ -278,7 +278,7 @@ export function trinityRoom(): LabHost {
         );
 
       // ---- 42: the six brush masks on the paint pad, grey ink kept in alpha.
-      head(t("42 Brush library"));
+      head(t("Brush library"));
       const board = (pad = paintPad(ctx, {
         changed() {
           kit.maps[look.mask].needsUpdate = true;
@@ -300,7 +300,7 @@ export function trinityRoom(): LabHost {
       note(t("Draw straight on the mask the effect reads. Download the PNG to keep the drawing; the JSON keeps the settings only."));
 
       // ---- 50: three moments compared, and the 30-frame measure as a row of the room's table.
-      head(t("50 Measures"));
+      head(t("Measures"));
       const report = ctx.panel.appendChild(h("output", { data: { hook: "room-note" }, class: "vx-note" }, t("Choose a measurement to see its numbers at the size of the picture now.")));
       const table = h("table", { data: { hook: "bench" }, class: "vx-bench" }, h("thead", null, h("tr", null, ...[t("Move"), t("Median"), "p95", t("Draw calls"), "△"].map((c) => h("th", null, c)))));
       const rows = h("tbody");

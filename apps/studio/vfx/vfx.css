@@ -87,26 +87,28 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-#studio .vx-roompanel button.vx-thumb {
-  width: auto;
+/* A small card, not the pill of the buttons beside it: the picture stands in its corners and the words under it. */
+#studio .sh-panel .vx-roompanel button.vx-thumb {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--st-radius-lg);
 }
 /* The game styles every canvas as a full-screen layer: not the pictures in the drawer. */
 #studio .vx-roompanel button.vx-thumb canvas {
   position: static;
   display: block;
-  width: 80px;
-  height: 20px;
+  width: 108px;
+  height: 27px;
   border-radius: var(--st-radius-sm);
   background: var(--st-picture);
   pointer-events: none;
 }
 #studio .vx-roompanel button[data-cmd="room.tile"] canvas {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
 }
 #studio .vx-pad {
   width: 100%;
@@ -150,8 +152,8 @@
 }
 /* Cẩm Lý: the variants' icons and the socket table. */
 #studio .vx-roompanel button[data-cmd="room.variant"] canvas {
-  width: 78px;
-  height: 34px;
+  width: 74px;
+  height: 32px;
 }
 #studio .vx-roompanel table.vx-sockets td {
   white-space: nowrap;

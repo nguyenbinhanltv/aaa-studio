@@ -472,6 +472,18 @@ try {
     assert(await page.isVisible('canvas[data-hook="view"]'), id + ': the room canvas does not show')
     const loose = await v(() => [...document.querySelectorAll('#studio [data-hook="room-panel"] :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
     assert.deepEqual(loose, [], id + ': a control of the room is not a command')
+    // A heading or a layer is not named by its number in the library's list ("49 Cấu hình chiêu"), and the words of a button
+    // with a picture stand clear of its edge.
+    const odd = await v(() => [
+      ...[...document.querySelectorAll('#studio :is([data-hook="room-head"], [data-hook="layer-row"])')].map((n) => n.textContent).filter((s) => /^\d\d /.test(s)),
+      ...[...document.querySelectorAll('#studio [data-hook="room-panel"] button:has(canvas)')].filter((b) => {
+        const words = document.createRange(), box = b.getBoundingClientRect()
+        words.selectNode(b.lastChild)
+        const w = words.getBoundingClientRect(), cut = parseFloat(getComputedStyle(b).borderRadius) * 0.3 // what the corner takes of the edge
+        return box.bottom - w.bottom < 4 || w.left - box.left < cut
+      }).map((b) => b.textContent),
+    ])
+    assert.deepEqual(odd, [], id + ': numbered names, or words at the edge of their button')
     return before
   }
   /** Leave the room: one canvas fewer, the main renderer as before, and nothing left on the room's renderer. */

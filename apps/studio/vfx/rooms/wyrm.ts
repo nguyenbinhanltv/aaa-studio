@@ -30,14 +30,14 @@ const FPS = 60,
   TILE = 128;
 // The lab's eight buttons with their hints, in the order of shrine()'s `layers`.
 const LAYERS = [
-  { id: "slash", name: t("31 Slash trail"), hint: t("Scrub from 1,760 to 2,910 ms to compare the body of the stroke, its bright edge and the gold threads.") },
-  { id: "frames", name: t("32 Drawn frame by frame"), hint: t("Each cell stays for 1/12 of a second. Turn Hit on to see it.") },
-  { id: "core", name: t("33 Energy core"), hint: t("Try other pattern sources and curves in part 39.") },
-  { id: "dragon", name: "34 Linh long", hint: t("Watch the curves of the body, horns and whiskers at 1,900 ms.") },
-  { id: "world", name: t("35 Scene change"), hint: t("Compare the mountains behind at 900 and 1,600 ms.") },
-  { id: "rays", name: t("36 Impact rays"), hint: t("The rays at the edge of the screen show only on a hit, in the first 140 ms."), on: false },
-  { id: "glow", name: t("37 Light on the robe"), hint: t("Change the core's colour in part 39, then look at the robe at 1,700 ms. Needs layer 33 on.") },
-  { id: "choreo", name: t("38 Choreography"), hint: t("Turn it off to keep the main layers in their open pose and lock the camera.") },
+  { id: "slash", name: t("Slash trail"), hint: t("Scrub from 1,760 to 2,910 ms to compare the body of the stroke, its bright edge and the gold threads.") },
+  { id: "frames", name: t("Drawn frame by frame"), hint: t("Each cell stays for 1/12 of a second. Turn Hit on to see it.") },
+  { id: "core", name: t("Energy core"), hint: t("Try other pattern sources and curves under Core material.") },
+  { id: "dragon", name: "Linh long", hint: t("Watch the curves of the body, horns and whiskers at 1,900 ms.") },
+  { id: "world", name: t("Scene change"), hint: t("Compare the mountains behind at 900 and 1,600 ms.") },
+  { id: "rays", name: t("Impact rays"), hint: t("The rays at the edge of the screen show only on a hit, in the first 140 ms."), on: false },
+  { id: "glow", name: t("Light on the robe"), hint: t("Change the core's colour under Core material, then look at the robe at 1,700 ms. Needs the Energy core layer on.") },
+  { id: "choreo", name: t("Choreography"), hint: t("Turn it off to keep the main layers in their open pose and lock the camera.") },
 ];
 const QUALITY: { value: Quality; label: string }[] = [
   { value: "low", label: t("Low") },
@@ -177,7 +177,7 @@ export function wyrmRoom(): LabHost {
       );
       ctx.choice(
         "room.quality",
-        t("40 Quality"),
+        t("Quality"),
         QUALITY,
         look.quality,
         (v) => {
@@ -189,7 +189,7 @@ export function wyrmRoom(): LabHost {
       ctx.panel.append(stats);
 
       // 32: the sheet the flipbook reads, and one canvas per frame for the pad (its own undo steps and original).
-      head(t("32 Drawn frame by frame"));
+      head(t("Drawn frame by frame"));
       const sheet = fx.map.image as HTMLCanvasElement,
         paper = sheet.getContext("2d")!;
       const tiles = Array.from({ length: 6 }, (_, i) => {
@@ -276,13 +276,13 @@ export function wyrmRoom(): LabHost {
       note(t("Each frame stays for 1/12 of a second from the hit (2,250 ms). Choose a frame to go to the moment it shows and draw on it."));
 
       // 39: the core's node graph as a form.
-      head(t("39 Core material"));
+      head(t("Core material"));
       const form = {
         source: ctx.choice("room.source", t("Source A"), SOURCES, look.graph.source, (v) => edit({ source: v as Graph["source"] }), t("The pattern of source A")),
         blend: ctx.choice("room.blend", t("Blend"), BLENDS, look.graph.blend, (v) => edit({ blend: v as Graph["blend"] }), t("How source A is mixed with source B")),
         second: ctx.choice("room.second", t("Source B"), SOURCES, look.graph.second, (v) => edit({ second: v as Graph["second"] }), t("The pattern of source B")),
         curve: ctx.choice("room.curve", t("Curve"), CURVES, look.graph.curve, (v) => edit({ curve: v as Graph["curve"] }), t("The curve put on the result of the mix")),
-        color: ctx.color("room.hue", t("Colour"), look.graph.color, (v) => edit({ color: v }), t("The colour of the core; the robe (37) catches this light")),
+        color: ctx.color("room.hue", t("Colour"), look.graph.color, (v) => edit({ color: v }), t("The colour of the core; the robe catches this light")),
         power: ctx.slider("room.power", t("Strength"), { min: 0, max: 4, step: 0.1, value: look.graph.power }, (v) => edit({ power: v }), t("The brightness of the core")),
       };
       /** A new graph: compileGraph() checks it; a new source, blend or curve links a new program, as in the lab. */

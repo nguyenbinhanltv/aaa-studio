@@ -30,12 +30,12 @@ const FPS = 60,
   STORE = projectKey("prismPresets");
 // The lab's six layer buttons, in the order caster.seek() reads them.
 const LAYERS = [
-  { id: "slash", name: t("61 Slash trail"), hint: t("Two slash trails drawn from the mask (62).") },
-  { id: "bloom", name: "64 Bloom HDR", hint: t("The glow is chosen by brightness, threshold 1.01. Compare on and off at the same moment.") },
-  { id: "dissolve", name: t("65 Dissolve"), hint: t("One GLSL gate for the surface and the shards: off turns both off.") },
-  { id: "shards", name: t("66 GPU shards"), hint: t("Instanced shards, their age counted from absolute time. Try 1,650 ms.") },
-  { id: "network", name: t("67 Light veins"), hint: t("Two lines of energy on the main figure.") },
-  { id: "world", name: t("68 Scene change"), hint: t("The world of the ultimate: mountains, light rays, an eclipse.") },
+  { id: "slash", name: t("Slash trail"), hint: t("Two slash trails drawn from the mask.") },
+  { id: "bloom", name: "Bloom HDR", hint: t("The glow is chosen by brightness, threshold 1.01. Compare on and off at the same moment.") },
+  { id: "dissolve", name: t("Dissolve"), hint: t("One GLSL gate for the surface and the shards: off turns both off.") },
+  { id: "shards", name: t("GPU shards"), hint: t("Instanced shards, their age counted from absolute time. Try 1,650 ms.") },
+  { id: "network", name: t("Light veins"), hint: t("Two lines of energy on the main figure.") },
+  { id: "world", name: t("Scene change"), hint: t("The world of the ultimate: mountains, light rays, an eclipse.") },
 ];
 const SHAPES = [
   { value: "silk", label: t("Silk") },
@@ -262,7 +262,7 @@ export function prismRoom(): LabHost {
         ctx.seek(Math.round(1340 / p.speed) * (FPS / 1000));
       }
 
-      head(t("61 Recipes"));
+      head(t("Recipes"));
       const themes = recipes.map((v) => ctx.command("room.theme", libName(v.name), () => choose(v), t("{name}: {label}, pace {speed}×", { name: libName(v.name), label: SHAPES.find((s) => s.value === v.shape)!.label, speed: v.speed })));
       ctx.choice(
         "room.count",
@@ -273,7 +273,7 @@ export function prismRoom(): LabHost {
           look.count = +v;
           redraw();
         },
-        t("One, three or seven figures share the particle budget (69)"),
+        t("One, three or seven figures share the particle budget"),
       );
       ctx.toggle(
         "room.gray",
@@ -295,7 +295,7 @@ export function prismRoom(): LabHost {
           look.limit = v;
           redraw();
         },
-        t("The most GPU shards for the whole group (69): the main figure takes 55%"),
+        t("The most GPU shards for the whole group: the main figure takes 55%"),
       );
       ctx.command(
         "room.capture",
@@ -308,7 +308,7 @@ export function prismRoom(): LabHost {
       );
 
       // ---- 62: the slash mask on the paint pad.
-      head(t("62 Slash mask"));
+      head(t("Slash mask"));
       const shape = ctx.choice(
         "room.shape",
         t("Lines"),
@@ -338,7 +338,7 @@ export function prismRoom(): LabHost {
       note(t("Ink and eraser change the alpha channel. The horizontal axis goes from the tail to the tip. Use a 1024 × 256 PNG with a transparent background."));
 
       // ---- 63: the elemental field and the recipe's colours.
-      head(t("63 Element pattern"));
+      head(t("Element pattern"));
       const seedView = h("canvas", { width: 256, height: 256, class: "vx-field" });
       ctx.panel.append(seedView);
       ctx.command(
@@ -387,7 +387,7 @@ export function prismRoom(): LabHost {
       (form.name.root.querySelector("input") as HTMLInputElement).maxLength = 42;
 
       // ---- 70: snapshots in this browser, out and in as JSON.
-      head(t("70 Collection"));
+      head(t("Collection"));
       const shelf = h("div", { class: "chips vx-shelf" });
       ctx.panel.append(shelf);
       const store = (): PrismItem[] => {
