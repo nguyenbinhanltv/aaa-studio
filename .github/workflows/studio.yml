@@ -53,7 +53,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: site
-        run: echo "url=https://$(sed -n 's/^ *- host: //p' k8s/ingress.yaml)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "url=https://$(sed -n 's/^ *- host: //p' k8s/ingress.yaml)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v7
         with:
           context: .
