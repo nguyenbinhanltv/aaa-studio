@@ -85,7 +85,7 @@ export function practicePanel(o: {
   bind(sw.root, "practice.hud");
   const hudRow = h(
     "label",
-    { class: "st-pp-switch flex cursor-pointer items-center justify-between gap-3 [&>.ui-switch]:h-5 [&>.ui-switch]:min-h-0 [&>.ui-switch]:w-9 [&>.ui-switch]:rounded-pill [&>.ui-switch]:p-0 [&>.ui-switch[data-state=checked]]:bg-fill [&>.ui-switch[data-state=unchecked]]:bg-inset" },
+    { class: "st-pp-switch flex cursor-pointer items-center justify-between gap-3" },
     h("span", { class: "flex flex-col text-sm" }, t("Fight HUD"), h("small", { class: "text-xs text-dim" }, t("Health bars and messages over the picture"))),
     sw.root,
   );

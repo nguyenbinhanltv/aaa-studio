@@ -17,6 +17,10 @@ html.studio-shell:not(.studio-practice) #notice {
 }
 #studio button {
   pointer-events: auto;
+}
+/* A checkbox and a switch of the kit (ui/ui.css) keep their own box: none of the rules for a button of words below is
+   theirs. */
+#studio button:where(:not(.ui-checkbox, .ui-switch)) {
   font: inherit;
   color: inherit;
   background: none;
@@ -24,7 +28,7 @@ html.studio-shell:not(.studio-practice) #notice {
   cursor: pointer;
   text-shadow: none;
 }
-#studio :where(button:not(:disabled)):hover {
+#studio :where(button:not(:disabled, .ui-checkbox, .ui-switch)):hover {
   filter: none;
   background-color: var(--accent);
   color: var(--accent-foreground);
@@ -56,7 +60,7 @@ html.studio-shell:not(.studio-practice) #notice {
   flex-direction: column;
   gap: 4px;
 }
-#studio .sh-panel button {
+#studio .sh-panel button:where(:not(.ui-checkbox, .ui-switch)) {
   display: flex;
   width: 100%;
   align-items: center;

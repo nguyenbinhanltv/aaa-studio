@@ -4,7 +4,8 @@
 //               command's name or a room's, and axe finds nothing serious in any workspace
 //   both        no text is cut off by its box (one that ends in an ellipsis has its whole text in a title or a name), no
 //               placeholder is longer than its box, no word runs out over the edges of its button (here also the seven steps
-//               of Xưởng nhân vật, on made-up characters), a button that is off says why in its title, the page does not scroll sideways, and the moves of Kỹ năng VFX have
+//               of Xưởng nhân vật, on made-up characters), a button that is off says why in its title, a
+//               checkbox or a switch looks as the kit's own in every panel, the page does not scroll sideways, and the moves of Kỹ năng VFX have
 //               the same parts and versions under them (they are joined by name)
 // Sizes: English at 1024x700 and 1366x768, Vietnamese at 1024x700; STUDIO_SIZES=1920x1080 gives others to both.
 import assert from 'node:assert/strict'
@@ -31,6 +32,17 @@ const outOfButtons = (page) =>
       if (box.width && by > 1.5) out.push(`words out of their button by ${Math.round(by)} px: ${e.textContent.trim().slice(0, 70)}`)
     }
     return out
+  })
+
+/** Checkboxes and switches of the kit that a rule of their panel has bent: beside a copy that stands outside the Studio. */
+const bentBoxes = (page) =>
+  page.evaluate(() => {
+    const look = (e) => { const s = getComputedStyle(e); return ['width', 'height', 'gap', 'padding', 'borderTopWidth', 'borderTopColor', 'borderRadius', 'backgroundColor'].map((k) => `${k} ${s[k]}`) }
+    return [...document.querySelectorAll('#studio :is([role="checkbox"], [role="switch"])')].filter((e) => e.checkVisibility()).flatMap((e) => {
+      const copy = document.body.appendChild(e.cloneNode(true)), kit = look(copy), bent = look(e).filter((x, i) => x !== kit[i])
+      copy.remove()
+      return bent.length ? [`not the kit's ${e.getAttribute('role')} "${e.getAttribute('aria-label')}": ${bent.join(', ')}`] : []
+    })
   })
 
 /** Buttons that are off and do not say why: no title, or still the title of what they do when they are on. */
@@ -91,7 +103,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
         return { texts: [...new Set(texts)], cuts }
       })
       if (lang === 'en') for (const t of seen.texts) if (vietnamese(t) && !foreign.has(t)) foreign.set(t, at)
-      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page))]) if (!cut.has(c)) cut.set(c, at)
+      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page))]) if (!cut.has(c)) cut.set(c, at)
     }
     const tabs = async (at, region) => {
       const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
@@ -144,7 +156,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
         for (const step of await page.evaluate(() => [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].filter((b) => !b.disabled).map((b) => b.dataset.step))) {
           await page.evaluate((x) => window.__studio.commands.run('avatar.step', x), step)
           await page.waitForTimeout(200)
-          for (const c of await outOfButtons(page)) if (!cut.has(c)) cut.set(c, `${size} workshop step ${step}`)
+          for (const c of [...(await outOfButtons(page)), ...(await bentBoxes(page))]) if (!cut.has(c)) cut.set(c, `${size} workshop step ${step}`)
           // The strip of steps shows its eight entries whole: none is scrolled out of it.
           const strip = await page.evaluate(() => {
             const all = [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')], k = all[0].closest('ol').getBoundingClientRect()

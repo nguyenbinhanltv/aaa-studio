@@ -114,28 +114,6 @@
 #studio .av-pane p {
   margin: 0;
 }
-/* A checkbox or a switch beside its words. The Studio's and the panels' rules for buttons ("#studio button", "#studio
-   .sh-panel button": the full width, no edge, no fill) outweigh the kit's look, so it stands here again. */
-#studio .av-pane :is(.ui-checkbox, .ui-switch) {
-  width: 16px;
-  min-height: 0;
-  gap: 0;
-  border: 1px solid var(--st-border-strong);
-  background: var(--st-surface-1);
-  color: var(--st-accent-fill-text);
-}
-#studio .av-pane .ui-checkbox {
-  justify-content: center;
-}
-#studio .av-pane .ui-switch {
-  width: 36px;
-  border-radius: 999px;
-  background: var(--st-surface-2);
-}
-#studio .av-pane :is(.ui-checkbox, .ui-switch)[data-state="checked"] {
-  border-color: var(--st-accent-fill);
-  background: var(--st-accent-fill);
-}
 #studio .av-pane-title {
   margin: 0;
   font-size: var(--st-text-md);
