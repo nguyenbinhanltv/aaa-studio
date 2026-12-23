@@ -274,8 +274,65 @@ export async function keyboard({ open, outDir, errors }) {
     await press('ArrowUp')
     if ((await under('[data-sfx]:focus', '[data-hook="sfx-group"]')) > 3) hidden.sounds++
   }
+  // An item put on stage from elsewhere is in sight in the tree, also when the tree was away at the time.
+  await page.setViewportSize({ width: 1366, height: 700 })
+  await ev(() => window.__studio.ui.show('ws:character'))
+  await ev(() => window.__studio.ui.show('dock:lod'))
+  await page.fill('#studio [data-hook="tree-find"]', '') // the words of a step above
+  await ev(() => document.activeElement.blur())
+  const inTree = async (id) => {
+    await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 30000 })
+    // It comes into view a frame or two later, on a busy machine more; and it stays there.
+    const seen = () => {
+      const row = document.querySelector('#studio [data-hook="tree"] [aria-selected="true"]'), r = row?.getBoundingClientRect()
+      if (!r) return false
+      let box = row.parentElement
+      while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+      const k = box.getBoundingClientRect()
+      return r.height > 0 && r.top >= k.top - 1 && r.bottom <= k.bottom + 1 && box.scrollHeight > box.clientHeight
+    }
+    await page.waitForFunction(seen, null, { timeout: 5000 }).catch(() => {})
+    await wait(400)
+    return ev(seen)
+  }
+  const sight = []
+  for (const id of ['w:xuyen-vu', 'hiyuki']) {
+    await ev((id) => window.__studio.choose(id), id)
+    sight.push(await inTree(id))
+  }
+  await ev(() => window.__studio.ui.show('ws:sfx'))
+  await ev(() => window.__studio.choose('w:xuyen-vu'))
+  await ev(() => window.__studio.ui.show('ws:character'))
+  sight.push(await inTree('w:xuyen-vu'))
+  assert.deepEqual(sight, [true, true, true], 'the item on stage is out of sight in the tree: ' + sight)
+  await page.setViewportSize({ width: 1366, height: 768 })
   report.hidden = hidden
   assert.deepEqual(hidden, { clips: 0, sounds: 0 }, "rows on now behind their group's name: " + JSON.stringify(hidden))
+
+  // A button that goes, or goes off, with what it did leaves the focus on a control beside it, never on nothing.
+  const after = async (selector) => {
+    await page.waitForFunction((s) => [...document.querySelectorAll('#studio ' + s)].some((b) => b.checkVisibility() && !b.disabled), selector, { timeout: 20000 })
+    await ev((s) => [...document.querySelectorAll('#studio ' + s)].find((b) => b.checkVisibility() && !b.disabled).focus({ focusVisible: true }), selector)
+    await press('Enter')
+    await wait(700)
+    return ev((s) => {
+      const at = document.activeElement, was = [...document.querySelectorAll('#studio ' + s)].find((b) => b.checkVisibility() && !b.disabled)
+      return at === document.body ? 'nothing' : was ? 'the button is still there' : at.getAttribute('role') === 'tab' ? 'tab ' + at.textContent : at.closest('[role="tabpanel"], [data-ui]') ? 'beside it' : at.tagName
+    }, selector)
+  }
+  await ev(async () => { await window.__studio.choose('hiyuki'); await window.__studio.ui.show('ws:animation') })
+  await wait(500)
+  await ev(() => document.querySelector('#studio [data-ui="dock"]').checkVisibility() && window.__studio.commands.run('panel.toggle', 'dock'))
+  await wait(300)
+  const kept = { opened: await after('[data-ui="status"] [data-tab="measure"]') }
+  await ev(() => window.__studio.commands.run('arena.ground', 'light'))
+  await wait(700)
+  kept.off = await after('[data-cmd="measure.dark"]')
+  await ev(() => window.__studio.commands.run('arena.ground', 'light'))
+  await ev(async () => { await window.__studio.ui.show('ws:vfx'); await window.__studio.ui.show('tab:shader'); await window.__studio.commands.run('shader.scan') })
+  kept.gone = await after('[data-pane="shader"] [data-cmd="play.toggle"]')
+  report.kept = kept
+  assert.deepEqual(kept, { opened: 'tab Số đo', off: 'beside it', gone: 'beside it' }, 'the focus after a button that went: ' + JSON.stringify(kept))
 
   // The key table of docs/studio/guide.md is the English guide's.
   const english = await open(1366, 768, '', { studioLang: 'en' })

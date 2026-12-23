@@ -148,7 +148,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
     // HIYUKI's own tools stand under the clip list (shut in a window under 1280 px) while a combat clip or an R1 move is on
     // the bar.
     await page.setViewportSize({ width: 1366, height: 768 })
-    await page.evaluate(() => document.querySelector('#studio [data-ui="dock"]').checkVisibility() && window.__studio.commands.run('panel.toggle', 'dock'))
+    await page.evaluate(() => (window.__studio.ui.show('ws:animation'), window.__studio.ui.show('dock:timeline'))) // the clips' marks with their names
     for (const clip of ['HYK_CHAIN_1', 'Hiyuki_Hoa_Luan']) {
       await page.evaluate(async (c) => { await window.__studio.ui.show('ws:animation'); await window.__studio.commands.run('clip.play', c) }, clip)
       await page.waitForFunction(() => [...document.querySelectorAll('#studio [data-hook="hiyuki-tools"]')].some((e) => e.checkVisibility()), null, { timeout: 20000 })

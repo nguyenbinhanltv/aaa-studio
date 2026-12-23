@@ -369,6 +369,38 @@ try {
   walk.group = await where()
   assert.deepEqual(walk, { room: ['rooms', 'moon', 'stage'], back: ['rooms', null, 'grid', 'moon'], effect: ['projectile', 'vendor', 'stage'], group: ['beam', null, 'grid', null] }, 'the group marked, the room, what shows, the card chosen')
   await v(() => window.__studio.vfx.library().group(''))
+  // The way back is to the card of what showed, far down the grid too: opened from elsewhere, or reached by Hiệu ứng kế. One
+  // pressed at the grid's edge stays where it is, under the second press of a double click.
+  const inSight = () => v(() => {
+    const c = document.querySelector('#studio [data-hook="card"][aria-selected="true"]'), g = document.querySelector('#studio [data-hook="thumb-grid"]')
+    const r = c?.getBoundingClientRect(), k = g.getBoundingClientRect()
+    return [c?.dataset.fx ?? null, !!c && r.top >= k.top - 1 && r.bottom <= k.bottom + 1]
+  })
+  const backTo = {}
+  await v(() => { document.querySelector('#studio [data-hook="thumb-grid"]').scrollTop = 0; return window.__studio.commands.run('lib.room', 'thousand-slashes') })
+  await wait(400)
+  await page.click('#studio [data-cmd="lib.grid"]')
+  await wait(400)
+  backTo.far = await inSight()
+  await v(() => window.__studio.commands.run('lib.room', 'ice-shard'))
+  for (let i = 0; i < 18; i++) await v(() => window.__studio.commands.run('room.next'))
+  await wait(600)
+  const last = await v(() => window.__studio.vfx.room()?.state?.id)
+  await page.click('#studio [data-cmd="lib.grid"]')
+  await wait(400)
+  backTo.next = await inSight()
+  assert.deepEqual(backTo, { far: ['thousand-slashes', true], next: [last, true] }, 'Về lưới does not come back to the card')
+  const edge = await v(async () => {
+    const g = document.querySelector('#studio [data-hook="thumb-grid"]')
+    g.scrollTop = 60
+    await new Promise((r) => setTimeout(r, 200))
+    const k = g.getBoundingClientRect(), c = [...document.querySelectorAll('#studio [data-hook="card"]')].map((e) => [e.dataset.fx, e.getBoundingClientRect()]).find(([, r]) => r.top < k.top - 10 && r.bottom > k.top + 10)
+    return { id: c[0], x: c[1].left + c[1].width / 2, y: (k.top + c[1].bottom) / 2 }
+  })
+  await page.mouse.click(edge.x, edge.y)
+  await wait(300)
+  assert.equal(await v(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-hook="card"]')?.dataset.fx, edge), edge.id, 'a card pressed at the edge moves away from under the mouse')
+  await v(() => { document.querySelector('#studio [data-hook="thumb-grid"]').scrollTop = 0 })
 
   // ---- card ----
   const id = 'fireball'

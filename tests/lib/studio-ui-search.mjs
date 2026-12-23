@@ -2,7 +2,7 @@
 // written, without its marks, with spaces round and inside it, its words the other way round and in capitals finds the
 // same rows in the clip list, the item tree, the move list, Thư viện SFX, Thư viện VFX and Tài nguyên; an empty box
 // shows every row again. In each, ArrowDown goes to the first row found, Enter chooses it and Esc empties the box. A clip search that finds nothing says so and can be cleared. The clip list
-// and the move list bring the clip or move on the bar into view when another one comes on it.
+// and the move list bring the clip or move on the bar into view when another one comes on it. Words left in a box never hide what is chosen from Ctrl+K.
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
 
@@ -177,6 +177,30 @@ export async function search({ browser, base, errors }) {
   await page.waitForFunction((s) => document.querySelector(s + '[aria-current="true"]'), TAKE, { timeout: 20000 })
   report.moves.link = await inView(TAKE)
   assert.deepEqual(report.moves, { start: true, command: true, part: true, folded: true, away: true, scrolledAway: false, link: true }, 'the move on the bar in the move list: ' + JSON.stringify(report.moves))
+
+  // Words left in a box do not hide what is chosen from Ctrl+K: they go, and its row shows, marked and in view. Words that
+  // find it stay.
+  const left = {}
+  for (const [ws, typed, asked, keeps] of [['ws:character', 'hiyuki', 'xuyên vũ', 'xuyên'], ['ws:animation', 'đi bộ', 'chào đón', 'chào'], ['ws:vfx', 'iai', 'hồng nguyệt', 'hồng'], ['ws:sfx', 'gió', 'trúng nặng', 'trúng']]) {
+    if (ws === 'ws:animation') await page.evaluate(() => window.__studio.choose('hiyuki'))
+    const [, placeholder, rows] = BOXES.find((x) => x[0] === ws)
+    const box = page.getByPlaceholder(placeholder)
+    left[ws] = []
+    for (const words of [typed, keeps]) {
+      await page.evaluate((w) => window.__studio.ui.show(w), ws)
+      await box.waitFor({ timeout: 20000 })
+      await box.fill(words)
+      await page.evaluate(() => document.activeElement.blur())
+      await page.keyboard.press('Control+k')
+      await page.locator('[data-dialog="palette"] input').fill(asked)
+      await page.waitForTimeout(500)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(900)
+      left[ws].push([await box.inputValue(), await page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility() && e.matches('[aria-current="true"], [aria-pressed="true"], [aria-selected="true"]')).length, rows)])
+    }
+    assert.deepEqual(left[ws], [['', 1], [keeps, 1]], `${ws}: "${typed}", then "${keeps}", left in the box and "${asked}" chosen from Ctrl+K: ` + JSON.stringify(left[ws]))
+    await box.fill('')
+  }
   await page.close()
   console.log('search ok:', JSON.stringify(Object.fromEntries(Object.entries(report).filter(([, r]) => r.all).map(([w, r]) => [w, `${Object.values(r.found)[0]}/${r.all}`]))))
   return report

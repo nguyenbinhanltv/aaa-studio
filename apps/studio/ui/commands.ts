@@ -4,6 +4,7 @@
 // (apps/studio/ui/errors.ts) and still rejects, as before, for the console and the tests.
 import { t } from "../lang";
 import { report } from "./errors";
+import { tabbables } from "./dom";
 /** Where a key works: anywhere outside text fields, with the stage focused, in a list or tree, while typing,
  *  or while the Phòng tập has the controls (apps/studio/arenas/mode.ts). */
 export type Scope = "global" | "viewport" | "list" | "text" | "captured";
@@ -130,12 +131,39 @@ export function fire(id: string, args?: unknown) {
   });
 }
 
+/** A button pressed from the keyboard may go, or go off, with what it did ("Đặt vào cảnh", the last Undo), and the focus
+ *  with it: Tab would start again from the top of the page. This gives the focus to the control after it in its region, to
+ *  the one in its place where the region was drawn again, else to the last one before it, unless something else took it. */
+function keepPlace(b: HTMLElement) {
+  const region = b.closest('[data-dialog], [role="tabpanel"], [data-ui]') ?? document.body,
+    around = tabbables(region),
+    at = around.indexOf(b);
+  const there = (x: HTMLElement) => x.isConnected && !x.matches(":disabled") && !x.closest("[inert]") && x.checkVisibility();
+  return () => {
+    const now = document.activeElement;
+    if ((now && now !== document.body && now !== b) || there(b)) return;
+    const left = tabbables(region),
+      after = around[at + 1];
+    (after && there(after) ? after : (left[at] ?? left.at(-1)))?.focus();
+  };
+}
+
 /** Make a button run a command: it carries the command's id in data-cmd. */
 export function bind<B extends HTMLElement>(b: B, id: string, args?: unknown, stop = false) {
   b.dataset.cmd = id;
   b.onclick = (e) => {
     if (stop) e.stopPropagation();
-    void fire(id, args);
+    const keep = e.detail === 0 && document.activeElement === b && keepPlace(b);
+    const done = fire(id, args);
+    if (!keep) return;
+    // For what is drawn at once, for a panel that follows in its own time, and when a command that takes long is done. A
+    // failure stays unhandled, as above.
+    const soon = () => {
+      requestAnimationFrame(() => requestAnimationFrame(keep));
+      setTimeout(keep, 500);
+    };
+    soon();
+    void done.finally(soon);
   };
   return b;
 }
