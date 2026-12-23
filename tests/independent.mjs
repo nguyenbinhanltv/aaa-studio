@@ -197,7 +197,7 @@ try {
     }
   }
   await p.click('header a')
-  await p.waitForURL(base)
+  await p.waitForURL(standalone ? base : base + 'vi') // the front page of the page's language
   assert.equal(await p.locator('#project-list').count(), standalone ? 1 : 0, 'the mark does not lead to the front page')
   await p.setViewportSize({ width: 1366, height: 768 })
   // A name in use makes no second project: the form says so under the name, and typing takes the words away.
