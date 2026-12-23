@@ -449,6 +449,9 @@ try {
     await fit.waitForTimeout(250)
     // A ring drawn from corner to corner lies on the picture: its red reaches near the picture's lower edge.
     const pic = await fit.locator('[data-hook="note-picture"] canvas').first().boundingBox()
+    // The button that clears the ring is off, and says why, until there is one.
+    const clears = () => fit.evaluate(() => { const b = document.querySelector('[data-dialog="note"] [data-cmd="notes.unmark"]'); return [b.disabled, b.title, document.activeElement?.dataset.cmd ?? null] })
+    const ring = [await clears()]
     await fit.mouse.move(pic.x + 12, pic.y + 12)
     await fit.mouse.down()
     await fit.mouse.move(pic.x + pic.width - 12, pic.y + pic.height - 12, { steps: 4 })
@@ -470,7 +473,14 @@ try {
         ringEnds: +(low / ink.height).toFixed(2),
       }
     })
-    await fit.locator('[data-dialog="note"] [data-cmd="notes.unmark"]').click()
+    ring.push(await clears())
+    // By the keyboard: it goes off again, and the focus to the button after it.
+    await fit.locator('[data-dialog="note"] [data-cmd="notes.unmark"]').focus()
+    await fit.keyboard.press('Enter')
+    await fit.waitForTimeout(150)
+    ring.push(await clears())
+    assert.deepEqual(ring.map((x) => x.slice(0, 2)), [[true, 'Chưa khoanh gì'], [false, ''], [true, 'Chưa khoanh gì']], `the button that clears the ring at ${width}x${height}: ${JSON.stringify(ring)}`)
+    assert.equal(ring[2][2], 'notes.close', 'the focus after the ring is cleared')
     await fit.keyboard.press('Escape')
     await fit.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
   }
