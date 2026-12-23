@@ -131,6 +131,10 @@ async function serve() {
   for (const p of ['/package.json', '/../package.json', '/assets/../../package.json', '/%2e%2e/package.json', '/..%2fpackage.json', '/assets/%00', '/%zz', '//etc/passwd', '/apps/host/server.ts', '/vfx-vendor/00gamedevs/../../package.json', '/__studio/nothing'])
     assert.equal((await ask(port, p, { headers: own })).status, 404, p)
 
+  // An address that is no URL ends its own request, not the program.
+  for (const p of ['//', '///', '/\\', '//:99999/']) assert((await ask(port, p, { headers: own })).status >= 400, p)
+  assert.equal((await ask(port, '/studio')).status, 200)
+
   // Who may ask: the one Host, the one Origin, the Studio's own header on every store address.
   for (const p of ['/studio', script, editor, avatars]) {
     for (const Host of ['127.0.0.1:' + port, 'localhost', 'studio.test.evil.example', 'studio.test:8080', ''])
@@ -164,7 +168,7 @@ async function serve() {
 
   // What needs the user's own machine is refused here, and nothing is written for it.
   const requests = avatars + '/requests'
-  for (const p of [requests, requests + '/r1/begin', avatars + '/settings/open-folder']) {
+  for (const p of [requests, requests.replace('requests', '%72equests'), requests + '/r1/begin', avatars + '/settings/open-folder']) {
     const no = await ask(port, p, write({ characterId: made.json.id, kind: 'images' }))
     assert.deepEqual([no.status, no.json.error?.code], [403, 'hosted'], p)
     assert.equal((await ask(port, p, { method: 'POST' })).json.error, undefined, p + ' tells a stranger')
@@ -271,8 +275,8 @@ async function inChrome() {
     }, `/__studio/projects/${id}/editor`)
     assert.equal(saved, 200)
     await page.goto(SITE + '/studio')
-    await page.locator(`.project-row[data-project="${id}"]`).waitFor({ timeout: 10000 })
-    assert.match(await page.locator(`.project-row[data-project="${id}"]`).innerText(), /On the server/)
+    await page.locator(`[data-project="${id}"]`).waitFor({ timeout: 10000 })
+    assert.match(await page.locator(`[data-project="${id}"]`).innerText(), /On the server/)
     assert.deepEqual(wrong, [], 'making and saving a project')
     console.log('page ok: front page, a picture into the Studio, a project made and saved at', SITE)
   } finally {

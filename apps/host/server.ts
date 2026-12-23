@@ -150,7 +150,7 @@ function studio() {
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
     // Every address, files too: the one Host, and never a page of another site.
     if (!sameHost(req)) return json(res, 403, { code: 'FORBIDDEN' })
-    if (OWN_MACHINE.test(req.url ?? '') && req.method !== 'GET') {
+    if (OWN_MACHINE.test(decode(req.url ?? '')) && req.method !== 'GET') {
       if (!fromStudio(req)) return json(res, 403, { code: 'FORBIDDEN' })
       return json(res, 403, { error: { code: 'hosted', message: 'This step runs on your own machine, not on the server.' } })
     }
@@ -160,7 +160,12 @@ function studio() {
         console.error('studio-host:', err)
         return res.headersSent ? void res.destroy() : json(res, 500, { code: 'INTERNAL' })
       }
-      steps[i++](req, res, next)
+      // A step that throws ends its own request, never the program: an address such as `//` is no URL.
+      try {
+        steps[i++](req, res, next)
+      } catch (e) {
+        next(e)
+      }
     }
     next()
   })
