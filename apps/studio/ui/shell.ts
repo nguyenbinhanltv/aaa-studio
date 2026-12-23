@@ -100,6 +100,27 @@ export function studioShell(o: {
     status = region("footer", "status");
   const panels: Record<PanelId, HTMLElement> = { browser, inspector, dock };
 
+  // The picture for the keyboard and a screen reader: the game's own canvas lies under the cell, outside #studio. A canvas
+  // too, as the keymap takes one with the focus for the stage (Space and the arrows stay the timeline's), and with the
+  // class of the camera's bar, so it is away wherever that is. The keys are the commands of mount/staging.ts.
+  const picture = h("canvas", {
+    id: "st-picture",
+    tabindex: "0",
+    role: "application",
+    "aria-label": t("Picture on the stage"),
+    "aria-describedby": "st-picture-item st-picture-keys",
+    data: { hook: "picture" },
+    class: "peer sh-camera pointer-events-none absolute inset-0 size-full rounded-[inherit] focus-visible:-outline-offset-2",
+  });
+  viewport.append(
+    picture,
+    h(
+      "p",
+      { id: "st-picture-keys", class: "sh-camera pointer-events-none absolute right-2 bottom-14 m-0 hidden rounded-pill border border-solid border-line bg-panel px-3 py-1 text-xs text-fg shadow-float peer-focus-visible:block" },
+      keyText(t("Ctrl+Shift+← → ↑ ↓ turn the view, Ctrl+↑ ↓ move closer or away")),
+    ),
+  );
+
   // Top bar: the running task, the search, then the buttons; the page's own corner (#mute) goes among them, its frame
   // rate to the status bar and its #help to the rail's foot.
   const lead = h("div", { class: "flex min-w-0 flex-1 items-center" }),
@@ -120,7 +141,7 @@ export function studioShell(o: {
   );
   // The browser's head: the workspace, and the item it is about.
   const crumb = h("h2", { data: { hook: "crumb" }, class: "sh-crumb m-0 truncate font-sans text-md font-semibold text-fg" }),
-    name = h("strong", { class: "font-medium text-fg" }),
+    name = h("strong", { id: "st-picture-item", class: "font-medium text-fg" }),
     sub = h("span", { class: "sh-sub" }),
     about = h("p", { class: "m-0 truncate text-xs text-dim" }, name, " ", sub);
   const link = button({ variant: "ghost", size: "icon", cmd: "link.copy", label: t("Copy the link"), attrs: { title: t("Copy a link to this exact place: item, clip, frame, stage, camera") } }, icon("link"));

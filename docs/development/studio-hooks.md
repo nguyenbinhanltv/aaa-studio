@@ -141,6 +141,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `load-cover`, `backdrop` | The cover while an item loads; the test backdrops of the Phòng tập (`[data-arena]`). |
 | `boot-top`, `boot-rail`, `boot-view`, `boot-steps`, `boot-copy` | The loading screen (`apps/studio/boot-screen.ts`): its bar, rail and middle, the list of steps (`li[data-step][data-state]`, `data-bytes` while the character loads), **Chép chi tiết** on its error. |
 | `tree`, `tree-find`, `tree-item`, `tree-none`, `item-picture`, `open-notes` | The item tree (`apps/studio/tree.ts`): the tree, its search box, a row (`[data-item]`, `aria-selected`), the line when nothing matches, a row's picture and its number of open notes. |
+| `picture` | The picture for the keyboard and a screen reader (`apps/studio/ui/shell.ts`): an empty canvas over the viewport cell that takes the focus (F6), its item and its keys as its description; the commands `camera.left`, `right`, `up`, `down`, `closer` and `away` (`apps/studio/mount/staging.ts`) turn and zoom while it shows. Hidden wherever the camera's bar is. |
 | `picker` | The one-row item picker. |
 | `clip-group` | A group's heading in the clip list. |
 | `timeline`, `scrub`, `rate` | The transport: the bar, its range input, the group of Tốc độ, Lặp and Tại chỗ. |

@@ -24,8 +24,9 @@
 // 6. UX7: the grid of pictures (each item shown has its own picture, kept over a reload; the list is remembered; ↑ ↓ ← →
 //    follow the cards), Khung xương and Wireframe on the stage (there for a skeleton only, following the item and the
 //    Rig tab), the item's cost in Hiệu năng in place of the moves' table, and no inert button in the workspace.
-// 7. Turned or zoomed by hand, the camera select reads Tùy chỉnh, so choosing the shot it was turned from brings it back; a
-//    view put back from a link or a note still names its shot.
+// 7. Turned or zoomed by hand or by keys, the camera select reads Tùy chỉnh, so choosing the shot it was turned from brings it back; a
+//    view put back from a link or a note still names its shot. F6 comes to the picture, which says its keys; each turns or
+//    zooms a step, the arrows alone turn nothing, and where a page lies over the picture both are away.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -428,6 +429,7 @@ try {
   for (const [how, turn] of [
     ['drag', async () => { await page.mouse.move(...cell); await page.mouse.down(); await page.mouse.move(cell[0] + 120, cell[1] + 40, { steps: 5 }); await page.mouse.up() }],
     ['wheel', async () => { await page.mouse.move(...cell); await page.mouse.wheel(0, 600) }],
+    ['keys', async () => { await page.focus('#studio [data-hook="picture"]'); await page.keyboard.press('Control+Shift+ArrowLeft'); await page.keyboard.press('Control+Shift+ArrowUp'); await page.keyboard.press('Control+ArrowUp') }],
   ]) {
     await ev(() => window.__studio.commands.run('camera.shot', 'full')); await page.waitForTimeout(200)
     const was = await view()
@@ -442,6 +444,24 @@ try {
     assert.deepEqual(turned.listed, ['full', 'portrait', 'back'], how + ': the list of shots')
     assert.deepEqual(back, was, how + ': choosing the shot does not bring the view back')
   }
+  // By keyboard: F6 comes to the picture, which says what it is and its keys; an arrow alone stays the timeline's.
+  await ev(() => document.activeElement?.blur())
+  const reached = []
+  for (let i = 0; i < 8 && reached.at(-1) !== 'picture'; i++) { await page.keyboard.press('F6'); reached.push(await ev(() => document.activeElement?.dataset.hook ?? '')) }
+  assert.equal(reached.at(-1), 'picture', 'F6 does not come to the picture: ' + reached)
+  const said = await ev(() => { const p = document.activeElement; return [p.getAttribute('role'), p.getAttribute('aria-label'), ...p.getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id).textContent)] })
+  assert.deepEqual(said, ['application', 'Hình trên sân', 'HIYUKI', 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Ctrl+↑ ↓ lại gần hoặc ra xa'])
+  const each = {}
+  for (const key of ['Control+Shift+ArrowLeft', 'Control+Shift+ArrowRight', 'Control+Shift+ArrowUp', 'Control+Shift+ArrowDown', 'Control+ArrowUp', 'Control+ArrowDown', 'ArrowLeft', 'ArrowUp']) {
+    const a = (await view()).cam
+    await page.keyboard.press(key)
+    each[key] = (await view()).cam.map((v, i) => +(v - a[i]).toFixed(2) || 0)
+  }
+  assert.deepEqual(each, { 'Control+Shift+ArrowLeft': [-0.26, 0, 0], 'Control+Shift+ArrowRight': [0.26, 0, 0], 'Control+Shift+ArrowUp': [0, 0.17, 0], 'Control+Shift+ArrowDown': [0, -0.17, 0], 'Control+ArrowUp': [0, 0, -0.17], 'Control+ArrowDown': [0, 0, 0.17], ArrowLeft: [0, 0, 0], ArrowUp: [0, 0, 0] })
+  // Where a page lies over the picture neither it nor its keys are there.
+  await tab(page, 'ws:library')
+  assert.deepEqual(await ev(() => [document.querySelector('#studio [data-hook="picture"]').checkVisibility(), window.__studio.commands.list().find((c) => c.id === 'camera.left').enabled]), [false, false], 'the picture is reached behind the grid of Thư viện VFX')
+  report.view.keys.each = each
   say('view', JSON.stringify(report.view))
   await page.close()
 

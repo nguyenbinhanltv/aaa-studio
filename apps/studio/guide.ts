@@ -19,7 +19,7 @@ import { dialog } from "./ui/dialog";
 import { switchControl } from "./ui/toggle";
 
 /** The sections of the card, in this order; a group not named here comes after them. */
-const ORDER = [t("Playback"), t("Timeline"), t("Notes"), t("Edit"), t("Navigation"), t("Sound"), t("Stage"), t("Testing"), t("Training room"), t("Help")];
+const ORDER = [t("Playback"), t("Timeline"), "Camera", t("Notes"), t("Edit"), t("Navigation"), t("Sound"), t("Stage"), t("Testing"), t("Training room"), t("Help")];
 /** What is not a command: the mouse and the keys a component keeps for itself; `true`: in the fight too. */
 const OTHER: [string, [string, string, boolean?][]][] = [
   [

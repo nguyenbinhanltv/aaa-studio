@@ -1,5 +1,5 @@
 // Studio camera: framed shots of whoever is on the turntable (Toàn thân /
-// Chân dung / Phía sau), drag to turn, wheel to zoom, optional auto-rotate.
+// Chân dung / Phía sau), drag to turn, wheel to zoom, the same from the keyboard (mount/staging.ts), optional auto-rotate.
 // Studio v3 N1: the shots and the turning rate are the shared stage's (apps/studio/stagekit/shots.ts).
 // It writes the game's own camera rig (eye, look, fov) once a frame, after the
 // game has worked out its view, so cutscenes and the rest of the engine stay
@@ -94,6 +94,14 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     moved.set(max(Math.abs(yaw - to.yaw), Math.abs(pitch - to.pitch), Math.abs(zoom - 1)) > 1e-3);
   }
 
+  /** Look from there, inside the limits; the picture eases to it. */
+  function aim(y: number, p: number, z: number) {
+    yaw = y;
+    pitch = min(1.25, max(-0.35, p));
+    zoom = min(4, max(0.3, z));
+    tell();
+  }
+
   // The studio owns the mouse on the canvas: stop the game's own handlers
   // (attack on click, orbit on drag, zoom on wheel) from seeing it.
   const own = (e: Event) => e.target === canvas;
@@ -108,11 +116,9 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     if (!own(e)) return;
     e.stopPropagation();
     if (!dragging || dragging.id !== e.pointerId) return;
-    yaw -= (e.clientX - dragging.x) * 0.008;
-    pitch = min(1.25, max(-0.35, pitch + (e.clientY - dragging.y) * 0.005));
+    aim(yaw - (e.clientX - dragging.x) * 0.008, pitch + (e.clientY - dragging.y) * 0.005, zoom);
     dragging.x = e.clientX;
     dragging.y = e.clientY;
-    tell();
   };
   const up = (e: PointerEvent) => {
     if (!own(e)) return;
@@ -123,8 +129,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     if (!own(e)) return;
     e.stopPropagation();
     e.preventDefault();
-    zoom = min(4, max(0.3, zoom * exp(e.deltaY * 0.0012)));
-    tell();
+    aim(yaw, pitch, zoom * exp(e.deltaY * 0.0012));
   };
   const menu = (e: Event) => own(e) && e.preventDefault();
   // Studio v2 G5: the Phòng tập hands the canvas to the fight (detach) and takes it back (attach).
@@ -163,6 +168,10 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       spin = on;
     },
     setShot,
+    /** One press of a key (mount/staging.ts): 15° round, 10° up or down, or a fifth closer or away. */
+    step(round: number, up: number, away: number) {
+      aim(yaw + (round * Math.PI) / 12, pitch + (up * Math.PI) / 18, zoom * 1.2 ** away);
+    },
     /** The last frame's camera, for tests. */
     seen,
     /** Cut to the next view instead of easing to it. */

@@ -29,7 +29,7 @@ The Studio is a grid of fixed regions, rounded cards 8 px apart (4 px under 1280
 | Top bar | top, 48 px | in the middle the **search** (Ctrl+K: clips, moves, sounds, effects and every command); on the right **Undo**, **Redo**, the speaker button (`#mute`), the **Volume panel** button, **Panel layout** and **Notes** with the count of unfinished notes; on the left the running task while the bottom panel is closed |
 | Rail | left edge, 176 px with names from 1600 px, else 56 px with icons (48 px under 1280 px) | the **Project** button; seven workspaces in three groups, **Create**, **Animate and fight**, **Library**; at the foot **Guide** and **Theme** |
 | Browser | next to the rail, 232 px (280 px from 1800 px); drag 200–420 px | at its head the workspace, the item on view where the list below does not name it, and **Copy the link**; under it the workspace's parts: item tree, clip list, move list, VFX rooms… |
-| Viewport | in the middle, no smaller than 560 x 360 | the stage |
+| Viewport | in the middle, no smaller than 560 x 360 | the stage: drag to turn the view, scroll to zoom; from the keyboard, with the picture (F6) or nothing focused, Ctrl+Shift+arrows turn it and Ctrl+↑ ↓ move closer or away |
 | Camera | on the picture, bottom right | camera angle, **Turn**, **Scene** |
 | Transport row | under the viewport, 40 px; not in **Character workshop** and **SFX library**, and in **VFX library** only while an effect or a room plays | play, frame steps, scrub bar, speed, **Loop**, **In place** |
 | Inspector | right edge, 304 px (280 px under 1280 px, 360 px from 1800 px, two columns from 2400 px); drag 280–520 px per column | the workspace's tabs |
@@ -89,6 +89,12 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | PageDown | Next clip (on the picture and the transport bar) | Timeline |
 | Ctrl+→ | Next mark (on the picture and the transport bar) | Timeline |
 | Ctrl+← | Previous mark (on the picture and the transport bar) | Timeline |
+| Ctrl+Shift+← | Turn the view to the left (on the picture and the transport bar) | Camera |
+| Ctrl+Shift+→ | Turn the view to the right (on the picture and the transport bar) | Camera |
+| Ctrl+Shift+↑ | Look more from above (on the picture and the transport bar) | Camera |
+| Ctrl+Shift+↓ | Look more from below (on the picture and the transport bar) | Camera |
+| Ctrl+↑ | Move the view closer (on the picture and the transport bar) | Camera |
+| Ctrl+↓ | Move the view away (on the picture and the transport bar) | Camera |
 | N | Note on this frame | Notes |
 | Ctrl+Enter | Save the note (everywhere, even while typing) | Notes |
 | Ctrl+Z | Undo | Edit |
