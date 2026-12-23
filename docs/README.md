@@ -77,6 +77,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Logo and icons, sketched with Codex](planning/logo.md)
 - [Studio Demo's files in `work/`: the cleanup and what is left](planning/work-cleanup.md)
 - [Deploying to the k3s cluster: plan](planning/deploy.md)
+- [Being found: search engines and AI answers](planning/seo.md)
 - [Cloud · On hold](planning/cloud.md)
 
 ## Research
