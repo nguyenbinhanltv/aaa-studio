@@ -84,6 +84,11 @@
 #studio .ui-table th[aria-sort="descending"] .ui-th svg {
   opacity: 1;
 }
+/* Which way: of the icon's two arrows (down, then up) only the one that holds is left. */
+#studio .ui-table th[aria-sort="ascending"] .ui-th svg path:first-child,
+#studio .ui-table th[aria-sort="descending"] .ui-th svg path:last-child {
+  visibility: hidden;
+}
 /* A row's name (the first cell is its header): words wrap, the numbers beside it do not. */
 #studio .ui-table tbody th {
   color: var(--foreground);

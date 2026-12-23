@@ -93,9 +93,14 @@ export async function dock({ open, browser, outDir, errors }) {
   const p95 = (await column('perf', 1)).map((s) => parseFloat(s))
   const sorts = async () => (await table('perf')).heads.map((x) => x.sort)
   assert.deepEqual(await sorts(), ['none', 'descending', 'none', 'none', 'none', 'none', 'none'], 'aria-sort after a click on p95')
+  // Seen as well as said: the arrows left in each heading, by the way they point (both where the column is not sorted).
+  const arrows = () => ev(() => [...document.querySelectorAll('#studio [data-table="perf"] thead th')].map((th) => [...th.querySelectorAll('svg path')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => { const [head, tail] = [p.getPointAtLength(p.getTotalLength() / 2), p.getPointAtLength(0)]; return head.y > tail.y ? 'down' : 'up' }).sort().join()))
+  report.arrows = [await arrows()]
   assert.deepEqual(p95, [...p95].sort((a, b) => b - a), 'p95 not from the largest down: ' + p95)
   await page.focus('#studio [data-table="perf"] th[data-col="move"] button'); await page.keyboard.press('Enter'); await wait(100)
   assert.deepEqual(await sorts(), ['ascending', 'none', 'none', 'none', 'none', 'none', 'none'], 'aria-sort after Enter on Chiêu')
+  report.arrows.push(await arrows())
+  assert.deepEqual(report.arrows.map((a) => a.slice(0, 3)), [['down,up', 'down', 'down,up'], ['up', 'down,up', 'down,up']], 'the arrows of the headings do not say which way the table is sorted')
   await page.keyboard.press('Enter'); await wait(100)
   assert.equal((await sorts())[0], 'descending', 'a second Enter turns the order round')
   await ev(() => document.activeElement?.blur())
