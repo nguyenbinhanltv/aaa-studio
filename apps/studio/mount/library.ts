@@ -98,7 +98,7 @@ export function libraryWorkspace(o: {
       },
     },
     { id: "vfx.cast.close", title: t("Close the VFX room"), group: "VFX", run: () => o.vfx()?.api.close() },
-    { id: "vfx.vendor", title: t("The reference effects of 00GameDevs in the room's frame"), group: "VFX", enabled: () => session.declares("vfx-library"), why: () => t("the project does not use the reference VFX library"), run: () => o.vfx()?.api.open("vendor") },
+    { id: "vfx.vendor", title: t("The reference effects in the room's frame"), group: "VFX", enabled: () => session.declares("vfx-library"), why: () => t("the project does not use the reference VFX library"), run: () => o.vfx()?.api.open("vendor") },
   ];
   return { rooms: ROOMS, start, commands: list };
 }

@@ -1,8 +1,9 @@
-// Every reference effect of 00GameDevs in the Studio's reference room, from a build served by vite preview (Studio v2 V3). Not in
+// Every reference effect (00GameDevs and Eteru) in the Studio's reference room, from a build served by vite preview (Studio v2 V3). Not in
 // the gate: run once before the skill's old gallery files are deleted, and when the vendor files change.
 //   node tests/vfx-vendor-all.mjs <buildDir>        headless, muted, port 14242
 // Each effect: loaded by import() from /vfx-vendor/, its fx.group the app's own three, five moments drawn with no GL
-// error and no page error, and at least one moment that differs from the empty room.
+// error and no page error, and at least one moment that differs from the empty room. One drawn from the time alone
+// (scrub "pure": Eteru's) is also left and sought back to, and must be the same picture again (lib/studio-page.mjs).
 // Studio v2 V4: then each effect in the Studio's own scene (window.__studio.vfx.sceneCheck, apps/studio/vfx/library.ts):
 // put at the subject's place with its lights hidden, warmed, played twice in fixed steps of 1/30 s. It may be placed
 // ("Đặt vào cảnh") when the second play links 0 programs and the scene's visible lights stay as many; the list is
@@ -11,7 +12,7 @@
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { buildDir, launch } from './lib/studio-page.mjs'
+import { buildDir, launch, twice } from './lib/studio-page.mjs'
 
 const USAGE = 'node tests/vfx-vendor-all.mjs <buildDir>'
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null
@@ -33,7 +34,8 @@ try {
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   const v = (fn, arg) => page.evaluate(fn, arg)
   const list = await v(() => window.__studio.vfx.catalog())
-  assert.equal(list.length, JSON.parse(readFileSync('vendor/00gamedevs/manifest.json', 'utf8')).assets.length)
+  const listed = (dir) => JSON.parse(readFileSync(`vendor/${dir}/manifest.json`, 'utf8')).assets.map((e) => e.id)
+  assert.deepEqual(list.map((e) => e.id), [...listed('00gamedevs'), ...listed('eteru')])
   await v(() => window.__studio.vfx.open('vendor'))
   await v(() => window.__studio.tl.stop(true))
   for (const [i, e] of list.entries()) {
@@ -58,6 +60,8 @@ try {
       if (!r.own.group) bad.push('fx.group is not an Object3D of the app\'s three')
       if (r.moments.some((m) => m.glError)) bad.push('GL error ' + r.moments.map((m) => m.glError).join(','))
       if (new Set(r.moments.map((m) => m.hash)).size < 2 && r.moments.every((m) => m.hash === r.own.empty)) bad.push('draws nothing')
+      const apart = r.scrub === 'pure' ? await twice(page, 0.5) : 0
+      if (apart > 0.002) bad.push(`the same second is another picture: ${(apart * 100).toFixed(2)} % of it`)
       if (errors.length) bad.push(...errors.slice(0, 3))
       console.log(String(i + 1).padStart(2), e.id.padEnd(34), r.scrub.padEnd(5), r.frames, bad.length ? 'FAIL ' + bad.join(' | ') : 'ok')
       if (bad.length) failed.push([e.id, bad])

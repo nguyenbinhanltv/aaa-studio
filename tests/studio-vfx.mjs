@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
-import { buildDir, launch, show } from './lib/studio-page.mjs'
+import { buildDir, launch, show, twice } from './lib/studio-page.mjs'
 
 const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier jobs tour load)'
 const outDir = buildDir(USAGE, true)
@@ -418,7 +418,8 @@ try {
     const manifest = JSON.parse(fs.readFileSync(new URL('../vendor/00gamedevs/manifest.json', import.meta.url), 'utf8'))
     const SAMPLES = ['fireball', 'dark-annihilation-beam', 'impact-frame', 'interactive-ground-fog', 'thunderstorm', 'stellar-explosion']
     const catalog = await v(() => window.__studio.vfx.catalog())
-    assert.equal(catalog.length, manifest.assets.length)
+    const eteru = JSON.parse(fs.readFileSync(new URL('../vendor/eteru/manifest.json', import.meta.url), 'utf8'))
+    assert.equal(catalog.length, manifest.assets.length + eteru.assets.length)
     assert(catalog.every((e) => e.origin === 'vendor' && /Tham khảo/.test(e.note)), 'an entry is not labelled as a reference')
     await v(() => window.__studio.tl.stop(true))
     const shelf = []
@@ -452,6 +453,26 @@ try {
       }, id)
       assert.equal(sha, manifest.assets.find((a) => a.id === id).sha256, id + ': served bytes differ from manifest.json')
       say('vendor', id.padEnd(24), r.scrub, r.frames, 'frames, means', r.moments.map((m) => m.mean.toFixed(1)).join(' '))
+      shelf.push([id, r.scrub, r.frames])
+    }
+    // Eteru: one engine for all of them, asked for once; drawn from the time alone, so a second sought back to is the same
+    // picture; the play head runs on its own scene and through the author's film pass with no GL error.
+    for (const [n, { id }] of eteru.assets.entries()) {
+      const before = vendorJs(page).length
+      const r = await v(async (id) => {
+        const x = window.__studio.vfx
+        await x.shelf(id)
+        const s = x.active(), own = x.vendor(), last = s.frames - 1
+        const moments = [0.05, 0.25, 0.5, 0.75, 0.95].map((u) => (x.seek(u * last), x.probe()))
+        return { id: s.id, licence: s.licence, scrub: s.scrub, frames: s.frames, own, moments }
+      }, id)
+      const files = vendorJs(page).slice(before)
+      assert.deepEqual(files.filter((u) => /\.m?js$/.test(u)), n ? [] : ['/vfx-vendor/eteru/effect.mjs'], id + ': loaded ' + files.join(' '))
+      assert.deepEqual([r.id, r.licence?.spdx, r.licence?.holder, r.scrub, r.own.group], ['vendor:' + id, 'Apache-2.0', 'SunneV', 'pure', true])
+      assert(r.moments.every((m) => m.glError === 0), id + ': GL error')
+      assert(r.moments.some((m) => m.hash !== r.own.empty), id + ': draws nothing over the empty room')
+      assert(await twice(page, 0.4) <= 0.002, id + ': the same second is another picture')
+      say('eteru', id.padEnd(24), r.scrub, r.frames, 'frames, means', r.moments.map((m) => m.mean.toFixed(1)).join(' '))
       shelf.push([id, r.scrub, r.frames])
     }
     await v(() => window.__studio.vfx.close())

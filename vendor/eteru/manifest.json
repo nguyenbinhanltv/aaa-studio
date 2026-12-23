@@ -1,0 +1,63 @@
+{
+  "about": "Effects of Eteru-ThreeJS-VFX (one engine, a preset each). effect.mjs is the module the author publishes, byte for byte; its one placeholder is filled when it is served (tools/vite-vfx-vendor.ts). presets.json: the settings of the 120 presets of docs/research/vfx-sources.md, written once by the author's own catalogue on 2026-12-23; `assets` are the ones the library shows.",
+  "source": "https://github.com/sunnev/Eteru-ThreeJS-VFX",
+  "version": "2026.12.17",
+  "commit": "3b8ed653adbe334631e3e8b8bbf98122016b8641",
+  "license": "Apache-2.0",
+  "holder": "SunneV",
+  "three": "0.187.0",
+  "module": {
+    "file": "effect.mjs",
+    "url": "https://sunnev.github.io/Eteru-ThreeJS-VFX/effect.mjs",
+    "sha256": "be0e20b4324466dedafad392441e1e1898c239e823165343c51a0fe0f8b92780"
+  },
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE": "18ee03db074d0513ca7c4c198e5ea0cb93fec0bc2f4a74a9df41f56da0f1e3e8",
+    "THIRD_PARTY.md": "73e63230c94f5fa44ae28439f80b6da2db88141bbf5fa7024ef5bbaf7eb5be47",
+    "presets.json": "367e4875c159af9ff5361db9463370d55090eec98524df8a44009e500d25d84c"
+  },
+  "assets": [
+    {
+      "id": "eteru-rock-splitter-iron",
+      "preset": 1981,
+      "name": "Rock Splitter · Iron",
+      "category": "trial",
+      "seconds": 1.94,
+      "sceneDetail": 2,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=1981"
+    },
+    {
+      "id": "eteru-contact-spark",
+      "preset": 4794,
+      "name": "Contact spark",
+      "category": "trial",
+      "seconds": 0.88,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4794"
+    },
+    {
+      "id": "eteru-splash-crown",
+      "preset": 4545,
+      "name": "Splash Crown",
+      "category": "trial",
+      "seconds": 3.2,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4545"
+    },
+    {
+      "id": "eteru-hiking-boots-clay",
+      "preset": 2302,
+      "name": "Hiking boots · Clay",
+      "category": "trial",
+      "seconds": 5.865,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2302"
+    },
+    {
+      "id": "eteru-haste-amber",
+      "preset": 2597,
+      "name": "Haste · amber",
+      "category": "trial",
+      "seconds": 2.72,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2597"
+    }
+  ]
+}

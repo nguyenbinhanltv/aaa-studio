@@ -366,7 +366,7 @@ export async function openProject(inStudio: boolean) {
             'aria-selected': String(r.id === chosen),
             data: { asset: r.id, kind: r.kind, hash: r.hash },
             // Enter in the search presses the first card too, with no mouse: the box keeps the focus.
-            on: { click: (e) => choose(r.id, e.detail > 0), focus: () => r.id !== chosen && choose(r.id), dblclick: () => r.model ? void view(r.model) : r.made && void open(r.made, 'stage') },
+            on: { click: (e) => choose(r.id, (e as MouseEvent).detail > 0), focus: () => r.id !== chosen && choose(r.id), dblclick: () => r.model ? void view(r.model) : r.made && void open(r.made, 'stage') },
           },
           picture(r, r.hash ? 'aspect-3/4' : 'h-14 group-aria-selected:bg-panel group-aria-selected:text-accent'),
           h('span', { class: 'truncate px-1 text-sm text-fg', data: { label: '' } }, r.label),

@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
 const PREVIEW = '/vfx-vendor/thumbs/'
-const FILES: Record<string, string> = { '00gamedevs.webp': 'image/webp', 'thumbs.json': 'application/json; charset=utf-8' }
+/** A picture sheet and its index for each source. */
+export const THUMBS: Record<string, string> = { '00gamedevs.webp': 'image/webp', 'thumbs.json': 'application/json; charset=utf-8', 'eteru.webp': 'image/webp', 'eteru.json': 'application/json; charset=utf-8' }
 
 export function vfxThumbs(): Plugin {
   let dir = resolve('vendor/thumbs')
@@ -22,11 +23,11 @@ export function vfxThumbs(): Plugin {
         if (!path.startsWith(PREVIEW)) return next()
         const name = path.slice(PREVIEW.length)
         const file = join(dir, name)
-        if (!FILES[name] || !existsSync(file)) {
+        if (!THUMBS[name] || !existsSync(file)) {
           res.statusCode = 404
           return res.end()
         }
-        res.setHeader('Content-Type', FILES[name])
+        res.setHeader('Content-Type', THUMBS[name])
         res.setHeader('Cache-Control', 'no-cache')
         res.end(readFileSync(file))
       })

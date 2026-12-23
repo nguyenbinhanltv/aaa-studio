@@ -5,7 +5,8 @@
 //            whole in the main region and a scroll of 120 frames has a median frame of at most 17.5 ms
 //   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, Về lưới
 //            brings the grid back, and the card keeps the room's last picture
-//   card     choosing a card asks for nothing, Thử trên sân for exactly its one effect file; the inspector shows "MIT · © 2026 00GameDevs", the
+//   card     choosing a card asks for nothing, Thử trên sân for exactly its one effect file (an Eteru card: the engine and its
+//            presets); the inspector shows the source's licence ("MIT · © 2026 00GameDevs", "Apache-2.0 · SunneV, …"), the
 //            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
 //   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
 //   scene    fireball at the tip anchor while HIYUKI's ue_katana_iai plays: within 5 cm of host.tip() at three sampled
@@ -24,13 +25,15 @@
 //   node tests/vfx-library.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { buildDir, launch, requests } from './lib/studio-page.mjs'
 
 const USAGE = 'node tests/vfx-library.mjs <buildDir>'
 const outDir = buildDir(USAGE, true)
 const manifest = JSON.parse(readFileSync('vendor/00gamedevs/manifest.json', 'utf8'))
-const ALL = manifest.assets.length
+const eteru = JSON.parse(readFileSync('vendor/eteru/manifest.json', 'utf8'))
+const ALL = manifest.assets.length + eteru.assets.length
 const thumbs = JSON.parse(readFileSync('vendor/thumbs/thumbs.json', 'utf8'))
 const sceneOk = JSON.parse(readFileSync('tools/studio/vfx-scene-ok.json', 'utf8'))
 const say = (...a) => console.log('[vfx-library]', ...a)
@@ -42,7 +45,11 @@ const say = (...a) => console.log('[vfx-library]', ...a)
   for (const t of thumbs.effects) assert.equal(t.sha256, sha[t.id], 'thumbs.json sha256 of ' + t.id)
   const bytes = statSync('vendor/thumbs/00gamedevs.webp').size
   assert(bytes <= 1.5 * 1024 * 1024, 'atlas ' + bytes + ' B')
-  say('thumbs: ' + ALL + ' sha256 equal to manifest.json; atlas', bytes, 'B')
+  // Eteru's sheet: a cell for each effect shown, taken from the preset it has now.
+  const presets = JSON.parse(readFileSync('vendor/eteru/presets.json', 'utf8')), own = JSON.parse(readFileSync('vendor/thumbs/eteru.json', 'utf8'))
+  assert.deepEqual(own.effects.map((t) => [t.id, t.sha256]), eteru.assets.map((e) => [e.id, createHash('sha256').update(JSON.stringify(presets[e.preset])).digest('hex')]), 'eteru.json')
+  assert(statSync('vendor/thumbs/eteru.webp').size <= 1.5 * 1024 * 1024)
+  say('thumbs: ' + ALL + ' as in the two manifests; atlas', bytes, 'B')
 }
 
 // ---- fail (U1.2): lazy chunks and card files that do not load, and fast picks ----
@@ -297,6 +304,24 @@ try {
   })
   say('panel', JSON.stringify(look))
   assert(look.controls >= 9 && !look.nameless.length && !look.arrowsOut && look.link, 'the panel of an effect on the stage: ' + JSON.stringify(look))
+  // ---- card, Eteru ----
+  {
+    // While the room is open a card chosen is shown there, so it is closed first.
+    await v(() => window.__studio.vfx.close())
+    const one = eteru.assets[1], from = asked.paths.length
+    const files = () => asked.paths.slice(from).filter((p) => p.startsWith('/vfx-vendor/') && !p.includes('/thumbs/'))
+    await v((x) => window.__studio.vfx.library().pick(x), one.id)
+    await wait(300)
+    assert.deepEqual(files(), [], 'choosing an Eteru card alone asked for its engine')
+    await page.click('#studio [data-hook="card-facts"] [data-cmd="lib.room"]')
+    await page.waitForFunction((x) => window.__studio.vfx.active()?.id === 'vendor:' + x, one.id, { timeout: 30000 })
+    assert.deepEqual(files().sort(), ['/vfx-vendor/eteru/effect.mjs', '/vfx-vendor/eteru/presets.json'])
+    const facts = await v(() => Object.fromEntries([...document.querySelectorAll('#studio [data-hook="card-facts"] [data-fact]')].map((e) => [e.dataset.fact, e.querySelector('a')?.href ?? e.textContent])))
+    say('card, Eteru', JSON.stringify(facts))
+    assert.equal(facts.licence, 'Apache-2.0 · SunneV, Eteru-ThreeJS-VFX')
+    assert.equal(facts.page, one.page)
+    assert(facts.three.includes(eteru.three) && facts.three.includes('0.180.0'), 'three versions: ' + facts.three)
+  }
 
   // ---- absent ----
   const outside = manifest.assets.map((e) => e.id).find((x) => !sceneOk.ok.includes(x))
