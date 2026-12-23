@@ -6,7 +6,7 @@
 // practice.opponent, practice.hud, fight.reset, arena.neutral / arena.ink / arena.legacy. The fight itself loads with
 // the workspace (Studio v3 B2), behind the cover.
 import { t } from "../lang";
-import { button } from "../ui/button";
+import { button, offWhy } from "../ui/button";
 import { bind } from "../ui/commands";
 import { h } from "../ui/dom";
 import { pressed } from "../ui/field";
@@ -23,7 +23,7 @@ export const keysOf = (fighters: FighterEntry[], id: string) =>
   fighters.find((f) => f.id === id)?.help ?? t("WASD to walk, Shift to run, Q calls the Echo. The stand-in fighter has no attacks yet.");
 
 const CARD =
-  "group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-solid border-line bg-inset p-2.5 text-left font-sans text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:shadow-glow";
+  "group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-solid border-line bg-inset p-2.5 text-left font-sans text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:border-dashed disabled:border-edge disabled:bg-transparent disabled:text-dim aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:shadow-glow";
 const HEAD = "mt-3 mb-0 text-xs font-semibold text-dim first:mt-0";
 const NOTE = "m-0 text-xs text-dim";
 
@@ -35,6 +35,8 @@ export function practicePanel(o: {
   opponents: PracticeCapability["opponents"];
   /** Who fights: a fighter's id, "" for the stand-in. */
   fighter: Read<string>;
+  /** Why a fighter cannot fight now, in place of its weapon on the card: the project does not have its model. */
+  lacks(id: string): string | undefined;
   opponent: Read<Opponent>;
   hud: Read<boolean>;
   shown: Read<boolean>;
@@ -118,6 +120,12 @@ export function practicePanel(o: {
     if (o.shown()) for (const f of faces) f();
     const now = o.fighter();
     for (const [id, b] of cards) pressed(b, id === now);
+    for (const f of o.fighters) {
+      const b = cards.get(f.id)!,
+        why = o.lacks(f.id);
+      offWhy(b, why);
+      b.querySelector("small")!.textContent = why ?? f.weapon;
+    }
     help.textContent = keysOf(o.fighters, now);
   });
   effect(() => sw.set(o.hud()));

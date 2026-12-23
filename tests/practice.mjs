@@ -442,6 +442,23 @@ try {
     await p.click(`${panel} [data-arena="neutral-grid"]`); await w(300)
     r.stage = { ink, back: await e(() => window.__studio.arena().id), fighterButton: await e((s) => !!document.querySelector(s + ' [data-cmd="practice.fighter"]'), panel) }
     assert.deepEqual(r.stage, { ink: 'ink-wash-stage', back: 'neutral-grid', fighterButton: false }, 'the arena row: ' + JSON.stringify(r.stage))
+    // Tạ Hồi Yến's model is private: without it her card is off and names the file to import, and with her as the item the
+    // stand-in stands and fights.
+    if (!vrm) {
+      const her = () => e((s) => { const c = document.querySelector(s + ' [data-fighter="ta-hoi-yen"]'); return [c.disabled, c.getAttribute('aria-pressed'), c.querySelector('small').textContent, document.querySelector(s + ' [data-fighter][aria-pressed="true"]')?.dataset.fighter] }, panel)
+      r.missing = [await her()]
+      await e(() => window.__studio.choose('ta-hoi-yen')); await w(1500)
+      r.missing.push(await her())
+      await p.click(`${panel} [data-act="practice"]`)
+      await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
+      r.missing.push(await e(() => document.getElementById('fighter').textContent))
+      await p.keyboard.press('Escape')
+      await p.waitForFunction(() => !window.__studio.practice.captured)
+      const off = [true, 'false', 'Thiếu model: trong Dự án, nhập Xie-Huiyan-v2.vrm rồi lưu', '']
+      assert.deepEqual(r.missing, [off, off, 'Đấu thủ tạm'], 'the card of a fighter without a model: ' + JSON.stringify(r.missing))
+      await e(() => window.__studio.choose('hiyuki')); await w(900)
+      await e(() => document.querySelectorAll('[data-hook="toast"]').forEach((n) => n.remove())) // that her model did not load
+    }
     // Bảng âm lượng in the fight: it opens there and sets the mix, and goes with the fight; one open before is there after.
     const layer = () => e(() => { const l = document.querySelector('#studio [data-ui="panel:audio"]'), b = document.querySelector('#studio [aria-controls="' + l.id + '"]'); return [l.checkVisibility(), b.getAttribute('aria-expanded')] })
     const fight = async (on) => { await e((x) => window.__studio.practice[x ? 'enter' : 'leave'](), on); await p.waitForFunction((x) => window.__studio.practice.captured === x, on); await w(200) }

@@ -2583,6 +2583,7 @@
     "Miss @outcome": "Trượt",
     "Holding frame {n}": "Đang giữ khung {n}",
     "How far the foot slides while it touches the ground, less the speed both feet share, cm": "Quãng chân trượt khi chạm đất, đã trừ tốc độ chung của hai chân, cm",
+    "Model missing: in Project, import {file} and save": "Thiếu model: trong Dự án, nhập {file} rồi lưu",
     "In Project, import exactly {file}, save, then open {name} again.": "Trong Dự án, nhập đúng {file}, lưu rồi mở lại {name}.",
     "In work": "Đang sửa",
     "Integrated loudness": "Độ to tích hợp",
