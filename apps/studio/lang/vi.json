@@ -1580,7 +1580,18 @@
     "Kitsunebi": "Lửa hồ ly",
     "Watercolor Bush": "Bụi cây màu nước",
     "Twilight Canopy": "Tán cây hoàng hôn",
-    "Fireflies": "Đom đóm"
+    "Fireflies": "Đom đóm",
+    "Follow the move": "Bám theo động tác",
+    "Play a move of this character: the effect follows it.": "Phát một động tác của nhân vật này: hiệu ứng sẽ bám theo.",
+    "This clip has no swing to follow.": "Clip này không có nhát chém nào để bám theo.",
+    "No foot comes down in this clip.": "Clip này không có bước chân nào chạm đất.",
+    "Swings it follows in this clip: {n}.": "Số nhát chém bám theo trong clip này: {n}.",
+    "Throws in this clip: {n}.": "Số lần phóng trong clip này: {n}.",
+    "Steps it follows in this clip: {n}.": "Số bước chân bám theo trong clip này: {n}.",
+    "The trail runs along the character's own blade, on each swing of the clip that plays.": "Vệt chém chạy dọc lưỡi vũ khí của nhân vật, ở mỗi nhát chém của clip đang phát.",
+    "It leaves the hand at each blow of the clip that plays, and flies at the target dummy or five metres ahead.": "Rời tay ở mỗi cú đánh của clip đang phát, bay tới hình nộm hoặc tới điểm cách 5 m phía trước.",
+    "It comes where and when a foot lands in the clip that plays.": "Hiện đúng chỗ và đúng lúc bàn chân chạm đất trong clip đang phát.",
+    "{label} follows the move. The colours differ from trying it alone because the scene has ACES and bloom.": "{label} bám theo động tác. Màu khác khi thử riêng vì cảnh có ACES và bloom."
   },
   "rooms": {
     "0 ms Charge · 1,120 ms Seal opens · 1,880 ms Dissolve.": "0 ms Tụ lực · 1 120 ms Khai ấn · 1 880 ms Tan biến.",

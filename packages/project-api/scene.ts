@@ -37,6 +37,8 @@ export interface Clip {
   footLocks?: [foot: 0 | 1, from: number, to: number][]
   /** Optional per-take controls. Interactive takes can change length and markers while running. */
   tools?: { panel: HTMLElement; revision: number }
+  /** It grows as the user plays it: what comes next is not known, so it cannot be read ahead. */
+  open?: boolean
 }
 
 /** A row of the Studio's item tree. Its kind comes from its id (apps/studio/workspaces.ts kindOf) and, for a boss, from

@@ -1,6 +1,6 @@
 # VFX library: new sources
 
-**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V3 to V6 approved the same day. V1 to V6 are built; what they cost is [below](#what-v4-built). V7 waits for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
+**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V3 to V7 approved the same day. All seven are built; what they cost is [below](#what-v4-built).** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
 
 ## What is there today
 
@@ -35,7 +35,7 @@ Each round is one pull request with its own tests, and is useful alone.
 | **V4 · First 40** | Melee, hits, steps, water, weather, status, feedback (wave 1 in the research) | Every effect plays without an error, has a name in both languages, a picture and its measured cost |
 | **V5 · Next 40** | Wave 2: volleys, shields, status, buffs, two short ultimates, a tree | As V4 |
 | **V6 · Last 40** | Wave 3: ultimates, the rarer control and water | As V4 |
-| **V7 · On a character** | Bind the weapon sweeps to the real blade's path, the volleys to a hand and a target, the prints to the clip's footfalls. Kept as a proposal until the user has chosen from V4 to V6 | Decided then |
+| **V7 · On a character** | Bind the weapon sweeps to the real blade's path, the volleys to a hand and a target, the prints to the clip's footfalls. Asked again after V6, approved on 2026-12-23 | A trail lies on the real blade within 2 cm, a volley leaves the hand at the blow, a print is where and when the foot lands; the second round compiles nothing |
 
 V1 stands alone. V2 decides whether V3 to V6 happen: if the five look flat without the author's film pass, or cost too much, the plan stops there and says so.
 
@@ -142,6 +142,23 @@ Wisp Circle comes under 2 ms at the lightest level, but its flames then show a p
 
 **Worth a second look:** Hunter's Scan and Double Jump are nearly the same ring on the ground. Wall Collapse is dust and crumbs without a wall. On the light stage Fireflies are nearly lost, and Dawn Crest and Iris Shutter turn pale.
 
+## What V7 built
+
+23 effects can **follow the move** when they are placed by the character, instead of one point. The clip that plays is read ahead, 60 moments a second, and the effect is played once for each swing, throw or step it holds. Another clip picked is read in its turn. Where a clip names its own swings and blows, as HIYUKI's do, those are taken; otherwise the fastest stretches of the weapon are.
+
+| Follows | Effects | What it does |
+|---|---|---|
+| The blade | Rock Splitter, Rising Cut, Avalanche Hammer, Spear Wedge, Glaive Sweep, Beast Claws, Shield Rush, Close Quarters; of 00GameDevs Gleaming Blade Trail and Riftblade Trail | The trail runs along the character's own blade, from the grip to the point, and the blow falls where the blade is when the clip's lands |
+| A hand and a target | Ember Arrow, its volley of three, Breeze Blade, Mountain Fist, Storm Needle | The charge stays in the hand until the blow, then flies at the target dummy, or five metres ahead without one |
+| The feet | Boot prints in clay, snow, water, sand and blood, wolf tracks, dragon tracks, Footfall on dry earth | A print where and when a foot lands. On the spot the prints go back with the ground; on a walk that travels they stay where they were made |
+
+- **It is a trial on the stage.** Nothing is saved with the project, and no move of a character uses these effects. The place chosen is remembered in the browser only, as before.
+- **No vendor file changed.** The engine takes the path of a blade as a setting and the ends of a volley through its own calls.
+- **Measured** on this Mac (M4) at 1920 x 1080 with the Studio's own framing, at 14 moments of HIYUKI's longest combo (five swings): the ten blade effects draw 3 to 16 times at once and take at most 0.5 to 1.6 ms, but for Riftblade Trail, which draws the scene behind it a second time and takes 3 to 4 ms wherever it is placed. A volley with three in the air draws 22 or 23 times and takes at most 1.1 to 1.9 ms. Prints draw 2 to 4 times, Footfall 12, at most 1.5 ms. A combo shows the last two trails and the next one gathering; what is left of an older one goes.
+- **Reading a clip** takes 0.05 to 1.2 s when the effect is placed, then 0.02 to 0.13 s when another clip is picked. The second round and a changed clip compile nothing, and the scene keeps its lights.
+
+**What it cannot do:** the Tacet has no bones, so nothing follows it. A clip that grows while it is played (HIYUKI under the player's own keys) is not read. Smoke still ends in a straight edge where it meets the scene's floor, as it does at the other places.
+
 ## How Eteru comes in
 
 1. **One module, many settings.** The module is 4.28 MB, 1.29 MB compressed, once for all effects. It loads when the first Eteru effect is tried, never at start. Each effect is then a few hundred bytes of settings.
@@ -152,7 +169,7 @@ Wisp Circle comes under 2 ms at the lightest level, but its flames then show a p
 ## Rules that hold
 
 - Third-party files stay byte for byte. A changed byte stops the build.
-- Reference effects are not part of a character's moves until the user says so (V7).
+- Reference effects are not part of a character's moves until the user says so. V7 lets them follow a move on the stage, as a trial.
 - An effect goes in the scene only after the scene check: no new shader compiles on the second play, no change to the scene's lights.
 - Budgets, checked in V2 and written here with the numbers: a small effect (hit, step, status) at most 6 draws and 1 ms; a skill at most 12 draws and 2 ms; an ultimate alone on the stage at most 4 ms. Whatever is over plays in the scene at its engine's lower detail level, if that holds by eye; otherwise it stays in the library, marked **heavy**, and is not offered for the scene.
 - The Studio gives names of its own where the original recalls a known series.
@@ -173,7 +190,7 @@ The other 4,810 presets (colour variants, repeats of what the library has, looks
 
 ## To decide
 
-1. **The order**: V1, then V2, then the rest if V2 holds. V1 and V2 approved on 2026-12-23, V3 and V4 the same day with V2's numbers, V5 and V6 with V4's; V7 is asked again after V6.
+1. **The order**: V1, then V2, then the rest if V2 holds. V1 and V2 approved on 2026-12-23, V3 and V4 the same day with V2's numbers, V5 and V6 with V4's, V7 after V6.
 2. **Running Eteru's catalogue once in the closed container** to write the settings. Approved on 2026-12-23.
 3. **How many**: the 120 in three waves, or only the first 40. The first 40 approved on 2026-12-23 (V4), then a look.
 4. **On the server**: Eteru's effects behind the login, as the 98 are. Its licence allows it. Proposed: yes.

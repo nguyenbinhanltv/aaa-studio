@@ -147,11 +147,13 @@ run node tools/test/docs.mjs
 run node tools/test/layout.mjs
 run node tools/test/project-boundary.mjs
 run node tools/test/project-boundary.mjs --self-test # the seeded wrong import, Studio DOM use, project without combat, missing capability
+q node tests/agent-guide.mjs # the page for agents that use the Studio: its commands and scripts, run as printed
 q node tests/independent.mjs
 q node tests/independent.mjs "$DIST"
 q node tests/studio-one-shell.mjs "$DIST" # U4.8: a project made in the Studio in the one docked shell, with nothing of Studio Demo
 run node .agents/skills/studio-ui/scripts/check-ui.mjs # no colour outside tokens.css, in CSS or in TypeScript; the glossary's words
 run node tools/test/studio-hooks.mjs --self-test # every hook a test uses is on the hooks page; no test looks for a class
+run node tools/studio/skill-pointers.mjs # every skill has its pointer for Claude Code, with an English description
 run node tools/test/deadcode.mjs
 run node tools/test/words.mjs # every t() has its Vietnamese, and no new Vietnamese text in the code
 run node tools/test/projects.mjs # per installed project: manifest, catalog, projects/<id>/tests, its integration tests (project-server, combat-assets, huyet-hoa for studio-demo)
@@ -169,6 +171,7 @@ run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with
 q node tests/studio-render-hooks.mjs "$DIST" # U4.1: one registry for the scene's render hooks, in the code and on the page
 run node tests/studio-mount.mjs # U4.2: the parts of mount()
 run node tests/studio-history.mjs # U4.4: undo and redo by scope
+run node tests/vfx-follow.mjs # V7: effects that follow a move, on a rig whose blade and feet move by formula (Node)
 q node tests/studio-vfx-hosts.mjs "$DIST" # U4.3: the VFX player's two hosts, in the code and on the page
 run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
 q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once

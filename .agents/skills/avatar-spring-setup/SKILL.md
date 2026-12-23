@@ -1,6 +1,6 @@
 ---
 name: avatar-spring-setup
-description: ウェイト転送後のモデルへ髪を戻し、髪や衣装の揺れ骨・ウェイト・衝突を設定して、確認用 VRM まで仕上げる（リギング依頼の3〜4番目の手順）。見た目の評価はユーザーが画面で行う。
+description: "Steps 3 and 4 of a rigging request: after the weight transfer, put the hair back, set up the swaying bones, weights and collisions of hair and clothes, and finish the review VRM. The user judges the look in the Studio. The instructions are in Japanese."
 ---
 
 # 揺れもの

@@ -401,6 +401,8 @@ try {
   await page.waitForFunction((id) => window.__studio.avatar.early.state().id === id, other, { timeout: 10000 })
   const kept = await v((id) => window.__studio.avatar.api.getEarly(id).then((d) => d.marks.items.map((m) => m.note)), a.id)
   await run('avatar.pick', a.id)
+  // The other one, already read, is on view until this one is.
+  await page.waitForFunction((id) => window.__studio.avatar.early.state().id === id, a.id, { timeout: 10000 })
   await loaded()
   await v(() => window.__studio.avatar.early.flush())
   report.left = { kept, overlays: Object.keys(await agent('overlays', a.id)) }

@@ -1,6 +1,6 @@
 ---
 name: character-images
-description: 画像制作（images）と画像修正（image-fix）の依頼で読む。元絵から頭（髪込み）と衣装込みTポーズの体を4方向ずつ計8枚、完成したVTuber立ち絵の塗りで描き、頭身合わせ用の三面図3枚を描いて登録する。印の付いた画像だけの描き直し、塗りの仕上げ、再テクスチャの見本の描き方も扱う。
+description: "Read it for the image requests of the Character workshop (images and image-fix): from the source picture draw the head with its hair and the clothed T-pose body from four sides, eight pictures finished like a VTuber illustration, and three views for the proportions, and register them. Also redraws only the marked pictures and draws retexturing samples. Image generation is paid, ask first. The instructions are in Japanese."
 ---
 
 # 画像を描いて登録する

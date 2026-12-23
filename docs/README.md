@@ -18,6 +18,7 @@ Find pages by task. The [status](overview/current-state.md) records what is true
 ## Using the Studio
 
 - [Studio user guide](studio/guide.md)
+- [Using the Studio as an agent](studio/agents.md): the words, which way for which job, six tasks with their commands
 
 ## Content production
 
@@ -56,7 +57,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 
 - [Data and ownership](operations/data.md): Git, AAA_HOME, production sources, file cleanup
 - [The Studio on the server](operations/hosted.md): a new version, the nightly copy, going back
-- [Local AAA Studio · Windows](operations/local.md): API, MCP, worker, backups
+- [The local store](operations/local.md): API, admin page, MCP, worker, backups, on Windows and macOS
 - [Verification and handoff](operations/verification.md): commands to run, reports, latest evidence
 
 ## Topic plans
@@ -75,6 +76,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Interface languages: English and Vietnamese](planning/languages.md)
 - [Logo and icons, sketched with Codex](planning/logo.md)
 - [Model library: pictures, versions, rights](planning/model-library.md)
+- [Agent access: documents, API and MCP](planning/agent-access.md)
 - [VFX library: new sources](planning/vfx-library.md)
 - [Studio Demo's files in `work/`: the cleanup and what is left](planning/work-cleanup.md)
 - [Deploying to the k3s cluster: plan](planning/deploy.md)

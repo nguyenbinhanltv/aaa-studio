@@ -1,6 +1,6 @@
 ---
 name: avatar-weight-transfer
-description: Tripo の VRM 骨配置へ同梱素体を合わせ、体のウェイト転送・手指の自動ウェイト（解けない手は自動の回避策）・レスト姿勢と手の VRM レストポーズの調整を行う（リギング依頼の2番目の手順）。仕上げ済みモデルの体側だけを作り直す再転送にも使う。
+description: "Step 2 of a rigging request: fit the bundled base body to the Tripo bone placement, transfer the body's weights, weight the fingers with an automatic way round a hand that cannot be solved, and set the rest pose. Also for transferring only the body of a finished model again. The instructions are in Japanese."
 ---
 
 # 体のウェイト

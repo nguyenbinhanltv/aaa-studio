@@ -17,6 +17,7 @@ import { ELEMENTS, elementsOf, goesOn, type Element } from "./tags";
 import { isTweaked, tweakOf } from "./tweaks";
 import { tweakPanel } from "./library-tweaks";
 import type { LabHost } from "./labhost";
+import { follower, followOf } from "./follow";
 import { ANCHORS, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
@@ -492,22 +493,48 @@ export function libraryPanel(ctx: LibraryCtx) {
     onChange: (v) => void commands.run("lib.anchor", { kind: v }),
   });
   const boneSelect = selectField({ label: t("Bone"), options: [], onChange: (v) => void commands.run("lib.anchor", { bone: v }) });
+  const followNote = h("p", { class: NOTE, data: { hook: "follows" } }),
+    moveOption = [...anchorSelect.select.options].find((o) => o.value === "clip")!;
   const offset = numbersField({ label: t("Offset (m)"), value: anchor.offset, onInput: (v) => v.forEach((value, i) => value !== anchor.offset[i] && void commands.run("lib.anchor", { offset: i, value })) });
   const scale = numberField({ label: t("Scale"), min: 0.1, max: 3, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }) });
-  /** The anchors the subject on the stage has, and its bones. */
-  function fillAnchors() {
+  /** The anchors the subject on the stage has for the effect, and its bones. */
+  function fillAnchors(e: Entry) {
     const names = socketsOf(ctx.place).map((b) => b.name),
       blade = hasBlade(ctx.place),
-      has: Record<AnchorKind, boolean> = { pos: true, tip: blade, hilt: blade && !!ctx.place.hilt, socket: names.length > 0 };
+      follows = followOf(e),
+      has: Record<AnchorKind, boolean> = { clip: !!follows && !!ctx.place.bones?.().length, pos: true, tip: blade, hilt: blade && !!ctx.place.hilt, socket: names.length > 0 };
+    // Few effects can follow a move: the others do not offer it.
+    if (follows) anchorSelect.select.prepend(moveOption);
+    else moveOption.remove();
     for (const o of anchorSelect.select.options) o.disabled = !has[o.value as AnchorKind];
     anchorSelect.select.title = blade ? "" : t("Blade tip and Hilt are for a fighter with its sword on the stage");
-    if (!anchored) anchor.kind = blade ? "tip" : names.length ? "socket" : "pos";
+    // The move itself is the best place for an effect that can follow it; one that cannot goes where the others do.
+    if (!anchored || (anchor.kind === "clip" && !has.clip)) {
+      anchored = false;
+      anchor.kind = has.clip && ctx.place.clip?.() ? "clip" : blade ? "tip" : names.length ? "socket" : "pos";
+    }
     anchorSelect.select.value = anchor.kind;
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
     if (!names.includes(anchor.bone ?? "")) anchor.bone = weaponHand(names);
     if (anchor.bone) boneSelect.select.value = anchor.bone;
-    boneSelect.root.hidden = anchor.kind !== "socket";
+    // A volley leaves the hand chosen here.
+    boneSelect.root.hidden = anchor.kind !== "socket" && !(anchor.kind === "clip" && follows === "shots");
     boneSelect.select.disabled = !names.length;
+    followNote.hidden = anchor.kind !== "clip";
+    followNote.textContent = followNote.hidden ? "" : followsLine(e);
+  }
+  /** What an effect that follows the move does there, and what it found in the clip that plays. */
+  function followsLine(e: Entry) {
+    const kind = followOf(e)!,
+      n = placed?.entry.id === e.id ? placed.follow?.found : undefined;
+    if (n === null) return t("Play a move of this character: the effect follows it.");
+    if (n === 0) return { blade: t("This clip has no swing to follow."), shots: "", steps: t("No foot comes down in this clip.") }[kind];
+    if (n) return { blade: t("Swings it follows in this clip: {n}.", { n }), shots: t("Throws in this clip: {n}.", { n }), steps: t("Steps it follows in this clip: {n}.", { n }) }[kind];
+    return {
+      blade: t("The trail runs along the character's own blade, on each swing of the clip that plays."),
+      shots: t("It leaves the hand at each blow of the clip that plays, and flies at the target dummy or five metres ahead."),
+      steps: t("It comes where and when a foot lands in the clip that plays."),
+    }[kind];
   }
   const heading = (c: Card, sub: string) => h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "vx-cardtitle m-0 text-lg font-semibold text-fg" }, c.label), h("p", { class: NOTE }, sub));
   function drawProps() {
@@ -557,7 +584,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     tweaks.show(adjusts ? e : null);
     // "Đặt vào cảnh" exists only for the effects that passed tests/vfx-vendor-all.mjs in the Studio's scene.
     if (OK.has(c.id)) {
-      fillAnchors();
+      fillAnchors(c.fx);
       scale.set(anchor.scale);
       const on = placed?.entry.id === c.id;
       kids.push(
@@ -567,6 +594,7 @@ export function libraryPanel(ctx: LibraryCtx) {
           h("h4", { class: HEAD }, t("Place it by the character")),
           anchorSelect.root,
           boneSelect.root,
+          followNote,
           offset.root,
           scale.root,
           h(
@@ -677,10 +705,10 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (!c || !("fx" in c) || !OK.has(c.id)) return null;
     unplace();
     // The subject may have come, or changed, since the card was drawn.
-    fillAnchors();
+    fillAnchors(c.fx);
     ctx.stage();
     await ctx.closeRoom();
-    const p = placeEffect(c.fx, await loadEffect(c.fx), ctx.place, anchor);
+    const p = placeEffect(c.fx, await loadEffect(c.fx), ctx.place, anchor, follower(c.fx, ctx.place, anchor), () => fillAnchors(c.fx));
     await p.warm();
     placed = Object.assign(p, { stop: ctx.ticker(p.tick), cost: null as EffectCost | null });
     // The effect plays from the clip's first frame: in the middle of a long clip nothing would show until it came round.
@@ -691,7 +719,11 @@ export function libraryPanel(ctx: LibraryCtx) {
       placed.cost = ctx.cost(p.group);
       drawProps();
     }
-    ctx.toast(t("{label} placed at {ANCHORS}. The colours differ from trying it alone because the scene has ACES and bloom.", { label: c.label, ANCHORS: ANCHORS[anchor.kind] }));
+    ctx.toast(
+      anchor.kind === "clip"
+        ? t("{label} follows the move. The colours differ from trying it alone because the scene has ACES and bloom.", { label: c.label })
+        : t("{label} placed at {ANCHORS}. The colours differ from trying it alone because the scene has ACES and bloom.", { label: c.label, ANCHORS: ANCHORS[anchor.kind] }),
+    );
     return p;
   }
   function setAnchor(a: { kind?: string; bone?: string; offset?: number; value?: number; scale?: number }) {
@@ -706,7 +738,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (a.offset !== undefined) anchor.offset[a.offset] = a.value ?? 0;
     if (a.scale !== undefined) scale.set((anchor.scale = a.scale));
     offset.set(anchor.offset);
-    fillAnchors();
+    if (picked && "fx" in picked) fillAnchors(picked.fx);
     keep();
   }
   /** The effect and where it goes on the character, to take into the game's code or a note. */
@@ -802,12 +834,23 @@ export function libraryPanel(ctx: LibraryCtx) {
           anchor: { ...anchor },
           at: placed.group.getWorldPosition(new T.Vector3()).toArray(),
           where: placed.where(),
+          /** How many times it follows something of the clip; null when it does not follow. */
+          follows: anchor.kind === "clip" ? (placed.follow?.found ?? null) : null,
+          /** The meshes it draws now. */
+          draws: drawn(placed.group),
           lights: lightCount(ctx.place.scene),
           cost: placed.cost,
         },
       unplace: () => commands.run("lib.unplace"),
     },
   };
+}
+
+/** How many meshes under `root` are drawn. */
+function drawn(root: T.Object3D) {
+  let n = 0;
+  root.traverseVisible((o) => void ((o as T.Mesh).isMesh && n++));
+  return n;
 }
 
 /** The user's own pictures of the test rooms: the last frame each showed before it closed, kept in this browser. */

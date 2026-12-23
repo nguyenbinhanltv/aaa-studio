@@ -1,6 +1,6 @@
 ---
 name: tripo-agent-workflow
-description: メッシュ確認用のモデル生成（models）、頭か体の生成し直し（regenerate）、仕上げ（materials）の依頼で読む。Tripo Studio MCP で頭1・体1をテクスチャ無しで生成し、決定の後に分割・部品の分類（テクスチャ5分類と揺れ物）・Smart UV と4Kテクスチャ・組み立て・頭身の大まかな合わせまで進め、キャラクターのフォルダへ登録する。
+description: "Read it for the model requests of the Character workshop (models, regenerate, materials): generate one head and one body without texture through the Tripo Studio MCP (paid, ask first), then after the user's choice split and classify the parts, lay out UVs, texture at 4K, assemble, match the proportions roughly and register it all in the character's folder. The instructions are in Japanese."
 ---
 
 # Tripo Studio MCP でモデルを作る

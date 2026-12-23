@@ -3,7 +3,7 @@
 // The project (tools/project-cli.mjs) must declare "practice"; with no --project or AAA_PROJECT, the legacy package
 // (said on stderr). Frames go to work/<id>/capture unless an out dir is given.
 // Frames are written as <scenario>_NN.jpg; stitch them with pipelines/blender/stitch.py
-// or any contact-sheet tool. Uses the ?rate= debug switch in src/main.ts.
+// or any contact-sheet tool. Uses the ?rate= debug switch of the fight.
 import '../tests/lib/vietnamese.mjs';
 import { chromium } from "playwright-core";
 import { preview } from "vite";

@@ -7,6 +7,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { Pass } from "three/addons/postprocessing/Pass.js";
+import type { Beat, Plan } from "../follow";
 import type { EffectSource } from "../source";
 import type { Tweak } from "../tweaks";
 
@@ -41,6 +42,8 @@ export interface Placed {
   origin: T.Vector3;
   /** The origin is on the ground, not at a hand or a blade. */
   ground(): boolean;
+  /** V7: where the character's own blade is at a second of its clip, its grip and its point; false when it has none. */
+  blade(seconds: number, grip: T.Vector3, tip: T.Vector3): boolean;
   after(group: T.Object3D): void;
 }
 /** A reference effect as the reference room and the Studio's scene use it. */
@@ -48,13 +51,15 @@ export type VendorSource = EffectSource & {
   entry: VendorEntry;
   render(): void;
   /** The effect at `seconds`, not drawn: for an instance in the Studio's scene, which the Studio draws. */
-  pose(seconds: number): void;
+  pose(seconds: number, beat?: Beat): void;
   duration: number;
   seconds: () => number;
   own(): boolean;
   blank(on: boolean): void;
   /** Eteru: build it again with these settings over its preset's, in place. */
   retune?(tweak: Tweak): void;
+  /** Eteru: build it as the plays of a plan, each drawn at its own second of a beat, or as itself again (null). */
+  follow?(plan: Plan | null): void;
 };
 /** What the files export: duck-typed, since every file is its own module. */
 interface Vfx {
@@ -80,7 +85,8 @@ interface Vfx {
   setCameraPosition?(p: T.Vector3): void;
   prepare?(gl: T.WebGLRenderer): void;
 }
-const STEP = 1 / 30;
+const STEP = 1 / 30,
+  X = new T.Vector3(1, 0, 0);
 
 /** A pass that draws nothing: it shows or hides an object of the scene between two passes of a composer. */
 function seen(object: () => T.Object3D | undefined, visible: boolean): Pass {
@@ -108,7 +114,9 @@ export function vendorSource(
 ): VendorSource {
   const { id } = entry;
   const fx = make({}) as Vfx;
-  const eye = new T.Vector3();
+  const eye = new T.Vector3(),
+    grip = new T.Vector3(),
+    tip = new T.Vector3();
   const pass = id === "impact-frame";
   const weapon = fx.attachWeapon ? new T.Object3D() : null;
   const projectile = entry.category === "projectile" && !!fx.setDirection;
@@ -151,9 +159,19 @@ export function vendorSource(
   if (!fx.seek) reset();
   function advance(seconds: number) {
     if (seconds < elapsed) reset();
+    // The sweep of a real blade is over in a tenth of a second: finer steps keep its trail round.
+    const step = weapon && placed?.blade(seconds, grip, tip) ? STEP / 4 : STEP;
     while (elapsed < seconds) {
-      const next = Math.min(seconds, elapsed + STEP);
-      if (weapon) {
+      const next = Math.min(seconds, elapsed + step);
+      if (weapon && placed?.blade(next, grip, tip)) {
+        // The weapon it was given runs from 0.4 to 3 along x: laid over the character's own.
+        tip.sub(grip);
+        weapon.scale.setScalar(tip.length() / 2.6);
+        weapon.quaternion.setFromUnitVectors(X, tip.normalize());
+        weapon.position.copy(grip).addScaledVector(tip, -0.4 * weapon.scale.x);
+        weapon.updateMatrixWorld(true);
+      } else if (weapon) {
+        weapon.scale.setScalar(1);
         weapon.position.set(0, !placed || placed.ground() ? 1.3 : 0, 0);
         if (placed) weapon.position.add(placed.origin);
         weapon.rotation.set(0, next * 5, 0.35 * Math.sin(next * 5));

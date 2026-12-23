@@ -21,6 +21,7 @@ export function catalog(tools: Clip["tools"]) {
   const [label, ids] = sequences[sequences.length - 1];
   add("HYK_DEMO", named(label), group, ids);
   add(MANUAL, say("Chain moves yourself", "Tự nối đòn"), group, "G");
+  takes.get(MANUAL)!.open = true;
   sequences.slice(0, -1).forEach(([text, moves], i) => add("HYK_CHAIN_" + (i+1), named(text), group, moves));
   for (const m of Object.values(kit)) {
     add("HYK_" + m.id, m.id + " · " + named(m.label), say("Tuyết Mai · Combat · Moves", "Tuyết Mai · Combat · Động tác"), m.id);

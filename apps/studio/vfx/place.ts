@@ -5,15 +5,19 @@
 // The effect follows an anchor each frame, at render time (the weapon point is the fight's own of that frame), plus an
 // offset and a scale, and plays on the time of the clip the timeline has, from its first frame. Reference only: the
 // scene goes through ACES and bloom, so the colours differ from the room, which stays the faithful view.
+// V7: at the anchor "clip" a weapon effect, a volley or prints follow the move itself (follow.ts): the blade, the hand and
+// the target, the feet.
 import { t } from "../lang";
 import * as T from "three";
 import { renderHooks } from "../renderhooks";
+import type { Clip } from "../../../packages/project-api/scene";
 import type { VendorEntry } from "./adapters/vendor";
+import type { Follower } from "./follow";
 import type { Tweak } from "./tweaks";
 import type { Build } from "./vendors";
 
-export type AnchorKind = "pos" | "tip" | "hilt" | "socket";
-export const ANCHORS: Record<AnchorKind, string> = { pos: t("Character position"), tip: t("Blade tip"), hilt: t("Hilt"), socket: t("Attachment points") };
+export type AnchorKind = "clip" | "pos" | "tip" | "hilt" | "socket";
+export const ANCHORS: Record<AnchorKind, string> = { clip: t("Follow the move"), pos: t("Character position"), tip: t("Blade tip"), hilt: t("Hilt"), socket: t("Attachment points") };
 // The sockets of apps/studio/rig.ts (its SOCKET and FINGER patterns): bones of the hands, weapons and attach points.
 const SOCKET = /hand|weapon|socket|grip|tip|attach|holster|sheath/i,
   FINGER = /(index|middle|ring|pinky|little|thumb)\d/i;
@@ -30,8 +34,13 @@ export interface PlaceHost {
   hilt?(): number[];
   /** The subject's bones (apps/studio/rig.ts bones()). */
   bones?(): T.Object3D[];
-  /** The clip on the timeline: seconds in. */
-  now?(): { t: number } | null;
+  /** The clip on the timeline: seconds in, its name, and whether it is held on the spot. */
+  now?(): { t: number; name?: string; still?: boolean } | null;
+  /** That clip, when it is one of the subject's own, and moving it to a second, for an effect that follows it. */
+  clip?(): Clip | null;
+  seek?(t: number): void;
+  /** What a volley is aimed at when the subject stands at `from`: the dummy, or a point in front of it. */
+  target?(from: T.Vector3): T.Vector3;
 }
 export interface Anchor {
   kind: AnchorKind;
@@ -61,7 +70,9 @@ const hideLights = (group: T.Object3D) => group.traverse((o) => void ((o as T.Li
 
 let target: T.WebGLRenderTarget | null = null;
 
-export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, anchor: Anchor) {
+/** `follow` (follow.ts) is what the effect follows while the anchor is "clip"; `changed` is called when the clip it follows
+ *  is another. */
+export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, anchor: Anchor, follow: Follower | null = null, changed = () => {}) {
   const d = host.device();
   if (!d) throw Error(t("The Studio's scene has not drawn a frame yet"));
   const { gl } = d,
@@ -69,6 +80,8 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   const here = new T.Vector3(),
     tmp = new T.Vector3();
   let scale0 = 1,
+    /** The plan the effect was built for, while it follows the move. */
+    following: Follower["plan"] | null = null,
     bone: T.Object3D | null = null;
   /** Where the anchor is now, in the world. */
   function where(out: T.Vector3) {
@@ -80,15 +93,18 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
       if (!bone?.parent || bone.name !== a.bone) bone = socketsOf(host).find((x) => x.name === a.bone) ?? null;
       if (bone) bone.getWorldPosition(out);
       else out.copy(host.at());
-    } else out.copy(host.at());
+    } else if (a.kind === "clip" && follow) out.set(0, 0, 0);
+    else out.copy(host.at());
     return out.add(tmp.fromArray(a.offset));
   }
   const src = build(host.scene, gl, camera, () => {}, {
     origin: here,
     ground: () => anchor.kind === "pos",
+    blade: (seconds, grip, tip) => anchor.kind === "clip" && !!follow?.blade(seconds, grip, tip),
     after(group) {
       group.position.copy(here);
-      group.scale.setScalar(scale0 * anchor.scale);
+      // An effect that follows the move is sized where it stands (follow.ts).
+      group.scale.setScalar(scale0 * (following ? 1 : anchor.scale));
       // An effect may switch its lights back on, or make new ones, as it plays (hellfire-pillar, doomsday-meteor).
       hideLights(group);
       group.updateMatrixWorld(true);
@@ -109,20 +125,58 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
     where(here);
     src.pose(seconds);
   };
+  /** Run `fn` with the effect drawn as the main pass draws it (packages/renderer/render.ts warmup). */
+  function asDrawn<R>(fn: () => R) {
+    const before = gl.getRenderTarget();
+    gl.setRenderTarget((target ??= new T.WebGLRenderTarget(4, 4)));
+    const done = fn();
+    gl.setRenderTarget(before);
+    return done;
+  }
+  /** The effect was built again: its new materials take the programs of the old ones while those are still there, also what
+   *  draws only later. */
+  function rebuilt() {
+    hideLights(group!);
+    asDrawn(() => gl.compile(group!, camera, host.scene));
+  }
+  /** Take up the move, or leave it, and build the effect again when it is another. Not while the scene is drawn. */
+  function bind() {
+    if (!follow) return;
+    const was = following,
+      looked = anchor.kind === "clip" && follow.look();
+    following = anchor.kind === "clip" ? follow.plan : null;
+    if (following !== was) {
+      src.follow?.(following);
+      rebuilt();
+    }
+    if (looked) changed();
+  }
+  bind();
   // Each time the scene is drawn, after three has updated the world matrices (render hook vfx.place).
-  const undo = renderHooks(host.scene).before("vfx.place", () => pose(at()));
+  const undo = renderHooks(host.scene).before("vfx.place", () => {
+    if (!following) return pose(at());
+    const b = follow!.beat(held);
+    where(here);
+    src.pose(b.t, b);
+  });
   return {
     entry,
     group,
+    follow,
     get duration() {
       return src.duration;
     },
     anchor,
     /** Eteru: the settings changed in the inspector (tweaks.ts). */
-    retune: (tweak: Tweak) => src.retune?.(tweak),
+    retune(tweak: Tweak) {
+      src.retune?.(tweak);
+      rebuilt();
+    },
     /** Each frame (player.tick): the clock used when no clip plays. */
     tick(raw: number) {
       own = (own + raw) % src.duration;
+      follow?.tick(raw);
+      bind();
     },
     /** Hold the effect at `seconds` (the tests' fixed steps), or let it follow the clip again (null). */
     hold(seconds: number | null) {
@@ -133,14 +187,7 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
      *  as the main pass draws (packages/renderer/render.ts warmup): playing it then links nothing. */
     async warm() {
       const was = held;
-      const compile = () => {
-        const before = gl.getRenderTarget();
-        target ??= new T.WebGLRenderTarget(4, 4);
-        gl.setRenderTarget(target);
-        const done = gl.compileAsync(group, camera, host.scene);
-        gl.setRenderTarget(before);
-        return done;
-      };
+      const compile = () => asDrawn(() => gl.compileAsync(group, camera, host.scene));
       // Every quarter second, and at least eight moments: a long effect makes some of its materials late.
       const n = Math.max(8, Math.ceil(src.duration * 4));
       for (let k = 0; k <= n; k++) {
