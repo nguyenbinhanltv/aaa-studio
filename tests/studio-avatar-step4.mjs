@@ -4,7 +4,8 @@
 //   open      a character moved to Tỉ lệ by the agent (materials) opens with its head, body and hair, the four
 //             measurements (Chiều cao, Cao đầu, Ngang vai, Dài chân) and the guides' base saved once, as the kit does
 //   frames    the front and side frames are drawn by the one renderer into their boxes (Chính diện, Bên phải); the
-//             free frame keeps the Studio camera
+//             free frame keeps the Studio camera, and shows the whole figure clear of the strip, the step's frame and
+//             the two frames at 1024x700 and 1366x768, and for another character
 //   gizmo     a drag of the up arrow, of the ring and of the ball with the mouse moves or sizes the head, is saved
 //             when the drag ends and is one history entry; the Studio camera does not move with it; a click on the
 //             body chooses the body
@@ -119,6 +120,21 @@ try {
   say('frames: drawn', s.views.drawn - drawn0, 'times in 0.4 s; shares', JSON.stringify(s.views.shares))
   assert(s.views.shares && s.views.shares.front.w > 0.05 && s.views.shares.side.h > 0.1, 'no frame boxes')
   assert(s.views.drawn > drawn0, 'the front and side frames are not drawn')
+  // The first look at Tự do shows the whole figure: none of it under the strip, the step's frame or the two frames.
+  const whole = () =>
+    v(() => {
+      const box = (ui) => document.querySelector(`#studio [data-ui="${ui}"]`).getBoundingClientRect()
+      const f = window.__studio.avatar.proportion.figure(), over = { strip: box('avatar-steps').bottom - f.top, frame: f.bottom - box('avatar-frame').top, views: f.right - box('avatar-views').left, left: box('viewport').left - f.left }
+      return { height: Math.round(f.bottom - f.top), over: Object.entries(over).filter(([, px]) => px > 0).map(([k, px]) => `${k} ${Math.round(px)} px`) }
+    })
+  report.whole = {}
+  for (const [width, height] of [[1024, 700], [1366, 768]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(900)
+    const w = (report.whole[width] = await whole())
+    assert(!w.over.length && w.height > 250, `the figure in Tự do at ${width}x${height}: ` + JSON.stringify(w))
+  }
+  say('whole figure in Tự do:', JSON.stringify(report.whole))
 
   // ---- gizmo ----
   const cam = () => v(() => window.__studio.state().cam)
@@ -244,6 +260,8 @@ try {
   s = await ps()
   report.readonly = { readOnly: s.readOnly, gizmo: s.gizmo }
   assert(s.readOnly && !s.gizmo.on, 'a step already passed is not read-only: ' + JSON.stringify(s))
+  report.whole.review = await whole()
+  assert.deepEqual(report.whole.review.over, [], 'the figure of another character in Tự do')
   assert.equal(await enabled('avatar.propSet'), false)
   assert.equal(await enabled('avatar.guides'), false)
   assert.equal(await run('avatar.propSet', { key: 'h', value: 150 }), undefined, 'a refused command ran')
