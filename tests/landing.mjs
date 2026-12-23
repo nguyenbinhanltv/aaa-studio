@@ -2,9 +2,9 @@
 //   node tests/landing.mjs <build> [list|dev|page|loops|links]   every part, or one
 //   list    page.html says the same as works.json in both languages, and every picture and loop is there
 //   dev     on the development server too (`npm run dev`, no build read) `/` has its styles, pictures and script
-//   page    addresses, first screen, widths, bytes, one loop at a time, the button that stops them, reduced motion, both
-//           languages and both themes with axe, English without scripts; without HIYUKI's model her pictures say so
-//           before they open an empty stage, and an effect's picture opens
+//   page    an address for each language and nothing of the other there, first screen, widths, bytes, one loop at a time,
+//           the button that stops them, reduced motion, both languages and both themes with axe, English without
+//           scripts; without HIYUKI's model her pictures say so before they open an empty stage, and an effect's opens
 //   loops   no loop flashes more than three times in a second, its restart counted
 //   links   a picture opens the Studio on the frame just seen, held: a clip, a room (skipped without HIYUKI.glb), and
 //           what a visitor without the model sees
@@ -46,7 +46,7 @@ if (does('list')) {
     const [, vi, en] = /<span>(?:<b lang="vi">)?([^<]+)(?:<\/b> <small data-l="en">([^<]+)<\/small>)?<\/span>/.exec(links.get(w.id)[4])
     check(w, links.get(w.id)[1], links.get(w.id)[2], vi, en)
   }
-  // Every text has its other language beside it.
+  // Every text has its other language beside it; page.html is what tools/front-page.ts makes the two pages of.
   const said = (l) => [...html.matchAll(new RegExp(`<(\\w+) data-l="${l}"`, 'g'))].filter((m) => m[1] !== 'small').length
   assert.equal(said('en'), said('vi'), 'a text stands in one language only')
   for (const w of works.moves) check(w, moves.get(w.id)[3], moves.get(w.id)[2], moves.get(w.id)[5], moves.get(w.id)[4])
@@ -83,6 +83,8 @@ if (does('dev')) {
     assert.match(await page.evaluate(() => getComputedStyle(document.body).fontFamily), /Be Vietnam Pro/, 'its styles')
     await page.locator('.tile:has(img[src*="long-an"])').hover()
     await page.waitForSelector('.tile.playing video[src*="long-an"]', { timeout: 10000 }) // its script runs
+    await page.goto(dev.resolvedUrls.local[0] + 'vi')
+    assert.deepEqual([await page.evaluate(() => document.documentElement.lang), await page.textContent('.mid .go'), lost], ['vi', 'Vào Studio', []])
     console.log('dev ok:', await page.evaluate(() => document.images.length), 'pictures')
   } finally {
     await browser.close()
@@ -107,10 +109,24 @@ const playing = (page) => page.evaluate(() => [...document.querySelectorAll('vid
 try {
   if (does('page')) {
     // Addresses: the front page at `/` alone; everything else as before.
-    for (const [p, front] of [['', true], ['index.html', true], ['studio', false], ['studio/', false], ['?item=hiyuki', false], ['?project=none', false], ['editor.html', null]]) {
-      const text = await (await fetch(base + p)).text()
+    // Words another site adds to a link stay on it.
+    const texts = {}
+    for (const [p, front] of [['', true], ['index.html', true], ['vi', true], ['?fbclid=x', true], ['?utm_source=chatgpt.com', true], ['vi?fbclid=x', true], ['studio', false], ['studio/', false], ['?item=hiyuki', false], ['?project=none', false], ['?practice', false], ['?model=x', false], ['?manage', false], ['editor.html', null]]) {
+      const text = (texts[p] = await (await fetch(base + p)).text())
       assert.equal(text.includes('class="wall"'), front === true, '/' + p)
       assert.equal(text.includes('id="create-project"'), front === false, '/' + p)
+    }
+    assert.deepEqual([texts['?fbclid=x'] === texts[''], texts['vi?fbclid=x'] === texts.vi], [true, true])
+    // One language a page: its own words, title and screens, a link to the other, no mark left of how it was made.
+    const inner = (l) => [...html.matchAll(new RegExp(`<(\\w+)[^>]* data-l="${l}"[^>]*>([^<]{12,})</\\1>`, 'g'))].map((m) => m[2])
+    for (const [l, other, p, to] of [['en', 'vi', '', '/vi'], ['vi', 'en', 'vi', '/']]) {
+      const text = texts[p]
+      assert(text.includes(`<html lang="${l}">`), l)
+      assert(inner(l).length > 20 && inner(l).every((w) => text.includes(w)), l + ' misses its own words')
+      assert.deepEqual(inner(other).filter((w) => text.includes(w)), [], `${l} holds words in ${other}`)
+      assert.doesNotMatch(text, /data-l=|data-vi=|rel="canonical"/, l)
+      assert.equal(text.match(/<title>/g).length + text.match(/name="description"/g).length, 2)
+      assert.equal(text.match(new RegExp(`<a [^>]*data-page-lang[^>]*href="${to}" hreflang="${other}"`, 'g')).length, 1, l)
     }
 
     // The first screen, and what it costs before anyone scrolls.
@@ -123,7 +139,7 @@ try {
       sent.bytes += (size?.responseBodySize ?? 0) + (size?.responseHeadersSize ?? 0)
       sent.urls.push(new URL(r.url()).pathname)
     })
-    await page.goto(base)
+    await page.goto(base + 'vi')
     await page.waitForTimeout(3000)
     const kb = Math.round(sent.bytes / 1024)
     assert(!sent.urls.some((u) => /three|webgl|\.glb|studio-[\w-]{8}\.js|boot-/.test(u)), 'the front page loads the Studio: ' + sent.urls)
@@ -169,33 +185,48 @@ try {
 
     // Both themes, whole page, no serious finding; the button changes the theme for the project list too.
     const axe = createRequire(import.meta.url).resolve('axe-core')
-    await page.addScriptTag({ path: axe })
-    for (const [lang, theme] of [['en', 'light'], ['en', 'dark'], ['vi', 'light'], ['vi', 'dark']]) {
-      await page.evaluate(([l, t]) => { document.documentElement.lang = l; document.documentElement.dataset.theme = t }, [lang, theme])
-      await page.waitForTimeout(300)
-      const bad = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target + ' ' + (n.any[0]?.message ?? ''))))
+    const english = await open(base, { lang: 'en' })
+    for (const p of [page, english]) await p.addScriptTag({ path: axe })
+    for (const [lang, theme, shown] of [['en', 'light', english], ['en', 'dark', english], ['vi', 'light', page], ['vi', 'dark', page]]) {
+      assert.equal(await shown.evaluate((t) => { document.documentElement.dataset.theme = t; return document.documentElement.lang }, theme), lang)
+      await shown.waitForTimeout(300)
+      const bad = await shown.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target + ' ' + (n.any[0]?.message ?? ''))))
       assert.deepEqual(bad, [], lang + ' ' + theme)
-      const shot = await page.evaluate(() => [...document.querySelectorAll('.shot')].filter((i) => i.checkVisibility()).map((i) => /(en|vi)-(light|dark)/.exec(i.src)[0]))
+      const shot = await shown.evaluate(() => [...document.querySelectorAll('.shot')].filter((i) => i.checkVisibility()).map((i) => /(en|vi)-(light|dark)/.exec(i.src)[0]))
       assert.deepEqual(shot, [lang + '-' + theme], 'the Studio picture of another language or theme')
     }
+    await english.context().close()
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; scrollTo(0, 0) })
     await page.click('.bar [data-page-theme]')
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
-    // So does the language button, and the page comes back in the other language.
-    const said = await page.evaluate(() => document.documentElement.lang)
-    const back = page.waitForEvent('load')
+    // Whoever chose Vietnamese gets it at `/` too, but may read the English page from there; the link is the choice, for
+    // the Studio as well.
+    const where = () => page.evaluate(() => [location.pathname, document.documentElement.lang])
+    await page.goto(base)
+    await page.waitForURL(base + 'vi')
+    await page.goto(base, { referer: base + 'vi' })
+    await page.waitForTimeout(500)
+    assert.deepEqual(await where(), ['/', 'en'])
+    await page.goto(base + 'vi')
     await page.click('.bar [data-page-lang]')
-    await back
-    const now = said === 'vi' ? 'en' : 'vi'
-    assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, [...document.querySelectorAll('h1')].filter((h) => h.checkVisibility()).map((h) => h.dataset.l).join()]), [now, now])
+    await page.waitForURL(base)
+    await page.reload()
+    assert.deepEqual(await where(), ['/', 'en'])
+    await page.goto(base + 'vi')
+    assert.deepEqual(await where(), ['/vi', 'vi'], 'a Vietnamese address in a browser that chose English')
     await page.goto(base + 'studio')
-    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.lang]), ['dark', now])
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.lang]), ['dark', 'en'])
     await context.close()
+    // Straight to the Vietnamese page, as from a search: the Studio speaks it too.
+    const found = await open(base + 'vi')
+    await found.goto(base + 'studio')
+    assert.equal(await found.evaluate(() => document.documentElement.lang), 'vi')
+    await found.context().close()
 
     // Every width: nothing sideways, no words cut, the button and the language in sight.
     const sizes = [[320, 640], [390, 844], [768, 1024], [821, 900], [1024, 700], [1280, 800], [1920, 1080], [2560, 1300]]
     await Promise.all(['en', 'vi'].map(async (lang) => { for (const [width, height] of sizes) {
-      const p = await open(base, { lang, viewport: { width, height }, reducedMotion: 'reduce' })
+      const p = await open(base + (lang === 'vi' ? 'vi' : ''), { lang, viewport: { width, height }, reducedMotion: 'reduce' })
       await p.evaluate(() => document.fonts.ready)
       const got = await p.evaluate(() => {
         const cut = [...document.querySelectorAll('h1, h1 span, h2, h3, p, .go, .soft, .tile span, .moves button, #rooms strong, #rooms span, footer a')].filter((e) => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.trim().slice(0, 30))
@@ -207,8 +238,8 @@ try {
       if (width === 1280) {
         await p.waitForTimeout(1500)
         assert.deepEqual([await playing(p), await p.textContent('#hold')], [[], lang === 'vi' ? 'Cho chạy' : 'Play pictures'])
-        const words = await p.evaluate(() => [document.querySelector('.bar .go').innerText, document.querySelector('.bar [data-page-lang]').textContent, [...document.querySelectorAll('.shot')].find((i) => i.checkVisibility()).alt.slice(0, 10), getComputedStyle(document.querySelector('.tile small')).display])
-        assert.deepEqual(words, lang === 'vi' ? ['Vào Studio', 'Tiếng Việt', 'Màn Hoạt ả', 'none'] : ['Open the Studio', 'English', 'The Studio', 'block'])
+        const words = await p.evaluate(() => [document.querySelector('.bar .go').innerText, document.querySelector('.bar [data-page-lang]').textContent, [...document.querySelectorAll('.shot')].find((i) => i.checkVisibility()).alt.slice(0, 10), document.querySelector('.tile small')?.textContent ?? null])
+        assert.deepEqual(words, lang === 'vi' ? ['Vào Studio', 'English', 'Màn Hoạt ả', null] : ['Open the Studio', 'Tiếng Việt', 'The Studio', 'Jade Shatter'])
       }
       await p.context().close()
     } }))
@@ -236,7 +267,9 @@ try {
     const plain = await open(base, { javaScriptEnabled: false })
     assert.equal(await plain.locator('.tile img').count(), works.works.length)
     assert.equal((await plain.locator('.mid .go').innerText()).trim(), 'Open the Studio')
-    assert.equal(await plain.isVisible('.bar [data-page-lang]'), false, 'an empty button shows')
+    assert.equal(await plain.isVisible('.bar [data-page-theme]'), false, 'an empty button shows')
+    await plain.click('.bar [data-page-lang]')
+    assert.equal((await plain.locator('.mid .go').innerText()).trim(), 'Vào Studio')
     assert.equal(await plain.isVisible('#hold'), false)
     await plain.context().close()
     console.log('page ok:', kb, 'KB before scrolling,', first.tiles, 'pictures on the first screen')

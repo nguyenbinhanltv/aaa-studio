@@ -10,7 +10,7 @@ The main session does these steps, not the agents.
 2. **One worktree per task.** `bash tools/studio/worktree.sh add <task>` creates `.claude/worktrees/<task>` on branch `codex/studio-<task>`, cut from main, links `node_modules`, `apps/node_modules`, `work`, `assets`, `tools/blender/out` to the main checkout and copies the models that are outside Git. A session created by the desktop app already has its own worktree and branch (`claude/...`): the first command in it is `bash tools/studio/worktree.sh link`.
 3. **Hand out the task** with the task name, the file scope and the rules at the end of this page.
 4. **When an agent reports,** read the branch's diff and gate log before trusting the report.
-5. **Run the gate before merging.** One branch: `bash tools/test/suite.sh <name>` in the branch's worktree. Several branches at once: `bash tools/studio/merge-batch.sh <name> <branch>...` in a batch worktree (`bash tools/studio/worktree.sh add batch-<name>`). The command merges the branches into `codex/studio-batch-<name>` and runs one full gate. The current version also moves local main to the batch when it is green: do not use that part, because changes reach main only through a PR the user merges. Push the batch branch and open a PR instead of that step.
+5. **Run the gate before merging.** One branch: `bash tools/test/suite.sh <name>` in the branch's worktree. Several branches at once: `bash tools/studio/merge-batch.sh <name> <branch>...` in a batch worktree (`bash tools/studio/worktree.sh add batch-<name>`). The command merges the branches into `codex/studio-batch-<name>`, runs one full gate and, when it is green, prints the commands that push the batch branch and open its PR. It never moves main.
 6. **Put it on GitHub.** Push the task branch or batch branch (not main) and open a PR into main, with the gate name, log and results. The user reviews and merges. Record what is unfinished in [current state](../overview/current-state.md).
 7. **Clean up.** `bash tools/studio/worktree.sh remove <task>`, then `git branch -d codex/studio-<task>`.
 
@@ -24,7 +24,7 @@ Limits that always apply:
 
 The main checkout (`D:\METAGRIT\aaa-game-threejs`) has every file outside Git, and other sessions (HIYUKI, the VRM workshop) work right inside it and leave uncommitted files.
 
-- **The main checkout never switches branches.** Merge batches in a batch worktree as in step 5. When green, main takes the batch with `git merge`, without touching other sessions' uncommitted files.
+- **The main checkout never switches branches.** Merge batches in a batch worktree as in step 5. When the batch's PR is merged, bring main up to date with `git pull --ff-only`, which leaves other sessions' uncommitted files alone.
 - **Links are junctions.** `tools/studio/worktree.sh` creates them with PowerShell's `New-Item -ItemType Junction`, and `remove` takes each junction down with `rmdir` before git touches the folder. Do not run `git worktree remove --force` or `rm -rf` on a worktree that still has links: both follow the junctions and wipe the main checkout's folders (this lost `node_modules/.bin` once). For a worktree created by the desktop app, remove each link with `cmd //c rmdir <path>`.
 - **Line endings:** many files are CRLF, for example `projects/studio-demo/studio/scene.ts`, `apps/studio/timeline.ts`, `vite.config.ts`, `index.html`. Check with `git ls-files --eol <file>`. Edit by bytes or with a tool that keeps line endings. Python `write_text` on this machine turns LF into CRLF.
 

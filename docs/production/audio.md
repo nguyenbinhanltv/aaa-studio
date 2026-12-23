@@ -1,6 +1,6 @@
 # Audio
 
-Combat sound is pre-recorded Foley mixed with layers synthesized in code. There is no background music. HIYUKI's dialogue in the Studio uses **VOICEVOX:九州そら** (ノーマル, speaker 16): Iai loads one short mono WAV and plays the line at frame 128, and the five Studio sword clips have offline mixes with the same voice. The recipe and credit are in [VOICEVOX](../../pipelines/voice/voicevox/README.md). Work waiting for a decision is in [the audio plan](../planning/audio.md).
+Combat sound is pre-recorded Foley mixed with layers synthesized in code. There is no background music; some clips and the cast rooms have a soundtrack of their own. HIYUKI's dialogue in the Studio uses **VOICEVOX:九州そら** (ノーマル, speaker 16): Iai loads one short mono WAV and plays the line at frame 128, and the five Studio sword clips have offline mixes with the same voice. The recipe and credit are in [VOICEVOX](../../pipelines/voice/voicevox/README.md). Work waiting for a decision is in [the audio plan](../planning/audio.md).
 
 Agents check by measurement; the user decides by ear. The Studio must be silent during checks: see [AGENTS.md](../../AGENTS.md).
 
@@ -27,7 +27,7 @@ Agents check by measurement; the user decides by ear. The Studio must be silent 
 - **Levels.** Each row's `loud` in `registry.ts` sets the loudness of the loudest 100 ms of the sound; its slot `gain` adds on top at play time. A project's own level per sound (the `cue-levels` part of its working document, set in Thư viện SFX) multiplies in on every play path: slots, extras, clip cues, spoken lines and clip soundtracks.
 - **Adding a sound.** One row in `registry.ts`; a new procedural sound also needs its recipe in `sfxSynth.ts` `RECIPES`, and a new Foley layering its map in `recordings.ts` `FOLEY`. A fighter names the sound of each move and action by registry key in its data file (`FighterData.moves` and `actions`, each row's `sound`). `tests/sound-registry.mjs` proves one row is enough.
 - **Reverb.** One convolver for every effect. Each row's `reverb` picks the send level and returns to the SFX bus, so the SFX slider controls the reverb too.
-- **Controls.** Two sliders, Master and SFX, plus the M key or the speaker button `#mute`. The `bgm` value saved by old builds is ignored.
+- **Controls.** Four sliders, plus the M key or the speaker button `#mute`: Master, Effects, Voice (spoken lines) and Music (the soundtracks of clips and cast rooms). A mix saved before a slider existed starts it at the effects' level, where those sounds played until then. The `bgm` value saved by old builds is ignored.
 
 ## Pre-recorded Foley
 

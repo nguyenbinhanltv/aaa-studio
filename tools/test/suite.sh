@@ -246,5 +246,5 @@ q node tests/studio-character.mjs "$DIST" # Studio v3 W2: Nhân vật: every ite
 q node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
 q node tests/studio-workshops.mjs "$DIST" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
 qx node tests/studio-workshops.mjs "$DIST" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle
-q node tests/studio-sweep.mjs "$DIST" strict boot ui items commands dev --out "work/logs/$1-sweep.json" # Studio v3 S0, blocking since F1: every target, layer, item, command and choice, the dev server
+q node tests/studio-sweep.mjs "$DIST" strict boot ui items commands controls dev --out "work/logs/$1-sweep.json" # Studio v3 S0, blocking since F1: every target, layer, item, command and choice, the controls inside the panels, the dev server
 finish

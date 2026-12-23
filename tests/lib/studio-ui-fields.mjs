@@ -379,10 +379,23 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => window.__studio.shader.remove('l6-test'))
   assert.deepEqual(report.toasts.stale, { offered: 1, back: true, left: 0 }, 'Xóa preset, Ctrl+Z: ' + JSON.stringify(report.toasts.stale))
   await choose('tacet')
-  // Hiệu năng's Xóa: recorded only (perf.ts belongs to an open round).
+  // Hiệu năng's Xóa: the rows come back in their order, from the message and with Ctrl+Z; Ctrl+Shift+Z clears them again.
   await ev(() => window.__studio.ui.show('dock:performance'))
-  await page.click('#studio [data-cmd="perf.clear"]')
-  report.toasts.perf = { undo: (await page.locator('[data-ui="toasts"] [data-hook="toast"]', { hasText: 'Hiệu năng' }).count()) > 0 }
+  const costs = () => ev(() => window.__studio.perf.costs().map((c) => c.label + ' ' + c.frames).join('|'))
+  const clearCosts = async () => { await page.click('#studio [data-cmd="perf.clear"]'); return costs() }
+  const measured = await costs()
+  const perf = { rows: measured.split('|').length, cleared: await clearCosts() }
+  await undoToast('số đo').click()
+  perf.message = await costs()
+  await clearCosts()
+  await ev(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+KeyZ')
+  perf.ctrlZ = await costs()
+  await page.keyboard.press('Control+Shift+KeyZ')
+  perf.redo = await costs()
+  await page.keyboard.press('Control+KeyZ')
+  report.toasts.perf = perf
+  assert(measured && perf.cleared === '' && perf.message === measured && perf.ctrlZ === measured && perf.redo === '' && (await costs()) === measured, "Hiệu năng's Xóa does not come back: " + JSON.stringify({ rows, ...perf }))
   say('toasts', JSON.stringify(report.toasts))
 
   // ---- "Lưu ảnh mốc" over a baseline -------------------------------------------------------------------------------

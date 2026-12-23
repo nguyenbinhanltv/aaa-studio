@@ -1,9 +1,9 @@
-// Golden frames for the loops that must not change behaviour (docs/roadmap.md: G7, G8, G10). On a build,
+// Golden frames for a change that must not change behaviour (docs/development/studio-agents.md). On a build,
 // headless and muted, at 1366x768: every VFX entry of every item the project lists (the rows of the VFX drawer) is
 // played from rest in fixed steps through the Studio's own baseline capture
 // (`__studio.compare.save`, apps/studio/compare.ts over apps/studio/replay.ts: Math.random seeded, 1/60 s a frame, held at
-// steps 15, 30, 45 and 60, read back at 320x180 from IndexedDB). The boss cutscenes it also sought went on 2026-12-20
-// (R0). Frames are written as lossless PNG to work/<name>/golden/ (<name> = the build folder's last part) with golden.json.
+// steps 15, 30, 45 and 60, read back at 320x180 from IndexedDB). The boss cutscenes it also sought went on 2026-12-20.
+// Frames are written as lossless PNG to work/<name>/golden/ (<name> = the build folder's last part) with golden.json.
 //   node tools/studio/golden.mjs <build> [--project <id>] [--compare <otherBuild>] [--threshold 0.02] [--only <item,...>]
 // The project: --project or AAA_PROJECT (tools/project-cli.mjs); with neither, the legacy package, said on stderr. The
 // items are the project's own list, project.json "qa": {"golden": [...]}, or --only. The legacy package's frames stay
@@ -12,12 +12,11 @@
 // its own previous run, then reports per frame the share of pixels `changed` (any channel off by more than 8/255, as
 // in apps/studio/replay.ts and tests/studio-lab.mjs) and exits 1 when one is above the threshold (0.02: the bar
 // tests/studio-lab.mjs part `compare` sets for a move against its own baseline) or a frame is missing on one side.
-// Not every frame is reproducible on one build (boss entries and cutscenes run partly on real time: docs/operations/verification.md,
-// G7 and G8 preparation). A build compared with itself (`--compare` naming its own folder) keeps what differed per frame
+// Not every frame is reproducible on one build (some entries run partly on real time). A build compared with itself (`--compare` naming its own folder) keeps what differed per frame
 // in noise.json, the largest over every such run; a later comparison against that build judges each frame on
-// max(threshold, 2 x noise + 0.002), the rule of tests/studio-lab.mjs part `replay`. So, around a G7 or G8 commit:
+// max(threshold, 2 x noise + 0.002), the rule of tests/studio-lab.mjs part `replay`. So, around such a change:
 //   golden.mjs work/<before>; golden.mjs work/<before> --compare work/<before>; golden.mjs work/<after> --compare work/<before>
-// Port 14214. Run by hand around G7, G8 and G10, inside tools/test/locked.sh; not part of the gate.
+// Port 14214. Run by hand, inside tools/test/locked.sh; not part of the gate.
 import '../../tests/lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
 import { cliProject, orExit } from '../project-cli.mjs'

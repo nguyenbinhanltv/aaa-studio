@@ -22,7 +22,7 @@ const hasModel = existsSync('public/' + HIYUKI)
 const SITE = 'http://studio.test' // the test's own name: Chrome is told where it is, nothing asks a name server
 
 // It stops by itself when a private model would be in there (this machine may have HIYUKI's in public/).
-console.log(execFileSync(process.execPath, ['tools/host-image.mjs', at('app')], { encoding: 'utf8' }).trim())
+console.log(execFileSync(process.execPath, ['tools/host-image.mjs', at('app')], { encoding: 'utf8', env: { ...process.env, AAA_SITE: SITE } }).trim())
 
 /** How a program ends that is asked to stop. Windows has no way to ask: the signal ends it at once. */
 const STOPPED = process.platform === 'win32' ? 'SIGTERM' : 0
@@ -213,10 +213,14 @@ async function serve() {
   // The front page's program: its page, its files, the way to the Studio, nothing else.
   const front = start('landing', {})
   const [{ port: open }] = await ports(front, 'front page')
-  const page = await ask(open, '/')
-  assert.match(page.text, /<html data-site lang="en">/)
-  assert.deepEqual([page.status, page.headers['cache-control']], [200, 'public, no-cache'])
-  const named = [...new Set([...page.text.matchAll(/(?:src|href|poster)="(\/[^"?]+)"/g)].map((m) => m[1]))].filter((p) => p !== '/studio' && p !== '/')
+  const [page, vi] = await Promise.all(['/', '/vi'].map((p) => ask(open, p)))
+  for (const [it, lang, at] of [[page, 'en', SITE + '/'], [vi, 'vi', SITE + '/vi']]) {
+    assert(it.text.includes(`<html data-site lang="${lang}">`), lang)
+    assert.deepEqual([it.status, it.headers['cache-control']], [200, 'public, no-cache'])
+    // Each names its own address, and both languages the same way: a search engine asks for the pair both ways.
+    assert.deepEqual([...it.text.matchAll(/<link rel="(?:canonical|alternate)"(?: hreflang="([\w-]+)")? href="([^"]+)"/g)].map((m) => [m[1], m[2]]), [[undefined, at], ['en', SITE + '/'], ['vi', SITE + '/vi'], ['x-default', SITE + '/']])
+  }
+  const named = [...new Set([...(page.text + vi.text).matchAll(/(?:src|href|poster)="(\/[^"?]+)"/g)].map((m) => m[1]))].filter((p) => !['/studio', '/', '/vi'].includes(p))
   assert(named.length > 40)
   for (const p of named) {
     assert(p.startsWith('/landing/'), p + ' would go to the Studio behind the login')
@@ -225,8 +229,15 @@ async function serve() {
   }
   const link = await ask(open, '/?project=studio-demo&ws=animation&t=0.2')
   assert.deepEqual([link.status, link.headers.location], [302, '/studio?project=studio-demo&ws=animation&t=0.2'])
-  assert.match((await ask(open, '/robots.txt')).text, /Disallow: \//)
-  for (const p of ['/studio', editor, '/' + HIYUKI, '/index.htm', '/landing/../package.json', '/landing/', '//evil.example']) assert.equal((await ask(open, p, { headers: own })).status, 404, p)
+  for (const q of ['practice', 'model=x', 'manage', 'item=hiyuki', 'qa']) assert.deepEqual([(await ask(open, '/?' + q)).headers.location, q], ['/studio?' + q, q])
+  // Words another site adds to its link are not the Studio's.
+  for (const p of ['/?fbclid=x', '/?utm_source=chatgpt.com&utm_medium=x', '/?', '/?projects=1']) assert.deepEqual([(await ask(open, p)).text === page.text, p], [true, p])
+  assert.equal((await ask(open, '/vi?fbclid=x')).text, vi.text)
+  const robots = await ask(open, '/robots.txt')
+  assert.deepEqual([robots.headers['content-type'], robots.text.split('\n').filter(Boolean)], ['text/plain; charset=utf-8', ['User-agent: *', 'Allow: /$', 'Allow: /vi$', 'Allow: /landing/', 'Disallow: /', `Sitemap: ${SITE}/sitemap.xml`]])
+  const map = await ask(open, '/sitemap.xml')
+  assert.deepEqual([map.headers['content-type'], [...map.text.matchAll(/<loc>([^<]+)/g)].map((m) => m[1]), map.text.match(/hreflang="/g).length], ['application/xml; charset=utf-8', [SITE + '/', SITE + '/vi'], 6])
+  for (const p of ['/studio', editor, '/' + HIYUKI, '/index.htm', '/vi/', '/vi/x', '/landing/../package.json', '/landing/', '//evil.example']) assert.equal((await ask(open, p, { headers: own })).status, 404, p)
   assert.equal((await ask(open, '/', { method: 'POST' })).status, 405)
   front.child.kill('SIGTERM')
   assert.equal(await front.ended, STOPPED)
@@ -241,11 +252,11 @@ async function inChrome() {
   const [[a], [b]] = await Promise.all([ports(studio, 'Studio for'), ports(front, 'front page')])
   // The ingress's own rule, read from its file: an exact path first, then the longest prefix by whole parts.
   const rules = [...readFileSync('k8s/ingress.yaml', 'utf8').matchAll(/path: (\S+), pathType: (\w+), backend: \{ service: \{ name: (\w+)/g)].map(([, path, type, name]) => ({ path, type, name }))
-  assert.deepEqual(rules.filter((r) => r.name === 'landing').map((r) => r.type + ' ' + r.path), ['Exact /', 'Exact /robots.txt', 'Prefix /landing'])
+  assert.deepEqual(rules.filter((r) => r.name === 'landing').map((r) => r.type + ' ' + r.path), ['Exact /', 'Exact /vi', 'Exact /robots.txt', 'Exact /sitemap.xml', 'Prefix /landing'])
   const goesTo = (path) =>
     (rules.find((r) => r.type === 'Exact' && r.path === path) ??
       rules.filter((r) => r.type === 'Prefix' && (r.path === '/' || path === r.path || path.startsWith(r.path + '/'))).sort((a, b) => b.path.length - a.path.length)[0]).name
-  assert.deepEqual(['/', '/landing/a.jpg', '/landingx', '/studio', '/index.html', '/assets/a.js', '/projects/studio-demo/index.html'].map(goesTo), ['landing', 'landing', 'studio', 'studio', 'studio', 'studio', 'studio'])
+  assert.deepEqual(['/', '/vi', '/vi/x', '/landing/a.jpg', '/landingx', '/studio', '/index.html', '/assets/a.js', '/projects/studio-demo/index.html'].map(goesTo), ['landing', 'landing', 'studio', 'landing', 'studio', 'studio', 'studio', 'studio', 'studio'])
   const asked = []
   const ingress = http.createServer((req, res) => {
     const path = req.url.split('?')[0]

@@ -14,7 +14,7 @@ import * as stereo from "../../content/effects/twin-casts/sound.mjs";
 // Follow Studio's continuous time. Restart only after a seek, speed change, loop or clock drift.
 function soundtrack(index: number) {
   const ac = context(), gain = ac.createGain();
-  combatAudio.connectStudioSfx(gain);
+  combatAudio.connectSoundtrack(gain);
   gain.gain.value = index < 0 ? .56 : .6;
   const channels = index < 0 ? solar.synth() : stereo.synth(index);
   const buffer = ac.createBuffer(2, channels[0].length, index < 0 ? solar.rate : stereo.rate);

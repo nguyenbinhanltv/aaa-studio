@@ -52,9 +52,13 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: site
+        run: |
+          echo "url=https://$(sed -n 's/^ *- host: //p' k8s/ingress.yaml)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v7
         with:
           context: .
+          build-args: AAA_SITE=${{ steps.site.outputs.url }}
           platforms: linux/amd64
           push: true
           tags: ghcr.io/nguyenbinhanltv/aaa-studio:${{ github.sha }}
