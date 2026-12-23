@@ -24,6 +24,8 @@ const SITE = 'http://studio.test' // the test's own name: Chrome is told where i
 // It stops by itself when a private model would be in there (this machine may have HIYUKI's in public/).
 console.log(execFileSync(process.execPath, ['tools/host-image.mjs', at('app')], { encoding: 'utf8' }).trim())
 
+/** How a program ends that is asked to stop. Windows has no way to ask: the signal ends it at once. */
+const STOPPED = process.platform === 'win32' ? 'SIGTERM' : 0
 const running = new Set()
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^AAA_|^PORT$|^HEALTH_PORT$|^STUDIO_NOTES_DIR$/.test(k)))
 function start(mode, env) {
@@ -167,7 +169,7 @@ async function serve() {
 
   // Stopped as the cluster stops it, and started again with the right private file: all of it is still there.
   it.child.kill('SIGTERM')
-  assert.equal(await it.ended, 0, it.said)
+  assert.equal(await it.ended, STOPPED, it.said)
   if (hasModel) copyFileSync('public/' + HIYUKI, at('private', HIYUKI))
   // Now with a place for nightly copies: seven old ones are there, and one that was cut off.
   const old = [1, 2, 3, 4, 5, 6, 7].map((d) => `2026-01-0${d}T19-00-00Z`)
@@ -227,7 +229,7 @@ async function serve() {
   for (const p of ['/studio', editor, '/' + HIYUKI, '/index.htm', '/landing/../package.json', '/landing/', '//evil.example']) assert.equal((await ask(open, p, { headers: own })).status, 404, p)
   assert.equal((await ask(open, '/', { method: 'POST' })).status, 405)
   front.child.kill('SIGTERM')
-  assert.equal(await front.ended, 0)
+  assert.equal(await front.ended, STOPPED)
   console.log(`serve ok: ${named.length} public files; Host, Origin and X-Studio asked; saved work there after a restart and out of the night's copy; ${hasModel ? 'the private model by its SHA-256' : 'no model on this machine'}`)
 }
 
