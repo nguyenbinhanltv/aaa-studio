@@ -7,6 +7,7 @@
 import { t } from "../lang";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import { tabId, tabName } from "../tabnames";
+import { keyText } from "../ui/keymap";
 import type { PanelId } from "../ui/shell";
 import { toast } from "../toast";
 import type { Shell } from "./parts";
@@ -49,10 +50,10 @@ export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | 
         : at.kind === "panel"
           ? sh.seen(at.id).peek()
           : sh.pop(at.id)!.shown;
-  /** Open a docked panel; in a window too small for it (the viewport keeps 560 x 360) say so. */
+  /** Open a docked panel; in a window too small for it (ui/shell.ts, the viewport's least size) say so. */
   function openPanel(p: PanelId) {
     sh.open(p, true);
-    if (!sh.seen(p).peek()) toast(t("The window is too small to open this panel: the viewport needs at least 560 x 360."));
+    if (!sh.seen(p).peek()) toast(keyText(t("This window is too small for the panel. Make it larger, or zoom the page out (Ctrl+−).")));
   }
   function showTarget(at: Target) {
     if (at.kind === "ws") setWorkspace(at.id);

@@ -409,7 +409,7 @@
     "The thumbnail must be a picture (PNG, JPEG, WebP, GIF) or a video (MP4, WebM).": "Ảnh nhỏ cần là ảnh (PNG, JPEG, WebP, GIF) hoặc video (MP4, WebM).",
     "The type of the data sent is wrong.": "Kiểu dữ liệu gửi đi không đúng.",
     "The view is {n} thousand characters long, over the limit of 16 thousand, so the view saved before is kept. Drop some held values in the Shader tab and save again. The rest of the project is still saved.": "Góc nhìn dài {n} nghìn ký tự, quá 16 nghìn, nên giữ góc nhìn đã lưu trước. Bỏ giữ bớt giá trị trong tab Shader rồi lưu lại. Phần còn lại của dự án vẫn được lưu.",
-    "The window is too small to open this panel: the viewport needs at least 560 x 360.": "Cửa sổ quá nhỏ để mở bảng này: viewport cần ít nhất 560 x 360.",
+    "This window is too small for the panel. Make it larger, or zoom the page out (Ctrl+−).": "Cửa sổ này quá nhỏ cho bảng. Hãy mở rộng cửa sổ, hoặc thu nhỏ trang (Ctrl+−).",
     "Theme: {now}": "Giao diện: {now}",
     "Theme: {now}. Click to change it.": "Giao diện: {now}. Bấm để đổi.",
     "There is no VRM to export yet.": "Chưa có VRM để xuất.",

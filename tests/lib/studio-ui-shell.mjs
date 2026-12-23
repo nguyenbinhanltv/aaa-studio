@@ -37,6 +37,8 @@ const FIXED = { top: 48, transport: 40, status: 32 }
 const gapAt = (w) => (w < 1280 ? 4 : 8)
 const WORKSPACES = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena']
 const MIN = [560, 360]
+/** The picture's least height beside a dock the user opened in a low window. */
+const LOW = 240
 
 /** The regions' boxes and what else the grid checks read, in one look at the page. */
 const grid = (page) => page.evaluate(() => {
@@ -72,7 +74,7 @@ const grid = (page) => page.evaluate(() => {
 })
 
 /** The checks every layout must pass, whatever is open. */
-function sound(label, g) {
+function sound(label, g, low = MIN[1]) {
   const names = Object.keys(g.boxes)
   let overlap = 0
   for (const [i, a] of names.entries()) {
@@ -95,7 +97,7 @@ function sound(label, g) {
   }
   assert(free < 0.01, `${label}: ${free} px² are free beside the ${gap} px gaps: ${JSON.stringify(g.boxes)}`)
   const [vx, vy, vw, vh] = g.boxes.viewport
-  assert(vw >= MIN[0] && vh >= MIN[1], `${label}: the viewport is ${vw}x${vh}`)
+  assert(vw >= MIN[0] && vh >= low, `${label}: the viewport is ${vw}x${vh}`)
   assert.deepEqual(g.scroll, [g.W, g.H, 0, 0], `${label}: the page scrolls`)
   assert(!g.railScrolls && g.labels.length === WORKSPACES.length && g.labels.every((l) => l.fits && l.named && l.icon), `${label}: a rail label is cut: ${JSON.stringify(g.labels)}`)
   // Studio v2 L9: the canvas is the viewport cell, and __studio.ui.viewport() its box (its old name went in Studio v3 F2).
@@ -168,15 +170,26 @@ export async function shell({ open, browser, base, outDir, errors }) {
   }
 
   // Windows too small for every panel: panels give way (dock, browser, inspector, then the rail's labels) and the
-  // viewport keeps 560x360.
-  for (const [w, h] of [[900, 600], [800, 560]]) {
+  // viewport keeps 560x360; a dock asked for opens all the same, at its least height. 1092x614 is a 1366x768 screen at
+  // 125 % zoom.
+  for (const [w, h] of [[1092, 614], [900, 600], [800, 560]]) {
     const page = await open(w, h)
     const g = await grid(page)
     sound(`${w}x${h}`, g)
     await page.evaluate(() => window.__studio.ui.show('dock:performance')); await page.waitForTimeout(120)
     const g2 = await grid(page)
-    sound(`${w}x${h}, dock asked for`, g2)
+    sound(`${w}x${h}, dock asked for`, g2, LOW)
+    assert(g2.boxes.dock?.[3] >= 160, `${w}x${h}: the dock asked for did not open: ${JSON.stringify(g2.boxes)}`)
     report.small[`${w}x${h}`] = { regions: round(g.boxes), dockAskedFor: round(g2.boxes) }
+    await page.close()
+  }
+  // Too low even for that: it stays shut, and the message says what to do.
+  {
+    const page = await open(1024, 500)
+    await page.evaluate(() => window.__studio.ui.show('dock:performance')); await page.waitForTimeout(200)
+    const g = await grid(page)
+    report.small['1024x500'] = { dock: !!g.boxes.dock, says: await page.locator('[data-hook="toast"]').first().textContent() }
+    assert(!g.boxes.dock && g.boxes.viewport[3] >= MIN[1] && /quá nhỏ.*thu nhỏ trang/.test(report.small['1024x500'].says), 'a dock with no room: ' + JSON.stringify(report.small['1024x500']))
     await page.close()
   }
 
