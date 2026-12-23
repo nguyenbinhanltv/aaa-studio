@@ -207,6 +207,8 @@ try {
     await frames()
   }
   await drag([0.2, 0.2], [0.5, 0.4]) // pen (the default tool)
+  // The note of the first mark says its number, image and kind at once, not after the next change.
+  assert.deepEqual(await v(() => [...document.querySelectorAll('#studio [data-hook="avatar-note-image"]')].map((n) => n.textContent)), ['1. Đầu · trước Bút'], 'the head of the first note')
   await run('avatar.markTool', 'ring')
   await drag([0.3, 0.5], [0.6, 0.7])
   await drag([0.3, 0.5], [0.305, 0.505], 2) // too short: no ring

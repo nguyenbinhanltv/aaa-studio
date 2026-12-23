@@ -394,6 +394,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     li.addEventListener("pointerleave", () => hot.peek() === m.id && hot.set(""));
     li.addEventListener("focusin", () => hot.set(m.id));
     li.addEventListener("focusout", () => hot.peek() === m.id && hot.set(""));
+    fillNote(li, m); // keyed() fills only the ones it keeps
     return li;
   };
   const fillNote = (li: HTMLLIElement, m: Mark) => {
