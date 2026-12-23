@@ -437,7 +437,7 @@ export function worldPerPixel(at: T.Vector3, c: T.Camera, r: Rect) {
   const o = c as T.OrthographicCamera;
   if (o.isOrthographicCamera) return (o.top - o.bottom) / o.zoom / r.h;
   const p = c as T.PerspectiveCamera;
-  // A view offset (the free view, proportion.ts) shows more or less of the lens's height.
+  // A view offset (../stage.ts, beside the panels) shows more or less of the lens's height.
   const share = p.view?.enabled ? p.view.height / p.view.fullHeight : 1;
   return (2 * p.position.distanceTo(at) * Math.tan(T.MathUtils.degToRad(p.fov / 2)) * share) / r.h;
 }

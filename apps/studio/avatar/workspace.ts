@@ -768,6 +768,8 @@ export function avatarWorkshop(o: {
   const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameTitle, frameNote);
   const start = startCards();
   o.viewport.append(nav, frame, start);
+  o.stage.cover("top", nav);
+  o.stage.cover("foot", frame);
   effect(() => {
     const on = o.shown(),
       none = loaded() && !list().length;
@@ -1013,6 +1015,8 @@ export function avatarWorkshop(o: {
     }),
     /** The step on the shared stage: what it shows and what it holds on the GPU. */
     stage: () => o.stage.info(),
+    /** Where what the step shows lies on the page. */
+    figure: () => o.stage.figure(),
     /** Where the steps' tools go (A4-A6). */
     slots: { frame, stepTools },
     /** Step 4 Tỉ lệ: its state, gizmo handles and parts on the page. */

@@ -14,7 +14,8 @@
 //             marks only image-fix shows, with its count, and its input lists the numbered notes and the redo; the
 //             fix gives new versions of the marked images and ends their marks; prev and next go round; read-only
 //             while looking back
-//   mesh      after the agent's models: the head and body FBX read through the engine (packages/avatar/models.mjs), a
+//   mesh      the whole mesh stands between the strip and the step's frame;
+//             after the agent's models: the head and body FBX read through the engine (packages/avatar/models.mjs), a
 //             grey solid on the turntable of the shared stage, the file's vertices, triangles and materials; Thân,
 //             Wireframe, Xoay chậm, Chính diện (still, the front to the camera, wherever the view was turned); Xoay 90°
 //             of the user's own file does the same and is undone; Dựng lại thân asks regenerate {part: body}, the screen says the agent
@@ -334,8 +335,21 @@ try {
   assert(spot.place === 'candidates' && spot.geometries >= 1 && e.turntable === 1, 'the mesh is not on the turntable: ' + JSON.stringify({ spot, e }))
   const statText = await v(() => [...document.querySelectorAll('#studio [data-stat]')].map((n) => n.textContent))
   assert(statText.every((t) => /^[\d.]+$/.test(t)), 'the numbers in the Bước pane: ' + statText)
+  // The whole mesh stands between the strip and the step's frame.
+  const clear = async (what) => {
+    await page.waitForTimeout(400)
+    const at = await v(() => {
+      const box = (ui) => document.querySelector(`#studio [data-ui="${ui}"]`).getBoundingClientRect()
+      const f = window.__studio.avatar.figure()
+      return { top: Math.round(f.top - box('avatar-steps').bottom), foot: Math.round(box('avatar-frame').top - f.bottom), height: Math.round(f.bottom - f.top) }
+    })
+    ;(report.clear ??= {})[what] = at
+    assert(at.top >= 0 && at.foot >= 0 && at.height > 150, `${what} under a panel: ` + JSON.stringify(at))
+  }
+  await clear('the head')
   assert.equal(await run('avatar.meshPart', 'body'), 'body')
   await page.waitForFunction(() => window.__studio.avatar.early.state().meshes.body.state === 'ready', null, { timeout: 15000 })
+  await clear('the body')
   const g0 = (await v(() => window.__studio.avatar.stage())).geometries
   assert.equal(await run('avatar.meshWire'), true)
   await frames()

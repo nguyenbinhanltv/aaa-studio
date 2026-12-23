@@ -14,6 +14,8 @@
 //             scales the eyes' turn, is saved, undone (Ctrl+Z) and redone; Sang Chạy thử
 //   motion    Chạy thử: walk runs, pauses (Shift+U) and goes on, Đứng chờ and Đứng yên; a VRMA added runs; a file that
 //             is not a VRMA is refused with the Vietnamese words; Hoàn tất asks first (Hủy keeps Chạy thử, U0.5)
+//   clear     in each of the four steps the whole figure stands between the strip and the step's frame, at 1024x700 and
+//             1366x768
 //   memory    going through Rig, Biểu cảm, Chạy thử and Đã xong three times leaves the renderer's geometries and
 //             textures where they were; one WebGL context; an idle Chạy thử writes no DOM; no page errors
 // Writes <buildDir>/studio-avatar-steps57.json and .png.
@@ -318,6 +320,26 @@ try {
   assert.equal((await st()).place, 'finished')
   await loaded('finished')
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps57.png') })
+
+  // ---- clear ----
+  // The first look shows the whole figure: the strip of steps not over its head, the step's frame not over its feet.
+  report.clear = {}
+  for (const [width, height] of [[1024, 700], [1366, 768]]) {
+    await page.setViewportSize({ width, height })
+    for (const p of ['rig', 'expressions', 'review', 'finished']) {
+      await run('avatar.step', p)
+      await loaded(p)
+      await page.waitForTimeout(900)
+      const at = await v(() => {
+        const box = (ui) => document.querySelector(`#studio [data-ui="${ui}"]`).getBoundingClientRect()
+        const f = window.__studio.avatar.figure()
+        return { head: Math.round(f.top - box('avatar-steps').bottom), feet: Math.round(box('avatar-frame').top - f.bottom), height: Math.round(f.bottom - f.top) }
+      })
+      report.clear[`${p} ${width}`] = at
+      assert(at.head >= 0 && at.feet >= 0 && at.height > 250, `the figure in ${p} at ${width}x${height}: ` + JSON.stringify(at))
+    }
+  }
+  say('clear of the strip and the frame:', JSON.stringify(report.clear))
 
   // ---- memory ----
   const mem = () => v(() => ({ ...window.__studio.perf.memory(), spot: window.__studio.avatar.stage() }))

@@ -148,11 +148,32 @@ export function avatarStage(
   const size = { tall: 1.7, wide: 1.4 };
   /** The Studio's camera, as it drew the last picture of the spot. */
   let camera: T.PerspectiveCamera | null = null;
+  let canvas: HTMLCanvasElement | null = null;
+  /** What lies over the picture: the strip of steps at its top, the step's frame at its foot, and the two small views of
+   *  Tỉ lệ at its right. The camera frames the whole picture for the subject, so its picture is made to fit the part
+   *  they leave: what a step shows is not under a panel at the first look, at any size of the window. */
+  const over: Partial<Record<"top" | "foot" | "right", HTMLElement>> = {};
+  let moved = true;
+  const watch = new ResizeObserver(() => void (moved = true));
+  function fit(c: T.PerspectiveCamera) {
+    const all = canvas!.getBoundingClientRect(),
+      box = (side: keyof typeof over) => (over[side]?.checkVisibility() ? over[side]!.getBoundingClientRect() : null),
+      top = box("top")?.bottom ?? all.top,
+      width = (box("right")?.left ?? all.right) - all.left,
+      height = (box("foot")?.top ?? all.bottom) - top,
+      s = Math.min(width / all.width, height / all.height);
+    // The frame of the picture steps takes the whole viewport: hardly anything is seen of the spot.
+    if (!(s > 0.2)) return c.clearViewOffset();
+    c.setViewOffset(all.width, all.height, all.width / 2 - width / 2 / s, all.height / 2 - (top - all.top + height / 2) / s, all.width / s, all.height / s);
+  }
   /** What a step does before each picture (the gizmo of Tỉ lệ), with the camera it is drawn with. */
   const before: ((renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) => void)[] = [];
   renderHooks(scene).before("proportion.gizmo", (renderer, _scene, c) => {
     if (!holder.visible) return;
     camera = c as T.PerspectiveCamera;
+    if (canvas !== renderer.domElement) watch.observe((canvas = renderer.domElement));
+    if (moved) fit(camera);
+    moved = false;
     for (const f of before) f(renderer, camera);
   });
   /** A step's own content in place of its placeholder (rounds A4-A6): a group, filled now or once its files load. */
@@ -175,7 +196,8 @@ export function avatarStage(
       }
       shown = p;
       holder.visible = !!p;
-      if (!p) return;
+      moved = true;
+      if (!p) return void camera?.clearViewOffset();
       view = views[p]?.() ?? null;
       content = view ? view.root : (builders[p]?.() ?? placeholder(p));
       content.name ||= "avatar_step_" + p;
@@ -203,10 +225,31 @@ export function avatarStage(
       floorMaterial.color.set(dark ? 0x232427 : PAPER);
     },
     before: (f: (typeof before)[number]) => void before.push(f),
+    /** Something that lies over the picture on one side: what the step shows is fitted beside it. */
+    cover(side: keyof typeof over, el: HTMLElement) {
+      over[side] = el;
+      watch.observe(el);
+    },
     /** The turn (rad) that shows the front of what stands on the spot to the camera. */
     facing: () => (camera ? Math.atan2(camera.position.x - at.x, camera.position.z - at.z) : 0),
     head: () => at.y + 1.55,
     top: () => size.tall + 0.1,
+    /** Where the meshes of the step lie on the page (px), vertex by vertex: for the tests, not for a frame. */
+    figure() {
+      const r = canvas?.getBoundingClientRect(),
+        b = new T.Box2(),
+        v = new T.Vector3();
+      if (!content || !camera || !r) return null;
+      content.traverse((o) => {
+        const m = o as T.Mesh;
+        if (!m.isMesh) return;
+        for (let i = 0; i < m.geometry.attributes.position.count; i++) {
+          m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).project(camera!);
+          b.expandByPoint(new T.Vector2(r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height));
+        }
+      });
+      return b.isEmpty() ? null : { left: b.min.x, right: b.max.x, top: b.min.y, bottom: b.max.y };
+    },
     /** What is on the spot now, for __studio.avatar.stage(). */
     info: () => ({ place: shown, visible: holder.visible, label: (content?.userData.label as string | undefined) ?? null, loading: !!view?.loading?.(), ...live() }),
   };

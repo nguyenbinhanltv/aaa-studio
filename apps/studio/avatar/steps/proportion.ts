@@ -368,7 +368,6 @@ export function proportionStep(o: {
     loadedId = null;
     stamp = null;
     drag = null;
-    (mainCam as T.PerspectiveCamera | null)?.clearViewOffset();
     setHot(null);
     dims.set(null);
     status.set("idle");
@@ -779,9 +778,6 @@ export function proportionStep(o: {
   let canvas: HTMLCanvasElement | null = null;
   let canvasRect: Rect | null = null;
   let shares: Record<GuideView, { x: number; y: number; w: number; h: number }> | null = null;
-  /** The part of the canvas that the strip, the step's frame and the two views leave to the free view, when it has
-   *  changed since the last picture. */
-  let room: Rect | null = null;
   function measureViews() {
     if (!canvas) return;
     const c = canvas.getBoundingClientRect();
@@ -793,19 +789,11 @@ export function proportionStep(o: {
       s[i ? "side" : "front"] = { x: (r.left - c.left) / c.width, y: (r.top - c.top) / c.height, w: r.width / c.width, h: r.height / c.height };
     });
     shares = s;
-    // The views begin under the strip.
-    const v = views.getBoundingClientRect();
-    room = { x: 0, y: v.top - c.top, w: v.left - c.left, h: o.frame.getBoundingClientRect().top - v.top };
   }
   const watch = new ResizeObserver(measureViews);
   for (const f of figs) watch.observe(f);
   watch.observe(o.viewport);
-  watch.observe(o.frame);
-  /** The whole picture of the Studio camera, made to fit the room: what it frames is not under a panel. */
-  function clear(c: T.PerspectiveCamera, r: Rect, { w, h }: Rect) {
-    const s = Math.max(0.2, Math.min(r.w / w, r.h / h));
-    c.setViewOffset(w, h, w / 2 - (r.x + r.w / 2) / s, h / 2 - (r.y + r.h / 2) / s, w / s, h / s);
-  }
+  o.stage.cover("right", views);
 
   const viewScene = new T.Scene();
   viewScene.background = new T.Color(0x3a3d44); // check-ui: ok the frames' own scene: its ground and its lights
@@ -852,10 +840,6 @@ export function proportionStep(o: {
       measureViews();
     }
     mainCam = camera;
-    if (room && canvasRect) {
-      clear(camera as T.PerspectiveCamera, room, canvasRect);
-      room = null;
-    }
     // The free view is perspective: the kit shows the guides there only while it is orthographic.
     hideGuides();
     if (!gizmo) return;
