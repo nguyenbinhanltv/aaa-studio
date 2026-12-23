@@ -527,9 +527,12 @@ export async function openProject(inStudio: boolean) {
       entry: (part: string, key: string) => (part === cueLevels.id ? catalog.cues[key] : undefined),
     }
     try {
-      let refused: string[] = []
-      const joined = new Set<string>()
-      // One file a request: the first carries the edits, each next one is added to what was just saved.
+      let refused: string[] = [],
+        edits = true
+      const joined = new Set<string>(),
+        bad: string[] = []
+      // One file a request: the first carries the edits, each next one is added to what was just saved. A file that cannot
+      // be read is left out, and what it carried goes with the next one, or alone.
       do {
         const up = action === 'save' ? queue[0] : undefined
         status.textContent = total > 1 && up ? t('Saving {total}/{total2}…', { total: total - queue.length + 1, total2: total }) : t('Saving…')
@@ -544,7 +547,15 @@ export async function openProject(inStudio: boolean) {
             upload: up && { label: up.file.name.slice(0, 120), base64: await encode(up.file), replace: up.replace },
             names,
             ask: askConflicts,
+          }).catch((e) => {
+            const why = up && leftOut(e, up.file.name)
+            if (!why) throw e
+            bad.push(why)
           })
+          attempt = undefined
+          if (up) queue.shift()
+          if (!done) continue
+          edits = false
           // A tool's part, or the view, that is too large or invalid keeps its saved value and is named after the save.
           refused = done.refused.map((r) => r.message)
           for (const name of done.joined) joined.add(name)
@@ -552,12 +563,13 @@ export async function openProject(inStudio: boolean) {
         attempt = undefined
         ;({ from, state } = draft())
         at = lastSaved()!.revision
-        if (up) queue.shift()
-      } while (action === 'save' && queue.length)
+      } while (action === 'save' && (queue.length || edits))
+      const leaving = bad.length ? null : closing
+      if (closing && !leaving) stay()
       refresh()
       if (joined.size) status.textContent += t('. Joined from another window: {x}', { x: [...joined].join(', ') })
-      if (refused.length) status.textContent += '. ' + refused.join(' ')
-      if (closing) leave(closing)
+      if (refused.length || bad.length) status.textContent += '. ' + [...refused, ...bad].join(' ')
+      if (leaving) leave(leaving)
       // The address still holds the place from before: the bare one opens on what was brought back.
       else if (inStudio && action !== 'save') location.assign(projectHome())
     } catch (e) {
@@ -572,6 +584,8 @@ export async function openProject(inStudio: boolean) {
             : t('The project was just saved in another window, so nothing was restored. This panel now shows the new version: look at it, then try again.')
       }
       showQueue()
+      // What was saved before the error is in the project already.
+      rows()
     } finally {
       busy = save.disabled = false
       work.inert = false
@@ -598,6 +612,16 @@ export async function openProject(inStudio: boolean) {
   if (!inStudio)
     stops.push(followWindows((news) => 'error' in news && (status.textContent = t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: message(news.error) }))))
   filter.focus()
+}
+
+/** What to say of a file the store refused, so it is left out and the rest is saved; '' when it is not the file's fault. */
+function leftOut(error: unknown, name: string) {
+  const code = (error as Error).message
+  return code === 'INVALID_GLB'
+    ? t('{name} was left out: it is not a GLB or VRM file the Studio can read.', { name })
+    : code === 'EXTERNAL_URI'
+      ? t('{name} was left out: it keeps some of its data in other files. Export it again as one GLB file.', { name })
+      : ''
 }
 
 /** This page with the project alone in its address (and the parameters every link keeps). */

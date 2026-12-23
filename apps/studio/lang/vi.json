@@ -462,6 +462,8 @@
     "{label}: number{x}": "{label}: số{x}",
     "{name} (now {THEME_NAMES})": "{name} (đang {THEME_NAMES})",
     "{name} tab": "Tab {name}",
+    "{name} was left out: it is not a GLB or VRM file the Studio can read.": "Đã bỏ {name} ra: đây không phải tệp GLB hoặc VRM mà Studio đọc được.",
+    "{name} was left out: it keeps some of its data in other files. Export it again as one GLB file.": "Đã bỏ {name} ra: một phần dữ liệu của tệp nằm ở tệp khác. Xuất lại thành một tệp GLB duy nhất.",
     "{n} assets": "{n} tài nguyên",
     "{n} marks": "{n} mốc",
     "{n} models": "{n} model",
