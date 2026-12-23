@@ -136,4 +136,6 @@ Switch the writer to the restored store only after comparing revision counts, ap
 
 ## Out of scope
 
+The Studio on a server is another program with its own rules: [deployment plan](../planning/deploy.md).
+
 Not included: moving production data into the store (except the characters copied by `import-legacy.mjs`), Blender automation, mocap or GPU, uploads, paid services, multi-user accounts, a standalone release SDK, 3D preview in the admin page, art review. Sound is checked only at the cue configuration level, not by listening. Headless Chrome measurements are results of the test machine. Cloud is on hold.

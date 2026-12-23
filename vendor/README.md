@@ -13,9 +13,10 @@ file, and `manifest.json` lists each file's name, category, length, page and sha
 - **How it is used:** the Studio's reference shelf loads one file at a time with `import()` and draws it in its own room
   (`src/studio/vfx/library.ts`, `src/studio/vfx/adapters/vendor.ts`). Each one is labelled "Tham khảo, không phải hiệu ứng
   của Vesper" (reference, not a Vesper effect). None is attached to a character's kit.
-- **Served in dev and preview only** (the user's answer to question 5 of `STUDIO_PLAN_V2.md`): `tools/vite-vfx-vendor.ts`
+- **Never in a build** (the user's answer to question 5 of `STUDIO_PLAN_V2.md`): `tools/vite-vfx-vendor.ts`
   checks every sha256 and MIT notice when the server or build starts, serves the files in dev and preview, and copies
-  none into the build. Redistribution rights have not been checked.
+  none into the build. The user said on 2026-12-23 that the 98 effects may be distributed; the hosted Studio
+  (`apps/host/server.ts`, behind its login) serves them the same way, and not the material samples.
 - **Do not edit these files.** `.gitattributes` keeps them out of line-ending conversion. A changed byte stops the dev
   server and the build. To update one, replace the file and its sha256 in `manifest.json` together, in a commit of its own.
 - **Check:** `node tests/vfx-vendor.mjs [buildDir]`.
