@@ -27,7 +27,7 @@ const found = {}, errors = []
 try {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } })
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(demoURL(server.resolvedUrls.local[0] + 'studio?item=hiyuki'))
+  await page.goto(demoURL(server.resolvedUrls.local[0] + 'studio'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   await page.evaluate(() => window.__studio.ui.show('ws:library'))
