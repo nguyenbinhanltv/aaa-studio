@@ -300,10 +300,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
       if (g?.dataset.mark) removeMark(g.dataset.mark);
       return;
     }
-    if (t === "select") {
-      if (g?.dataset.mark) focusMark(g.dataset.mark);
-      return;
-    }
+    if (t === "select") return;
     const p = point(e);
     if (t === "pin") {
       addMark({ type: "pin", color: color.peek(), points: [p] });
@@ -312,6 +309,11 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     draft = { type: t, color: color.peek(), points: [p, p] };
     svg.setPointerCapture(e.pointerId);
     e.preventDefault();
+  });
+  // Chọn dấu waits for the click: the press itself puts the focus on the image.
+  svg.addEventListener("click", (e) => {
+    const id = (e.target as Element).closest<SVGGElement>("[data-mark]")?.dataset.mark;
+    if (id && tool.peek() === "select" && markable()) focusMark(id);
   });
   svg.addEventListener("pointermove", (e) => {
     if (!draft) return;

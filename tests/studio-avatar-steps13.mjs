@@ -247,6 +247,14 @@ try {
   assert.equal((await early()).marks.filter((m) => m.type === 'whole').length, 0, 'Ctrl+Z does not take the whole mark back')
   assert(await v(() => window.__studio.history.redo()))
   assert.equal((await early()).marks.length, 5)
+  // Chọn dấu: a click on a mark goes to its note.
+  await v(() => document.activeElement?.blur())
+  await run('avatar.markTool', 'select')
+  await frames()
+  const second = await v(() => { const g = document.querySelectorAll('#studio [data-hook="avatar-art"] [data-hook="avatar-mark"]')[1], r = g.querySelector('circle').getBoundingClientRect(); return { id: g.dataset.mark, x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+  await page.mouse.click(second.x, second.y)
+  await frames()
+  assert.equal(await v(() => document.activeElement?.dataset.note), second.id, 'a click on a mark does not go to its note')
   // Erase: a pin on another image, then the erase tool on it.
   assert.equal(await run('avatar.imageNext'), 'head-left')
   await run('avatar.markTool', 'pin')
