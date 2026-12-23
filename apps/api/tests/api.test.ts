@@ -100,7 +100,6 @@ test(
     await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ['mcp/index.mjs', '--packages'], env }))
     try {
       const tools = (await mcp.listTools()).tools
-      assert.ok(tools.every((tool) => tool.annotations?.readOnlyHint))
       const args: Record<string, Record<string, unknown>> = {
         studio_capabilities: {},
         asset_search: { q: 'sample' },
@@ -111,6 +110,7 @@ test(
         request_plan: r,
         job_status: { job: next.id },
       }
+      assert.ok(tools.filter((tool) => tool.name in args).every((tool) => tool.annotations?.readOnlyHint))
       for (const [name, params] of Object.entries(args)) {
         const response = await mcp.callTool({ name, arguments: { project: 'alpha', ...params } })
         assert.ok(!response.isError, name + JSON.stringify(response.content))

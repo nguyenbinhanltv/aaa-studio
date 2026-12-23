@@ -3,19 +3,22 @@ import { z } from 'zod'
 import { workshopRefusal, refusalOf, type Code, type WorkshopCode } from '../faults.ts'
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-/** Whose call the local API takes: one of a project's three session keys, the key that only makes projects, or no key. */
-export type Who = 'owner' | 'read' | 'worker' | 'create' | 'anyone'
-/** What an agent may do with it (docs/planning/agent-access.md). An agent that looks has the project's read key and no
- *  other. `edit` is what comes with the owner key, once the user opens a project for editing: also reading what that key
- *  alone may read. `asked` is the agent's side of a request of the workshop. `never` is the user's own: sharing, publishing, deleting for good, paid services, and whatever only the
- *  page or the worker has a use for. */
+/** Whose call the local API takes: one of a project's session keys, the key that only makes projects, or no key. */
+export type Who = 'owner' | 'read' | 'agent' | 'worker' | 'create' | 'anyone'
+/** What an agent may do with it (docs/planning/agent-access.md). To look it needs the project's read key and no other. The
+ *  agent key opens the same and, where the row names it: `edit` once the user lets agents edit the project (changes.ts),
+ *  `asked` for the agent's side of a request of the workshop, which only the user makes. `never` is the user's own:
+ *  sharing, publishing, deleting for good, paid services, what has no way back, and whatever only the page or the worker
+ *  has a use for. */
 export type Agent = 'look' | 'edit' | 'asked' | 'never'
 export const AGENT: Record<Agent, string> = {
   look: 'may call it',
-  edit: 'only in a project the user has opened for editing; no agent may yet',
+  edit: 'only in a project the user lets agents edit, with the agent key; each change can be undone',
   asked: 'only the agent the user handed this request to, through pipelines/avatar/agent-session.mjs',
   never: 'may not: this is for the user, the page or the worker',
 }
+/** Whether a session key makes this call. The agent key opens whatever an agent that looks may call. */
+export const opens = (r: Pick<Route, 'who' | 'agent'>, key: Who) => r.who.includes(key) || (key === 'agent' && r.agent === 'look' && r.who.includes('read'))
 /** A body or an answer that is not JSON. */
 export interface Bytes {
   type: string
@@ -95,6 +98,7 @@ export function errorsOf(r: Route): { code: string; status: number }[] {
   if (r.params || r.query || r.body) add(isWorkshop(r) ? 'not_found' : 'BAD_INPUT')
   if (r.body && !isWorkshop(r)) add('BAD_TYPE', 'BODY_LIMIT')
   if (r.once) add('BAD_INPUT', 'DISK_FULL', 'KEY_CONFLICT', 'BUSY')
+  if (r.agent === 'edit') add('AGENTS_LOOK_ONLY')
   if (isWorkshop(r)) {
     add('forbidden', 'internal', 'project_not_open_in_api', ...UNOPENED.map((c) => c.toLowerCase()))
     if (r.body) add('bad_request', 'too_large')

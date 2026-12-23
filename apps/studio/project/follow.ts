@@ -4,6 +4,7 @@
 import { t } from '../lang'
 import { commands } from '../ui/commands'
 import type { toast } from '../toast'
+import { changeWords, undoAction } from './agents'
 import { projectErrorWords } from './errors'
 import { followWindows, leftPlace, trackPlace, type Place } from './session'
 
@@ -24,14 +25,17 @@ export function followProject(o: {
   // One message at a time: the next save's takes the place of the last one's.
   let close = () => {}
   o.own(
-    followWindows((news) => {
+    followWindows(async (news) => {
+      // What an agent did is told in words, and undone from here.
+      const did = 'agent' in news && news.agent ? await changeWords(news.agent.changes) : ''
       close()
       if ('error' in news) {
         close = o.toast(t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: projectErrorWords(news.error) }), { error: true, action: open })
         return
       }
       const what = { changed: news.changed.join(', '), x: news.clash.length ? t('It clashes with what you have not saved: {clash}; when you save, the Studio asks which to keep.', { clash: news.clash.join(', ') }) : t('This window now shows the new version.') }
-      close = o.toast(news.by ? t('{by} just saved the project: {changed}. {x}', { by: news.by, ...what }) : t('The project was just saved in another window: {changed}. {x}', what))
+      if (did) close = o.toast(t('{by} changed the project: {what}. {x}', { by: news.by!, what: did, x: news.clash.length ? what.x : '' }).trim(), { action: undoAction(news.agent!.revision, o.toast) })
+      else close = o.toast(news.by ? t('{by} just saved the project: {changed}. {x}', { by: news.by, ...what }) : t('The project was just saved in another window: {changed}. {x}', what))
     }),
   )
   if (o.kept?.length) o.toast(t('Not saved into the project: {kept}. What you had last time is still here.', { kept: o.kept.join(', ') }), { action: open })
