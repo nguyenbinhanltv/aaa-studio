@@ -18,16 +18,19 @@ export function unpack(data: ArrayBuffer): Int16Array {
 }
 
 let pending: Promise<Bank> | undefined
-export function loadBank(): Promise<Bank> {
+/** The bank, or null after `limit` ms or an error. A bank that came is kept; one that did not is asked for again by the
+ *  next caller. */
+export function loadBank(limit = 2200): Promise<Bank> {
   return pending ??= (async () => {
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 2200)
+    const timer = setTimeout(() => controller.abort(), limit)
     try {
       const res = await fetch(new URL('../../content/audio/foley-bank.wav', import.meta.url), { signal: controller.signal })
       if (!res.ok) throw new Error('HTTP ' + res.status)
       return unpack(await res.arrayBuffer())
     } catch (e) {
       console.warn('Foley unavailable, using synthesized effects', e)
+      pending = undefined
       return null
     } finally {
       clearTimeout(timer)
