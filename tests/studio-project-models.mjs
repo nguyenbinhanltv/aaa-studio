@@ -270,6 +270,10 @@ try {
     await page.keyboard.press('ArrowDown')
     same(await v(() => document.activeElement.dataset.version), '1', 'versions: the arrow keys walk them, the focus stays')
     same(await d('[data-compare] thead th').allTextContents(), ['Bản 3', 'Bản 1'], 'versions: two side by side')
+    ok(await d('[data-use]').evaluate((e) => {
+      const [b, box] = [e.getBoundingClientRect(), e.closest('.overflow-auto').getBoundingClientRect()]
+      return b.top >= box.top && b.bottom <= box.bottom
+    }), 'versions: the button to use it is in sight')
     const figures = await d('[data-compare] tbody tr').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent)))
     same(figures.map((r) => r[0]), ['Dung lượng', 'Tam giác', 'Xương', 'Clip'], 'versions: what is compared')
     same(figures[1].slice(1), [String(files[0].triangles), String(files[2].triangles)], 'versions: the numbers of the files')

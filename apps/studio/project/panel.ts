@@ -430,7 +430,7 @@ export async function openProject(inStudio: boolean) {
     detail.dataset.of = r.id
     detail.replaceChildren(
       h('h3', { class: HEAD }, KINDS[r.kind]?.label ?? r.kind),
-      r.hash ? h('div', data('look'), picture(r, 'h-56 bg-panel')) : '',
+      r.hash ? h('div', data('look'), picture(r, 'h-48 bg-panel')) : '',
       field({ label: t('Name'), control: name, hint: r.name === r.label ? undefined : t('Original file: {name}', { name: r.name }) }).root,
       h(
         'div',
@@ -515,13 +515,14 @@ export async function openProject(inStudio: boolean) {
     const used = list.find((v) => v.rev === model.rev),
       seen = list.find((v) => v.rev === looked.rev) ?? used
     if (!used || !seen) return
-    /** Drawn again with the same version under the keyboard. */
+    /** Drawn again with the same version under the keyboard, and what can be done with it in sight. */
     const again = (draw: () => void) => {
       draw()
+      detail.querySelector('[data-use]')?.scrollIntoView({ block: 'nearest' })
       detail.querySelector<HTMLElement>(`[data-version="${looked.rev}"]`)?.focus()
     }
     const look = detail.querySelector('[data-look]')
-    look?.replaceChildren(picture({ hash: seen.hash, kind: 'local' }, 'h-56 bg-panel'))
+    look?.replaceChildren(picture({ hash: seen.hash, kind: 'local' }, 'h-48 bg-panel'))
     const columns = seen === used ? [used] : [used, seen]
     const figure = (name: string, of: (v: ModelVersion) => string) =>
       h(
