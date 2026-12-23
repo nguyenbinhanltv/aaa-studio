@@ -19,6 +19,7 @@
 //             1366x768
 //   memory    going through Rig, Biểu cảm, Chạy thử and Đã xong three times leaves the renderer's geometries and
 //             textures where they were; one WebGL context; an idle Chạy thử writes no DOM; no page errors
+//   size      a file of over a megabyte is written the page's way: 1,2 MB in Vietnamese, 1.2 MB in English
 // Writes <buildDir>/studio-avatar-steps57.json and .png.
 //   node tests/studio-avatar-steps57.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -394,6 +395,39 @@ try {
   await v(() => window.__studio.ui.show('ws:sfx'))
   await page.waitForTimeout(200)
   assert.equal((await v(() => window.__studio.avatar.stage())).visible, false, 'the VRM stays on stage after leaving')
+
+  // ---- size ----
+  const english = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })).newPage()
+  await english.goto(demoURL(base + '?ws=charakuru&avatars=mock'))
+  await english.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  report.size = []
+  for (const p of [page, english]) {
+    await p.evaluate(async () => {
+      const s = window.__studio, api = s.avatar.api, get = api.getCharacter
+      await s.ready
+      // The sample VRM with 1.2 million bytes of nothing after its meshes.
+      api.getCharacter = async (id) => {
+        const d = await get.call(api, id), pad = 1200000
+        if (!d.files.vrm) return d
+        const was = new Uint8Array(await (await fetch(d.files.vrm)).arrayBuffer()), glb = new Uint8Array(was.length + pad), head = new DataView(glb.buffer)
+        glb.set(was)
+        head.setUint32(8, glb.length, true)
+        const bin = 20 + head.getUint32(12, true)
+        head.setUint32(bin, head.getUint32(bin, true) + pad, true)
+        return { ...d, files: { ...d.files, vrm: URL.createObjectURL(new Blob([glb])) } }
+      }
+      s.ui.show('ws:charakuru')
+      await s.avatar.refresh()
+      const all = s.avatar.state().characters
+      await s.commands.run('avatar.pick', all.find((c) => c.place !== 'finished').id)
+      await new Promise((r) => setTimeout(r, 300))
+      await s.commands.run('avatar.pick', all.find((c) => c.place === 'finished').id)
+    })
+    await p.waitForFunction(() => / MB$/.test(document.querySelector('#studio [data-late="file-facts"] [data-fact="size"]')?.textContent), null, { timeout: 15000 })
+    report.size.push(await p.evaluate(() => document.querySelector('#studio [data-late="file-facts"] [data-fact="size"]').textContent))
+  }
+  assert.deepEqual(report.size, ['1,2 MB', '1.2 MB'], 'the size of a file in Vietnamese and in English')
+  await english.close()
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-avatar-steps57.json'), JSON.stringify(report, null, 2))
   say('passed ->', path.join(outDir, 'studio-avatar-steps57.json'))
