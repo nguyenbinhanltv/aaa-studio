@@ -34,6 +34,8 @@
 //    or a clip that does not exist is still named.
 // 9. A .glb or .vrm dropped on the picture comes on stage as one opened from the sheet; another file is told what is taken,
 //    and the browser opens none of them itself.
+// 10. In a choice box (the character's, in Hoạt ảnh) a letter or a digit goes to the option that begins with it and runs no
+//    key of the Studio's (H opens the guide, N a note); Space and the arrows are the box's; Ctrl, Alt, F6 and Esc still work.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -457,8 +459,12 @@ try {
     await pick(page, 'ta-hoi-yen')
     for (const q of ['item=ta-hoi-yen&ws=animation&clip=idle&t=0.5', 'item=ta-hoi-yen&ws=character', 'item=nobody&ws=animation']) {
       const link = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-      await link.goto(demoURL(base + 'studio?' + q)); await link.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 }); await link.evaluate(() => window.__studio.ready); await link.waitForTimeout(700)
-      ;(told.links ??= []).push([await toasts(link), await link.evaluate(() => document.querySelector('[data-ui="stage-missing"]').checkVisibility())])
+      // Every message from the first moment on: on a busy computer one has gone before the page is ready.
+      await link.addInitScript(() => { window.__told = []; new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches('[data-hook="toast"]')) window.__told.push(n.querySelector('span').textContent) }).observe(document, { childList: true, subtree: true }) })
+      await link.goto(demoURL(base + 'studio?' + q)); await link.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 }); await link.evaluate(() => window.__studio.ready)
+      // Either way of saying it, however long her file takes to be refused; then a beat for a second one.
+      await link.waitForFunction(() => document.querySelector('[data-ui="stage-missing"]').checkVisibility() || window.__told.length, null, { timeout: 30000 }).catch(() => {}); await link.waitForTimeout(700)
+      ;(told.links ??= []).push([await link.evaluate(() => window.__told), await link.evaluate(() => document.querySelector('[data-ui="stage-missing"]').checkVisibility())])
       await link.close()
     }
     await tab(page, 'ws:character')
@@ -504,6 +510,35 @@ try {
     assert.deepEqual([png.item, png.said], ['Mẫu.vrm', 'Không mở được ảnh.png: chỉ nhận .glb, .gltf hoặc .vrm tự chứa'], 'another file dropped on the picture')
     assert.deepEqual([glb.tabs, vrm.tabs, png.tabs], [1, 1, 1], 'the browser opened the dropped file itself')
     await pick(page, 'hiyuki')
+  }
+  // ---- 10. letters in a choice box ----
+  {
+    await tab(page, 'ws:animation'); await pick(page, 'tacet')
+    await ev(() => { const s = window.__studio; s.tl.pick(s.tl.list()[0].name); s.tl.seek(0.2) })
+    const box = '#studio [data-hook="picker"] select'
+    const now = () => ev(() => ({ item: window.__studio.state().item, box: document.activeElement === document.querySelector('#studio [data-hook="picker"] select'), guide: !!document.querySelector('[data-dialog="guide"]')?.checkVisibility(), note: window.__studio.notes.writing, stopped: window.__studio.tl.stopped, t: +(window.__studio.now().t ?? 0).toFixed(2) }))
+    const keys = (report.choiceKeys = {})
+    await page.focus(box)
+    for (const k of ['1', 'n', 'hi']) { await page.keyboard.type(k); await page.waitForTimeout(300); keys[k] = await now(); if (!keys[k].box) break; await page.waitForTimeout(1000) } // letters within a second add up
+    say('choice box', JSON.stringify(keys))
+    const same = { item: 'tacet', box: true, guide: false, note: false, stopped: true, t: 0.2 }
+    assert.deepEqual([keys['1'], keys.n], [same, same], 'a letter or a digit in a choice box runs a key of the Studio')
+    assert.deepEqual([keys.hi?.item, keys.hi?.box, keys.hi?.guide], ['hiyuki', true, false], 'HI in the choice box does not go to HIYUKI')
+    await pick(page, 'tacet'); await ev(() => { const s = window.__studio; s.tl.pick(s.tl.list()[0].name); s.tl.seek(0.2) })
+    // The box's own: Space opens its list and does not play; an arrow changes the choice and steps no frame.
+    await page.focus(box); await page.keyboard.press('Space'); await page.waitForTimeout(300)
+    keys.space = await now(); await page.keyboard.press('Escape'); await page.waitForTimeout(200)
+    await page.focus(box); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(500); keys.arrow = await now()
+    assert.deepEqual([keys.space, keys.arrow.item, keys.arrow.box], [same, 'ta-hoi-yen', true], 'Space or an arrow is not the choice box\'s own')
+    // The Studio's: Ctrl+K, Alt+4, F6, and Esc for an open layer.
+    await page.keyboard.press('Control+k'); await page.waitForTimeout(300); keys.ctrl = await ev(() => window.__studio.palette.shown); await page.keyboard.press('Escape'); await page.waitForTimeout(300)
+    await page.focus(box); await page.keyboard.press('F6'); keys.f6 = await ev(() => document.activeElement?.closest('#studio > [data-ui]')?.dataset.ui)
+    await tab(page, 'panel:scene'); await page.focus(box); await page.keyboard.press('Escape'); await page.waitForTimeout(200)
+    keys.esc = await ev(() => document.querySelector('#studio [data-ui="panel:scene"][data-hook="pop"]').checkVisibility())
+    await page.focus(box); await page.keyboard.press('Alt+4'); await page.waitForTimeout(300); keys.alt = await ev(() => document.documentElement.dataset.studioWs)
+    say('choice box, the Studio\'s keys', JSON.stringify([keys.ctrl, keys.f6, keys.esc, keys.alt]))
+    assert.deepEqual([keys.ctrl, keys.f6, keys.esc, keys.alt], [true, 'viewport', false, 'vfx'], 'Ctrl+K, F6, Esc or Alt+4 does not work from a choice box')
+    await tab(page, 'ws:animation'); await pick(page, 'hiyuki')
   }
   // ---- 7. the way back after turning and zooming the picture ----
   await tab(page, 'ws:character')
