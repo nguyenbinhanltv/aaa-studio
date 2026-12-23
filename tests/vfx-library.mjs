@@ -4,6 +4,7 @@
 //            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; (UX11) at 1366 x 768 at least 12 cards are
 //            whole in the main region and a scroll of 120 frames has a median frame of at most 17.5 ms
 //            "chém lửa" and "fire slash" find what they mean, on an English page too, a name with the word itself first
+//            Hiệu ứng kế goes through the cards found, not the whole catalogue
 //   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, Về lưới
 //            brings the grid back, and the card keeps the room's last picture. A room not opened yet has its cell of the
 //            project's one picture, at most 200 kB, asked for when the group shows; a room the project has none of, the icon
@@ -252,6 +253,22 @@ try {
   })
   for (const q of ['chém lửa', 'kiếm lửa', 'fire slash']) assert(wishes[q].includes('fire-god-sword'), `"${q}" finds ` + wishes[q])
   assert(['fire-god-sword', 'energy-sword-wave', 'precision-sword-rain'].every((id) => wishes.sword.slice(0, 3).includes(id)) && wishes.sword.includes('weapon-smear'), '"sword" finds ' + wishes.sword)
+  // Hiệu ứng kế steps through what the grid lists, in its order.
+  const turn = await v(async () => {
+    const wait = (n) => new Promise((r) => setTimeout(r, n))
+    await window.__studio.vfx.library().search('impact-frame')
+    const seen = [], now = () => window.__studio.vfx.room()?.state?.id
+    await window.__studio.vfx.library().view('impact-frame')
+    for (let i = 0; i < 2; i++) {
+      const was = now()
+      document.querySelector('#studio [data-cmd="room.next"]').click()
+      for (let k = 0; k < 100 && now() === was; k++) await wait(50)
+      seen.push(now())
+    }
+    await window.__studio.commands.run('lib.grid')
+    return seen
+  })
+  assert.deepEqual(turn, ['impact-frame-2', 'impact-frame'], 'Hiệu ứng kế among the two found')
   await v(() => window.__studio.vfx.library().search(''))
   const screen = await v(() => window.__studio.vfx.library().group('screen'))
   assert.equal(screen, 2, 'group screen leaves ' + screen)

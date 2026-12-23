@@ -54,9 +54,11 @@ export interface VendorRoom extends LabHost {
   blank(on: boolean): void;
 }
 
-/** The effect the reference room shows, and who follows it (libraryPanel). */
+/** The effect the reference room shows, who follows it, and the effects its two buttons step through: those the grid lists
+ *  (libraryPanel). */
 let shownNow: string | null = null,
-  onShown: ((id: string) => void) | null = null;
+  onShown: ((id: string) => void) | null = null,
+  inTurn: () => string[] = () => [];
 
 export function vendorRoom(): VendorRoom {
   let source: ReturnType<typeof vendorSource> | null = null;
@@ -95,8 +97,10 @@ export function vendorRoom(): VendorRoom {
       view = ctx.view;
       ctx.view.set({ draw: () => source?.render(), resize: home });
       const step = (by: number) => {
-        const at = entries.findIndex((e) => e.id === source?.entry.id);
-        void select(entries[(at + by + entries.length) % entries.length].id);
+        const now = source?.entry.id ?? "",
+          listed = inTurn(),
+          ids = listed.length > 1 && listed.includes(now) ? listed : entries.map((e) => e.id);
+        void select(ids[(ids.indexOf(now) + by + ids.length) % ids.length]);
       };
       ctx.command("room.prev", t("Previous effect"), () => step(-1));
       ctx.command("room.next", t("Next effect"), () => step(1));
@@ -574,6 +578,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     { id: "lib.unplace", title: t("Take the effect out of the scene"), group: g, enabled: () => !!placed, run: unplace },
     { id: "lib.anchor", title: t("Anchor, offset and scale of the effect in the scene"), group: g, run: (a) => setAnchor((a ?? {}) as Parameters<typeof setAnchor>[0]) },
   );
+  inTurn = () => listed().flatMap((c) => ("fx" in c ? [c.id] : []));
   // The reference room moved to another effect by itself (its two buttons, a note): its card is the chosen one.
   onShown = (id) => {
     const c = cardOf(id);
