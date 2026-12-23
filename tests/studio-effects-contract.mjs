@@ -144,10 +144,10 @@ console.log('Studio Demo: layers', LAYERS.map((l) => l.id).join(' '), '· tune',
   const own = { id: 'mine' }
   const made = await room('mine', [], async (id) => (id === 'mine' ? own : undefined))
   assert.equal(made(), own, "the project's own room")
-  await assert.rejects(room('eclipse', [], undefined, false), /không dùng thư viện VFX tham khảo/, 'a reference room for a project that does not use the library')
-  await assert.rejects(room('vendor', [], undefined, false), /không dùng thư viện VFX tham khảo/, 'the 98 cards for a project that does not use the library')
-  await assert.rejects(room('nowhere', [], undefined, true), /Không có phòng "nowhere"/)
-  await assert.rejects(room('later', [{ id: 'later', title: 'Sau', loop: 'V9', range: '', topics: '', ready: false }], undefined, true), /chưa vào Studio/)
+  await assert.rejects(room('eclipse', [], undefined, false), /does not use the reference VFX library/, 'a reference room for a project that does not use the library')
+  await assert.rejects(room('vendor', [], undefined, false), /does not use the reference VFX library/, 'the 98 cards for a project that does not use the library')
+  await assert.rejects(room('nowhere', [], undefined, true), /There is no room "nowhere"/)
+  await assert.rejects(room('later', [{ id: 'later', title: 'Sau', loop: 'V9', range: '', topics: '', ready: false }], undefined, true), /is not in the Studio yet \(round V9\)/)
   console.log('rooms: own first, reference only when listed or declared, others refused')
 }
 console.log('studio-effects-contract: ok')

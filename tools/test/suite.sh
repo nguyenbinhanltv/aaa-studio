@@ -163,6 +163,7 @@ run node tests/e-sources.mjs # 14 seeded breaks of a project's sources manifest 
 run node tests/attachments.mjs # what a project puts in a character's hands
 run node tests/e-vfx-shared.mjs # packages/vfx on its own, and the skill's old paths
 q node tests/project.mjs "$DIST"
+run node tests/studio-effects-contract.mjs # the effects capability: a project's layers and rooms by its own names
 run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with their material
 q node tests/studio-render-hooks.mjs "$DIST" # U4.1: one registry for the scene's render hooks, in the code and on the page
 run node tests/studio-mount.mjs # U4.2: the parts of mount()
