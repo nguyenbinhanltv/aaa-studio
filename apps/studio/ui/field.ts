@@ -176,15 +176,21 @@ export function selectField(o: { label: string; class?: string; hook?: string } 
   return { root: h("div", { class: o.class ?? "ui-numfield", data: { hook: o.hook } }, label(o.label, s.select.id), s.root), select: s.select };
 }
 
-/** A search box: type=search, named, Enter takes the first match, Esc is the Studio's (it clears and leaves). */
-export function searchField(o: { label: string; placeholder?: string; class?: string; hook?: string; onInput(text: string): void; onEnter?(text: string): void }) {
+/** A search box: type=search, named; Enter takes the first match, ArrowDown goes to it, Esc is the Studio's (it clears
+ *  and leaves). */
+export function searchField(o: { label: string; placeholder?: string; class?: string; hook?: string; onInput(text: string): void; /** What the words find, in the list's order. */ results?(): HTMLElement[] }) {
   const box = h("input", { type: "search", class: o.class ?? "ui-input", placeholder: o.placeholder ?? o.label, "aria-label": o.label, autocomplete: "off", spellcheck: "false", data: { hook: o.hook } });
   box.addEventListener("input", () => o.onInput(box.value));
   box.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && o.onEnter) {
-      e.preventDefault();
-      o.onEnter(box.value);
-    }
+    // Enter with words typed takes the first that shows; ArrowDown goes to it, or with no words to the one chosen now.
+    if ((e.key !== "Enter" && e.key !== "ArrowDown") || !o.results || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault();
+    const found = o.results().filter((r) => r.checkVisibility()),
+      words = !!box.value.trim();
+    if (e.key === "Enter") return void (words && found[0]?.click());
+    const to = (!words && found.find((r) => r.matches('[aria-current="true"], [aria-pressed="true"], [aria-selected="true"]'))) || found[0];
+    // A grid holds the focus itself and marks the picture it is on.
+    (to?.closest<HTMLElement>('[role="listbox"][tabindex="0"]') ?? to)?.focus();
   });
   return box;
 }

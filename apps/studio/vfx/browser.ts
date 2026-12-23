@@ -55,7 +55,7 @@ function sort(takes: Clip[], whole: (name: string) => boolean) {
 }
 
 export function takeBrowser() {
-  const find = searchField({ label: t("Find a move"), onInput: () => filter() });
+  const find = searchField({ label: t("Find a move"), onInput: () => filter(), results: () => [...rows.values()] });
   const list = h("div", { data: { hook: "takes" }, class: "vx-takes flex flex-col gap-3" });
   const empty = emptyState({ compact: true, hidden: true, say: t("No move matches.") });
   const root = h("div", { data: { hook: "takes-panel" }, class: "vx-swords flex flex-col gap-3", hidden: true }, find, list, empty);

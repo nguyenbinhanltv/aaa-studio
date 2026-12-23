@@ -69,7 +69,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     sync();
   };
   // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
-  const search = searchField({ label: t("Find a clip"), placeholder: t("Find a clip…"), class: "st-search", onInput: look });
+  const search = searchField({ label: t("Find a clip"), placeholder: t("Find a clip…"), class: "st-search", onInput: look, results: () => [...rows.querySelectorAll("button")] });
   search.onkeydown = (e) => e.stopPropagation();
   const clear = () => {
     search.value = "";

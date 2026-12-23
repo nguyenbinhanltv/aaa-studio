@@ -48,7 +48,7 @@ const plain = fold;
 
 export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id: string) => string = () => "", pictureOf: (id: string) => string | undefined = () => undefined) {
   const root = h("nav", { class: "st-tree group/tree", data: { hook: "tree", view: "rows" }, "aria-label": t("Characters, bosses and weapons") }),
-    find = searchField({ label: t("Find an item"), placeholder: t("Find an item…"), hook: "tree-find", class: "ui-input st-find min-w-0 flex-1", onInput: () => draw(), onEnter: (text) => text.trim() && first() && choose(first()!.it.id) }),
+    find = searchField({ label: t("Find an item"), placeholder: t("Find an item…"), hook: "tree-find", class: "ui-input st-find min-w-0 flex-1", onInput: () => draw(), results: () => [...rows.values()].map((r) => r.b) }),
     box = h("div", { class: "st-treebox flex flex-col gap-1", role: "tree", "aria-label": t("Items") }),
     none = emptyState({ compact: true, hook: "tree-none", class: "st-none", say: t("No item matches.") });
   // Keys typed in the find box stay there (letters are not the Studio's shortcuts while typing).
@@ -66,7 +66,6 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
     heads = new Map<string, { head: HTMLButtonElement; group: HTMLElement }>();
   none.hidden = true;
   root.append(none);
-  const first = () => [...rows.values()].find((r) => !r.b.hidden);
   /** A row at the end of its group (a new group goes last). */
   function addRow(it: Row) {
     let g = heads.get(it.group);

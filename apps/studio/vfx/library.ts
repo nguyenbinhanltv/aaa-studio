@@ -281,6 +281,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     placeholder: t("Find a name, a group or a test room…"),
     hook: "library-search", class: "ui-input vx-search h-9 w-full max-w-[420px]",
     onInput: (text) => void commands.run("lib.search", text),
+    results: () => grid.cursor(),
   });
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
     count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),

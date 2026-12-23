@@ -92,7 +92,7 @@ export async function openProject(inStudio: boolean) {
     file.multiple = !replace
     file.click()
   }
-  const filter = searchField({ label: t('Search assets'), placeholder: t('Find a model, clip, sound…'), class: 'ui-input min-w-40 flex-1', onInput: () => rows() })
+  const filter = searchField({ label: t('Search assets'), placeholder: t('Find a model, clip, sound…'), class: 'ui-input min-w-40 flex-1', onInput: () => rows(), results: () => [...list.querySelectorAll<HTMLElement>('[data-asset]')] })
   filter.dataset.filter = ''
   const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 22 MiB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
   const upload = h('div', { class: 'flex flex-wrap gap-1.5 empty:hidden', ...data('upload') })
@@ -289,7 +289,7 @@ export async function openProject(inStudio: boolean) {
             tabIndex: r.id === chosen ? 0 : -1,
             'aria-selected': String(r.id === chosen),
             data: { asset: r.id, kind: r.kind },
-            on: { click: () => choose(r.id, true), dblclick: () => r.model && void view(r.model) },
+            on: { click: () => choose(r.id), focus: () => r.id !== chosen && choose(r.id), dblclick: () => r.model && void view(r.model) },
           },
           h('span', { class: 'grid h-14 place-items-center rounded-lg bg-inset text-dim group-aria-selected:bg-panel group-aria-selected:text-accent [&_svg]:size-5', 'aria-hidden': 'true' }, icon(KINDS[r.kind]?.icon ?? 'folder')),
           h('span', { class: 'truncate px-1 text-sm text-fg', data: { label: '' } }, r.label),

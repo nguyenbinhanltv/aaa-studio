@@ -56,7 +56,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
 
   // ---- browser ----
   const count = h("span", { class: "sfx-count", "aria-live": "polite" });
-  const search = searchField({ label: t("Find a sound"), placeholder: t("Name, slot or move…"), hook: "sfx-search", class: "ui-input sfx-search", onInput: (t) => query.set(t) });
+  const search = searchField({ label: t("Find a sound"), placeholder: t("Name, slot or move…"), hook: "sfx-search", class: "ui-input sfx-search", onInput: (t) => query.set(t), results: () => [...list.querySelectorAll<HTMLElement>(".sfx-row")] });
   const groupSelect = selectField({
     label: t("Group by"),
     hook: "sfx-groupby", class: "sfx-groupby",

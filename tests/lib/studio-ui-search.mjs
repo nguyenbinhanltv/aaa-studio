@@ -1,7 +1,7 @@
 // Every search box answers one query alike (apps/studio/ui/find.ts), for tests/studio-ui.mjs: a name typed as it is
 // written, without its marks, with spaces round and inside it, its words the other way round and in capitals finds the
 // same rows in the clip list, the item tree, the move list, Thư viện SFX, Thư viện VFX and Tài nguyên; an empty box
-// shows every row again. A clip search that finds nothing says so and can be cleared. The clip list brings the clip on the bar into view when another one comes on it.
+// shows every row again. In each, ArrowDown goes to the first row found and Enter chooses it. A clip search that finds nothing says so and can be cleared. The clip list brings the clip on the bar into view when another one comes on it.
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
 
@@ -43,6 +43,20 @@ export async function search({ browser, base, errors }) {
     assert(n > 0 && n < all, `${where}: "${name}" finds ${n} of ${all}`)
     assert(Object.values(found).every((x) => x === n), `${where}: one name, different answers: ${JSON.stringify(found)}`)
     assert.equal(report[where].again, all, `${where}: an empty box does not show every row again`)
+    // From the box by keys alone: ArrowDown goes to the first row found, Enter in the box chooses it and leaves the focus there.
+    await count(name)
+    await box.press('ArrowDown')
+    const went = await page.evaluate((s) => {
+      const first = [...document.querySelectorAll(s)].find((e) => e.checkVisibility()), at = document.activeElement
+      return at === first || at.getAttribute('aria-activedescendant') === first.id && !!first.id
+    }, rows)
+    assert(went, `${where}: ArrowDown does not go to the first row found`)
+    await box.focus()
+    await box.press('Enter')
+    await page.waitForFunction((s) => [...document.querySelectorAll(s)].find((e) => e.checkVisibility())?.matches('[aria-current="true"], [aria-pressed="true"], [aria-selected="true"]'), rows, { timeout: 20000 })
+    assert.equal(await box.evaluate((e) => e === document.activeElement), true, `${where}: Enter takes the focus out of the box`)
+    await count('')
+    if (where === 'ws:character') await page.evaluate(() => window.__studio.choose('hiyuki'))
   }
   // Nothing matches: the clip list says which words, also when they were typed for the item before, and gives a way out by
   // the button (the focus goes back to the box) and by Esc.
