@@ -14,7 +14,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {dataRoot,validId} from './store/paths.mjs';
-import {readProject,saveProject,fileIn,StoreError} from './store/project-folder.mjs';
+import {readProject,saveLocked,withLock,fileIn,StoreError} from './store/project-folder.mjs';
 import {characterFolder} from './store/characters.mjs';
 import {atomicWrite} from './store/atomic.mjs';
 import {isFinished} from './store/progress.mjs';
@@ -99,6 +99,13 @@ export async function addMotion(root,bytes,name){
 }
 
 /* ---------- the handler ---------- */
+// A small change of project.json, read and written under one lock: another window or a script that saves at the same
+// moment goes before it or after it, and neither change is lost. A change that answers false saves nothing.
+const edit=(folder,change)=>withLock(folder,async()=>{
+ const {project,stamp}=await readProject(folder),answer=change(project);
+ if(answer!==false)await saveLocked(folder,project,null,{expected:stamp,snapshot:false});
+ return answer;
+});
 export function createLateHandler({root=dataRoot()}={}){
  return async function handle(req,res,pathname){
   try{
@@ -122,18 +129,14 @@ export function createLateHandler({root=dataRoot()}={}){
    if(req.method!=='GET')await requestStore(root).assertWritable(id);
    if(action==='info'){
     if(req.method!=='PATCH')throw new ApiError('method_not_allowed');
-    const patch=await readJSON(req),{project:p,stamp}=await readProject(folder);
-    const info=applyInfo(p,patch);
-    await saveProject(folder,p,null,{expected:stamp,snapshot:false});
-    return sendJSON(res,200,{info}),true;
+    const patch=await readJSON(req);
+    return sendJSON(res,200,{info:await edit(folder,p=>applyInfo(p,patch))}),true;
    }
    if(action==='gaze'){
     if(req.method!=='PATCH')throw new ApiError('method_not_allowed');
-    const {scale}=await readJSON(req),{project:p,stamp}=await readProject(folder);
+    const {scale}=await readJSON(req);
     if(!validGazeScale(scale))throw new ApiError('bad_request','視線の動く大きさは 50〜250% で指定してください。');
-    p.gazeScale=Math.round(scale*100)/100;
-    await saveProject(folder,p,null,{expected:stamp,snapshot:false});
-    return sendJSON(res,200,{gazeScale:p.gazeScale}),true;
+    return sendJSON(res,200,{gazeScale:await edit(folder,p=>p.gazeScale=Math.round(scale*100)/100)}),true;
    }
    if(action==='review'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');
@@ -142,9 +145,11 @@ export function createLateHandler({root=dataRoot()}={}){
    }
    if(action==='finish'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');
-    const {project:p,stamp}=await readProject(folder);
-    if(!currentReviewVRM(p))throw new ApiError('no_vrm','動作確認できる VRM がまだありません。');
-    if(!isFinished(p)){p.app={...(p.app||{}),finished:true};await saveProject(folder,p,null,{expected:stamp,snapshot:false});}
+    await edit(folder,p=>{
+     if(!currentReviewVRM(p))throw new ApiError('no_vrm','動作確認できる VRM がまだありません。');
+     if(isFinished(p))return false;
+     p.app={...(p.app||{}),finished:true};
+    });
     return sendJSON(res,200,{ok:true,id,finished:true}),true;
    }
   }catch(e){await sendError(res,e,root);return true;}

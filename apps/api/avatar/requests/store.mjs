@@ -237,19 +237,14 @@ async function dropBase(folder){await retry(()=>fs.rm(baseFile(folder),{force:tr
 // previous generation (so its files stay one generation), then unused files are swept.
 async function restoreBase(folder){
  let base;try{base=await fs.readFile(baseFile(folder));}catch(e){if(e.code==='ENOENT')return;throw e;}
- for(let attempt=0;;attempt++){
-  try{
-   await withLock(folder,async()=>{
-    const current=await readProjectBytes(folder);
-    if(current&&digest(current)!==digest(base)){
-     await atomicWrite(path.join(folder,PREVIOUS_FILE),current);
-     await atomicWrite(path.join(folder,PROJECT_FILE),base);
-    }
-    await dropBase(folder);
-   });
-   break;
-  }catch(e){if(e.code!=='busy'||attempt>=20)throw e;await new Promise(r=>setTimeout(r,250));}
- }
+ await withLock(folder,async()=>{
+  const current=await readProjectBytes(folder);
+  if(current&&digest(current)!==digest(base)){
+   await atomicWrite(path.join(folder,PREVIOUS_FILE),current);
+   await atomicWrite(path.join(folder,PROJECT_FILE),base);
+  }
+  await dropBase(folder);
+ });
  await sweep(folder).catch(()=>{});
 }
 

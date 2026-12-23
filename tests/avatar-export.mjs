@@ -5,7 +5,8 @@
 //   rig          the agent's `rig` request (begin, the review VRM registered, complete): the character is at Rig and its
 //                VRM loads with three-vrm: humanoid, springs, no expressions yet
 //   expressions  the agent's `expressions` request: the review VRM now has 13 expressions; the character is at Biểu cảm
-//   the user     gaze range 1.5 (Biểu cảm), Thông tin VRM filled in, Sang Chạy thử, Hoàn tất
+//   the user     gaze range 1.5 (Biểu cảm), Thông tin VRM filled in, Sang Chạy thử, Hoàn tất; two windows and a script
+//                that save at the same moment all keep their change
 //   export.vrm   in the Studio: GLTFLoader + VRMLoaderPlugin (@pixiv/three-vrm, the Studio's copy) read the humanoid
 //                bones, the 13 expressions, the bone lookAt scaled by the gaze range, the springs and the meta, which
 //                equals Thông tin VRM; the workshop's player (packages/avatar/preview-avatar.mjs) plays the walk VRMA on it
@@ -138,9 +139,21 @@ try {
   same((await api('PATCH', `/api/characters/${A}/gaze`, { scale: 1.5 })).json, { gazeScale: 1.5 }, 'gaze range saved')
   const info = { name: 'Hạ Tuyết', author: 'Vesper Studio', version: '1.2', contact: 'https://example.test/ha-tuyet', avatar: 'onlyAuthor', commercial: 'personalProfit', modify: 'allowModification', credit: 'unnecessary' }
   same((await api('PATCH', `/api/characters/${A}/info`, info)).json.info, info, 'Thông tin VRM saved')
+  // Two windows and a script of the agent at the same moment: nobody is refused and every change is kept.
+  const PATCH = (what, body) => api('PATCH', `/api/characters/${A}/${what}`, body).then((r) => r.json?.error?.code ?? r.status)
+  same(
+    await Promise.all([PATCH('info', { author: 'Cửa sổ 1' }), PATCH('gaze', { scale: 2 }), updateCharacter(folderOf(A), (p) => void (p.app.features = 'tóc dài')).then((r) => r.saved)]),
+    [200, 200, true],
+    'saves at the same moment',
+  )
+  same([project(A).vrmMetadata.authors, project(A).gazeScale, project(A).app.features], [['Cửa sổ 1'], 2, 'tóc dài'], 'every one of them is kept')
+  same(await Promise.all([PATCH('info', { author: info.author }), PATCH('gaze', { scale: 1.5 })]), [200, 200], 'and back')
   same((await api('GET', `/api/characters/${A}/export.vrm`)).json?.error?.code, 'not_finished', 'export.vrm before Hoàn tất is refused')
-  same((await api('POST', `/api/characters/${A}/review`, {})).json?.step, 'review', 'Sang Chạy thử')
-  same((await api('POST', `/api/characters/${A}/finish`, {})).json?.finished, true, 'Hoàn tất')
+  const step = (to) => api('POST', `/api/characters/${A}/${to}`, {})
+  const [tested] = await Promise.all([step('review'), PATCH('info', { version: '1.1' })])
+  same(tested.json?.step, 'review', 'Sang Chạy thử')
+  const [finished] = await Promise.all([step('finish'), PATCH('info', { version: info.version })])
+  same([finished.json?.finished, project(A).app.finished, project(A).vrmMetadata.version], [true, true, info.version], 'Hoàn tất, beside a change of Thông tin VRM')
 
   // ---- Xuất VRM.
   const exported = await api('GET', `/api/characters/${A}/export.vrm`)
