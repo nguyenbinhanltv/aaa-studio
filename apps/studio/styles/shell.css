@@ -124,6 +124,19 @@ html[data-studio-bar="off"].studio-shell #field {
 #studio .sh-rail .ui-tab[aria-selected="true"] {
   @apply border-tint bg-tint text-accent shadow-glow;
 }
+/* The logo and the name, as high as the top bar beside them. */
+#studio .sh-brand {
+  @apply -mt-2 flex h-12 flex-none items-center gap-3 px-2.5 font-sans text-md font-semibold whitespace-nowrap text-fg;
+}
+#studio[data-rail="icons"] .sh-brand {
+  @apply justify-center px-0;
+}
+/* A short window keeps its room for the workspaces and the row of tools under them. */
+@media (max-height: 660px) {
+  #studio .sh-brand {
+    display: none;
+  }
+}
 #studio .sh-rail-group {
   @apply flex h-7 flex-none items-end px-2.5 pb-1 font-sans text-xs text-dim;
 }

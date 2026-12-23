@@ -47,7 +47,7 @@ a { color: inherit; }
 .skip:focus { transform: none; }
 
 .bar { display: flex; align-items: center; gap: 12px; height: 72px; max-width: 1240px; margin: auto; padding: 0 var(--edge); }
-.brand { margin-right: auto; font: 700 24px/1 var(--head); }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font: 700 24px/1 var(--head); }
 .narrow, .site { display: none; }
 [data-site] .site { display: block; max-width: 44ch; color: var(--muted-foreground); font-size: 14px; line-height: 1.5; }
 

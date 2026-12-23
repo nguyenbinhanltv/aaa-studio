@@ -229,6 +229,15 @@
   --st-motion-fast: 80ms;
   --st-motion: 160ms;
 }
+/* The logo (docs/planning/logo.md): one drawing, brand/mark.svg, in the accent of the theme round it. */
+.brand-mark {
+  flex: none;
+  width: 34px;
+  aspect-ratio: 49 / 30;
+  background: var(--st-accent);
+  mask: url("../brand/mark.svg") center / contain no-repeat;
+  forced-color-adjust: none;
+}
 @media (prefers-reduced-motion: reduce) {
   :root {
     --st-motion-fast: 0ms;

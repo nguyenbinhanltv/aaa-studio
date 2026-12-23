@@ -55,7 +55,7 @@ export function itemStage(o: {
       title.name.textContent = cast.item.name;
       title.sub.textContent = cast.item.sub;
     }
-    document.title = `Vesper Studio · ${cast.item.name}`; // Studio v3 B1: index.html's title until an item is open
+    document.title = `AAA Studio · ${cast.item.name}`; // Studio v3 B1: index.html's title until an item is open
     tree.select(cast.item.id);
     camera.draw(cam);
     modes.draw();
