@@ -27,7 +27,7 @@ Read in the code of `main` at `8e911e81`.
 | 2 | The database is called synchronously, on about 140 lines in 14 files. A PostgreSQL client is asynchronous, so every caller changes, not only `db.ts` | `apps/api/db.ts`, `apps/api/catalog.ts`, `apps/api/release.ts`, `apps/api/jobs.ts` |
 | 3 | One writer per store, held by `writer.lock`. Nothing in the code had to think about two writers | `apps/api/db.ts` |
 | 4 | Files are written while a transaction is open: a save stores the model and the document inside it | `editor` in `apps/api/editor.ts` |
-| 5 | Characters, notes and their pictures are folders, not rows. The character engine reads its files synchronously and replaces `project.json` by a rename | `apps/api/avatar/store/project-folder.mjs`, `tools/studio-notes-core.mjs` |
+| 5 | Characters, notes and their pictures are folders, not rows. The character engine reads its files synchronously and replaces `project.json` by a rename | `apps/api/avatar/store/project-folder.mjs`, `apps/api/notes.ts` |
 | 6 | `studio-demo` is the same project ID for everyone, so a project ID alone cannot say whose row it is | `apps/api/registry.ts` |
 | 7 | A model travels as base64 inside JSON and may be 22 MB at most | `checkGlb` in `apps/api/editor.ts` |
 | 8 | The network policy lets the pods talk to nothing in the cluster | `k8s/network.yaml` |
