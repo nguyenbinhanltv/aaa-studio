@@ -133,6 +133,9 @@ try {
   const imagesButton = () => v(() => { const b = document.querySelector('#studio [data-ask="images"]'); return b && { disabled: b.disabled, title: b.title } })
   report.sourceEmpty = { ...empty, images: await imagesButton() }
   assert(empty.wide && empty.drop, 'no wide frame or no drop zone: ' + JSON.stringify(empty))
+  // What the pointer does to the picture is said only where there is one to turn: not here, on the mesh.
+  const pointer = () => v(() => [...document.querySelectorAll('#studio [data-hook="status-hints"] span')].filter((e) => e.checkVisibility()).map((e) => e.textContent))
+  report.hints = { source: await pointer() }
   assert.deepEqual(empty.tips, ['Cả người', 'Một nhân vật', 'Ít che khuất', 'Nền đơn giản'])
   assert(!empty.features, 'Đặc điểm cần giữ shows before the source picture')
   assert((await imagesButton()).disabled && /cần ảnh nguồn/.test((await imagesButton()).title), 'the images request is not refused without a picture')
@@ -410,6 +413,8 @@ try {
   report.mesh = { state: e.meshes, spot, turntable: e.turntable }
   assert(!('wide' in (await v(() => ({ ...document.querySelector('#studio [data-ui="avatar-frame"]').dataset })))), 'the frame stays wide on Kiểm mesh')
   assert(e.meshes.head.stats.v > 100 && e.meshes.head.stats.t > 100 && e.meshes.head.stats.m === 1, 'the head numbers: ' + JSON.stringify(e.meshes.head))
+  report.hints.mesh = await pointer()
+  assert.deepEqual(report.hints, { source: [], mesh: ['Kéo để xoay', 'Cuộn để zoom'] }, 'the hints of the status bar: ' + JSON.stringify(report.hints))
   assert(spot.place === 'candidates' && spot.geometries >= 1 && e.turntable === 1, 'the mesh is not on the turntable: ' + JSON.stringify({ spot, e }))
   const statText = await v(() => [...document.querySelectorAll('#studio [data-stat]')].map((n) => n.textContent))
   assert(statText.every((t) => /^[\d.]+$/.test(t)), 'the numbers in the Bước pane: ' + statText)
