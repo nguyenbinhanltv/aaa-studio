@@ -10,10 +10,18 @@ import { t } from "../lang";
 import { h, keyed, uid } from "./dom";
 import { effect, text, type Read } from "./store";
 import { progress } from "./bits";
-import { button, offReason } from "./button";
+import { button, offReason, type ButtonOptions } from "./button";
 import { busy, busyWhy, tasks, type Task } from "./tasks";
 
 const stops = new WeakMap<Element, () => void>();
+
+/** "Dừng" of a task. A job that must first end what it plays (Đo tất cả) says that it is stopping. */
+function stopButton(task: Task, o: ButtonOptions) {
+  const word = () => (task.signal.aborted && task.kind === "exclusive" ? t("Stopping…") : t("Stop"));
+  const b = button({ ...o, cmd: "task.cancel", args: task.id }, word());
+  task.signal.addEventListener("abort", () => b.replaceChildren(word()));
+  return b;
+}
 
 function bar(task: Task) {
   const p = progress(task.label, task.total);
@@ -21,7 +29,7 @@ function bar(task: Task) {
   const root = h(
     "div",
     { class: "ui-task", data: { task: task.id } },
-    h("div", { class: "ui-task-head" }, h("span", { class: "ui-task-label" }, task.label), count, button({ variant: "outline", size: "sm", cmd: "task.cancel", args: task.id, attrs: { "data-stop": task.id } }, t("Stop"))),
+    h("div", { class: "ui-task-head" }, h("span", { class: "ui-task-label" }, task.label), count, stopButton(task, { variant: "outline", size: "sm", attrs: { "data-stop": task.id } })),
     p.root,
   );
   const a = text(count, () => `${task.done()} / ${task.total}`);
@@ -76,7 +84,7 @@ export function taskBadge(hide: Read<boolean>) {
     if (task === shown) return;
     shown = task;
     stop?.remove();
-    stop = task && button({ variant: "bare", cmd: "task.cancel", args: task.id, attrs: { class: "ui-taskbadge-stop", title: t("Stop {label}", { label: task.label }) } }, t("Stop"));
+    stop = task && stopButton(task, { variant: "bare", attrs: { class: "ui-taskbadge-stop", title: t("Stop {label}", { label: task.label }) } });
     if (stop) root.append(stop);
     if (task) root.dataset.task = task.id;
     if (label.textContent !== (task?.label ?? "")) label.textContent = task?.label ?? "";

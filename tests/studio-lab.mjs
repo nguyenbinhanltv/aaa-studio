@@ -141,7 +141,7 @@ try {
   // U2.1: the lab measures the subject (apps/studio/subject.ts), HIYUKI's stand, not the hidden fighter. Đo clip này on
   // her walk and her jog (each played once with its travel): frames, travel, planted frames and foot-lock spans on each
   // foot. Khóa chân (Soi clip's foot markers) on the same clips held on the spot: spans on each foot and a carry (the
-  // travel the spot leaves out) above 0.3 m/s. Quét tất cả, stopped after two clips, returns them (N > 0).
+  // travel the spot leaves out) above 0.3 m/s. Quét tất cả, stopped in a clip after two, ends at once and returns the two.
   // U2.8: with Tại chỗ off her 14.92 m walk stays on the grid: at every twentieth of the clip the stage floor stands
   // within the grid's unfaded radius (3.85 m, apps/studio/stagekit/floor.ts) of her root.
   if (want('motion')) {
@@ -233,14 +233,17 @@ try {
       const s = window.__studio
       const before = s.motion.results.length, run = s.motion.scan()
       const until = performance.now() + 120000
-      while (s.motion.results.length < before + 2 && performance.now() < until) await new Promise((f) => setTimeout(f, 100))
-      const task = s.tasks.list().find((t) => t.label === 'Quét tất cả')
+      // Two clips measured, and one on the bar with over 3 s to go.
+      const left = () => (s.tl.current?.dur ?? 0) - (s.tl.at().t ?? Infinity)
+      while ((s.motion.results.length < before + 2 || left() < 3) && performance.now() < until) await new Promise((f) => setTimeout(f, 50))
+      const task = s.tasks.list().find((t) => t.label === 'Quét tất cả'), at = performance.now(), had = s.motion.results.length - before
       if (task) s.tasks.cancel(task.id)
       const out = await run
-      return { n: out.length, total: task?.total ?? 0, clips: out.map((m) => m.clip) }
+      return { n: out.length, had, total: task?.total ?? 0, ms: Math.round(performance.now() - at), clips: out.map((m) => m.clip) }
     })
     say('motion Quét tất cả (stopped after two)', JSON.stringify(scan))
     assert(scan.n >= 2 && scan.total > 0, 'Quét tất cả returned nothing: ' + JSON.stringify(scan))
+    assert(scan.n === scan.had && scan.ms < 1500, 'Dừng waits for the clip being measured: ' + JSON.stringify(scan))
     const floor = await page.evaluate(async () => {
       const s = window.__studio, frame = () => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
       s.tl.setStill(false)

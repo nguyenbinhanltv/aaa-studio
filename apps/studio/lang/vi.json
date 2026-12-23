@@ -288,6 +288,7 @@
     "Start the graphics": "Khởi tạo đồ họa",
     "Step: {name} ({STEPS})": "Bước: {name} ({STEPS})",
     "Stop": "Dừng",
+    "Stopping…": "Đang dừng…",
     "Stop the running task": "Dừng việc đang chạy",
     "Stop {label}": "Dừng {label}",
     "Studio guide": "Hướng dẫn studio",

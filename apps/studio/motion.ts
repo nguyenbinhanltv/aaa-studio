@@ -185,7 +185,7 @@ function measure(clip: string, title: string, all: Sample[]): Motion {
 }
 
 export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost) {
-  let recording: { clip: string; title: string; samples: Sample[]; feet: Feet; last: number; started: number; wall?: number; task?: Task; done: (m: Motion | null) => void } | null = null;
+  let recording: { clip: string; title: string; samples: Sample[]; feet: Feet; last: number; started: number; wall?: number; task?: Task; stop?: AbortSignal; done: (m: Motion | null) => void } | null = null;
   let lastSamples: Sample[] = [];
   const results: Motion[] = [];
   const p = new T.Vector3(),
@@ -215,7 +215,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     }
     const r = recording;
     if (!r) return;
-    if (r.task?.signal.aborted) return drop();
+    if (r.stop?.aborted) return drop();
     const n = host.now();
     const wall = (performance.now() - r.started) / 1000,
       dur = n.dur ?? host.clips().find((c) => c.name === r.clip)?.dur;
@@ -267,20 +267,21 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     trail();
     r.done(m);
   }
-  /** Play `clip` once with its travel and measure it; `task` counts its frames, and its Dừng ends it with nothing measured. */
-  function record(clip: string, task?: Task): Promise<Motion | null> {
+  /** Play `clip` once with its travel and measure it; `task` counts its frames, and `stop` (the Dừng of the task) ends it
+   *  with nothing measured. */
+  function record(clip: string, task?: Task, stop = task?.signal): Promise<Motion | null> {
     finish();
     const feet = host.feet();
     if (!feet) return Promise.resolve(null);
     return new Promise((done) => {
       keepStill = host.still();
       host.inPlace(false);
-      recording = { clip, title: clip, samples: [], feet, last: -1, started: performance.now(), task, done };
+      recording = { clip, title: clip, samples: [], feet, last: -1, started: performance.now(), task, stop, done };
       if (host.play(clip)) recording.title = clipTitle(host.clip() ?? { name: clip });
       else drop();
     });
   }
-  /** Every clip in turn, as a task (Studio v2 L3b: n of N, "Dừng" stops after the clip being measured). */
+  /** Every clip in turn, as a task (Studio v2 L3b: n of N, "Dừng" leaves out the clip being measured). */
   async function scan() {
     // Without feet every clip would play through and measure nothing.
     if (!host.feet()) return [];
@@ -293,7 +294,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         // From the idle stance each time: a blend out of the clip before would count as slide.
         host.settle();
         await new Promise((r) => setTimeout(r, 350));
-        const m = await record(c);
+        const m = await record(c, undefined, task.signal);
         if (m) out.push(m);
         task.step();
         await new Promise((r) => setTimeout(r, 120));
