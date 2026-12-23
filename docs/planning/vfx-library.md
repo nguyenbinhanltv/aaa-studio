@@ -140,7 +140,7 @@ Wisp Circle comes under 2 ms at the lightest level, but its flames then show a p
 
 **All 120 together:** 96 play in the scene as they are, 19 at a lighter level and five in the room only.
 
-**Worth a second look:** Hunter's Scan and Double Jump are nearly the same ring on the ground. Wall Collapse is dust and crumbs without a wall.
+**Worth a second look:** Hunter's Scan and Double Jump are nearly the same ring on the ground. Wall Collapse is dust and crumbs without a wall. On the light stage Fireflies are nearly lost, and Dawn Crest and Iris Shutter turn pale.
 
 ## How Eteru comes in
 
