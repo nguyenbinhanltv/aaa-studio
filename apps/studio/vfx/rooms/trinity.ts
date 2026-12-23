@@ -293,7 +293,10 @@ export function trinityRoom(): LabHost {
       };
       const masks = ctx.choice("room.mask", t("Mask"), MASKS, look.mask, mask, t("The brush mask being drawn"));
       ctx.panel.append(board.root);
-      mask(look.mask);
+      const opens = look.mask;
+      // The other masks drawn on when the room was left show in the effect too.
+      for (const m of MASKS) if (ctx.drawn.has(m.value + ".png")) mask(m.value);
+      mask(opens);
       note(t("Draw straight on the mask the effect reads. Download the PNG to keep the drawing; the JSON keeps the settings only."));
 
       // ---- 50: three moments compared, and the 30-frame measure as a row of the room's table.

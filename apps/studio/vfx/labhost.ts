@@ -136,8 +136,10 @@ export interface LabCtx {
   refresh(): void;
   /** The room replaces a source by another (the reference shelf, one effect at a time) and plays it. */
   swap(old: EffectSource | null, next: EffectSource): Promise<void>;
-  /** The state to open in (a note's), or undefined. */
+  /** The state to open in (a note's, or the one the room was left in), or undefined. */
   initial: unknown;
+  /** What was drawn on the room's masks when it was left, by mask; its paint pad puts it back and leaves it here. */
+  drawn: Map<string, ImageData>;
   /** The shared stage the room stands on (N2). */
   stage: RoomStage;
 }
@@ -213,7 +215,12 @@ interface Opened {
   infos: Map<Dressing, () => StageInfo>;
   /** The room's sources were handed to the player. */
   added: boolean;
+  drawn: LabCtx["drawn"];
+  /** Its state before a hand changed it, as JSON. */
+  made: string;
 }
+/** How a room was left. */
+type Left = Pick<Opened, "drawn" | "made"> & { state: unknown };
 
 export function labShell(host: RoomHost, player: RoomPlayer) {
   /** The room that is open, set only once it has opened completely. */
@@ -223,15 +230,22 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
   let busy: Promise<unknown> = Promise.resolve();
   // What the last room's renderer still held after the room and the viewport's passes were disposed (a leak check).
   let left: { room: string; geometries: number; textures: number } | null = null;
+  /** The rooms left with something set or drawn by hand, until the page reloads: a look at another workspace or room
+   *  closes this one, and it opens again as it was. The reference shelf keeps nothing: its card says what it shows. */
+  const leftAs = new Map<string, Left>();
 
-  /** Open a room. A throw at any step (a chunk that does not load, the viewport, the room's mount, its first source)
+  /** Open a room: as it was left, or in `state` (a note's), or as the library has it (null). A throw at any step (a chunk that does not load, the viewport, the room's mount, its first source)
    *  undoes everything done so far, leaves no room open, toasts the reason and throws it on. */
   async function openRoom(id: string, state?: unknown) {
     await closeRoom();
-    const job: Opened = { id, room: null, view: null, panel: null, rate: null, unwatch: null, dressings: new Set(), infos: new Map(), added: false };
+    if (state === null) leftAs.delete(id);
+    const was = state === undefined && !frozen ? leftAs.get(id) : undefined;
+    const job: Opened = { id, room: null, view: null, panel: null, rate: null, unwatch: null, dressings: new Set(), infos: new Map(), added: false, drawn: was?.drawn ?? new Map(), made: "" };
     try {
-      const done = await mountRoom(job, state);
+      const done = await mountRoom(job, was ? was.state : state);
+      job.made = was?.made ?? JSON.stringify(done.state?.());
       player.changed?.(id);
+      if (was) host.toast(t("The room {title} is as you left it", { title: done.title }), { action: { label: t("Start over"), run: () => void openQueued(id, null).catch(() => {}) } });
       return done;
     } catch (e) {
       if (open === job) open = null;
@@ -442,6 +456,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         await player.activate(next);
       },
       initial: state,
+      drawn: job.drawn,
       stage: stageOf,
     });
     // The stage's two modes, for every room on the stage (not in the comparison, where the lab's backdrop is drawn).
@@ -504,7 +519,12 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     const canvas = frozen ? null : o.view.canvas;
     if (canvas) player.leaving?.(o.id, canvas);
     open = null;
+    const state = o.room.state?.();
     const e = teardown(o);
+    if (!frozen && o.id !== "vendor") {
+      if (o.drawn.size || JSON.stringify(state) !== o.made) leftAs.set(o.id, { state, drawn: o.drawn, made: o.made });
+      else leftAs.delete(o.id);
+    }
     player.changed?.(null);
     if (e === null) return;
     console.error(e);

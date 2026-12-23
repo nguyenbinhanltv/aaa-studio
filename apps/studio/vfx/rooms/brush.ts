@@ -228,6 +228,8 @@ export function brushRoom(): LabHost {
         onPad(name, INKS[i][0]);
         redraw();
       }
+      // The other masks drawn on when the room was left show in the effect and the pictures too.
+      for (const name of Object.keys(set.maps)) if (ctx.drawn.has(`net-chem-${name}.png`)) onPad(name, name);
       choose(brush);
 
       unmount = () => {

@@ -26,6 +26,8 @@ export interface PadSurface {
   ink?: "rgb" | "grey" | "flow";
   /** The exported file's name. */
   file: string;
+  /** Which mask of the room it is, where two have the same file name (the default). */
+  id?: string;
   /** What the pad's heading says is being painted. */
   name: string;
 }
@@ -53,7 +55,7 @@ export interface PaintPad {
 }
 
 export function paintPad(
-  ctx: Pick<LabCtx, "command" | "toggle" | "slider" | "choice" | "toast">,
+  ctx: Pick<LabCtx, "command" | "toggle" | "slider" | "choice" | "toast" | "drawn">,
   o: {
     /** The canvas changed (a stroke under way, an undo, a reset, an import): mark the texture and draw. */
     changed(): void;
@@ -63,7 +65,7 @@ export function paintPad(
     channels?: string[];
   },
 ): PaintPad {
-  const kept = new WeakMap<HTMLCanvasElement, { original: ImageData; undo: ImageData[] }>();
+  const kept = new Map<HTMLCanvasElement, { id: string; original: ImageData; undo: ImageData[]; drawn: boolean }>();
   let surface: PadSurface | null = null,
     g: CanvasRenderingContext2D | null = null,
     erasing = false,
@@ -90,6 +92,7 @@ export function paintPad(
   /** A change is finished: say so, and show how many steps can be undone. */
   function settle() {
     changes++;
+    memory().drawn = true;
     count();
     o.changed();
   }
@@ -240,13 +243,17 @@ export function paintPad(
       if (surface) listen(surface.canvas, false);
       surface = next;
       g = next.canvas.getContext("2d", { willReadFrequently: true })!;
-      if (!kept.has(next.canvas)) kept.set(next.canvas, { original: all(), undo: [] });
+      const id = next.id ?? next.file,
+        drawn = kept.has(next.canvas) ? undefined : ctx.drawn.get(id);
+      if (!kept.has(next.canvas)) kept.set(next.canvas, { id, original: all(), undo: [], drawn: !!drawn });
       next.canvas.classList.add("vx-pad-canvas");
       next.canvas.dataset.hook = "paint-pad";
       listen(next.canvas, true);
       frame.replaceChildren(next.canvas);
       heading.textContent = t("Drawing pad · {name}", { name: next.name });
       count();
+      // What was drawn on it the last time the room was open; "Đặt lại" still gives the original.
+      if (drawn) put(drawn), o.changed();
     },
     info() {
       const c = surface?.canvas;
@@ -255,6 +262,14 @@ export function paintPad(
       return { width: c?.width ?? 0, height: c?.height ?? 0, hash: hash >>> 0, steps: c ? memory().undo.length : 0, changes, erasing, size, shade, channel };
     },
     dispose() {
+      // Left for the next time the room opens: every mask drawn on that is not its original again. One never drawn on is
+      // not compared: a canvas may read back a little differently the second time.
+      for (const [c, { id, original, drawn }] of kept) {
+        if (!drawn) continue;
+        const now = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+        if (now.data.some((v, i) => v !== original.data[i])) ctx.drawn.set(id, now);
+        else ctx.drawn.delete(id);
+      }
       if (surface) listen(surface.canvas, false);
       surface?.canvas.remove();
       surface = g = null;

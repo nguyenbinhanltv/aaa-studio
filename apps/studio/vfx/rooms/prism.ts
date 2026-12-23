@@ -245,7 +245,7 @@ export function prismRoom(): LabHost {
         const canvas = masks.get(p.shape)!;
         mask.image = canvas;
         mask.needsUpdate = true;
-        board.attach({ canvas, erase: "clear", file: "slash.png", name: t("Slash trail · {label}", { label: SHAPES.find((s) => s.value === p.shape)!.label }) });
+        board.attach({ canvas, erase: "clear", file: "slash.png", id: p.shape, name: t("Slash trail · {label}", { label: SHAPES.find((s) => s.value === p.shape)!.label }) });
       }
       /** The lab's choose(): a recipe and its opening moment; the mask is the shape's drawing, or a snapshot's. */
       function choose(v: Recipe, img?: CanvasImageSource) {
@@ -505,6 +505,10 @@ export function prismRoom(): LabHost {
 
       items = store();
       list();
+      // The other shapes drawn on when the room was left are put back at once: a recipe or a copy loaded later replaces them.
+      const opens = p;
+      for (const { value } of SHAPES) if (ctx.drawn.has(value)) (p = { ...opens, shape: value as Recipe["shape"] }), attach();
+      p = opens;
       attach();
       noise();
       show();

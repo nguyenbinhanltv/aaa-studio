@@ -720,6 +720,20 @@ try {
     assert.equal((await pad()).hash, sheet.hash)
     say('brush', 'frame 23', base.bright, +base.white.toFixed(4), 'pad', JSON.stringify(padReport))
     const left = await leave('brush', before)
+    // Left with a stroke drawn on the silk, the room opens again as it was and says so (a look at another workspace lost
+    // the drawing before); "Mở từ đầu" gives the library's own mask again, and leaves nothing to come back to.
+    const openBrush = async () => { await v(() => window.__studio.vfx.open('brush')); return (await thumbs('room.brush'))[0] }
+    const lines = () => page.locator('[data-hook="toast"]', { hasText: 'mở lại như lúc bạn rời đi' })
+    assert.notEqual(await openBrush(), silk, 'what was drawn is lost when the room closes')
+    assert.equal((await pad()).hash, kept.hash, 'another drawing came back')
+    await lines().last().locator('button').click()
+    await page.waitForFunction((hash) => window.__studio.vfx.pad() && window.__studio.vfx.pad().hash !== hash, kept.hash, { timeout: 20000 })
+    assert.equal((await thumbs('room.brush'))[0], silk, '"Mở từ đầu" is not the library\'s mask')
+    await v(() => window.__studio.vfx.close())
+    await v(() => document.querySelectorAll('[data-hook="toast"]').forEach((t) => t.remove()))
+    assert.equal(await openBrush(), silk)
+    assert.equal(await lines().count(), 0, 'a room left untouched says it is as it was left')
+    await leave('brush', before)
     // A note's state opens the room on its ink.
     await v(() => window.__studio.vfx.open('brush', { brush: 'flame' }))
     assert.deepEqual(await v(() => [window.__studio.vfx.room().state.brush, document.querySelector('#studio [data-cmd="room.brush"][aria-pressed="true"]').dataset.brush]), ['flame', 'flame'])

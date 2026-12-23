@@ -253,6 +253,8 @@ export function wyrmRoom(): LabHost {
         size: 4,
       }));
       ctx.panel.append(board.root);
+      // The other frames drawn on when the room was left show in the effect too.
+      tiles.forEach((_, i) => ctx.drawn.has(`strike-${i + 1}.png`) && show(i));
       show(0);
       follow = show;
       ctx.toggle(
