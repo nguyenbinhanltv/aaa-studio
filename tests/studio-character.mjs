@@ -386,6 +386,12 @@ try {
   await pick(page, 'w:xuyen-vu'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
   await tab(page, 'tab:rig')
   stageBar.weaponRig = await ev(() => [...document.querySelectorAll('#studio :is([data-hook="rig-actions"], [data-hook="rig-modes"]) button')].filter((b) => !b.disabled).map((b) => b.dataset.cmd))
+  // The two rows of the tab have their names over them: switches, and modes of which one is on.
+  const rowNames = await ev(() => ['rig-actions', 'rig-modes'].map((hook) => {
+    const row = document.querySelector(`#studio [data-hook="${hook}"]`), name = document.getElementById(row.getAttribute('aria-labelledby'))
+    return [name?.textContent, !!name?.checkVisibility() && name.getBoundingClientRect().bottom <= row.getBoundingClientRect().top]
+  }))
+  assert.deepEqual(rowNames, [['Xem rig trên sân', true], ['Chế độ vật liệu', true]], 'the names of the rows of the Rig tab')
   await pick(page, 'hiyuki'); await page.waitForTimeout(1200); stageBar.off = await bar()
   await page.click('#studio [data-ui="rig"] [data-cmd="rig.skeleton"]'); await page.click('#studio [data-ui="rig"] [data-cmd="rig.wire"]'); stageBar.on = await bar()
   stageBar.added = await ev(() => window.__studio.rig.added())
