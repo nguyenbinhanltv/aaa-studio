@@ -337,22 +337,43 @@ export function avatarWorkshop(o: {
     return c.id;
   }
   /** A file dropped anywhere on the workshop, not only on the drop zone: the browser would open it in the Studio's place.
-   *  A picture is the source picture, of a new character when there is none yet; anything else goes to the import. */
-  async function take(f: File) {
+   *  A picture is the source picture, of a new character when there is none yet; an FBX is a mesh of the user's own
+   *  (steps/mesh-source.ts); anything else goes to the import. */
+  async function take(files: File[], at: Element) {
+    const f = files[0],
+      meshes = files.filter((x) => /\.fbx$/i.test(x.name));
+    if (meshes.length) return void takeMeshes(meshes, at);
     if (!f.type.startsWith("image/")) return void importKit(f);
     if (!list.peek().length && !(await create())) return;
-    const off = commands.all().find((c) => c.id === "avatar.sourcePick")?.why?.();
+    const off = offNow("avatar.sourcePick");
     if (off) o.toast(t("The picture was not taken: {off}.", { off }));
     else await commands.run("avatar.sourcePick", f);
   }
+  /** Head or body: the row or the button the file fell on, else what the user says. A second file is the other one. */
+  async function takeMeshes([f, second]: File[], at: Element) {
+    const off = offNow("avatar.meshFile");
+    if (off) return void o.toast(t("The FBX file was not taken: {off}.", { off }));
+    const on = at.closest<HTMLElement>("[data-mesh-file], [data-pick]")?.dataset;
+    const part =
+      on?.meshFile ??
+      on?.pick ??
+      (await choice(t("Is {name} the head or the body?", { name: f.name }), second ? t("{name} is then the other one.", { name: second.name }) : t("The head comes with the hair, the body with the clothes."), [
+        [t("Head"), "head"],
+        [t("Body"), "body"],
+      ]));
+    if (!part) return;
+    await commands.run("avatar.meshFile", { part, file: f });
+    if (second) await commands.run("avatar.meshFile", { part: part === "head" ? "body" : "head", file: second });
+  }
+  const offNow = (id: string) => commands.all().find((c) => c.id === id)?.why?.();
   const holdsFile = (e: DragEvent) => o.shown.peek() && !e.defaultPrevented && !!e.dataTransfer?.types.includes("Files");
   document.addEventListener("dragover", (e) => holdsFile(e) && e.preventDefault());
   document.addEventListener("drop", (e) => {
     if (!holdsFile(e)) return;
     e.preventDefault();
-    const f = e.dataTransfer!.files[0];
+    const files = [...e.dataTransfer!.files];
     // Beside an open dialog the page is off.
-    if (f && e.target instanceof Element && e.target.closest("#studio")) void take(f);
+    if (files.length && e.target instanceof Element && e.target.closest("#studio")) void take(files, e.target);
   });
   /** View a step: the character's own or one already passed; none while the agent works. */
   function goStep(p: unknown) {

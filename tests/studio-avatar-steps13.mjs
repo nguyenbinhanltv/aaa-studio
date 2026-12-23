@@ -384,7 +384,17 @@ try {
         next: seen('#studio [data-cmd="avatar.toMeshes"]').map((b) => !b.disabled),
       }
     })
+  // An FBX dropped on the page is a mesh, never a .charakit to import.
+  const drop = (sel, ...names) =>
+    v(([sel, names]) => {
+      const data = new DataTransfer()
+      for (const n of names) data.items.add(new File([window.__fbx], n))
+      document.querySelector(sel).dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }))
+    }, [sel, names])
+  const filesAre = (names) => page.waitForFunction((n) => [...document.querySelectorAll('#studio [data-mesh-file]')].map((e) => e.textContent).join() === n, names, { timeout: 5000 })
   let from = await pane()
+  await drop('#studio [data-ui="avatar-frame"]', 'dau.fbx')
+  await page.locator('[data-hook="toast"]').filter({ hasText: 'Chưa nhận tệp FBX: chỉ khi mesh lấy từ tệp của bạn.' }).waitFor({ timeout: 5000 })
   assert(from.on === 'tripo' && /credit/.test(from.says) && from.ask === 1 && !from.next.length && !from.files.length, 'Tripo is the source at first: ' + JSON.stringify(from))
   await page.click('#studio [data-source="agent"]')
   await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'agent', null, { timeout: 5000 })
@@ -411,6 +421,11 @@ try {
   await frames()
   from = await pane()
   assert(from.files.join() === 'dau.fbx,than.fbx' && from.next[0], 'both files: ' + JSON.stringify(from))
+  await drop('#studio [data-mesh-file="body"]', 'than-moi.fbx')
+  await filesAre('dau.fbx,than-moi.fbx')
+  await drop('#studio [data-ui="avatar-frame"]', 'than.fbx', 'dau.fbx')
+  await page.locator('[role="alertdialog"]', { hasText: 'than.fbx là đầu hay thân?' }).getByRole('button', { name: 'Thân' }).click()
+  await filesAre('dau.fbx,than.fbx')
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-mesh-source.png') })
   await page.keyboard.press('Shift+Y')
   await page.waitForFunction(() => window.__studio.avatar.state().place === 'candidates' && window.__studio.avatar.early.state().meshes?.head.state === 'ready', null, { timeout: 15000 })
@@ -431,7 +446,7 @@ try {
   await refresh()
   assert(await run('avatar.pick', a.id))
   await loaded()
-  say('mesh source: Tripo, the agent (its own work list), undo, my files (refused, two given, on, turned) → Tỉ lệ')
+  say('mesh source: Tripo, the agent (its own work list), undo, my files (refused, two given, dropped, on, turned) → Tỉ lệ')
 
   // ---- read-only while looking back ----
   assert(await run('avatar.step', 'images'))
