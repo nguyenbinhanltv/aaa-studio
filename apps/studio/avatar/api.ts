@@ -196,6 +196,7 @@ const ERROR_WORDS: Record<string, string> = {
   invalid_name: t("The name needs 1 to 200 characters."),
   invalid_setting: t("The setting's value is not valid."),
   invalid_kit: t("This file cannot be imported as a .charakit file."),
+  invalid_image: t("This picture cannot be read: the file is damaged or a side is over 8,192 px. Choose another one."),
   invalid_thumbnail: t("The thumbnail must be a picture (PNG, JPEG, WebP, GIF) or a video (MP4, WebM)."),
   invalid_project: t("The character data to save is not valid."),
   forbidden: t("The Studio's server refused this action."),
@@ -371,7 +372,11 @@ export function httpAvatarApi(project: string): AvatarApi {
     patchGaze: (id, scale) => call("PATCH", `/${enc(id)}/gaze`, { json: { scale } }),
     getEarly: (id, o) => call("GET", `/${enc(id)}/early`, o),
     patchEarly: (id, patch) => call("PATCH", `/${enc(id)}/early`, { json: patch }),
-    putSource: (id, file, name) => call("PUT", `/${enc(id)}/early/source`, { ...bytes(file), headers: name ? { "X-Filename": enc(name) } : {} }),
+    putSource: async (id, file, name) => {
+      // The server reads only a picture's head: drawing it here finds a file that was cut short.
+      await createImageBitmap(file).then((b) => b.close(), () => { throw new AvatarError("invalid_image"); });
+      return call("PUT", `/${enc(id)}/early/source`, { ...bytes(file), headers: name ? { "X-Filename": enc(name) } : {} });
+    },
     putOverlay: (id, key, png) => call("PUT", `/${enc(id)}/early/overlay/${enc(key)}`, { body: png, type: "image/png" }),
     listMotions: () => call("GET", "/motions"),
     addMotion: (file, name) => call("POST", `/motions?name=${enc(name ?? "")}`, { body: file, type: "application/octet-stream" }),

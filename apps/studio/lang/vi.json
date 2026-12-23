@@ -1755,6 +1755,7 @@
     "Discard the request you edited?": "Bỏ lời nhờ đã sửa?",
     "It needs a name.": "Cần một tên.",
     "There is already a character named “{name}”. Give this one another name.": "Đã có nhân vật tên “{name}”. Đặt tên khác cho nhân vật này.",
+    "This picture cannot be read: the file is damaged or a side is over 8,192 px. Choose another one.": "Không đọc được ảnh này: tệp bị hỏng hoặc có cạnh dài hơn 8.192 px. Chọn ảnh khác.",
     "What you changed in the text will be lost.": "Phần bạn đã sửa trong lời nhờ sẽ mất.",
     "Discard the request": "Bỏ lời nhờ",
     "Author": "Tác giả",

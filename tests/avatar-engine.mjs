@@ -92,7 +92,8 @@ try {
 
   // ---- Step 1 (Nguồn): the source picture and the features to keep.
   const picture = sample.png(8, 12)
-  same((await api('PUT', `/api/characters/${A}/early/source`, new Uint8Array(Buffer.from('not a picture')))).status, 400, 'step 1: a file that is not a picture is refused')
+  const refused = await api('PUT', `/api/characters/${A}/early/source`, new Uint8Array(Buffer.from('not a picture')))
+  same([refused.status, refused.json.error.code], [400, 'invalid_image'], 'step 1: a file that is not a picture is refused')
   let early = await api('PUT', `/api/characters/${A}/early/source`, new Uint8Array(picture), { 'X-Filename': 'source.png' })
   same(early.status, 200, 'step 1: source picture saved')
   const source = project(A).assets.find((a) => a.path === project(A).sourceImage)

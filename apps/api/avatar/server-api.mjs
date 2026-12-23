@@ -13,12 +13,13 @@ export const charactersBase=()=>mount.getStore()?.characters??'/api/characters';
 export const apiBase=()=>mount.getStore()?.api??'/api';
 export const callbackBase=()=>mount.getStore()?.callback??null;
 
-const STATUS={bad_request:400,invalid_name:400,invalid_setting:400,invalid_kit:400,invalid_thumbnail:400,invalid_project:400,forbidden:403,not_found:404,method_not_allowed:405,busy:409,conflict:409,in_use:409,not_finished:409,no_vrm:409,missing_file:409,locked:409,request_busy:409,cancelled:409,request_done:409,not_ready:409,bad_stage:409,too_large:413,broken:422,broken_file:422,internal:500};
+const STATUS={bad_request:400,invalid_name:400,invalid_setting:400,invalid_kit:400,invalid_image:400,invalid_thumbnail:400,invalid_project:400,forbidden:403,not_found:404,method_not_allowed:405,busy:409,conflict:409,in_use:409,not_finished:409,no_vrm:409,missing_file:409,locked:409,request_busy:409,cancelled:409,request_done:409,not_ready:409,bad_stage:409,too_large:413,broken:422,broken_file:422,internal:500};
 const EN={
  bad_request:'The request is not valid.',
  invalid_name:'Enter a name of 1 to 200 characters.',
  invalid_setting:'This setting value is not valid.',
  invalid_kit:'This file cannot be imported as a Charakuru kit (.charakit).',
+ invalid_image:'This picture cannot be read. Choose a PNG, JPEG or WebP picture of at most 8192 px a side.',
  invalid_thumbnail:'Choose an image (PNG, JPEG, WebP, GIF) or a video (MP4, WebM) for the thumbnail.',
  invalid_project:'The character data to save is not valid.',
  forbidden:'This file cannot be opened.',
@@ -46,6 +47,7 @@ const KO={
  invalid_name:'이름은 1~200자로 입력해 주세요.',
  invalid_setting:'이 설정 값은 올바르지 않습니다.',
  invalid_kit:'이 파일은 Charakuru 키트(.charakit)로 가져올 수 없습니다.',
+ invalid_image:'이 이미지를 읽을 수 없습니다. 한 변이 8192px 이하인 PNG, JPEG, WebP 이미지를 골라 주세요.',
  invalid_thumbnail:'썸네일에는 이미지(PNG, JPEG, WebP, GIF)나 동영상(MP4, WebM)을 골라 주세요.',
  invalid_project:'저장할 캐릭터 데이터가 올바르지 않습니다.',
  forbidden:'이 파일은 열 수 없습니다.',
@@ -73,6 +75,7 @@ const ZH={
  invalid_name:'请输入 1 到 200 个字符的名称。',
  invalid_setting:'此设置值无效。',
  invalid_kit:'此文件无法作为 Charakuru 套件（.charakit）导入。',
+ invalid_image:'无法读取这张图片。请选择边长不超过 8192 px 的 PNG、JPEG 或 WebP 图片。',
  invalid_thumbnail:'缩略图请选择图像（PNG、JPEG、WebP、GIF）或视频（MP4、WebM）。',
  invalid_project:'要保存的角色数据无效。',
  forbidden:'无法打开此文件。',

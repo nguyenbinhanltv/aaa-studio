@@ -124,7 +124,7 @@ try {
   await v(() => window.__studio.commands.run('avatar.sourcePick', new File(['xin chào'], 'a.txt', { type: 'text/plain' })))
   assert(/không phải PNG, JPEG hoặc WebP/.test(await lastLog()), 'a text file: ' + (await lastLog()))
   await v(() => window.__studio.commands.run('avatar.sourcePick', new File([new Uint8Array([1, 2, 3, 4])], 'b.png', { type: 'image/png' })))
-  assert(/Không tải được ảnh nguồn: Yêu cầu không hợp lệ/.test(await lastLog()), 'bad bytes: ' + (await lastLog()))
+  assert(/Không tải được ảnh nguồn: Không đọc được ảnh này/.test(await lastLog()), 'bad bytes: ' + (await lastLog()))
   await v(() => { const big = new Uint8Array(20 * 1024 * 1024 + 1); big.set([0x89, 0x50, 0x4e, 0x47]); return window.__studio.commands.run('avatar.sourcePick', new File([big], 'c.png', { type: 'image/png' })) })
   assert(/Tệp quá lớn/.test(await lastLog()), 'over 20 MB: ' + (await lastLog()))
   assert.equal((await early()).source, null)
