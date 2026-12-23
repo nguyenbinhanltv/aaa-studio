@@ -59,6 +59,8 @@ export interface FightCore {
   distance(): number;
   aim(): void;
   reset(): void;
+  /** reset() at the person's word: the fight says it. */
+  startOver(): void;
   toggleTest(): void;
   warning(): boolean;
   /** The project's stand-in: the HUD names it, and shows no bars for it on the bare stage. */
@@ -93,7 +95,7 @@ export interface Fight {
 }
 
 export function practiceRoom(c: FightCore, group: T.Group): Fight {
-  const { studioPage, r, cast, S, rig, jolt, fx, vfx, kit, warnLight, pos, target, right, forward, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning } = c;
+  const { studioPage, r, cast, S, rig, jolt, fx, vfx, kit, warnLight, pos, target, right, forward, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, startOver, toggleTest, warning } = c;
   const { camera, scene, canvas, render, device } = r;
   const { hero, enemy, knock, phantom, spectre } = cast;
   const { telegraph, phase, mode } = frequencyRing();
@@ -128,7 +130,7 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   }
   // The fight's keys and mouse (fight/input.ts): nothing listens until attach(), which the Phòng tập calls as it takes
   // the controls (and detach() as it gives them back); the ?qa test page keeps every key free from the start.
-  const input = fightInput({ canvas, S, rig, fighter, press, toggleTest: studioPage ? null : toggleTest, reset });
+  const input = fightInput({ canvas, S, rig, fighter, press, toggleTest: studioPage ? null : toggleTest, reset: startOver });
   if (!studioPage) input.attach();
   return {
     telegraph,

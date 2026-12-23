@@ -368,6 +368,11 @@ try {
     r.status = { fight: await status(), walked: Math.hypot(walked[0] - start[0], walked[1] - start[1]) > 0.2 }
     await p.click(reset); await w(150)
     r.status.back = (await e(() => window.__studio.state())).pos.every((x, i) => Math.abs(x - start[i]) < 0.01)
+    // X does the same, and says so: the fighter is suddenly back at the start.
+    await e(() => { document.getElementById('notice').textContent = '' })
+    await p.keyboard.down('w'); await w(500); await p.keyboard.up('w')
+    await p.keyboard.press('x'); await w(150)
+    r.x = { back: (await e(() => window.__studio.state())).pos.every((x, i) => Math.abs(x - start[i]) < 0.01), says: await e(() => document.getElementById('notice').textContent) }
     // The browser and its line on the keys are folded away: the fight's bar says them.
     r.keys = await e(() => { const k = document.querySelector('#studio [data-hook="practice-keys"]'); return k?.checkVisibility() ? k.textContent : null })
     await p.keyboard.press('Escape')
@@ -377,6 +382,7 @@ try {
     r.status.after = await status()
     assert.deepEqual(r.status, { fight: ['Kéo để xoay', 'Đặt lại trận đấu X'], walked: true, back: true, after: ['Kéo để xoay', 'Cuộn để zoom', 'F6 sang vùng kế', 'Ctrl+\\ ẩn hoặc hiện các bảng'] }, 'the status bar: ' + JSON.stringify(r.status))
     assert.deepEqual(r.entered, { test: true, bar: 'true', hud: true }, 'entering did not face the opponent kept: ' + JSON.stringify(r.entered))
+    assert.deepEqual(r.x, { back: true, says: 'Đã đặt lại trận đấu' }, 'X in the fight: ' + JSON.stringify(r.x))
     // Entered by a click (the one above loaded the fight's code, this one finds it), the focus is the stage's; by keyboard
     // it comes back to the button that was pressed.
     const focus = () => e(() => document.activeElement === document.body ? 'stage' : document.activeElement.dataset.act)
