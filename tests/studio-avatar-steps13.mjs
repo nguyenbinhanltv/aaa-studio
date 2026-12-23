@@ -502,14 +502,24 @@ try {
   await run('avatar.step', 'images')
   assert(await v(() => window.__studio.history.undo()), 'Ctrl+Z takes the source back')
   await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'tripo', null, { timeout: 5000 })
-  // The saves take a while, as they do with a real file: the button pressed keeps the keyboard meanwhile and after.
+  // The saves take a while, as they do with a real file: the button pressed keeps the keyboard meanwhile and after. What
+  // shows only while one runs is looked at with the save held, so a busy machine cannot miss it.
   await v(() => {
     const api = window.__studio.avatar.api
+    window.__saves = { done: 0, held: null }
     for (const k of ['patchEarly', 'putModel']) {
       const was = api[k]
-      api[k] = (...a) => new Promise((r) => setTimeout(r, 300)).then(() => was.apply(api, a))
+      api[k] = async (...a) => {
+        await new Promise((r) => setTimeout(r, 300))
+        await window.__saves.held
+        const d = await was.apply(api, a)
+        window.__saves.done++
+        return d
+      }
     }
   })
+  const hold = () => v(() => void (window.__saves.held = new Promise((r) => (window.__saves.release = r))))
+  const release = () => v(() => window.__saves.release())
   const press = (sel) => page.focus(sel).then(() => page.keyboard.press('Enter'))
   const holds = (sel) => v((s) => document.activeElement === document.querySelector(s), sel)
   await press('#studio [data-source="file"]')
@@ -522,8 +532,10 @@ try {
   const give = (part, name, bad) => v(([part, name, bad]) => window.__studio.commands.run('avatar.meshFile', { part, file: new File([bad ? 'xin chào' : window.__fbx], name) }), [part, name, bad])
   assert.equal(await give('head', 'a.obj', true), false)
   assert(/Không dùng được tệp này cho đầu: Tệp này không đọc được/.test(await lastLog()), 'a file that is no FBX: ' + (await lastLog()))
+  await hold()
   const given = give('head', 'dau.fbx')
   await filesAre('Đang đọc tệp…,Chưa chọn')
+  await release()
   assert.equal(await given, true)
   assert.equal(await enabled('avatar.toMeshes'), false, 'on with one file')
   assert.equal(await give('body', 'than.fbx'), true)
@@ -566,9 +578,11 @@ try {
   await page.keyboard.press('Control+z')
   await turnedTo(90)
   assert.deepEqual(await seen(), { part: 'head', spin: false, front: true }, 'Ctrl+Z does not show what it turned back')
+  // One quarter forward, then three more back round: four saves, in that order.
+  const saves = await v(() => window.__saves.done)
   await page.keyboard.press('Control+Shift+z')
   await page.keyboard.press('Control+z')
-  await turnedTo(180)
+  await page.waitForFunction((n) => window.__saves.done === n, saves + 4, { timeout: 15000 })
   await turnedTo(90)
   await page.keyboard.press('Control+Shift+z')
   await turnedTo(180)
@@ -606,6 +620,8 @@ try {
       await run('avatar.step', p)
       await page.waitForTimeout(150)
     }
+    await page.waitForFunction(() => window.__studio.avatar.early.state().meshes?.head.state === 'ready', null, { timeout: 15000 })
+    await frames()
   }
   await round()
   const m0 = await mem()
