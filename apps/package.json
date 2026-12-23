@@ -12,9 +12,7 @@
     "worker": "node worker/index.ts",
     "test": "node --test api/tests/*.test.ts",
     "check": "tsc --noEmit",
-    "demo": "node ../tools/connector-host.ts tutien3d",
-    "backup": "node api/backup.ts",
-    "verify": "node ../tools/connector-host.ts tutien3d --verify"
+    "backup": "node api/backup.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",

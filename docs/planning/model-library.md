@@ -1,6 +1,6 @@
 # Model library: pictures, versions, rights
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. M1 to M4 are built; M5 waits for P10.** This is milestone P7 of the [roadmap](../roadmap.md): "thumbnails, dependency editing, rights controls and a browsable revision history".
+**Status: approved by the user on 2026-12-23, with the three proposals below. M1 to M4 are built; M5 has no date.** This is milestone P7 of the [roadmap](../roadmap.md): "thumbnails, dependency editing, rights controls and a browsable revision history".
 
 The library is the **Assets** window: the models a project saved, its packaged models, clips and sounds. It works, but every model looks the same in it, an old file cannot be brought back, and nobody can see what a model may be used for.
 
@@ -36,17 +36,17 @@ Each round is one pull request with its own tests, and is useful alone.
 |---|---|---|
 | **M1 · Pictures** · done | The Studio draws a model once, whole body, turned a little, on nothing, so the card's ground shows in both themes, and stores the picture beside the project's files under the model file's own SHA-256. It draws the missing ones, one after another, while this window is open in the Studio: after a model is added or its file replaced, and for the models already there. The packaged models have theirs too. The project page only shows pictures. A picture is derived: it is no version, a lost one is drawn again, and backups leave it out | Every saved and packaged model has a picture on the project page of a fresh browser; a replaced file gets its own; a file nothing can be drawn from keeps its icon |
 | **M2 · Versions** · done | The chosen model's versions, newest first, each with its picture and date, the one in use marked. Choosing an older one shows its picture, puts its size, triangles, bones and clips beside those of the one in use, and offers **View in 3D** and **Use this version**. Going back adds no file: the project points at the older version, as the workshop's characters do. Deleted models stand in **Removed** with **Put back** and **Delete for good** (proposal 1) | Replace a file twice, go back to the first, reload: the first is on the stage and all three are listed. Two windows doing it at once are asked, as for any other clash. Deleted for good, its files are gone from the disk, except one another model has too |
-| **M3 · Rights** · done | The Rights card. A VRM's own terms fill it in when the file is added; for a GLB the user writes author, source and licence. A change is a new version of the record with the same file, so the list shows when it changed and from what. **May be shared** needs an author and a licence, and is refused when the file itself forbids redistribution. Publishing refuses a package that holds anything not marked **May be shared**; today only a private file stops it. The connector's own test package keeps its way | The rules hold in the API, not only in the window; a real package with a "for testing" file in it is refused; a model with no answer stays **Only here** |
+| **M3 · Rights** · done | The Rights card. A VRM's own terms fill it in when the file is added; for a GLB the user writes author, source and licence. A change is a new version of the record with the same file, so the list shows when it changed and from what. **May be shared** needs an author and a licence, and is refused when the file itself forbids redistribution. Publishing refuses a package that holds anything not marked **May be shared**; today only a private file stops it. | The rules hold in the API, not only in the window; a real package with a "for testing" file in it is refused; a model with no answer stays **Only here** |
 | **M4 · One list** · done | Finished characters stand in Assets beside the saved models, with the same card, picture, versions and rights; the workshop stays the place to change them. A filter by rights. For each model, what in the project uses it: the saved view, notes, presets | A character finished in the workshop shows in Assets with the version in use; deleting a model names what would lose it |
 | **M5 · Goes with** | Link a model to what it needs: a clip file, a weapon, an outfit. Shown both ways, set by hand, checked for circles by the store as today. Publishing takes them along | A linked weapon travels with its character in a test package |
 
-M1 to M4 are what the user meets every day. M5 serves publishing to Tu Tiên (P10) and waits until that starts.
+M1 to M4 are what the user meets every day. M5 was for publishing to the game Tu Tiên, which the user dropped on 2026-12-23. It is built only if the user asks for it.
 
 ## Decided by the user (2026-12-23)
 
 1. **Delete for good.** Today nothing is ever removed. **Delete** keeps meaning "off the list, can be put back", and **Removed** gets **Delete for good**, which asks first, names the size, and frees the file when no other version uses it. A project's backups that need the file block it.
 2. **What a new model may be used for.** Always **Only here** until someone changes it, also when its VRM allows sharing.
-3. **M5** is built with P10, not now.
+3. **M5** is not built now.
 
 ## Rules that hold
 

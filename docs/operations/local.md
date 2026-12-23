@@ -2,11 +2,11 @@
 
 Studio Demo saves directly to SQLite and a per-project file store. When the Vite interface runs, the handler on the machine opens the store while it serves a request. If the standalone API is already open on the same store, the interface uses that API. Read and write tasks accept only same-origin requests over loopback. The owner key lives on the server side. MCP is read-only over stdio. The Windows worker verifies bytes and SHA-256.
 
-A fresh install has only studio-demo. Start the interface as the [README](../../README.md) says. This page covers the admin page, MCP, the worker, backup and integration tests.
+A fresh install has only studio-demo. Start the interface as the [README](../../README.md) says. This page covers the admin page, MCP, the worker and backup.
 
 ## Running
 
-You need Node 24.14–24.x (tested with 24.22.3), Git and PowerShell. The integration test also needs the tutien3d game repo (Three r187, dependencies installed) and Chrome. From the worktree root, install only when dependencies are missing:
+You need Node 24.14–24.x (tested with 24.22.3), Git and PowerShell. From the worktree root, install only when dependencies are missing:
 
 ```powershell
 Set-Location -LiteralPath .\apps
@@ -24,7 +24,6 @@ The worker runs in another terminal, in the same folder: `$env:AAA_PROJECT='stud
 | AAA_PORT | 47831, host fixed at 127.0.0.1 |
 | AAA_PROJECT | Required when running MCP or the worker; without it the command stops and asks you to pick a project |
 | AAA_PROJECTS | The backend's project list, comma-separated. Defaults to AAA_PROJECT if set, otherwise studio-demo |
-| AAA_GAME | The tutien3d repo, by default next to the Studio repo. Used only by the integration test commands |
 
 ### On macOS
 
@@ -32,12 +31,11 @@ The same commands run in zsh with plain `npm`: `npm ci`, then `npm --prefix apps
 
 ## Working in the store
 
-To test isolation, stop the API, point AAA_HOME at a new test folder, set AAA_PROJECTS to `tutien3d,sandbox-b` and run the API again. The terminal prints a separate key for each project. Set the environment variables back to their defaults after the test.
+To test isolation, stop the API, point AAA_HOME at a new test folder, set AAA_PROJECTS to `sandbox-a,sandbox-b` and run the API again. The terminal prints a separate key for each project. Set the environment variables back to their defaults after the test.
 
 1. Test in `sandbox-b` with a JSON file such as **sample.json**. Ids use lowercase letters, digits, underscores or hyphens. For a new item, pick base revision 0 and enter the source, rights and evidence. The default is private. Each request is at most 32 MiB, base64 included.
 2. Select an asset to see each revision, hash, rights, dependencies and missing files. Add notes per frame. Send the worker a file check and watch its status. Cancelling while it runs waits for a reply or for the 30-second lease to expire. Only pure read tasks are requeued, at most three times.
 3. Check and freeze exactly the newest revision. A private revision or one with an outdated dependency is blocked. Read the evidence, approve the content, then approve the release; the release is refused while any file in the package is not marked **May be distributed**. After a change request, both approvals must be given again. Release numbers start at 1, separately for each id. Each bundle has a manifest, per-file rights, two approval IDs and an independent hash in **published.json**.
-4. The tutien3d project accepts only opponent template releases that have **body.glb**, **clips.json**, **effects.json** and **cues.json**. The contract is in [motion.json](../../integrations/tutien3d/motion.json). The bundle uses embedded clips, four sockets and six slots, and loads no external URIs. Effect and sound parameters apply only to the existing sweep move. The browser shows the evidence as data; check visuals and motion in the test game.
 
 ## Characters (Xưởng nhân vật)
 
@@ -85,34 +83,12 @@ From the worktree root, with a temporary store (not the real store):
 
 ```powershell
 $env:AAA_HOME = Join-Path $env:TEMP "aaa-check-$(Get-Date -Format 'yyyyMMdd-HHmmss')\local"
-$env:AAA_GAME = 'D:\METAGRIT\tutien3d'
 npm.cmd run local:check
-npm.cmd run local:verify
 ```
 
-- `local:check` runs `tsc --noEmit` and the 11 tests in `apps/api/tests` (loopback, isolation, lease, half-finished release, migration, worker recovery, edit in place, backup, repeated save). It takes about 30 seconds.
-- `local:verify` creates a new folder `pilot\run-*` next to AAA_HOME. It uses the game's procedural model, exports the tracks per tick, measures the error on reload, and creates two revisions that differ only in sweep color and cue frequency. Only the local-test data the test creates is approved, under the name fixture-test. The test stops the writer before opening the restored copy, then calls tools/assets/local-check.ts in the tutien3d repo: empty cache, rights error, wrong bytes, wrong pin, rollback, replay hits and misses at 30/60/120 FPS, over loopback HTTP and offline files, with headless Chrome muted and external connections blocked. It takes about 30 seconds. Both repos must be at the same contract version.
-- The test run folder holds **fixture.json**, **game-check.json**, **pins.json**, `offline.png`, **guardian-1.html**, **guardian-2.html**, **rollback.html**, the Studio store (`studio`), `backup`, `restore` and `game-cache`. The `negative-tests` folder holds deliberately broken files: do not use them as a release source.
+`local:check` runs `tsc --noEmit` and the tests in `apps/api/tests` (loopback, isolation, lease, half-finished release, migration, worker recovery, edit in place, backup, repeated save). It takes about 30 seconds.
 
-In the `apps` folder, the matching commands are `npm.cmd run check`, `npm.cmd test` and `npm.cmd run verify`. `npm.cmd run demo` does the store-building part of verify and stops after the restore step. To open the store of a test run, point AAA_HOME at that run's `studio` folder and run `npm.cmd start`. Do not use a test DB as the real store.
-
-### Installing bundles from the game side
-
-In the tutien3d repo, use the pins from the verify run you chose. `$run` is the full path to that run. The cache and build files stay in the test run, outside the game repo.
-
-```powershell
-Set-Location D:\METAGRIT\tutien3d
-$source = Join-Path $run 'restore\projects\tutien3d'
-$cache = Join-Path $run 'manual-cache'
-$pins = Get-Content -Raw -LiteralPath (Join-Path $run 'pins.json') | ConvertFrom-Json
-foreach ($pin in $pins) {
-  node ./tools/assets/local.ts install $cache $source $pin.name $pin.version $pin.hash
-}
-node ./tools/assets/local.ts build $cache (Join-Path $run 'manual.html')
-node ./tools/assets/local.ts rollback $cache $source
-```
-
-The importer checks the published catalog, manifest, schema, hash, usage scope, file set and rig, and loads the model before it changes the lock. The game uses an internal adapter, with no cross-repo imports. The HTML embeds the pinned bytes and does not need the Studio to play. Keep the game's defaults when launching through the original entry.
+In the `apps` folder, the matching commands are `npm.cmd run check` and `npm.cmd test`. Do not use a test DB as the real store.
 
 ### Backup and restore
 
@@ -132,7 +108,7 @@ node api/backup.ts check
 - The snapshot includes SQLite, objects (with the finished VRM versions of the characters), manifests, and the demo's notes and images; and the character folders in `projects\<project>\avatars`. It does not contain session keys.
 - Restore only into a folder that does not exist yet: an existing destination is refused with `NEW_LOCAL_DIRECTORY_REQUIRED`.
 
-Switch the writer to the restored store only after comparing revision counts, approvals and hashes and running the game. To go back, stop the backend and point AAA_HOME at the old store. If the new store has already been written to, compare the audit first; do not merge two stores yourself. Do not copy the main sqlite file alone while it is open. Migration keeps the pre-upgrade DB on the same drive; the object store must be kept as well. Disk-full errors, missing files, half-finished releases and unknown files are kept for reconciliation, not deleted automatically. A backup on the same machine does not protect against losing the machine.
+Switch the writer to the restored store only after comparing revision counts, approvals and hashes and opening a project in it. To go back, stop the backend and point AAA_HOME at the old store. If the new store has already been written to, compare the audit first; do not merge two stores yourself. Do not copy the main sqlite file alone while it is open. Migration keeps the pre-upgrade DB on the same drive; the object store must be kept as well. Disk-full errors, missing files, half-finished releases and unknown files are kept for reconciliation, not deleted automatically. A backup on the same machine does not protect against losing the machine.
 
 ## Out of scope
 
