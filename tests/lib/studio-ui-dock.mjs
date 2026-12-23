@@ -331,6 +331,19 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.equal(await ev(() => [...document.querySelectorAll('#studio [data-hook="lane-mark"]')].filter((b) => b.tabIndex >= 0).length), 0, 'a lane mark is a Tab stop')
   await ev(() => document.activeElement?.blur())
 
+  // The keys under the lanes stand on the line of the words that say what they do.
+  const keysOf = () => ev(() => [...document.querySelectorAll('#studio [data-hook="lanes-hint"] kbd')].filter((k) => k.checkVisibility()).map((k) => {
+    let words = k.nextSibling
+    while (words && !(words.nodeType === 3 && words.data.trim())) words = words.nextSibling
+    const r = document.createRange(), at = words.data.search(/\S/)
+    r.setStart(words, at)
+    r.setEnd(words, at + 1)
+    const a = k.getBoundingClientRect(), b = r.getBoundingClientRect()
+    return { key: k.textContent, beside: b.top < a.bottom && b.bottom > a.top }
+  }))
+  report.laneHint = { marks: await keysOf() }
+  assert(report.laneHint.marks.length === 4 && report.laneHint.marks.every((k) => k.beside), 'a key left the words it is about: ' + JSON.stringify(report.laneHint))
+
   // An idle clip (no combat mark): no empty combat lane, one line that says so, the ruler still scrubs.
   await ev(() => window.__studio.choose('hiyuki')); await wait(1500)
   const idle = await ev(() => {
@@ -352,6 +365,8 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(report.idle.lanes.every((l) => l.marks > 0), 'an idle clip shows an empty lane: ' + JSON.stringify(report.idle))
   assert(report.idle.ruler && report.idle.scrub, 'an idle clip has no ruler to scrub')
   assert.equal(report.idle.none, report.idle.lanes.length === 0, 'the "no marks" line does not match the lanes')
+  report.laneHint.idle = (await keysOf()).length
+  assert.equal(report.laneHint.idle, report.idle.none ? 2 : 4, 'the keys that go to a mark, on a clip with none')
   // Back where the lanes part left the page (Compare opens its address again).
   await ev(() => window.__studio.choose('tacet')); await wait(1200)
   await ev(() => { window.__studio.tl.pick('Strike_Parry'); window.__studio.tl.seek(34 / 30) }); await wait(400)

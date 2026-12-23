@@ -402,14 +402,12 @@
   outline: 1px solid var(--foreground);
   outline-offset: 2px;
 }
+/* Running text, its lines as far apart as a key cap is high: as a flex row the words left the keys they are about. */
 #studio .ui-lanes-hint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--st-space-3);
   margin: var(--st-space-4) 0;
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
+  line-height: var(--st-leading-lg);
 }
 /* The marks' table: a row's button goes to the mark; the row the keys stand on is lit. */
 #studio .ui-mark-go {

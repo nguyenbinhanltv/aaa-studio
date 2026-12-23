@@ -160,16 +160,9 @@ export function timelineLanes(
     current: (m) => m.i === cursor,
   });
   const empty = emptyState({ icon: icon("film"), say: t("Choose a clip in the clip list, or a move: its marks show here.") });
-  const hint = h(
-    "p",
-    { class: "ui-lanes-hint" },
-    kbd(keyText("Ctrl+←")),
-    kbd(keyText("Ctrl+→")),
-    t(" previous and next mark (on the picture) · click a mark to go to it · click or drag to scrub, "),
-    kbd("←"),
-    kbd("→"),
-    t(" one frame (on the ruler)"),
-  );
+  // A clip with no marks says how to scrub above, and has none to go to.
+  const forMarks = h("span", null, kbd(keyText("Ctrl+←")), " ", kbd(keyText("Ctrl+→")), t(" previous and next mark (on the picture) · click a mark to go to it · click or drag to scrub, "));
+  const hint = h("p", { data: { hook: "lanes-hint" }, class: "ui-lanes-hint" }, forMarks, kbd("←"), " ", kbd("→"), t(" one frame (on the ruler)"));
   pane.append(head, empty, grid, none, hint, table.root);
 
   const frameOf = (t: number) => Math.round(t * fps());
@@ -186,6 +179,7 @@ export function timelineLanes(
     cursor = -1;
     shownFrame = -2;
     none.hidden = !c || list.length > 0;
+    forMarks.hidden = !list.length;
     table.root.hidden = !c || !list.length;
     if (!c) {
       head.textContent = "";
