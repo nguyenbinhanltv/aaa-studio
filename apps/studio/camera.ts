@@ -6,6 +6,7 @@
 // as they are.
 import * as T from "three";
 import { SPIN, shotOf, type Shot } from "./stagekit/shots";
+import { signal } from "./ui/store";
 
 export type { Shot } from "./stagekit/shots";
 
@@ -33,6 +34,10 @@ interface Size {
   width: number;
   height: number;
 }
+
+/** The view is no longer its shot's: turned or zoomed by hand, or by "Xoay". The camera's bar says so
+ *  (apps/studio/mount/topbar.ts), and choosing the shot again brings it back. */
+export const moved = signal(false);
 
 const { sin, cos, exp, min, max } = Math;
 /** Metres of height a 30° lens shows per metre of distance. */
@@ -81,6 +86,12 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     shot = next;
     zoom = 1;
     ({ yaw, pitch } = shotOf(next));
+    moved.set(false);
+  }
+  /** Turned, zoomed or put back: is it still the shot? A note or a link keeps three decimals of the view. */
+  function tell() {
+    const to = shotOf(shot);
+    moved.set(max(Math.abs(yaw - to.yaw), Math.abs(pitch - to.pitch), Math.abs(zoom - 1)) > 1e-3);
   }
 
   // The studio owns the mouse on the canvas: stop the game's own handlers
@@ -101,6 +112,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     pitch = min(1.25, max(-0.35, pitch + (e.clientY - dragging.y) * 0.005));
     dragging.x = e.clientX;
     dragging.y = e.clientY;
+    tell();
   };
   const up = (e: PointerEvent) => {
     if (!own(e)) return;
@@ -112,6 +124,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     e.stopPropagation();
     e.preventDefault();
     zoom = min(4, max(0.3, zoom * exp(e.deltaY * 0.0012)));
+    tell();
   };
   const menu = (e: Event) => own(e) && e.preventDefault();
   // Studio v2 G5: the Phòng tập hands the canvas to the fight (detach) and takes it back (attach).
@@ -165,10 +178,14 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       yaw = s.yaw;
       pitch = s.pitch;
       zoom = s.zoom;
+      tell();
     },
     /** Called by the game once a frame with its camera rig. */
     frame(dt: number, eye: T.Vector3, target: T.Vector3, view: { fov: number }): boolean {
-      if (spin && !dragging && !subject.turn?.(dt)) yaw += dt * SPIN.rate;
+      if (spin && !dragging && !subject.turn?.(dt)) {
+        yaw += dt * SPIN.rate;
+        tell();
+      }
       const f = framing(),
         cutting = !ready,
         rate = ready ? 9 : 1e3;

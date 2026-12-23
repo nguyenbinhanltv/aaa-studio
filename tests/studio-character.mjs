@@ -24,6 +24,8 @@
 // 6. UX7: the grid of pictures (each item shown has its own picture, kept over a reload; the list is remembered; ↑ ↓ ← →
 //    follow the cards), Khung xương and Wireframe on the stage (there for a skeleton only, following the item and the
 //    Rig tab), the item's cost in Hiệu năng in place of the moves' table, and no inert button in the workspace.
+// 7. Turned or zoomed by hand, the camera select reads Tùy chỉnh, so choosing the shot it was turned from brings it back; a
+//    view put back from a link or a note still names its shot.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -356,6 +358,33 @@ try {
   assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
   await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
+  // ---- 7. the way back after turning and zooming the picture ----
+  await tab(page, 'ws:character')
+  const view = () => ev(() => { const s = document.querySelector('#studio [data-act="shot"]'), c = window.__studio.snapshot(); return { value: s.value, text: s.selectedOptions[0].textContent, listed: [...s.options].filter((o) => !o.hidden).map((o) => o.value), shot: c.shot, cam: c.cam } })
+  await ev(() => window.__studio.commands.run('camera.shot', 'back')); await page.waitForTimeout(300)
+  await ev(() => window.__studio.restore(window.__studio.snapshot())); await page.waitForTimeout(400)
+  const put = await view()
+  assert.equal(put.value, 'back', 'a view put back from its link reads as turned by hand: ' + JSON.stringify(put))
+  const cell = await ev(() => { const r = window.__studio.ui.viewport(); return [r.x + r.width / 2, r.y + r.height / 2] })
+  report.view = { put }
+  for (const [how, turn] of [
+    ['drag', async () => { await page.mouse.move(...cell); await page.mouse.down(); await page.mouse.move(cell[0] + 120, cell[1] + 40, { steps: 5 }); await page.mouse.up() }],
+    ['wheel', async () => { await page.mouse.move(...cell); await page.mouse.wheel(0, 600) }],
+  ]) {
+    await ev(() => window.__studio.commands.run('camera.shot', 'full')); await page.waitForTimeout(200)
+    const was = await view()
+    await turn(); await page.waitForTimeout(300)
+    const turned = await view()
+    // The shot it was turned from is a choice like any other: the browser tells a change only when another row was chosen.
+    await page.selectOption('#studio [data-act="shot"]', 'full'); await page.waitForTimeout(300)
+    const back = await view()
+    report.view[how] = { was, turned, back }
+    assert.equal(was.value, 'full')
+    assert.deepEqual([turned.value, turned.text, turned.shot], ['', 'Tùy chỉnh', 'full'], `${how}: the camera select still names the shot: ` + JSON.stringify(turned))
+    assert.deepEqual(turned.listed, ['full', 'portrait', 'back'], how + ': the list of shots')
+    assert.deepEqual(back, was, how + ': choosing the shot does not bring the view back')
+  }
+  say('view', JSON.stringify(report.view))
   await page.close()
 
   // ---- 4. labels, and the pictures ----
