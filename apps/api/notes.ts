@@ -1,0 +1,165 @@
+// The notes the user writes in the Studio, and what is answered on them: one list per project in its private folder,
+// AAA_HOME/projects/<id>/annotations (the legacy package: $STUDIO_NOTES_DIR when set), as notes.json, notes.md (the same
+// to read, by item) and shots/<id>.jpg (the frame a note was written on). The Studio's server (tools/vite-studio-notes.ts),
+// the local API (server.ts) and the command line (tools/studio-note.mjs) keep them here, maybe at the same moment.
+//
+// Nothing but Node: the Vite configuration bundles this file.
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
+import { homeDir } from './registry.ts'
+
+/** The Studio's own words for a note's states (apps/studio/notes.ts). */
+export const STATUS = { new: 'New', working: 'Being fixed', fixed: 'Fixed, waiting for you', done: 'Done', reopened: 'Reopened' } as const
+export type Status = keyof typeof STATUS
+export interface Note {
+  id: string
+  created: string
+  updated: string
+  status: Status
+  text: string
+  item: string
+  itemName: string
+  shot?: string
+  reply?: string
+  /** `by`: who wrote the entry; none for the user, in the Studio. */
+  history?: { at: string; status: string; text?: string; by?: string }[]
+  [key: string]: unknown
+}
+export const NOTE_ID = /^n\d{8}-\d{6}-[a-z0-9]{3}$/
+
+// Where a note was written, in the words of its card (whereText() in apps/studio/notes.ts); the code stands beside each
+// name, because the files and commands know the thing by its code. The palette stays in notes.json: a project has one.
+const STAGE: Record<string, string> = { studio: 'Shared stage: Light', 'neutral-grid:dark': 'Shared stage: Dark' }
+const roomOf = (n: any): string | undefined => (n.state?.room ?? n.vfx?.room)?.id
+const named = (name: unknown, code: string) => (name ? `${name} (${code})` : code)
+
+function markdown(notes: Note[]) {
+  const lines = [
+    '# Notes from the Studio',
+    '',
+    'Written again whenever a note changes. All of it, with the exact place: `notes.json`.',
+    'To answer one: `node tools/studio-note.mjs set <id> fixed "what changed, in which file"`.',
+    '',
+  ]
+  const groups = new Map<string, Note[]>()
+  for (const n of notes) {
+    // A test room's note is the room's, not the item's chosen before.
+    const key = roomOf(n) ? 'Test room `' + roomOf(n) + '`' : n.itemName || n.item
+    groups.set(key, [...(groups.get(key) ?? []), n])
+  }
+  for (const [name, list] of groups) {
+    lines.push('## ' + name, '')
+    for (const n of list) {
+      const where = [
+        n.clip && named(n.clipName, 'clip `' + n.clip + '`'),
+        typeof n.t === 'number' && n.t.toFixed(2) + ' s',
+        typeof n.frame === 'number' && `frame ${n.frame} (${n.fps ?? 30} fps)`, // the clip's own rate since Studio v2 L5; 30 before
+        typeof n.speed === 'number' && n.speed !== 1 && n.speed + 'x',
+        n.backdrop && named(STAGE[String(n.backdrop)], 'stage `' + n.backdrop + '`'),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+      lines.push(`### ${n.id} · ${STATUS[n.status] ?? n.status}`, '')
+      lines.push(String(n.text).trim(), '')
+      if (where) lines.push('- Where: ' + where)
+      if (n.shot) lines.push(`- Picture: [${n.shot}](${n.shot})`)
+      lines.push('- Written: ' + String(n.created).replace('T', ' ').slice(0, 19))
+      if (n.reply) lines.push('- Answer: ' + n.reply)
+      lines.push('')
+    }
+  }
+  return lines.join('\n')
+}
+
+/** Whole or not at all: whoever reads meanwhile gets the file before. */
+function replace(file: string, data: string) {
+  const next = `${file}.${randomUUID()}.tmp`
+  writeFileSync(next, data)
+  renameSync(next, file)
+}
+
+export function notesStore(id: string, legacy = false, home = homeDir()) {
+  if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) throw Error('Invalid project')
+  const dir = resolve((legacy && process.env.STUDIO_NOTES_DIR) || resolve(home, 'projects', id, 'annotations'))
+  const shots = resolve(dir, 'shots')
+  const file = resolve(dir, 'notes.json')
+  const lock = resolve(dir, 'notes.lock')
+
+  function load(): Note[] {
+    if (!existsSync(file)) return []
+    const notes = JSON.parse(readFileSync(file, 'utf8'))
+    if (!Array.isArray(notes)) throw Error('Invalid annotations')
+    return notes
+  }
+  /** Read, change and write as one step: another program that does the same waits its turn, some milliseconds. */
+  function change<T>(edit: (notes: Note[]) => T): T {
+    mkdirSync(shots, { recursive: true })
+    for (const end = Date.now() + 5000; ; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10)) {
+      try {
+        closeSync(openSync(lock, 'wx'))
+        break
+      } catch (e) {
+        if (Date.now() > end) throw e
+        // Left by a program that was stopped in the middle.
+        const since = statSync(lock, { throwIfNoEntry: false })?.mtimeMs
+        if (since && Date.now() - since > 2000) rmSync(lock, { force: true })
+      }
+    }
+    try {
+      const notes = load()
+      const out = edit(notes)
+      replace(file, JSON.stringify(notes, null, 2))
+      replace(resolve(dir, 'notes.md'), markdown(notes))
+      return out
+    } finally {
+      rmSync(lock, { force: true })
+    }
+  }
+  /** The picture a note was written on, or undefined. */
+  const picture = (note: string) => {
+    const at = resolve(shots, note + '.jpg')
+    return NOTE_ID.test(note) && existsSync(at) ? readFileSync(at) : undefined
+  }
+  const keepPicture = (note: string, jpeg: Buffer) => {
+    mkdirSync(shots, { recursive: true })
+    writeFileSync(resolve(shots, note + '.jpg'), jpeg)
+    return `shots/${note}.jpg`
+  }
+  return { load, change, picture, keepPicture }
+}
+
+/** What can be written on, as the project's contents name it. */
+export interface Listed {
+  id: string
+  name: string
+  clips?: { name: string; label?: string; fps: number }[]
+}
+/** Where a note stands, from the ids alone; undefined when the list has no such item, or the item no such clip. */
+export function placeOf(items: Listed[], { item, clip, frame, fps = 30 }: { item: string; clip?: string; frame?: number; fps?: number }) {
+  const found = items.find((i) => i.id === item)
+  const listed = found?.clips?.find((c) => c.name === clip)
+  if (!found || (clip && found.clips?.length && !listed)) return undefined
+  const rate = listed?.fps ?? fps
+  return {
+    item,
+    itemName: found.name,
+    ...(clip && { clip, ...(listed?.label && { clipName: listed.label }), ...(frame !== undefined && { frame, fps: rate, t: frame / rate }) }),
+  }
+}
+export function newNote(place: NonNullable<ReturnType<typeof placeOf>>, text: string, by: string): Note {
+  const at = new Date().toISOString(), digits = at.replace(/\D/g, '')
+  const id = `n${digits.slice(0, 8)}-${digits.slice(8, 14)}-${randomBytes(2).toString('hex').slice(0, 3)}`
+  return { id, created: at, updated: at, status: 'new', text, ...place, history: [{ at, status: 'new', by }] }
+}
+/** An entry on a note: a new state, an answer, or both. */
+export function answerNote(n: Note, by: string, status: Status = n.status, text?: string) {
+  const at = new Date().toISOString()
+  n.history = [...(n.history ?? [{ at: n.created, status: 'new' }]), { at, status, text: text || undefined, by }]
+  n.status = status
+  n.updated = at
+  if (text) n.reply = text
+  return n
+}
+/** A note with who wrote each entry: the Studio's own carry no name, for only the user writes there. */
+export const signed = (n: Note) => ({ ...n, history: (n.history ?? [{ at: n.created, status: 'new' }]).map((e) => ({ ...e, by: e.by ?? 'user' })) })

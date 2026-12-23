@@ -57,6 +57,7 @@ const FAULTS = {
   PROJECT_CREATE_FAILED: [503, 'The local API did not make the project.', 'Check that the local API answers, then try again.'],
   PROFILE_CONFLICT: [409, 'The store knows this project id with another profile.', 'Use another id, or the store the project was made in.'],
   PROJECT_CONFLICT: [409, 'What the store holds here is not a document of the Studio.', 'Nothing was overwritten. Check which store this is (AAA_HOME).'],
+  UNKNOWN_ITEM: [422, 'The project has no such item, or the item has no such clip.', 'Read the contents of the project and use the ids in it.'],
 
   // The working document.
   UNKNOWN_MODEL: [422, 'The list names a model, or a version of one, that the store does not hold.', 'Read the document again and use the ids and versions in it.'],

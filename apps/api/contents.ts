@@ -1,13 +1,13 @@
 // What a program that only looks is told: which projects are open here, what one contains, and when it was saved.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ensure, type Store } from './db.ts'
 import { inspect } from './catalog.ts'
 import { STATE, headOf, savedAt } from './editor.ts'
 import { facts, finished, modelHash } from './models.ts'
+import { placeOf, type Listed } from './notes.ts'
 import { projectInfo } from './packages.ts'
-import { repoPackages } from './registry.ts'
+import { packageContents } from './registry.ts'
 import { characterRights, gltfHead, rightsOf, type Rights } from './rights.ts'
 
 /** The commit this server was started from; null for a copy without its Git history. */
@@ -36,13 +36,6 @@ export const index = (s: Store, open: string[]) => ({
 
 export const LISTS = ['items', 'arenas', 'rooms', 'sounds', 'effects', 'models', 'characters'] as const
 type Lists = Record<(typeof LISTS)[number], { id: string }[]>
-/** The lists of a project shipped with the Studio, which tools/studio/contents.mjs wrote from an open page. A project made
- *  in the Studio is what its store holds. */
-function shipped(p: string): Partial<Lists> {
-  const { root, packages } = repoPackages()
-  const file = join(root, p, 'catalog', 'contents.json')
-  return packages.some((x) => x.id === p) && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
-}
 /** A saved model or a finished character. Of one that is only for here, its id and its name: nothing about the file. */
 const told = (s: Store, p: string, id: string, name: string, rev: number, hash: string, { scope }: Rights) =>
   scope === 'private' ? { id, name } : { id, name, rev, scope, ...facts(gltfHead(s.object(p, hash))) }
@@ -51,7 +44,7 @@ export function contents(s: Store, p: string, only?: keyof Lists, item?: string)
   const { models } = savedAt(s, p, headOf(s, p))
   const all: Lists = {
     items: [], arenas: [], rooms: [], sounds: [], effects: [],
-    ...shipped(p),
+    ...packageContents(p),
     models: models.map((m) => told(s, p, m.id, m.label, m.rev, modelHash(s, p, m), rightsOf(s, p, inspect(s, p, m.id, m.rev)))),
     characters: finished(s, p).map((c) => told(s, p, c.id, c.name, c.used.version, c.used.hash, characterRights(s, p, c.id, c.used.hash))),
   }
@@ -61,6 +54,13 @@ export function contents(s: Store, p: string, only?: keyof Lists, item?: string)
     return { project: p, items }
   }
   return { project: p, ...(only ? { [only]: all[only] } : all) }
+}
+/** Where a new note stands: an item of the project, a saved model or a finished character, and maybe a clip of it. */
+export function noteOn(s: Store, p: string, at: Parameters<typeof placeOf>[1]) {
+  const { items = [], models = [], characters = [] } = contents(s, p) as Partial<Record<keyof Lists, Listed[]>>
+  const place = placeOf([...items, ...[...models.map((m) => ['model:', m] as const), ...characters.map((c) => ['avatar:', c] as const)].map(([kind, { id, name }]) => ({ id: kind + id, name }))], at)
+  ensure(place, 'UNKNOWN_ITEM')
+  return place
 }
 
 const PAGE = 50

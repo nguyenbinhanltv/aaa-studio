@@ -201,7 +201,7 @@ function checkGlb(bytes: Buffer) {
 /** Its newest revision; 0 before the first save. */
 export const headOf = (s: Store, project: string) => Number(s.get('select head from assets where project=? and asset=?', project, STATE)?.head ?? 0)
 /** Who saves, as the header X-Studio-By says it: a name a person reads in the project's history, no proof of anything. */
-const author = z.string().max(400).transform((v, c) => {
+export const author = z.string().max(400).transform((v, c) => {
   try {
     return decodeURIComponent(v).trim()
   } catch {

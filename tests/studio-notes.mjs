@@ -430,9 +430,9 @@ try {
   // What agents read of the same notes.
   const md = fs.readFileSync(path.join(notesDir, 'notes.md'), 'utf-8'), part = (head) => md.split('\n## ').find((s) => s.startsWith(head)) ?? ''
   report.md = {
-    clip: part('HIYUKI · Avatar VRM').includes('- Ở đâu: Chào đón (clip `greet`) · 2.40 s · frame 144 (60 fps) · Sân chung: Sáng (nền `studio`)\n'),
-    room: part('Phòng thử `bloom`').includes(petals) && part('Phòng thử `bloom`').includes('- Ở đâu: Tứ Linh (clip `lib:bloom`) · '),
-    old: part('Tacet Construct').includes('- Ở đâu: Sân chung: Tối (nền `neutral-grid:dark`)\n') && part('HIYUKI · thử').includes('- Ở đâu: clip `greet` · 1.00 s · frame 30 (30 fps)\n'),
+    clip: part('HIYUKI · Avatar VRM').includes('- Where: Chào đón (clip `greet`) · 2.40 s · frame 144 (60 fps) · Shared stage: Light (stage `studio`)\n'),
+    room: part('Test room `bloom`').includes(petals) && part('Test room `bloom`').includes('- Where: Tứ Linh (clip `lib:bloom`) · '),
+    old: part('Tacet Construct').includes('- Where: Shared stage: Dark (stage `neutral-grid:dark`)\n') && part('HIYUKI · thử').includes('- Where: clip `greet` · 1.00 s · frame 30 (30 fps)\n'),
     palette: md.includes('Havoc'),
   }
   assert.deepEqual(report.md, { clip: true, room: true, old: true, palette: false }, 'notes.md: ' + JSON.stringify(report.md) + '\n' + md)

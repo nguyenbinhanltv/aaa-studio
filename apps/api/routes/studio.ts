@@ -12,7 +12,7 @@ const HERE = { who: [], hosted: true } as const
 const MINE = { who: [] } as const
 const day = z.string().describe('ISO 8601.')
 const DAY = '2026-12-24T09:30:00.000Z'
-const NOTE = 'n20261224-093000-k3f'
+export const NOTE = 'n20261224-093000-k3f'
 const LOCALLY = { 403: 'The call did not come from the Studio\'s page or a program of this computer.', 500: 'The server could not do it.' }
 
 const Decision = z
@@ -30,6 +30,7 @@ const Decision = z
   .meta({ id: 'ProjectDecision', description: 'What the one registry says of a project (apps/api/registry.ts).' })
 const mine = { id: 'my-game', status: 'available', editable: true, capabilities: ['vfx-library', 'avatar'], http: 200, code: 'OK', message: '', kind: 'package', name: 'My game' }
 
+const Entry = z.looseObject({ at: day, status: z.string(), text: z.string().optional() })
 export const Note = z
   .looseObject({
     id: z.string().regex(/^n\d{8}-\d{6}-[a-z0-9]{3}$/).describe('"n", the day, the time and three signs.'),
@@ -39,14 +40,18 @@ export const Note = z
     text: z.string(),
     item: z.string().describe('The id of the item it is about.'),
     itemName: z.string(),
-    history: z.array(z.looseObject({ at: day, status: z.string(), text: z.string().optional() })).optional(),
+    clip: z.string().optional(),
+    frame: z.number().optional().describe('Of the clip, at "fps" frames a second.'),
+    fps: z.number().optional(),
+    history: z.array(Entry.extend({ by: z.string().optional().describe('Left out for the user, in the Studio.') })).optional(),
     shot: z.string().optional().describe('The picture of the moment, shots/<id>.jpg.'),
     reply: z.string().optional(),
   })
   .meta({ id: 'Note', description: 'A note the user wrote in the Studio on an item, often on a clip and a frame of it.' })
-const note = { id: NOTE, created: DAY, updated: DAY, status: 'new', text: 'The wrist bends too far', item: 'knight', itemName: 'Knight', history: [{ at: DAY, status: 'new' }], shot: `shots/${NOTE}.jpg` }
+export const SignedNote = Note.extend({ history: z.array(Entry.extend({ by: z.string().describe('"user" for the user, in the Studio.') })) }).meta({ id: 'SignedNote', description: 'A note with who wrote each entry.' })
+export const note = { id: NOTE, created: DAY, updated: DAY, status: 'new', text: 'The wrist bends too far', item: 'knight', itemName: 'Knight', history: [{ at: DAY, status: 'new' }], shot: `shots/${NOTE}.jpg` }
 
-const NOTES = { group: 'Notes of the user' } as const
+export const NOTES = { group: 'Notes of the user' } as const
 const VFX = { group: 'Effect dossiers' } as const
 const CHECK = { group: 'Budgets and test pictures' } as const
 const dossier = z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/).describe('<character>/<effect>')

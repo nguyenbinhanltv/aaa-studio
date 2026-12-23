@@ -99,8 +99,9 @@ async function storeServer() {
 async function theStore() {
   const api = await storeServer()
   const owner = api.as('owner'), read = api.as('read'), worker = api.as('worker')
-  let n = 0
+  let n = 0, n2 = 0
   const write = (more = {}) => ({ ...more, headers: { 'Idempotency-Key': 'call-' + ++n, ...more.headers } })
+  const writeNew = (more = {}) => ({ ...more, headers: { 'Idempotency-Key': 'new-call-' + ++n2, ...more.headers } })
   try {
     // Outside a project, and who may come in at all.
     await call(api.nobody, 'GET', '/health')
@@ -145,6 +146,10 @@ async function theStore() {
     await call(owner, 'POST', 'notes', write({ as: 'no such version', body: { asset: 'sample', rev: 5, frame: 12, body: 'first' } }))
     await call(read, 'POST', 'notes', write({ body: { ...one, frame: 12, body: 'first' } }))
     for (const who of [owner, read]) for (const at of ['notes?asset=sample&rev=1', 'notes?asset=sample&rev=5', 'notes']) await call(who, 'GET', at)
+
+    await newCall(owner, 'POST', 'revision-remarks', writeNew({ body: { ...one, frame: 13, body: 'second' } }))
+    await newCall(owner, 'GET', 'revision-remarks?asset=sample&rev=1')
+    await newCall(read, 'GET', 'revision-remarks?asset=sample&rev=1')
 
     // Packages.
     for (const who of [read, owner, worker]) await call(who, 'POST', 'bundles/validate', { body: one })
@@ -215,6 +220,21 @@ async function theStore() {
     await editorCalls(doc, 'editor')
     const look = api.as('read', P)
     for (const at of ['contents', 'contents?only=effects', 'contents?item=hiyuki', 'contents?item=nobody', 'contents?only=nothing', 'history', 'history?before=3', 'history?before=x']) await newCall(look, 'GET', at)
+    // The user's notes: one from the Studio, with a picture, and what a program writes beside it.
+    const annotations = path.join(process.env.AAA_HOME, 'projects', P, 'annotations'), hers = 'n20261224-093000-k3f'
+    if (!WRITE) {
+      fs.mkdirSync(path.join(annotations, 'shots'), { recursive: true })
+      fs.writeFileSync(path.join(annotations, 'shots', hers + '.jpg'), 'a picture')
+      fs.writeFileSync(path.join(annotations, 'notes.json'), JSON.stringify([{ id: hers, created: '2026-12-24T09:30:00.000Z', status: 'new', text: 'The wrist bends', item: 'hiyuki', itemName: 'HIYUKI', shot: `shots/${hers}.jpg` }]))
+    }
+    const foot = { text: 'The foot slides', item: 'hiyuki', clip: 'idle', frame: 30 }
+    await newCall(doc, 'POST', 'studio-notes', writeNew({ body: foot, headers: { 'X-Studio-By': 'Helper' } }))
+    for (const body of [{ ...foot, item: 'nobody' }, { ...foot, clip: 'none' }, { ...foot, text: '' }, { ...foot, status: 'done' }]) await newCall(doc, 'POST', 'studio-notes', writeNew({ body }))
+    for (const body of [{ status: 'fixed', text: 'It stops at 40 degrees' }, { status: 'done' }, {}]) await newCall(doc, 'POST', `studio-notes/${hers}/entries`, writeNew({ body }))
+    await newCall(doc, 'POST', 'studio-notes/n20261224-093000-zzz/entries', writeNew({ body: { text: 'x' } }))
+    for (const at of ['studio-notes', 'studio-notes?status=fixed&item=hiyuki', 'studio-notes?status=closed', `studio-notes/${hers}/picture`, 'studio-notes/n20261224-093000-zzz/picture', 'studio-notes/nothing/picture']) await newCall(look, 'GET', at)
+    await newCall(look, 'POST', 'studio-notes', writeNew({ body: foot }))
+    await newCall(read, 'GET', 'studio-notes')
     for (const at of ['contents', 'history']) for (const who of [read, api.as('worker', P)]) await newCall(who, 'GET', at)
     // The workshop, on the same server.
     await workshopCalls({ ...doc, name: 'store owner@studio-demo' }, 'avatars', path.join(process.env.AAA_HOME, 'projects', P, 'avatars'))

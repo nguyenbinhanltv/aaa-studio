@@ -285,6 +285,13 @@ let repoScan: Scan | undefined
 export function repoPackages(): Scan {
   return (repoScan ??= scanPackages(repoRoot))
 }
+/** What a package contains (projects/<id>/catalog/contents.json, which tools/studio/contents.mjs writes from an open page):
+ *  its items with their clips, its effects, sounds and arenas. Undefined for a project made in the Studio. */
+export function packageContents(id: string) {
+  const { root, packages } = repoPackages()
+  const file = join(root, id, 'catalog', 'contents.json')
+  return packages.some((p) => p.id === id) && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
+}
 export function useProjectsRootForTests(root: string) {
   repoRoot = root
   repoScan = undefined

@@ -8,10 +8,11 @@ import { register, list, inspect, loadRevision, ref } from './catalog.ts'
 import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
-import { authorizedProjects, context, editableProject, projectInfo } from './packages.ts'
+import { authorizedProjects, context, editableProject, legacyProject, projectInfo } from './packages.ts'
 import { insertProject, projectKeyFile } from './projects.ts'
-import { contents, history, index } from './contents.ts'
-import { editor } from './editor.ts'
+import { contents, history, index, noteOn } from './contents.ts'
+import { author, editor } from './editor.ts'
+import { answerNote, newNote, notesStore, signed } from './notes.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
 import { openapi } from './routes/openapi.ts'
@@ -47,6 +48,20 @@ type Given<N extends keyof Rows> = Out<Rows[N] extends { params: infer T } ? T :
 /** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
 type Inside = Exclude<keyof Rows, 'health' | 'index' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `models.${string}` | `pictures.${string}`>
 
+const remarks = ({ s, p }: Call, { asset, rev }: { asset: string; rev: number }) =>
+  s.all('select * from notes where project=? and asset=? and rev=? order by seq', p, asset, rev)
+function remark({ s, p, body }: Call) {
+  const n = STORE['remarks.add'].body.parse(body)
+  inspect(s, p, n.asset, n.rev)
+  s.run('insert into notes(project,asset,rev,frame,body,created) values(?,?,?,?,?,?)', p, n.asset, n.rev, n.frame, n.body, Date.now())
+  return { saved: true }
+}
+/** The user's notes, where the Studio keeps them. */
+function notes(s: Store, p: string) {
+  ensure(editableProject(s, p), 'NOT_EDITABLE')
+  return notesStore(p, p === legacyProject(), s.root)
+}
+
 /** What answers each row of the table (routes/store.ts), with the parts of the path and the query as the row says they are. */
 const ANSWER: { [N in Inside]: (c: Call, a: Given<N>) => unknown } = {
   capabilities({ s, p, contract, role }) {
@@ -72,13 +87,28 @@ const ANSWER: { [N in Inside]: (c: Call, a: Given<N>) => unknown } = {
     ensure(base === '"' + String((body as any)?.base) + '"', 'BASE_REQUIRED')
     return loadRevision(s, p, asset, contract, body)
   },
-  'remarks.list': ({ s, p }, { asset, rev }) =>
-    s.all('select * from notes where project=? and asset=? and rev=? order by seq', p, asset, rev),
-  'remarks.add'({ s, p, body }) {
-    const n = STORE['remarks.add'].body.parse(body)
-    inspect(s, p, n.asset, n.rev)
-    s.run('insert into notes(project,asset,rev,frame,body,created) values(?,?,?,?,?,?)', p, n.asset, n.rev, n.frame, n.body, Date.now())
-    return { saved: true }
+  'remarks.list': remarks,
+  'remarks.add': remark,
+  'remarks.old.list': remarks,
+  'remarks.old.add': remark,
+  'notes.list': ({ s, p }, { status, item }) => notes(s, p).load().filter((n) => (!status || n.status === status) && (!item || n.item === item)).map(signed),
+  'notes.picture'({ s, p }, { note }) {
+    const picture = notes(s, p).picture(note)
+    ensure(picture, 'NOT_FOUND')
+    return picture
+  },
+  'notes.add'({ s, p, body, by }) {
+    const { text, ...at } = STORE['notes.add'].body.parse(body)
+    const place = noteOn(s, p, at), writer = author.parse(by) ?? 'agent'
+    return notes(s, p).change((all) => (all.push(newNote(place, text, writer)), signed(all.at(-1)!)))
+  },
+  'notes.answer'({ s, p, body, by }, { note }) {
+    const { status, text } = STORE['notes.answer'].body.parse(body), writer = author.parse(by) ?? 'agent'
+    return notes(s, p).change((all) => {
+      const n = all.find((x) => x.id === note)
+      ensure(n, 'NOT_FOUND')
+      return signed(answerNote(n, writer, status, text))
+    })
   },
   'bundles.validate': ({ s, p, body }) => bundle.candidate(s, p, ref.parse(body)),
   'bundles.prepare': ({ s, p, body }) => bundle.prepare(s, p, ref.parse(body)),
@@ -252,7 +282,8 @@ export async function start(s: Store, projects: string[], n = port()) {
       )
       if (row?.status) res.statusCode = row.status
       if (row === STORE['jobs.submit']) res.setHeader('Location', prefix + 'jobs/' + (result as { id: string }).id)
-      res.end(JSON.stringify(result))
+      if (Buffer.isBuffer(result)) res.setHeader('Content-Type', (row!.answer as Bytes).type)
+      res.end(Buffer.isBuffer(result) ? result : JSON.stringify(result))
     } catch (e) {
       const f = failureOf(e) ?? { ...refusalOf('INTERNAL'), code: 'INTERNAL', fields: [] }
       if (f.code === 'INTERNAL') console.error(e)

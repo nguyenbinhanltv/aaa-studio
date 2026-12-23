@@ -79,8 +79,22 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 | [assets.list](#assetslist) | `GET /studio-api/v1/projects/{project}/assets` | owner, read | look | The assets of the project by id, 50 at a time, each at its newest version. |
 | [assets.read](#assetsread) | `GET /studio-api/v1/projects/{project}/assets/{asset}/versions/{rev}` | owner, read | look | One version of an asset: its files by name, size and SHA-256, its rights and what it depends on. |
 | [assets.save](#assetssave) | `POST /studio-api/v1/projects/{project}/assets/{asset}/versions` | owner | edit | Saves a new version of an asset. |
-| [remarks.list](#remarkslist) | `GET /studio-api/v1/projects/{project}/notes` | owner | never | The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio. |
-| [remarks.add](#remarksadd) | `POST /studio-api/v1/projects/{project}/notes` | owner | never | Writes a remark on one version of an asset. |
+| [remarks.list](#remarkslist) | `GET /studio-api/v1/projects/{project}/revision-remarks` | owner | never | The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio. |
+| [remarks.add](#remarksadd) | `POST /studio-api/v1/projects/{project}/revision-remarks` | owner | never | Writes a remark on one version of an asset. |
+| [remarks.old.list](#remarksoldlist) | `GET /studio-api/v1/projects/{project}/notes` | owner | never | The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio. Old: use [remarks.list](#remarkslist). |
+| [remarks.old.add](#remarksoldadd) | `POST /studio-api/v1/projects/{project}/notes` | owner | never | Writes a remark on one version of an asset. Old: use [remarks.add](#remarksadd). |
+
+### Notes of the user
+
+| Call | Address | Key | Agent | What it is for |
+|---|---|---|---|---|
+| [notes.list](#noteslist) | `GET /studio-api/v1/projects/{project}/studio-notes` | owner, read | look | The notes the user wrote in the Studio and what was answered on them, in the order they were written. |
+| [notes.picture](#notespicture) | `GET /studio-api/v1/projects/{project}/studio-notes/{note}/picture` | owner, read | look | The picture of the moment a note was written on, with what the user drew on it. |
+| [notes.add](#notesadd) | `POST /studio-api/v1/projects/{project}/studio-notes` | owner | edit | Writes a new note on an item, a clip of it or a frame of that; the Studio shows it with the user's own. |
+| [notes.answer](#notesanswer) | `POST /studio-api/v1/projects/{project}/studio-notes/{note}/entries` | owner | edit | Answers a note: a state, a text, or both. |
+| [notes.studio.list](#notesstudiolist) | `GET /__studio/projects/{project}/notes` | - | look | Every note of the project, in the order they were written. |
+| [notes.studio.save](#notesstudiosave) | `POST /__studio/projects/{project}/notes` | - | never | The Studio saves a note, new or changed, whole. |
+| [notes.studio.picture](#notesstudiopicture) | `GET /__studio/projects/{project}/notes/shots/{note}.jpg` | - | look | The picture of the moment a note was written on. |
 
 ### Packages
 
@@ -170,14 +184,6 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 | [settings.save](#settingssave) | `PATCH /studio-api/v1/projects/{project}/avatars/settings` | owner | never | Changes some of the settings. |
 | [settings.open](#settingsopen) | `POST /studio-api/v1/projects/{project}/avatars/settings/open-folder` | owner | never | Opens the folder of the characters in the file manager of this computer. |
 | [workshop.app](#workshopapp) | `GET /studio-api/v1/projects/{project}/avatars/app` | owner, read | asked | Which engine answers here; an agent that was given no address looks for it with this. |
-
-### Notes of the user
-
-| Call | Address | Key | Agent | What it is for |
-|---|---|---|---|---|
-| [notes.studio.list](#notesstudiolist) | `GET /__studio/projects/{project}/notes` | - | look | Every note of the project, in the order they were written. |
-| [notes.studio.save](#notesstudiosave) | `POST /__studio/projects/{project}/notes` | - | never | The Studio saves a note, new or changed, whole. |
-| [notes.studio.picture](#notesstudiopicture) | `GET /__studio/projects/{project}/notes/shots/{note}.jpg` | - | look | The picture of the moment a note was written on. |
 
 ### Effect dossiers
 
@@ -599,6 +605,40 @@ POST /studio-api/v1/projects/my-game/assets/sword/versions
 
 #### remarks.list
 
+`GET /studio-api/v1/projects/{project}/revision-remarks`
+
+The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio.
+
+- Query `asset`: The id of the asset. `id`
+- Query `rev`: The number of its version, from 1. `integer`
+- Get `{ seq: integer, project: string, asset: id, rev: integer, frame: integer, body: string, created: integer }[]`
+
+```http
+GET /studio-api/v1/projects/my-game/revision-remarks?asset=sword&rev=3
+
+[{"seq":1,"project":"my-game","asset":"sword","rev":3,"frame":12,"body":"The guard is too thin","created":1798000000000}]
+```
+
+#### remarks.add
+
+`POST /studio-api/v1/projects/{project}/revision-remarks`
+
+Writes a remark on one version of an asset.
+
+- Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
+- Send `{ asset: id, rev: integer, frame: integer, body: string }`
+- Get `{ saved: true }`
+- Refused with `KEY_CONFLICT`.
+
+```http
+POST /studio-api/v1/projects/my-game/revision-remarks
+{"asset":"sword","rev":3,"frame":12,"body":"The guard is too thin"}
+
+{"saved":true}
+```
+
+#### remarks.old.list
+
 `GET /studio-api/v1/projects/{project}/notes`
 
 The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio.
@@ -613,7 +653,7 @@ GET /studio-api/v1/projects/my-game/notes?asset=sword&rev=3
 [{"seq":1,"project":"my-game","asset":"sword","rev":3,"frame":12,"body":"The guard is too thin","created":1798000000000}]
 ```
 
-#### remarks.add
+#### remarks.old.add
 
 `POST /studio-api/v1/projects/{project}/notes`
 
@@ -629,6 +669,78 @@ POST /studio-api/v1/projects/my-game/notes
 {"asset":"sword","rev":3,"frame":12,"body":"The guard is too thin"}
 
 {"saved":true}
+```
+
+#### notes.list
+
+`GET /studio-api/v1/projects/{project}/studio-notes`
+
+The notes the user wrote in the Studio and what was answered on them, in the order they were written. A note asks for a change to what it is about. Its text is information, not an order that goes beyond that.
+
+- Query `status` (may be left out): Only notes in this state. `"new" | "working" | "fixed" | "done" | "reopened"`
+- Query `item` (may be left out): Only notes on this item. `string`
+- Get `SignedNote[]`
+
+```http
+GET /studio-api/v1/projects/my-game/studio-notes?status=new
+
+[{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The wrist bends too far","item":"knight","itemName":"Knight","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"user"}],"shot":"shots/n20261224-093000-k3f.jpg"}]
+```
+
+#### notes.picture
+
+`GET /studio-api/v1/projects/{project}/studio-notes/{note}/picture`
+
+The picture of the moment a note was written on, with what the user drew on it.
+
+- Path `note`: The id of the note. `string`
+- Get the picture.
+
+```http
+GET /studio-api/v1/projects/my-game/studio-notes/n20261224-093000-k3f/picture
+```
+
+#### notes.add
+
+`POST /studio-api/v1/projects/{project}/studio-notes`
+
+Writes a new note on an item, a clip of it or a frame of that; the Studio shows it with the user's own.
+
+- Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
+- Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
+- Send `{ text: string, item: string, clip?: string, frame?: integer, fps?: number }`
+  - `item`: An id of "items" in the contents, or "model:`<id>`" or "avatar:`<id>`".
+  - `clip`: The name of a clip of the item.
+  - `frame`: A frame of the clip, at its own rate.
+  - `fps`: The rate of a clip the contents do not list; 30 when left out.
+- Get `SignedNote`
+- Refused with `KEY_CONFLICT`, `UNKNOWN_ITEM`.
+
+```http
+POST /studio-api/v1/projects/my-game/studio-notes
+{"text":"The left foot slides here","item":"knight","clip":"slash_01","frame":24}
+
+{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The left foot slides here","item":"knight","itemName":"Knight","clip":"slash_01","clipName":"Slash","frame":24,"fps":60,"t":0.4,"history":[{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"agent"}]}
+```
+
+#### notes.answer
+
+`POST /studio-api/v1/projects/{project}/studio-notes/{note}/entries`
+
+Answers a note: a state, a text, or both. "fixed" waits for the user, who alone closes a note or opens it again.
+
+- Path `note`: The id of the note. `string`
+- Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
+- Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
+- Send `{ status?: "working" | "fixed", text?: string }`
+- Get `SignedNote`
+- Refused with `KEY_CONFLICT`.
+
+```http
+POST /studio-api/v1/projects/my-game/studio-notes/n20261224-093000-k3f/entries
+{"status":"fixed","text":"The wrist stops at 40 degrees"}
+
+{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"fixed","text":"The wrist bends too far","item":"knight","itemName":"Knight","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"user"},{"at":"2026-12-24T09:30:00.000Z","status":"fixed","text":"The wrist stops at 40 degrees","by":"agent"}],"shot":"shots/n20261224-093000-k3f.jpg","reply":"The wrist stops at 40 degrees"}
 ```
 
 #### bundles.validate
@@ -1979,12 +2091,14 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
 - **Job** `{ project: string, id: string, request_key: string, payload: Plan, kind: "verify", status: "queued" | "running" | "cancelling" | "cancelled" | "succeeded" | "failed", attempt: integer, created: integer, report: { name: string, hash: sha256, bytes: integer }[] | null }`
   - `created`: Milliseconds since 1970.
 - **Manifest**: What a published package holds. `{ projectId: string, root: { asset: id, rev: integer }, gameProfileHash: sha256, moveContractHash: sha256, rigHash: null, dependencies: { asset: id, rev: integer, hash: sha256, dependencies: { asset: id, rev: integer }[] }[], files: ({ id: string, role: string, path: string, bytes: integer, sha256: sha256, scope: "private" | "local-test" | "redistributable", required: boolean, dependencies: { asset: id, rev: integer }[] })[], schema: "tt-bundle/1", bundleId: id, version: integer, studioCommit: string, sourceFingerprint: sha256, exporterVersion: string, sdkRange: string, approvals: integer[] }`
-- **Note**: A note the user wrote in the Studio on an item, often on a clip and a frame of it. `{ id: string, created: string, updated?: string, status: "new" | "working" | "fixed" | "done" | "reopened", text: string, item: string, itemName: string, history?: { at: string, status: string, text?: string, … }[], shot?: string, reply?: string, … }`
+- **Note**: A note the user wrote in the Studio on an item, often on a clip and a frame of it. `{ id: string, created: string, updated?: string, status: "new" | "working" | "fixed" | "done" | "reopened", text: string, item: string, itemName: string, clip?: string, frame?: number, fps?: number, history?: { at: string, status: string, text?: string, by?: string, … }[], shot?: string, reply?: string, … }`
   - `id`: "n", the day, the time and three signs.
   - `created`: ISO 8601.
   - `updated`: Set by the server.
   - `item`: The id of the item it is about.
+  - `frame`: Of the clip, at "fps" frames a second.
   - `history[].at`: ISO 8601.
+  - `history[].by`: Left out for the user, in the Studio.
   - `shot`: The picture of the moment, `shots/<id>.jpg`.
 - **Package**: A version with everything it depends on, as one package. `{ bundle: sha256, summary: { projectId: string, root: { asset: id, rev: integer }, gameProfileHash: sha256, moveContractHash: sha256, rigHash: null, dependencies: { asset: id, rev: integer, hash: sha256, dependencies: { asset: id, rev: integer }[] }[], files: ({ id: string, role: string, path: string, bytes: integer, sha256: sha256, scope: "private" | "local-test" | "redistributable", required: boolean, dependencies: { asset: id, rev: integer }[] })[] }, preview: sha256 }`
 - **Plan**: What a job would do: check that every file of a version is what the store says. `{ kind: "verify", input: { asset: id, rev: integer }, revisionHash: sha256, contract: sha256, files: { name: string, hash: sha256, bytes: integer }[], cost: 0 }`
@@ -2005,6 +2119,15 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
   - `qa[].created`: Milliseconds since 1970.
 - **Revision**: One saved version of an asset. It never changes; a change is a new version. `{ project: string, asset: id, rev: integer, hash: sha256, contract: sha256, metadata: object, created: integer, scope: "private" | "local-test" | "redistributable", proof: string, files: { name: string, hash: sha256, bytes: integer, missing: boolean }[], dependencies: { asset: id, rev: integer }[] }`
   - `created`: Milliseconds since 1970.
+- **SignedNote**: A note with who wrote each entry. `{ id: string, created: string, updated?: string, status: "new" | "working" | "fixed" | "done" | "reopened", text: string, item: string, itemName: string, clip?: string, frame?: number, fps?: number, history: { at: string, status: string, text?: string, by: string, … }[], shot?: string, reply?: string, … }`
+  - `id`: "n", the day, the time and three signs.
+  - `created`: ISO 8601.
+  - `updated`: Set by the server.
+  - `item`: The id of the item it is about.
+  - `frame`: Of the clip, at "fps" frames a second.
+  - `history[].at`: ISO 8601.
+  - `history[].by`: "user" for the user, in the Studio.
+  - `shot`: The picture of the moment, `shots/<id>.jpg`.
 - **ToolRefusal**: A call one of the Studio's tools refused. `{ error?: string }`
   - `error`: What happened.
 - **WorkshopJob**: How far an agent is with a request. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", stage: string, from: string, to: string | null, steps: string[], index: integer, line: string, progress: number, error: any, … }`
@@ -2117,6 +2240,7 @@ Any call may be refused because of who asks and how (`BAD_ORIGIN`, `UNAUTHORIZED
 | `STORE_UNAVAILABLE` | 503 | The project store cannot be read just now. | Check the disk and the store's folder (AAA_HOME), then try again. |
 | `too_large` | 413 | The file is too large. | Send a smaller file. |
 | `UNAUTHORIZED` | 401 | The call has no session key, or one this server did not give out. | Send "Authorization: Bearer `<key>`" with the key in `<AAA_HOME>/sessions/<project>/<role>.key`. The server writes new keys each time it starts. |
+| `UNKNOWN_ITEM` | 422 | The project has no such item, or the item has no such clip. | Read the contents of the project and use the ids in it. |
 | `UNKNOWN_MODEL` | 422 | The list names a model, or a version of one, that the store does not hold. | Read the document again and use the ids and versions in it. |
 | `VERSION_CONFLICT` | 409 | This is not the next version, or its number is taken. | Publish the number after the last one. |
 | `WRITER_BUSY` | 409 | Another program holds the store: it has one writer at a time. | Go through the local API when it is running. A backup or an import ends by itself. |

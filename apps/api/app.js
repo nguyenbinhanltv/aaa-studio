@@ -31,9 +31,9 @@ const VI = {
   'Have a worker check the files': 'Gửi worker kiểm file',
   'Status': 'Trạng thái',
   'Cancel the job': 'Hủy việc',
-  'Notes by frame': 'Ghi chú theo frame',
-  'Save the note': 'Lưu ghi chú',
-  'Note': 'Ghi chú',
+  'Remarks by frame': 'Nhận xét theo frame',
+  'Save the remark': 'Lưu nhận xét',
+  'Remark': 'Nhận xét',
   'Review': 'Kiểm duyệt',
   'Check and freeze the version': 'Kiểm tra và đóng băng phiên bản',
   'Ask for changes': 'Yêu cầu sửa',
@@ -153,7 +153,7 @@ async function select(asset, rev, latest) {
   el('prepare').disabled = rev !== head
   el('upload').elements.asset.value = asset
   el('upload').elements.base.value = head
-  await notes()
+  await remarks()
 }
 click('prev', () => select(selected.asset, selected.rev - 1, head))
 click('latest', () => select(selected.asset, head, head))
@@ -177,9 +177,9 @@ form('upload', async ({ asset, source, scope, proof, base }) => {
   await browse()
   await select(asset, v.rev, Math.max(Number(base), v.rev))
 })
-async function notes() {
-  const list = await api('notes?' + new URLSearchParams(selected))
-  el('notes').replaceChildren(
+async function remarks() {
+  const list = await api('revision-remarks?' + new URLSearchParams(selected))
+  el('remarks').replaceChildren(
     ...list.map((n) => {
       const row = document.createElement('p')
       row.textContent = n.frame + ' · ' + n.body
@@ -187,10 +187,10 @@ async function notes() {
     }),
   )
 }
-form('addNote', async ({ frame, body }) => {
-  await api('notes', { ...selected, frame: Number(frame), body })
-  el('addNote').reset()
-  await notes()
+form('addRemark', async ({ frame, body }) => {
+  await api('revision-remarks', { ...selected, frame: Number(frame), body })
+  el('addRemark').reset()
+  await remarks()
 })
 click('verify', async () => {
   job = await api('jobs', selected)

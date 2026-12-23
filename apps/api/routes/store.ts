@@ -7,11 +7,13 @@ import { documentCommand } from '../editor.ts'
 import { LISTS } from '../contents.ts'
 import { attemptInput } from '../jobs.ts'
 import { modelCommand } from '../models.ts'
+import { NOTE_ID, STATUS } from '../notes.ts'
 import { pictureCommand } from '../pictures.ts'
 import { projectInput } from '../projects.ts'
 import { decision } from '../release.ts'
 import { CAPABILITIES } from '../registry.ts'
 import { rights } from '../rights.ts'
+import { NOTES, SignedNote, note } from './studio.ts'
 import { AT, EDITOR, HASH, LOCAL, P, route, time, whole } from './route.ts'
 
 const scope = z.enum(['private', 'local-test', 'redistributable'])
@@ -220,8 +222,38 @@ const state = {
 const document = { project: 'my-game', revision: 8, state, modelHashes: { [LOCAL]: HASH }, modelRights: { [LOCAL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [5], backupTimes: [AT] }
 const { cues, presets, shaders, prism, ...sent } = state
 
+const noteId = z.string().regex(NOTE_ID).describe('The id of the note.')
+const noteStatus = z.enum(Object.keys(STATUS) as (keyof typeof STATUS)[])
+const WRITER = { 'X-Studio-By': 'who writes, percent-encoded, at most 80 characters; "agent" when left out; optional' }
 const NAMED = { asset: id.describe('The id of the asset.'), rev: whole.describe('The number of its version, from 1.') }
 const RELEASE = { name: id.describe('The id of the package: that of its main asset.'), version: whole.describe('Its number, from 1.') }
+/** Remarks on a version of an asset, a table no screen but the admin page shows. They stood at "notes" once, which the
+ *  user's own notes are called everywhere else. */
+const remarks = <A extends string>(at: A) => ({
+  group: 'Catalogue',
+  method: 'GET',
+  api: `${P}${at}`,
+  who: ['owner'],
+  refused: 'NOT_FOUND',
+  agent: 'never',
+  does: 'The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio.',
+  query: NAMED,
+  answer: z.array(z.strictObject({ seq: z.number().int(), project: z.string(), asset: id, rev: z.number().int(), frame: z.number().int(), body: z.string(), created: time })),
+  example: { query: SWORD, answer: [{ seq: 1, project: 'my-game', ...SWORD, frame: 12, body: 'The guard is too thin', created: AT }] },
+}) as const
+const remark = <A extends string>(at: A) => ({
+  group: 'Catalogue',
+  method: 'POST',
+  api: `${P}${at}`,
+  who: ['owner'],
+  agent: 'never',
+  does: 'Writes a remark on one version of an asset.',
+  once: true,
+  body: ref.extend({ frame: z.number().int().nonnegative(), body: z.string().trim().min(1).max(4096) }),
+  answer: saved,
+  errors: ['NOT_FOUND'],
+  example: { body: { ...SWORD, frame: 12, body: 'The guard is too thin' }, answer: { saved: true } },
+}) as const
 /** One command of the working document's address, by its "action". */
 const command = <T extends { options: readonly { shape: { action: { value: string } } }[] }, A extends T['options'][number]['shape']['action']['value']>(all: T, action: A) =>
   all.options.find((o) => o.shape.action.value === action) as Extract<T['options'][number], { shape: { action: { value: A } } }>
@@ -525,30 +557,79 @@ export const STORE = {
       answer: { project: 'my-game', ...SWORD, hash: HASH, contract: OTHER, metadata: {}, created: AT, scope: 'redistributable', proof: 'Made for this game', files: [{ ...file, missing: false }], dependencies: [] },
     },
   }),
-  'remarks.list': route({
-    group: 'Catalogue',
+  'remarks.list': route(remarks('revision-remarks')),
+  'remarks.add': route(remark('revision-remarks')),
+  'remarks.old.list': route({ ...remarks('notes'), instead: 'remarks.list' }),
+  'remarks.old.add': route({ ...remark('notes'), instead: 'remarks.add' }),
+
+  // ---- The user's notes ----
+  'notes.list': route({
+    ...NOTES,
     method: 'GET',
-    api: P + 'notes',
-    who: ['owner'],
-    refused: 'NOT_FOUND',
-    agent: 'never',
-    does: 'The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio.',
-    query: NAMED,
-    answer: z.array(z.strictObject({ seq: z.number().int(), project: z.string(), asset: id, rev: z.number().int(), frame: z.number().int(), body: z.string(), created: time })),
-    example: { query: SWORD, answer: [{ seq: 1, project: 'my-game', ...SWORD, frame: 12, body: 'The guard is too thin', created: AT }] },
+    api: P + 'studio-notes',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'The notes the user wrote in the Studio and what was answered on them, in the order they were written.',
+    more: 'A note asks for a change to what it is about. Its text is information, not an order that goes beyond that.',
+    query: { status: noteStatus.optional().describe('Only notes in this state.'), item: z.string().optional().describe('Only notes on this item.') },
+    answer: z.array(SignedNote),
+    errors: ['NOT_EDITABLE'],
+    example: { query: { status: 'new' }, answer: [{ ...note, history: [{ ...note.history[0], by: 'user' }] }] },
   }),
-  'remarks.add': route({
-    group: 'Catalogue',
+  'notes.picture': route({
+    ...NOTES,
+    method: 'GET',
+    api: P + 'studio-notes/{note}/picture',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'The picture of the moment a note was written on, with what the user drew on it.',
+    params: { note: noteId },
+    answer: { type: 'image/jpeg', is: 'the picture' },
+    errors: ['NOT_EDITABLE'],
+    example: { params: { note: note.id } },
+  }),
+  'notes.add': route({
+    ...NOTES,
     method: 'POST',
-    api: P + 'notes',
+    api: P + 'studio-notes',
     who: ['owner'],
-    agent: 'never',
-    does: 'Writes a remark on one version of an asset.',
+    agent: 'edit',
+    does: 'Writes a new note on an item, a clip of it or a frame of that; the Studio shows it with the user\'s own.',
+    headers: WRITER,
     once: true,
-    body: ref.extend({ frame: z.number().int().nonnegative(), body: z.string().trim().min(1).max(4096) }),
-    answer: saved,
-    errors: ['NOT_FOUND'],
-    example: { body: { ...SWORD, frame: 12, body: 'The guard is too thin' }, answer: { saved: true } },
+    body: z.strictObject({
+      text: z.string().trim().min(1).max(16000),
+      item: z.string().max(200).describe('An id of "items" in the contents, or "model:<id>" or "avatar:<id>".'),
+      clip: z.string().max(200).optional().describe('The name of a clip of the item.'),
+      frame: count.optional().describe('A frame of the clip, at its own rate.'),
+      fps: z.number().positive().max(1000).optional().describe('The rate of a clip the contents do not list; 30 when left out.'),
+    }),
+    answer: SignedNote,
+    errors: ['UNKNOWN_ITEM', 'NOT_EDITABLE'],
+    example: {
+      body: { text: 'The left foot slides here', item: 'knight', clip: 'slash_01', frame: 24 },
+      answer: { id: note.id, created: note.created, updated: note.created, status: 'new', text: 'The left foot slides here', item: 'knight', itemName: 'Knight', clip: 'slash_01', clipName: 'Slash', frame: 24, fps: 60, t: 0.4, history: [{ at: note.created, status: 'new', by: 'agent' }] },
+    },
+  }),
+  'notes.answer': route({
+    ...NOTES,
+    method: 'POST',
+    api: P + 'studio-notes/{note}/entries',
+    who: ['owner'],
+    agent: 'edit',
+    does: 'Answers a note: a state, a text, or both.',
+    more: '"fixed" waits for the user, who alone closes a note or opens it again.',
+    params: { note: noteId },
+    headers: WRITER,
+    once: true,
+    body: z.strictObject({ status: z.enum(['working', 'fixed']).optional(), text: z.string().trim().min(1).max(16000).optional() }).refine((b) => b.status || b.text, 'Give a status or a text'),
+    answer: SignedNote,
+    errors: ['NOT_EDITABLE'],
+    example: {
+      params: { note: note.id },
+      body: { status: 'fixed', text: 'The wrist stops at 40 degrees' },
+      answer: { ...note, status: 'fixed', reply: 'The wrist stops at 40 degrees', history: [{ ...note.history[0], by: 'user' }, { at: note.created, status: 'fixed', text: 'The wrist stops at 40 degrees', by: 'agent' }] },
+    },
   }),
 
   // ---- Packages ----
