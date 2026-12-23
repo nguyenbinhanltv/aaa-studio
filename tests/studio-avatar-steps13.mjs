@@ -359,7 +359,16 @@ try {
   const before = (await v((id) => window.__studio.avatar.api.getEarly(id), a.id)).images
   const fix = await ask('image-fix')
   assert(/4\. head-front: Thêm nốt ruồi/.test(fix.text) && /5\. head-front: làm lại cả ảnh/.test(fix.text), 'the image-fix input: ' + fix.text)
-  await finish(fix.id)
+  // A note's box while the agent works: it cannot be written in, and looks so.
+  const noteBox = () => v(() => { const e = document.querySelector('#studio [data-hook="avatar-note"] textarea'), c = getComputedStyle(e); return [e.readOnly, c.borderTopColor === 'rgba(0, 0, 0, 0)'] })
+  report.noteBox = [await noteBox()]
+  await agent('begin', fix.id)
+  await refresh()
+  await page.waitForTimeout(250)
+  report.noteBox.push(await noteBox())
+  assert.deepEqual(report.noteBox, [[false, false], [true, true]], 'the box of a note while the agent works: ' + JSON.stringify(report.noteBox))
+  await agent('complete', fix.id)
+  await refresh()
   await page.waitForFunction(() => window.__studio.avatar.early.state().marks.length === 0, null, { timeout: 10000 })
   const after = (await v((id) => window.__studio.avatar.api.getEarly(id), a.id)).images
   assert(after['head-front'].url !== before['head-front'].url && after['head-left'].url === before['head-left'].url, 'image-fix changed the wrong images')
