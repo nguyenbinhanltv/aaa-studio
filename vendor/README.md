@@ -4,18 +4,20 @@ Third-party code kept byte for byte. Nothing here is Vesper's own work, and noth
 
 ## 00gamedevs/
 
-98 reference effects from [00GameDevs](https://00gamedevs.com/), MIT licensed. The notice is embedded at the top of every
+100 reference effects from [00GameDevs](https://00gamedevs.com/), MIT licensed. The notice is embedded at the top of every
 file, and `manifest.json` lists each file's name, category, length, page and sha256.
 
 - **Where it came from:** moved unchanged from `.agents/skills/aaa-combat-vfx/assets/library/00gamedevs/` (tag
   `vfx-library-frozen`) in Studio v2 loop V3, 2026-12-19. `git diff -M100% --name-status vfx-library-frozen HEAD -- vendor`
-  shows every file as `R100`.
+  shows every file as `R100`, except those 00GameDevs changed or added since: `ice-shard.js` (a new version),
+  `rainbow-flame.js` and `precision-sword-rain.js`, taken from the site's catalogue `82ae71c9…` on 2026-12-23, and
+  `manifest.json`. `tests/lib/frozen.mjs` names them.
 - **How it is used:** the Studio's reference shelf loads one file at a time with `import()` and draws it in its own room
   (`src/studio/vfx/library.ts`, `src/studio/vfx/adapters/vendor.ts`). Each one is labelled "Tham khảo, không phải hiệu ứng
   của Vesper" (reference, not a Vesper effect). None is attached to a character's kit.
 - **Never in a build** (the user's answer to question 5 of `STUDIO_PLAN_V2.md`): `tools/vite-vfx-vendor.ts`
   checks every sha256 and MIT notice when the server or build starts, serves the files in dev and preview, and copies
-  none into the build. The user said on 2026-12-23 that the 98 effects may be distributed; the hosted Studio
+  none into the build. The user said on 2026-12-23 that the site's effects may be distributed; the hosted Studio
   (`apps/host/server.ts`, behind its login) serves them the same way, and not the material samples.
 - **Do not edit these files.** `.gitattributes` keeps them out of line-ending conversion. A changed byte stops the dev
   server and the build. To update one, replace the file and its sha256 in `manifest.json` together, in a commit of its own.
