@@ -143,10 +143,21 @@ try {
   await search.fill('')
   await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'who')
   await page.waitForTimeout(100)
-  const groups = await v(() => [...document.querySelectorAll('#studio [data-hook="sfx-group"]')].map((t) => t.textContent))
-  for (const who of ['HIYUKI (', 'Tạ Hồi Yến (', 'Mọi nhân vật (', 'Giao diện (', 'HIYUKI · Kiếm Iai (', 'Chưa chiêu nào gọi ('])
-    assert(groups.some((g) => g.startsWith(who)), `groups by who: no "${who.slice(0, -2)}" in ` + groups.join(' | '))
+  const groups = await v(() => [...document.querySelectorAll('#studio [data-hook="sfx-group"]')].map((t) => t.textContent.replaceAll('\u00a0', ' ')))
+  for (const who of ['HIYUKI', 'Tạ Hồi Yến', 'Mọi nhân vật', 'Giao diện', 'HIYUKI · Kiếm Iai', 'Chưa chiêu nào gọi'])
+    assert(groups.some((g) => g.replace(/ \d+$/, '') === who), `groups by who: no "${who}" in ` + groups.join(' | '))
   await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'source')
+  await page.waitForTimeout(100)
+  // A heading's count is in one column with the rows' "×2", on the title's first line.
+  const counts = await v(() => {
+    const end = (e) => Math.round(e.getBoundingClientRect().right)
+    return {
+      rows: [...new Set([...document.querySelectorAll('#studio [data-sfx]')].map((b) => b.lastElementChild).filter((n) => /^×\d+$/.test(n.textContent)).map(end))],
+      heads: [...new Set([...document.querySelectorAll('#studio [data-hook="sfx-group"]')].map((t) => end(t.lastElementChild)))],
+      low: [...document.querySelectorAll('#studio [data-hook="sfx-group"]')].filter((t) => t.lastElementChild.getBoundingClientRect().top - t.getBoundingClientRect().top > 12).map((t) => t.textContent),
+    }
+  })
+  assert(counts.heads.length === 1 && counts.rows.length === 1 && Math.abs(counts.heads[0] - counts.rows[0]) <= 1 && !counts.low.length, 'the counts of the groups: ' + JSON.stringify(counts))
   report.search = { found: found.length, groupsByWho: groups }
   say('search: "trung nhe" leaves', found.length, '; by who:', groups.length, 'groups')
 
