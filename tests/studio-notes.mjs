@@ -20,7 +20,8 @@
 //              and a ring drawn over the picture lies where it was drawn
 //   reload     F5 with words on the card asks and, stayed, keeps them; with an empty card, or once saved, it does not
 //   one card   Ctrl+Enter three times while the server is slow (1.2 s) sends and saves one note; a save still on its way
-//              when its card is dropped leaves the next card open with its text; a save whose answer was lost, saved
+//              when Esc is pressed asks nothing and saves, Ctrl+Enter on the question saves and takes the question away, and
+//              the next card stays open with its text; a save whose answer was lost, saved
 //              again, is still one note; without an answer the card says why in Vietnamese (role alert), keeps the words,
 //              and the message goes when the next save starts
 //   saving     while a save is on its way the card says so (role status) and takes no more words or rings, so none are lost
@@ -444,7 +445,7 @@ try {
   release()
   await done()
   report.saving.saved = saved().at(-1).text
-  assert.deepEqual(report.saving, { says: 'Đang lưu ghi chú…', role: 'status', words: 'chờ máy chủ', ring: false, off: ['notes.unmark', 'notes.save'], saved: 'chờ máy chủ' }, 'the card while its note is being saved: ' + JSON.stringify(report.saving))
+  assert.deepEqual(report.saving, { says: 'Đang lưu ghi chú…', role: 'status', words: 'chờ máy chủ', ring: false, off: ['notes.unmark', 'notes.close', 'notes.save'], saved: 'chờ máy chủ' }, 'the card while its note is being saved: ' + JSON.stringify(report.saving))
   // A server that never answers: told within 10 s, and the card takes words and rings again.
   answer = 'never'
   await write('không trả lời')
@@ -457,12 +458,25 @@ try {
   report.never.saved = many('không trả lời thêm')
   assert.deepEqual(report.never, { says: '', role: 'status', words: 'không trả lời thêm', ring: true, off: [], saved: 1 }, 'the card of a save nobody answered: ' + JSON.stringify(report.never))
   answer = 'late'
-  // A save still on its way does not close the card opened after it.
+  // Esc once it is on its way does not offer to drop what is then saved.
+  const drop = slow.locator('[data-dialog="note-discard"] button', { hasText: 'Bỏ ghi chú' })
   await write('bỏ khi đang lưu')
   await slow.keyboard.press('Control+Enter')
   await slow.keyboard.press('Escape')
-  await slow.locator('[data-dialog="note-discard"] button', { hasText: 'Bỏ ghi chú' }).click()
+  report.dropped = { asked: await drop.count() }
+  if (report.dropped.asked) await drop.click()
   await done()
+  report.dropped.saved = many('bỏ khi đang lưu')
+  // Ctrl+Enter on the question saves the note: the question is answered, and goes.
+  await write('hỏi rồi lưu')
+  await slow.keyboard.press('Escape')
+  await drop.waitFor()
+  await slow.keyboard.press('Control+Enter')
+  report.dropped.askedStill = await drop.count()
+  await done()
+  report.dropped.savedToo = many('hỏi rồi lưu')
+  assert.deepEqual(report.dropped, { asked: 0, saved: 1, askedStill: 0, savedToo: 1 }, 'a note dropped while it is being saved: ' + JSON.stringify(report.dropped))
+  // The card opened after it stays, with its text.
   await write('ghi chú viết sau')
   await slow.waitForTimeout(1800)
   report.oneNote.next = await slow.evaluate((c) => document.querySelector(c + ' textarea')?.value ?? null, CARD)

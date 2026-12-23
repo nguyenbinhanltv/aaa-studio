@@ -333,11 +333,12 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   let modal: ReturnType<typeof dialog> | null = null,
     opening = false;
   /** The open card's own actions, for its buttons and Ctrl+Enter. */
-  let sheet: { save(): Promise<void>; unmark(): void; typed(): boolean } | null = null;
+  let sheet: { save(): Promise<void>; unmark(): void; typed(): boolean; saving(): boolean } | null = null;
   let asking: ReturnType<typeof dialog> | null = null;
   /** Close the card. With words typed or rings drawn, ask first (U1.5): Esc, Hủy, the X and the overlay all come here. */
   function close() {
-    if (!modal) return;
+    // Save was pressed, and dropping the note would not call it back: the card goes with the answer, or stays with why.
+    if (!modal || sheet?.saving()) return;
     if (!sheet?.typed()) return modal.close();
     if (asking) return;
     const a = (asking = dialog({
@@ -413,7 +414,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     };
     const text = textarea({ class: "read-only:text-dim", placeholder: keyText(t("What needs fixing? (Ctrl+Enter to save)")), "aria-label": t("Note text") });
     const save = button({ cmd: "notes.save" }, t("Save")),
-      unmark = button({ variant: "outline", cmd: "notes.unmark" }, t("Clear the ring"));
+      unmark = button({ variant: "outline", cmd: "notes.unmark" }, t("Clear the ring")),
+      cancel = button({ variant: "outline", cmd: "notes.close" }, t("Cancel"));
     const hint = h("small", { class: "st-note-hint" }, t("Drag on the picture to ring what needs fixing."));
     // Says that the note is being saved, in the hint's place.
     const status = h("p", { data: { hook: "note-saving" }, class: "m-0 text-sm", role: "status" });
@@ -426,7 +428,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       name: "note",
       className: "st-note",
       body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint, status, problem)),
-      footer: [unmark, button({ variant: "outline", cmd: "notes.close" }, t("Cancel")), save],
+      footer: [unmark, cancel, save],
       // Esc, the X and the overlay: ask first when there is something to lose.
       canClose() {
         if (!sheet?.typed()) return true;
@@ -453,7 +455,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const lock = (on: boolean) => {
       saving = text.readOnly = hint.hidden = on;
       status.textContent = on ? t("Saving the note…") : "";
-      for (const b of [save, unmark]) offWhy(b, on && t("The note is being saved"));
+      for (const b of [save, unmark, cancel]) offWhy(b, on && t("The note is being saved"));
     };
     const commit = async () => {
       if (saving) return;
@@ -462,6 +464,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         return;
       }
       problem.hidden = true;
+      // Saved from the question whether to drop it: that is the answer.
+      asking?.close();
       lock(true);
       const out = h("canvas");
       out.width = frame.width;
@@ -496,6 +500,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     sheet = {
       save: commit,
       typed: () => !!text.value.trim() || marks.length > 0,
+      saving: () => saving,
       unmark() {
         if (saving) return;
         marks = [];
