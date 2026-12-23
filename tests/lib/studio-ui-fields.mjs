@@ -210,8 +210,21 @@ export async function fields({ open, outDir, errors }) {
   await within('a uniform', box, uniform(prog.key, uname), '0.75', 1)
   await ev(() => window.__studio.ui.show('panel:audio'))
   await within('the Volume panel', loud, () => loud.evaluate((b) => b.parentElement.querySelector('input[type="range"]').value), '33', 0)
+  // The slider beside a box says the box's number with its unit to a screen reader, typed, slid or set elsewhere.
+  const spoken = () => loud.evaluate((b) => [b.parentElement.querySelector('input[type="range"]').getAttribute('aria-valuetext'), b.value + ' ' + b.nextElementSibling.textContent])
+  const was = await loud.inputValue()
+  report.spoken = [await spoken()]
+  await type(loud, '33')
+  await page.keyboard.press('Enter')
+  report.spoken.push(await spoken())
+  await loud.evaluate((b) => b.parentElement.querySelector('input[type="range"]').focus())
+  await page.keyboard.press('ArrowRight')
+  report.spoken.push(await spoken())
+  await type(loud, was)
+  await page.keyboard.press('Enter')
+  assert(report.spoken.every(([text, seen]) => text === seen) && new Set(report.spoken.flat()).size === 3, 'what the Volume slider says: ' + JSON.stringify(report.spoken))
   await page.keyboard.press('Escape')
-  say('box', JSON.stringify(report.box))
+  say('box', JSON.stringify(report.box), JSON.stringify(report.spoken))
 
   // ---- The reason under a field -----------------------------------------------------------------------------------
   await ev(() => void window.__studio.commands.run('shader.savePreset'))

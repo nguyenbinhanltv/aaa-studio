@@ -126,6 +126,7 @@ export async function openProject(inStudio: boolean) {
     min: 0,
     max: 200,
     value: 100,
+    say: (v) => v + '%',
     attrs: data('gain'),
     onInput: (v) => {
       const refused = writePart(state.extensions, cueLevels, { ...levels(), [slot.select.value]: v / 100 })

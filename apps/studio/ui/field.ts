@@ -85,7 +85,7 @@ interface NumberFieldOptions {
   max: number;
   step: number;
   value: number;
-  /** "s", "°", "%": shown after the box and read with its name. */
+  /** "s", "°", "%": shown after the box, read with its name and with the slider's value. */
   unit?: string;
   /** Keep a typed value inside min..max (default); off, the slider shows the nearest end and the value is kept. */
   clamp?: boolean;
@@ -116,6 +116,8 @@ export function numberField(o: NumberFieldOptions) {
     max: o.max,
     step: o.step,
     value: o.value,
+    // The number of the box, which the slider only comes near.
+    say: o.unit ? () => `${show(now)} ${o.unit}` : undefined,
     attrs: o.attrs,
     onInput: (v) => {
       now = v;

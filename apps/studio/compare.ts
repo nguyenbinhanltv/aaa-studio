@@ -387,7 +387,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
         now.style.clipPath = `inset(0 0 0 ${v}%)`;
         line.style.left = v + "%";
       };
-      const bar = slider({ label: t("Divider: the baseline on the left, now on the right"), look: "native", min: 0, max: 100, step: 1, value: split, onInput: move, attrs: { class: "absolute inset-0 m-0 size-full cursor-ew-resize opacity-0", data: { act: "split" } } });
+      const bar = slider({ label: t("Divider: the baseline on the left, now on the right"), look: "native", min: 0, max: 100, step: 1, value: split, say: (v) => v + "%", onInput: move, attrs: { class: "absolute inset-0 m-0 size-full cursor-ew-resize opacity-0", data: { act: "split" } } });
       box.append(paint(g.was), now, line, tag(first, "left-2"), tag(t("Now"), "right-2"), bar.root);
       move(split);
     }
