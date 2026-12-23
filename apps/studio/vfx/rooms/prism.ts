@@ -228,7 +228,6 @@ export function prismRoom(): LabHost {
       });
 
       // ---- The panel. Every control is a command (labhost.ts).
-      const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
       const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
       const mark = (b: HTMLElement, on: boolean) => {
         b.classList.toggle("on", on);
@@ -241,7 +240,7 @@ export function prismRoom(): LabHost {
         form.edge.set(p.edge);
         form.emission.set(p.emission);
         form.speed.set(p.speed);
-        form.name.set(p.name);
+        title.set(p.name);
         draft = p.name;
         shape.set(p.shape);
         themes.forEach((b, i) => mark(b, recipes[i].name === p.name));
@@ -270,97 +269,8 @@ export function prismRoom(): LabHost {
         ctx.seek(Math.round(1340 / p.speed) * (FPS / 1000));
       }
 
-      head(t("Recipes"));
+      ctx.panel.append(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, t("Recipes")));
       const themes = recipes.map((v) => ctx.command("room.theme", libName(v.name), () => choose(v), t("{name}: {label}, pace {speed}×", { name: libName(v.name), label: SHAPES.find((s) => s.value === v.shape)!.label, speed: v.speed })));
-      ctx.choice(
-        "room.count",
-        t("Character"),
-        COUNTS,
-        String(look.count),
-        (v) => {
-          look.count = +v;
-          redraw();
-        },
-        t("One, three or seven figures share the particle budget"),
-      );
-      ctx.toggle(
-        "room.gray",
-        t("Greyscale"),
-        look.gray,
-        (on) => {
-          look.gray = on;
-          view.canvas.style.filter = on ? "grayscale(1)" : "";
-        },
-        t("See the picture in greyscale to compare the shapes (a downloaded picture keeps its colours)"),
-      );
-      note(t("Try 1,650 ms to see the shards leave the figure. Change to 7 figures to check the particle limit."));
-      ctx.panel.append(stats);
-      ctx.slider(
-        "room.limit",
-        t("Particle budget"),
-        { min: 0, max: 1400, step: 100, value: look.limit },
-        (v) => {
-          look.limit = v;
-          redraw();
-        },
-        t("The most GPU shards for the whole group: the main figure takes 55%"),
-      );
-      ctx.command(
-        "room.capture",
-        t("Download the picture"),
-        () => {
-          redraw();
-          view.canvas.toBlob((b) => b && download("scene.png", b), "image/png");
-        },
-        t("Save the picture on show as a PNG file (in colour, even while you see it in greyscale)"),
-      );
-
-      // ---- 62: the slash mask on the paint pad.
-      head(t("Slash mask"));
-      const shape = ctx.choice(
-        "room.shape",
-        t("Lines"),
-        SHAPES,
-        p.shape,
-        (v) => {
-          const next = { ...p, shape: v };
-          try {
-            p = validate(next);
-          } catch {
-            return;
-          }
-          look.recipe = { ...p };
-          attach();
-          redraw();
-        },
-        t("The shape of the mask's brush stroke; each stroke keeps what you drew on it"),
-      );
-      const board = (pad = paintPad(ctx, {
-        changed() {
-          mask.needsUpdate = true;
-          redraw();
-        },
-        size: 31,
-      }));
-      ctx.panel.append(board.root);
-      note(t("Ink and eraser change the alpha channel. The horizontal axis goes from the tail to the tip. Use a 1024 × 256 PNG with a transparent background."));
-
-      // ---- 63: the elemental field and the recipe's colours.
-      head(t("Element pattern"));
-      const seedView = h("canvas", { width: 256, height: 256, class: "vx-field" });
-      ctx.panel.append(seedView);
-      ctx.command(
-        "room.roll",
-        t("New pattern"),
-        () => {
-          p = validate({ ...p, seed: (p.seed % 255) + 1 });
-          look.recipe = { ...p };
-          noise();
-          redraw();
-        },
-        t("Change the pattern's seed (1 to 255)"),
-      );
-      ctx.command("room.field", t("Download the pattern"), () => (field.image as HTMLCanvasElement).toBlob((b) => b && download("element.png", b), "image/png"), t("Save the element pattern as a PNG file"));
       /** One of the recipe's fields changed: validate() takes the whole recipe or refuses it. */
       function edit(next: Partial<Recipe>) {
         try {
@@ -390,13 +300,105 @@ export function prismRoom(): LabHost {
           },
           t("The move's pace (0.25 to 2): it changes the length of the source"),
         ),
-        name: ctx.text("room.name", t("Name"), p.name, (v) => (draft = v), t("The name of the saved copy (42 characters)")),
       };
-      // A name, not a search: Esc does not empty it.
-      Object.assign(form.name.root.querySelector("input")!, { type: "text", maxLength: 42 });
+      ctx.toggle(
+        "room.gray",
+        t("Greyscale"),
+        look.gray,
+        (on) => {
+          look.gray = on;
+          view.canvas.style.filter = on ? "grayscale(1)" : "";
+        },
+        t("See the picture in greyscale to compare the shapes (a downloaded picture keeps its colours)"),
+      );
+      ctx.command(
+        "room.capture",
+        t("Download the picture"),
+        () => {
+          redraw();
+          view.canvas.toBlob((b) => b && download("scene.png", b), "image/png");
+        },
+        t("Save the picture on show as a PNG file (in colour, even while you see it in greyscale)"),
+      );
+
+      // ---- 69: the casters and the particles they share.
+      ctx.fold("figures", t("Figures and particles"));
+      ctx.choice(
+        "room.count",
+        t("Character"),
+        COUNTS,
+        String(look.count),
+        (v) => {
+          look.count = +v;
+          redraw();
+        },
+        t("One, three or seven figures share the particle budget"),
+      );
+      note(t("Try 1,650 ms to see the shards leave the figure. Change to 7 figures to check the particle limit."));
+      ctx.panel.append(stats);
+      ctx.slider(
+        "room.limit",
+        t("Particle budget"),
+        { min: 0, max: 1400, step: 100, value: look.limit },
+        (v) => {
+          look.limit = v;
+          redraw();
+        },
+        t("The most GPU shards for the whole group: the main figure takes 55%"),
+      );
+
+      // ---- 62: the slash mask on the paint pad.
+      ctx.fold("mask", t("Slash mask"));
+      const shape = ctx.choice(
+        "room.shape",
+        t("Lines"),
+        SHAPES,
+        p.shape,
+        (v) => {
+          const next = { ...p, shape: v };
+          try {
+            p = validate(next);
+          } catch {
+            return;
+          }
+          look.recipe = { ...p };
+          attach();
+          redraw();
+        },
+        t("The shape of the mask's brush stroke; each stroke keeps what you drew on it"),
+      );
+      const board = (pad = paintPad(ctx, {
+        changed() {
+          mask.needsUpdate = true;
+          redraw();
+        },
+        size: 31,
+      }));
+      ctx.panel.append(board.root);
+      note(t("Ink and eraser change the alpha channel. The horizontal axis goes from the tail to the tip. Use a 1024 × 256 PNG with a transparent background."));
+
+      // ---- 63: the elemental field.
+      ctx.fold("pattern", t("Element pattern"));
+      const seedView = h("canvas", { width: 256, height: 256, class: "vx-field" });
+      ctx.panel.append(seedView);
+      ctx.command(
+        "room.roll",
+        t("New pattern"),
+        () => {
+          p = validate({ ...p, seed: (p.seed % 255) + 1 });
+          look.recipe = { ...p };
+          noise();
+          redraw();
+        },
+        t("Change the pattern's seed (1 to 255)"),
+      );
+      ctx.command("room.field", t("Download the pattern"), () => (field.image as HTMLCanvasElement).toBlob((b) => b && download("element.png", b), "image/png"), t("Save the element pattern as a PNG file"));
 
       // ---- 70: snapshots in this browser, out and in as JSON.
-      head(t("Collection"));
+      ctx.fold("copies", t("Collection"));
+      const title = ctx.text("room.name", t("Name"), p.name, (v) => (draft = v), t("The name of the saved copy (42 characters)"));
+      // A name, not a search: Esc does not empty it.
+      Object.assign(title.root.querySelector("input")!, { type: "text", maxLength: 42 });
       const shelf = h("div", { class: "chips vx-shelf" });
       ctx.panel.append(shelf);
       let items: PrismItem[] = [],

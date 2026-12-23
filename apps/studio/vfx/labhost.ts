@@ -105,8 +105,11 @@ export interface RoomStage {
 
 /** What a room gets from the Studio while it is mounted. */
 export interface LabCtx {
-  /** The room's own controls go here (the inspector of the shell to come). */
-  panel: HTMLElement;
+  /** The room's own controls go here, as those made below do: its panel, or the section fold() began last. */
+  readonly panel: HTMLElement;
+  /** Begin a section of the panel that folds: what follows goes in it, up to the next. It starts closed, and is as it was
+   *  left when the room opens again. */
+  fold(id: string, title: string): void;
   /** The room's renderer and camera. */
   view: RoomView;
   /** A button that runs a command; `id` becomes its data-cmd. */
@@ -243,6 +246,8 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
   /** The rooms left with something set or drawn by hand, until the page reloads: a look at another workspace or room
    *  closes this one, and it opens again as it was. The reference shelf keeps nothing: its card says what it shows. */
   const leftAs = new Map<string, Left>();
+  /** The sections of the rooms' panels the user has open, "<room>:<section>", until the page reloads. */
+  const unfolded = new Set<string>();
   /** The rooms with a drawing that only this page has: a reload, a closed tab or closing the project loses it, so each asks
    *  first. From the first room with a paint pad on. */
   const drawnIn = () => [...(open?.room.pad?.()?.drawn ? [open.id] : []), ...[...leftAs].filter(([id, l]) => id !== open?.id && [...l.drawn.values()].some((d) => !d.saved)).map(([id]) => id)];
@@ -363,19 +368,29 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     panel.dataset.room = id;
     player.panel.append(panel);
     job.panel = panel;
+    /** Where the next control goes. */
+    let into: HTMLElement = panel;
     job.rate = host.rate();
     host.rate(0);
     const progress = h("output", { data: { hook: "progress" }, class: "vx-progress" });
     progress.hidden = true;
     await room.mount(host.viewport, {
-      panel,
+      get panel() {
+        return into;
+      },
+      fold(name, title) {
+        const key = `${id}:${name}`,
+          box = h("details", { class: "w-full", open: unfolded.has(key), data: { fold: name } }, h("summary", null, title), (into = h("div", { class: "chips items-start" })));
+        box.addEventListener("toggle", () => (box.open ? unfolded.add(key) : unfolded.delete(key)));
+        panel.append(box);
+      },
       view,
       command(cmd, label, run, title) {
         if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
         roomRuns.get(cmd)!.set(label, run);
         roomCommand(cmd, title ?? label);
         const b = button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
-        panel.append(b);
+        into.append(b);
         return b;
       },
       toggle(cmd, label, on, set, title) {
@@ -391,7 +406,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         });
         roomCommand(cmd, title ?? label);
         paint(on);
-        panel.append(b);
+        into.append(b);
         return { root: b, set: paint };
       },
       slider(cmd, label, range, set, title) {
@@ -407,7 +422,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         roomCommand(cmd, title ?? label);
         paint();
         const root = row(label, title, s.root, out);
-        panel.append(root);
+        into.append(root);
         return {
           root,
           set(to) {
@@ -426,7 +441,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         });
         roomCommand(cmd, title ?? label);
         const root = row(label, title, s.root);
-        panel.append(root);
+        into.append(root);
         return { root, set: (to) => (s.select.value = to) };
       },
       color(cmd, label, value, set, title) {
@@ -438,7 +453,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         });
         roomCommand(cmd, title ?? label);
         const root = row(label, title, input);
-        panel.append(root);
+        into.append(root);
         return { root, set: (to) => (input.value = to) };
       },
       text(cmd, label, value, set, title) {
@@ -450,7 +465,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         });
         roomCommand(cmd, title ?? label);
         const root = row(label, title, input);
-        panel.append(root);
+        into.append(root);
         return { root, set: (to) => (input.value = to) };
       },
       file(cmd, label, accept, read, title) {
@@ -464,7 +479,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         roomRuns.get(cmd)!.set(label, () => input.click());
         roomCommand(cmd, title ?? label);
         const b = button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
-        panel.append(b, input);
+        into.append(b, input);
         return b;
       },
       clock: player.clock,

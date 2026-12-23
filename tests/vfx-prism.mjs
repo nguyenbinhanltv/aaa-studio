@@ -142,6 +142,7 @@ try {
     // The frame it opens on is read in the page, at once: the room plays on while the test asks.
     before.frame = await v(async ([id, state]) => { await window.__studio.vfx.open(id, state); return window.__studio.vfx.active()?.frame }, [id, state])
     await v(() => window.__studio.tl.stop(true))
+    await v(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
     assert.equal(await v(() => document.querySelectorAll('canvas:not([data-hook="room-panel"] *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
     assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
     assert(await page.isVisible('canvas[data-hook="view"]'), id + ': the room canvas does not show')
@@ -551,12 +552,26 @@ try {
     // does not spill sideways and its last control can be reached.
     const small = await open('studio?item=hiyuki', { width: 1024, height: 768 })
     const rows = []
+    // What one uses first shows, the rest folds: these panels were up to 2.4 times as long as their view, and nothing folded.
+    // A section opened is open again with its room.
+    const sections = () => small.$$eval('#studio [data-hook="room-panel"] details', (all) => all.map((d) => [d.dataset.fold, d.open]))
+    for (const id of ['wyrm', 'trinity', 'koi', 'prism']) {
+      await small.evaluate((id) => window.__studio.vfx.open(id), id)
+      const long = await small.$eval('#studio [data-hook="room-panel"]', (p) => { while (!/auto|scroll/.test(getComputedStyle(p).overflowY)) p = p.parentElement; return p.scrollHeight / p.clientHeight })
+      const folds = await sections()
+      check(folds.length >= 2 && folds.every(([, open]) => !open) && long < 1.5, id + ': the panel is ' + long.toFixed(2) + ' times its view, its sections ' + JSON.stringify(folds))
+      rows.push([id, +long.toFixed(2), folds.length])
+    }
+    await small.click('#studio [data-hook="room-panel"] details[data-fold="mask"] > summary')
+    await small.evaluate(async () => { await window.__studio.vfx.close(); await window.__studio.vfx.open('prism') })
+    check.deepEqual((await sections()).filter(([, open]) => open), [['mask', true]], 'the section left open')
     for (const [id, last] of [['prism', 'room.import'], ['materials', 'room.backdrop']]) {
       await show(small, 'VFX')
       // The room's panel is in the browser column, folded at 1024 x 768: open it (the old id tab:VFX did, F2 dropped it).
       await show(small, 'panel:browser')
       await small.evaluate((id) => window.__studio.vfx.open(id), id)
       await small.evaluate(() => window.__studio.tl.stop(true))
+      await small.evaluate(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
       const box = await small.$eval('canvas[data-hook="view"]', (c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })
       check(box[0] >= 300 && box[1] >= 200, id + ': the room picture is ' + box.join(' x ') + ' at 1024 x 768')
       const spill = await small.$eval('#studio [data-hook="room-panel"]', (p) => p.scrollWidth - p.clientWidth)

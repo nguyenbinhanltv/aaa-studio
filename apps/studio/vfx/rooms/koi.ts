@@ -240,7 +240,7 @@ export function koiRoom(): LabHost {
       look.variants.forEach((_, i) => icon(i));
 
       // ---- 51: the flow map on the paint pad: drag in the direction the trail should be pulled.
-      head(t("Flow map"));
+      ctx.fold("flow", t("Flow map"));
       const board = (pad = paintPad(ctx, {
         changed() {
           fx.map.needsUpdate = true;
@@ -253,7 +253,7 @@ export function koiRoom(): LabHost {
       note(t("Drag the brush along the flow: red is across, green is up and down, 128 is still. The eraser makes it still again. One PNG serves all three moves and is saved apart from the JSON."));
 
       // ---- 52: the blade's sockets at the six moments, recorded from the stage with recordSockets().
-      head(t("Blade sockets"));
+      ctx.fold("sockets", t("Blade sockets"));
       const sockets = h("table", { data: { hook: "sockets" }, class: "vx-bench vx-sockets" }, h("thead", null, h("tr", null, ...[t("Mark"), t("Hilt x, y, z"), t("Tip x, y, z")].map((c) => h("th", null, c)))));
       const rows = h("tbody");
       sockets.append(rows);

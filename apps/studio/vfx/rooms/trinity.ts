@@ -278,7 +278,7 @@ export function trinityRoom(): LabHost {
         );
 
       // ---- 42: the six brush masks on the paint pad, grey ink kept in alpha.
-      head(t("Brush library"));
+      ctx.fold("brushes", t("Brush library"));
       const board = (pad = paintPad(ctx, {
         changed() {
           kit.maps[look.mask].needsUpdate = true;
@@ -300,7 +300,7 @@ export function trinityRoom(): LabHost {
       note(t("Draw straight on the mask the effect reads. Download the PNG to keep the drawing; the JSON keeps the settings only."));
 
       // ---- 50: three moments compared, and the 30-frame measure as a row of the room's table.
-      head(t("Measures"));
+      ctx.fold("measures", t("Measures"));
       const report = ctx.panel.appendChild(h("output", { data: { hook: "room-note" }, class: "vx-note" }, t("Choose a measurement to see its numbers at the size of the picture now.")));
       const table = h("table", { data: { hook: "bench" }, class: "vx-bench" }, h("thead", null, h("tr", null, ...[t("Move"), t("Median"), "p95", t("Draw calls"), "△"].map((c) => h("th", null, c)))));
       const rows = h("tbody");

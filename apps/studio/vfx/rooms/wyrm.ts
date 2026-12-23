@@ -159,7 +159,6 @@ export function wyrmRoom(): LabHost {
       });
 
       // ---- The room's own controls: the fixed camera, the quality tier, the six frames, the core's graph.
-      const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head", data: { hook: "room-head" } }, text));
       const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note", data: { hook: "room-note" } }, text));
       const mark = (b: HTMLElement, on: boolean) => {
         b.classList.toggle("on", on);
@@ -189,7 +188,7 @@ export function wyrmRoom(): LabHost {
       ctx.panel.append(stats);
 
       // 32: the sheet the flipbook reads, and one canvas per frame for the pad (its own undo steps and original).
-      head(t("Drawn frame by frame"));
+      ctx.fold("frames", t("Drawn frame by frame"));
       const sheet = fx.map.image as HTMLCanvasElement,
         paper = sheet.getContext("2d")!;
       const tiles = Array.from({ length: 6 }, (_, i) => {
@@ -276,7 +275,7 @@ export function wyrmRoom(): LabHost {
       note(t("Each frame stays for 1/12 of a second from the hit (2,250 ms). Choose a frame to go to the moment it shows and draw on it."));
 
       // 39: the core's node graph as a form.
-      head(t("Core material"));
+      ctx.fold("core", t("Core material"));
       const form = {
         source: ctx.choice("room.source", t("Source A"), SOURCES, look.graph.source, (v) => edit({ source: v as Graph["source"] }), t("The pattern of source A")),
         blend: ctx.choice("room.blend", t("Blend"), BLENDS, look.graph.blend, (v) => edit({ blend: v as Graph["blend"] }), t("How source A is mixed with source B")),

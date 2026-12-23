@@ -138,6 +138,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
       for (const id of ROOMS) {
         await page.evaluate((r) => window.__studio.commands.run('vfx.room.open', r), id)
         await page.waitForTimeout(700)
+        await page.evaluate(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
         await look('room ' + id)
       }
       await page.evaluate(() => window.__studio.commands.run('vfx.cast.close')).catch(() => {}) // the last one is a page, not a room

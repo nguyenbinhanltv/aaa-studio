@@ -46,6 +46,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-uniform="<tên>"]` | A uniform row in the Shader tab; its number field is `input[type=number]`. A setting few effects share is inside `details[data-fold="uniforms"]` (UX10). |
 | `[data-hook="take"][data-src]`, `[data-move="<clip>"]`, `[data-cmd="vfx.parts"]` | UX10, `apps/studio/vfx/browser.ts`: a take of the item; its move's block, with `move-versions` (the other versions) and `move-parts` (the folded parts); the button that opens the parts. |
 | `[data-hook="skill-pane"] details[data-fold="advanced"]` | UX10: **Nâng cao** of the Kỹ năng tab (seed, points, blade, file). |
+| `[data-hook="room-panel"] details[data-fold]` | A section of a room's panel that folds (`fold()` in `apps/studio/vfx/labhost.ts`): `frames`, `core` (Long Ấn), `brushes`, `measures` (Tam Ấn), `flow`, `sockets` (Cẩm Lý), `figures`, `mask`, `pattern`, `copies` (Bàn phối). |
 | `[data-hook="compare-steps"] [data-step]`, `[data-compare]`, `[data-act="split"]` | UX10, `apps/studio/compare.ts`, the comparison (`compare`): a step (`aria-pressed` on the one shown); its picture (`split`, `diff`, or `one` with a baseline alone); the divider, a range input. |
 | `[data-cmd="dossier.part"]`, `[role="tab"][data-value]` | UX10: the parts of **Hồ sơ** (`brief`, `steps`, `run`, `spec`, `stills`). |
 | `[data-table="<id>"]`, `th[data-col]` | A table of the component set (`apps/studio/ui/table.ts`): `perf`, `marks`, `compare`, `footlocks`…; sortable column headers. |

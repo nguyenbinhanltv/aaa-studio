@@ -466,6 +466,8 @@ try {
     const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
     await v((id) => window.__studio.vfx.open(id), id)
     await v(() => window.__studio.tl.stop(true))
+    // Every section of its panel open, as they stay for the rest of the page.
+    await v(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
     // One canvas to draw the room on; the small pictures in the room's panel (ink masks, the paint pad) are apart.
     assert.equal(await v(() => document.querySelectorAll('canvas:not([data-hook="room-panel"] *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
     assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
