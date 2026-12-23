@@ -241,7 +241,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     items: [
       { id: "brief", label: "Brief", panel: part(brief) },
       { id: "steps", label: t("Steps"), panel: part(steps) },
-      { id: "run", label: t("Play", "button"), panel: part(jobs.root) },
+      { id: "run", label: t("Run"), panel: part(jobs.root) },
       { id: "spec", label: "Spec", panel: part(spec, lanes, budget) },
       { id: "stills", label: t("Stills"), panel: part(stills) },
     ].map((x) => ({ ...x, cmd: "dossier.part", args: x.id })),

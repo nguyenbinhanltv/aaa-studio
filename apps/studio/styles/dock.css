@@ -2,6 +2,11 @@
 /* Studio v2 L5: the dock's tables (apps/studio/ui/table.ts), timeline lanes (apps/studio/ui/lanes.ts) and the
    Compare row (apps/studio/compare.ts). Tokens from styles/tokens.css. */
 
+/* ---- The running tasks, over the open tab: as far in as its content ---- */
+#studio [data-ui="dock"] .ui-tasks {
+  padding: var(--st-space-4) var(--st-space-5) 0;
+}
+
 /* ---- Data table ---- */
 #studio .ui-table {
   width: 100%;
