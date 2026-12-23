@@ -12,6 +12,15 @@ import type { Camera, Shell, Timeline } from "./parts";
 import type { targets } from "./targets";
 import { undoCommands } from "./undo";
 
+/** Empties the search box that has the focus, as if by hand: its list shows every row again. */
+function clearSearch() {
+  const box = document.activeElement;
+  if (!(box instanceof HTMLInputElement) || box.type !== "search" || !box.value) return false;
+  box.value = "";
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  return true;
+}
+
 /** Sound, undo and redo, the guide, Esc and R. */
 export function pageCommands(o: {
   sh: Pick<Shell, "closeFloating">;
@@ -42,7 +51,8 @@ export function pageCommands(o: {
         if (undraft()) return;
         if (o.notes().writing) o.notes().close();
         else if (guide.shown) guide.close();
-        else if (tree.clear() || tl.clearFind()) return;
+        // The words of a search go first; the next Esc leaves the box.
+        else if (tree.clear() || tl.clearFind() || clearSearch()) return;
         // Studio v2 L4: Esc closes floating layers only ("Cảnh", "Âm thanh", the browser where it floats); panels stay.
         else if (sh.closeFloating()) return;
         // Nothing floating: the focus goes back to the stage. Already there, an effect tried on it gives way to the grid of

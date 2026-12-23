@@ -386,7 +386,8 @@ export function prismRoom(): LabHost {
         ),
         name: ctx.text("room.name", t("Name"), p.name, (v) => (draft = v), t("The name of the saved copy (42 characters)")),
       };
-      (form.name.root.querySelector("input") as HTMLInputElement).maxLength = 42;
+      // A name, not a search: Esc does not empty it.
+      Object.assign(form.name.root.querySelector("input")!, { type: "text", maxLength: 42 });
 
       // ---- 70: snapshots in this browser, out and in as JSON.
       head(t("Collection"));

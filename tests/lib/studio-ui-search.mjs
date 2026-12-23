@@ -1,7 +1,7 @@
 // Every search box answers one query alike (apps/studio/ui/find.ts), for tests/studio-ui.mjs: a name typed as it is
 // written, without its marks, with spaces round and inside it, its words the other way round and in capitals finds the
 // same rows in the clip list, the item tree, the move list, Thư viện SFX, Thư viện VFX and Tài nguyên; an empty box
-// shows every row again. In each, ArrowDown goes to the first row found and Enter chooses it. A clip search that finds nothing says so and can be cleared. The clip list
+// shows every row again. In each, ArrowDown goes to the first row found, Enter chooses it and Esc empties the box. A clip search that finds nothing says so and can be cleared. The clip list
 // and the move list bring the clip or move on the bar into view when another one comes on it.
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
@@ -56,6 +56,17 @@ export async function search({ browser, base, errors }) {
     await box.press('Enter')
     await page.waitForFunction((s) => [...document.querySelectorAll(s)].find((e) => e.checkVisibility())?.matches('[aria-current="true"], [aria-pressed="true"], [aria-selected="true"]'), rows, { timeout: 20000 })
     assert.equal(await box.evaluate((e) => e === document.activeElement), true, `${where}: Enter takes the focus out of the box`)
+    // Esc takes the words away, every row shows again, and the next one is out of the box. Tài nguyên is a dialog: Esc closes it.
+    if (where !== 'project') {
+      const esc = async () => {
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(200)
+        return page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).length, rows)
+      }
+      assert.deepEqual([await esc(), await box.inputValue()], [all, ''], `${where}: Esc does not empty the box`)
+      await esc()
+      assert.equal(await box.evaluate((e) => e === document.activeElement), false, `${where}: Esc in the empty box does not leave it`)
+    }
     await count('')
     if (where === 'ws:character') await page.evaluate(() => window.__studio.choose('hiyuki'))
   }
