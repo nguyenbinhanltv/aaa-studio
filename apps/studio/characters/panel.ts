@@ -19,6 +19,7 @@ import { button } from "../ui/button";
 import { icon } from "../ui/icons";
 import { effect, every, type Read } from "../ui/store";
 import { toast } from "../toast";
+import { errorWords } from "../avatar/api";
 import { pressed } from "../ui/field";
 import { int } from "../ui/table";
 import type { CharacterBook, CharacterEntry } from "./registry";
@@ -323,7 +324,7 @@ export function characterPanel(
       o.opened(m);
       return m;
     } catch (e) {
-      toast(t("Could not open {name}: {error}", { name: f.name, error: (e as Error).message }), { error: true });
+      toast(t("Could not open {name}: {error}", { name: f.name, error: errorWords(e) }), { error: true });
       throw e;
     }
   }

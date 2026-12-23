@@ -6,7 +6,7 @@
 // stays out of list() (Sổ nhân vật's "Model từ máy" and its Bỏ are for the models of this page only).
 // U2.6: the model's own clips play on the editor's mixer (./mixer.ts), so Hoạt ảnh lists, plays and scrubs them; the
 // item's subject kind (apps/studio/subject.ts) asks clips(), now(), play(), seek(), inPlace(), settle() and root().
-import { t } from "../lang";
+import { SaidError, t } from "../lang";
 import * as T from "three";
 import { renderHooks } from "../renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -61,6 +61,15 @@ function textures(m: T.Material) {
   return Object.values(m).filter((v): v is T.Texture => v instanceof T.Texture);
 }
 
+/** Why the loader gave up, in words that say what to do; its own message goes to the console. */
+function unread(e: unknown) {
+  const said = String((e as Error)?.message);
+  console.warn("model file:", e);
+  if (/DRACOLoader|KTX2Loader/.test(said)) return new SaidError(t("it is packed with Draco or KTX2, which the Studio does not read; export it without them"));
+  if (/Failed to load buffer/.test(said)) return new SaidError(t("it needs other files beside it; export it as one .glb file"));
+  return new SaidError(t("the file is damaged, or is not a glTF 2.0 model"));
+}
+
 export function localStand(scene: T.Scene, key: T.Light) {
   const at = new T.Vector3(0, 0, -140);
   const holder = new T.Group();
@@ -97,12 +106,14 @@ export function localStand(scene: T.Scene, key: T.Light) {
   /** Read, place, compile; resolves with the new model, hidden until show(). `item` opens it under that project item
    *  (a model saved through Tài nguyên) in place of a new `local:<n>`. */
   async function open(file: File, item?: string): Promise<LocalModel> {
-    if (!/\.(glb|gltf)$/i.test(file.name)) throw new Error(t("only a self-contained .glb or .gltf is accepted"));
+    if (!/\.(glb|gltf)$/i.test(file.name)) throw new SaidError(t("only a self-contained .glb or .gltf is accepted"));
     if (item && models.has(item)) throw new Error(t("{item} is already open", { item }));
     const url = URL.createObjectURL(file);
     let gltf;
     try {
       gltf = await loader.loadAsync(url);
+    } catch (e) {
+      throw unread(e);
     } finally {
       URL.revokeObjectURL(url);
     }

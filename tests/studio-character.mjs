@@ -272,6 +272,20 @@ try {
   // ---- 5. a model from this machine ----
   const dummy = 'public/assets/dummy.glb', file = readGlb(dummy)
   await tab(page, 'tab:book')
+  // A file that does not open says why in the interface's words, never in the loader's.
+  const lone = { asset: { version: '2.0' }, buffers: [{ uri: 'khac.bin', byteLength: 12 }], bufferViews: [{ buffer: 0, byteLength: 12 }], accessors: [{ bufferView: 0, componentType: 5126, count: 1, type: 'VEC3' }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 }
+  const packed = { asset: { version: '2.0' }, extensionsUsed: ['KHR_draco_mesh_compression'], extensionsRequired: ['KHR_draco_mesh_compression'], scenes: [{ nodes: [] }], scene: 0 }
+  report.unread = {}
+  for (const [name, body, why] of [
+    ['hong.glb', 'not a model', 'tệp bị hỏng hoặc không phải model glTF 2.0'],
+    ['thieu.gltf', JSON.stringify(lone), 'tệp cần thêm tệp khác đi kèm; hãy xuất thành một tệp .glb duy nhất'],
+    ['nen.gltf', JSON.stringify(packed), 'tệp nén bằng Draco hoặc KTX2, Studio không đọc được; hãy xuất lại mà không nén kiểu này'],
+  ]) {
+    await page.setInputFiles('#studio input[type=file][data-local]', { name, mimeType: 'model/gltf-binary', buffer: Buffer.from(body) })
+    await page.waitForFunction((n) => [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].some((x) => x.textContent.includes(n)), name, { timeout: 10000 })
+    report.unread[name] = await ev((n) => [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].find((x) => x.textContent.includes(n)).textContent, name)
+    assert.equal(report.unread[name], `Không mở được ${name}: ${why}`, 'a model file that does not open')
+  }
   await page.setInputFiles('#studio input[type=file][data-local]', dummy)
   await page.waitForFunction(() => window.__studio.characters.local().length === 1, null, { timeout: 30000 })
   await page.waitForTimeout(1500)
