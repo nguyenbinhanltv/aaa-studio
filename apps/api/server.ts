@@ -9,14 +9,16 @@ import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
 import { authorizedProjects, context, editableProject, legacyProject, projectInfo } from './packages.ts'
-import { insertProject, projectKeyFile } from './projects.ts'
+import { insertProject, projectInput, projectKeyFile } from './projects.ts'
+import { changesInput, mayEdit, settings, undoInput } from './changes.ts'
 import { contents, history, index, noteOn } from './contents.ts'
-import { author, editor } from './editor.ts'
+import { agentWork, author, editor, headOf, savedAt } from './editor.ts'
 import { hangUp, tellSaves } from './events.ts'
 import { answerNote, newNote, notesStore, signed } from './notes.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
 import { openapi } from './routes/openapi.ts'
+import { opens } from './routes/route.ts'
 
 // The character workshop's routes (round A2), in apps/api/avatar/studio.mjs: JavaScript, so loaded by URL.
 type Avatars = {
@@ -42,12 +44,14 @@ interface Call {
   key?: string
   base?: string
   by?: string
+  /** Opens sessions for a project that was just made. */
+  open(p: string): void
 }
 type Rows = typeof STORE
 type Out<T> = T extends Record<string, z.ZodType> ? { [K in keyof T]: z.output<T[K]> } : {}
 type Given<N extends keyof Rows> = Out<Rows[N] extends { params: infer T } ? T : {}> & Out<Rows[N] extends { query: infer T } ? T : {}>
 /** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
-type Inside = Exclude<keyof Rows, 'health' | 'index' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `models.${string}` | `pictures.${string}`>
+type Inside = Exclude<keyof Rows, 'health' | 'index' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}`>
 
 const remarks = ({ s, p }: Call, { asset, rev }: { asset: string; rev: number }) =>
   s.all('select * from notes where project=? and asset=? and rev=? order by seq', p, asset, rev)
@@ -56,6 +60,11 @@ function remark({ s, p, body }: Call) {
   inspect(s, p, n.asset, n.rev)
   s.run('insert into notes(project,asset,rev,frame,body,created) values(?,?,?,?,?,?)', p, n.asset, n.rev, n.frame, n.body, Date.now())
   return { saved: true }
+}
+/** Who writes, for a call programs make: a name of theirs, never the Studio's own. */
+const writer = ({ by }: Call) => {
+  const name = author.parse(by)
+  return name && !/^studio$/i.test(name) ? name : 'agent'
 }
 /** The user's notes, where the Studio keeps them. */
 function notes(s: Store, p: string) {
@@ -81,6 +90,30 @@ const ANSWER: { [N in Inside]: (c: Call, a: Given<N>) => unknown } = {
   },
   contents: ({ s, p }, { only, item }) => contents(s, p, only, item),
   history: ({ s, p }, { before }) => history(s, p, before),
+  'changes.read'({ s, p }) {
+    ensure(editableProject(s, p), 'NOT_EDITABLE')
+    const head = headOf(s, p)
+    return settings(s, p, savedAt(s, p, head), head)
+  },
+  'changes.make'(c) {
+    ensure(editableProject(c.s, c.p), 'NOT_EDITABLE')
+    return agentWork(c.s, c.contract, c.p, { action: 'change', ...changesInput.parse(c.body) }, writer(c), 'agent')
+  },
+  'changes.undo'(c) {
+    ensure(editableProject(c.s, c.p), 'NOT_EDITABLE')
+    return agentWork(c.s, c.contract, c.p, { action: 'undo', ...undoInput.parse(c.body) }, writer(c), 'agent')
+  },
+  'projects.add'(c) {
+    const { s, p, body } = c
+    ensure(editableProject(s, p), 'NOT_EDITABLE')
+    const same = (name: string) => name.trim().toLowerCase()
+    const { name } = projectInput.parse(body)
+    ensure(!describeProjects(context(s)).some((x) => same(x.name ?? x.id) === same(name)), 'NAME_TAKEN')
+    const made = insertProject(s, { name })
+    s.audit(made.id, 'created', made.id, { by: writer(c), from: p })
+    c.open(made.id)
+    return made
+  },
   'assets.list': ({ s, p }, { q, cursor }) => list(s, p, q, cursor),
   'assets.read': ({ s, p }, { asset, rev }) => inspect(s, p, asset, rev),
   'assets.save'({ s, p, contract, body, base }, { asset }) {
@@ -98,17 +131,19 @@ const ANSWER: { [N in Inside]: (c: Call, a: Given<N>) => unknown } = {
     ensure(picture, 'NOT_FOUND')
     return picture
   },
-  'notes.add'({ s, p, body, by }) {
+  'notes.add'(c) {
+    const { s, p, body } = c
     const { text, ...at } = STORE['notes.add'].body.parse(body)
-    const place = noteOn(s, p, at), writer = author.parse(by) ?? 'agent'
-    return notes(s, p).change((all) => (all.push(newNote(place, text, writer)), signed(all.at(-1)!)))
+    const place = noteOn(s, p, at), by = writer(c)
+    return notes(s, p).change((all) => (all.push(newNote(place, text, by)), signed(all.at(-1)!)))
   },
-  'notes.answer'({ s, p, body, by }, { note }) {
-    const { status, text } = STORE['notes.answer'].body.parse(body), writer = author.parse(by) ?? 'agent'
+  'notes.answer'(c, { note }) {
+    const { s, p, body } = c
+    const { status, text } = STORE['notes.answer'].body.parse(body), by = writer(c)
     return notes(s, p).change((all) => {
       const n = all.find((x) => x.id === note)
       ensure(n, 'NOT_FOUND')
-      return signed(answerNote(n, writer, status, text))
+      return signed(answerNote(n, by, status, text))
     })
   },
   'bundles.validate': ({ s, p, body }) => bundle.candidate(s, p, ref.parse(body)),
@@ -145,7 +180,8 @@ function answer(c: Call, method: string, path: string): { row?: Route; result: u
   ensure(url.pathname.slice(1).split('/').length <= 4, 'NOT_FOUND')
   const [hit] = find('api', method, addressOf(P, { project: p }) + url.pathname.slice(1).replace(/\/+$/, ''))
   const row = hit && ROUTES[hit.name]
-  const mine = row?.who.includes(role)
+  const mine = row && opens(row, role)
+  if (mine && role === 'agent' && row.agent === 'edit') ensure(mayEdit(s, p) === 'edit', 'AGENTS_LOOK_ONLY')
   if (row?.api === P + 'editor') {
     ensure(mine && editableProject(s, p), 'FORBIDDEN')
     return { row, result: editor(s, c.contract, method === 'POST' ? body : undefined, p, c.by) }
@@ -202,7 +238,7 @@ export async function start(s: Store, projects: string[], n = port()) {
   atomic(projectKeyFile(s.root), createKey)
   function authorize(p: string) {
     const contract = init(s, p)
-    for (const role of ['owner', 'read', 'worker'] as const) {
+    for (const role of ['owner', 'read', 'agent', 'worker'] as const) {
       const key = randomBytes(32).toString('hex')
       atomic(guardPath(keyPath(role, p, s.root)), key)
       sessions.set('Bearer ' + key, { p, role, contract })
@@ -256,8 +292,10 @@ export async function start(s: Store, projects: string[], n = port()) {
       const prefix = '/studio-api/v1/projects/' + p + '/'
       if (avatar) {
         ensure(url.startsWith(prefix + 'avatars'), 'NOT_FOUND')
+        // An agent that looks into the workshop, or reports the steps of a request the user made (the row says which).
+        const [hit] = role === 'agent' && !/[\\%]|\.\./.test(url.split('?')[0]) ? find('api', req.method!, url.split('?')[0]) : []
         ensure(
-          role === 'owner' || (role === 'read' && (req.method === 'GET' || req.method === 'HEAD')),
+          role === 'owner' || (role === 'read' && (req.method === 'GET' || req.method === 'HEAD')) || (hit && opens(ROUTES[hit.name], role)),
           'FORBIDDEN',
         )
         const a = await avatars()
@@ -282,7 +320,7 @@ export async function start(s: Store, projects: string[], n = port()) {
       }
       const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
       const { row, result } = answer(
-        { s, p, contract, role, body, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string },
+        { s, p, contract, role, body, open: authorize, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string },
         req.method!,
         url.slice(prefix.length),
       )

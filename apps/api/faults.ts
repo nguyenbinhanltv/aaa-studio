@@ -76,6 +76,18 @@ const FAULTS = {
   BACKUP_FAILED: [503, 'The copy that is kept before a reset could not be written.', 'The document is unchanged. Check the disk, then try again.'],
   NO_BACKUP: [422, 'There is no copy of that revision.', 'Use one of the revisions in "backups" of the document.'],
 
+  // What an agent changes (changes.ts).
+  AGENTS_LOOK_ONLY: [403, 'The user lets agents only look at this project.', 'Tell the user what you want to change. They allow it in the Studio, in the panel Assets of this project: Agents, "May edit".'],
+  UNKNOWN_SOUND: [422, 'The project has no such sound, or the sound has no level of its own.', 'List the sounds; only one with "level" can be changed.'],
+  UNKNOWN_PRESET: [422, 'There is no preset of that name to delete.', 'Read the settings of the project for the names.'],
+  NO_SUCH_PASSAGE: [409, 'The note does not hold these words exactly once.', 'Read the settings of the project again and copy the passage as it stands, long enough to be the only one.'],
+  NOT_IN_INBOX: [422, 'There is no such file in the inbox of the project.', 'Put the file in the inbox folder, which the settings of the project name, and give its name alone.'],
+  NEWER_PART: [409, 'This part of the document was saved by a newer version of the Studio.', 'Update the program.'],
+  NOT_A_CHANGE: [422, 'That revision was not made of single changes, so it cannot be undone this way.', 'The history of the project shows which revisions have "changes".'],
+  ALREADY_UNDONE: [409, 'Everything that revision changed is as it was before.', 'Nothing to do.'],
+  CHANGED_SINCE: [409, 'Everything that revision changed was changed again since.', 'Nothing was undone. Look at the settings of the project and make the change you want.'],
+  NAME_TAKEN: [409, 'A project of this name is here already.', 'Use that one, or choose another name.'],
+
   // The catalogue.
   RESERVED_ASSET: [422, 'This id belongs to the Studio.', 'Save the document and its models through the editor route, or use another id.'],
   EMPTY_FILE: [422, 'A file of the version is empty.', 'Send its content as base64.'],
