@@ -9,6 +9,7 @@ import { t } from "../lang";
 import * as T from "three";
 import { renderHooks } from "../renderhooks";
 import type { VendorEntry } from "./adapters/vendor";
+import type { Tweak } from "./tweaks";
 import type { Build } from "./vendors";
 
 export type AnchorKind = "pos" | "tip" | "hilt" | "socket";
@@ -113,8 +114,12 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   return {
     entry,
     group,
-    duration: src.duration,
+    get duration() {
+      return src.duration;
+    },
     anchor,
+    /** Eteru: the settings changed in the inspector (tweaks.ts). */
+    retune: (tweak: Tweak) => src.retune?.(tweak),
     /** Each frame (player.tick): the clock used when no clip plays. */
     tick(raw: number) {
       own = (own + raw) % src.duration;

@@ -1,6 +1,6 @@
 # VFX library: new sources
 
-**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V1 and V2 are built; V2's numbers are [below](#what-v2-found). V3 to V7 wait for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
+**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V3 and V4 approved the same day. V1 to V3 are built; V2's numbers are [below](#what-v2-found). V5 to V7 wait for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
 
 ## What is there today
 
@@ -41,7 +41,7 @@ V1 stands alone. V2 decides whether V3 to V6 happen: if the five look flat witho
 
 ## What V2 found
 
-Five effects of Eteru play in the library, in the group **Eteru, on trial**. Measured on this Mac (M4) at 1920 x 1080 on 2026-12-23: the effect's own GPU time, without the scene, taken at 16 moments of its length. **Library** is about the framing of its card; **close** is a camera 7 m away, where a fight is watched.
+Five effects of Eteru play in the library. Measured on this Mac (M4) at 1920 x 1080 on 2026-12-23: the effect's own GPU time, without the scene, taken at 16 moments of its length. **Library** is about the framing of its card; **close** is a camera 7 m away, where a fight is watched.
 
 | Effect | Draws | Triangles | Library: middle, highest | Close: middle, highest | Twenty at once |
 |---|---|---|---|---|---|
@@ -61,6 +61,13 @@ For comparison, four effects of 00GameDevs in their cards' framing: Fireball 0.1
 - **Over the budget: Rock Splitter close up.** Its smoke covers the picture. The engine's lower detail level (2 of 0 to 3) keeps the bolt, the cracks and the dust and brings it to 1.3 ms, inside the budget. So the room shows all of it, the Studio's scene plays the lighter one (`sceneDetail` in the manifest), and its card says so.
 
 **What this means for V3 to V6:** Eteru holds. Each batch measures its effects close up. One above 2 ms is tried at a lower detail level by eye, as here; what still costs more stays in the room. Twenty at once stay under a frame's 16.7 ms, but Rock Splitter and Splash Crown take most of it: a fight should not play them in crowds.
+
+## What V3 built
+
+- **Groups by use** beside the ones by shape: melee, hits and parries, steps and landings, water, buffs and healing. Weather, fires, ground marks, status and feedback come with their first effects in V4.
+- **Filters**: element, plays once or continuous, source. Eteru's presets say their element and whether they loop; for 00GameDevs the elements are the schools of its own catalogue (`apps/studio/vfx/tags.ts`), and the 12 effects it gives none have none here.
+- **Adjust** on an Eteru effect: three colours, size, density, turbulence, speed, variation. The effect is built again from its settings, which compiles nothing, and shows in the next frame or two. All of them change the picture in each of the five effects, and taking them back gives the same picture to the pixel.
+- **Kept** in the browser and with the project, as the document's part `vfx.effects`.
 
 ## How Eteru comes in
 
@@ -93,7 +100,7 @@ The other 4,810 presets (colour variants, repeats of what the library has, looks
 
 ## To decide
 
-1. **The order**: V1, then V2, then the rest if V2 holds. V1 and V2 approved on 2026-12-23; the rest is asked again with V2's numbers.
+1. **The order**: V1, then V2, then the rest if V2 holds. V1 and V2 approved on 2026-12-23, V3 and V4 the same day with V2's numbers; V5 to V7 are asked again after V4.
 2. **Running Eteru's catalogue once in the closed container** to write the settings. Approved on 2026-12-23.
-3. **How many**: the 120 in three waves, or only the first 40. Proposed: 40, then look.
+3. **How many**: the 120 in three waves, or only the first 40. The first 40 approved on 2026-12-23 (V4), then a look.
 4. **On the server**: Eteru's effects behind the login, as the 98 are. Its licence allows it. Proposed: yes.

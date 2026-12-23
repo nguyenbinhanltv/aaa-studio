@@ -157,6 +157,11 @@ export function shotOf(e: { id: string; name: string; seconds: number; category:
 }
 /** gallery.mjs `groups`: the categories in Vietnamese. */
 export const GROUPS: Record<string, string> = {
+  melee: t("Melee"),
+  hit: t("Hits and parries"),
+  step: t("Steps and landings"),
+  water: t("Water"),
+  buff: t("Buffs and healing"),
   projectile: t("Projectile"),
   beam: t("Beam"),
   area: t("Area"),
@@ -167,6 +172,4 @@ export const GROUPS: Record<string, string> = {
   portal: t("Portal"),
   environment: t("Environment"),
   screen: t("Screen"),
-  // Eteru's first five (docs/planning/vfx-library.md, V2); V3 sorts them by what they are for.
-  trial: t("Eteru, on trial"),
 };

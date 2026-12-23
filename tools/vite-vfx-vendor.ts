@@ -104,7 +104,7 @@ export function eteruCatalog(root = process.cwd()) {
   const files = Object.fromEntries(Object.entries(manifest.files).map(([file, sum]) => [file, read(file, sum)]))
   if (!files.LICENSE?.includes('Apache License') || !files.NOTICE) throw Error(`vfx-vendor: ${ETERU} has lost its licence or its notice`)
   const module = fillEteru(read(manifest.module.file, manifest.module.sha256))
-  const presets = JSON.parse(files['presets.json']) as Record<string, unknown>
+  const presets = JSON.parse(files['presets.json']) as Record<string, { element: string; loop: boolean; colors: string[] }>
   const ids = new Set<string>()
   for (const e of manifest.assets) {
     if (!/^eteru-[a-z0-9-]+$/.test(e.id) || ids.has(e.id)) throw Error(`vfx-vendor: bad id "${e.id}" in ${ETERU}/manifest.json`)
@@ -112,7 +112,11 @@ export function eteruCatalog(root = process.cwd()) {
     ids.add(e.id)
   }
   return {
-    assets: manifest.assets.map((e) => ({ ...e, sha256: manifest.module.sha256 })),
+    // What the library sorts by and starts its colour wells from comes with the list: the presets load with the engine.
+    assets: manifest.assets.map((e) => {
+      const { element, loop, colors } = presets[e.preset]
+      return { ...e, element, loop, colors, sha256: manifest.module.sha256 }
+    }),
     served: { 'effect.mjs': { type: 'text/javascript; charset=utf-8', body: module }, 'presets.json': { type: 'application/json; charset=utf-8', body: files['presets.json'] } },
   }
 }
@@ -186,7 +190,7 @@ export function vfxVendor(enabled = true): Plugin {
       if (id === '\0' + VIRTUAL) {
         const list = [
           ...catalog.assets.map(({ id, name, category, seconds, page, sha256 }) => ({ from: '00gamedevs', id, name, category, seconds, page, sha256 })),
-          ...eteru.assets.map(({ id, preset, sceneDetail, name, category, seconds, page, sha256 }) => ({ from: 'eteru', id, preset, sceneDetail, name, category, seconds, page, sha256 })),
+          ...eteru.assets.map((e) => ({ from: 'eteru', ...e })),
         ]
         return `export const base = ${JSON.stringify(command === 'serve' ? DEV : PREVIEW)};\nexport const catalog = ${JSON.stringify(list)};\n` + sceneOk(root)
       }

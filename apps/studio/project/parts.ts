@@ -31,14 +31,16 @@ export const cueLevels: DocumentExtension<Record<string, number>> = {
 }
 registerExtension(cueLevels)
 
-// Three tools keep their presets in this browser (projectKey) and have done so since before document extensions. The
+// These tools keep their presets in this browser (projectKey) and have done so since before document extensions. The
 // session mirrors those keys whether or not the tool's code is loaded on the page: a preset made on an earlier page is
 // saved, and a reset clears it. On a Studio page an opened document replaces them, and a save reads them; the launcher
-// reads them only for a project's first save. New tools keep their part through capture() and add no row here.
+// reads them only for a project's first save. New tools keep their part through capture() and add no row here; the VFX
+// library's changed effects are the one row added since, because its code loads only with its workspace.
 const MIRRORED = [
   ['vfx.presets', t('Skill VFX presets'), 'skillPresets'],
   ['shader.presets', 'Preset Shader', 'shaderPresets'],
   ['prism.presets', t('Pictures of the Prism room'), 'prismPresets'],
+  ['vfx.effects', t('Changed effects of the VFX library'), 'effectTweaks'],
 ] as const
 for (const [id, label, name] of MIRRORED) {
   // Read when used: the launcher names its project after this module loads (storage.ts manageOnPage).

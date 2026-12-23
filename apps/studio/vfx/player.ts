@@ -31,6 +31,8 @@ import type { EffectCost } from "../perf";
 interface Timeline {
   pick(name: string): boolean;
   seek(t: number): void;
+  /** Its clips changed: the bar takes the one it shows anew. */
+  refresh(): void;
 }
 /** The slice of the fixed-step replay the player uses (apps/studio/replay.ts): letting a held move go, and the pictures
  *  the tests compare. */
@@ -375,6 +377,16 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     shown = frame;
     active.seek(frame, state0);
   }
+  /** The active source, `from` frames long until now, has another length (an Eteru effect's speed was changed): the
+   *  same moment of it stays on the stage, and the bar takes the new length. */
+  function relength(from: number) {
+    if (!active || active.frames === from) return;
+    const at = Math.min(active.frames - 1, Math.round((Math.max(0, shown) * active.frames) / from));
+    time = at / active.fps;
+    shown = -1;
+    draw(at);
+    host.timeline()?.refresh();
+  }
   function setOutcome(o: Outcome, cancelAt?: number) {
     state0.outcome = o;
     if (cancelAt !== undefined) state0.cancelAt = cancelAt;
@@ -701,6 +713,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
             place: host.stage,
             begin: () => void (roomHost.rate() && host.clips.seek(0)),
             shelf: async (id) => void (await shelf(id)),
+            relength,
             closeRoom: async () => void (shell.room?.id === "vendor" && (await shell.close())),
             roomCost: cost,
             cost: (root) => host.cost?.(root) ?? null,
