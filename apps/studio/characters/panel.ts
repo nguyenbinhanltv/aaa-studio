@@ -26,6 +26,7 @@ import { refill } from "../ui/refill";
 import { int } from "../ui/table";
 import type { CharacterBook, CharacterEntry } from "./registry";
 import { largestTexture, lodLevels, type ModelStats } from "./model";
+import { STAGE_ITEM } from "../workspaces";
 import { HEAVY_BYTES, type LocalModel, type localStand } from "./local";
 import type { RigInfo } from "../rig";
 import type { projectCharacters } from "./project";
@@ -107,6 +108,20 @@ export function characterPanel(
   // The sheet is drawn anew at every choice: its buttons keep the keyboard's place (ui/refill.ts), else this one takes it.
   const openB = button({ variant: "secondary", size: "sm", cmd: "char.open", attrs: { title: t("Open a self-contained .glb, .gltf or .vrm file on this machine, or drop it on the picture: it is not uploaded or copied into the project, and goes when the page reloads") } }, icon("folder"), t("Open a model from this machine…"));
   const part = (title: string, ...body: Node[]) => h("section", { class: PART }, h("h4", { class: HEAD }, title), ...body);
+  const tech = h(
+    "details",
+    { data: { fold: "tech" } },
+    h("summary", null, t("Technical")),
+    h(
+      "div",
+      { class: "mt-2 flex flex-col gap-5" },
+      rows,
+      stats,
+      files,
+      part(t("Model budgets"), hint, table),
+      part(t("Spine 4.1 · reference"), spine, h("p", { class: HINT }, t("Notes only: there is no Spine runtime and no dependency. The comparison table is in {SPINE_DOC}.", { SPINE_DOC }))),
+    ),
+  );
   pane.append(
     h(
       "div",
@@ -120,20 +135,7 @@ export function characterPanel(
         localList,
         h("div", null, openB, file),
       ),
-      h(
-        "details",
-        { data: { fold: "tech" } },
-        h("summary", null, t("Technical")),
-        h(
-          "div",
-          { class: "mt-2 flex flex-col gap-5" },
-          rows,
-          stats,
-          files,
-          part(t("Model budgets"), hint, table),
-          part(t("Spine 4.1 · reference"), spine, h("p", { class: HINT }, t("Notes only: there is no Spine runtime and no dependency. The comparison table is in {SPINE_DOC}.", { SPINE_DOC }))),
-        ),
-      ),
+      tech,
     ),
   );
 
@@ -170,8 +172,11 @@ export function characterPanel(
   function drawAbout() {
     const e = entryNow();
     rows.replaceChildren();
+    // Nothing stands on an empty stage: no numbers to come, and nothing technical.
+    const bare = o.item() === STAGE_ITEM;
+    figures.hidden = tech.hidden = bare;
     if (!e) {
-      about.replaceChildren(h("p", { class: HINT }, t("This item is not in the character book.")));
+      about.replaceChildren(h("p", { class: HINT }, bare ? t("The stage is empty. A model's name and numbers show here once it is on stage.") : t("This item is not in the character book.")));
       fill(versions, "");
       fill(gear, "");
       files.textContent = spine.value = "";

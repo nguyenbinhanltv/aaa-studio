@@ -906,6 +906,7 @@
     "The video runs on the clip's frame. Turn it off to scrub the video yourself and find where the move starts, then press Match": "Video chạy cùng frame với clip. Tắt để tự tua video tìm frame bắt đầu chiêu, rồi bấm Khớp",
     "This item has no skeleton on stage.": "Mục này không có bộ xương trên sân.",
     "This item is not in the character book.": "Mục này không có trong sổ nhân vật.",
+    "The stage is empty. A model's name and numbers show here once it is on stage.": "Sân đang trống. Tên và số liệu của model hiện ở đây khi có model trên sân.",
     "This model has no LOD: one level, drawn in full at every distance.": "Model này không có LOD: một mức, vẽ đủ ở mọi khoảng cách.",
     "This model has no textures.": "Model này không có texture.",
     "This sound's level in the project, heard wherever the project plays it: the Training room, the clips and Hear it as in a fight": "Mức của âm này trong dự án, nghe được ở mọi nơi dự án phát nó: Phòng tập, các clip và Nghe như trong trận",

@@ -212,6 +212,10 @@ try {
   // ---- stage ----
   await open(plain(second))
   ok(await page.isVisible('[data-ui="stage-empty"]'), 'stage: an empty project says where a model comes from')
+  // Its sheet has no number to wait for: words, and the button that opens a model.
+  const sheet = () => v(() => ['[data-hook="item-figures"]', '[data-fold="tech"]', '[data-cmd="char.open"]'].map((s) => document.querySelector('#studio [data-pane="book"] ' + s).checkVisibility()))
+  await run('ui.show', 'tab:book')
+  same(await sheet(), [false, false, true], 'stage: the sheet of an empty stage')
   const decode = await decoder(browser)
   const picture = async () => {
     await page.waitForTimeout(500)
@@ -260,6 +264,7 @@ try {
   await wait((id) => window.__studio.state().item === id && window.__studio.characters.model().triangles === 12, BOX, 'the box on stage')
   await wait(() => document.querySelector('[data-hook="item-figures"] [data-stat="triangles"]')?.textContent === '12', null, "Sổ nhân vật's figures")
   ok(await page.isHidden('[data-ui="stage-empty"]'), 'models: the hint goes')
+  same(await sheet(), [true, true, true], 'models: its sheet has the numbers')
   await workspace('animation')
   same(await v(() => [...document.querySelectorAll('[data-clip]')].map((e) => e.dataset.clip).sort()), ['Xoay', 'Đi'], 'models: its clips')
   await page.click('[data-clip="Đi"]')
