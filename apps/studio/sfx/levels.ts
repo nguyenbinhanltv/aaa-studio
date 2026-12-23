@@ -1,7 +1,8 @@
 // UX12 (U3.11): "Mức phát" of the picked sound, beside the buttons that play it: the project's level of a named cue
 // (the cue-levels part of the working document, apps/studio/project/parts.ts), the one Phòng tập plays it at. A change is
 // heard at once; "Lưu trên máy" saves the document the way the project panel does (session.ts saveDocument()). Until then
-// it is unsaved work (U4.5): Đóng dự án names it, and a save in Tài nguyên carries it.
+// it is unsaved work (U4.5): Đóng dự án names it, and a save in Tài nguyên carries it. Ctrl+Z takes a change back
+// whatever sound is on screen; after a save that level is not saved again, since nothing is written by itself.
 // Without the local API (a build served on its own) there is no document, so no row.
 import { t } from "../lang";
 import { cueLevels } from "../project/parts";
@@ -13,6 +14,7 @@ import { connect, draft, lastSaved, saveDocument, trackUnsaved, watchDocument } 
 import { button, offWhy } from "../ui/button";
 import { h } from "../ui/dom";
 import { numberField } from "../ui/field";
+import { history } from "../ui/history";
 
 /** `own`: the session takes what is to stop with the project; `nameOf`: what the list calls the sound of a cue's key. */
 export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: string) => string) {
@@ -38,6 +40,14 @@ export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: st
     note.textContent = [unsaved(), said].filter(Boolean).join(". ");
     offWhy(save, !Object.keys(changed).length && t("Every level is saved"));
   }
+  /** Sound `k` at level `to`, heard at once. Back at the saved level, nothing of this sound is left to save. */
+  function put(k: string, to: number) {
+    if (to === (saved()[k] ?? 1)) delete changed[k];
+    else changed[k] = to;
+    cueLevels.apply?.(now(), lastSaved()?.revision ?? 0);
+    tell();
+  }
+  const drawLevel = (k: string) => level.set(Math.round((now()[k] ?? 1) * 100));
   const note = h("p", { class: "m-0 text-xs text-dim", role: "status" });
   const save = button({ variant: "outline", size: "sm", attrs: { data: { act: "save-level" }, title: t("Save every level changed here into the project on this machine") }, onClick: () => void write() }, t("Save on this machine"));
   const level = numberField({
@@ -50,12 +60,13 @@ export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: st
     attrs: { title: t("This sound's level in the project, heard wherever the project plays it: the Training room, the clips and Hear it as in a fight") },
     onInput(v) {
       if (!key) return;
-      // Back at the saved level: nothing of this sound is left to save.
-      if (v / 100 === (saved()[key] ?? 1)) delete changed[key];
-      else changed[key] = v / 100;
-      cueLevels.apply?.(now(), lastSaved()?.revision ?? 0);
-      tell();
+      const k = key,
+        was = now()[k] ?? 1;
+      const back = (to: number) => () => (put(k, to), k === key && drawLevel(k));
+      put(k, v / 100);
+      history.push({ label: t("Level of {name}", { name: nameOf(k) }), by: "workspace", mergeKey: "sfx.level:" + k, undo: back(was), redo: back(v / 100) });
     },
+    onCommit: history.seal,
   });
   const root = h("div", { data: { hook: "sfx-level" }, class: "sfx-level flex flex-wrap items-center gap-3", hidden: true }, h("div", { class: "min-w-64 flex-1" }, level.root), save, note);
 
@@ -67,7 +78,7 @@ export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: st
       for (const [k, v] of Object.entries(changed)) if ((levels[k] ?? 1) === v) delete changed[k];
       if (Object.keys(changed).length) cueLevels.apply?.(now(), doc.revision);
       tell();
-      if (key) level.set(Math.round((now()[key] ?? 1) * 100));
+      if (key) drawLevel(key);
     }),
   );
   own(
@@ -112,7 +123,7 @@ export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: st
       } catch {
         return; // No local API: nothing to save to.
       }
-      level.set(Math.round((now()[k] ?? 1) * 100));
+      drawLevel(k);
       tell();
       root.hidden = false;
     },
