@@ -79,7 +79,7 @@ const ORIGIN: Record<EffectSource["origin"], string> = {
   library: t("VFX library"),
   vendor: t("Reference, not an effect of Vesper"),
 };
-const OUTCOMES: Record<Outcome, string> = { hit: t("Hit", "outcome"), miss: t("Slide", "foot"), cancel: t("Cancel"), block: t("Block") };
+const OUTCOMES: Record<Outcome, string> = { hit: t("Hit", "outcome"), miss: t("Miss", "outcome"), cancel: t("Cancel"), block: t("Block") };
 /** Sources shown as a clip of their own on the timeline. */
 const own = (s: EffectSource | null) => !!s && s.scrub !== "live" && !s.id.startsWith("clip:");
 const describe = (s: EffectSource) => ({
@@ -159,6 +159,10 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     count = progress.appendChild(document.createTextNode("")),
     outcomes = h("div", { class: "vx-outcomes flex flex-wrap gap-1 empty:hidden", role: "group", "aria-label": t("Outcome") }),
     layers = h("div", { class: "vx-layers flex flex-wrap gap-x-4 gap-y-1 empty:hidden", role: "group", "aria-label": t("Layers") }),
+    // The same two for the effect of an open room, over the room's own controls (drawHead moves them).
+    roomOutcomes = h("div", { class: "ui-numfield vx-row" }, h("span", { class: "ui-label", "aria-hidden": "true" }, t("Outcome"))),
+    roomLayers = h("div", { class: "flex flex-col gap-1" }, h("strong", { class: "vx-head" }, t("Layers"))),
+    roomFx = h("div", { data: { hook: "room-source" }, class: "flex flex-col gap-1", hidden: true }, roomOutcomes, roomLayers),
     rooms = h("div", { class: "vx-rooms" }),
     // The effects of a room that holds more than one, under its controls as the rooms list what they hold; the fold keeps
     // the sources of no room, and the only one of a room.
@@ -215,7 +219,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
   // Studio v3 W6: the Kỹ năng VFX keeps the move's head and the item's takes; the open room's panel and the test sources
   // (the frame-contract sample, a room's own) are the Thư viện VFX's (`library` below, under its card's details).
   root.append(head, swords.root);
-  const libraryPart = h("div", { data: { hook: "source-panel" }, class: "vx-panel vx-libpart" }, rooms, held, h("details", { data: { fold: "sources" } }, h("summary", null, t("Test source")), list));
+  const libraryPart = h("div", { data: { hook: "source-panel" }, class: "vx-panel vx-libpart" }, roomFx, rooms, held, h("details", { data: { fold: "sources" } }, h("summary", null, t("Test source")), list));
   head.hidden = true;
 
   /** The timeline's scrub bar, marked with how the active source scrubs. */
@@ -228,11 +232,18 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     else delete bar.dataset.scrub;
     bar.title = kind ? SCRUB_NOTE[kind] : "";
   }
+  let outcomesOf = "";
   function drawHead() {
     swords.mark(active?.id);
     head.hidden = !active;
+    const inRoom = active?.stage === "room";
+    roomFx.hidden = !inRoom;
     markScrub();
     if (!active) return;
+    if (outcomes.parentElement !== (inRoom ? roomOutcomes : head)) {
+      (inRoom ? roomOutcomes : head).append(outcomes);
+      (inRoom ? roomLayers : head).append(layers);
+    }
     head.dataset.src = active.id;
     head.dataset.scrub = active.scrub;
     // Only when the words change: a text write, even of the same words, is a DOM mutation, and the head is drawn
@@ -240,11 +251,14 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     for (const [el, text] of [[name, active.name], [origin, ORIGIN[active.origin]], [note, SCRUB_NOTE[active.scrub]]] as const)
       if (el.textContent !== text) el.textContent = text;
     live.hidden = active.scrub !== "live";
-    outcomes.replaceChildren();
-    if (active.outcomes.length > 1)
-      for (const o of active.outcomes) {
-        outcomes.append(button({ variant: "bare", cmd: "vfx.outcome", args: o, attrs: { class: OUTCOME, "aria-pressed": String(state0.outcome === o), data: { outcome: o } } }, OUTCOMES[o]));
-      }
+    // Made again only for other outcomes: choosing one keeps the keyboard on it.
+    const offered = active.outcomes.length > 1 ? active.outcomes : [];
+    if (outcomesOf !== offered.join()) {
+      outcomesOf = offered.join();
+      outcomes.replaceChildren(...offered.map((o) => button({ variant: "bare", cmd: "vfx.outcome", args: o, attrs: { class: OUTCOME, data: { outcome: o } } }, OUTCOMES[o])));
+    }
+    for (const b of outcomes.children) pressed(b as HTMLElement, (b as HTMLElement).dataset.outcome === state0.outcome);
+    roomOutcomes.hidden = !offered.length;
     layers.replaceChildren();
     for (const l of active.layers()) {
       const row = h("label", { data: { hook: "layer-row" }, class: "vx-layer flex min-h-6 min-w-0 cursor-pointer items-center gap-2 text-sm" }),
@@ -260,6 +274,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
       if (l.resim) row.append(h("small", { class: "vx-resim flex-none text-xs text-dim", data: { hook: "resim", scrub: "resim" }, title: SCRUB_NOTE.resim }, t("simulated again")));
       layers.append(row);
     }
+    roomLayers.hidden = !layers.childElementCount;
   }
   /** The buttons of `box`, one a source; true when they were made again. Studio v2 A3: a looping clip played again each
    *  round leaves them as they were, and so does choosing one, which would lose the keyboard its place. */
@@ -439,6 +454,13 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
       drawHead();
     },
     refresh: drawHead,
+    setting: () => active && { src: active.id, outcome: state0.outcome, off: active.layers().filter((l) => !l.on).map((l) => l.id) },
+    async put(saved) {
+      const source = saved && [...extra].find((s) => s.id === saved.src);
+      if (source && source !== active) await activate(source);
+      if (saved) for (const l of active?.layers() ?? []) active!.setLayer(l.id, !saved.off.includes(l.id));
+      if (saved || state0.outcome !== "hit") setOutcome(saved?.outcome ?? "hit");
+    },
     leaving: (id, canvas) => page?.leaving(id, canvas),
     changed: (id) => page?.roomChanged(id),
   });

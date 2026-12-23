@@ -124,7 +124,7 @@ export function tempestRoom(): LabHost {
       const tip = document.createElement("em");
       tip.className = "vx-note";
       tip.dataset.hook = "room-note";
-      tip.textContent = t("Turn each of the layers 09-13 on or off above. Scrub past 1,200 ms to compare the charge with the discharge.");
+      tip.textContent = t("Turn each layer on or off above. Scrub past 1,200 ms to compare the charge with the discharge.");
       ctx.panel.append(tip);
       unmount = () => {
         fx.dispose();

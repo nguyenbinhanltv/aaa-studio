@@ -31,7 +31,7 @@ const FPS = 60,
 // The lab's eight buttons with their hints, in the order of shrine()'s `layers`.
 const LAYERS = [
   { id: "slash", name: t("Slash trail"), hint: t("Scrub from 1,760 to 2,910 ms to compare the body of the stroke, its bright edge and the gold threads.") },
-  { id: "frames", name: t("Drawn frame by frame"), hint: t("Each cell stays for 1/12 of a second. Turn Hit on to see it.") },
+  { id: "frames", name: t("Drawn frame by frame"), hint: t("Each cell stays for 1/12 of a second. Choose Hit to see it.") },
   { id: "core", name: t("Energy core"), hint: t("Try other pattern sources and curves under Core material.") },
   { id: "dragon", name: "Linh long", hint: t("Watch the curves of the body, horns and whiskers at 1,900 ms.") },
   { id: "world", name: t("Scene change"), hint: t("Compare the mountains behind at 900 and 1,600 ms.") },

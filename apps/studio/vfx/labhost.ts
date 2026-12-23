@@ -174,6 +174,11 @@ export interface RoomHost {
   /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */
   toRoom?(): void;
 }
+export interface Setting {
+  src: string;
+  outcome: Outcome;
+  off: string[];
+}
 /** What the player gives the rooms: where their controls go, and the source on the bar, as LabCtx hands it on. */
 export interface RoomPlayer extends Pick<LabCtx, "clock" | "seek" | "outcome" | "layer" | "refresh"> {
   /** Where the room's controls go. */
@@ -183,6 +188,9 @@ export interface RoomPlayer extends Pick<LabCtx, "clock" | "seek" | "outcome" | 
   activate(s: EffectSource): Promise<void>;
   /** The source playing now. */
   current(): EffectSource | null;
+  /** The source playing, its outcome and the layers turned off; `put` goes back to one, or with none to a hit. */
+  setting(): Setting | null;
+  put(saved: Setting | null): Promise<void>;
   /** The room `id` is about to close; `canvas` still holds its last frame (UX11). */
   leaving?(id: string, canvas: HTMLCanvasElement): void;
   /** A room has opened, or closed (null). */
@@ -217,11 +225,11 @@ interface Opened {
   /** The room's sources were handed to the player. */
   added: boolean;
   drawn: LabCtx["drawn"];
-  /** Its state before a hand changed it, as JSON. */
+  /** Its state, and its effect's, before a hand changed them, as JSON. */
   made: string;
 }
 /** How a room was left. */
-type Left = Pick<Opened, "drawn" | "made"> & { state: unknown };
+type Left = Pick<Opened, "drawn" | "made"> & { state: unknown; setting: Setting | null };
 
 export function labShell(host: RoomHost, player: RoomPlayer) {
   /** The room that is open, set only once it has opened completely. */
@@ -261,7 +269,8 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     const job: Opened = { id, room: null, view: null, panel: null, rate: null, unwatch: null, dressings: new Set(), infos: new Map(), added: false, drawn: was?.drawn ?? new Map(), made: "" };
     try {
       const done = await mountRoom(job, was ? was.state : state);
-      job.made = was?.made ?? JSON.stringify(done.state?.());
+      await player.put(was?.setting ?? null);
+      job.made = was?.made ?? JSON.stringify([done.state?.(), player.setting()]);
       player.changed?.(id);
       if (was) host.toast(t("The room {title} is as you left it", { title: done.title }), { action: { label: t("Start over"), run: () => void openQueued(id, null).catch(() => {}) } });
       return done;
@@ -538,10 +547,11 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     const canvas = frozen ? null : o.view.canvas;
     if (canvas) player.leaving?.(o.id, canvas);
     open = null;
-    const state = o.room.state?.();
+    const state = o.room.state?.(),
+      setting = player.setting();
     const e = teardown(o);
     if (!frozen && o.id !== "vendor") {
-      if (o.drawn.size || JSON.stringify(state) !== o.made) leftAs.set(o.id, { state, drawn: o.drawn, made: o.made });
+      if (o.drawn.size || JSON.stringify([state, setting]) !== o.made) leftAs.set(o.id, { state, setting, drawn: o.drawn, made: o.made });
       else leftAs.delete(o.id);
     }
     player.changed?.(null);

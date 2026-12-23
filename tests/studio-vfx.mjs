@@ -472,10 +472,18 @@ try {
     assert(await page.isVisible('canvas[data-hook="view"]'), id + ': the room canvas does not show')
     const loose = await v(() => [...document.querySelectorAll('#studio [data-hook="room-panel"] :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
     assert.deepEqual(loose, [], id + ': a control of the room is not a command')
+    // What the room's effect can be switched to is in the room's own panel: its outcomes and its layers were only in Kỹ năng
+    // VFX, whose opening closes the room.
+    const switches = await v(() => {
+      const x = window.__studio.vfx, seen = (q, k) => [...document.querySelectorAll('#studio [data-hook="room-source"] ' + q)].filter((n) => n.checkVisibility()).map((n) => n.dataset[k])
+      const o = x.active().outcomes
+      return { outcomes: seen('[data-outcome]', 'outcome'), layers: seen('[data-layer]', 'layer'), want: { outcomes: o.length > 1 ? [...o] : [], layers: x.layers().map((l) => l.id) } }
+    })
+    assert.deepEqual({ outcomes: switches.outcomes, layers: switches.layers }, switches.want, id + ': the outcomes and layers of the room\'s effect do not show')
     // A heading or a layer is not named by its number in the library's list ("49 Cấu hình chiêu"), and the words of a button
     // with a picture stand clear of its edge.
     const odd = await v(() => [
-      ...[...document.querySelectorAll('#studio :is([data-hook="room-head"], [data-hook="layer-row"])')].map((n) => n.textContent).filter((s) => /^\d\d /.test(s)),
+      ...[...document.querySelectorAll('#studio :is([data-hook="room-panel"] [data-hook="room-head"], [data-hook="layer-row"])')].map((n) => n.textContent).filter((s) => /^\d\d /.test(s)),
       ...[...document.querySelectorAll('#studio [data-hook="room-panel"] button:has(canvas)')].filter((b) => {
         const words = document.createRange(), box = b.getBoundingClientRect()
         words.selectNode(b.lastChild)
@@ -582,7 +590,24 @@ try {
     assert.equal((await v(() => window.__studio.vfx.room().state.camera)).length, 6, 'the orbited view is not in the room state')
     await page.click('#studio [data-cmd="room.home"]')
     await same((await v(() => window.__studio.vfx.probe())).hash, home.hash, 'Góc gốc does not bring the designed view back')
-    report.arts = { spells: rows.length, left: await leave('arts', before) }
+    // Another outcome by keyboard keeps the focus. Left on another move with a layer off, the room opens again on all three
+    // and says so; "Mở từ đầu" opens it as the library has it.
+    const setting = () => v(() => { const x = window.__studio.vfx, a = x.active(); return [a.id, a.state.outcome, x.layers().filter((l) => !l.on).map((l) => l.id)] })
+    await moves.locator('button').nth(4).click()
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[4].id)
+    await page.focus('#studio [data-hook="room-source"] [data-outcome="miss"]')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await v(() => [document.activeElement.dataset.outcome, document.activeElement.getAttribute('aria-pressed')]), ['miss', 'true'], 'an outcome chosen by keyboard loses the focus')
+    await page.uncheck('#studio [data-hook="room-source"] [data-layer="glow"] input')
+    assert.deepEqual(await setting(), [src[4].id, 'miss', ['glow']])
+    const left = await leave('arts', before)
+    await v(() => window.__studio.vfx.open('arts'))
+    assert.deepEqual([await setting(), await lit()], [[src[4].id, 'miss', ['glow']], [src[4].id]], 'the room does not open again as it was left')
+    await page.locator('[data-hook="toast"]', { hasText: 'mở lại như lúc bạn rời đi' }).last().locator('button').click()
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[0].id, { timeout: 20000 })
+    assert.deepEqual(await setting(), [src[0].id, 'hit', []], '"Mở từ đầu" keeps something')
+    await leave('arts', before)
+    report.arts = { spells: rows.length, left }
   }
 
   /** A stroke on the paint pad with the mouse, between two points given as fractions of the pad's canvas. */
