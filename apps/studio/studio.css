@@ -60,7 +60,8 @@ html.studio-shell:not(.studio-practice) #notice {
   flex-direction: column;
   gap: 4px;
 }
-#studio .sh-panel button:where(:not(.ui-checkbox, .ui-switch)) {
+/* A button of a panel is a row of it. The arrow that resets a field is not: it stands at the end of the field's row. */
+#studio .sh-panel button:where(:not(.ui-checkbox, .ui-switch, .ui-reset)) {
   display: flex;
   width: 100%;
   align-items: center;
