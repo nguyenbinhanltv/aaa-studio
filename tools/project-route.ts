@@ -11,8 +11,9 @@ export interface Pages {
 }
 
 /** Whether the query after `/` is the Studio's own. Any other stays on the front page: other sites add words of theirs to
- *  the links people follow (`?fbclid=…`, `?utm_source=…`). The Studio's links always name their project. */
-export const opensStudio = (query: string) => /(?:^|[?&])(?:project|ws|item|qa|teamQA)(?:=|&|$)/.test(query)
+ *  the links people follow (`?fbclid=…`, `?utm_source=…`). The Studio's links always name their project; old ones may
+ *  have only the item, the test pages' words or a one-time flag (apps/studio/project/links.ts). */
+export const opensStudio = (query: string) => /(?:^|[?&])(?:project|ws|item|qa|teamQA|practice|model|manage)(?:=|&|$)/.test(query)
 
 /** The file and query `target` opens; undefined when the address already names a file.
  *  Both routes start with an empty session unless given an explicit project. The one kept default: ?qa or ?teamQA

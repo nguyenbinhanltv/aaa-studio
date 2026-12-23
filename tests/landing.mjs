@@ -110,7 +110,7 @@ try {
     // Addresses: the front page at `/` alone; everything else as before.
     // Words another site adds to a link stay on it.
     const texts = {}
-    for (const [p, front] of [['', true], ['index.html', true], ['vi', true], ['?fbclid=x', true], ['?utm_source=chatgpt.com', true], ['vi?fbclid=x', true], ['studio', false], ['studio/', false], ['?item=hiyuki', false], ['?project=none', false], ['editor.html', null]]) {
+    for (const [p, front] of [['', true], ['index.html', true], ['vi', true], ['?fbclid=x', true], ['?utm_source=chatgpt.com', true], ['vi?fbclid=x', true], ['studio', false], ['studio/', false], ['?item=hiyuki', false], ['?project=none', false], ['?practice', false], ['?model=x', false], ['?manage', false], ['editor.html', null]]) {
       const text = (texts[p] = await (await fetch(base + p)).text())
       assert.equal(text.includes('class="wall"'), front === true, '/' + p)
       assert.equal(text.includes('id="create-project"'), front === false, '/' + p)

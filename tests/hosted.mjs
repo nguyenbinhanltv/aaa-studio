@@ -227,6 +227,7 @@ async function serve() {
   }
   const link = await ask(open, '/?project=studio-demo&ws=animation&t=0.2')
   assert.deepEqual([link.status, link.headers.location], [302, '/studio?project=studio-demo&ws=animation&t=0.2'])
+  for (const q of ['practice', 'model=x', 'manage', 'item=hiyuki', 'qa']) assert.deepEqual([(await ask(open, '/?' + q)).headers.location, q], ['/studio?' + q, q])
   // Words another site adds to its link are not the Studio's.
   for (const p of ['/?fbclid=x', '/?utm_source=chatgpt.com&utm_medium=x', '/?', '/?projects=1']) assert.deepEqual([(await ask(open, p)).text === page.text, p], [true, p])
   assert.equal((await ask(open, '/vi?fbclid=x')).text, vi.text)
