@@ -110,6 +110,7 @@ export function hudControls(look: Look, paint: () => void): ControlsCapability {
       place: "scene",
       label: say("Reduce flashes", "Giảm chớp"),
       command: { id: "scene.reduceFlash", title: say("Reduce flashes", "Giảm chớp"), group: say("Scene", "Cảnh") },
+      undo: say("Reduce flashes", "Giảm chớp"),
       get: () => box("reduceFlash").checked,
       set(on) {
         box("reduceFlash").checked = on;
