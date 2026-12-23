@@ -1,4 +1,4 @@
-import { isLang, keepLang, LANG_NAMES, setLang } from '../lang/setting'
+import { isLang, keepLang, LANG_NAMES, langChosen, setLang } from '../lang/setting'
 import { pageWords } from '../lang/page'
 import { nextTheme, onTheme, themeSetting } from './theme'
 
@@ -21,7 +21,11 @@ show()
 
 // The language button beside it, marked `data-page-lang` (L1): it names the language the page has now. On the front page
 // it is a link to the page in the other language, which it names; the Studio then opens in that language too.
-for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-page-lang]')) a.onclick = () => void (isLang(a.hreflang) && keepLang(a.hreflang))
+// Whoever comes straight to the Vietnamese page, with no choice made yet, has made it.
+for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-page-lang]')) {
+  if (lang === 'vi' && !langChosen) keepLang('vi')
+  a.onclick = () => void (isLang(a.hreflang) && keepLang(a.hreflang))
+}
 for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-page-lang]')) {
   b.textContent = LANG_NAMES[lang]
   b.onclick = () => void setLang(lang === 'en' ? 'vi' : 'en')

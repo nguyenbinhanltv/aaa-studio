@@ -216,6 +216,11 @@ try {
     await page.goto(base + 'studio')
     assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.lang]), ['dark', 'en'])
     await context.close()
+    // Straight to the Vietnamese page, as from a search: the Studio speaks it too.
+    const found = await open(base + 'vi')
+    await found.goto(base + 'studio')
+    assert.equal(await found.evaluate(() => document.documentElement.lang), 'vi')
+    await found.context().close()
 
     // Every width: nothing sideways, no words cut, the button in sight.
     const sizes = [[320, 640], [390, 844], [768, 1024], [821, 900], [1024, 700], [1280, 800], [1920, 1080], [2560, 1300]]

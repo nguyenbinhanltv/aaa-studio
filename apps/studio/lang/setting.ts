@@ -33,6 +33,8 @@ function stored(): string | null {
   }
 }
 const kept = stored()
+/** Whether this browser has a choice already. */
+export const langChosen = kept !== null
 /** The stretched English of the tests (tools/test/words.mjs): every text longer and marked. Never offered on screen. */
 export const LONG = kept === 'long'
 const now: Lang = LONG ? 'en' : isLang(kept) ? kept : DEFAULT_LANG
