@@ -97,4 +97,4 @@ Studio, `apps/studio/words.ts` dịch các nút được dời vào. Không vi�
 | `Synchronizing` | (màn tải của Studio: các bước khởi động) |
 | `Mute Audio`, `Unmute Audio` | Tắt tiếng, Bật tiếng |
 | `Audio Mix` | Âm lượng |
-| `Resonance Training` | Vesper Studio |
+| `Resonance Training`, `Vesper Studio` | AAA Studio |

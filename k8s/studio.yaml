@@ -84,6 +84,7 @@ spec:
             # The store's routes answer 401, not a page.
             - --api-route=^/(__studio|studio-api)/
             - --banner=The Studio on this site is private. Sign in with its owner's GitHub account.
+            - --custom-sign-in-logo=/etc/sign-in/logo.svg
             - --footer=-
             - --silence-ping-logging=true
           env:
@@ -97,9 +98,12 @@ spec:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { memory: 128Mi }
           securityContext: *locked
+          volumeMounts:
+            - { name: sign-in, mountPath: /etc/sign-in, readOnly: true }
       volumes:
         - { name: data, persistentVolumeClaim: { claimName: studio-data } }
         - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - { name: sign-in, configMap: { name: sign-in } }
 ---
 apiVersion: v1
 kind: Service
