@@ -96,10 +96,10 @@ try {
     await el('note').waitFor({ timeout: 15000 })
   }
   /** `moved`: the save takes the clip or the item on stage away, so the view is no longer the saved one and the panel
-   *  says so in place of "Đã lưu trên máy". */
+   *  says so in place of "Đã lưu". */
   const save = async (moved = false) => {
     await el('save').click()
-    await wait((s) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === s, moved ? 'Chưa lưu: Góc nhìn' : 'Đã lưu trên máy', 'saved')
+    await wait((s) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === s, moved ? 'Chưa lưu: Góc nhìn' : 'Đã lưu', 'saved')
   }
   const items = () => v(() => [...document.querySelectorAll('[data-hook="tree"] [data-item]')].map((e) => e.dataset.item))
   const onStage = () => v(() => window.__studio.state().item)

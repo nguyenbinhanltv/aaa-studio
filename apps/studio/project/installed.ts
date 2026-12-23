@@ -25,7 +25,7 @@ export async function localProjects(): Promise<Project[]> {
  *  code. Undefined when the local store has none by that id. */
 export async function localProject(id: string): Promise<Project | undefined> {
   const list = await localProjects().catch((cause) => {
-    throw Error(t('The projects on this computer cannot be read. Check the local service, then reload.'), { cause })
+    throw Error(t('The projects cannot be read. Check the service that runs the store, then reload.'), { cause })
   })
   return list.find((p) => p.id === id)
 }

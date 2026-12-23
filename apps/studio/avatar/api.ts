@@ -218,6 +218,7 @@ const ERROR_WORDS: Record<string, string> = {
   not_finished: t("Only a finished character can export a VRM."),
   no_vrm: t("There is no VRM to export yet."),
   missing_file: t("One of this character's files is missing."),
+  hosted: t("This step needs the Studio on your own computer: here it runs on a server, where the agent and Blender are not."),
   locked: t("The agent is working on this character. Wait for it, or stop the task, before editing."),
   request_busy: t("The agent is working on another character. Wait for that task to finish."),
   cancelled: t("The task was stopped."),

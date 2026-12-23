@@ -5,12 +5,12 @@
 // is never called a lost connection.
 import { t } from "../lang";
 const WORDS: Record<string, string> = {
-  NO_ANSWER: t("The store on this machine does not answer yet. Check the local service and try again."),
-  SLOW_ANSWER: t("The store on this machine has not answered for 30 seconds. The data may be large or the machine busy; try again."),
+  NO_ANSWER: t("The project store does not answer yet. Check the service that runs it and try again."),
+  SLOW_ANSWER: t("The project store has not answered for 30 seconds. The data may be large or the server busy; try again."),
   STALE_BASE: t("The project keeps being saved in another window, so it could not be joined. Try saving again."),
   SAVE_STOPPED: t("Not saved. Your changes are still here."),
-  PROFILE_CONFLICT: t("This project's id belongs to another profile. Check the store on this machine."),
-  PROJECT_CONFLICT: t("The data in the store is not a document of the Studio. Check the store on this machine; the project was not overwritten."),
+  PROFILE_CONFLICT: t("This project's id belongs to another profile. Check the project store."),
+  PROJECT_CONFLICT: t("The data in the store is not a document of the Studio. Check the project store; the project was not overwritten."),
   WRONG_PROJECT: t("The store returned another project's data. Reload the page and try again."),
   UNKNOWN_MODEL: t("A model in the list is no longer in the store. Close the panel, open it again, then save."),
   BAD_MODEL: t("The file of a model in the store cannot be read. The project keeps the copy saved before."),
@@ -25,18 +25,18 @@ const WORDS: Record<string, string> = {
   BAD_INPUT: t("The store refused the data because a part of it has the wrong form. The project keeps the copy saved before."),
   EXTENSION_LIMIT: t("A tool's data is over its limit. The project keeps the copy saved before."),
   BAD_EXTENSION: t("A tool's data is not valid. The project keeps the copy saved before."),
-  STORE_UNAVAILABLE: t("The store on this machine answers but cannot open its data. Check the disk and the store's folder, then try again."),
-  WRITER_BUSY: t("Another program is using the store on this machine. Wait a moment and try again."),
-  BUSY: t("Another program is using the store on this machine. Wait a moment and try again."),
-  PROJECT_NOT_OPEN_IN_API: t("The running local service has not opened this project. Restart the local service and try again."),
-  UNAUTHORIZED: t("The local service refused the session key. Restart the local service and try again."),
-  FORBIDDEN: t("This page may not read the store. Open the Studio from its localhost address."),
+  STORE_UNAVAILABLE: t("The project store answers but cannot open its data. Check the disk and the store's folder, then try again."),
+  WRITER_BUSY: t("Another program is using the project store. Wait a moment and try again."),
+  BUSY: t("Another program is using the project store. Wait a moment and try again."),
+  PROJECT_NOT_OPEN_IN_API: t("The running service has not opened this project. Restart it and try again."),
+  UNAUTHORIZED: t("The service refused the session key. Restart it and try again."),
+  FORBIDDEN: t("This page may not read the store. Open the Studio from its own address."),
   NOT_EDITABLE: t("The project has data only and no Studio workspace."),
   NO_STUDIO: t("Open the project in the Studio to see the model."),
 }
 
 /** `otherwise`: what to say of an error that is not the store's (a model file that does not read). */
-export function projectErrorWords(error: unknown, otherwise = t("The store on this machine reported an unknown error. Try again; if it stays, see the Console (F12) for details.")): string {
+export function projectErrorWords(error: unknown, otherwise = t("The project store reported an unknown error. Try again; if it stays, see the Console (F12) for details.")): string {
   const e = error as { name?: string; message?: string }
   if (e.message && Object.hasOwn(WORDS, e.message)) return WORDS[e.message]
   if (e.name === 'QuotaExceededError') return t("The browser has no storage left, so the project's data did not arrive. Delete some site data and try again.")

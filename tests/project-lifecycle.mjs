@@ -252,7 +252,7 @@ try {
   await p.goto(base + 'studio')
   assert.equal(await p.locator('[data-project]:visible').count(), 1)
   await panel()
-  await check('Đã lưu trên máy')
+  await check('Đã lưu')
   assert.equal(await el('note').inputValue(), 'Vòng đời P6 sau khi API dừng')
   assert.equal(await el('gain').inputValue(), '99')
   assert.equal(await el('bin').textContent(), 'Đã gỡ (1)')

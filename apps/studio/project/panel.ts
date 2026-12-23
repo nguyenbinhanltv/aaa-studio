@@ -76,8 +76,8 @@ export async function openProject(inStudio: boolean) {
   const data = (name: string) => ({ data: { [name]: '' } })
 
   // ---- the parts ----
-  const status = h('p', { class: 'm-0 min-w-0 flex-1 text-sm text-dim', role: 'status', ...data('status') }, t('Opening the storage on this machine…'))
-  const save = button({ disabled: true, attrs: data('save') }, t('Save on this machine'))
+  const status = h('p', { class: 'm-0 min-w-0 flex-1 text-sm text-dim', role: 'status', ...data('status') }, t('Opening the project store…'))
+  const save = button({ disabled: true, attrs: data('save') }, t('Save the project'))
   const home = button({ variant: 'ghost', attrs: { ...data('home'), hidden: !inStudio }, onClick: () => close('project') }, t('Close the project'))
   const discard = button({ variant: 'outline', attrs: { ...data('discard'), hidden: true }, onClick: () => (closing === 'project' && discardUnsaved(), leave(closing ?? 'panel')) }, t('Discard changes'))
   const cancel = button({ variant: 'outline', attrs: { ...data('cancel'), hidden: true }, onClick: stay }, t('Keep it open'))
@@ -114,7 +114,7 @@ export async function openProject(inStudio: boolean) {
   })
   const none = emptyState({ compact: true, say: t('No asset matches. Change the words or choose All.'), hidden: true })
   const detail = h('section', { class: 'flex flex-col gap-3 rounded-xl bg-inset p-3', 'aria-label': t('Selected asset'), ...data('detail') })
-  const note = textarea({ rows: 3, maxLength: 16000, placeholder: t('Notes on this machine…'), ...data('note') })
+  const note = textarea({ rows: 3, maxLength: 16000, placeholder: t('Notes on this project…'), ...data('note') })
   const slot = select({ size: 'sm', options: Object.entries(catalog.cues).map(([value, label]) => ({ value, label: label ?? value })), onChange: () => showLevel() })
   slot.select.dataset.slot = ''
   const level = h('output', { class: 'w-10 text-right text-xs text-dim tabular-nums', ...data('level') })
@@ -152,7 +152,7 @@ export async function openProject(inStudio: boolean) {
   // ---- the dialog ----
   const box = dialog({
     title: t('Assets'),
-    description: t('Project on this machine'),
+    description: t('A project of this Studio'),
     name: 'project',
     className: 'project-editor flex h-[min(760px,calc(100vh-32px))] max-w-[1120px] flex-col gap-4 overflow-hidden p-5',
     closeLabel: t('Close the panel'),
@@ -452,7 +452,7 @@ export async function openProject(inStudio: boolean) {
     showQueue()
     rows()
     const left = unsaved()
-    status.textContent = left.length ? t('Not saved: {left}', { left: left.join(', ') }) : doc.revision ? t('Saved on this machine') : t('Ready to edit')
+    status.textContent = left.length ? t('Not saved: {left}', { left: left.join(', ') }) : doc.revision ? t('Saved') : t('Ready to edit')
     preset.textContent = !catalog.assets.length
       ? t('Saves the chosen model, clip and time on the timeline too.')
       : inStudio
@@ -482,7 +482,7 @@ export async function openProject(inStudio: boolean) {
       const opener = document.activeElement,
         lost = unsaved()
       status.textContent =
-        (action === 'reset' ? t('Back up, then reset the project on this machine?') : t('Replace what is here now with the backup?')) +
+        (action === 'reset' ? t('Back up, then reset this project?') : t('Replace what is here now with the backup?')) +
         (lost.length ? t(' What is not saved will be lost: {lost}.', { lost: lost.join(', ') }) : '')
       confirm.hidden = false
       save.hidden = true
