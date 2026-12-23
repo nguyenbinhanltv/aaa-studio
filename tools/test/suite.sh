@@ -179,7 +179,7 @@ run node tools/studio/manifest.mjs --quiet
 q node tests/vfx-job.mjs
 q node tests/no-game.mjs
 q node tests/landing.mjs "$DIST" # The front page at `/`: works.json, first screen, widths, bytes, one loop at a time, themes and axe, flashes, links that hold their frame
-q node tests/hosted.mjs "$DIST" # The Studio on a server: the public front page and the Studio behind its login, on temporary folders
+q node tests/hosted.mjs # The Studio on a server: the folder of its image, the public front page and the Studio behind its login
 q node tests/studio-boot.mjs "$DIST" # Studio v3 B1: the frame at 0.5 s, the stepped loading screen, the error screen
 qx node tests/studio.mjs # frame times
 qx node tests/studio-lab.mjs # frame times
