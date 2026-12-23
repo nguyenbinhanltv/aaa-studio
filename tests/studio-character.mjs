@@ -303,6 +303,30 @@ try {
   await page.click(`#studio [data-hook="model-card"][data-id="${local.id}"] [data-cmd="char.drop"]`)
   await page.waitForTimeout(800)
   assert(!(await ev((id) => !!document.querySelector(`#studio [data-hook="model-card"], #studio [data-hook="tree-item"][data-item="${id}"]`), local.id)), 'the local model stays after Bỏ')
+  // Bỏ says so and can be taken back, from the message and with Ctrl+Z; the sheet, drawn anew at every choice, keeps the
+  // keyboard on the button that was pressed.
+  const at = () => ev(() => ({ item: window.__studio.state().item, models: window.__studio.characters.local().length, focus: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent.trim() }))
+  const press = async (sel) => { await page.focus(sel); await page.keyboard.press('Enter'); await page.waitForTimeout(1200); return at() }
+  const models = (n) => page.waitForFunction((k) => window.__studio.characters.local().length === k, n, { timeout: 30000 })
+  const card = (n, cmd) => `#studio [data-hook="model-card"]:nth-of-type(${n}) [data-cmd="${cmd}"]`
+  const sheet = (report.sheet = {})
+  sheet.said = await ev(() => [...document.querySelectorAll('[data-ui="toasts"] > *')].map((x) => x.textContent).find((x) => /^Đã bỏ/.test(x)))
+  assert.match(sheet.said ?? '', /^Đã bỏ dummy\.glb.*Hoàn tác/, 'Bỏ says nothing, or cannot be taken back')
+  await page.keyboard.press('Control+z')
+  await models(1)
+  await page.setInputFiles('#studio input[type=file][data-local]', { name: 'hai.glb', mimeType: 'model/gltf-binary', buffer: fs.readFileSync(dummy) })
+  await models(2)
+  await page.waitForTimeout(800)
+  sheet.see = await press(card(1, 'item.choose'))
+  sheet.last = await press(card(2, 'char.drop'))
+  sheet.none = await press(card(1, 'char.drop'))
+  await pick(page, 'w:xuyen-vu')
+  sheet.owner = await press('#studio [data-pane="book"] [data-cmd="item.choose"][data-item="ta-hoi-yen"]')
+  say('sheet', JSON.stringify(sheet))
+  assert.equal(sheet.see.focus, 'Xem dummy.glb', 'Xem loses the keyboard')
+  assert.deepEqual([sheet.last.models, sheet.last.focus], [1, 'Bỏ dummy.glb'], 'Bỏ loses the keyboard')
+  assert.deepEqual([sheet.none.models, sheet.none.focus], [0, 'Mở model từ máy…'], 'Bỏ on the last model loses the keyboard')
+  assert.deepEqual([sheet.owner.item, sheet.owner.focus], ['ta-hoi-yen', 'Xuyên Vũ'], 'the button to the owner loses the keyboard')
 
   // ---- 6. the grid, the stage's switches, the cost, no inert button ----
   await pick(page, 'hiyuki')
