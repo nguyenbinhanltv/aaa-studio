@@ -145,7 +145,7 @@ export function meshSource(w: Workshop, E: EarlyState) {
     const ok = await save(
       async (id) => {
         // One that cannot be read any more has no way back, but must not keep the new one out.
-        if (files.peek()[part]) was = await copyOf(part).catch(() => undefined);
+        if (E.id() === id && files.peek()[part]) was = await copyOf(part).catch(() => undefined);
         return give(id);
       },
       (e) => (part === "head" ? t("Could not use this file for the head: {e}", { e }) : t("Could not use this file for the body: {e}", { e })),
