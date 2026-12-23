@@ -14,7 +14,7 @@ What two public effect libraries hold, how each effect is made, and what the Stu
 ## 1. How this was read, and what it does not say
 
 - 00GameDevs: its public catalogue and pages, our 98 files, and the three new or changed files. All 100 modules were scanned for the technique they use.
-- Eteru: its public repository (version 2026.12.17, commit `3b8ed65`), read as text, its published index, contact sheets of its published stills, and four effects watched on its website.
+- Eteru: its public repository (version 2026.12.17, commit `3b8ed65`), read as text, its published index, contact sheets of its published stills, and its website as a visitor sees it: four effects watched, and a picture looked at for each of the 120 picks.
 - **Nothing from Eteru was run here.** An attempt to run its catalogue code locally, to list every setting, was stopped by this session's safety check. So draw counts come from reading, and frame times, looks and behaviour on the Studio's three r180 are **not measured**. Load times for 00GameDevs are its own figures, on an RTX 3090.
 - The 1,000 presets of the pack `classic` and the 1,700 of the eight collections (ten colours or materials per design) are described by kind and family, not one by one.
 
