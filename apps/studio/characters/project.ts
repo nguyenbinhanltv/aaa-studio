@@ -13,6 +13,7 @@ import { avatarRoutes, errorWords } from "../avatar/api";
 import { commands } from "../ui/commands";
 import { offer } from "../ui/palette";
 import { signal } from "../ui/store";
+import { MADE_ITEM } from "../project/session";
 import type { CharacterEntry } from "./registry";
 import type { LevelFile } from "./lods";
 import type { VrmCharacter, VrmRow, vrmStand } from "../vrm-stand";
@@ -40,7 +41,7 @@ export interface ProjectCharacter {
 type Stand = ReturnType<typeof vrmStand>;
 
 /** Items of the project's characters are `avatar:<c_id>`. */
-export const PROJECT_ITEM = "avatar:";
+export const PROJECT_ITEM = MADE_ITEM;
 /** The workshop's walk, the clip of every VRM the project made or saved (./saved.ts too). */
 export const WALK = new URL("../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
 export const WALK_ROWS: readonly VrmRow[] = [{ name: "walk", label: t("Walk"), loop: true, files: ["walk"] }];

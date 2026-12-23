@@ -24,11 +24,11 @@ export function input(value = 1, base = 0, scope = 'local-test') {
     files: [{ name: 'sample.json', base64: Buffer.from(JSON.stringify({ value })).toString('base64') }],
   }
 }
-function setup(t: TestContext) {
+function setup(t: TestContext, scope?: string) {
   const s = new Store(root()),
     contract = init(s, p)
   t.after(() => s.close())
-  const v = loadRevision(s, p, r.asset, contract, input())
+  const v = loadRevision(s, p, r.asset, contract, input(1, 0, scope))
   return { s, v, contract }
 }
 test('isolation, idempotence, lock, concurrent edits, rights and stale reviews', (t) => {
@@ -76,7 +76,7 @@ test('lease expiry and cancellation fence old workers', (t) => {
   assert.equal(s.all('select * from job_outputs').length, 1)
 })
 test('interrupted publication, verified restore, corruption & revocation', async (t) => {
-  const { s } = setup(t)
+  const { s } = setup(t, 'redistributable')
   const b = prepare(s, p, r)
   for (const step of ['content', 'publish'])
     decide(s, p, b.bundle, { step, decision: 'approved', preview: b.preview })
@@ -179,11 +179,34 @@ test('restart and restore a crashed worker, preserve same-named assets in differ
     restored.close()
   }
 })
-test('dependency revisions and latest approval govern publication', (t) => {
+test('only what may be shared is published; the test package only what is for testing', (t) => {
   const { s, contract } = setup(t)
+  const say = (b: { bundle: string; preview: string }, step: string, actor?: string) =>
+    decide(s, p, b.bundle, { step, decision: 'approved', preview: b.preview }, actor)
+  // A file for testing, alone and as a part of something that may be shared: read and reviewed, never published.
+  const alone = prepare(s, p, r)
+  loadRevision(s, p, 'hero', contract, { ...input(5, 0, 'redistributable'), files: [{ name: 'hero.json', base64: 'e30=' }], dependencies: [r] })
+  const mixed = prepare(s, p, { asset: 'hero', rev: 1 })
+  for (const b of [alone, mixed]) {
+    say(b, 'content')
+    assert.throws(() => say(b, 'publish'), /RIGHTS_DENIED/)
+    assert.throws(() => publish(s, p, b.bundle, 1), /APPROVAL_REQUIRED/)
+  }
+  // Refusing one needs no right to it.
+  decide(s, p, alone.bundle, { step: 'publish', decision: 'changes_requested', preview: alone.preview })
+  // The connector's test package keeps its way, and cannot take anything else with it.
+  for (const step of ['content', 'publish']) say(alone, step, 'fixture-test')
+  assert.equal(publish(s, p, alone.bundle, 1).manifest.files[0].scope, 'local-test')
+  assert.throws(() => say(mixed, 'content', 'fixture-test'), /TEST_ONLY/)
+  // An approval from before the rule does not carry it through.
+  s.run('insert into approvals(project,bundle,step,preview,actor,decision,created) values(?,?,?,?,?,?,?)', p, mixed.bundle, 'publish', mixed.preview, 'local-owner', 'approved', Date.now())
+  assert.throws(() => publish(s, p, mixed.bundle, 1), /RIGHTS_DENIED/)
+})
+test('dependency revisions and latest approval govern publication', (t) => {
+  const { s, contract } = setup(t, 'redistributable')
   const rootAsset = { asset: 'hero', rev: 1 }
   loadRevision(s, p, rootAsset.asset, contract, {
-    ...input(),
+    ...input(1, 0, 'redistributable'),
     files: [{ name: 'hero.json', base64: 'e30=' }],
     dependencies: [r],
   })
@@ -193,6 +216,6 @@ test('dependency revisions and latest approval govern publication', (t) => {
     decide(s, p, b.bundle, { step, decision: 'approved', preview: b.preview })
   decide(s, p, b.bundle, { step: 'content', decision: 'changes_requested', preview: b.preview })
   assert.throws(() => publish(s, p, b.bundle, 1), /APPROVAL_REQUIRED/)
-  loadRevision(s, p, r.asset, contract, input(9, 1))
+  loadRevision(s, p, r.asset, contract, input(9, 1, 'redistributable'))
   assert.throws(() => publish(s, p, b.bundle, 1), /STALE_CANDIDATE/)
 })

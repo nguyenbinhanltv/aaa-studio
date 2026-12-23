@@ -18,6 +18,8 @@ import { announceSave, joinWindows } from './windows'
 export type Model = { id: string; label: string; rev: number }
 /** A saved model as an item of the Studio: `model:<id>` (apps/studio/characters/saved.ts). */
 export const MODEL_ITEM = 'model:'
+/** A character finished in the workshop: `avatar:<id>` (apps/studio/characters/project.ts). */
+export const MADE_ITEM = 'avatar:'
 /** The shared working document. Each tool's data is a part of `extensions` (extensions.ts), never a field here. */
 export type Workspace = {
   note: string
@@ -32,6 +34,7 @@ export type DocumentState = {
   revision: number
   state: Workspace
   modelHashes?: Record<string, string>
+  modelRights?: Record<string, ModelRights>
   backups: number[]
   /** When each backup was made (ms), in the same order; an older local API leaves it out. */
   backupTimes?: number[]
@@ -39,7 +42,8 @@ export type DocumentState = {
 type Api = {
   ready: Promise<unknown>
   choose: (id: string) => Promise<unknown>
-  characters: { show?: (model: Model) => Promise<boolean>; open: (f: File) => Promise<unknown> }
+  characters: { show?: (model: Model) => Promise<boolean>; open: (f: File) => Promise<unknown>; project?: { refresh(): Promise<boolean> } }
+  avatar?: { open(id: string): Promise<boolean> }
   snapshot: () => unknown
   restore: (data: unknown) => Promise<unknown>
 }
@@ -360,6 +364,8 @@ export function saveDocument(o: {
   state: Workspace
   id: string
   upload?: { label: string; base64: string; replace?: string }
+  /** What some models may be used for from now on, each for the file it was written for. */
+  rights?: (Rights & { id: string; hash: string })[]
   names?: Names
   ask(conflicts: Conflict[]): Promise<Choices | null>
 }): Promise<{ doc: DocumentState; refused: Refusal[]; joined: string[] }> {
@@ -381,8 +387,10 @@ export function saveDocument(o: {
       if (viewGone(next.state)) next.state.view = ''
       // Thay tệp of a model another window deleted: the file comes in as a model of its own.
       const upload = o.upload && { ...o.upload, replace: next.state.models.some((m) => m.id === o.upload!.replace) ? o.upload.replace : undefined }
+      // A model another window deleted takes its record with it; a finished character is not the document's to lose.
+      const rights = o.rights?.filter((r) => !r.id.startsWith('local-') || next.state.models.some((m) => m.id === r.id))
       try {
-        const doc = await request({ action: 'save', base: head.revision, request: id, state: next.state, upload })
+        const doc = await request({ action: 'save', base: head.revision, request: id, state: next.state, upload, rights })
         announceSave(doc.revision)
         // The tools' data may have moved on while the save ran: what was captured is what it started from.
         accept(doc, { extensions: o.state.extensions, view: next.state.view })
@@ -444,10 +452,58 @@ export function followWindows(told: (news: News) => void): () => void {
     }
   })
 }
-export async function modelBytes(id: string) {
-  const res = await request<{ base64: string }>({ action: 'model', id })
+/** A saved model's file: the version the store's document uses, or the one asked for. */
+export async function modelBytes(id: string, rev?: number) {
+  const res = await request<{ base64: string }>({ action: 'model', id, rev })
   return Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0))
 }
+/** What a model may be used for: only in this project, in a test package too, or in a published one. */
+export type Scope = 'private' | 'local-test' | 'redistributable'
+export interface Rights {
+  scope: Scope
+  author: string
+  source: string
+  licence: string
+}
+/** `forbids`: the file's own terms say it may not be passed on. */
+export interface ModelRights extends Rights {
+  forbids: boolean
+}
+/** One version of a model, with the numbers in its file (none for a file that says nothing sensible). */
+export interface ModelVersion {
+  rev: number
+  created: number
+  hash: string
+  bytes: number
+  triangles?: number
+  bones?: number
+  clips?: number
+  rights: Rights
+  forbids: boolean
+}
+/** A saved model the document no longer names, as it was last: its file is there until it is deleted for good. */
+export interface DeletedModel extends Model {
+  hash: string
+  versions: number
+  bytes: number
+  inBackup: boolean
+}
+/** A character finished in the workshop, at the version in use (`rev`). The document does not name it: its versions are
+ *  the workshop's, its rights are kept beside them. */
+export interface Character extends Model {
+  hash: string
+  versions: number
+  rights: ModelRights
+}
+export const finishedCharacters = () => request<{ characters: Character[] }>({ action: 'characters' }).then((r) => r.characters)
+export const modelVersions = (id: string) => request<{ versions: ModelVersion[] }>({ action: 'versions', id }).then((r) => r.versions)
+export const deletedModels = () => request<{ deleted: DeletedModel[] }>({ action: 'deleted' }).then((r) => r.deleted)
+/** Delete a deleted model for good; the bytes that came free. */
+export const purgeModel = (id: string) => request<{ freed: number }>({ action: 'purge', id }).then((r) => r.freed)
+/** The pictures the store has of these model files, by SHA-256 (./pictures.ts). */
+export const modelPictures = (hashes: string[]) =>
+  request<{ pictures: Record<string, string> }>({ action: 'pictures', hashes }).then((r) => r.pictures)
+export const savePicture = (hash: string, base64: string) => request<unknown>({ action: 'picture', hash, base64 })
 export async function pinnedModel(pin: { sha256: string; file: string; legacyLabel: string }) {
   const { modelHashes, state } = await connect()
   // Older editor servers only send labels. These are hints, never proof of identity.
@@ -462,9 +518,23 @@ export async function pinnedModel(pin: { sha256: string; file: string; legacyLab
   if (hex !== pin.sha256) throw Error('STALE_BASE')
   return bytes.buffer
 }
-export async function showModel(item: Model) {
+/** Put a finished character on stage at the version in use, or open it in the workshop, where it is changed. */
+export async function showCharacter(id: string, where: 'stage' | 'workshop') {
   const api = studio()
   if (!api) throw Error('NO_STUDIO')
+  if (where === 'workshop') return api.avatar?.open(id)
+  await api.characters.project?.refresh()
+  await api.restore({ item: MADE_ITEM + id, ws: 'character' })
+}
+/** Put a saved model on stage; `rev`: another version than the one in use, as a file that is only looked at. */
+export async function showModel(item: Model, rev = item.rev) {
+  const api = studio()
+  if (!api) throw Error('NO_STUDIO')
+  if (rev !== current?.state.models.find((m) => m.id === item.id)?.rev) {
+    const name = `${item.label.replace(/\.(glb|vrm)$/i, '')}, ${t('Version {version}', { version: rev })}.glb`
+    await api.characters.open(new File([await modelBytes(item.id, rev)], name, { type: 'model/gltf-binary' }))
+    return
+  }
   if (api.characters.show && await api.characters.show(item)) return
   const hash = current?.modelHashes?.[item.id]
   const pin = hash && (await resources()).pins[hash]
@@ -499,9 +569,9 @@ export async function resumeProject(): Promise<{ bare: boolean; kept: string[] }
   const bare = [...q.keys()].every((k) => k === 'project')
   const asked = q.get('model')
   const model = saved.state.models.find((m) => m.id === asked)
-  if (model) await showModel(model)
+  if (model) await showModel(model, Number(q.get('version')) || undefined)
   // A character finished in Xưởng nhân vật, as the data-only editor's addresses named it.
-  else if (asked?.startsWith('avatar:')) await api.restore({ item: asked })
+  else if (asked?.startsWith(MADE_ITEM)) await (q.get('ws') === 'charakuru' ? api.avatar?.open(asked.slice(MADE_ITEM.length)) : api.restore({ item: asked }))
   else if (saved.state.view && bare) await api.restore(JSON.parse(saved.state.view))
   return { bare, kept }
 }

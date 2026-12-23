@@ -14,7 +14,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {dataRoot,validId} from './store/paths.mjs';
-import {readProject,saveLocked,withLock,fileIn,StoreError} from './store/project-folder.mjs';
+import {readProject,saveLocked,withLock,FolderFiles,fileIn,StoreError} from './store/project-folder.mjs';
 import {characterFolder} from './store/characters.mjs';
 import {atomicWrite} from './store/atomic.mjs';
 import {isFinished} from './store/progress.mjs';
@@ -51,6 +51,21 @@ export function metadataOf(info){
  return {name:info.name,authors:[info.author],version:info.version,contactInformation:info.contact,
   avatarPermission:info.avatar,commercialUsage:info.commercial,modification:info.modify,creditNotation:info.credit};
 }
+// A small save from a screen. Those of one character run one after the other, each on what the one before it wrote: two
+// fields changed at once are both kept. Another writer's save (another window, the agent's result) is waited for under the
+// folder's lock. An edit that answers false saves nothing.
+const small=new Map();
+function change(folder,edit){
+ const run=(small.get(folder)??Promise.resolve()).then(()=>withLock(folder,async()=>{
+  const {project,stamp}=await readProject(folder),out=edit(project);
+  if(out!==false)await saveLocked(folder,project,new FolderFiles(folder),{expected:stamp,snapshot:false});
+  return out;
+ }));
+ const over=run.catch(()=>{}).then(()=>{if(small.get(folder)===over)small.delete(folder);});
+ small.set(folder,over);
+ return run;
+}
+
 export function applyInfo(p,patch){
  const info={...infoOf(p)};
  for(const [k,v] of Object.entries(patch||{})){
@@ -99,13 +114,6 @@ export async function addMotion(root,bytes,name){
 }
 
 /* ---------- the handler ---------- */
-// A small change of project.json, read and written under one lock: another window or a script that saves at the same
-// moment goes before it or after it, and neither change is lost. A change that answers false saves nothing.
-const edit=(folder,change)=>withLock(folder,async()=>{
- const {project,stamp}=await readProject(folder),answer=change(project);
- if(answer!==false)await saveLocked(folder,project,null,{expected:stamp,snapshot:false});
- return answer;
-});
 export function createLateHandler({root=dataRoot()}={}){
  return async function handle(req,res,pathname){
   try{
@@ -129,14 +137,15 @@ export function createLateHandler({root=dataRoot()}={}){
    if(req.method!=='GET')await requestStore(root).assertWritable(id);
    if(action==='info'){
     if(req.method!=='PATCH')throw new ApiError('method_not_allowed');
-    const patch=await readJSON(req);
-    return sendJSON(res,200,{info:await edit(folder,p=>applyInfo(p,patch))}),true;
+    const patch=await readJSON(req),info=await change(folder,p=>applyInfo(p,patch));
+    return sendJSON(res,200,{info}),true;
    }
    if(action==='gaze'){
     if(req.method!=='PATCH')throw new ApiError('method_not_allowed');
     const {scale}=await readJSON(req);
     if(!validGazeScale(scale))throw new ApiError('bad_request','視線の動く大きさは 50〜250% で指定してください。');
-    return sendJSON(res,200,{gazeScale:await edit(folder,p=>p.gazeScale=Math.round(scale*100)/100)}),true;
+    const gazeScale=await change(folder,p=>p.gazeScale=Math.round(scale*100)/100);
+    return sendJSON(res,200,{gazeScale}),true;
    }
    if(action==='review'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');
@@ -145,7 +154,7 @@ export function createLateHandler({root=dataRoot()}={}){
    }
    if(action==='finish'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');
-    await edit(folder,p=>{
+    await change(folder,p=>{
      if(!currentReviewVRM(p))throw new ApiError('no_vrm','動作確認できる VRM がまだありません。');
      if(isFinished(p))return false;
      p.app={...(p.app||{}),finished:true};

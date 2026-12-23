@@ -109,11 +109,17 @@ export const decision = z
     preview: digest,
   })
   .strict()
+/** Nothing leaves the store unless it is marked "may be shared". The connector's own test package, which the test alone
+ *  approves, holds only files marked for testing. */
+function mayLeave(files: { scope: string }[], actor: string) {
+  ensure(files.every((f) => f.scope === (actor === 'fixture-test' ? 'local-test' : 'redistributable')), 'RIGHTS_DENIED', 403)
+}
 export function decide(s: Store, p: string, b: string, input: unknown, actor = 'local-owner') {
   const d = decision.parse(input)
   const c = current(s, p, b)
   ensure(c.preview === d.preview, 'STALE_PREVIEW', 409)
   if (d.step === 'publish') ensure(c.content?.decision === 'approved', 'CONTENT_REQUIRED', 409)
+  if (d.step === 'publish' && d.decision === 'approved' && actor !== 'fixture-test') mayLeave(c.summary.files, actor)
   if (actor === 'fixture-test')
     ensure(
       c.summary.files.every((f) => f.scope === 'local-test'),
@@ -184,6 +190,7 @@ export function publish(s: Store, p: string, b: string, v: number) {
     updateIndex(s, p)
     return r
   }
+  mayLeave(summary.files, release.actor)
   if (!prior)
     ensure(
       v ===

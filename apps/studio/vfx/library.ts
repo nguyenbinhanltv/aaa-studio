@@ -1,6 +1,7 @@
-// The reference effects of 00GameDevs (MIT) in a room of their own (docs/roadmap.md loop V3): each file is loaded
-// with the browser's import() when picked, byte for byte, and drawn in the room's viewport the way the library's
-// gallery drew it, with no tone mapping and no bloom. Reference only: "Tham khảo, không phải hiệu ứng của Vesper".
+// The reference effects of 00GameDevs (MIT) and Eteru (Apache-2.0) in a room of their own (docs/roadmap.md loop V3): each
+// is loaded with the browser's import() when picked (vendors.ts), byte for byte, and drawn in the room's viewport the way
+// its author draws it: 00GameDevs' with no tone mapping and no bloom, Eteru's through its film pass. Reference only:
+// "Tham khảo, không phải hiệu ứng của Vesper".
 // Files are served in dev and preview only (tools/vite-vfx-vendor.ts).
 // The page of the "Thư viện VFX" workspace (libraryPanel, below; Studio v2 V4, in the main region since UX11): the
 // cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
@@ -9,7 +10,8 @@
 import { loadOther, otherWords, t } from "../lang";
 import * as T from "three";
 import { base, catalog, sceneOk } from "virtual:vfx-vendor";
-import { vendorSource, type VendorEntry } from "./adapters/vendor";
+import type { VendorEntry, VendorSource } from "./adapters/vendor";
+import { loadEffect, SOURCES, type Build, type Source } from "./vendors";
 import { GROUPS, meaningsOf, shotOf } from "./shots";
 import type { LabHost } from "./labhost";
 import { ANCHORS, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
@@ -35,11 +37,14 @@ interface Thumbs {
   effects: { id: string; cell: number }[];
 }
 const NO_THUMBS: Thumbs = { columns: 1, three: "?", effects: [] };
-const thumbs: Thumbs = base
-  ? await fetch(base.replace(/00gamedevs\/$/, "thumbs/") + "thumbs.json")
-      .then((r) => (r.ok ? (r.json() as Promise<Thumbs>) : NO_THUMBS))
-      .catch(() => NO_THUMBS)
-  : NO_THUMBS;
+const sheet = (from: Source) => `${base}thumbs/${SOURCES[from].sheet}`;
+const thumbsOf = async (from: Source): Promise<Thumbs> =>
+  base
+    ? fetch(`${base}thumbs/${SOURCES[from].index}`)
+        .then((r) => (r.ok ? (r.json() as Promise<Thumbs>) : NO_THUMBS))
+        .catch(() => NO_THUMBS)
+    : NO_THUMBS;
+const THUMBS = Object.fromEntries(await Promise.all((Object.keys(SOURCES) as Source[]).map(async (from) => [from, await thumbsOf(from)]))) as Record<Source, Thumbs>;
 const entries = catalog as VendorEntry[];
 
 /** The catalogue, for window.__studio.vfx.catalog(). */
@@ -61,13 +66,13 @@ let shownNow: string | null = null,
   inTurn: () => string[] = () => [];
 
 export function vendorRoom(): VendorRoom {
-  let source: ReturnType<typeof vendorSource> | null = null;
+  let source: VendorSource | null = null;
   let select: (id: string) => Promise<void> = async () => {};
   let leave = () => {};
   let view: { draw(): void } | null = null;
   return {
     id: "vendor",
-    title: "00GameDevs",
+    title: t("Reference effects"),
     async mount(_el, ctx) {
       const { gl, camera } = ctx.view;
       // gallery.mjs's sky and sun and its long lens range for the giant effects. Studio v3 N3: on the shared stage
@@ -114,19 +119,19 @@ export function vendorRoom(): VendorRoom {
         const entry = entries.find((e) => e.id === id);
         if (!entry) throw Error(t("There is no reference effect {id}", { id }));
         ctx.progress(t("Loading {name}…", { name: entry.name }));
-        let mod: { default: (o: object) => unknown };
+        let build: Build;
         try {
-          mod = (await import(/* @vite-ignore */ base + id + ".js")) as typeof mod;
+          build = await loadEffect(entry);
         } catch (e) {
           if (mine !== seq) return;
           ctx.progress(null);
           throw e;
         }
-        const run = swaps.then(() => (mine === seq ? show(entry, mod.default) : undefined));
+        const run = swaps.then(() => (mine === seq ? show(entry, build) : undefined));
         swaps = run.catch(() => {});
         return run;
       };
-      const show = async (entry: VendorEntry, make: (o: object) => unknown) => {
+      const show = async (entry: VendorEntry, build: Build) => {
         const id = entry.id;
         const old = source;
         old?.dispose();
@@ -135,7 +140,7 @@ export function vendorRoom(): VendorRoom {
         const ink = id === "comic-ink-arcs";
         stage.hold?.(ink ? "light" : null);
         stage.floor(!ink);
-        source = vendorSource(entry, make, scene, gl, camera, () => ctx.view.draw());
+        source = build(scene, gl, camera, () => ctx.view.draw());
         home();
         ctx.progress(null);
         await ctx.swap(old, source);
@@ -209,7 +214,6 @@ export interface LibraryCtx {
 }
 
 const frames = (n: number) => new Promise<void>((r) => (function go(k: number) { requestAnimationFrame(() => (k > 1 ? go(k - 1) : r())); })(n));
-const load = async (id: string) => ((await import(/* @vite-ignore */ base + id + ".js")) as { default: (o: object) => unknown }).default;
 
 const GROUP =
   "vx-group flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg aria-pressed:bg-tint aria-pressed:font-medium aria-pressed:text-accent";
@@ -217,7 +221,7 @@ const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
 const NOTE = "m-0 text-xs text-dim";
 
 export function libraryPanel(ctx: LibraryCtx) {
-  const cells = new Map((thumbs.effects as { id: string; cell: number }[]).map((t) => [t.id, t.cell]));
+  const cells = new Map(Object.values(THUMBS).flatMap((s) => s.effects.map((t) => [t.id, t.cell])));
   const effects: Card[] = ctx.reference
     ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, words: [e.id, e.name, e.label, e.group], own: "", hay: "" }))
     : [];
@@ -243,8 +247,13 @@ export function libraryPanel(ctx: LibraryCtx) {
     }
   };
   index();
-  const atlas = base.replace(/00gamedevs\/$/, "thumbs/") + "00gamedevs.webp";
-  const rows = Math.ceil(effects.length / thumbs.columns);
+  const atlas = sheet("00gamedevs");
+  /** A source's sheet, and how many cells it has across and down. */
+  const sheetOf = (from: Source) => {
+    const { columns, effects: all } = THUMBS[from],
+      rows = Math.ceil(all.length / columns) || 1;
+    return { url: sheet(from), columns, rows };
+  };
   const costs = new Map<string, EffectCost>();
   const pictures = roomPictures();
   let query = "",
@@ -276,7 +285,10 @@ export function libraryPanel(ctx: LibraryCtx) {
       if (url) thumb.append(h("img", { class: "size-full object-cover", src: url, alt: "" }));
       else if (p) showCell(thumb, p.sheet, p.cell, p.columns, p.rows);
       else thumb.append(icon("sparkles"));
-    } else if (c.cell >= 0) showCell(thumb, atlas, c.cell, thumbs.columns, rows);
+    } else if (c.cell >= 0) {
+      const s = sheetOf(c.fx.from);
+      showCell(thumb, s.url, c.cell, s.columns, s.rows);
+    }
     return thumb;
   };
   const grid = thumbGrid<Card>({
@@ -432,10 +444,10 @@ export function libraryPanel(ctx: LibraryCtx) {
     row(t("Length", "time"), `${e.seconds} s · ${e.group}`);
     row(t("Its own cost"), cost ? costLine(cost) : viewing ? t("measuring…") : t("measured when it is tried on the stage"), "cost");
     if (placed?.entry.id === c.id) row(t("In the scene"), placed.cost ? costLine(placed.cost) : t("measuring…"), "scene-cost");
-    row(t("Licence"), "MIT · © 2026 00GameDevs", "licence");
-    row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, "00gamedevs.com ↗"), "page");
+    row(t("Licence"), SOURCES[e.from].licence, "licence");
+    row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, SOURCES[e.from].site + " ↗"), "page");
     row("sha256", h("code", null, sha12(e)), "sha");
-    row("three", t("{three} from the vendor, {PROJECT_THREE} in the project", { three: thumbs.three, PROJECT_THREE }), "three");
+    row("three", t("{three} from the vendor, {PROJECT_THREE} in the project", { three: THUMBS[e.from].three, PROJECT_THREE }), "three");
     const kids: (Node | false)[] = [
       heading(c, REFERENCE),
       failed?.id === c.id &&
@@ -472,6 +484,7 @@ export function libraryPanel(ctx: LibraryCtx) {
             button({ variant: "ghost", size: "sm", cmd: "lib.copy", attrs: { title: t("Copy the effect's name, anchor, offset and scale to the clipboard") } }, t("Copy the settings")),
           ),
           h("p", { class: NOTE }, t("In the Studio's scene the colours differ from trying it alone, because ACES and bloom are added.")),
+          !!c.fx.sceneDetail && h("p", { class: NOTE }, t("In the scene it plays with less smoke and fewer sparks, so that the fight stays smooth.")),
         ),
       );
     } else kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: this effect has not passed the test in the Studio's scene (tools/studio/vfx-scene-ok.json).")));
@@ -540,7 +553,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     fillAnchors();
     ctx.stage();
     await ctx.closeRoom();
-    const p = placeEffect(c.fx, await load(c.id), ctx.place, anchor);
+    const p = placeEffect(c.fx, await loadEffect(c.fx), ctx.place, anchor);
     await p.warm();
     placed = Object.assign(p, { stop: ctx.ticker(p.tick), cost: null as EffectCost | null });
     // The effect plays from the clip's first frame: in the middle of a long clip nothing would show until it came round.
@@ -694,7 +707,7 @@ export async function sceneCheck(id: string, host: PlaceHost) {
     lights0 = lightCount(host.scene);
   let p: Placed;
   try {
-    p = placeEffect(entry, await load(id), host, { kind: "pos", offset: [0, 0, 0], scale: 1 });
+    p = placeEffect(entry, await loadEffect(entry), host, { kind: "pos", offset: [0, 0, 0], scale: 1 });
   } catch (e) {
     return { id, ok: false, reason: (e as Error).message };
   }

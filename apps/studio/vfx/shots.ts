@@ -17,6 +17,11 @@ const SHOTS: Record<string, Shot> = {
   "lightning-fire-tornado": [t("Lightning Fire Tornado"), 3, 17, 4],
   "dark-annihilation-beam": [t("Dark Annihilation Beam"), 6, 46, 3.7, 0.67],
   "meteor-strike": [t("Meteor Strike"), 7, 67, 1.63],
+  "eteru-rock-splitter-iron": [t("Rock Splitter"), 2.1, 12, 0.7],
+  "eteru-contact-spark": [t("Contact Spark"), 2.8, 5, 0.35],
+  "eteru-splash-crown": [t("Splash Crown"), 1.8, 11, 1.3],
+  "eteru-hiking-boots-clay": [t("Boot Prints in Clay"), 0, 5.5, 2.8, 0.5, 0.75],
+  "eteru-haste-amber": [t("Haste"), 2.2, 11, 1],
   "rainbow-flame": [t("Rainbow Flame"), 3.6, 23, 2.7],
   "precision-sword-rain": [t("Precision Sword Rain"), 5.6, 40, 2.3],
   "hyperdimensional-meteor-arrow": [t("Hyperdimensional Meteor Arrow"), 5, 30, 4],
@@ -162,4 +167,6 @@ export const GROUPS: Record<string, string> = {
   portal: t("Portal"),
   environment: t("Environment"),
   screen: t("Screen"),
+  // Eteru's first five (docs/planning/vfx-library.md, V2); V3 sorts them by what they are for.
+  trial: t("Eteru, on trial"),
 };

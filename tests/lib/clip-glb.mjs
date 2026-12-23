@@ -2,6 +2,7 @@
 //   - node "Root" (a child of the scene) holding node "Body", a box 0.6 x 1.6 x 0.4 standing on the ground;
 //   - clip "Xoay": Body turns a full circle about Y in 1 s;
 //   - clip "Đi": Root walks 2 m along +Z in 2 s (root motion: "Tại chỗ" holds it on the spot), Body bobbing 5 cm.
+// `boxes`: that many of them in the one mesh, one on another, 12 triangles each: files a test can tell apart on stage.
 // Pure JS. clipGlb() -> Uint8Array (a .glb of about 1.5 KB).
 
 const f32 = (a) => new Uint8Array(new Float32Array(a).buffer)
@@ -27,8 +28,14 @@ function boxMesh(w, h, d) {
   return { p, n, idx }
 }
 
-export function clipGlb() {
+export function clipGlb({ boxes = 1 } = {}) {
   const { p, n, idx } = boxMesh(0.6, 1.6, 0.4)
+  const one = { p: [...p], n: [...n], idx: [...idx] }
+  for (let i = 1; i < boxes; i++) {
+    idx.push(...one.idx.map((v) => v + (one.p.length / 3) * i))
+    p.push(...one.p.map((v, at) => (at % 3 === 1 ? v + 1.6 * i : v)))
+    n.push(...one.n)
+  }
   const turnT = [0, 0.25, 0.5, 0.75, 1]
   const s = Math.SQRT1_2
   // Quaternions about Y: 0°, 90°, 180°, 270°, 360°.
@@ -58,7 +65,7 @@ export function clipGlb() {
     meshes: [{ name: 'Box', primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }],
     materials: [{ name: 'Clay', pbrMetallicRoughness: { baseColorFactor: [0.85, 0.42, 0.2, 1], metallicFactor: 0, roughnessFactor: 0.8 } }],
     accessors: [
-      acc(0, 'VEC3', p.length / 3, 5126, { min: [-0.3, 0, -0.2], max: [0.3, 1.6, 0.2] }),
+      acc(0, 'VEC3', p.length / 3, 5126, { min: [-0.3, 0, -0.2], max: [0.3, 1.6 * boxes, 0.2] }),
       acc(1, 'VEC3', n.length / 3),
       acc(2, 'SCALAR', idx.length, 5123),
       acc(3, 'SCALAR', turnT.length, 5126, { min: [0], max: [1] }),

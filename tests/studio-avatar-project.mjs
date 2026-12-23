@@ -154,7 +154,8 @@ try {
     set('avatar', other('avatar')); set('commercial', next.commercial); set('modify', next.modify); set('avatar', was)
     return next
   })
-  await page.waitForTimeout(1500)
+  // One save after another: on a busy machine the last one takes its time.
+  for (let i = 0; i < 60 && !refused.length && JSON.stringify(await kept()) !== JSON.stringify({ ...first, ...wanted }); i++) await page.waitForTimeout(250)
   same({ refused, ...(await kept()) }, { refused: [], ...first, ...wanted }, 'workshop: Thông tin VRM changed quickly')
   same(await v(() => Object.fromEntries(['avatar', 'commercial', 'modify'].map((k) => [k, document.querySelector(`#studio [data-info="${k}"]`).value]))), wanted, 'workshop: Thông tin VRM shows what was chosen')
   page.off('response', watch)

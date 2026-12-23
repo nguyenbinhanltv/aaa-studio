@@ -58,7 +58,7 @@ for (const id of readdirSync('projects')) {
 for (const f of optional) rmSync(join(out, 'dist/studio', f.replace(/^public\//, '')), { force: true })
 
 // The reference effects and their cards; the material samples stay out (vendor/README.md).
-for (const f of ['vendor/00gamedevs', 'vendor/thumbs', 'vendor/README.md', 'LICENSES']) copy(f)
+for (const f of ['vendor/00gamedevs', 'vendor/eteru', 'vendor/thumbs', 'vendor/README.md', 'LICENSES']) copy(f)
 
 const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name))
 const names = new Set([...optional].map((f) => basename(f)))
