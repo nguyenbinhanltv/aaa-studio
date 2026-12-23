@@ -47,7 +47,8 @@ export function practice(c: PracticeCtx) {
   const { practice, stage, tl, cam } = c,
     host = practice.host,
     root = document.documentElement;
-  let saved: { state: StudioState; looped: string | null; pos: number[] } | null = null;
+  /** `from`: the button the keyboard was on on the way in; none after a click, which leaves the focus on the stage. */
+  let saved: { state: StudioState; looped: string | null; pos: number[]; from: HTMLElement | null } | null = null;
 
   const bar = document.createElement("div");
   bar.className = "st-practice mx-auto flex items-center gap-3";
@@ -74,10 +75,11 @@ export function practice(c: PracticeCtx) {
 
   async function enter() {
     if (mode.captured) return;
+    const from = document.querySelector<HTMLElement>(":focus-visible");
     const original=c.item()
     const start=await c.prepareFighter()
     if (mode.captured || start===null || c.item()!==original) return
-    saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray() };
+    saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray(), from };
     // A fighter of the project's own (a character it can fight with, on stage) or the project's stand-in; the project
     // stands it clean, puts it on and faces the opponent kept in the browser (which takes a boss out of boss mode).
     c.loop(null);
@@ -122,6 +124,9 @@ export function practice(c: PracticeCtx) {
     tl.setStill(still);
     cam.cut();
     c.sync();
+    // The panels folded for the fight took the focus with them: back to the button, as a closed dialog does. In another
+    // workspace it is not on screen, and the focus stays where it is.
+    if (document.activeElement === document.body) s.from?.focus();
   }
 
   return { enter, leave, face: (kind: Opponent) => face(kind, true) };

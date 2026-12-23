@@ -22,9 +22,9 @@
 // is the one the fight faces on entering (#hud[data-boss=fights], the bar's chip pressed, the fighter's keys on
 // the bar); the fighter row names the stand-in;
 // "HUD trận đấu" off takes #hud out of the page, in and out of captured control, and on puts it back; Đặt lại trận đấu
-// says "Reset"; Cho boss đánh flips; the arena row picks the ink-wash stage; a workspace
-// picked on the rail in the fight opens; Bảng âm lượng opens in the fight and closes with it; the practice chunk is not
-// loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
+// says "Reset"; after Esc the focus is back on Vào trận when a key pressed it; Cho boss đánh flips; the arena row picks
+// the ink-wash stage; a workspace picked on the rail in the fight opens; Bảng âm lượng opens in the fight and closes with
+// it; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
 // its "Điều khiển trực tiếp" button do the same.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -358,6 +358,20 @@ try {
     await w(400)
     assert.equal(r.keys, 'WASD để đi, Shift để chạy, Q gọi Tiếng Vọng. Đấu thủ tạm chưa có đòn đánh.', 'the keys on the bar of the fight')
     assert.deepEqual(r.entered, { test: true, bar: 'true', hud: true }, 'entering did not face the opponent kept: ' + JSON.stringify(r.entered))
+    // Entered by a click (the one above loaded the fight's code, this one finds it), the focus is the stage's; by keyboard
+    // it comes back to the button that was pressed.
+    const focus = () => e(() => document.activeElement === document.body ? 'stage' : document.activeElement.dataset.act)
+    r.focus = [await focus()]
+    for (const press of [() => p.click(`${panel} [data-act="practice"]`), async () => { await p.focus(`${panel} [data-act="practice"]`); await p.keyboard.press('Enter') }]) {
+      await press()
+      await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
+      await w(300)
+      await p.keyboard.press('Escape')
+      await p.waitForFunction(() => !window.__studio.practice.captured)
+      await w(400)
+      r.focus.push(await focus())
+    }
+    assert.deepEqual(r.focus, ['stage', 'stage', 'practice'], 'the focus after Esc: entered by a click, by a click, by keyboard')
     // "HUD trận đấu".
     await p.click(`${panel} [data-act="hud"]`); await w(200)
     const off = { hud: await onPage(), checked: await e((s) => document.querySelector(s + ' [data-act="hud"]').getAttribute('aria-checked'), panel) }
