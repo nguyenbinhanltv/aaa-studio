@@ -1,6 +1,6 @@
 ---
 name: charakit-project
-description: きゃらくるのアプリから受けた依頼の入口。begin が示すキャラクターのフォルダだけを扱い、進み具合をアプリへ届け、結果を登録コマンドで戻して complete する。project.json は手で書き換えない。
+description: "Where every request from the Character workshop begins: work only in the character folder that the begin command names, report progress to the Studio, hand results back with the register command and complete the request. Never edit project.json by hand. The instructions are in Japanese."
 ---
 
 # キャラクターのフォルダと、結果の戻し方

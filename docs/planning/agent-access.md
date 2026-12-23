@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 and AX2 are being built.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 is done (2026-12-24); AX2 is being built.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -39,6 +39,8 @@ A round is worth something when an agent that has never seen the project gets fu
 | T4 · Change one sound's volume while the user has the project open | Yes, 170 KB, with the trap of item 8 on the way | one call, both edits kept |
 | T5 · Add a model from a file, with its rights | Yes, 190 KB, in two calls no page describes. The page that seems to describe it leads to another list, where the Studio does not show the model | one call |
 | T6 · Make a project and see that it opens | Yes, 130 KB. Seeing that it opens needs a browser driven by a script | two calls |
+
+**After AX1 (2026-12-24).** A fresh Claude Code agent did all six on an empty store after reading 25 KB, 16 KB of it the two pages meant for it; T2 without saving, which the Studio cannot do yet. Codex, reading only, named the right way for all six after 16 KB. Both saw the project's skills. What they stumbled over is corrected on [the page](../studio/agents.md), except what belongs to AX2: the note tool opens the store itself instead of asking the running Studio, and prints its states in Vietnamese.
 
 A script runs all six through MCP in the gate. Claude Code and Codex, each starting fresh, run them at the end of every round; the page records what they managed, how many calls they made and how much they read.
 

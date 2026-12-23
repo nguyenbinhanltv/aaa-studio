@@ -1,6 +1,6 @@
 ---
 name: avatar-free-edit
-description: きゃらくるの「自由依頼」（free）。完成したキャラクターを、ユーザーが書いた修正内容と添付の画面画像に沿って、作業用の Blend で直し、確認用 VRM を作り直す。依頼文に添える編集の基本ルール（ひな形）を含む。
+description: "Read it for a free request (free) from the Character workshop: change a finished character as the user wrote it and as the attached pictures show, in a working Blend, then rebuild the review VRM. Holds the editing rules that go with every free request. The instructions are in Japanese."
 ---
 
 # 自由依頼（free の依頼）

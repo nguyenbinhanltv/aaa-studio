@@ -1,8 +1,8 @@
-# AAA Studio local · Windows
+# The local store: API, admin page, MCP, worker and backup
 
-Studio Demo saves directly to SQLite and a per-project file store. When the Vite interface runs, the handler on the machine opens the store while it serves a request. If the standalone API is already open on the same store, the interface uses that API. Read and write tasks accept only same-origin requests over loopback. The owner key lives on the server side. MCP is read-only over stdio. The Windows worker verifies bytes and SHA-256.
+Studio Demo saves directly to SQLite and a per-project file store. When the Vite interface runs, the handler on the machine opens the store while it serves a request. If the standalone API is already open on the same store, the interface uses that API. Read and write tasks accept only same-origin requests over loopback. The owner key lives on the server side. MCP is read-only over stdio. The worker verifies bytes and SHA-256.
 
-A fresh install has only studio-demo. Start the interface as the [README](../../README.md) says. This page covers the admin page, MCP, the worker and backup.
+A fresh install has only studio-demo. Start the interface as the [README](../../README.md) says; an agent that uses the Studio starts at [its own page](../studio/agents.md). This page covers the admin page, MCP, the worker and backup. The commands are for PowerShell on Windows; [on macOS](#on-macos) says what differs.
 
 ## Running
 
@@ -23,13 +23,15 @@ The worker runs in another terminal, in the same folder: `$env:AAA_PROJECT='stud
 | AAA_HOME | `%LOCALAPPDATA%\AAAStudio\local`. Each store has only one writer. Put it outside the repo, on a local drive |
 | AAA_PORT | 47831, host fixed at 127.0.0.1 |
 | AAA_PROJECT | Required when running MCP or the worker; without it the command stops and asks you to pick a project |
-| AAA_PROJECTS | The backend's project list, comma-separated. Defaults to AAA_PROJECT if set, otherwise studio-demo |
+| AAA_PROJECTS | The backend's project list, comma-separated. When set, only these packages and the projects made in the Studio are opened. Defaults to AAA_PROJECT if set, otherwise every installed package and every project made in the Studio ([policy](../architecture/local.md#projects)) |
 
 ### On macOS
 
-The same commands run in zsh with plain `npm`: `npm ci`, then `npm --prefix apps ci --ignore-scripts`, from the repo root. `npm run dev` starts the Studio, `npm --prefix apps start` the local API, and `AAA_PROJECT=studio-demo npm --prefix apps run worker` the worker. AAA_HOME defaults to `~/AAAStudio/local`. No folder on its path may be a symlink (UNSAFE_PATH), and `/tmp` and `$TMPDIR` are behind one: name `/private/tmp` or `/private/var` instead. The tests and the gate run with the bash that comes with macOS.
+The same commands run in zsh with plain `npm`: `npm ci`, then `npm --prefix apps ci --ignore-scripts`, from the repo root. `npm run dev` starts the Studio, `npm --prefix apps start` the local API, and `AAA_PROJECT=studio-demo npm --prefix apps run worker` the worker. AAA_HOME defaults to `~/AAAStudio/local`. No folder on its path may be a symlink (UNSAFE_PATH), and `/tmp` and `$TMPDIR` are behind one: name `/private/tmp` or `/private/var` instead. The tests and the gate run with the bash that comes with macOS. A backup, in the `apps` folder with the backend stopped: `node api/backup.ts check`, then `node api/backup.ts <new folder>`; to restore, `AAA_HOME=<new folder> node api/backup.ts restore <backup>`, then `check` with the same `AAA_HOME`. The rules under [Backup and restore](#backup-and-restore) are the same.
 
 ## Working in the store
+
+This is the store of reviewed assets, with its own admin page. It is not the **Assets** panel of the Studio: a model loaded here does not appear on the Studio's stage, and one added in the Studio is not reviewed here. To give a project a model, use **Assets** in the Studio or [the agents' way](../studio/agents.md#5-add-a-model-from-a-file).
 
 To test isolation, stop the API, point AAA_HOME at a new test folder, set AAA_PROJECTS to `sandbox-a,sandbox-b` and run the API again. The terminal prints a separate key for each project. Set the environment variables back to their defaults after the test.
 
@@ -59,14 +61,14 @@ node pipelines/avatar/import-legacy.mjs --project studio-demo c_6omuh0o7 c_qels1
 
 ## MCP and HTTP
 
-Start the stdio process with `node mcp/index.ts` once the backend is ready. In the configuration below, replace the path with the output of `(Resolve-Path .\mcp\index.ts).Path` in the apps folder, with backslashes changed to forward slashes. Do not copy the key into the configuration.
+Start the stdio process with `node mcp/index.ts` once the backend is ready. In the configuration below, replace `<repository>` with the full path of the repository, with forward slashes on Windows too. Do not copy the key into the configuration.
 
 ```json
 {
   "mcpServers": {
     "aaa-local": {
       "command": "node",
-      "args": ["D:/METAGRIT/aaa-game-threejs/apps/mcp/index.ts"],
+      "args": ["<repository>/apps/mcp/index.ts"],
       "env": { "AAA_PROJECT": "studio-demo" }
     }
   }
