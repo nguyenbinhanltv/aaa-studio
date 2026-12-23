@@ -252,6 +252,14 @@ try {
   assert(report.move.walk > 0.6 && report.move.run > report.move.walk * 1.5, 'WASD and Shift: ' + JSON.stringify(report.move))
   assert(report.echo.length > 0, 'Q did not bring the Echo out: ' + JSON.stringify({ vis0, vis1 }))
   assert.deepEqual(refused, { e: true, f: true, r: true }, 'E F R in the Phòng tập do not say the stand-in has no moves')
+  // It stays long enough to read, by its length as the Studio's own messages do (4 s and more), then fades.
+  await clearNotice()
+  await page.keyboard.press('e')
+  assert(await noticeSays(REFUSED), 'E says nothing the second time')
+  const said = Date.now()
+  assert(await until(async () => (await shownNotice()) === null, 9000), 'the fight\'s line never goes')
+  report.noticeSeconds = (Date.now() - said) / 1000
+  assert(report.noticeSeconds > 3.4, 'the fight\'s line is gone after ' + report.noticeSeconds + ' s')
   // The same line in a small window; Alt's two in Vietnamese; the lock leaves with Alt.
   await page.setViewportSize({ width: 1024, height: 700 }); await wait(400)
   await clearNotice()
