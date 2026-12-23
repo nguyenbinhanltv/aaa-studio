@@ -10,13 +10,33 @@ import { Pass } from "three/addons/postprocessing/Pass.js";
 import type { EffectSource } from "../source";
 
 export interface VendorEntry {
+  /** Whose effect it is (vendor/<from>). */
+  from: "00gamedevs" | "eteru";
   id: string;
+  /** Eteru: which preset of its engine. */
+  preset?: number;
   name: string;
   category: string;
   seconds: number;
   page: string;
   sha256: string;
 }
+/** Where an effect placed in the Studio's scene goes: called after each pose. */
+export interface Placed {
+  origin: T.Vector3;
+  after(group: T.Object3D): void;
+}
+/** A reference effect as the reference room and the Studio's scene use it. */
+export type VendorSource = EffectSource & {
+  entry: VendorEntry;
+  render(): void;
+  /** The effect at `seconds`, not drawn: for an instance in the Studio's scene, which the Studio draws. */
+  pose(seconds: number): void;
+  duration: number;
+  seconds: () => number;
+  own(): boolean;
+  blank(on: boolean): void;
+};
 /** What the files export: duck-typed, since every file is its own module. */
 interface Vfx {
   group?: T.Object3D;
@@ -65,8 +85,8 @@ export function vendorSource(
   gl: T.WebGLRenderer,
   camera: T.PerspectiveCamera,
   redraw: () => void,
-  placed?: { origin: T.Vector3; after(group: T.Object3D): void },
-) {
+  placed?: Placed,
+): VendorSource {
   const { id } = entry;
   const fx = make({}) as Vfx;
   const eye = new T.Vector3();
@@ -175,16 +195,7 @@ export function vendorSource(
   const duration = fx.visualDuration || fx.duration || entry.seconds;
   let shown = 0,
     empty = false;
-  const source: EffectSource & {
-    entry: VendorEntry;
-    render(): void;
-    /** The effect at `seconds`, not drawn: for an instance in the Studio's scene, which the Studio draws. */
-    pose(seconds: number): void;
-    duration: number;
-    seconds: () => number;
-    own(): boolean;
-    blank(on: boolean): void;
-  } = {
+  return {
     id: "vendor:" + id,
     name: entry.name,
     origin: "vendor",
@@ -246,5 +257,4 @@ export function vendorSource(
     },
     seconds: () => shown,
   };
-  return source;
 }

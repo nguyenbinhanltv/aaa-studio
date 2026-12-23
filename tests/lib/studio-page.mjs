@@ -88,3 +88,23 @@ export function requests(page) {
   const of = (kind) => paths.filter((p) => ASKS[kind].some((re) => re.test(p)))
   return { paths, of, counts: () => ({ all: paths.length, library: of('library').length, vendor: of('vendor').length, studio: of('studio').length }) }
 }
+
+/** The open room's effect at `u` (0 to 1 of its length), drawn, left for its last and its first moments and drawn again:
+ *  the share of pixels that are not the same. An effect that carries nothing from frame to frame gives 0, or a few in ten
+ *  thousand: with every number of the effect equal, the GPU still rounds a translucent pixel here and there differently. */
+export const twice = (page, u) =>
+  page.evaluate((u) => {
+    const x = window.__studio.vfx, last = x.active().frames - 1, view = document.querySelector('canvas[data-hook="view"]')
+    const shot = (at) => {
+      x.seek(at * last)
+      const c = new OffscreenCanvas(view.width, view.height).getContext('2d', { willReadFrequently: true })
+      c.drawImage(view, 0, 0)
+      return c.getImageData(0, 0, view.width, view.height).data
+    }
+    const a = shot(u)
+    shot(0.95), shot(0.05)
+    const b = shot(u)
+    let apart = 0
+    for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) apart++
+    return apart / (a.length / 4)
+  }, u)

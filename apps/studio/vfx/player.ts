@@ -712,7 +712,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
         frames.length = 0;
         warmed = new WeakSet();
       },
-      /** The reference effects of 00GameDevs (V3; loaded on first call). The searchable list waits for the shell (L4). */
+      /** The reference effects (V3; loaded on first call). The searchable list waits for the shell (L4). */
       catalog: async () => (await import("./library")).list(),
       /** Show one reference effect: opens the reference room on it, or switches the open one. */
       shelf,

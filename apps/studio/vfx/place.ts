@@ -1,4 +1,4 @@
-// "Đặt vào cảnh" (Studio v2 V4): a second instance of a reference effect of 00GameDevs in the Studio's own scene, on
+// "Đặt vào cảnh" (Studio v2 V4): a second instance of a reference effect in the Studio's own scene, on
 // the character standing there, drawn by the Studio's renderer. Only effects listed in tools/studio/vfx-scene-ok.json
 // are offered (tests/vfx-vendor-all.mjs writes it: after warm() their second play links no program and the scene's
 // light count stays). Every light of the effect is hidden: a light would change every lit program of the scene.
@@ -8,7 +8,8 @@
 import { t } from "../lang";
 import * as T from "three";
 import { renderHooks } from "../renderhooks";
-import { vendorSource, type VendorEntry } from "./adapters/vendor";
+import type { VendorEntry } from "./adapters/vendor";
+import type { Build } from "./vendors";
 
 export type AnchorKind = "pos" | "tip" | "hilt" | "socket";
 export const ANCHORS: Record<AnchorKind, string> = { pos: t("Character position"), tip: t("Blade tip"), hilt: t("Hilt"), socket: t("Attachment points") };
@@ -53,7 +54,7 @@ const hideLights = (group: T.Object3D) => group.traverse((o) => void ((o as T.Li
 
 let target: T.WebGLRenderTarget | null = null;
 
-export function placeEffect(entry: VendorEntry, make: (options: object) => unknown, host: PlaceHost, anchor: Anchor) {
+export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, anchor: Anchor) {
   const d = host.device();
   if (!d) throw Error(t("The Studio's scene has not drawn a frame yet"));
   const { gl } = d,
@@ -75,7 +76,7 @@ export function placeEffect(entry: VendorEntry, make: (options: object) => unkno
     } else out.copy(host.at());
     return out.add(tmp.fromArray(a.offset));
   }
-  const src = vendorSource(entry, make, host.scene, gl, camera, () => {}, {
+  const src = build(host.scene, gl, camera, () => {}, {
     origin: here,
     after(group) {
       group.position.copy(here);

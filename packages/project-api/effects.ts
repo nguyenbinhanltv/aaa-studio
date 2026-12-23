@@ -10,7 +10,7 @@ export interface SeekState {
   cancelAt: number
 }
 export interface Licence {
-  spdx: 'MIT'
+  spdx: 'MIT' | 'Apache-2.0'
   holder: string
   page: string
   sha256: string
