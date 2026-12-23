@@ -488,8 +488,9 @@ export function proportionStep(o: {
       if (loadedId) teardown();
       return;
     }
-    // Another character, or this one changed on the server (an undo while away, the agent): read it again.
-    if (c.id !== loadedId || (status.peek() !== "loading" && c.updatedAt !== stamp && !saving && !gesture && !guideGesture)) void enter(c.id);
+    // Another character, or this one changed on the server (an undo while away, the agent): read it again. A list asked
+    // before our own save and answered after it holds the time before: nothing changed there.
+    if (c.id !== loadedId || (status.peek() !== "loading" && c.updatedAt > (stamp ?? "") && !saving && !gesture && !guideGesture)) void enter(c.id);
   });
 
   /* ---------- saving and undo ---------- */

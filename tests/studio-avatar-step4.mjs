@@ -11,6 +11,7 @@
 //             body chooses the body
 //   numbers   Chiều cao, Cỡ and the offsets typed into Nhập số; Về mặc định puts the part back
 //   guides    Ảnh ba mặt on and off (Shift+H), its size, height and sideways (per picture) and Về mặc định, each saved
+//   list      a read of the list that began before a save and ends after it does not load the model again
 //   undo      Ctrl+Z and redo take the last change back and forth, on screen and in the saved data
 //   keys      Shift+P changes the part
 //   readonly  a step already passed (character C, review) shows the step without the gizmo; its commands refuse
@@ -200,6 +201,25 @@ try {
   report.numbers = s.proportion
   assert.equal(s.proportion.bodyScale, 1, 'Về mặc định keeps the body size')
   say('numbers: height 170 cm, sideways 3 cm, reset:', JSON.stringify(s.proportion.bodyOff))
+
+  // The list is read every 2 s: one asked before a save and answered after it does not load the model again.
+  report.lateList = await v(async () => {
+    const a = window.__studio.avatar, list = a.api.listCharacters, seen = new Set(), wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    a.api.listCharacters = async (...x) => { const r = await list.apply(a.api, x); await wait(400); return r }
+    const watch = setInterval(() => seen.add(a.proportion.state().status), 5)
+    const read = a.refresh()
+    await wait(100)
+    window.__studio.commands.run('avatar.propSet', { part: 'body', key: 'z', value: 1 })
+    await a.proportion.settled()
+    await read
+    await wait(300)
+    clearInterval(watch)
+    a.api.listCharacters = list
+    window.__studio.history.undo()
+    await a.proportion.settled()
+    return [...seen]
+  })
+  assert.deepEqual(report.lateList, ['ready'], 'a late list loads the model again')
 
   // ---- undo ----
   await v(() => document.activeElement?.blur())
