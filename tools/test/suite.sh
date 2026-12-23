@@ -169,6 +169,7 @@ run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with
 q node tests/studio-render-hooks.mjs "$DIST" # U4.1: one registry for the scene's render hooks, in the code and on the page
 run node tests/studio-mount.mjs # U4.2: the parts of mount()
 run node tests/studio-history.mjs # U4.4: undo and redo by scope
+run node tests/vfx-follow.mjs # V7: effects that follow a move, on a rig whose blade and feet move by formula (Node)
 q node tests/studio-vfx-hosts.mjs "$DIST" # U4.3: the VFX player's two hosts, in the code and on the page
 run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
 q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once
