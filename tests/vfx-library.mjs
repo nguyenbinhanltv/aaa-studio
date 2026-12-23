@@ -415,6 +415,12 @@ try {
   await page.click('#studio [data-cmd="lib.place"]')
   await page.waitForFunction(() => window.__studio.vfx.library().placed(), null, { timeout: 15000 })
   const first = await v(() => ({ ...window.__studio.vfx.library().placed(), t: window.__studio.now().t, off: [...document.querySelectorAll('#studio [data-hook="card-facts"] select')][0].selectedOptions[0].parentElement.querySelectorAll('option:disabled').length }))
+  // Its settings go to the clipboard, to write down.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.click('#studio [data-cmd="lib.copy"]')
+  await wait(200)
+  const copied = await v(async () => [await navigator.clipboard.readText(), [...document.querySelectorAll('[data-hook="toast"]')].map((x) => x.textContent).at(-1)])
+  assert.deepEqual([JSON.parse(copied[0] || 'null'), copied[1]], [{ effect: id, name: 'Blazing Fireball', anchor: 'socket', bone: 'katana_gripR', offset: [0, 0, 0], scale: 1 }, 'Đã chép thông số.'], 'Chép thông số')
   await v(() => window.__studio.vfx.library().place({ kind: 'pos' }))
   const ground = await v(() => window.__studio.vfx.library().placed().at)
   await v(() => window.__studio.vfx.library().unplace())

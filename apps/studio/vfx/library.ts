@@ -465,10 +465,11 @@ export function libraryPanel(ctx: LibraryCtx) {
           scale.root,
           h(
             "div",
-            null,
+            { class: "flex flex-col gap-1" },
             on
               ? button({ variant: "outline", size: "sm", cmd: "lib.unplace" }, t("Take it out of the scene"))
               : button({ variant: "secondary", size: "sm", cmd: "lib.place", attrs: { data: { act: "place" } } }, t("Place it in the scene")),
+            button({ variant: "ghost", size: "sm", cmd: "lib.copy", attrs: { title: t("Copy the effect's name, anchor, offset and scale to the clipboard") } }, t("Copy the settings")),
           ),
           h("p", { class: NOTE }, t("In the Studio's scene the colours differ from trying it alone, because ACES and bloom are added.")),
         ),
@@ -567,6 +568,19 @@ export function libraryPanel(ctx: LibraryCtx) {
     offset.set(anchor.offset);
     fillAnchors();
   }
+  /** The effect and where it goes on the character, to take into the game's code or a note. */
+  async function copy() {
+    const c = picked;
+    if (!c || !("fx" in c)) return null;
+    const text = JSON.stringify({ effect: c.id, name: c.fx.name, anchor: anchor.kind, ...(anchor.kind === "socket" && { bone: anchor.bone }), offset: anchor.offset, scale: anchor.scale });
+    try {
+      await navigator.clipboard.writeText(text);
+      ctx.toast(t("The settings are copied."));
+    } catch {
+      ctx.toast(t("It could not be copied to the clipboard. The settings: {text}", { text }));
+    }
+    return text;
+  }
   const g = t("VFX library");
   commands.add(
     { id: "lib.search", title: t("Find a reference effect or a test room"), group: g, run: (q) => ((query = String(q ?? "")), search.value !== query && (search.value = query), filter()) },
@@ -575,6 +589,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     { id: "lib.pick", title: t("Choose a reference effect or a test room"), group: g, run: (id) => pick(String(id)) },
     { id: "lib.room", title: t("Try the chosen effect on the stage"), group: g, enabled: () => effects.length > 0, run: (id) => view(String(id ?? picked?.id)) },
     { id: "lib.place", title: t("Place the chosen effect in the scene, on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: place },
+    { id: "lib.copy", title: t("Copy the settings of the chosen effect on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: copy },
     { id: "lib.unplace", title: t("Take the effect out of the scene"), group: g, enabled: () => !!placed, run: unplace },
     { id: "lib.anchor", title: t("Anchor, offset and scale of the effect in the scene"), group: g, run: (a) => setAnchor((a ?? {}) as Parameters<typeof setAnchor>[0]) },
   );
