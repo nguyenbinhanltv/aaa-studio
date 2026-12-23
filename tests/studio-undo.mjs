@@ -12,7 +12,7 @@
 //   english   the count of the steps elsewhere: "1 step", "2 steps"
 //   message   two deletes, each with a message and its Hoàn tác: Ctrl+Z takes the last one back and its message with it,
 //             the other message stays and its button still brings its character back
-//   refused   Ctrl+Shift+Z of a delete that the server refuses says only that, and the step stays to be done again
+//   refused   Ctrl+Shift+Z of a delete, or Ctrl+Z of a field, that the server refuses says only that, and the step stays
 // Writes <buildDir>/studio-undo.json.
 //   node tests/studio-undo.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -158,6 +158,20 @@ try {
   await ws('character')
   await key('Control+z')
   say('newer, item, character, redo: ok')
+
+  // ---- a field the server refuses: only that is said, and the step stays ----
+  await ws('charakuru')
+  await run('avatar.pick', a.id)
+  await v(() => window.__studio.ui.show('tab:step'))
+  await setFeatures('Áo choàng trắng')
+  await v(() => { const api = window.__studio.avatar.api; window.__patch = api.patchEarly; api.patchEarly = () => Promise.reject(new Error('no')) })
+  await key('Control+z')
+  const told = await v(() => [...document.querySelectorAll('[data-hook="toast"] span')].map((n) => n.textContent))
+  report.refusedField = { told, value: await features(), undo: (await list()).undo.at(-1) }
+  assert(told.length === 1 && told[0].startsWith('Không lưu được đặc điểm') && report.refusedField.value === 'Áo choàng trắng' && report.refusedField.undo === 'Đặc điểm cần giữ', 'a refused field: ' + JSON.stringify(report.refusedField))
+  await v(() => (window.__studio.avatar.api.patchEarly = window.__patch))
+  assert.equal(await key('Control+z'), 'Đã hoàn tác: Đặc điểm cần giữ', 'the same step once the server takes it')
+  assert.notEqual(await features(), 'Áo choàng trắng')
 
   // ---- message ----
   await ws('charakuru')

@@ -350,7 +350,7 @@ export function characterPanel(
     const f = sources.get(id);
     if (!f || !drop(id)) return false;
     let now = id;
-    const e = history.push({ label: t("Remove {name}", { name: f.name }), by: "workspace", undo: () => void open(f).then((m) => (now = m.entry.id)).catch(() => undefined), redo: () => void drop(now) });
+    const e = history.push({ label: t("Remove {name}", { name: f.name }), by: "workspace", undo: () => open(f).then((m) => ((now = m.entry.id), true)).catch(() => false), redo: () => void drop(now) });
     toast(t("Removed {name}", { name: f.name }), { action: { label: t("Undo"), run: () => history.take(e) } });
     return true;
   }

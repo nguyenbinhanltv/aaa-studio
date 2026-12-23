@@ -498,22 +498,25 @@ export function proportionStep(o: {
   let queue: Promise<unknown> = Promise.resolve();
   function send(id: string, patch: { proportion?: Proportion; threeView?: ThreeView }) {
     saving++;
-    queue = queue.then(async () => {
+    const sent = queue.then(async () => {
       try {
         const d = asData(await api.patchEarly(id, patch));
         if (id === loadedId) {
           stamp = d.updatedAt;
           data.set({ ...d, threeView: tv.peek() });
         }
+        return true;
       } catch (e) {
         o.toast(t("Could not save the proportions: {e}", { e: errorWords(e) }));
         o.note(t("Could not save the proportions: {e}", { e: errorWords(e) }));
         if (id === loadedId) stamp = null;
+        return false;
       } finally {
         saving--;
       }
     });
-    return queue;
+    queue = sent;
+    return sent;
   }
   const saveProp = (id: string, v: Proportion) => send(id, { proportion: v });
   const saveGuides = (id: string, v: ThreeView) => send(id, { threeView: v });
@@ -524,11 +527,11 @@ export function proportionStep(o: {
       placeNow();
       measure();
     }
-    void saveProp(id, v);
+    return saveProp(id, v);
   }
   function restoreGuides(id: string, v: ThreeView) {
     if (id === loadedId) tv.set(v);
-    void saveGuides(id, v);
+    return saveGuides(id, v);
   }
   let gesture: { id: string; before: Proportion; label: string } | null = null;
   function begin(label: string) {

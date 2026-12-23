@@ -319,7 +319,7 @@ export function avatarWorkshop(o: {
     if (!sure && !(await confirmDialog(t("Delete {name}?", { name: c.name }), keyText(t("The character goes to the project's bin. Ctrl+Z brings it back while this page is open.")), t("Delete")))) return;
     if (!(await trash(c))) return;
     // By the workspace: another character is chosen by now, or none.
-    const entry = history.push({ label: t("Delete {name}", { name: c.name }), by: "workspace", undo: () => void bringBack(c), redo: () => trash(c) });
+    const entry = history.push({ label: t("Delete {name}", { name: c.name }), by: "workspace", undo: () => bringBack(c), redo: () => trash(c) });
     o.toast(t("Deleted {name}", { name: c.name }), { action: { label: t("Undo"), run: () => history.take(entry) } });
     return true;
   }
@@ -333,10 +333,11 @@ export function avatarWorkshop(o: {
   /** Take a deleted character out of the project's bin and choose it, as it was before. */
   async function bringBack(c: Character) {
     const back = await attempt(t("Could not bring {name} back", { name: c.name }), () => api.restoreCharacter(c.id));
-    if (!back) return;
+    if (!back) return false;
     note(t("Brought {name} back", { name: c.name }));
     await refresh();
     choose(c.id);
+    return true;
   }
   const picker = h("input", { type: "file", accept: ".charakit", hidden: true, tabIndex: -1, "aria-hidden": "true" });
   picker.addEventListener("change", () => {
@@ -503,44 +504,54 @@ export function avatarWorkshop(o: {
   }
 
   // ---- on-screen edits, undone with Ctrl+Z -----------------------------------------------------------------------
+  /** Whether it is saved. */
   async function saveFeatures(next: string, record = true) {
     const c = chosen();
-    if (!c || locked.peek()) return;
+    if (!c || locked.peek()) return false;
     const before = features.peek();
-    if (next === before) return;
+    if (next === before) return true;
     features.set(next);
     const id = c.id;
     // U4.4: the step belongs where the edit began, not where the page is when the save answers.
     const scope = changeScope(standing, "source");
     const ok = await attempt(t("Could not save the features"), () => api.patchEarly(id, { features: next }));
-    if (!ok) return void features.set(before);
+    if (!ok) {
+      features.set(before);
+      return false;
+    }
     if (record)
       history.push({
         label: t("Features to keep"),
         scope,
-        undo: () => chosenId.peek() === id && void saveFeatures(before, false),
-        redo: () => chosenId.peek() === id && void saveFeatures(next, false),
+        undo: () => chosenId.peek() === id && saveFeatures(before, false),
+        redo: () => chosenId.peek() === id && saveFeatures(next, false),
       });
+    return true;
   }
   async function saveInfo(key: keyof Info, value: string, record = true) {
     const c = chosen(),
       now = info.peek();
-    if (!c || !now || locked.peek() || now[key] === value) return;
+    if (!c || !now || locked.peek()) return false;
+    if (now[key] === value) return true;
     const before = now[key];
     const id = c.id;
     const scope = changeScope(standing, null);
     info.set({ ...now, [key]: value } as Info);
     const done = await attempt(t("Could not save the VRM details"), () => api.patchInfo(id, { [key]: value }));
-    if (!done) return void info.set(now);
+    if (!done) {
+      info.set(now);
+      return false;
+    }
     info.set(done.info);
     if (key === "name") void refresh();
     if (record)
       history.push({
         label: t("VRM details: {find}", { find: INFO_TEXT.concat(INFO_SELECT as never).find(([k]) => k === key)![1] }),
         scope,
-        undo: () => chosenId.peek() === id && void saveInfo(key, before, false),
-        redo: () => chosenId.peek() === id && void saveInfo(key, value, false),
+        undo: () => chosenId.peek() === id && saveInfo(key, before, false),
+        redo: () => chosenId.peek() === id && saveInfo(key, value, false),
       });
+    return true;
   }
 
   // ---- dialogs ----------------------------------------------------------------------------------------------------
