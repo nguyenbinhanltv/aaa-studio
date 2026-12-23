@@ -8,7 +8,7 @@
 // The lab's controls, as commands: the filter and search over names, ids, families and categories without Vietnamese
 // diacritics, the view (the shader alone, the scene before it, both split), the animation of a creature, the main
 // colour, the distortion sample's backdrop, the camera back to its framing. A drag orbits.
-import { num, t } from "../../lang";
+import { int, t } from "../../lang";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { base, catalog } from "virtual:vfx-materials";
@@ -133,7 +133,7 @@ export function materialsRoom(): MaterialsRoom {
         draw: () => {
           source?.study.render(view);
           const r = gl.info.render;
-          status.value = t("{calls} draw calls · {triangles} triangles", { calls: r.calls, triangles: num(r.triangles) });
+          status.value = t("{calls} draw calls · {triangles} triangles", { calls: r.calls, triangles: int(r.triangles) });
         },
         resize(w, hgt) {
           if (!source) return;

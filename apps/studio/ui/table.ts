@@ -14,8 +14,7 @@ import { badge, emptyState } from "./bits";
 import { commands } from "./commands";
 import { icon } from "./icons";
 
-/** A whole number grouped by thousands with a narrow no-break space: 123 456. */
-export const int = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+export { int } from "../lang";
 /** A measure with a decimal point and its unit: 16.75 ms, 3.2 cm. */
 export const measure = (n: number, digits: number, unit: string) => `${n.toFixed(digits)}\u00a0${unit}`;
 

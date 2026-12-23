@@ -112,6 +112,9 @@ export async function screens({ browser, base, errors, colorScheme }) {
         return { texts: [...new Set(texts)], cuts }
       })
       if (lang === 'en') for (const t of seen.texts) if (vietnamese(t) && !foreign.has(t)) foreign.set(t, at)
+      // Counts are grouped by a narrow space (12 345, apps/studio/lang/index.ts int): in Vietnamese a dot there reads as a decimal.
+      // Not the name of a material (tripo_mat_01a28d91.002), nor the fight's own HUD (12.000 / 12.000).
+      if (lang === 'vi') for (const t of seen.texts) if (!/^[\d.,]+ \/ [\d.,]+$/.test(t) && /(?<![\w.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.,]*\d|\s?s\b)/.test(t) && !cut.has('a count grouped by a dot: ' + t)) cut.set('a count grouped by a dot: ' + t, at)
       for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page))]) if (!cut.has(c)) cut.set(c, at)
     }
     const tabs = async (at, region) => {

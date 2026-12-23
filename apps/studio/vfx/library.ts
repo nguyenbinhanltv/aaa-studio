@@ -7,7 +7,7 @@
 // cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
 // that ignores accents, the groups in the browser, the chosen card's details in the inspector, "Thử trên sân" and "Đặt vào
 // cảnh" (place.ts) for the effects of vfx-scene-ok.json.
-import { loadOther, num, otherWords, t } from "../lang";
+import { loadOther, otherWords, t } from "../lang";
 import * as T from "three";
 import { base, catalog, sceneOk } from "virtual:vfx-vendor";
 import type { VendorEntry, VendorSource } from "./adapters/vendor";
@@ -189,7 +189,7 @@ const FILTERS = {
   source: { label: t("Source"), of: (e: Entry): string[] => [e.from], values: Object.entries(SOURCES).map(([id, s]) => [id, s.name]) },
 };
 type Filter = keyof typeof FILTERS;
-const gpuLine = ([middle, most]: [number, number]) => t("{middle} ms, {most} ms at most", { middle: num(middle), most: num(most) });
+const gpuLine = ([middle, most]: [number, number]) => t("{middle} ms, {most} ms at most", { middle, most });
 /** Over 2 ms of GPU time seen close, and no lighter version of it that is under (tools/studio/vfx-cost.mjs). */
 const heavy = (e: Entry) => !!e.gpu && e.gpu[1] > 2 && !e.sceneDetail;
 /** How long the effect plays, at the speed the user gave it. */

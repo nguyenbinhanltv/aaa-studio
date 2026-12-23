@@ -1,4 +1,4 @@
-import { num, when, t, tn } from '../lang'
+import { int, num, when, t, tn } from '../lang'
 import type { Project } from '../../../packages/project-api'
 import { badge, emptyState } from '../ui/bits'
 import { button } from '../ui/button'
@@ -737,7 +737,7 @@ export async function openProject(inStudio: boolean) {
         h('th', { scope: 'row', class: 'py-0.5 text-left font-normal text-dim' }, name),
         ...columns.map((v) => h('td', { class: 'py-0.5 text-right text-fg ' + (of(v) === of(used) ? '' : 'font-semibold') }, of(v))),
       )
-    const count = (n?: number) => (n === undefined ? '–' : num(n))
+    const count = (n?: number) => (n === undefined ? '–' : int(n))
     root.replaceChildren(
       h('h4', { class: 'm-0 text-sm font-semibold text-fg' }, list.length > 1 ? t('Versions') : t('Version {version}', { version: used.rev })),
       list.length > 1

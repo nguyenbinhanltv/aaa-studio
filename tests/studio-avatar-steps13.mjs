@@ -426,7 +426,7 @@ try {
   assert.deepEqual(report.hints, { source: [], mesh: ['Kéo để xoay', 'Cuộn để zoom'] }, 'the hints of the status bar: ' + JSON.stringify(report.hints))
   assert(spot.place === 'candidates' && spot.geometries >= 1 && e.turntable === 1, 'the mesh is not on the turntable: ' + JSON.stringify({ spot, e }))
   const statText = await v(() => [...document.querySelectorAll('#studio [data-stat]')].map((n) => n.textContent))
-  assert(statText.every((t) => /^[\d.]+$/.test(t)), 'the numbers in the Bước pane: ' + statText)
+  assert(statText.every((t) => /^\d{1,3}(\u202f\d{3})*$/.test(t)) && statText.some((t) => t.length > 4), 'the numbers in the Bước pane: ' + statText)
   // The whole mesh stands between the strip and the step's frame.
   const clear = async (what) => {
     await page.waitForTimeout(400)
