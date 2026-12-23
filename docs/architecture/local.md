@@ -86,7 +86,11 @@ One registry, `apps/api/registry.ts`, decides which projects exist and which a p
 | `/__studio/projects` | The projects made in this editor: `[{id, name, models}]` | Makes one: `{name}` gives `{id, name}` |
 | `/__studio/projects/<id>` | The decision: `{id, status, kind, editable, capabilities, http, code, message}`, with the status of its code | - |
 | `/__studio/projects/<id>/editor` | The working document | A command of it: save, reset, restore, and what reads models |
+| `/__studio/projects/<id>/models` | - | Takes a model's file as it is; the save that follows names it by its SHA-256 |
+| `/__studio/projects/<id>/models/<model>` | The file of a saved model or of a finished character, an older one with `rev=<n>` in the query, with ranges and an ETag | - |
 | `/__studio/projects/<id>/events` | Each save as it happens. Needs no header, because a page's `EventSource` cannot send one | - |
+
+These routes, the notes and the workshop ask a home (`apps/api/home.ts`) for what they answer: this computer's store here, an account's on the server.
 
 Another method answers `BAD_METHOD` (405). The API's `capabilities` adds `kind`, `editable` and `features` (the declared capabilities).
 

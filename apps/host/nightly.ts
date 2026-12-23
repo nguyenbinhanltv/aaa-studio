@@ -16,7 +16,7 @@ const PARTIAL = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ\.partial-/
 
 const nameOf = (time: Date) => time.toISOString().slice(0, 19).replaceAll(':', '-') + 'Z'
 /** The last time a copy was due. */
-function due(now = new Date()) {
+export function due(now = new Date()) {
   const at = new Date(now)
   at.setUTCHours(HOUR, 0, 0, 0)
   if (at > now) at.setUTCDate(at.getUTCDate() - 1)
@@ -31,6 +31,16 @@ const copies = (dir: string) => {
 }
 const sizeOf = (dir: string) =>
   readdirSync(dir, { recursive: true, withFileTypes: true }).reduce((n, e) => n + (e.isFile() ? statSync(join(e.parentPath, e.name)).size : 0), 0)
+
+/** A piece of work for every night, at the hour of the copies. One that fails is said, and tried again the next night. */
+export function eachNight(work: () => Promise<string>, say: (...a: unknown[]) => void) {
+  let last = Date.now()
+  setInterval(() => {
+    if (+due() <= last) return
+    last = Date.now()
+    work().then(say, (e: Error) => console.error('studio-host: ' + e.message))
+  }, 60000).unref()
+}
 
 export function nightly(home: string, dir: string, say: (...a: unknown[]) => void) {
   let open = 0 // requests to the store being answered

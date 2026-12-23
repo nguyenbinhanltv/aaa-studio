@@ -36,7 +36,8 @@ jobs:
       - run: node tests/hosted.mjs serve
       - run: kubectl kustomize k8s > /dev/null
 
-  # The rules of the store on the server's database and files (docs/planning/hosted-accounts.md), in two containers.
+  # The store on the server's database and files (docs/planning/hosted-accounts.md), in two containers: its rules, then the
+  # hosted Studio on it.
   server-store:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -52,6 +53,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps ci --ignore-scripts --no-audit --no-fund
       - run: node tests/server-store.mjs
+      - run: node tests/hosted-store.mjs
 
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

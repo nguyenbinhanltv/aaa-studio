@@ -1,6 +1,6 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Round H2 is done: the same store on PostgreSQL and SeaweedFS ([what it built](#what-h2-built)), used by nothing but its tests yet. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
+**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The site still runs on its SQLite store; the move itself waits for H3 and the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
 
 This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
@@ -37,7 +37,7 @@ Read in the code of `main` at `8e911e81`, before H1. H1 took away rows 2 and 4, 
 | 4 | *Gone with H1.* Files are written while a transaction is open: a save stores the model and the document inside it | `editor` in `apps/api/editor.ts` |
 | 5 | *Gone with H4, on the server's store.* Characters, notes and their pictures are folders, not rows. The character engine reads its files synchronously and replaces `project.json` by a rename | `apps/api/avatar/store/project-folder.mjs`, `apps/api/notes.ts` |
 | 6 | `studio-demo` is the same project ID for everyone, so a project ID alone cannot say whose row it is | `apps/api/registry.ts` |
-| 7 | *On its way in, gone with H2.* A model travels as base64 inside JSON and may be 22 MB at most | `checkGlb` in `apps/api/uploads.ts` |
+| 7 | *Gone with H2 and H5.* A model travelled as base64 inside JSON; it may still be 22 MB at most | `checkGlb` in `apps/api/uploads.ts` |
 | 8 | The network policy lets the pods talk to nothing in the cluster | `k8s/network.yaml` |
 
 ## What H0 found
@@ -361,12 +361,12 @@ The three layers protect from different things. The first two lie on the same di
 There is one store to move, that of the server. The stores on the user's computers stay.
 
 1. Put the site in maintenance and take a last snapshot with `apps/api/backup.ts`, which now holds the character folders too. HIYUKI's model is in no snapshot: take it from the private folder and check it against the catalogue's SHA-256.
-2. An import program reads the snapshot, never the live store. It writes the objects first and checks each SHA-256, then all rows for the user's account in one transaction.
-3. Compare: the counts of every table, every hash, and the answers of the old and the new server to the same reading calls.
+2. `apps/api/move.ts import` reads the snapshot, never the live store. It writes the objects first and checks each SHA-256, then all rows for the user's account in one transaction. The commands are in [operations](../operations/hosted.md#the-store-on-postgresql-and-seaweedfs).
+3. Compare, which the import does by itself and `move.ts compare` does again: every row, every file read back from the bucket, and the answers of both stores to what the page reads of each project.
 4. Open both characters, save, reload, restore an earlier version.
 5. Switch the ingress. The old volume stays untouched for 30 days.
 
-**Going back** is the earlier image with the old volume. What was saved after the switch is then missing from it, so the comparison comes before the site opens again. The import can be repeated: a second run finds the same hashes and adds nothing.
+**Going back** is the earlier image with the old volume. What was saved after the switch is then missing from it, so the comparison comes before the site opens again. The import can be repeated: a run that was stopped is started again, and one on an account that has projects writes nothing and only compares. A rehearsal uses a database and a bucket of its own, which are deleted whole afterwards.
 
 ## What H1 built
 
@@ -386,7 +386,7 @@ Nothing a person or a program can see has changed: the 507 recorded API calls an
 
 ## What H2 built
 
-The store a second time, for the server. The Studio does not use it yet: that is H5. On a person's computer one thing changed: a model's file goes to the store as it is.
+The store a second time, for the server. The hosted server can run on it since H5. On a person's computer one thing changed: a model's file goes to the store as it is.
 
 | | Where |
 |---|---|
@@ -396,7 +396,7 @@ The store a second time, for the server. The Studio does not use it yet: that is
 | **"Something was saved".** The database tells it when a save's transaction ends, to every server that listens; after a lost line the server reads what it missed | `apps/api/saves.ts` |
 | **Models as files.** `POST .../models` takes the raw file by way of the temporary folder, and the save names it by its SHA-256. The base64 form stays for programs | `apps/api/uploads.ts` |
 | **What agents change.** The same lines on both: a set of changes is one transaction on the newest document, and the inbox is a folder of the store's own names, so on the server it is a place in the bucket. No tool reaches the server's store before H9 | `apps/api/changes.ts` |
-| **Leftover files.** `sweep()` removes files older than a week that no row names, after asking the database again. Nothing calls it before H5 | `apps/api/catalog.ts` |
+| **Leftover files.** `sweep()` removes files older than a week that no row names, after asking the database again. Since H5 the server calls it every night | `apps/api/catalog.ts` |
 
 `node tests/server-store.mjs` starts PostgreSQL 18 and SeaweedFS 4.59 in containers, makes the roles as in the cluster and runs the rules' own tests on them, then those only this store needs. Both the gate and GitHub run it. What they showed:
 
@@ -404,11 +404,11 @@ The store a second time, for the server. The Studio does not use it yet: that is
 - Two servers on one account: of four saves at once one is kept and three are told `STALE_BASE`; eight finished characters get the numbers 1 to 8; four jobs go to six workers once each; a model deleted for good while the other server puts it back never leaves a document that names a file that is gone.
 - On the Mac, in those containers, a save takes about 28 ms and a single read 1 ms. In the cluster this is measured again in H3.
 
-**Left for later:** session keys still need the local store (H5), and a model still comes back as base64 (H5). The characters and the notes came with H4.
+**Left for later:** the session keys are those of the local API and stay with it; the hosted Studio gets personal keys in H7. The characters and the notes came with H4, and models read as files with H5.
 
 ## What H4 built
 
-The workshop and the notes on the server's store. The Studio does not use it yet: that is H5. On a person's computer nothing changed: the same folders, and the same answers to the 507 recorded calls.
+The workshop and the notes on the server's store. The hosted server can run on it since H5. On a person's computer nothing changed: the same folders, and the same answers to the 507 recorded calls.
 
 | | Where |
 |---|---|
@@ -425,6 +425,23 @@ The workshop and the notes on the server's store. The Studio does not use it yet
 
 **Left for later:** an agent on the person's own computer needs the character's folder there, and no route gives it yet (H9). Until then a hosted Studio refuses the steps that make a character, as it does today.
 
+## What H5 built
+
+The server that the site runs can stand on PostgreSQL and a bucket, and a program moves a store of folders there. The site itself was not changed: with `AAA_HOME` set the server is the one of before.
+
+| | Where |
+|---|---|
+| **Whose store.** Every route of the Studio asks a *home* for its projects, documents, model files, notes and workshop. On a person's computer there is one; on the server it is an account's. H6 only has to say which account a request belongs to | `apps/api/home.ts`, `apps/api/account.ts`, `tools/vite-home.ts` |
+| **The server on either store**, chosen by its environment: a folder, or a database, a bucket and an account. `/healthz` says that the program runs, `/readyz` that both servers behind it answer | `apps/host/server.ts` |
+| **Models as files, out too.** `GET .../models/<model>` sends the file as it is, with ranges and its SHA-256 as ETag, 4 MB at a time. A damaged file breaks off before its last part. The versions of a finished character go the same way | `apps/api/ranges.ts` |
+| **Private files.** One account's own, out of the bucket, and only when it is the file the catalogue means | `private_files` in `apps/api/postgres/003-move.sql` |
+| **The move.** Import and compare. A file the program does not know stops it, and so does a character that is in the bin and out of it | `apps/api/move.ts` |
+| **The nightly sweep** of files that no row names | `sweepAccount()` in `apps/api/account.ts` |
+
+`tests/hosted-store.mjs` runs all of it from the folder of the image: a store is filled through its addresses, its nightly copy is moved, and 38 addresses answer on two new servers as they did on the old one. Then the two work on the account together: of two saves on one revision one is kept and the other is told, a save on one is heard on the other, and one stops while the other goes on. `apps/api/tests/move.test.ts` moves a store with something of everything, such as releases, approvals, jobs and finished characters, works on in the new place, and finds each kind of difference.
+
+**Left for later:** the readiness check, the environment and the policy of the Studio's pod are part of the change of the cluster (H3 and the day of the move).
+
 ## Rounds
 
 Each round is one pull request or one approved change of the cluster. The letter H keeps them apart from the rounds of other plans.
@@ -436,7 +453,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H2 · Adapters** · done 2026-12-24 | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
 | **H3 · The cluster** | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
 | **H4 · Characters and notes** · done 2026-12-24 | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
-| **H5 · The move** | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64; oauth2-proxy still in front, one account | The comparison is clean and a restore of the new setup has been practised |
+| **H5 · The move** · code done 2026-12-24, the move waits for H3 | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64; oauth2-proxy still in front, one account | The comparison is clean and a restore of the new setup has been practised |
 | **H6 · Accounts** | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
 | **H7 · API and MCP, reading** | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
 | **H8 · Premium without money** | Grants, trial, codes, referrals | Up and down between the plans loses nothing |
@@ -500,13 +517,15 @@ Both accounts were on a paid plan at the time (user, 2026-12-24), so nothing abo
 The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What is left needs the user, not a choice between ways:
 
 - **A yes to the exact list** of what H3 installs and changes in the cluster, before anything is applied. The user types every secret.
+- **A yes to the day of the move** (H5), after H3: the site is closed for some minutes, and the old volume stays for 30 days.
 
 ## Not checked
 
 - The disk itself: SSD or not, its health, and how fast it confirms a write, which PostgreSQL depends on. It needs a command on the node or a test pod.
 - The speed of the site's Internet line.
 - Whether the closed policy and the `restricted` pod security of `aaa-studio` accept PostgreSQL's pods and the plugin's. H3 tries it.
-- No part of this was run: not PostgreSQL, not SeaweedFS, not Better Auth, not the backup plugin against SeaweedFS.
+- In the cluster no part of this was run. PostgreSQL and SeaweedFS ran only in containers on the Mac and on GitHub; Better Auth and the backup plugin against SeaweedFS not at all.
+- The user's real store was not read by the program that moves it. The stores it was tried on were made by its tests.
 
 ## Sources
 

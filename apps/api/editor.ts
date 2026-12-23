@@ -2,14 +2,14 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { digest, ensure, ensureRoom, Fault, hash, id, nameOf, type Store, type Tx } from './db.ts'
-import { withStore } from './local.ts'
+import { digest, ensure, ensureRoom, Fault, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
+import { home, peek, withStore } from './local.ts'
 import { addRevision, inspect, keeping, register, sealed, type Keep } from './catalog.ts'
 import { agentCommand, agents, change, inboxFiles, type Work } from './changes.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
 import { checkGlb } from './uploads.ts'
-import { heldCharacter, heldModel, modelCommand, modelHash, models, purge } from './models.ts'
+import { heldCharacter, heldModel, modelAt, modelCommand, modelHash, models, purge } from './models.ts'
 import { characterRights, checkRights, fileTerms, proofOf, rights, rightsOf, sameRights, termsOf, type Rights } from './rights.ts'
 
 // Default only for callers of the original single-project API: the package whose project.json says "legacy": true
@@ -381,18 +381,24 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
 }
 
 // Dev/preview use the same owner-only operations. Never send a session key to the browser.
+/** Where a model's file stands, for an answer that is the file itself. */
+export async function modelFileAt(s: Tx, project: string, asset: string, rev?: number) {
+  id.parse(project)
+  const at = await modelAt(s, project, id.parse(asset), rev, (await savedAt(s, project, await headOf(s, project))).models)
+  return { files: s.files, name: objectOf(project, at.hash), ...at }
+}
+/** The Studio's own page asks: its projects need no contract of a game's. */
+export async function studioEditor(store: Store, input: unknown, project: string, by: unknown) {
+  id.parse(project)
+  const contract = await register(store, project, { projectId: project, sdk: 1, profile: 'generic' }, { projectId: project, schema: 1 })
+  return editor(store, contract, input, project, by)
+}
+/** Whoever holds the store: a file kept by its content is only read. */
+export const localModel = (project: string, asset: string, rev?: number) => peek(home(), (t) => modelFileAt(t, project, asset, rev))
 export async function localEditor(input?: unknown, project: string = demoId, by?: string) {
   id.parse(project)
   try {
-    return await withStore(async (store) => {
-      const contract = await register(
-        store,
-        project,
-        { projectId: project, sdk: 1, profile: 'generic' },
-        { projectId: project, schema: 1 },
-      )
-      return editor(store, contract, input, project, by)
-    })
+    return await withStore((store) => studioEditor(store, input, project, by))
   } catch (e) {
     if (!(e instanceof Fault) || e.message !== 'WRITER_BUSY') throw e
   }

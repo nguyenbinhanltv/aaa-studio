@@ -1,9 +1,9 @@
 import type { Plugin, Connect } from "vite";
 import type { ServerResponse } from "node:http";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { tellSaves } from "../apps/api/events.ts";
 import { failureOf, refusalOf, type Code } from "../apps/api/faults.ts";
+import { sendKept } from "../apps/api/ranges.ts";
+import { api, thisComputer } from "./vite-home";
 import { fromStudio } from "./vite-local-guard";
 import type { StudioRegistry } from "./project-packages";
 
@@ -15,12 +15,14 @@ import type { StudioRegistry } from "./project-packages";
 //   GET  /__studio/registry                 every project known here, with its decision
 //   GET|POST /__studio/projects/<id>/editor the project's working document (installed or local projects only)
 //   POST /__studio/projects/<id>/models     a model's file as it is; the save that follows names it (apps/api/uploads.ts)
+//   GET  /__studio/projects/<id>/models/<model>[?rev=<n>]  the file of a saved model or of a finished character
 //   GET  /__studio/projects/<id>/events     each save of that document as it happens (apps/api/events.ts)
 // A refusal has the status, the sentence and the hint its code has everywhere (apps/api/faults.ts).
-export function projectEditor(registry: StudioRegistry): Plugin {
+// `homeOf`: whose store a request means (apps/api/home.ts).
+export function projectEditor(registry: StudioRegistry, homeOf = thisComputer): Plugin {
   const handler: Connect.NextHandleFunction = async (req, res, next) => {
-    const path = (req.url ?? "").split("?")[0];
-    const match = /^\/__studio\/projects(?:\/([^/]+)(\/editor|\/events|\/models)?)?$/.exec(path);
+    const [path, query = ""] = (req.url ?? "").split("?");
+    const match = /^\/__studio\/projects(?:\/([^/]+)(\/editor|\/events|\/models)?(?:(?<=\/models)\/([^/]+))?)?$/.exec(path);
     if (!match && path !== "/__studio/registry") return next();
     const project = match?.[1];
     res.setHeader("Cache-Control", "no-store");
@@ -35,14 +37,16 @@ export function projectEditor(registry: StudioRegistry): Plugin {
     if (!fromStudio(req) || (req.headers["x-studio"] !== "1" && !events))
       return fail("FORBIDDEN");
     if (events && req.method !== "GET") return fail("BAD_METHOD");
-    const file = match?.[2] === "/models";
-    if (file && req.method !== "POST") return fail("BAD_METHOD");
+    const model = match?.[3];
+    const file = match?.[2] === "/models" && !model;
+    if (file ? req.method !== "POST" : model && req.method !== "GET") return fail("BAD_METHOD");
     if (req.method !== "GET" && req.method !== "POST")
       return fail("BAD_METHOD");
+    const home = homeOf(req);
     try {
       if (path === "/__studio/registry") {
         if (req.method !== "GET") return fail("BAD_METHOD");
-        res.end(JSON.stringify(await registry.describe()));
+        res.end(JSON.stringify(await registry.describe(home)));
         return;
       }
       let input;
@@ -59,11 +63,10 @@ export function projectEditor(registry: StudioRegistry): Plugin {
         input = JSON.parse(Buffer.concat(parts).toString());
       }
       if (!project) {
-        const dir = await import(pathToFileURL(resolve("apps/api/projects.ts")).href);
-        res.end(JSON.stringify(await (req.method === "GET" ? dir.listProjects() : dir.createProject(input))));
+        res.end(JSON.stringify(await (req.method === "GET" ? home.projects() : home.create(input))));
         return;
       }
-      const decision = await registry.resolve(project);
+      const decision = await registry.resolve(project, home);
       if (!match![2]) {
         if (req.method !== "GET") return fail("BAD_METHOD");
         res.statusCode = decision.http;
@@ -73,18 +76,20 @@ export function projectEditor(registry: StudioRegistry): Plugin {
       if (decision.status !== "available") return fail(decision.code as Code, decision.message);
       if (!decision.editable)
         return fail("NOT_EDITABLE");
-      if (events) return tellSaves(res as ServerResponse, project);
+      if (events) return tellSaves(res as ServerResponse, project, home.saves);
       if (file) {
-        const [{ takeModel }, { localFiles }] = await Promise.all(["uploads", "local"].map((name) => import(pathToFileURL(resolve(`apps/api/${name}.ts`)).href)));
-        res.end(JSON.stringify(await takeModel(localFiles(), project, req, req.headers["content-length"])));
+        const { takeModel } = await api("uploads.ts");
+        res.end(JSON.stringify(await takeModel(await home.files(), project, req, req.headers["content-length"])));
         return;
       }
-      const lib = await import(
-        pathToFileURL(resolve("apps/api/editor.ts")).href
-      );
-      const response = await lib.localEditor(input, project, req.headers["x-studio-by"]);
-      res.end(JSON.stringify(response));
+      if (model) {
+        const rev = new URLSearchParams(query).get("rev");
+        if (rev !== null && !/^[1-9]\d{0,8}$/.test(rev)) return fail("BAD_INPUT");
+        return await sendKept(req, res as ServerResponse, await home.model(project, model, rev === null ? undefined : Number(rev)), "model/gltf-binary");
+      }
+      res.end(JSON.stringify(await home.editor(input, project, req.headers["x-studio-by"])));
     } catch (err) {
+      if (res.headersSent) return void res.destroy();
       const f = failureOf(err);
       fail(f?.code ?? "STORE_UNAVAILABLE", f?.message);
     }

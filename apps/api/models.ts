@@ -4,7 +4,7 @@
 // M4: the characters finished in the workshop stand in the same list. Their versions are the workshop's (avatars.ts) and
 // are only read here; `rev` is the version's number.
 import { z } from 'zod'
-import { ensure, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
+import { ensure, id, type Store, type Tx } from './db.ts'
 import { forget, inspect } from './catalog.ts'
 import { avatarIndex, avatarVersionFile } from './avatars.ts'
 import { characterRights, fileTerms, gltfHead, rightsOf } from './rights.ts'
@@ -86,6 +86,16 @@ const files = (s: Tx, project: string, asset: string) =>
 /** The models a restore of the document would bring back. */
 const inBackup = async (docs: Documents) => new Set((await Promise.all(docs.backups.map((r) => docs.models(r)))).flat().map((m) => m.id))
 
+/** Where the file of a saved model or of a finished character stands: the version in use, or the one asked for. */
+export async function modelAt(s: Tx, project: string, asset: string, version: number | undefined, now: Named[]) {
+  const character = (await finished(s, project)).find((c) => c.id === asset)
+  if (character) return avatarVersionFile(s, project, character.id, version ?? character.used.version)
+  const item = version ? { id: asset, rev: version } : now.find((m) => m.id === asset)
+  ensure(item && (await heldModel(s, project, item)), 'NOT_FOUND')
+  const hash = await modelHash(s, project, item)
+  return { hash, bytes: Number((await s.one('select bytes from blobs where project=? and hash=?', project, hash)).bytes) }
+}
+
 export async function models(s: Tx, project: string, cmd: Exclude<z.infer<typeof modelCommand>, { action: 'purge' }>, docs: Documents) {
   if (cmd.action === 'characters')
     return {
@@ -119,13 +129,8 @@ export async function models(s: Tx, project: string, cmd: Exclude<z.infer<typeof
         }
     return { deleted: out }
   }
+  if (cmd.action === 'model') return { base64: (await s.bytes(project, (await modelAt(s, project, cmd.id, cmd.rev, now)).hash)).toString('base64') }
   const character = (await finished(s, project)).find((c) => c.id === cmd.id)
-  if (cmd.action === 'model') {
-    if (character) return { base64: (await s.bytes(project, (await avatarVersionFile(s, project, character.id, cmd.rev ?? character.used.version)).hash)).toString('base64') }
-    const item = cmd.rev ? { id: cmd.id, rev: cmd.rev } : now.find((m) => m.id === cmd.id)
-    ensure(item && (await heldModel(s, project, item)), 'NOT_FOUND')
-    return { base64: (await s.bytes(project, await modelHash(s, project, item))).toString('base64') }
-  }
   ensure(character || cmd.id.startsWith('local-'), 'NOT_FOUND')
   const all = character
     ? await Promise.all(character.versions.map(async ({ version, ...v }) => ({ rev: version, ...v, rights: await characterRights(s, project, cmd.id, v.hash) })))

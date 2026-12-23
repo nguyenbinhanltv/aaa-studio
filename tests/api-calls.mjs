@@ -343,7 +343,17 @@ async function sentModels(who, at) {
   const save = (as, upload) => newCall(who, 'POST', at + 'editor', { as, body: { action: 'save', base: revision, state, upload: { label: 'Tệp', ...upload } } })
   await save('names a file that was not sent', { hash: 'a'.repeat(64) })
   await save('names a file and holds one', { hash: sent.doc.hash, base64: glb })
-  await save('names the file', { hash: sent.doc.hash })
+  const { id } = (await save('names the file', { hash: sent.doc.hash })).doc.state.models.at(-1)
+  // The Studio's own server also sends a model's file as it is (H5).
+  if (!at.startsWith('/__studio')) return
+  const get = (as, rest, o) => newCall(who, 'GET', at + 'models/' + rest, { as, ...o })
+  const etag = `"${sent.doc.hash}"`
+  await get('a file', id)
+  await get('a file, its first version', id + '?rev=1')
+  await get('a file the page has', id, { headers: { 'If-None-Match': etag } })
+  await get('a version that is none', id + '?rev=0')
+  await get('a version that is not there', id + '?rev=9')
+  await get('no such model', 'local-none')
 }
 
 /** The workshop's calls under `at`; `folder` is where its characters lie, to finish one without the agent. */

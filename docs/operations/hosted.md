@@ -78,6 +78,27 @@ HIYUKI's model goes back from the project folder, before the restart in step 3:
 kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- sh -c 'mkdir -p /data/private/assets/hiyuki && cat > /data/private/assets/hiyuki/HIYUKI.glb' < public/assets/hiyuki/HIYUKI.glb
 ```
 
+## The store on PostgreSQL and SeaweedFS
+
+**Not in use yet:** the site runs on the folder store above. This is for the day of [the move](../planning/hosted-accounts.md#moving-the-users-hosted-store), which waits for the cluster's side and the user's word.
+
+The server takes one of two stores from its environment. With both named it does not start:
+
+| Store | Set |
+|---|---|
+| A folder | `AAA_HOME`, and `AAA_BACKUPS`, `AAA_PRIVATE` |
+| PostgreSQL and a bucket | `AAA_DATABASE_URL` (as `studio_app`, straight to the database), `AAA_S3_ENDPOINT`, `AAA_S3_BUCKET`, `AAA_S3_KEY`, `AAA_S3_SECRET`, `AAA_ACCOUNT` (a UUID) |
+
+The programs that make the tables and move the store sign in as `studio_migrate`, the owner of the tables, and take the same names from their environment. They are in the image:
+
+1. Make the tables, or bring them up to date: `node apps/api/postgres.ts migrate`
+2. Move a copy of the folder store to the account. The second folder is the one with the private files: `node apps/api/move.ts import /data/backups/<time> /data/private`
+3. It ends with `the same`, or with one line for each difference and an error. Compare again at any time: `node apps/api/move.ts compare /data/backups/<time> /data/private`
+
+An account that has projects already is never written to. The copy on the volume is read only.
+
+`GET /healthz` on the health port says that the program runs. `GET /readyz` says that the store answers; the log says which of the two servers does not.
+
 ## Going back to an earlier version
 
 Revert the last commit on the branch `deploy`. Argo CD puts the earlier image back.

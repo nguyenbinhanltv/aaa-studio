@@ -39,7 +39,7 @@ import {ROOT} from '../../../pipelines/avatar/layout.mjs';
 import {Fault,id as projectId,objectOf} from '../db.ts';
 import {guardPath,home,withStore} from '../local.ts';
 import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVersion} from '../avatars.ts';
-
+import {sendKept} from '../ranges.ts';
 import { listProjects } from '../projects.ts';
 import { repoPackages, resolveProject } from '../registry.ts';
 import { WORKSHOP } from '../routes/workshop.ts';
@@ -116,17 +116,18 @@ async function serveVersions(req,res,{project,m,index,root}){
   const out=await index(async s=>{
    if(!avatar)return Promise.all((await avatarIndex(s,project)).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root)));
    if(want==='GET'){
-    const {hash}=await avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];
-    const l=level&&(await levelsOf(root,avatar,hash))[level-1];if(level&&!l)throw new Fault('NOT_FOUND');
-    const etag=`"${l?`${hash}-lod${level}-${Math.round(l.at)}`:hash}"`;
-    if(req.headers['if-none-match']===etag)return {etag};
-    return {etag,bytes:l?await root.character(avatar).read(l.name):await s.files.get(objectOf(project,hash))};
+    const {hash,bytes}=await avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];
+    if(!level)return {kept:{files:s.files,name:objectOf(project,hash),hash,bytes}};
+    const l=(await levelsOf(root,avatar,hash))[level-1];if(!l)throw new Fault('NOT_FOUND');
+    const etag=`"${hash}-lod${level}-${Math.round(l.at)}"`;
+    return req.headers['if-none-match']===etag?{etag}:{etag,bytes:await root.character(avatar).read(l.name)};
    }
    await pickAvatarVersion(s,project,avatar,version);
    return versionsOf(base,(await avatarIndex(s,project)).find(r=>r.id===avatar),root);
   });
   if(out===null||out===undefined)return refuse(res,'store_busy');
   if(!avatar||want==='POST')return sendJSON(res,200,out);
+  if(out.kept)return await sendKept(req,res,out.kept,'model/gltf-binary');
   const {etag,bytes}=out;
   if(!bytes){res.writeHead(304,{ETag:etag});return res.end();}
   res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':bytes.length,'Cache-Control':'no-cache',ETag:etag,'X-Content-Type-Options':'nosniff'});

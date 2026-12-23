@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type { Plugin } from 'vite'
 import {
   assertValid,
@@ -12,6 +11,8 @@ import {
   type Package,
   type Resolution,
 } from '../apps/api/registry.ts'
+import type { Home } from '../apps/api/home.ts'
+import { thisComputer } from './vite-home'
 
 // The host discovers trusted source packages at build time, never from a browser path or AAA_HOME. One registry
 // (apps/api/registry.ts) decides for Vite, the local API, the avatar routes, MCP, the worker and the command line.
@@ -20,12 +21,10 @@ export interface StudioRegistry {
   installed: (Package & { assets?: number })[]
   /** Does any installed package declare this capability? Optional services start only then. */
   uses(capability: Capability): boolean
-  /** The registry's decision on one id, with the local projects read when the id is one. */
-  resolve(id: unknown): Promise<Resolution>
+  /** The registry's decision on one id. A project made in the Studio is looked for in this home, by itself this computer's. */
+  resolve(id: unknown, home?: Home): Promise<Resolution>
   /** Every project known here, with its decision. */
-  describe(): Promise<Resolution[]>
-  /** The local editor projects (apps/api/projects.ts), read from AAA_HOME. */
-  locals(): Promise<{ id: string; name: string }[]>
+  describe(home?: Home): Promise<Resolution[]>
 }
 
 /** For the project page's card: how many assets a package's catalogue lists, if it has one. */
@@ -36,20 +35,15 @@ const countAssets = (file: string): number | undefined =>
  *  invalid package. `root`: the packages' folder, for a test's fixture; a running Studio always reads projects/. */
 export function studioRegistry(editorOnly: boolean, root = 'projects'): StudioRegistry {
   const scan = editorOnly ? { root, packages: [], problems: [] } : assertValid(scanPackages(resolve(root)))
-  const locals = async () => {
-    const lib = await import(pathToFileURL(resolve('apps/api/projects.ts')).href)
-    return lib.listProjects() as Promise<{ id: string; name: string }[]>
-  }
-  const context = async (needLocals: boolean): Promise<Context> => {
-    const rows = needLocals ? await locals() : []
+  const context = async (needLocals: boolean, home = thisComputer()): Promise<Context> => {
+    const rows = needLocals ? await home.projects() : []
     return { scan, locals: () => rows, env: process.env, listed: !editorOnly }
   }
   return {
     installed: scan.packages.map((p) => ({ ...p, assets: countAssets(join(scan.root, p.id, 'catalog/assets.json')) })),
     uses: (capability) => scan.packages.some((p) => p.capabilities.includes(capability)),
-    resolve: async (id) => resolveProject(id, await context(typeof id === 'string' && id.startsWith('local-'))),
-    describe: async () => describeProjects(await context(true)),
-    locals,
+    resolve: async (id, home) => resolveProject(id, await context(typeof id === 'string' && id.startsWith('local-'), home)),
+    describe: async (home) => describeProjects(await context(true, home)),
   }
 }
 

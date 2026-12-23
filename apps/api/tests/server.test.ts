@@ -88,8 +88,8 @@ else {
     const dir = new URL('../', import.meta.url)
     for (const f of readdirSync(dir).filter((f) => /^\d{3}-.+\.sql$/.test(f)).sort()) db.exec(readFileSync(new URL(f, dir), 'utf8'))
     // What is a folder on a person's computer has tables here only.
-    const folders = readFileSync(new URL('postgres/002-workshop.sql', dir), 'utf8').match(/(?<=^create table )\w+/gm)!
-    assert.equal(folders.length, 5)
+    const folders = ['002-workshop.sql', '003-move.sql'].flatMap((f) => readFileSync(new URL('postgres/' + f, dir), 'utf8').match(/(?<=^create table )\w+/gm)!)
+    assert.equal(folders.length, 6)
     const local = db.prepare("select t.name || '.' || c.name || ' ' || lower(c.type) col from sqlite_master t join pragma_table_info(t.name) c where t.type='table' and t.name not like 'sqlite%'").all().map((r) => String(r.col))
     const c = new pg.Client({ connectionString: owner })
     await c.connect()
@@ -103,7 +103,7 @@ else {
       const { rows: words } = await c.query("select c.conrelid::regclass::text t, a.attname from pg_constraint c join pg_attribute a on a.attrelid=c.conrelid and a.attnum=any(c.conkey) where c.contype='p' and c.connamespace='public'::regnamespace and a.atttypid='text'::regtype and a.attcollation<>(select oid from pg_collation where collname='C')")
       assert.deepEqual(words, [], 'a key ordered as words, not as bytes')
       // Again changes nothing; two at once wait for each other.
-      assert.deepEqual(await Promise.all([migrate(owner), migrate(owner)]), [2, 2])
+      assert.deepEqual(await Promise.all([migrate(owner), migrate(owner)]), [3, 3])
     } finally {
       await c.end()
     }

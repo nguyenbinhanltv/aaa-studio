@@ -58,19 +58,20 @@ async function request<T = DocumentState>(body?: unknown): Promise<T> {
 }
 /** Send a model's file as it is; a save then names it by the SHA-256 that comes back. A slow line needs its time. */
 const sendModel = async (file: Blob) => (await ask<{ hash: string }>('models', 'model/gltf-binary', file, 15 * 60000)).hash
-async function ask<T>(what: string, type: string, body: BodyInit | undefined, limit: number): Promise<T> {
+/** `file`: reads an answer that is one; the browser may keep it and asks whether it is still the same. */
+async function ask<T>(what: string, type: string, body: BodyInit | undefined, limit: number, file?: (response: Response) => Promise<T>): Promise<T> {
   let ok: boolean, result
   try {
     const response = await fetch(`/__studio/projects/${activeProject()}/${what}`, {
       method: body ? 'POST' : 'GET',
-      cache: 'no-store',
+      cache: file ? 'no-cache' : 'no-store',
       redirect: 'error',
       headers: { 'X-Studio': '1', 'X-Studio-By': 'Studio', 'Content-Type': type },
       body,
       signal: AbortSignal.timeout(limit),
     })
     ok = response.ok
-    result = await response.json()
+    result = await (ok && file ? file(response) : response.json())
   } catch (e) {
     // Nothing answered, or something that is not the store did; the words are in errors.ts.
     throw Error((e as Error).name === 'TimeoutError' ? 'SLOW_ANSWER' : 'NO_ANSWER', { cause: e })
@@ -503,8 +504,8 @@ export function followWindows(told: (news: News) => void): () => void {
 }
 /** A saved model's file: the version the store's document uses, or the one asked for. */
 export async function modelBytes(id: string, rev?: number) {
-  const res = await request<{ base64: string }>({ action: 'model', id, rev })
-  return Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0))
+  const file = await ask<ArrayBuffer>(`models/${encodeURIComponent(id)}${rev ? '?rev=' + rev : ''}`, 'model/gltf-binary', undefined, 15 * 60000, (r) => r.arrayBuffer())
+  return new Uint8Array(file)
 }
 /** What a model may be used for: only in this project, in a test package too, or in a published one. */
 export type Scope = 'private' | 'local-test' | 'redistributable'

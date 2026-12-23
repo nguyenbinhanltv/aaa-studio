@@ -7,7 +7,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import {toolProject} from './project-scope'
-import { NOTE_ID, notesStore, type Note } from '../apps/api/notes.ts'
+import type { HomeOf } from '../apps/api/home.ts'
+import { NOTE_ID, type Note } from '../apps/api/notes.ts'
+import { thisComputer } from './vite-home'
 import { fromStudio } from './vite-local-guard'
 
 const LIMIT = 12 * 1024 * 1024
@@ -34,14 +36,14 @@ const send = (res: ServerResponse, code: number, data: unknown) => {
   res.end(JSON.stringify(data))
 }
 
-async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
+async function handle(homeOf: HomeOf, req: IncomingMessage, res: ServerResponse, next: () => void) {
   const url = req.url ?? ''
   if (!url.startsWith('/__studio/notes')) return next()
   // Not another site open in the browser: same origin, and a POST with a JSON body (tools/vite-local-guard.ts).
   if (!fromStudio(req)) return send(res, 403, { error: 'local only' })
   try {
     const {id,legacy}=toolProject()
-    const store = notesStore(id, legacy)
+    const store = homeOf(req).notes(id, legacy)
     if (req.method === 'GET' && url.startsWith('/__studio/notes/shots/')) {
       const name = url.slice('/__studio/notes/shots/'.length).split('?')[0]
       const picture = name.endsWith('.jpg') && await store.picture(name.slice(0, -4))
@@ -75,14 +77,14 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
   }
 }
 
-export function studioNotes(): Plugin {
+export function studioNotes(homeOf = thisComputer): Plugin {
   return {
     name: 'studio-notes',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => void handle(req, res, next))
+      server.middlewares.use((req, res, next) => void handle(homeOf, req, res, next))
     },
     configurePreviewServer(server) {
-      server.middlewares.use((req, res, next) => void handle(req, res, next))
+      server.middlewares.use((req, res, next) => void handle(homeOf, req, res, next))
     },
   }
 }

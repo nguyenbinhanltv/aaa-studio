@@ -5,21 +5,17 @@
 //                                                          forwarded to the local API when that holds the Store
 // Only the Studio's own page or a tool on this machine is served (vite-local-guard.ts); a write must carry X-Studio: 1.
 // Which projects: the one registry's decision (apps/api/registry.ts), the same as the editor and tool routes.
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { workshopRefusal } from '../apps/api/faults.ts'
+import type { HomeOf } from '../apps/api/home.ts'
+import { thisComputer } from './vite-home'
 import { fromStudio } from './vite-local-guard'
 import type { StudioRegistry } from './project-packages'
 
-type Avatars = {
-  AVATAR_ROUTE: RegExp
-  serveStudio: (req: IncomingMessage, res: ServerResponse, o: { project: string; rest?: string; search?: string }) => Promise<void>
-}
-
 const ROUTE = /^\/studio-api\/v1\/projects\/[^/?#]+\/avatars(?:[/?#]|$)/
-let avatars: Promise<Avatars> | null = null
+/** [, project, rest, search] of such an address. */
+const PARTS = /^\/studio-api\/v1\/projects\/([^/?#]+)\/avatars(\/[^?#]*)?(\?[^#]*)?$/
 
 const refuse = (res: ServerResponse, code: string, said?: string) => {
   const { status, message, hint } = workshopRefusal(code)!
@@ -29,33 +25,26 @@ const refuse = (res: ServerResponse, code: string, said?: string) => {
   res.end(JSON.stringify({ error: { code, message: said ?? message, hint } }))
 }
 
-// Imported at run time by file URL from the folder the server runs in (the repo's root, or the hosted server's), so Vite
-// does not bundle the engine into its config; Node runs apps/api's .ts itself.
-function avatarsOf() {
-  avatars ??= import(pathToFileURL(resolve('apps/api/avatar/studio.mjs')).href) as Promise<Avatars>
-  return avatars
-}
-
-async function handle(registry: StudioRegistry, req: IncomingMessage, res: ServerResponse, next: () => void) {
+async function handle(registry: StudioRegistry, homeOf: HomeOf, req: IncomingMessage, res: ServerResponse, next: () => void) {
   const raw = req.url ?? ''
   if (!ROUTE.test(raw)) return next()
   const write = req.method !== 'GET' && req.method !== 'HEAD'
   if (!fromStudio(req) || (write && req.headers['x-studio'] !== '1')) return refuse(res, 'forbidden')
   try {
-    const a = await avatarsOf()
-    const [, project, rest = '', search = ''] = a.AVATAR_ROUTE.exec(raw) ?? []
+    const [, project, rest = '', search = ''] = PARTS.exec(raw) ?? []
     if (!project) return refuse(res, 'not_found')
-    const decision = await registry.resolve(project)
+    const home = homeOf(req)
+    const decision = await registry.resolve(project, home)
     if (decision.status !== 'available') return refuse(res, decision.code.toLowerCase(), decision.message)
-    await a.serveStudio(req, res, { project, rest, search })
+    await home.workshop(req, res, { project, rest, search })
   } catch (err) {
     if (!res.headersSent) refuse(res, 'internal', err instanceof Error ? err.message : String(err))
   }
 }
 
-export function studioAvatars(registry: StudioRegistry): Plugin {
+export function studioAvatars(registry: StudioRegistry, homeOf = thisComputer): Plugin {
   const use = (server: { middlewares: { use: (f: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) => void } }) => {
-    server.middlewares.use((req, res, next) => void handle(registry, req, res, next))
+    server.middlewares.use((req, res, next) => void handle(registry, homeOf, req, res, next))
   }
   return { name: 'studio-avatars', configureServer: use, configurePreviewServer: use }
 }
