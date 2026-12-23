@@ -1,8 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFileSync, statfsSync } from 'node:fs'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { z } from 'zod'
-import { Store, ensure, Fault, id, digest, fingerprint, atomic, guardPath } from './db.ts'
+import type { z } from 'zod'
+import { Store, ensure, id, fingerprint, atomic, guardPath } from './db.ts'
 import { failureOf, refusalOf } from './faults.ts'
 import { register, list, inspect, loadRevision, ref } from './catalog.ts'
 import * as bundle from './release.ts'
@@ -12,6 +12,7 @@ import { authorizedProjects, context, editableProject, projectInfo } from './pac
 import { insertProject, projectKeyFile } from './projects.ts'
 import { editor } from './editor.ts'
 import { describeProjects } from './registry.ts'
+import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
 
 // The character workshop's routes (round A2), in apps/api/avatar/studio.mjs: JavaScript, so loaded by URL.
 type Avatars = {
@@ -26,155 +27,138 @@ const avatars = (): Promise<Avatars> => import(new URL('./avatar/studio.mjs', im
 export function init(s: Store, p: string) {
   return register(s, p, { projectId: p, sdk: 1, profile: 'generic' }, { projectId: p, schema: 1 })
 }
-const positive = z.number().int().positive()
-const note = ref.extend({ frame: z.number().int().nonnegative(), body: z.string().trim().min(1).max(4096) })
-const qa = z
-  .object({
-    bundle: digest,
-    replayId: id,
-    tick: z.number().int().nonnegative(),
-    actorId: id,
-    cameraProfile: id,
-    outcome: z.string().max(100),
-    expected: z.string().max(300),
-    actual: z.string().max(300),
-  })
-  .strict()
-function route(
-  s: Store,
-  p: string,
-  contract: string,
-  role: Role,
-  path: string,
-  req: IncomingMessage,
-  body: unknown,
-) {
-  const url = new URL('http://localhost/' + path)
-  const [group, a, b, c, ...rest] = url.pathname.slice(1).split('/')
-  ensure(!rest.length, 'NOT_FOUND')
-  const post = req.method === 'POST'
-  const editable = editableProject(s, p)
-  if (path === 'editor') {
-    ensure(role === 'owner' && editable, 'FORBIDDEN')
-    return editor(s, contract, post ? body : undefined, p)
-  }
-  const key = req.headers['idempotency-key']
-  const query = (name: string) => url.searchParams.get(name) ?? ''
-  if (role === 'worker') {
-    ensure(post, 'FORBIDDEN')
-    if (group === 'worker' && a === 'claim' && !b)
-      return queue.claim(s, p, z.object({ worker: id }).strict().parse(body).worker)
-    if (group === 'attempts' && a && b && !c) return queue.attempt(s, p, id.parse(a), b, body)
-    throw new Fault('FORBIDDEN')
-  }
-  if (!post) {
-    if (group === 'capabilities' && !a) {
-      const info = projectInfo(p, s)
-      return {
-        project: p,
-        contract,
-        version: 1,
-        runners: ['verify'],
-        storage: 'sqlite',
-        access: role,
-        kind: info.kind ?? 'listed',
-        editable: editable,
-        features: info.capabilities,
-      }
-    }
-    if (group === 'assets') {
-      if (!a) return list(s, p, query('q'), query('cursor'))
-      if (b === 'versions' && c) return inspect(s, p, id.parse(a), positive.parse(Number(c)))
-    }
-    if (group === 'reviews' && a && !b) return bundle.review(s, p, digest.parse(a))
-    if (group === 'releases' && a && b && (!c || c === 'manifest')) {
-      const release = bundle.resolveRelease(
-        s,
-        p,
-        id.parse(a),
-        positive.parse(Number(b)),
-        query('hash') || undefined,
-      )
-      return c ? release.manifest : release
-    }
-    if (group === 'jobs' && a && !b) return queue.status(s, p, id.parse(a))
-    if (group === 'notes' && !a && role === 'owner')
-      return s.all(
-        'select * from notes where project=? and asset=? and rev=? order by seq',
-        p,
-        id.parse(query('asset')),
-        positive.parse(Number(query('rev'))),
-      )
-  } else {
-    if (group === 'bundles' && a === 'validate' && !b) return bundle.candidate(s, p, ref.parse(body))
-    if (group === 'plans' && !a) return queue.plan(s, p, body)
-    ensure(role === 'owner', 'FORBIDDEN')
-    const fs = statfsSync(s.root)
-    ensure(fs.bavail * fs.bsize > 128 * 1024 ** 2, 'DISK_FULL')
-    const requestKey = id.parse(key)
-    const payload = fingerprint([path, body])
-    const prior = s.get('select * from requests where project=? and key=?', p, requestKey)
-    if (prior) {
-      ensure(prior.payload === payload, 'KEY_CONFLICT')
-      const result = JSON.parse(prior.result)
-      if (group === 'releases' && !a)
-        return bundle.resolveRelease(s, p, result.manifest.bundleId, result.manifest.version, result.hash)
-      if (group === 'jobs') return queue.status(s, p, result.id)
-      return result
-    }
-    function remember<T>(result: T) {
-      s.run('insert into requests values(?,?,?,?)', p, requestKey, payload, JSON.stringify(result))
-      return result
-    }
-    if (group === 'jobs' && !a) return s.tx(() => remember(queue.submit(s, p, requestKey, body)))
-    if (group === 'jobs' && b === 'cancel' && !c)
-      return s.tx(() => remember(queue.cancel(s, p, id.parse(a))))
-    if (group === 'assets' && a && b === 'versions' && !c) {
-      ensure(!editable || (a !== 'studio-editor' && !a.startsWith('local-')), 'RESERVED_ASSET')
-      ensure(req.headers['if-match'] === '"' + String((body as any)?.base) + '"', 'BASE_REQUIRED')
-      return remember(loadRevision(s, p, id.parse(a), contract, body))
-    }
-    if (group === 'bundles' && a === 'prepare' && !b) return remember(bundle.prepare(s, p, ref.parse(body)))
-    if (group === 'releases' && !a) {
-      const r = z.object({ bundle: digest, version: positive }).strict().parse(body)
-      return remember(bundle.publish(s, p, r.bundle, r.version))
-    }
-    if (group === 'releases' && c === 'revoke')
-      return remember(bundle.revoke(s, p, id.parse(a), positive.parse(Number(b))))
-    return s.tx(() => {
-      let result
-      if (group === 'reviews' && a && b === 'decisions' && !c)
-        result = bundle.decide(s, p, digest.parse(a), body)
-      else if (group === 'notes' && !a) {
-        const n = note.parse(body)
-        inspect(s, p, n.asset, n.rev)
-        s.run(
-          'insert into notes(project,asset,rev,frame,body,created) values(?,?,?,?,?,?)',
-          p,
-          n.asset,
-          n.rev,
-          n.frame,
-          n.body,
-          Date.now(),
-        )
-        result = { saved: true }
-      } else if (group === 'qa-runs' && !a) {
-        const r = qa.parse(body)
-        bundle.review(s, p, r.bundle)
-        s.run(
-          'insert into qa_runs(project,bundle,result,created) values(?,?,?,?)',
-          p,
-          r.bundle,
-          JSON.stringify(r),
-          Date.now(),
-        )
-        result = { saved: true }
-      } else throw new Fault('NOT_FOUND')
-      return remember(result)
-    })
-  }
-  throw new Fault('NOT_FOUND')
+/** A call inside a project: whose it is, and what came with it. */
+interface Call {
+  s: Store
+  p: string
+  contract: string
+  role: Role
+  body: unknown
+  /** The headers this server reads. */
+  key?: string
+  base?: string
 }
+type Rows = typeof STORE
+type Out<T> = T extends Record<string, z.ZodType> ? { [K in keyof T]: z.output<T[K]> } : {}
+type Given<N extends keyof Rows> = Out<Rows[N] extends { params: infer T } ? T : {}> & Out<Rows[N] extends { query: infer T } ? T : {}>
+/** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
+type Inside = Exclude<keyof Rows, 'health' | 'projects.create' | `admin.${string}` | `document.${string}` | `models.${string}` | `pictures.${string}`>
+
+/** What answers each row of the table (routes/store.ts), with the parts of the path and the query as the row says they are. */
+const ANSWER: { [N in Inside]: (c: Call, a: Given<N>) => unknown } = {
+  capabilities({ s, p, contract, role }) {
+    const info = projectInfo(p, s)
+    return {
+      project: p,
+      contract,
+      version: 1,
+      runners: ['verify'],
+      storage: 'sqlite',
+      access: role,
+      kind: info.kind ?? 'listed',
+      editable: editableProject(s, p),
+      features: info.capabilities,
+    }
+  },
+  'assets.list': ({ s, p }, { q, cursor }) => list(s, p, q, cursor),
+  'assets.read': ({ s, p }, { asset, rev }) => inspect(s, p, asset, rev),
+  'assets.save'({ s, p, contract, body, base }, { asset }) {
+    ensure(!editableProject(s, p) || (asset !== 'studio-editor' && !asset.startsWith('local-')), 'RESERVED_ASSET')
+    ensure(base === '"' + String((body as any)?.base) + '"', 'BASE_REQUIRED')
+    return loadRevision(s, p, asset, contract, body)
+  },
+  'remarks.list': ({ s, p }, { asset, rev }) =>
+    s.all('select * from notes where project=? and asset=? and rev=? order by seq', p, asset, rev),
+  'remarks.add'({ s, p, body }) {
+    const n = STORE['remarks.add'].body.parse(body)
+    inspect(s, p, n.asset, n.rev)
+    s.run('insert into notes(project,asset,rev,frame,body,created) values(?,?,?,?,?,?)', p, n.asset, n.rev, n.frame, n.body, Date.now())
+    return { saved: true }
+  },
+  'bundles.validate': ({ s, p, body }) => bundle.candidate(s, p, ref.parse(body)),
+  'bundles.prepare': ({ s, p, body }) => bundle.prepare(s, p, ref.parse(body)),
+  'reviews.read': ({ s, p }, a) => bundle.review(s, p, a.bundle),
+  'reviews.decide': ({ s, p, body }, a) => bundle.decide(s, p, a.bundle, body),
+  'releases.publish'({ s, p, body }) {
+    const r = STORE['releases.publish'].body.parse(body)
+    return bundle.publish(s, p, r.bundle, r.version)
+  },
+  'releases.read': ({ s, p }, { name, version, hash }) => bundle.resolveRelease(s, p, name, version, hash || undefined),
+  'releases.manifest': ({ s, p }, { name, version, hash }) => bundle.resolveRelease(s, p, name, version, hash || undefined).manifest,
+  'releases.revoke': ({ s, p }, { name, version }) => bundle.revoke(s, p, name, version),
+  'qa.add'({ s, p, body }) {
+    const r = STORE['qa.add'].body.parse(body)
+    bundle.review(s, p, r.bundle)
+    s.run('insert into qa_runs(project,bundle,result,created) values(?,?,?,?)', p, r.bundle, JSON.stringify(r), Date.now())
+    return { saved: true }
+  },
+  'jobs.plan': ({ s, p, body }) => queue.plan(s, p, body),
+  'jobs.submit': ({ s, p, body, key }) => queue.submit(s, p, id.parse(key), body),
+  'jobs.read': ({ s, p }, { job }) => queue.status(s, p, job),
+  'jobs.cancel': ({ s, p }, { job }) => queue.cancel(s, p, job),
+  'worker.claim': ({ s, p, body }) => queue.claim(s, p, STORE['worker.claim'].body.parse(body).worker),
+  'worker.report': ({ s, p, body }, { job, action }) => queue.attempt(s, p, job, action, body),
+}
+/** These save in steps of their own; the others and their entry in "requests" are one transaction. */
+const OWN_TRANSACTION = new Set<string>(['assets.save', 'bundles.prepare', 'releases.publish', 'releases.revoke'])
+
+/** Find the row of a call, see that its key may make it, and answer. `path` is what follows projects/<id>/. */
+function answer(c: Call, method: string, path: string): { row?: Route; result: unknown } {
+  const { s, p, role, body } = c
+  const url = new URL('http://localhost/' + path)
+  ensure(url.pathname.slice(1).split('/').length <= 4, 'NOT_FOUND')
+  const [hit] = find('api', method, addressOf(P, { project: p }) + url.pathname.slice(1).replace(/\/+$/, ''))
+  const row = hit && ROUTES[hit.name]
+  const mine = row?.who.includes(role)
+  if (row?.api === P + 'editor') {
+    ensure(mine && editableProject(s, p), 'FORBIDDEN')
+    return { row, result: editor(s, c.contract, method === 'POST' ? body : undefined, p) }
+  }
+  // An owner is told that an address is not there; the other keys, that they may not.
+  if (method === 'GET' && role !== 'worker') ensure(row && mine, (row && row.refused) ?? 'NOT_FOUND')
+  else ensure(mine || role === 'owner', 'FORBIDDEN')
+  const reply = () => {
+    ensure(row && mine, 'NOT_FOUND')
+    const given = (shape: Route['params'] = {}, value: (name: string) => unknown) =>
+      Object.entries(shape).map(([name, form]) => [name, form.parse(value(name))])
+    const a = Object.fromEntries([...given(row.params, (n) => hit.params[n]), ...given(row.query, (n) => url.searchParams.get(n) ?? '')])
+    return (ANSWER[hit.name as Inside] as (c: Call, a: unknown) => unknown)(c, a)
+  }
+  if (row && mine && !row.once) return { row, result: reply() }
+  // A write that is done once: the same key and the same content get the first answer again.
+  const fs = statfsSync(s.root)
+  ensure(fs.bavail * fs.bsize > 128 * 1024 ** 2, 'DISK_FULL')
+  const key = id.parse(c.key)
+  const payload = fingerprint([path, body])
+  const prior = s.get('select * from requests where project=? and key=?', p, key)
+  if (prior) {
+    ensure(prior.payload === payload, 'KEY_CONFLICT')
+    const was = JSON.parse(prior.result)
+    if (hit?.name === 'releases.publish') return { row, result: bundle.resolveRelease(s, p, was.manifest.bundleId, was.manifest.version, was.hash) }
+    if (hit?.name === 'jobs.submit' || hit?.name === 'jobs.cancel') return { row, result: queue.status(s, p, was.id) }
+    return { row, result: was }
+  }
+  const remember = () => {
+    const result = reply()
+    s.run('insert into requests values(?,?,?,?)', p, key, payload, JSON.stringify(result))
+    return result
+  }
+  return { row, result: hit && OWN_TRANSACTION.has(hit.name) ? remember() : s.tx(remember) }
+}
+async function json(req: IncomingMessage, limit: number) {
+  ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE')
+  const parts: Buffer[] = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    ensure(size <= limit, 'BODY_LIMIT')
+    parts.push(chunk)
+  }
+  return JSON.parse(Buffer.concat(parts).toString())
+}
+/** The admin page's files, by their row. */
+const PAGE: Partial<Record<RouteName, string>> = { 'admin.page': 'index.html', 'admin.script': 'app.js', 'admin.style': 'style.css' }
+
 export async function start(s: Store, projects: string[], n = port()) {
   const sessions = new Map<string, { p: string; role: Role; contract: string }>()
   // This local capability only creates empty projects. Never reuse any project's credentials.
@@ -215,35 +199,18 @@ export async function start(s: Store, projects: string[], n = port()) {
       // The character workshop's routes also take PUT, PATCH, DELETE and HEAD, and bodies that are not JSON.
       const avatar = /^\/studio-api\/v1\/projects\/[^/?#]+\/avatars(?:[/?#]|$)/.test(url)
       ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD')
-      if (req.method === 'GET') {
-        if (url === '/health') {
-          res.end('{"ready":true}')
-          return
-        }
-        if (['/', '/app.js', '/style.css'].includes(url)) {
-          res.setHeader(
-            'Content-Type',
-            (url === '/' ? 'text/html' : url === '/app.js' ? 'text/javascript' : 'text/css') +
-              '; charset=utf-8',
-          )
-          res.end(readFileSync(new URL(url === '/' ? 'index.html' : url.slice(1), import.meta.url)))
-          return
-        }
+      const [open] = find('api', req.method!, url)
+      if (open?.name === 'health') return void res.end('{"ready":true}')
+      const page = open && PAGE[open.name]
+      if (page) {
+        res.setHeader('Content-Type', (ROUTES[open.name].answer as Bytes).type + '; charset=utf-8')
+        return void res.end(readFileSync(new URL(page, import.meta.url)))
       }
-      if (url === '/studio-api/v1/editor-projects' && req.method === 'POST') {
+      if (open?.name === 'projects.create') {
         ensure(req.headers.authorization === 'Bearer ' + createKey, 'UNAUTHORIZED')
-        ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE')
-        const parts: Buffer[] = []
-        let length = 0
-        for await (const chunk of req) {
-          length += chunk.length
-          ensure(length <= 1024, 'BODY_LIMIT')
-          parts.push(chunk)
-        }
-        const created = insertProject(s, JSON.parse(Buffer.concat(parts).toString()))
+        const created = insertProject(s, await json(req, 1024))
         authorize(created.id)
-        res.end(JSON.stringify(created))
-        return
+        return void res.end(JSON.stringify(created))
       }
       const session = sessions.get(req.headers.authorization ?? '')
       ensure(session, 'UNAUTHORIZED')
@@ -270,24 +237,14 @@ export async function start(s: Store, projects: string[], n = port()) {
         return
       }
       ensure(url.startsWith(prefix) && !/[\\%]|\.\./.test(url.split('?')[0]), 'NOT_FOUND')
-      let body
-      if (req.method === 'POST') {
-        ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE')
-        const parts: Buffer[] = []
-        let size = 0
-        for await (const chunk of req) {
-          size += chunk.length
-          ensure(size <= 32 * 1024 ** 2, 'BODY_LIMIT')
-          parts.push(chunk)
-        }
-        body = JSON.parse(Buffer.concat(parts).toString())
-      }
-      const path = url.slice(prefix.length)
-      const result = route(s, p, contract, role, path, req, body)
-      if (path === 'jobs' && req.method === 'POST') {
-        res.statusCode = 202
-        res.setHeader('Location', prefix + 'jobs/' + result.id)
-      }
+      const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
+      const { row, result } = answer(
+        { s, p, contract, role, body, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'] },
+        req.method!,
+        url.slice(prefix.length),
+      )
+      if (row?.status) res.statusCode = row.status
+      if (row === STORE['jobs.submit']) res.setHeader('Location', prefix + 'jobs/' + (result as { id: string }).id)
       res.end(JSON.stringify(result))
     } catch (e) {
       const f = failureOf(e) ?? { ...refusalOf('INTERNAL'), code: 'INTERNAL', fields: [] }

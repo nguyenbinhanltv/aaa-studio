@@ -1,0 +1,626 @@
+// The addresses of the project store. server.ts answers each of them by its name here, so one that is not in this table
+// does not exist. The Studio's server (tools/vite-project.ts) answers the working document's too, under its own address.
+import { z } from 'zod'
+import { digest, id } from '../db.ts'
+import { ref, revision } from '../catalog.ts'
+import { documentCommand } from '../editor.ts'
+import { attemptInput } from '../jobs.ts'
+import { modelCommand } from '../models.ts'
+import { pictureCommand } from '../pictures.ts'
+import { projectInput } from '../projects.ts'
+import { decision } from '../release.ts'
+import { CAPABILITIES } from '../registry.ts'
+import { rights } from '../rights.ts'
+import { AT, EDITOR, HASH, LOCAL, P, route, time, whole } from './route.ts'
+
+const scope = z.enum(['private', 'local-test', 'redistributable'])
+const saved = z.strictObject({ saved: z.literal(true) })
+
+// ---- What the store answers -----------------------------------------------------------------------------------------
+const Revision = z
+  .strictObject({
+    project: z.string(),
+    asset: id,
+    rev: z.number().int(),
+    hash: digest,
+    contract: digest,
+    metadata: z.record(z.string(), z.unknown()),
+    created: time,
+    scope,
+    proof: z.string(),
+    files: z.array(z.strictObject({ name: z.string(), hash: digest, bytes: z.number().int(), missing: z.boolean() })),
+    dependencies: z.array(ref),
+  })
+  .meta({ id: 'Revision', description: 'One saved version of an asset. It never changes; a change is a new version.' })
+const Summary = {
+  projectId: z.string(),
+  root: ref,
+  gameProfileHash: digest,
+  moveContractHash: digest,
+  rigHash: z.null(),
+  dependencies: z.array(z.strictObject({ asset: id, rev: z.number().int(), hash: digest, dependencies: z.array(ref) })),
+  files: z.array(
+    z.strictObject({ id: z.string(), role: z.string(), path: z.string(), bytes: z.number().int(), sha256: digest, scope, required: z.boolean(), dependencies: z.array(ref) }),
+  ),
+}
+const Candidate = z.strictObject({ bundle: digest, summary: z.strictObject(Summary), preview: digest }).meta({ id: 'Package', description: 'A version with everything it depends on, as one package.' })
+const Review = z
+  .strictObject({
+    bundle: digest,
+    summary: z.strictObject(Summary),
+    steps: z.array(z.strictObject({ step: z.enum(['content', 'publish']), preview: digest })),
+    history: z.array(
+      z.strictObject({ seq: z.number().int(), project: z.string(), bundle: digest, step: z.enum(['content', 'publish']), preview: digest, actor: z.string(), decision: z.enum(['approved', 'changes_requested']), created: time }),
+    ),
+    qa: z.array(z.strictObject({ seq: z.number().int(), project: z.string(), bundle: digest, result: z.string().describe('JSON, as it was sent.'), created: time })),
+  })
+  .meta({ id: 'Review', description: 'A package, the decisions about it and the testers\' records.' })
+const Manifest = z
+  .strictObject({
+    ...Summary,
+    schema: z.literal('tt-bundle/1'),
+    bundleId: id,
+    version: z.number().int(),
+    studioCommit: z.string(),
+    sourceFingerprint: digest,
+    exporterVersion: z.string(),
+    sdkRange: z.string(),
+    approvals: z.array(z.number().int()),
+  })
+  .meta({ id: 'Manifest', description: 'What a published package holds.' })
+const Release = z.strictObject({ hash: digest, manifest: Manifest })
+const filed = z.array(z.strictObject({ name: z.string(), hash: digest, bytes: z.number().int() }))
+const Plan = z
+  .strictObject({ kind: z.literal('verify'), input: ref, revisionHash: digest, contract: digest, files: filed, cost: z.literal(0) })
+  .meta({ id: 'Plan', description: 'What a job would do: check that every file of a version is what the store says.' })
+const Job = z
+  .strictObject({
+    project: z.string(),
+    id: z.string(),
+    request_key: z.string(),
+    payload: Plan,
+    kind: z.literal('verify'),
+    status: z.enum(['queued', 'running', 'cancelling', 'cancelled', 'succeeded', 'failed']),
+    attempt: z.number().int(),
+    created: time,
+    report: filed.nullable(),
+  })
+  .meta({ id: 'Job' })
+const part = z.strictObject({ version: z.number().int(), data: z.unknown() })
+const named = z.strictObject({ id, label: z.string(), rev: z.number().int() })
+const known = rights.extend({ forbids: z.boolean().describe('The terms inside the file do not allow sharing it.') }).strict()
+const Document = z
+  .strictObject({
+    project: z.string(),
+    revision: z.number().int().describe('The number to send as "base" with the next save; 0 before the first.'),
+    state: z.strictObject({
+      note: z.string(),
+      removed: z.array(id).describe('Items of the project\'s own list that are hidden.'),
+      labels: z.record(id, z.string()).describe('New names of items.'),
+      cues: z.record(id, z.number()).describe('Old field of the part "cue-levels".'),
+      presets: z.string().describe('Old field of the part "vfx.presets".'),
+      shaders: z.string().describe('Old field of the part "shader.presets".'),
+      prism: z.string().describe('Old field of the part "prism.presets".'),
+      view: z.string(),
+      models: z.array(named).describe('The saved models in use, each at one version.'),
+      extensions: z.record(z.string(), part).describe('Each tool\'s own part, by its id.'),
+    }),
+    modelHashes: z.record(id, digest),
+    modelRights: z.record(id, known),
+    backups: z.array(z.number().int()).describe('The revisions a reset kept.'),
+    backupTimes: z.array(time),
+  })
+  .meta({ id: 'Document', description: 'The working document of a project: everything the Studio saves.' })
+const version = z.strictObject({
+  rev: z.number().int(),
+  created: time,
+  hash: digest,
+  bytes: z.number().int(),
+  rights,
+  triangles: z.number().int().optional(),
+  bones: z.number().int().optional(),
+  clips: z.number().int().optional(),
+  forbids: z.boolean(),
+})
+const NewProject = z.strictObject({ id: z.string(), name: z.string() })
+
+// ---- Examples -------------------------------------------------------------------------------------------------------
+const OTHER = '60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752'
+const JOB = '6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11'
+const SWORD = { asset: 'sword', rev: 3 }
+const file = { name: 'sword.glb', hash: HASH, bytes: 48213 }
+const summary = {
+  projectId: 'my-game',
+  root: SWORD,
+  gameProfileHash: OTHER,
+  moveContractHash: OTHER,
+  rigHash: null,
+  dependencies: [{ ...SWORD, hash: HASH, dependencies: [] }],
+  files: [{ id: 'sword/sword.glb', role: 'sword', path: 'sword.glb', bytes: 48213, sha256: HASH, scope: 'redistributable', required: true, dependencies: [] }],
+}
+const candidate = { bundle: OTHER, summary, preview: HASH }
+const review = {
+  bundle: OTHER,
+  summary,
+  steps: [{ step: 'content', preview: HASH }, { step: 'publish', preview: HASH }],
+  history: [{ seq: 1, project: 'my-game', bundle: OTHER, step: 'content', preview: HASH, actor: 'local-owner', decision: 'approved', created: AT }],
+  qa: [],
+}
+const manifest = { ...summary, schema: 'tt-bundle/1', bundleId: 'sword', version: 1, studioCommit: '4c1d5e0', sourceFingerprint: HASH, exporterVersion: '1.0.0', sdkRange: '1.x', approvals: [1, 2] }
+const plan = { kind: 'verify', input: SWORD, revisionHash: HASH, contract: OTHER, files: [file], cost: 0 }
+const job = { project: 'my-game', id: JOB, request_key: 'check-sword-3', payload: plan, kind: 'verify', status: 'queued', attempt: 0, created: AT, report: null }
+const grant = { worker: 'worker-1', attempt: 1, token: JOB }
+const state = {
+  note: 'Second pass on the sword',
+  removed: [],
+  labels: { sword: 'Long sword' },
+  cues: {},
+  presets: '',
+  shaders: '',
+  prism: '',
+  view: '',
+  models: [{ id: LOCAL, label: 'Sword', rev: 1 }],
+  extensions: { 'effects.levels': { version: 1, data: { slash: 0.8 } } },
+}
+const document = { project: 'my-game', revision: 8, state, modelHashes: { [LOCAL]: HASH }, modelRights: { [LOCAL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [5], backupTimes: [AT] }
+const { cues, presets, shaders, prism, ...sent } = state
+
+const NAMED = { asset: id.describe('The id of the asset.'), rev: whole.describe('The number of its version, from 1.') }
+const RELEASE = { name: id.describe('The id of the package: that of its main asset.'), version: whole.describe('Its number, from 1.') }
+/** One command of the working document's address, by its "action". */
+const command = <T extends { options: readonly { shape: { action: { value: string } } }[] }, A extends T['options'][number]['shape']['action']['value']>(all: T, action: A) =>
+  all.options.find((o) => o.shape.action.value === action) as Extract<T['options'][number], { shape: { action: { value: A } } }>
+const editing = { group: 'Working document', method: 'POST', api: P + 'editor', studio: EDITOR, hosted: true, who: ['owner'] } as const
+const ONCE = 'A change nobody has seen is never lost: a save from an older revision is refused, and "request" (a UUID of yours) makes a save that is sent twice count once.'
+
+export const STORE = {
+  // ---- The server ----
+  health: route({
+    group: 'The server',
+    method: 'GET',
+    api: '/health',
+    who: ['anyone'],
+    agent: 'look',
+    does: 'Says that the local API answers.',
+    answer: z.strictObject({ ready: z.literal(true) }),
+    example: { answer: { ready: true } },
+  }),
+  'admin.page': route({
+    group: 'The server',
+    method: 'GET',
+    api: '/',
+    who: ['anyone'],
+    agent: 'never',
+    does: 'The admin page: the owner pastes a key and looks at the catalogue, decides on packages and starts jobs.',
+    answer: { type: 'text/html', is: 'the page' },
+    example: {},
+  }),
+  'admin.script': route({ group: 'The server', method: 'GET', api: '/app.js', who: ['anyone'], agent: 'never', does: 'The script of the admin page.', answer: { type: 'text/javascript', is: 'the script' }, example: {} }),
+  'admin.style': route({ group: 'The server', method: 'GET', api: '/style.css', who: ['anyone'], agent: 'never', does: 'The styles of the admin page.', answer: { type: 'text/css', is: 'the styles' }, example: {} }),
+
+  // ---- Projects ----
+  'projects.create': route({
+    group: 'Projects',
+    method: 'POST',
+    api: '/studio-api/v1/editor-projects',
+    studio: '/__studio/projects',
+    hosted: true,
+    who: ['create'],
+    agent: 'never',
+    does: 'Makes a new, empty project.',
+    more: 'The local API takes the key in <AAA_HOME>/sessions/create.key, which can do nothing else, and at most 1 KB.',
+    body: projectInput,
+    answer: NewProject,
+    errors: ['PROJECT_CREATE_FAILED'],
+    example: { body: { name: 'My game' }, answer: { id: LOCAL, name: 'My game' } },
+  }),
+  capabilities: route({
+    group: 'Projects',
+    method: 'GET',
+    api: P + 'capabilities',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'What this project is and what your key may do in it.',
+    answer: z.strictObject({
+      project: z.string(),
+      contract: digest,
+      version: z.literal(1),
+      runners: z.array(z.string()),
+      storage: z.literal('sqlite'),
+      access: z.enum(['owner', 'read']),
+      kind: z.enum(['package', 'local', 'listed']),
+      editable: z.boolean().describe('It has a working document.'),
+      features: z.array(z.enum(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])),
+    }),
+    example: { answer: { project: 'my-game', contract: OTHER, version: 1, runners: ['verify'], storage: 'sqlite', access: 'read', kind: 'package', editable: true, features: ['vfx-library', 'avatar'] } },
+  }),
+
+  // ---- The working document ----
+  'document.read': route({
+    group: 'Working document',
+    method: 'GET',
+    api: P + 'editor',
+    studio: EDITOR,
+    hosted: true,
+    who: ['owner'],
+    agent: 'edit',
+    does: 'The working document at its newest revision.',
+    answer: Document,
+    errors: ['PROJECT_CONFLICT', 'PROFILE_CONFLICT', 'CHECKSUM_FAILED', 'MISSING_ARTIFACT', 'BAD_MODEL'],
+    example: { answer: document },
+  }),
+  'document.save': route({
+    ...editing,
+    agent: 'edit',
+    does: 'Saves the working document as a new revision; with "upload", also a new model, or a new version of one.',
+    more: `${ONCE} Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.`,
+    body: command(documentCommand, 'save'),
+    answer: Document,
+    errors: ['STALE_BASE', 'EXTENSION_CONFLICT', 'BAD_EXTENSION', 'EXTENSION_LIMIT', 'UNKNOWN_MODEL', 'INVALID_GLB', 'EXTERNAL_URI', 'RIGHTS_INCOMPLETE', 'RIGHTS_FORBIDDEN', 'RIGHTS_STALE', 'DISK_FULL', 'WRITER_BUSY'],
+    example: { body: { action: 'save', base: 7, request: JOB, state: sent }, answer: document },
+  }),
+  'document.reset': route({
+    ...editing,
+    agent: 'never',
+    does: 'Empties the working document, after keeping a copy of it.',
+    body: command(documentCommand, 'reset'),
+    answer: Document,
+    errors: ['STALE_BASE', 'BACKUP_FAILED', 'DISK_FULL', 'WRITER_BUSY'],
+    example: { body: { action: 'reset', base: 8 }, answer: { ...document, revision: 9, state: { ...state, note: '', labels: {}, models: [], extensions: {} }, modelHashes: {}, modelRights: {}, backups: [8, 5], backupTimes: [AT, AT] } },
+  }),
+  'document.restore': route({
+    ...editing,
+    agent: 'edit',
+    does: 'Brings back the copy a reset kept, as a new revision.',
+    body: command(documentCommand, 'restore'),
+    answer: Document,
+    errors: ['STALE_BASE', 'NO_BACKUP', 'DISK_FULL', 'WRITER_BUSY'],
+    example: { body: { action: 'restore', base: 9, revision: 8 }, answer: { ...document, revision: 10 } },
+  }),
+
+  // ---- Saved models ----
+  'models.versions': route({
+    ...editing,
+    group: 'Saved models',
+    agent: 'edit',
+    does: 'Every version of a saved model, or of a finished character, newest first, with what the file holds and its rights.',
+    body: command(modelCommand, 'versions'),
+    answer: z.strictObject({ versions: z.array(version) }),
+    errors: ['NOT_FOUND'],
+    example: { body: { action: 'versions', id: LOCAL }, answer: { versions: [{ rev: 1, created: AT, hash: HASH, bytes: 48213, rights: { scope: 'private', author: '', source: '', licence: '' }, triangles: 1204, bones: 0, clips: 0, forbids: false }] } },
+  }),
+  'models.characters': route({
+    ...editing,
+    group: 'Saved models',
+    agent: 'edit',
+    does: 'The characters finished in the workshop, each at the version in use.',
+    body: command(modelCommand, 'characters'),
+    answer: z.strictObject({ characters: z.array(named.extend({ hash: digest, versions: z.number().int(), rights: known }).strict()) }),
+    example: { body: { action: 'characters' }, answer: { characters: [{ id: 'c_4k2m9x1a', label: 'Knight', rev: 2, hash: HASH, versions: 2, rights: { scope: 'private', author: '', source: '', licence: '', forbids: true } }] } },
+  }),
+  'models.deleted': route({
+    ...editing,
+    group: 'Saved models',
+    agent: 'edit',
+    does: 'The models taken out of the document that the store still holds. A save that names one again puts it back.',
+    body: command(modelCommand, 'deleted'),
+    answer: z.strictObject({ deleted: z.array(named.extend({ hash: digest, versions: z.number().int(), bytes: z.number().int(), inBackup: z.boolean() }).strict()) }),
+    example: { body: { action: 'deleted' }, answer: { deleted: [{ id: LOCAL, label: 'Sword', rev: 1, hash: HASH, versions: 1, bytes: 48213, inBackup: false }] } },
+  }),
+  'models.file': route({
+    ...editing,
+    group: 'Saved models',
+    agent: 'edit',
+    does: 'The file of a saved model or a finished character, at the version in use or at the one named.',
+    body: command(modelCommand, 'model'),
+    answer: z.strictObject({ base64: z.string() }),
+    errors: ['NOT_FOUND', 'BAD_MODEL', 'CHECKSUM_FAILED', 'MISSING_ARTIFACT'],
+    example: { body: { action: 'model', id: LOCAL, rev: 1 }, answer: { base64: 'Z2xURgIAAAA=' } },
+  }),
+  'models.purge': route({
+    ...editing,
+    group: 'Saved models',
+    agent: 'never',
+    does: 'Deletes a model for good, with all its versions. It cannot be brought back.',
+    body: command(modelCommand, 'purge'),
+    answer: z.strictObject({ freed: z.number().int().describe('Bytes given back.') }),
+    errors: ['NOT_FOUND', 'MODEL_IN_USE', 'MODEL_IN_BACKUP'],
+    example: { body: { action: 'purge', id: LOCAL }, answer: { freed: 48213 } },
+  }),
+  'pictures.read': route({
+    ...editing,
+    group: 'Saved models',
+    agent: 'edit',
+    does: 'The small pictures of models, by the SHA-256 of their files; one that nobody drew yet is left out.',
+    body: command(pictureCommand, 'pictures'),
+    answer: z.strictObject({ pictures: z.record(digest, z.string().describe('A data: URL.')) }),
+    example: { body: { action: 'pictures', hashes: [HASH] }, answer: { pictures: { [HASH]: 'data:image/png;base64,iVBORw0KGgo=' } } },
+  }),
+  'pictures.save': route({
+    ...editing,
+    group: 'Saved models',
+    agent: 'never',
+    does: 'Keeps the small picture the Studio drew of a model.',
+    body: command(pictureCommand, 'picture'),
+    answer: z.strictObject({ saved: digest }),
+    errors: ['BAD_PICTURE'],
+    example: { body: { action: 'picture', hash: HASH, base64: 'iVBORw0KGgo=' }, answer: { saved: HASH } },
+  }),
+
+  // ---- The catalogue ----
+  'assets.list': route({
+    group: 'Catalogue',
+    method: 'GET',
+    api: P + 'assets',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'The assets of the project by id, 50 at a time, each at its newest version.',
+    query: { q: z.string().optional().describe('Only ids that hold this text.'), cursor: z.string().optional().describe('"next" of the page before.') },
+    answer: z.strictObject({ items: z.array(z.strictObject({ asset: id, head: z.number().int(), hash: digest, created: time, scope })), next: id.nullable() }),
+    example: { query: { q: 'sword' }, answer: { items: [{ asset: 'sword', head: 3, hash: HASH, created: AT, scope: 'redistributable' }], next: null } },
+  }),
+  'assets.read': route({
+    group: 'Catalogue',
+    method: 'GET',
+    api: P + 'assets/{asset}/versions/{rev}',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'One version of an asset: its files by name, size and SHA-256, its rights and what it depends on.',
+    params: NAMED,
+    answer: Revision,
+    example: { params: SWORD, answer: { project: 'my-game', ...SWORD, hash: HASH, contract: OTHER, metadata: {}, created: AT, scope: 'redistributable', proof: 'Made for this game', files: [{ ...file, missing: false }], dependencies: [] } },
+  }),
+  'assets.save': route({
+    group: 'Catalogue',
+    method: 'POST',
+    api: P + 'assets/{asset}/versions',
+    who: ['owner'],
+    agent: 'edit',
+    does: 'Saves a new version of an asset.',
+    more: 'The same content again answers with the version it already has. In a project of the Studio the ids "studio-editor" and "local-…" are the working document\'s.',
+    params: { asset: NAMED.asset },
+    headers: { 'If-Match': '"<base>": the newest version you read, 0 for the first' },
+    once: true,
+    body: revision,
+    answer: Revision,
+    errors: ['BASE_REQUIRED', 'STALE_BASE', 'RESERVED_ASSET', 'EMPTY_FILE', 'DUPLICATE_FILE', 'DUPLICATE_DEPENDENCY', 'DEPENDENCY_CYCLE'],
+    example: {
+      params: { asset: 'sword' },
+      body: { base: 2, source: 'my-game', scope: 'redistributable', proof: 'Made for this game', files: [{ name: 'sword.glb', base64: 'Z2xURgIAAAA=' }] },
+      answer: { project: 'my-game', ...SWORD, hash: HASH, contract: OTHER, metadata: {}, created: AT, scope: 'redistributable', proof: 'Made for this game', files: [{ ...file, missing: false }], dependencies: [] },
+    },
+  }),
+  'remarks.list': route({
+    group: 'Catalogue',
+    method: 'GET',
+    api: P + 'notes',
+    who: ['owner'],
+    refused: 'NOT_FOUND',
+    agent: 'never',
+    does: 'The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio.',
+    query: NAMED,
+    answer: z.array(z.strictObject({ seq: z.number().int(), project: z.string(), asset: id, rev: z.number().int(), frame: z.number().int(), body: z.string(), created: time })),
+    example: { query: SWORD, answer: [{ seq: 1, project: 'my-game', ...SWORD, frame: 12, body: 'The guard is too thin', created: AT }] },
+  }),
+  'remarks.add': route({
+    group: 'Catalogue',
+    method: 'POST',
+    api: P + 'notes',
+    who: ['owner'],
+    agent: 'never',
+    does: 'Writes a remark on one version of an asset.',
+    once: true,
+    body: ref.extend({ frame: z.number().int().nonnegative(), body: z.string().trim().min(1).max(4096) }),
+    answer: saved,
+    errors: ['NOT_FOUND'],
+    example: { body: { ...SWORD, frame: 12, body: 'The guard is too thin' }, answer: { saved: true } },
+  }),
+
+  // ---- Packages ----
+  'bundles.validate': route({
+    group: 'Packages',
+    method: 'POST',
+    api: P + 'bundles/validate',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'Shows the package a version would make, and saves nothing.',
+    body: ref,
+    answer: Candidate,
+    errors: ['RIGHTS_DENIED', 'STALE_CANDIDATE', 'MIXED_REVISIONS', 'MIXED_CONTRACT', 'DUPLICATE_FILE', 'MISSING_ARTIFACT', 'CHECKSUM_FAILED'],
+    example: { body: SWORD, answer: candidate },
+  }),
+  'bundles.prepare': route({
+    group: 'Packages',
+    method: 'POST',
+    api: P + 'bundles/prepare',
+    who: ['owner'],
+    agent: 'never',
+    does: 'Makes the package and opens its two reviews.',
+    once: true,
+    body: ref,
+    answer: Candidate,
+    errors: ['RIGHTS_DENIED', 'STALE_CANDIDATE', 'MIXED_REVISIONS', 'MIXED_CONTRACT', 'DUPLICATE_FILE', 'MISSING_ARTIFACT', 'CHECKSUM_FAILED'],
+    example: { body: SWORD, answer: candidate },
+  }),
+  'reviews.read': route({
+    group: 'Packages',
+    method: 'GET',
+    api: P + 'reviews/{bundle}',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'A package with every decision about it.',
+    params: { bundle: digest.describe('"bundle" of the package.') },
+    answer: Review,
+    example: { params: { bundle: OTHER }, answer: review },
+  }),
+  'reviews.decide': route({
+    group: 'Packages',
+    method: 'POST',
+    api: P + 'reviews/{bundle}/decisions',
+    who: ['owner'],
+    agent: 'never',
+    does: 'The user\'s decision on a package: first on its content, then on publishing it.',
+    params: { bundle: digest.describe('"bundle" of the package.') },
+    once: true,
+    body: decision,
+    answer: Review,
+    errors: ['STALE_PREVIEW', 'CONTENT_REQUIRED', 'RIGHTS_DENIED', 'STALE_CANDIDATE'],
+    example: { params: { bundle: OTHER }, body: { step: 'content', decision: 'approved', preview: HASH }, answer: review },
+  }),
+  'releases.publish': route({
+    group: 'Packages',
+    method: 'POST',
+    api: P + 'releases',
+    who: ['owner'],
+    agent: 'never',
+    does: 'Publishes an approved package under the next number.',
+    once: true,
+    body: z.object({ bundle: digest, version: z.number().int().positive() }).strict(),
+    answer: Release,
+    errors: ['APPROVAL_REQUIRED', 'APPROVAL_CHANGED', 'VERSION_CONFLICT', 'RIGHTS_DENIED', 'STALE_PREVIEW', 'STALE_CANDIDATE', 'NOT_FOUND'],
+    example: { body: { bundle: OTHER, version: 1 }, answer: { hash: HASH, manifest } },
+  }),
+  'releases.read': route({
+    group: 'Packages',
+    method: 'GET',
+    api: P + 'releases/{name}/{version}',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'A published package: its hash and its manifest, after every file was checked.',
+    params: RELEASE,
+    query: { hash: z.string().optional().describe('Answer only when the package still has this hash.') },
+    answer: Release,
+    errors: ['MANIFEST_MISMATCH', 'MISSING_ARTIFACT', 'CHECKSUM_FAILED', 'BAD_PATH', 'EXTRA_FILE'],
+    example: { params: { name: 'sword', version: 1 }, query: { hash: HASH }, answer: { hash: HASH, manifest } },
+  }),
+  'releases.manifest': route({
+    group: 'Packages',
+    method: 'GET',
+    api: P + 'releases/{name}/{version}/manifest',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'Only the manifest of a published package.',
+    params: RELEASE,
+    query: { hash: z.string().optional().describe('Answer only when the package still has this hash.') },
+    answer: Manifest,
+    errors: ['MANIFEST_MISMATCH', 'MISSING_ARTIFACT', 'CHECKSUM_FAILED', 'BAD_PATH', 'EXTRA_FILE'],
+    example: { params: { name: 'sword', version: 1 }, answer: manifest },
+  }),
+  'releases.revoke': route({
+    group: 'Packages',
+    method: 'POST',
+    api: P + 'releases/{name}/{version}/revoke',
+    who: ['owner'],
+    agent: 'never',
+    does: 'Takes a published package back. Its number is not used again.',
+    params: RELEASE,
+    once: true,
+    body: z.object({}),
+    answer: z.strictObject({ revoked: z.literal(true) }),
+    errors: ['NOT_FOUND'],
+    example: { params: { name: 'sword', version: 1 }, body: {}, answer: { revoked: true } },
+  }),
+  'qa.add': route({
+    group: 'Packages',
+    method: 'POST',
+    api: P + 'qa-runs',
+    who: ['owner'],
+    agent: 'edit',
+    does: 'Keeps a tester\'s record of one moment of a package: what was expected and what happened.',
+    once: true,
+    body: z
+      .object({
+        bundle: digest,
+        replayId: id,
+        tick: z.number().int().nonnegative(),
+        actorId: id,
+        cameraProfile: id,
+        outcome: z.string().max(100),
+        expected: z.string().max(300),
+        actual: z.string().max(300),
+      })
+      .strict(),
+    answer: saved,
+    errors: ['NOT_FOUND'],
+    example: { body: { bundle: OTHER, replayId: 'replay-1', tick: 180, actorId: 'knight', cameraProfile: 'side', outcome: 'failed', expected: 'The hit lands', actual: 'The hit misses' }, answer: { saved: true } },
+  }),
+
+  // ---- Jobs ----
+  'jobs.plan': route({
+    group: 'Jobs',
+    method: 'POST',
+    api: P + 'plans',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'Shows the check a job would run on a version, and starts nothing.',
+    body: ref,
+    answer: Plan,
+    errors: ['MISSING_ARTIFACT'],
+    example: { body: SWORD, answer: plan },
+  }),
+  'jobs.submit': route({
+    group: 'Jobs',
+    method: 'POST',
+    api: P + 'jobs',
+    who: ['owner'],
+    agent: 'edit',
+    does: 'Puts a check of a version in the queue. The answer names its address in Location.',
+    once: true,
+    body: ref,
+    status: 202,
+    answer: Job,
+    errors: ['MISSING_ARTIFACT'],
+    example: { body: SWORD, answer: job },
+  }),
+  'jobs.read': route({
+    group: 'Jobs',
+    method: 'GET',
+    api: P + 'jobs/{job}',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'How a job stands, and its report once it is done.',
+    params: { job: id },
+    answer: Job,
+    example: { params: { job: JOB }, answer: { ...job, status: 'succeeded', attempt: 1, report: [file] } },
+  }),
+  'jobs.cancel': route({
+    group: 'Jobs',
+    method: 'POST',
+    api: P + 'jobs/{job}/cancel',
+    who: ['owner'],
+    agent: 'edit',
+    does: 'Stops a job: at once while it waits, at its next heartbeat while it runs.',
+    params: { job: id },
+    once: true,
+    body: z.object({}),
+    answer: Job,
+    example: { params: { job: JOB }, body: {}, answer: { ...job, status: 'cancelled' } },
+  }),
+  'worker.claim': route({
+    group: 'Jobs',
+    method: 'POST',
+    api: P + 'worker/claim',
+    who: ['worker'],
+    agent: 'never',
+    does: 'The worker takes the oldest waiting job for 30 seconds; null when there is none.',
+    body: z.object({ worker: id }).strict(),
+    answer: z.strictObject({ job: z.string(), ...{ worker: id, attempt: z.number().int(), token: z.uuid() }, payload: Plan }).nullable(),
+    example: { body: { worker: 'worker-1' }, answer: { job: JOB, ...grant, payload: plan } },
+  }),
+  'worker.report': route({
+    group: 'Jobs',
+    method: 'POST',
+    api: P + 'attempts/{job}/{action}',
+    who: ['worker'],
+    agent: 'never',
+    does: 'The worker\'s side of a job it took: input gives the files, heartbeat asks for 30 more seconds, and complete, fail or cancel ends it.',
+    params: { job: id, action: z.string().meta({ enum: ['input', 'heartbeat', 'complete', 'fail', 'cancel'] }) },
+    body: attemptInput,
+    answer: z.union([
+      z.strictObject({ files: z.array(z.strictObject({ name: z.string(), base64: z.string() })) }).describe('Of input.'),
+      z.strictObject({ status: z.enum(['running', 'cancelling', 'cancelled', 'succeeded', 'failed']) }),
+    ]),
+    errors: ['BAD_ACTION', 'LEASE_LOST', 'CANCELLING', 'WRONG_OUTPUT', 'WRONG_BYTES', 'CHECKSUM_FAILED', 'MISSING_ARTIFACT'],
+    example: { params: { job: JOB, action: 'complete' }, body: { ...grant, report: [file] }, answer: { status: 'succeeded' } },
+  }),
+}

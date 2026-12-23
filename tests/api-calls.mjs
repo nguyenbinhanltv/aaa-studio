@@ -1,14 +1,15 @@
 // The API as programs call it: a fixed list of calls to the store's server (apps/api/server.ts) and to the Studio's
 // (tools/vite-*.ts, with the store's server off and then on), each answer compared with the one written down in
 // tests/fixtures/api-calls.json, and each address, answer and error compared with the one table of routes
-// (apps/api/routes.ts). No browser, nothing outside a temporary folder.
+// (apps/api/routes). No browser, nothing outside a temporary folder.
 //   node tests/api-calls.mjs
 //   node tests/api-calls.mjs --root <checkout> --write     write the answers of another checkout's code: what the API
 //                                                          answered before a change that must not be felt
 // The list was written down with the code before the table existed (commit 82c1d9ee), so it says what "answers as before"
-// means: the same status and the same body. An error may say more than it did (a sentence, a hint). CHANGED holds each
-// answer that is different on purpose, and why.
+// means: the same status and the same body. An error may say more than it did (a sentence, a hint); what else is different
+// on purpose stands below, with the reason.
 import './lib/tmp.mjs'
+import * as sample from './lib/avatar-sample.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -32,7 +33,7 @@ const P = 'studio-demo'
 // ---- Calling, and what an answer is reduced to: what changes from run to run (ids, times, hashes) has a name instead.
 const NEW = [
   [/\blocal-[0-9a-f]{8}-[0-9a-f-]{27}\b/g, '<local>'],
-  [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, '<uuid>'],
+  [/(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, '<uuid>'],
   [/\b[0-9a-f]{64}\b/g, '<sha256>'],
   [/\b[0-9a-f]{40}\b/g, '<commit>'],
   [/\bc_[0-9a-z]{8}\b/g, '<character>'],
@@ -70,7 +71,7 @@ async function call(server, method, at, { as = '', body, raw, type, headers = {}
   const named = `${server.name} ${method} ${plain(at)}${as ? ' · ' + as : ''}`
   const n = calls.filter((c) => c.named === named).length + 1
   const name = n > 1 ? `${named} (${n})` : named
-  calls.push({ name, named, server: server.kind, method, at, status: r.status, type: sort, doc, answer: doc === undefined ? (bytes.length ? '<bytes>' : '') : plain(doc) })
+  calls.push({ name, named, server: server.kind, method, at: new URL(server.origin + at), body, says: r.headers, status: r.status, type: sort, doc, answer: doc === undefined ? (bytes.length ? '<bytes>' : '') : plain(doc) })
   return { status: r.status, doc, bytes, headers: r.headers }
 }
 
@@ -263,6 +264,10 @@ async function editorCalls(who, at) {
   last = (await send('restore', { action: 'restore', base: base(), revision: last.backups[0] })).doc
   await save('model taken out', { models: [] })
   await send('deleted, one', { action: 'deleted' })
+  await save('upload to delete for good', {}, { upload: { label: 'Tạm', base64: glb } })
+  const short = last.state.models[0].id
+  await save('taken out', { models: [] })
+  await send('purge', { action: 'purge', id: short })
   await call(who, 'GET', at, { as: 'at the end' })
 }
 
@@ -296,7 +301,8 @@ async function workshopCalls(who, at, folder) {
   await call({ ...who, origin: new URL(who.origin).origin }, 'GET', thumb.url)
   await go('GET', `/${A}/files/project.json`)
   await go('GET', `/${A}/export.vrm`)
-  await go('GET', `/${A}/export.charakit`)
+  const kit = (await go('GET', `/${A}/export.charakit`)).bytes
+  await go('POST', '/import', { as: 'a character', raw: kit, type: 'application/octet-stream' })
   await go('POST', '/import', { raw: Buffer.from('nothing'), type: 'application/octet-stream' })
   await go('GET', '/import')
   await go('POST', `/${A}/remake`, { body: { from: 'source' } })
@@ -365,19 +371,41 @@ async function workshopCalls(who, at, folder) {
   await go('POST', `/${C}/versions/9/pick`, { body: {} })
   await go('GET', `/${C}/versions/1/pick`)
   await go('POST', `/${C}/remake`, { as: 'a copy', body: { from: 'expressions', copy: true, name: 'Làm lại' } })
+  // The user's own meshes; then an agent's whole turn, and one the user stops.
+  const fbx = fs.readFileSync(path.join(HERE, 'tests/fixtures/avatar-fbx/assembled-part.fbx'))
+  const atImages = (p) => void (p.app = { ...p.app, step: 'images' })
+  const D = (await go('POST', '', { as: 'own meshes', body: { name: 'Lưới' } })).doc.id
+  await change(folder, D, atImages)
+  await go('POST', `/${D}/early/model`, { as: 'too early', body: {} })
+  await go('PATCH', `/${D}/early`, { as: 'own meshes', body: { meshSource: 'file' } })
+  for (const part of ['head', 'body', 'leg']) await put(`/${D}/early/model/${part}`, fbx, undefined, 'own meshes')
+  await go('PATCH', `/${D}/early`, { as: 'turned', body: { turn: 'head' } })
+  await go('POST', `/${D}/early/model`, { as: 'both there', body: {} })
+  const E = (await go('POST', '', { as: 'by an agent', body: { name: 'Nhờ' } })).doc.id
+  await change(folder, E, atImages)
+  const ask = async (kind) => (await go('POST', '/requests', { as: kind, body: { characterId: E, kind } })).doc.request.id
+  const S = await ask('models')
+  await go('POST', `/requests/${S}/begin`, { as: 'models', body: {} })
+  await go('POST', `/requests/${S}/complete`, { as: 'nothing made', body: {} })
+  await change(folder, E, sample.models)
+  await go('POST', `/requests/${S}/complete`, { as: 'made', body: {} })
+  await go('POST', `/requests/${await ask('materials')}/cancel`, { as: 'waiting', body: {} })
 }
-async function finish(root, id) {
+/** Change a character's folder as the agent's scripts do. */
+async function change(root, id, how) {
   const { characterFolder } = await from('apps/api/avatar/store/characters.mjs')
   const { updateCharacter } = await from('pipelines/avatar/early-store.mjs')
+  await updateCharacter(characterFolder(id, root), how, { root })
+}
+async function finish(root, id) {
   const { sampleVRM } = await from('packages/avatar/sample-vrm.mjs')
-  const sample = await import('./lib/avatar-sample.mjs')
-  await updateCharacter(characterFolder(id, root), (p, f) => {
+  await change(root, id, (p, f) => {
     sample.models(p, f)
     sample.materials(p, f)
     sample.rig(p, f, sampleVRM({ name: 'Xong', expressions: false }))
     sample.expressions(p, f, sampleVRM({ name: 'Xong' }))
     p.app = { ...p.app, step: 'expressions' }
-  }, { root })
+  })
 }
 
 // ---- The Studio's server ----------------------------------------------------------------------------------------------
@@ -560,15 +588,71 @@ for (const c of calls) {
   if (c.status !== status) wrong.push(`${c.name}: ${c.status}, was ${old.status}`)
   if (c.type !== old.type) wrong.push(`${c.name}: ${c.type}, was ${old.type}`)
   const answer = c.status >= 400 ? less(c.answer, old.answer) : c.answer
-  if (!isDeepStrictEqual(sorted(answer), sorted(old.answer))) wrong.push(`${c.name}:\n    now ${JSON.stringify(answer).slice(0, 400)}\n    was ${JSON.stringify(old.answer).slice(0, 400)}`)
+  if (!isDeepStrictEqual(sorted(answer), sorted(old.answer))) wrong.push(`${c.name}: ${differs(answer, old.answer)}`)
 }
 for (const name of before.keys()) wrong.push(`${name}: not called any more`)
-if (wrong.length) {
-  console.error(`api-calls: ${wrong.length} of ${calls.length} answers are not as before\n  ${wrong.join('\n  ')}`)
+fail('answers are not as before')
+
+// ---- The table ----------------------------------------------------------------------------------------------------------
+const { NAMES, ROUTES, errorsOf, find, isBytes } = await from('apps/api/routes/index.ts')
+const seen = new Set()
+/** What the table says of one call, or what is wrong with it. */
+function against(c) {
+  const at = c.at.pathname.replace(/\/+$/, '') || '/'
+  const server = c.server === 'store' ? 'api' : 'studio'
+  let names = find(server, c.method, at).map((h) => h.name)
+  if (names.length > 1) names = names.filter((n) => ROUTES[n].body.shape.action.value === c.body?.action)
+  const rows = names.map((n) => ROUTES[n])
+  const code = c.doc?.code ?? c.doc?.error?.code
+  if (c.status < 400) {
+    if (server === 'studio' && c.type === 'text/html') return // the page of the Studio, for an address that is nobody's
+    if (rows.length !== 1) return `answers, and the table has ${rows.length} rows for it`
+    const [row] = rows
+    seen.add(names[0])
+    if (![row.status ?? 200, row.or].includes(c.status)) return `the table does not say it may answer ${c.status}`
+    if (c.status === 304) return
+    if (isBytes(row.answer)) return row.answer.type === c.type || row.answer.type === 'application/octet-stream' ? undefined : `the table says ${row.answer.type}, not ${c.type}`
+    const read = row.answer.safeParse(c.doc)
+    return read.success ? undefined : `the answer is not what the table says: ${JSON.stringify(read.error.issues).slice(0, 600)}`
+  }
+  // An address or a method the table does not have is refused, as it should be.
+  if (!names.length || c.status === 405) return
+  if (rows.some((r) => code ? errorsOf(r).some((e) => e.code === code && e.status === c.status) : r.says?.[c.status])) return
+  return `the table does not say it may be refused with ${c.status} ${code ?? JSON.stringify(c.doc)}`
+}
+for (const c of calls) {
+  const what = against(c)
+  if (what) wrong.push(`${c.name}: ${what}`)
+}
+// No call here gets an answer from these, and why.
+const UNSEEN = { 'requests.close': 'after its time limit', 'finished.level': 'pipelines/avatar/lod.mjs', 'effects.job.start': 'runs a script', budgets: 'measures every model', 'settings.open': 'opens a window' }
+for (const name of NAMES) {
+  if (!seen.has(name) && !UNSEEN[name]) wrong.push(`${name}: no call here got an answer from it`)
+  if (seen.has(name) && UNSEEN[name]) wrong.push(`${name}: got an answer; take it off the list of those that do not`)
+  const { example, params = {}, query = {}, body, answer } = ROUTES[name]
+  const fits = (what, form, value) => {
+    const r = form.safeParse(value)
+    if (!r.success) wrong.push(`${name}: its example's ${what} is not what the row says: ${JSON.stringify(r.error.issues).slice(0, 400)}`)
+  }
+  for (const [k, form] of Object.entries(params)) fits(k, form, example.params?.[k])
+  for (const [k, form] of Object.entries(query)) fits(k, form, example.query?.[k])
+  if (body && !isBytes(body)) fits('body', body, example.body)
+  if (!isBytes(answer)) fits('answer', answer, example.answer)
+}
+fail('things differ from the table (apps/api/routes)')
+console.log(`api-calls: ${calls.length} calls answer as before, and as the table of ${NAMES.length} addresses says`)
+
+function fail(what) {
+  if (!wrong.length) return
+  console.error(`api-calls: ${wrong.length} ${what}\n  ${wrong.join('\n  ')}`)
   process.exit(1)
 }
-console.log(`api-calls: ${calls.length} calls answer as before`)
-
+/** Where two answers part. */
+function differs(now, was, at = '') {
+  if (now && was && typeof now === 'object' && typeof was === 'object')
+    for (const k of new Set([...Object.keys(now), ...Object.keys(was)])) if (!isDeepStrictEqual(sorted(now[k]), sorted(was[k]))) return differs(now[k], was[k], `${at}.${k}`)
+  return `${at || 'the answer'} is ${JSON.stringify(now)?.slice(0, 200)}, was ${JSON.stringify(was)?.slice(0, 200)}`
+}
 function sorted(v) {
   if (Array.isArray(v)) return v.map(sorted)
   return v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v

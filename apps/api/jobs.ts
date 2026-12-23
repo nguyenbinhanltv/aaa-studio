@@ -104,14 +104,15 @@ export function claim(s: Store, p: string, worker: string) {
     return { job: j, worker, attempt, token, payload }
   })
 }
-export const grant = z
+const grant = z
   .object({ worker: id, attempt: z.number().int().positive(), token: z.uuid() })
   .strict()
 const report = z
   .array(z.object({ name: z.string(), hash: digest, bytes: z.number().int().positive() }).strict())
   .max(64)
+export const attemptInput = grant.extend({ report: report.optional() })
 export function attempt(s: Store, p: string, j: string, action: string, input: unknown) {
-  const g = grant.extend({ report: report.optional() }).parse(input)
+  const g = attemptInput.parse(input)
   const lease = () =>
     s.one(
       'select * from job_attempts where project=? and job=? and worker=? and n=? and token_hash=?',

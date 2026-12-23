@@ -87,7 +87,7 @@ const changes = z
     presets: legacy.presets.optional(),
     shaders: legacy.shaders.optional(),
     prism: legacy.prism.optional(),
-    extensions: z.unknown().optional(),
+    extensions: z.unknown().optional().describe('Every tool\'s part: { "<id>": { "version": 1, "data": … } }. Left out, the parts stay as they are.'),
   })
   .strict()
 type Doc = z.infer<z.ZodObject<typeof shared>> & { extensions: Parts }
@@ -122,7 +122,7 @@ function toStored(doc: Doc) {
 const view = (doc: Doc) => ({ ...toStored(doc), extensions: doc.extensions })
 // The same request id on a retry returns the revision it already wrote (the answer was lost, not the save).
 const request = z.string().uuid().optional()
-const write = z.discriminatedUnion('action', [
+export const documentCommand = z.discriminatedUnion('action', [
   z
     .object({
       action: z.literal('save'),
@@ -234,7 +234,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
     })
   const picture = pictureCommand.safeParse(input)
   if (picture.success) return pictures(s, project, picture.data)
-  const cmd = write.parse(input)
+  const cmd = documentCommand.parse(input)
   const disk = statfsSync(s.root)
   ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL')
   return s.tx(() => {

@@ -1,0 +1,198 @@
+// The addresses only the Studio's own server has (npm run dev, npm run preview): the projects on this computer, and the
+// Studio's tools. Their handlers are in tools/vite-project.ts and tools/vite-studio-*.ts, and a clone answers them without
+// the store's packages, so they do not read this table; tests/api-calls.mjs asks both and compares.
+import { z } from 'zod'
+import { digest } from '../db.ts'
+import { CAPABILITIES } from '../registry.ts'
+import { HASH, LOCAL, route } from './route.ts'
+
+const T = '/__studio/projects/{project}/'
+const tool = (rest: string) => ({ studio: T + rest, old: '/__studio/' + rest })
+const HERE = { who: [], hosted: true } as const
+const MINE = { who: [] } as const
+const day = z.string().describe('ISO 8601.')
+const DAY = '2026-12-24T09:30:00.000Z'
+const NOTE = 'n20261224-093000-k3f'
+const LOCALLY = { 403: 'The call did not come from the Studio\'s page or a program of this computer.', 500: 'The server could not do it.' }
+
+const Decision = z
+  .strictObject({
+    id: z.string(),
+    status: z.string().describe('"available", or why the project does not open.'),
+    editable: z.boolean().describe('It has a working document.'),
+    capabilities: z.array(z.enum(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])),
+    http: z.number().int(),
+    code: z.string().describe('"OK", or the code of the refusal.'),
+    message: z.string(),
+    kind: z.enum(['package', 'local', 'listed']).optional(),
+    name: z.string().optional(),
+  })
+  .meta({ id: 'ProjectDecision', description: 'What the one registry says of a project (apps/api/registry.ts).' })
+const mine = { id: 'my-game', status: 'available', editable: true, capabilities: ['vfx-library', 'avatar'], http: 200, code: 'OK', message: '', kind: 'package', name: 'My game' }
+
+export const Note = z
+  .looseObject({
+    id: z.string().regex(/^n\d{8}-\d{6}-[a-z0-9]{3}$/).describe('"n", the day, the time and three signs.'),
+    created: day,
+    updated: day.optional().describe('Set by the server.'),
+    status: z.enum(['new', 'working', 'fixed', 'done', 'reopened']),
+    text: z.string(),
+    item: z.string().describe('The id of the item it is about.'),
+    itemName: z.string(),
+    history: z.array(z.looseObject({ at: day, status: z.string(), text: z.string().optional() })).optional(),
+    shot: z.string().optional().describe('The picture of the moment, shots/<id>.jpg.'),
+    reply: z.string().optional(),
+  })
+  .meta({ id: 'Note', description: 'A note the user wrote in the Studio on an item, often on a clip and a frame of it.' })
+const note = { id: NOTE, created: DAY, updated: DAY, status: 'new', text: 'The wrist bends too far', item: 'knight', itemName: 'Knight', history: [{ at: DAY, status: 'new' }], shot: `shots/${NOTE}.jpg` }
+
+const NOTES = { group: 'Notes of the user' } as const
+const VFX = { group: 'Effect dossiers' } as const
+const CHECK = { group: 'Budgets and test pictures' } as const
+const dossier = z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/).describe('<character>/<effect>')
+const Kept = z.strictObject({ path: z.string(), kept: z.string().nullable().describe('What the file before was kept as.'), same: z.literal(true).optional(), bytes: z.number().int().optional() })
+const RunningJob = z
+  .looseObject({ state: z.enum(['idle', 'running', 'done', 'failed']), tool: z.string().optional(), args: z.array(z.string()).optional(), code: z.number().int().nullable().optional(), log: z.array(z.string()).optional() })
+  .meta({ id: 'EffectJob', description: 'The one script that runs, or ran last.' })
+const NONE = 'No such dossier or file.'
+
+export const STUDIO = {
+  registry: route({
+    group: 'Projects', ...HERE, method: 'GET', studio: '/__studio/registry', agent: 'look',
+    does: 'Every project this computer knows, also one that does not open, and why.',
+    answer: z.array(Decision),
+    example: { answer: [mine] },
+  }),
+  'projects.list': route({
+    group: 'Projects', ...HERE, method: 'GET', studio: '/__studio/projects', agent: 'look',
+    does: 'The projects made in the Studio.',
+    answer: z.array(z.strictObject({ id: z.string(), name: z.string(), models: z.number().int().describe('How many models it has.') })),
+    example: { answer: [{ id: LOCAL, name: 'My game', models: 2 }] },
+  }),
+  'projects.read': route({
+    group: 'Projects', ...HERE, method: 'GET', studio: '/__studio/projects/{project}', agent: 'look',
+    does: 'Whether one project opens here, and why not. The status of the answer is that of its "code".',
+    answer: Decision,
+    errors: ['BAD_PROJECT_ID', 'PROJECT_NOT_FOUND', 'PROJECT_UNSUPPORTED', 'PROJECT_INVALID', 'PROJECT_NOT_AUTHORIZED'],
+    example: { answer: mine },
+  }),
+
+  'notes.studio.list': route({
+    ...NOTES, ...HERE, ...tool('notes'), method: 'GET', agent: 'look',
+    does: 'Every note of the project, in the order they were written.',
+    answer: z.array(Note),
+    says: LOCALLY,
+    example: { answer: [note] },
+  }),
+  'notes.studio.save': route({
+    ...NOTES, ...HERE, ...tool('notes'), method: 'POST', agent: 'never',
+    does: 'The Studio saves a note, new or changed, whole.',
+    body: z.object({ note: Note, image: z.string().optional().describe('The picture of the moment: a data: URL of a JPEG.') }),
+    answer: Note,
+    says: { ...LOCALLY, 400: 'The note has no text or a wrong id, or the picture is not a JPEG.' },
+    example: { body: { note }, answer: note },
+  }),
+  'notes.studio.picture': route({
+    ...NOTES, ...HERE, ...tool('notes/shots/{note}.jpg'), method: 'GET', agent: 'look',
+    does: 'The picture of the moment a note was written on.',
+    params: { note: z.string() },
+    answer: { type: 'image/jpeg', is: 'the picture' },
+    says: { ...LOCALLY, 404: 'The note has no picture.' },
+    example: { params: { note: NOTE } },
+  }),
+
+  'effects.list': route({
+    ...VFX, ...MINE, ...tool('vfx/effects'), method: 'GET', agent: 'look',
+    does: 'The dossiers of the effects being made, with the files each has.',
+    answer: z.strictObject({
+      root: z.string(),
+      effects: z.array(z.strictObject({ id: dossier, character: z.string(), effect: z.string(), brief: z.boolean(), spec: z.boolean(), log: z.boolean(), approved: z.array(z.string()), changed: day })),
+    }),
+    says: LOCALLY,
+    example: { answer: { root: 'work/vfx-ref', effects: [{ id: 'knight/slash', character: 'knight', effect: 'slash', brief: true, spec: false, log: false, approved: [], changed: DAY }] } },
+  }),
+  'effects.read': route({
+    ...VFX, ...MINE, ...tool('vfx/effect'), method: 'GET', agent: 'look',
+    does: 'One dossier: its brief, its spec, its log, and how far each step of the workflow is.',
+    query: { id: dossier },
+    answer: z.looseObject({ id: dossier, dir: z.string(), brief: z.string().nullable(), spec: z.unknown(), log: z.string().nullable(), steps: z.array(z.looseObject({ step: z.string(), title: z.string(), state: z.string() })), stills: z.array(z.string()), files: z.array(z.string()) }),
+    says: { ...LOCALLY, 400: 'The id is not <character>/<effect>.', 404: NONE },
+    example: { query: { id: 'knight/slash' }, answer: { id: 'knight/slash', dir: 'work/vfx-ref/knight/slash', brief: '# VFX brief …', spec: null, log: null, steps: [{ step: '00', title: 'Brief', state: 'none' }], stills: [], files: ['brief.md'] } },
+  }),
+  'effects.create': route({
+    ...VFX, ...MINE, ...tool('vfx/effect'), method: 'POST', agent: 'edit',
+    does: 'Starts a dossier with a brief filled in from an effect of the game or of a spec.',
+    body: z.object({ character: z.string().describe('Small letters, digits and hyphens.'), effect: z.string(), from: z.looseObject({ origin: z.enum(['game', 'spec']) }) }),
+    status: 201,
+    answer: z.strictObject({ id: dossier, written: z.array(z.string()) }),
+    says: { ...LOCALLY, 400: 'A name is not one, or the source is of another kind.', 409: 'The dossier has a brief already.' },
+    example: { body: { character: 'knight', effect: 'slash', from: { origin: 'game', id: 'game:slash', name: 'Slash' } }, answer: { id: 'knight/slash', written: ['brief.md'] } },
+  }),
+  'effects.file': route({
+    ...VFX, ...MINE, ...tool('vfx/file'), method: 'GET', agent: 'look',
+    does: 'A still, a video or a report of a dossier; it takes a byte range.',
+    query: { path: z.string().describe('<character>/<effect>/<file>') },
+    answer: { type: 'application/octet-stream', is: 'the file, under its own type' },
+    says: { ...LOCALLY, 403: 'The path leaves the dossier, or the tab does not show this file.', 404: NONE },
+    example: { query: { path: 'knight/slash/pose-12.png' } },
+  }),
+  'effects.text': route({
+    ...VFX, ...MINE, ...tool('vfx/file'), method: 'PUT', agent: 'edit',
+    does: 'Writes brief.md, spec.json or perf.md of a dossier; the file before is kept.',
+    query: { path: z.string().describe('<character>/<effect>/<file>') },
+    body: { type: 'text/plain', is: 'the text' },
+    answer: Kept,
+    says: { ...LOCALLY, 400: 'spec.json is not JSON.', 403: 'The path leaves the dossier, or the tab does not write this file.', 404: NONE },
+    example: { query: { path: 'knight/slash/spec.json' }, answer: { path: 'knight/slash/spec.json', kept: 'spec.r1.json' } },
+  }),
+  'effects.still': route({
+    ...VFX, ...MINE, ...tool('vfx/file'), method: 'POST', agent: 'edit',
+    does: 'Keeps a still of a dossier: pose-<frame>, take-<frame> or orbit-<number>.',
+    query: { path: z.string().describe('<character>/<effect>/<file>.png') },
+    body: { type: 'image/png', is: 'the picture' },
+    answer: Kept,
+    says: { ...LOCALLY, 400: 'The file is not a PNG.', 403: 'The path leaves the dossier, or is no still.', 404: NONE },
+    example: { query: { path: 'knight/slash/pose-12.png' }, answer: { path: 'knight/slash/pose-12.png', kept: null, bytes: 48213 } },
+  }),
+  'effects.job.read': route({
+    ...VFX, ...MINE, ...tool('vfx/job'), method: 'GET', agent: 'look',
+    does: 'The script that runs for the dossiers, with the last 200 lines it wrote.',
+    answer: RunningJob,
+    says: LOCALLY,
+    example: { answer: { state: 'idle' } },
+  }),
+  'effects.job.start': route({
+    ...VFX, ...MINE, ...tool('vfx/job'), method: 'POST', agent: 'edit',
+    does: 'Runs one of the scripts of the effects skill: capture, measure, compare or audit. One at a time.',
+    body: z.object({ tool: z.enum(['capture', 'measure', 'compare', 'audit']), args: z.array(z.string()).max(40) }),
+    answer: RunningJob,
+    says: { ...LOCALLY, 400: 'A flag or a path is not one the script takes.', 409: 'Another script runs, or another program measures frames.' },
+    example: { body: { tool: 'audit', args: ['knight/slash/trace.json'] }, answer: { state: 'running', tool: 'audit', args: ['work/vfx-ref/knight/slash/trace.json'], code: null, log: [] } },
+  }),
+
+  budgets: route({
+    ...CHECK, ...MINE, ...tool('assets'), method: 'GET', agent: 'look',
+    does: 'What each model of the project costs (triangles, textures, bones) beside its budget. On the development server only.',
+    query: { fresh: z.literal('1').optional().describe('Measure again first.') },
+    answer: z.strictObject({ manifest: z.unknown(), budgets: z.unknown() }),
+    says: LOCALLY,
+    example: { answer: { manifest: { schema: 'studio-manifest/1' }, budgets: null } },
+  }),
+  'pictures.ready': route({
+    ...CHECK, ...HERE, ...tool('qa'), method: 'GET', agent: 'never',
+    does: 'Tells the Studio that this server keeps its test pictures.',
+    answer: z.strictObject({ ok: z.literal(true) }),
+    says: LOCALLY,
+    example: { answer: { ok: true } },
+  }),
+  'pictures.keep': route({
+    ...CHECK, ...HERE, ...tool('qa/file'), method: 'POST', agent: 'never',
+    does: 'Keeps a test picture or a test bundle of the Studio under work/<project>/qa/.',
+    query: { name: z.string().describe('<date>/<name>.png or .json') },
+    headers: { 'X-Studio': '1' },
+    body: { type: 'application/octet-stream', is: 'the PNG or the JSON, at most 64 MB' },
+    answer: z.strictObject({ file: z.string(), bytes: z.number().int(), sha256: digest }),
+    says: { ...LOCALLY, 400: 'The name is not of that form, or the file is not a PNG.' },
+    example: { query: { name: '2026-12-24/knight-12.png' }, answer: { file: 'work/my-game/qa/2026-12-24/knight-12.png', bytes: 48213, sha256: HASH } },
+  }),
+}

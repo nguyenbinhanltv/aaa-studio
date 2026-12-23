@@ -40,6 +40,8 @@ import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVe
 
 import { listProjects } from '../projects.ts';
 import { repoPackages, resolveProject } from '../registry.ts';
+import { WORKSHOP } from '../routes/workshop.ts';
+import { matcher } from '../routes/route.ts';
 export const ENGINE_VERSION='2.0.0';
 export const baseOf=project=>`/studio-api/v1/projects/${project}/avatars`;
 /** [, project, rest, search] of a URL under /studio-api/v1/projects/<project>/avatars. */
@@ -130,8 +132,18 @@ async function serveVersions(req,res,{project,m,index,root}){
  }
 }
 
+/** What the table of addresses (../routes/workshop.ts) has at a path, by method; the engine sees nothing else. */
+const LISTED=Object.values(WORKSHOP).map(({method,api})=>({method,match:matcher(api)}));
+function refusedByTable(method,project,rest){
+ const at=[baseOf(project),...rest.split('/').filter(Boolean)].join('/'),here=LISTED.filter(r=>r.match(at));
+ if(here.some(r=>r.method===(method==='HEAD'?'GET':method)))return null;
+ return here.length?'method_not_allowed':'not_found';
+}
+
 /** Serve one request on this process. index(fn) runs fn with an open Store (or skips when none can be had). */
 export async function serveAvatars(req,res,{project,rest='',search='',callback,index,root=avatarRoot(project)}){
+ const no=refusedByTable(req.method,project,rest);
+ if(no)return refuse(res,no);
  const m=VERSIONS.exec(rest);
  // The versions are read once the writes that came before have reached the index (it follows each answer).
  if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index,root}));
