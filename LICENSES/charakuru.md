@@ -12,6 +12,8 @@ On 2026-12-10 the author of Charakuru told the user, in a private message, that 
 
 The author gave these rights because the workshop will grow in its own direction. The code, the Blender scripts, the skills and the assets that come with the kit (the donor rig, the expression poses, the sample walk motion) are therefore copied into this repository and changed like the Studio's own code. The user keeps the message as proof, outside Git.
 
+On 2026-12-24 the user passed on the author's answer to a second question: others may reuse the kit's parts as they stand in this repository, under the GNU Affero General Public License, version 3, the licence of the Studio's own code ([LICENSE](../LICENSE)).
+
 The grant covers the author's own work. Files by third parties keep their own licenses:
 
 - `charakuru/public/vendor/` holds three.js and its loaders, `@pixiv/three-vrm`, its animation module and fflate. The Studio uses its own copies from npm and does not copy these.
