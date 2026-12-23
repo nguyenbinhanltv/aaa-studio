@@ -426,7 +426,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
   /** A mark on the track at `at` seconds, `kind` its data-tick; a click goes there. */
   function mark(kind: "swing" | "cut" | "stop" | "cancel" | "hit" | "phase" | "note", at: number, title: string) {
-    const m = h("i", { class: kind === "note" ? "st-tl-mark" : `st-tl-tick st-tl-${kind}`, data: { tick: kind } });
+    // For the mouse: a screen reader has them with their names in Dòng thời gian (ui/lanes.ts), here only bare numbers.
+    const m = h("i", { class: kind === "note" ? "st-tl-mark" : `st-tl-tick st-tl-${kind}`, "aria-hidden": "true", data: { tick: kind } });
     m.style.setProperty("--at", String(at / clip!.dur));
     m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * fpsOf(clip))}`;
     m.onclick = () => {

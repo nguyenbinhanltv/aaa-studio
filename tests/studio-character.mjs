@@ -36,6 +36,8 @@
 //    and the browser opens none of them itself.
 // 10. In a choice box (the character's, in Hoạt ảnh) a letter or a digit goes to the option that begins with it and runs no
 //    key of the Studio's (H opens the guide, N a note); Space and the arrows are the box's; Ctrl, Alt, F6 and Esc still work.
+// 11. What a screen reader meets on the way through Hoạt ảnh and Nhân vật (the browser's accessibility tree): one picture, the
+//    named one; no part of the page and no control without a name; no bare number of a mark on the transport bar.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -540,6 +542,23 @@ try {
     assert.deepEqual([keys.ctrl, keys.f6, keys.esc, keys.alt], [true, 'viewport', false, 'vfx'], 'Ctrl+K, F6, Esc or Alt+4 does not work from a choice box')
     await tab(page, 'ws:animation'); await pick(page, 'hiyuki')
   }
+  // ---- 11. what a screen reader meets ----
+  report.tree = {}
+  for (const ws of ['animation', 'character']) {
+    await tab(page, 'ws:' + ws); await pick(page, 'hiyuki')
+    if (ws === 'animation') { await ev(() => { const s = window.__studio; s.tl.pick(s.tl.list().find((c) => c.phases?.length).name); s.tl.seek(0.5) }); await page.waitForTimeout(400) }
+    const cdp = await page.context().newCDPSession(page), { nodes } = await cdp.send('Accessibility.getFullAXTree'), by = new Map(nodes.map((n) => [n.nodeId, n]))
+    await cdp.detach()
+    const seen = nodes.filter((n) => !n.ignored), role = (n) => n.role?.value ?? '', name = (n) => n.name?.value?.trim() ?? ''
+    const under = (n, what) => { for (let p = by.get(n.parentId); p; p = by.get(p.parentId)) if (name(p) === what) return p.role.value; return '' }
+    report.tree[ws] = {
+      pictures: seen.filter((n) => /^(canvas|application)$/i.test(role(n))).map(name),
+      nameless: seen.filter((n) => /^(button|link|textbox|searchbox|combobox|slider|checkbox|switch|tab|canvas|application|video|region|complementary|navigation|tablist|tabpanel|tree|treeitem|table|dialog)$/i.test(role(n)) && !name(n)).map(role),
+      numbers: seen.filter((n) => role(n) === 'StaticText' && /^\d+$/.test(name(n)) && under(n, 'Thanh phát') === 'group').map(name),
+    }
+  }
+  say('read out', JSON.stringify(report.tree))
+  for (const [ws, t] of Object.entries(report.tree)) assert.deepEqual(t, { pictures: ['Hình trên sân'], nameless: [], numbers: [] }, ws + ': unnamed or doubled for a screen reader')
   // ---- 7. the way back after turning and zooming the picture ----
   await tab(page, 'ws:character')
   const view = () => ev(() => { const s = document.querySelector('#studio [data-act="shot"]'), c = window.__studio.snapshot(); return { value: s.value, text: s.selectedOptions[0].textContent, listed: [...s.options].filter((o) => !o.hidden).map((o) => o.value), shot: c.shot, cam: c.cam } })

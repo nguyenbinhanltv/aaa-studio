@@ -158,7 +158,12 @@ export function studioShell(o: {
     fps.nextSibling?.remove(); // The word after it in the page.
     status.append(h("span", { class: "order-last tabular-nums" }, fps, " FPS"));
   }
-  if (corner) tools.append(corner);
+  if (corner) {
+    // The page's own <aside>: here a group of the bar, not one more part of the page with no name.
+    corner.setAttribute("role", "group");
+    corner.setAttribute("aria-label", t("Sound"));
+    tools.append(corner);
+  }
   top.append(lead, search, tools);
 
   // Rail: the workspaces, a vertical tab row.

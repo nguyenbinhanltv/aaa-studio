@@ -53,7 +53,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   const saved = load();
   const keep = () => localStorage.setItem(KEY, JSON.stringify(saved));
   // ---- The video on the stage, under the panels ----
-  const video = h("video", { class: "st-ref" });
+  const video = h("video", { class: "st-ref", "aria-label": t("Reference video") });
   video.muted = true;
   video.playsInline = true;
   video.preload = "auto";
