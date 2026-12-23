@@ -417,8 +417,13 @@ html.studio-practice #studio :is(.sh-camera, .sh-rig),
 #studio > [data-ui="viewport"]:has(> .sh-main:not([hidden])) > :is(.sh-camera, .sh-rig),
 /* UX8: a step of the workshop, or its first page, lies over the whole picture. */
 #studio > [data-ui="viewport"]:has(> :is(.av-frame[data-wide], .av-start):not([hidden])) > .sh-camera,
-html.studio-practice #studio .sh-pop:not([data-ui="panel:audio"]) {
+html.studio-practice #studio :is(.sh-pop:not([data-ui="panel:audio"]), .st-hint-stage),
+html:not(.studio-practice) #studio .st-hint-fight {
   display: none !important;
+}
+/* F6 and Ctrl+\ are the fight's then too: their words go, the FPS beside them stays where it is. */
+html.studio-practice #studio .sh-keys {
+  visibility: hidden;
 }
 /* ---- The fight's HUD is laid out in the viewport cell (--vp-*, written by shell.ts) ---- */
 html.studio-shell #hud {

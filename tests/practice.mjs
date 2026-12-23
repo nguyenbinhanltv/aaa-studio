@@ -24,7 +24,7 @@
 // "HUD trận đấu" off takes #hud out of the page, in and out of captured control, and on puts it back; Đặt lại trận đấu
 // says "Reset"; after Esc the focus is back on Vào trận when a key pressed it; Cho boss đánh flips; the arena row picks
 // the ink-wash stage; a workspace picked on the rail in the fight opens; Bảng âm lượng opens in the fight and closes with
-// it; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
+// it; the status bar offers only what works in the fight, Đặt lại trận đấu among it; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
 // its "Điều khiển trực tiếp" button do the same.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -351,12 +351,23 @@ try {
     await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 30000 })
     await w(300)
     r.entered = { test: await testOn(), bar: await e(() => document.querySelector('#studio [data-hook="practice-bar"] [data-opponent="tacet"]')?.getAttribute('aria-pressed')), hud: await onPage() }
+    // The status bar offers what works there: turning, and the reset with its key, which puts the fighter back.
+    const status = () => e(() => [...document.querySelectorAll('#studio :is([data-hook="status-hints"], [data-hook="status-keys"]) > *')].filter((n) => n.checkVisibility({ visibilityProperty: true })).map((n) => n.innerText.replace(/\s+/g, ' ')))
+    const reset = '#studio [data-ui="status"] [data-cmd="fight.reset"]'
+    const start = (await e(() => window.__studio.state())).pos
+    await p.keyboard.down('w'); await w(500); await p.keyboard.up('w')
+    const walked = (await e(() => window.__studio.state())).pos
+    r.status = { fight: await status(), walked: Math.hypot(walked[0] - start[0], walked[1] - start[1]) > 0.2 }
+    await p.click(reset); await w(150)
+    r.status.back = (await e(() => window.__studio.state())).pos.every((x, i) => Math.abs(x - start[i]) < 0.01)
     // The browser and its line on the keys are folded away: the fight's bar says them.
     r.keys = await e(() => { const k = document.querySelector('#studio [data-hook="practice-keys"]'); return k?.checkVisibility() ? k.textContent : null })
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
     await w(400)
     assert.equal(r.keys, 'WASD để đi, Shift để chạy, Q gọi Tiếng Vọng. Đấu thủ tạm chưa có đòn đánh.', 'the keys on the bar of the fight')
+    r.status.after = await status()
+    assert.deepEqual(r.status, { fight: ['Kéo để xoay', 'Đặt lại trận đấu X'], walked: true, back: true, after: ['Kéo để xoay', 'Cuộn để zoom', 'F6 sang vùng kế', 'Ctrl+\\ ẩn hoặc hiện các bảng'] }, 'the status bar: ' + JSON.stringify(r.status))
     assert.deepEqual(r.entered, { test: true, bar: 'true', hud: true }, 'entering did not face the opponent kept: ' + JSON.stringify(r.entered))
     // Entered by a click (the one above loaded the fight's code, this one finds it), the focus is the stage's; by keyboard
     // it comes back to the button that was pressed.

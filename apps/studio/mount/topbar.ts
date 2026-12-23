@@ -103,7 +103,7 @@ export function topBar(o: {
     else noteButton.before(audioButton);
     sh.popover({ id: "audio", label: t("Volume"), anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
   }
-  sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, t("F6 next region")), h("span", null, keyText(t("Ctrl+\\ hide or show the panels")))));
+  sh.status.append(hints, h("div", { data: { hook: "status-keys" }, class: "sh-keys" }, h("span", null, t("F6 next region")), h("span", null, keyText(t("Ctrl+\\ hide or show the panels")))));
   return {
     /** Where the timeline's transport goes. */
     tbar,
