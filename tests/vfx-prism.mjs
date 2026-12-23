@@ -364,7 +364,10 @@ try {
     await page.locator('section[data-ui="toasts"] button', { hasText: 'Hoàn tác' }).last().click({ timeout: 5000 }).catch((e) => check(false, 'a deleted copy cannot be taken back: ' + e.message.split('\n')[0]))
     check.deepEqual(await copies(), five, 'Hoàn tác does not bring the copy back')
     check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 5, 'the copy that came back does not show')
+    const dropOff = () => page.$eval('#studio button[data-cmd="room.drop"]', (b) => [b.disabled, b.title])
+    check.deepEqual(await dropOff(), [false, 'Xóa bản đã lưu đang chọn khỏi trình duyệt'], 'Xóa bản with a copy chosen')
     if ((await copies()).length === 5) await cmd('room.drop')
+    check.deepEqual(await dropOff(), [true, 'Chọn một bản đã lưu để xóa.'], 'Xóa bản with no copy chosen')
     // The mask of a copy opened, in a room nothing was drawn in, is there again when the room is, and a reload asks nothing:
     // the set holds it.
     await leave('prism', before)
@@ -600,6 +603,21 @@ try {
       const spill = await small.$eval('#studio [data-hook="room-panel"]', (p) => p.scrollWidth - p.clientWidth)
       check(spill <= 1, id + ': the room panel spills ' + spill + ' px sideways at 1024 x 768')
       const target = small.locator(`#studio [data-hook="room-panel"] [data-cmd="${last}"]`).first()
+      if (id === 'materials') {
+        // A sample on its way says so in the view, not at the foot of a panel longer than it.
+        const file = (u) => u.pathname.endsWith('/custom-shield.js')
+        await small.route(file, async (r) => { await new Promise((done) => setTimeout(done, 1500)); await r.continue() })
+        await small.locator('#studio [data-cmd="room.sample"][data-id="custom-shield"]').click()
+        const line = await small.locator('#studio [data-hook="room-panel"] [data-hook="progress"]').evaluate((p) => {
+          const r = p.getBoundingClientRect()
+          let view = p
+          while (!/auto|scroll/.test(getComputedStyle(view).overflowY)) view = view.parentElement
+          return { text: p.textContent, seen: !p.hidden && document.elementFromPoint(r.left + 8, r.top + r.height / 2) === p && r.bottom <= view.getBoundingClientRect().bottom + 0.5 }
+        })
+        check(line.seen && line.text.startsWith('Đang tải '), 'the line of a sample on its way: ' + JSON.stringify(line))
+        await small.waitForFunction(() => window.__studio.vfx.active()?.id === 'mat:custom-shield', null, { timeout: 20000 })
+        await small.unroute(file)
+      }
       if (id === 'materials') await small.evaluate(() => window.__studio.commands.run('room.sample', 'Spatial distortion shader'))
       if (id === 'materials') await small.waitForFunction(() => window.__studio.vfx.active()?.id === 'mat:custom-distortion', null, { timeout: 20000 })
       await target.scrollIntoViewIfNeeded()

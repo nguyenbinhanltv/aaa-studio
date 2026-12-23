@@ -386,7 +386,8 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     let into: HTMLElement = panel;
     job.rate = host.rate();
     host.rate(0);
-    const progress = h("output", { data: { hook: "progress" }, class: "vx-progress" });
+    // At the foot of the panel, and in sight there while the panel is longer than its view.
+    const progress = h("output", { data: { hook: "progress" }, class: "vx-progress sticky -bottom-3 z-1 w-full bg-panel py-2" });
     progress.hidden = true;
     await room.mount(host.viewport, {
       get panel() {
