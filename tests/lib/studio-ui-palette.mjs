@@ -17,6 +17,7 @@
 //   project   in a project made in the Studio, with no moves, sounds, effects or Training room, each of those four
 //             workspaces has one row, locked with its reason, and no other row names it or a tab only it has; Studio
 //             Demo, which has all seven, keeps every row
+//   nothing   "Không thấy gì khớp" shows when no row does, and not under locked rows that match
 // The key conflict check is in the keys part. Writes <buildDir>/studio-ui-palette.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -197,6 +198,15 @@ export async function palette({ open, outDir }) {
   bare.on('pageerror', (e) => seen.push(e.message))
   await bare.evaluate(() => window.__studio.ready)
   const empty = await leads(bare)
+  // Words that only the locked rows match, then words nothing does.
+  report.nothing = await bare.evaluate(() => {
+    const says = (q) => (window.__studio.palette.find(q), [document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])').length > 0, document.querySelector('[data-dialog="palette"] [data-hook="command-empty"]').checkVisibility()])
+    window.__studio.palette.open()
+    const out = { locked: says('thu vien'), none: says('qqqq'), all: says('') }
+    window.__studio.palette.close()
+    return out
+  })
+  assert.deepEqual(report.nothing, { locked: [true, false], none: [false, true], all: [true, false] }, '[rows show, "Không thấy gì khớp" shows]: ' + JSON.stringify(report.nothing))
   await bare.close()
   report.project = { demo, empty }
   const ALL = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena'],

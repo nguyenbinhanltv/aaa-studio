@@ -186,7 +186,8 @@ export function command(o: { label: string; placeholder?: string; empty?: string
       }
     }
     const any = shown();
-    empty.hidden = any.length > 0;
+    // Locked rows are an answer too: they say why.
+    empty.hidden = rows.some((r) => !r.el.hidden);
     // From the top of the list, then down to the first row that can run (it may sit below locked ones).
     list.scrollTop = 0;
     activate(null);
