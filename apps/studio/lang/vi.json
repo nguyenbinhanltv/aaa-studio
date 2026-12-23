@@ -1735,6 +1735,11 @@
     "{width} × {height} · {calls} draw calls · {triangles} △": "{width} × {height} · {calls} lệnh vẽ · {triangles} △"
   },
   "avatar": {
+    "{name} was not taken: at this step only a .charakit file can be dropped, and it comes in as a new character.": "Chưa nhận {name}: ở bước này chỉ thả được tệp .charakit, và tệp đó thành một nhân vật mới.",
+    "{name} was not taken: this step takes a picture (PNG, JPEG or WebP) or a .charakit file.": "Chưa nhận {name}: bước này nhận ảnh (PNG, JPEG hoặc WebP) hoặc tệp .charakit.",
+    "{name} was not taken: this step takes a picture (PNG, JPEG or WebP) or a .charakit file. Meshes of your own come in the next step, Images, as binary FBX files.": "Chưa nhận {name}: bước này nhận ảnh (PNG, JPEG hoặc WebP) hoặc tệp .charakit. Mesh của bạn thì đưa vào ở bước sau, bước Ảnh, dạng tệp FBX nhị phân.",
+    "{name} was not taken: this step takes your meshes as binary FBX files, or a .charakit file.": "Chưa nhận {name}: bước này nhận mesh của bạn dạng tệp FBX nhị phân, hoặc tệp .charakit.",
+    "{name} was not taken: to use meshes of your own, choose “My FBX files” in Step, then drop them as binary FBX files.": "Chưa nhận {name}: để dùng mesh của bạn, chọn “Tệp FBX của tôi” trong Bước rồi thả vào dạng tệp FBX nhị phân.",
     "2,000 characters at most. Saved when you leave the field; Ctrl+Z to undo.": "Tối đa 2.000 ký tự. Lưu khi rời ô; Ctrl+Z để hoàn tác.",
     "4,000 characters at most.": "Tối đa 4.000 ký tự.",
     "4K textures, the head and body joined, MToon materials.": "Texture 4K, ghép đầu và thân, vật liệu MToon.",

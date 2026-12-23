@@ -25,7 +25,8 @@
 //             tệp .charakit) and the seven steps in Bước; a card makes the first one and its drop zone is there at once,
 //             the keyboard on the new character in the list
 //   drop      a file dropped anywhere on the workshop stays out of the browser's hands: a picture is the source picture
-//             (of a new character when there is none; past Nguồn a message says why not), a .charakit is imported
+//             (of a new character when there is none; past Nguồn a message says why not), a .charakit is imported,
+//             of a model in another format or any other file a message says what the step takes
 // Writes <buildDir>/studio-avatar.json and studio-avatar.png.
 //   node tests/studio-avatar.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -379,11 +380,22 @@ try {
     })
   }
   assert.deepEqual(await drop('[data-avatar]', 'png', 'a.png'), [true, true], 'the browser opens a dropped picture')
-  await page.locator('[data-hook="toast"]').filter({ hasText: 'Chưa nhận ảnh: chỉ ở bước Nguồn.' }).waitFor({ timeout: 5000 })
+  const says = (hasText) => page.locator('[data-hook="toast"]').filter({ hasText }).waitFor({ timeout: 5000 })
+  await says('Chưa nhận ảnh: chỉ ở bước Nguồn.')
+  // A model in another format, or any other file, is no broken .charakit: the message says what this step takes.
+  await drop('[data-avatar]', 'other', 'HIYUKI.glb')
+  await says('Chưa nhận HIYUKI.glb: ở bước này chỉ thả được tệp .charakit')
   await run('avatar.step', 'images')
   const back = await run('avatar.remake', { copy: false })
   s = await st()
   assert(back === b.id && s.place === 'images' && s.viewing === 'images', 'remake: ' + JSON.stringify(s))
+  await page.waitForFunction(() => window.__studio.avatar.early.state().loaded, null, { timeout: 5000 })
+  await drop('[data-avatar]', 'other', 'đầu.obj')
+  await says('Chưa nhận đầu.obj: để dùng mesh của bạn, chọn “Tệp FBX của tôi”')
+  await run('avatar.meshSource', 'file')
+  await drop('[data-avatar]', 'other', 'đầu.vrm')
+  await says('Chưa nhận đầu.vrm: bước này nhận mesh của bạn dạng tệp FBX nhị phân')
+  await run('avatar.meshSource', 'tripo')
   say('remake: back to', s.place)
 
   // ---- poll and idle ----
@@ -455,9 +467,13 @@ try {
   await sourced()
   assert.deepEqual(await drop('[data-avatar]', 'kit', 'Thả vào.charakit'), [true, true], 'a .charakit on the list')
   await page.waitForFunction(() => window.__studio.avatar.state().characters.some((c) => c.name === 'Thả vào'), null, { timeout: 5000 })
-  assert.deepEqual(await drop('[data-avatar]', 'txt', 'ghi chú.txt'), [true, true], 'another file on the list')
+  await drop('[data-avatar]', 'other', 'ghi chú.txt')
+  await says('Chưa nhận ghi chú.txt: bước này nhận ảnh (PNG, JPEG hoặc WebP) hoặc tệp .charakit.')
+  await drop('[data-avatar]', 'other', 'thân.OBJ')
+  await says('Mesh của bạn thì đưa vào ở bước sau, bước Ảnh, dạng tệp FBX nhị phân.')
+  assert.deepEqual(await drop('[data-avatar]', 'other', 'hỏng.charakit'), [true, true], 'a broken .charakit on the list')
   await page.waitForFunction(() => /^Không nhập được: /.test(window.__studio.avatar.state().log[0]), null, { timeout: 5000 })
-  say('drop: a picture and a .charakit taken anywhere, another file refused in words')
+  say('drop: a picture and a .charakit taken anywhere, another file refused with what the step takes')
   await page.close()
   assert.deepEqual(errors, [], 'page errors')
 } finally {

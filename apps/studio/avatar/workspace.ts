@@ -345,16 +345,28 @@ export function avatarWorkshop(o: {
   }
   /** A file dropped anywhere on the workshop, not only on the drop zone: the browser would open it in the Studio's place.
    *  A picture is the source picture, of a new character when there is none yet; an FBX is a mesh of the user's own
-   *  (steps/mesh-source.ts); anything else goes to the import. */
+   *  (steps/mesh-source.ts), a .charakit another character; of anything else it says what this step takes. */
   async function take(files: File[], at: Element) {
     const f = files[0],
       meshes = files.filter((x) => /\.fbx$/i.test(x.name));
     if (meshes.length) return void takeMeshes(meshes, at);
-    if (!f.type.startsWith("image/")) return void importKit(f);
+    if (/\.charakit$/i.test(f.name)) return void importKit(f);
+    if (!f.type.startsWith("image/")) return void o.toast(notTaken(f.name));
     if (!list.peek().length && !(await create())) return;
     const off = offNow("avatar.sourcePick");
     if (off) o.toast(t("The picture was not taken: {off}.", { off }));
     else await commands.run("avatar.sourcePick", f);
+  }
+  /** What to drop instead: the user has a model in another format, or a file the workshop has no use for. */
+  function notTaken(name: string) {
+    const model = /\.(obj|glb|gltf|vrm|blend|stl|dae|ply|usdz?|3ds|3mf|max|ma|mb)$/i.test(name);
+    if (!offNow("avatar.meshFile")) return t("{name} was not taken: this step takes your meshes as binary FBX files, or a .charakit file.", { name });
+    if (!list.peek().length || !offNow("avatar.sourcePick"))
+      return model
+        ? t("{name} was not taken: this step takes a picture (PNG, JPEG or WebP) or a .charakit file. Meshes of your own come in the next step, Images, as binary FBX files.", { name })
+        : t("{name} was not taken: this step takes a picture (PNG, JPEG or WebP) or a .charakit file.", { name });
+    if (model && !offNow("avatar.meshSource")) return t("{name} was not taken: to use meshes of your own, choose “My FBX files” in Step, then drop them as binary FBX files.", { name });
+    return t("{name} was not taken: at this step only a .charakit file can be dropped, and it comes in as a new character.", { name });
   }
   /** Head or body: the row or the button the file fell on, else what the user says. A second file is the other one. */
   async function takeMeshes([f, second]: File[], at: Element) {
