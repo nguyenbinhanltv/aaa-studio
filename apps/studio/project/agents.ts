@@ -24,13 +24,15 @@ function one(c: AgentChange, sounds: Record<string, string | undefined>): string
       return c.how === 'removed' ? t('shader preset {name} deleted', { name }) : t('shader preset {name} saved', { name })
   }
 }
-/** The changes in one line: the first few, and how many more. */
-export async function changeWords(changes: AgentChange[], most = 3): Promise<string> {
+/** Each change in words: the first few, and how many more. */
+export async function changeLines(changes: AgentChange[], most = 3): Promise<string[]> {
   const { cues } = await resources().catch(() => ({ cues: {} }))
   const said = changes.slice(0, most).map((c) => one(c, cues))
   if (changes.length > most) said.push(tn('{n} more', '{n} more', changes.length - most))
-  return said.join('; ')
+  return said
 }
+/** The changes in one line. */
+export const changeWords = async (changes: AgentChange[], most = 3): Promise<string> => (await changeLines(changes, most)).join('; ')
 /** Undo one set, and say what was put back and what stays because it was changed again. */
 export async function undoWords(revision: number): Promise<string> {
   const { changes, left } = await undoAgent(revision)

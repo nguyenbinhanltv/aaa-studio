@@ -11,7 +11,7 @@ import { select } from '../ui/select'
 import { slider } from '../ui/slider'
 import { tabs } from '../ui/tabs'
 import { switchControl } from '../ui/toggle'
-import { changeWords, undoWords } from './agents'
+import { changeLines, undoWords } from './agents'
 import { localProjects, resources } from './installed'
 import { KEPT, projectLink } from './links'
 import { activeProject, projectTool } from './storage'
@@ -718,7 +718,7 @@ export async function openProject(inStudio: boolean) {
       letAgents.set(may === 'look')
       return
     }
-    const said = await Promise.all(work.changes.map((c) => changeWords(c.changes, 5)))
+    const said = await Promise.all(work.changes.map((c) => changeLines(c.changes, 5)))
     if (!box.opened) return
     const on = work.may === 'edit'
     agentPart.hidden = !work.tools
@@ -731,11 +731,18 @@ export async function openProject(inStudio: boolean) {
     if (agentSets.contains(document.activeElement)) letAgents.root.focus()
     agentSets.replaceChildren(
       ...work.changes.map((c, i) => {
-        const what = said[i][0].toUpperCase() + said[i].slice(1)
+        // One change a line, so what the Undo takes back is read at a glance; a long note keeps its rest in the hint.
+        const lines = said[i].map((w) => w[0].toUpperCase() + w.slice(1)),
+          what = said[i].join('; ')
         return h(
           'li',
           { class: 'flex items-start gap-2 text-xs', data: { agentSet: String(c.revision) } },
-          h('span', { class: 'min-w-0 flex-1 text-fg wrap-anywhere' }, what, h('span', { class: 'block text-dim' }, t('{by}, {at}', { by: c.by ?? t('An agent'), at: dated(c.at) }))),
+          h(
+            'div',
+            { class: 'min-w-0 flex-1 text-fg wrap-anywhere' },
+            h('ul', { class: 'm-0 flex list-none flex-col gap-1 p-0' + (lines.length > 1 ? ' [&>li]:border-0 [&>li]:border-l-2 [&>li]:border-solid [&>li]:border-line [&>li]:pl-2' : '') }, ...lines.map((w) => h('li', null, h('span', { class: 'line-clamp-3', title: w.length > 90 ? w : undefined }, w)))),
+            h('span', { class: 'block text-dim' }, t('{by}, {at}', { by: c.by ?? t('An agent'), at: dated(c.at) })),
+          ),
           c.undo ? button({ variant: 'outline', size: 'sm', label: t('Undo: {label}', { label: what }), onClick: () => void takeBack(c.revision) }, t('Undo')) : c.undone && h('span', { class: 'text-dim' }, t('Undone')),
         )
       }),

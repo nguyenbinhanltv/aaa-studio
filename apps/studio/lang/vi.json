@@ -566,7 +566,7 @@
     "skill preset {name} saved": "lưu preset kỹ năng {name}",
     "shader preset {name} deleted": "xóa preset shader {name}",
     "shader preset {name} saved": "lưu preset shader {name}",
-    "{n} more": "thêm {n} thay đổi nữa",
+    "{n} more": "và {n} thay đổi nữa",
     "Undone: {what}.": "Đã hoàn tác: {what}.",
     "Changed again since, so it stays: {what}.": "Đã bị đổi lại sau đó nên giữ nguyên: {what}.",
     "This was changed again since, so there is nothing left to undo.": "Chỗ này đã bị đổi lại sau đó nên không còn gì để hoàn tác.",
