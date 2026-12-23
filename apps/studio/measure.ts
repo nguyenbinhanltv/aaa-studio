@@ -265,11 +265,15 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     }
     label(lineText(line).text, (line[0] + line[2]) / 2 + 8, (line[1] + line[3]) / 2 - 8);
   }
+  /** A line of words over the top of the picture (Studio v2 L9: the canvas is the viewport cell), the first or the one under it. */
+  function caption(text: string, row = 0) {
+    const r = canvas.getBoundingClientRect();
+    label(text, r.left + r.width / 2, r.top + 26 + row * 20, "center");
+  }
   function drawLive() {
     const last = live.at(-1);
     if (!last) return;
-    const r = canvas.getBoundingClientRect();
-    label([t("Cover {f}% · white {w}% · gold {g}%", { f: last.f.toFixed(1), w: last.w.toFixed(1), g: last.g.toFixed(1) }), ...(host.dark() ? [] : [t("light background: the numbers are wrong, switch the stage to Dark")])].join(" · "), r.left + r.width / 2, 48, "center");
+    caption([t("Cover {f}% · white {w}% · gold {g}%", { f: last.f.toFixed(1), w: last.w.toFixed(1), g: last.g.toFixed(1) }), ...(host.dark() ? [] : [t("light background: the numbers are wrong, switch the stage to Dark")])].join(" · "), rec ? 1 : 0);
   }
 
   // ---- Reading pixels ----
@@ -326,11 +330,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     if (rulerOn) drawRuler();
     if (lineOn) drawLine();
     if (liveOn) drawLive();
-    if (rec) {
-      // Over the middle of the picture (Studio v2 L9: the canvas is the viewport cell).
-      const r = canvas.getBoundingClientRect();
-      label(t("● Measuring {name}", { name: rec.name }), r.left + r.width / 2, r.top + 26, "center");
-    }
+    if (rec) caption(t("● Measuring {name}", { name: rec.name }));
   }
   let drawn = false;
   function clearOverlay() {

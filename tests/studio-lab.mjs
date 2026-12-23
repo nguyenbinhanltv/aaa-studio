@@ -717,6 +717,15 @@ try {
     await wait(500)
     const live = await page.evaluate(() => window.__studio.measure.now())
     assert(live && live.f >= 0 && live.f <= 100, 'no live coverage ' + JSON.stringify(live))
+    // Its line stands on the picture, clear of the search box over it.
+    const said = await page.evaluate(() => {
+      const c = document.querySelector('#studio canvas[data-hook="measure-overlay"]'), k = c.width / innerWidth, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+      let top = Infinity, bottom = -1
+      for (let i = 3; i < d.length; i += 4) if (d[i]) { const y = Math.floor((i - 3) / 4 / c.width) / k; top = Math.min(top, y); bottom = Math.max(bottom, y) }
+      const picture = document.querySelector('canvas[data-ready]').getBoundingClientRect()
+      return { top, bottom, picture: [picture.top, picture.bottom], bar: document.querySelector('#studio [data-ui="top"]').getBoundingClientRect().bottom }
+    })
+    assert(said.bottom > 0 && said.top >= Math.max(said.picture[0], said.bar) && said.bottom <= said.picture[1], 'the live coverage is not on the picture: ' + JSON.stringify(said))
     await page.evaluate(() => window.__studio.measure.live(false))
     // With the reference video following, the same move is read off it too.
     if (!(await page.evaluate(() => window.__studio.ref.state().loaded))) {
