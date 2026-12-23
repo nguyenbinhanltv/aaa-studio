@@ -3,7 +3,7 @@
 import { t } from "../lang";
 import { mode as control } from "../arenas/mode";
 import type { ShellHost } from "../project/host";
-import type { studioNotes } from "../notes";
+import { roomOf, type studioNotes } from "../notes";
 import { toast } from "../toast";
 import { history } from "../ui/history";
 import type { timelineLanes } from "../ui/lanes";
@@ -68,7 +68,7 @@ export function itemStage(o: {
   // Ticks on the timeline where this clip has notes.
   function marks() {
     const c = tl.clip;
-    const times = (o.notes()?.notes ?? []).filter((n) => n.item === cast.item.id && n.clip === c && n.t !== undefined && n.status !== "done").map((n) => n.t!);
+    const times = (o.notes()?.notes ?? []).filter((n) => (roomOf(n) || n.item === cast.item.id) && n.clip === c && n.t !== undefined && n.status !== "done").map((n) => n.t!);
     tl.markers(times);
     o.lanes()?.refresh(times);
   }

@@ -164,12 +164,19 @@ function newId() {
     Math.random().toString(36).slice(2, 5).padEnd(3, "0")
   );
 }
+/** The test room a note was written in: the note is the room's, and the item chosen before is only where to go back to.
+ *  One from before `state` has its room in `vfx`. */
+export const roomOf = (n: Partial<Note>): string | undefined => (n.state?.room ?? (n.vfx as { room?: { id: string } | null } | undefined)?.room)?.id;
+/** What a note is about, or what is on view: a room, else an item. */
+const about = (n: Partial<Note>) => {
+  const room = roomOf(n);
+  return room ? "room:" + room : n.item;
+};
 /** `arenas`: what the project calls its own arena keys (its environment capability). */
 export function whereText(n: Partial<Note>, arenas: Record<string, string> = {}) {
   const shared = (m: "light" | "dark") => t("Shared stage: {m}", { m: modeLabel(m) });
   return [
-    // A test room stands on its own: the item chosen before is not in it.
-    n.state?.room ? "" : n.itemName,
+    roomOf(n) ? "" : n.itemName,
     n.clipName ?? n.clip,
     n.t !== undefined ? n.t.toFixed(2) + " s" : "",
     n.frame !== undefined ? `frame ${n.frame} (${n.fps ?? 30} fps)` : "",
@@ -328,8 +335,12 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   }
   // U1.5: read again while the tab shows, at once when it comes into view. Nothing runs while it is hidden.
   effect(() => {
-    if (shown() && loaded && online) void load();
+    if (!shown() || !loaded) return;
+    queueMicrotask(draw); // what is on view may be another by now
+    if (online) void load();
   });
+  // A test room that opens or closes tells no one: Mục đang xem follows it here.
+  every(shown, draw);
   every(shown, () => online && void load(), POLL_MS);
 
   // ---- Writing a note ---------------------------------------------------------
@@ -530,8 +541,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     ["reopened", t("Reopened")],
     ["done", t("Done")],
   ];
-  const passes = (n: Note, f: Filter, item: string) =>
-    f === "all" || (f === "open" ? n.status !== "done" : f === "item" ? n.item === item : n.status === f);
+  const passes = (n: Note, f: Filter, here?: string) =>
+    f === "all" || (f === "open" ? n.status !== "done" : f === "item" ? about(n) === here : n.status === f);
   for (const [f, label] of filters) {
     which.append(button({ variant: "bare", cmd: "notes.filter", args: f, attrs: { data: { filter: f } } }, label, h("b", { class: "st-n" })));
   }
@@ -575,13 +586,13 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   /** What the list was last drawn from: the same means no DOM write (a poll that found nothing new, a refresh). */
   let drawn = "";
   function draw() {
-    const item = host.where().item;
-    const key = [rev, filter, item, online, notes.map(rank).join("")].join("|");
+    const here = about(host.where());
+    const key = [rev, filter, here, online, notes.map(rank).join("")].join("|");
     if (key === drawn) return;
     drawn = key;
     for (const b of which.children as HTMLCollectionOf<HTMLElement>) {
       const f = b.dataset.filter as Filter,
-        count = notes.filter((n) => passes(n, f, item)).length;
+        count = notes.filter((n) => passes(n, f, here)).length;
       // Studio v2 L6: a filter is a toggle: aria-pressed beside the old class.
       pressed(b, f === filter);
       b.querySelector(".st-n")!.textContent = String(count);
@@ -589,7 +600,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       b.hidden = f in LABEL && !count && f !== filter;
     }
     const rows = notes
-      .filter((n) => passes(n, filter, item))
+      .filter((n) => passes(n, filter, here))
       .reverse()
       // Open notes first, then those about items no longer here, closed notes last; each group newest first.
       .sort((a, b) => rank(a) - rank(b));
@@ -728,7 +739,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       .filter((n) => n.status !== "done" && host.known(n.item))
       .slice(-20)
       .reverse()
-      .map((n) => ({ label: `${gist(n)} · ${n.itemName}`, args: n.id })),
+      .map((n) => ({ label: `${gist(n)} · ${roomOf(n) ? (n.clipName ?? n.clip) : n.itemName}`, args: n.id })),
   );
   void load();
   return {

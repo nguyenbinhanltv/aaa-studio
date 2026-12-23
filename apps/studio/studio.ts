@@ -19,6 +19,7 @@ import "./vfx/vfx.css";
 import { characterBook } from "./characters/registry";
 import { studioLook } from "./characters/vrm";
 import { studioGuide } from "./guide";
+import { roomOf } from "./notes";
 import { showFaults } from "./toast";
 import { projectControls } from "./controls";
 import { studioPerf } from "./perf";
@@ -192,7 +193,7 @@ export function mount(session: ProjectSession) {
     if (key !== markKey) {
       markKey = key;
       marks();
-      tree.counts((id) => (notes?.notes ?? []).filter((n) => n.item === id && n.status !== "done").length);
+      tree.counts((id) => (notes?.notes ?? []).filter((n) => !roomOf(n) && n.item === id && n.status !== "done").length);
     }
     moves.frame(Math.min(raw, 1 / 24));
     return raw;

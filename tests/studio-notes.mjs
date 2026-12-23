@@ -17,7 +17,10 @@
 //              ghi chú này goes back there; one written while the clip plays goes back to its frame and holds it, and its
 //              link names that frame
 //   names      the card's line calls a clip what the clip list does (Chào đón, not greet), and a note in a test room names the
-//              room as the Hiệu ứng tab does, not the item chosen before; it goes back to the room, on its frame
+//              room as its card in the library does, not the item chosen before; it goes back to the room, on its frame
+//   whose      a note in a test room is the room's: under Mục đang xem and on the time line there, whichever item was chosen
+//              before, not in that item's count in the tree, and Ctrl+K names the room; a note on a clip counts for its item
+//              and has its tick, also one written before notes kept the Studio's state
 //   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
 //              and a ring drawn over the picture lies where it was drawn
 //   stage      the card's line and the list, for a note written now or by an older Studio, call the stage what its buttons in
@@ -60,7 +63,7 @@ fs.writeFileSync(FILE, JSON.stringify([
   seed(A, 'hiyuki', 'HIYUKI · thử', 'cổ tay gập quá'),
   { ...seed(B, 'tacet', 'Tacet Construct · thử', 'vai lệch'), backdrop: 'neutral-grid:dark', palette: 'Havoc' },
   seed(C, 'hiyuki', 'HIYUKI · thử', 'tóc xuyên vai'),
-  seed(D, 'hiyuki', 'HIYUKI · thử', 'bóng chân trễ'),
+  { ...seed(D, 'hiyuki', 'HIYUKI · thử', 'bóng chân trễ'), clip: 'greet', t: 1, frame: 30 },
 ], null, 2))
 const saved = () => JSON.parse(fs.readFileSync(FILE, 'utf-8'))
 const agent = (...args) => execFileSync('node', ['tools/studio-note.mjs', 'set', ...args], { env: process.env })
@@ -342,6 +345,15 @@ try {
   const theEnd = { clip: 'greet', frame: 144, bar: '2.40 s frame 144/144', button: 'Chạy' }
   assert.deepEqual(report.atEnd, { wrote: theEnd, back: theEnd, space: report.atEnd.space }, 'a note at the end of a clip: ' + JSON.stringify(report.atEnd))
   assert(report.atEnd.space > 5 && report.atEnd.space < 100, 'Space on the last frame: ' + JSON.stringify(report.atEnd))
+  // Whose the notes are: the tree's count of HIYUKI, the ticks of the clip on the bar, the count under Mục đang xem.
+  const whose = () => ran.evaluate(() => ({
+    tree: +document.querySelector('[data-hook="tree-item"][data-item="hiyuki"] [data-hook="open-notes"]').textContent,
+    ticks: document.querySelectorAll('[data-tick="note"]').length,
+    view: +document.querySelector('[data-pane="notes"] [data-filter="item"] b').textContent,
+  }))
+  const mine = saved().filter((n) => n.status !== 'done' && n.item === 'hiyuki'), onClip = mine.filter((n) => n.clip === 'greet')
+  assert(onClip.length === 3 && onClip.some((n) => !n.state), 'notes on Chào đón, one of them old: ' + JSON.stringify(onClip.map((n) => n.id)))
+  report.whose = { clip: await whose() }
   // A note in a test room, and back to it from another workspace.
   const petals = 'cánh hoa thưa quá, thêm chừng gấp đôi ở vòng ngoài và bay chậm hơn'
   await ran.evaluate(() => window.__studio.commands.run('vfx.room.open', 'bloom'))
@@ -351,7 +363,16 @@ try {
   await ran.locator('[data-dialog="note"] textarea').fill(petals)
   await ran.keyboard.press('Control+Enter')
   await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
-  report.names.roomTitle = await ran.evaluate(() => document.querySelector('section[data-pane="effect"] h3')?.textContent)
+  await ran.waitForTimeout(300)
+  report.whose.room = await whose()
+  report.whose.palette = await ran.evaluate(() => {
+    const { palette } = window.__studio
+    palette.open()
+    const row = palette.find('canh hoa thua').find((r) => r.id.startsWith('notes.go'))?.label
+    palette.close()
+    return row
+  })
+  report.names.roomTitle = await ran.evaluate(async () => (await window.__studio.vfx.rooms()).find((r) => r.id === 'bloom').title)
   await ran.evaluate(() => window.__studio.commands.run('ws.character'))
   await ran.waitForFunction(() => !window.__studio.snapshot().room, null, { timeout: 8000 })
   await ran.evaluate(() => window.__studio.commands.run('notes.go', window.__studio.notes.notes.at(-1).id))
@@ -362,6 +383,16 @@ try {
   report.names.back = await ran.evaluate(() => Math.round(window.__studio.snapshot().t * 60) - window.__studio.notes.notes.at(-1).frame)
   const { names } = report
   assert(names.clip.includes(` · ${names.clipList} · 2.40 s · `) && names.roomTitle && names.room.startsWith(names.roomTitle + ' · ') && Math.abs(names.back) <= 1, 'the names in the line of a note: ' + JSON.stringify(names))
+  await ran.evaluate(() => window.__studio.commands.run('ws.character'))
+  await ran.evaluate(() => window.__studio.commands.run('item.choose', 'tacet'))
+  await ran.waitForFunction(() => window.__studio.state().item === 'tacet' && !window.__studio.snapshot().room, null, { timeout: 15000 })
+  await ran.evaluate(() => window.__studio.commands.run('vfx.room.open', 'bloom'))
+  await ran.waitForFunction(() => window.__studio.tl.clip === 'lib:bloom', null, { timeout: 30000 })
+  await show(ran, 'tab:notes')
+  await ran.waitForTimeout(500)
+  report.whose.tacet = await whose()
+  const tree = mine.length, room = { tree, ticks: 1, view: 1 }
+  assert.deepEqual(report.whose, { clip: { tree, ticks: 3, view: saved().filter((n) => n.item === 'hiyuki' && !n.state?.room).length }, room, palette: 'Về chỗ ghi chú: ' + petals.slice(0, 47) + '… · ' + names.roomTitle, tacet: room }, 'whose the notes are: ' + JSON.stringify(report.whose))
   await ran.close()
 
   // ---- the card fits the window ----
