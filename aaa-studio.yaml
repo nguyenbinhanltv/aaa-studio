@@ -82,7 +82,7 @@ spec:
         env:
         - name: PORT
           value: "8080"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:1465edacb6ad61fa7d42f54bbb117c43d20d943e
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:7392348ffeb6ed7cc7d2004c1f8428816c6c4808
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -150,11 +150,13 @@ spec:
           value: /data/home
         - name: AAA_PRIVATE
           value: /data/private
+        - name: AAA_BACKUPS
+          value: /data/backups
         - name: PORT
           value: "8080"
         - name: HEALTH_PORT
           value: "8081"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:1465edacb6ad61fa7d42f54bbb117c43d20d943e
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:7392348ffeb6ed7cc7d2004c1f8428816c6c4808
         livenessProbe:
           failureThreshold: 3
           httpGet:
