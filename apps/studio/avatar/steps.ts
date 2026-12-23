@@ -19,7 +19,7 @@ export interface Step {
   label: string;
   /** What the user does on screen at this step. */
   does: string;
-  /** What the step needs to be done (the kit's complete check, in words). */
+  /** What the step needs to be done (the kit's complete check, in words); "" where the user goes on when they like. */
   done: string;
   /** The request kinds made from this step, the one that moves on first. */
   kinds: readonly KindId[];
@@ -44,7 +44,7 @@ export const STEPS: readonly Step[] = [
   { id: "candidates", n: 3, label: t("Meshes"), does: t("Turn the meshes round; choose to make the head or the body again."), done: t("The joined model is there."), kinds: ["materials", "regenerate"] },
   { id: "proportion", n: 4, label: t("Proportions"), does: t("Set the size and place of the head and body with the gizmo, and place the three-view images."), done: t("The weights are transferred, the springs and the preview VRM are there."), kinds: ["rig"] },
   { id: "rig", n: 5, label: "Rig", does: t("Try the joints, shake to see the springs."), done: t("The expressions are in and the preview VRM is there."), kinds: ["expressions"] },
-  { id: "expressions", n: 6, label: t("Expressions"), does: t("Look at the expressions, set how far the eyes turn, write a note if one must be made again. Go on to Test run yourself when you are happy."), done: t("You go on to step 7 yourself."), kinds: ["expressions-redo"] },
+  { id: "expressions", n: 6, label: t("Expressions"), does: t("Look at the expressions, set how far the eyes turn, write a note if one must be made again. Go on to Test run yourself when you are happy."), done: "", kinds: ["expressions-redo"] },
   { id: "review", n: 7, label: t("Test run"), does: t("Play the walk, the idle and your own VRMA motions; fill in the VRM details; press Finish."), done: t("The preview VRM is there."), kinds: [] },
   { id: "finished", n: 0, label: t("Finished"), does: t("Preview it, export a VRM or .charakit file; ask the agent to change the colours, shape, sway, face or something else."), done: t("The preview VRM is there."), kinds: ["free"] },
 ];

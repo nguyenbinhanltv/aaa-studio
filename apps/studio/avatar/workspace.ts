@@ -872,7 +872,7 @@ export function avatarWorkshop(o: {
       put(stepState, lock ? t("The agent is working") : v === now ? t("The step now") : t("Looking back"));
       stepState.dataset.state = lock || v === now ? "current" : "review";
       put(stepDoes, s.does);
-      put(stepDone, s.n ? t("To go on: {done}", { done: s.done }) : "");
+      put(stepDone, s.n && s.done ? t("To go on: {done}", { done: s.done }) : "");
     }
     const here = !!c && v === now;
     // The kit asks for the features once there is a source picture.

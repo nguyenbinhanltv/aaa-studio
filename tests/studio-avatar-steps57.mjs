@@ -192,6 +192,9 @@ try {
   assert(await run('avatar.step', 'expressions'))
   await loaded('expressions')
   await boxes('expressions', 1)
+  // The user goes on when they like: no line of what the step waits for, as the others have.
+  const waits = () => v(() => [...document.querySelectorAll('#studio [data-hook="avatar-pane"] p')].filter((p) => p.checkVisibility() && /^Đi tiếp khi: /.test(p.textContent)).length)
+  assert.equal(await waits(), 0, 'Biểu cảm says what it waits for')
   assert(await run('avatar.face', 'surprised'))
   await frames()
   const full = (await probe()).morph
