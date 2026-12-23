@@ -104,6 +104,18 @@ export async function dock({ open, browser, outDir, errors }) {
   await page.keyboard.press('Enter'); await wait(100)
   assert.equal((await sorts())[0], 'descending', 'a second Enter turns the order round')
   await ev(() => document.activeElement?.blur())
+  // A heading answers the mouse, the sorted one too, and keeps the header's line.
+  report.headHover = []
+  for (const col of ['move', 'max']) {
+    const th = page.locator(`#studio [data-table="perf"] th[data-col="${col}"] button`), looks = () => th.evaluate((e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.boxShadow, s.borderBottomLeftRadius] })
+    await page.mouse.move(1, 1); await wait(100)
+    const [before] = await looks()
+    await th.hover(); await wait(100)
+    const [over, line, corner] = await looks()
+    report.headHover.push({ col, answers: over !== before, line: line !== 'none', corner })
+  }
+  await page.mouse.move(1, 1)
+  assert(report.headHover.every((x) => x.answers && x.line && x.corner === '0px'), 'a heading of a table under the mouse: ' + JSON.stringify(report.headHover))
   const flagged = (await table('perf')).flagged
   report.flagged = flagged
   assert(flagged.length > 0, 'no flagged row although a frame was held for 60 ms')
