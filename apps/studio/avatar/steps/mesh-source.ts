@@ -70,27 +70,24 @@ export function meshSource(w: Workshop, E: EarlyState) {
       busy.set(false);
     }
   }
+  /** One of the user's files as it is now, read back from the character, to give it again later. */
+  async function copyOf(part: Part) {
+    const { url, name, orientation } = files.peek()[part]!;
+    return { part, name, turns: (orientation?.[2] ?? 0) / 90, file: new Blob([await fileBytes(url)]) };
+  }
+  type Copy = Awaited<ReturnType<typeof copyOf>>;
+  async function giveAgain(id: string, f: Copy) {
+    let d = await w.api.putModel(id, f.part, f.file, f.name);
+    for (let i = 0; i < f.turns; i++) d = await w.api.patchEarly(id, { turn: f.part });
+    return d;
+  }
   /** The user's files as they were when another source took their place (it starts without them): they come back with
    *  their choice, by its button or Ctrl+Z, while this page is open. */
-  const kept = new Map<string, { part: Part; name?: string; turns: number; file: Blob }[]>();
+  const kept = new Map<string, Copy[]>();
   async function choice(id: string, next: MeshSource) {
-    const was = files.peek();
-    if (source.peek() === "file")
-      kept.set(
-        id,
-        await Promise.all(
-          PARTS.filter((p) => was[p]).map(async (part) => {
-            const { url, name, orientation } = was[part]!;
-            return { part, name, turns: (orientation?.[2] ?? 0) / 90, file: new Blob([await fileBytes(url)]) };
-          }),
-        ),
-      );
+    if (source.peek() === "file") kept.set(id, await Promise.all(PARTS.filter((p) => files.peek()[p]).map(copyOf)));
     let d = await w.api.patchEarly(id, { meshSource: next });
-    if (next !== "file") return d;
-    for (const f of kept.get(id) ?? []) {
-      d = await w.api.putModel(id, f.part, f.file, f.name);
-      for (let i = 0; i < f.turns; i++) d = await w.api.patchEarly(id, { turn: f.part });
-    }
+    if (next === "file") for (const f of kept.get(id) ?? []) d = await giveAgain(id, f);
     return d;
   }
   const setSource = (next: MeshSource) => save((id) => choice(id, next), (e) => t("Could not change where the meshes come from: {e}", { e }));
@@ -104,9 +101,12 @@ export function meshSource(w: Workshop, E: EarlyState) {
   }
 
   // ---- the user's files ----
-  /** How often a file was given for a mesh of a character: a turn is of the file it turned, and only that. */
+  /** Which file a mesh of a character has, by the order they were given in: a turn is of the file it turned, and only
+   *  that. */
   const given = new Map<string, number>();
-  /** The part turned last, by a press or by Ctrl+Z: Meshes shows it from the front (./mesh.ts). */
+  let gave = 0;
+  const has = (key: string, ...ids: (number | undefined)[]) => () => (source.peek() === "file" && ids.includes(given.get(key)) ? undefined : t("a mesh file changed since"));
+  /** The part turned last, by a press or by Ctrl+Z, or whose file Ctrl+Z changed: Meshes shows it from the front (./mesh.ts). */
   const turned = signal<{ part: Part } | null>(null);
   /** `times` quarter turns of a file, one save each: the server turns it one way only. */
   async function quarters(part: Part, times: number) {
@@ -125,8 +125,7 @@ export function meshSource(w: Workshop, E: EarlyState) {
   }
   async function turn(part: Part) {
     const key = E.id() + part,
-      was = given.get(key),
-      scope = changeScope(w, w.place.peek(), () => (source.peek() === "file" && given.get(key) === was ? undefined : t("a mesh file changed since")));
+      scope = changeScope(w, w.place.peek(), has(key, given.get(key)));
     if (!(await quarters(part, 1))) return false;
     history.push({ label: part === "head" ? t("Turn the head") : t("Turn the body"), scope, undo: () => quarters(part, 3), redo: () => quarters(part, 1) });
     return true;
@@ -138,15 +137,42 @@ export function meshSource(w: Workshop, E: EarlyState) {
     picker.value = "";
     if (f) void upload(asked, f);
   });
+  /** Another file for a mesh, saved; the one it had is copied first (`was`), for Ctrl+Z. */
+  async function replace(part: Part, id: number | undefined, give: (id: string) => Promise<Early>) {
+    const key = E.id() + part;
+    let was: Copy | undefined;
+    reading.set(part);
+    const ok = await save(
+      async (id) => {
+        // One that cannot be read any more has no way back, but must not keep the new one out.
+        if (files.peek()[part]) was = await copyOf(part).catch(() => undefined);
+        return give(id);
+      },
+      (e) => (part === "head" ? t("Could not use this file for the head: {e}", { e }) : t("Could not use this file for the body: {e}", { e })),
+    );
+    reading.set(null);
+    if (ok) id === undefined ? given.delete(key) : given.set(key, id), history.moved();
+    return { ok, was };
+  }
   async function upload(part: Part, file: Blob) {
     const name = (file as File).name ?? "",
-      key = E.id() + part;
-    reading.set(part);
-    const ok = await save((id) => w.api.putModel(id, part, file, name), (e) => (part === "head" ? t("Could not use this file for the head: {e}", { e }) : t("Could not use this file for the body: {e}", { e })));
-    reading.set(null);
+      key = E.id() + part,
+      before = given.get(key),
+      now = ++gave,
+      scope = changeScope(w, w.place.peek(), has(key, before, now));
+    const { ok, was } = await replace(part, now, (id) => w.api.putModel(id, part, file, name));
     if (!ok) return false;
-    given.set(key, (given.get(key) ?? 0) + 1);
-    history.moved();
+    if (was) {
+      // The one of the two files the character does not have now.
+      let other = was;
+      const swap = (to: number | undefined) => async () => {
+        const r = await replace(part, to, (id) => giveAgain(id, other));
+        if (r.ok) turned.set({ part });
+        if (r.ok && r.was) other = r.was;
+        return r.ok;
+      };
+      history.push({ label: CHANGE[part], scope, undo: swap(before), redo: swap(now) });
+    }
     w.note(part === "head" ? t("The head mesh is now the file {name}.", { name }) : t("The body mesh is now the file {name}.", { name }));
     return true;
   }

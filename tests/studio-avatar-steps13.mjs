@@ -18,7 +18,7 @@
 //             after the agent's models: the head and body FBX read through the engine (packages/avatar/models.mjs), a
 //             grey solid on the turntable of the shared stage, the file's vertices, triangles and materials; Thân,
 //             Wireframe, Xoay chậm, Chính diện (still, the front to the camera, wherever the view was turned); Xoay 90°
-//             of the user's own file does the same and is undone; Dựng lại thân asks regenerate {part: body}, the screen says the agent
+//             of the user's own file does the same and is undone, as is another file in its place; Dựng lại thân asks regenerate {part: body}, the screen says the agent
 //             remakes it and shows the new mesh after complete; read-only while the agent works
 //   gpu       one WebGL context; going through steps 1-3 three times leaves the geometries and textures as they were
 //   idle      an idle step writes no DOM (childList) in the panels, the strip or the frame
@@ -587,9 +587,19 @@ try {
   await page.keyboard.press('Control+Shift+z')
   await turnedTo(180)
   await page.waitForFunction(() => window.__studio.commands.list().find((c) => c.id === 'avatar.meshFile').enabled, null, { timeout: 5000 })
+  // Another file for the head: Ctrl+Z gives back the one before, turned as it was, and Ctrl+Shift+Z this one.
   assert.equal(await give('head', 'dau-khac.fbx'), true)
   await turnedTo(0)
-  await leaves('tệp mesh đã đổi sau đó', async () => (await early()).meshes.head.key)
+  const headFile = async () => [...(await v((id) => window.__studio.avatar.api.getEarly(id).then(({ candidates: { head } }) => [head.name, head.orientation[2]]), own)), (await early()).part]
+  await run('avatar.meshPart', 'body')
+  await v(() => document.activeElement.blur())
+  await page.keyboard.press('Control+z')
+  await turnedTo(180)
+  report.replaced = [await headFile()]
+  await page.keyboard.press('Control+Shift+z')
+  await turnedTo(0)
+  report.replaced.push(await headFile())
+  assert.deepEqual(report.replaced, [['dau.fbx', 180, 'head'], ['dau-khac.fbx', 0, 'head']], 'a mesh file replaced cannot be taken back')
   await axe('mesh check, my files')
   await finish((await ask('materials')).id)
   assert.equal((await st()).place, 'proportion', 'my files reach Tỉ lệ')
