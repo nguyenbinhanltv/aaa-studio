@@ -46,11 +46,18 @@ function row(p: Row) {
   card.querySelector('[data-art]')!.append(...art(p))
   const title = card.querySelector('h2')!
   title.textContent = title.title = p.name
+  // Projects made before the form refused a name in use can share one: their cards then show the start of the id, which
+  // the project's address has too.
+  const id = names.filter((name) => name === plain(p.name)).length > 1 ? (/^local-([0-9a-f]{8})-/.exec(p.id)?.[1] ?? p.id) : ''
+  const called = id ? `${p.name} (${id})` : p.name
+  const twin = card.querySelector<HTMLElement>('[data-twin]')!
+  twin.hidden = !id
+  if (id) twin.textContent = t('Project id: {id}', { id })
   const count = p.assets === undefined ? (p.models ? tn('{n} model', '{n} models', p.models) : t('No model yet')) : tn('{n} asset', '{n} assets', p.assets)
   const at = opened[p.id]
   card.querySelector('[data-about]')!.textContent = count + ' · ' + (at ? t('Opened {at}', { at: whenOpened(at) }) : t('Not opened in this browser yet'))
-  launch.setAttribute('aria-label', t('Open the project {name}', { name: p.name }))
-  manage.setAttribute('aria-label', t('Assets of {name}', { name: p.name }))
+  launch.setAttribute('aria-label', t('Open the project {name}', { name: called }))
+  manage.setAttribute('aria-label', t('Assets of {name}', { name: called }))
   const url = new URL(p.entry, location.origin)
   if (!params.has('project') || params.get('project') === p.id) url.search = params.toString()
   url.searchParams.set('project', p.id)

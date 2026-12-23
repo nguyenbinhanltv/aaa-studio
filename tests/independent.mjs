@@ -173,6 +173,17 @@ try {
   assert.deepEqual(await refused(), { says: 'Đã có dự án tên “sân a”. Đặt tên khác cho dự án này.', invalid: 'true', cards, at: '/studio' })
   await p.fill('#project-name', 'sân ab')
   assert.deepEqual(await refused(), { says: '', invalid: 'false', cards, at: '/studio' })
+  // Two projects of one name, made before the form refused it: their cards show the start of the id, the others do not.
+  const twins = []
+  for (const name of ['Sân đôi', 'sân đôi ']) {
+    const made = await fetch(base + '__studio/projects', { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
+    twins.push((await made.json()).id)
+  }
+  await p.goto(base + 'studio')
+  await p.waitForSelector(`[data-project="${twins[1]}"]`)
+  const told = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-project]')].map((c) => [c.dataset.project, [c.querySelector('[data-twin]').checkVisibility() && c.querySelector('[data-twin]').textContent, c.querySelector('a').getAttribute('aria-label')]])))
+  for (const [i, id] of twins.entries()) assert.deepEqual(told[id], ['Mã dự án: ' + id.slice(6, 14), `Mở dự án ${['Sân đôi', 'sân đôi'][i]} (${id.slice(6, 14)})`])
+  assert.deepEqual(told[new URL(a).searchParams.get('project')], [false, 'Mở dự án Sân A'])
   const b = await create('Sân B')
   assert.notEqual(a, b)
   function notes(url) {

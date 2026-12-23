@@ -146,6 +146,7 @@
     "Item tree": "Cây mục",
     "Number box": "Ô số",
     "Enter sets the number typed, Esc gives back the one before": "Enter đặt số vừa gõ, Esc trả lại số trước đó",
+    "Project id: {id}": "Mã dự án: {id}",
     "Search box of a list": "Ô tìm của một danh sách",
     "Enter chooses the first one found, ↓ goes to it, Esc clears the words": "Enter chọn mục đầu tiên tìm thấy, ↓ xuống mục đó, Esc xóa chữ đã gõ",
     "Keep it open": "Hủy đóng",
