@@ -254,19 +254,19 @@ try {
   await v(() => window.__studio.ui.show('panel:audio'))
   const box = (name) => page.locator(`#studio [data-hook="control-range"]:has(label:text-is("${name}")) input[type="number"]`)
   const levels = {}
-  for (const [name, bus, value] of [['Tổng', 'master', '61'], ['Hiệu ứng', 'sfx', '52'], ['Lời thoại', 'voice', '43']]) {
+  for (const [name, bus, value] of [['Tổng', 'master', '61'], ['Hiệu ứng', 'sfx', '52'], ['Lời thoại', 'voice', '43'], ['Nhạc', 'music', '34']]) {
     await box(name).fill(value)
     await box(name).press('Enter')
     levels[bus] = (await mix())[bus]
   }
-  assert.deepEqual(levels, { master: 0.61, sfx: 0.52, voice: 0.43 }, 'the number boxes: ' + JSON.stringify(levels))
+  assert.deepEqual(levels, { master: 0.61, sfx: 0.52, voice: 0.43, music: 0.34 }, 'the number boxes: ' + JSON.stringify(levels))
   const range = page.locator('#studio [data-hook="control-range"] input[type="range"]').first()
   await range.focus()
   await page.keyboard.press('ArrowRight')
   const dragged = await mix()
   assert(dragged.master > 0.61 && dragged.muted === true, 'moving Tổng while muted: ' + JSON.stringify(dragged))
   report.volume = { levels, dragged }
-  say('volume: three levels by number; moving Tổng while muted leaves it muted')
+  say('volume: four levels by number; moving Tổng while muted leaves it muted')
   await run('ui.toggle', 'panel:audio')
   await muteTo(wasMuted)
   report.mute = { wasMuted }

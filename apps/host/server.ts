@@ -80,7 +80,9 @@ function landing() {
     if (path === '/healthz') return void res.writeHead(200, { 'Cache-Control': 'no-store' }).end('ok')
     const file = files.get(path === '/' ? '/index.html' : path === '/vi' ? '/vi.html' : path)
     if (!file) return void res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('Not found')
-    send(req, res, file, 'public')
+    // Cloudflare keeps a text file for as long as the domain's browser setting says, `no-cache` or not: a crawler then
+    // reads last year's rules. It does keep to `no-store`.
+    send(req, res, file, path === '/robots.txt' ? 'no-store' : 'public')
   })
   listen(server, port('PORT', 8080), '0.0.0.0', 'front page')
 }

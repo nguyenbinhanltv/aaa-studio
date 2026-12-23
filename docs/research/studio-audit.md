@@ -5,7 +5,7 @@ The list of faults that the sweep `tests/studio-sweep.mjs` found in the Studio, 
 ## The sweep
 
 ```
-LOCK_NAME=<tên> bash tools/test/queued.sh timeout 2400 node tests/studio-sweep.mjs work/<name> strict boot ui items commands dev
+LOCK_NAME=<tên> bash tools/test/queued.sh timeout 2400 node tests/studio-sweep.mjs work/<name> strict boot ui items commands controls dev
 LOCK_NAME=<tên> bash tools/test/queued.sh timeout 900 node tests/studio-sweep.mjs work/<name> record shots --shots work/<name>/shots
 ```
 
@@ -42,6 +42,6 @@ The sweep does not run commands that enter Phòng tập's direct control (`pract
 ## Not yet swept
 
 - 52 commands never open: they need a parameter that the command palette does not offer a choice for (`item.choose`, `skill.layer`, `rig.mode`, `ref.mode`, `vfx.pick`, `notes.accept`…) or they are only enabled while something is open (`time.mark*`, `anim.markers.*`, `practice.leave`, `task.cancel`…). The full list is in the "not run" lines of the log and `commands.disabled` in the JSON report.
-- Actions inside tabs outside the command palette: drag and drop, sliders, buttons with parameters.
+- Inside the tabs: drag and drop, and the picture cards of Thư viện VFX. The part `controls` (2026-12-23) moves every slider, list and switch it can see in the panels and puts it back, and presses each command button once with the argument its panel gives it; it skips the commands the sweep never runs and those that change the scene or the workspace (`item.choose`, `ui.show`, `ui.toggle`, `avatar.*`).
 - Phòng tập in direct-control mode, file pickers, file downloads, the clipboard.
 - Inside Xưởng nhân vật: the sweep only opens the workspace on the dev server; its steps belong to the `tests/studio-avatar*.mjs` tests (the old workshop and *tests/studio-charakuru.mjs* were removed in round A9).

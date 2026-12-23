@@ -199,7 +199,7 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tests/studio-workshops.mjs` `inspect` | slot | At 1366x768 Hoạt ảnh opens on Soi clip and each of its four tools (Soi clip, Tham khảo, Chuyển động, Số đo) shows after at most one click; clip rows show the length only; the clip's figures; per-clip fps, single-frame step, foot locks, quick attach of rig-compatible clips and refusal of clips with missing bones |
 | `tests/studio-workshops.mjs` `skill` | slot | Move layers, holding `uProgress`, seed, speed curve, saving and opening a preset file |
 | `tests/studio-workshops.mjs` `qa` | exclusive | Hit-stop and shake, Perf HUD, estimated GPU memory, the P key, step capture, QA bundle; `/__studio/qa` refuses unknown sources |
-| `tests/studio-sweep.mjs` `strict` | slot | The blocking sweep: every `__studio.ui.list()` target, floating layer, item, Ctrl+K command and option, startup of `/` and `?item=hiyuki`, the dev server. Fails on a page error, a console error, HTTP 400 or above, a command hanging over 25 s, a dialog, a file download or old-game text. Findings go in the [audit](../research/studio-audit.md) |
+| `tests/studio-sweep.mjs` `strict` | slot | The blocking sweep: every `__studio.ui.list()` target, floating layer, item, Ctrl+K command and option, the sliders, lists, switches and command buttons in the panels, startup of `/` and `?item=hiyuki`, the dev server. Fails on a page error, a console error, HTTP 400 or above, a command hanging over 25 s, a dialog, a file download or old-game text. Findings go in the [audit](../research/studio-audit.md) |
 
 The `<build>/*.json` results and images sit next to the build and are not committed.
 

@@ -229,6 +229,7 @@ async function serve() {
   }
   const named = [...new Set([...(page.text + vi.text).matchAll(/(?:src|href|poster)="(\/[^"?]+)"/g)].map((m) => m[1]))].filter((p) => !['/studio', '/', '/vi'].includes(p))
   assert(named.length > 40)
+  assert.equal((await ask(open, '/robots.txt')).headers['cache-control'], 'no-store') // Cloudflare keeps a text file otherwise
   for (const p of named) {
     assert(p.startsWith('/landing/'), p + ' would go to the Studio behind the login')
     const file = await ask(open, p)
