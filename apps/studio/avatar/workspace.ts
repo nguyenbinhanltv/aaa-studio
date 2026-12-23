@@ -87,6 +87,8 @@ const INFO_SELECT = [
 const placeOf = (c: Character): Place => (c.finished ? "finished" : c.step);
 /** The request state in a few words, for a row and the dock. */
 const jobWords = (c: Character) => (c.job ? (c.job.stale ? STALE_WORDS : STAGE_WORDS[c.job.stage]) : "");
+/** A name as the eye reads it: two characters with the same one cannot be told apart in the list. */
+const plain = (name: string) => name.trim().normalize("NFC").toLocaleLowerCase("vi");
 /** Write the text only when it changed, so an idle workspace writes nothing to the page. */
 const put = (el: HTMLElement, s: string) => {
   if (el.textContent !== s) el.textContent = s;
@@ -132,6 +134,15 @@ export function avatarWorkshop(o: {
 
   const note = (line: string) => log.set([{ at: when(new Date(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }), text: line }, ...log.peek()].slice(0, LOG_KEEP));
   const nameOf = (id: string) => list.peek().find((c) => c.id === id)?.name ?? id;
+  const namesakes = (id: string, name: string) => list.peek().filter((c) => c.id !== id && plain(c.name) === plain(name));
+  /** What tells a character from the others of its name (a copy, an import and the name in VRM details may take one in
+   *  use): when it was last changed, or its id where that is the same too; "" for a name of its own. */
+  function apart(c: Character) {
+    const others = namesakes(c.id, c.name);
+    if (!others.length) return "";
+    const at = (x: Character) => t("changed {at}", { at: when(x.updatedAt, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) });
+    return others.some((x) => at(x) === at(c)) ? c.id : at(c);
+  }
   async function attempt<T>(what: string, fn: () => Promise<T>): Promise<T | undefined> {
     try {
       return await fn();
@@ -245,7 +256,10 @@ export function avatarWorkshop(o: {
   const inWs = () => o.shown.peek();
   const why = () => (!o.shown.peek() ? t("only in the Character workshop") : !chosen() ? t("no character is chosen") : locked() ? t("the agent is working on this character") : undefined);
 
-  async function create() {
+  /** One at a time: a second press before the first one is in the list would give it the same name. */
+  let making: Promise<unknown> = Promise.resolve();
+  const create = () => (making = making.then(makeOne, makeOne));
+  async function makeOne() {
     // The Studio names it (the project's store would name it in its own language, English).
     const used = new Set(list.peek().map((c) => c.name));
     let n = 1;
@@ -270,7 +284,7 @@ export function avatarWorkshop(o: {
   async function rename(name?: string) {
     const c = chosen();
     if (!c) return;
-    if (typeof name !== "string") name = await ask(t("Rename the character"), t("New name"), c.name);
+    if (typeof name !== "string") name = await ask(t("Rename the character"), t("New name"), c.name, (v) => (!v ? t("It needs a name.") : v !== c.name && namesakes(c.id, v).length ? t("There is already a character named “{name}”. Give this one another name.", { name: v }) : null));
     if (name === undefined || name.trim() === c.name) return;
     const done = await attempt(t("Could not rename it"), () => api.renameCharacter(c.id, name!));
     if (!done) return;
@@ -459,15 +473,20 @@ export function avatarWorkshop(o: {
   }
 
   // ---- dialogs ----------------------------------------------------------------------------------------------------
-  function ask(title: string, label: string, value: string) {
+  /** `wrong` says what is wrong with a value, under the field: the dialog then stays open for another one. */
+  function ask(title: string, label: string, value: string, wrong: (v: string) => string | null) {
     return new Promise<string | undefined>((done) => {
       let out: string | undefined;
       const box = input({ value, maxLength: 200, spellcheck: "false" });
       const f = field({ label, control: box });
       const ok = () => {
+        const words = wrong(box.value.trim());
+        f.error(words);
+        if (words) return void (box.focus(), box.select());
         out = box.value;
         d.close();
       };
+      box.addEventListener("input", () => f.error(null));
       box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
       const d = dialog({ title, body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))], onClose: () => done(out) });
       d.open();
@@ -548,7 +567,7 @@ export function avatarWorkshop(o: {
     { id: "avatar.exportKit", title: t("Export a .charakit file"), group: GROUP, keys: ["Shift+K"], enabled: live(() => !!chosen()), why, run: () => exportFile("charakit") },
   ];
   commands.add(...list_);
-  offer("avatar.pick", () => list.peek().map((c) => ({ label: `${c.name} · ${placeName(placeOf(c))}`, args: c.id })));
+  offer("avatar.pick", () => list.peek().map((c) => ({ label: [c.name, placeName(placeOf(c)), apart(c)].filter(Boolean).join(" · "), args: c.id })));
   offer("avatar.step", () => {
     const now = place.peek();
     return now ? PLACES.filter((p) => placeIndex(p) <= placeIndex(now)).map((p) => ({ label: placeName(p), args: p })) : [];
@@ -585,17 +604,19 @@ export function avatarWorkshop(o: {
     const thumb = h("span", { data: { hook: "avatar-thumb" }, class: "av-thumb", "aria-hidden": "true" });
     const name = h("span", { data: { hook: "avatar-name" }, class: "av-name" });
     const step = h("span", { data: { hook: "avatar-step" }, class: "av-step" });
+    const twin = h("span", { data: { hook: "avatar-twin" }, class: "av-step" });
     const state = h("span", { data: { hook: "avatar-state" }, class: "av-state" });
-    const b = button({ variant: "bare", cmd: "avatar.pick", args: c.id, attrs: { class: "av-row", data: { avatar: c.id } } }, thumb, h("span", { class: "av-text" }, name, step, state));
-    (b as HTMLButtonElement & { _parts?: unknown })._parts = { thumb, name, step, state };
+    const b = button({ variant: "bare", cmd: "avatar.pick", args: c.id, attrs: { class: "av-row", data: { avatar: c.id } } }, thumb, h("span", { class: "av-text" }, name, step, twin, state));
+    (b as HTMLButtonElement & { _parts?: unknown })._parts = { thumb, name, step, twin, state };
     fill(b, c);
     return b;
   };
   function fill(b: HTMLButtonElement, c: Character) {
-    const p = (b as HTMLButtonElement & { _parts: { thumb: HTMLElement; name: HTMLElement; step: HTMLElement; state: HTMLElement } })._parts;
+    const p = (b as HTMLButtonElement & { _parts: { thumb: HTMLElement; name: HTMLElement; step: HTMLElement; twin: HTMLElement; state: HTMLElement } })._parts;
     if (p.name.textContent !== c.name) p.name.textContent = c.name;
     const s = placeName(placeOf(c));
     if (p.step.textContent !== s) p.step.textContent = s;
+    put(p.twin, apart(c));
     const j = jobWords(c);
     if (p.state.textContent !== j) {
       p.state.replaceChildren(...(j ? [badge(j, c.job?.stage === "failed" ? "destructive" : "secondary")] : []));

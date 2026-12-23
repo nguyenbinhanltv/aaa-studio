@@ -9,7 +9,8 @@
 //   memory    going through every step three times leaves the renderer's geometries and textures where they were, and
 //             the workshop's spot holds only the step on view
 //   browser   create, duplicate, rename, delete (asked, then confirmed) and import a .charakit, each by its command;
-//             a file that is not a .charakit is refused with the Vietnamese words
+//             a file that is not a .charakit is refused with the Vietnamese words; F2 with no name or a name in use
+//             says so under the field and stays open; one file imported twice gives two rows that can be told apart
 //   steps     a step already passed opens to review and back; a step ahead does not open; the stage shows the step
 //   request   Nhờ agent opens the draft, "Chép lời nhờ" makes the request (copied); the agent's begin locks the
 //             character (strip closed, rename refused, a task in ui/tasks.ts); progress shows in Tiến trình; the task's
@@ -169,6 +170,22 @@ try {
   const made = await run('avatar.create')
   assert(made && (await st()).chosen === made && (await st()).characters.length === n0 + 1, 'create')
   assert.equal(await run('avatar.rename', 'Thử đổi tên'), 'Thử đổi tên')
+  // F2 with no name or another character's name: the dialog says so under the field and waits for another one.
+  await v(() => document.activeElement?.blur())
+  await page.keyboard.press('F2')
+  const box = page.locator('[data-dialog] input')
+  const wrong = () => box.evaluate((e) => [e.getAttribute('aria-invalid'), document.getElementById(e.getAttribute('aria-describedby'))?.textContent ?? '', document.activeElement === e])
+  await box.fill('  ')
+  await box.press('Enter')
+  assert.deepEqual(await wrong(), ['true', 'Cần một tên.', true], 'F2 without a name')
+  await box.fill(' nhân vật MẪU b ')
+  await page.click('[data-dialog] [data-hook="dialog-footer"] button:last-child')
+  assert.deepEqual(await wrong(), ['true', 'Đã có nhân vật tên “nhân vật MẪU b”. Đặt tên khác cho nhân vật này.', true], 'F2 with a name in use')
+  await box.fill('Tên khác')
+  assert.deepEqual(await wrong(), [null, '', true], 'the words stay while another name is typed')
+  await box.press('Enter')
+  await page.waitForFunction((id) => window.__studio.avatar.state().characters.find((c) => c.id === id).name === 'Tên khác', made, { timeout: 5000 })
+  assert.equal(await run('avatar.rename', 'Thử đổi tên'), 'Thử đổi tên')
   const copy = await run('avatar.duplicate')
   assert(copy && copy !== made && (await byName('Thử đổi tên (bản sao)')), 'duplicate')
   // Delete asks first: the dialog, then Hủy keeps it.
@@ -193,6 +210,22 @@ try {
   assert.equal(await run('avatar.delete', true), true)
   const imported = await v(() => window.__studio.commands.run('avatar.import', new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], 'Nhập thử.charakit')))
   assert(imported && (await byName('Nhập thử')), 'import')
+  // The same file again is taken; the two rows say when each was last changed (or its id), the others nothing more.
+  const twinsOf = (name) => v((n) => [...document.querySelectorAll('#studio [data-avatar]')].filter((r) => r.querySelector('[data-hook="avatar-name"]').textContent === n).map((r) => r.querySelector('[data-hook="avatar-twin"]').textContent), name)
+  assert.deepEqual(await twinsOf('Nhập thử'), [''])
+  const twice = await v(() => window.__studio.commands.run('avatar.import', new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], 'Nhập thử.charakit')))
+  await frames()
+  const twins = await twinsOf('Nhập thử')
+  report.twins = twins
+  assert(twins.length === 2 && twins[0] !== twins[1] && twins.every(Boolean), 'two characters of one name look the same: ' + twins)
+  assert.deepEqual(await twinsOf('Nhân vật mẫu C'), [''])
+  assert(await run('avatar.pick', twice) && (await run('avatar.delete', true)), 'the second import is not deleted')
+  // Shift+N pressed twice at once: two characters, each with its own name.
+  const pair = await v(() => Promise.all([0, 1].map(() => window.__studio.commands.run('avatar.create'))))
+  const names = (await st()).characters.filter((c) => pair.includes(c.id)).map((c) => c.name)
+  assert(names.length === 2 && names[0] !== names[1], 'two characters made at once share a name: ' + names)
+  for (const id of pair) assert(await run('avatar.pick', id) && (await run('avatar.delete', true)), 'not deleted')
+  await run('avatar.pick', imported)
   await v(() => window.__studio.commands.run('avatar.import', new File([new Uint8Array([1, 2, 3])], 'hỏng.charakit')))
   const refused = await v(() => window.__studio.avatar.state().log[0])
   assert(/Không nhập được: .*charakit/.test(refused), 'a bad .charakit: ' + refused)
