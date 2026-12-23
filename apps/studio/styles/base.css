@@ -29,8 +29,8 @@ aside button:focus-visible {
   outline: none;
 }
 /* A list or a table that scrolls cuts what is outside it, and its rows are as wide as it is: the ring is drawn inside
-   them. So it is in a tab's panel, the box that scrolls itself. */
-#studio :is(.st-clips, .sfx-list, .vx-samples, .ui-table) {
+   them. So it is in the status bar, whose buttons are as high as it is, and in a tab's panel, the box that scrolls itself. */
+#studio :is(.st-clips, .sfx-list, .vx-samples, .av-list, .ui-table, [data-ui="status"]) {
   --st-focus-offset: calc(-1 * var(--st-focus-width));
 }
 #studio .ui-tabpanel:focus-visible {

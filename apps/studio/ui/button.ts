@@ -11,7 +11,7 @@ export type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "des
 export type ButtonSize = "sm" | "default" | "lg" | "icon";
 
 const BASE =
-  "ui-btn inline-flex flex-none cursor-pointer items-center justify-center rounded-pill border font-sans font-medium whitespace-nowrap no-underline transition-colors duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+  "ui-btn inline-flex flex-none cursor-pointer items-center justify-center rounded-pill border font-sans font-medium whitespace-nowrap no-underline transition-colors duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-(--st-focus-offset) focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 const LOOK: Record<Exclude<ButtonVariant, "bare">, string> = {
   default: "border-transparent bg-fill text-fill-text hover:bg-fill-hover",
   secondary: "border-transparent bg-inset text-fg hover:bg-hover",

@@ -231,8 +231,10 @@ export async function keyboard({ open, outDir, errors }) {
 
   // The focus ring of a row stands whole inside the list that scrolls it, and that of a tab's panel inside the panel.
   const rings = {}
-  for (const [ws, what] of [['animation', '[data-cmd="clip.play"]'], ['animation', '[data-ui="inspector"] [role="tabpanel"]'], ['sfx', '[data-cmd="sfx.pick"]']]) {
+  for (const [ws, what] of [['animation', '[data-cmd="clip.play"]'], ['animation', '[data-ui="inspector"] [role="tabpanel"]'], ['sfx', '[data-cmd="sfx.pick"]'], ['sfx', '[data-ui="status"] button']]) {
     await ev((w) => window.__studio.ui.show('ws:' + w), ws)
+    // The status bar names the bottom panel's tabs while that is closed.
+    if (/status/.test(what)) await ev(() => document.querySelector('#studio [data-ui="dock"]').checkVisibility() && window.__studio.commands.run('panel.toggle', 'dock'))
     await page.waitForFunction((what) => [...document.querySelectorAll('#studio ' + what)].some((x) => x.checkVisibility()), what, { timeout: 20000 })
     await wait(300)
     rings[ws + ' ' + what] = await ev((what) => {
@@ -242,11 +244,13 @@ export async function keyboard({ open, outDir, errors }) {
       let box = e
       while (!/auto|scroll|hidden|clip/.test(getComputedStyle(box).overflowX)) box = box.parentElement
       const r = e.getBoundingClientRect(), k = box.getBoundingClientRect()
-      return [s.outlineStyle, box === e ? out <= 0 : r.left - out >= k.left - 0.5 && r.right + out <= k.left + box.clientWidth + 0.5]
+      // A box that does not scroll shows no more above and below either.
+      const still = box.scrollHeight <= box.clientHeight + 1, high = !still || (r.top - out >= k.top - 0.5 && r.bottom + out <= k.bottom + 0.5)
+      return [s.outlineStyle, box === e ? out <= 0 : high && r.left - out >= k.left - 0.5 && r.right + out <= k.left + box.clientWidth + 0.5]
     }, what)
   }
   report.rings = rings
-  assert(Object.values(rings).every(([style, whole]) => style === 'solid' && whole), 'a focus ring is cut by its list: ' + JSON.stringify(rings))
+  assert(Object.values(rings).every(([style, whole]) => style === 'solid' && whole), 'a focus ring is cut by the box round it: ' + JSON.stringify(rings))
 
   // The key table of docs/studio/guide.md is the English guide's.
   const english = await open(1366, 768, '', { studioLang: 'en' })
