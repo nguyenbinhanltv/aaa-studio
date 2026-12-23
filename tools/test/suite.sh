@@ -157,7 +157,18 @@ run node tools/test/projects.mjs # per installed project: manifest, catalog, pro
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
+q node tests/project-registry.mjs # the one project registry: Vite, the API and the avatar routes give the same answer; a build with a wrong package stops
+run node tests/project-session.mjs # a project's lifecycle and the workspaces its capabilities open
+run node tests/e-sources.mjs # 14 seeded breaks of a project's sources manifest are caught
+run node tests/attachments.mjs # what a project puts in a character's hands
+run node tests/e-vfx-shared.mjs # packages/vfx on its own, and the skill's old paths
 q node tests/project.mjs "$DIST"
+run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with their material
+q node tests/studio-render-hooks.mjs "$DIST" # U4.1: one registry for the scene's render hooks, in the code and on the page
+run node tests/studio-mount.mjs # U4.2: the parts of mount()
+run node tests/studio-history.mjs # U4.4: undo and redo by scope
+q node tests/studio-vfx-hosts.mjs "$DIST" # U4.3: the VFX player's two hosts, in the code and on the page
+run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
 q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
 q node tests/project-windows.mjs "$DIST" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
@@ -205,6 +216,7 @@ q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspac
 q node tests/studio-ui.mjs "$DIST" a11y # Studio v3 F2: axe on 11 states, 0 serious or critical, no old English words
 q node tests/studio-ui.mjs "$DIST" a11y dark
 q node tests/studio-ui.mjs "$DIST" keyboard # Studio v3 F2: the main tasks by keyboard only, the key count, docs key table
+q node tests/studio-ui.mjs "$DIST" tasks # U1.4, U1.7: a long job locks the others and says so, the top bar's task, the hold's end
 q node tests/studio-ui.mjs "$DIST" errors # U1.1, U1.3: forced throws show error messages; the messages' live region, timers and axe
 q node tests/studio-notes.mjs "$DIST" # U1.5: notes read again while shown, agent fixes told, cards by keyboard, discard asks, offline pictures in IndexedDB
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
