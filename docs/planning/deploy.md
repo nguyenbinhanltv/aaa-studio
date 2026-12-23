@@ -31,7 +31,8 @@ Saving, notes, projects and saved models all go through routes that exist only o
 ```text
 browser ─ Cloudflare ─ ingress-nginx (TLS, one address)
                           │
-   /  /robots.txt  /landing/…            everything else
+   /  /vi  /landing/…                    everything else
+   /robots.txt  /sitemap.xml                  │
                           │                    │
         landing (public)  │                    │  studio: one pod, one replica
    the front page's own ──┘                    └─ login   oauth2-proxy, GitHub sign-in, one allowed user
@@ -43,8 +44,8 @@ browser ─ Cloudflare ─ ingress-nginx (TLS, one address)
 
 One image holds both programs, `apps/host/server.ts` bundled into one file; the word after it says which one runs.
 
-- **The front page is a build of its own** (`VITE_FRONT_ONLY=1`): 70 files, 5.9 MB, all under `/landing/` but the page itself. Its program has no other file to give, so a mistake in the ingress cannot show the Studio through it. A line under its button says that this Studio is private and where to find the commands for a copy.
-- **`/` with a query goes to `/studio` with the same query.** Studio links are written `/?project=…`, and the login proxy and the ingress choose by path alone. `/studio?project=…` opened the same pages already (`tools/project-route.ts`, one rule for the Vite servers and this one).
+- **The front page is a build of its own** (`VITE_FRONT_ONLY=1`): all its files are under `/landing/` but the two pages, `/` in English and `/vi` in Vietnamese, `robots.txt` and the sitemap. The site's address in them comes from `AAA_SITE`, which the workflow reads from `k8s/ingress.yaml`. Its program has no other file to give, so a mistake in the ingress cannot show the Studio through it. A line under its button says that this Studio is private and where to find the commands for a copy.
+- **A Studio link, `/?project=…`, goes to `/studio` with the same query.** The login proxy and the ingress choose by path alone, so the front page's program sends it on. Any other query stays on the front page: other sites add words of theirs to the links people follow (`opensStudio` in `tools/project-route.ts`). `/studio?project=…` opened the same pages already (`tools/project-route.ts`, one rule for the Vite servers and this one).
 - **The login is in the same pod as the Studio.** The Studio keeps listening on `127.0.0.1`, so its loopback rule stays true and nothing in the cluster or on the network can reach it around the login. An ingress-level login would leave the Service open inside the cluster.
 - **One replica, strategy Recreate.** The store has one writer (`writer.lock`). A deploy means a few seconds without the server; what is unsaved stays in the open page.
 - **A server of our own, not `vite preview`.** It serves the build and mounts the middlewares the Vite plugins already have, unchanged. Vite's documentation says its preview server is not meant for production.
@@ -107,7 +108,7 @@ Tried in Docker on the Mac on 2026-12-23 (linux/amd64, user 10001, read-only roo
 4. `kubectl --context alandev apply -f k8s/argocd.yaml`
 5. `node tools/host-check.mjs https://studio3d.alandev.io.vn`, then the checks that need a person: sign in, sign in with a second account.
 
-`tools/host-check.mjs` visits the site as a stranger: the front page and its files must open; every other address must give 401 or the sign-in page, asked twice, with and without forged headers, and never from Cloudflare's cache. Run it after every deploy and every change to the login.
+`tools/host-check.mjs` visits the site as a stranger: the front page in both languages and its files must open, also with another site's words on the link, and name their own address to search engines; every other address must give 401 or the sign-in page, asked twice, with and without forged headers, and never from Cloudflare's cache. Run it after every deploy and every change to the login.
 
 **Done on 2026-12-23.** The stranger check found nothing wrong: 64 files of the front page open, 27 private addresses closed, none from the cache. The user signed in. The lock was tried with the cluster's own login settings against a stand-in GitHub: only `nguyenbinhanltv` got in; four other names, one of them the same name in other capitals, ended on an error page (500, "missing github user") with no session. From the front page's pod nothing of the Studio's pod answers. Still open: a second real account.
 

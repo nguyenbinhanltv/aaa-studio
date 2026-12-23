@@ -1,7 +1,8 @@
 // The Studio on a server (docs/planning/deploy.md). Two programs from one file:
 //
 //   node server.mjs landing   the front page, for everyone. It holds a small build of its own and nothing else: no store,
-//                             no Studio, no secret. `/` with a query, and every link of the page, goes to /studio.
+//                             no Studio, no secret. `/` is English and `/vi` Vietnamese. Every link of the page that
+//                             opens the Studio is `/?project=…`, and goes to /studio.
 //   node server.mjs studio    the Studio and its project store, for the one person the login proxy lets through. It
 //                             listens on 127.0.0.1 only: the proxy runs in the same pod, and there is no other way in.
 //
@@ -21,7 +22,7 @@ import { constants, accessSync, existsSync, mkdirSync, readFileSync } from 'node
 import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import { isAbsolute, join, resolve } from 'node:path'
 import { studioRegistry } from '../../tools/project-packages'
-import { pageFor } from '../../tools/project-route'
+import { opensStudio, pageFor } from '../../tools/project-route'
 import { projectScope } from '../../tools/project-scope'
 import { fromStudio } from '../../tools/vite-local-guard'
 import { studioAvatars } from '../../tools/vite-avatars'
@@ -72,11 +73,11 @@ function landing() {
     common(res)
     if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405, { Allow: 'GET, HEAD' }).end()
     const [path, query] = (req.url ?? '/').split(/\?(.*)/s)
-    // Studio links are written /?project=…; there they open the Studio, which is behind the login at /studio.
-    if (path === '/' && query) return void res.writeHead(302, { Location: '/studio?' + query, 'Cache-Control': 'no-store' }).end()
+    // Studio links are written /?project=…; there they open the Studio, which is behind the login at /studio. Any other
+    // query is another site's note on its own link.
+    if (path === '/' && query && opensStudio(query)) return void res.writeHead(302, { Location: '/studio?' + query, 'Cache-Control': 'no-store' }).end()
     if (path === '/healthz') return void res.writeHead(200, { 'Cache-Control': 'no-store' }).end('ok')
-    if (path === '/robots.txt') return void res.writeHead(200, { 'Content-Type': 'text/plain' }).end('User-agent: *\nAllow: /$\nAllow: /landing/\nDisallow: /\n')
-    const file = files.get(path === '/' ? '/index.html' : path)
+    const file = files.get(path === '/' ? '/index.html' : path === '/vi' ? '/vi.html' : path)
     if (!file) return void res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('Not found')
     send(req, res, file, 'public')
   })

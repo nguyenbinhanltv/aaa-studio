@@ -6,6 +6,8 @@ COPY package.json package-lock.json ./
 COPY apps/package.json apps/package-lock.json apps/
 RUN npm ci --ignore-scripts --no-audit --no-fund && npm --prefix apps ci --ignore-scripts --no-audit --no-fund
 COPY . .
+# The public address, e.g. https://studio.example: the front page names it to search engines. Without one it names none.
+ARG AAA_SITE
 RUN node tools/host-image.mjs /out
 
 FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
