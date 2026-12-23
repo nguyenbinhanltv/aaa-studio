@@ -23,6 +23,8 @@
 //   poll      the list is asked for again only while the workspace shows; an idle workspace writes no DOM
 //   start     UX8: with no character the page says so once, in the viewport, with two cards (Tạo nhân vật mới, Nhập
 //             tệp .charakit) and the seven steps in Bước; a card makes the first one and its drop zone is there at once
+//   drop      a file dropped anywhere on the workshop stays out of the browser's hands: a picture is the source picture
+//             (of a new character when there is none; past Nguồn a message says why not), a .charakit is imported
 // Writes <buildDir>/studio-avatar.json and studio-avatar.png.
 //   node tests/studio-avatar.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -356,6 +358,26 @@ try {
 
   // ---- remake ----
   await run('avatar.pick', b.id)
+  // ---- drop: past Nguồn a picture is refused in words, and never opened by the browser
+  const drop = async (sel, kind, name) => {
+    const at = page.locator(`#studio ${sel}:visible`).first()
+    await at.waitFor({ timeout: 5000 })
+    return at.evaluate(dropped, [kind, name])
+  }
+  const dropped = async (at, [kind, name]) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 30, height: 40 })
+    c.getContext('2d').fillRect(5, 5, 20, 30)
+    const file = kind === 'png' ? new File([await new Promise((r) => c.toBlob(r, 'image/png'))], name, { type: 'image/png' }) : new File([new Uint8Array(kind === 'kit' ? [0x50, 0x4b, 3, 4, 0, 0] : [1, 2, 3])], name)
+    const data = new DataTransfer()
+    data.items.add(file)
+    return ['dragover', 'drop'].map((type) => {
+      const e = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })
+      at.dispatchEvent(e)
+      return e.defaultPrevented
+    })
+  }
+  assert.deepEqual(await drop('[data-avatar]', 'png', 'a.png'), [true, true], 'the browser opens a dropped picture')
+  await page.locator('[data-hook="toast"]').filter({ hasText: 'Chưa nhận ảnh: chỉ ở bước Nguồn.' }).waitFor({ timeout: 5000 })
   await run('avatar.step', 'images')
   const back = await run('avatar.remake', { copy: false })
   s = await st()
@@ -418,6 +440,20 @@ try {
   await page.waitForSelector('#studio [data-act="source-drop"]', { state: 'visible', timeout: 5000 })
   assert.equal(await v(() => document.querySelector('#studio [data-ui="avatar-start"]').checkVisibility()), false, 'the cards stay after the first character')
   say('start: one message, two cards, seven steps; a card made the first character')
+
+  // ---- drop ----
+  const sourced = () => page.waitForFunction(() => window.__studio.avatar.state().characters.length === 1 && window.__studio.avatar.early.state().source?.width === 30, null, { timeout: 5000 })
+  assert.deepEqual(await drop('[data-hook="avatar-tips"]', 'png', 'a.png'), [true, true], 'a picture on the Bước pane')
+  await sourced()
+  assert(await run('avatar.delete', true))
+  await frames()
+  assert.deepEqual(await drop('[data-ui="avatar-start"] [data-cmd="avatar.create"]', 'png', 'a.png'), [true, true], 'a picture on the first card')
+  await sourced()
+  assert.deepEqual(await drop('[data-avatar]', 'kit', 'Thả vào.charakit'), [true, true], 'a .charakit on the list')
+  await page.waitForFunction(() => window.__studio.avatar.state().characters.some((c) => c.name === 'Thả vào'), null, { timeout: 5000 })
+  assert.deepEqual(await drop('[data-avatar]', 'txt', 'ghi chú.txt'), [true, true], 'another file on the list')
+  await page.waitForFunction(() => /^Không nhập được: /.test(window.__studio.avatar.state().log[0]), null, { timeout: 5000 })
+  say('drop: a picture and a .charakit taken anywhere, another file refused in words')
   await page.close()
   assert.deepEqual(errors, [], 'page errors')
 } finally {

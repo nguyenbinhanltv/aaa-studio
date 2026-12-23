@@ -336,6 +336,24 @@ export function avatarWorkshop(o: {
     choose(c.id);
     return c.id;
   }
+  /** A file dropped anywhere on the workshop, not only on the drop zone: the browser would open it in the Studio's place.
+   *  A picture is the source picture, of a new character when there is none yet; anything else goes to the import. */
+  async function take(f: File) {
+    if (!f.type.startsWith("image/")) return void importKit(f);
+    if (!list.peek().length && !(await create())) return;
+    const off = commands.all().find((c) => c.id === "avatar.sourcePick")?.why?.();
+    if (off) o.toast(t("The picture was not taken: {off}.", { off }));
+    else await commands.run("avatar.sourcePick", f);
+  }
+  const holdsFile = (e: DragEvent) => o.shown.peek() && !e.defaultPrevented && !!e.dataTransfer?.types.includes("Files");
+  document.addEventListener("dragover", (e) => holdsFile(e) && e.preventDefault());
+  document.addEventListener("drop", (e) => {
+    if (!holdsFile(e)) return;
+    e.preventDefault();
+    const f = e.dataTransfer!.files[0];
+    // Beside an open dialog the page is off.
+    if (f && e.target instanceof Element && e.target.closest("#studio")) void take(f);
+  });
   /** View a step: the character's own or one already passed; none while the agent works. */
   function goStep(p: unknown) {
     const now = place.peek();
