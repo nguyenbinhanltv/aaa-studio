@@ -1,0 +1,378 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+  name: aaa-studio
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: landing
+  name: landing
+  namespace: aaa-studio
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+  selector:
+    app: landing
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: studio
+  name: studio
+  namespace: aaa-studio
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+  selector:
+    app: studio
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  name: studio-data
+  namespace: aaa-studio
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+  storageClassName: longhorn
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: landing
+  name: landing
+  namespace: aaa-studio
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: landing
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: landing
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - landing
+        env:
+        - name: PORT
+          value: "8080"
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:1465edacb6ad61fa7d42f54bbb117c43d20d943e
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 20
+        name: landing
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
+        resources:
+          limits:
+            memory: 256Mi
+          requests:
+            cpu: 10m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+      enableServiceLinks: false
+      securityContext:
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 15
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: studio
+  name: studio
+  namespace: aaa-studio
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: studio
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: studio
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - studio
+        env:
+        - name: AAA_ORIGIN
+          value: https://studio3d.alandev.io.vn
+        - name: AAA_HOME
+          value: /data/home
+        - name: AAA_PRIVATE
+          value: /data/private
+        - name: PORT
+          value: "8080"
+        - name: HEALTH_PORT
+          value: "8081"
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:1465edacb6ad61fa7d42f54bbb117c43d20d943e
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /healthz
+            port: health
+          periodSeconds: 20
+        name: studio
+        ports:
+        - containerPort: 8081
+          name: health
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: health
+          periodSeconds: 10
+        resources:
+          limits:
+            memory: 1Gi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        startupProbe:
+          failureThreshold: 60
+          httpGet:
+            path: /healthz
+            port: health
+          periodSeconds: 2
+        volumeMounts:
+        - mountPath: /data
+          name: data
+        - mountPath: /tmp
+          name: tmp
+      - args:
+        - --http-address=0.0.0.0:4180
+        - --upstream=http://127.0.0.1:8080/
+        - --upstream-timeout=300s
+        - --provider=github
+        - --github-user=nguyenbinhanltv
+        - --email-domain=*
+        - --redirect-url=https://studio3d.alandev.io.vn/oauth2/callback
+        - --cookie-name=__Host-studio
+        - --cookie-secure=true
+        - --cookie-httponly=true
+        - --cookie-samesite=lax
+        - --cookie-expire=168h
+        - --session-cookie-minimal=true
+        - --pass-user-headers=false
+        - --pass-basic-auth=false
+        - --pass-access-token=false
+        - --proxy-websockets=false
+        - --api-route=^/(__studio|studio-api)/
+        - --banner=The Studio on this site is private. Sign in with its owner's GitHub
+          account.
+        - --footer=-
+        - --silence-ping-logging=true
+        env:
+        - name: OAUTH2_PROXY_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              key: client-id
+              name: studio-login
+        - name: OAUTH2_PROXY_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: client-secret
+              name: studio-login
+        - name: OAUTH2_PROXY_COOKIE_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: cookie-secret
+              name: studio-login
+        image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 20
+        name: login
+        ports:
+        - containerPort: 4180
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 10
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 15
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: studio-data
+      - emptyDir:
+          sizeLimit: 256Mi
+        name: tmp
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 100m
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+  name: studio3d
+  namespace: aaa-studio
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: studio3d.alandev.io.vn
+    http:
+      paths:
+      - backend:
+          service:
+            name: landing
+            port:
+              name: http
+        path: /
+        pathType: Exact
+      - backend:
+          service:
+            name: landing
+            port:
+              name: http
+        path: /robots.txt
+        pathType: Exact
+      - backend:
+          service:
+            name: landing
+            port:
+              name: http
+        path: /landing
+        pathType: Prefix
+      - backend:
+          service:
+            name: studio
+            port:
+              name: http
+        path: /
+        pathType: Prefix
+  tls:
+  - hosts:
+    - studio3d.alandev.io.vn
+    secretName: studio3d-tls
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: closed
+  namespace: aaa-studio
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: login-to-github
+  namespace: aaa-studio
+spec:
+  egress:
+  - ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+    to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  - ports:
+    - port: 443
+      protocol: TCP
+    to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+        - 100.64.0.0/10
+        - 169.254.0.0/16
+  podSelector:
+    matchLabels:
+      app: studio
+  policyTypes:
+  - Egress
