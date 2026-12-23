@@ -447,12 +447,17 @@ try {
     assert.deepEqual(both.on, ['element:water', 'plays:on'])
     assert(both.ids.includes('steam-jet') && !both.ids.includes('tidal-surge') && !both.ids.includes('eteru-splash-crown'), 'water, continuous: ' + both.ids)
     assert.equal(both.groups.all, both.ids.length, 'the groups count something else: ' + JSON.stringify(both.groups))
+    // The groups the filters leave effects in stand out from those with none, and each title has the number shown.
+    const looks = () => v(() => [...document.querySelectorAll('#studio [data-cmd="lib.group"]:not([data-group="rooms"]):not([aria-pressed="true"])')].map((b) => ({ n: Number(b.querySelector('small').textContent), colour: getComputedStyle(b).color, title: Number(b.title.split(': ').pop()) })))
+    const rows = await looks(), colours = (left) => [...new Set(rows.filter((r) => !!r.n === left).map((r) => r.colour))]
+    assert(colours(true).length === 1 && colours(false).length === 1 && colours(true)[0] !== colours(false)[0] && rows.every((r) => r.title === r.n), 'groups with and without effects left: ' + JSON.stringify(rows))
     await chip('plays:on')
     await chip('source:eteru')
     const own = await left()
     assert(own.ids.includes('eteru-splash-crown') && own.ids.every((x) => x.startsWith('eteru-')), 'water, Eteru: ' + own.ids)
     await page.click('#studio [data-hook="library-filters"] [data-cmd="lib.filter.clear"]')
     assert.deepEqual(await v(() => [window.__studio.vfx.library().count(), !!document.querySelector('#studio [data-cmd="lib.filter.clear"]')?.checkVisibility()]), [ALL, false], 'Bỏ lọc')
+    assert.equal(new Set((await looks()).map((r) => r.colour)).size, 1, 'the groups look unlike each other with no filter')
     await v(() => window.__studio.vfx.library().group('rooms'))
     assert(await v(() => !document.querySelector('#studio [data-hook="library-filters"]').checkVisibility()), 'the filters stand over the test rooms')
     await v(() => window.__studio.vfx.library().group(''))

@@ -236,8 +236,9 @@ export interface LibraryCtx {
 
 const frames = (n: number) => new Promise<void>((r) => (function go(k: number) { requestAnimationFrame(() => (k > 1 ? go(k - 1) : r())); })(n));
 
+/** With a filter on, `data-left` marks the groups that still have effects: they stand out from those with none. */
 const GROUP =
-  "vx-group flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg aria-pressed:bg-tint aria-pressed:font-medium aria-pressed:text-accent";
+  "vx-group flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg aria-pressed:bg-tint aria-pressed:font-medium aria-pressed:text-accent not-aria-pressed:data-left:font-medium not-aria-pressed:data-left:text-fg";
 const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
 /** The chips of every kind run on in one flow (their groups are `contents`), so a kind that breaks leaves no line of its own;
  *  the last of a kind keeps the next one 16 px away. */
@@ -457,7 +458,13 @@ export function libraryPanel(ctx: LibraryCtx) {
     clear.hidden = !filtered;
     for (const [key, b] of chips) b.setAttribute("aria-pressed", String(filters[key.slice(0, key.indexOf(":")) as Filter] === key.slice(key.indexOf(":") + 1)));
     // A group says how many of its effects the filters leave.
-    for (const [id, b] of groupButtons) if (id !== ROOMS_GROUP) b.querySelector("small")!.textContent = String(effects.filter((c) => (!id || c.group === id) && asked(c)).length);
+    for (const [id, b] of groupButtons) {
+      if (id === ROOMS_GROUP) continue;
+      const left = effects.filter((c) => (!id || c.group === id) && asked(c)).length;
+      b.querySelector("small")!.textContent = String(left);
+      b.title = `${nameOf(id)}: ${left}`;
+      b.toggleAttribute("data-left", filtered && left > 0);
+    }
     mark();
   }
   /** Something came on the stage or left it. One that the grid does not list (Ctrl+K, a note, the next effect) brings the
