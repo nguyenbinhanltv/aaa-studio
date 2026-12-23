@@ -9,6 +9,9 @@
 //   esc       half a value typed, then Esc, in a uniform's number box, a vector's, the seed's and the Volume panel's: the
 //             text before comes back chosen, nothing is set or recorded, the focus stays and the panel stays open; the next
 //             Esc goes on as ever; after Enter, Esc gives back the value entered
+//   box       Ctrl+Z with the focus in a vector's, a uniform's and the Volume panel's box, after Enter: the box, its slider and the value go back together (a
+//             uniform's is the history's step, the Volume panel's the box's own), and the focus stays; a digit after Enter, then
+//             Ctrl+Z, only takes the digit; the number the box had as the focus came, typed again after Enter, is set by Tab
 //   undo      five edits (uniform number and colour in Kỹ năng VFX; blendshape, stage mode, speed by click in Nhân vật);
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
@@ -141,6 +144,44 @@ export async function fields({ open, outDir, errors }) {
   await half('the Volume panel', loud, () => ev(() => localStorage.getItem('vesper_audio_mix_v1')), () => loud.isVisible())
   assert(!(await loud.isVisible()), 'the second Esc does not close the Volume panel')
   say('esc', JSON.stringify(report.esc))
+
+  // ---- Ctrl+Z in the box ------------------------------------------------------------------------------------------
+  report.box = {}
+  const type = async (at, text) => { await at.focus(); await page.keyboard.press('Control+a'); await page.keyboard.type(text) }
+  const within = async (name, at, value, by, steps) => {
+    // What the box says, what its slider says (the box again without one), and what is set.
+    const now = async () => [+(await at.inputValue()), +(await at.evaluate((b) => (b.parentElement.querySelector('input[type="range"]') ?? b).value)), +(await value())]
+    const depth = async () => (await rows()).undo.length
+    const start = await now(), from = await depth()
+    await type(at, by)
+    await page.keyboard.press('Enter'); await wait(120)
+    const entered = await now(), recorded = (await depth()) - from
+    await page.keyboard.type('5')
+    await page.keyboard.press('Control+z'); await wait(120)
+    const digit = await now()
+    await type(at, by)
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Control+z'); await wait(120)
+    // The box's own undo may first give back the same number, typed twice.
+    if (!recorded && +(await at.inputValue()) === +by) { await page.keyboard.press('Control+z'); await wait(120) }
+    const back = await now(), focus = await at.evaluate((b) => b === document.activeElement)
+    await type(at, by)
+    await page.keyboard.press('Enter')
+    await type(at, String(start[0]))
+    await page.keyboard.press('Tab'); await wait(120)
+    const left = await now()
+    report.box[name] = { start, entered, recorded, digit, back, focus, left }
+    const to = [+by, +by, +by]
+    assert.deepEqual(report.box[name], { start, entered: to, recorded: steps, digit: to, back: start, focus: true, left: start }, `Ctrl+Z in the box of ${name}: ` + JSON.stringify(report.box[name]))
+  }
+  await ev(() => window.__studio.ui.show('tab:shader'))
+  await within('a vector', page.locator(`#studio [data-uniform="${vec.name}"] input[type="number"]`).first(), () => ev(([k, n]) => window.__studio.shader.value(k, n)[0], [vec.key, vec.name]), '0.75', 1)
+  await pickMaterial(prog.key)
+  await within('a uniform', box, uniform(prog.key, uname), '0.75', 1)
+  await ev(() => window.__studio.ui.show('panel:audio'))
+  await within('the Volume panel', loud, () => loud.evaluate((b) => b.parentElement.querySelector('input[type="range"]').value), '33', 0)
+  await page.keyboard.press('Escape')
+  say('box', JSON.stringify(report.box))
   await ev(() => window.__studio.shader.release())
 
   // ---- Five edits, five undos, five redos -------------------------------------------------------------------------

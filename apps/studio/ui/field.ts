@@ -9,6 +9,7 @@ import { slider } from "./slider";
 import { select } from "./select";
 import { button } from "./button";
 import { icon } from "./icons";
+import { history } from "./history";
 
 export const input = (props: Props = {}) => h("input", { type: "text", ...props, class: "ui-input" + (props.class ? " " + props.class : "") });
 export const textarea = (props: Props = {}) => h("textarea", { rows: 3, ...props, class: "ui-input ui-textarea" + (props.class ? " " + props.class : "") });
@@ -44,6 +45,25 @@ export function field(o: { label: string; control: Control; hint?: string; error
 export function pressed(b: HTMLElement, on: boolean) {
   b.classList.toggle("on", on);
   if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
+}
+
+/** Number boxes with a value half typed (neither entered nor left), and what each said before the first key. */
+const drafts = new WeakMap<EventTarget, string>();
+/** Number boxes whose last value is a step of the history. */
+const steps = new WeakSet<EventTarget>();
+/** Ctrl+Z in this box is the Studio's: the number was entered and is a step. The box's own undo would only change what
+ *  it says. */
+export const undoesStep = (n: Element) => steps.has(n) && !drafts.has(n);
+/** Called where a box has just set its number: whether that went into the history. */
+const entered = (box: HTMLInputElement) => void (history.made ? steps.add(box) : steps.delete(box));
+/** A number box says a value set elsewhere. With the focus in it only when that value `moved`: chosen, to type over; a
+ *  number half typed stays, and Esc gives back the new one. */
+function tell(box: HTMLInputElement, text: string, moved: boolean) {
+  const here = document.activeElement === box;
+  if (here && !moved) return;
+  if (here && drafts.has(box)) return void drafts.set(box, text);
+  box.value = text;
+  if (here) box.select();
 }
 
 /** Decimals that show a step: 0.01 shows 2, 0.005 shows 3, 1 shows 0. */
@@ -117,14 +137,16 @@ export function numberField(o: NumberFieldOptions) {
       box.value = show(now);
       return;
     }
-    const x = inside(v);
+    const x = inside(v),
+      moved = x !== now;
     box.value = exact(x);
-    if (x !== now) {
+    if (moved) {
       now = x;
       sl.set(x);
       o.onInput(x);
     }
     o.onCommit?.();
+    if (moved) entered(box);
   };
   box.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
@@ -143,30 +165,41 @@ export function numberField(o: NumberFieldOptions) {
     value: () => now,
     /** Show a value set elsewhere (an undo, the game's own value): no event, nothing recorded. */
     set(v: number) {
+      const moved = v !== now;
       now = v;
       sl.set(v);
-      if (document.activeElement !== box) box.value = show(v);
+      tell(box, show(v), moved);
     },
   };
 }
 
-/** Esc in a number box with a value half typed, for every number box of the page (the kit's and a room's own). Leaving
- *  the box sets what was typed, as Enter does, so Esc has to put back what it said before the first key: the text is
- *  chosen, to type again, and nothing is set. Returns that, to call on Esc: false when nothing is half typed. */
+/** What a number box says is what is set, for every number box of the page (the kit's and a room's own), but for a value
+ *  half typed; leaving the box sets that, as Enter does. Returns what Esc calls: it puts back what the box said before the
+ *  first key, chosen, to type again, and sets nothing (false when nothing is half typed). */
 export function numberDrafts() {
-  const before = new WeakMap<EventTarget, string>();
   const isNumber = (n: EventTarget | null): n is HTMLInputElement => n instanceof HTMLInputElement && n.type === "number";
-  addEventListener("beforeinput", ({ target: n }) => isNumber(n) && !before.has(n) && before.set(n, n.value), true);
-  // Set (Enter, the box's own arrows) or left: the next key starts from there.
-  const set = ({ target: n }: Event) => n && before.delete(n);
-  addEventListener("keydown", (e) => e.key === "Enter" && set(e), true);
+  const own = (e: Event) => /^history/.test((e as InputEvent).inputType); // the box's own Ctrl+Z and Ctrl+Y
+  const enter = (n: HTMLInputElement) => n.dispatchEvent(new Event("change", { bubbles: true }));
+  addEventListener("beforeinput", (e) => isNumber(e.target) && !own(e) && !drafts.has(e.target) && drafts.set(e.target, e.target.value), true);
+  // Undone back to what is set: nothing is half typed any more. Undone past it: that number is set.
+  addEventListener("input", (e) => {
+    const n = e.target;
+    if (!isNumber(n) || !own(e)) return;
+    if (!drafts.has(n)) enter(n);
+    else if (n.value === drafts.get(n)) drafts.delete(n);
+  });
+  // Set (Enter, the box's own arrows): the next key starts from there. After Enter the number is chosen, to type over; it
+  // also parts what is typed next from it, which the box's own undo could otherwise take back in one go.
+  const set = ({ target: n }: Event) => n && drafts.delete(n);
+  addEventListener("keydown", (e) => e.key === "Enter" && isNumber(e.target) && (set(e), e.target.select()), true);
   addEventListener("change", set, true);
-  addEventListener("focusout", set, true);
+  // The browser says no change when the number is the one the box had as the focus came, though Enter set another since.
+  addEventListener("focusout", ({ target: n }) => isNumber(n) && n !== document.activeElement && drafts.has(n) && enter(n), true);
   return () => {
     const n = document.activeElement,
-      was = n && before.get(n);
+      was = n && drafts.get(n);
     if (!isNumber(n) || was == null) return false;
-    before.delete(n);
+    drafts.delete(n);
     n.value = was;
     n.select();
     return true;
@@ -234,6 +267,7 @@ export function numbersField(o: { label: string; value: number[]; class?: string
       now = now.slice();
       now[i] = x;
       o.onInput(now.slice());
+      entered(box);
     };
     box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), commit()));
     box.addEventListener("change", commit);
@@ -247,8 +281,9 @@ export function numbersField(o: { label: string; value: number[]; class?: string
     root: h("div", { class: o.class ?? "ui-numfield" }, name, group, reset),
     boxes,
     set(v: number[]) {
+      const was = now;
       now = v.slice();
-      boxes.forEach((b, i) => document.activeElement !== b && (b.value = (+(v[i] ?? 0).toFixed(4)).toString()));
+      boxes.forEach((b, i) => tell(b, (+(v[i] ?? 0).toFixed(4)).toString(), v[i] !== was[i]));
     },
   };
 }

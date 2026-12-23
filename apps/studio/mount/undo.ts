@@ -45,7 +45,15 @@ function step(way: "undo" | "redo") {
     if (n.skipped) toast(back ? t("Nothing left to undo here: {n}", { n: elsewhere(n) }) : t("Nothing left to redo here: {n}", { n: elsewhere(n) }));
     return false;
   }
+  const at = document.activeElement,
+    name = at?.getAttribute("aria-label");
   const ok = way === "undo" ? history.undo() : history.redo();
+  // A panel that was drawn again (a uniform's rows): the control in the place of the one that had the focus takes it.
+  if (at && name && !at.isConnected) {
+    const now = [...document.querySelectorAll<HTMLElement>(`#studio [aria-label="${CSS.escape(name)}"]`)].find((n) => n.checkVisibility());
+    now?.focus();
+    if (now instanceof HTMLInputElement) now.select();
+  }
   if (ok) toast((back ? t("Undone: {label}", { label: n.label }) : t("Redone: {label}", { label: n.label })) + (n.skipped ? t(" · {n} left as they are", { n: elsewhere(n) }) : ""));
   return ok;
 }
