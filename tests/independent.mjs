@@ -123,6 +123,7 @@ try {
     // Its one row is its empty stage, and the picture says where a model comes from.
     assert.deepEqual(await items(), ['stage'])
     assert.ok(await p.isVisible('[data-ui="stage-empty"] [data-cmd="project.edit"]'))
+    assert.doesNotMatch(await p.textContent('[data-ui="stage-empty"]'), /có sẵn/, 'an empty project offers an item to choose')
     return base + 'editor.html?project=' + (await p.evaluate(() => window.__studio.project))
   }
   const a = await create('Sân A')

@@ -47,7 +47,7 @@ export function moveCosts(o: {
   });
   /** The buttons over the records, once So sánh is in: every button of the moves, hidden while the item's cost shows. */
   function records() {
-    const clearCosts = perf.button("perf.clear", t("Delete"), t("Clear the measurements"), () => perf.clear());
+    const clearCosts = perf.button("perf.clear", t("Clear"), t("Clear the measurements"), () => perf.clear());
     const saveCosts = perf.button("perf.save", t("Download JSON"), t("Save the measurements as a JSON file"), () => perf.save());
     perf.onRecords(clearCosts, saveCosts);
     return [measureButton, clearCosts, saveCosts];

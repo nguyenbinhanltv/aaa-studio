@@ -122,7 +122,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   const head = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" });
   /** The user picked an entry by hand on this item: the picker stops following the source on the bar. */
   let byHand = "";
-  const pickField = selectField({ label: t("Effect sources"), class: "ui-numfield lab-body", options: [], onChange: () => (byHand = host.item()) });
+  const pickField = selectField({ label: t("Effect sources"), class: "ui-numfield lab-body [&>.ui-label]:flex-none", options: [], onChange: () => (byHand = host.item()) });
   const pick = pickField.select;
   const status = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite" });
   // UX10: one step at a time, the baseline and now in one picture with a divider to drag (keys: arrows), the difference

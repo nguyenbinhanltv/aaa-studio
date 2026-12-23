@@ -160,6 +160,15 @@ export async function fields({ open, outDir, errors }) {
   await half('a vector', page.locator(`#studio [data-uniform="${vec.name}"] input[type="number"]`).first(), uniform(vec.key, vec.name))
   await ev(() => window.__studio.ui.show('tab:skill'))
   await half('the seed', page.locator('#studio [data-skill="seed"]'), () => ev(() => window.__studio.link()))
+  // Enter in the Seed and the speed curve box as they stand, and leaving them, add no step to the history.
+  await ev(() => (document.querySelector('#studio [data-hook="skill-pane"] [data-fold="advanced"]').open = true))
+  const stepsBefore = await ev(() => window.__studio.history.rows().undo.length)
+  for (const box of ['seed', 'ramp']) {
+    await page.focus(`#studio [data-skill="${box}"]`)
+    await page.keyboard.press('Enter')
+    await ev(() => document.activeElement.blur())
+  }
+  assert.equal(await ev(() => window.__studio.history.rows().undo.length), stepsBefore, 'Enter in an untouched Seed or speed curve box adds a step')
   await ev(() => window.__studio.ui.show('panel:audio'))
   const loud = page.locator('#studio [data-hook="control-range"] input[type="number"]').first()
   await half('the Volume panel', loud, () => ev(() => localStorage.getItem('vesper_audio_mix_v1')), () => loud.isVisible())

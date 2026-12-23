@@ -64,7 +64,7 @@ export function materialPanel(pane: HTMLElement, o: Common) {
       "div",
       { class: "ch-material", data: { material: m.name, type: m.type } },
       h("div", { class: "ch-material-head" }, h("strong", null, m.name), badge(m.type, "secondary")),
-      h("small", null, [t("{meshes} meshes · {triangles} triangles", { meshes: int(m.meshes), triangles: int(m.triangles) }), ...(m.transparent ? [t("transparent")] : []), ...(m.doubleSided ? [t("double-sided")] : [])].join(" · ")),
+      h("small", null, [m.meshes === 1 ? t("1 mesh · {triangles} triangles", { triangles: int(m.triangles) }) : t("{meshes} meshes · {triangles} triangles", { meshes: int(m.meshes), triangles: int(m.triangles) }), ...(m.transparent ? [t("transparent")] : []), ...(m.doubleSided ? [t("double-sided")] : [])].join(" · ")),
       m.textures.length
         ? h("dl", { class: "ch-slots" }, ...m.textures.flatMap((t) => [h("dt", null, t.slot), h("dd", null, `${t.texture} · ${px(t.width, t.height)}`)]))
         : h("small", { class: "ch-none" }, t("No textures")),

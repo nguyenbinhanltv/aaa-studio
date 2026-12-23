@@ -5,13 +5,14 @@ import { emptyState } from "../ui/bits";
 import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
-import { effect, type Read } from "../ui/store";
+import { computed, effect, every, type Read } from "../ui/store";
 import { STAGE_ITEM } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Shell } from "./parts";
 
-export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast, "find">; onStage: Read<string> }) {
+export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast, "find" | "items">; onStage: Read<string> }) {
   if (!o.cast.find(STAGE_ITEM)) return;
+  const words = document.createTextNode("");
   const root = h(
     "section",
     { class: "pointer-events-none absolute inset-0 grid place-items-center overflow-auto p-6", "aria-label": t("Empty stage"), hidden: true, data: { ui: "stage-empty" } },
@@ -20,14 +21,21 @@ export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast,
       { class: "pointer-events-auto w-full max-w-sm rounded-2xl bg-ground shadow-float" },
       emptyState({
         icon: icon("folder"),
-        say: t("The stage is empty. Add a GLB or VRM model in Assets and save, or choose an item that is here."),
+        say: words,
         actions: [button({ cmd: "project.edit" }, t("Open Assets"))],
       }),
     ),
   );
   o.sh.over(root);
+  const shown = computed(() => o.onStage() === STAGE_ITEM && ["character", "animation"].includes(o.sh.ws()));
+  // The saved models and the workshop's characters come into the list later, on their own.
+  const say = () => {
+    const text = o.cast.items.length > 1 ? t("The stage is empty. Add a GLB or VRM model in Assets and save, or choose an item that is here.") : t("The stage is empty. Add a GLB or VRM model in Assets and save.");
+    if (words.data !== text) words.data = text;
+  };
   effect(() => {
-    const ws = o.sh.ws();
-    root.hidden = o.onStage() !== STAGE_ITEM || (ws !== "character" && ws !== "animation");
+    root.hidden = !shown();
+    if (shown()) say();
   });
+  every(shown, say);
 }

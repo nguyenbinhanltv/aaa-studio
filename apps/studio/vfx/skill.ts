@@ -223,7 +223,8 @@ export function skillWorkshop(host: SkillHost) {
     const v = Number(seedBox.value);
     if (!Number.isInteger(v) || v < 0 || v > 0xffffffff) return seedField.error(t("The seed is a whole number from 0 to 4294967295."));
     seedField.error(null);
-    void commands.run("skill.seed", v);
+    // Enter in a box nobody has typed in, and leaving it after Enter, change nothing: no step in the history.
+    if (v !== host.replay.seed) void commands.run("skill.seed", v);
   };
   seedBox.addEventListener("change", commitSeed);
   seedBox.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), commitSeed()));
@@ -238,7 +239,7 @@ export function skillWorkshop(host: SkillHost) {
     const r = parseRamp(rampBox.value);
     if (typeof r === "string") return rampField.error(r);
     rampField.error(null);
-    void commands.run("skill.ramp", r);
+    if (rampText(r) !== rampText(ramp)) void commands.run("skill.ramp", r);
   };
   rampBox.addEventListener("change", commitRamp);
   rampBox.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), commitRamp()));
