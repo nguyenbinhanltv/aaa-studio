@@ -192,8 +192,9 @@ export async function fields({ open, outDir, errors }) {
     await type(at, by)
     await page.keyboard.press('Enter')
     await page.keyboard.press('Control+z'); await wait(120)
-    // The box's own undo may first give back the same number, typed twice.
-    if (!recorded && +(await at.inputValue()) === +by) { await page.keyboard.press('Control+z'); await wait(120) }
+    // The box's own undo: it may first give back the same number, typed twice, and Chrome makes one step of the digits or,
+    // on a busy machine, one of each.
+    for (let i = 0; !recorded && i < by.length && +(await at.inputValue()) !== start[0]; i++) { await page.keyboard.press('Control+z'); await wait(120) }
     const back = await now(), focus = await at.evaluate((b) => b === document.activeElement)
     await type(at, by)
     await page.keyboard.press('Enter')
