@@ -708,7 +708,7 @@ export function proportionStep(o: {
       r = ro();
     panel.hidden = !on;
     if (!on) return;
-    put(state, st === "loading" ? t("Loading the model…") : st === "empty" ? t("The head and body are not joined yet: ask the agent in the Check meshes step.") : st === "error" ? t("This step's model could not be opened.") : o.locked() ? t("The agent is working on this character: view only.") : r ? t("A past step: view only. Go back to this step to change it.") : keyText(t("Every change saves itself; Ctrl+Z to undo.")));
+    put(state, st === "loading" ? t("Loading the model…") : st === "empty" ? t("The head and body are not joined yet: ask the agent in the Meshes step.") : st === "error" ? t("This step's model could not be opened.") : o.locked() ? t("The agent is working on this character: view only.") : r ? t("A past step: view only. Go back to this step to change it.") : keyText(t("Every change saves itself; Ctrl+Z to undo.")));
     for (const s of panel.querySelectorAll<HTMLElement>(".av-prop-sec")) s.hidden = st !== "ready";
     guideBox.hidden = st !== "ready" || !hasGuides();
   });

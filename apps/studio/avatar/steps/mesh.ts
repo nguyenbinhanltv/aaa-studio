@@ -247,7 +247,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   });
 
   // ---- commands -----------------------------------------------------------------------------------------------------
-  const why = () => (!here() ? t("only in the Check meshes step") : !files() ? t("there is no mesh yet") : undefined);
+  const why = () => (!here() ? t("only in the Meshes step") : !files() ? t("there is no mesh yet") : undefined);
   const list: Command[] = [
     { id: "avatar.meshPart", title: t("View the mesh"), group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (part.set(p), p) : false) },
     { id: "avatar.meshSpin", title: t("Turn the mesh slowly, or stop it"), group: GROUP, keys: ["Shift+Space"], enabled: () => !why(), why, run: () => (spin.set(!spin.peek()), spin.peek()) },

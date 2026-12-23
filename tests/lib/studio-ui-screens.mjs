@@ -145,6 +145,12 @@ export async function screens({ browser, base, errors, colorScheme }) {
           await page.evaluate((x) => window.__studio.commands.run('avatar.step', x), step)
           await page.waitForTimeout(200)
           for (const c of await outOfButtons(page)) if (!cut.has(c)) cut.set(c, `${size} workshop step ${step}`)
+          // The strip of steps shows its eight entries whole: none is scrolled out of it.
+          const strip = await page.evaluate(() => {
+            const all = [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')], k = all[0].closest('ol').getBoundingClientRect()
+            return all.filter((b) => { const r = b.getBoundingClientRect(); return r.left < k.left - 1 || r.right > k.right + 1 }).map((b) => b.dataset.step)
+          })
+          if (strip.length) cut.set(`out of the strip of steps: ${strip}`, `${size} workshop step ${step}`)
           seenSteps.add(step)
           views++
         }

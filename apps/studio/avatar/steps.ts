@@ -41,7 +41,7 @@ export interface Kind {
 export const STEPS: readonly Step[] = [
   { id: "source", n: 1, label: t("Source", "step"), does: t("Upload the original picture (PNG, JPEG or WebP, up to 20 MB) and write down the features to keep."), done: t("All 8 images are there."), kinds: ["images"] },
   { id: "images", n: 2, label: t("Images"), does: t("Mark what to change on the images (pen, ring, arrow, pin or the whole image), each with a note."), done: t("There is one head mesh and one body mesh."), kinds: ["models", "image-fix"] },
-  { id: "candidates", n: 3, label: t("Check meshes"), does: t("Turn the meshes round; choose to make the head or the body again."), done: t("The joined model is there."), kinds: ["materials", "regenerate"] },
+  { id: "candidates", n: 3, label: t("Meshes"), does: t("Turn the meshes round; choose to make the head or the body again."), done: t("The joined model is there."), kinds: ["materials", "regenerate"] },
   { id: "proportion", n: 4, label: t("Proportions"), does: t("Set the size and place of the head and body with the gizmo, and place the three-view images."), done: t("The weights are transferred, the springs and the preview VRM are there."), kinds: ["rig"] },
   { id: "rig", n: 5, label: "Rig", does: t("Try the joints, shake to see the springs."), done: t("The expressions are in and the preview VRM is there."), kinds: ["expressions"] },
   { id: "expressions", n: 6, label: t("Expressions"), does: t("Look at the expressions, set how far the eyes turn, write a note if one must be made again. Go on to Test run yourself when you are happy."), done: t("You go on to step 7 yourself."), kinds: ["expressions-redo"] },

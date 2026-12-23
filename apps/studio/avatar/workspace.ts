@@ -650,7 +650,7 @@ export function avatarWorkshop(o: {
         args: s.id,
         attrs: {
           class:
-            "group inline-flex h-8 flex-none cursor-pointer items-center gap-2 rounded-pill border-0 bg-transparent px-2 font-sans text-sm whitespace-nowrap text-fg hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:bg-transparent disabled:text-off aria-pressed:bg-tint aria-pressed:text-accent",
+            "group inline-flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-pill border-0 bg-transparent px-1.5 font-sans text-sm whitespace-nowrap text-fg hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:bg-transparent disabled:text-off aria-pressed:bg-tint aria-pressed:text-accent",
           data: { step: s.id },
         },
       },
@@ -664,9 +664,9 @@ export function avatarWorkshop(o: {
         number,
         tick,
       ),
-      // In a narrow viewport, or beside the lock's words, only the step on view keeps its word on screen; the others
-      // keep it as their name.
-      h("span", { data: { hook: "avatar-step-label" }, class: "av-label @max-[672px]:group-aria-[pressed=false]:sr-only in-data-[locked]:group-aria-[pressed=false]:sr-only" }, s.label),
+      // Where the eight words do not fit (fit(), below), or beside the lock's words, only the step on view keeps its word
+      // on screen; the others keep it as their name.
+      h("span", { data: { hook: "avatar-step-label" }, class: "av-label in-data-[tight]:group-aria-[pressed=false]:sr-only in-data-[locked]:group-aria-[pressed=false]:sr-only" }, s.label),
     );
     stepButtons.set(s.id, b);
     strip.append(h("li", null, b));
@@ -674,9 +674,16 @@ export function avatarWorkshop(o: {
   const lockNote = h("span", { class: "flex-none pr-2 text-xs whitespace-nowrap text-dim", hidden: true }, t("The agent is working: the steps are locked for now"));
   const nav = h(
     "nav",
-    { class: "av-steps pointer-events-none absolute inset-x-2 top-2 @container flex justify-center", "aria-label": t("The character's steps"), hidden: true, data: { ui: "avatar-steps" } },
+    { class: "av-steps pointer-events-none absolute inset-x-2 top-2 flex justify-center", "aria-label": t("The character's steps"), hidden: true, data: { ui: "avatar-steps" } },
     h("div", { class: "pointer-events-auto flex max-w-full items-center gap-2 rounded-pill border border-line bg-panel p-1 shadow-float" }, strip, lockNote),
   );
+  /** The words show only where all eight entries fit: measured, since a language's words are longer than another's. */
+  function fit() {
+    if (!nav.clientWidth) return;
+    nav.removeAttribute("data-tight");
+    nav.toggleAttribute("data-tight", strip.scrollWidth > strip.clientWidth + 1);
+  }
+  new ResizeObserver(fit).observe(nav);
   const frameTitle = h("strong", { class: "av-frame-title" });
   const frameNote = h("p", { data: { hook: "avatar-frame-note" }, class: "av-frame-note" });
   const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameTitle, frameNote);
@@ -715,6 +722,7 @@ export function avatarWorkshop(o: {
       const on = String(p === v);
       if (b.getAttribute("aria-pressed") !== on) b.setAttribute("aria-pressed", on);
     }
+    fit();
   });
   effect(() => {
     const v = view();
