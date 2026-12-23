@@ -7,7 +7,7 @@
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
@@ -169,15 +169,42 @@ async function serve() {
   it.child.kill('SIGTERM')
   assert.equal(await it.ended, 0, it.said)
   if (hasModel) copyFileSync('public/' + HIYUKI, at('private', HIYUKI))
-  it = start('studio', studioEnv)
+  // Now with a place for nightly copies: seven old ones are there, and one that was cut off.
+  const old = [1, 2, 3, 4, 5, 6, 7].map((d) => `2026-01-0${d}T19-00-00Z`)
+  for (const name of [...old, '2026-01-08T19-00-00Z.partial-1', 'mine']) mkdirSync(at('backups', name), { recursive: true })
+  it = start('studio', { ...studioEnv, AAA_BACKUPS: at('backups') })
   ;[{ port }] = await ports(it, 'Studio for')
+  // Asked while the copy is being made: the page at once, the store when it is done.
+  assert.equal((await ask(port, '/studio')).status, 200)
   assert.equal((await ask(port, editor, { headers: own })).json.state.note, 'kept')
+  const [, copy] = /backup (\S+): /.exec(it.said) ?? assert.fail('no copy was made: ' + it.said)
+  assert.deepEqual(readdirSync(at('backups')).sort(), [...old.slice(1), copy, 'mine'].sort())
+  const files = Object.keys(JSON.parse(readFileSync(at('backups', copy, 'backup.json'), 'utf8')).files)
+  assert(files.includes(`projects/studio-demo/avatars/${made.json.id}/project.json`) && files.some((f) => f.endsWith('annotations/notes.json')), files.join('\n'))
   assert.deepEqual((await ask(port, '/__studio/projects/studio-demo/notes', { headers: own })).json.map((n) => n.text), ['a note'])
   assert.deepEqual((await ask(port, avatars, { headers: own })).json.map((c) => c.name), ['Một'])
   if (hasModel) {
     const model = await ask(port, '/' + HIYUKI)
     assert.deepEqual([model.status, model.headers['content-type'], model.headers['cache-control'], model.bytes.equals(readFileSync('public/' + HIYUKI))], [200, 'model/gltf-binary', 'private, no-cache', true])
   }
+  it.child.kill('SIGTERM')
+  await it.ended
+  // The copy, restored into a folder of its own, is the same Studio; and tonight's copy is not made twice.
+  execFileSync(process.execPath, ['apps/api/backup.ts', 'restore', at('backups', copy)], { cwd: at('app'), env: { ...clean, AAA_HOME: at('again') }, stdio: 'pipe' })
+  it = start('studio', { ...studioEnv, AAA_HOME: at('again'), AAA_BACKUPS: at('backups') })
+  ;[{ port }] = await ports(it, 'Studio for')
+  assert.equal((await ask(port, editor, { headers: own })).json.state.note, 'kept')
+  assert.deepEqual((await ask(port, '/__studio/projects/studio-demo/notes', { headers: own })).json.map((n) => n.text), ['a note'])
+  assert.equal((await ask(port, `${avatars}/${made.json.id}`, { headers: own })).json.name, 'Một')
+  assert.doesNotMatch(it.said, /backup 2|BACKUP FAILED/)
+  it.child.kill('SIGTERM')
+  await it.ended
+  // A copy that cannot be made is said in the log, and the Studio goes on.
+  writeFileSync(at('a file'), '')
+  it = start('studio', { ...studioEnv, AAA_BACKUPS: at('a file') })
+  ;[{ port }] = await ports(it, 'Studio for')
+  assert.equal((await ask(port, editor, { headers: own })).json.state.note, 'kept')
+  assert.match(it.said, /BACKUP FAILED/)
   it.child.kill('SIGTERM')
   await it.ended
 
@@ -201,7 +228,7 @@ async function serve() {
   assert.equal((await ask(open, '/', { method: 'POST' })).status, 405)
   front.child.kill('SIGTERM')
   assert.equal(await front.ended, 0)
-  console.log(`serve ok: ${named.length} public files; Host, Origin and X-Studio asked; saved work there after a restart; ${hasModel ? 'the private model by its SHA-256' : 'no model on this machine'}`)
+  console.log(`serve ok: ${named.length} public files; Host, Origin and X-Studio asked; saved work there after a restart and out of the night's copy; ${hasModel ? 'the private model by its SHA-256' : 'no model on this machine'}`)
 }
 
 async function inChrome() {

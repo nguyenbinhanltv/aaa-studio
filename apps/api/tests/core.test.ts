@@ -1,8 +1,8 @@
 import '../../../tests/lib/tmp.mjs'
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { join } from 'node:path'
-import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 import { Store, hash } from '../db.ts'
@@ -107,6 +107,26 @@ test('interrupted publication, verified restore, corruption & revocation', async
   }
   writeFileSync(join(path, 'studio.sqlite'), 'bad')
   assert.throws(() => restore(path, join(root(), 'invalid')), /BACKUP_CHECKSUM/)
+})
+test('a snapshot holds the characters, and a restore writes nowhere else', async (t) => {
+  const { s } = setup(t)
+  const own = 'projects/alpha/avatars/'
+  const files = { 'c_00000001/project.json': '{}', 'c_00000001/documents/Áo dài.txt': 'x', '.trash/c_00000002/project.json': '{}', 'settings.json': '{}' }
+  for (const [name, text] of Object.entries({ ...files, 'c_00000001/new.glb.0a1b2c3d.tmp': 'half' })) {
+    mkdirSync(dirname(join(s.root, own, name)), { recursive: true })
+    writeFileSync(join(s.root, own, name), text)
+  }
+  const path = join(root(), 'backup')
+  const state = await snapshot(s, path)
+  const index = JSON.parse(readFileSync(join(path, 'backup.json'), 'utf8'))
+  assert.deepEqual(Object.keys(index.files).filter((f) => f.startsWith(own)).map((f) => f.slice(own.length)).sort(), Object.keys(files).sort())
+  const dest = join(root(), 'restored')
+  assert.deepEqual(restore(path, dest), state)
+  for (const [name, text] of Object.entries(files)) assert.equal(readFileSync(join(dest, own, name), 'utf8'), text)
+  for (const bad of [own + '../../../../out.txt', own + 'a//b', own + './a', own + 'a\\b', 'projects/alpha/other/a', '../a']) {
+    writeFileSync(join(path, 'backup.json'), JSON.stringify({ ...index, files: { ...index.files, [bad]: hash('x') } }))
+    assert.throws(() => restore(path, join(root(), 'bad')), /BAD_BACKUP_PATH/, bad)
+  }
 })
 test('migrate schema 1 to current, reject busy writer', () => {
   const target = root(),

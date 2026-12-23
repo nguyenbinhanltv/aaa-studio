@@ -11,6 +11,7 @@
 //
 //   AAA_ORIGIN    studio  the public address, e.g. https://studio.example: the only Host and Origin accepted
 //   AAA_HOME      studio  the store (docs/operations/local.md); must be named, and lie outside the program's folder
+//   AAA_BACKUPS   studio  a folder for a copy of the store every night, the newest seven (apps/host/nightly.ts); none if unset
 //   AAA_PRIVATE   studio  files that are in no build and no image, laid out as in public/ (assets/<...>); each must be
 //                         an optional file of a project's catalogue, with the SHA-256 the catalogue gives
 //   AAA_BUILD     both    the build to serve; default dist/studio or dist/landing
@@ -27,6 +28,7 @@ import { studioAvatars } from '../../tools/vite-avatars'
 import { projectEditor } from '../../tools/vite-project'
 import { studioNotes } from '../../tools/vite-studio-notes'
 import { vendorCatalog } from '../../tools/vite-vfx-vendor'
+import { nightly } from './nightly'
 import { filesOf, send, served, sha256, type Files } from './files'
 
 type Step = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
@@ -105,6 +107,9 @@ function privateFiles(ids: string[]): Files {
 /** What only works on the user's own machine: the agent's side of a step, and a folder window. */
 const OWN_MACHINE = /^\/studio-api\/v1\/projects\/[^/?#]+\/avatars\/(?:requests|settings\/open-folder)(?:[/?]|$)/
 
+/** Addresses that open the store. */
+const STORE = /^\/+(?:__studio|studio-api)\//
+
 function studio() {
   const given = process.env.AAA_ORIGIN || stop('AAA_ORIGIN is not set')
   if (!URL.canParse(given) || new URL(given).origin !== given) stop('AAA_ORIGIN is not an origin like https://studio.example')
@@ -143,6 +148,10 @@ function studio() {
   }
   steps.push(answer)
 
+  const backups = process.env.AAA_BACKUPS
+  if (backups && !isAbsolute(backups)) stop('AAA_BACKUPS is not a full path')
+  const turn = backups ? nightly(home, backups, say) : (_: ServerResponse, go: () => void) => go()
+
   const server = http.createServer((req, res) => {
     common(res)
     // Nobody but this reader's browser may keep an answer: the site is behind a cache that keeps pictures and scripts.
@@ -167,7 +176,8 @@ function studio() {
         next(e)
       }
     }
-    next()
+    if (STORE.test(decode(req.url ?? ''))) turn(res, next)
+    else next()
   })
   // A saved project may hold large models, and the workshop's files are larger: a slow line needs its time.
   server.requestTimeout = 15 * 60000

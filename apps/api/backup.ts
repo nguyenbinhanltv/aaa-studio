@@ -1,5 +1,5 @@
 import { backup, DatabaseSync } from 'node:sqlite'
-import { join, resolve, dirname } from 'node:path'
+import { join, relative, resolve, dirname } from 'node:path'
 import { mkdirSync, existsSync, readFileSync, readdirSync, statSync, statfsSync, renameSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { Store, createFile, ensure, guardPath, hash, home, atomic } from './db.ts'
@@ -8,6 +8,9 @@ import { expire } from './jobs.ts'
 
 const extraFile =
   /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/(annotations\/(notes\.(md|json)|shots\/n\d{8}-\d{6}-[a-z0-9]{3}\.jpg)|backups\/[a-f0-9-]{36}\.json)$/
+// The characters' own folders (apps/api/avatar/store), whatever they hold; not a file that is just being written.
+const avatarFile = /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/avatars\/(?!.*\.(?:tmp|part)$)[^\\\0]+$/
+const plain = (file: string) => file.split('/').every((part) => part && part !== '.' && part !== '..')
 function flatFiles(s: Store) {
   const result = new Map<string, string>()
   for (const { id } of s.all('select id from projects')) {
@@ -19,6 +22,13 @@ function flatFiles(s: Store) {
         if (extraFile.test(key)) result.set(key, hash(readFileSync(s.file(id, part, name))))
       }
     }
+    const avatars = s.file(id, 'avatars')
+    if (existsSync(avatars))
+      for (const e of readdirSync(avatars, { recursive: true, withFileTypes: true })) {
+        const path = join(e.parentPath, e.name)
+        const key = relative(s.root, path).replaceAll('\\', '/')
+        if (e.isFile() && avatarFile.test(key)) result.set(key, hash(readFileSync(guardPath(path))))
+      }
   }
   for (const b of s.all('select * from blobs')) {
     ensure(s.bytes(b.project, b.hash).length === b.bytes, 'BAD_BYTES')
@@ -101,6 +111,7 @@ export function restore(path: string, to: string) {
     ensure(
       file === 'studio.sqlite' ||
         extraFile.test(file) ||
+        (avatarFile.test(file) && plain(file)) ||
         /^projects\/[a-z0-9_-]+\/(objects\/[a-f0-9]{64}|releases\/[a-z0-9_-]+\/[0-9]+\/[a-z0-9_-]+\.[a-z0-9]+)$/.test(
           file,
         ),
