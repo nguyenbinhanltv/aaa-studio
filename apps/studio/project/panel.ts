@@ -600,6 +600,8 @@ export async function openProject(inStudio: boolean) {
     } finally {
       busy = save.disabled = false
       work.inert = false
+      // Off while it saved, the button lost the focus.
+      if (box.opened && !box.content.contains(document.activeElement)) save.focus()
     }
   }
   save.disabled = false

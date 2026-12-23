@@ -14,8 +14,8 @@
 //   errors   each refusal of the store is said in its own words, never as a code or as a lost connection
 //   files    four files chosen at once, two of them no model: those are left out by name with why, the others and the note
 //            are saved and shown; a file left out alone still saves the edits, and keeps the panel open when it was closing.
-//            A project with no model says how to add one, with the focus on it: chosen from there, the focus goes to Lưu;
-//            the last model deleted, it says so again
+//            A project with no model says how to add one, with the focus on it: chosen from there, the focus goes to Lưu
+//            and stays there after the save; the last model deleted, it says so again
 //   editor   a project made in the Studio (data only, in the same shell since U4.8): the same notice, the same question
 //            on closing
 import './lib/tmp.mjs'
@@ -449,6 +449,7 @@ try {
     await save(p)
     assert.equal(await status(p), 'Đã lưu trên máy. Đã bỏ hỏng.glb ra: đây không phải tệp GLB hoặc VRM mà Studio đọc được. Đã bỏ rời.glb ra: một phần dữ liệu của tệp nằm ở tệp khác. Xuất lại thành một tệp GLB duy nhất.')
     assert.deepEqual(await shown(), [['một.glb', 'hai.glb'], []], 'the two models are shown, no file waits')
+    assert.equal((await empty())[2], 'Lưu trên máy', 'the focus stays on Lưu after a save')
     let now = await state()
     assert.deepEqual([now.note, now.models.map((m) => m.label)], ['Bốn tệp', ['một.glb', 'hai.glb']])
     // Alone, and saved on the way out: the edits are saved, the panel stays to say what was left out.
