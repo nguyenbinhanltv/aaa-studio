@@ -98,7 +98,7 @@ export function meshSource(w: Workshop, E: EarlyState) {
     const old = source.peek(),
       scope = changeScope(w, "images");
     if (next === old || !(await setSource(next))) return false;
-    const put = (v: MeshSource) => () => void setSource(v);
+    const put = (v: MeshSource) => () => setSource(v);
     history.push({ label: t("Where the meshes come from"), scope, undo: put(old), redo: put(next) });
     return next;
   }
@@ -128,7 +128,7 @@ export function meshSource(w: Workshop, E: EarlyState) {
       was = given.get(key),
       scope = changeScope(w, w.place.peek(), () => (source.peek() === "file" && given.get(key) === was ? undefined : t("a mesh file changed since")));
     if (!(await quarters(part, 1))) return false;
-    history.push({ label: part === "head" ? t("Turn the head") : t("Turn the body"), scope, undo: () => void quarters(part, 3), redo: () => void quarters(part, 1) });
+    history.push({ label: part === "head" ? t("Turn the head") : t("Turn the body"), scope, undo: () => quarters(part, 3), redo: () => quarters(part, 1) });
     return true;
   }
   let asked: Part = "head";

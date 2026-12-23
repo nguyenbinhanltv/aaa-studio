@@ -306,7 +306,7 @@ export function avatarWorkshop(o: {
     if (!sure && !(await confirmDialog(t("Delete {name}?", { name: c.name }), keyText(t("The character goes to the project's bin. Ctrl+Z brings it back while this page is open.")), t("Delete")))) return;
     if (!(await trash(c))) return;
     // By the workspace: another character is chosen by now, or none.
-    const entry = history.push({ label: t("Delete {name}", { name: c.name }), by: "workspace", undo: () => void bringBack(c), redo: () => void trash(c) });
+    const entry = history.push({ label: t("Delete {name}", { name: c.name }), by: "workspace", undo: () => void bringBack(c), redo: () => trash(c) });
     o.toast(t("Deleted {name}", { name: c.name }), { action: { label: t("Undo"), run: () => history.take(entry) } });
     return true;
   }

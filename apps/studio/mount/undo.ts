@@ -37,7 +37,8 @@ export function undoScope(o: {
 export const elsewhere = (n: { skipped: number; places: string[] }) => t("{skipped} steps in {places}{x}", { skipped: n.skipped, places: n.places.slice(0, 2).join(", "), x: n.places.length > 2 ? "…" : "" });
 
 /** Ctrl+Z or Ctrl+Shift+Z in the scope now (U4.4), with the message: what was taken back, and the newer steps of
- *  other places it left; with nothing here, where the steps are. */
+ *  other places it left; with nothing here, where the steps are. A step that asks a server has its message once it is
+ *  saved, and none when it was refused: the change says so itself. */
 function step(way: "undo" | "redo") {
   const n = history.next(way),
     back = way === "undo";
@@ -54,8 +55,11 @@ function step(way: "undo" | "redo") {
     now?.focus();
     if (now instanceof HTMLInputElement) now.select();
   }
-  if (ok) toast((back ? t("Undone: {label}", { label: n.label }) : t("Redone: {label}", { label: n.label })) + (n.skipped ? t(" · {n} left as they are", { n: elsewhere(n) }) : ""));
-  return ok;
+  const say = (saved: boolean) => {
+    if (saved) toast((back ? t("Undone: {label}", { label: n.label! }) : t("Redone: {label}", { label: n.label! })) + (n.skipped ? t(" · {n} left as they are", { n: elsewhere(n) }) : ""));
+    return saved;
+  };
+  return typeof ok === "boolean" ? say(ok) : ok.then(say);
 }
 
 export const undoCommands: Command[] = [

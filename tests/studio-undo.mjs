@@ -11,6 +11,7 @@
 //             and Ctrl+Shift+Z there gives the field back
 //   message   two deletes, each with a message and its Hoàn tác: Ctrl+Z takes the last one back and its message with it,
 //             the other message stays and its button still brings its character back
+//   refused   Ctrl+Shift+Z of a delete that the server refuses says only that, and the step stays to be done again
 // Writes <buildDir>/studio-undo.json.
 //   node tests/studio-undo.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -178,6 +179,19 @@ try {
   report.message.back = await names()
   assert.deepEqual((await messages()).map((m) => m[1]), [''], 'a button is left: ' + JSON.stringify(await messages()))
   say('message:', JSON.stringify(report.message))
+
+  // ---- refused ----
+  const redo = (await list()).redo
+  assert.equal(redo.at(-1), 'Xóa Nhân vật mẫu A', 'the step to do again: ' + JSON.stringify(redo))
+  await v(() => { const api = window.__studio.avatar.api; window.__delete = api.deleteCharacter; api.deleteCharacter = () => Promise.reject(new Error('no')) })
+  const refused = async () => { await key('Control+Shift+z'); return (await messages()).map((m) => m[0]) }
+  report.refused = { said: await refused(), redo: (await list()).redo }
+  assert(report.refused.said.length === 1 && /^Không xóa được: /.test(report.refused.said[0]), 'a refused step says it was done too: ' + JSON.stringify(report.refused))
+  assert.deepEqual(report.refused.redo, redo, 'a refused step is gone')
+  await v(() => (window.__studio.avatar.api.deleteCharacter = window.__delete))
+  assert.deepEqual(await refused(), ['Đã làm lại: Xóa Nhân vật mẫu A'], 'the same step once the server takes it')
+  assert(!(await names()).includes(a.name))
+  say('refused:', JSON.stringify(report.refused))
 
   assert.deepEqual(errors, [], 'page errors: ' + errors.join(' | '))
   report.ok = true

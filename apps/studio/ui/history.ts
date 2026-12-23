@@ -15,7 +15,8 @@
 // the newest entry of the scope now and leave the others where they are, so Ctrl+Z in Nhân vật cannot undo a field of
 // Xưởng nhân vật; next() says how many newer entries of other places were left, for the notice. An entry `by:
 // "workspace"` (a stage or bar setting) belongs to its workspace whatever the item. A new entry clears what could be
-// redone in its own scope only. An entry whose undo or redo throws stays where it was, and the error goes on.
+// redone in its own scope only. An entry whose undo or redo throws stays where it was, and the error goes on. One that
+// asks a server answers with a promise: when it was refused (false), the entry goes back where it was.
 
 /** Where an entry was made: the project, the workspace id and the item (or the workshop's character). */
 export interface Scope {
@@ -27,8 +28,9 @@ export interface Scope {
 export interface Entry {
   /** What the user did, in words ("Sân Lưới trung tính", "uProgress"). */
   label: string;
-  undo(): void;
-  redo(): void;
+  /** A change that a server keeps answers whether it was saved; false puts the step back. */
+  undo: (() => void) | (() => Promise<boolean>);
+  redo: (() => void) | (() => Promise<boolean>);
   /** Entries with the same key merge while the top one is open (one slider, one colour well). */
   mergeKey?: string;
   /** "item" (the default): the item in its workspace; "workspace": the workspace whatever the item. */
@@ -66,27 +68,47 @@ function newest(stack: Open[], here: Scope) {
   return -1;
 }
 
-function replay(e: Entry, way: "undo" | "redo") {
+/** True, or a promise of whether the step was saved, for one that asks a server. */
+type Moved = boolean | Promise<boolean>;
+
+/** Run the undo or redo of entry `i` of a stack and move it to the other one (`to` null: it is dropped). It leaves at
+ *  once, so the next press takes the next one, and comes back when its server refused it. */
+function replay(from: Open[], i: number, to: Open[] | null, way: "undo" | "redo"): Moved {
+  const e = from[i];
+  let answer: unknown;
   replaying = true;
   try {
-    e[way]();
+    answer = e[way]();
   } finally {
     replaying = false;
   }
+  from.splice(i, 1);
+  to?.push(e);
+  changed();
+  if (!(answer instanceof Promise)) return true;
+  const back = () => {
+    if (from.includes(e)) return; // pressed back meanwhile
+    const at = to?.indexOf(e) ?? -1;
+    if (at >= 0) to!.splice(at, 1);
+    from.splice(i, 0, e);
+    changed();
+  };
+  return answer.then(
+    (saved) => saved !== false || (back(), false),
+    (error) => {
+      back();
+      throw error;
+    },
+  );
 }
 
 /** Move the newest entry of the scope now from one stack to the other, running its undo or redo; an entry that
  *  throws stays where it was. */
-function move(from: Open[], to: Open[], way: "undo" | "redo"): boolean {
+function move(from: Open[], to: Open[], way: "undo" | "redo"): Moved {
   const i = newest(from, where());
   if (i < 0) return false;
-  const e = from[i];
-  e.sealed = true;
-  replay(e, way);
-  from.splice(i, 1);
-  to.push(e);
-  changed();
-  return true;
+  from[i].sealed = true;
+  return replay(from, i, to, way);
 }
 
 export const history = {
@@ -115,21 +137,16 @@ export const history = {
     const top = done.at(-1);
     if (top) top.sealed = true;
   },
-  /** Undo the newest entry of the scope now; false when it has none. */
-  undo: (): boolean => move(done, undone, "undo"),
-  /** Redo the newest undone entry of the scope now; false when it has none. */
-  redo: (): boolean => move(undone, done, "redo"),
+  /** Undo the newest entry of the scope now; false when it has none, or when its server refused. */
+  undo: () => move(done, undone, "undo"),
+  /** Redo the newest undone entry of the scope now; false when it has none, or when its server refused. */
+  redo: () => move(undone, done, "redo"),
   /** Undo this one entry (a message's "Hoàn tác"), wherever it was made: on top it leaves for the redo stack; deeper,
    *  it is undone and dropped. */
-  take(e: Entry): boolean {
+  take(e: Entry): Moved {
     const i = done.indexOf(e as Open);
     if (i < 0) return false;
-    const top = i === done.length - 1;
-    replay(e, "undo");
-    done.splice(i, 1);
-    if (top) undone.push(e as Open);
-    changed();
-    return true;
+    return replay(done, i, i === done.length - 1 ? undone : null, "undo");
   },
   /** The entry the code running now has pushed: a message it shows ("Đã xóa … · Hoàn tác") is about that step. */
   get made() {
