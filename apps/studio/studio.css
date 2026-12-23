@@ -334,6 +334,8 @@ html.studio-shell:not(.studio-practice) #notice {
   /* A long message wraps inside the viewport instead of running off it. */
   max-width: min(560px, calc(var(--vp-width, 100vw) - 32px));
   overflow-wrap: anywhere;
+  /* The same words again come in anew (toast.ts): a press that is refused twice is seen twice. */
+  animation: ui-in var(--st-motion) ease-out;
 }
 .st-flash[data-kind="error"] {
   border-color: var(--destructive);

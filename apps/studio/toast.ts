@@ -9,7 +9,9 @@
 //   - a message with an action shown right after a step ("Đã xóa … · Hoàn tác") goes once that step is undone another way
 //     (Ctrl+Z): its button would do nothing;
 //   - at most three. A new message pushes out the oldest one without an action; an action is pushed out only by a newer
-//     action (three actions and a plain message make four for a while).
+//     action (three actions and a plain message make four for a while);
+//   - the same words again (a button that is refused, pressed twice) take the place of the message that shows them: it comes
+//     in anew, last, with its whole time. One with an action stays, each has its own step to take back.
 // U1.1: showFaults() turns the error channel (apps/studio/ui/errors.ts) into error messages with "Chép chi tiết".
 import { t } from "./lang";
 import { h } from "./ui/dom";
@@ -29,6 +31,8 @@ interface ToastOptions {
 const MAX = 3;
 interface Shown {
   el: HTMLElement;
+  text: string;
+  error: boolean;
   action: boolean;
   timer: number;
   /** Time left, ms, counted from `since` while the timer runs. */
@@ -95,6 +99,8 @@ function region() {
 /** Show a message; returns the function that closes it early. */
 export function toast(text: string, o: ToastOptions = {}) {
   const root = region();
+  const again = !o.action && shown.find((x) => !x.action && x.text === text && x.error === !!o.error);
+  if (again) drop(again);
   const ms = lasts(text, o);
   let t!: Shown;
   const el = h(
@@ -114,7 +120,7 @@ export function toast(text: string, o: ToastOptions = {}) {
         o.action.label,
       ),
   );
-  t = { el, action: !!o.action, timer: 0, left: ms, since: 0 };
+  t = { el, text, error: !!o.error, action: !!o.action, timer: 0, left: ms, since: 0 };
   const step = o.action && !o.error ? history.made : null;
   if (step) t.unwatch = history.watch(() => history.holds(step) || drop(t));
   root.append(el);
