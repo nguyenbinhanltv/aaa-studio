@@ -185,6 +185,10 @@ try {
     // The Kỹ năng tab says whose each preset is before it is pressed: the move on the bar's first, the others under
     // their moves' names, also after another move came on the bar.
     await v(() => window.__studio.ui.show('tab:skill'))
+    // The speed curve that is on looks chosen: only a screen reader was told.
+    const curves = await page.$$eval('#studio :is([data-cmd="skill.rampReset"], [data-cmd="skill.ramp"])', (l) => l.map((b) => [b.getAttribute('aria-pressed'), getComputedStyle(b).color]))
+    const chosen = curves.filter(([on]) => on === 'true')
+    assert(curves.length === 4 && chosen.length === 1 && curves.every(([on, colour]) => on === 'true' || colour !== chosen[0][1]), 'the speed curve that is on looks like the others: ' + JSON.stringify(curves))
     const whose = () => page.$$eval('#studio [data-hook="skill-presets"]', (l) => l.map((g) => [g.querySelector('p').textContent, ...[...g.querySelectorAll('[data-cmd="skill.preset"]')].map((b) => b.textContent)]))
     const [one, two] = clips.map((c) => c.name.replace(/ \([\d.,]+ s\)$/, ''))
     await preset('a')

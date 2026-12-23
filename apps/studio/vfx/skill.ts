@@ -269,7 +269,7 @@ export function skillWorkshop(host: SkillHost) {
     tuneSection = tune ? section(tune.title, bladeNote, ...tuneFields.map((x) => x.root), holdField?.root ?? null) : null,
     fightNote = h("p", { data: { hook: "skill-fight-note" }, class: "sk-none " + NOTE, hidden: true }, t("Layers and camera shake belong to the fight's moves; this item has none. The seed and the speed curve apply to the open source."));
   // The curves asked for most, one click each; the plot and the points change them from there.
-  const shapes = SHAPES.map(([name, points, title]) => ({ points, b: button({ variant: "secondary", size: "sm", cmd: points ? "skill.ramp" : "skill.rampReset", args: points, attrs: { title } }, name) }));
+  const shapes = SHAPES.map(([name, points, title]) => ({ points, b: button({ variant: "outline", size: "sm", cmd: points ? "skill.ramp" : "skill.rampReset", args: points, attrs: { title } }, name) }));
   const advanced = h("summary", null, t("Advanced"));
   pane.append(
     head,
