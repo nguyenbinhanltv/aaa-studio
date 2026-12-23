@@ -3,6 +3,7 @@
 //   grid     a card for every effect of manifest.json; "impact-frame" leaves 2; the group screen leaves 2; opening the grid asks for exactly one image,
 //            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; (UX11) at 1366 x 768 at least 12 cards are
 //            whole in the main region and a scroll of 120 frames has a median frame of at most 17.5 ms
+//            "chém lửa" and "fire slash" find what they mean, on an English page too, a name with the word itself first
 //   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, Về lưới
 //            brings the grid back, and the card keeps the room's last picture. A room not opened yet has its cell of the
 //            project's one picture, at most 200 kB, asked for when the group shows; a room the project has none of, the icon
@@ -142,6 +143,23 @@ async function failures() {
   }
 }
 
+// ---- english: an English page finds by the Vietnamese words too ----
+async function english() {
+  const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })).newPage()
+  try {
+    await p.goto(demoURL(base + 'studio?item=hiyuki&ws=library'))
+    await p.waitForFunction(() => window.__studio?.vfx?.library(), null, { timeout: 90000 })
+    await p.click('#studio [data-hook="library-search"]')
+    await p.keyboard.type('kiếm lửa')
+    await p.waitForSelector('#studio [data-hook="card"][data-fx="fire-god-sword"]', { timeout: 5000 }).catch(() => {})
+    const cards = await p.$$eval('#studio [data-hook="card"][data-fx]', (l) => l.map((c) => c.dataset.fx))
+    assert(cards.length > 0 && cards.length < 10 && cards.includes('fire-god-sword'), '"kiếm lửa" on an English page finds ' + cards)
+    say('english', cards.join(' '))
+  } finally {
+    await p.context().close()
+  }
+}
+
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14247, strictPort: true } })
 const base = server.resolvedUrls.local[0]
@@ -223,6 +241,17 @@ try {
   assert.deepEqual(shownIds.sort(), ['impact-frame', 'impact-frame-2'], 'cards left: ' + shownIds)
   const accents = await v(() => window.__studio.vfx.library().search('hoa than kiem'))
   assert(accents >= 1, '"hoa than kiem" finds ' + accents + ' (Hỏa thần kiếm)')
+  // The words of a wish, in either language: no name has them both, their meaning does; a name that has the word comes first.
+  const wishes = await v(async () => {
+    const out = {}
+    for (const q of ['chém lửa', 'kiếm lửa', 'fire slash', 'sword']) {
+      await window.__studio.vfx.library().search(q)
+      out[q] = [...document.querySelectorAll('#studio [data-hook="card"][data-fx]')].map((c) => [c.getBoundingClientRect(), c.dataset.fx]).sort(([a], [b]) => a.top - b.top || a.left - b.left).map(([, id]) => id)
+    }
+    return out
+  })
+  for (const q of ['chém lửa', 'kiếm lửa', 'fire slash']) assert(wishes[q].includes('fire-god-sword'), `"${q}" finds ` + wishes[q])
+  assert(['fire-god-sword', 'energy-sword-wave', 'precision-sword-rain'].every((id) => wishes.sword.slice(0, 3).includes(id)) && wishes.sword.includes('weapon-smear'), '"sword" finds ' + wishes.sword)
   await v(() => window.__studio.vfx.library().search(''))
   const screen = await v(() => window.__studio.vfx.library().group('screen'))
   assert.equal(screen, 2, 'group screen leaves ' + screen)
@@ -231,7 +260,7 @@ try {
 
   // ---- rooms (UX11): cards of the same grid ----
   // One room is left without its picture, as in a project that has made none.
-  const bare = 'materials', askedBefore = asked.paths.length
+  const bare = 'materials'
   const rooms = await v(async (bare) => {
     const all = (await window.__studio.vfx.rooms()).filter((r) => r.ready), pictured = all.filter((r) => r.picture).length
     delete all.find((r) => r.id === bare).picture
@@ -243,7 +272,7 @@ try {
     const look = getComputedStyle(c.firstElementChild)
     return { id: c.dataset.room, icon: !!c.querySelector('svg'), cell: look.backgroundImage === 'none' ? null : look.backgroundPosition }
   }))
-  const sheet = asked.paths.slice(askedBefore).filter((p) => /\.(webp|png|jpe?g|avif|gif)$/.test(p))
+  const sheet = asked.paths.slice(before).filter((p) => /\.(webp|png|jpe?g|avif|gif)$/.test(p) && !images.includes(p)) // a search above may have shown rooms
   assert.equal(rooms.pictured, rooms.all, 'rooms with no picture: run tools/studio/vfx-thumbs.mjs --rooms')
   assert.equal(roomCards.length, rooms.all, 'every room card is in the DOM')
   assert.deepEqual(roomCards.filter((c) => c.icon || !c.cell).map((c) => [c.id, c.icon, c.cell]), [[bare, true, null]], 'the only card with an icon and no picture')
@@ -452,6 +481,7 @@ try {
   await page.close()
   page = null
   await failures()
+  await english()
   console.log('vfx-library passed')
 } catch (e) {
   console.error('FAILED', e.message)

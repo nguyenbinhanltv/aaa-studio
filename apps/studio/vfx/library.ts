@@ -6,11 +6,11 @@
 // cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
 // that ignores accents, the groups in the browser, the chosen card's details in the inspector, "Thử trên sân" and "Đặt vào
 // cảnh" (place.ts) for the effects of vfx-scene-ok.json.
-import { t } from "../lang";
+import { loadOther, otherWords, t } from "../lang";
 import * as T from "three";
 import { base, catalog, sceneOk } from "virtual:vfx-vendor";
 import { vendorSource, type VendorEntry } from "./adapters/vendor";
-import { GROUPS, shotOf } from "./shots";
+import { GROUPS, meaningsOf, shotOf } from "./shots";
 import type { LabHost } from "./labhost";
 import { ANCHORS, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
 import type { EffectCost } from "../perf";
@@ -164,7 +164,7 @@ export function vendorRoom(): VendorRoom {
 
 type Entry = ReturnType<typeof list>[number];
 /** A card of the grid: a reference effect, or a test room of the project. `key` tells them apart ("room:<id>"). */
-type Card = { key: string; id: string; label: string; group: string; hay: string } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
+type Card = { key: string; id: string; label: string; group: string; words: string[]; own: string; hay: string } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
 const CELL = { width: 164, height: 92 },
   CAPTION = 44;
 const ROOMS_GROUP = "rooms";
@@ -215,7 +215,7 @@ const NOTE = "m-0 text-xs text-dim";
 export function libraryPanel(ctx: LibraryCtx) {
   const cells = new Map((thumbs.effects as { id: string; cell: number }[]).map((t) => [t.id, t.cell]));
   const effects: Card[] = ctx.reference
-    ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, hay: fold([e.id, e.name, e.label, e.group, e.category].join(" ")) }))
+    ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, words: [e.id, e.name, e.label, e.group], own: "", hay: "" }))
     : [];
   const rooms: Card[] = ctx.rooms
     .filter((r) => r.ready)
@@ -226,9 +226,19 @@ export function libraryPanel(ctx: LibraryCtx) {
       group: ROOMS_GROUP,
       room: r,
       cmd: ctx.casts.some((c) => c.id === r.id) ? "vfx.cast." + r.id : "vfx.room.open",
-      hay: fold(["phong thu test room", r.id, r.title, r.range, r.topics].join(" ")),
+      words: [t("Test room"), r.id, r.title, r.range, r.topics],
+      own: "",
+      hay: "",
     }));
   const cards = [...effects, ...rooms];
+  /** What each card is found by: its own words, in both languages, and what they mean. */
+  const index = () => {
+    for (const c of cards) {
+      c.own = fold(c.words.flatMap((w) => [w, otherWords(w)]).join(" "));
+      c.hay = c.own + " " + meaningsOf(c.own);
+    }
+  };
+  index();
   const atlas = base.replace(/00gamedevs\/$/, "thumbs/") + "00gamedevs.webp";
   const rows = Math.ceil(effects.length / thumbs.columns);
   const costs = new Map<string, EffectCost>();
@@ -290,6 +300,8 @@ export function libraryPanel(ctx: LibraryCtx) {
     onInput: (text) => void commands.run("lib.search", text),
     results: () => grid.cursor(),
   });
+  // An English page has the Vietnamese words from the first look at the search on.
+  search.addEventListener("focus", () => void loadOther().then((came) => came && (index(), filter())), { once: true });
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
     count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),
     note = h("p", { class: NOTE }, t("{REFERENCE}. Needs the Studio's own server: a static copy does not have them.", { REFERENCE }));
@@ -336,11 +348,13 @@ export function libraryPanel(ctx: LibraryCtx) {
       here = c && !inGroup(c) ? c.group : group;
     for (const [id, b] of groupButtons) b.setAttribute("aria-pressed", String(id === here));
   }
-  /** What the grid shows. Without a word, "all" is the effects; a search with no group reads the rooms too. */
+  /** What the grid shows. Without a word, "all" is the effects; a search with no group reads the rooms too, and lists first
+   *  the cards that have the words themselves. */
   const listed = () => {
     const words = query.trim(),
-      wanted = finds(words);
-    return cards.filter((c) => ((words && !group) || inGroup(c)) && wanted(c.hay));
+      wanted = finds(words),
+      found = cards.filter((c) => ((words && !group) || inGroup(c)) && wanted(c.hay));
+    return [...found.filter((c) => wanted(c.own)), ...found.filter((c) => !wanted(c.own))];
   };
   function filter() {
     const words = query.trim(),
