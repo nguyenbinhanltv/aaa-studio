@@ -194,6 +194,8 @@ const ROOMS_GROUP = "rooms";
 const OK = new Set<string>(sceneOk.ok);
 const PROJECT_THREE = `0.${T.REVISION}.0`;
 const sha12 = (e: { sha256: string }) => e.sha256.slice(0, 12);
+/** Where the library was left in this project, in this browser. */
+const LEFT = projectKey("library");
 const costLine = (c: EffectCost) =>
   [...(c.whole ? [t("For the whole picture:")] : []), t("{calls} draw calls, {triangles} triangles, {programs} programs", { calls: int(c.calls), triangles: int(c.triangles), programs: int(c.programs) }), ...(c.linked ? [t("({linked} new programs while measuring)", { linked: c.linked })] : [])].join(" ");
 
@@ -393,6 +395,30 @@ export function libraryPanel(ctx: LibraryCtx) {
         .map(([id, n]) => groupButton(id, nameOf(id), n)),
     ),
   );
+  /** Keep the group, the card chosen and where an effect goes on the character for the next visit. */
+  function keep() {
+    try {
+      localStorage.setItem(LEFT, JSON.stringify({ group, card: picked?.key, anchor: { ...anchor, ...(!anchored && { kind: undefined, bone: undefined }) } }));
+    } catch {
+      // No room: they last as long as the page.
+    }
+  }
+  function putBack() {
+    let was: { group?: unknown; card?: unknown; anchor?: Partial<Anchor> } | null = null;
+    try {
+      was = JSON.parse(localStorage.getItem(LEFT) ?? "null");
+    } catch {
+      // Unreadable: the library starts as new.
+    }
+    if (typeof was?.group === "string" && groupButtons.has(was.group)) group = was.group;
+    picked = cardOf(String(was?.card)) ?? null;
+    if (picked && !inGroup(picked)) group = picked.group;
+    const { kind, bone, offset: off, scale: size } = was?.anchor ?? {};
+    if (Array.isArray(off) && off.length === 3 && off.every(Number.isFinite)) anchor.offset = off;
+    if (Number.isFinite(size)) anchor.scale = Math.min(3, Math.max(0.1, size!));
+    if (kind && kind in ANCHORS) Object.assign(anchor, { kind, bone: typeof bone === "string" ? bone : undefined }), (anchored = true);
+    offset.set(anchor.offset);
+  }
   const inGroup = (c: Card) => (group ? c.group === group : c.group !== ROOMS_GROUP);
   /** The card of the room or the effect on the stage. */
   const onStage = () => {
@@ -550,6 +576,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     failed = null;
     grid.select(c.key);
     drawProps();
+    keep();
   }
   /** Choose a card; while the reference room is open it shows the card too. */
   async function pick(key: string) {
@@ -659,9 +686,10 @@ export function libraryPanel(ctx: LibraryCtx) {
       anchored = true;
     }
     if (a.offset !== undefined) anchor.offset[a.offset] = a.value ?? 0;
-    if (a.scale !== undefined) anchor.scale = a.scale;
+    if (a.scale !== undefined) scale.set((anchor.scale = a.scale));
     offset.set(anchor.offset);
     fillAnchors();
+    keep();
   }
   /** The effect and where it goes on the character, to take into the game's code or a note. */
   async function copy() {
@@ -680,7 +708,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   commands.add(
     { id: "lib.search", title: t("Find a reference effect or a test room"), group: g, run: (q) => ((query = String(q ?? "")), search.value !== query && (search.value = query), filter()) },
     // A group pressed while an effect or a room shows is a way back to the grid, on that group.
-    { id: "lib.group", title: t("Filter the library by group"), group: g, run: (id) => ((group = String(id ?? "")), filter(), ctx.main.hidden ? commands.run("lib.grid") : undefined) },
+    { id: "lib.group", title: t("Filter the library by group"), group: g, run: (id) => ((group = String(id ?? "")), filter(), keep(), ctx.main.hidden ? commands.run("lib.grid") : undefined) },
     {
       id: "lib.filter",
       title: t("Show only effects of an element, a way of playing or a source"),
@@ -710,6 +738,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     else drawProps();
     follow();
   };
+  putBack();
   filter();
   drawProps();
 

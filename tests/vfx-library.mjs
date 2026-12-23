@@ -25,6 +25,7 @@
 //   scene    fireball at the tip anchor while HIYUKI's ue_katana_iai plays: within 5 cm of host.tip() at three sampled
 //            frames; its second play links 0 programs; the scene's lights stay as many. host.tip() is the fight's
 //            fighter's (the stand-in's, which stands still), not HIYUKI's katana: the anchor is checked, not the swing
+//   left     a reload brings back the group, the card chosen and where it goes on the character
 //   cost     the frame-contract sample at frame 44 adds 2 draw calls
 //   panel    with the effect on the stage every control of Hiệu ứng has a name in words, a list's arrow is in its box and
 //            the link has the text's colour
@@ -630,6 +631,27 @@ try {
     return window.__studio.vfx.cost()
   })
   if (live) assert(live.whole, 'a live move is not reported as the whole frame: ' + JSON.stringify(live))
+
+  // ---- left ----
+  const asLeft = async () => ({
+    copy: JSON.parse((await v(() => window.__studio.commands.run('lib.copy'))) ?? 'null'),
+    ...(await v(() => ({ group: document.querySelector('#studio [data-cmd="lib.group"][aria-pressed="true"]')?.firstChild.textContent, scale: +[...document.querySelectorAll('#studio [data-hook="card-facts"] input[type="number"]')].at(-1).value }))),
+  })
+  await v(() => window.__studio.ui.show('ws:library'))
+  await v(() => window.__studio.commands.run('lib.group', 'projectile'))
+  await v((x) => window.__studio.vfx.library().pick(x), id)
+  for (const a of [{ kind: 'pos' }, { offset: 1, value: 0.3 }, { scale: 1.4 }]) await v((x) => window.__studio.commands.run('lib.anchor', x), a)
+  const left = await asLeft()
+  await page.reload()
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await v(() => window.__studio.ui.show('ws:library'))
+  await page.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 30000 })
+  await wait(500)
+  const back = await asLeft()
+  say('left', JSON.stringify(back))
+  assert.deepEqual([left.copy.effect, left.copy.anchor, left.copy.offset, left.copy.scale, left.scale], [id, 'pos', [0, 0.3, 0], 1.4, 1.4], 'the settings before the reload: ' + JSON.stringify(left))
+  assert.deepEqual(back, left, 'the library is not as it was left')
 
   assert.deepEqual(errors, [], 'page errors: ' + errors.slice(0, 3).join(' | '))
   await page.close()
