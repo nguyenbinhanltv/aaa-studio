@@ -7,6 +7,8 @@ import { extname, join, relative } from 'node:path'
 
 export interface Served {
   path: string
+  /** What to send when it is not the file as it lies on the disk. */
+  body?: Buffer
   size: number
   etag: string
   type: string
@@ -40,6 +42,12 @@ export const sha256 = (path: string) => createHash('sha256').update(readFileSync
 
 export function served(path: string, fixed = false): Served {
   return { path, size: statSync(path).size, etag: `"${sha256(path).slice(0, 32)}"`, type: TYPES[extname(path)] ?? 'application/octet-stream', fixed }
+}
+
+/** An answer made here, not a file. */
+export function made(text: string, type: string): Served {
+  const body = Buffer.from(text)
+  return { path: '', body, size: body.length, etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"`, type, fixed: false }
 }
 
 /** Every file under `root` by its address. `hashed`: the folder Vite writes named-by-content files to. */
@@ -77,6 +85,7 @@ export function send(req: IncomingMessage, res: ServerResponse, file: Served, ke
   }
   res.setHeader('Content-Length', to - from + 1)
   if (req.method === 'HEAD' || !file.size) return void res.end()
+  if (file.body) return void res.end(file.body.subarray(from, to + 1))
   createReadStream(file.path, { start: from, end: to })
     .on('error', () => res.destroy())
     .pipe(res)

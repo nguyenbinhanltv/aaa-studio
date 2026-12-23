@@ -99,9 +99,14 @@
   "stellar-explosion",
   "impact-frame-2",
   "rainbow-flame",
-  "precision-sword-rain"
+  "precision-sword-rain",
+  "eteru-rock-splitter-iron",
+  "eteru-contact-spark",
+  "eteru-hiking-boots-clay"
  ],
  "not": {
+  "eteru-splash-crown": "failed in the room",
+  "eteru-haste-amber": "failed in the room",
   "impact-frame": "impact-frame không có group để đặt vào cảnh"
  }
 }

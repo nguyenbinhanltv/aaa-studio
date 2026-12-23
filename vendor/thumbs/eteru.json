@@ -1,0 +1,35 @@
+{
+ "about": "Thumbnails of vendor/eteru, written by tools/studio/vfx-thumbs.mjs",
+ "width": 256,
+ "height": 144,
+ "columns": 5,
+ "quality": 0.82,
+ "three": "0.187.0",
+ "effects": [
+  {
+   "id": "eteru-rock-splitter-iron",
+   "cell": 0,
+   "sha256": "a78b7922daba97026cf25ec39cd8a532caf3f9abe37546a9d1473fb96324f825"
+  },
+  {
+   "id": "eteru-contact-spark",
+   "cell": 1,
+   "sha256": "cf0b90fea8b6d53ac6c8572c04730c339dbdc4edcd9ce0626847eb507c874182"
+  },
+  {
+   "id": "eteru-splash-crown",
+   "cell": 2,
+   "sha256": "689ffee8e621d305015e3cb99606f6b71bed0acfefb657340150d2dbc78f1191"
+  },
+  {
+   "id": "eteru-hiking-boots-clay",
+   "cell": 3,
+   "sha256": "a2b7a00e43411ac041aecb0d68cf9f0657fc4f6e78be2309a52fac542be85c50"
+  },
+  {
+   "id": "eteru-haste-amber",
+   "cell": 4,
+   "sha256": "08a76f5b410d7d32c4240a9fea3d45266c095483b867b1745131ee6bc1d9f2e9"
+  }
+ ]
+}

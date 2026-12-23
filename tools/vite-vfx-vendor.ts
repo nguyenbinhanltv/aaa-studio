@@ -1,9 +1,14 @@
-// The third-party references of 00GameDevs (MIT) in the Studio, byte for byte (docs/studio/guide.md): the
-// 100 reference effects (vendor/00gamedevs) and the 66 material samples (vendor/00gamedevs-materials).
+// The third-party references in the Studio, byte for byte (docs/studio/guide.md). Of 00GameDevs (MIT): the 100
+// reference effects (vendor/00gamedevs) and the 66 material samples (vendor/00gamedevs-materials). Of SunneV
+// (Apache-2.0): Eteru-ThreeJS-VFX (vendor/eteru), one module that plays every effect from a preset of settings.
 // At start: every file must match the sha256 in its manifest.json and carry "The MIT License", or the server or build
 // stops. The material samples also: shared.js matches the manifest's sharedSHA256, and each of the 38 samples that
 // import it gives its original download's sha256 (sourceSHA256) back once shared.js's body is put in place of the
-// import, as the library's materials/build.mjs checked; and each carries 00GameDevs' copyright line.
+// import, as the library's materials/build.mjs checked; and each carries 00GameDevs' copyright line. Eteru's module,
+// licence, notice and presets match its manifest, and each effect listed there has its preset.
+// Eteru's module is a template: it does not run until its one placeholder, the string its author's export replaces by a
+// preset, is filled. It is filled with "null" (no preset of its own; the Studio passes one) as it is served, and a line at
+// the top says so (Apache-2.0, 4b). The file in vendor/eteru stays the download.
 // Dev: Vite serves /vendor/<package>/<id>.js from the tree (its own module graph resolves "three").
 // Preview: a middleware serves the same bytes at /vfx-vendor/<package>/<id>.js, unchanged.
 // Build: no vendor file is copied; the hosted Studio (apps/host/server.ts) serves the effects beside its build. Two mask chunks re-export the
@@ -21,9 +26,12 @@ import { join, resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
 const DIR = 'vendor/00gamedevs'
+const ETERU = 'vendor/eteru'
 const VIRTUAL = 'virtual:vfx-vendor'
-const PREVIEW = '/vfx-vendor/00gamedevs/'
-const MATERIALS = { dir: 'vendor/00gamedevs-materials', virtual: 'virtual:vfx-materials', preview: '/vfx-vendor/00gamedevs-materials/' }
+/** Where the packages are served: dev, from the tree; preview and the hosted Studio, beside the build. */
+const DEV = '/vendor/'
+const PREVIEW = '/vfx-vendor/'
+const MATERIALS = { dir: 'vendor/00gamedevs-materials', virtual: 'virtual:vfx-materials', preview: PREVIEW + '00gamedevs-materials/' }
 /** The line a sample sharing the runtime starts its body with, and what shared.js's body is cut between. */
 const SHARED_IMPORT = 'import {adapter,buildDemo,createEffect} from "./shared.js";\n'
 const SHARED_BODY = ['var __vfxModule =', 'export {adapter,buildDemo,createEffect};']
@@ -39,6 +47,12 @@ interface Entry {
   seconds: number
   page: string
   sha256: string
+}
+interface EteruManifest {
+  license: string
+  module: { file: string; sha256: string }
+  files: Record<string, string>
+  assets: (Omit<Entry, 'sha256'> & { preset: number })[]
 }
 interface MaterialEntry {
   id: string
@@ -75,6 +89,38 @@ export function vendorCatalog(root = process.cwd()) {
     if (!bytes.includes('The MIT License')) throw Error(`vfx-vendor: ${DIR}/${e.id}.js has lost its MIT notice`)
   }
   return { dir, assets: manifest.assets }
+}
+
+/** Eteru's effects: every file of the package checked against its manifest; throws on the first that does not match.
+ *  `served` is what a page may ask for: the module with its placeholder filled, and the presets. */
+export function eteruCatalog(root = process.cwd()) {
+  const dir = resolve(root, ETERU)
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as EteruManifest
+  const read = (file: string, sum: string) => {
+    const bytes = readFileSync(join(dir, file))
+    if (sha(bytes) !== sum) throw Error(`vfx-vendor: ${ETERU}/${file} does not match manifest.json (sha256 ${sha(bytes)})`)
+    return bytes.toString('utf8')
+  }
+  const files = Object.fromEntries(Object.entries(manifest.files).map(([file, sum]) => [file, read(file, sum)]))
+  if (!files.LICENSE?.includes('Apache License') || !files.NOTICE) throw Error(`vfx-vendor: ${ETERU} has lost its licence or its notice`)
+  const module = fillEteru(read(manifest.module.file, manifest.module.sha256))
+  const presets = JSON.parse(files['presets.json']) as Record<string, unknown>
+  const ids = new Set<string>()
+  for (const e of manifest.assets) {
+    if (!/^eteru-[a-z0-9-]+$/.test(e.id) || ids.has(e.id)) throw Error(`vfx-vendor: bad id "${e.id}" in ${ETERU}/manifest.json`)
+    if (!presets[e.preset]) throw Error(`vfx-vendor: ${ETERU}/presets.json has no preset ${e.preset} (${e.id})`)
+    ids.add(e.id)
+  }
+  return {
+    assets: manifest.assets.map((e) => ({ ...e, sha256: manifest.module.sha256 })),
+    served: { 'effect.mjs': { type: 'text/javascript; charset=utf-8', body: module }, 'presets.json': { type: 'application/json; charset=utf-8', body: files['presets.json'] } },
+  }
+}
+const PLACEHOLDER = '"__ETERU_THREEJS_VFX_USER_PRESET_853AE3__"'
+function fillEteru(source: string) {
+  if (!source.startsWith('/*! Eteru-ThreeJS-VFX') || !source.slice(0, 200).includes('SPDX-License-Identifier: Apache-2.0')) throw Error(`vfx-vendor: ${ETERU}'s module has lost its licence line`)
+  if (source.split(PLACEHOLDER).length !== 2) throw Error(`vfx-vendor: ${ETERU}'s module does not have its one placeholder`)
+  return '/* AAA Studio: the module of Eteru-ThreeJS-VFX with its preset placeholder filled with null, otherwise unchanged. */\n' + source.replace(PLACEHOLDER, () => '"null"')
 }
 
 /** The material samples' manifest, every file checked as the library's materials/build.mjs did; throws on the first
@@ -118,9 +164,10 @@ export function vfxVendor(enabled = true): Plugin {
   let root = process.cwd()
   let catalog: ReturnType<typeof vendorCatalog>
   let materials: ReturnType<typeof materialCatalog>
+  let eteru: ReturnType<typeof eteruCatalog>
   // What each preview path may serve: the effects by id; the samples by id and their shared runtime.
   const served = () => [
-    { prefix: PREVIEW, dir: catalog.dir, ids: new Set(catalog.assets.map((e) => e.id)) },
+    { prefix: PREVIEW + '00gamedevs/', dir: catalog.dir, ids: new Set(catalog.assets.map((e) => e.id)) },
     { prefix: MATERIALS.preview, dir: materials.dir, ids: new Set([...materials.assets.map((e) => e.id), 'shared']) },
   ]
   return {
@@ -130,14 +177,18 @@ export function vfxVendor(enabled = true): Plugin {
       root = c.root
       catalog = vendorCatalog(c.root)
       materials = materialCatalog(c.root)
+      eteru = eteruCatalog(c.root)
     },
     resolveId(id) {
       if (id === VIRTUAL || id === MATERIALS.virtual || Object.values(MASKS).some((m) => m.id === id)) return '\0' + id
     },
     load(id) {
       if (id === '\0' + VIRTUAL) {
-        const list = catalog.assets.map(({ id, name, category, seconds, page, sha256 }) => ({ id, name, category, seconds, page, sha256 }))
-        return `export const base = ${JSON.stringify(command === 'serve' ? '/' + DIR + '/' : PREVIEW)};\nexport const catalog = ${JSON.stringify(list)};\n` + sceneOk(root)
+        const list = [
+          ...catalog.assets.map(({ id, name, category, seconds, page, sha256 }) => ({ from: '00gamedevs', id, name, category, seconds, page, sha256 })),
+          ...eteru.assets.map(({ id, preset, name, category, seconds, page, sha256 }) => ({ from: 'eteru', id, preset, name, category, seconds, page, sha256 })),
+        ]
+        return `export const base = ${JSON.stringify(command === 'serve' ? DEV : PREVIEW)};\nexport const catalog = ${JSON.stringify(list)};\n` + sceneOk(root)
       }
       if (id === '\0' + MATERIALS.virtual) {
         const list = materials.assets.map(({ id, kind, name, url, category, origin, animations, sourceEffect, version, sha256 }) => ({ id, kind, name, url, category, origin, animations, sourceEffect, version, sha256 }))
@@ -145,6 +196,10 @@ export function vfxVendor(enabled = true): Plugin {
       }
       const mask = Object.values(MASKS).find((m) => '\0' + m.id === id)
       if (mask) return mask.code
+    },
+    // Dev serves the tree's own file: fill the placeholder there too.
+    transform(_code, id) {
+      if (id.split('?')[0] === join(root, ETERU, 'effect.mjs').replaceAll('\\', '/')) return { code: eteru.served['effect.mjs'].body, map: null }
     },
     buildStart() {
       if (command !== 'build') return
@@ -167,6 +222,12 @@ export function vfxVendor(enabled = true): Plugin {
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0] ?? ''
+        const own = Object.entries(eteru.served).find(([file]) => path === PREVIEW + 'eteru/' + file)?.[1]
+        if (own) {
+          res.setHeader('Content-Type', own.type)
+          res.setHeader('Cache-Control', 'no-cache')
+          return res.end(own.body)
+        }
         const pack = served().find((p) => path.startsWith(p.prefix))
         if (!pack) return next()
         const id = path.slice(pack.prefix.length).replace(/\.js$/, '')

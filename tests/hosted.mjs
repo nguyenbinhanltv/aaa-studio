@@ -13,6 +13,7 @@ import net from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
+import { eteruCatalog } from '../tools/vite-vfx-vendor.ts'
 
 const part = process.argv[2]
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-'))
@@ -117,6 +118,14 @@ async function serve() {
   const effect = await ask(port, `/vfx-vendor/00gamedevs/${effects[0].id}.js`)
   assert.deepEqual([effect.status, effect.bytes.equals(readFileSync(`vendor/00gamedevs/${effects[0].id}.js`))], [200, true])
   assert.equal((await ask(port, '/vfx-vendor/00gamedevs-materials/shared.js')).status, 404)
+  // Eteru's engine is answered from memory, its placeholder filled (tools/vite-vfx-vendor.ts), whole and in pieces.
+  const { served } = eteruCatalog()
+  for (const [name, { type, body }] of Object.entries(served)) {
+    const got = await ask(port, '/vfx-vendor/eteru/' + name)
+    assert.deepEqual([got.status, got.headers['content-type'], got.text === body], [200, type, true], name)
+  }
+  assert.equal((await ask(port, '/vfx-vendor/eteru/effect.mjs', { headers: { Range: 'bytes=3-12' } })).text, served['effect.mjs'].body.slice(3, 13))
+  for (const p of ['manifest.json', 'LICENSE', '../eteru/manifest.json']) assert.equal((await ask(port, '/vfx-vendor/eteru/' + p)).status, 404, p)
   // Outside the build there is nothing, however it is written.
   for (const p of ['/package.json', '/../package.json', '/assets/../../package.json', '/%2e%2e/package.json', '/..%2fpackage.json', '/assets/%00', '/%zz', '//etc/passwd', '/apps/host/server.ts', '/vfx-vendor/00gamedevs/../../package.json', '/__studio/nothing'])
     assert.equal((await ask(port, p, { headers: own })).status, 404, p)

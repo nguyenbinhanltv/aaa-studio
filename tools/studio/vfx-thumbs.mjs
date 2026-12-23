@@ -1,12 +1,12 @@
-// Studio v2 V4: thumbnails of the reference effects of 00GameDevs (vendor/00gamedevs, MIT), for the card grid of
-// the "Thư viện VFX" workspace (apps/studio/ui/thumbgrid.ts, apps/studio/vfx/library.ts).
-//   node tools/studio/vfx-thumbs.mjs <buildDir> [--project <id>]   headless, muted, port 14244; run it inside tools/test/locked.sh
+// Studio v2 V4: thumbnails of the reference effects of one source, for the card grid of the "Thư viện VFX" workspace
+// (apps/studio/ui/thumbgrid.ts, apps/studio/vfx/library.ts): 00GameDevs (vendor/00gamedevs) or, with SOURCE=eteru, Eteru.
+//   [SOURCE=eteru] node tools/studio/vfx-thumbs.mjs <buildDir> [--project <id>]   headless, muted, port 14244; run it inside tools/test/locked.sh
 // The Studio is opened for a project that declares "vfx-library" (tools/project-cli.mjs: --project or AAA_PROJECT; with
 // neither, the legacy package, said on stderr), on the first item of its project.json "qa": {"golden": [...]} when it has one.
 // Each effect is opened in the Studio's reference room on a build served by vite preview, moved to the moment the old
-// gallery previewed it (shots.ts), and its room picture is cut to 16:9 and drawn at 256 x 144 into one atlas of 10 x 10
-// cells. Writes vendor/thumbs/00gamedevs.webp and vendor/thumbs/thumbs.json (cell size, columns, the vendor's three, and
-// per effect its id, cell and the sha256 of its file, read from the file itself and checked against manifest.json).
+// gallery previewed it (shots.ts), and its room picture is cut to 16:9 and drawn at 256 x 144 into one atlas of ten
+// cells a row. Writes vendor/thumbs/00gamedevs.webp and thumbs.json, or eteru.webp and eteru.json (cell size, columns, the
+// vendor's three, and per effect its id, cell and a sha256: of its file, checked against manifest.json, or of its preset).
 // The atlas must stay under 1.5 MB: the quality steps down until it does.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -25,10 +25,14 @@ if (!outDir || !existsSync(join(outDir, 'index.html'))) {
 process.env.AAA_HOME = mkdtempSync(join(tmpdir(), 'vfx-thumbs-store-'))
 const item = project.package.qa?.golden?.[0]
 const studioPage = 'studio?project=' + encodeURIComponent(project.id) + (item ? '&item=' + encodeURIComponent(item) : '')
-const W = 256, H = 144, COLS = 10, LIMIT = 1.5 * 1024 * 1024
-const VENDOR = 'vendor/00gamedevs', OUT = 'vendor/thumbs'
+const W = 256, H = 144, LIMIT = 1.5 * 1024 * 1024
+const SOURCE = process.env.SOURCE || '00gamedevs', OUT = 'vendor/thumbs'
+const VENDOR = 'vendor/' + SOURCE
 const manifest = JSON.parse(readFileSync(join(VENDOR, 'manifest.json'), 'utf8'))
+const COLS = Math.min(10, manifest.assets.length)
+const presets = SOURCE === 'eteru' ? JSON.parse(readFileSync(join(VENDOR, 'presets.json'), 'utf8')) : null
 const sums = Object.fromEntries(manifest.assets.map((e) => {
+  if (presets) return [e.id, createHash('sha256').update(JSON.stringify(presets[e.preset])).digest('hex')]
   const sum = createHash('sha256').update(readFileSync(join(VENDOR, e.id + '.js'))).digest('hex')
   if (sum !== e.sha256) throw Error(`${e.id}.js does not match manifest.json`)
   return [e.id, sum]
@@ -57,7 +61,7 @@ const errors = []
 try {
   // A wide window: the room fills the viewport cell, which is then wider than 16:9 and cut at the sides.
   await open()
-  const list = await page.evaluate(() => window.__studio.vfx.catalog())
+  const list = await page.evaluate((from) => window.__studio.vfx.catalog().then((all) => all.filter((e) => e.from === from)), SOURCE)
   if (list.length !== manifest.assets.length) throw Error(`catalogue ${list.length}, manifest ${manifest.assets.length}`)
   const cells = [], pictures = []
   for (const [i, e] of list.entries()) {
@@ -111,10 +115,10 @@ try {
   }
   if (bytes.length > LIMIT) throw Error(`atlas ${bytes.length} B over ${LIMIT}`)
   mkdirSync(OUT, { recursive: true })
-  writeFileSync(join(OUT, '00gamedevs.webp'), bytes)
-  const json = { about: 'Thumbnails of vendor/00gamedevs, written by tools/studio/vfx-thumbs.mjs', width: W, height: H, columns: COLS, quality, three: manifest.three, effects: cells }
-  writeFileSync(join(OUT, 'thumbs.json'), JSON.stringify(json, null, 1) + '\n')
-  console.log(`vfx-thumbs: ${cells.length} cells, ${bytes.length} B at quality ${quality} -> ${OUT}/00gamedevs.webp`)
+  writeFileSync(join(OUT, SOURCE + '.webp'), bytes)
+  const json = { about: 'Thumbnails of ' + VENDOR + ', written by tools/studio/vfx-thumbs.mjs', width: W, height: H, columns: COLS, quality, three: manifest.three, effects: cells }
+  writeFileSync(join(OUT, presets ? SOURCE + '.json' : 'thumbs.json'), JSON.stringify(json, null, 1) + '\n')
+  console.log(`vfx-thumbs: ${cells.length} cells, ${bytes.length} B at quality ${quality} -> ${OUT}/${SOURCE}.webp`)
 } catch (e) {
   console.error('FAILED', e.message)
   process.exitCode = 1

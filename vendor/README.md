@@ -23,6 +23,21 @@ file, and `manifest.json` lists each file's name, category, length, page and sha
   server and the build. To update one, replace the file and its sha256 in `manifest.json` together, in a commit of its own.
 - **Check:** `node tests/vfx-vendor.mjs [buildDir]`.
 
+## eteru/
+
+[Eteru-ThreeJS-VFX](https://github.com/sunnev/Eteru-ThreeJS-VFX) by SunneV, Apache License 2.0, version 2026.12.17: one module
+that draws every one of its effects from a preset of settings. `LICENSE`, `NOTICE` and `THIRD_PARTY.md` are its own.
+
+- **Where it came from:** `effect.mjs` is the module the author publishes at the address in `manifest.json`, taken on
+  2026-12-23. `presets.json` holds the settings of the 120 presets chosen in `docs/research/vfx-sources.md`, written out once
+  by the author's own catalogue in a container without network, then read through: numbers and words only.
+- **How it is used:** `manifest.json` lists the effects the library shows, each a number of `presets.json`. The module loads
+  when the first of them is tried (`apps/studio/vfx/vendors.ts`, `apps/studio/vfx/adapters/eteru.ts`). None is attached to a character.
+- **One change, made as it is served:** the module holds one placeholder that its author's export replaces by a preset.
+  `tools/vite-vfx-vendor.ts` fills it with `null` and puts a line at the top that says so. The file here stays as published.
+- **Never in a build, never edited**, on the same terms as `00gamedevs/`: its hashes are checked when the server or build
+  starts. Its sounds and music, under other licences, are not here. **Check:** `node tests/vfx-vendor.mjs [buildDir]`.
+
 ## 00gamedevs-materials/
 
 66 material samples from [00GameDevs](https://00gamedevs.com/), MIT licensed: 42 shader examples and 24 objects.
