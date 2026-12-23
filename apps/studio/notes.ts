@@ -439,7 +439,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const why = h("strong", { class: "font-semibold" });
     const problem = h("p", { data: { hook: "note-problem" }, class: "m-0 flex flex-col gap-1 text-sm text-danger", role: "alert", hidden: true }, why, h("span", null, t("Your note is still here: press Save to try again.")));
     modal = dialog({
-      title: t("Notes"),
+      title: t("New note"),
       description: whereText(where, host.arenas),
       name: "note",
       className: "st-note",

@@ -62,7 +62,7 @@ export function topBar(o: {
   const { sh, camera, scene, audio, hints } = o;
   for (const n of audio.querySelectorAll("details")) n.open = true;
 
-  const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: t("Note on this frame (N)") } }, icon("pencil"), t("Notes"));
+  const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: t("Write a note on this frame (N). The list is in the Notes tab.") } }, icon("pencil"), t("Notes"));
   // Studio v2 L6: undo and redo (apps/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
   const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: t("Undo"), attrs: { title: keyText(t("Undo (Ctrl+Z)")) } }, icon("undo"));
   const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: t("Redo"), attrs: { title: keyText(t("Redo (Ctrl+Shift+Z)")) } }, icon("redo"));

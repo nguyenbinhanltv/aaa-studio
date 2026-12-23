@@ -11,6 +11,8 @@
 //              row to row and skip the actions, ↓ from an action goes to the next row, Enter goes back to the note's
 //              item, Tab reaches the card's own buttons, Enter on OK closes a fixed note on disk; the focus stays on
 //              the same note through a redraw caused by a change on disk
+//   which      the top bar's button opens a card named as the list's own button is (Ghi chú mới), and its title says where the
+//              list is
 //   discard    Esc on a note with text asks (alertdialog .st-note-discard), Esc keeps writing, Bỏ ghi chú closes and
 //              saves nothing; Esc on an empty note closes at once
 //   end        a note written when a clip has just run out with Lặp off keeps the clip and its last frame, and Về chỗ
@@ -219,6 +221,11 @@ try {
   await ev(() => document.activeElement?.blur())
   await page.keyboard.press('n')
   await page.waitForSelector('[data-dialog="note"] textarea')
+  report.which = await ev((pane) => ({
+    card: document.querySelector('[data-dialog="note"] [data-hook="dialog-title"]').textContent, list: document.querySelector(pane + ' [data-cmd="notes.open"]').textContent,
+    title: document.querySelector('[data-ui="top"] [data-cmd="notes.open"]').title.includes('tab ' + document.querySelector('[data-ui="tab:notes"]').textContent),
+  }), PANE)
+  assert.deepEqual(report.which, { card: 'Ghi chú mới', list: 'Ghi chú mới', title: true }, 'what the button of the top bar opens: ' + JSON.stringify(report.which))
   await page.keyboard.type('chưa xong ý')
   await page.keyboard.press('Escape')
   await page.waitForSelector('[data-dialog="note-discard"][role="alertdialog"]', { timeout: 3000 })
