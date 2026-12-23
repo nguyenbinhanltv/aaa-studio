@@ -1,6 +1,6 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: plan, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Nothing here is built or installed.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage. The rest is a proposal; what still needs an answer is under [Open decisions](#open-decisions).
+**Status: plan, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Nothing here is built or installed.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The rest is a proposal; what still needs the user is under [Open decisions](#open-decisions).
 
 This page replaces two lines of older plans once it is approved: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
@@ -8,6 +8,13 @@ This page replaces two lines of older plans once it is approved: "[Cloud](cloud.
 
 1. **Database: PostgreSQL, a cluster made by the CloudNativePG operator** in the user's own Kubernetes cluster.
 2. **Files: SeaweedFS, self-hosted in the same cluster**, through its S3 interface.
+
+After [H0](#what-h0-found), the same day:
+
+3. **The copy outside the cluster is in two places, both encrypted.** The user's Mac keeps the database dumps and the user's own account. Cloudflare R2 holds everything from the day the first friend comes in, because the Mac is not always on and has no room for full accounts. R2 has 10 GB free, then 0.015 USD per GB and month: about 1.7 USD a month for 125 GB. Only this copy leaves the user's own machines, readable only with the user's key.
+4. **The plans and the price** are those of [the table](#free-and-premium), with a limit on deleted versions: at most 10 Premium and 50 Free accounts at first, 99,000 đ a month or 990,000 đ a year, nothing charged before H10. Everything promised then fits on 69 % of the space for accounts.
+5. **The local Studio stays on SQLite**, with no database server, Docker or account. The price is two adapters, held together by one set of tests.
+6. **The repository stays public, with AGPL-3.0 for the code:** whoever offers a changed Studio as a service must give its users the changed source. Models, pictures and sound stay outside that licence, each under its own terms. The author of Charakuru is asked first ([still open](#open-decisions)).
 
 ## In short
 
@@ -100,7 +107,7 @@ the rule         20 × Premium + 1 × Free ≤ 363
 |---|---|---|---|---|---|
 | Free, all full, beside them | 363 | 263 | 163 | 63 | 3 |
 
-The user's own account is one of the Premium ones. Proposed for the first friends: at most 10 Premium and 50 Free, which is 69 % of A.
+The user's own account is one of the Premium ones. For the first friends the user chose at most 10 Premium and 50 Free, which is 69 % of A.
 
 The assumptions, all estimates:
 
@@ -267,7 +274,7 @@ What an agent does with Blender still runs on the person's own computer. The ser
 
 ## Free and Premium
 
-Every number is a proposal and stands in one file of the code.
+The user chose these numbers on 2026-12-24. In the code they stand in one file.
 
 | | Free | Premium |
 |---|---|---|
@@ -302,7 +309,7 @@ An account is Premium while one of its rows in `grants` is running. A trial, a g
 | The first friends | A code for 6 months |
 | Referral | One month for both, once the new person has saved a project; at most 6 months for one account |
 | Discount code | With an end date and a number of uses, once for each account |
-| Price | 99,000 đ a month or 990,000 đ a year |
+| Price, decided | 99,000 đ a month or 990,000 đ a year |
 
 The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody presses something that needs it. It never opens a dialog over work in progress.
 
@@ -335,9 +342,9 @@ The three layers protect from different things. The first two lie on the same di
 | **Outside the cluster** | The loss of the disk, the node or the cluster | Every day a dump of the database, then a mirror of the objects, encrypted before they leave |
 
 - **The order matters.** Dump first, objects second. Objects never change and the sweep waits seven days, so every file the dump names is in the mirror.
-- **Encrypted for one reader.** The cluster holds only the public key. The daily copies go to the user's Mac today, readable; with other people's work in them that is no longer right.
+- **Encrypted for one reader.** The cluster holds only the public key. The daily copies go to [the user's Mac](../operations/hosted.md#the-copies-on-the-users-mac) today, readable; with other people's work in them that is no longer right.
 - **Compressed.** The plugin sends WAL and base backups uncompressed unless told otherwise. 14 days of WAL could then be 63 GiB, so compression is on for both.
-- **Room at the other end.** The mirror has to hold every file of every account: 125 GB for 10 full Premium and 50 full Free ones. The user's Mac does not have that much free.
+- **Room at the other end.** The mirror has to hold every file of every account: 125 GB for 10 full Premium and 50 full Free ones. The user's Mac does not have that much free, so the whole mirror goes to R2.
 - **The plugin, not the old setting.** CloudNativePG drops its built-in Barman support in 1.32.
 - **SeaweedFS is not on the plugin's list of tried providers.** The backup and the restore are therefore proven in H3, before any data moves. The plugin's two checksum settings (`when_required`) are the known remedy for stores that refuse the newer checksums.
 - **One account alone** can be brought back: its rows from a restored copy of the database, its files by their hash. H6 tests it with two accounts and shows that the other did not change.
@@ -361,7 +368,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 
 | Round | Work | Done when |
 |---|---|---|
-| **H0 · Measure and decide** · measured, waits for the [open decisions](#open-decisions) | Read the cluster: Kubernetes version, free disk and memory, whether the operator and SeaweedFS are there. Settle the open decisions and the rights below | The number of accounts the node carries is written here with how it was measured |
+| **H0 · Measure and decide** · done 2026-12-24 | Read the cluster: Kubernetes version, free disk and memory, whether the operator and SeaweedFS are there. Settle the open decisions and the rights below | The number of accounts the node carries is written here with how it was measured |
 | **H1 · Ports** | The store's database and file calls become asynchronous behind two ports, still on SQLite and folders | The full gate passes and every recorded API call answers as before; nothing visible changed |
 | **H2 · Adapters** | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
 | **H3 · The cluster** | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
@@ -432,12 +439,11 @@ What would settle it: Tripo's invoice or plan page for 2026-12-13, and the page 
 
 ## Open decisions
 
-Asked again on 2026-12-24 with what H0 found.
+The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What is left needs the user, not a choice between ways:
 
-1. **The copy outside the cluster.** The user chose their Mac on 2026-12-23 ([how it works](../operations/hosted.md#the-copies-on-the-users-mac)). *Proposed:* the Mac keeps the database dumps and the user's own account, encrypted; Cloudflare R2 holds everything from the day the first friend comes in. The Mac is not always on and has no room for full accounts. R2 has 10 GB free, then 0.015 USD per GB and month: about 1.7 USD a month for 125 GB. Only this copy would leave the user's own machines, readable only with the user's key.
-2. **The numbers and the price.** *Proposed:* the table of plans as it stands, with the limit on deleted versions; at most 10 Premium and 50 Free accounts at first; 99,000 đ a month or 990,000 đ a year, not charged before H10. Everything promised then fits on 69 % of the space for accounts.
-3. **The local Studio stays on SQLite.** *Proposed:* yes. It keeps its first rule, no database server, Docker or account. The price is two adapters, held together by one set of tests.
-4. **The public repository.** *Proposed:* stay public, with AGPL-3.0 for the code: whoever offers a changed Studio as a service must give its users the changed source. Models, pictures and sound stay outside that licence, each under its own terms. First ask the author of Charakuru: the [recorded grant](../../LICENSES/charakuru.md) allows releasing the kit with the Studio and does not say whether others may be licensed to reuse it. Without a licence nobody else has the right to use or change the code, not even friends who want a Studio of their own.
+- **The author of Charakuru.** The [recorded grant](../../LICENSES/charakuru.md) allows releasing the kit with the Studio and does not say whether others may be licensed to reuse it. The licence file waits for the answer. Until then nobody else has the right to use or change the code, not even friends who want a Studio of their own.
+- **The three files without a proven right:** [what would settle it](#rights-of-the-three-files).
+- **The word to begin** H1, and separately H3, which is the first to touch the cluster.
 
 ## Not checked
 
