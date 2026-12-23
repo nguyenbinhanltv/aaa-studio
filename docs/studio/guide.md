@@ -122,6 +122,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Shift+E | Export VRM | Character workshop |
 | Shift+K | Export a .charakit file | Character workshop |
 | Shift+O | Choose or change the source picture | Character workshop |
+| Shift+Y | Go on to Check meshes | Character workshop |
 | Shift+G | Back to all images | Character workshop |
 | Shift+PageUp | Previous image | Character workshop |
 | Shift+PageDown | Next image | Character workshop |

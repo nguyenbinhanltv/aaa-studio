@@ -1,6 +1,6 @@
 # Character sources: Tripo, Meshy and the agent-built route
 
-**Plan · rounds 0 to 4 done on 2026-12-23 on a local branch, not merged. Round 5 (Meshy) waits for the user, because it costs credits.** Xưởng nhân vật (character workshop) made its meshes with Tripo only. This plan adds two more sources and one shared ending:
+**Plan · rounds 0 to 4 done on 2026-12-23, in a pull request the user merges. Round 5 (Meshy) waits for the user, because it costs credits.** Xưởng nhân vật (character workshop) made its meshes with Tripo only. This plan adds two more sources and one shared ending:
 
 - **Agent-built:** Claude Code or Codex, with an image tool, does every step from the source picture to the final 3D model.
 - **Meshy:** a second mesh service, tried after the agent-built route.
@@ -44,7 +44,7 @@ A script built a head (kit head plus 22 hair locks) and a body (kit body plus a 
 | VRM | 55,484 triangles, 177 joints in the largest skin, 11.4 MB. Before the expressions it was 3.2 MB, so the shapes are most of the file |
 | Biểu cảm and Chạy thử in the Studio | Passed in a headless, muted browser on a temporary data folder: expressions show, the walk and the idle play, no page errors |
 
-**A fault in the workshop, for every source, fixed on 2026-12-23** (branch `fix/avatar-fbx-units`, not merged yet). The kit came with its own copy of three.js's FBX loader, which adds an option to skip textures and passes on the file's unit settings. The Studio uses the copy from npm (three 0.180), which has neither. `packages/avatar/models.mjs` and `apps/studio/avatar/steps/proportion.ts` relied on both. The assemble step writes every file with a unit of 100, for Tripo characters too, so Tỉ lệ showed them 100 times too small, and `rig.mjs bones` stopped with `window is not defined` on a file with embedded textures. Round 0 got past it with a temporary patch outside the repo. The fix reads both from the file. Joints and weights of the test model then ran with no patch. The tests had missed it because their sample model did not come from the assemble step; two now use such a file.
+**A fault in the workshop, for every source, fixed on 2026-12-23** (commit `77edc217`). The kit came with its own copy of three.js's FBX loader, which adds an option to skip textures and passes on the file's unit settings. The Studio uses the copy from npm (three 0.180), which has neither. `packages/avatar/models.mjs` and `apps/studio/avatar/steps/proportion.ts` relied on both. The assemble step writes every file with a unit of 100, for Tripo characters too, so Tỉ lệ showed them 100 times too small, and `rig.mjs bones` stopped with `window is not defined` on a file with embedded textures. Round 0 got past it with a temporary patch outside the repo. The fix reads both from the file. Joints and weights of the test model then ran with no patch. The tests had missed it because their sample model did not come from the assemble step; two now use such a file.
 
 Round 0 proves the file path, not the look. The face is the kit's own, the hair is a plain row of locks, the colours are flat, the shirt cuts into the skirt at the waist, and nothing was fitted to a picture. The commands were run by hand, not through the workshop's requests. Likeness was the open risk of this route. Rounds 1 and 2 answered it for two characters.
 
@@ -234,15 +234,22 @@ The skill is [`agent-built-character`](../../.agents/skills/agent-built-characte
 
 ## Decisions for the user
 
-1. **Merge.** The loader fix (round 0b) is a branch of its own, `fix/avatar-fbx-units`. Everything else is on `feat/agent-built-characters`, which holds the fix too. Both are only on the Mac.
+1. **Merge.** Everything is in one pull request from `feat/agent-built-characters`. It holds the loader fix (round 0b) too, so `fix/avatar-fbx-units` needs no request of its own.
 2. **Meshy (round 5):** the Pro plan and 40 credits for one try, on one of the two invented characters.
 3. **Where the agent stops.** Built this way, to be confirmed: only at Kiểm mesh, Tỉ lệ and Chạy thử, with a self-check in between. The `aaa-character-3d` skill asks for approval at every one of its 13 steps, so this route is an exception.
 4. **Blender by script in free edits:** the `avatar-free-edit` rules ask for Computer Use. The agent-built route runs scripts in the background, so later edits of these characters should be allowed to do the same.
 5. **Close-ups:** hands, face finish and hair ends need another round before a cutscene. Worth it only if these characters go into one.
 
+## Checked before the merge
+
+The full gate of 2026-12-23 has 90 steps. 66 passed in this checkout as it is. The other 24 were run again with the private HIYUKI model copied in for the time of the test:
+
+- All 24 pass. 22 of them are browser tests that cannot run without the model; an unchanged `main` without it fails the same ones.
+- The first of these runs found one real fault: the new key Shift+Y was missing from the key table of the [Studio guide](../studio/guide.md). It is there now.
+- `tests/studio-vfx.mjs` failed once on a picture that differed in 99 pixels, in effect code this work does not touch, and passed when run again. It passes on `main` too.
+
 ## Not checked
 
-- **22 browser tests that need the private HIYUKI model.** It is not in this checkout, and nothing was copied into `public/`. In the full gate of 2026-12-23 (90 steps) they fail here with the same message at the same line as on an unchanged `main` that also lacks the file; so does the document check. Every workshop test passes. Run these 22 once in a checkout that has the model, before the merge.
 - A user's opinion of the two characters. Every approval in rounds 1 and 2 was taken by the agent, at the user's word.
 - A male, a child or a very different body: the kit has one adult female base.
 - The pilot characters with combat motions. Only the walk, the idle and four stances were seen.
