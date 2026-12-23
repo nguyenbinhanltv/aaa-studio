@@ -10,6 +10,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button, offWhy } from "./ui/button";
 import { icon } from "./ui/icons";
+import { effect, every, type Read } from "./ui/store";
 import { tokenColour } from "./ui/token-colour";
 import { windowSize } from "../../packages/core/view-size";
 
@@ -28,6 +29,10 @@ interface MeasureHost {
   key(): string;
   /** The clip on the timeline: seconds in, none for loops and gait. */
   now(): { name: string; t?: number };
+  /** There is a move or a clip for again(). */
+  playable(): boolean;
+  /** The tab is on screen. */
+  shown: Read<boolean>;
   /** Play the move on stage again from its stance; false when there is none. */
   again(): boolean;
   /** The reference video, when one is loaded. */
@@ -431,7 +436,8 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     live.length = 0;
   }, () => liveOn);
   const darkTitle = t("Switch the shared stage to Dark: measure.py's colour masks need a dark background, as in the original videos");
-  commands.add({ id: "measure.dark", title: darkTitle, group, run: () => (host.goDark(), sync()) });
+  const noDark = () => (host.dark() ? t("The stage is Dark already") : undefined);
+  commands.add({ id: "measure.dark", title: darkTitle, group, enabled: () => !noDark(), why: noDark, run: () => (host.goDark(), sync()) });
   const darkB = button({ variant: "outline", size: "sm", cmd: "measure.dark", attrs: { title: darkTitle } }, t("Dark background"));
   tools.append(darkB);
 
@@ -451,7 +457,8 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   const lineRow = h("div", { class: "mt-2 flex flex-wrap items-center gap-2 [&>button]:w-auto" }, lineInfo, setTallB);
 
   const runTitle = t("Play the chosen move or clip again and measure its coverage, rise and fall; with a reference video, measure the whole video too");
-  commands.add({ id: "measure.run", title: runTitle, group, run: () => measureMove() });
+  const noRun = () => (host.playable() ? undefined : t("Choose a move or a clip first"));
+  commands.add({ id: "measure.run", title: runTitle, group, enabled: () => !noRun(), why: noRun, run: () => measureMove() });
   const runB = button({ variant: "secondary", size: "sm", cmd: "measure.run", attrs: { title: runTitle, data: { act: "measure-run" } } }, icon("play"), t("Measure the move"));
   tools.prepend(runB, h("span", { class: "mx-1 h-4 w-px bg-line", "aria-hidden": "true" }));
   const status = h("p", { class: "st-soon" }, t("Choose a move or a clip, then press Measure the move."));
@@ -464,6 +471,10 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     setTallB.hidden = !text?.video;
     lineRow.hidden = !lineInfo.textContent;
   }
+  function offs() {
+    offWhy(runB, noRun());
+    offWhy(darkB, noDark());
+  }
   function sync() {
     for (const [b, on] of [
       [rulerB, rulerOn],
@@ -473,7 +484,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
     }
-    offWhy(darkB, host.dark() && t("The stage is Dark already"));
+    offs();
     drawLineInfo();
   }
   const NAMES: Record<string, string> = { cover: t("Coverage (%)"), coverH: t("Coverage (H²)"), white: t("White (%)"), gold: t("Gold (%)"), rise: t("Rise (frames)"), fall: t("Fall (frames)"), life: t("Alive (s)"), peak: t("Peak (s)") };
@@ -501,6 +512,11 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     }
   }
   sync();
+  // They follow the item, the bar and the stage while the tab is on screen.
+  effect(() => {
+    if (host.shown()) offs();
+  });
+  every(host.shown, offs, 300);
 
   return {
     ruler: (on: boolean) => ((rulerOn = on), sync()),

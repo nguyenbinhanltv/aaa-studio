@@ -146,7 +146,30 @@ try {
   // within the grid's unfaded radius (3.85 m, apps/studio/stagekit/floor.ts) of her root.
   if (want('motion')) {
     assert(await has(page, 'Chuyển động'), 'no motion section')
-    await choose('hiyuki')
+    // An item that cannot be measured (a weapon has no clip, the construct no feet): the two buttons are off and say why,
+    // and Ctrl+K locks their commands with the same words.
+    await show(page, 'ws:animation')
+    const offs = {}
+    for (const id of ['w:xuyen-vu', 'tacet', 'hiyuki']) {
+      await choose(id)
+      await section(page, 'Chuyển động')
+      await wait(500)
+      offs[id] = await page.evaluate(() => {
+        window.__studio.palette.open()
+        const out = ['motion.record', 'motion.scanAll'].map((id) => {
+          const b = document.querySelector(`#studio [data-ui="dock"] [data-cmd="${id}"]`)
+          window.__studio.palette.find(b.textContent.trim())
+          const row = document.querySelector(`[data-dialog="palette"] [data-hook="command-item"][data-id="${id}"]`)
+          return { off: b.disabled, why: b.title, locked: row?.getAttribute('aria-disabled') === 'true', row: row?.textContent ?? '' }
+        })
+        window.__studio.palette.close()
+        return out
+      })
+    }
+    say('motion buttons', JSON.stringify(offs))
+    for (const [id, why] of [['w:xuyen-vu', 'Mục này không có clip nào để đo'], ['tacet', 'Mục này không có bàn chân để đo']])
+      for (const b of offs[id]) assert(b.off && b.why === why && b.locked && b.row.includes(why), `a measuring button of Chuyển động on ${id}: ` + JSON.stringify(b))
+    assert(offs.hiyuki.every((b) => !b.off && !b.locked), 'the measuring buttons stay off on HIYUKI: ' + JSON.stringify(offs.hiyuki))
     const subject = await page.evaluate(() => window.__studio.subject())
     say('motion subject', JSON.stringify(subject))
     assert.equal(subject.kind, 'stand', 'HIYUKI is not measured as her stand')
@@ -740,6 +763,15 @@ try {
     const ln = await page.evaluate((px) => window.__studio.measure.line(true, [300, 600, 300, 600 - px]), tall.px)
     assert(/^1,00 H/.test(ln.text) && ln.text.includes(tall.m.toFixed(2).replace('.', ',')), 'a line of 1 H reads ' + ln.text)
     await page.evaluate(() => { window.__studio.measure.line(false); window.__studio.measure.ruler(false) })
+    // Nền tối follows the stage, whatever turns it: usable on the light one, off on the dark one.
+    await show(page, 'ws:animation')
+    await section(page, 'Số đo')
+    const dark = async (kind) => {
+      await page.evaluate((kind) => window.__studio.commands.run('arena.ground', kind), kind)
+      await wait(700)
+      return page.evaluate(() => document.querySelector('#studio [data-cmd="measure.dark"]').disabled)
+    }
+    assert.deepEqual([await dark('light'), await dark('dark'), await dark('light')], [false, true, false], 'Nền tối does not follow the stage')
     // Coverage on the dark backdrop: a move reads above its floor and has a lifetime.
     await page.evaluate(() => window.__studio.backdrop('arena'))
     await page.evaluate(() => window.__studio.measure.live(true))

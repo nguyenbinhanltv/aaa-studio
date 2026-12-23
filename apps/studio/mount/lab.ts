@@ -36,6 +36,8 @@ export function labTools(o: {
     inPlace: (on) => measured.inPlace(on),
     still: () => o.tl()?.still ?? true,
     clips: () => measured.clips(),
+    clip: () => o.tl()?.clip ?? "",
+    shown: o.panes.shown("motion"),
     settle: () => measured.settle(),
   });
   const shader = studioShaderLab(host.scene, o.panes.lab("shader"), {
@@ -50,6 +52,8 @@ export function labTools(o: {
     at: () => subject.at,
     key: () => cast.item.id,
     now: () => measured.now(),
+    playable: () => !!moves.last || !!o.tl()?.clip,
+    shown: o.panes.shown("measure"),
     again() {
       if (moves.last) {
         moves.once();

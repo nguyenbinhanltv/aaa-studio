@@ -8,10 +8,11 @@ import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, offWhy } from "./ui/button";
 import { icon } from "./ui/icons";
 import { job, startTask } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
+import { effect, every, type Read } from "./ui/store";
 import { dataTable, measure as unit } from "./ui/table";
 import { history } from "./ui/history";
 import { toast } from "./toast";
@@ -70,6 +71,10 @@ interface MotionHost {
   inPlace(on: boolean): void;
   still(): boolean;
   clips(): { name: string; dur: number }[];
+  /** The clip on the bar, by name ("" with none): it stays there once it has run out, when now() names no clip. */
+  clip(): string;
+  /** The tab is on screen. */
+  shown: Read<boolean>;
   /** Back to the idle stance, nothing left from the last clip. */
   settle(): void;
 }
@@ -261,10 +266,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   /** Every clip in turn, as a task (Studio v2 L3b: n of N, "Dừng" stops after the clip being measured). */
   async function scan() {
     // Without feet every clip would play through and measure nothing.
-    if (!host.feet()) {
-      toast(t("Cannot scan: this item's skeleton has no feet."));
-      return [];
-    }
+    if (!host.feet()) return [];
     const list = host.clips().map((c) => c.name),
       out: Motion[] = [],
       task = startTask(t("Scan every clip"), list.length);
@@ -354,32 +356,40 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     t("Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Carried column): the clips in the list do not hold the game's travel."),
   );
   pane.append(head, drawn, table.root, foot);
-  /** A button in the drawer's head, as a command (Studio v2 L1). */
-  const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, exclusive = false) => {
+  /** A button in the drawer's head, as a command (Studio v2 L1); `why` says what keeps it from doing anything now. */
+  const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, why?: () => string | undefined) => {
     // U1.4: the two that play clips on the stage are exclusive jobs: off while another runs.
     const c = { id, title, group: t("Motion"), run: act };
-    commands.add(exclusive ? job(c) : c);
+    commands.add(why ? job({ ...c, enabled: () => !why(), why }) : c);
     const b = button({ variant, size: "sm", cmd: id, attrs: { title } }, icon(pic), text);
     head.append(b);
     return b;
   };
+  /** Why no clip of the item, or not the one on the bar, can be measured. */
+  const noScan = () => (!host.clips().length ? t("This item has no clip to measure") : !host.feet() ? t("This item has no feet to measure") : undefined);
+  const noRecord = () => noScan() ?? (host.clip() ? undefined : t("Choose a clip in the list first"));
   let busy = false;
   const record1 = add("motion.record", "circleDot", "secondary", t("Measure this clip"), t("Play the chosen clip once, travelling, and measure both feet"), () => {
-    const c = host.now().name;
-    if (!busy && c) {
-      busy = true;
-      // Research Chuyển động UI 2: a run that measures nothing says why.
-      void record(c)
-        .then((m) => m || toast(host.feet() ? t("Cannot measure {c}: the clip did not run for three frames.", { c }) : t("Cannot measure: this item's skeleton has no feet.")))
-        .finally(() => (busy = false));
-    }
-  }, true);
+    if (busy) return;
+    const c = host.clip();
+    busy = true;
+    // Research Chuyển động UI 2: a run that measures nothing says why.
+    void record(c)
+      .then((m) => m || toast(t("Cannot measure {c}: the clip did not run for three frames.", { c })))
+      .finally(() => (busy = false));
+  }, noRecord);
   const scanAll = add("motion.scanAll", "play", "outline", t("Scan every clip"), t("Measure every clip of this item, one after another"), () => {
     if (busy) return;
     busy = true;
     void scan().finally(() => (busy = false));
-  }, true);
+  }, noScan);
   for (const b of [record1, scanAll]) lockWhileBusy(b);
+  // They follow the item and the clip on the bar while the tab is on screen.
+  const offs = () => (offWhy(record1, noRecord()), offWhy(scanAll, noScan()));
+  effect(() => {
+    if (host.shown()) offs();
+  });
+  every(host.shown, offs, 300);
   const trailButton = add("motion.trail", "footprints", "outline", t("Trail"), t("Draw the root's path and the frames with a planted foot"), () => {
     trailOn = !trailOn;
     trailButton.setAttribute("aria-pressed", String(trailOn));
