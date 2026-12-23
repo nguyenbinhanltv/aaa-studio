@@ -250,8 +250,10 @@ Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are
 | GET `<base>/<id>/files/<path>` | — | a file the character lists (Range supported) |
 | GET `<base>/<id>/export.vrm`, `<base>/<id>/export.charakit` | — | downloads |
 | POST `<base>/<id>/remake` | `{from, copy}` | the character (201 for a copy) |
-| GET, PATCH `<base>/<id>/early` | `{features?, marks?, proportion?, threeView?}` | the data of steps 1–4 |
+| GET, PATCH `<base>/<id>/early` | `{features?, marks?, proportion?, threeView?, meshSource?, turn?}`; `meshSource` is `tripo`, `agent` or `file` (step Ảnh only), `turn` (`head` or `body`) turns the user's own file a quarter | the data of steps 1–4 |
 | PUT `<base>/<id>/early/source` | PNG, JPEG or WebP bytes; `X-Filename` (URL-encoded) | the data of steps 1–4 |
+| PUT `<base>/<id>/early/model/<head or body>` | binary FBX bytes, up to 256 MB; `X-Filename` | the data of steps 1–4; `bad_model` or `rigged_model` when it cannot be used. Mesh source `file` only |
+| POST `<base>/<id>/early/model` | `{}` | on to Kiểm mesh with the two files; `not_ready` without both |
 | PUT `<base>/<id>/early/overlay/<key>` | PNG bytes (empty removes) | `{ok}` |
 | PATCH `<base>/<id>/info` | part of the VRM information | `{info}` |
 | PATCH `<base>/<id>/gaze` | `{scale}` (0.5–2.5) | `{gazeScale}` |
@@ -268,6 +270,7 @@ Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are
 | GET `<base>/versions` | — | the characters with at least one finished VRM: `{id, name, status, current, versions: [{version, hash, bytes, created, url}]}`, versions newest first (read from SQLite, not the engine) |
 | GET `<base>/<id>/versions/<n>.vrm` | — | that version's VRM from `objects/`, `ETag` its hash (304 when unchanged) |
 | POST `<base>/<id>/versions/<n>/pick` | `{}` | the character as in `<base>/versions`, with `current` = n; 404 for a version it does not have |
+| GET `<base>/<id>/versions/<n>/lod/<1 or 2>.glb` | — | a lower level of that version, with an `ETag`; 404 until `pipelines/avatar/lod.mjs` made it. `<base>/versions` then lists the version's `levels` (URL, distance, triangles) |
 
 Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` ([operations](../operations/local.md#copying-the-kits-old-characters)). Tests: `tests/avatar-store.mjs` (two projects, the import, dev, preview and the local API, the index), `tests/avatar-versions.mjs` (the versions on the local API and in SQLite), `tests/avatar-requests.mjs` (every state of a request with a simulated agent, the time limit, the errors) and `tests/studio-guard.mjs` (the refusals).
 

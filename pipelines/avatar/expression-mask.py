@@ -598,7 +598,8 @@ def transfer(studio, reviewed=False, expressions=None):
                     linear = np.array(obj.matrix_world.to_3x3()).T
                     error = float(max(np.max(np.abs((neutral-before) @ linear)),
                                       np.max(np.abs((returned-before) @ linear))))
-                    if error > config['scale']*1e-5:
+                    # The binding itself is only good to a few micrometres; the pose keeps the difference, not this error.
+                    if error > max(config['scale']*1e-5, 1e-5):
                         raise ValueError('通常顔へ戻らないため転送を停止しました: '+name)
                     key = obj.data.shape_keys.key_blocks[studio.state['keys'][expression][name]]
                     pending.append((key, before+(posed-neutral)))

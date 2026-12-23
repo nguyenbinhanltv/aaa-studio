@@ -80,10 +80,14 @@ export const RUNNING: readonly Stage[] = ["lock", "run"];
 export type Ended = "done" | "cancelled" | "dismissed";
 export const ENDED_WORDS: Record<Ended, string> = { done: t("Done"), cancelled: t("Cancelled"), dismissed: t("Closed") };
 
+/** Where the head and body meshes come from (packages/avatar/steps/early-data.mjs MESH_SOURCES; ./steps/mesh-source.ts). */
+export const MESH_SOURCES = ["tripo", "agent", "file"] as const;
+export type MeshSource = (typeof MESH_SOURCES)[number];
+
 /** Round A7: the work list each kind reports through, in the Studio's words, one line for each line of the kit's
  *  (apps/api/avatar/requests/kinds, `progress --step i/n` points into it). The server sends the list in its store's
  *  language (a project's store answers in English), so the screen shows these when the counts match. */
-export const WORK: Record<KindId, readonly string[]> = {
+const WORK: Record<KindId, readonly string[]> = {
   images: [t("Read the original picture and the features to keep"), t("Draw the head from four sides"), t("Draw the body from four sides"), t("Draw the three views"), t("Save the images to the character")],
   "image-fix": [t("Read the marks and notes"), t("Draw the marked images again", "stage"), t("Save the images to the character")],
   models: [t("Send 8 images to Tripo"), t("Build the head mesh"), t("Build the body mesh"), t("Receive and save the meshes")],
@@ -94,8 +98,22 @@ export const WORK: Record<KindId, readonly string[]> = {
   "expressions-redo": [t("Make the expressions"), t("Adjust the eyes and mouth"), t("Check the blink and the gaze"), t("Put them on the body and write the VRM")],
   free: [t("Read what to do and the picture sent with it"), t("Make the change in the working Blend file"), t("Make the preview VRM again"), t("Run the automatic checks")],
 };
+/** The same without Tripo: the kinds another mesh source changes (their `by` on the server). */
+const PAINT = [t("Separate and name the parts"), t("Unwrap the UVs"), t("Paint the views"), t("Bake the paint into the textures"), t("Join"), t("Set the rough proportions")];
+const WORK_BY: Partial<Record<MeshSource, Partial<Record<KindId, readonly string[]>>>> = {
+  agent: {
+    models: [t("Measure the images"), t("Build the head and hair"), t("Build the body and clothes"), t("Compare with the images and correct"), t("Save the meshes to the character")],
+    regenerate: [t("Measure what is wrong"), t("Build the mesh again"), t("Compare with the images and replace the mesh")],
+    materials: PAINT,
+  },
+  file: { materials: PAINT },
+};
+export const workOf = (kind: KindId, source?: MeshSource) => (source && WORK_BY[source]?.[kind]) || WORK[kind];
 /** The work list to show: the Studio's words, or the server's when a kind's list is not the one known here. */
-export const workList = (r: { kind: KindId; steps: readonly string[] }) => (WORK[r.kind]?.length === r.steps.length ? WORK[r.kind] : r.steps);
+export const workList = (r: { kind: KindId; steps: readonly string[]; source?: MeshSource; input?: Record<string, unknown> }) => {
+  const known = workOf(r.kind, r.source ?? (r.input?.source as MeshSource | undefined));
+  return known?.length === r.steps.length ? known : r.steps;
+};
 /** A request past its time limit (the server's `stale`): copied, locked or running with no sign from the agent. */
 export const STALE_WORDS = t("Overdue, no report from the agent");
 /** What a free request is about (the kit's SKILLS: color, shape, sway, face, other). */

@@ -18,7 +18,7 @@ import { t } from "../../lang";
 import "./proportion.css";
 import * as T from "three";
 import { renderHooks } from "../../renderhooks";
-import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { parseFBX } from "../../../../packages/avatar/fbx.mjs";
 import { h } from "../../ui/dom";
 import { keyText } from "../../ui/keymap";
 import { button } from "../../ui/button";
@@ -170,7 +170,7 @@ async function loadPart(a: Assembled): Promise<T.Object3D> {
       const hit = list.find((r) => r.path === dir + name || r.path === name) ?? list.find((r) => r.path.split("/").pop() === name.split("/").pop());
       return hit?.url ?? "data:,";
     });
-    const root = new FBXLoader(manager).parse(bytes, "");
+    const root = parseFBX(bytes, manager);
     const made = new Map<T.Material, T.Material>();
     root.traverse((o) => {
       const m = o as T.Mesh;

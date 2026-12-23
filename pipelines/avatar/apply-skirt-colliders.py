@@ -18,6 +18,23 @@ def load(name,path):
     m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 
 
+def slab_walls(plan,sampled,params,legs,lean,square):
+    """Optional (`lean`). A round capsule under a front or back chain lets it roll off to the side once the thigh is level, and the usual
+    wall lifts it too high. Those chains get, instead of both, one nearly flat wall per leg that lies on the thigh itself:
+    `lean` degrees down towards the knee, so the cloth lies along the thigh; `square` = how much it faces sideways, 0 to 1."""
+    import math
+    r=params['wallRadius'];off=params['capsuleRadius']+params['clearance']
+    for chain in sampled:
+        d=next(d for d in plan['wallDiagnostics'] if d['chainId']==chain['id']);n=Vector(d['normalWorld']);gid='wall/'+chain['id']
+        if abs(n.z)<=abs(n.x)*.5:continue          # a side chain keeps the capsule and its round wall
+        front=1 if n.z>0 else -1;mid=Vector(chain['midWorld'])
+        for index,side in zip(next(g for g in plan['groups'] if g['id']==gid)['colliders'],chain['owners']):
+            a,b=[Vector(legs[side][k]) for k in('upperWorld','lowerWorld')];t=(b-a).normalized();t=Vector((0,t.y,t.z)).normalized();q=Vector((0,0,front));q=(q-t*q.dot(t)).normalized()
+            q=q*math.cos(math.radians(lean))+t*math.sin(math.radians(lean));q=Vector((n.x*square,q.y,q.z)).normalized()
+            on=Vector((mid.x,a.y,a.z))+q*off;plan['colliders'][index]['world'].update(offset=list(on-q*r));d.update(normalWorld=list(q),centerWorld=list(on-q*r),targetWorld=list(on))
+        next(c for c in plan['chainBindings'] if c['chainId']==chain['id'])['groups']=[gid]
+
+
 def apply(config):
     root=Path(__file__).resolve().parents[2]
     planner=load('skirt_planner',root/'pipelines/avatar/plan-skirt-colliders.py')
@@ -67,6 +84,7 @@ def apply(config):
     plan=planner.build_plan(dict(schemaVersion=1,sourceSha256=hashlib.sha256(Path(bpy.data.filepath).read_bytes()).hexdigest(),
         coordinateSystem='gltf-world-y-up-m',bodyAxis=dict(origin=list(to_gltf@Vector(config['body_origin'])),up=[0,1,0]),
         parameters=params,legs=legs,chains=sampled))
+    if config.get('lean') is not None:slab_walls(plan,sampled,params,legs,config['lean'],config.get('square',.2))
     meshes=audit.meshes_for_rig(rig)
     before={o.name:keep.mesh_signature(o) for o in meshes};materials=keep.material_signature(meshes)
     other={n:keep.digest(keep.rna(s)) for n,s in springs.items() if n not in set(names+straps)}

@@ -13,9 +13,11 @@ export const charactersBase=()=>mount.getStore()?.characters??'/api/characters';
 export const apiBase=()=>mount.getStore()?.api??'/api';
 export const callbackBase=()=>mount.getStore()?.callback??null;
 
-const STATUS={bad_request:400,invalid_name:400,invalid_setting:400,invalid_kit:400,invalid_thumbnail:400,invalid_project:400,forbidden:403,not_found:404,method_not_allowed:405,busy:409,conflict:409,in_use:409,not_finished:409,no_vrm:409,missing_file:409,locked:409,request_busy:409,cancelled:409,request_done:409,not_ready:409,bad_stage:409,too_large:413,broken:422,broken_file:422,internal:500};
+const STATUS={bad_request:400,bad_model:400,rigged_model:400,invalid_name:400,invalid_setting:400,invalid_kit:400,invalid_thumbnail:400,invalid_project:400,forbidden:403,not_found:404,method_not_allowed:405,busy:409,conflict:409,in_use:409,not_finished:409,no_vrm:409,missing_file:409,locked:409,request_busy:409,cancelled:409,request_done:409,not_ready:409,bad_stage:409,too_large:413,broken:422,broken_file:422,internal:500};
 const EN={
  bad_request:'The request is not valid.',
+ bad_model:'This file cannot be read as a model. Export a binary FBX (7.4 or newer) with one or more meshes.',
+ rigged_model:'This FBX has bones. Export the meshes without the skeleton.',
  invalid_name:'Enter a name of 1 to 200 characters.',
  invalid_setting:'This setting value is not valid.',
  invalid_kit:'This file cannot be imported as a Charakuru kit (.charakit).',
@@ -43,6 +45,8 @@ const EN={
 };
 const KO={
  bad_request:'요청이 올바르지 않습니다.',
+ bad_model:'이 파일은 모델로 읽을 수 없습니다. 메시가 있는 바이너리 FBX(7.4 이상)로 내보내 주세요.',
+ rigged_model:'이 FBX에는 뼈가 있습니다. 뼈대 없이 메시만 내보내 주세요.',
  invalid_name:'이름은 1~200자로 입력해 주세요.',
  invalid_setting:'이 설정 값은 올바르지 않습니다.',
  invalid_kit:'이 파일은 Charakuru 키트(.charakit)로 가져올 수 없습니다.',
@@ -70,6 +74,8 @@ const KO={
 };
 const ZH={
  bad_request:'请求无效。',
+ bad_model:'无法将此文件读取为模型。请导出包含网格的二进制 FBX（7.4 或更新）。',
+ rigged_model:'此 FBX 含有骨骼。请只导出网格，不要骨架。',
  invalid_name:'请输入 1 到 200 个字符的名称。',
  invalid_setting:'此设置值无效。',
  invalid_kit:'此文件无法作为 Charakuru 套件（.charakit）导入。',
@@ -96,7 +102,7 @@ const ZH={
  bad_stage:'这个请求现在无法执行该操作。',
 };
 const OTHER={en:EN,ko:KO,'zh-CN':ZH};
-const JA={bad_request:'リクエストの形式が正しくありません。',method_not_allowed:'この操作には対応していません。',too_large:'ファイルが大きすぎます。',internal:'問題が発生しました。もう一度お試しください。'};
+const JA={bad_model:'モデルとして読み取れないファイルです。メッシュを含むバイナリ FBX（7.4 以降）で書き出してください。',rigged_model:'ボーン付きの FBX です。スケルトンなしでメッシュだけを書き出してください。',bad_request:'リクエストの形式が正しくありません。',method_not_allowed:'この操作には対応していません。',too_large:'ファイルが大きすぎます。',internal:'問題が発生しました。もう一度お試しください。'};
 
 export class ApiError extends Error{constructor(code,message){super(message||JA[code]||code);this.code=code;}}
 

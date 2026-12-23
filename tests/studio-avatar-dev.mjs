@@ -7,6 +7,8 @@
 //            no /__vrm/ route
 //   open     ws:charakuru lists the character in the browser on the real routes; picking it names it in the top bar
 //   source   a PNG through avatar.sourcePick and the Đặc điểm cần giữ field save to the character's early data
+//   size     a character whose parts are FBX files as the assemble step writes them (unit 100, picture embedded:
+//            tests/fixtures/avatar-fbx) stands in Tỉ lệ at its real height, with its picture
 //   leave    Nhân vật brings the stage back with the item named again
 //   guard    a write from another origin, a cross-site fetch, one without X-Studio and one with a foreign Host are refused
 //   engine   the files of the engine in the repo are as they were before the test
@@ -19,6 +21,8 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { checkKit } from '../tools/studio/charakuru-check.mjs'
+import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
+import { materials, models } from './lib/avatar-sample.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const AV = 'studio-api/v1/projects/studio-demo/avatars'
@@ -122,6 +126,26 @@ try {
   say('early', JSON.stringify({ source: !!early.source, features: early.features }))
   assert.ok(early.source, 'the source was not saved')
   assert.equal(early.features, 'Mắt hai màu')
+
+  // ---- size ----
+  // The part is a box 1.5 m tall with its centre at x 0.1, y 0.75, z -0.05: the body is made 1.45 m tall and the head
+  // 0.3 m, each around its centre, and they stand where a new character's do (body at 0.725 m, head at 1.6 m).
+  const centred = (scale) => ({ scale, offset: [-0.1 * scale, -0.75 * scale, 0.05 * scale] })
+  const part = { bytes: fs.readFileSync(new URL('fixtures/avatar-fbx/assembled-part.fbx', import.meta.url)), body: centred(1.45 / 1.5), head_neutral: centred(0.2) }
+  const built = await (await fetch(base + AV, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify({ name: 'Thu ti le' }) })).json()
+  await updateCharacter(built.id, (p, f) => {
+    models(p, f)
+    p.placements.body = { position: [0, 0, 0.725], rotation: [0, 0, 0], scale: 1 }
+    p.placements.head = { position: [0, 0, 1.6], rotation: [0, 0, 0], scale: 1 }
+    materials(p, f, part)
+  }, { root: path.join(process.env.AAA_HOME, 'projects', 'studio-demo', 'avatars') })
+  await v(() => window.__studio.avatar.refresh())
+  assert.equal(await v((id) => window.__studio.commands.run('avatar.pick', id), built.id), true)
+  await page.waitForFunction(() => window.__studio.avatar.proportion?.state?.().status === 'ready', null, { timeout: 20000 })
+  const { dims } = await v(() => window.__studio.avatar.proportion.state())
+  say('size', JSON.stringify(dims))
+  assert(Math.abs(dims.h - 1.75) < 0.001, 'Tỉ lệ shows the character ' + dims.h + ' m tall, not 1.75')
+  assert(Math.abs(dims.head - 0.3) < 0.001, 'Tỉ lệ shows the head ' + dims.head + ' m tall, not 0.3')
 
   // ---- leave ----
   await v(() => window.__studio.ui.show('ws:character'))

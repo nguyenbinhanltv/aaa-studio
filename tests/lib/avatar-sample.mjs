@@ -73,8 +73,10 @@ export function models(p, files) {
   addCandidate(p, files, 'body')
 }
 
-/** materials: the chosen candidates split into parts, textured in the three groups and assembled (tripo-project.mjs assemble). */
-export function materials(p, files) {
+/** materials: the chosen candidates split into parts, textured in the three groups and assembled (tripo-project.mjs assemble);
+ *  `part`: a real FBX for the head and the body instead of a stand-in, with how each is normalized ({ bytes, body,
+ *  head_neutral }), for the tests that show them. */
+export function materials(p, files, part) {
   const w = beginProduction(p)
   for (const s of ['head', 'body']) w.selected[s] = w.candidates[s].at(-1).id
   w.components = [
@@ -90,9 +92,9 @@ export function materials(p, files) {
   w.inventory = (({ path, sha256 }) => ({ path, sha256 }))(doc(p, files, 'documents/production/inventory.fbx', fbx('inventory.fbx')))
   w.sourceStamp = analysisStamp(p)
   for (const role of ['body', 'head_neutral']) {
-    const bytes = fbx(role + '.fbx')
+    const bytes = part?.bytes ?? fbx(role + '.fbx')
     const path = `assets/${randomUUID()}/${role}.fbx`
-    p.assets.push({ path, role, sha256: sha256(bytes), filename: role + '.fbx', resources: [], normalization: { offset: [0, 0, 0], scale: 1 } })
+    p.assets.push({ path, role, sha256: sha256(bytes), filename: role + '.fbx', resources: [], normalization: part?.[role] ?? { offset: [0, 0, 0], scale: 1 } })
     files.set(path, bytes)
   }
   p.placements.head ??= { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 }
