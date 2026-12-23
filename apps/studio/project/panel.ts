@@ -85,7 +85,7 @@ const HEAD = 'm-0 text-sm font-semibold text-fg'
 /** `hash`: a model's file, which its picture goes by (./pictures.ts); `url`: where a packaged one is read from, `rev`:
  *  the version of a saved one. `made`: a character finished in the workshop. `gone`: a deleted model; `stored` once the
  *  store knows that it is. */
-type Row = { id: string; name: string; label: string; kind: string; removed: boolean; model?: Model; made?: Character; hash?: string; url?: string; rev?: number; gone?: Model & { stored?: DeletedModel } }
+type Row = { id: string; name: string; folder?: string; label: string; kind: string; removed: boolean; model?: Model; made?: Character; hash?: string; url?: string; rev?: number; gone?: Model & { stored?: DeletedModel } }
 /** A model file to show a picture of. */
 type Shown = Pick<Row, 'id' | 'hash' | 'url' | 'rev'>
 
@@ -322,11 +322,13 @@ export async function openProject(inStudio: boolean) {
         .filter((m) => !state.models.some((x) => x.id === m.id))
         .map((m) => ({ id: m.id, name: m.label, label: m.label, kind: 'local', removed: true, rev: m.rev, hash: hashOf(m), gone: { ...m, stored: deleted.find((x) => x === m) } })),
       ...catalog.assets.map((a) => {
-        const name = a.source.split('/').pop()!
+        const [folder, name] = a.source.split('/').slice(-2)
         const model = a.category === 'models' && /^public\/.+\.(glb|vrm)$/i.test(a.source) && { hash: a.sha256, url: a.source.slice('public'.length) }
-        return { id: a.id, name, label: state.labels[a.id] ?? name, kind: a.category, removed: state.removed.includes(a.id), ...model }
+        return { id: a.id, name, folder, label: state.labels[a.id] ?? name, kind: a.category, removed: state.removed.includes(a.id), ...model }
       }),
     ].sort((a, b) => order(a) - order(b))
+  /** "folder/name" of a catalogue file when another card has the same label: nothing else tells the two apart. */
+  const twin = (r: Row, every = all()) => (r.folder && every.some((x) => x.id !== r.id && x.label === r.label) ? r.folder + '/' + r.name : '')
   // By kind in the order of the tabs; the catalogue's own order inside a kind.
   const order = (r: Row) => (Object.keys(KINDS).indexOf(r.kind) + 1 || 99)
   const options = () => [...list.children] as HTMLElement[]
@@ -351,7 +353,7 @@ export async function openProject(inStudio: boolean) {
         r.removed === (was === 'removed') &&
         (was === 'all' || was === 'removed' || r.kind === was) &&
         (!byRights.select.value || scopeOf(r) === byRights.select.value) &&
-        wanted(fold(r.label + ' ' + r.name + ' ' + (KINDS[r.kind]?.label ?? ''))),
+        wanted(fold([r.label, r.name, r.folder, KINDS[r.kind]?.label].join(' '))),
     )
     if (!shown.some((r) => r.id === chosen)) chosen = shown[0]?.id ?? ''
     const focused = list.contains(document.activeElement)
@@ -362,7 +364,7 @@ export async function openProject(inStudio: boolean) {
           {
             class: CARD,
             role: 'option',
-            title: r.label,
+            title: twin(r, every) || r.label,
             tabIndex: r.id === chosen ? 0 : -1,
             'aria-selected': String(r.id === chosen),
             data: { asset: r.id, kind: r.kind, hash: r.hash },
@@ -371,7 +373,7 @@ export async function openProject(inStudio: boolean) {
           },
           picture(r, r.hash ? 'aspect-3/4' : 'h-14 group-aria-selected:bg-panel group-aria-selected:text-accent'),
           h('span', { class: 'truncate px-1 text-sm text-fg', data: { label: '' } }, r.label),
-          h('span', { class: 'truncate px-1 pb-0.5 text-xs text-dim' }, r.made ? t('Made in the workshop') : (KINDS[r.kind]?.label ?? r.kind)),
+          h('span', { class: 'truncate px-1 pb-0.5 text-xs text-dim' }, twin(r, every) && r.folder + ' · ', r.made ? t('Made in the workshop') : (KINDS[r.kind]?.label ?? r.kind)),
         ),
       ),
     )
@@ -518,7 +520,7 @@ export async function openProject(inStudio: boolean) {
     detail.replaceChildren(
       h('h3', { class: HEAD }, KINDS[r.kind]?.label ?? r.kind),
       r.hash ? h('div', data('look'), picture(r, 'h-48 bg-panel')) : '',
-      field({ label: t('Name'), control: name, hint: r.made ? t('Renamed and changed in the Character workshop.') : r.name === r.label ? undefined : t('Original file: {name}', { name: r.name }) }).root,
+      field({ label: t('Name'), control: name, hint: r.made ? t('Renamed and changed in the Character workshop.') : r.name === r.label && !twin(r) ? undefined : t('Original file: {name}', { name: twin(r) || r.name }) }).root,
       h(
         'div',
         { class: 'flex flex-wrap gap-2' },

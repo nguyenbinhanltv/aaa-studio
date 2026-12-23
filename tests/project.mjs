@@ -166,6 +166,16 @@ try {
   assert(sounds.length > 0 && sounds.length < total && sounds.every((k) => k === "audio"), "the tab Âm thanh");
   await p.getByRole("tab", { name: /^Tất cả/ }).click();
   assert.equal(await p.locator("[data-asset]").count(), total);
+  // Two files of one name: the folder tells them apart on the card and beside the name; the others say their kind only.
+  const lines = () => p.locator("[data-asset]").evaluateAll((n) => n.map((e) => [e.querySelector("[data-label]").textContent, e.lastElementChild.textContent]));
+  const cards = await lines(), named = (label) => cards.filter(([l]) => l === label);
+  assert(cards.every(([label, line]) => new Set(named(label).map(([, l]) => l)).size === named(label).length && line.includes(" · ") === named(label).length > 1), "cards that look the same: " + JSON.stringify(cards));
+  assert.deepEqual(named("motion.bin.gz").map(([, l]) => l), ["hiyuki-combat · Hoạt ảnh", "hiyuki-r1 · Hoạt ảnh"]);
+  const box = p.locator("[data-dialog='project'] input[type=search]");
+  await box.fill("hiyuki r1 motion");
+  assert.deepEqual(await lines(), [["motion.bin.gz", "hiyuki-r1 · Hoạt ảnh"]], "a file is not found by its folder");
+  await p.getByText("Tệp gốc: hiyuki-r1/motion.bin.gz").waitFor({ timeout: 3000 });
+  await box.fill("");
   await p.locator("[data-asset]").first().click();
   await el("remove").click();
   // Files dropped on the panel wait for the save; one that is no model is refused by name.
