@@ -14,6 +14,9 @@ export interface EteruModule {
   createFilm(gl: T.WebGLRenderer): { draw(scene: T.Scene, camera: T.Camera, seconds: number, settings: Preset): void; dispose(): void };
 }
 const FPS = 60;
+/** The room's background while it draws: its stage covers it, and the engine shows an effect's own sky only in a scene that
+ *  has one (Heart of the Asteroid begins in space). */
+const BEHIND = new T.Color(0);
 
 export function eteruSource(entry: VendorEntry, module: EteruModule, preset: Preset, tweak: Tweak, scene: T.Scene, gl: T.WebGLRenderer, camera: T.PerspectiveCamera, redraw: () => void, placed?: Placed): VendorSource {
   // The effect's own group is replaced by retune(); this one stays, and is what the player and the anchor hold.
@@ -103,7 +106,10 @@ export function eteruSource(entry: VendorEntry, module: EteruModule, preset: Pre
       film ??= module.createFilm(gl);
       pose(shown);
       if (empty) group.visible = false;
+      const background = scene.background;
+      scene.background = BEHIND;
       film.draw(scene, camera, shown, settings);
+      scene.background = background;
       group.visible = true;
     },
     own: () => group instanceof T.Object3D,
