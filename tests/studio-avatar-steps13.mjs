@@ -102,6 +102,9 @@ try {
   const glBefore = await v(() => window.__gl.length)
   const byName = async (name) => (await st()).characters.find((c) => c.name === name)
 
+  // The sample copy draws a character's pictures and meshes at the first read: another read meanwhile has them too.
+  assert.deepEqual(await v((id) => Promise.all([0, 1].map(() => window.__studio.avatar.api.getEarly(id).then((e) => !!e.candidates))), (await byName('Nhân vật mẫu B')).id), [true, true], 'two first reads of a sample')
+
   // ---- source ----
   const a = await byName('Nhân vật mẫu A')
   assert(await run('avatar.pick', a.id))

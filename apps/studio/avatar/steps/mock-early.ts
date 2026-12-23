@@ -41,16 +41,22 @@ const sample = () => import("./sample");
 export const emptyEarly = (fill?: StepId): EarlyData => ({ source: null, images: {}, marks: noMarks(), overlays: {}, threeViews: {}, candidates: null, meshSource: "tripo", made: { images: 0, head: 0, body: 0 }, fill });
 export const copyEarly = (e: EarlyData): EarlyData => ({ ...e, images: { ...e.images }, marks: structuredClone(e.marks), overlays: { ...e.overlays }, threeViews: { ...e.threeViews }, candidates: e.candidates && { ...e.candidates }, made: { ...e.made } });
 
-/** A seeded character's samples, made the first time they are read. */
+/** A seeded character's samples, made the first time they are read; a read meanwhile waits for them. */
+const filling = new WeakMap<EarlyData, Promise<void>>();
 export async function filled(e: EarlyData) {
   const to = e.fill;
-  if (!to) return e;
-  delete e.fill;
+  if (to) {
+    delete e.fill;
+    filling.set(e, fill(e, to));
+  }
+  await filling.get(e);
+  return e;
+}
+async function fill(e: EarlyData, to: StepId) {
   const s = await sample();
   e.source = await s.sourcePicture();
   if (to !== "source") await produce(e, "images", {});
   if (to !== "source" && to !== "images") await produce(e, "models", {});
-  return e;
 }
 
 /** The step's data as GET …/early answers it (the parts of steps 1-3; proportions are round A5's). */
