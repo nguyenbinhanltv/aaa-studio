@@ -1,13 +1,19 @@
 # Logo and icons, sketched with Codex
 
-The user asked for this plan on 2026-12-23: use Codex to make the pictures for the Studio's logo and icons. **Status: B1 and B2 are done and B3 is drawn (2026-12-23, files in `work/logo/`). The user picked the second direction, three cuts, in the variant with curved blades (2A-3); waiting for the approval of its vector.**
+The user asked for this plan on 2026-12-23: use Codex to make the pictures for the Studio's logo and icons. **Status: B1 to B4 are done (2026-12-23). The user picked the second direction, three cuts, in the variant with curved blades (2A-3), and approved its vector. Open: B5, and B6 if wanted.**
 
-## What there is today
+## Where the logo lives
 
-- **One mark, in one place.** `index.html` (the project list) draws two slashes and an A, "AAA", in the accent colour. It reads well at 48 px; at 16 px the slashes run together. Nothing else uses it: the landing page writes "AAA Studio" in Phudu, the Studio itself shows neither.
-- **No tab icon.** `index.html`, `editor.html`, `projects/studio-demo/index.html`, `projects/studio-demo/landing/page.html` and the page `tools/project-packages.ts` writes all say `<link rel="icon" href="data:,">`.
-- **No picture for a shared link**, none on the sign-in page of [the hosted Studio](deploy.md), none on its GitHub app.
-- **51 interface icons** in `apps/studio/ui/icons.ts`, lines drawn at 16 px from Lucide, coloured by the theme.
+| File | Where it shows |
+|---|---|
+| `apps/studio/brand/mark.svg` | The mark, 49 × 30: the class `.brand-mark` (`apps/studio/styles/tokens.css`) paints it in the theme's accent on the project list, the landing page's bar, the start screen and the top of the Studio's rail |
+| `apps/studio/brand/icon.svg` | The tab icon: its own drawing, 16 × 16, with steeper blades and wider gaps |
+| `apps/studio/brand/touch.png` | A phone's home screen, 180 px: the mark at two thirds of a full red square |
+| `k8s/sign-in.svg` | The mark and the name, over the button of the hosted Studio's sign-in page |
+
+`index.html` and `editor.html` link the two icons themselves; `tools/project-packages.ts` puts them in the head of every project's page and of the landing page. The 51 interface icons in `apps/studio/ui/icons.ts` are Lucide's lines and are not part of this.
+
+The interface has one name with it: **AAA Studio**. "Vesper Studio" is gone from the start screen, the tab's title and the error details, which answers A-X3 of [the upgrade plan](studio-upgrade.md).
 
 ## What Codex does and does not do
 
@@ -35,14 +41,14 @@ All four keep the vermilion of the interface (`--st-accent-fill`: `#d3300b` ligh
 |---|---|---|---|
 | B1 · done | 12 sketches: four directions, three each, on white, one call a picture. A sheet shows them at 256, 48 and 16 px on light and dark | Codex, then a script | The user picks one direction, or asks for another 12 |
 | B2 · done | Four variants of the pick: heavier strokes, cleaner tips, a curve like a blade's, and the mark in a square | Codex | The user picks one |
-| B3 · drawn | The pick drawn as SVG: the mark, the filled icon, one line with "AAA Studio" in Phudu; each in one colour too | The agent, by hand | Laid over the sketch it matches; three strokes can be counted at 16 px, for which the icon gets its own drawing with wider gaps (every sketch blurs there); contrast of at least 3:1 on both themes; the user approves |
-| B4 | In use: tab icon on every page, the project list, the landing page's bar, the top of the Studio's rail, the start screen, the sign-in page. PNG at 180 and 512 px, made from the SVG by a script | The agent | `studio-ui` checks, landing and boot tests and the gate pass; the public page asks for no file outside `/landing/` |
+| B3 · done | The pick drawn as SVG: the mark, the filled icon, one line with "AAA Studio" in Phudu; each in one colour too | The agent, by hand | Laid over the sketch it matches; three strokes can be counted at 16 px, for which the icon gets its own drawing with wider gaps (every sketch blurs there); contrast of at least 3:1 on both themes; the user approves |
+| B4 · done | In use: tab icon on every page, the project list, the landing page's bar, the top of the Studio's rail, the start screen, the sign-in page. PNG at 180 and 512 px, made from the SVG by a script | The agent | `studio-ui` checks, landing and boot tests and the gate pass; the public page asks for no file outside `/landing/` |
 | B5 | A 1200 × 630 picture for shared links: the mark over real pictures from the landing page, not generated art | The agent | Link previews show it; the user uploads the 512 px icon to the GitHub app and the repository, which only they can do |
 | B6 · optional | Seven larger pictures, one a workspace, 256 px and up, for empty screens | Codex | They look like one family in both themes; none replaces an icon in the interface |
 
 B1 and B2 are 16 pictures. Each run is started only after the user says so: it spends their Codex limits.
 
-**The vector of B3**, in `work/logo/b3/`: `mark.svg` (49 × 30, three curves, 97% of its ink on the sketch's; the first two blades are one shape moved by 11.3), `lockup.svg` (the name as outlines of Phudu 700), `icon-app.svg` (from 48 px up) and `icon-small.svg` (16 × 16 with steeper blades and wider gaps; at 16 px the three strokes stand apart in 8 of the drawing's 10 rows). Contrast: white on the red square 5.0, the square on the dark ground 3.9, the mark on the dark ground 7.5.
+**The vector of B3:** three curves with 97% of their ink on the sketch's; the first two blades are one shape moved by 11.3. In the small icon the three strokes stand apart in 8 of the drawing's 10 rows at 16 px. The name is Phudu 700 (SIL OFL) as outlines. Contrast: white on the red square 5.0, the square on the dark ground 3.9, the mark on the dark ground 7.5.
 
 ## The brief for Codex
 
@@ -69,8 +75,6 @@ Avoid: any word or letter besides the shape itself, ovals, rings, orbits, swoosh
 
 B2 sends the chosen sketch back as the image to edit, changes one thing a call and says to keep the rest.
 
-## Decisions for the user
+## Decisions
 
-1. **Which direction leads.** All four are sketched; the seal is recommended.
-2. **What "icon" covers.** Recommended: the logo and the tab and app icons (B1 to B5); the 51 interface icons stay; B6 only if wanted.
-3. **Who starts Codex.** Recommended: the agent, through `codex exec` in `work/logo/`. If that cannot make pictures, the user pastes the brief into the Codex app.
+The user chose the direction and the variant, and approved the vector (2026-12-23). "Icon" covers the logo, the tab icon and the app icon; the 51 interface icons stay. The agent starts Codex, each run after a yes.
