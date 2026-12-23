@@ -240,6 +240,10 @@ try {
   await page.waitForFunction(() => !window.__studio.vfx.room() && !document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
   assert.deepEqual(await v(() => { const g = document.activeElement; return [g.dataset.hook, document.getElementById(g.getAttribute('aria-activedescendant'))?.dataset.room] }), ['thumb-grid', 'eclipse'], 'Về lưới drops the focus')
   assert(await v(() => !!document.querySelector('#studio [data-hook="card"][data-room="eclipse"] img')), "the room's card did not keep its last picture")
+  // Sân is offered only where it changes the picture: the builds have a scene of their own.
+  const stageBox = (room) => v(async (r) => { await window.__studio.vfx.open(r); return !!document.querySelector('#studio [data-hook="room-panel"] [data-cmd="room.stage"]') }, room)
+  assert.deepEqual([await stageBox('brush'), await stageBox('crystal-prism-slash')], [true, false], 'the Sân box of a room on the shared stage, and of a build')
+  await v(() => window.__studio.commands.run('lib.grid'))
   await v(() => window.__studio.vfx.library().group(''))
   say('rooms', JSON.stringify(rooms))
 

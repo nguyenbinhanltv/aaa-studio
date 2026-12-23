@@ -486,8 +486,9 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
       drawn: job.drawn,
       stage: stageOf,
     });
-    // The stage's two modes, for every room on the stage (not in the comparison, where the lab's backdrop is drawn).
-    if (!lab) {
+    // The stage's two modes, for every room on the stage: not in the comparison, where the lab's backdrop is drawn, nor in a
+    // room with a scene of its own (the three builds), where they would change nothing.
+    if (!lab && kits.size) {
       const modes: StageMode[] = ["dark", "light"];
       const set = (m: string) => {
         roomMode = m === "light" ? "light" : "dark";

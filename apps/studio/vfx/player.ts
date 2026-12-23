@@ -276,9 +276,9 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     }
     roomLayers.hidden = !layers.childElementCount;
   }
+  const listed = new Map<HTMLElement, string>();
   /** The buttons of `box`, one a source; true when they were made again. Studio v2 A3: a looping clip played again each
    *  round leaves them as they were, and so does choosing one, which would lose the keyboard its place. */
-  const listed = new Map<HTMLElement, string>();
   function drawSources(box: HTMLElement, sources: EffectSource[]) {
     const key = sources.map((s) => s.id).join("|"),
       other = listed.get(box) !== key;
