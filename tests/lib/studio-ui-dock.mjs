@@ -367,6 +367,10 @@ export async function dock({ open, browser, outDir, errors }) {
   await p2.waitForTimeout(800)
   await p2.evaluate(async () => { await window.__studio.choose('tacet'); window.__studio.ui.show('ws:vfx') })
   await p2.evaluate(() => window.__studio.ui.show('dock:compare'))
+  await p2.waitForTimeout(300)
+  // With no picture yet the buttons lie in one row; the narrow column is for beside the pictures.
+  const tops = await p2.evaluate(() => [...new Set([...document.querySelectorAll('#studio [data-ui="dock"] [data-cmd^="compare."]')].filter((b) => b.checkVisibility()).map((b) => Math.round(b.getBoundingClientRect().top)))])
+  assert.equal(tops.length, 1, 'the buttons of So sánh stand in rows of their own on a wide window: ' + tops)
   await p2.evaluate(() => window.__studio.compare.save('parry'))
   const diffs = await p2.evaluate(() => window.__studio.compare.against('parry'))
   // Studio v2 L7: the move's own steps, as many as its baseline says.

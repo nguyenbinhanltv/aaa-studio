@@ -636,7 +636,7 @@
     "Show or hide the performance strip in the status bar": "Bật hoặc tắt dải hiệu năng ở thanh trạng thái",
     "Show or hide the performance strip in the status bar (FPS, draw calls, triangles, shaders, estimated GPU memory)": "Bật hoặc tắt dải hiệu năng ở thanh trạng thái (FPS, lệnh vẽ, tam giác, shader, bộ nhớ GPU ước lượng)",
     "Skill sets": "Các bộ skill",
-    "Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Carried column): the clips in the list do not hold the game's travel.": "Trượt (cm): quãng chân trượt khi đang chạm đất (cách điểm thấp nhất dưới 2,5 cm, theo quy tắc khóa chân của game), đã trừ tốc độ chung của hai chân (cột mang): clip trong danh sách không kèm quãng di chuyển của game.",
+    "Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Travel column): the clips in the list do not hold the game's travel.": "Trượt (cm): quãng chân trượt khi đang chạm đất (cách điểm thấp nhất dưới 2,5 cm, theo quy tắc khóa chân của game), đã trừ tốc độ chung của hai chân (cột Mang): clip trong danh sách không kèm quãng di chuyển của game.",
     "Sound @one": "Âm",
     "Speed": "Tốc độ",
     "Speed 1x, 0.5x, 0.25x": "Tốc độ 1x, 0,5x, 0,25x",

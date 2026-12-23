@@ -131,10 +131,13 @@ export async function language({ browser, base, errors }) {
   }))
 
   const without = await fresh({ studioLang: 'vi' })
+  const logged = []
+  without.on('console', (m) => logged.push(m.text()))
   await without.route(/\/vi(-[\w-]+)?\.js$/, (r) => r.abort())
   await without.goto(demoURL(base + 'studio?ws=animation&item=hiyuki'))
   await ready(without)
   assert.equal((await face(without))[2], 'Language: Tiếng Việt', 'a missing translation did not show its English')
+  assert(logged.some((x) => x.startsWith('The Vietnamese words did not load')), 'the words that did not come are not told')
   await without.context().close()
   console.log('language ok')
 }

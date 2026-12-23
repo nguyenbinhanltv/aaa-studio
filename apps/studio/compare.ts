@@ -124,7 +124,9 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   let byHand = "";
   const pickField = selectField({ label: t("Effect sources"), class: "ui-numfield lab-body [&>.ui-label]:flex-none", options: [], onChange: () => (byHand = host.item()) });
   const pick = pickField.select;
-  const status = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite" });
+  const status = h("p", { class: "m-0 w-full text-xs text-dim", "aria-live": "polite" });
+  /** The source, the buttons and what they say: a narrow column beside the pictures, a row as long as there are none. */
+  const tools = h("div", { class: "flex w-56 flex-none flex-col gap-2 data-alone:w-full data-alone:flex-row data-alone:flex-wrap data-alone:items-center", data: { alone: "" } }, pickField.root, head, status);
   // UX10: one step at a time, the baseline and now in one picture with a divider to drag (keys: arrows), the difference
   // on a button; the steps in a list beside it with how much each changed, the numbers folded below.
   const view = h("div", { data: { hook: "compare-view" }, class: "lab-view min-w-0 flex-none", hidden: true });
@@ -147,7 +149,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     flag: (r) => (r.changed > SAME ? t("{measure} from the baseline", { measure: measure(r.changed * 100, 1, "%") }) : null),
   });
   const numbers = h("details", { class: "basis-full", data: { fold: "compare" }, hidden: true }, h("summary", null, t("Table of numbers")), table.root);
-  pane.append(h("div", { class: "flex flex-wrap items-start gap-4" }, h("div", { class: "flex w-56 flex-none flex-col gap-2" }, pickField.root, head, status), h("div", { class: "min-w-0 flex-1" }, grid), numbers));
+  pane.append(h("div", { class: "flex flex-wrap items-start gap-4" }, tools, h("div", { class: "min-w-0 flex-1" }, grid), numbers));
   const key = (id: string) => `${host.item()}|${id}|r${REV}`;
   /** The baseline of a move: this version's, else one saved before L7 (old: shown, not compared). */
   const find = async (id: string) => (await get(key(id))) ?? (await get(`${host.item()}|${id}|${OLD_STEPS.join(",")}`));
@@ -395,6 +397,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     at = Math.max(0, Math.min(groups.length - 1, i));
     const some = groups.length > 0;
     grid.hidden = view.hidden = !some;
+    tools.toggleAttribute("data-alone", !some);
     if (!some) return;
     view.replaceChildren(picture(at, "h-44"));
     for (const [k, b] of [...stepList.children].entries()) pressed(b as HTMLElement, k === at);

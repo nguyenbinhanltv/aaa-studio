@@ -372,7 +372,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   const foot = h(
     "p",
     { class: "st-soon" },
-    t("Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Carried column): the clips in the list do not hold the game's travel."),
+    t("Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Travel column): the clips in the list do not hold the game's travel."),
   );
   pane.append(head, drawn, table.root, foot);
   /** A button in the drawer's head, as a command (Studio v2 L1); `why` says what keeps it from doing anything now. */

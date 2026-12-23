@@ -15,7 +15,8 @@ const LOCALE = { en: 'en-US', vi: 'vi-VN' }[langNow()]
 
 /** vi.json without its blocks, there before the first module (langBoot in setting.ts, studioWords in vite.config.ts). */
 const words = (globalThis as { studioWords?: Record<string, string> }).studioWords ?? {}
-if (langNow() === 'vi' && !('studioWords' in globalThis) && typeof document !== 'undefined')
+// The front page never asks for them: its words stand in its HTML.
+if (langNow() === 'vi' && 'studioWordsAt' in globalThis && !('studioWords' in globalThis))
   console.error('The Vietnamese words did not load; the interface stays in English')
 
 const put = (text: string, values?: Values) =>
