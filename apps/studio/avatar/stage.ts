@@ -160,7 +160,8 @@ export function avatarStage(
       box = (side: keyof typeof over) => (over[side]?.checkVisibility() ? over[side]!.getBoundingClientRect() : null),
       top = box("top")?.bottom ?? all.top,
       width = (box("right")?.left ?? all.right) - all.left,
-      height = (box("foot")?.top ?? all.bottom) - top,
+      // A little air under the feet: a figure at rest sways, and stood on the frame's edge or a pixel under it.
+      height = (box("foot")?.top ?? all.bottom) - (box("foot") ? 8 : 0) - top,
       s = Math.min(width / all.width, height / all.height);
     // The frame of the picture steps takes the whole viewport: hardly anything is seen of the spot.
     if (!(s > 0.2)) return c.clearViewOffset();

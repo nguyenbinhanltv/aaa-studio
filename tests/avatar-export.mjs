@@ -69,7 +69,7 @@ await new Promise((done, fail) => {
 })
 async function api(method, route, body) {
   const raw = body instanceof Uint8Array
-  const r = await fetch(base + route, { method, headers: body !== undefined && !raw ? { 'Content-Type': 'application/json' } : {}, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) })
+  const r = await fetch(base + route, { method, headers: { connection: 'close', ...(body !== undefined && !raw ? { 'Content-Type': 'application/json' } : {}) }, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) })
   const type = r.headers.get('content-type') || ''
   return { status: r.status, json: type.includes('json') ? await r.json() : null, bytes: type.includes('json') ? null : Buffer.from(await r.arrayBuffer()), disposition: r.headers.get('content-disposition') }
 }
