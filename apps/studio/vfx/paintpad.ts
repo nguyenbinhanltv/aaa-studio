@@ -40,7 +40,7 @@ export interface PadInfo {
   steps: number;
   /** Strokes, undos, resets and imports finished since the pad was made. */
   changes: number;
-  /** A mask of the room was drawn on and is not its original again. */
+  /** A mask of the room holds a drawing that is nowhere else: not its original, nor a saved copy's. */
   drawn: boolean;
   erasing: boolean;
   size: number;
@@ -52,6 +52,10 @@ export interface PaintPad {
   root: HTMLElement;
   /** Paint on another canvas (the room changed what is painted). Each canvas keeps its own undo steps and original. */
   attach(surface: PadSurface): void;
+  /** Another picture on the mask: a saved copy's, or with none its original. A drawing it replaces can be undone. */
+  show(copy?: CanvasImageSource): void;
+  /** The picture on the mask now is in a saved copy. */
+  saved(): void;
   info(): PadInfo;
   dispose(): void;
 }
@@ -67,7 +71,7 @@ export function paintPad(
     channels?: string[];
   },
 ): PaintPad {
-  const kept = new Map<HTMLCanvasElement, { id: string; original: ImageData; undo: ImageData[]; drawn: boolean }>();
+  const kept = new Map<HTMLCanvasElement, { id: string; original: ImageData; undo: ImageData[]; drawn: boolean; saved: boolean }>();
   let surface: PadSurface | null = null,
     g: CanvasRenderingContext2D | null = null,
     erasing = false,
@@ -94,7 +98,7 @@ export function paintPad(
   /** A change is finished: say so, and show how many steps can be undone. */
   function settle() {
     changes++;
-    memory().drawn = true;
+    Object.assign(memory(), { drawn: true, saved: false });
     count();
     o.changed();
   }
@@ -254,7 +258,7 @@ export function paintPad(
       g = next.canvas.getContext("2d", { willReadFrequently: true })!;
       const id = next.id ?? next.file,
         drawn = kept.has(next.canvas) ? undefined : ctx.drawn.get(id);
-      if (!kept.has(next.canvas)) kept.set(next.canvas, { id, original: all(), undo: [], drawn: !!drawn });
+      if (!kept.has(next.canvas)) kept.set(next.canvas, { id, original: all(), undo: [], drawn: !!drawn, saved: !!drawn?.saved });
       next.canvas.classList.add("vx-pad-canvas");
       next.canvas.dataset.hook = "paint-pad";
       listen(next.canvas, true);
@@ -262,20 +266,36 @@ export function paintPad(
       heading.textContent = t("Drawing pad · {name}", { name: next.name });
       count();
       // What was drawn on it the last time the room was open; "Đặt lại" still gives the original.
-      if (drawn) put(drawn), o.changed();
+      if (drawn) put(drawn.picture), o.changed();
     },
+    show(copy) {
+      const m = memory();
+      if (!m.saved && drawing(surface!.canvas)) push();
+      if (copy) {
+        g!.save();
+        g!.globalAlpha = 1;
+        g!.globalCompositeOperation = "copy";
+        g!.drawImage(copy, 0, 0);
+        g!.restore();
+        m.drawn = true;
+      } else put(m.original);
+      m.saved = !!copy;
+      count();
+      o.changed();
+    },
+    saved: () => void (memory().saved = true),
     info() {
       const c = surface?.canvas;
       let hash = 2166136261;
       if (c) for (let px = all().data, i = 0; i < px.length; i++) hash = Math.imul(hash ^ px[i], 16777619);
-      return { width: c?.width ?? 0, height: c?.height ?? 0, hash: hash >>> 0, steps: c ? memory().undo.length : 0, changes, drawn: [...kept.keys()].some(drawing), erasing, size, shade, channel };
+      return { width: c?.width ?? 0, height: c?.height ?? 0, hash: hash >>> 0, steps: c ? memory().undo.length : 0, changes, drawn: [...kept].some(([c, m]) => !m.saved && drawing(c)), erasing, size, shade, channel };
     },
     dispose() {
       // Left for the next time the room opens.
-      for (const [c, { id, drawn }] of kept) {
+      for (const [c, { id, drawn, saved }] of kept) {
         if (!drawn) continue;
-        const now = drawing(c);
-        if (now) ctx.drawn.set(id, now);
+        const picture = drawing(c);
+        if (picture) ctx.drawn.set(id, { picture, saved });
         else ctx.drawn.delete(id);
       }
       if (surface) listen(surface.canvas, false);

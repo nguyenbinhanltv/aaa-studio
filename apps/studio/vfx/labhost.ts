@@ -130,7 +130,7 @@ export interface LabCtx {
   /** Switch the playing source's outcome, or one of its layers, as the player's own controls do. */
   outcome(o: Outcome): void;
   layer(id: string, on: boolean): void;
-  toast(text: string): void;
+  toast: RoomHost["toast"];
   /** A progress line; null clears it. */
   progress(text: string | null): void;
   /** The room changed its sources' layers or names: draw the player's controls again. */
@@ -139,8 +139,9 @@ export interface LabCtx {
   swap(old: EffectSource | null, next: EffectSource): Promise<void>;
   /** The state to open in (a note's, or the one the room was left in), or undefined. */
   initial: unknown;
-  /** What was drawn on the room's masks when it was left, by mask; its paint pad puts it back and leaves it here. */
-  drawn: Map<string, ImageData>;
+  /** What was on the room's masks when it was left, by mask, where it was not the original; its paint pad puts it back and
+   *  leaves it here. `saved`: a copy of the room's own holds it too. */
+  drawn: Map<string, { picture: ImageData; saved: boolean }>;
   /** The shared stage the room stands on (N2). */
   stage: RoomStage;
 }
@@ -244,7 +245,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
   const leftAs = new Map<string, Left>();
   /** The rooms with a drawing that only this page has: a reload, a closed tab or closing the project loses it, so each asks
    *  first. From the first room with a paint pad on. */
-  const drawnIn = () => [...(open?.room.pad?.()?.drawn ? [open.id] : []), ...[...leftAs].filter(([id, l]) => id !== open?.id && l.drawn.size).map(([id]) => id)];
+  const drawnIn = () => [...(open?.room.pad?.()?.drawn ? [open.id] : []), ...[...leftAs].filter(([id, l]) => id !== open?.id && [...l.drawn.values()].some((d) => !d.saved)).map(([id]) => id)];
   let untrack: (() => void) | null = null;
   const track = () =>
     (untrack ??= trackUnsaved({

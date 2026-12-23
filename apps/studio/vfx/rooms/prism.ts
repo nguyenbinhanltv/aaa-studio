@@ -19,6 +19,7 @@ import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
 import { projectKey } from "../../project/storage";
+import { history } from "../../ui/history";
 import { libName } from "./names";
 
 const FPS = 60,
@@ -63,6 +64,17 @@ export interface PrismState {
   limit: number;
   gray: boolean;
 }
+
+const store = (): PrismItem[] => {
+  try {
+    const all = JSON.parse(localStorage.getItem(STORE) ?? "[]");
+    return Array.isArray(all) ? all : [];
+  } catch {
+    return [];
+  }
+};
+/** The open room shows the snapshots kept now, `at` chosen: one deleted can come back after the room was left. */
+let relist = (_at: number) => {};
 
 /** The checks the lab made on a snapshot before it took it; the mask decoded, 1024 x 256. */
 async function decode(v: Partial<PrismItem> | null) {
@@ -121,14 +133,12 @@ export function prismRoom(): LabHost {
       // layer acts, and always in the comparison with the sealed lab.
       const scene = new T.Scene();
       ctx.stage.dress(scene);
-      // One canvas per shape: the mask texture reads the one of the recipe's shape. The pad keeps each one's original.
-      // Each shape drawn once, then copied: a GPU's canvas 2D does not rasterize the same paths to the same pixels twice,
-      // and a theme's mask must be the pad's "Đặt lại" original pixel for pixel. One canvas per shape is painted on.
-      const brushes = new Map(SHAPES.map((s) => [s.value, paintBrush(s.value)]));
+      // One canvas per shape: the mask texture reads the one of the recipe's shape. The pad keeps each one's original, which
+      // a theme goes back to: a GPU's canvas 2D does not rasterize the same paths to the same pixels twice.
       const masks = new Map(
         SHAPES.map((s) => {
           const c = h("canvas", { width: 1024, height: 256 });
-          c.getContext("2d")!.drawImage(brushes.get(s.value)!, 0, 0);
+          c.getContext("2d")!.drawImage(paintBrush(s.value), 0, 0);
           return [s.value, c];
         }),
       );
@@ -252,12 +262,8 @@ export function prismRoom(): LabHost {
       /** The lab's choose(): a recipe and its opening moment; the mask is the shape's drawing, or a snapshot's. */
       function choose(v: Recipe, img?: CanvasImageSource) {
         p = validate(v);
-        const g = masks.get(p.shape)!.getContext("2d")!;
-        g.save();
-        g.globalCompositeOperation = "copy";
-        g.drawImage(img ?? brushes.get(p.shape)!, 0, 0);
-        g.restore();
         attach();
+        board.show(img);
         noise();
         show();
         ctx.refresh();
@@ -393,29 +399,26 @@ export function prismRoom(): LabHost {
       head(t("Collection"));
       const shelf = h("div", { class: "chips vx-shelf" });
       ctx.panel.append(shelf);
-      const store = (): PrismItem[] => {
-        try {
-          const all = JSON.parse(localStorage.getItem(STORE) ?? "[]");
-          return Array.isArray(all) ? all.slice(0, KEEP) : [];
-        } catch {
-          return [];
-        }
-      };
-      let items: PrismItem[] = [];
+      let items: PrismItem[] = [],
+        chosen = -1;
       const label = (i: number) => `${i + 1} · ${libName(items[i].p.name)}`;
-      function keep(next: PrismItem[]) {
+      relist = (at) => {
+        items = store();
+        chosen = at;
+        list();
+      };
+      function keep(next: PrismItem[], at = chosen) {
         try {
           localStorage.setItem(STORE, JSON.stringify(next));
         } catch {
           ctx.toast(t("It could not be saved in the browser (no room left). Export the set to keep it."));
           return false;
         }
-        items = next;
-        list();
+        relist(at);
         return true;
       }
-      let chosen = -1;
       function list() {
+        const focused = [...shelf.children].indexOf(document.activeElement!);
         shelf.replaceChildren(
           ...items.map((_, i) => {
             const name = label(i);
@@ -425,6 +428,8 @@ export function prismRoom(): LabHost {
           }),
         );
         if (!items.length) shelf.append(h("em", { data: { hook: "room-note" }, class: "vx-note" }, t("No saved copies yet.")));
+        // Opening one by keyboard keeps the keyboard on it.
+        (shelf.children[focused] as HTMLElement | undefined)?.focus();
       }
       /** Open snapshot `i`: its recipe, mask and layers, at the recipe's opening moment. */
       async function load(i: number) {
@@ -450,9 +455,8 @@ export function prismRoom(): LabHost {
         t("Save a copy"),
         () => {
           if (items.length >= KEEP) return ctx.toast(t("24 copies at most."));
-          if (!keep([...items, snapshot()])) return;
-          chosen = items.length - 1;
-          list();
+          if (!keep([...items, snapshot()], items.length)) return;
+          board.saved();
           ctx.toast(tn("{n} copy is kept in the browser.", "{n} copies are kept in the browser.", items.length));
         },
         t("Keep the recipe, the six layers and the mask being drawn in this browser (24 at most)"),
@@ -462,11 +466,18 @@ export function prismRoom(): LabHost {
         t("Delete the copy"),
         () => {
           if (chosen < 0 || !items[chosen]) return ctx.toast(t("Choose a saved copy to delete."));
-          const gone = items[chosen].p.name;
-          keep(items.filter((_, i) => i !== chosen));
-          chosen = -1;
-          list();
-          ctx.toast(t("Deleted the copy \"{gone}\".", { gone }));
+          const at = chosen,
+            gone = items[at],
+            { name } = gone.p;
+          /** Out of its place, or back in it, in the set as it is then: copies may have been saved since, and the room left. */
+          const put = (back: PrismItem[]) => {
+            const all = store();
+            all.splice(at, 1 - back.length, ...back);
+            return keep(all, back.length ? at : -1);
+          };
+          if (!put([])) return;
+          const e = history.push({ label: t("Delete the copy {name}", { name }), by: "workspace", undo: () => void put([gone]), redo: () => void put([]) });
+          ctx.toast(t("Deleted the copy \"{gone}\".", { gone: name }), { action: { label: t("Undo"), run: () => history.take(e) } });
         },
         t("Delete the chosen copy from the browser"),
       );
@@ -506,8 +517,7 @@ export function prismRoom(): LabHost {
       );
       note(t("Load a set, or take the colours from the JSON of another room ({rooms}). Saved copies stay in this browser; export the set to take them with you.", { rooms: COLOUR_ROOMS }));
 
-      items = store();
-      list();
+      relist(-1);
       // The other shapes drawn on when the room was left are put back at once: a recipe or a copy loaded later replaces them.
       const opens = p;
       for (const { value } of SHAPES) if (ctx.drawn.has(value)) (p = { ...opens, shape: value as Recipe["shape"] }), attach();
@@ -518,6 +528,7 @@ export function prismRoom(): LabHost {
       redraw();
 
       unmount = () => {
+        relist = () => {};
         board.dispose();
         for (const u of units) u.dispose();
         sky.geometry.dispose();
