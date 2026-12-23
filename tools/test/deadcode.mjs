@@ -101,10 +101,12 @@ async function analyse(projects) {
     }
     if (fresh.length) for (const p of Object.keys((await bundle(fresh)).metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
   }
-  // Stylesheets are loaded empty above, so follow their own relative @import lines here.
+  // The project list's page is not bundled above: the files it links itself (the icons).
+  for (const [, to] of readFileSync(join(root, 'index.html'), 'utf8').matchAll(/<link [^>]*href="\/(apps\/[^"]+)"/g)) reached.add(resolve(root, to))
+  // Stylesheets are loaded empty above, so follow their own relative @import lines and pictures here.
   for (const p of reached) {
     if (!p.endsWith('.css') || !existsSync(p)) continue
-    for (const [, to] of readFileSync(p, 'utf8').matchAll(/^\s*@import\s+["'](\.[^"']+)["']/gm)) reached.add(resolve(p, '..', to))
+    for (const [, to] of readFileSync(p, 'utf8').matchAll(/(?:^\s*@import\s+|url\()["'](\.[^"']+)["']/gm)) reached.add(resolve(p, '..', to))
   }
   const engineEntries = []
   const walkEngine = (d) => {
