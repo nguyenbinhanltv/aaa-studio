@@ -18,7 +18,8 @@ export const label = (text: string, forId?: string) => h("label", { class: "ui-l
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 /** A labelled control with an optional hint; error(msg) shows or clears a message and aria-invalid. The message is read out
- *  as it comes (the focus may stay in the box), and once: the same one given again is not written again. */
+ *  as it comes (the focus may stay in the box), and once: the same one given again is not written again. It is about what
+ *  was entered: typing, or another choice, takes it away. */
 export function field(o: { label: string; control: Control; hint?: string; error?: string }) {
   const c = o.control;
   if (!c.id) c.id = uid("field");
@@ -34,6 +35,7 @@ export function field(o: { label: string; control: Control; hint?: string; error
     if (!c.getAttribute("aria-describedby")) c.removeAttribute("aria-describedby");
   };
   error(o.error ?? null);
+  c.addEventListener("input", () => msg.hidden || error(null));
   return { root, control: c, error };
 }
 
