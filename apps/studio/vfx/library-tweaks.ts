@@ -66,7 +66,8 @@ export function tweakPanel(o: {
     const numbers = (Object.keys(NUMBERS) as NumberKey[]).map((key) => {
       const { label, min, max, step, unit, per = 1 } = NUMBERS[key],
         shown = (tw: Tweak) => (tw[key] ?? original(e, key)) * per;
-      const f = numberField({ label, min, max, step, unit, value: shown(now), reset: reset(key), hook: "tweak-" + key, onInput: (v) => change(e, key, v / per), onCommit: () => done(e) });
+      const f = numberField({ label, min, max, step, unit, value: shown(now), reset: reset(key), hook: "tweak", onInput: (v) => change(e, key, v / per), onCommit: () => done(e) });
+      f.root.dataset.setting = key;
       return { root: f.root, set: (tw: Tweak) => f.set(shown(tw)) };
     });
     rows.replaceChildren(...wells.map((w) => w.root), ...numbers.map((n) => n.root));

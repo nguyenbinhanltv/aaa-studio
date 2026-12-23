@@ -345,7 +345,7 @@ try {
     await show()
     const controls = await v(() => {
       const p = document.querySelector('#studio [data-hook="tweaks"]')
-      return { colours: p.querySelectorAll('input[type="color"]').length, numbers: [...p.querySelectorAll('[data-hook^="tweak-"]')].map((e) => e.dataset.hook.slice(6)), reset: p.querySelector('[data-cmd="lib.tweak.reset"]').checkVisibility() }
+      return { colours: p.querySelectorAll('input[type="color"]').length, numbers: [...p.querySelectorAll('[data-hook="tweak"]')].map((e) => e.dataset.setting), reset: p.querySelector('[data-cmd="lib.tweak.reset"]').checkVisibility() }
     })
     assert.deepEqual(controls, { colours: 3, numbers: ['scale', 'density', 'turbulence', 'rate', 'seed'], reset: false })
     const first = await picture(), programs = await v(() => window.__studio.vfx.programs())
@@ -358,7 +358,7 @@ try {
     assert.equal(await kept(), null, 'an effect with nothing changed is kept')
     await v(() => window.__studio.commands.run('history.redo'))
     // The slider itself, by the keyboard: five steps of 5 % are one step back.
-    await page.focus('#studio [data-hook="tweak-density"] input[type="range"]')
+    await page.focus('#studio [data-hook="tweak"][data-setting="density"] input[type="range"]')
     for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
     assert.deepEqual((await kept())[id].density, 1.25)
     const frames = await v(() => window.__studio.vfx.active().frames)
