@@ -27,7 +27,7 @@ export function soundLevels(own: (cleanup: () => void) => void) {
   };
   const now = () => ({ ...saved(), ...changed });
   const note = h("p", { class: "m-0 text-xs text-dim", role: "status" });
-  const save = button({ variant: "outline", size: "sm", disabled: true, attrs: { data: { act: "save-level" } }, onClick: () => void write() }, t("Save on this machine"));
+  const save = button({ variant: "outline", size: "sm", disabled: true, attrs: { data: { act: "save-level" } }, onClick: () => void write() }, t("Save the project"));
   const level = numberField({
     label: t("Level", "sound"),
     min: 0,
@@ -83,7 +83,7 @@ export function soundLevels(own: (cleanup: () => void) => void) {
       const { refused, joined } = await saveDocument({ ...draft(), id: crypto.randomUUID(), names: { entry: (_, k) => cues[k] }, ask: askConflicts });
       const left = Object.keys(changed).length > 0;
       note.textContent = [
-        left ? UNSAVED : t("Saved on this machine"),
+        left ? UNSAVED : t("Saved"),
         joined.length ? t("Joined from another window: {joined}", { joined: joined.join(", ") }) : "",
         ...refused.map((r) => r.message),
       ].filter(Boolean).join(". ");

@@ -295,8 +295,13 @@ try {
   await frames()
   await measure()
   await page.mouse.click(...at(0.4, 0.4))
-  await page.waitForTimeout(1600)
-  assert((await agent('overlays', a.id))['body-front'] > 0, 'no marked picture for body-front')
+  // The page saves a marked picture a moment after the click: wait for it, however busy the machine is.
+  let marked = 0
+  for (let i = 0; i < 50 && !marked; i++) {
+    await page.waitForTimeout(300)
+    marked = (await agent('overlays', a.id))['body-front'] ?? 0
+  }
+  assert(marked > 0, 'no marked picture for body-front')
   await v(() => document.activeElement?.blur())
   await run('avatar.marksClear')
   await page.waitForTimeout(1600)

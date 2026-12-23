@@ -41,7 +41,7 @@ async function shell(session: ProjectSession) {
 async function open() {
   if (!id) throw Error(t('This page names no project. Open the project list and choose one.'))
   const info = meta ?? (await localProject(id))
-  if (!info) throw Error(t('There is no project "{id}" on this computer.', { id }))
+  if (!info) throw Error(t('There is no project "{id}" here.', { id }))
   boot.opening(info.name)
   const project = await integration(id)
   const session = projectSession(info)

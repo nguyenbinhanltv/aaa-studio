@@ -17,7 +17,6 @@ type Avatars = {
   serveStudio: (req: IncomingMessage, res: ServerResponse, o: { project: string; rest?: string; search?: string }) => Promise<void>
 }
 
-const ROOT = resolve(import.meta.dirname, '..')
 const ROUTE = /^\/studio-api\/v1\/projects\/[^/?#]+\/avatars(?:[/?#]|$)/
 let avatars: Promise<Avatars> | null = null
 
@@ -28,9 +27,10 @@ const send = (res: ServerResponse, code: number, data: unknown) => {
   res.end(JSON.stringify(data))
 }
 
-// Imported at run time by file URL, so Vite does not bundle the engine into its config; Node runs apps/api's .ts itself.
+// Imported at run time by file URL from the folder the server runs in (the repo's root, or the hosted server's), so Vite
+// does not bundle the engine into its config; Node runs apps/api's .ts itself.
 function avatarsOf() {
-  avatars ??= import(pathToFileURL(resolve(ROOT, 'apps', 'api', 'avatar', 'studio.mjs')).href) as Promise<Avatars>
+  avatars ??= import(pathToFileURL(resolve('apps/api/avatar/studio.mjs')).href) as Promise<Avatars>
   return avatars
 }
 
