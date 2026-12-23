@@ -1,6 +1,6 @@
 # Logo and icons, sketched with Codex
 
-The user asked for this plan on 2026-12-23: use Codex to make the pictures for the Studio's logo and icons. **Status: waiting for the user's approval; no picture has been made.**
+The user asked for this plan on 2026-12-23: use Codex to make the pictures for the Studio's logo and icons. **Status: B1 is done (12 sketches, 2026-12-23, in `work/logo/b1/`); waiting for the user's pick.**
 
 ## What there is today
 
@@ -13,7 +13,7 @@ The user asked for this plan on 2026-12-23: use Codex to make the pictures for t
 
 | Codex on this Mac | What it means here |
 |---|---|
-| `codex-cli` 0.171.0, signed in with ChatGPT, image generation on, skill `imagegen` installed | No API key is needed. The pictures count toward the plan's Codex limits, on average three to five times faster than ordinary turns ([OpenAI](https://learn.chatgpt.com/docs/image-generation.md)). Running it without a window (`codex exec`) is not tried yet |
+| `codex-cli` 0.171.0, signed in with ChatGPT, image generation on, skill `imagegen` installed | No API key is needed. The pictures count toward the plan's Codex limits, on average three to five times faster than ordinary turns ([OpenAI](https://learn.chatgpt.com/docs/image-generation.md)). `codex exec` makes a picture in about 30 seconds, with a model named for the run (`-m gpt-6-luna`): the one in the user's settings, `gpt-5.4`, is refused with a ChatGPT sign-in |
 | It makes bitmaps | A logo needs a vector: sharp at 16 px and at 2 m, one colour or two, coloured by the theme. So **Codex sketches, and the chosen sketch is drawn again as SVG by hand** |
 | Its own skill says not to use it to extend an SVG icon set | The 51 interface icons stay as they are. A bitmap at 16 px blurs and cannot follow light and dark |
 | It draws letters unreliably, Vietnamese marks more so | No words in any generated picture. "AAA Studio" is set in Phudu 700, the landing page's face |
@@ -33,7 +33,7 @@ All four keep the vermilion of the interface (`--st-accent-fill`: `#d3300b` ligh
 
 | Round | Work | Who | Done when |
 |---|---|---|---|
-| B1 | 12 sketches: four directions, three each, on white, one call a picture. A sheet shows them at 256, 48 and 16 px on light and dark | Codex, then a script | The user picks one direction, or asks for another 12 |
+| B1 · done | 12 sketches: four directions, three each, on white, one call a picture. A sheet shows them at 256, 48 and 16 px on light and dark | Codex, then a script | The user picks one direction, or asks for another 12 |
 | B2 | Four variants of the pick: weight, corners, space between the strokes | Codex | The user picks one |
 | B3 | The pick drawn as SVG: the mark, the filled icon, one line with "AAA Studio" in Phudu; each in one colour too | The agent, by hand | Laid over the sketch it matches; three strokes can be counted at 16 px; contrast of at least 3:1 on both themes; the user approves |
 | B4 | In use: tab icon on every page, the project list, the landing page's bar, the top of the Studio's rail, the start screen, the sign-in page. PNG at 180 and 512 px, made from the SVG by a script | The agent | `studio-ui` checks, landing and boot tests and the gate pass; the public page asks for no file outside `/landing/` |
