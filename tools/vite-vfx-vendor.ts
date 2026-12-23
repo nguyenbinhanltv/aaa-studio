@@ -52,7 +52,7 @@ interface EteruManifest {
   license: string
   module: { file: string; sha256: string }
   files: Record<string, string>
-  assets: (Omit<Entry, 'sha256'> & { preset: number; sceneDetail?: number })[]
+  assets: (Omit<Entry, 'sha256'> & { preset: number; sceneDetail?: number; gpu?: [number, number]; sceneGpu?: [number, number]; fixed?: string[] })[]
 }
 interface MaterialEntry {
   id: string

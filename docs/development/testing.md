@@ -215,6 +215,8 @@ Run them by hand when you touch the related part, in the queue as above.
 | `tests/studio-skills.mjs` | **Skill của tôi** (My skills); import the media first with `tools/studio/import-skills.mjs` |
 | `tests/studio-vfx-catalog.mjs`, `tests/vfx-materials.mjs` | The VFX catalog and the 66 material samples, one by one. UX10: HIYUKI's moves one row each with their versions as chips and their parts folded, and from a move to a shader setting in two clicks |
 | `tests/vfx-vendor-all.mjs` | Every reference effect in the reference room, when vendor files change |
+| `tools/studio/vfx-settings.mjs` | Which settings of **Adjust** change nothing in an effect of Eteru's (`fixed` in its manifest), when one is added |
+| `tools/studio/vfx-cost.mjs` | GPU time of Eteru's effects 7 m away at 1920 x 1080, with every slot to itself (`LOCK_EXCLUSIVE=1`), when one is added or its settings change; `--write` keeps it in `vendor/eteru/manifest.json` |
 | `tests/vfx-rooms-frozen.mjs` | One library room against the old lab at tag `vfx-library-frozen` |
 | `tests/audio-clock.mjs`, `tests/audio-foley.mjs` | The clip scheduler and the PCM mixer, no audio device needed |
 | `tests/hiyuki-r1.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-combat.mjs`, `tests/hiyuki-contacts.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-performance.mjs` | HIYUKI's moveset, contacts and acting |

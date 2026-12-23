@@ -2,34 +2,209 @@
  "about": "Thumbnails of vendor/eteru, written by tools/studio/vfx-thumbs.mjs",
  "width": 256,
  "height": 144,
- "columns": 5,
+ "columns": 10,
  "quality": 0.82,
  "three": "0.187.0",
  "effects": [
   {
-   "id": "eteru-rock-splitter-iron",
+   "id": "eteru-heavy-slash",
    "cell": 0,
+   "sha256": "5c0bd47ad778d966e21ddf0c41980dd5ee0b6f0481e75905ab42914af02f3b36"
+  },
+  {
+   "id": "eteru-rock-splitter-iron",
+   "cell": 1,
    "sha256": "a78b7922daba97026cf25ec39cd8a532caf3f9abe37546a9d1473fb96324f825"
   },
   {
+   "id": "eteru-rising-cut-iron",
+   "cell": 2,
+   "sha256": "d9d2f0d2b2f9f6b178a62e863a7845cf739da5e59fa860bb8a2d7263acaaaad5"
+  },
+  {
+   "id": "eteru-avalanche-hammer-quartz",
+   "cell": 3,
+   "sha256": "04e2722bb685336729cfc45d7483dc4d52731287fc94cb8bdb6cabaca03c67f5"
+  },
+  {
+   "id": "eteru-spear-wedge-iron",
+   "cell": 4,
+   "sha256": "ed9996ee7e9775622edef49333e0e0673d1d77351313d53ab7b44d215b2f7912"
+  },
+  {
+   "id": "eteru-glaive-sweep-iron",
+   "cell": 5,
+   "sha256": "0db8707ab11f5dd42cee5bf22875d7d886098a1fb68c68dcb0aef4b5101f79c4"
+  },
+  {
+   "id": "eteru-beast-claws-lightning",
+   "cell": 6,
+   "sha256": "87cdbd1d66e3af08805f54516454e4ff963b03182a5c640906c5af7e10eb76a7"
+  },
+  {
+   "id": "eteru-katana-draw",
+   "cell": 7,
+   "sha256": "e354de5fc245030f6bcf03d95d89a50c749cc983fffc96d637a429a597b77c4c"
+  },
+  {
+   "id": "eteru-critical-hit",
+   "cell": 8,
+   "sha256": "531111a480a695843ac6e7d791bf928be117ec9e871b50d2a30f59c2f73e1687"
+  },
+  {
+   "id": "eteru-parry-window",
+   "cell": 9,
+   "sha256": "088a2cc8e917d7879e4bd9cd1a94c9fbea34d7fd849d5fa1f06054921a4cd247"
+  },
+  {
    "id": "eteru-contact-spark",
-   "cell": 1,
+   "cell": 10,
    "sha256": "cf0b90fea8b6d53ac6c8572c04730c339dbdc4edcd9ce0626847eb507c874182"
   },
   {
-   "id": "eteru-splash-crown",
-   "cell": 2,
-   "sha256": "689ffee8e621d305015e3cb99606f6b71bed0acfefb657340150d2dbc78f1191"
+   "id": "eteru-weapon-clash",
+   "cell": 11,
+   "sha256": "402dc6b7fb6d3d2faae243424551b4ee646894f5987eadc89a51f384aa22473b"
+  },
+  {
+   "id": "eteru-shield-ricochet",
+   "cell": 12,
+   "sha256": "aedd92ba5ce172aa52d3a5e0c8b19d03231aff7965b8a5f9d3a577a8bf478f73"
+  },
+  {
+   "id": "eteru-broken-bulwark",
+   "cell": 13,
+   "sha256": "b087904b24702760944a8346756f10788bf089a1703bdcec82a0d6ec6e1f0c44"
+  },
+  {
+   "id": "eteru-footfall-dry-earth",
+   "cell": 14,
+   "sha256": "f58ee6c1855272589042c4ef0f39e63bf32a4651b3886b806c1a6a4e58cc9235"
   },
   {
    "id": "eteru-hiking-boots-clay",
-   "cell": 3,
+   "cell": 15,
    "sha256": "a2b7a00e43411ac041aecb0d68cf9f0657fc4f6e78be2309a52fac542be85c50"
   },
   {
+   "id": "eteru-hiking-boots-snow",
+   "cell": 16,
+   "sha256": "5c8ac1480d910db832b4beccb2cbe49abed9905df0cb168ba14db88ecc5767d4"
+  },
+  {
+   "id": "eteru-hiking-boots-water",
+   "cell": 17,
+   "sha256": "2266f531b9fb8fbd5ae53735771d32f3d746c15b09b2dba74e3085df5c0a83a7"
+  },
+  {
+   "id": "eteru-hiking-boots-sand",
+   "cell": 18,
+   "sha256": "1cb59979f88314aa803e3055932e97b49e26e60be32826590cd26af655eee89c"
+  },
+  {
+   "id": "eteru-heavy-landing",
+   "cell": 19,
+   "sha256": "7c932455f2944e7b9c3be83f45b4bd94c4b7d874930a45531de3d806d82978a9"
+  },
+  {
+   "id": "eteru-splash-crown",
+   "cell": 20,
+   "sha256": "689ffee8e621d305015e3cb99606f6b71bed0acfefb657340150d2dbc78f1191"
+  },
+  {
+   "id": "eteru-broadside",
+   "cell": 21,
+   "sha256": "2f59cab7708a0e36e7113acbfb387bed09f515616dc83317f523042d98f00450"
+  },
+  {
+   "id": "eteru-cataract",
+   "cell": 22,
+   "sha256": "b8046b44f03cf48d5f43d21f77950ca53f2e6747b00e3388976ce569d0f24269"
+  },
+  {
+   "id": "eteru-throat-of-the-ocean",
+   "cell": 23,
+   "sha256": "2179eaee155feebe4e35f2974ea676cbb9698f3bfc03238842276b847e2162fb"
+  },
+  {
+   "id": "eteru-downpour",
+   "cell": 24,
+   "sha256": "424630eee545fb70ddac7dae9ca58ae23b1a1b7351d801a648569e8eb4a5af17"
+  },
+  {
+   "id": "eteru-light-snow",
+   "cell": 25,
+   "sha256": "937578252e2a5ff8caed24ed070c134609229737a378ff3f651cad6655932ff3"
+  },
+  {
+   "id": "eteru-cherry-blossoms",
+   "cell": 26,
+   "sha256": "4906e5a3a27c1735c928f48e8401fd8ab5e42e1cec86b9ebddb076fde13ea3c4"
+  },
+  {
+   "id": "eteru-campfire",
+   "cell": 27,
+   "sha256": "7b026981a7c8890989045d05a3db5013f5dffa6afe9b6992ef37526e7ce28b18"
+  },
+  {
+   "id": "eteru-curtain-of-fire",
+   "cell": 28,
+   "sha256": "2a1e5f38792fa448fdcda2114922a88e8af3e7cf1a56f7044abc2a289eff086f"
+  },
+  {
+   "id": "eteru-earth-fissure",
+   "cell": 29,
+   "sha256": "bc19f973b96e67dc205df5d5aa202c7e3bd48daf9b2b0e4ad2652dd21ccb8768"
+  },
+  {
+   "id": "eteru-ground-impact-low-force",
+   "cell": 30,
+   "sha256": "6139e2891d633f18d177916aabe72dc9f8d406ab95dd181ad339f5b0b85bbf8a"
+  },
+  {
+   "id": "eteru-battle-rage-amber",
+   "cell": 31,
+   "sha256": "642e7c98c55420abb3b073a2400a0c772316d83994ebed96102992dd44440855"
+  },
+  {
    "id": "eteru-haste-amber",
-   "cell": 4,
+   "cell": 32,
    "sha256": "08a76f5b410d7d32c4240a9fea3d45266c095483b867b1745131ee6bc1d9f2e9"
+  },
+  {
+   "id": "eteru-regeneration-jade",
+   "cell": 33,
+   "sha256": "a44dbfa471a0607fc73f7b8fca6d8192d9a22ba41832628edac36d4ed0fa332e"
+  },
+  {
+   "id": "eteru-burning",
+   "cell": 34,
+   "sha256": "2127860d5ce20f40ffd406d73f760f1160b45710049a9bbc8858b14b9944d916"
+  },
+  {
+   "id": "eteru-chilled",
+   "cell": 35,
+   "sha256": "8865fe726d44cdaa6f332b8237d4f2a239d780ecd9bc93368fb49b04c677e3c6"
+  },
+  {
+   "id": "eteru-level-up",
+   "cell": 36,
+   "sha256": "9dfc429e983b448f5d19ff8f46c0c395bea24c530f3c854ab30d6fac9847f7a6"
+  },
+  {
+   "id": "eteru-item-pickup",
+   "cell": 37,
+   "sha256": "a2c11a824b8acdc368d80166cfcc35321d2ef87609dc26063d730edf7aed3404"
+  },
+  {
+   "id": "eteru-legendary-loot",
+   "cell": 38,
+   "sha256": "5e3e114e31866ab659e0038d5272f74e76559d3799cff64b73d711ef35acaca9"
+  },
+  {
+   "id": "eteru-ember-arrow",
+   "cell": 39,
+   "sha256": "0246c24e1a44c75656a09df6646030259e764a092e2c360b944dc82836bfbead"
   }
  ]
 }

@@ -457,7 +457,10 @@ try {
     }
     // Eteru: one engine for all of them, asked for once; drawn from the time alone, so a second sought back to is the same
     // picture; the play head runs on its own scene and through the author's film pass with no GL error.
-    for (const [n, { id }] of eteru.assets.entries()) {
+    // One effect of each of its kinds of drawing; tests/vfx-vendor-all.mjs plays them all.
+    const presets = JSON.parse(fs.readFileSync(new URL('../vendor/eteru/presets.json', import.meta.url), 'utf8'))
+    const kinds = [...new Map(eteru.assets.map((e) => [presets[e.preset].kind, e])).values()]
+    for (const [n, { id }] of kinds.entries()) {
       const before = vendorJs(page).length
       const r = await v(async (id) => {
         const x = window.__studio.vfx

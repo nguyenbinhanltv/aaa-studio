@@ -56,14 +56,18 @@ export function tweakPanel(o: {
     history.seal();
     o.settled(e);
   };
-  /** The controls of one effect. */
+  /** The controls of one effect, less those that change nothing in it. */
   function build(e: VendorEntry) {
     const now = tweakOf(e.id),
+      works = (key: string) => !e.fixed?.includes(key),
       reset = (key: TweakKey, at?: number) => ({ label: t("Back to the original"), cmd: "lib.tweak", args: { key, at } });
-    const wells = COLOURS.map((label, at) =>
-      colorField({ label, value: (now.colors ?? e.colors!)[at], reset: reset("colors", at), onInput: (hex) => change(e, "colors", hex, at), onCommit: () => done(e) }),
-    );
-    const numbers = (Object.keys(NUMBERS) as NumberKey[]).map((key) => {
+    const wells = COLOURS.map((label, at) => ({ label, at }))
+      .filter(({ at }) => works("colors." + at))
+      .map(({ label, at }) => ({
+        at,
+        ...colorField({ label, value: (now.colors ?? e.colors!)[at], reset: reset("colors", at), onInput: (hex) => change(e, "colors", hex, at), onCommit: () => done(e) }),
+      }));
+    const numbers = (Object.keys(NUMBERS) as NumberKey[]).filter(works).map((key) => {
       const { label, min, max, step, unit, per = 1 } = NUMBERS[key],
         shown = (tw: Tweak) => (tw[key] ?? original(e, key)) * per;
       const f = numberField({ label, min, max, step, unit, value: shown(now), reset: reset(key), hook: "tweak", onInput: (v) => change(e, key, v / per), onCommit: () => done(e) });
@@ -73,7 +77,7 @@ export function tweakPanel(o: {
     rows.replaceChildren(...wells.map((w) => w.root), ...numbers.map((n) => n.root));
     paint = () => {
       const tw = tweakOf(e.id);
-      wells.forEach((w, i) => w.set((tw.colors ?? e.colors!)[i]));
+      for (const w of wells) w.set((tw.colors ?? e.colors!)[w.at]);
       for (const n of numbers) n.set(tw);
       acts.hidden = !isTweaked(e.id);
     };
