@@ -383,6 +383,49 @@ test('HTTP editor isolated to demo owner', async () => {
   }
 })
 
+// The document gives four parts twice: as format 1's field and under `extensions`. A client that changes one of the two and
+// sends the whole document back must not be told "saved" while the other, unchanged, one puts the old value back.
+test('a part sent twice: the side that was changed is kept, and two different changes are refused', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-twice-'))
+  const s = new Store(tmp.path)
+  try {
+    const c = init(s, demoId)
+    const ask = (input?: unknown) => editor(s, c, input) as any
+    const save = (change: (state: any) => void) => {
+      const { revision, state } = ask()
+      change(state)
+      return ask({ action: 'save', base: revision, state })
+    }
+    const sides = () => {
+      const { state } = ask()
+      assert.deepEqual(state.cues, state.extensions['cue-levels'].data, 'the two forms say the same')
+      return state.cues
+    }
+    save((d) => void (d.cues = { hit: 0.5 }))
+    assert.deepEqual(sides(), { hit: 0.5 }, 'only the field changed')
+    save((d) => void (d.extensions['cue-levels'].data = { hit: 0.9 }))
+    assert.deepEqual(sides(), { hit: 0.9 }, 'only the part changed')
+    save((d) => void (d.extensions['vfx.presets'].data = '{"a":1}'))
+    assert.deepEqual([ask().state.presets, sides()], ['{"a":1}', { hit: 0.9 }])
+    // Both, and the same: one change.
+    save((d) => void (d.cues = d.extensions['cue-levels'].data = { hit: 0.2 }))
+    assert.deepEqual(sides(), { hit: 0.2 })
+    // Both, and different: nobody can tell which was meant, so nothing is saved.
+    const before = ask()
+    assert.throws(() => save((d) => void ((d.cues = { hit: 0.3 }), (d.extensions['cue-levels'].data = { hit: 0.4 }))), /EXTENSION_CONFLICT/)
+    assert.deepEqual(ask(), before)
+    // A part at another version, or left out: the unchanged field says nothing about it.
+    save((d) => void (d.extensions['cue-levels'] = { version: 2, data: { hit: [0.1, 0.2] } }))
+    assert.deepEqual([ask().state.cues, ask().state.extensions['cue-levels']], [{}, { version: 2, data: { hit: [0.1, 0.2] } }])
+    save((d) => void (d.note = 'chỉ ghi chú'))
+    assert.equal(ask().state.extensions['cue-levels'].version, 2)
+    save((d) => void ((d.cues = { hit: 0.7 }), delete d.extensions['cue-levels']))
+    assert.deepEqual(sides(), { hit: 0.7 })
+  } finally {
+    s.close()
+  }
+})
+
 test('backup failure never resets the project and a conflicting profile cannot take its ID', () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-editor-backup-'))
   const s = new Store(tmp.path)

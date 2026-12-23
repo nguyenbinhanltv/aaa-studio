@@ -1,0 +1,88 @@
+import '../../../tests/lib/tmp.mjs'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { mkdtempDisposableSync } from 'node:fs'
+import { Store } from '../db.ts'
+import { contents, history } from '../contents.ts'
+import { demoId, editor } from '../editor.ts'
+import { createProject } from '../projects.ts'
+import { init } from '../server.ts'
+
+const glb = (name: string) => {
+  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0', generator: name }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }], accessors: [{ count: 4 }, { count: 6 }] }))
+  const file = Buffer.concat([Buffer.alloc(20), json, Buffer.alloc((4 - (json.length % 4)) % 4, ' ')])
+  file.write('glTF', 0)
+  file.writeUInt32LE(2, 4)
+  file.writeUInt32LE(file.length, 8)
+  file.writeUInt32LE(file.length - 20, 12)
+  file.write('JSON', 16)
+  return file.toString('base64')
+}
+
+test('contents: what the Studio ships and what the store holds; of a private model its id and its name, nothing more', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-contents-'))
+  const s = new Store(join(tmp.path, 'home'))
+  try {
+    const contract = init(s, demoId)
+    const ask = (input?: unknown) => editor(s, contract, input) as any
+    const add = (label: string) => ask({ action: 'save', base: ask().revision, state: ask().state, upload: { label, base64: glb(label) } })
+    add('Secret sword')
+    const { state, modelHashes } = add('Open shield')
+    const [secret, shield] = state.models
+    ask({ action: 'save', base: 2, state, rights: [{ id: shield.id, hash: modelHashes[shield.id], scope: 'local-test', author: 'Maker', source: 'here', licence: 'CC0' }] })
+    const all = contents(s, demoId) as any
+    assert.deepEqual(all.models, [{ id: secret.id, name: 'Secret sword' }, { id: shield.id, name: 'Open shield', rev: 2, scope: 'local-test', triangles: 2, bones: 0, clips: 0 }])
+    assert.ok(!JSON.stringify(all).includes(modelHashes[secret.id]))
+    // The one shipped character whose model is private has its name here and no clips.
+    for (const i of all.items.filter((i: any) => i.private)) assert.deepEqual(Object.keys(i).sort(), ['clips', 'id', 'kind', 'moves', 'name', 'private'])
+    assert.ok(all.items.some((i: any) => i.private && !i.clips.length))
+    assert.deepEqual(Object.keys(contents(s, demoId, 'effects')), ['project', 'effects'])
+    const [item] = (contents(s, demoId, undefined, all.items[0].id) as any).items
+    assert.ok(item.clips.length && item.clips.every((c: any) => c.fps && c.frames === Math.round(c.frames)))
+    assert.throws(() => contents(s, demoId, undefined, 'nobody'), /NOT_FOUND/)
+  } finally {
+    s.close()
+  }
+})
+
+test('history: every save with the name it gave, newest first, 50 at a time; a name is checked', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-history-'))
+  const s = new Store(join(tmp.path, 'home'))
+  try {
+    const contract = init(s, demoId)
+    const { state } = editor(s, contract) as any
+    const save = (base: number, by?: string) => editor(s, contract, { action: 'save', base, state: { ...state, note: String(base) } }, demoId, by)
+    save(0)
+    save(1, 'Studio')
+    save(2, encodeURIComponent('Trợ lý'))
+    assert.deepEqual((history(s, demoId).revisions as any[]).map((r) => [r.revision, r.by, r.action]), [[3, 'Trợ lý', 'save'], [2, 'Studio', 'save'], [1, null, null]])
+    for (const bad of ['', '%', 'x'.repeat(81), 'a%0Ab']) assert.throws(() => save(3, bad))
+    for (let i = 3; i < 60; i++) save(i, 'Studio')
+    const first = history(s, demoId), second = history(s, demoId, first.next!)
+    assert.deepEqual([first.revisions.length, first.next, second.revisions.length, second.next], [50, 11, 10, null])
+  } finally {
+    s.close()
+  }
+})
+
+test('a project made in the Studio has empty lists until something is saved in it', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-new-'))
+  const was = process.env.AAA_HOME
+  process.env.AAA_HOME = join(tmp.path, 'home')
+  try {
+    const { id } = (await createProject({ name: 'New' })) as { id: string }
+    const s = new Store()
+    try {
+      init(s, id)
+      assert.deepEqual(contents(s, id), { project: id, items: [], arenas: [], rooms: [], sounds: [], effects: [], models: [], characters: [] })
+      assert.deepEqual(history(s, id), { project: id, revisions: [], next: null })
+    } finally {
+      s.close()
+    }
+  } finally {
+    if (was === undefined) delete process.env.AAA_HOME
+    else process.env.AAA_HOME = was
+  }
+})

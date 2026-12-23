@@ -21,6 +21,8 @@
 import { constants, accessSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import { isAbsolute, join, resolve } from 'node:path'
+import { hangUp } from '../api/events.ts'
+import { refusalOf, workshopRefusal, type Code } from '../api/faults.ts'
 import { studioRegistry } from '../../tools/project-packages'
 import { opensStudio, pageFor } from '../../tools/project-route'
 import { projectScope } from '../../tools/project-scope'
@@ -48,6 +50,11 @@ const json = (res: ServerResponse, status: number, data: unknown) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' })
   res.end(JSON.stringify(data))
 }
+/** A refusal in the words every server uses (apps/api/faults.ts). */
+const refuse = (res: ServerResponse, code: Code) => {
+  const { status, message, hint } = refusalOf(code)
+  json(res, status, { code, message, hint })
+}
 const build = (name: string) => {
   const dir = resolve(process.env.AAA_BUILD || 'dist/' + name)
   return existsSync(join(dir, 'index.html')) ? dir : stop(`no build in ${dir}`)
@@ -63,6 +70,7 @@ function listen(server: http.Server, n: number, host: string, what: string) {
   for (const signal of ['SIGTERM', 'SIGINT'] as const)
     process.once(signal, () => {
       server.close(() => process.exit(0))
+      hangUp()
       server.closeIdleConnections()
       setTimeout(() => process.exit(0), 8000).unref()
     })
@@ -113,6 +121,8 @@ const OWN_MACHINE = /^\/studio-api\/v1\/projects\/[^/?#]+\/avatars\/(?:requests|
 
 /** Addresses that open the store. */
 const STORE = /^\/+(?:__studio|studio-api)\//
+/** The one that stays open and only looks at the store: a nightly copy neither waits for it nor holds it up. */
+const EVENTS = /^\/__studio\/projects\/[^/?]+\/events(?:\?|$)/
 
 function studio() {
   const given = process.env.AAA_ORIGIN || stop('AAA_ORIGIN is not set')
@@ -145,11 +155,11 @@ function studio() {
   }
   const answer: Step = (req, res) => {
     const target = req.url ?? '/'
-    if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { code: 'BAD_METHOD' })
+    if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(res, 'BAD_METHOD')
     const path = (pageFor(target, pages) ?? target).split('?')[0]
     const file = files.get(decode(path))
     if (file) send(req, res, file, 'private')
-    else json(res, 404, { code: 'NOT_FOUND' })
+    else refuse(res, 'NOT_FOUND')
   }
   steps.push(answer)
 
@@ -163,16 +173,17 @@ function studio() {
     res.setHeader('Cache-Control', 'private, no-store')
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
     // Every address, files too: the one Host, and never a page of another site.
-    if (!sameHost(req)) return json(res, 403, { code: 'FORBIDDEN' })
+    if (!sameHost(req)) return refuse(res, 'FORBIDDEN')
     if (OWN_MACHINE.test(decode(req.url ?? '')) && req.method !== 'GET') {
-      if (!fromStudio(req)) return json(res, 403, { code: 'FORBIDDEN' })
-      return json(res, 403, { error: { code: 'hosted', message: 'This step runs on your own machine, not on the server.' } })
+      if (!fromStudio(req)) return refuse(res, 'FORBIDDEN')
+      const { status, message, hint } = workshopRefusal('hosted')!
+      return json(res, status, { error: { code: 'hosted', message, hint } })
     }
     let i = 0
     const next = (err?: unknown) => {
       if (err) {
         console.error('studio-host:', err)
-        return res.headersSent ? void res.destroy() : json(res, 500, { code: 'INTERNAL' })
+        return res.headersSent ? void res.destroy() : refuse(res, 'INTERNAL')
       }
       // A step that throws ends its own request, never the program: an address such as `//` is no URL.
       try {
@@ -181,7 +192,7 @@ function studio() {
         next(e)
       }
     }
-    if (STORE.test(decode(req.url ?? ''))) turn(res, next)
+    if (STORE.test(decode(req.url ?? '')) && !EVENTS.test(req.url ?? '')) turn(res, next)
     else next()
   })
   // A saved project may hold large models, and the workshop's files are larger: a slow line needs its time.

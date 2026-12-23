@@ -32,8 +32,8 @@ export function pictures(s: Store, p: string, cmd: z.infer<typeof pictureCommand
     return { pictures: found }
   }
   const data = Buffer.from(cmd.base64, 'base64')
-  ensure(data.length <= LIMIT, 'BODY_LIMIT', 413)
-  ensure(kind(data), 'BAD_PICTURE', 422)
+  ensure(data.length <= LIMIT, 'BODY_LIMIT')
+  ensure(kind(data), 'BAD_PICTURE')
   const file = s.file(p, 'pictures', cmd.hash)
   const dir = dirname(file)
   mkdirSync(dir, { recursive: true })

@@ -38,7 +38,7 @@ function countModels(project: string, hash: unknown) {
 }
 
 export const projectKeyFile = (root: string) => guardPath(join(root, 'sessions', 'create.key'))
-const projectInput = z.object({ name: z.string().trim().min(1).max(80) }).strict()
+export const projectInput = z.object({ name: z.string().trim().min(1).max(80) }).strict()
 export function insertProject(s: Store, input: unknown) {
   const { name } = projectInput.parse(input)
   const id = 'local-' + randomUUID()

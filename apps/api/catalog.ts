@@ -29,7 +29,7 @@ export function register(s: Store, p: string, profile: unknown, contract: unknow
     b = fingerprint(contract)
   s.tx(() => {
     if (editableProject(s,p)) {
-      ensure(!s.get('select 1 from project_profiles where project=? and hash<>?',p,a),'PROFILE_CONFLICT',409)
+      ensure(!s.get('select 1 from project_profiles where project=? and hash<>?',p,a),'PROFILE_CONFLICT')
     }
     s.run('insert or ignore into projects values (?,?)', p, Date.now())
     s.run('insert or ignore into project_profiles values(?,?,?)', p, a, JSON.stringify(profile))
@@ -37,7 +37,6 @@ export function register(s: Store, p: string, profile: unknown, contract: unknow
     ensure(
       s.one('select profile from move_contracts where project=? and hash=?', p, b).profile === a,
       'PROFILE_CONFLICT',
-      409,
     )
   })
   return b
@@ -127,7 +126,6 @@ export function loadRevision(s: Store, p: string, a: string, contract: string, i
     ensure(
       (s.get('select head from assets where project=? and asset=?', p, a)?.head ?? 0) === v.base,
       'STALE_BASE',
-      412,
     )
   for (const f of files) {
     const target = s.object(p, f.hash)
@@ -144,7 +142,6 @@ export function loadRevision(s: Store, p: string, a: string, contract: string, i
     ensure(
       s.run('update assets set head=head+1 where project=? and asset=? and head=?', p, a, v.base) === 1,
       'STALE_BASE',
-      412,
     )
     const rev = v.base + 1
     s.run(
@@ -179,11 +176,10 @@ export function readClosure(s: Store, p: string, r: Ref) {
       return
     }
     const v = inspect(s, p, asset, rev)
-    ensure(v.scope !== 'private', 'RIGHTS_DENIED', 403)
+    ensure(v.scope !== 'private', 'RIGHTS_DENIED')
     ensure(
       s.one('select head from assets where project=? and asset=?', p, asset).head === rev,
       'STALE_CANDIDATE',
-      409,
     )
     items.set(asset, v)
     v.dependencies.forEach(walk)

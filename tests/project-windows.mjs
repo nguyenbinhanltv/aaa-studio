@@ -1,6 +1,6 @@
 // U4.5, project lifecycle v2: what closing would lose is asked or kept, a second window is told at once, and a save
 // joins what two windows changed (apps/studio/project/session.ts, rebase.ts, windows.ts, conflicts.ts, errors.ts).
-//   node tests/project-windows.mjs <buildDir> [close|windows|errors|files|editor]
+//   node tests/project-windows.mjs <buildDir> [close|windows|outside|errors|files|editor]
 // Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
 // windows are two pages of one browser context, so they share localStorage and the BroadcastChannel as two real windows
 // do; "another browser" is a save sent straight to the store.
@@ -10,8 +10,11 @@
 //            changed in the Thư viện VFX are named and saved
 //   windows  the other window is told within a second of the save and has the new document; a clean panel shows it, an
 //            edited one keeps its edits; different fields are joined, one field changed twice is asked by name, Hủy
-//            keeps the edits, each side can be kept, axe-core finds nothing in either theme; the same from another browser; a reset waits for a second look; a
-//            disposed session holds no channel
+//            keeps the edits, each side can be kept, axe-core finds nothing in either theme; the same from another browser while the store's own
+//            line is down; a reset waits for a second look; a disposed session holds no channel
+//   outside  a save by a program is told in every window within two seconds, with its name, without a reload; the document is
+//            the new one, a view and an edit not saved stay; one window of the browser has the line to the store and the next
+//            takes it over; the history says who saved; the same with the local API running
 //   errors   each refusal of the store is said in its own words, never as a code or as a lost connection
 //   files    four files chosen at once, two of them no model: those are left out by name with why, the others and the note
 //            are saved and shown; a file left out alone still saves the edits, and keeps the panel open when it was closing.
@@ -21,7 +24,7 @@
 //            on closing
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync } from 'node:fs'
+import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -29,7 +32,7 @@ import { clipGlb } from './lib/clip-glb.mjs'
 import { launch, buildDir, still } from './lib/studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|errors|files|editor]', true)
+const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|outside|errors|files|editor]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-windows-'))
@@ -44,11 +47,11 @@ const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
 const editor = base + '__studio/projects/studio-demo/editor'
 /** The store as another browser or a tool on this machine sees it. */
 const stored = async () => (await fetch(editor, { headers })).json()
-async function saveElsewhere(change) {
+async function saveElsewhere(change, by) {
   const doc = await stored()
   const { cues, presets, shaders, prism, ...state } = doc.state
   change(state)
-  const res = await fetch(editor, { method: 'POST', headers, body: JSON.stringify({ action: 'save', base: doc.revision, state }) })
+  const res = await fetch(editor, { method: 'POST', headers: { ...headers, ...(by && { 'X-Studio-By': encodeURIComponent(by) }) }, body: JSON.stringify({ action: 'save', base: doc.revision, state }) })
   assert.equal(res.status, 200, await res.clone().text())
   return res.json()
 }
@@ -74,6 +77,18 @@ try {
         close() {
           super.close()
           window.channels.delete(this)
+        }
+      }
+      // And its lines to the store.
+      window.lines = new Set()
+      window.EventSource = class extends EventSource {
+        constructor(url) {
+          super(url)
+          window.lines.add(this)
+        }
+        close() {
+          super.close()
+          window.lines.delete(this)
         }
       }
     })
@@ -253,6 +268,7 @@ try {
 
   if (wants('windows')) {
     const ctx = await context()
+    await ctx.route('**/events', (route) => route.abort()) // what happens without the line to the store
     const a = await page(ctx),
       b = await page(ctx)
     // Told at once: the time from the store's answer in A to the message in B.
@@ -361,7 +377,7 @@ try {
     assert.deepEqual([kept.item, kept.shot], [one, 'back'])
     assert.equal(await item(b), two, 'the stage itself is not touched')
 
-    // Another browser: no message comes, the save finds it (STALE_BASE) and joins all the same.
+    // Another browser, with the line down: no message comes, the save finds it (STALE_BASE) and joins all the same.
     await saveElsewhere((s) => (s.note = 'Trình duyệt khác'))
     await b.locator('[data-asset]').first().click()
     await el(b, 'name').fill('Tên B hai')
@@ -396,6 +412,71 @@ try {
     // Closing the page lets the channel go.
     assert.equal(await a.evaluate(() => window.channels.size), 1)
     assert.equal(await a.evaluate(() => (dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })), window.channels.size)), 0)
+    await ctx.close()
+  }
+
+  if (wants('outside')) {
+    const ctx = await context()
+    const windows = [await page(ctx), await page(ctx)]
+    const [a, b] = windows
+    for (const p of windows) await p.evaluate(() => { window.stayed = true })
+    const lines = () => Promise.all(windows.filter((p) => !p.isClosed()).map((p) => p.evaluate(() => window.lines.size)))
+    const one = async () => {
+      for (const end = Date.now() + 5000; (await lines()).reduce((x, y) => x + y) !== 1; ) {
+        assert.ok(Date.now() < end, 'lines to the store: ' + (await lines()))
+        await a.context().pages()[0].waitForTimeout(50)
+      }
+      return (await lines()).indexOf(1)
+    }
+    await one()
+
+    // One window has a view of its own and an edit in its panel; neither is touched.
+    await choose(b, 'tacet')
+    await b.evaluate(() => window.__studio.commands.run('camera.shot', 'back'))
+    await panel(b)
+    await b.locator('[data-asset]').first().click()
+    const asset = await b.locator('[data-asset][aria-selected="true"]').getAttribute('data-asset')
+    await el(b, 'name').fill('Tên chưa lưu')
+    const began = Date.now()
+    await saveElsewhere((s) => (s.note = 'Từ trợ lý'), 'Trợ lý <b>')
+    await Promise.all(windows.map((p) => told(p, 'Trợ lý <b> vừa lưu dự án: Ghi chú dự án')))
+    const late = Date.now() - began
+    assert.ok(late < 2000, `told after ${late} ms`)
+    await check(b, 'Thay đổi của bạn vẫn còn')
+    assert.deepEqual([await el(b, 'name').inputValue(), await item(b)], ['Tên chưa lưu', 'tacet'])
+    await save(b)
+    let doc = await stored()
+    assert.deepEqual([doc.state.note, doc.state.labels[asset]], ['Từ trợ lý', 'Tên chưa lưu'])
+    await panel(a)
+    assert.equal(await el(a, 'note').inputValue(), 'Từ trợ lý')
+    // A program that gives no name is told of as another window is.
+    await saveElsewhere((s) => (s.note = 'Không tên'))
+    await Promise.all(windows.map((p) => told(p, 'Dự án vừa được lưu ở cửa sổ khác: Ghi chú dự án')))
+    assert.deepEqual(await Promise.all(windows.map((p) => p.evaluate(() => window.stayed))), [true, true], 'a window was reloaded')
+    say(`a program's save is told in both windows ${late} ms after it began, by name; unsaved work stays`)
+
+    // The window with the line closes: the other one takes it over.
+    const holder = windows[await one()], other = windows.find((p) => p !== holder)
+    await holder.close()
+    await one()
+    // The same with the local API running: the save goes through it, and the history knows the name.
+    const { Store } = await import('../apps/api/db.ts'), { start } = await import('../apps/api/server.ts'), { keyPath } = await import('../apps/api/client.ts')
+    const store = new Store(), api = await start(store, ['studio-demo'], 0)
+    process.env.AAA_PORT = String(api.address().port)
+    try {
+      await saveElsewhere((s) => (s.note = 'Qua API'), 'Máy phụ')
+      await told(other, 'Máy phụ vừa lưu dự án: Ghi chú dự án')
+      const key = readFileSync(keyPath('read', 'studio-demo', process.env.AAA_HOME), 'utf8')
+      const { revisions } = await (await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/studio-demo/history`, { headers: { Authorization: 'Bearer ' + key } })).json()
+      assert.deepEqual(revisions.slice(0, 4).map((r) => r.by), ['Máy phụ', null, 'Studio', 'Trợ lý <b>'])
+    } finally {
+      delete process.env.AAA_PORT
+      api.closeAllConnections()
+      await new Promise((ok) => api.close(ok))
+      store.close()
+    }
+    assert.equal(await other.evaluate(() => (dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })), window.lines.size + window.channels.size)), 0)
+    say('one window has the line to the store, the next takes it over; the same through the local API')
     await ctx.close()
   }
 

@@ -38,7 +38,6 @@ export function modelHash(s: Store, project: string, item: { id: string; rev: nu
       data.files.length === 1 &&
       data.files[0].name === 'model.glb',
     'BAD_MODEL',
-    422,
   )
   return data.files[0].hash
 }
@@ -50,14 +49,14 @@ export const heldModel = (s: Store, project: string, item: { id: string; rev: nu
 export const heldCharacter = (s: Store, project: string, avatar: string, hash: string) =>
   !!s.get('select 1 from avatar_versions where project=? and avatar=? and hash=?', project, avatar, hash)
 /** The characters that have a finished version, each at the one in use; one deleted in the workshop is no longer here. */
-const finished = (s: Store, project: string) =>
+export const finished = (s: Store, project: string) =>
   avatarIndex(s, project).flatMap((c) => {
     const used = c.status !== 'trashed' && c.versions.find((v) => v.version === c.current)
     return used ? [{ ...c, used }] : []
   })
 
 /** What a GLB holds, from its JSON alone. Null for a file that says nothing sensible. */
-function facts(doc: Record<string, any> | null) {
+export function facts(doc: Record<string, any> | null) {
   if (!doc) return null
   const count = (accessor: number | undefined) => Number(doc.accessors?.[accessor as number]?.count ?? 0)
   try {
@@ -103,11 +102,11 @@ export function models(s: Store, project: string, cmd: z.infer<typeof modelComma
   if (cmd.action === 'model') {
     if (character) return { base64: s.bytes(project, avatarVersionFile(s, project, character.id, cmd.rev ?? character.used.version).hash).toString('base64') }
     const item = cmd.rev ? { id: cmd.id, rev: cmd.rev } : now.find((m) => m.id === cmd.id)
-    ensure(item && heldModel(s, project, item), 'NOT_FOUND', 404)
+    ensure(item && heldModel(s, project, item), 'NOT_FOUND')
     return { base64: s.bytes(project, modelHash(s, project, item)).toString('base64') }
   }
   if (cmd.action === 'versions') {
-    ensure(character || cmd.id.startsWith('local-'), 'NOT_FOUND', 404)
+    ensure(character || cmd.id.startsWith('local-'), 'NOT_FOUND')
     const all = character
       ? character.versions.map(({ version, ...v }) => ({ rev: version, ...v, rights: characterRights(s, project, cmd.id, v.hash) }))
       : files(s, project, cmd.id).map((v) => ({
@@ -140,12 +139,12 @@ export function models(s: Store, project: string, cmd: z.infer<typeof modelComma
   }
   // Delete for good: the model's versions, and each file nothing else uses.
   const { id: asset } = cmd
-  ensure(asset.startsWith('local-') && s.get('select 1 from assets where project=? and asset=?', project, asset), 'NOT_FOUND', 404)
-  ensure(!now.some((m) => m.id === asset), 'MODEL_IN_USE', 409)
-  ensure(!inBackup.has(asset), 'MODEL_IN_BACKUP', 409)
+  ensure(asset.startsWith('local-') && s.get('select 1 from assets where project=? and asset=?', project, asset), 'NOT_FOUND')
+  ensure(!now.some((m) => m.id === asset), 'MODEL_IN_USE')
+  ensure(!inBackup.has(asset), 'MODEL_IN_BACKUP')
   const free = s.tx(() => {
     for (const [table, column] of [['bundle_items', 'asset'], ['job_inputs', 'asset'], ['dependencies', 'input'], ['notes', 'asset']])
-      ensure(!s.get(`select 1 from ${table} where project=? and ${column}=?`, project, asset), 'MODEL_IN_USE', 409)
+      ensure(!s.get(`select 1 from ${table} where project=? and ${column}=?`, project, asset), 'MODEL_IN_USE')
     const held = new Map(files(s, project, asset).map((f) => [String(f.hash), Number(f.bytes)]))
     for (const table of ['version_files', 'rights', 'dependencies', 'import_map', 'asset_versions', 'assets'])
       s.run(`delete from ${table} where project=? and asset=?`, project, asset)

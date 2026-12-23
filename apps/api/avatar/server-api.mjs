@@ -1,8 +1,10 @@
 // Shared pieces of the 2.0.0 JSON API (/api/settings, /api/characters).
-// Errors are { error: { code, message } }; the message can be shown as is, in the
-// language of the app (Japanese, English, Korean or Chinese; English for anything else).
+// Errors are { error: { code, message, hint } }; the message can be shown as is, in the
+// language of the app (Japanese, English, Korean or Chinese; English for anything else). The status, the English
+// message and the hint of a code are in ../faults.ts.
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {readSettings} from './store/settings.mjs';
+import {workshopRefusal} from '../faults.ts';
 
 // Where the routes are mounted for the request being served. The engine's own server answers under /api; the Studio
 // (apps/api/avatar/studio.mjs) mounts them under /studio-api/v1/projects/<project>/avatars and names the address the
@@ -13,37 +15,6 @@ export const charactersBase=()=>mount.getStore()?.characters??'/api/characters';
 export const apiBase=()=>mount.getStore()?.api??'/api';
 export const callbackBase=()=>mount.getStore()?.callback??null;
 
-const STATUS={bad_request:400,bad_model:400,rigged_model:400,invalid_name:400,invalid_setting:400,invalid_kit:400,invalid_image:400,invalid_thumbnail:400,invalid_project:400,forbidden:403,not_found:404,method_not_allowed:405,busy:409,conflict:409,in_use:409,not_finished:409,no_vrm:409,missing_file:409,locked:409,request_busy:409,cancelled:409,request_done:409,not_ready:409,bad_stage:409,too_large:413,broken:422,broken_file:422,internal:500};
-const EN={
- bad_request:'The request is not valid.',
- bad_model:'This file cannot be read as a model. Export a binary FBX (7.4 or newer) with one or more meshes.',
- rigged_model:'This FBX has bones. Export the meshes without the skeleton.',
- invalid_name:'Enter a name of 1 to 200 characters.',
- invalid_setting:'This setting value is not valid.',
- invalid_kit:'This file cannot be imported as a Charakuru kit (.charakit).',
- invalid_image:'This picture cannot be read. Choose a PNG, JPEG or WebP picture of at most 8192 px a side.',
- invalid_thumbnail:'Choose an image (PNG, JPEG, WebP, GIF) or a video (MP4, WebM) for the thumbnail.',
- invalid_project:'The character data to save is not valid.',
- forbidden:'This file cannot be opened.',
- not_found:'The character or file was not found.',
- method_not_allowed:'This operation is not supported.',
- busy:'Another save is in progress. Please try again in a moment.',
- conflict:'The character was changed by another operation. Reload and try again.',
- in_use:'Some files are in use, so the character could not be deleted. Close other apps (such as Blender) and try again.',
- not_finished:'Only finished characters can be exported as VRM.',
- no_vrm:'There is no VRM to export yet.',
- missing_file:'A file of this character is missing.',
- too_large:'The file is too large.',
- broken:'The character data cannot be read.',
- broken_file:'A file of this character is damaged.',
- internal:'Something went wrong. Please try again.',
- locked:'The agent is working on this character. It cannot be changed until the work is done or stopped.',
- request_busy:'Another character is being worked on. Wait until that work is done.',
- cancelled:'Stopped. The user stopped this request in the app.',
- request_done:'This request has already ended.',
- not_ready:'The result is not complete yet. Register what the next step needs, then complete again.',
- bad_stage:'This request cannot do that now.',
-};
 const KO={
  bad_request:'요청이 올바르지 않습니다.',
  bad_model:'이 파일은 모델로 읽을 수 없습니다. 메시가 있는 바이너리 FBX(7.4 이상)로 내보내 주세요.',
@@ -104,7 +75,7 @@ const ZH={
  not_ready:'结果还不完整。请登记下一步需要的内容后再次 complete。',
  bad_stage:'这个请求现在无法执行该操作。',
 };
-const OTHER={en:EN,ko:KO,'zh-CN':ZH};
+const OTHER={ko:KO,'zh-CN':ZH};
 const JA={bad_model:'モデルとして読み取れないファイルです。メッシュを含むバイナリ FBX（7.4 以降）で書き出してください。',rigged_model:'ボーン付きの FBX です。スケルトンなしでメッシュだけを書き出してください。',bad_request:'リクエストの形式が正しくありません。',method_not_allowed:'この操作には対応していません。',too_large:'ファイルが大きすぎます。',internal:'問題が発生しました。もう一度お試しください。'};
 
 export class ApiError extends Error{constructor(code,message){super(message||JA[code]||code);this.code=code;}}
@@ -114,12 +85,17 @@ export function sendJSON(res,status,data){
  res.end(JSON.stringify(data));
 }
 export async function sendError(res,error,root){
- let code=error?.code&&STATUS[error.code]?error.code:'internal';
+ const code=error?.code&&workshopRefusal(error.code)?error.code:'internal';
  if(code==='internal')console.error(error);
  let language='ja';try{language=(await readSettings(root)).language;}catch{}
- const message=language==='ja'?(code==='internal'?JA.internal:error.message||JA[code]):(OTHER[language]||EN)[code]??EN[code];
+ const message=language==='ja'?(code==='internal'?JA.internal:error.message||JA[code]):OTHER[language]?.[code];
+ refuse(res,code,message);
+}
+/** Answer with a refusal of ../faults.ts, in its words unless others are given. */
+export function refuse(res,code,message){
  if(res.headersSent){res.destroy();return;}
- sendJSON(res,STATUS[code],{error:{code,message}});
+ const r=workshopRefusal(code)??workshopRefusal('internal');
+ sendJSON(res,r.status,{error:{code,message:message??r.message,hint:r.hint}});
 }
 export async function readBody(req,limit){
  if(Number(req.headers['content-length'])>limit)throw new ApiError('too_large');

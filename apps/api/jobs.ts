@@ -6,7 +6,7 @@ import { ref, inspect } from './catalog.ts'
 export function plan(s: Store, p: string, input: unknown) {
   const r = ref.parse(input)
   const v = inspect(s, p, r.asset, r.rev)
-  ensure(!v.files.some((f) => f.missing), 'MISSING_ARTIFACT', 409)
+  ensure(!v.files.some((f) => f.missing), 'MISSING_ARTIFACT')
   return {
     kind: 'verify',
     input: r,
@@ -34,7 +34,7 @@ export function submit(s: Store, p: string, key: string, input: unknown) {
   return s.tx(() => {
     const prior = s.get('select * from jobs where project=? and request_key=?', p, key)
     if (prior) {
-      ensure(prior.payload === JSON.stringify(payload), 'KEY_CONFLICT', 409)
+      ensure(prior.payload === JSON.stringify(payload), 'KEY_CONFLICT')
       return status(s, p, prior.id)
     }
     const j = randomUUID()
@@ -88,7 +88,6 @@ export function claim(s: Store, p: string, worker: string) {
         j,
       ),
       'BUSY',
-      409,
     )
     const { attempt, payload } = status(s, p, j)
     s.run(
@@ -105,14 +104,15 @@ export function claim(s: Store, p: string, worker: string) {
     return { job: j, worker, attempt, token, payload }
   })
 }
-export const grant = z
+const grant = z
   .object({ worker: id, attempt: z.number().int().positive(), token: z.uuid() })
   .strict()
 const report = z
   .array(z.object({ name: z.string(), hash: digest, bytes: z.number().int().positive() }).strict())
   .max(64)
+export const attemptInput = grant.extend({ report: report.optional() })
 export function attempt(s: Store, p: string, j: string, action: string, input: unknown) {
-  const g = grant.extend({ report: report.optional() }).parse(input)
+  const g = attemptInput.parse(input)
   const lease = () =>
     s.one(
       'select * from job_attempts where project=? and job=? and worker=? and n=? and token_hash=?',
@@ -130,9 +130,9 @@ export function attempt(s: Store, p: string, j: string, action: string, input: u
     fingerprint(job.report) === fingerprint(g.report)
   )
     return { status: 'succeeded' }
-  ensure(a.status === 'running' && a.expires > Date.now() && job.attempt === a.n, 'LEASE_LOST', 409)
+  ensure(a.status === 'running' && a.expires > Date.now() && job.attempt === a.n, 'LEASE_LOST')
   if (action === 'input') {
-    ensure(job.status === 'running', 'CANCELLING', 409)
+    ensure(job.status === 'running', 'CANCELLING')
     return {
       files: job.payload.files.map((f: { hash: string; name: string }) => ({
         name: f.name,
@@ -159,7 +159,7 @@ export function attempt(s: Store, p: string, j: string, action: string, input: u
   }
   return s.tx(() => {
     const fresh = lease()
-    ensure(fresh.expires > Date.now() && fresh.status === 'running', 'LEASE_LOST', 409)
+    ensure(fresh.expires > Date.now() && fresh.status === 'running', 'LEASE_LOST')
     if (next === 'succeeded')
       s.run('insert into job_outputs values(?,?,?,?)', p, j, a.n, JSON.stringify(g.report))
     s.run('update job_attempts set status=? where project=? and job=? and n=?', next, p, j, a.n)
