@@ -839,6 +839,7 @@
     "Where the two pictures agree it is dark, where they differ it lights up (only with Over)": "Chỗ hai hình giống nhau thành tối, chỗ lệch sáng lên (chỉ khi Chồng)",
     "Width × height": "Rộng × cao",
     "by bone name": "theo tên xương",
+    "clip frame {n}": "frame clip {n}",
     "double-sided": "hai mặt",
     "it is packed with Draco or KTX2, which the Studio does not read; export it without them": "tệp nén bằng Draco hoặc KTX2, Studio không đọc được; hãy xuất lại mà không nén kiểu này",
     "it needs other files beside it; export it as one .glb file": "tệp cần thêm tệp khác đi kèm; hãy xuất thành một tệp .glb duy nhất",

@@ -165,7 +165,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `rig-actions`, `rig-modes`, `rig-group` | Rig: its switches, the material modes, a kind of blendshape. |
 | `perf-now`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the strip of numbers over the stage and its row. |
 | `measure-overlay` | The canvas Đo trên màn draws on. |
-| `ref-readout` | Tham khảo: the clip's frame and time. |
+| `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
 | `qa` | Kiểm thử's part. |
 | `compare`, `compare-view`, `compare-steps` | So sánh: the whole, the picture shown, the steps. |
 | `moves-head`, `move-list`, `move-row` | Kỹ năng VFX: the tools over the moves, the move list, a move with its small buttons. |

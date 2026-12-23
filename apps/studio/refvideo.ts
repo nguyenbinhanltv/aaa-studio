@@ -6,7 +6,7 @@ import { t } from "./lang";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { pressed } from "./ui/field";
+import { numberField, pressed } from "./ui/field";
 import { button, offWhy, TOOL } from "./ui/button";
 import { emptyState } from "./ui/bits";
 import { history } from "./ui/history";
@@ -41,7 +41,7 @@ const KEY = projectKey("refVideo");
 const DRIFT = 2;
 
 function load(): Saved {
-  const base: Saved = { mode: "side", opacity: 0.5, size: 0.42, diff: false, files: {} };
+  const base: Saved = { mode: "side", opacity: 0.5, size: 0.34, diff: false, files: {} };
   try {
     return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
   } catch {
@@ -171,20 +171,18 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   scrub.classList.add("min-w-0", "flex-1");
   own.append(back, scrub, fwd, ownOut);
 
-  const rateRow = h("div", { class: "lab-row lab-body" }),
-    rate = h("input", { class: "ui-input h-7 w-16 px-2 text-xs tabular-nums", "aria-label": "FPS video" });
-  rate.type = "number";
-  rate.min = "1";
-  rate.max = "240";
-  rate.step = "1";
-  rate.onkeydown = (e) => e.stopPropagation();
-  rate.onchange = () => {
-    fps = Math.min(240, Math.max(1, Math.round(Number(rate.value)) || 30));
-    remember();
-    draw();
-  };
-  rate.title = t("Frames per second of the video (usually 30 or 60)");
-  rateRow.append(h("label", null, "FPS video"), rate);
+  const rate = numberField({
+    label: "FPS video",
+    min: 1,
+    max: 240,
+    step: 1,
+    value: fps,
+    hook: "ref-fps",
+    attrs: { title: t("Frames per second of the video (usually 30 or 60)") },
+    onInput: (v) => change("fps", Math.round(v), "FPS video"),
+    onCommit: history.seal,
+  });
+  rate.root.addEventListener("keydown", quiet);
 
   const readout = h("p", { class: "st-soon", data: { hook: "ref-readout" } });
   const readText = readout.appendChild(document.createTextNode(""));
@@ -192,7 +190,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     if (t.data !== s) t.data = s;
   };
   const heading = (text: string) => h("h3", { class: "mt-4 mb-1 text-sm font-semibold text-fg" }, text);
-  const settings = h("div", { hidden: true }, top, heading(t("View", "how")), modes, opacityRow, sizeRow, heading(t("Match with the clip")), sync, own, rateRow);
+  const settings = h("div", { hidden: true }, top, heading(t("View", "how")), modes, opacityRow, sizeRow, heading(t("Match with the clip")), sync, own, rate.root);
   pane.append(file, empty, settings, readout);
 
   // ---- State ----
@@ -293,21 +291,22 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     setFollow(true);
   }
   const nudge = (by: number) => shift(offset + by / fps, (by < 0 ? minus : plus).title);
-  /** A new offset, in whole frames of the video, so the same clip frame always gives the same video frame; a step of the
-   *  history, for this file only. */
-  function shift(to: number, label: string) {
-    const was = offset,
-      now = Math.round(to * fps) / fps,
+  /** A new offset, in whole frames of the video, so the same clip frame always gives the same video frame. */
+  const shift = (to: number, label: string) => change("offset", Math.round(to * fps) / fps, label);
+  /** The offset or the frame rate, a step of the history, for this file only. */
+  function change(what: "offset" | "fps", now: number, label: string) {
+    const was = what === "fps" ? fps : offset,
       of = fileName;
     const put = (v: number) => {
-      if (of !== fileName) return void ((saved.files[of] = { ...saved.files[of], offset: v }), keep());
-      offset = v;
+      if (of !== fileName) return void ((saved.files[of] = { ...saved.files[of], [what]: v }), keep());
+      if (what === "fps") fps = v;
+      else offset = v;
       shown = -1;
       remember();
       draw();
     };
     put(now);
-    if (now !== was) history.push({ label, by: "workspace", undo: () => put(was), redo: () => put(now) });
+    if (now !== was) history.push({ label, mergeKey: what === "fps" ? "ref.fps" : undefined, by: "workspace", undo: () => put(was), redo: () => put(now) });
   }
 
   /** The video's box last written: Cạnh places it every frame, so the style is touched only when the box moves. */
@@ -347,7 +346,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     offWhy(matchB, noClip && t("Choose a clip first: there is no clip frame to match with"));
     for (const b of [minus, plus, back, fwd, followB]) b.disabled = !loaded;
     scrub.disabled = !loaded;
-    rate.value = String(fps);
+    rate.set(fps);
     video.hidden = !loaded || !here || saved.mode === "off";
     video.classList.toggle("over", saved.mode === "over");
     video.style.opacity = saved.mode === "over" ? String(saved.opacity) : "1";
@@ -368,7 +367,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       readText,
       [
         `Video ${video.currentTime.toFixed(2)} s · frame ${v}/${Math.round(video.duration * fps)}`,
-        ...(at === undefined ? [] : [`clip frame ${Math.round(at * host.fps())}`]),
+        ...(at === undefined ? [] : [t("clip frame {n}", { n: Math.round(at * host.fps()) })]),
         t("offset {x}f", { x: lead >= 0 ? "+" + lead : lead }),
         ...(tall ? [`1 H = ${tall} px`] : []),
         ...(follow ? [] : [t("scrubbed by hand")]),

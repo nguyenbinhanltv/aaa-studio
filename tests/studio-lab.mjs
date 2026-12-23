@@ -679,7 +679,7 @@ try {
     // nothing into the drawer (the readout is written only when its text changes).
     await page.evaluate(() => window.__studio.tl.seek(0.5)); await wait(400)
     const readout = await page.evaluate(() => ({ ref: document.querySelector('#studio [data-pane="reference"] > [data-hook="ref-readout"]').textContent, bar: document.querySelector('#studio [data-cmd="time.goto"]').textContent, fps: window.__studio.tl.fps }))
-    const clipFrame = +readout.ref.match(/clip frame (\d+)/)?.[1], barFrame = +readout.bar.match(/frame (\d+)\//)?.[1]
+    const clipFrame = +readout.ref.match(/frame clip (\d+)/)?.[1], barFrame = +readout.bar.match(/frame (\d+)\//)?.[1]
     const quiet = await page.evaluate(() => new Promise((ok) => {
       const seen = { childList: 0, all: 0 }
       const o = new MutationObserver((list) => { for (const r of list) { seen.all++; if (r.type === 'childList') seen.childList++ } })
@@ -689,6 +689,14 @@ try {
     say('ref readout', JSON.stringify({ ...readout, quiet }))
     assert(readout.fps === 60 && clipFrame === barFrame && clipFrame === 30, 'the readout\'s clip frame is not the transport\'s: ' + JSON.stringify(readout))
     assert.equal(quiet.childList, 0, 'a held reference video writes into the drawer: ' + JSON.stringify(quiet))
+    // The video's rate: Enter with nothing typed keeps the one before, and Ctrl+Z takes a new one back.
+    const rateBox = '#studio [data-pane="reference"] [data-hook="ref-fps"] input[type="number"]'
+    const rates = []
+    for (const text of ['60', '']) { await page.fill(rateBox, text); await page.press(rateBox, 'Enter'); rates.push(await page.evaluate(() => window.__studio.ref.state().fps)) }
+    await page.keyboard.press('Control+z')
+    rates.push(await page.evaluate(() => window.__studio.ref.state().fps), await page.inputValue(rateBox))
+    assert.deepEqual(rates, [60, 60, 30, '30'], 'FPS video: ' + JSON.stringify(rates))
+    await page.evaluate(() => document.activeElement?.blur())
     // Beside the stage inside the free rectangle; over the picture; hidden.
     const box = () => page.evaluate(() => { const v = window.__studio.ref.video, r = v.getBoundingClientRect(); return { hidden: v.hidden, x: r.x, y: r.y, w: r.width, h: r.height, o: +v.style.opacity, safe: (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(window.__studio.ui.viewport()) } })
     const side = await box()
@@ -699,6 +707,8 @@ try {
     const off = await box()
     await page.evaluate(() => window.__studio.ref.mode('side'))
     assert(!side.hidden && side.x >= side.safe.left - 1 && side.x + side.w <= side.safe.right + 1 && side.w > 100, 'side box ' + JSON.stringify(side))
+    // At its first size it leaves the middle of the picture, where the head is.
+    assert((side.x + side.w - side.safe.left) / (side.safe.right - side.safe.left) < 0.4, 'the video beside the stage covers the head: ' + JSON.stringify(side))
     // Studio v2 L9: over the picture is over the canvas's box (the viewport cell), no longer the whole window.
     const onCanvas = Math.abs(over.x - over.safe.left) <= 1 && Math.abs(over.y - over.safe.top) <= 1 && Math.abs(over.x + over.w - over.safe.right) <= 1 && Math.abs(over.y + over.h - over.safe.bottom) <= 1
     assert(!over.hidden && onCanvas && over.o < 1, 'over box ' + JSON.stringify(over))
