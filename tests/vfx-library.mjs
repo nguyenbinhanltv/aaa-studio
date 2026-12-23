@@ -240,9 +240,17 @@ try {
   await page.waitForFunction(() => !window.__studio.vfx.room() && !document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
   assert.deepEqual(await v(() => { const g = document.activeElement; return [g.dataset.hook, document.getElementById(g.getAttribute('aria-activedescendant'))?.dataset.room] }), ['thumb-grid', 'eclipse'], 'Về lưới drops the focus')
   assert(await v(() => !!document.querySelector('#studio [data-hook="card"][data-room="eclipse"] img')), "the room's card did not keep its last picture")
-  // Sân is offered only where it changes the picture: the builds have a scene of their own.
-  const stageBox = (room) => v(async (r) => { await window.__studio.vfx.open(r); return !!document.querySelector('#studio [data-hook="room-panel"] [data-cmd="room.stage"]') }, room)
-  assert.deepEqual([await stageBox('brush'), await stageBox('crystal-prism-slash')], [true, false], 'the Sân box of a room on the shared stage, and of a build')
+  // Sân is offered only where it changes the picture: the builds and Nhật thực's duel have a scene of their own, and the ink
+  // effect is always on light paper.
+  const offered = () => v(() => [!!document.querySelector('#studio [data-hook="room-panel"] [data-cmd="room.stage"]')?.checkVisibility(), window.__studio.commands.list().find((c) => c.id === 'room.stage').enabled])
+  const stageBox = async (room, state) => { await v(([r, s]) => window.__studio.vfx.open(r, s), [room, state]); return offered() }
+  const boxes = { brush: await stageBox('brush'), build: await stageBox('crystal-prism-slash'), ink: await stageBox('vendor', { id: 'comic-ink-arcs' }), effect: await stageBox('vendor', { id: 'plasma-bolt' }), duel: await stageBox('eclipse', { scene: 'duel' }) }
+  await page.click('#studio [data-cmd="room.scene"][data-scene="orbit"]')
+  boxes.orbit = await offered()
+  await page.click('#studio [data-cmd="room.scene"][data-scene="duel"]')
+  boxes.back = await offered()
+  const [yes, no] = [[true, true], [false, false]]
+  assert.deepEqual(boxes, { brush: yes, build: no, ink: no, effect: yes, duel: no, orbit: yes, back: no }, 'where the Sân box shows, and its command works')
   await v(() => window.__studio.commands.run('lib.grid'))
   await v(() => window.__studio.vfx.library().group(''))
   say('rooms', JSON.stringify(rooms))

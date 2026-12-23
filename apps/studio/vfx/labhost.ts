@@ -75,7 +75,8 @@ export interface Dressing {
   tint(color: T.ColorRepresentation, amount: number): void;
   /** Tam Ấn's lab let its background be picked; only its frozen backdrop takes it (the test's own colour). */
   background?(color: string): void;
-  /** Hold one mode whatever the room's "Sân" says (a reference effect drawn in ink for paper); null follows it again. */
+  /** Hold one mode whatever the room's "Sân" says (a reference effect drawn in ink for paper, a scene not on view); null
+   *  follows it again. With every stage held the room does not offer "Sân". */
   hold?(m: StageMode | null): void;
   dispose(): void;
 }
@@ -302,6 +303,10 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     const infos = job.infos;
     /** Each stage dressed, by the mode it follows. */
     const kits = new Set<(m: StageMode) => void>();
+    /** Those that hold a mode of their own, and the "Sân" box, once there is one, shown while another follows it. */
+    const held = new Set<Dressing>();
+    let stageBox = (_on: boolean) => {};
+    const offerStage = () => stageBox([...dressings].some((d) => !held.has(d)));
     const stageOf: RoomStage = {
       frozen: !!lab,
       dress(scene, o = {}) {
@@ -354,11 +359,18 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
           infos.set(d, () => ({ kind, mode: own.mode, floor: own.root.children.some((c) => c.name === "stage:floor" && c.visible), root: own.root.parent === scene }));
         }
         if (!infos.has(d)) infos.set(d, () => ({ kind, mode: null, floor: false, root: false }));
-        const own = d.dispose;
+        const { dispose, hold } = d;
         d.dispose = () => {
           if (!dressings.delete(d)) return;
+          held.delete(d);
           infos.delete(d);
-          own();
+          dispose();
+        };
+        d.hold = (m) => {
+          hold?.(m);
+          if (m) held.add(d);
+          else held.delete(d);
+          offerStage();
         };
         dressings.add(d);
         return d;
@@ -516,15 +528,22 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         for (const follow of kits) follow(roomMode);
         view.draw();
       };
-      roomValues.set("room.stage", (to) => {
+      const pick = (to: unknown) => {
         if (!modes.includes(to as StageMode)) return;
         choice.select.value = String(to);
         set(String(to));
-      });
+      };
       roomCommand("room.stage", t("Shared stage: Light or Dark"));
       const choice = select({ options: modes.map((m) => ({ value: m, label: modeLabel(m) })), value: roomMode, size: "sm", label: t("Stage"), onChange: (to) => void commands.run("room.stage", to) });
       choice.select.dataset.cmd = "room.stage";
-      panel.prepend(row(t("Stage"), t("Shared stage: Light or Dark"), choice.root));
+      const box = row(t("Stage"), t("Shared stage: Light or Dark"), choice.root);
+      panel.prepend(box);
+      stageBox = (on) => {
+        box.hidden = !on;
+        if (on) roomValues.set("room.stage", pick);
+        else roomValues.delete("room.stage");
+      };
+      offerStage();
     }
     job.unwatch = host.watch(view.meter);
     open = Object.assign(job, { room, view, panel, added: true });
