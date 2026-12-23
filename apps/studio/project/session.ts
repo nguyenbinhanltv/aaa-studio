@@ -436,8 +436,40 @@ export async function catchUp() {
   const { conflicts } = rebase(start, mine, doc.state, { viewTouched, sameView: samePlace })
   return { changed: differences(before.state, doc.state, samePlace), clash: conflicts.map((c) => c.label) }
 }
-/** `by`: the name of the program that saved; none when it was the Studio, or gave no name. */
-export type News = { changed: string[]; clash: string[]; by?: string } | { error: unknown }
+// ---- What agents change (apps/api/changes.ts) -----------------------------------------------------------------------
+/** One thing an agent changed: the level of a sound, a model's name, a preset, the note or a model. */
+export interface AgentChange {
+  change: 'level' | 'name' | 'skill-preset' | 'shader-preset' | 'note' | 'model'
+  id: string
+  name?: string
+  how: 'added' | 'changed' | 'removed'
+  from?: string | number
+  to?: string | number
+}
+/** What one call of an agent changed; `undo`: something of it can still be put back. */
+export interface AgentSet {
+  revision: number
+  at: number
+  by: string | null
+  changes: AgentChange[]
+  undo: boolean
+  undone: boolean
+}
+/** Whether agents may change the project, and what they did last; `may` says it anew. */
+export const agentWork = (may?: 'look' | 'edit') => request<{ may: 'look' | 'edit'; tools: boolean; changes: AgentSet[] }>({ action: 'agents', may })
+/** Undo what an agent changed; `left` was changed again since, and stays. */
+export function undoAgent(revision: number) {
+  const done = request<{ revision: number; changes: AgentChange[]; left?: AgentChange[] }>({ action: 'undo', revision }).then(async (r) => {
+    announceSave(r.revision)
+    await catchUp()
+    return r
+  })
+  saving = done.catch(() => {})
+  return done
+}
+/** `by`: the name of the program that saved; none when it was the Studio, or gave no name. `agent`: what it changed, when
+ *  those were single changes, which can be undone. */
+export type News = { changed: string[]; clash: string[]; by?: string; agent?: AgentSet } | { error: unknown }
 /** The project was saved outside this window: its document is read at once and what it changed is told (a save that
  *  changed nothing is not). The returned function stops. */
 export function followWindows(told: (news: News) => void): () => void {
@@ -451,7 +483,12 @@ export function followWindows(told: (news: News) => void): () => void {
     if (!current || revision <= current.revision) return
     try {
       const news = await catchUp()
-      if (news?.changed.length) told({ ...news, by: by === 'Studio' ? undefined : by })
+      if (!news?.changed.length) return
+      if (by === 'Studio') by = undefined
+      const { revision: now } = current
+      // Read after the news, so a save between the two is told by its own.
+      const agent = by && (await agentWork().catch(() => undefined))?.changes.find((c) => c.revision === now && c.undo)
+      told({ ...news, by, ...(agent && { agent }) })
     } catch (error) {
       // Coming back from the back-forward cache is no news by itself.
       if (revision !== Infinity) told({ error })
