@@ -31,7 +31,7 @@ These copies are on the same disk as the store. They help after a mistake, not w
 The user chose their MacBook as the second place (2026-12-23). A job there brings each new copy into `~/AAAStudio/server-backups` every day at ten and at sign-in, or when the Mac wakes after that. It compares every file with its SHA-256 and keeps the newest fourteen. It writes to `log.txt` in that folder, and shows a notification when no new copy has come for three days. The copies hold private models: do not share the folder.
 
 ```bash
-node tools/host-backup.mjs
+node tools/host-copies.mjs
 ```
 
 brings what is missing now. `--install` sets the daily job up, also after a change to the tool; `--uninstall` takes it away and leaves the copies.

@@ -1,6 +1,6 @@
-// The hosted Studio's copies brought to this machine (tools/host-backup.mjs), against a kubectl that is a small script over a
+// The hosted Studio's copies brought to this machine (tools/host-copies.mjs), against a kubectl that is a small script over a
 // folder: what comes, what is refused, what stays, and what the daily job says. No cluster, nothing outside a temporary folder.
-//   node tests/host-backup.mjs
+//   node tests/host-copies.mjs
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-host-backup-'))
+using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-host-copies-'))
 const at = (...p) => join(tmp.path, ...p)
 if (process.platform === 'win32') {
   console.log('skipped: its kubectl is a shell script')
@@ -40,7 +40,7 @@ function put(name, change = {}) {
 }
 const run = (...args) => {
   writeFileSync(at('asked'), '')
-  const { status, stdout, stderr } = spawnSync(process.execPath, ['tools/host-backup.mjs', ...args], {
+  const { status, stdout, stderr } = spawnSync(process.execPath, ['tools/host-copies.mjs', ...args], {
     encoding: 'utf8', env: { ...process.env, PATH: at('bin') + delimiter + process.env.PATH, AAA_SERVER_BACKUPS: at('here'), AAA_RETRY_MS: '1' },
   })
   return { status, said: stdout + stderr, asked: readFileSync(at('asked'), 'utf8').trim().split('\n').length }

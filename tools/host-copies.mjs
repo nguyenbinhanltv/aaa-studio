@@ -1,9 +1,9 @@
 // The hosted Studio's nightly copies, brought to this machine (docs/operations/hosted.md). It needs nothing but Node, tar and
 // a kubectl that reaches the cluster; it reads there and changes nothing.
-//   node tools/host-backup.mjs                bring what is not here yet, compare every file with its SHA-256, keep the newest 14
-//   node tools/host-backup.mjs --install      macOS: do that every day at ten and at sign-in, with a copy of this file, so the
+//   node tools/host-copies.mjs                bring what is not here yet, compare every file with its SHA-256, keep the newest 14
+//   node tools/host-copies.mjs --install      macOS: do that every day at ten and at sign-in, with a copy of this file, so the
 //                                             job does not depend on this folder or its branch; run it again after a change here
-//   node tools/host-backup.mjs --uninstall    take the daily job away; the copies stay
+//   node tools/host-copies.mjs --uninstall    take the daily job away; the copies stay
 //   AAA_SERVER_BACKUPS   where they go; default ~/AAAStudio/server-backups
 //   KUBE_CONTEXT         default alandev
 import { execFile, execFileSync, spawn } from 'node:child_process'
@@ -63,7 +63,7 @@ async function run() {
 // The daily job.
 const LABEL = 'aaa-studio.server-backup'
 const plist = join(homedir(), 'Library', 'LaunchAgents', LABEL + '.plist')
-const agent = join(dir, 'host-backup.mjs')
+const agent = join(dir, 'host-copies.mjs')
 const launchctl = (...args) => execFileSync('launchctl', args, { stdio: 'pipe' })
 const loaded = () => {
   try {
@@ -133,8 +133,8 @@ try {
   else if (mode === '--daily') await daily()
   else if (mode === '--install') install()
   else if (mode === '--uninstall') uninstall()
-  else throw Error('usage: node tools/host-backup.mjs [--install|--uninstall]')
+  else throw Error('usage: node tools/host-copies.mjs [--install|--uninstall]')
 } catch (e) {
-  console.error('host-backup: ' + e.message)
+  console.error('host-copies: ' + e.message)
   process.exitCode = 1
 }
