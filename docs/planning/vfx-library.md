@@ -1,6 +1,6 @@
 # VFX library: new sources
 
-**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V3 and V4 approved the same day. V1 to V3 are built; V2's numbers are [below](#what-v2-found). V5 to V7 wait for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
+**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V3 and V4 approved the same day. V1 to V4 are built; what they cost is [below](#what-v4-built). V5 to V7 wait for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
 
 ## What is there today
 
@@ -68,6 +68,30 @@ For comparison, four effects of 00GameDevs in their cards' framing: Fireball 0.1
 - **Filters**: element, plays once or continuous, source. Eteru's presets say their element and whether they loop; for 00GameDevs the elements are the schools of its own catalogue (`apps/studio/vfx/tags.ts`), and the 12 effects it gives none have none here.
 - **Adjust** on an Eteru effect: three colours, size, density, turbulence, speed, variation. The effect is built again from its settings, which compiles nothing, and shows in the next frame or two. All of them change the picture in each of the five effects, and taking them back gives the same picture to the pixel.
 - **Kept** in the browser and with the project, as the document's part `vfx.effects`.
+
+## What V4 built
+
+35 more effects of Eteru, 40 with those of V2: eight weapon and claw sweeps, six hits and parries, six steps and landings, four of water, three of weather, two fires, two marks on the ground, three buffs, two states of a body, three rewards and one shot. Five groups came with them: weather, fires, ground marks, status, level-up and loot. Each has a name in both languages, a card picture and a camera of its own, set by eye.
+
+**Their cost** is measured by `tools/studio/vfx-cost.mjs` and kept in `vendor/eteru/manifest.json`; the card says it. It is the effect's own GPU time on this Mac (M4) at 1920 x 1080, 7 m away, at 16 moments of its length. The GPU changes its clock as it likes and the same picture then takes up to three times as long, so each picture is timed against an empty one drawn right after it; two runs agree within about a quarter. V2's numbers did not do this: it gave Rock Splitter 5.7 ms where this gives 3.6.
+
+33 of the 40 stay under 2 ms as they are. The other seven:
+
+| Effect | Full: middle, highest ms | In the scene: middle, highest ms |
+|---|---|---|
+| Rock Splitter · Iron | 0.2, 3.6 | level 2: 0.1, 0.7 |
+| Avalanche Hammer · Quartz | 0.9, 3.6 | level 2: 0.3, 0.7 |
+| Spear Wedge · Iron | 0.6, 2.8 | level 2: 0.1, 0.7 |
+| Broadside | 1.4, 3.4 | level 2: 0.7, 1.9 |
+| Throat of the Ocean | 2.0, 2.4 | level 1: 1.5, 1.8 |
+| Campfire | 2.4, 2.5 | level 1: 1.7, 1.9 |
+| Curtain of fire | 7.4, 8.0 | room only |
+
+The lighter levels were compared with the full ones by eye. Throat of the Ocean shows torn triangles at its rim from level 2 on, so it stops at level 1. Curtain of Fire fills the picture with smoke and is over 2 ms even at the engine's lightest level, so it plays in the room only and its card says why.
+
+**Adjust** shows only what changes the picture (`tools/studio/vfx-settings.mjs`): turbulence does nothing in Downpour and Broken Bulwark, nor the dark colour in Light Snow and Critical Hit, so those four go without that control.
+
+**Worth a second look when the next ones are chosen:** Heavy Slash and Katana Draw draw nearly the same crescent. Critical Hit is the faintest, a puff of soft stars without a flash.
 
 ## How Eteru comes in
 

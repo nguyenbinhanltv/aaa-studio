@@ -19,13 +19,142 @@
   },
   "assets": [
     {
+      "id": "eteru-heavy-slash",
+      "preset": 252,
+      "name": "Heavy Slash",
+      "category": "melee",
+      "seconds": 1.18,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=252",
+      "gpu": [
+        0.7,
+        1.3
+      ]
+    },
+    {
       "id": "eteru-rock-splitter-iron",
       "preset": 1981,
       "name": "Rock Splitter · Iron",
       "category": "melee",
       "seconds": 1.94,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=1981",
+      "gpu": [
+        0.2,
+        3.6
+      ],
       "sceneDetail": 2,
-      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=1981"
+      "sceneGpu": [
+        0.1,
+        0.7
+      ]
+    },
+    {
+      "id": "eteru-rising-cut-iron",
+      "preset": 2001,
+      "name": "Rising Cut · Iron",
+      "category": "melee",
+      "seconds": 1.46,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2001",
+      "gpu": [
+        0.1,
+        1.7
+      ]
+    },
+    {
+      "id": "eteru-avalanche-hammer-quartz",
+      "preset": 2014,
+      "name": "Avalanche Hammer · Quartz",
+      "category": "melee",
+      "seconds": 2.8,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2014",
+      "gpu": [
+        0.9,
+        3.6
+      ],
+      "sceneDetail": 2,
+      "sceneGpu": [
+        0.3,
+        0.7
+      ]
+    },
+    {
+      "id": "eteru-spear-wedge-iron",
+      "preset": 2021,
+      "name": "Spear Wedge · Iron",
+      "category": "melee",
+      "seconds": 1.85,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2021",
+      "gpu": [
+        0.6,
+        2.8
+      ],
+      "sceneDetail": 2,
+      "sceneGpu": [
+        0.1,
+        0.7
+      ]
+    },
+    {
+      "id": "eteru-glaive-sweep-iron",
+      "preset": 2091,
+      "name": "Glaive Sweep · Iron",
+      "category": "melee",
+      "seconds": 2.22,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2091",
+      "gpu": [
+        0.6,
+        2
+      ]
+    },
+    {
+      "id": "eteru-beast-claws-lightning",
+      "preset": 2192,
+      "name": "Beast Claws · Lightning",
+      "category": "melee",
+      "seconds": 1.65,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2192",
+      "gpu": [
+        0.2,
+        1.8
+      ]
+    },
+    {
+      "id": "eteru-katana-draw",
+      "preset": 266,
+      "name": "Katana Draw",
+      "category": "melee",
+      "seconds": 1.11,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=266",
+      "gpu": [
+        0.4,
+        0.7
+      ]
+    },
+    {
+      "id": "eteru-critical-hit",
+      "preset": 320,
+      "name": "Critical Hit",
+      "category": "hit",
+      "seconds": 0.61,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=320",
+      "gpu": [
+        0,
+        0.1
+      ],
+      "fixed": [
+        "colors.0"
+      ]
+    },
+    {
+      "id": "eteru-parry-window",
+      "preset": 973,
+      "name": "Parry Window",
+      "category": "hit",
+      "seconds": 0.78,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=973",
+      "gpu": [
+        0,
+        0.1
+      ]
     },
     {
       "id": "eteru-contact-spark",
@@ -33,15 +162,62 @@
       "name": "Contact spark",
       "category": "hit",
       "seconds": 0.88,
-      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4794"
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4794",
+      "gpu": [
+        0,
+        0.1
+      ]
     },
     {
-      "id": "eteru-splash-crown",
-      "preset": 4545,
-      "name": "Splash Crown",
-      "category": "water",
-      "seconds": 3.2,
-      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4545"
+      "id": "eteru-weapon-clash",
+      "preset": 339,
+      "name": "Weapon Clash",
+      "category": "hit",
+      "seconds": 0.52,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=339",
+      "gpu": [
+        0,
+        0.1
+      ]
+    },
+    {
+      "id": "eteru-shield-ricochet",
+      "preset": 4333,
+      "name": "Shield Ricochet",
+      "category": "hit",
+      "seconds": 3.55,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4333",
+      "gpu": [
+        0.2,
+        1.2
+      ]
+    },
+    {
+      "id": "eteru-broken-bulwark",
+      "preset": 4644,
+      "name": "Broken bulwark",
+      "category": "hit",
+      "seconds": 5.7,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4644",
+      "gpu": [
+        0.2,
+        0.7
+      ],
+      "fixed": [
+        "turbulence"
+      ]
+    },
+    {
+      "id": "eteru-footfall-dry-earth",
+      "preset": 1477,
+      "name": "Footfall · Dry earth",
+      "category": "step",
+      "seconds": 1.34,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=1477",
+      "gpu": [
+        0.1,
+        0.1
+      ]
     },
     {
       "id": "eteru-hiking-boots-clay",
@@ -49,7 +225,224 @@
       "name": "Hiking boots · Clay",
       "category": "step",
       "seconds": 5.865,
-      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2302"
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2302",
+      "gpu": [
+        0.2,
+        0.4
+      ]
+    },
+    {
+      "id": "eteru-hiking-boots-snow",
+      "preset": 2303,
+      "name": "Hiking boots · Snow",
+      "category": "step",
+      "seconds": 3.68,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2303",
+      "gpu": [
+        0.4,
+        0.4
+      ]
+    },
+    {
+      "id": "eteru-hiking-boots-water",
+      "preset": 2304,
+      "name": "Hiking boots · Water",
+      "category": "step",
+      "seconds": 5.87,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2304",
+      "gpu": [
+        0.2,
+        0.4
+      ]
+    },
+    {
+      "id": "eteru-hiking-boots-sand",
+      "preset": 2310,
+      "name": "Hiking boots · Sand",
+      "category": "step",
+      "seconds": 5.87,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2310",
+      "gpu": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "id": "eteru-heavy-landing",
+      "preset": 28,
+      "name": "Heavy Landing",
+      "category": "step",
+      "seconds": 2.66,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=28",
+      "gpu": [
+        1,
+        1.2
+      ]
+    },
+    {
+      "id": "eteru-splash-crown",
+      "preset": 4545,
+      "name": "Splash Crown",
+      "category": "water",
+      "seconds": 3.2,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4545",
+      "gpu": [
+        1.2,
+        1.8
+      ]
+    },
+    {
+      "id": "eteru-broadside",
+      "preset": 4806,
+      "name": "Broadside",
+      "category": "water",
+      "seconds": 4.6,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4806",
+      "gpu": [
+        1.4,
+        3.4
+      ],
+      "sceneDetail": 2,
+      "sceneGpu": [
+        0.7,
+        1.9
+      ]
+    },
+    {
+      "id": "eteru-cataract",
+      "preset": 4548,
+      "name": "Cataract",
+      "category": "water",
+      "seconds": 6,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4548",
+      "gpu": [
+        1.3,
+        1.4
+      ]
+    },
+    {
+      "id": "eteru-throat-of-the-ocean",
+      "preset": 4541,
+      "name": "Throat of the Ocean",
+      "category": "water",
+      "seconds": 8,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4541",
+      "gpu": [
+        2,
+        2.4
+      ],
+      "sceneDetail": 1,
+      "sceneGpu": [
+        1.5,
+        1.8
+      ]
+    },
+    {
+      "id": "eteru-downpour",
+      "preset": 52,
+      "name": "Downpour",
+      "category": "weather",
+      "seconds": 3.64,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=52",
+      "gpu": [
+        0.3,
+        0.3
+      ],
+      "fixed": [
+        "turbulence"
+      ]
+    },
+    {
+      "id": "eteru-light-snow",
+      "preset": 57,
+      "name": "Light Snow",
+      "category": "weather",
+      "seconds": 8,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=57",
+      "gpu": [
+        0,
+        0.1
+      ],
+      "fixed": [
+        "colors.0"
+      ]
+    },
+    {
+      "id": "eteru-cherry-blossoms",
+      "preset": 104,
+      "name": "Cherry Blossoms",
+      "category": "weather",
+      "seconds": 6.67,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=104",
+      "gpu": [
+        0,
+        0.2
+      ]
+    },
+    {
+      "id": "eteru-campfire",
+      "preset": 203,
+      "name": "Campfire",
+      "category": "fire",
+      "seconds": 5,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=203",
+      "gpu": [
+        2.4,
+        2.5
+      ],
+      "sceneDetail": 1,
+      "sceneGpu": [
+        1.7,
+        1.9
+      ]
+    },
+    {
+      "id": "eteru-curtain-of-fire",
+      "preset": 4781,
+      "name": "Curtain of fire",
+      "category": "fire",
+      "seconds": 7.7,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=4781",
+      "gpu": [
+        7.4,
+        8
+      ]
+    },
+    {
+      "id": "eteru-earth-fissure",
+      "preset": 551,
+      "name": "Earth Fissure",
+      "category": "ground",
+      "seconds": 2.93,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=551",
+      "gpu": [
+        0.7,
+        0.8
+      ]
+    },
+    {
+      "id": "eteru-ground-impact-low-force",
+      "preset": 1453,
+      "name": "Ground impact · Low force",
+      "category": "ground",
+      "seconds": 2.06,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=1453",
+      "gpu": [
+        0.2,
+        0.3
+      ]
+    },
+    {
+      "id": "eteru-battle-rage-amber",
+      "preset": 2589,
+      "name": "Battle rage · Amber",
+      "category": "buff",
+      "seconds": 2.1,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2589",
+      "gpu": [
+        0.6,
+        0.7
+      ]
     },
     {
       "id": "eteru-haste-amber",
@@ -57,7 +450,95 @@
       "name": "Haste · amber",
       "category": "buff",
       "seconds": 2.72,
-      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2597"
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2597",
+      "gpu": [
+        0.6,
+        0.7
+      ]
+    },
+    {
+      "id": "eteru-regeneration-jade",
+      "preset": 2616,
+      "name": "Regeneration · Jade",
+      "category": "buff",
+      "seconds": 5.38,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=2616",
+      "gpu": [
+        0.9,
+        1
+      ]
+    },
+    {
+      "id": "eteru-burning",
+      "preset": 901,
+      "name": "Burning",
+      "category": "status",
+      "seconds": 5,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=901",
+      "gpu": [
+        1.4,
+        1.5
+      ]
+    },
+    {
+      "id": "eteru-chilled",
+      "preset": 905,
+      "name": "Chilled",
+      "category": "status",
+      "seconds": 8,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=905",
+      "gpu": [
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "id": "eteru-level-up",
+      "preset": 982,
+      "name": "Level Up",
+      "category": "feedback",
+      "seconds": 1.47,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=982",
+      "gpu": [
+        0.4,
+        0.4
+      ]
+    },
+    {
+      "id": "eteru-item-pickup",
+      "preset": 987,
+      "name": "Item Pickup",
+      "category": "feedback",
+      "seconds": 2.09,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=987",
+      "gpu": [
+        0.1,
+        0.2
+      ]
+    },
+    {
+      "id": "eteru-legendary-loot",
+      "preset": 986,
+      "name": "Legendary Loot",
+      "category": "feedback",
+      "seconds": 4.44,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=986",
+      "gpu": [
+        0.1,
+        0.1
+      ]
+    },
+    {
+      "id": "eteru-ember-arrow",
+      "preset": 1001,
+      "name": "Ember Arrow · Single shot",
+      "category": "projectile",
+      "seconds": 2.6,
+      "page": "https://sunnev.github.io/Eteru-ThreeJS-VFX/?fx=1001",
+      "gpu": [
+        0,
+        0.2
+      ]
     }
   ]
 }

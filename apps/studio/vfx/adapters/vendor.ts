@@ -19,6 +19,12 @@ export interface VendorEntry {
   /** Eteru: how much its engine leaves out in the Studio's scene (its detail levels, 0 all to 3 least), for an effect
    *  that costs more than a skill may when a fight is watched close (docs/planning/vfx-library.md). */
   sceneDetail?: number;
+  /** Eteru: its GPU time seen as close as a fight is, the middle and the highest over its length, in ms
+   *  (tools/studio/vfx-cost.mjs); `sceneGpu` at `sceneDetail`. */
+  gpu?: [number, number];
+  sceneGpu?: [number, number];
+  /** Eteru: settings that change nothing in this effect, "turbulence" or "colors.0" (tools/studio/vfx-settings.mjs). */
+  fixed?: string[];
   /** Eteru: its preset's element, whether it goes on until it is stopped, and its three colours (dark, main, bright).
    *  The other source's are in tags.ts. */
   element?: string;

@@ -387,6 +387,16 @@ try {
     await page.click('#studio [data-hook="tweaks"] [data-cmd="lib.tweak.reset"]')
     assert(apart(first, await picture()) <= 0.002, '"Về bản gốc" gives another picture')
     assert.equal(await kept(), null)
+    // A setting that changes nothing in an effect has no control; the measured GPU time is told, and why a heavy one stays here.
+    const facts = (x) => v(async (x) => {
+      await window.__studio.vfx.library().view(x)
+      const p = document.querySelector('#studio [data-hook="card-facts"]')
+      return { colours: p.querySelectorAll('[data-hook="tweaks"] input[type="color"]').length, numbers: [...p.querySelectorAll('[data-hook="tweak"]')].map((e) => e.dataset.setting), gpu: p.querySelector('[data-fact="gpu"]')?.textContent ?? '', place: !!p.querySelector('[data-cmd="lib.place"], [data-cmd="lib.unplace"]'), text: p.textContent }
+    }, x)
+    const rain = await facts('eteru-downpour'), snow = await facts('eteru-light-snow'), wall = await facts('eteru-curtain-of-fire'), camp = await facts('eteru-campfire')
+    assert.deepEqual([rain.colours, rain.numbers, snow.colours], [3, ['scale', 'density', 'rate', 'seed'], 2], 'controls: ' + JSON.stringify([rain, snow]))
+    assert(eteru.assets.every((e) => e.gpu) && /ms/.test(rain.gpu) && /bản nhẹ/.test(camp.gpu), 'GPU: ' + rain.gpu + ' | ' + camp.gpu)
+    assert(camp.place && !wall.place && /bản nhẹ nhất/.test(wall.text), 'the heavy one: ' + wall.text)
     await v(() => window.__studio.vfx.library().view('fireball'))
     assert.equal(await v(() => document.querySelectorAll('#studio [data-hook="card-facts"] [data-hook="tweaks"]').length), 0, 'an effect of 00GameDevs has controls')
     await v(() => window.__studio.vfx.close())

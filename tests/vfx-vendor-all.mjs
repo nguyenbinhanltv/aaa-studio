@@ -79,7 +79,8 @@ try {
       errors.length = 0
       let r
       try {
-        r = await v((id) => window.__studio.vfx.sceneCheck(id), e.id)
+        // Too heavy for a fight at every detail level (tools/studio/vfx-cost.mjs): the room only.
+        r = e.gpu?.[1] > 2 && !e.sceneDetail ? { ok: false, reason: `heavy: ${e.gpu[1]} ms of the GPU` } : await v((id) => window.__studio.vfx.sceneCheck(id), e.id)
       } catch (err) {
         r = { id: e.id, ok: false, reason: err.message.split('\n')[0] }
       }
