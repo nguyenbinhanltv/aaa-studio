@@ -1,6 +1,6 @@
 import { editableProject } from './packages.ts'
 import { z } from 'zod'
-import { ensure, Fault, id, hash, fingerprint, objectOf, type Store, type Tx } from './db.ts'
+import { digest, ensure, Fault, id, hash, fingerprint, nameOf, objectOf, type Store, type Tx } from './db.ts'
 
 export const ref = z.object({ asset: id, rev: z.number().int().positive() }).strict()
 export type Ref = z.infer<typeof ref>
@@ -33,9 +33,9 @@ export async function register(s: Tx, p: string, profile: unknown, contract: unk
     if (await editableProject(t, p)) {
       ensure(!(await t.get('select 1 from project_profiles where project=? and hash<>?', p, a)), 'PROFILE_CONFLICT')
     }
-    await t.run('insert or ignore into projects values (?,?)', p, Date.now())
-    await t.run('insert or ignore into project_profiles values(?,?,?)', p, a, JSON.stringify(profile))
-    await t.run('insert or ignore into move_contracts values(?,?,?,?)', p, b, a, JSON.stringify(contract))
+    await t.run('insert into projects values(?,?) on conflict do nothing', p, Date.now())
+    await t.run('insert into project_profiles values(?,?,?) on conflict do nothing', p, a, JSON.stringify(profile))
+    await t.run('insert into move_contracts values(?,?,?,?) on conflict do nothing', p, b, a, JSON.stringify(contract))
     ensure(
       (await t.one('select profile from move_contracts where project=? and hash=?', p, b)).profile === a,
       'PROFILE_CONFLICT',
@@ -98,20 +98,21 @@ export type Keep = (data: Buffer) => Promise<string>
 const NOT_YET = Symbol('its files are not written yet')
 /** Rows that name new files. No file is written while a transaction is open, and no row names a file that is not there: the
  *  work runs, and when it asked for files the store does not have, it is undone, they are written, and it runs again. So it
- *  checks everything in the transaction that counts, and it asks for the same files each time. */
-export async function keeping<T>(s: Store, p: string, work: (t: Tx, keep: Keep) => Promise<T>): Promise<T> {
-  const sound = new Set<string>()
+ *  checks everything in the transaction that counts, and it asks for the same files each time. `read`: a file that was read
+ *  just now and has the content its name says. */
+export async function keeping<T>(s: Store, p: string, work: (t: Tx, keep: Keep) => Promise<T>, read?: string): Promise<T> {
+  const sound = new Set(read && [read])
   for (let tries = 0; tries < 5; tries++) {
     const wanted = new Map<string, Buffer>()
     try {
       return await s.tx(async (t) => {
         const result = await work(t, async (data) => {
           const h = hash(data)
-          if (sound.has(h)) return h
-          if (await t.files.has(objectOf(p, h))) {
+          if (!(await t.files.has(objectOf(p, h)))) wanted.set(h, data)
+          else if (!sound.has(h)) {
             await t.bytes(p, h)
             sound.add(h)
-          } else wanted.set(h, data)
+          }
           return h
         })
         if (wanted.size) throw NOT_YET
@@ -121,11 +122,33 @@ export async function keeping<T>(s: Store, p: string, work: (t: Tx, keep: Keep) 
       if (e !== NOT_YET) throw e
     }
     for (const [h, data] of wanted) {
-      await s.files.put(objectOf(p, h), data)
+      await s.files.add(objectOf(p, h), data)
       sound.add(h)
     }
   }
   throw new Fault('BUSY')
+}
+
+/** Take files away that no row names any more. Asked and done in one transaction: a save that counts on such a file at the
+ *  same moment comes before, and keeps it, or after, and writes it again. */
+export async function forget(s: Store, p: string, hashes: string[]) {
+  let gone = 0
+  for (const h of hashes)
+    await s.tx(async (t) => {
+      if (await t.get('select 1 from blobs where project=? and hash=?', p, h)) return
+      await s.files.remove(objectOf(p, h))
+      await s.files.remove(nameOf(p, 'pictures', h))
+      gone++
+    })
+  return gone
+}
+const WEEK = 7 * 24 * 3600 * 1000
+/** What saves left behind that ended between their files and their rows. For a nightly run; a file stays for a week, so
+ *  that no save still under way loses one. */
+export async function sweep(s: Store, p: string, before = Date.now() - WEEK) {
+  const known = new Set((await s.all('select hash from blobs where project=?', p)).map((r) => String(r.hash)))
+  const old = (await s.files.list(nameOf(p, 'objects'))).filter((f) => f.at < before).map((f) => f.name.split('/').at(-1)!)
+  return forget(s, p, old.filter((h) => digest.safeParse(h).success && !known.has(h)))
 }
 
 /** A revision that was read and found whole: what addRevision takes. */
@@ -166,10 +189,10 @@ export async function addRevision(t: Tx, keep: Keep, p: string, a: string, contr
     ensure(((await t.get('select head from assets where project=? and asset=?', p, a))?.head ?? 0) === v.base, 'STALE_BASE')
   for (const f of v.files) await keep(f.data)
   if (prior) {
-    await t.run('insert or ignore into import_map values(?,?,?,?,?)', p, v.source, h, a, prior.rev)
+    await t.run('insert into import_map values(?,?,?,?,?) on conflict do nothing', p, v.source, h, a, prior.rev)
     return Number(prior.rev)
   }
-  await t.run('insert or ignore into assets values(?,?,0)', p, a)
+  await t.run('insert into assets values(?,?,0) on conflict do nothing', p, a)
   ensure(
     (await t.run('update assets set head=head+1 where project=? and asset=? and head=?', p, a, v.base)) === 1,
     'STALE_BASE',
@@ -187,7 +210,7 @@ export async function addRevision(t: Tx, keep: Keep, p: string, a: string, contr
   )
   await t.run('insert into rights values(?,?,?,?,?)', p, a, rev, v.scope, v.proof)
   for (const f of v.files) {
-    await t.run('insert or ignore into blobs values(?,?,?)', p, f.hash, f.bytes)
+    await t.run('insert into blobs values(?,?,?) on conflict do nothing', p, f.hash, f.bytes)
     await t.run('insert into version_files values(?,?,?,?,?)', p, a, rev, f.name, f.hash)
   }
   for (const d of v.dependencies)

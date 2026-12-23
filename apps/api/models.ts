@@ -5,7 +5,7 @@
 // are only read here; `rev` is the version's number.
 import { z } from 'zod'
 import { ensure, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
-import { inspect } from './catalog.ts'
+import { forget, inspect } from './catalog.ts'
 import { avatarIndex, avatarVersionFile } from './avatars.ts'
 import { characterRights, fileTerms, gltfHead, rightsOf } from './rights.ts'
 
@@ -86,8 +86,7 @@ const files = (s: Tx, project: string, asset: string) =>
 /** The models a restore of the document would bring back. */
 const inBackup = async (docs: Documents) => new Set((await Promise.all(docs.backups.map((r) => docs.models(r)))).flat().map((m) => m.id))
 
-export async function models(s: Store, project: string, cmd: z.infer<typeof modelCommand>, documents: (t: Tx) => Promise<Documents>) {
-  if (cmd.action === 'purge') return purge(s, project, cmd.id, documents)
+export async function models(s: Tx, project: string, cmd: Exclude<z.infer<typeof modelCommand>, { action: 'purge' }>, docs: Documents) {
   if (cmd.action === 'characters')
     return {
       characters: await Promise.all(
@@ -101,7 +100,6 @@ export async function models(s: Store, project: string, cmd: z.infer<typeof mode
         })),
       ),
     }
-  const docs = await documents(s)
   const now = await docs.models(docs.head)
   if (cmd.action === 'deleted') {
     const backed = await inBackup(docs)
@@ -143,7 +141,7 @@ export async function models(s: Store, project: string, cmd: z.infer<typeof mode
   return { versions: await Promise.all(all.map(async (v) => ({ ...v, ...facts(await gltfHead(s, project, v.hash)), forbids: (await fileTerms(s, project, v.hash)).forbids }))) }
 }
 /** Delete for good: the model's versions, and each file nothing else uses. */
-async function purge(s: Store, project: string, asset: string, documents: (t: Tx) => Promise<Documents>) {
+export async function purge(s: Store, project: string, asset: string, documents: (t: Tx) => Promise<Documents>) {
   const free = await s.tx(async (t) => {
     ensure(asset.startsWith('local-') && (await t.get('select 1 from assets where project=? and asset=?', project, asset)), 'NOT_FOUND')
     const docs = await documents(t)
@@ -163,10 +161,7 @@ async function purge(s: Store, project: string, asset: string, documents: (t: Tx
     await t.audit(project, 'model-purge', asset, { files: held.size, bytes: sum(held) })
     return held
   })
-  for (const hash of free.keys()) {
-    await s.files.remove(objectOf(project, hash))
-    await s.files.remove(nameOf(project, 'pictures', hash))
-  }
+  await forget(s, project, [...free.keys()])
   return { freed: sum(free) }
 }
 const sum = (sizes: Map<unknown, number>) => [...sizes.values()].reduce((a, b) => a + b, 0)

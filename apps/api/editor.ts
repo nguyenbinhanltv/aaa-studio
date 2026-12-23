@@ -8,7 +8,8 @@ import { addRevision, inspect, keeping, register, sealed, type Keep } from './ca
 import { agentCommand, agents, change, inboxFiles, type Work } from './changes.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
-import { heldCharacter, heldModel, modelCommand, modelHash, models } from './models.ts'
+import { checkGlb } from './uploads.ts'
+import { heldCharacter, heldModel, modelCommand, modelHash, models, purge } from './models.ts'
 import { characterRights, checkRights, fileTerms, proofOf, rights, rightsOf, sameRights, termsOf, type Rights } from './rights.ts'
 
 // Default only for callers of the original single-project API: the package whose project.json says "legacy": true
@@ -132,8 +133,14 @@ export const documentCommand = z.discriminatedUnion('action', [
       request,
       state: changes,
       upload: z
-        .object({ label: short, base64: z.string().base64(), replace: id.optional() })
+        .object({
+          label: short,
+          hash: digest.optional().describe('Of a file sent before (POST .../models).'),
+          base64: z.string().base64().optional().describe('Or the file itself, for a small one.'),
+          replace: id.optional(),
+        })
         .strict()
+        .refine((u) => (u.hash === undefined) !== (u.base64 === undefined), { path: ['base64'], message: 'Give "hash" or "base64"' })
         .optional(),
       // What the document's models, and the workshop's finished characters, may be used for: a record that differs from its version's makes a new version. `hash`
       // is the file it was written for, so that it never lands on one another window has put in since.
@@ -181,23 +188,6 @@ function merge(held: Parts, input: z.infer<typeof changes>): Parts {
 }
 async function modelFile(s: Tx, project: string, item: z.infer<typeof model>) {
   return s.bytes(project, await modelHash(s, project, item))
-}
-function checkGlb(bytes: Buffer) {
-  ensure(bytes.length <= 22 * 1024 ** 2, 'BODY_LIMIT')
-  ensure(
-    bytes.length > 20 &&
-      bytes.toString('ascii', 0, 4) === 'glTF' &&
-      bytes.readUInt32LE(4) === 2 &&
-      bytes.readUInt32LE(8) === bytes.length &&
-      bytes.toString('ascii', 16, 20) === 'JSON' &&
-      bytes.readUInt32LE(12) <= bytes.length - 20,
-    'INVALID_GLB',
-  )
-  const doc = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)))
-  ensure(doc?.asset?.version === '2.0' && Array.isArray(doc.scenes), 'INVALID_GLB')
-  for (const group of [doc.buffers, doc.images]) {
-    ensure(group === undefined || (Array.isArray(group) && group.every((e) => !e.uri)), 'EXTERNAL_URI')
-  }
 }
 /** What writes a project's documents and models in a transaction of keeping(); each answers with the new revision's number. */
 function writes(t: Tx, keep: Keep, project: string, contract: string) {
@@ -262,7 +252,7 @@ const latest = async (s: Tx, project: string, asset: string) => Number((await s.
 /** What agents change here, and the user's word on it (changes.ts). `by` has been read by `author`. */
 export async function agentWork(s: Store, contract: string, project: string, cmd: Work, by: string | undefined, who: 'user' | 'agent') {
   const reads = (t: Tx) => ({ at: (revision: number) => savedAt(t, project, revision), head: () => headOf(t, project) })
-  if (cmd.action === 'agents') return agents(s, project, cmd.may, reads(s))
+  if (cmd.action === 'agents') return agents(s, project, cmd.may, reads)
   // Read before the transaction, so that it is short; and a new model keeps its id when keeping() runs the work again.
   const files = cmd.action === 'change' ? await inboxFiles(s, project, cmd.changes) : new Map<string, Buffer>()
   const names = [...Array(cmd.action === 'change' ? cmd.changes.length : 0)].map(() => 'local-' + randomUUID())
@@ -274,7 +264,7 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
       who,
       write: async (doc, metadata) => putDocument(await headOf(t, project), doc, metadata),
       async model(nth, bytes, label, { author, source, licence }, replace, test) {
-        checkGlb(bytes)
+        await checkGlb(bytes.length, (start, length) => bytes.subarray(start, start + length))
         const asset = replace ?? (test ? 'new' : names[nth])
         const base = replace ? await latest(t, project, asset) : 0
         return { id: asset, label, rev: test ? base + 1 : await put(asset, base, 'model.glb', bytes, { scope: 'private', author, source, licence }) }
@@ -285,14 +275,17 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
 export async function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
   id.parse(project)
   const saver = author.parse(by)
-  if (input === undefined) return answer(s, project, await headOf(s, project))
+  if (input === undefined) return s.look(async (t) => answer(t, project, await headOf(t, project)))
   const library = modelCommand.safeParse(input)
-  if (library.success)
-    return models(s, project, library.data, async (t) => ({
-      models: async (revision) => (await savedAt(t, project, revision)).models,
+  if (library.success) {
+    const documents = async (t: Tx) => ({
+      models: async (revision: number) => (await savedAt(t, project, revision)).models,
       head: await headOf(t, project),
       backups: (await t.all("select detail from audit_events where project=? and event='editor-reset'", project)).map((row) => JSON.parse(row.detail).revision as number),
-    }))
+    })
+    const { data } = library
+    return data.action === 'purge' ? purge(s, project, data.id, documents) : s.look(async (t) => models(t, project, data, await documents(t)))
+  }
   const picture = pictureCommand.safeParse(input)
   if (picture.success) return pictures(s, project, picture.data)
   const agent = agentCommand.safeParse(input)
@@ -309,8 +302,9 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
     ensure(head === cmd.base, 'STALE_BASE')
     return false
   }
-  if (await saved(s)) return answer(s, project, cmd.base + 1)
-  const current = await savedAt(s, project, cmd.base)
+  const now = await s.look(async (t) => ((await saved(t)) ? { done: await answer(t, project, cmd.base + 1) } : { current: await savedAt(t, project, cmd.base) }))
+  if (now.done) return now.done
+  const { current } = now
   // Preserve the last committed document plus references to verified immutable objects.
   if (cmd.action === 'reset') {
     for (const m of current.models) await modelFile(s, project, m)
@@ -323,7 +317,8 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
       throw new Fault('BACKUP_FAILED')
     }
   }
-  const upload = cmd.action === 'save' && cmd.upload ? { ...cmd.upload, bytes: Buffer.from(cmd.upload.base64, 'base64'), asset: 'local-' + randomUUID() } : undefined
+  const given = cmd.action === 'save' ? cmd.upload : undefined
+  const upload = given && { ...given, bytes: given.hash ? await s.bytes(project, given.hash) : Buffer.from(given.base64!, 'base64'), asset: 'local-' + randomUUID() }
   // Everything a save rests on is looked at in the transaction that writes it.
   const revision = await keeping(s, project, async (t, keep) => {
     if (await saved(t)) return cmd.base + 1
@@ -353,13 +348,13 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
       }
       if (upload) {
         const { bytes, label, replace } = upload
-        checkGlb(bytes)
+        const glb = await checkGlb(bytes.length, (start, length) => bytes.subarray(start, start + length))
         const old = state.models.find((m) => m.id === replace)
         ensure(!replace || old, 'UNKNOWN_MODEL')
         const a = old?.id ?? upload.asset
         // A new file is only for here until someone says otherwise. Its own terms name the maker; a file that names none
         // keeps what was written of the one it replaces.
-        const terms = termsOf(JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))))
+        const terms = termsOf(glb)
         const kept = old && !terms.author && !terms.licence && (await rightsOf(t, project, await inspect(t, project, a, old.rev)))
         const rev = await put(a, old ? await latest(t, project, a) : 0, 'model.glb', bytes, kept ? { ...kept, scope: 'private' } : undefined)
         state.models = state.models
@@ -371,7 +366,7 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
       ensure(
         cmd.revision <= cmd.base &&
           (await t.get(
-            "select 1 from audit_events where project=? and event='editor-reset' and json_extract(detail,'$.revision')=?",
+            "select 1 from audit_events where project=? and event='editor-reset' and cast(detail->>'revision' as integer)=?",
             project,
             cmd.revision,
           )),
@@ -381,8 +376,8 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
       for (const m of state.models) await modelFile(t, project, m)
     }
     return putDocument(cmd.base, state, { ...(cmd.request && { request: cmd.request, action: cmd.action }), ...(saver && { by: saver, action: cmd.action }) })
-  })
-  return answer(s, project, revision)
+  }, upload?.hash)
+  return s.look((t) => answer(t, project, revision))
 }
 
 // Dev/preview use the same owner-only operations. Never send a session key to the browser.

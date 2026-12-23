@@ -1,12 +1,14 @@
 // The store as the rules see it: rows and files, behind two ports. The rules (catalog.ts, editor.ts, release.ts, jobs.ts,
 // models.ts, rights.ts, avatars.ts) are written once above them and know neither a database nor a disk. What stands below on
-// a person's computer is local.ts: SQLite, and folders in AAA_HOME.
+// a person's computer is local.ts: SQLite, and folders in AAA_HOME. On the server it is postgres.ts and bucket.ts. Their SQL
+// is the one both databases read the same: "on conflict do nothing", and ->> for a field of JSON text.
 //
 //   Tx      rows to read and write, files to read. A function that takes one works inside a transaction and outside
 //   Store   the same, and files to write
 //
 // No file is written while a transaction is open: a transaction hands its work a Tx, which cannot. Rows that name new files
 // are written with keeping() (catalog.ts): the files first, then the rows.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { refusalOf, type Code } from './faults.ts'
@@ -55,7 +57,11 @@ export interface FileReads {
 export interface Files extends FileReads {
   /** Whole or not at all; it takes the place of the one there was. */
   put(name: string, data: Buffer | string): Promise<void>
-  /** A new folder with these files, all of them or none. */
+  /** A file that is never changed, such as one kept by its content: when there is one already, that one stays. */
+  add(name: string, data: Buffer): Promise<void>
+  /** The same for a file of this computer, whose SHA-256 is known. */
+  take(name: string, path: string, sha256: string): Promise<void>
+  /** A new folder with these files. Where it cannot appear at once, the last of them is written last and says it is whole. */
   putAll(folder: string, files: Map<string, Buffer | string>): Promise<void>
   /** No complaint when it is gone already. */
   remove(name: string): Promise<void>
@@ -74,6 +80,8 @@ export abstract class Tx {
   /** All of the work or none of it, and nobody else's between. Its work uses the Tx it is given; inside a transaction it is
    *  a part of that one. */
   abstract tx<T>(work: (t: Tx) => Promise<T>): Promise<T>
+  /** Several questions about one moment: what is saved meanwhile is not seen. It only reads. */
+  abstract look<T>(work: (t: Tx) => Promise<T>): Promise<T>
 
   async one(sql: string, ...args: Value[]): Promise<Row> {
     const row = await this.get(sql, ...args)
@@ -100,6 +108,8 @@ export abstract class Tx {
     )
   }
 }
+/** Whose transaction the code that is running belongs to. */
+const inside = new AsyncLocalStorage<Store>()
 export abstract class Store extends Tx {
   abstract files: Files
   /** Where files of these names stand on this computer, for a person to put some there; none on a server. `make`: when the
@@ -108,6 +118,51 @@ export abstract class Store extends Tx {
     return undefined
   }
   abstract close(): Promise<void>
+  /** In here the store itself would wait for the end of the transaction it is called from. */
+  protected outside() {
+    if (inside.getStore() === this) throw Error('A transaction is open here: use the Tx it gave, the store waits for its end')
+  }
+  protected within<T>(work: () => Promise<T>) {
+    return inside.run(this, work)
+  }
+}
+/** The statements of an open transaction, until it is over. */
+export class Open extends Tx {
+  files: FileReads
+  #does: Pick<Tx, 'get' | 'all' | 'run'>
+  #over = false
+  constructor(does: Pick<Tx, 'get' | 'all' | 'run'>, files: FileReads) {
+    super()
+    this.#does = does
+    this.files = files
+  }
+  #still() {
+    if (this.#over) throw Error('This transaction is over: something in it was not waited for')
+    return this.#does
+  }
+  async get(sql: string, ...args: Value[]) {
+    return this.#still().get(sql, ...args)
+  }
+  async all(sql: string, ...args: Value[]) {
+    return this.#still().all(sql, ...args)
+  }
+  async run(sql: string, ...args: Value[]) {
+    return this.#still().run(sql, ...args)
+  }
+  async tx<T>(work: (t: Tx) => Promise<T>): Promise<T> {
+    return work(this)
+  }
+  async look<T>(work: (t: Tx) => Promise<T>): Promise<T> {
+    return work(this)
+  }
+  end() {
+    this.#over = true
+  }
+}
+/** The name of a file, when it is one: its parts cannot lead out of the store. */
+export function safeName(name: string) {
+  ensure(name.split('/').every((part) => part && part !== '.' && part !== '..' && !/[\\\0]/.test(part)), 'BAD_PATH')
+  return name
 }
 /** A write needs this much to be left. */
-export const ensureRoom = async (s: Store) => ensure((await s.files.free()) > 128 * 1024 ** 2, 'DISK_FULL')
+export const ensureRoom = async (s: Pick<Store, 'files'>) => ensure((await s.files.free()) > 128 * 1024 ** 2, 'DISK_FULL')

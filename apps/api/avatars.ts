@@ -33,16 +33,11 @@ export async function indexAvatars(s: Tx, p: string, items: AvatarItem[], reques
   id.parse(p)
   const now = Date.now()
   await s.tx(async (t) => {
-    await t.run('insert or ignore into projects values(?,?)', p, now)
+    await t.run('insert into projects values(?,?) on conflict do nothing', p, now)
     for (const c of items) {
       ensure(character.test(c.id), 'BAD_AVATAR')
-      await t.run('insert or ignore into assets values(?,?,0)', p, c.id)
-      await t.run(
-        `insert into avatars values(?,?,?,?,?,?,?,null,null,null,?,?) on conflict(project,avatar) do update set
-          name=excluded.name,status=excluded.status,step=excluded.step,level=excluded.level,finished=excluded.finished,
-          updated=excluded.updated,synced=excluded.synced`,
-        p,
-        c.id,
+      await t.run('insert into assets values(?,?,0) on conflict do nothing', p, c.id)
+      const row = [
         c.name.slice(0, 200),
         c.error ? 'broken' : 'active',
         c.step,
@@ -50,7 +45,11 @@ export async function indexAvatars(s: Tx, p: string, items: AvatarItem[], reques
         c.finished ? 1 : 0,
         c.updatedAt,
         now,
-      )
+        p,
+        c.id,
+      ]
+      if (!(await t.run('update avatars set name=?,status=?,step=?,level=?,finished=?,updated=?,synced=? where project=? and avatar=?', ...row)))
+        await t.run('insert into avatars(name,status,step,level,finished,updated,synced,project,avatar) values(?,?,?,?,?,?,?,?,?)', ...row)
     }
     const present = new Set(items.map((c) => c.id))
     const gone = (await t.all("select avatar from avatars where project=? and status<>'trashed'", p))
@@ -84,7 +83,7 @@ export async function addAvatarVersion(s: Store, p: string, avatar: string, give
       return known
     }
     await t.one('select 1 from avatars where project=? and avatar=?', p, avatar)
-    await t.run('insert or ignore into blobs values(?,?,?)', p, h, bytes.length)
+    await t.run('insert into blobs values(?,?,?) on conflict do nothing', p, h, bytes.length)
     const version = Number((await t.one('select coalesce(max(version),0)+1 n from avatar_versions where project=? and avatar=?', p, avatar)).n)
     await t.run('insert into avatar_versions values(?,?,?,?,?,?)', p, avatar, version, h, bytes.length, created)
     await pickAvatarVersion(t, p, avatar, version)
@@ -96,12 +95,10 @@ export async function addAvatarVersion(s: Store, p: string, avatar: string, give
 export async function pickAvatarVersion(s: Tx, p: string, avatar: string, version: number) {
   ensure(Number.isSafeInteger(version) && version > 0, 'BAD_VERSION')
   ensure(await s.get('select 1 from avatar_versions where project=? and avatar=? and version=?', p, avatar, version), 'NOT_FOUND')
-  await s.run(
-    'insert into avatar_current values(?,?,?) on conflict(project,avatar) do update set version=excluded.version',
-    p,
-    avatar,
-    version,
-  )
+  await s.tx(async (t) => {
+    if (!(await t.run('update avatar_current set version=? where project=? and avatar=?', version, p, avatar)))
+      await t.run('insert into avatar_current values(?,?,?)', p, avatar, version)
+  })
   return version
 }
 

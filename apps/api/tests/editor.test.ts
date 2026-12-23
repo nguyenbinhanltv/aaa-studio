@@ -8,9 +8,12 @@ import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { hash, nameOf, objectOf } from '../db.ts'
 import { LocalStore } from '../local.ts'
+import { localOnly, open, whole } from './kept.ts'
 import { init, start, configuredProjects } from '../server.ts'
 import { client, keyPath, project } from '../client.ts'
-import { editor, demoId, localEditor } from '../editor.ts'
+import { agentWork, editor, demoId, localEditor, savedAt } from '../editor.ts'
+import { inboxOf, mayEdit, settings, type Work } from '../changes.ts'
+import { history } from '../contents.ts'
 import { register } from '../catalog.ts'
 import { addAvatarVersion, indexAvatars, pickAvatarVersion } from '../avatars.ts'
 import { createProject, listProjects } from '../projects.ts'
@@ -18,7 +21,7 @@ import { snapshot, restore, verifyStore } from '../backup.ts'
 
 test('model pictures: by the file, replaceable, only pictures, out of a backup', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-pictures-'))
-  const s = await LocalStore.open(join(tmp.path, 'home'))
+  const s = await open(join(tmp.path, 'home'))
   try {
     const contract = await init(s, demoId)
     const ask = async (input: unknown) => editor(s, contract, input) as any
@@ -36,6 +39,7 @@ test('model pictures: by the file, replaceable, only pictures, out of a backup',
     await assert.rejects(async () => ask({ action: 'picture', hash: one, base64: Buffer.alloc(128 * 1024 + 1, 1).toString('base64') }), /BODY_LIMIT/)
     await assert.rejects(async () => ask({ action: 'picture', hash: '../' + one.slice(3), base64: png }))
     assert.equal((await ask(undefined)).revision, 0)
+    if (!(s instanceof LocalStore)) return
     await snapshot(s, join(tmp.path, 'save'))
     await restore(join(tmp.path, 'save'), join(tmp.path, 'restored'))
   } finally {
@@ -69,7 +73,7 @@ const glb = (name: string, n: number, clips = 0) =>
   })
 test('model versions: listed with their numbers, gone back to, put back after a delete, deleted for good', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-versions-'))
-  const s = await LocalStore.open(join(tmp.path, 'home'))
+  const s = await open(join(tmp.path, 'home'))
   try {
     const contract = await init(s, demoId)
     const ask = async (input?: unknown) => editor(s, contract, input) as any
@@ -117,7 +121,40 @@ test('model versions: listed with their numbers, gone back to, put back after a 
     await ask({ action: 'reset', base: (await ask()).revision })
     assert.equal((await ask({ action: 'deleted' })).deleted[0].inBackup, true)
     await assert.rejects(async () => ask({ action: 'purge', id: copy.id }), /MODEL_IN_BACKUP/)
-    await verifyStore(s)
+    await whole(s)
+  } finally {
+    await s.close()
+  }
+})
+
+test('what an agent changes: on the newest document, a model from the inbox, told, and undone', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-agents-'))
+  const s = await open(join(tmp.path, 'home'))
+  try {
+    const contract = await init(s, demoId)
+    const work = (cmd: Work, who: 'user' | 'agent' = 'agent') => agentWork(s, contract, demoId, cmd, 'codex', who) as any
+    const doc = async () => (await editor(s, contract)) as any
+    assert.equal(await mayEdit(s, demoId), 'look')
+    assert.deepEqual([(await work({ action: 'agents', may: 'edit' }, 'user')).may, await mayEdit(s, demoId)], ['edit', 'edit'])
+    await s.files.put(inboxOf(demoId) + '/Thùng gỗ.glb', Buffer.from(glb('thùng', 3), 'base64'))
+    const said = { author: 'An', source: 'a test', licence: 'CC0' }
+    const crate = { change: 'model' as const, file: 'Thùng gỗ.glb'.normalize('NFD'), name: 'Thùng', ...said }
+    const level = { change: 'level' as const, sound: 'sfx_dodge_whoosh', level: 0.5 }
+    assert.deepEqual([(await work({ action: 'change', changes: [level, crate], try: true })).saved, (await doc()).revision], [false, 0])
+    // Two models of one file are two models.
+    const made = await work({ action: 'change', changes: [level, crate, { ...crate, name: 'Thùng nữa' }] })
+    const { revision, state, modelRights } = await doc()
+    assert.deepEqual([made.revision, revision, state.models.map((m: any) => m.label), state.cues], [1, 1, ['Thùng', 'Thùng nữa'], { sfx_dodge_whoosh: 0.5 }])
+    assert.partialDeepStrictEqual(modelRights[state.models[0].id], { scope: 'private', ...said })
+    const { inbox } = await settings(s, demoId, await savedAt(s, demoId, 1), 1, 'here')
+    assert.ok(state.models.some((m: any) => m.id === inbox.files[0].model))
+    await editor(s, contract, { action: 'save', base: 1, state: { note: 'Của tôi', removed: [], labels: {}, view: '', models: state.models } })
+    assert.partialDeepStrictEqual((await work({ action: 'agents' }, 'user')).changes, [{ revision: 1, by: 'codex', undo: true, undone: false }])
+    const back = await work({ action: 'undo', revision: 1 })
+    assert.deepEqual([back.revision, back.left, (await doc()).state.note, (await doc()).state.models, (await doc()).state.cues], [3, [], 'Của tôi', [], {}])
+    assert.partialDeepStrictEqual((await history(s, demoId)).revisions, [{ action: 'undo', undoes: 1, by: 'codex' }, {}, { action: 'change', changes: made.changes }])
+    await assert.rejects(work({ action: 'undo', revision: 1 }), /ALREADY_UNDONE/)
+    await whole(s)
   } finally {
     await s.close()
   }
@@ -125,7 +162,7 @@ test('model versions: listed with their numbers, gone back to, put back after a 
 
 test('rights: a file says who made it, a person says what it may be used for, and each change is a version', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-rights-'))
-  const s = await LocalStore.open(join(tmp.path, 'home'))
+  const s = await open(join(tmp.path, 'home'))
   try {
     const contract = await init(s, demoId)
     const ask = async (input?: unknown) => editor(s, contract, input) as any
@@ -184,7 +221,7 @@ test('rights: a file says who made it, a person says what it may be used for, an
     // A changed record on an older version is the newest version, not the one after it.
     await say(plain, { licence: 'CC BY' })
     assert.deepEqual([await rev(plain), (await ask()).modelRights[plain].licence], [4, 'CC BY'])
-    await verifyStore(s)
+    await whole(s)
   } finally {
     await s.close()
   }
@@ -192,7 +229,7 @@ test('rights: a file says who made it, a person says what it may be used for, an
 
 test('characters: a finished one stands with the models, its versions are the workshop\'s, its rights are kept beside them', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-characters-'))
-  const s = await LocalStore.open(join(tmp.path, 'home'))
+  const s = await open(join(tmp.path, 'home'))
   try {
     const contract = await init(s, demoId)
     const ask = async (input?: unknown) => editor(s, contract, input) as any
@@ -234,7 +271,7 @@ test('characters: a finished one stands with the models, its versions are the wo
     await addAvatarVersion(s, demoId, done, vrm('ba'))
     assert.deepEqual([(await list())[0].rev, (await list())[0].rights.scope], [3, 'private'])
     assert.deepEqual((await ask({ action: 'deleted' })).deleted, [])
-    await verifyStore(s)
+    await whole(s)
     await index(early)
     assert.deepEqual(await list(), [])
   } finally {
@@ -242,7 +279,7 @@ test('characters: a finished one stands with the models, its versions are the wo
   }
 })
 
-test('local defaults, durable in-place edits, conflicting tabs, reversible reset and portable backup', async () => {
+test('local defaults, durable in-place edits, conflicting tabs, reversible reset and portable backup', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-project-'))
   const root = join(tmp.path, 'home')
   delete process.env.AAA_PROJECT
@@ -318,7 +355,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     await other.close()
   }
 })
-test('HTTP editor isolated to demo owner', async () => {
+test('HTTP editor isolated to demo owner', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-editor-api-'))
   const s = await LocalStore.open(tmp.path)
   const http = await start(s, [demoId, 'example'], 0)
@@ -388,7 +425,7 @@ test('HTTP editor isolated to demo owner', async () => {
 // sends the whole document back must not be told "saved" while the other, unchanged, one puts the old value back.
 test('a part sent twice: the side that was changed is kept, and two different changes are refused', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-twice-'))
-  const s = await LocalStore.open(tmp.path)
+  const s = await open(tmp.path)
   try {
     const c = await init(s, demoId)
     const ask = async (input?: unknown) => editor(s, c, input) as any
@@ -427,7 +464,7 @@ test('a part sent twice: the side that was changed is kept, and two different ch
   }
 })
 
-test('backup failure never resets the project and a conflicting profile cannot take its ID', async () => {
+test('backup failure never resets the project and a conflicting profile cannot take its ID', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-editor-backup-'))
   const s = await LocalStore.open(tmp.path)
   try {
@@ -446,7 +483,7 @@ test('backup failure never resets the project and a conflicting profile cannot t
 
 test('a retried write whose answer was lost is applied once', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-editor-retry-'))
-  const s = await LocalStore.open(tmp.path)
+  const s = await open(tmp.path)
   try {
     const c = await init(s, demoId)
     const state = (await editor(s, c) as any).state
@@ -470,7 +507,7 @@ test('a retried write whose answer was lost is applied once', async () => {
   }
 })
 
-test('restore a snapshot taken before migration 007, preserving workspace and annotations', async () => {
+test('restore a snapshot taken before migration 007, preserving workspace and annotations', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-directory-migration-'))
   const s = await LocalStore.open(join(tmp.path, 'store'))
   const copy = join(tmp.path, 'snapshot')

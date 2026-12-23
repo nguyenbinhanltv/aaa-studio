@@ -54,15 +54,20 @@ export function studio() {
 async function request<T = DocumentState>(body?: unknown): Promise<T> {
   if (oldServer && body && typeof body === 'object' && 'state' in body)
     body = { ...body, state: toFormat1((body as { state: Workspace }).state) }
+  return ask('editor', 'application/json', body ? JSON.stringify(body) : undefined, 30000)
+}
+/** Send a model's file as it is; a save then names it by the SHA-256 that comes back. A slow line needs its time. */
+const sendModel = async (file: Blob) => (await ask<{ hash: string }>('models', 'model/gltf-binary', file, 15 * 60000)).hash
+async function ask<T>(what: string, type: string, body: BodyInit | undefined, limit: number): Promise<T> {
   let ok: boolean, result
   try {
-    const response = await fetch(`/__studio/projects/${activeProject()}/editor`, {
+    const response = await fetch(`/__studio/projects/${activeProject()}/${what}`, {
       method: body ? 'POST' : 'GET',
       cache: 'no-store',
       redirect: 'error',
-      headers: { 'X-Studio': '1', 'X-Studio-By': 'Studio', 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(30000),
+      headers: { 'X-Studio': '1', 'X-Studio-By': 'Studio', 'Content-Type': type },
+      body,
+      signal: AbortSignal.timeout(limit),
     })
     ok = response.ok
     result = await response.json()
@@ -364,7 +369,7 @@ export function saveDocument(o: {
   from: Workspace
   state: Workspace
   id: string
-  upload?: { label: string; base64: string; replace?: string }
+  upload?: { label: string; file: Blob; replace?: string }
   /** What some models may be used for from now on, each for the file it was written for. */
   rights?: (Rights & { id: string; hash: string })[]
   names?: Names
@@ -377,6 +382,7 @@ export function saveDocument(o: {
     let { from, state, id } = o
     let head = current!
     const joined = new Set<string>()
+    const hash = o.upload && (await sendModel(o.upload.file))
     for (let tries = 0; ; tries++) {
       let next = rebase(from, state, head.state, options)
       if (next.conflicts.length) {
@@ -387,7 +393,7 @@ export function saveDocument(o: {
       for (const name of differences(state, next.state, samePlace)) joined.add(name)
       if (viewGone(next.state)) next.state.view = ''
       // Thay tệp of a model another window deleted: the file comes in as a model of its own.
-      const upload = o.upload && { ...o.upload, replace: next.state.models.some((m) => m.id === o.upload!.replace) ? o.upload.replace : undefined }
+      const upload = o.upload && { label: o.upload.label, hash, replace: next.state.models.some((m) => m.id === o.upload!.replace) ? o.upload.replace : undefined }
       // A model another window deleted takes its record with it; a finished character is not the document's to lose.
       const rights = o.rights?.filter((r) => !r.id.startsWith('local-') || next.state.models.some((m) => m.id === r.id))
       try {

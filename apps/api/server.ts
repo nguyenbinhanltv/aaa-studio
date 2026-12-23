@@ -11,10 +11,11 @@ import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
 import { authorizedProjects, context, editableProject, legacyProject, projectInfo } from './packages.ts'
 import { insertProject, projectInput, projectKeyFile } from './projects.ts'
-import { changesInput, mayEdit, settings, undoInput } from './changes.ts'
+import { changesInput, inboxOf, mayEdit, settings, undoInput } from './changes.ts'
 import { contents, history, index, noteOn } from './contents.ts'
 import { agentWork, author, editor, headOf, savedAt } from './editor.ts'
 import { hangUp, tellSaves } from './events.ts'
+import { takeModel } from './uploads.ts'
 import { answerNote, newNote, notesStore, signed } from './notes.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
@@ -98,8 +99,10 @@ const ANSWER: { [N in Inside]: (c: Call<N extends Within ? Tx : LocalStore>, a: 
   history: ({ s, p }, { before }) => history(s, p, before),
   async 'changes.read'({ s, p }) {
     ensure(await editableProject(s, p), 'NOT_EDITABLE')
-    const head = await headOf(s, p)
-    return settings(s, p, await savedAt(s, p, head), head)
+    return s.look(async (t) => {
+      const head = await headOf(t, p)
+      return settings(t, p, await savedAt(t, p, head), head, s.folder(inboxOf(p)))
+    })
   },
   async 'changes.make'(c) {
     ensure(await editableProject(c.s, c.p), 'NOT_EDITABLE')
@@ -323,6 +326,11 @@ export async function start(s: LocalStore, projects: string[], n = port()) {
         ensure(role !== 'worker', 'FORBIDDEN')
         ensure(await editableProject(s, p), 'NOT_EDITABLE')
         return tellSaves(res, p, s.root)
+      }
+      // The body is a file: it waits for nobody's turn, and nobody waits for the line it comes on.
+      if (open?.name === 'models.send') {
+        ensure(role === 'owner' && (await editableProject(s, p)), 'FORBIDDEN')
+        return void res.end(JSON.stringify(await takeModel(s.files, p, req, req.headers['content-length'])))
       }
       const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
       const call = { s, p, contract, role, body, open: authorize, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string }

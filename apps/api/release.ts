@@ -41,7 +41,7 @@ export async function prepare(s: Tx, p: string, input: Ref) {
   await s.tx(async (t) => {
     if (
       !(await t.run(
-        'insert or ignore into bundles values(?,?,?,?)',
+        'insert into bundles values(?,?,?,?) on conflict do nothing',
         p,
         bundle,
         JSON.stringify(summary),
@@ -194,8 +194,9 @@ export async function publish(s: Store, p: string, b: string, v: number) {
     })
   ensure(fingerprint(JSON.parse(manifest).approvals) === fingerprint(approvals), 'APPROVAL_CHANGED')
   const h = hash(manifest)
-  if (!prior) await s.run('insert into releases values(?,?,?,?,?,?,?)', p, name, v, b, h, manifest, 'publishing')
-  if (!(await s.files.list(folder)).length) {
+  // Somebody else may have taken this number since it was asked for.
+  if (!prior) ensure(await s.run('insert into releases values(?,?,?,?,?,?,?) on conflict do nothing', p, name, v, b, h, manifest, 'publishing'), 'VERSION_CONFLICT')
+  if (!(await s.files.has(folder + '/manifest.json'))) {
     const files = new Map<string, Buffer | string>()
     for (const f of summary.files) files.set(f.path, await s.bytes(p, f.sha256))
     files.set('manifest.json', manifest)
