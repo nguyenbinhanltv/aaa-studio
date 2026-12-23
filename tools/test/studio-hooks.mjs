@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PAGE = 'docs/development/studio-hooks.md'
 /** Attributes that are not the Studio's: a test puts them on the page itself, or its fixture does. */
-const OWN = new Set(['data-focus-probe', 'data-tabid', 'data-test-fail', 'data-fixture', 'data-started'])
+const OWN = new Set(['data-focus-probe', 'data-tabid', 'data-test-fail', 'data-fixture', 'data-started', 'data-sweep'])
 /** Classes of parts that are gone. A test may say they stay gone; none may be in the source. */
 const RETIRED = ['st-ck-dev', 'st-ck-panel', 'st-coming', 'st-drawers', 'st-kitmark', 'st-vrm', 'st-vrm-slot', 'vx-stage']
 /** The prefixes of the Studio's classes, and its bare state and row classes when they stand in a selector. */

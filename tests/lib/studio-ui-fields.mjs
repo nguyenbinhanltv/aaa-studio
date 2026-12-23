@@ -231,8 +231,8 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => window.__studio.ui.show('dock:performance'))
   const costs = () => ev(() => window.__studio.perf.costs().map((c) => c.label + ' ' + c.frames).join('|'))
   const clearCosts = async () => { await page.click('#studio [data-cmd="perf.clear"]'); return costs() }
-  const rows = await costs()
-  const perf = { rows: rows.split('|').length, cleared: await clearCosts() }
+  const measured = await costs()
+  const perf = { rows: measured.split('|').length, cleared: await clearCosts() }
   await undoToast('số đo').click()
   perf.message = await costs()
   await clearCosts()
@@ -243,7 +243,7 @@ export async function fields({ open, outDir, errors }) {
   perf.redo = await costs()
   await page.keyboard.press('Control+KeyZ')
   report.toasts.perf = perf
-  assert(rows && perf.cleared === '' && perf.message === rows && perf.ctrlZ === rows && perf.redo === '' && (await costs()) === rows, "Hiệu năng's Xóa does not come back: " + JSON.stringify({ rows, ...perf }))
+  assert(measured && perf.cleared === '' && perf.message === measured && perf.ctrlZ === measured && perf.redo === '' && (await costs()) === measured, "Hiệu năng's Xóa does not come back: " + JSON.stringify({ rows, ...perf }))
   say('toasts', JSON.stringify(report.toasts))
 
   // ---- "Lưu ảnh mốc" over a baseline -------------------------------------------------------------------------------
