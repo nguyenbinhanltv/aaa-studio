@@ -174,10 +174,11 @@ try {
   const offered = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.ui.slice(3)))
   same(offered, ['character', 'charakuru', 'animation'], 'offers: the rail')
   same(await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-hook="rail-label"]')].some((e) => e.textContent === 'Thư viện')), false, 'offers: no heading over nothing')
-  // No panel sends the user to a workspace the project does not have.
+  // No panel sends the user to a workspace the project does not have, or says one thing twice.
   const closed = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"][hidden]')].map((e) => e.getAttribute('aria-label') || e.textContent.trim()))
   ok(closed.length === 4, 'offers: the workspaces it does not have: ' + closed)
-  const sent = []
+  const sent = [],
+    twice = []
   for (const ws of offered) {
     await workspace(ws)
     await run('ui.show', 'panel:dock')
@@ -187,11 +188,15 @@ try {
         await tabs.nth(i).click()
         await page.waitForTimeout(150)
         const words = await v((r) => [...document.querySelectorAll(`#studio [data-ui="${r}"] [role="tabpanel"]`)].filter((e) => e.checkVisibility()).map((e) => e.innerText).join(' '), region)
-        for (const name of closed) if (words.includes(name)) sent.push(`${ws}, ${(await tabs.nth(i).textContent()).trim()}: ${name}`)
+        const tab = `${ws}, ${(await tabs.nth(i).textContent()).trim()}`
+        for (const name of closed) if (words.includes(name)) sent.push(`${tab}: ${name}`)
+        const lines = words.split('\n').map((l) => l.trim()).filter((l) => l.length > 14)
+        for (const line of new Set(lines.filter((l, k) => lines.indexOf(l) !== k))) twice.push(`${tab}: ${line}`)
       }
     }
   }
   same(sent, [], 'offers: a panel names a workspace the project does not have')
+  same(twice, [], 'offers: a panel says one thing twice')
   await workspace('character')
   const at = () => v(() => document.querySelector('#studio').dataset.ws)
   const before = await at()
