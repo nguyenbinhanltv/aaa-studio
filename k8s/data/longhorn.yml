@@ -1,0 +1,13 @@
+# Longhorn's records of its disks as figures (kube-state-metrics).
+kind: CustomResourceStateMetrics
+spec:
+  resources:
+    - groupVersionKind: { group: longhorn.io, version: v1beta2, kind: Node }
+      metricNamePrefix: longhorn_disk
+      metrics:
+        - name: available_bytes
+          help: Free on the disk
+          each: { type: Gauge, gauge: { path: [status, diskStatus], labelFromKey: disk, valueFrom: [storageAvailable] } }
+        - name: maximum_bytes
+          help: Size of the disk
+          each: { type: Gauge, gauge: { path: [status, diskStatus], labelFromKey: disk, valueFrom: [storageMaximum] } }

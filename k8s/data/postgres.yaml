@@ -1,0 +1,135 @@
+# The database of the hosted Studio, run by the CloudNativePG operator (argocd.yaml), with its backups in SeaweedFS.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: studio-db
+  namespace: aaa-studio
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: 1 # one node, one disk
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:ab3f69f6704b134a409636e74c0f7f6c6550826511687d9ae720ff0488612da0
+  storage: { storageClass: studio-keep, size: 10Gi }
+  walStorage: { storageClass: studio-keep, size: 10Gi }
+  resources:
+    requests: { cpu: 100m, memory: 1Gi }
+    limits: { memory: 1Gi }
+  postgresql:
+    parameters:
+      shared_buffers: 256MB
+      max_connections: "50"
+      idle_in_transaction_session_timeout: 60s
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      database: studio
+      owner: studio_migrate # makes the tables; the operator puts its password in the Secret studio-db-app
+      postInitApplicationSQL: [grant connect on database studio to public] # the operator takes it away, also from studio_app
+  managed:
+    roles:
+      # As the Studio signs in: it owns nothing, and the rules of the accounts hold for it.
+      - { name: studio_app, ensure: present, login: true, connectionLimit: 30, passwordSecret: { name: studio-db-studio } }
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters: { barmanObjectName: studio-postgres }
+---
+# Point in time: every WAL file as it is written, and a base backup each night. 14 days back.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: studio-postgres
+  namespace: aaa-studio
+spec:
+  retentionPolicy: 14d
+  configuration:
+    destinationPath: s3://studio-postgres/
+    endpointURL: http://seaweedfs.seaweedfs:8333
+    s3Credentials:
+      accessKeyId: { name: studio-postgres-s3, key: access-key }
+      secretAccessKey: { name: studio-postgres-s3, key: secret-key }
+    wal: { compression: zstd }
+    data: { compression: zstd }
+  instanceSidecarConfiguration:
+    env:
+      # For stores that do not know the newer checksums.
+      - { name: AWS_REQUEST_CHECKSUM_CALCULATION, value: when_required }
+      - { name: AWS_RESPONSE_CHECKSUM_VALIDATION, value: when_required }
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 256Mi }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: studio-db
+  namespace: aaa-studio
+spec:
+  schedule: "0 30 18 * * *" # with seconds; UTC: half past one at night in Vietnam
+  immediate: true
+  cluster: { name: studio-db }
+  method: plugin
+  pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }
+  backupOwnerReference: self
+---
+# The namespace is closed (k8s/network.yaml). Who may talk to the database, and what it needs itself.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: database
+  namespace: aaa-studio
+spec:
+  podSelector: { matchLabels: { cnpg.io/cluster: studio-db } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { database: "yes" } } }]
+      ports: [{ protocol: TCP, port: 5432 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cnpg-system } } }]
+      ports: [{ protocol: TCP, port: 5432 }, { protocol: TCP, port: 8000 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: studio-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ protocol: TCP, port: 9187 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: seaweedfs } }, podSelector: { matchLabels: { app: seaweedfs } } }]
+      ports: [{ protocol: TCP, port: 8333 }]
+    # The Kubernetes API, on the node: an instance reports its state there and reads its own Secrets.
+    - ports: [{ protocol: TCP, port: 6443 }]
+---
+# The other side of it: what a pod of the closed namespace gets with the label. The Studio has neither until the day of the move.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-the-database
+  namespace: aaa-studio
+spec:
+  podSelector: { matchLabels: { database: "yes" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to: [{ podSelector: { matchLabels: { cnpg.io/cluster: studio-db } } }]
+      ports: [{ protocol: TCP, port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-the-files
+  namespace: aaa-studio
+spec:
+  podSelector: { matchLabels: { files: "yes" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: seaweedfs } }, podSelector: { matchLabels: { app: seaweedfs } } }]
+      ports: [{ protocol: TCP, port: 8333 }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: studio-db-metrics
+  namespace: aaa-studio
+spec:
+  selector: { cnpg.io/cluster: studio-db }
+  ports: [{ name: metrics, port: 9187 }]

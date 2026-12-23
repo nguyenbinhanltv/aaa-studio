@@ -80,7 +80,7 @@ kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- sh -c
 
 ## The store on PostgreSQL and SeaweedFS
 
-**Not in use yet:** the site runs on the folder store above. This is for the day of [the move](../planning/hosted-accounts.md#moving-the-users-hosted-store), which waits for the cluster's side and the user's word.
+**Not in use yet:** the site runs on the folder store above. The two servers behind it have [a page of their own](hosted-data.md). This is for the day of [the move](../planning/hosted-accounts.md#moving-the-users-hosted-store), which waits for the cluster's side and the user's word.
 
 The server takes one of two stores from its environment. With both named it does not start:
 

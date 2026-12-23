@@ -1,6 +1,6 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The site still runs on its SQLite store; the move itself waits for H3 and the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
+**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The site still runs on its SQLite store; the installation and the move wait for the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
 
 This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
@@ -221,10 +221,10 @@ New tables:
 
 | Setting | Proposal | Why |
 |---|---|---|
-| How | The project's own Helm chart through Argo CD, version pinned, in the namespace `seaweedfs`. H2 tests 4.59 (2026-12-21, still the newest on 2026-12-24); H3 installs the version that passed | Nothing to share is there yet. Other programs of the user can use it later; the Studio has only its own key |
-| Not the chart's defaults | It keeps its data in folders of the node, and S3 has no keys. Set: a claim with a named class for master, volume server and filer; `enableAuth` on; 10 % kept free instead of 1 % | With the defaults the files lie outside Longhorn and every pod that reaches the port may read them |
+| How | Files of our own (`k8s/data/seaweedfs.yaml`) through Argo CD, in the namespace `seaweedfs`: SeaweedFS 4.59, the version H2 tests | The project's chart makes a pod for each part and lets them talk over the cluster's network. For one node one pod is enough, and then only S3 can be reached from outside it |
+| Not the defaults | S3 has keys, one for each program and its bucket; 10 % is kept free instead of 1 %; its telemetry is off | Without keys every pod that reaches the port may read the files, and by default it reports the installation to its makers |
 | Size | 200 GiB at first, in steps up to 450 GiB | [The disk's budget](#how-many-accounts). A volume can grow but never shrink |
-| Parts | One master, one volume server, one filer with S3 | The project's own advice for a small installation. One node gives nothing to more of them |
+| Parts | One master, one volume server, one filer with S3 in one program; its admin and a worker beside it, only for the rule that removes old versions | Without those two SeaweedFS takes the 30-day rule and never carries it out |
 | Copies | `000`, one copy, while there is one node | A second copy on the same disk protects from nothing. With a second node: `001` |
 | The filer's own records | Its built-in store on its own volume, **not our PostgreSQL** | PostgreSQL's backups lie in SeaweedFS. If SeaweedFS needed PostgreSQL to start, neither could be restored |
 | Reach | Inside the cluster only, S3 with keys on, a network policy that lets in the Studio and PostgreSQL | No public address for the files, no second place to guard |
@@ -348,11 +348,11 @@ The three layers protect from different things. The first two lie on the same di
 | **Outside the cluster** | The loss of the disk, the node or the cluster | Every day a dump of the database, then a mirror of the objects, encrypted before they leave |
 
 - **The order matters.** Dump first, objects second. Objects never change and the sweep waits seven days, so every file the dump names is in the mirror.
-- **Encrypted for one reader.** The cluster holds only the public key. The daily copies go to [the user's Mac](../operations/hosted.md#the-copies-on-the-users-mac) today, readable; with other people's work in them that is no longer right.
+- **Encrypted for one reader.** The Mac keeps only the public key, and what comes from the cluster is encrypted before it is written there. The secret key is in the user's password manager. Today's daily copies on [the user's Mac](../operations/hosted.md#the-copies-on-the-users-mac) are readable; with other people's work in them that is no longer right.
 - **Compressed.** The plugin sends WAL and base backups uncompressed unless told otherwise. 14 days of WAL could then be 63 GiB, so compression is on for both.
 - **Room at the other end.** The mirror has to hold every file of every account: 125 GB for 10 full Premium and 50 full Free ones. The user's Mac does not have that much free, so the whole mirror goes to R2.
 - **The plugin, not the old setting.** CloudNativePG drops its built-in Barman support in 1.32.
-- **SeaweedFS is not on the plugin's list of tried providers.** The backup and the restore are therefore proven in H3, before any data moves. The plugin's two checksum settings (`when_required`) are the known remedy for stores that refuse the newer checksums.
+- **SeaweedFS is not on the plugin's list of tried providers.** The backup and the restore were therefore tried before any data moves: both work, with the plugin's two checksum settings on `when_required`.
 - **One account alone** can be brought back: its rows from a restored copy of the database, its files by their hash. H6 tests it with two accounts and shows that the other did not change.
 - **A restore is practised** after H3, H5 and H6, and then every three months. A backup nobody has restored does not count.
 
@@ -442,6 +442,19 @@ The server that the site runs can stand on PostgreSQL and a bucket, and a progra
 
 **Left for later:** the readiness check, the environment and the policy of the Studio's pod are part of the change of the cluster (H3 and the day of the move).
 
+## What H3 built
+
+Nothing is installed. The files are in `k8s/data`, the steps, the exact list and the restores in [The data services](../operations/hosted-data.md). A K3s in a container took the same files and [passed](../operations/hosted-data.md#the-rehearsal): a database and its volumes were deleted and brought back from SeaweedFS with the last row, a deleted file from its versions, and both from an encrypted copy after nothing was left.
+
+The rehearsal and a look at the real node found what reading had not:
+
+- **The operator takes the right to connect from everybody but the owner.** `studio_app` could not sign in; one line at the making of the database gives it back.
+- **The disk that matters is not in the usual figures.** The kubelet leaves Longhorn's disk out and shows the node's loop images as always full. The alarm at 75 % reads Longhorn's own records instead, with the right to read them and nothing more.
+- **A deleted file has two entries,** the mark and the version. The first script for bringing one back removed the wrong one, which is why there is a script and a test for it.
+- **After a restore there is no base backup** until night. The steps make one at once.
+
+**Left for later:** the mirror of all files on R2 (H6, before the first friend), the daily job on the Mac and the Studio's pod on the new store (both on the day of the move).
+
 ## Rounds
 
 Each round is one pull request or one approved change of the cluster. The letter H keeps them apart from the rounds of other plans.
@@ -451,7 +464,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H0 · Measure and decide** · done 2026-12-24 | Read the cluster: Kubernetes version, free disk and memory, whether the operator and SeaweedFS are there. Settle the open decisions and the rights below | The number of accounts the node carries is written here with how it was measured |
 | **H1 · Ports** · done 2026-12-24 | The store's database and file calls become asynchronous behind two ports, still on SQLite and folders | The full gate passes and every recorded API call answers as before; nothing visible changed |
 | **H2 · Adapters** · done 2026-12-24 | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
-| **H3 · The cluster** | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
+| **H3 · The cluster** · files done 2026-12-24, the installation waits for the user | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
 | **H4 · Characters and notes** · done 2026-12-24 | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
 | **H5 · The move** · code done 2026-12-24, the move waits for H3 | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64; oauth2-proxy still in front, one account | The comparison is clean and a restore of the new setup has been practised |
 | **H6 · Accounts** | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
@@ -468,16 +481,16 @@ H1 is the largest and is useful alone. H3 touches other files than H2 and can ru
 
 The Studio's row follows from H0's measurements, the operator's is what its own manifest asks for, the rest are *estimates* that H3 measures.
 
-| Part | Memory asked / limit | Disk |
-|---|---|---|
-| Studio service | 256 MiB / 1 GiB | 1 GiB temporary, on the system disk |
-| PostgreSQL | 1 GiB / 1 GiB | 10 GiB, and 10 GiB for WAL |
-| SeaweedFS, all parts | 512 MiB / 2 GiB | 200 GiB at first, at most 450; filer 5 GiB, master 1 GiB |
-| Operator | 100 MiB / 200 MiB | None |
-| Backup plugin | 64 MiB / 256 MiB; its manifest sets nothing | None |
-| Prometheus and Alertmanager | 1 GiB / 2 GiB | 10 GiB |
+| Part | Memory asked / limit | Used in the rehearsal | Disk |
+|---|---|---|---|
+| Studio service | 256 MiB / 1 GiB | *estimate* | 1 GiB temporary, on the system disk |
+| PostgreSQL with the backup beside it | 1.1 GiB / 1.3 GiB | 90 MB | 10 GiB, and 10 GiB for WAL |
+| SeaweedFS and its two helpers | 608 MiB / 2.5 GiB | 180 MB | 200 GiB at first, at most 450; filer 5 GiB, master 1 GiB |
+| Operator | 100 MiB / 200 MiB | 45 MB | None |
+| Backup plugin | 64 MiB / 256 MiB | 25 MB | None |
+| Prometheus, Alertmanager, kube-state-metrics | 320 MiB / 1 GiB | 230 MB | 10 GiB |
 
-Together they ask for 2.9 GiB and may take 6.5 GiB. With the 8.8 GiB in use today that is half of the node's memory.
+Together they ask for 2.4 GiB and may take 6.2 GiB. With the 8.8 GiB in use today that is half of the node's memory. The rehearsal had one small store in it: what the parts use in the cluster is measured there.
 
 New network paths, each with its own policy:
 
@@ -516,15 +529,16 @@ Both accounts were on a paid plan at the time (user, 2026-12-24), so nothing abo
 
 The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What is left needs the user, not a choice between ways:
 
-- **A yes to the exact list** of what H3 installs and changes in the cluster, before anything is applied. The user types every secret.
+- **A yes to [the exact list](../operations/hosted-data.md#what-the-installation-changes)** of what H3 installs and changes in the cluster, before anything is applied. The user types every secret.
+- **Where the alarm goes.** It is written for Telegram: a bot of the user's own, and nobody else to sign up with.
 - **A yes to the day of the move** (H5), after H3: the site is closed for some minutes, and the old volume stays for 30 days.
 
 ## Not checked
 
 - The disk itself: SSD or not, its health, and how fast it confirms a write, which PostgreSQL depends on. It needs a command on the node or a test pod.
 - The speed of the site's Internet line.
-- Whether the closed policy and the `restricted` pod security of `aaa-studio` accept PostgreSQL's pods and the plugin's. H3 tries it.
-- In the cluster no part of this was run. PostgreSQL and SeaweedFS ran only in containers on the Mac and on GitHub; Better Auth and the backup plugin against SeaweedFS not at all.
+- That a version of a file is really gone after 30 days. SeaweedFS has the rule and the worker for it; the first can be seen a month after the installation.
+- In the user's cluster no part of this was run. PostgreSQL, SeaweedFS and the services of H3 ran in containers on the Mac, the first two also on GitHub; Better Auth not at all.
 - The user's real store was not read by the program that moves it. The stores it was tried on were made by its tests.
 
 ## Sources
