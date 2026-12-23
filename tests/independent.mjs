@@ -185,6 +185,21 @@ try {
   await p.waitForFunction(() => document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
   await p.click('[data-home]')
   await p.waitForURL(base + 'studio')
+  // On a phone the header's words stand whole in both themes, nothing runs off the side, and its mark is the way to the
+  // front page (this list again in a build without one).
+  await p.goto(base + 'studio')
+  for (const width of [390, 320]) {
+    await p.setViewportSize({ width, height: 844 })
+    for (let theme = 0; theme < 3; theme++) {
+      const at = await p.evaluate(() => ({ side: document.documentElement.scrollWidth - innerWidth, cut: [...document.querySelectorAll('header button')].filter((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight).map((e) => e.textContent) }))
+      assert.deepEqual(at, { side: 0, cut: [] }, `the list of projects at ${width} px`)
+      await p.click('#home-theme')
+    }
+  }
+  await p.click('header a')
+  await p.waitForURL(base)
+  assert.equal(await p.locator('#project-list').count(), standalone ? 1 : 0, 'the mark does not lead to the front page')
+  await p.setViewportSize({ width: 1366, height: 768 })
   // A name in use makes no second project: the form says so under the name, and typing takes the words away.
   await p.goto(base + 'studio')
   await p.waitForFunction(() => [...document.querySelectorAll('[data-project] h2')].some((e) => e.textContent === 'Sân A'))
