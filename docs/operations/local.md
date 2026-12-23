@@ -1,6 +1,6 @@
 # The local store: API, admin page, MCP, worker and backup
 
-Studio Demo saves directly to SQLite and a per-project file store. When the Vite interface runs, the handler on the machine opens the store while it serves a request. If the standalone API is already open on the same store, the interface uses that API. Read and write tasks accept only same-origin requests over loopback. The owner key lives on the server side. MCP is read-only over stdio. The worker verifies bytes and SHA-256.
+Studio Demo saves directly to SQLite and a per-project file store. When the Vite interface runs, the handler on the machine opens the store while it serves a request. If the standalone API is already open on the same store, the interface uses that API. Read and write tasks accept only same-origin requests over loopback. The owner key lives on the server side. MCP, over stdio, only looks until the user lets agents edit a project. The worker verifies bytes and SHA-256.
 
 A fresh install has only studio-demo. Start the interface as the [README](../../README.md) says; an agent that uses the Studio starts at [its own page](../studio/agents.md). This page covers the admin page, MCP, the worker and backup. The commands are for PowerShell on Windows; [on macOS](#on-macos) says what differs.
 
@@ -44,7 +44,7 @@ To test isolation, stop the API, point AAA_HOME at a new test folder, set AAA_PR
 Each project keeps its characters in `<AAA_HOME>\projects\<project>\avatars\` (round A2 of the [plan](../planning/charakuru.md)): one folder `c_xxxxxxxx` per character with its `project.json` (the kit's `charakit` format, so an exported `.charakit` still opens in the Charakuru kit), plus `.trash\` (deleted characters), **settings.json** (the agent and the image mode), **request.json** (the one agent request of the project) and `motions\`. The Studio no longer reads `%APPDATA%\Charakuru`. Since round A9 nothing reads `studio.local.json` either (it named the kit folder for the old VRM workshop): a copy left at the repo root can be deleted. The routes and the SQLite index are described in the [architecture](../architecture/local.md#characters).
 
 - **Where they are served.** `npm run dev` and `npm run preview` answer `/studio-api/v1/projects/<project>/avatars/...` for the projects in `projects/` and in AAA_PROJECTS. When `npm start` in `apps` holds the store, the Vite server forwards these routes to it with the project's owner key, so there is still one writer.
-- **The agent.** A request's text ends with `node pipelines/avatar/agent-session.mjs begin <address> <request>`, where the address is the project's routes on the server the screen used, for example `http://127.0.0.1:5173/studio-api/v1/projects/studio-demo/avatars`. Run it from the repo root. If the address is the local API's (port AAA_PORT), the command reads the owner key from `<AAA_HOME>\sessions\<project>\owner.key`; set AAA_HOME the same as the backend.
+- **The agent.** A request's text ends with `node pipelines/avatar/agent-session.mjs begin <address> <request>`, where the address is the project's routes on the server the screen used, for example `http://127.0.0.1:5173/studio-api/v1/projects/studio-demo/avatars`. Run it from the repo root. If the address is the local API's (port AAA_PORT), the command reads the agent key from `<AAA_HOME>\sessions\<project>\agent.key`; set AAA_HOME the same as the backend.
 - **The index.** After each change the server updates the `avatars` and `avatar_versions` tables; the local API also does it for every project when it starts, which covers changes made while the store was held by another process.
 - **Backup.** The snapshot (below) holds the index, the finished VRM versions (they are objects) and the character folders `projects\<project>\avatars`. One made before 2026-12-23 has no character folders.
 
@@ -70,6 +70,7 @@ For another program, or from another folder, give it this command, with the full
 ```
 
 - `--project <id>` after the path names the project the tools mean when a call names none; `AAA_PROJECT` does the same. Without either it is the installed one.
+- **The tools only look** until you allow more, project by project: panel **Assets**, **Agents**, **May edit** ([guide](../studio/guide.md)). What an agent changed is listed there with **Undo**.
 - `--packages` adds the eight tools for release packages.
 - With a store or a port of your own, give the server the same `AAA_HOME` and `AAA_PORT` as the Studio. `STUDIO` is the address its links begin with, when that is not `http://127.0.0.1:5173`. Never copy a key into a configuration.
 - **It says that packages are missing:** run `npm --prefix apps ci --ignore-scripts` in the repository and start the program again.

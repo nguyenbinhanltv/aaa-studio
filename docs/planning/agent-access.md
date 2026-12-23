@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1, AX2 and AX3 are done (2026-12-24); AX4 and AX5 are next.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX4 are done (2026-12-24); AX5 is next, then AX6.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -9,7 +9,7 @@ The goal, in the user's words: other agents know the project better and use it t
 
 ## What is there today
 
-Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3; items 6 and 9 are open.
+Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3; items 6 and 9 are open (AX6, AX5).
 
 | | Today | Where |
 |---|---|---|
@@ -82,6 +82,14 @@ Each round is one pull request with its own tests, and is useful alone.
 1. **What may an agent do at first?** Look at everything, change nothing. A switch on the project's page, **Agents: Look only / May edit**, opens the changes of AX4 for that project and stays as the user leaves it.
 2. **The open window (AX6)** is allowed per window and only by the user, never by an agent or a setting.
 3. **The server (AX7) waits.** It needs a second kind of sign-in on the public address. The tools prove themselves on the user's own computer first.
+
+## What AX4 settled
+
+- **The eleven tools:** sound levels, a saved model's name, the project's note, skill presets, shader presets, a model from the inbox, undo, a new note, an answer to a note, a new project, and the steps of a workshop request.
+- **Names are those of saved models.** The other names the Assets panel can give belong to catalogued files, which no reading tool lists.
+- **The switch is a rule for the tools, not a lock.** The Studio's own address on this computer asks for no key, so a program that ignores the page for agents could still save there. A lock needs a sign-in for the user's own window; nobody asked for one.
+- **An agent undoes its own calls, never an undoing.** What the user took back stays taken back. An undo leaves alone what was changed again since.
+- **A new project starts closed**, like every other, also when an agent made it.
 
 ## Rules that hold
 
