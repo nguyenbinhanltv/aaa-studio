@@ -74,7 +74,7 @@ try {
   if (process.env.SHOTS) await page.screenshot({ path: 'work/studio/library-test.jpg' })
   await page.click('[data-cmd="lib.group"][data-group="all"]')
   await page.waitForSelector('[data-hook="card"][data-fx]')
-  assert.equal(await js(async () => (await __studio.vfx.catalog()).length), 98)
+  assert.equal(await js(async () => (await __studio.vfx.catalog()).length), 100)
   await page.fill('[data-hook="library-search"]', 'huyet hoa')
   assert.equal(await page.locator('[data-hook="card"][data-room]').count(), 1)
   await page.dblclick('[data-hook="card"][data-room="huyet-hoa"]') // chosen, then opened
@@ -105,7 +105,7 @@ try {
     await js(() => __studio.vfx.close())
   }
   assert.deepEqual(errors, [])
-  console.log('15 rooms, 98 effect cards, 10 distinct Huyết Hoa presets, Bàn phối and 66 materials OK')
+  console.log('15 rooms, 100 effect cards, 10 distinct Huyết Hoa presets, Bàn phối and 66 materials OK')
 } finally {
   await browser?.close()
   await server.close()

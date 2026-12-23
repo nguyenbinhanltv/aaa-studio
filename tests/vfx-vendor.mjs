@@ -1,4 +1,4 @@
-// The 98 third-party reference effects (Studio v2 V3) and the 66 material samples (V9): byte for byte, licensed,
+// The 100 third-party reference effects (Studio v2 V3) and the 66 material samples (V9): byte for byte, licensed,
 // moved unchanged, and kept out of the build. No browser. In the gate after the build:
 //   node tests/vfx-vendor.mjs [buildDir]      (default DIST; without a build only the files are checked)
 import assert from 'node:assert/strict'
@@ -7,11 +7,11 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LIBRARY } from './lib/frozen.mjs'
+import { LIBRARY, since } from './lib/frozen.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = join(root, 'vendor/00gamedevs')
-const BYTES = 42424165
+const COUNT = 100, BYTES = 42296754
 // three-core-*.js + webgl-*.js at the V0 baseline (docs/operations/verification.md), and V3's ceiling for the mask chunks' cost.
 const V0_THREE = 246602 + 331189
 const CEILING = 160000
@@ -19,8 +19,8 @@ const CEILING = 160000
 // ---- The files
 const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
 const files = readdirSync(dir).filter((f) => f.endsWith('.js'))
-assert.equal(files.length, 98, 'vendor/00gamedevs holds ' + files.length + ' .js files')
-assert.equal(manifest.assets.length, 98, 'manifest.json lists ' + manifest.assets.length)
+assert.equal(files.length, COUNT, 'vendor/00gamedevs holds ' + files.length + ' .js files')
+assert.equal(manifest.assets.length, COUNT, 'manifest.json lists ' + manifest.assets.length)
 let total = 0
 for (const e of manifest.assets) {
   const bytes = readFileSync(join(dir, e.id + '.js'))
@@ -29,10 +29,10 @@ for (const e of manifest.assets) {
   assert(bytes.includes('The MIT License'), e.id + '.js lost its MIT notice')
   assert(bytes.includes('__vfxModule'), e.id + '.js: no __vfxModule (the marker the build check looks for)')
 }
-assert.equal(total, BYTES, 'the 98 files total ' + total + ' bytes')
+assert.equal(total, BYTES, `the ${COUNT} files total ` + total + ' bytes')
 assert(readFileSync(join(dir, '.gitattributes'), 'utf8').includes('*.js -text'), '.gitattributes keeps the files out of line-ending conversion')
 assert(existsSync(join(root, 'vendor/README.md')), 'vendor/README.md')
-console.log(`98 files, ${total} bytes, every sha256 and MIT notice as in manifest.json`)
+console.log(`${COUNT} files, ${total} bytes, every sha256 and MIT notice as in manifest.json`)
 // The material samples: their manifest's sha256 for each and for shared.js (tests/vfx-materials.mjs checks the rest).
 const mats = join(root, 'vendor/00gamedevs-materials')
 const sample = JSON.parse(readFileSync(join(mats, 'manifest.json'), 'utf8'))
@@ -43,15 +43,15 @@ assert.equal(sha('shared.js'), sample.sharedSHA256, 'shared.js does not match sh
 for (const e of sample.assets) assert.equal(sha(e.id + '.js'), e.sha256, e.id + '.js does not match its manifest')
 console.log('66 material samples and shared.js as in their manifest.json')
 
-// ---- Moved unchanged from the sealed library
+// ---- Moved unchanged from the sealed library, but for the files 00GameDevs changed or added since (lib/frozen.mjs)
 // Both sides in the pathspec, or git cannot pair the renames (it would show every file as A).
 const moved = execFileSync('git', ['diff', '-M100%', '--name-status', 'vfx-library-frozen', 'HEAD', '--', 'vendor', LIBRARY + '/00gamedevs', LIBRARY + '/materials/exports', LIBRARY + '/materials/manifest.json', LIBRARY + '/materials/three-r180.json'], { cwd: root, encoding: 'utf8' })
   .trim()
   .split('\n')
   .filter(Boolean)
-const odd = moved.filter((l) => !/^R100\t/.test(l) && !/^A\tvendor\/README\.md$/.test(l) && !/^A\tvendor\/thumbs\//.test(l)) // V4's thumbnail atlas is new, not moved
+const odd = moved.filter((l) => !/^R100\t/.test(l) && !/^A\tvendor\/README\.md$/.test(l) && !/^A\tvendor\/thumbs\//.test(l) && !since(l)) // V4's thumbnail atlas is new, not moved
 assert(moved.length >= 171, 'vendor/ is not committed yet: ' + moved.length + ' lines')
-assert.deepEqual(odd, [], 'git diff -M100% vfx-library-frozen HEAD -- vendor <old folder> shows more than R100')
+assert.deepEqual(odd, [], 'git diff -M100% vfx-library-frozen HEAD -- vendor <old folder> shows more than R100 and the files changed since')
 console.log(`git: ${moved.filter((l) => l.startsWith('R100')).length} files R100 from vfx-library-frozen`)
 
 // ---- Out of the build

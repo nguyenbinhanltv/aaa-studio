@@ -4,7 +4,7 @@
 // A work is a still (<id>.jpg, the frame `at`) and, with `seconds`, a silent loop (<id>.mp4) that starts at `from`.
 // `crop` is [x, y, width, height] as parts of the stage (of the window for a screen). A screen is the Studio itself, in both
 // languages and both themes (man-<id>-<en|vi>-<light|dark>.jpg); `press` first clicks the element of that selector. Look at every picture afterwards: no construct, no Tạ Hồi Yến, none of
-// the 98 reference effects.
+// the reference effects.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

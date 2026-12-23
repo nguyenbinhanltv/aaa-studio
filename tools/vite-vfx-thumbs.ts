@@ -1,4 +1,4 @@
-// Studio v2 V4: the thumbnail atlas of the 98 reference effects (vendor/thumbs, written by tools/studio/vfx-thumbs.mjs)
+// Studio v2 V4: the thumbnail atlas of the reference effects (vendor/thumbs, written by tools/studio/vfx-thumbs.mjs)
 // for the card grid of the "Thư viện VFX" workspace. Like the effect files (tools/vite-vfx-vendor.ts) it is never copied
 // into a build: dev serves vendor/thumbs/ from the tree by itself, and preview gets this middleware at
 // /vfx-vendor/thumbs/, which answers only for the files of that folder. The Studio picks the path from the vendor base.
