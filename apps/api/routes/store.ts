@@ -5,12 +5,14 @@ import { digest, id } from '../db.ts'
 import { ref, revision } from '../catalog.ts'
 import { documentCommand } from '../editor.ts'
 import { LISTS } from '../contents.ts'
+import { Told, agentCommand, changesInput, undoInput } from '../changes.ts'
 import { attemptInput } from '../jobs.ts'
 import { modelCommand } from '../models.ts'
 import { NOTE_ID, STATUS } from '../notes.ts'
 import { pictureCommand } from '../pictures.ts'
 import { projectInput } from '../projects.ts'
 import { decision } from '../release.ts'
+import { ShaderPreset, SkillPreset } from '../presets.ts'
 import { CAPABILITIES } from '../registry.ts'
 import { rights } from '../rights.ts'
 import { NOTES, SignedNote, note } from './studio.ts'
@@ -180,6 +182,16 @@ export const Contents = z
   .required({ project: true })
   .meta({ id: 'Contents', description: 'What a project contains; the lists that were not asked for are left out.' })
 const NewProject = z.strictObject({ id: z.string(), name: z.string() })
+const May = z.enum(['look', 'edit'])
+const Changed = z
+  .strictObject({
+    project: z.string(),
+    revision: z.number().int().describe('The revision the document has now.'),
+    saved: z.boolean().describe('false for a try, and when everything was so already.'),
+    changes: z.array(Told),
+    left: z.array(Told).optional().describe('Of an undoing: what was not put back, because it was changed again since.'),
+  })
+  .meta({ id: 'Changed', description: 'What single changes did to the working document.' })
 
 // ---- Examples -------------------------------------------------------------------------------------------------------
 const OTHER = '60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752'
@@ -221,6 +233,8 @@ const state = {
 }
 const document = { project: 'my-game', revision: 8, state, modelHashes: { [LOCAL]: HASH }, modelRights: { [LOCAL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [5], backupTimes: [AT] }
 const { cues, presets, shaders, prism, ...sent } = state
+const louder = { change: 'level', id: 'slash', name: 'Slash', how: 'changed', from: 0.8, to: 0.6 }
+const softer = { ...louder, from: 0.6, to: 0.8 }
 
 const noteId = z.string().regex(NOTE_ID).describe('The id of the note.')
 const noteStatus = z.enum(Object.keys(STATUS) as (keyof typeof STATUS)[])
@@ -258,6 +272,7 @@ const remark = <A extends string>(at: A) => ({
 const command = <T extends { options: readonly { shape: { action: { value: string } } }[] }, A extends T['options'][number]['shape']['action']['value']>(all: T, action: A) =>
   all.options.find((o) => o.shape.action.value === action) as Extract<T['options'][number], { shape: { action: { value: A } } }>
 const BY = { 'X-Studio-By': 'who saves, percent-encoded, at most 80 characters: the project\'s history says it; optional' }
+const AGENTS = 'What agents change'
 const editing = { group: 'Working document', method: 'POST', api: P + 'editor', studio: EDITOR, hosted: true, who: ['owner'] } as const
 const ONCE = 'A change nobody has seen is never lost: a save from an older revision is refused, and "request" (a UUID of yours) makes a save that is sent twice count once.'
 
@@ -349,7 +364,7 @@ export const STORE = {
       version: z.literal(1),
       runners: z.array(z.string()),
       storage: z.literal('sqlite'),
-      access: z.enum(['owner', 'read']),
+      access: z.enum(['owner', 'read', 'agent']),
       kind: z.enum(['package', 'local', 'listed']),
       editable: z.boolean().describe('It has a working document.'),
       features: z.array(z.enum(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])),
@@ -391,7 +406,9 @@ export const STORE = {
           revision: z.number().int(),
           at: time,
           by: z.string().nullable().describe('"Studio" for its own page, else the name the program gave; null when it gave none.'),
-          action: z.enum(['save', 'reset', 'restore']).nullable(),
+          action: z.enum(['save', 'reset', 'restore', 'change', 'undo']).nullable(),
+          changes: z.array(Told).optional().describe('What an agent changed with this one, or what undoing one changed back.'),
+          undoes: z.number().int().optional().describe('The revision this one undid.'),
         }),
       ),
       next: z.number().int().nullable(),
@@ -407,7 +424,7 @@ export const STORE = {
     studio: EDITOR,
     hosted: true,
     who: ['owner'],
-    agent: 'edit',
+    agent: 'never',
     does: 'The working document at its newest revision.',
     answer: Document,
     errors: ['PROJECT_CONFLICT', 'PROFILE_CONFLICT', 'CHECKSUM_FAILED', 'MISSING_ARTIFACT', 'BAD_MODEL'],
@@ -429,7 +446,7 @@ export const STORE = {
   }),
   'document.save': route({
     ...editing,
-    agent: 'edit',
+    agent: 'never',
     does: 'Saves the working document as a new revision; with "upload", also a new model, or a new version of one.',
     more: `${ONCE} Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.`,
     headers: BY,
@@ -450,7 +467,7 @@ export const STORE = {
   }),
   'document.restore': route({
     ...editing,
-    agent: 'edit',
+    agent: 'never',
     does: 'Brings back the copy a reset kept, as a new revision.',
     headers: BY,
     body: command(documentCommand, 'restore'),
@@ -459,11 +476,116 @@ export const STORE = {
     example: { body: { action: 'restore', base: 9, revision: 8 }, answer: { ...document, revision: 10 } },
   }),
 
+  // ---- What agents change ----
+  'changes.read': route({
+    group: AGENTS,
+    method: 'GET',
+    api: P + 'settings',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox.',
+    more: 'The saved models are in the contents, the notes at studio-notes.',
+    answer: z.strictObject({
+      project: z.string(),
+      revision: z.number().int(),
+      agents: May.describe('"edit": the user lets agents change this project.'),
+      note: z.string().describe('The project\'s note.'),
+      levels: z.record(z.string(), z.number()).describe('The sounds that are not as made, by their "level".'),
+      skillPresets: z.record(z.string(), z.union([SkillPreset, z.unknown()])).describe('By name.'),
+      shaderPresets: z.record(z.string(), z.union([ShaderPreset, z.unknown()])).describe('By name.'),
+      inbox: z.strictObject({
+        folder: z.string().describe('Where a model is put for the change "model".'),
+        files: z.array(z.strictObject({ name: z.string(), bytes: count, tooLarge: z.literal(true).optional().describe('Above 22 MB.'), model: id.optional().describe('The saved model that has this very file.') })),
+      }),
+    }),
+    errors: ['NOT_EDITABLE', 'NEWER_PART', 'BAD_EXTENSION'],
+    example: { answer: { project: 'my-game', revision: 8, agents: 'edit', note: 'Second pass on the sword', levels: { slash: 0.8 }, skillPresets: {}, shaderPresets: {}, inbox: { folder: '<AAA_HOME>/projects/my-game/inbox', files: [{ name: 'crate.glb', bytes: 48213 }] } } },
+  }),
+  'changes.make': route({
+    group: AGENTS,
+    method: 'POST',
+    api: P + 'changes',
+    who: ['agent'],
+    agent: 'edit',
+    does: 'Changes single things of the project, as one new revision of the working document.',
+    more: 'They are put on the newest document, so what the user saved in the meantime stays. All of them are made, or none. A model from the inbox is always private: only the user marks it "redistributable".',
+    headers: WRITER,
+    once: true,
+    body: changesInput,
+    answer: Changed,
+    errors: ['NOT_EDITABLE', 'UNKNOWN_SOUND', 'UNKNOWN_MODEL', 'UNKNOWN_PRESET', 'NO_SUCH_PASSAGE', 'NOT_IN_INBOX', 'INVALID_GLB', 'EXTERNAL_URI', 'NEWER_PART', 'BAD_EXTENSION', 'WRITER_BUSY'],
+    example: { body: { changes: [{ change: 'level', sound: 'slash', level: 0.6 }] }, answer: { project: 'my-game', revision: 9, saved: true, changes: [louder] } },
+  }),
+  'changes.undo': route({
+    group: AGENTS,
+    method: 'POST',
+    api: P + 'changes/undo',
+    who: ['agent'],
+    agent: 'edit',
+    does: 'Undoes what an agent changed with one revision, as a new revision.',
+    more: 'Only what is still as that revision left it is put back. What the user undid, only the user brings again.',
+    headers: WRITER,
+    once: true,
+    body: undoInput,
+    answer: Changed,
+    errors: ['NOT_EDITABLE', 'NOT_FOUND', 'NOT_A_CHANGE', 'ALREADY_UNDONE', 'CHANGED_SINCE', 'UNKNOWN_MODEL', 'WRITER_BUSY'],
+    example: { body: { revision: 9 }, answer: { project: 'my-game', revision: 10, saved: true, changes: [softer], left: [] } },
+  }),
+  'projects.add': route({
+    group: AGENTS,
+    method: 'POST',
+    api: P + 'projects',
+    who: ['agent'],
+    agent: 'edit',
+    does: 'Makes a new, empty project beside this one.',
+    more: 'It starts closed to agents, as every project: the user opens it.',
+    headers: WRITER,
+    once: true,
+    body: projectInput,
+    answer: NewProject,
+    errors: ['NOT_EDITABLE', 'NAME_TAKEN', 'WRITER_BUSY'],
+    example: { body: { name: 'My other game' }, answer: { id: LOCAL, name: 'My other game' } },
+  }),
+  'agents.may': route({
+    ...editing,
+    group: AGENTS,
+    agent: 'never',
+    does: 'Whether agents may change this project, and their last ten sets of changes. With "may" the user says it anew.',
+    body: command(agentCommand, 'agents'),
+    answer: z.strictObject({
+      may: May,
+      tools: z.boolean().describe('Agents\' tools reach this store; false on a server.'),
+      changes: z.array(
+        z.strictObject({
+          revision: z.number().int(),
+          at: time,
+          by: z.string().nullable(),
+          changes: z.array(Told),
+          undo: z.boolean().describe('Something of it can still be put back.'),
+          undone: z.boolean(),
+        }),
+      ),
+    }),
+    errors: ['NEWER_PART', 'BAD_EXTENSION', 'WRITER_BUSY'],
+    example: { body: { action: 'agents', may: 'edit' }, answer: { may: 'edit', tools: true, changes: [{ revision: 9, at: AT, by: 'claude-code', changes: [louder], undo: true, undone: false }] } },
+  }),
+  'agents.undo': route({
+    ...editing,
+    group: AGENTS,
+    agent: 'never',
+    does: 'The user undoes what an agent changed with one revision, or what undoing one put back.',
+    headers: BY,
+    body: command(agentCommand, 'undo'),
+    answer: Changed,
+    errors: ['NOT_FOUND', 'NOT_A_CHANGE', 'ALREADY_UNDONE', 'CHANGED_SINCE', 'UNKNOWN_MODEL', 'DISK_FULL', 'WRITER_BUSY'],
+    example: { body: { action: 'undo', revision: 9 }, answer: { project: 'my-game', revision: 10, saved: true, changes: [softer], left: [] } },
+  }),
+
   // ---- Saved models ----
   'models.versions': route({
     ...editing,
     group: 'Saved models',
-    agent: 'edit',
+    agent: 'never',
     does: 'Every version of a saved model, or of a finished character, newest first, with what the file holds and its rights.',
     body: command(modelCommand, 'versions'),
     answer: z.strictObject({ versions: z.array(version) }),
@@ -473,7 +595,7 @@ export const STORE = {
   'models.characters': route({
     ...editing,
     group: 'Saved models',
-    agent: 'edit',
+    agent: 'never',
     does: 'The characters finished in the workshop, each at the version in use.',
     body: command(modelCommand, 'characters'),
     answer: z.strictObject({ characters: z.array(named.extend({ hash: digest, versions: z.number().int(), rights: known }).strict()) }),
@@ -482,7 +604,7 @@ export const STORE = {
   'models.deleted': route({
     ...editing,
     group: 'Saved models',
-    agent: 'edit',
+    agent: 'never',
     does: 'The models taken out of the document that the store still holds. A save that names one again puts it back.',
     body: command(modelCommand, 'deleted'),
     answer: z.strictObject({ deleted: z.array(named.extend({ hash: digest, versions: z.number().int(), bytes: z.number().int(), inBackup: z.boolean() }).strict()) }),
@@ -491,7 +613,7 @@ export const STORE = {
   'models.file': route({
     ...editing,
     group: 'Saved models',
-    agent: 'edit',
+    agent: 'never',
     does: 'The file of a saved model or a finished character, at the version in use or at the one named.',
     body: command(modelCommand, 'model'),
     answer: z.strictObject({ base64: z.string() }),
@@ -511,7 +633,7 @@ export const STORE = {
   'pictures.read': route({
     ...editing,
     group: 'Saved models',
-    agent: 'edit',
+    agent: 'never',
     does: 'The small pictures of models, by the SHA-256 of their files; one that nobody drew yet is left out.',
     body: command(pictureCommand, 'pictures'),
     answer: z.strictObject({ pictures: z.record(digest, z.string().describe('A data: URL.')) }),
@@ -556,7 +678,7 @@ export const STORE = {
     method: 'POST',
     api: P + 'assets/{asset}/versions',
     who: ['owner'],
-    agent: 'edit',
+    agent: 'never',
     does: 'Saves a new version of an asset.',
     more: 'The same content again answers with the version it already has. In a project of the Studio the ids "studio-editor" and "local-…" are the working document\'s.',
     params: { asset: NAMED.asset },
@@ -606,7 +728,7 @@ export const STORE = {
     ...NOTES,
     method: 'POST',
     api: P + 'studio-notes',
-    who: ['owner'],
+    who: ['owner', 'agent'],
     agent: 'edit',
     does: 'Writes a new note on an item, a clip of it or a frame of that; the Studio shows it with the user\'s own.',
     headers: WRITER,
@@ -629,7 +751,7 @@ export const STORE = {
     ...NOTES,
     method: 'POST',
     api: P + 'studio-notes/{note}/entries',
-    who: ['owner'],
+    who: ['owner', 'agent'],
     agent: 'edit',
     does: 'Answers a note: a state, a text, or both.',
     more: '"fixed" waits for the user, who alone closes a note or opens it again.',
@@ -755,7 +877,7 @@ export const STORE = {
     method: 'POST',
     api: P + 'qa-runs',
     who: ['owner'],
-    agent: 'edit',
+    agent: 'never',
     does: 'Keeps a tester\'s record of one moment of a package: what was expected and what happened.',
     once: true,
     body: z
@@ -793,7 +915,7 @@ export const STORE = {
     method: 'POST',
     api: P + 'jobs',
     who: ['owner'],
-    agent: 'edit',
+    agent: 'never',
     does: 'Puts a check of a version in the queue. The answer names its address in Location.',
     once: true,
     body: ref,
@@ -818,7 +940,7 @@ export const STORE = {
     method: 'POST',
     api: P + 'jobs/{job}/cancel',
     who: ['owner'],
-    agent: 'edit',
+    agent: 'never',
     does: 'Stops a job: at once while it waits, at its next heartbeat while it runs.',
     params: { job: id },
     once: true,

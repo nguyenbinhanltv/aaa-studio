@@ -15,7 +15,7 @@ const row = <N extends RowName & keyof typeof STORE>(name: string, title: string
   description: STORE[address].does,
   input,
   output: z.object({ answer: z.unknown() }),
-  read: async (a) => ({ data: { answer: await ask(address, a.project, send(a)) } }),
+  run: async (a) => ({ data: { answer: await ask(address, a.project, send(a)) } }),
 })
 const version = ({ asset, rev }: { asset: string; rev: number }) => ({ body: { asset, rev } })
 

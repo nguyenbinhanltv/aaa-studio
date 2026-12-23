@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { Store, ensure, id, createFile, digest, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
+import { agentCommand, agents, type Work } from './changes.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
 import { heldCharacter, heldModel, modelCommand, modelHash, models } from './models.ts'
@@ -91,7 +92,7 @@ const changes = z
     extensions: z.unknown().optional().describe('Every tool\'s part: { "<id>": { "version": 1, "data": … } }. Left out, the parts stay as they are.'),
   })
   .strict()
-type Doc = z.infer<z.ZodObject<typeof shared>> & { extensions: Parts }
+export type Doc = z.infer<z.ZodObject<typeof shared>> & { extensions: Parts }
 function fromStored(json: unknown): Doc {
   const { note, removed, labels, view, models, extensions, ...fields } = stored.parse(json)
   const all: Parts = {}
@@ -198,6 +199,21 @@ function checkGlb(bytes: Buffer) {
     ensure(group === undefined || (Array.isArray(group) && group.every((e) => !e.uri)), 'EXTERNAL_URI')
   }
 }
+/** Another file of the project's: the document's next revision, or a version of a model. */
+const keep = (s: Store, project: string, contract: string, asset: string, base: number, name: string, base64: string, metadata: Record<string, unknown> = {}, r?: Rights) =>
+  loadRevision(s, project, asset, contract, {
+    base,
+    source: 'local-editor',
+    scope: r?.scope ?? 'private',
+    proof: r ? proofOf(r) : 'Local workspace only',
+    metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...metadata },
+    files: [{ name, base64 }],
+  })
+function keepDocument(s: Store, project: string, contract: string, base: number, state: Doc, metadata: Record<string, unknown>) {
+  const doc = toStored({ ...state, extensions: parts(state.extensions) })
+  stored.parse(doc)
+  return keep(s, project, contract, STATE, base, 'workspace.json', Buffer.from(JSON.stringify(doc)).toString('base64'), metadata).rev
+}
 /** Its newest revision; 0 before the first save. */
 export const headOf = (s: Store, project: string) => Number(s.get('select head from assets where project=? and asset=?', project, STATE)?.head ?? 0)
 /** Who saves, as the header X-Studio-By says it: a name a person reads in the project's history, no proof of anything. */
@@ -209,6 +225,27 @@ export const author = z.string().max(400).transform((v, c) => {
     return z.NEVER
   }
 }).pipe(z.string().min(1).max(80).regex(/^[^\p{Cc}]+$/u)).optional()
+function room(s: Store) {
+  const disk = statfsSync(s.root)
+  ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL')
+}
+const latest = (s: Store, project: string, asset: string) => Number(s.one('select head from assets where project=? and asset=?', project, asset).head)
+/** What agents change here, and the user's word on it (changes.ts). `by` has been read by `author`. */
+export const agentWork = (s: Store, contract: string, project: string, cmd: Work, by: string | undefined, who: 'user' | 'agent') =>
+  agents(s, project, cmd, by, {
+    who,
+    at: (revision) => savedAt(s, project, revision),
+    head: () => headOf(s, project),
+    write: (doc, metadata) => (room(s), keepDocument(s, project, contract, headOf(s, project), doc, metadata)),
+    model(bytes, label, { author, source, licence }, replace, test) {
+      checkGlb(bytes)
+      const asset = replace ?? (test ? 'new' : 'local-' + randomUUID())
+      const base = replace ? latest(s, project, asset) : 0
+      if (test) return { id: asset, label, rev: base + 1 }
+      room(s)
+      return { id: asset, label, rev: keep(s, project, contract, asset, base, 'model.glb', bytes.toString('base64'), {}, { scope: 'private', author, source, licence }).rev }
+    },
+  })
 export function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
   id.parse(project)
   const saver = author.parse(by)
@@ -247,9 +284,10 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
     })
   const picture = pictureCommand.safeParse(input)
   if (picture.success) return pictures(s, project, picture.data)
+  const agent = agentCommand.safeParse(input)
+  if (agent.success) return agentWork(s, contract, project, agent.data, saver, 'user')
   const cmd = documentCommand.parse(input)
-  const disk = statfsSync(s.root)
-  ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL')
+  room(s)
   return s.tx(() => {
     if (cmd.request && head() === cmd.base + 1) {
       const last = inspect(s, project, STATE, head()).metadata
@@ -257,15 +295,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
     }
     ensure(head() === cmd.base, 'STALE_BASE')
     const current = savedAt(s, project, cmd.base)
-    const put = (asset: string, base: number, name: string, base64: string, r?: Rights) =>
-      loadRevision(s, project, asset, contract, {
-        base,
-        source: 'local-editor',
-        scope: r?.scope ?? 'private',
-        proof: r ? proofOf(r) : 'Local workspace only',
-        metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...(cmd.request && asset === STATE && { request: cmd.request, action: cmd.action }), ...(saver && asset === STATE && { by: saver, action: cmd.action }) },
-        files: [{ name, base64 }],
-      })
+    const put = (asset: string, base: number, name: string, base64: string, r?: Rights) => keep(s, project, contract, asset, base, name, base64, {}, r)
     let state = empty()
     if (cmd.action === 'save') {
       const { note, removed, labels, view, models } = cmd.state
@@ -276,7 +306,6 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
           new Set(state.models.map((m) => m.id)).size === state.models.length,
         'UNKNOWN_MODEL',
       )
-      const latest = (asset: string) => Number(s.one('select head from assets where project=? and asset=?', project, asset).head)
       for (const { id: asset, hash: file, ...asked } of cmd.rights ?? []) {
         const m = state.models.find((x) => x.id === asset)
         if (!m) {
@@ -284,13 +313,13 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
           ensure(heldCharacter(s, project, asset, file), 'UNKNOWN_MODEL')
           if (sameRights(asked, characterRights(s, project, asset, file))) continue
           checkRights(s, project, asked, file)
-          put(asset, latest(asset), 'model.vrm', s.bytes(project, file).toString('base64'), asked)
+          put(asset, latest(s, project, asset), 'model.vrm', s.bytes(project, file).toString('base64'), asked)
           continue
         }
         ensure(modelHash(s, project, m) === file, 'RIGHTS_STALE')
         if (sameRights(asked, rightsOf(s, project, inspect(s, project, asset, m.rev)))) continue
         checkRights(s, project, asked, file)
-        const row = put(asset, latest(asset), 'model.glb', modelFile(s, project, m).toString('base64'), asked)
+        const row = put(asset, latest(s, project, asset), 'model.glb', modelFile(s, project, m).toString('base64'), asked)
         state.models = state.models.map((x) => (x === m ? { ...m, rev: row.rev } : x))
       }
       if (cmd.upload) {
@@ -304,7 +333,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
         // keeps what was written of the one it replaces.
         const terms = termsOf(JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))))
         const kept = old && !terms.author && !terms.licence && rightsOf(s, project, inspect(s, project, a, old.rev))
-        const row = put(a, old ? latest(a) : 0, 'model.glb', upload.base64, kept ? { ...kept, scope: 'private' } : undefined)
+        const row = put(a, old ? latest(s, project, a) : 0, 'model.glb', upload.base64, kept ? { ...kept, scope: 'private' } : undefined)
         state.models = state.models
           .filter((m) => m.id !== a)
           .concat({ id: a, label: upload.label, rev: row.rev })
@@ -334,11 +363,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
       state = savedAt(s, project, cmd.revision)
       for (const m of state.models) modelFile(s, project, m)
     }
-    const doc = toStored(state)
-    stored.parse(doc)
-    const data = Buffer.from(JSON.stringify(doc))
-    const row = put(STATE, cmd.base, 'workspace.json', data.toString('base64'))
-    return result(row.rev)
+    return result(keepDocument(s, project, contract, cmd.base, state, { ...(cmd.request && { request: cmd.request, action: cmd.action }), ...(saver && { by: saver, action: cmd.action }) }))
   })
 }
 

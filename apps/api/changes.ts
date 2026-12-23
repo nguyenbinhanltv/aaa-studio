@@ -1,0 +1,321 @@
+// What an agent changes in a project, one thing at a time (docs/planning/agent-access.md, AX4): the level of a sound, a
+// preset, the project's note, the name of a saved model, a model from the inbox. A program that sent the whole document
+// back would take the user's newer edits with it; a change is put on the newest document in one transaction, whoever
+// saved in between.
+//
+// Whether an agent may is the user's to say, project by project, and stays as they leave it: mayEdit(). Each set of
+// changes is a revision of its own that says who made it and what it did, so the revision before and the one it made are
+// all undo needs. Undoing puts back only what is still as the change left it: what somebody changed since stays.
+import { lstatSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { extname } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { z } from 'zod'
+import { ensure, guardPath, hash, id, type Store } from './db.ts'
+import type { Doc } from './editor.ts'
+import { heldModel, modelHash } from './models.ts'
+import { ShaderPreset, SkillPreset } from './presets.ts'
+import { STATE, packageContents } from './registry.ts'
+import { rights } from './rights.ts'
+
+const MODEL_BYTES = 22 * 1024 ** 2
+const short = z.string().trim().min(1).max(120)
+const file = z
+  .string()
+  .max(160)
+  .regex(/^[^\\/:*?"<>|\p{Cc}.][^\\/:*?"<>|\p{Cc}]*\.(glb|vrm)$/iu, 'The name of a .glb or .vrm file in the inbox, without a folder.')
+const preset = short.describe('The name of the preset.')
+const { author, source, licence } = rights.shape
+
+/** The rows of the union are the tools of apps/mcp, so each field says what it is. */
+export const CHANGES = {
+  level: z.strictObject({
+    change: z.literal('level'),
+    sound: z.string().max(200).describe('The id of a sound, or its "level".'),
+    level: z.number().min(0).max(2).nullable().describe('1 is as made, 0 is silent, 2 is twice as loud; null takes the project\'s own level away.'),
+  }),
+  name: z.strictObject({ change: z.literal('name'), model: id.describe('The id of a saved model.'), name: short.describe('The new name.') }),
+  'skill-preset': z.strictObject({ change: z.literal('skill-preset'), name: preset, value: SkillPreset.nullable().describe('null deletes the preset.') }),
+  'shader-preset': z.strictObject({ change: z.literal('shader-preset'), name: preset, value: ShaderPreset.nullable().describe('null deletes the preset.') }),
+  note: z.strictObject({
+    change: z.literal('note'),
+    text: z.string().max(16000).describe('What to write.'),
+    passage: z.string().min(1).max(16000).optional().describe('The words of the note that "text" takes the place of; they must stand there exactly once. Left out, "text" is added at the end.'),
+  }),
+  model: z.strictObject({
+    change: z.literal('model'),
+    file: file.describe('A file in the project\'s inbox.'),
+    name: short.describe('Its name in the project.'),
+    author: author.min(1).describe('Who made it, as you were told; "not stated" when you do not know.'),
+    source: source.min(1).describe('Where it comes from; "not stated" when you do not know.'),
+    licence: licence.min(1).describe('Its licence, as you were told or the file says; "not stated" when you do not know.'),
+    replace: id.optional().describe('A saved model whose file it takes the place of, as a new version.'),
+  }),
+} as const
+export const change = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model])
+type Change = z.infer<typeof change>
+
+const test = z.boolean().optional().describe('true: say what it would do, and save nothing.')
+/** An agent's own two calls. */
+export const changesInput = z.strictObject({ changes: z.array(change).min(1).max(100).describe('Made together, in this order, or not at all.'), try: test })
+export const undoInput = z.strictObject({ revision: z.number().int().positive().describe('The revision the changes made.'), try: test })
+/** The user's, at the address of the working document. */
+export const agentCommand = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('agents'), may: z.enum(['look', 'edit']).optional().describe('Left out: only read it.') }),
+  undoInput.extend({ action: z.literal('undo') }),
+])
+export type Work = z.infer<typeof agentCommand> | ({ action: 'change' } & z.infer<typeof changesInput>)
+
+/** One change as it is told and written down: what, of which thing, and from what to what where that is one value. */
+export const Told = z
+  .strictObject({
+    change: z.enum(Object.keys(CHANGES) as (keyof typeof CHANGES)[]),
+    id: z.string().describe('The sound\'s level, the model, or the name of the preset; "note" for the project\'s note.'),
+    name: z.string().optional(),
+    how: z.enum(['added', 'changed', 'removed']),
+    from: z.union([z.string(), z.number()]).optional().describe('What it was: a level, a name, a version, or the words of the note.'),
+    to: z.union([z.string(), z.number()]).optional(),
+  })
+  .meta({ id: 'Change', description: 'One thing that was changed.' })
+export type Told = z.infer<typeof Told>
+
+// ---- Whether agents may --------------------------------------------------------------------------------------------
+export type May = 'look' | 'edit'
+/** What the user said last; an agent only looks until then. */
+export const mayEdit = (s: Store, p: string): May =>
+  s.get("select json_extract(detail,'$.may') may from audit_events where project=? and event='agents' order by seq desc limit 1", p)?.may === 'edit' ? 'edit' : 'look'
+
+// ---- One value of the document --------------------------------------------------------------------------------------
+type Kind = Change['change']
+type Key = { change: Kind; id: string }
+const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets' } as const
+const inPart = (kind: Kind): kind is keyof typeof PART => kind in PART
+
+/** A part that is a map by name, whichever way it is written down. */
+function entries(doc: Doc, kind: keyof typeof PART): Record<string, unknown> {
+  const held = doc.extensions[PART[kind]]
+  if (!held) return {}
+  ensure(held.version === 1, 'NEWER_PART')
+  try {
+    const data = typeof held.data === 'string' ? JSON.parse(held.data || '{}') : held.data
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data
+  } catch {
+    // Told below.
+  }
+  ensure(false, 'BAD_EXTENSION')
+}
+function read(doc: Doc, { change, id }: Key): unknown {
+  if (change === 'note') return doc.note
+  if (inPart(change)) {
+    const all = entries(doc, change)
+    return Object.hasOwn(all, id) ? all[id] : undefined
+  }
+  const m = doc.models.find((x) => x.id === id)
+  return change === 'name' ? m?.label : m && { label: m.label, rev: m.rev }
+}
+function put(doc: Doc, { change, id }: Key, value: any): Doc {
+  if (change === 'note') return { ...doc, note: value }
+  if (inPart(change)) {
+    const all = new Map(Object.entries(entries(doc, change)))
+    if (value === undefined) all.delete(id)
+    else all.set(id, value)
+    const data = Object.fromEntries(all)
+    return { ...doc, extensions: { ...doc.extensions, [PART[change]]: { version: 1, data: change === 'level' ? data : all.size ? JSON.stringify(data) : '' } } }
+  }
+  if (change === 'name') return { ...doc, models: doc.models.map((m) => (m.id === id ? { ...m, label: value } : m)) }
+  const at = doc.models.findIndex((m) => m.id === id)
+  if (value === undefined) return { ...doc, models: doc.models.filter((m) => m.id !== id) }
+  return { ...doc, models: at < 0 ? [...doc.models, { id, ...value }] : doc.models.map((m) => (m.id === id ? { id, ...value } : m)) }
+}
+
+// ---- In words -------------------------------------------------------------------------------------------------------
+type Sound = { id: string; name: string; level?: string }
+const sounds = (p: string): Sound[] => packageContents(p)?.sounds ?? []
+const brief = (text: string) => (text.length > 200 ? text.slice(0, 199) + '…' : text)
+/** What differs of two texts: the words between what they begin and end with alike. */
+function differing(a: string, b: string): [string, string] {
+  let start = 0, end = 0
+  while (start < a.length && a[start] === b[start]) start++
+  while (end < Math.min(a.length, b.length) - start && a.at(-1 - end) === b.at(-1 - end)) end++
+  // Whole words.
+  while (start && /\S/.test(a[start - 1])) start--
+  while (end && /\S/.test(a.at(-end)!)) end--
+  return [a.slice(start, a.length - end), b.slice(start, b.length - end)].map((t) => brief(t.trim())) as [string, string]
+}
+function told(p: string, key: Key, was: any, now: any): Told {
+  const how = was === undefined ? 'added' : now === undefined ? 'removed' : 'changed'
+  const say = (name: string | undefined, from: unknown, to: unknown) =>
+    ({ ...key, ...(name !== undefined && { name }), how, ...(from !== undefined && { from }), ...(to !== undefined && { to }) }) as Told
+  switch (key.change) {
+    case 'note':
+      return say(undefined, ...(differing(was, now).map((t) => t || undefined) as [unknown, unknown]))
+    case 'level':
+      return say(sounds(p).find((x) => x.level === key.id)?.name, was, now)
+    case 'name':
+      return say(now ?? was, was, now)
+    case 'model':
+      return say((now ?? was).label, was?.rev, now?.rev)
+    default:
+      return say(key.id, undefined, undefined)
+  }
+}
+
+// ---- The inbox ------------------------------------------------------------------------------------------------------
+/** Where files for a project are put, for add_model to take one by its name: no tool takes a path. */
+export const inboxOf = (s: Store, p: string) => s.file(p, 'inbox')
+function fromInbox(s: Store, p: string, name: string): Buffer {
+  const at = guardPath(s.file(p, 'inbox', name))
+  const found = lstatSync(at, { throwIfNoEntry: false })
+  ensure(found && found.isFile(), 'NOT_IN_INBOX')
+  ensure(found.size <= MODEL_BYTES, 'BODY_LIMIT')
+  return readFileSync(at)
+}
+/** What lies there, and which of it the project has already. */
+function inbox(s: Store, p: string, doc: Doc) {
+  const folder = inboxOf(s, p)
+  const held = new Map(doc.models.map((m) => [modelHash(s, p, m), m.id]))
+  const files = (lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(folder, { withFileTypes: true }) : [])
+    .filter((e) => e.isFile() && file.safeParse(e.name).success)
+    .slice(0, 100)
+    .map(({ name }) => {
+      const at = s.file(p, 'inbox', name)
+      const bytes = lstatSync(at).size
+      if (bytes > MODEL_BYTES) return { name, bytes, tooLarge: true as const }
+      const model = held.size ? held.get(hash(readFileSync(at))) : undefined
+      return { name, bytes, ...(model && { model }) }
+    })
+  return { folder, files }
+}
+
+// ---- The commands ---------------------------------------------------------------------------------------------------
+/** What editor.ts lends: whose call it is, the document at a revision, its newest one, and the two ways to write. */
+export interface Desk {
+  who: 'user' | 'agent'
+  at(revision: number): Doc
+  head(): number
+  /** Writes the next revision; its number. */
+  write(doc: Doc, metadata: Record<string, unknown>): number
+  /** Keeps a model's file, after checking that it is one: the entry for the document. With `test` it only checks. */
+  model(bytes: Buffer, label: string, r: { author: string; source: string; licence: string }, replace: string | undefined, test: boolean): { id: string; label: string; rev: number }
+}
+
+/** Put one change on the document; what it touched. */
+function apply(s: Store, p: string, doc: Doc, c: Change, desk: Desk, test: boolean): { doc: Doc; key: Key } {
+  const to = (id: string, value: unknown) => {
+    const key = { change: c.change, id }
+    return { doc: put(doc, key, value), key }
+  }
+  switch (c.change) {
+    case 'level': {
+      const found = sounds(p).find((x) => x.level && (x.level === c.sound || x.id === c.sound))
+      ensure(found, 'UNKNOWN_SOUND')
+      return to(found.level!, c.level ?? undefined)
+    }
+    case 'name':
+      ensure(doc.models.some((m) => m.id === c.model), 'UNKNOWN_MODEL')
+      return to(c.model, c.name)
+    case 'note': {
+      if (c.passage === undefined) return to('note', doc.note.trim() ? doc.note.trimEnd() + '\n\n' + c.text : c.text)
+      const parts = doc.note.split(c.passage)
+      ensure(parts.length === 2, 'NO_SUCH_PASSAGE')
+      return to('note', parts.join(c.text))
+    }
+    case 'model': {
+      ensure(!c.replace || doc.models.some((m) => m.id === c.replace), 'UNKNOWN_MODEL')
+      const { id, ...entry } = desk.model(fromInbox(s, p, c.file), c.name, c, c.replace, test)
+      return to(id, entry)
+    }
+    default: {
+      const key = { change: c.change, id: c.name }
+      ensure(c.value !== null || read(doc, key) !== undefined, 'UNKNOWN_PRESET')
+      return { doc: put(doc, key, c.value ?? undefined), key }
+    }
+  }
+}
+const keyOf = (k: Key) => k.change + ' ' + k.id
+/** The changes written down with a revision, or none. */
+const written = (metadata: any): Told[] | undefined => (metadata?.changes && z.array(Told).safeParse(metadata.changes).data) || undefined
+const metadataOf = (s: Store, p: string, revision: number) => {
+  const row = s.get('select metadata from asset_versions where project=? and asset=? and rev=?', p, STATE, revision)
+  ensure(row, 'NOT_FOUND')
+  return JSON.parse(row.metadata)
+}
+
+export function agents(s: Store, p: string, cmd: Work, by: string | undefined, desk: Desk) {
+  if (cmd.action === 'agents') {
+    if (cmd.may && cmd.may !== mayEdit(s, p)) s.audit(p, 'agents', STATE, { may: cmd.may })
+    if (cmd.may === 'edit') mkdirSync(guardPath(inboxOf(s, p)), { recursive: true })
+    // A hosted Studio (AAA_ORIGIN, apps/host) has no store of this computer behind it: no agent's tools reach it.
+    return { may: mayEdit(s, p), tools: !process.env.AAA_ORIGIN, changes: recent(s, p, desk) }
+  }
+  return s.tx(() => {
+    const head = desk.head()
+    const before = desk.at(head)
+    let doc = before
+    const keys = new Map<string, Key>()
+    let left: Told[] | undefined
+    if (cmd.action === 'change')
+      for (const c of cmd.changes) {
+        const done = apply(s, p, doc, c, desk, !!cmd.try)
+        doc = done.doc
+        keys.set(keyOf(done.key), done.key)
+      }
+    else {
+      const metadata = metadataOf(s, p, cmd.revision), did = written(metadata)
+      // What the user took back stays taken back: only the user undoes an undoing.
+      ensure(did && (desk.who === 'user' || !metadata.undoes), 'NOT_A_CHANGE')
+      const was = desk.at(cmd.revision - 1), made = desk.at(cmd.revision)
+      left = []
+      // The last first: a model that was added and then renamed goes in one step either way.
+      for (const { change, id } of did.toReversed()) {
+        const key = { change, id }
+        const old = read(was, key), now = read(before, key)
+        if (isDeepStrictEqual(now, old)) continue
+        if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now))
+        else {
+          doc = put(doc, key, old)
+          keys.set(keyOf(key), key)
+        }
+      }
+      ensure(keys.size, left.length ? 'CHANGED_SINCE' : 'ALREADY_UNDONE')
+      ensure(doc.models.every((m) => heldModel(s, p, m)), 'UNKNOWN_MODEL')
+    }
+    const changes = [...keys.values()].flatMap((key) => {
+      const was = read(before, key), now = read(doc, key)
+      return isDeepStrictEqual(was, now) ? [] : [told(p, key, was, now)]
+    })
+    const saved = !cmd.try && changes.length > 0
+    const revision = saved ? desk.write(doc, { action: cmd.action, changes, ...(by && { by }), ...(cmd.action === 'undo' && { undoes: cmd.revision }) }) : head
+    return { project: p, revision, saved, changes, ...(left && { left }) }
+  })
+}
+
+const RECENT = 10
+/** The newest sets of changes, for the user: what each did, whether it was undone, and whether undo still has something to
+ *  put back. */
+function recent(s: Store, p: string, desk: Desk) {
+  const rows = s.all("select rev, created, metadata from asset_versions where project=? and asset=? and json_extract(metadata,'$.changes') is not null order by rev desc limit ?", p, STATE, RECENT)
+  if (!rows.length) return []
+  const now = desk.at(desk.head())
+  const sets = rows.map(({ rev, created, metadata }) => ({ rev, created, ...JSON.parse(metadata) }))
+  return sets.flatMap(({ rev, created, by, undoes, ...rest }) => {
+    const changes = written(rest)
+    if (!changes || undoes) return []
+    const made = desk.at(Number(rev)), was = desk.at(Number(rev) - 1)
+    const undo = changes.some((k) => isDeepStrictEqual(read(now, k), read(made, k)) && !isDeepStrictEqual(read(now, k), read(was, k)))
+    return [{ revision: Number(rev), at: Number(created), by: (by as string) ?? null, changes, undo, undone: sets.some((x) => x.undoes === rev) }]
+  })
+}
+
+/** What can be changed, as it is now: for an agent, which may not read the document itself. */
+export function settings(s: Store, p: string, doc: Doc, revision: number) {
+  return {
+    project: p,
+    revision,
+    agents: mayEdit(s, p),
+    note: doc.note,
+    levels: entries(doc, 'level') as Record<string, number>,
+    skillPresets: entries(doc, 'skill-preset'),
+    shaderPresets: entries(doc, 'shader-preset'),
+    inbox: inbox(s, p, doc),
+  }
+}

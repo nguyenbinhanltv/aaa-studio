@@ -9,8 +9,8 @@
 // URL is the address from the request text: in the Studio the project's route base
 // (http://127.0.0.1:PORT/studio-api/v1/projects/<project>/avatars), or an engine server's origin
 // (http://127.0.0.1:8766, node apps/api/avatar/server.mjs); without it the engine server is looked up on
-// ports 8766-8775. On the local API (AAA_PORT, default 47831) the project's owner key is read from
-// AAA_HOME/sessions/<project>/owner.key. begin prints, as JSON, everything the
+// ports 8766-8775. On the local API (AAA_PORT, default 47831) the project's agent key is read from
+// AAA_HOME/sessions/<project>/agent.key. begin prints, as JSON, everything the
 // agent needs: the character folder, what to read, the steps, what to make and the report
 // commands. Exit codes: 0 done, 1 error, 2 the app is not running or the user stopped the work.
 import fs from 'node:fs';
@@ -64,13 +64,13 @@ const studio=/^\/studio-api\/v1\/projects\/([a-z0-9][a-z0-9_-]{0,63})\/avatars\/
 if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname)||url.username||url.password||url.search||!(studio||url.pathname==='/')){console.error('アプリのURL（http://127.0.0.1:ポート）を指定してください。 / Give the app URL (http://127.0.0.1:PORT or http://127.0.0.1:PORT/studio-api/v1/projects/<project>/avatars).');process.exit(1);}
 const routeBase=studio?`/studio-api/v1/projects/${studio[1]}/avatars`:'/api';
 const address=url.origin+(studio?routeBase:'');
-// The local API asks for the project's owner key; the Studio's Vite server asks for none.
-function ownerKey(){
+// The local API asks for the project's agent key, which opens the steps of a request and no more of the workshop; the Studio's Vite server asks for none.
+function agentKey(){
  if(!studio||Number(url.port)!==Number(process.env.AAA_PORT||47831))return null;
  const home=process.env.AAA_HOME||path.join(process.env.LOCALAPPDATA||os.homedir(),'AAAStudio','local');
- try{return fs.readFileSync(path.join(home,'sessions',studio[1],'owner.key'),'utf8').trim()||null;}catch{return null;}
+ try{return fs.readFileSync(path.join(home,'sessions',studio[1],'agent.key'),'utf8').trim()||null;}catch{return null;}
 }
-const key=ownerKey();
+const key=agentKey();
 
 async function call(route,body){
  let response;

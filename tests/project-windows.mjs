@@ -1,6 +1,6 @@
 // U4.5, project lifecycle v2: what closing would lose is asked or kept, a second window is told at once, and a save
 // joins what two windows changed (apps/studio/project/session.ts, rebase.ts, windows.ts, conflicts.ts, errors.ts).
-//   node tests/project-windows.mjs <buildDir> [close|windows|outside|errors|files|editor]
+//   node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|errors|files|editor]
 // Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
 // windows are two pages of one browser context, so they share localStorage and the BroadcastChannel as two real windows
 // do; "another browser" is a save sent straight to the store.
@@ -15,6 +15,9 @@
 //   outside  a save by a program is told in every window within two seconds, with its name, without a reload; the document is
 //            the new one, a view and an edit not saved stay; one window of the browser has the line to the store and the next
 //            takes it over; the history says who saved; the same with the local API running
+//   agents   the switch in Tài nguyên lets agents edit; what one changes is told in every window in words, with an Undo that
+//            puts it back, and stands in the panel's list with the same; unsaved work stays through both; what was changed
+//            again since has no Undo; switched off, the agent is refused; axe-core finds nothing in either theme
 //   errors   each refusal of the store is said in its own words, never as a code or as a lost connection
 //   files    four files chosen at once, two of them no model: those are left out by name with why, the others and the note
 //            are saved and shown; a file left out alone still saves the edits, and keeps the panel open when it was closing.
@@ -32,7 +35,7 @@ import { clipGlb } from './lib/clip-glb.mjs'
 import { launch, buildDir, still } from './lib/studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|outside|errors|files|editor]', true)
+const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|errors|files|editor]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-windows-'))
@@ -478,6 +481,103 @@ try {
     assert.equal(await other.evaluate(() => (dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })), window.lines.size + window.channels.size)), 0)
     say('one window has the line to the store, the next takes it over; the same through the local API')
     await ctx.close()
+  }
+
+  if (wants('agents')) {
+    const { Store } = await import('../apps/api/db.ts'), { start } = await import('../apps/api/server.ts'), { keyPath } = await import('../apps/api/client.ts')
+    const store = new Store(), api = await start(store, ['studio-demo'], 0)
+    process.env.AAA_PORT = String(api.address().port)
+    const ask = async (role, at, body) => {
+      const r = await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/studio-demo/${at}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { Authorization: 'Bearer ' + readFileSync(keyPath(role, 'studio-demo', process.env.AAA_HOME), 'utf8'), 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), 'X-Studio-By': 'Codex' },
+        body: body && JSON.stringify(body),
+      })
+      return { status: r.status, doc: await r.json() }
+    }
+    try {
+      const ctx = await context()
+      const a = await page(ctx), b = await page(ctx)
+      const sounds = (await ask('read', 'contents?only=sounds')).doc.sounds.filter((x) => x.level)
+      const level = (sound, to) => ask('agent', 'changes', { changes: [{ change: 'level', sound: sound.id, level: to }] })
+      const levels = async () => (await stored()).state.extensions['cue-levels']?.data ?? {}
+      const before = await levels()
+      const sets = a.locator('[data-dialog="project"] [data-agent-set]')
+      const may = el(a, 'agents-may')
+      assert.equal((await level(sounds[0], 0.4)).status, 403)
+      await panel(a)
+      await may.waitFor()
+      assert.deepEqual([await may.getAttribute('aria-checked'), await sets.count()], ['false', 0])
+      await may.focus()
+      await a.keyboard.press('Space')
+      await check(a, 'Từ giờ agent được sửa dự án này')
+
+      // Told in both windows, in words; undone from the message.
+      const made = await level(sounds[0], 0.4)
+      assert.equal(made.status, 200, JSON.stringify(made.doc))
+      const words = /Codex vừa đổi dự án: mức âm của .+: .+ → 40%/
+      const [, there] = await Promise.all([a, b].map((p) => told(p, words)))
+      await sets.first().waitFor()
+      assert.match(await sets.first().innerText(), /^Mức âm của .+ → 40%[^]*Codex/)
+      await there.getByRole('button', { name: 'Hoàn tác' }).click()
+      await told(b, 'Đã hoàn tác: mức âm của')
+      assert.deepEqual(await levels(), before)
+      await a.waitForFunction(() => document.querySelector('[data-agent-set]')?.textContent.includes('Đã hoàn tác'))
+      say('what an agent changed is told in words in both windows, and undone from the message')
+
+      // Undone from the panel, with an edit there that is not saved.
+      await ask('agent', 'changes', { changes: [{ change: 'note', text: 'Agent viết' }] })
+      await a.waitForFunction(() => document.querySelectorAll('[data-agent-set]').length === 2)
+      await a.locator('[data-asset]').first().click()
+      const asset = await a.locator('[data-asset][aria-selected="true"]').getAttribute('data-asset')
+      await el(a, 'name').fill('Tên chưa lưu')
+      await level(sounds[1], 0.7)
+      await check(a, 'Thay đổi của bạn vẫn còn')
+      await sets.nth(1).getByRole('button', { name: /^Hoàn tác/ }).click()
+      await check(a, 'Đã hoàn tác: ')
+      assert.equal(await el(a, 'name').inputValue(), 'Tên chưa lưu')
+      await save(a)
+      const doc = await stored()
+      assert.deepEqual([doc.state.labels[asset], doc.state.note.includes('Agent viết'), Object.values(doc.state.extensions['cue-levels'].data).includes(0.7)], ['Tên chưa lưu', false, true])
+      say('an undo from the panel keeps the edits not saved there, and the other changes of the agent')
+
+      // Changed again by the user: nothing of it is the agent's any more.
+      await saveElsewhere((s) => { for (const id in s.extensions['cue-levels'].data) if (s.extensions['cue-levels'].data[id] === 0.7) s.extensions['cue-levels'].data[id] = 0.8 })
+      await a.waitForFunction(() => !document.querySelector('[data-agent-set] button'))
+
+      await a.addScriptTag({ path: AXE })
+      for (const theme of ['light', 'dark']) {
+        await a.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
+        await a.waitForTimeout(250)
+        await still(a)
+        await el(a, 'agents').scrollIntoViewIfNeeded()
+        if (process.env.STUDIO_PROJECT_SHOTS) await a.screenshot({ path: `work/project-agents-${theme}.png` })
+        const bad = await a.evaluate(async () =>
+          (await window.axe.run('[data-agents]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target)))
+        assert.deepEqual(bad, [], 'the agents\' part in ' + theme)
+      }
+      // A project an agent made opens like one of the user's, and is closed to agents.
+      const made2 = await ask('agent', 'projects', { name: 'Rừng thử' })
+      assert.equal(made2.status, 200, JSON.stringify(made2.doc))
+      const c = await page(ctx, base + 'editor.html?project=' + made2.doc.id)
+      assert.deepEqual(await c.evaluate(() => [window.__studio.project, window.__studio.ui.workspace().id]), [made2.doc.id, 'character'])
+      await panel(c)
+      await el(c, 'agents-may').waitFor()
+      assert.equal(await el(c, 'agents-may').getAttribute('aria-checked'), 'false')
+      await c.close()
+      say('a project an agent made opens, and starts closed to agents')
+
+      await may.click()
+      await check(a, 'Từ giờ agent chỉ được xem dự án này')
+      assert.equal((await level(sounds[0], 0.2)).status, 403)
+      say('switched off, the agent is refused')
+      await ctx.close()
+    } finally {
+      delete process.env.AAA_PORT
+      api.closeAllConnections()
+      await new Promise((ok) => api.close(ok))
+      store.close()
+    }
   }
 
   if (wants('errors')) {

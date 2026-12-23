@@ -1,11 +1,15 @@
 // The MCP server for agents (apps/mcp), as a program that uses it sees it, on stores of its own.
 //   node tests/mcp.mjs
-//   tools     at most ten, each described with every field it takes, all marked as only looking; the server's words to an
-//             agent fit in what Claude Code keeps of them
+//   tools     few, each described with every field it takes, marked as looking or as changing something; the server's words to
+//             an agent fit in what Claude Code keeps of them
 //   old, new  a client of the 2025 handshake and one of 2026-07-28 get the same answers
 //   contents  every item, clip, effect and sound of the project's list, in answers a model can take in one piece
 //   notes     what waits for an answer, with its link and its picture; a picture with a private model stays here
 //   private   of a private model the id and the name, nothing else
+//   changes   refused until the user opens the project; then each kind is tried, made, told in the history with the
+//             program's name and undone, also while the user saves; a model comes from the inbox and stays private; a new
+//             project; a request of the workshop from its first step to its last
+//   presets   what the API takes is what the Studio reads (apps/studio/vfx/preset.ts)
 //   server    starts the API when none runs; two servers share one, and the second starts its own when the first ends; a
 //             server that is killed takes its API with it
 //   refusals  an unknown project, item, clip or page, a port of another program, another store: each says what to do
@@ -13,7 +17,7 @@
 //   settings  .mcp.json and .codex/config.toml start this server
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -22,14 +26,15 @@ import { pathToFileURL } from 'node:url'
 const repo = resolve(import.meta.dirname, '..')
 const at = (file) => import(pathToFileURL(join(repo, 'apps/node_modules/@modelcontextprotocol/client/dist', file)).href)
 const { Client } = await at('index.mjs'), { StdioClientTransport } = await at('stdio.mjs')
+const at2 = (file) => import(pathToFileURL(join(repo, file)).href)
 const PORT = 14391, home = mkdtempSync(join(tmpdir(), 'mcp-'))
 const say = (...s) => console.log('[mcp]', ...s)
 const env = { ...process.env, AAA_HOME: join(home, 'store'), AAA_PORT: String(PORT) }
 for (const k of ['AAA_PROJECT', 'AAA_PROJECTS', 'STUDIO', 'STUDIO_NOTES_DIR']) delete env[k]
 
 const open = []
-async function connect({ mode = 'legacy', more = {}, command = 'node', args = [join(repo, 'apps/mcp/index.mjs')], cwd = home } = {}) {
-  const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } })
+async function connect({ mode = 'legacy', more = {}, name = 'test', command = 'node', args = [join(repo, 'apps/mcp/index.mjs')], cwd = home } = {}) {
+  const client = new Client({ name, version: '1' }, { versionNegotiation: { mode } })
   const line = new StdioClientTransport({ command, args, cwd, env: { ...env, ...more }, stderr: 'ignore' })
   await client.connect(line)
   open.push(client)
@@ -58,10 +63,13 @@ try {
   assert.equal(await alive(), false, `port ${PORT} is taken`)
   const a = await connect()
   const { tools } = await a.client.listTools()
-  assert.ok(tools.length <= 10, `${tools.length} tools`)
+  const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_skill_preset', 'save_shader_preset', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
+  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), CHANGE)
+  assert.ok(tools.length <= 21, `${tools.length} tools`)
   for (const t of tools) {
     assert.ok(t.title && t.description.length > 60, t.name + ' is not described')
-    assert.ok(t.annotations.readOnlyHint && !t.annotations.destructiveHint, t.name + ' is not marked as only looking')
+    assert.equal(t.annotations.destructiveHint, false, t.name)
+    if (CHANGE.includes(t.name) && !['make_project', 'workshop_request'].includes(t.name)) assert.match(t.description, /only in a project the user lets agents edit/, t.name)
     for (const [k, v] of Object.entries(t.inputSchema.properties ?? {})) assert.ok(v.description, `${t.name}: ${k} is not described`)
   }
   const words = a.client.getInstructions()
@@ -137,6 +145,119 @@ try {
   assert.deepEqual((await a.get('read_note', { note: written[2].id })).history.map((h) => [h.status, h.text]), [['new', undefined], ['fixed', 'Mended in the clip']])
   await a.get('workshop_status')
   say('private model and notes: ok')
+
+  // ---- What an agent changes ----
+  const agent = await connect({ mode: 'auto', name: 'claude-code' })
+  const change = async (name, args) => {
+    const r = await agent.get(name, args)
+    assert.equal(r.saved, true, name)
+    return r
+  }
+  const settings = (more = {}) => agent.get('read_settings', more)
+  const sound = shipped.sounds.find((x) => x.level)
+  assert.equal(start.agents, 'look')
+  const everyone = [
+    ['set_sound_levels', { levels: [{ sound: sound.id, level: 0.4 }] }],
+    ['rename_model', { model: secret, name: 'Crate' }],
+    ['edit_project_note', { text: 'Checked' }],
+    ['save_skill_preset', { name: 'Soft', value: null }],
+    ['save_shader_preset', { name: 'Warm', value: null }],
+    ['add_model', { file: 'crate.glb', name: 'Crate', author: 'not stated', source: 'not stated', licence: 'not stated' }],
+    ['undo_changes', { revision: 1 }],
+    ['add_note', { item: 'hiyuki', text: 'Here' }],
+    ['answer_note', { note: written[0].id, status: 'fixed' }],
+    ['make_project', { name: 'Forest' }],
+  ]
+  for (const [name, args] of everyone) assert.match((await agent.call(name, args)).refused, /lets agents only look.*May edit/, name)
+  await post('editor', { action: 'agents', may: 'edit' })
+  assert.equal((await agent.get('studio_start')).agents, 'edit')
+
+  // T4: one sound, while the user saves something else.
+  const user = async (change) => {
+    const doc = await (await fetch(`http://127.0.0.1:${PORT}/studio-api/v1/projects/${P}/editor`, { headers: { authorization: 'Bearer ' + owner } })).json()
+    const { cues, presets, shaders, prism, ...state } = doc.state
+    change(state)
+    return post('editor', { action: 'save', base: doc.revision, state })
+  }
+  await user((state) => (state.note = 'The parry is right. The dodge is slow.'))
+  const tried = await agent.get('set_sound_levels', { levels: [{ sound: sound.id, level: 0.4 }], try: true })
+  assert.deepEqual([tried.saved, (await settings()).levels], [false, {}])
+  const quiet = await change('set_sound_levels', { levels: [{ sound: sound.id, level: 0.4 }] })
+  assert.deepEqual(quiet.changes, [{ change: 'level', id: sound.level, name: sound.name, how: 'added', to: 0.4 }])
+  await user((state) => (state.labels = { mine: 'Mine' }))
+  assert.deepEqual((await settings()).levels, { [sound.level]: 0.4 })
+  const { saves } = await agent.get('project_history')
+  assert.deepEqual([saves[1].by, saves[1].action, saves[1].changes], ['Claude Code', 'change', quiet.changes], 'the 2026 handshake gives no name')
+  await a.get('edit_project_note', { passage: 'slow', text: 'quicker' })
+  assert.equal((await a.get('project_history')).saves[0].by, 'test', 'the 2025 handshake gives no name')
+  assert.equal((await settings()).note, 'The parry is right. The dodge is quicker.')
+  assert.deepEqual((await change('undo_changes', { revision: quiet.revision })).changes, [{ change: 'level', id: sound.level, name: sound.name, how: 'removed', from: 0.4 }])
+  assert.match((await agent.call('undo_changes', { revision: 1 })).refused, /not made of single changes/)
+
+  // Presets, held to what the Studio itself reads.
+  const { build } = await import('esbuild')
+  const out = await build({ stdin: { contents: "export { validate } from './apps/studio/vfx/preset.ts'", resolveDir: repo, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error', define: { 'import.meta.env.STUDIO_PACKAGES': '[]', 'import.meta.env': '{}' } })
+  globalThis.location ??= new URL('http://127.0.0.1/?project=' + P)
+  const { validate } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
+  const { SkillPreset } = await at2('apps/api/presets.ts')
+  const good = { schema: 'vesper-skill-preset', version: 1, source: 'game:tacet:parry', seed: 7, ramp: [[0, 1], [0.5, 0.2], [1, 1]], layers: { shake: { on: true, gain: 0.5 } }, blade: { glow: 1.5, tint: [1, 0.5, 0] }, uniforms: { 'Blade|uGlow': 0.4, 'Blade|uTint': '#ff8800', 'Blade|uAt': [0, 1] } }
+  for (const more of [{}, { version: 2 }, { schema: 'x' }, { source: 3 }, { seed: -1 }, { seed: 1.5 }, { ramp: [[0, 1]] }, { ramp: [[0, 1], [0.5, 1]] }, { ramp: [[0, 1], [0.5, 5], [1, 1]] }, { ramp: [[0, 1], [0.6, 1], [0.6, 1], [1, 1]] }, { layers: null }, { layers: { shake: { gain: 1 } } }, { layers: { shake: { on: true, gain: 2 } } }, { blade: { tint: [1, 2] } }, { uniforms: { uGlow: 1 } }, { uniforms: { 'Blade|uTint': 'red' } }, { uniforms: { 'Blade|uAt': [1] } }])
+    assert.equal(SkillPreset.safeParse({ ...good, ...more }).success, validate({ ...good, ...more }).ok, 'the API and the Studio disagree about ' + JSON.stringify(more))
+  await change('save_skill_preset', { name: 'Soft', value: good })
+  await change('save_shader_preset', { name: 'Warm', value: { Blade: { uGlow: 0.4 } } })
+  const named = await settings({ preset: 'Soft' })
+  assert.deepEqual([named.skillPresets, named.shaderPresets, named.preset], [['Soft'], ['Warm'], [{ kind: 'skill', value: good }]])
+  await change('save_shader_preset', { name: 'Warm', value: null })
+  assert.match((await agent.call('read_settings', { preset: 'Warm' })).refused, /No preset "Warm"/)
+
+  // T5: a model from the inbox, private whatever is said of it.
+  const { inbox } = await settings()
+  writeFileSync(join(inbox.folder, 'triangle.glb'), Buffer.from(glb, 'base64'))
+  const model = await change('add_model', { file: 'triangle.glb', name: 'Triangle', author: 'A. Maker', source: 'https://example.com', licence: 'CC0' })
+  const it = model.changes[0].id
+  assert.equal(new URL(model.open).searchParams.get('item'), it)
+  assert.deepEqual((await agent.get('describe_item', { item: it })).item, { id: it, name: 'Triangle', private: true })
+  await change('rename_model', { model: it, name: 'Marker' })
+  assert.deepEqual((await agent.get('list_contents', { list: 'saved_models' })).entries.map((e) => e.name), ['Secret crate', 'Marker'])
+  for (const file of ['../triangle.glb', '/etc/hosts', 'a/b.glb']) assert.ok((await agent.call('add_model', { file, name: 'X', author: 'x', source: 'x', licence: 'x' })).refused, 'taken from outside the inbox: ' + file)
+
+  // T3: a note, and an answer.
+  const mark = await agent.get('add_note', { item: 'hiyuki', clip: 'idle', frame: 30, text: 'The left foot slides' })
+  assert.match(mark.note.open, /item=hiyuki&clip=idle&t=0\.5$/)
+  assert.deepEqual((await agent.get('answer_note', { note: written[0].id, status: 'fixed', text: 'It stops at 40 degrees' })).note.status, 'fixed')
+  assert.deepEqual((await a.get('read_note', { note: written[0].id })).history.at(-1).by, 'Claude Code')
+  assert.ok((await agent.call('answer_note', { note: written[0].id, status: 'done' })).refused, 'only the user closes a note')
+  assert.equal((await a.get('read_note', { note: written[0].id })).note.status, 'fixed')
+
+  // T6: a project, closed until the user opens it.
+  const made = await agent.get('make_project', { name: 'Forest' })
+  assert.deepEqual([(await agent.get('studio_start', { project: made.project })).agents, new URL(made.open).searchParams.get('project')], ['look', made.project])
+  assert.match((await agent.call('edit_project_note', { project: made.project, text: 'Hi' })).refused, /only look/)
+  assert.match((await agent.call('make_project', { name: 'forest' })).refused, /of this name/)
+
+  // A request of the workshop: only what the user asked for.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const shop = async (method, path, body, type = 'application/json') => {
+    const r = await fetch(`http://127.0.0.1:${PORT}/studio-api/v1/projects/${P}/avatars${path}`, { method, headers: { authorization: 'Bearer ' + owner, 'content-type': type }, body: type === 'application/json' ? JSON.stringify(body) : body })
+    const said = await r.json()
+    assert.ok(r.ok, `${method} ${path} ${JSON.stringify(said)}`)
+    return said
+  }
+  const knight = (await shop('POST', '', { name: 'Knight' })).id
+  await shop('PUT', `/${knight}/early/source`, Buffer.from(png, 'base64'), 'image/png')
+  assert.ok((await agent.call('workshop_request', { request: 'r_0123456789', do: 'begin' })).refused)
+  const { request: asked } = await shop('POST', '/requests', { characterId: knight, kind: 'images' })
+  const begun = await agent.get('workshop_request', { request: asked.id, do: 'begin' })
+  assert.ok(begun.make && begun.steps.length && begun.folder.includes(knight) && begun.skills.length)
+  await agent.get('workshop_request', { request: asked.id, do: 'progress', step: 1, line: 'Drawing the head' })
+  assert.equal((await agent.get('workshop_status')).request.id, asked.id)
+  assert.equal((await agent.get('workshop_request', { request: asked.id, do: 'fail', reason: 'The picture shows nobody' })).stage, 'failed')
+
+  // The user takes the word back.
+  await post('editor', { action: 'agents', may: 'look' })
+  for (const [name, args] of everyone) assert.match((await agent.call(name, args)).refused, /lets agents only look/, name)
+  await agent.client.close()
+  say('changes: ok')
 
   // ---- Documents ----
   const { pages } = await a.get('read_page')

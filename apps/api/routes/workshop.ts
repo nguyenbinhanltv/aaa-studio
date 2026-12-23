@@ -21,6 +21,7 @@ const READ = { hosted: true, who: ['owner', 'read'] } as const
 const WRITE = { hosted: true, method: 'POST', who: ['owner'] } as const
 /** The steps that make a character run on the user's own computer, so a hosted Studio refuses them (code "hosted"). */
 const OWN = { method: 'POST', who: ['owner'] } as const
+const ASKED = { method: 'POST', who: ['owner', 'agent'], agent: 'asked' } as const
 const LIST = { group: 'Characters' } as const
 const STEPS = { group: 'Making a character' } as const
 const AGENT = { group: 'Requests to an agent' } as const
@@ -165,7 +166,7 @@ export const WORKSHOP = {
     example: { answer: [row] },
   }),
   'characters.create': route({
-    ...LIST, ...WRITE, ...at(), agent: 'edit',
+    ...LIST, ...WRITE, ...at(), agent: 'never',
     does: 'Starts a new character.',
     body: z.object({ name: z.string().optional().describe('1 to 200 characters; "New character 1" and so on when left out.') }),
     status: 201,
@@ -183,7 +184,7 @@ export const WORKSHOP = {
     example: { answer: row },
   }),
   'characters.read': route({
-    ...LIST, ...READ, ...at('/{character}'), method: 'GET', agent: 'edit',
+    ...LIST, ...READ, ...at('/{character}'), method: 'GET', agent: 'never',
     does: 'One character, with what the model says about its maker and the addresses of its files.',
     params: WHO,
     answer: Detail,
@@ -191,7 +192,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, answer: { ...row, info: about, vrmSize: 0, gazeScale: 1, integrated: false, files: { source: null, vrm: null, expressions: null } } },
   }),
   'characters.rename': route({
-    ...LIST, ...WRITE, ...at('/{character}'), method: 'PATCH', agent: 'edit',
+    ...LIST, ...WRITE, ...at('/{character}'), method: 'PATCH', agent: 'never',
     does: 'Gives a character another name.',
     params: WHO,
     body: z.strictObject({ name: z.string() }),
@@ -208,7 +209,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, answer: { ok: true, id: C } },
   }),
   'characters.restore': route({
-    ...LIST, ...WRITE, ...at('/{character}/restore'), agent: 'edit',
+    ...LIST, ...WRITE, ...at('/{character}/restore'), agent: 'never',
     does: 'Takes a character back out of the bin.',
     params: WHO,
     answer: Item,
@@ -216,7 +217,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, answer: row },
   }),
   'characters.duplicate': route({
-    ...LIST, ...WRITE, ...at('/{character}/duplicate'), agent: 'edit',
+    ...LIST, ...WRITE, ...at('/{character}/duplicate'), agent: 'never',
     does: 'Makes a copy of a character.',
     params: WHO,
     body: z.object({ name: z.string().optional() }),
@@ -226,7 +227,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, body: {}, answer: { ...row, id: 'c_9z8y7x6w', name: 'Knight (copy)' } },
   }),
   'characters.picture': route({
-    ...LIST, ...WRITE, ...at('/{character}/thumbnail'), method: 'PUT', agent: 'edit',
+    ...LIST, ...WRITE, ...at('/{character}/thumbnail'), method: 'PUT', agent: 'never',
     does: 'Sets the picture of a character in the list.',
     params: WHO,
     query: { kind: z.enum(['custom', 'snapshot']).default('custom') },
@@ -236,7 +237,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, answer: { ...row, thumb: { kind: 'image', url: URL + '/files/thumb/custom.png?v=1' } } },
   }),
   'characters.file': route({
-    ...LIST, ...READ, ...at('/{character}/files/{path}'), method: 'GET', agent: 'edit',
+    ...LIST, ...READ, ...at('/{character}/files/{path}'), method: 'GET', agent: 'never',
     does: 'A file of a character\'s folder; it takes a byte range.',
     params: { character, path: text('The path inside the folder, for example project.json.') },
     answer: { type: 'application/octet-stream', is: 'the file, under its own type' },
@@ -260,14 +261,14 @@ export const WORKSHOP = {
     example: { params: { character: C } },
   }),
   'finished.list': route({
-    ...LIST, ...READ, ...at('/versions'), method: 'GET', agent: 'edit',
+    ...LIST, ...READ, ...at('/versions'), method: 'GET', agent: 'never',
     does: 'The finished characters with their versions.',
     answer: z.array(Versions),
     errors: ['store_busy'],
     example: { answer: [versions] },
   }),
   'finished.vrm': route({
-    ...LIST, ...READ, ...at('/{character}/versions/{version}.vrm'), method: 'GET', agent: 'edit',
+    ...LIST, ...READ, ...at('/{character}/versions/{version}.vrm'), method: 'GET', agent: 'never',
     does: 'The VRM of one version; send its ETag in If-None-Match and an unchanged one answers 304.',
     params: VERSION,
     or: 304,
@@ -276,7 +277,7 @@ export const WORKSHOP = {
     example: { params: { character: C, version: 1 } },
   }),
   'finished.pick': route({
-    ...LIST, ...WRITE, ...at('/{character}/versions/{version}/pick'), agent: 'edit',
+    ...LIST, ...WRITE, ...at('/{character}/versions/{version}/pick'), agent: 'never',
     does: 'From now on the project uses this version.',
     params: VERSION,
     answer: Versions,
@@ -284,7 +285,7 @@ export const WORKSHOP = {
     example: { params: { character: C, version: 1 }, answer: versions },
   }),
   'finished.level': route({
-    ...LIST, ...READ, ...at('/{character}/versions/{version}/lod/{level}.glb'), method: 'GET', agent: 'edit',
+    ...LIST, ...READ, ...at('/{character}/versions/{version}/lod/{level}.glb'), method: 'GET', agent: 'never',
     does: 'A lighter model of one version for seeing it from afar, once pipelines/avatar/lod.mjs has made them.',
     params: { ...VERSION, level: z.enum(['1', '2']) },
     or: 304,
@@ -295,7 +296,7 @@ export const WORKSHOP = {
 
   // ---- Making a character ----
   'steps.read': route({
-    ...STEPS, ...READ, ...at('/{character}/early'), method: 'GET', agent: 'edit',
+    ...STEPS, ...READ, ...at('/{character}/early'), method: 'GET', agent: 'never',
     does: 'What the first four steps hold: the source picture, the drawn images, the marks, the model candidates and the proportions.',
     params: WHO,
     answer: Early,
@@ -303,7 +304,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, answer: early },
   }),
   'steps.save': route({
-    ...STEPS, ...OWN, ...at('/{character}/early'), method: 'PATCH', agent: 'edit',
+    ...STEPS, ...OWN, ...at('/{character}/early'), method: 'PATCH', agent: 'never',
     does: 'Saves what the user set in those steps. Send at least one field.',
     params: WHO,
     body: z.strictObject({
@@ -319,7 +320,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, body: { features: 'Long hair' }, answer: early },
   }),
   'steps.source': route({
-    ...STEPS, ...OWN, ...at('/{character}/early/source'), method: 'PUT', agent: 'edit',
+    ...STEPS, ...OWN, ...at('/{character}/early/source'), method: 'PUT', agent: 'never',
     does: 'Sets the source picture of a character.',
     params: WHO,
     headers: { 'X-Filename': 'the file\'s name, percent-encoded; optional' },
@@ -338,7 +339,7 @@ export const WORKSHOP = {
     example: { params: { character: C, image: 'head-front' }, answer: { ok: true } },
   }),
   'steps.model': route({
-    ...STEPS, ...OWN, ...at('/{character}/early/model/{part}'), method: 'PUT', agent: 'edit',
+    ...STEPS, ...OWN, ...at('/{character}/early/model/{part}'), method: 'PUT', agent: 'never',
     does: 'Gives the user\'s own FBX as the head or the body.',
     params: { character, part: z.enum(['head', 'body']) },
     headers: { 'X-Filename': 'the file\'s name, percent-encoded; optional' },
@@ -348,7 +349,7 @@ export const WORKSHOP = {
     example: { params: { character: C, part: 'head' }, answer: early },
   }),
   'steps.models': route({
-    ...STEPS, ...OWN, ...at('/{character}/early/model'), agent: 'edit',
+    ...STEPS, ...OWN, ...at('/{character}/early/model'), agent: 'never',
     does: 'Goes on to the check of the meshes once the head and the body are there.',
     params: WHO,
     answer: Early,
@@ -356,7 +357,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, answer: early },
   }),
   'steps.info': route({
-    ...STEPS, ...OWN, ...at('/{character}/info'), method: 'PATCH', agent: 'edit',
+    ...STEPS, ...OWN, ...at('/{character}/info'), method: 'PATCH', agent: 'never',
     does: 'Changes what the model says about its maker and what others may do with it. Send only what changes.',
     params: WHO,
     body: info.partial(),
@@ -365,7 +366,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, body: { author: 'Maker' }, answer: { info: about } },
   }),
   'steps.gaze': route({
-    ...STEPS, ...OWN, ...at('/{character}/gaze'), method: 'PATCH', agent: 'edit',
+    ...STEPS, ...OWN, ...at('/{character}/gaze'), method: 'PATCH', agent: 'never',
     does: 'Sets how far the eyes turn: 0.5 to 2.5 times.',
     params: WHO,
     body: z.object({ scale: z.number().min(0.5).max(2.5) }),
@@ -390,7 +391,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, answer: { ok: true, id: C, finished: true } },
   }),
   'steps.remake': route({
-    ...STEPS, ...OWN, ...at('/{character}/remake'), agent: 'edit',
+    ...STEPS, ...OWN, ...at('/{character}/remake'), agent: 'never',
     does: 'Goes back to an earlier step, here or in a copy.',
     params: WHO,
     body: z.object({ from: step, copy: z.boolean().optional(), name: z.string().optional().describe('Of the copy.') }),
@@ -434,7 +435,7 @@ export const WORKSHOP = {
     example: { params: { request: R }, answer: { ok: true, name: 'screen.png' } },
   }),
   'requests.begin': route({
-    ...AGENT, ...OWN, ...at('/requests/{request}/begin'), agent: 'asked',
+    ...AGENT, ...ASKED, ...at('/requests/{request}/begin'),
     does: 'The agent takes the request, or takes it up again; the character is locked until it ends. A character\'s id works in place of the request\'s.',
     params: { request: z.string().describe('The id of the request, or of the character.') },
     body: z.object({ kind: z.enum(KIND).optional() }),
@@ -456,7 +457,7 @@ export const WORKSHOP = {
     },
   }),
   'requests.progress': route({
-    ...AGENT, ...OWN, ...at('/requests/{request}/progress'), agent: 'asked',
+    ...AGENT, ...ASKED, ...at('/requests/{request}/progress'),
     does: 'The agent says which step it is at.',
     params: { request },
     body: z.object({ step: z.unknown().optional(), steps: z.unknown().optional(), line: z.string().optional().describe('What it is doing, in a few words.') }),
@@ -465,7 +466,7 @@ export const WORKSHOP = {
     example: { params: { request: R }, body: { step: 1, line: 'Drawing the head' }, answer: { ok: true, stage: 'run', index: 0, progress: 0 } },
   }),
   'requests.complete': route({
-    ...AGENT, ...OWN, ...at('/requests/{request}/complete'), agent: 'asked',
+    ...AGENT, ...ASKED, ...at('/requests/{request}/complete'),
     does: 'The agent is done; the character goes on to the next step when everything that step needs is there.',
     params: { request },
     answer: ok.extend({ step: z.string().nullable() }).strict(),
@@ -473,7 +474,7 @@ export const WORKSHOP = {
     example: { params: { request: R }, answer: { ok: true, step: 'images' } },
   }),
   'requests.fail': route({
-    ...AGENT, ...OWN, ...at('/requests/{request}/fail'), agent: 'asked',
+    ...AGENT, ...ASKED, ...at('/requests/{request}/fail'),
     does: 'The agent cannot do it, and says why.',
     params: { request },
     body: z.object({ reason: z.string().optional() }),
@@ -491,7 +492,7 @@ export const WORKSHOP = {
     example: { answer: [{ id: M, name: 'Wave', url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma`, createdAt: DAY }] },
   }),
   'motions.add': route({
-    ...REST, ...WRITE, ...at('/motions'), agent: 'edit',
+    ...REST, ...WRITE, ...at('/motions'), agent: 'never',
     does: 'Adds a motion.',
     query: { name: z.string().optional() },
     body: { type: 'application/octet-stream', is: 'the VRMA file' },
@@ -500,14 +501,14 @@ export const WORKSHOP = {
     example: { query: { name: 'Wave' }, answer: { id: M, name: 'Wave', url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma` } },
   }),
   'motions.file': route({
-    ...REST, ...READ, ...at('/motions/{motion}.vrma'), method: 'GET', agent: 'edit',
+    ...REST, ...READ, ...at('/motions/{motion}.vrma'), method: 'GET', agent: 'never',
     does: 'The file of a motion.',
     params: { motion: z.string().regex(/^m_[0-9a-f]{10}$/) },
     answer: { type: 'model/gltf-binary', is: 'the VRMA' },
     example: { params: { motion: M } },
   }),
   'settings.read': route({
-    ...REST, ...READ, ...at('/settings'), method: 'GET', agent: 'edit',
+    ...REST, ...READ, ...at('/settings'), method: 'GET', agent: 'never',
     does: 'The workshop\'s settings in this project, and the folder its characters are in.',
     answer: settings,
     example: { answer: { language: 'en', theme: 'light', agent: 'claude', imageMode: null, onboardedVersion: null, dataDir: '<AAA_HOME>/projects/my-game/avatars' } },
@@ -527,7 +528,7 @@ export const WORKSHOP = {
     example: { answer: { ok: true, dataDir: '<AAA_HOME>/projects/my-game/avatars' } },
   }),
   'workshop.app': route({
-    ...REST, ...READ, ...at('/app'), method: 'GET', agent: 'asked',
+    ...REST, ...READ, ...at('/app'), method: 'GET', who: ['owner', 'read', 'agent'], agent: 'asked',
     does: 'Which engine answers here; an agent that was given no address looks for it with this.',
     answer: z.strictObject({ name: z.string(), version: z.string(), appRoot: z.string() }),
     example: { answer: { name: 'charakuru', version: '2.0.0', appRoot: '<this repository>' } },

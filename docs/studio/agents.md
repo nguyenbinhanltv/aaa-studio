@@ -21,16 +21,15 @@ AAA Studio is an editor for 3D characters, their motion, effects and sounds. It 
 
 | To | Use |
 |---|---|
-| Look something up: characters, clips, effects, sounds, notes, projects, these documents | The **tools of the MCP server `aaa-studio`** ([list](../reference/mcp-tools.md)). Claude Code and Codex have them when they are opened in this repository and the user allowed them once; [other programs](../operations/local.md#mcp). Begin with `studio_start`. They need no running Studio, and none changes anything |
+| Look something up: characters, clips, effects, sounds, notes, projects, these documents | The **tools of the MCP server `aaa-studio`** ([list](../reference/mcp-tools.md)). Claude Code and Codex have them when they are opened in this repository and the user allowed them once; [other programs](../operations/local.md#mcp). Begin with `studio_start`. They need no running Studio |
 | Show the user something | A link: `/?project=studio-demo&ws=animation&item=hiyuki&clip=idle&t=0.5`. `describe_item` and `list_notes` give it ready; the parameters are in the [guide](guide.md#deep-links) |
 | See it yourself, or ask the open page something | `node tools/studio/look.mjs`: a hidden, silent browser of its own, never the user's window |
-| Answer or write a note | `node tools/studio-note.mjs` |
-| Change what a project saves | The project's address on the server, as in tasks 4 and 5 |
+| Change what a project saves: names, sound levels, presets, notes, a new model | The same tools, in a project the user lets agents edit (tasks 3 to 6) |
 | Make or change content (a model, motion, an effect) | The skills in `.agents/skills`; the result is code or a model file and goes through a pull request |
 
 ## What is never yours to do
 
-- **Look freely, change only what the user asked for.** The MCP tools can only look. The scripts below can do more and nothing stops them, so this rule does.
+- **Look freely, change only what the user asked for,** and only with the tools. They refuse until the user opens the project: panel **Assets**, **Agents**, **May edit**. Never switch that on yourself, and never save through the Studio's own address (`/__studio/…`) or its files instead: nothing stops a program of this computer there, so this rule does.
 - Never share or publish, mark a model **May be distributed**, approve a review, delete for good, reset a project or restore a backup. Ask the user to do it.
 - Never start a paid service (Tripo, Meshy, image generation) without a yes to that very run.
 - Private models stay out of Git, pull requests, pictures you publish and requests to other services.
@@ -80,109 +79,40 @@ node tools/studio/look.mjs '?project=studio-demo&ws=library&item=hiyuki&clip=che
 
 ### 3. Read the user's notes, answer one, write one
 
-With the tools: `list_notes` with `waiting` for those nobody answered, each with the link to its place, and `read_note` for the picture the user drew on. Without them:
+`list_notes` with `waiting` gives those nobody answered, each with the link to its place, and `read_note` the picture the user drew on. When the change is done, `answer_note` with the state `fixed` and what you changed, in which file; `working` says that you are at it. Write only what was really changed: when somebody else did it, or you do not know what it was, say that. A note that needs no change gets `fixed` too, with the reason. Only the user moves a note to `done`. `add_note` writes one on an item, a clip and a frame of it. The Studio shows both at once, with your program's name.
+
+From the command line, for an agent that has no tools:
 
 ```bash
 node tools/studio-note.mjs list new --project studio-demo
-```
-
-Answer when the change is done: `node tools/studio-note.mjs set <id> fixed "what changed, in which file" --project studio-demo --by <your name>`. The states are `new`, `working`, `fixed` (waiting for the user), `done` and `reopened`; only the user moves a note to `done`. A note that needs no change gets `fixed` too, with the reason. The Studio shows the answer within 5 seconds.
-
-To write one, on an item, a clip and a frame of it. It prints the note's id:
-
-```bash
 node tools/studio-note.mjs add hiyuki "The left foot slides here" --clip idle --frame 30 --project studio-demo --by agent
 ```
 
+`node tools/studio-note.mjs set <id> fixed "what changed, in which file" --project studio-demo --by <your name>` answers one.
+
 ### 4. Change one saved value while the user works
 
-Save this as `work/change.mjs`. It reads the project, changes only what you name and saves on top of the revision it read. When someone saved in between, the server refuses (`STALE_BASE`) and it reads again, so neither change is lost.
+`set_sound_levels` with the sound and its level: 1 is as made, 0.8 is 80%. `rename_model`, `edit_project_note`, `save_skill_preset` and `save_shader_preset` change the other things a project keeps, and `read_settings` shows them as they are. Each call changes only what it names, on top of whatever the user saved last, so neither change is lost.
 
-```js file=change.mjs
-import { randomUUID } from 'node:crypto'
-const studio = process.env.STUDIO || 'http://127.0.0.1:5173'
-async function ask(path, body) {
-  const answer = await fetch(studio + '/__studio/projects' + path, {
-    method: body ? 'POST' : 'GET',
-    headers: { 'X-Studio': '1', 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
-  })
-  const data = await answer.json()
-  if (!answer.ok) throw Object.assign(Error(`${answer.status} ${data.code}`), { code: data.code })
-  return data
-}
-export async function change(project, edit, more = {}) {
-  for (let tries = 1; ; tries++) {
-    const { revision, state } = await ask(`/${project}/editor`)
-    // The same values stand in `extensions` too; sent back unchanged, these older copies would win over your edit
-    const { cues, presets, shaders, prism, ...next } = state
-    edit(next)
-    try {
-      return await ask(`/${project}/editor`, { action: 'save', base: revision, request: randomUUID(), state: next, ...more })
-    } catch (e) {
-      if (e.code !== 'STALE_BASE' || tries === 5) throw e
-    }
-  }
-}
-export const create = (name) => ask('', { name })
-```
-
-One sound at 80%:
-
-```js file=level.mjs
-import { change } from './change.mjs'
-const saved = await change('studio-demo', (state) => {
-  state.extensions['cue-levels'].data['sfx_parry_clang'] = 0.8
-})
-console.log('revision', saved.revision, saved.state.extensions['cue-levels'].data)
-```
-
-What a saved state holds: `note`, `labels` (names given to assets), `removed`, `view`, `models` and `extensions` (`cue-levels`, `vfx.presets`, `shader.presets`, `prism.presets`, `vfx.effects`). A window that is already open shows your change at its next save or reload. It joins the two: what only one side changed is kept, and the user is asked about a value both changed. Tell the user the revision you made.
+An open Studio tells the user at once what you changed, with **Undo**, and lists it in **Assets** under **Agents**. With `"try": true` you see what a change would do and nothing is saved. Tell the user what you changed. `undo_changes` takes one of your calls back by its `revision`; what the user changed since stays.
 
 ### 5. Add a model from a file
 
-A GLB or VRM with everything inside it, at most 22 MiB. It starts as **Only here** (`private`), and only the user changes that. Say who made it, where it came from (a page, a path or a sentence) and its licence, each as you were told or as the file says; when you do not know, write "not stated" and tell the user. Never guess a licence.
-
-```js file=model.mjs
-import { readFileSync } from 'node:fs'
-import { change } from './change.mjs'
-const [file, label, author, source, licence] = process.argv.slice(2)
-if (!licence) throw Error('usage: model.mjs <file> <name> <who made it> <where from> <licence>')
-const added = await change('studio-demo', () => {}, { upload: { label, base64: readFileSync(file).toString('base64') } })
-const { id } = added.state.models.at(-1)
-const saved = await change('studio-demo', () => {}, {
-  rights: [{ id, hash: added.modelHashes[id], scope: 'private', author, source, licence }],
-})
-console.log('revision', saved.revision, `/?project=studio-demo&ws=character&item=model:${id}`)
-```
-
-It prints the revision and the link that opens the model. Do not use the admin page's asset list for this: a model put there does not show in the Studio.
+A GLB or VRM with everything inside it, at most 22 MB. `read_settings` names the project's inbox folder: copy the file there, then `add_model` with its name. The model is always **Only here** (`private`), and only the user changes that. Say who made it, where it came from (a page, a path or a sentence) and its licence, each as you were told or as the file says; when you do not know, write "not stated" and tell the user. Never guess a licence. The answer has the link that opens the model; with `replace` the file becomes the next version of a model that is there.
 
 ### 6. Make a project and see that it opens
 
-```js file=project.mjs
-import { create } from './change.mjs'
-const { id } = await create('Trial project')
-console.log(id)
-```
-
-Then `node tools/studio/look.mjs '?project=<id>' --out work/project.png`. An empty project opens in **Character**, and its stage says where a model comes from. The Studio's own form refuses a name another project has; this address does not check, so look at the names first: `studio_start` lists the projects, or
-
-```bash
-node tools/studio/look.mjs '?project=studio-demo' --run 'return (await fetch("/__studio/registry", { headers: { "X-Studio": "1" } })).json()'
-```
+`make_project` with a name no project has yet; it answers with the id and the link. Then `node tools/studio/look.mjs '?project=<id>' --out work/project.png`. An empty project opens in **Character**, and its stage says where a model comes from. It starts closed to agents: the user opens it before you can change anything in it.
 
 ## When it says no
 
 | Answer | Meaning and what to do |
 |---|---|
 | `look: nothing answers` | The Studio is not running. Start `npm run dev` or set `STUDIO` |
-| `PROJECT_NOT_FOUND` | No such project here. `studio_start` lists them, or the command at the end of task 6 |
+| `PROJECT_NOT_FOUND` | No such project here. `studio_start` lists them |
+| A tool says that the user lets agents only look | Tell the user what you want to change and where the switch is: panel **Assets**, **Agents**, **May edit**. Then stop until they answer |
+| A tool says that something was changed again since | The user or another agent changed it after you. Look at it as it is now, and ask before you change it again |
 | A tool says that packages are missing | Ask the user to run `npm --prefix apps ci --ignore-scripts` in the repository and to start your program again |
-| `FORBIDDEN` (403) | The header `X-Studio: 1` is missing, or the address is not this computer |
-| `STALE_BASE` (412) | Someone saved first. Read again, make the same edit, save |
-| `BAD_INPUT` (422) | A field is missing, unknown or out of range. Nothing was saved |
-| `RIGHTS_STALE` (409) | The model's file changed since you read it. Read again |
 | `PROJECT_NOT_OPEN_IN_API` (503) | The separate API holds the store without this project. Ask the user to restart it |
 
 ## Where more is written

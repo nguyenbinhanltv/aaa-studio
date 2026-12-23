@@ -10,6 +10,8 @@ import { icon, type IconName } from '../ui/icons'
 import { select } from '../ui/select'
 import { slider } from '../ui/slider'
 import { tabs } from '../ui/tabs'
+import { switchControl } from '../ui/toggle'
+import { changeWords, undoWords } from './agents'
 import { localProjects, resources } from './installed'
 import { KEPT, projectLink } from './links'
 import { activeProject, projectTool } from './storage'
@@ -23,6 +25,7 @@ import { drawPictures, pictureOf, readPictures, type Pictured } from './pictures
 import {
   MADE_ITEM,
   MODEL_ITEM,
+  agentWork,
   catchUp,
   connect,
   deletedModels,
@@ -184,6 +187,16 @@ export async function openProject(inStudio: boolean) {
   })
   const sounds = h('div', { class: 'flex flex-col gap-2', hidden: !Object.keys(catalog.cues).length }, field({ label: t('Project sound'), control: slot.select }).root, h('div', { class: 'flex items-center gap-2' }, gain.root, level))
   const preset = h('p', { class: 'm-0 text-xs text-dim', ...data('preset') })
+  const letAgents = switchControl({ label: t('Agents may edit this project'), attrs: data('agentsMay'), onChange: (on) => void agents(on ? 'edit' : 'look') })
+  const agentSets = h('ul', { class: 'm-0 flex list-none flex-col gap-2 p-0 empty:hidden', 'aria-label': t('What agents changed'), ...data('agentsChanges') })
+  const agentWords = h('p', { class: 'm-0 text-xs text-dim' })
+  const agentPart = h(
+    'section',
+    { class: 'flex flex-col gap-2', hidden: true, 'aria-label': t('Agents'), ...data('agents') },
+    h('div', { class: 'flex items-center gap-2 text-sm' }, h('span', { class: 'flex-1 font-semibold text-fg' }, t('Agents')), h('span', { class: 'text-xs text-dim', 'aria-hidden': 'true' }, t('May edit')), letAgents.root),
+    agentWords,
+    agentSets,
+  )
   const reset = button({ variant: 'outline', size: 'sm', attrs: data('reset'), onClick: () => void write('reset') }, t('Reset the project'))
   const restore = h('ul', { class: 'm-0 flex list-none flex-col gap-1 p-0', ...data('restore') })
   const backups = h(
@@ -196,7 +209,7 @@ export async function openProject(inStudio: boolean) {
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
     h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: '-m-0.5 min-h-0 flex-1 overflow-auto p-0.5 max-[760px]:max-h-80' }, list, none, first)),
-    h('div', { class: '-m-0.5 flex min-h-0 flex-col gap-5 overflow-auto p-1' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, backups),
+    h('div', { class: '-m-0.5 flex min-h-0 flex-col gap-5 overflow-auto p-1' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, agentPart, backups),
   )
   const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
 
@@ -693,6 +706,58 @@ export async function openProject(inStudio: boolean) {
       if (r) showUses(r)
     }
   }
+  /** Whether agents may change the project, and what they changed last, each with its Undo; `may` says it anew. */
+  async function agents(may?: 'look' | 'edit') {
+    let work: Awaited<ReturnType<typeof agentWork>>
+    try {
+      work = await agentWork(may)
+    } catch (e) {
+      // An older service does not know the question.
+      if (may) status.textContent = message(e)
+      else console.warn('agents', e)
+      letAgents.set(may === 'look')
+      return
+    }
+    const said = await Promise.all(work.changes.map((c) => changeWords(c.changes, 5)))
+    if (!box.opened) return
+    const on = work.may === 'edit'
+    agentPart.hidden = !work.tools
+    letAgents.set(on)
+    agentWords.textContent = on
+      ? t('Claude, Codex and other agents of this computer may change names, sound levels, presets and notes, and add models. You can undo each change here.')
+      : t('Claude, Codex and other agents of this computer only look at this project.')
+    if (may) status.textContent = on ? t('Agents may edit this project from now on.') : t('Agents only look at this project from now on.')
+    // The button that had the focus is drawn again.
+    if (agentSets.contains(document.activeElement)) letAgents.root.focus()
+    agentSets.replaceChildren(
+      ...work.changes.map((c, i) => {
+        const what = said[i][0].toUpperCase() + said[i].slice(1)
+        return h(
+          'li',
+          { class: 'flex items-start gap-2 text-xs', data: { agentSet: String(c.revision) } },
+          h('span', { class: 'min-w-0 flex-1 text-fg wrap-anywhere' }, what, h('span', { class: 'block text-dim' }, t('{by}, {at}', { by: c.by ?? t('An agent'), at: dated(c.at) }))),
+          c.undo ? button({ variant: 'outline', size: 'sm', label: t('Undo: {label}', { label: what }), onClick: () => void takeBack(c.revision) }, t('Undo')) : c.undone && h('span', { class: 'text-dim' }, t('Undone')),
+        )
+      }),
+    )
+  }
+  async function takeBack(revision: number) {
+    if (busy) return
+    busy = save.disabled = true
+    let words: string
+    try {
+      words = await undoWords(revision)
+    } catch (e) {
+      words = message(e)
+    } finally {
+      busy = save.disabled = false
+    }
+    // Edits not saved here stay; the save joins them with what the undo put back.
+    if (dirty) void agents()
+    else refresh()
+    status.textContent = words
+    letAgents.root.focus()
+  }
   /** Read the deleted models again. The cards are drawn again only where they show: a name may be being typed. */
   async function removed() {
     try {
@@ -888,6 +953,7 @@ export async function openProject(inStudio: boolean) {
     void pictures(all())
     void removed()
     void elsewhere()
+    void agents()
     const left = unsaved()
     status.textContent = left.length ? t('Not saved: {left}', { left: left.join(', ') }) : doc.revision ? t('Saved') : t('Ready to edit')
     preset.textContent = !catalog.assets.length
@@ -1060,6 +1126,7 @@ export async function openProject(inStudio: boolean) {
       const what = differences(from, doc.state, samePlace).join(', ')
       if (!confirm.hidden) no.click()
       if (dirty) {
+        void agents()
         if (!closing) status.textContent = t('The project was just saved in another window{what}. Your changes are still here; when you save, the Studio joins the two and asks where they clash.', { what: what && ` (${what})` })
         return
       }

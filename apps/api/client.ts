@@ -19,7 +19,9 @@ export function project() {
     throw new Error('Choose a project before running MCP or a worker: set AAA_PROJECT=<project id>, for example export AAA_PROJECT="my-game" (PowerShell: $env:AAA_PROJECT="my-game")')
   return selected
 }
-export type Role = 'owner' | 'read' | 'worker'
+/** Whose key: the user's, an agent's that looks, an agent's that also changes what the user lets it (changes.ts), and the
+ *  worker's. */
+export type Role = 'owner' | 'read' | 'agent' | 'worker'
 export function keyPath(
   role: Role,
   p = project(),
