@@ -68,7 +68,7 @@ The exact times, crops and frame rates are `landing/works.json`, the one list be
 - **Themes.** The page follows the Studio's saved theme and offers the same switch.
 - **Motion.** Loops are muted, short and one at a time, with a **Dừng hình** button. With reduced motion every picture stands still.
 - **Flashes.** White-out frames are cut when the loop is captured (Ngọc Liệt ends before its flash). Each loop must stay under three flashes a second.
-- **Phone.** Hồng Nguyệt first, then name and button, then two columns. The page says beside the button that the Studio needs a wide screen.
+- **Phone.** Hồng Nguyệt first, then name and button, then two columns. The language stays in the bar; the theme goes to the foot. The page says beside the button that the Studio needs a wide screen.
 - **Without JavaScript.** Pictures, names, text and links remain.
 - **Weight.** Loops are 720 px, H.264, 84 to 277 KB; each loads only when about to play. 868 KB before scrolling, under the target of 900. No three.js on this page.
 - **Accessibility.** Contrast at least 4.5:1 in both themes, names over a dark veil, axe with no serious finding, everything by keyboard.

@@ -191,7 +191,7 @@ try {
     assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.lang]), ['dark', now])
     await context.close()
 
-    // Every width: nothing sideways, no words cut, the button in sight.
+    // Every width: nothing sideways, no words cut, the button and the language in sight.
     const sizes = [[320, 640], [390, 844], [768, 1024], [821, 900], [1024, 700], [1280, 800], [1920, 1080], [2560, 1300]]
     await Promise.all(['en', 'vi'].map(async (lang) => { for (const [width, height] of sizes) {
       const p = await open(base, { lang, viewport: { width, height }, reducedMotion: 'reduce' })
@@ -199,9 +199,9 @@ try {
       const got = await p.evaluate(() => {
         const cut = [...document.querySelectorAll('h1, h1 span, h2, h3, p, .go, .soft, .tile span, .moves button, #rooms strong, #rooms span, footer a')].filter((e) => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.trim().slice(0, 30))
         const over = [...document.querySelectorAll('h1 span, .go, .soft')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth }).map((e) => e.textContent)
-        return { side: document.documentElement.scrollWidth - innerWidth, cut, over, button: document.querySelector('.mid .go').getBoundingClientRect().bottom <= innerHeight }
+        return { side: document.documentElement.scrollWidth - innerWidth, cut, over, button: document.querySelector('.mid .go').getBoundingClientRect().bottom <= innerHeight, language: [...document.querySelectorAll('[data-page-lang]')].some((b) => { const r = b.getBoundingClientRect(); return b.checkVisibility() && r.bottom <= innerHeight && r.height >= 44 }) }
       })
-      assert.deepEqual(got, { side: 0, cut: [], over: [], button: true }, `${lang} ${width} px`)
+      assert.deepEqual(got, { side: 0, cut: [], over: [], button: true, language: true }, `${lang} ${width} px`)
       // Reduced motion: still until asked.
       if (width === 1280) {
         await p.waitForTimeout(1500)
