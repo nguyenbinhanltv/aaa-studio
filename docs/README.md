@@ -14,6 +14,7 @@ Find pages by task. The [status](overview/current-state.md) records what is true
 
 - [AAA Studio architecture: folders, dependencies, startup, project data](architecture/overview.md)
 - [Local architecture: SQLite, API, MCP and worker](architecture/local.md)
+- [The HTTP API](reference/http-api.md): every call, who may make it, an example, all refusals; written by a script from the route table
 
 ## Using the Studio
 
