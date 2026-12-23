@@ -16,7 +16,7 @@ import { mode } from "./mode";
 
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
-import type { Opponent } from "./practice-panel";
+import { keysOf, type Opponent } from "./practice-panel";
 
 export interface PracticeCtx {
   /** The project's stage and its practice capability (the Phòng tập loads only with one). */
@@ -61,7 +61,9 @@ export function practice(c: PracticeCtx) {
     chips.append(button({ variant: "outline", size: "sm", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }
   const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", attrs: { title: t("Give the keyboard, mouse and camera back to the Studio (Esc)"), data: { act: "leave" } } }, t("Leave control "), h("kbd", null, "Esc"));
-  bar.append(h("strong", null, t("Training room")), chips, h("span", { class: "text-xs text-dim" }, t("Key "), h("kbd", null, "T"), t(" changes the opponent")), out);
+  // The browser that says them is folded away in the fight: a narrow window breaks this line in two, never the buttons.
+  const keys = h("p", { data: { hook: "practice-keys" }, class: "m-0 min-w-0 text-xs text-dim" });
+  bar.append(h("strong", { class: "flex-none" }, t("Training room")), keys, chips, h("span", { class: "flex-none text-xs text-dim" }, t("Key "), h("kbd", null, "T"), t(" changes the opponent")), out);
   c.shell.append(bar);
 
   /** Show who stands opposite; `tell` hands it to the fight too (a pick while the controls are the fight's). */
@@ -88,6 +90,7 @@ export function practice(c: PracticeCtx) {
     cam.detach();
     stage.view(null, c.each);
     face(against);
+    keys.textContent = keysOf(practice.fighters, start ? original : "");
     mode.set(true);
     // Studio v2 G8: the fight's keys and mouse listen only from here to leave() (fight/input.ts).
     practice.capture(true);

@@ -18,6 +18,10 @@ import type { FighterEntry, PracticeCapability } from "../../../packages/project
 export type Opponent = string;
 export const isOpponent = (opponents: PracticeCapability["opponents"], k: unknown): k is Opponent => opponents.some(([id]) => id === k);
 
+/** The keys of who fights (`id`, "" for the stand-in): under the cards here, and on the fight's bar while it lasts. */
+export const keysOf = (fighters: FighterEntry[], id: string) =>
+  fighters.find((f) => f.id === id)?.help ?? t("WASD to walk, Shift to run, Q calls the Echo. The stand-in fighter has no attacks yet.");
+
 const CARD =
   "group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-solid border-line bg-inset p-2.5 text-left font-sans text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:shadow-glow";
 const HEAD = "mt-3 mb-0 text-xs font-semibold text-dim first:mt-0";
@@ -114,7 +118,7 @@ export function practicePanel(o: {
     if (o.shown()) for (const f of faces) f();
     const now = o.fighter();
     for (const [id, b] of cards) pressed(b, id === now);
-    help.textContent = o.fighters.find((f) => f.id === now)?.help ?? t("WASD to walk, Shift to run, Q calls the Echo. The stand-in fighter has no attacks yet.");
+    help.textContent = keysOf(o.fighters, now);
   });
   effect(() => sw.set(o.hud()));
   return { root };

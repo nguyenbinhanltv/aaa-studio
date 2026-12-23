@@ -19,10 +19,11 @@
 // before.
 // Studio v3 W7, the Phòng tập's browser (apps/studio/arenas/practice-panel.ts): on /studio?item=hiyuki, whose set has no
 // fight (Studio v3 B2), the opponent chosen there as the workspace opens (the fight still loading behind the cover)
-// is the one the fight faces on entering (#hud[data-boss=fights], the bar's chip pressed); the fighter row names the stand-in;
+// is the one the fight faces on entering (#hud[data-boss=fights], the bar's chip pressed, the fighter's keys on
+// the bar); the fighter row names the stand-in;
 // "HUD trận đấu" off takes #hud out of the page, in and out of captured control, and on puts it back; Đặt lại trận đấu
-// says "Reset"; Cho boss đánh flips; the arena row picks the ink-wash stage; the practice chunk is not loaded by any of
-// it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and its "Điều khiển
+// says "Reset"; Cho boss đánh flips; the arena row picks the ink-wash stage;
+// the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and its "Điều khiển
 // trực tiếp" button do the same.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -332,9 +333,12 @@ try {
     await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 30000 })
     await w(300)
     r.entered = { test: await testOn(), bar: await e(() => document.querySelector('#studio [data-hook="practice-bar"] [data-opponent="tacet"]')?.getAttribute('aria-pressed')), hud: await onPage() }
+    // The browser and its line on the keys are folded away: the fight's bar says them.
+    r.keys = await e(() => { const k = document.querySelector('#studio [data-hook="practice-keys"]'); return k?.checkVisibility() ? k.textContent : null })
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
     await w(400)
+    assert.equal(r.keys, 'WASD để đi, Shift để chạy, Q gọi Tiếng Vọng. Đấu thủ tạm chưa có đòn đánh.', 'the keys on the bar of the fight')
     assert.deepEqual(r.entered, { test: true, bar: 'true', hud: true }, 'entering did not face the opponent kept: ' + JSON.stringify(r.entered))
     // "HUD trận đấu".
     await p.click(`${panel} [data-act="hud"]`); await w(200)
