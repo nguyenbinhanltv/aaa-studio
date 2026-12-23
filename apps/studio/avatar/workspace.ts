@@ -144,7 +144,7 @@ export function avatarWorkshop(o: {
   const note = (line: string) => log.set([{ at: when(new Date(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }), text: line }, ...log.peek()].slice(0, LOG_KEEP));
   const nameOf = (id: string) => list.peek().find((c) => c.id === id)?.name ?? id;
   const namesakes = (id: string, name: string) => list.peek().filter((c) => c.id !== id && plain(c.name) === plain(name));
-  /** What tells a character from the others of its name (a copy, an import and the name in VRM details may take one in
+  /** What tells a character from the others of its name (an import, or a name given outside this page, may take one in
    *  use): when it was last changed, or its id where that is the same too; "" for a name of its own. */
   function apart(c: Character) {
     const others = namesakes(c.id, c.name);
@@ -152,6 +152,8 @@ export function avatarWorkshop(o: {
     const at = (x: Character) => t("changed {at}", { at: when(x.updatedAt, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) });
     return others.some((x) => at(x) === at(c)) ? c.id : at(c);
   }
+  /** What is wrong with a new name for `c`, said under the box it is typed in. */
+  const wrongName = (c: Character, v: string) => (!v ? t("It needs a name.") : v !== c.name && namesakes(c.id, v).length ? t("There is already a character named “{name}”. Give this one another name.", { name: v }) : null);
   async function attempt<T>(what: string, fn: () => Promise<T>): Promise<T | undefined> {
     try {
       return await fn();
@@ -302,7 +304,7 @@ export function avatarWorkshop(o: {
   async function rename(name?: string) {
     const c = chosen();
     if (!c) return;
-    if (typeof name !== "string") name = await ask(t("Rename the character"), t("New name"), c.name, (v) => (!v ? t("It needs a name.") : v !== c.name && namesakes(c.id, v).length ? t("There is already a character named “{name}”. Give this one another name.", { name: v }) : null));
+    if (typeof name !== "string") name = await ask(t("Rename the character"), t("New name"), c.name, (v) => wrongName(c, v));
     if (name === undefined || name.trim() === c.name) return;
     const done = await attempt(t("Could not rename it"), () => api.renameCharacter(c.id, name!));
     if (!done) return;
@@ -939,11 +941,19 @@ export function avatarWorkshop(o: {
   const infoNote = h("p", { class: "av-muted" });
   const infoBoxes = new Map<keyof Info, HTMLInputElement | HTMLSelectElement>();
   const infoFields: HTMLElement[] = [];
+  let nameError: (words: string | null) => void = () => {};
   for (const [key, words] of INFO_TEXT) {
     const box = input({ maxLength: key === "name" ? 200 : 2000, spellcheck: "false", data: { info: key } });
-    box.addEventListener("change", () => void saveInfo(key, box.value));
+    const f = field({ label: words, control: box });
+    if (key === "name") nameError = f.error;
+    box.addEventListener("change", () => {
+      const c = chosen();
+      const wrong = key === "name" && c && wrongName(c, box.value.trim());
+      f.error(wrong || null);
+      if (!wrong) void saveInfo(key, box.value);
+    });
     infoBoxes.set(key, box);
-    infoFields.push(field({ label: words, control: box }).root);
+    infoFields.push(f.root);
   }
   for (const [key, words] of INFO_SELECT) {
     const sel = h("select", { class: "ui-select-el", data: { info: key } }, INFO_CHOICES[key].map(([v, w]) => h("option", { value: v }, w)));
@@ -956,9 +966,11 @@ export function avatarWorkshop(o: {
     const i = info(),
       lock = locked();
     put(infoNote, !chosen() ? t("Choose a character to fill in its VRM details.") : !i ? t("Loading the details…") : lock ? t("The agent is working on this character: locked for now.") : keyText(t("Written into the VRM on export. Saved when you leave the field; Ctrl+Z to undo.")));
+    if (!i) nameError(null);
     for (const [k, box] of infoBoxes) {
       const v = i ? String(i[k]) : "";
-      if (document.activeElement !== box && box.value !== v) box.value = v;
+      // A name that was refused stays, with the reason under it, to be corrected.
+      if (document.activeElement !== box && box.value !== v && !box.hasAttribute("aria-invalid")) box.value = v;
       box.disabled = !i || lock;
     }
   });
