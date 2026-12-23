@@ -16,7 +16,8 @@
 //   volume   (UX12) the layer's sliders and number boxes set the mix; while muted a drag changes the level and the
 //            sound stays off
 //   level    (UX12) Mức phát of a combat slot: typed, kept by Lưu dự án (the run's only POST, to a throwaway store) and
-//            there after a reload; a Foley region has none; a clip's cue, a footstep and a recorded line have one (U4.7)
+//            there after a reload, which asks first while it is not saved; Ctrl+Z and Ctrl+Shift+Z move it, one drag being
+//            one step, and name the sound when another is on screen; a Foley region has none; a clip's cue, a footstep and a recorded line have one (U4.7)
 //   disk     `git status` is the same after the run, and the page sent no request other than GET but that save
 //   node tests/studio-sfx.mjs <buildDir> [baseBuildDir]
 import { demoURL } from './lib/demo-url.mjs'
@@ -283,10 +284,52 @@ try {
   assert.equal(await levelBox.inputValue(), '100')
   await levelBox.fill('140')
   await levelBox.press('Enter')
+  // The line says whose level is not saved: this sound's needs no name, another's is named; back at the saved level, nothing is.
+  const line = () => row.locator('[role="status"]').textContent()
+  assert.equal(await line(), 'Chưa lưu')
+  await page.click('#studio [data-sfx="slot:sfx_hit_light"]')
+  await page.waitForFunction(() => document.querySelector('#studio [data-hook="sfx-level"] input[type="number"]').value === '100', null, { timeout: 5000 })
+  assert.equal(await line(), 'Chưa lưu: Trúng nặng', 'beside a sound that was not changed')
+  await levelBox.fill('90'); await levelBox.press('Enter')
+  assert.equal(await line(), 'Chưa lưu: Trúng nặng, Trúng nhẹ')
+  await levelBox.fill('100'); await levelBox.press('Enter')
+  assert.equal(await line(), 'Chưa lưu: Trúng nặng', 'a level typed back to the saved one')
+  // Ctrl+Z: the level, the line, the button and the message; the step of a sound that is not on screen names it.
+  const press = async (keys) => {
+    await page.keyboard.press(keys)
+    await page.waitForTimeout(100)
+    return [await levelBox.inputValue(), await line(), await row.locator('button').isEnabled(), await v(() => [...document.querySelectorAll('[data-hook="toast"] span')].at(-1)?.textContent)]
+  }
+  await page.click('#studio [data-sfx="slot:sfx_hit_light"]') // The focus leaves the number box, which has a Ctrl+Z of its own.
+  assert.deepEqual(await press('Control+z'), ['90', 'Chưa lưu: Trúng nặng, Trúng nhẹ', true, 'Đã hoàn tác: Mức phát của Trúng nhẹ'])
+  assert.deepEqual(await press('Control+z'), ['100', 'Chưa lưu: Trúng nặng', true, 'Đã hoàn tác: Mức phát của Trúng nhẹ'])
+  assert.deepEqual(await press('Control+z'), ['100', '', false, 'Đã hoàn tác: Mức phát của Trúng nặng'], 'an undo while another sound is on screen')
+  assert.deepEqual(await press('Control+Shift+z'), ['100', 'Chưa lưu: Trúng nặng', true, 'Đã làm lại: Mức phát của Trúng nặng'])
+  await pickHeavy()
+  await page.waitForFunction(() => document.querySelector('#studio [data-hook="sfx-level"] input[type="number"]').value === '140', null, { timeout: 5000 })
+  const slide = await row.locator('input[type="range"]').boundingBox()
+  await page.mouse.move(slide.x + slide.width * 0.7, slide.y + slide.height / 2)
+  await page.mouse.down()
+  for (let x = 0.65; x > 0.2; x -= 0.05) await page.mouse.move(slide.x + slide.width * x, slide.y + slide.height / 2)
+  await page.mouse.up()
+  assert(+(await levelBox.inputValue()) < 80, 'the drag: ' + (await levelBox.inputValue()))
+  assert.deepEqual(await press('Control+z'), ['140', 'Chưa lưu', true, 'Đã hoàn tác: Mức phát của Trúng nặng'], 'a drag of the slider is one step')
+  // Not saved: a reload asks first, and staying keeps the level. Once it is saved the reload below goes at once.
+  const leaving = []
+  const answer = (d) => (leaving.push(d.type()), leaving.length > 1 ? d.accept() : d.dismiss())
+  page.on('dialog', answer)
+  await v(() => setTimeout(() => location.reload(), 0))
+  await page.waitForTimeout(1200)
+  assert.deepEqual([leaving, await levelBox.inputValue()], [['beforeunload'], '140'], 'a reload with a level not saved')
   await row.locator('button').click()
   await page.waitForFunction(() => /Đã lưu/.test(document.querySelector('#studio [data-hook="sfx-level"] [role="status"]').textContent), null, { timeout: 15000 })
   assert(methods.length === 1 && /^POST .*\/editor$/.test(methods[0]), 'the save: ' + methods.join(', '))
+  // An undo after a save leaves the project as saved: the level is not saved again until the button.
+  assert.deepEqual((await press('Control+z')).slice(0, 3), ['100', 'Chưa lưu', true], 'an undo after a save')
+  assert.deepEqual((await press('Control+Shift+z')).slice(0, 3), ['140', '', false], 'back at the saved level')
   await page.reload()
+  assert.equal(leaving.length, 1, 'a reload asks though the level is saved')
+  page.off('dialog', answer)
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)
   await v(() => window.__studio.ui.show('ws:sfx'))
@@ -302,7 +345,7 @@ try {
   }
   methods.length = 0
   report.level = 140
-  say('level: 140 % typed, saved and there after a reload')
+  say('level: 140 % typed, undone and redone, saved and there after a reload')
   await page.close()
 } finally {
   await browser.close()

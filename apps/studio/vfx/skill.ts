@@ -10,6 +10,7 @@
 // it when it starts (studio.ts). U2.5: the Lớp section (move layers and the shake) shows only for the fight's items and
 // the tuned shader's section (studio-demo: Kiếm, with the sword rig's uProgress) only once that shader is in the scene.
 import { t } from "../lang";
+import { toast } from "../toast";
 import { button, TOOL } from "../ui/button";
 import { commands } from "../ui/commands";
 import { dialog } from "../ui/dialog";
@@ -17,7 +18,9 @@ import { h } from "../ui/dom";
 import { field, input, numberField, numbersField, pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
-import { FLAT, POINTS, RATE, SCHEMA, flat, keep, rampFault, rampSteps, rateAt, stepper, stored, validate, type Ramp, type SkillPreset } from "./preset";
+import { refill } from "../ui/refill";
+import { takeNames } from "./browser";
+import { FLAT, POINTS, RATE, SCHEMA, flat, keep, own, rampFault, rampSteps, rateAt, stepper, stored, validate, type Ramp, type SkillPreset } from "./preset";
 import type { skillLayers } from "./layers";
 import { onTheme } from "../ui/theme";
 import { tokenColour } from "../ui/token-colour";
@@ -73,6 +76,8 @@ export function skillWorkshop(host: SkillHost) {
   /** A move started: the curve runs over its `steps` (its source's frames). */
   function start(steps: number) {
     run = flat(ramp) || steps <= 0 ? null : { steps, dur: steps * STEP, g: 0, s: stepper(ramp, steps), frames: 0 };
+    // A fight's move comes on the bar right after this (mount/moves.ts runFx): the tab names it then.
+    queueMicrotask(() => presetsOf !== (host.source()?.id ?? "") && sync());
   }
   /** The time the game moves by this frame under the curve (after replay.step). */
   function each(raw: number, fixed: boolean) {
@@ -218,7 +223,8 @@ export function skillWorkshop(host: SkillHost) {
     const v = Number(seedBox.value);
     if (!Number.isInteger(v) || v < 0 || v > 0xffffffff) return seedField.error(t("The seed is a whole number from 0 to 4294967295."));
     seedField.error(null);
-    void commands.run("skill.seed", v);
+    // Enter in a box nobody has typed in, and leaving it after Enter, change nothing: no step in the history.
+    if (v !== host.replay.seed) void commands.run("skill.seed", v);
   };
   seedBox.addEventListener("change", commitSeed);
   seedBox.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), commitSeed()));
@@ -233,7 +239,7 @@ export function skillWorkshop(host: SkillHost) {
     const r = parseRamp(rampBox.value);
     if (typeof r === "string") return rampField.error(r);
     rampField.error(null);
-    void commands.run("skill.ramp", r);
+    if (rampText(r) !== rampText(ramp)) void commands.run("skill.ramp", r);
   };
   rampBox.addEventListener("change", commitRamp);
   rampBox.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), commitRamp()));
@@ -248,7 +254,14 @@ export function skillWorkshop(host: SkillHost) {
     lastOpen = r;
   });
   let lastOpen: { ok: boolean; reason?: string } | null = null;
-  const presetList = h("div", { class: "chips sk-presets" });
+  const presetList = h("div", { class: "sk-presets flex flex-col gap-3" });
+  /** The source on the bar, and how many takes had a name, when the presets were drawn. */
+  let presetsOf = "",
+    presetsNamed = 0;
+  /** The names of the sources that have been on the bar: the fight's moves are not in the takes' list. */
+  const names = new Map<string, string>();
+  /** A source's name; one not seen in this page yet goes by the last part of its id. */
+  const nameOf = (id: string) => takeNames.get(id) ?? names.get(id) ?? id.slice(id.lastIndexOf(":") + 1).replace(/_/g, " ");
   const add = (id: string, text: string, title: string, args?: unknown) => button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
   const section = (title: string, ...kids: (Node | null)[]) => h("section", { data: { hook: "skill-section" }, class: "sk-section flex flex-col gap-2" }, h("h3", { class: "m-0 text-xs font-semibold text-dim" }, title), ...kids);
   const CHIPS = "flex flex-wrap gap-2 [&>button]:w-auto";
@@ -257,6 +270,7 @@ export function skillWorkshop(host: SkillHost) {
     fightNote = h("p", { data: { hook: "skill-fight-note" }, class: "sk-none " + NOTE, hidden: true }, t("Layers and camera shake belong to the fight's moves; this item has none. The seed and the speed curve apply to the open source."));
   // The curves asked for most, one click each; the plot and the points change them from there.
   const shapes = SHAPES.map(([name, points, title]) => ({ points, b: button({ variant: "secondary", size: "sm", cmd: points ? "skill.ramp" : "skill.rampReset", args: points, attrs: { title } }, name) }));
+  const advanced = h("summary", null, t("Advanced"));
   pane.append(
     head,
     fightNote,
@@ -266,7 +280,7 @@ export function skillWorkshop(host: SkillHost) {
     h(
       "details",
       { data: { fold: "advanced" } },
-      h("summary", null, t("Advanced")),
+      advanced,
       h(
         "div",
         { class: "flex flex-col gap-4 pt-2" },
@@ -400,34 +414,56 @@ export function skillWorkshop(host: SkillHost) {
     gainField.set(L.gain);
     if (document.activeElement !== seedBox) seedBox.value = String(host.replay.seed);
     const s = host.source(),
-      name = s ? s.name : named || t("No move chosen");
+      name = s ? s.name : named ? nameOf(named) : t("No move chosen");
+    if (s) names.set(s.id, s.name);
     if (sourceText.data !== name) sourceText.data = name;
+    if (presetsOf !== (s?.id ?? "") || presetsNamed !== takeNames.size) drawPresets();
     drawRamp();
   }
+  /** The presets under the move each was saved on, this move's first: another move's layers and curve are not this one's. */
   function drawPresets() {
-    presetList.replaceChildren();
-    for (const { name, old } of stored(current().source)) {
-      presetList.append(add("skill.preset", name, t("Apply this preset"), name));
-      if (!old) presetList.append(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
+    presetsOf = host.source()?.id ?? "";
+    presetsNamed = takeNames.size;
+    const groups = new Map<string, HTMLElement[]>([[t("Of this move"), []]]);
+    for (const { name, old, preset } of stored("")) {
+      const of = old ? t("From the Shader tab") : !preset.source ? t("Saved with no move chosen") : preset.source === presetsOf ? t("Of this move") : t("Of the move {name}", { name: nameOf(preset.source) });
+      if (!groups.has(of)) groups.set(of, []);
+      const chips = groups.get(of)!;
+      chips.push(add("skill.preset", name, t("Apply this preset"), name));
+      if (!old) chips.push(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
     }
+    const shown = [...groups].filter(([, chips]) => chips.length);
+    refill(presetList, shown.map(([of, chips]) => h("div", { data: { hook: "skill-presets" }, class: "flex flex-col gap-1", role: "group", "aria-label": of }, h("p", { class: NOTE }, of), h("div", { class: "chips" }, chips))), advanced);
   }
+  /** Save as a preset. One of that name (any move's) is replaced, and the history can put it back. */
   function save(name: string) {
-    const p = current();
-    keep(name, p);
-    drawPresets();
+    const p = current(),
+      was = own(name),
+      put = (v: SkillPreset) => (keep(name, v), drawPresets());
+    put(p);
+    return { p, entry: was ? history.push({ label: t("Replace the preset {name}", { name }), undo: () => put(was), redo: () => put(p) }) : null };
+  }
+  /** Save from the page: told, and with "Hoàn tác" when it replaced a preset (as the Shader tab does). */
+  function saveAs(name: string) {
+    const { p, entry } = save(name);
+    if (entry) toast(t("Replaced the preset \"{name}\"", { name }), { action: { label: t("Undo"), run: () => history.take(entry) } });
+    else toast(t("Saved the preset \"{name}\"", { name }));
     return p;
   }
   function askName() {
-    const box = input({ value: t("skill {n}", { n: stored("").filter((s) => !s.old).length + 1 }) });
+    // The next name nobody has: counting the presets offered one in use after a delete.
+    let free = 1;
+    while (own(t("skill {n}", { n: free }))) free++;
+    const box = input({ value: t("skill {n}", { n: free }) });
     const f = field({ label: t("Preset name"), control: box, hint: tune ? t("Save the layers, seed, speed curve, {title} and held uniforms under this name.", { title: tune.title.toLowerCase() }) : t("Save the layers, seed, speed curve and held uniforms under this name.") });
     const ok = () => {
       const n = box.value.trim();
       if (!n) return f.error(t("It needs a name."));
       d.close();
-      save(n);
+      saveAs(n);
     };
     box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
-    const d = dialog({ title: t("Save a skill preset"), body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
+    const d = dialog({ title: t("Save a skill preset"), name: "skill-preset", body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
     d.open();
     box.select();
   }
@@ -467,7 +503,7 @@ export function skillWorkshop(host: SkillHost) {
       group,
       // A name saves at once (scripts, tests); without one a dialog asks for it.
       run(name) {
-        if (typeof name === "string") return name ? save(name) : false;
+        if (typeof name === "string") return name ? saveAs(name) : false;
         askName();
       },
     },
@@ -486,13 +522,15 @@ export function skillWorkshop(host: SkillHost) {
       id: "skill.removePreset",
       title: t("Delete a skill preset"),
       group,
+      // At once, with "Hoàn tác" in the message, as in the Shader tab.
       run(name) {
         const p = stored("").find((x) => x.name === name && !x.old)?.preset;
         if (!p) return false;
         const n = String(name);
         keep(n, null);
         drawPresets();
-        history.push({ label: t("Delete the preset {n}", { n }), undo: () => (keep(n, p), drawPresets()), redo: () => (keep(n, null), drawPresets()) });
+        const e = history.push({ label: t("Delete the preset {n}", { n }), undo: () => (keep(n, p), drawPresets()), redo: () => (keep(n, null), drawPresets()) });
+        toast(t("Deleted the preset \"{name}\"", { name: n }), { action: { label: t("Undo"), run: () => history.take(e) } });
         return true;
       },
     },
@@ -529,7 +567,7 @@ export function skillWorkshop(host: SkillHost) {
       /** The curve on the move playing: whether it runs, its steps done of all, and the frames the last one took. */
       running: () => (run ? { steps: run.steps, done: run.s.done, frames: run.frames } : null),
       lastFrames: () => lastFrames,
-      save,
+      save: (name: string) => save(name).p,
       presets: () => stored(current().source).map((s) => s.name),
       remove: (name: string) => commands.run("skill.removePreset", name),
       apply: (name: string) => commands.run("skill.preset", name),

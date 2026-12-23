@@ -16,7 +16,7 @@ import { mode } from "./mode";
 
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
-import type { Opponent } from "./practice-panel";
+import { keysOf, type Opponent } from "./practice-panel";
 
 export interface PracticeCtx {
   /** The project's stage and its practice capability (the Phòng tập loads only with one). */
@@ -37,7 +37,7 @@ export interface PracticeCtx {
   sync(): void;
   /** The Studio's state now, and back to one (apps/studio/state.ts). */
   snapshot(): StudioState;
-  restore(s: StudioState): Promise<unknown>;
+  restore(s: Partial<StudioState>): Promise<unknown>;
   /** Studio v3 W7: the opponent the Phòng tập's browser keeps (apps/studio/arenas/practice-panel.ts). */
   against(): Opponent;
   prepareFighter(): Promise<(() => PracticeFighter) | null | undefined>;
@@ -47,7 +47,8 @@ export function practice(c: PracticeCtx) {
   const { practice, stage, tl, cam } = c,
     host = practice.host,
     root = document.documentElement;
-  let saved: { state: StudioState; looped: string | null; pos: number[] } | null = null;
+  /** `from`: the button the keyboard was on on the way in; none after a click, which leaves the focus on the stage. */
+  let saved: { state: StudioState; looped: string | null; pos: number[]; from: HTMLElement | null } | null = null;
 
   const bar = document.createElement("div");
   bar.className = "st-practice mx-auto flex items-center gap-3";
@@ -60,8 +61,10 @@ export function practice(c: PracticeCtx) {
     // Studio v2 L1: commands of apps/studio/mount/room.ts (practice.opponent, practice.leave).
     chips.append(button({ variant: "outline", size: "sm", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }
-  const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", attrs: { title: t("Give the keyboard, mouse and camera back to the Studio (Esc)"), data: { act: "leave" } } }, t("Leave control "), h("kbd", null, "Esc"));
-  bar.append(h("strong", null, t("Training room")), chips, h("span", { class: "text-xs text-dim" }, t("Key "), h("kbd", null, "T"), t(" changes the opponent")), out);
+  const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", args: true, attrs: { title: t("Give the keyboard, mouse and camera back to the Studio (Esc)"), data: { act: "leave" } } }, t("Leave control "), h("kbd", null, "Esc"));
+  // The browser that says them is folded away in the fight: a narrow window breaks this line in two, never the buttons.
+  const keys = h("p", { data: { hook: "practice-keys" }, class: "m-0 min-w-0 text-xs text-dim" });
+  bar.append(h("strong", { class: "flex-none" }, t("Training room")), keys, chips, h("span", { class: "flex-none text-xs text-dim" }, t("Key "), h("kbd", null, "T"), t(" changes the opponent")), out);
   c.shell.append(bar);
 
   /** Show who stands opposite; `tell` hands it to the fight too (a pick while the controls are the fight's). */
@@ -72,10 +75,11 @@ export function practice(c: PracticeCtx) {
 
   async function enter() {
     if (mode.captured) return;
+    const from = document.querySelector<HTMLElement>(":focus-visible");
     const original=c.item()
     const start=await c.prepareFighter()
     if (mode.captured || start===null || c.item()!==original) return
-    saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray() };
+    saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray(), from };
     // A fighter of the project's own (a character it can fight with, on stage) or the project's stand-in; the project
     // stands it clean, puts it on and faces the opponent kept in the browser (which takes a boss out of boss mode).
     c.loop(null);
@@ -88,6 +92,7 @@ export function practice(c: PracticeCtx) {
     cam.detach();
     stage.view(null, c.each);
     face(against);
+    keys.textContent = keysOf(practice.fighters, start ? original : "");
     mode.set(true);
     // Studio v2 G8: the fight's keys and mouse listen only from here to leave() (fight/input.ts).
     practice.capture(true);
@@ -101,6 +106,8 @@ export function practice(c: PracticeCtx) {
     saved = null;
     practice.leave();
     mode.set(false);
+    // The workspace of before, or the one just picked on the rail (apps/studio/mount/router.ts).
+    const to = c.snapshot().ws;
     practice.capture(false);
     root.classList.remove("studio-practice");
     bar.hidden = true;
@@ -108,13 +115,18 @@ export function practice(c: PracticeCtx) {
     cam.attach();
     c.choose(s.state.item);
     // "Tại chỗ" last, after the position: it holds the fighter where she stands then.
-    const { still, ...rest } = s.state;
-    await c.restore({ ...rest, still: false });
+    const { still, ws, arena, tab, dock, ...rest } = s.state;
+    // Another workspace keeps its own stage and tabs, and opens once more: choosing the item leaves Xưởng nhân vật.
+    await c.restore({ ...rest, ...(to === ws && { ws, arena, tab, dock }), still: false });
+    if (to !== ws) await c.restore({ ws: to });
     if (s.looped) c.loop(s.looped);
     host.pos.fromArray(s.pos);
     tl.setStill(still);
     cam.cut();
     c.sync();
+    // The panels folded for the fight took the focus with them: back to the button, as a closed dialog does. In another
+    // workspace it is not on screen, and the focus stays where it is.
+    if (document.activeElement === document.body) s.from?.focus();
   }
 
   return { enter, leave, face: (kind: Opponent) => face(kind, true) };

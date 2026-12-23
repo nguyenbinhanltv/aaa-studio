@@ -8,13 +8,13 @@
 //   avatar.rigShake    Shift+J  shake the figure once
 import { t } from "../../lang";
 import { h } from "../../ui/dom";
-import { button } from "../../ui/button";
+import { button, WRAP } from "../../ui/button";
 import { bind, commands } from "../../ui/commands";
 import { offer } from "../../ui/palette";
 import { slider } from "../../ui/slider";
 import { checkbox } from "../../ui/toggle";
 import { effect } from "../../ui/store";
-import { GROUP, JOINTS, put, restJoints, section, when, type Joint, type LateContext, type LateState } from "./state";
+import { GROUP, JOINTS, put, putValue, restJoints, section, when, type Joint, type LateContext, type LateState } from "./state";
 
 export function rigTools(s: LateState, c: LateContext) {
   const on = when(s, c, ["rig"]);
@@ -62,12 +62,12 @@ export function rigTools(s: LateState, c: LateContext) {
     const t = s.joints();
     for (const x of sliders) {
       if (x.sl.value() !== t[x.key]) x.sl.set(t[x.key]);
-      put(x.out, `${t[x.key]}°`);
+      putValue(x.sl.root, x.out, `${t[x.key]}°`);
     }
   });
   const act = h(
     "div",
-    { class: "avl-row" },
+    { class: "avl-row " + WRAP },
     button({ variant: "outline", size: "sm", cmd: "avatar.rigReset", attrs: { title: t("Back to the first pose (Shift+T)") } }, t("Back to the first pose")),
     button({ variant: "outline", size: "sm", cmd: "avatar.rigShake", attrs: { title: t("Shake the swaying parts (Shift+J)") } }, t("Shake the swaying parts")),
   );

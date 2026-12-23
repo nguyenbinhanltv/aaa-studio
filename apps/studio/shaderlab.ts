@@ -16,15 +16,16 @@ import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button, TOOL } from "./ui/button";
+import { button, offWhy, TOOL } from "./ui/button";
 import { dialog } from "./ui/dialog";
 import { colorField, field, input, numberField, numbersField, selectField } from "./ui/field";
 import { history } from "./ui/history";
 import { toast } from "./toast";
 import { icon } from "./ui/icons";
+import { refill } from "./ui/refill";
 import { every, type Read } from "./ui/store";
 import { projectKey } from "./project/storage";
-import { findEntry, scanMaterials, type MaterialEntry } from "./shaderkeys";
+import { findEntry, placeOf, scanMaterials, titleOf, type MaterialEntry } from "./shaderkeys";
 
 const STORE = projectKey("shaderPresets");
 export interface UniformView {
@@ -200,6 +201,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       return {};
     }
   };
+  /** Save the held values as a preset. One of that name is replaced, and the history can put it back. */
   function save(name: string) {
     const p: Preset = {},
       current = currentKeys();
@@ -207,10 +209,16 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       const key = keyFor(m, current);
       if (key) p[key] = Object.fromEntries(h);
     }
-    const all = store();
-    all[name] = p;
-    localStorage.setItem(STORE, JSON.stringify(all));
-    draw();
+    const was = store()[name],
+      put = (v: Preset) => keep({ ...store(), [name]: v });
+    put(p);
+    return { p, entry: was ? history.push({ label: t("Replace the preset {name}", { name }), undo: () => put(was), redo: () => put(p) }) : null };
+  }
+  /** Save from the page: told, and with "Hoàn tác" when it replaced a preset. */
+  function saveAs(name: string) {
+    const { p, entry } = save(name);
+    if (entry) toast(t("Replaced the preset \"{name}\"", { name }), { action: { label: t("Undo"), run: () => history.take(entry) } });
+    else toast(t("Saved the preset \"{name}\"", { name }));
     return p;
   }
   /** Apply a preset: one entry of the history for all its values. */
@@ -276,8 +284,10 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const line = document.createTextNode("");
   const stop = button({ size: "sm", cmd: "play.toggle", attrs: { title: t("Hold the picture on this frame (Space)") } }, icon("pause"), t("Hold the picture"));
   const state = h("div", { class: "flex flex-wrap items-center justify-between gap-2 text-xs text-dim [&>button]:w-auto" }, h("span", { class: "min-w-0 flex-1", "aria-live": "polite" }, line), stop);
-  const pickField = selectField({ label: t("Material"), class: "ui-numfield lab-body", options: [], onChange: () => drawUniforms() });
+  const pickField = selectField({ label: t("Material"), class: "ui-numfield lab-body", options: [], onChange: () => ((picked = pick.value), drawUniforms()) });
   const pick = pickField.select;
+  /** The key the user picked in the list; one the tab opened on by itself gives way to the next move's. */
+  let picked = "";
   const list = h("div");
   const others = h("div"),
     othersName = document.createTextNode(""),
@@ -287,11 +297,13 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const more = h("div", { class: "flex flex-wrap gap-2 pt-1 [&>button]:w-auto" });
   const note = h("p", { class: "m-0 text-xs text-danger", role: "status", "data-shader": "missed", hidden: true });
   const foot = h("p", { class: "m-0 pt-2 text-xs text-dim" }, t("A value dragged here is held over the one the game writes each frame; ↺ gives it back to the game."));
-  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, pickField.root, list, othersFold, note, tools, presets, h("details", { data: { fold: "advanced" } }, h("summary", null, t("Advanced")), more, foot));
+  const advanced = h("summary", null, t("Advanced"));
+  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, pickField.root, list, othersFold, note, tools, presets, h("details", { data: { fold: "advanced" } }, advanced, more, foot));
   pane.append(body);
   // Studio v2 L1: every button runs a command.
-  const add = (parent: HTMLElement, id: string, text: string, title: string, args?: unknown) => {
-    const b = button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
+  const make = (id: string, text: string, title: string, args?: unknown) => button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
+  const add = (parent: HTMLElement, id: string, text: string, title: string) => {
+    const b = make(id, text, title);
     parent.append(b);
     return b;
   };
@@ -313,9 +325,12 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       id: "shader.savePreset",
       title: t("Save a preset"),
       group,
+      // With nothing held the preset would be empty, and would empty one of the same name.
+      enabled: () => !!held.size,
+      why: () => t("Hold a value first: the preset saves the values held now"),
       // A name saves at once (scripts, tests); without one a dialog asks for it (Studio v2 L3b, in place of the browser's prompt box).
       run(name) {
-        if (typeof name === "string") return name && save(name);
+        if (typeof name === "string") return name && saveAs(name);
         askName();
       },
     },
@@ -361,7 +376,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   add(more, "shader.download", t("Download JSON"), t("Save every preset as a JSON file"));
   /** The two buttons for held values work once something is held. */
   const drawTools = () => {
-    for (const b of heldTools) if (b.disabled === !!held.size) b.disabled = !held.size;
+    for (const b of heldTools) offWhy(b, !held.size && t("Drag a value first: nothing is held yet"));
   };
   // The scan follows the picture: once it has stood still for a moment, on a frame not scanned yet.
   let seen = "",
@@ -383,48 +398,48 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
 
   function draw() {
     const was = pick.value;
-    // A key reads as its last two names; the whole of it is the option's tooltip. The Studio's own floor comes last.
-    const floor = (e: MaterialEntry) => +e.material.name.startsWith("studio-");
-    const option = (e: MaterialEntry) => {
-      const words = e.key.split("/").slice(1).slice(-2).join(" / ");
-      return h("option", { value: e.key, title: e.key }, e.objects > 1 ? `${words} (${e.objects})` : words);
-    };
+    // The whole key is the option's tooltip.
+    const sorted = entries.slice().sort((a, b) => placeOf(a) - placeOf(b));
+    const option = (e: MaterialEntry) => h("option", { value: e.key, title: e.key }, e.objects > 1 ? `${titleOf(e)} (${e.objects})` : titleOf(e));
     const part = (label: string, on: boolean) => {
-      const list = entries.filter((e) => e.visible === on).sort((a, b) => floor(a) - floor(b));
+      const list = sorted.filter((e) => e.visible === on);
       return list.length ? [h("optgroup", { label }, list.map(option))] : [];
     };
-    pick.replaceChildren(...(entries.length ? [...part(t("Showing"), true), ...part(t("Hidden", "effect"), false)] : [h("option", { value: "" }, t("Hold the picture to find it"))]));
+    pick.replaceChildren(...(entries.length ? [...part(t("Showing"), true), ...part(t("Hidden", "effect"), false)] : [h("option", { value: "" }, t("Hold the picture first"))]));
     pick.disabled = !entries.length;
-    // The one picked before stays while it shows, or while nothing shows (another item on stage hides it).
+    // The one the user picked, or holds a value of, stays while it shows, or while nothing shows (another item on stage hides it).
     const kept = entries.find((e) => e.key === was);
-    if (kept && (kept.visible || !entries.some((e) => e.visible))) pick.value = was;
+    if (kept && (was === picked || held.has(kept.material)) && (kept.visible || !entries.some((e) => e.visible))) pick.value = was;
     else {
       // Open on the first one an effect's life can be scrubbed on, among those that show (Studio v3 W6: a pooled
       // material of a fighter not on stage is not the item's own); else the first that shows.
-      const scrub = (on: boolean) => entries.find((e) => e.visible === on && "uProgress" in e.material.uniforms);
-      const first = scrub(true) ?? entries.find((e) => e.visible && !floor(e)) ?? entries.find((e) => e.visible) ?? scrub(false);
+      const scrub = (on: boolean) => sorted.find((e) => e.visible === on && "uProgress" in e.material.uniforms);
+      const first = scrub(true) ?? sorted.find((e) => e.visible) ?? scrub(false);
       if (first) pick.value = first.key;
     }
     drawUniforms();
-    presets.replaceChildren();
-    for (const name of Object.keys(store())) {
-      add(presets, "shader.preset", name, t("Apply this preset"), name);
-      // Deleting is a button of its own, seen and reached by Tab (no right click, no confirm box).
-      presets.append(button({ variant: "bare", cmd: "shader.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
-    }
+    // Deleting is a button of its own, seen and reached by Tab (no right click, no confirm box).
+    const chips = (name: string) => [
+      make("shader.preset", name, t("Apply this preset"), name),
+      button({ variant: "bare", cmd: "shader.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")),
+    ];
+    refill(presets, Object.keys(store()).flatMap(chips), advanced);
   }
   /** "Lưu preset": the name in a dialog, with the next free "preset N" filled in. */
   function askName() {
-    const name = input({ value: `preset ${Object.keys(store()).length + 1}` });
+    const all = store();
+    let n = 1;
+    while (`preset ${n}` in all) n++;
+    const name = input({ value: `preset ${n}` });
     const f = field({ label: t("Preset name"), control: name, hint: t("Save the held values of every shader under this name.") });
     const ok = () => {
       const n = name.value.trim();
       if (!n) return f.error(t("It needs a name."));
       d.close();
-      save(n);
+      saveAs(n);
     };
     name.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
-    const d = dialog({ title: t("Save a preset"), body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
+    const d = dialog({ title: t("Save a preset"), name: "shader-preset", body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
     d.open();
     name.select();
   }
@@ -473,12 +488,14 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     othersName.data = t("Other settings ({childElementCount})", { childElementCount: others.childElementCount });
   }
 
+  // Before the first scan too: the picker says why it is empty, the buttons for held values are off, the presets show.
+  draw();
   return {
     scan,
     uniforms,
     hold,
     value,
-    save,
+    save: (name: string) => save(name).p,
     load,
     remove: (name: string) => void drop(name),
     release: () => void releaseAll(),

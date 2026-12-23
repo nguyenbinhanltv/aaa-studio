@@ -18,7 +18,7 @@ import { badge, emptyState } from "../ui/bits";
 import { icon } from "../ui/icons";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
-import { fold } from "../ui/command";
+import { finds, fold } from "../ui/find";
 import { searchField, selectField } from "../ui/field";
 import { effect, signal } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
@@ -56,7 +56,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
 
   // ---- browser ----
   const count = h("span", { class: "sfx-count", "aria-live": "polite" });
-  const search = searchField({ label: t("Find a sound"), placeholder: t("Name, slot or move…"), hook: "sfx-search", class: "ui-input sfx-search", onInput: (t) => query.set(t) });
+  const search = searchField({ label: t("Find a sound"), placeholder: t("Name, slot or move…"), hook: "sfx-search", class: "ui-input sfx-search", onInput: (t) => query.set(t), results: () => [...list.querySelectorAll<HTMLElement>(".sfx-row")] });
   const groupSelect = selectField({
     label: t("Group by"),
     hook: "sfx-groupby", class: "sfx-groupby",
@@ -82,8 +82,8 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     );
   type Group = { key: string; title: string; items: Sound[] };
   effect(() => {
-    const q = fold(query().trim());
-    const shown = sounds.filter((s) => !q || haystack.get(s.id)!.includes(q));
+    const wanted = finds(query());
+    const shown = sounds.filter((s) => wanted(haystack.get(s.id)!));
     const groups = new Map<string, Group>();
     const put = (key: string, title: string, s: Sound) => {
       const g = groups.get(key) ?? { key, title, items: [] };
@@ -212,7 +212,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   const facts = h("dl", { class: "sfx-facts m-0 grid grid-cols-2 gap-3 @min-[560px]:grid-cols-4" });
   const numbers = h("table", { data: { hook: "sfx-numbers" }, class: "sfx-numbers" });
   const plot = (name: string, ...kids: Node[]) => h("figure", { class: "m-0 flex min-h-0 flex-col gap-1" }, h("figcaption", { class: "text-xs text-dim" }, name), ...kids);
-  const levels = soundLevels(o.own);
+  const levels = soundLevels(o.own, (key) => sounds.find((s) => !s.sample && s.key === key)?.label ?? key);
   const stage = h(
     "div",
     { data: { hook: "sfx-stage" }, class: "sfx-stage flex min-h-full flex-col gap-4 p-5", hidden: true },

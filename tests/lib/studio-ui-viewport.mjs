@@ -5,7 +5,7 @@
 //             box; again with the dock toggled and with the inspector folded; from 2400 px the inspector is two columns
 //             (2 x 360, 2 x 400 from 3440 px) and the open tab's parts sit side by side, one column under 2400 px;
 //   drag      the inspector's splitter dragged at 1366x768: at most one resize of the canvas a frame (its drawing buffer's
-//             width written), none while the pointer rests, no shader compiled (shaderSource hooked as
+//             width written) with Độ nét held, none while the pointer rests, no shader compiled (shaderSource hooked as
 //             tools/studio/warm-audit.mjs does), the renderer's textures back to their count after;
 //   baseline  the construct's parry saved at 1366x768 compares at 1920x1080 and with the browser and the dock toggled, every
 //             step compared (the 16:9 frame of apps/studio/replay.ts, now in the cell); changed is recorded, not held to
@@ -89,7 +89,8 @@ export async function viewport({ browser, base, outDir, errors }) {
     await page.addInitScript(hooks)
     await page.goto(demoURL(base + 'studio'))
     await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-    await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
+    // With the first item on stage: until then its shaders and textures are still on their way.
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
     await page.waitForTimeout(800)
     return { page, close: () => ctx.close() }
   }
@@ -128,6 +129,8 @@ export async function viewport({ browser, base, outDir, errors }) {
   {
     const { page, close } = await open(1366, 768)
     const ev = (fn, arg) => page.evaluate(fn, arg)
+    // Only the drag may resize the canvas: on a busy machine Độ nét Auto steps the resolution down with the frame rate.
+    assert.notEqual(await ev(() => window.__studio.commands.run('scene.quality', 'full')), false, 'Độ nét is not held')
     const textures = () => ev(() => window.__studio.perf.live().textures)
     // The first pictures and shaders load after `ready`, on a busy computer for longer than any fixed wait: the drag starts
     // once nothing was compiled, loaded or resized for 1.5 s, so that what it counts is its own.

@@ -9,12 +9,12 @@ import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
 import { searchField } from "../ui/field";
+import { finds, fold } from "../ui/find";
 import { measure } from "../ui/table";
 import type { EffectsCapability } from "../../../packages/project-api/effects";
 import { emptyState, glyph } from "../ui/bits";
 import type { Clip } from "../timeline";
 
-const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d"); // words: name
 
 /** One item whose takes the list shows (the project's effects capability, `takes`). */
 export type Takes = NonNullable<EffectsCapability["takes"]>[number];
@@ -29,6 +29,8 @@ const PARTS =
 /** A row's words: its name without the length the clip's own name carries ("Iai katana (9,9 s)"): the row has it. */
 const nameOf = (c: Clip) => (c.label ?? c.name).replace(/\s*\([\d.,]+ s\)$/, "");
 const last = (group: string) => group.split(" · ").at(-1)!;
+/** What the list calls each take it has shown, by source id: the Kỹ năng tab names a preset's move by it. */
+export const takeNames = new Map<string, string>();
 
 interface Move {
   clip: Clip;
@@ -55,7 +57,7 @@ function sort(takes: Clip[], whole: (name: string) => boolean) {
 }
 
 export function takeBrowser() {
-  const find = searchField({ label: t("Find a move"), onInput: () => filter() });
+  const find = searchField({ label: t("Find a move"), onInput: () => filter(), results: () => [...rows.values()] });
   const list = h("div", { data: { hook: "takes" }, class: "vx-takes flex flex-col gap-3" });
   const empty = emptyState({ compact: true, hidden: true, say: t("No move matches.") });
   const root = h("div", { data: { hook: "takes-panel" }, class: "vx-swords flex flex-col gap-3", hidden: true }, find, list, empty);
@@ -63,6 +65,16 @@ export function takeBrowser() {
   /** Each move's folded parts: its box, its button, and whether the user has it open. */
   const folds = new Map<string, { box: HTMLElement; button: HTMLButtonElement; open: boolean }>();
   let selected: HTMLButtonElement | undefined;
+  // Another move came on the bar (Ctrl+K, a link, Hoạt ảnh, not only a click on its row): its row is to be brought into
+  // view, now or when the list shows it next. The user's own scrolling is left alone.
+  let marked: string | undefined,
+    toShow = false;
+  const bring = () => {
+    if (!toShow || !selected?.checkVisibility()) return;
+    toShow = false;
+    selected.scrollIntoView({ block: "nearest" });
+  };
+  new ResizeObserver(bring).observe(root);
   /** The item the search box names. */
   let named = "";
   const show = (id: string, on: boolean) => {
@@ -87,8 +99,9 @@ export function takeBrowser() {
   });
 
   function filter() {
-    const query = fold(find.value.trim());
-    const hit = (b: HTMLElement) => fold(b.title).includes(query);
+    const query = find.value.trim(),
+      wanted = finds(query);
+    const hit = (b: HTMLElement) => wanted(fold(b.title));
     for (const group of list.querySelectorAll<HTMLElement>("[data-group]")) {
       for (const b of group.querySelectorAll<HTMLElement>(":scope > .vx-list > .vx-take")) b.hidden = !hit(b);
       for (const move of group.querySelectorAll<HTMLElement>("[data-move]")) {
@@ -116,6 +129,7 @@ export function takeBrowser() {
       ...(words ? [] : [h("small", { class: "flex-none text-xs font-normal text-dim tabular-nums" }, measure(c.dur, 1, "s"))]),
     );
     rows.set(id, b);
+    takeNames.set(id, nameOf(c));
     return b;
   }
   function moveRow(avatar: Takes, m: Move) {
@@ -165,6 +179,8 @@ export function takeBrowser() {
       filter();
     },
     mark(id?: string) {
+      toShow ||= id !== marked;
+      marked = id;
       const b = id ? rows.get(id) : undefined;
       if (b === selected) return;
       selected?.removeAttribute("aria-current");
@@ -177,6 +193,8 @@ export function takeBrowser() {
         folds.get(move)!.open = true;
         show(move, true);
       }
+      b.closest("details")!.open = true;
+      bring();
     },
   };
 }

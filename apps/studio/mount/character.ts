@@ -3,6 +3,7 @@
 import { t } from "../lang";
 import type * as T from "three";
 import type { Subject } from "../camera";
+import { modelDrop } from "../characters/drop";
 import { lodPanel, materialPanel } from "../characters/materials";
 import { readModel } from "../characters/model";
 import { characterPanel } from "../characters/panel";
@@ -10,7 +11,12 @@ import type { CharacterBook } from "../characters/registry";
 import type { studioPerf } from "../perf";
 import type { ShellHost } from "../project/host";
 import { studioRig } from "../rig";
-import { effect, every, signal, type Read } from "../ui/store";
+import { emptyState } from "../ui/bits";
+import { button } from "../ui/button";
+import { h } from "../ui/dom";
+import { icon } from "../ui/icons";
+import { computed, effect, every, signal, type Read } from "../ui/store";
+import { workspace } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Panes } from "./panes";
 import type { Item, Shell } from "./parts";
@@ -18,10 +24,10 @@ import type { Item, Shell } from "./parts";
 type Perf = Pick<ReturnType<typeof studioPerf>, "itemCost">;
 
 export function characterWorkspace(o: {
-  sh: Pick<Shell, "tabs" | "viewport">;
+  sh: Pick<Shell, "tabs" | "viewport" | "ws">;
   panes: Panes;
   host: Pick<ShellHost, "scene" | "canvas" | "enemy" | "hero">;
-  cast: Pick<Cast, "items" | "item" | "isBoss" | "weaponOf" | "own" | "localOn" | "stand" | "local" | "floors" | "made" | "saved">;
+  cast: Pick<Cast, "items" | "item" | "isBoss" | "weaponOf" | "own" | "localOn" | "stand" | "local" | "floors" | "made" | "saved" | "playable" | "avatar" | "showcase">;
   subject: Subject;
   /** The id of the item on stage. */
   onStage: Read<string>;
@@ -34,10 +40,43 @@ export function characterWorkspace(o: {
 }) {
   const { sh, host, cast, subject, book } = o;
   const { items: ITEMS, isBoss, weaponOf, own, localOn, stand, local, floors, made, saved } = cast;
+  // ---- An item whose file did not come: nothing stands there, and the picture and the Rig tab say so while it is chosen --
+  /** What to do about it, as its message said (./onstage.ts); empty while the item is there, on its way or put away. */
+  function missing() {
+    const it = cast.item,
+      who = own();
+    if (!who?.error || who.ready || !who.holder.visible) return "";
+    const file = cast.playable.get(it.id)?.entry.file;
+    if (file) return t("Could not load {name}. In Project, import exactly {file}, save, then open it again.", { name: it.name, file });
+    if (who === cast.avatar) return t("The file {url} is missing: rebuild it by docs/production/assets.md", { url: cast.showcase!.url });
+    return t("Could not load the VRM of {name}: {error}", { name: it.name, error: who.error });
+  }
+  // The class of the rig's bar: away with it under a page, a room or the fight.
+  const empty = h("section", { class: "sh-rig pointer-events-none absolute inset-0 grid place-items-center overflow-auto p-6", "aria-label": t("Empty stage"), hidden: true, data: { ui: "stage-missing" } });
+  sh.viewport.append(empty);
+  // Thư viện VFX plays its effects on that stage: there it is no matter.
+  const looked = computed(() => !workspace(sh.ws()).main);
+  let said = "";
+  const sayMissing = () => {
+    const say = looked.peek() ? missing() : "";
+    if (say === said) return;
+    said = say;
+    empty.hidden = !say;
+    const next = cast.playable.has(cast.item.id) ? button({ cmd: "project.edit" }, t("Open Assets")) : button({ cmd: "item.choose", args: cast.item.id }, t("Try again"));
+    empty.replaceChildren(...(say ? [h("div", { class: "pointer-events-auto w-full max-w-sm rounded-2xl bg-ground shadow-float" }, emptyState({ icon: icon("user"), say, actions: [next] }))] : []));
+  };
+  effect(() => {
+    looked();
+    o.onStage();
+    sayMissing();
+  });
+  every(looked, sayMissing, 300);
   const rig = studioRig(host.scene, o.panes.lab("rig"), () => subject.at, () => cast.item.id, o.panes.shown("rig"), o.onStage, {
     canvas: host.canvas,
     facing: () => subject.facing(),
     entry: () => book.characterOf(cast.item.id) ?? local.entry(cast.item.id),
+    cell: sh.viewport,
+    missing,
   });
   // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
   // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),
@@ -92,6 +131,8 @@ export function characterWorkspace(o: {
       o.rows.remove(id);
     },
   });
+  // The same from a file dropped where the picture is an item's: Nhân vật, Hoạt ảnh and Kỹ năng VFX.
+  modelDrop({ cell: sh.viewport, on: () => !!workspace(sh.ws.peek()).items.length, open: chars.open });
   /** What the item costs a frame, in Hiệu năng while Nhân vật shows; `hide` are the buttons of the moves. */
   const cost = (perf: Perf, hide: HTMLElement[]) => perf.itemCost({
     on: o.inCharacter,

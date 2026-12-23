@@ -3,7 +3,7 @@
 import { t } from "../lang";
 import type { Fx } from "../../../packages/project-api/effects";
 import { emptyState } from "../ui/bits";
-import { button } from "../ui/button";
+import { button, offWhy } from "../ui/button";
 import type { Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { pressed } from "../ui/field";
@@ -31,7 +31,7 @@ export function moveList(o: {
   const { isBoss, weaponOf, avatarOn, apart } = cast;
   const fxHead = h("div", { data: { hook: "moves-head" }, class: "chips st-fxhead" }),
     fxList = h("div", { data: { hook: "move-list" }, class: "st-fxlist my-2 flex flex-col gap-2" }),
-    again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), t("Play again", "move")),
+    again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" }, title: t("Play the last move or source again") } }, icon("replay"), t("Play again", "move")),
     target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: t("Put a dummy in front (never hits back, never falls)") } }, icon("target"), t("Dummy"));
   fxHead.append(again, target);
   if (o.videos) fxHead.prepend(button({ variant: "bare", cmd: "skill.show" }, t("My skills")));
@@ -88,7 +88,7 @@ export function moveList(o: {
   /** The move head: Phát lại follows the entry seen last; U2.5: Hình nộm, Hit-stop and Rung act on the fight, so they show
    *  only for its items (the boss has no Hình nộm), never for a VRM character, a weapon or a local model. */
   function headChips() {
-    again.disabled = !o.again();
+    offWhy(again, !o.again() && t("Play a move first: nothing of this item has played yet"));
     const fight = !apart();
     pressed(target, dummy.on);
     target.disabled = isBoss() || !fight;

@@ -18,9 +18,11 @@ export const $ = (id: string) => byId(id)!;
 
 /** Seconds the last notice still shows (the HUD counts it down and fades it). */
 export const note = { left: 0 };
+/** One line of the fight's; the next one takes its place. It stays by its length, 4 to 12 s, as the Studio's own messages
+ *  do (apps/studio/toast.ts). */
 export function notice(s: string) {
   $("notice").textContent = s;
-  note.left = 1.1;
+  note.left = Math.max(4, Math.min(12, 1.5 + 0.06 * s.length));
 }
 
 export function colors() {

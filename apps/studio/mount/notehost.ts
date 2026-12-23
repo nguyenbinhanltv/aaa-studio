@@ -1,10 +1,9 @@
 // What Ghi chú writes down of where the Studio is, how it holds the picture while one is written, and going back to a
 // note's place; taken out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
-import { studioNotes, type Note } from "../notes";
+import { gist, studioNotes, type Note } from "../notes";
 import type { ShellHost } from "../project/host";
 import type { StudioState } from "../state";
-import type { Now } from "../subject";
 import { toast } from "../toast";
 import { commands } from "../ui/commands";
 import type { Cast } from "./cast";
@@ -17,13 +16,12 @@ export function noteHost(o: {
   stage: Pick<Stage, "key">;
   cam: Pick<Camera, "state" | "restore">;
   panes: Panes;
-  tl: Pick<Timeline, "clip" | "fps" | "speed" | "pick" | "seek">;
+  tl: Pick<Timeline, "at" | "clip" | "current" | "fps" | "speed" | "pick" | "seek">;
   vfx: Pick<Player, "canvas" | "state" | "restore" | "rate">;
   /** The names of the project's arenas. */
   arenas: Record<string, string> | undefined;
   /** The project's one palette, by name. */
   palette(): string | undefined;
-  now(): Now;
   read(): StudioState;
   restore(s: StudioState): Promise<unknown>;
   copyLink(s?: StudioState): Promise<unknown>;
@@ -36,6 +34,8 @@ export function noteHost(o: {
   button: HTMLElement;
 }) {
   const { host, cast, stage, cam, tl, vfx } = o;
+  /** A note is about one frame, also one written while the clip played: going there, or its link, holds that frame. */
+  const held = (s: StudioState): StudioState => (s.t === undefined ? s : { ...s, run: undefined });
   let frozenAt = 1,
     roomAt = 0;
   const notes = studioNotes(
@@ -45,13 +45,15 @@ export function noteHost(o: {
         return vfx.canvas() ?? host.canvas;
       },
       where() {
-        const c = o.now(),
+        const c = tl.at(),
           // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
           fps = tl.clip === c.name ? tl.fps : 30;
         return {
           item: cast.item.id,
           itemName: cast.item.name + " · " + cast.item.sub,
           clip: c.name,
+          // As the lists write it, without the length some names carry ("Iai katana (9.9 s)").
+          clipName: tl.clip === c.name ? tl.current?.label?.replace(/\s*\([\d.,]+ s\)$/, "") : undefined,
           t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
           frame: c.t !== undefined ? Math.round(c.t * fps) : undefined,
           fps: c.t !== undefined ? fps : undefined,
@@ -76,7 +78,7 @@ export function noteHost(o: {
         }
       },
       known: (id) => cast.items.some((i) => i.id === id),
-      copyLink: (n: Note) => void o.copyLink(n.state ?? undefined),
+      copyLink: (n: Note) => void o.copyLink(n.state ? held(n.state) : undefined),
       restore(n: Note) {
         const it = cast.items.find((i) => i.id === n.item);
         // A note about an item that was removed has no view to go back to.
@@ -85,9 +87,9 @@ export function noteHost(o: {
         const listed = o.panes.shown("notes")();
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
         if (n.state)
-          return void o.restore(n.state).then(() => {
+          return void o.restore(held(n.state)).then(() => {
             if (listed) commands.run("ui.show", "tab:notes");
-            toast(t("Went to note {id}", { id: n.id }));
+            toast(t("Went to the note “{n}”", { n: gist(n) }));
           });
         if (it !== cast.item) o.choose(it);
         if (n.backdrop) o.setArena(o.allowedKey(n.backdrop));
@@ -96,7 +98,7 @@ export function noteHost(o: {
         // A note written on an effect source (a room's, Studio v2 V2) goes back to it, and its room.
         if (n.vfx) void vfx.restore(n.vfx);
         o.sync();
-        toast(t("Went to note {id}", { id: n.id }));
+        toast(t("Went to the note “{n}”", { n: gist(n) }));
       },
     },
     o.pane,

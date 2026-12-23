@@ -100,6 +100,27 @@ export function studioShell(o: {
     status = region("footer", "status");
   const panels: Record<PanelId, HTMLElement> = { browser, inspector, dock };
 
+  // The picture for the keyboard and a screen reader: the game's own canvas lies under the cell, outside #studio. A canvas
+  // too, as the keymap takes one with the focus for the stage (Space and the arrows stay the timeline's), and with the
+  // class of the camera's bar, so it is away wherever that is. The keys are the commands of mount/staging.ts.
+  const picture = h("canvas", {
+    id: "st-picture",
+    tabindex: "0",
+    role: "application",
+    "aria-label": t("Picture on the stage"),
+    "aria-describedby": "st-picture-item st-picture-keys",
+    data: { hook: "picture" },
+    class: "peer sh-camera pointer-events-none absolute inset-0 size-full rounded-[inherit] focus-visible:-outline-offset-2",
+  });
+  viewport.append(
+    picture,
+    h(
+      "p",
+      { id: "st-picture-keys", class: "sh-camera pointer-events-none absolute right-2 bottom-14 m-0 hidden rounded-pill border border-solid border-line bg-panel px-3 py-1 text-xs text-fg shadow-float peer-focus-visible:block" },
+      keyText(t("Ctrl+Shift+← → ↑ ↓ turn the view, Ctrl+↑ ↓ move closer or away")),
+    ),
+  );
+
   // Top bar: the running task, the search, then the buttons; the page's own corner (#mute) goes among them, its frame
   // rate to the status bar and its #help to the rail's foot.
   const lead = h("div", { class: "flex min-w-0 flex-1 items-center" }),
@@ -120,7 +141,7 @@ export function studioShell(o: {
   );
   // The browser's head: the workspace, and the item it is about.
   const crumb = h("h2", { data: { hook: "crumb" }, class: "sh-crumb m-0 truncate font-sans text-md font-semibold text-fg" }),
-    name = h("strong", { class: "font-medium text-fg" }),
+    name = h("strong", { id: "st-picture-item", class: "font-medium text-fg" }),
     sub = h("span", { class: "sh-sub" }),
     about = h("p", { class: "m-0 truncate text-xs text-dim" }, name, " ", sub);
   const link = button({ variant: "ghost", size: "icon", cmd: "link.copy", label: t("Copy the link"), attrs: { title: t("Copy a link to this exact place: item, clip, frame, stage, camera") } }, icon("link"));
@@ -270,6 +291,8 @@ export function studioShell(o: {
     seen: Record<PanelId, boolean> = { browser: false, inspector: false, dock: false },
     seenNow: Record<PanelId, Signal<boolean>> = { browser: signal(false), inspector: signal(false), dock: signal(false) };
   let float = false,
+    // The browser over the picture, under 1280 px. Not saved: closing it there must not hide the list of a wide window.
+    floated = false,
     cols = 1,
     // Every panel hidden (Ctrl+\), and the Phòng tập holding the controls: neither changes what the user opened.
     bare = false,
@@ -281,7 +304,7 @@ export function studioShell(o: {
     dock: H >= 1000 ? 260 : 200,
   });
   /** The user's choice, else the window's: the browser folds away under 1280 px, the dock opens from 1000 px high. */
-  const wanted = (p: PanelId) => saved.open?.[p] ?? (p === "browser" ? windowSize().width >= 1280 : p === "dock" ? windowSize().height >= 1000 : true);
+  const wanted = (p: PanelId) => (p === "browser" && windowSize().width < 1280 ? floated : (saved.open?.[p] ?? (p === "dock" ? windowSize().height >= 1000 : true)));
   /** The transport row: the workspace's contract, and whether an effect or a room is on it now (UX5). */
   const barHeight = () => {
     const mode = workspace(ws).transport;
@@ -315,6 +338,7 @@ export function studioShell(o: {
       d = fallback(),
       on = (p: PanelId) => !bare && !captured && wanted(p);
     float = W < 1280;
+    if (!float) floated = false;
     cols = W >= 2400 ? 2 : 1;
     size.gap = W < 1280 ? 4 : 8;
     const icons = W < 1280 ? 48 : 56;
@@ -356,6 +380,7 @@ export function studioShell(o: {
       seenNow[p].set(seen[p]);
     }
     shortcuts.hidden = seen.dock || captured;
+    tellRail();
     showMain();
     for (const s of Object.values(bars)) s.sync();
     report();
@@ -401,9 +426,12 @@ export function studioShell(o: {
 
   // ---- Floating layers -----------------------------------------------------------
   // A panel that hangs from a button of the top bar or the transport row. It stays inside #studio, right after
-  // its button, so Tab walks into it; Esc closes the one opened last.
-  const pops = new Map<string, { el: HTMLElement; set(on: boolean): void; readonly shown: boolean }>();
-  let stack: string[] = [];
+  // its button, so Tab walks into it; Esc closes the one opened last and gives the keyboard back to its button. Tab or F6
+  // out of a layer and its button closes it too; a press of the mouse elsewhere leaves it open, to see what it does.
+  const pops = new Map<string, { el: HTMLElement; anchor: HTMLElement; set(on: boolean): void; readonly shown: boolean }>();
+  let stack: string[] = [],
+    // The layers open as the Phòng tập took the controls.
+    kept: string[] = [];
   function popover(p: { id: string; label: string; anchor: HTMLElement; /** The layer goes after this element (the button itself if left out). */ after?: HTMLElement; side: "above" | "below"; align: "start" | "end" }, ...content: Node[]) {
     const el = h("div", { id: "st-pop-" + p.id, class: "sh-pop sh-panel", role: "dialog", "aria-label": p.label, hidden: true, data: { hook: "pop", ui: "panel:" + p.id, side: p.side, align: p.align } }, content);
     p.anchor.setAttribute("aria-haspopup", "dialog");
@@ -412,6 +440,7 @@ export function studioShell(o: {
     (p.after ?? p.anchor).after(el);
     const api = {
       el,
+      anchor: p.anchor,
       get shown() {
         return !el.hidden;
       },
@@ -431,15 +460,46 @@ export function studioShell(o: {
   function closeFloating() {
     const last = stack[stack.length - 1];
     if (last) {
-      pops.get(last)!.set(false);
+      const { el, anchor, set } = pops.get(last)!;
+      if (el.querySelector(":focus-visible")) anchor.focus();
+      set(false);
       return true;
     }
     if (float && seen.browser) {
+      // Its focus goes to the button that opens it again.
+      if (browser.contains(document.activeElement)) railTabs.tab(ws)?.focus();
       open("browser", false);
       return true;
     }
     return false;
   }
+  /** The layer the focus is in, or on the button of. */
+  let within: string | undefined;
+  root.addEventListener("focusin", ({ target }) => {
+    const to = target as HTMLElement,
+      was = within;
+    within = [...pops.keys()].find((id) => pops.get(id)!.anchor === to || pops.get(id)!.el.contains(to));
+    if (was && was !== within && to.matches(":focus-visible")) pops.get(was)!.set(false);
+  });
+  /** The rail's lit button says whether the list it opens is open; only where pressing it does that. */
+  function tellRail() {
+    for (const w of WORKSPACES) {
+      const at = railTabs.tab(w.id)!;
+      if (float && w.id === ws) at.setAttribute("aria-expanded", String(seen.browser));
+      else at.removeAttribute("aria-expanded");
+    }
+  }
+  // Under 1280 px the browser is folded away, and the rail is where one looks for it: a press on a workspace opens its
+  // list over the picture, and a press on the one already open closes it. Capture: before the press changes the workspace.
+  railTabs.root.addEventListener(
+    "click",
+    (e) => {
+      const at = (e.target as HTMLElement).closest<HTMLButtonElement>('[role="tab"]');
+      if (!float || !at || at.disabled) return;
+      if (!seen.browser || at === railTabs.tab(ws)) open("browser", !seen.browser);
+    },
+    true,
+  );
 
   popover(
     { id: "layout", label: t("Panel layout"), anchor: layoutButton, side: "below", align: "end" },
@@ -452,7 +512,8 @@ export function studioShell(o: {
   function open(p: PanelId, on: boolean) {
     // Asking for a panel brings the panels back.
     if (on) bare = false;
-    if (wanted(p) !== on) {
+    if (p === "browser" && float) floated = on;
+    else if (wanted(p) !== on) {
       (saved.open ??= {})[p] = on;
       save();
     }
@@ -465,6 +526,7 @@ export function studioShell(o: {
     showMain();
     if (barHeight() !== was) layout();
     railTabs.select(id);
+    tellRail();
     const now = workspace(id);
     for (const s of sections) s.el.hidden = !now.browser.includes(s.part);
     inspectorTabs.enter(id);
@@ -533,9 +595,12 @@ export function studioShell(o: {
       layout();
       return bare;
     },
-    /** The Phòng tập took or gave back the controls: the panels fold away while it has them. */
+    /** The Phòng tập took or gave back the controls: the panels fold away while it has them, and a layer opened
+     *  meanwhile closes with it. */
     capture(on: boolean) {
       captured = on;
+      if (on) kept = [...stack];
+      else for (const id of stack.filter((x) => !kept.includes(x))) pops.get(id)!.set(false);
       layout();
     },
     /** The workspace page `id` of the main region: its pane, made the first time it is asked for. */

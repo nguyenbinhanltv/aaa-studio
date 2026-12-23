@@ -20,10 +20,10 @@
 //   node tests/avatar-proportion.mjs
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { registerHooks } from 'node:module'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as THREE from 'three'
+import './lib/studio-modules.mjs'
 
 const say = (...a) => console.log('[avatar-proportion]', ...a)
 const kit = resolve(process.env.CHARAKURU_KIT || 'D:/METAGRIT/charakuru')
@@ -31,17 +31,6 @@ if (!existsSync(join(kit, 'public/app/steps/early-3d.mjs'))) {
   say('the kit is not at', kit, '(CHARAKURU_KIT): skipped')
   process.exit(0)
 }
-// The Studio's modules import each other without an extension, as Vite does.
-registerHooks({
-  resolve(spec, ctx, next) {
-    try {
-      return next(spec, ctx)
-    } catch (e) {
-      if (spec.startsWith('.') && !/\.[a-z]+$/.test(spec)) return next(spec + '.ts', ctx)
-      throw e
-    }
-  },
-})
 const steps = new URL('../apps/studio/avatar/steps/', import.meta.url)
 const my = await import(new URL('proportion-data.ts', steps))
 const sample = await import(new URL('proportion-sample.ts', steps))

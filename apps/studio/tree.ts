@@ -15,7 +15,7 @@ import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { emptyState, glyph } from "./ui/bits";
 import { searchField } from "./ui/field";
-import { fold } from "./ui/command";
+import { finds, fold } from "./ui/find";
 import { icon, setIcon, type IconName } from "./ui/icons";
 import { projectKey } from "./project/storage";
 export interface Row {
@@ -48,7 +48,7 @@ const plain = fold;
 
 export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id: string) => string = () => "", pictureOf: (id: string) => string | undefined = () => undefined) {
   const root = h("nav", { class: "st-tree group/tree", data: { hook: "tree", view: "rows" }, "aria-label": t("Characters, bosses and weapons") }),
-    find = searchField({ label: t("Find an item"), placeholder: t("Find an item…"), hook: "tree-find", class: "ui-input st-find min-w-0 flex-1", onInput: () => draw(), onEnter: (text) => text.trim() && first() && choose(first()!.it.id) }),
+    find = searchField({ label: t("Find an item"), placeholder: t("Find an item…"), hook: "tree-find", class: "ui-input st-find min-w-0 flex-1", onInput: () => draw(), results: () => [...rows.values()].map((r) => r.b) }),
     box = h("div", { class: "st-treebox flex flex-col gap-1", role: "tree", "aria-label": t("Items") }),
     none = emptyState({ compact: true, hook: "tree-none", class: "st-none", say: t("No item matches.") });
   // Keys typed in the find box stay there (letters are not the Studio's shortcuts while typing).
@@ -66,7 +66,6 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
     heads = new Map<string, { head: HTMLButtonElement; group: HTMLElement }>();
   none.hidden = true;
   root.append(none);
-  const first = () => [...rows.values()].find((r) => !r.b.hidden);
   /** A row at the end of its group (a new group goes last). */
   function addRow(it: Row) {
     let g = heads.get(it.group);
@@ -82,7 +81,7 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
       b = button(
         { variant: "bare", cmd: "item.choose", args: it.id, attrs: { class: ITEM, role: "treeitem", "aria-level": "2", "aria-selected": "false", tabindex: "-1", data: { hook: "tree-item", item: it.id, kind: kind || undefined }, title: it.name + " · " + it.sub } },
         h("i", { data: { hook: "item-picture" }, class: PICTURE, "aria-hidden": "true" }, icon(ICONS[kind] ?? "user")),
-        h("span", { class: NAME }, it.name, h("em", { class: "truncate text-xs font-normal text-dim not-italic" }, it.sub)),
+        h("span", { class: NAME }, it.name, h("em", { class: "truncate text-xs font-normal text-dim not-italic group-data-[view=grid]/tree:line-clamp-2 group-data-[view=grid]/tree:whitespace-normal" }, it.sub)),
         count,
       );
     g.group.append(b);
@@ -216,10 +215,11 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
   /** The kinds listed now; null: every row. */
   let only: readonly string[] | null = null;
   function draw() {
-    const want = plain(find.value.trim()),
+    const want = find.value.trim(),
+      wanted = finds(want),
       groups = new Set<string>();
     for (const { it, kind, b } of rows.values()) {
-      const hit = (!only || only.includes(kind)) && plain(it.name + " " + it.sub).includes(want);
+      const hit = (!only || only.includes(kind)) && wanted(plain(it.name + " " + it.sub));
       if (hit) groups.add(it.group);
       b.hidden = !hit || (!want && folded.includes(it.group));
     }

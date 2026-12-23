@@ -9,6 +9,7 @@ import { slider } from "./slider";
 import { select } from "./select";
 import { button } from "./button";
 import { icon } from "./icons";
+import { history } from "./history";
 
 export const input = (props: Props = {}) => h("input", { type: "text", ...props, class: "ui-input" + (props.class ? " " + props.class : "") });
 export const textarea = (props: Props = {}) => h("textarea", { rows: 3, ...props, class: "ui-input ui-textarea" + (props.class ? " " + props.class : "") });
@@ -16,22 +17,25 @@ export const label = (text: string, forId?: string) => h("label", { class: "ui-l
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-/** A labelled control with an optional hint; error(msg) shows or clears a message and aria-invalid. */
+/** A labelled control with an optional hint; error(msg) shows or clears a message and aria-invalid. The message is read out
+ *  as it comes (the focus may stay in the box), and once: the same one given again is not written again. It is about what
+ *  was entered: typing, or another choice, takes it away. */
 export function field(o: { label: string; control: Control; hint?: string; error?: string }) {
   const c = o.control;
   if (!c.id) c.id = uid("field");
   const hint = o.hint ? h("p", { class: "ui-hint", id: uid("hint") }, o.hint) : null;
-  const msg = h("p", { class: "ui-error", id: uid("err"), hidden: true });
+  const msg = h("p", { data: { hook: "field-error" }, class: "ui-error", id: uid("err"), role: "alert", hidden: true });
   const root = h("div", { class: "ui-field" }, label(o.label, c.id), c.closest(".ui-select") ?? c, hint, msg);
   const error = (text: string | null) => {
     msg.hidden = !text;
-    msg.textContent = text ?? "";
+    if (msg.textContent !== (text ?? "")) msg.textContent = text ?? "";
     if (text) c.setAttribute("aria-invalid", "true");
     else c.removeAttribute("aria-invalid");
     c.setAttribute("aria-describedby", [hint?.id, text ? msg.id : null].filter(Boolean).join(" "));
     if (!c.getAttribute("aria-describedby")) c.removeAttribute("aria-describedby");
   };
   error(o.error ?? null);
+  c.addEventListener("input", () => msg.hidden || error(null));
   return { root, control: c, error };
 }
 
@@ -45,6 +49,32 @@ export function pressed(b: HTMLElement, on: boolean) {
   b.classList.toggle("on", on);
   if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
 }
+
+/** Number boxes with a value half typed (neither entered nor left), and what each said before the first key. */
+const drafts = new WeakMap<EventTarget, string>();
+/** Number boxes whose last value is a step of the history. */
+const steps = new WeakSet<EventTarget>();
+/** Ctrl+Z in this box is the Studio's: the number was entered and is a step. The box's own undo would only change what
+ *  it says. */
+export const undoesStep = (n: Element) => steps.has(n) && !drafts.has(n);
+/** Called where a box has just set its number: whether that went into the history. */
+const entered = (box: HTMLInputElement) => void (history.made ? steps.add(box) : steps.delete(box));
+/** A number box says a value set elsewhere. With the focus in it only when that value `moved`: chosen, to type over; a
+ *  number half typed stays, and Esc gives back the new one. */
+function tell(box: HTMLInputElement, text: string, moved: boolean) {
+  const here = document.activeElement === box;
+  if (here && !moved) return;
+  if (here && drafts.has(box)) return void drafts.set(box, text);
+  box.value = text;
+  if (here) box.select();
+}
+
+/** A number as a box says it. */
+const shown = (v: number, digits: number) => (+v.toFixed(digits)).toString();
+/** The digits of a value just entered, for each box. */
+const ENTERED = 6;
+/** The box says what is set, short or as entered: Enter there must not set the short number over the exact one. */
+const unchanged = (box: HTMLInputElement, v: number, digits: number) => box.value === shown(v, digits) || box.value === shown(v, ENTERED);
 
 /** Decimals that show a step: 0.01 shows 2, 0.005 shows 3, 1 shows 0. */
 const decimals = (step: number) => Math.min(4, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
@@ -78,8 +108,7 @@ export function numberField(o: NumberFieldOptions) {
   const digits = decimals(o.step);
   const inside = (v: number) => (clamp ? Math.min(o.max, Math.max(o.min, v)) : v);
   let now = o.value;
-  const show = (v: number) => (+v.toFixed(Math.max(digits, 0))).toString();
-  const exact = (v: number) => (+v.toFixed(6)).toString();
+  const show = (v: number) => shown(v, digits);
   const sl = slider({
     label: o.label,
     look: "native",
@@ -117,14 +146,17 @@ export function numberField(o: NumberFieldOptions) {
       box.value = show(now);
       return;
     }
-    const x = inside(v);
-    box.value = exact(x);
-    if (x !== now) {
+    const same = unchanged(box, now, digits),
+      x = same ? now : inside(v),
+      moved = x !== now;
+    if (!same) box.value = shown(x, ENTERED);
+    if (moved) {
       now = x;
       sl.set(x);
       o.onInput(x);
     }
     o.onCommit?.();
+    if (moved) entered(box);
   };
   box.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
@@ -143,10 +175,44 @@ export function numberField(o: NumberFieldOptions) {
     value: () => now,
     /** Show a value set elsewhere (an undo, the game's own value): no event, nothing recorded. */
     set(v: number) {
+      const moved = v !== now;
       now = v;
       sl.set(v);
-      if (document.activeElement !== box) box.value = show(v);
+      tell(box, show(v), moved);
     },
+  };
+}
+
+/** What a number box says is what is set, for every number box of the page (the kit's and a room's own), but for a value
+ *  half typed; leaving the box sets that, as Enter does. Returns what Esc calls: it puts back what the box said before the
+ *  first key, chosen, to type again, and sets nothing (false when nothing is half typed). */
+export function numberDrafts() {
+  const isNumber = (n: EventTarget | null): n is HTMLInputElement => n instanceof HTMLInputElement && n.type === "number";
+  const own = (e: Event) => /^history/.test((e as InputEvent).inputType); // the box's own Ctrl+Z and Ctrl+Y
+  const enter = (n: HTMLInputElement) => n.dispatchEvent(new Event("change", { bubbles: true }));
+  addEventListener("beforeinput", (e) => isNumber(e.target) && !own(e) && !drafts.has(e.target) && drafts.set(e.target, e.target.value), true);
+  // Undone back to what is set: nothing is half typed any more. Undone past it: that number is set.
+  addEventListener("input", (e) => {
+    const n = e.target;
+    if (!isNumber(n) || !own(e)) return;
+    if (!drafts.has(n)) enter(n);
+    else if (n.value === drafts.get(n)) drafts.delete(n);
+  });
+  // Set (Enter, the box's own arrows): the next key starts from there. After Enter the number is chosen, to type over; it
+  // also parts what is typed next from it, which the box's own undo could otherwise take back in one go.
+  const set = ({ target: n }: Event) => n && drafts.delete(n);
+  addEventListener("keydown", (e) => e.key === "Enter" && isNumber(e.target) && (set(e), e.target.select()), true);
+  addEventListener("change", set, true);
+  // The browser says no change when the number is the one the box had as the focus came, though Enter set another since.
+  addEventListener("focusout", ({ target: n }) => isNumber(n) && n !== document.activeElement && drafts.has(n) && enter(n), true);
+  return () => {
+    const n = document.activeElement,
+      was = n && drafts.get(n);
+    if (!isNumber(n) || was == null) return false;
+    drafts.delete(n);
+    n.value = was;
+    n.select();
+    return true;
   };
 }
 
@@ -176,15 +242,21 @@ export function selectField(o: { label: string; class?: string; hook?: string } 
   return { root: h("div", { class: o.class ?? "ui-numfield", data: { hook: o.hook } }, label(o.label, s.select.id), s.root), select: s.select };
 }
 
-/** A search box: type=search, named, Enter takes the first match, Esc is the Studio's (it clears and leaves). */
-export function searchField(o: { label: string; placeholder?: string; class?: string; hook?: string; onInput(text: string): void; onEnter?(text: string): void }) {
+/** A search box: type=search, named; Enter takes the first match, ArrowDown goes to it, Esc is the Studio's (it clears
+ *  and leaves). */
+export function searchField(o: { label: string; placeholder?: string; class?: string; hook?: string; onInput(text: string): void; /** What the words find, in the list's order. */ results?(): HTMLElement[] }) {
   const box = h("input", { type: "search", class: o.class ?? "ui-input", placeholder: o.placeholder ?? o.label, "aria-label": o.label, autocomplete: "off", spellcheck: "false", data: { hook: o.hook } });
   box.addEventListener("input", () => o.onInput(box.value));
   box.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && o.onEnter) {
-      e.preventDefault();
-      o.onEnter(box.value);
-    }
+    // Enter with words typed takes the first that shows; ArrowDown goes to it, or with no words to the one chosen now.
+    if ((e.key !== "Enter" && e.key !== "ArrowDown") || !o.results || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault();
+    const found = o.results().filter((r) => r.checkVisibility()),
+      words = !!box.value.trim();
+    if (e.key === "Enter") return void (words && found[0]?.click());
+    const to = (!words && found.find((r) => r.matches('[aria-current="true"], [aria-pressed="true"], [aria-selected="true"]'))) || found[0];
+    // A grid holds the focus itself and marks the picture it is on.
+    (to?.closest<HTMLElement>('[role="listbox"][tabindex="0"]') ?? to)?.focus();
   });
   return box;
 }
@@ -196,15 +268,17 @@ export function numbersField(o: { label: string; value: number[]; class?: string
   let now = o.value.slice();
   const name = h("span", { class: "ui-label", id: uid("lbl"), title: o.label }, o.label);
   const boxes = now.map((v, i) => {
-    const box = h("input", { type: "number", class: "ui-input ui-number", step: "any", value: (+v.toFixed(4)).toString(), inputmode: "decimal", "aria-label": `${o.label} ${AXES[i]}` });
+    const box = h("input", { type: "number", class: "ui-input ui-number", step: "any", value: shown(v, 4), inputmode: "decimal", "aria-label": `${o.label} ${AXES[i]}` });
     const commit = () => {
       const x = parseFloat(box.value.replace(",", "."));
-      if (!Number.isFinite(x)) return void (box.value = (+now[i].toFixed(4)).toString());
-      box.value = (+x.toFixed(6)).toString();
+      if (!Number.isFinite(x)) return void (box.value = shown(now[i], 4));
+      if (unchanged(box, now[i], 4)) return;
+      box.value = shown(x, ENTERED);
       if (x === now[i]) return;
       now = now.slice();
       now[i] = x;
       o.onInput(now.slice());
+      entered(box);
     };
     box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), commit()));
     box.addEventListener("change", commit);
@@ -218,8 +292,9 @@ export function numbersField(o: { label: string; value: number[]; class?: string
     root: h("div", { class: o.class ?? "ui-numfield" }, name, group, reset),
     boxes,
     set(v: number[]) {
+      const was = now;
       now = v.slice();
-      boxes.forEach((b, i) => document.activeElement !== b && (b.value = (+(v[i] ?? 0).toFixed(4)).toString()));
+      boxes.forEach((b, i) => tell(b, shown(v[i] ?? 0, 4), v[i] !== was[i]));
     },
   };
 }

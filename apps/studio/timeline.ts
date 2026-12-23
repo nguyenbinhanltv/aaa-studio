@@ -6,10 +6,12 @@ import { commands, fire } from "./ui/commands";
 import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
 import { button, TOOL } from "./ui/button";
+import { emptyState } from "./ui/bits";
+import { searchField } from "./ui/field";
 import { select } from "./ui/select";
 import { slider } from "./ui/slider";
 import { history } from "./ui/history";
-import { fold } from "./ui/command";
+import { finds, fold } from "./ui/find";
 /** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
 const SPEEDS: readonly (readonly [number, string])[] = [
@@ -18,7 +20,7 @@ const SPEEDS: readonly (readonly [number, string])[] = [
   [0.25, num(0.25) + "x"],
 ];
 const PLAY =
-  "st-tl-play inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-pill border-0 bg-inset p-0 text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus";
+  "st-tl-play inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-pill border-0 bg-inset p-0 text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:text-off";
 /** The clip's own frame rate: frame numbers, the step of the arrows and the scrub bar follow it (Studio v2 L5). */
 export const fpsOf = (c: Clip | null | undefined) => c?.fps ?? FPS;
 
@@ -49,24 +51,44 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     loop = true,
     still = true,
     filter = "";
+  // With Lặp off a clip runs out: the bar then stays at the clip's end with Play on its button, and Play starts it
+  // again. Only the bar holds this: the measuring jobs and the moves read the end from the host's now().
+  // `once`: a move of the move list played this clip, one round whatever Lặp says (the move has its own Lặp).
+  let ran = false,
+    ended = false,
+    once = false;
+  // Another clip came on the bar: its row is to be brought into view, now or when the list shows next.
+  let toShow = false;
 
   // ---- Clip list ------------------------------------------------------------
-  const search = h("input", { class: "st-search" });
-  search.placeholder = t("Find a clip…");
-  search.oninput = () => {
-    // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
-    filter = fold(search.value.trim());
+  const look = () => {
+    filter = search.value.trim();
+    // The box cleared: the whole list again, at the clip on the bar (the one just found, most often).
+    if (!filter) toShow = true;
     drawList();
+    sync();
   };
+  // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
+  const search = searchField({ label: t("Find a clip"), placeholder: t("Find a clip…"), class: "st-search", onInput: look, results: () => [...rows.querySelectorAll("button")] });
   search.onkeydown = (e) => e.stopPropagation();
+  const clear = () => {
+    search.value = "";
+    look();
+  };
+  commands.add({ id: "clip.clearFind", title: t("Clear the clip search"), group: t("Timeline"), enabled: () => !!filter, run: () => (clear(), search.focus()) });
   const rows = h("div", { class: "st-clips" });
-  list.prepend(search, rows);
+  // Nothing matches: which words, and a way out. They stay when another item comes on stage, whose clips have other names.
+  const noneText = document.createTextNode(""),
+    none = emptyState({ compact: true, hidden: true, hook: "clip-none", say: noneText, actions: [button({ variant: "outline", size: "sm", cmd: "clip.clearFind" }, t("Clear the search"))] });
+  none.setAttribute("role", "status");
+  list.prepend(search, none, rows);
   /** The clips the search keeps, each group's clips together (Studio U0.2: a group whose clips are not next to each
    *  other no longer gets a second header). Groups keep the order of their first clip; clips keep theirs. */
   const shown = () => {
-    const by = new Map<string, Clip[]>();
+    const by = new Map<string, Clip[]>(),
+      wanted = finds(filter);
     for (const c of host.clips()) {
-      if (filter && !fold(c.name + " " + (c.label ?? "") + " " + (c.group ?? "")).includes(filter)) continue;
+      if (filter && !wanted(fold(c.name + " " + (c.label ?? "") + " " + (c.group ?? "")))) continue;
       const g = by.get(c.group ?? "");
       if (g) g.push(c);
       else by.set(c.group ?? "", [c]);
@@ -89,6 +111,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       if (clip?.name === c.name) b.setAttribute("aria-current", "true");
       rows.append(b);
     }
+    none.hidden = !filter || !!rows.childElementCount;
+    if (!none.hidden) noneText.data = t("No clip matches “{text}”.", { text: filter });
   }
 
   // ---- Bar ------------------------------------------------------------------
@@ -186,12 +210,29 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     }
     revision = clip?.tools?.revision ?? -1;
   }
-  function pick(c: Clip) {
+  function pick(c: Clip, single = false) {
+    toShow ||= clip?.name !== c.name;
     clip = c;
-    stopped = false;
+    stopped = ran = ended = false;
+    once = single;
     host.play(c.name);
     updateTools();
     host.rate(speed);
+    drawList();
+    ticks();
+    sync();
+  }
+  /** The clip on the bar was an effect's own (Thư viện VFX), and the effect has left the stage: the bar is about the
+   *  item again, on the clip that plays now, as it plays, or on none. */
+  function giveBack(name: string) {
+    clip = host.clips().find((c) => c.name === name) ?? null;
+    ran = ended = once = false;
+    if (!clip) {
+      stopped = false;
+      host.rate(speed);
+    }
+    toShow = true;
+    updateTools();
     drawList();
     ticks();
     sync();
@@ -202,11 +243,15 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (!all.length) return;
     const at = all.findIndex((c) => c.name === clip?.name);
     pick(all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length]);
-    rows.querySelector(".on")?.scrollIntoView({ block: "nearest" });
   }
-  /** Play or pause; a clip that has run out starts again. */
+  /** Play or pause; a clip that has run out, or is held on its last frame with Lặp off, starts again. With no clip on the
+   *  bar yet (a boss, a model just added), the first of the list plays. */
   function toggle() {
-    if (clip && !stopped && host.now().name !== clip.name) pick(clip);
+    if (!clip) return next(1);
+    const n = host.now(),
+      frame = (at: number) => Math.round(at * fpsOf(clip)),
+      last = !!clip && stopped && !loop && n.name === clip.name && n.t !== undefined && frame(n.t) >= frame(clip.dur);
+    if (clip && (ended || last || (!stopped && host.now().name !== clip.name))) pick(clip);
     else stop(!stopped);
   }
   function stop(on: boolean) {
@@ -218,14 +263,18 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (!clip) return;
     if (!stopped) stop(true);
     const n = host.now(),
-      t = n.name === clip.name && n.t !== undefined ? n.t : 0;
+      t = n.name === clip.name && n.t !== undefined ? n.t : ended ? clip.dur : 0;
     seek(t + frames / fpsOf(clip));
   }
   function seek(t: number) {
     if (!clip) return;
     t = Math.min(Math.max(0, t), clip.dur - 1e-3);
+    ended = false;
     if (host.now().name !== clip.name) host.play(clip.name);
     host.seek(t);
+    // Sought to its last moment and played on, it runs out before the bar's next frame: it has run all the same.
+    const n = host.now();
+    ran = n.name === clip.name && n.t !== undefined;
     sync();
   }
   host.inPlace(still);
@@ -234,7 +283,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   // Studio v2 L1: the timeline's keys are commands (apps/studio/ui/keymap.ts), with the stage focused.
   const time = { group: t("Timeline"), scope: "viewport" as const, enabled: () => !!clip };
   commands.add(
-    { id: "play.toggle", title: t("Pause or resume"), group: time.group, scope: time.scope, enabled: () => !!clip || !!host.other?.(), keys: ["Space"], run: () => (host.other?.() ?? toggle)() },
+    { id: "play.toggle", title: t("Pause or resume"), group: time.group, scope: time.scope, enabled: () => !!clip || !!host.other?.() || !!shown().length, keys: ["Space"], run: () => (host.other?.() ?? toggle)() },
     { ...time, id: "time.back", title: t("Back 1 frame"), keys: ["ArrowLeft"], repeat: true, run: () => step(-1) },
     { ...time, id: "time.forward", title: t("Forward 1 frame"), keys: ["ArrowRight"], repeat: true, run: () => step(1) },
     { ...time, id: "time.back10", title: t("Back 10 frames"), keys: ["[", ","], repeat: true, run: () => step(-10) },
@@ -314,7 +363,16 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (scrub.root.disabled !== !clip) scrub.root.disabled = !clip;
     attr(label, "title", clip ? t("Type a frame number to go to it (Enter)") : t("Choose a clip in the Animation panel"));
     if (!clip) closeFrame();
-    setIcon(play, stopped ? "play" : "pause", stopped ? t("Play", "button") : t("Pause"));
+    const waits = !clip || stopped || ended;
+    setIcon(play, waits ? "play" : "pause", waits ? t("Play", "button") : t("Pause"));
+    // With no clip on the bar Play starts the first of the list, and there is no frame to step to.
+    attr(play, "title", clip ? t("Pause or resume (Space)") : t("Play the first clip of the list (Space)"));
+    const dead = !clip && !shown().length;
+    if (play.disabled !== dead) play.disabled = dead;
+    for (const [b, title] of [[back, t("Back 1 frame (←)")], [fwd, t("Forward 1 frame (→)")]] as const) {
+      if (b.disabled !== !clip) b.disabled = !clip;
+      attr(b, "title", clip ? title : t("Choose a clip in the Animation panel"));
+    }
     if (speeds.select.value !== String(speed)) speeds.select.value = String(speed);
     loopB.classList.toggle("on", loop);
     attr(loopB, "aria-pressed", String(loop));
@@ -333,7 +391,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   /** Each frame (and after sync): the scrub's value and the time, only when the rounded frame changed. */
   function drawTime(force = false) {
     const n = host.now(),
-      at = clip && n.name === clip.name && n.t !== undefined ? n.t : 0,
+      at = clip && n.name === clip.name && n.t !== undefined ? n.t : ended ? clip!.dur : 0,
       f = clip ? Math.round(at * fpsOf(clip)) : -1;
     if (f === shownFrame && !force) return;
     const stamp = Number(document.timeline.currentTime ?? -1);
@@ -384,7 +442,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     reset() {
       clip = null;
       updateTools();
-      stopped = false;
+      stopped = ran = ended = false;
       host.rate(speed);
       drawList();
       ticks();
@@ -393,19 +451,32 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     /** Each frame: keep the clip looping and the bar in step. */
     frame() {
       if (!clip) return;
+      // Chosen from Ctrl+K, a link, a note or the keys, not only by a click on its row.
+      if (toShow && rows.checkVisibility()) {
+        toShow = false;
+        rows.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+      }
       const n = host.now();
+      if (n.name !== clip.name && !host.hidden(clip.name)) return giveBack(n.name);
       if (clip.tools && revision !== clip.tools.revision) {
         updateTools();
         ticks();
         drawList();
       }
-      // The game ends a clip by going back to its idle: start it again.
-      if (n.name !== clip.name && loop && !stopped) host.play(clip.name);
+      // The game ends a clip by going back to its idle, the boss by stopping the clip's clock: start it again.
+      const going = n.name === clip.name && n.t !== undefined,
+        again = loop && !once && !stopped;
+      if (again && (n.name !== clip.name || (ran && !going))) {
+        ran = false;
+        host.play(clip.name);
+      }
+      if (going) (ran = true), (ended = false);
+      else ended = ran && !again && !stopped;
       sync();
     },
-    pick: (name: string) => {
+    pick: (name: string, single = false) => {
       const c = host.clips().find((x) => x.name === name) ?? host.hidden(name);
-      if (c) pick(c);
+      if (c) pick(c, single);
       return !!c;
     },
     /** The clips on the list now, in its order (Studio v2 A3: the inspector's clip refs). */
@@ -424,6 +495,13 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     step,
     toggle,
     setSpeed,
+    /** Esc in the find box: true if there was something to clear. */
+    clearFind() {
+      if (document.activeElement !== search || !filter) return false;
+      clear();
+      search.blur();
+      return true;
+    },
     /** Studio v2 G5: the Phòng tập turns loop and "Tại chỗ" off and back on. */
     setLoop(on: boolean) {
       loop = on;
@@ -451,6 +529,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     get stopped() {
       return stopped;
     },
+    /** Where the bar stands: the host's clock, and the end of a clip that ran out with Lặp off. Notes, links and the lanes
+     *  keep this place; what waits for a clip to end reads the host. */
+    at: (): { name: string; t?: number; dur?: number } => (ended && clip ? { name: clip.name, t: clip.dur, dur: clip.dur } : host.now()),
     /** "Tại chỗ": the fighter is held where the clip started. */
     get still() {
       return still;

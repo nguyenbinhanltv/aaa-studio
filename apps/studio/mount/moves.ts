@@ -64,9 +64,9 @@ export function moveRunner(o: {
   // What an entry may do (packages/project-api/effects.ts FxHost): start one of the item's clips.
   const fxHost: FxHost = {
     play(clip: string) {
-      // Through the timeline, so its bar follows the clip.
+      // Through the timeline, so its bar follows the clip: one round, or the move would never be over.
       const keep = looped;
-      o.tl()?.pick(clip);
+      o.tl()?.pick(clip, true);
       looped = keep;
     },
   };

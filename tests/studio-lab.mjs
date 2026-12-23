@@ -146,7 +146,30 @@ try {
   // within the grid's unfaded radius (3.85 m, apps/studio/stagekit/floor.ts) of her root.
   if (want('motion')) {
     assert(await has(page, 'Chuyển động'), 'no motion section')
-    await choose('hiyuki')
+    // An item that cannot be measured (a weapon has no clip, the construct no feet): the two buttons are off and say why,
+    // and Ctrl+K locks their commands with the same words.
+    await show(page, 'ws:animation')
+    const offs = {}
+    for (const id of ['w:xuyen-vu', 'tacet', 'hiyuki']) {
+      await choose(id)
+      await section(page, 'Chuyển động')
+      await wait(500)
+      offs[id] = await page.evaluate(() => {
+        window.__studio.palette.open()
+        const out = ['motion.record', 'motion.scanAll'].map((id) => {
+          const b = document.querySelector(`#studio [data-ui="dock"] [data-cmd="${id}"]`)
+          window.__studio.palette.find(b.textContent.trim())
+          const row = document.querySelector(`[data-dialog="palette"] [data-hook="command-item"][data-id="${id}"]`)
+          return { off: b.disabled, why: b.title, locked: row?.getAttribute('aria-disabled') === 'true', row: row?.textContent ?? '' }
+        })
+        window.__studio.palette.close()
+        return out
+      })
+    }
+    say('motion buttons', JSON.stringify(offs))
+    for (const [id, why] of [['w:xuyen-vu', 'Mục này không có clip nào để đo'], ['tacet', 'Mục này không có bàn chân để đo']])
+      for (const b of offs[id]) assert(b.off && b.why === why && b.locked && b.row.includes(why), `a measuring button of Chuyển động on ${id}: ` + JSON.stringify(b))
+    assert(offs.hiyuki.every((b) => !b.off && !b.locked), 'the measuring buttons stay off on HIYUKI: ' + JSON.stringify(offs.hiyuki))
     const subject = await page.evaluate(() => window.__studio.subject())
     say('motion subject', JSON.stringify(subject))
     assert.equal(subject.kind, 'stand', 'HIYUKI is not measured as her stand')
@@ -168,6 +191,25 @@ try {
       assert(Number.isFinite(m.carry), `carry on ${c}`)
     }
     assert(rec.walk.travel > 10, 'the walk did not travel: ' + rec.walk.travel)
+    // The table names a clip as the clip list does, not by its code.
+    const named = () => page.evaluate(() => [...document.querySelectorAll('#studio [data-table="motion"] tbody tr')].map((r) => r.children[0].firstChild.textContent))
+    const listed = await page.evaluate((clips) => clips.map((c) => document.querySelector(`#studio [data-clip="${c}"] span`).textContent), CLIPS)
+    assert.deepEqual(await named(), [...listed].reverse(), 'the names in the Chuyển động table')
+    // Đo clip này on her 11 s walk shows a task that counts its frames; its Dừng ends it, with no row and no message.
+    await page.evaluate(() => window.__studio.tl.pick('walk'))
+    await section(page, 'Chuyển động')
+    await wait(500)
+    await page.click('#studio [data-ui="dock"] [data-cmd="motion.record"]')
+    await wait(2000)
+    const long = await page.evaluate(() => ({ tasks: window.__studio.tasks.list().map((t) => [t.label, t.kind, t.done, t.total]), bar: !!document.querySelector('#studio [data-hook="tasks"] [role=progressbar]')?.checkVisibility(), locked: ['motion.record', 'motion.scanAll'].map((id) => document.querySelector(`#studio [data-cmd="${id}"]`).getAttribute('aria-disabled')) }))
+    say('motion a long clip', JSON.stringify(long))
+    const [label, kind, done, total] = long.tasks[0] ?? []
+    assert(long.tasks.length === 1 && label === 'Đo ' + listed[0] && kind === 'exclusive' && done > 20 && done < total && total > 300, 'the task of Đo clip này: ' + JSON.stringify(long))
+    assert(long.bar && long.locked.every((x) => x === 'true'), 'Đo clip này runs without its bar, or its buttons stay on: ' + JSON.stringify(long))
+    await page.click('#studio [data-hook="tasks"] [data-cmd="task.cancel"]')
+    await wait(400)
+    const stopped = await page.evaluate(() => ({ tasks: window.__studio.tasks.list().length, off: document.querySelector('#studio [data-cmd="motion.record"]').getAttribute('aria-disabled'), toast: [...document.querySelectorAll('[data-hook="toast"]')].map((t) => t.textContent) }))
+    assert(!stopped.tasks && !stopped.off && !stopped.toast.some((x) => /Không đo được/.test(x)) && (await named()).length === CLIPS.length, 'Dừng on Đo clip này: ' + JSON.stringify(stopped))
     const spot = await page.evaluate(async (clips) => {
       const s = window.__studio, i = s.inspect, out = {}
       i.markers({ bones: [], feet: true })
@@ -261,6 +303,58 @@ try {
   if (want('shader')) {
     assert(await has(page, 'Shader'), 'no shader section')
     await choose('tacet')
+    // Before the first scan the picker says why it is empty and the two buttons for held values are off.
+    const fresh = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    await fresh.goto(demoURL(base + 'studio?item=tacet&ws=vfx'))
+    await fresh.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
+    await fresh.evaluate(async () => (await window.__studio.ready, window.__studio.ui.show('tab:shader')))
+    const start = await fresh.evaluate(() => {
+      const p = document.querySelector('#studio [data-pane="shader"]'), s = p.querySelector('select')
+      return { says: s.selectedOptions[0]?.textContent ?? '', off: s.disabled, buttons: ['shader.savePreset', 'shader.releaseAll'].map((c) => p.querySelector(`[data-cmd="${c}"]`).disabled) }
+    })
+    assert.deepEqual(start, { says: 'Dừng hình để tìm', off: true, buttons: [true, true] }, 'the Shader tab before its first scan: ' + JSON.stringify(start))
+    // A move held midway: the tab opens on the move's own material, not on the shadow under the feet that it opened on
+    // while the fighter only stood there; one picked by hand stays.
+    const opened = await fresh.evaluate(async () => {
+      const s = window.__studio, pick = document.querySelector('#studio [data-pane="shader"] select'), rest = (ms) => new Promise((r) => setTimeout(r, ms))
+      const now = () => pick.selectedOptions[0]
+      const until = async (ok) => { for (let i = 0; i < 150 && !ok(); i++) await rest(100) }
+      // Stopped, and the tab has listed that frame's materials (each scan writes the options anew).
+      const hold = async () => { const was = pick.firstElementChild; s.tl.stop(true); await until(() => pick.firstElementChild !== was) }
+      const midway = async (clip, t) => { await s.commands.run('vfx.pick', 'clip:hiyuki:' + clip); await until(() => s.now().name === clip && s.now().t > t); await hold() }
+      const out = {}
+      await s.choose('hiyuki'); await until(() => s.tl.clip); await rest(1500)
+      await hold()
+      out.standing = now().value
+      await midway('Hiyuki_Hoa_Luan', 1)
+      out.move = now().value; out.says = now().textContent
+      out.type = [...pick.options].filter((o) => o.textContent.includes('ShaderMaterial')).length
+      const other = [...pick.querySelector('optgroup').children].at(-1).value
+      pick.value = other; pick.dispatchEvent(new Event('change', { bubbles: true }))
+      s.shader.scan(); out.kept = now().value === other
+      // Hidden at this frame: the character's own materials stand before the pools shared by every fight, and none is left out.
+      await midway('ue_katana_iai', 1.8)
+      const own = [...[...pick.querySelectorAll('optgroup')].at(-1).children].map((o) => o.value.startsWith('/studio_avatar/'))
+      out.hidden = { own: own.filter(Boolean).length, first: own.indexOf(false), left: s.shader.scan().length - pick.options.length }
+      return out
+    })
+    assert(!opened.standing.includes('/Hiyuki_Hoa_Luan_fx/') && opened.move.includes('/Hiyuki_Hoa_Luan_fx/') && opened.says.endsWith('· Hiyuki_Hoa_Luan_fx') && opened.type === 0 && opened.kept, 'the material the Shader tab opens on: ' + JSON.stringify(opened))
+    assert(opened.hidden.own > 20 && opened.hidden.first === opened.hidden.own && opened.hidden.left === 0, 'the hidden materials of the Shader tab: ' + JSON.stringify(opened.hidden))
+    say('shader: a held move opens on', opened.says, '; hidden, its own first', JSON.stringify(opened.hidden))
+    // Applied or deleted with the keyboard, a preset leaves the focus in the list: on itself, on the next one's button,
+    // and after the last one on what follows the list.
+    await fresh.evaluate(() => {
+      const s = window.__studio.shader, key = document.querySelector('#studio [data-pane="shader"] select').value
+      s.hold(key, s.uniforms(key).find((u) => u.kind === 'number').name, 0.3); s.save('x'); s.save('y')
+    })
+    const place = []
+    await fresh.locator('#studio [data-pane="shader"] [data-cmd="shader.preset"]').first().focus()
+    for (const key of ['Tab', 'Shift+Tab', 'Enter', 'Tab', 'Enter', 'Enter']) {
+      await fresh.keyboard.press(key)
+      place.push(await fresh.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent))
+    }
+    assert.deepEqual(place.slice(2), ['x', 'Xóa preset x', 'Xóa preset y', 'Nâng cao'], 'a preset of the Shader tab loses the focus: ' + JSON.stringify(place))
+    await fresh.close()
     // Mid-way through the parried strike: its warning is on stage.
     await page.evaluate(() => window.__studio.fx('parry'))
     await wait(1000)
@@ -292,6 +386,34 @@ try {
     assert(Math.abs(r.heldValue - 0.4321) < 1e-6, 'held ' + JSON.stringify(r))
     assert(r.loaded >= 1 && Math.abs(r.back - 0.4321) < 1e-6, 'preset ' + JSON.stringify(r))
     assert(!r.presets.includes('lab-test') && r.held === 0, 'cleanup ' + JSON.stringify(r))
+    // Saving never loses an older preset: the dialog offers a free name, a name used twice is told and undone, and with
+    // nothing held there is nothing to save.
+    const kept = await page.evaluate(async ([key, name]) => {
+      const s = window.__studio.shader, run = window.__studio.commands.run, tick = () => new Promise((r) => setTimeout(r, 250)), read = () => (s.release(), s.load('preset 2'), s.value(key, name)), out = {}
+      for (const n of ['preset 1', 'preset 2']) s.hold(key, name, 0.21), s.save(n)
+      s.remove('preset 1')
+      s.hold(key, name, 0.77)
+      await run('shader.savePreset'); await tick()
+      out.offered = document.querySelector('[data-dialog="shader-preset"] input').value
+      const last = () => [...document.querySelectorAll('[data-hook="toast"]')].at(-1)?.textContent ?? ''
+      document.querySelector('[data-dialog="shader-preset"] [data-hook="dialog-footer"] button').click(); await tick()
+      await run('shader.savePreset', 'preset 3'); await tick()
+      out.saved = last()
+      s.hold(key, name, 0.77)
+      await run('shader.savePreset', 'preset 2'); await tick()
+      out.toast = last()
+      out.replaced = read()
+      ;[...document.querySelectorAll('[data-hook="toast"] button')].at(-1).click(); await tick()
+      out.undone = read()
+      s.release()
+      try { await run('shader.savePreset', 'preset 2') } catch { /* locked */ }
+      out.empty = read()
+      s.release(); for (const n of s.presets()) s.remove(n)
+      return out
+    }, [target.key, uniform.name])
+    assert.equal(kept.saved, 'Đã lưu preset "preset 3"', 'a new preset is saved without a word')
+    assert(kept.offered === 'preset 1' && /preset 2/.test(kept.toast), 'the preset dialog offers a used name, or a replaced preset is not told: ' + JSON.stringify(kept))
+    assert(Math.abs(kept.replaced - 0.77) < 1e-6 && Math.abs(kept.undone - 0.21) < 1e-6 && Math.abs(kept.empty - 0.21) < 1e-6, 'a replaced preset is lost: ' + JSON.stringify(kept))
     // U2.4: stable keys. The parry plays on, so materials show and hide between two scans: no key changes material.
     const toggled = await page.evaluate(async () => {
       const s = window.__studio.shader
@@ -557,7 +679,7 @@ try {
     // nothing into the drawer (the readout is written only when its text changes).
     await page.evaluate(() => window.__studio.tl.seek(0.5)); await wait(400)
     const readout = await page.evaluate(() => ({ ref: document.querySelector('#studio [data-pane="reference"] > [data-hook="ref-readout"]').textContent, bar: document.querySelector('#studio [data-cmd="time.goto"]').textContent, fps: window.__studio.tl.fps }))
-    const clipFrame = +readout.ref.match(/clip frame (\d+)/)?.[1], barFrame = +readout.bar.match(/frame (\d+)\//)?.[1]
+    const clipFrame = +readout.ref.match(/frame clip (\d+)/)?.[1], barFrame = +readout.bar.match(/frame (\d+)\//)?.[1]
     const quiet = await page.evaluate(() => new Promise((ok) => {
       const seen = { childList: 0, all: 0 }
       const o = new MutationObserver((list) => { for (const r of list) { seen.all++; if (r.type === 'childList') seen.childList++ } })
@@ -567,6 +689,14 @@ try {
     say('ref readout', JSON.stringify({ ...readout, quiet }))
     assert(readout.fps === 60 && clipFrame === barFrame && clipFrame === 30, 'the readout\'s clip frame is not the transport\'s: ' + JSON.stringify(readout))
     assert.equal(quiet.childList, 0, 'a held reference video writes into the drawer: ' + JSON.stringify(quiet))
+    // The video's rate: Enter with nothing typed keeps the one before, and Ctrl+Z takes a new one back.
+    const rateBox = '#studio [data-pane="reference"] [data-hook="ref-fps"] input[type="number"]'
+    const rates = []
+    for (const text of ['60', '']) { await page.fill(rateBox, text); await page.press(rateBox, 'Enter'); rates.push(await page.evaluate(() => window.__studio.ref.state().fps)) }
+    await page.keyboard.press('Control+z')
+    rates.push(await page.evaluate(() => window.__studio.ref.state().fps), await page.inputValue(rateBox))
+    assert.deepEqual(rates, [60, 60, 30, '30'], 'FPS video: ' + JSON.stringify(rates))
+    await page.evaluate(() => document.activeElement?.blur())
     // Beside the stage inside the free rectangle; over the picture; hidden.
     const box = () => page.evaluate(() => { const v = window.__studio.ref.video, r = v.getBoundingClientRect(); return { hidden: v.hidden, x: r.x, y: r.y, w: r.width, h: r.height, o: +v.style.opacity, safe: (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(window.__studio.ui.viewport()) } })
     const side = await box()
@@ -577,10 +707,63 @@ try {
     const off = await box()
     await page.evaluate(() => window.__studio.ref.mode('side'))
     assert(!side.hidden && side.x >= side.safe.left - 1 && side.x + side.w <= side.safe.right + 1 && side.w > 100, 'side box ' + JSON.stringify(side))
+    // At its first size it leaves the middle of the picture, where the head is.
+    assert((side.x + side.w - side.safe.left) / (side.safe.right - side.safe.left) < 0.4, 'the video beside the stage covers the head: ' + JSON.stringify(side))
     // Studio v2 L9: over the picture is over the canvas's box (the viewport cell), no longer the whole window.
     const onCanvas = Math.abs(over.x - over.safe.left) <= 1 && Math.abs(over.y - over.safe.top) <= 1 && Math.abs(over.x + over.w - over.safe.right) <= 1 && Math.abs(over.y + over.h - over.safe.bottom) <= 1
     assert(!over.hidden && onCanvas && over.o < 1, 'over box ' + JSON.stringify(over))
     assert(off.hidden, 'hidden ' + JSON.stringify(off))
+    // It stays with the workspaces that have its tab: in another one nothing could hide it or take it off the picture.
+    const seenIn = {}
+    for (const ws of ['character', 'charakuru', 'arena', 'vfx', 'animation']) {
+      await page.evaluate((w) => window.__studio.ui.show('ws:' + w), ws)
+      await wait(400)
+      seenIn[ws] = await page.evaluate(() => window.__studio.ref.video.checkVisibility())
+    }
+    assert.deepEqual(seenIn, { character: false, charakuru: false, arena: false, vfx: true, animation: true }, 'the reference video on the picture of a workspace without its tab, or missing where it has one')
+    // Bỏ, with the keyboard: the panel is back at its first button, which has the focus; the same file comes back matched.
+    await page.evaluate(() => window.__studio.ui.show('tab:reference'))
+    const inPane = () => page.evaluate(() => ({ focus: document.activeElement?.dataset.cmd ?? document.activeElement?.tagName, shown: window.__studio.ref.video.checkVisibility(), buttons: [...document.querySelectorAll('#studio [data-pane="reference"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd) }))
+    await page.focus('#studio [data-pane="reference"] [data-cmd="ref.close"]')
+    await page.keyboard.press('Enter')
+    await wait(300)
+    const taken = await inPane()
+    assert.deepEqual(taken, { focus: 'ref.open', shown: false, buttons: ['ref.open'] }, 'Bỏ leaves the video, or loses the keyboard')
+    await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
+    await page.waitForFunction(() => window.__studio.ref.state().loaded, null, { timeout: 15000 })
+    await wait(300)
+    const again = { ...(await inPane()), offset: await page.evaluate(() => window.__studio.ref.state().offsetFrames) }
+    assert(again.focus === 'ref.open' && again.shown && again.offset === matched.offsetFrames, 'the video opened again: ' + JSON.stringify(again))
+    say('ref place', JSON.stringify({ seenIn, taken, again }))
+    // A file that is no video leaves the one in use where it was; Khớp frame này is one step of the history.
+    await page.evaluate((c) => { const tl = window.__studio.tl; tl.pick(c); tl.stop(true); tl.seek(0.5) }, CLIP)
+    await wait(300)
+    const now = () => page.evaluate(() => { const s = window.__studio.ref.state(), b = document.querySelector('#studio [data-pane="reference"] [data-cmd="ref.match"]'); return { name: s.name, loaded: s.loaded, offset: s.offsetFrames, shown: window.__studio.ref.video.checkVisibility(), match: b.disabled ? b.title : true } })
+    const kept = { was: await now() }
+    await page.setInputFiles('#studio [data-act="ref-file"]', { name: 'hong.webm', mimeType: 'video/webm', buffer: Buffer.from('not a video') })
+    await page.waitForFunction(() => /hong\.webm/.test(document.querySelector('[data-ui="toasts"]').textContent) && window.__studio.ref.state().loaded, null, { timeout: 10000 }).catch(() => {})
+    kept.bad = await now()
+    kept.said = await page.evaluate(() => document.querySelector('[data-ui="toasts"]').textContent)
+    assert.deepEqual(kept.bad, kept.was, 'a file that is no video takes the one in use away')
+    assert(/Không mở được hong\.webm\. Vẫn giữ studio-ref\.webm\./.test(kept.said), 'the file that did not open is not told: ' + kept.said)
+    await page.evaluate(() => { const r = window.__studio.ref; r.step(1); r.step(1) })
+    await wait(200)
+    await page.click('#studio [data-pane="reference"] [data-cmd="ref.match"]')
+    await wait(200)
+    kept.matched = (await now()).offset
+    await page.keyboard.press('Control+z')
+    await wait(200)
+    kept.undone = (await now()).offset
+    await page.keyboard.press('Control+Shift+z')
+    await wait(200)
+    kept.redone = (await now()).offset
+    await choose('tacet')
+    await wait(300)
+    kept.noClip = (await now()).match
+    say('ref kept', JSON.stringify(kept))
+    assert.deepEqual([kept.was.match, kept.matched, kept.undone, kept.redone], [true, kept.was.offset + 2, kept.was.offset, kept.was.offset + 2], 'Khớp frame này cannot be taken back')
+    assert.equal(kept.noClip, 'Chọn một clip trước: chưa có frame clip nào để khớp', 'Khớp frame này with no clip on the bar does nothing and does not say why')
+    await choose('hiyuki')
     await toggle(page, 'Tham khảo')
     report.ref = { held: held.map((h) => [h.clip, h.shown]), led: led.shown, matched: matched.offsetFrames, drift: +drift.toFixed(2) }
   }
@@ -609,18 +792,44 @@ try {
     const ln = await page.evaluate((px) => window.__studio.measure.line(true, [300, 600, 300, 600 - px]), tall.px)
     assert(/^1,00 H/.test(ln.text) && ln.text.includes(tall.m.toFixed(2).replace('.', ',')), 'a line of 1 H reads ' + ln.text)
     await page.evaluate(() => { window.__studio.measure.line(false); window.__studio.measure.ruler(false) })
+    // Nền tối follows the stage, whatever turns it: usable on the light one, off on the dark one.
+    await show(page, 'ws:animation')
+    await section(page, 'Số đo')
+    const dark = async (kind) => {
+      await page.evaluate((kind) => window.__studio.commands.run('arena.ground', kind), kind)
+      await wait(700)
+      return page.evaluate(() => document.querySelector('#studio [data-cmd="measure.dark"]').disabled)
+    }
+    assert.deepEqual([await dark('light'), await dark('dark'), await dark('light')], [false, true, false], 'Nền tối does not follow the stage')
+    // A reading taken on the light stage says so, also once the stage is dark, and names the clip as the list does.
+    await page.evaluate((c) => window.__studio.tl.pick(c), CLIP)
+    await page.evaluate(() => window.__studio.measure.move())
+    await dark('dark')
+    const read = await page.evaluate((c) => ({ name: document.querySelector(`#studio [data-clip="${c}"] span`).textContent, text: document.querySelector('#studio [data-ui="dock"] [data-pane="measure"], #studio [data-ui="dock"] [role=tabpanel]:not([hidden])').textContent }), CLIP)
+    assert(read.text.includes(read.name + ': ') && read.text.includes('đo trên nền sáng') && !read.text.includes(CLIP), 'what Số đo says of a reading on the light stage: ' + JSON.stringify(read))
     // Coverage on the dark backdrop: a move reads above its floor and has a lifetime.
     await page.evaluate(() => window.__studio.backdrop('arena'))
     await page.evaluate(() => window.__studio.measure.live(true))
     await wait(500)
     const live = await page.evaluate(() => window.__studio.measure.now())
     assert(live && live.f >= 0 && live.f <= 100, 'no live coverage ' + JSON.stringify(live))
+    // Its line stands on the picture, clear of the search box over it.
+    const said = await page.evaluate(() => {
+      const c = document.querySelector('#studio canvas[data-hook="measure-overlay"]'), k = c.width / innerWidth, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+      let top = Infinity, bottom = -1
+      for (let i = 3; i < d.length; i += 4) if (d[i]) { const y = Math.floor((i - 3) / 4 / c.width) / k; top = Math.min(top, y); bottom = Math.max(bottom, y) }
+      const picture = document.querySelector('canvas[data-ready]').getBoundingClientRect()
+      return { top, bottom, picture: [picture.top, picture.bottom], bar: document.querySelector('#studio [data-ui="top"]').getBoundingClientRect().bottom }
+    })
+    assert(said.bottom > 0 && said.top >= Math.max(said.picture[0], said.bar) && said.bottom <= said.picture[1], 'the live coverage is not on the picture: ' + JSON.stringify(said))
     await page.evaluate(() => window.__studio.measure.live(false))
     // With the reference video following, the same move is read off it too.
     if (!(await page.evaluate(() => window.__studio.ref.state().loaded))) {
       await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
       await page.waitForFunction(() => window.__studio.ref.state().loaded, null, { timeout: 15000 })
     }
+    // Coverage is a share of the picture: read with the inspector beside it, whatever the parts before left open.
+    await show(page, 'tab:reference')
     // Her combat clip is the move measured (measure.move() plays the clip picked again).
     await page.evaluate((c) => { window.__studio.ref.follow(true); window.__studio.tl.pick(c) }, CLIP)
     await wait(2500)

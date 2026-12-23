@@ -13,6 +13,8 @@ export interface ThumbGrid<T> {
   set(items: readonly T[]): void;
   /** How many items the grid holds now. */
   count(): number;
+  /** The card the cursor is on, the first after a search (none when nothing shows). */
+  cursor(): HTMLElement[];
   /** The keys of the cards in the DOM now. */
   shown(): string[];
   /** Mark one item picked (aria-selected), or none. */
@@ -147,6 +149,10 @@ export function thumbGrid<T>(o: {
       paint();
     },
     count: () => items.length,
+    cursor() {
+      const el = items[cursor] === undefined ? undefined : inDom.get(o.key(items[cursor]));
+      return el ? [el] : [];
+    },
     shown: () => [...inDom.keys()],
     select(key) {
       picked = key;

@@ -13,7 +13,8 @@
 // [[0,1],[0.4,0.25],[0.6,1],[1,1]]: a fixed-step run of the parry takes exactly the frames worked out before (here and by
 // the page). Presets: "Lưu tệp" writes the preset of now (layers, shake gain, seed, curve); on a new page "Mở tệp" puts it
 // back, every number within 1e-6; a version 2 file is refused with its reason and changes nothing; undo takes an opened
-// file back. The browser's own presets, and the Shader tab's old ones read as "<name> (shader)".
+// file back. The browser's own presets, and the Shader tab's old ones read as "<name> (shader)"; the name offered is a
+// free one, and a preset replaced by name is told and undone.
 // U2.5: on the construct the Lớp section shows and the Kiếm section (no blade style) is hidden.
 // U2.2 and U2.5 on HIYUKI, whose effects are takes (pure sources, apps/studio/vfx/sources.ts): the speed curve on the take
 // HYK_CHAIN_1 (1.9 s, 113 steps) takes exactly the frames worked out; the seed's two runs of it come back the same (a
@@ -162,6 +163,26 @@ export async function skillPart({ open, base, report }) {
     return { list, after }
   })
   assert(r.presets.list.includes('a4-test') && r.presets.list.includes('cũ (shader)') && !r.presets.after.includes('a4-test'), 'stored presets ' + JSON.stringify(r.presets))
+  // Saving never loses an older preset: the dialog offers a free name, and a name used twice is told and undone.
+  r.kept = await ev(async () => {
+    const k = window.__studio.skill, run = window.__studio.commands.run, tick = () => new Promise((d) => setTimeout(d, 250)), out = {}
+    const seedOf = (name) => (run('skill.preset', name), window.__studio.replay.seed ?? +document.querySelector('#studio input[data-skill="seed"]').value)
+    const was = seedOf('') || +document.querySelector('#studio input[data-skill="seed"]').value
+    run('skill.seed', 21); k.save('kỹ năng 1'); k.save('kỹ năng 2')
+    run('skill.removePreset', 'kỹ năng 1')
+    run('skill.seed', 77)
+    run('skill.savePreset'); await tick()
+    out.offered = document.querySelector('[data-dialog="skill-preset"] input').value
+    document.querySelector('[data-dialog="skill-preset"] [data-hook="dialog-footer"] button').click(); await tick()
+    run('skill.savePreset', 'kỹ năng 2'); await tick()
+    out.toast = [...document.querySelectorAll('[data-hook="toast"]')].at(-1)?.textContent ?? ''
+    out.replaced = seedOf('kỹ năng 2')
+    ;[...document.querySelectorAll('[data-hook="toast"] button')].at(-1).click(); await tick()
+    out.undone = seedOf('kỹ năng 2')
+    run('skill.removePreset', 'kỹ năng 2'); run('skill.seed', was)
+    return out
+  })
+  assert.deepEqual({ ...r.kept, toast: /kỹ năng 2/.test(r.kept.toast) }, { offered: 'kỹ năng 1', toast: true, replaced: 77, undone: 21 }, 'a skill preset is lost: ' + JSON.stringify(r.kept))
 
   // ---- Lưu tệp, reload, Mở tệp ----
   await ev(async () => {

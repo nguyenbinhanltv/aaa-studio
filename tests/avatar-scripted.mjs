@@ -28,7 +28,8 @@ const read = (...p) => JSON.parse(fs.readFileSync(path.join(...p), 'utf8'))
 const win = process.platform === 'win32'
 const own = path.join(os.homedir(), '.venvs/aaa-studio', win ? 'Scripts/python.exe' : 'bin/python')
 const python = process.env.AVATAR_PYTHON || (fs.existsSync(own) ? own : win ? 'python' : 'python3')
-const hasPython = spawnSync(python, ['-c', 'import PIL, numpy']).status === 0
+// With -I, as the scripts run: a package only in the user's own site folder is not there for them.
+const hasPython = spawnSync(python, ['-I', '-c', 'import PIL, numpy']).status === 0
 const run = (program, args) => {
   const r = spawnSync(program, args, { cwd: ROOT, encoding: 'utf8', env: process.env, maxBuffer: 1 << 26 })
   assert.equal(r.status, 0, `${args.slice(0, 3).join(' ')}\n${(r.stdout + r.stderr).slice(-2500)}`)

@@ -17,7 +17,7 @@
 //    the viewport cell, the rows above the floor (row median brighter than 60), the share of pixels more than 12 levels
 //    off their row's median is under 3 % (0.05 % on the stage; 81 % with the old arena's cliff behind it before N1).
 // 5. Sáng and Tối: the Cảnh layer outside the Phòng tập has the two mode buttons, Bloom, Độ nét and Giảm chớp and no
-//    arena row; Tối makes the corners near black and links no program; each workspace keeps its mode (the VFX library
+//    arena row, each of them a step Ctrl+Z takes back; Tối makes the corners near black and links no program; each workspace keeps its mode (the VFX library
 //    opens on Tối), also after a reload; a test backdrop is chosen only in the Phòng tập, and leaving it brings the stage;
 //    scene.backdrop("arena"), the old name of Đấu trường cũ, likewise (Studio U0.7).
 //    "Nền tối" in Số đo (measure.dark) turns the stage to Tối, in the Phòng tập too: never the old arena or its fight HUD.
@@ -251,6 +251,17 @@ try {
     await page.click('#studio [data-ground="dark"]')
     r.follow.off = await follow()
     check(r.follow.off.key === 'neutral-grid:dark' && r.follow.off.on === 'false', 'Tối by hand does not end Theo giao diện: ' + JSON.stringify(r.follow.off))
+    // Every control of the layer, the project's own too (packages/project-api/controls.ts `undo`), is a step Ctrl+Z takes back.
+    r.undo = {}
+    for (const sel of ['[data-ground="light"]', '#mapBloom', '#mapQuality', '#reduceFlash']) {
+      const say = () => page.evaluate((s) => { const e = document.querySelector('#studio ' + s); return e.type === 'checkbox' ? String(e.checked) : `${e.getAttribute('aria-pressed')} ${e.textContent}` }, sel)
+      const was = await say()
+      await page.click('#studio ' + sel)
+      const now = await say()
+      await page.keyboard.press('Control+z')
+      r.undo[sel] = [was, now, await say()]
+      check(now !== was && r.undo[sel][2] === was, `Ctrl+Z does not take back ${sel} of Cảnh: ` + JSON.stringify(r.undo[sel]))
+    }
     // Per workspace.
     const ws = async (id) => { await page.evaluate((i) => window.__studio.commands.run('ws.show', i), id); await page.waitForTimeout(400); return page.evaluate(() => window.__studio.arena().key) }
     r.workspaces = { vfx: await ws('vfx'), library: await ws('library'), animation: await ws('animation') }

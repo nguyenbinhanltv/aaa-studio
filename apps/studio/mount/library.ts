@@ -11,11 +11,11 @@ import { tabName } from "../tabnames";
 import type { WorkspaceId } from "../workspaces";
 import type { Player, Shell } from "./parts";
 
-/** Kéo để xoay, Cuộn để zoom: in the status bar while the picture shows. */
+/** Kéo để xoay, Cuộn để zoom: in the status bar while the picture shows; the wheel does nothing in a fight. */
 export function pointerHints() {
-  const hints = h("div", { class: "st-hints [.pf-open_&]:hidden" });
-  for (const [pic, word] of [["moveHorizontal", t("Drag to turn")], ["zoomIn", t("Scroll to zoom")]] as const) {
-    const s = h("span", null, word);
+  const hints = h("div", { data: { hook: "status-hints" }, class: "st-hints [.pf-open_&]:hidden" });
+  for (const [pic, word, where] of [["moveHorizontal", t("Drag to turn"), ""], ["zoomIn", t("Scroll to zoom"), "st-hint-stage"]] as const) {
+    const s = h("span", { class: where }, word);
     s.prepend(icon(pic));
     hints.append(s);
   }
@@ -38,16 +38,26 @@ export function libraryWorkspace(o: {
   const libGroups = sh.section(h("section", { class: "sh-panel", data: { pane: "rooms" } }), "rooms");
   const libBack = button({ variant: "secondary", size: "sm", cmd: "lib.grid", attrs: { class: "sh-back pointer-events-auto absolute top-3 left-3 z-2 shadow-float", title: t("Close the effect on view and go back to the grid") } }, icon("grid"), t("Back to the grid"));
   sh.over(libBack);
+  let page: HTMLElement | null = null,
+    back = false;
   effect(() => {
     libBack.hidden = sh.ws() !== "library" || sh.mainNow() !== null;
+    // Back by Esc or by the button, which goes with the picture, the keyboard goes on from the card, as a dialog gives the
+    // focus back to what opened it.
+    if (back && sh.mainNow() === "library") page?.querySelector<HTMLElement>('[data-hook="thumb-grid"]')?.focus({ preventScroll: true });
+    if (sh.mainNow() !== null) back = false;
     // The pointer turns and zooms the picture only while the picture shows.
     o.hints.hidden = sh.mainNow() !== null;
   });
+  // The project's fight buttons are in the browser, which a fight folds away: those with a key stand here meanwhile.
+  for (const c of session.caps.controls?.list ?? [])
+    if (c.kind === "action" && c.place === "practice" && c.key)
+      o.hints.append(button({ variant: "ghost", size: "sm", cmd: c.command.id, attrs: { class: "st-hint-fight", title: c.hint } }, c.label, h("kbd", null, c.key)));
   /** The grid of cards and rooms, once the player is there. */
   function start(vfx: Player) {
     // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
     return vfx.library({
-      main: sh.main("library", t("VFX library")),
+      main: (page = sh.main("library", t("VFX library"))),
       browser: libGroups,
       inspector: sh.tabs.inspector.pane("effect"),
       shown: computed(() => sh.ws() === "library"),
@@ -78,7 +88,11 @@ export function libraryWorkspace(o: {
     {
       id: "lib.grid", title: t("Back to the grid of effects"), group: t("VFX library"),
       enabled: () => sh.ws.peek() === "library", why: () => t("only in the VFX library"),
-      async run() {
+      // By Esc only from a reference effect: a test room may hold a drawing, which closing it would lose.
+      async run(by) {
+        const room = o.vfx()?.api.room()?.id;
+        if (by === "Escape" && (sh.mainNow.peek() !== null || (room && room !== "vendor"))) return;
+        back = true;
         await o.vfx()?.stop();
         sh.stage(false);
       },

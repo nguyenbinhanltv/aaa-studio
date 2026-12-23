@@ -11,13 +11,15 @@
 // the arrows reach the timeline again; Enter or Space on a focused button keeps it there.
 // Studio v2 L6: a treeitem with the focus keeps its arrows, Home, End and letters (not M); Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
 // (apps/studio/mount/undo.ts) are "global", so they undo and redo anywhere but in a text field, where the field's own undo runs.
-// U4.4: a text field nobody has typed in since it took the focus (a new mark's note box) lets them through (`untouched`).
+// U4.4: a text field nobody has typed in since it took the focus (a new mark's note box) lets them through (`untouched`);
+// so does a number box whose number was entered and is a step.
 // Studio v3 F2 (v2 L8, WCAG 2.1.4): single-character shortcuts (a letter, digit or symbol with no Ctrl or Alt: R, N, M,
 // ?, 1, [) can be turned off with the command keys.single (the switch in the guide), kept in localStorage under
 // vesper_studio_keys_v1; the guide (apps/studio/guide.ts) and the key table of docs/studio/guide.md are made from this table.
 import { t } from "../lang";
 import { commands, fire, type Command, type Scope } from "./commands";
 import { mode } from "../arenas/mode";
+import { undoesStep } from "./field";
 
 const SYMBOL: Record<string, string> = { BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
 /** The key's name as the specs write it: "R", "1", "[", "ArrowLeft". */
@@ -116,7 +118,7 @@ export function keymap(opts: {
   const fits = (s: Scope[], here: Scope | "control") =>
     here === "captured" || here === "text" ? s.includes(here) : s.includes("global") || (here !== "control" && s.includes(here));
   const takes = (c: Command, here: Scope | "control") =>
-    fits(commands.scopes(c), here) || (here === "text" && !!c.untouched && !!document.activeElement && !typed.has(document.activeElement));
+    fits(commands.scopes(c), here) || (here === "text" && !!c.untouched && !!document.activeElement && (!typed.has(document.activeElement) || undoesStep(document.activeElement)));
   addEventListener("focusin", (e) => e.target && typed.delete(e.target), true);
   addEventListener("input", (e) => e.target && typed.add(e.target), true);
 

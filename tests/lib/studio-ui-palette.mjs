@@ -14,6 +14,10 @@
 //             reference effect in Thư viện VFX; a move of another item puts that item on stage
 //   storage   with localStorage.setItem throwing, Enter on a row still runs its command
 //   focus     Esc closes the palette and the focus goes back to the control it came from
+//   project   in a project made in the Studio, with no moves, sounds, effects or Training room, each of those four
+//             workspaces has one row, locked with its reason, and no other row names it or a tab only it has; Studio
+//             Demo, which has all seven, keeps every row
+//   nothing   "Không thấy gì khớp" shows when no row does, and not under locked rows that match
 // The key conflict check is in the keys part. Writes <buildDir>/studio-ui-palette.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -180,6 +184,37 @@ export async function palette({ open, outDir }) {
   const back = await ev(() => document.activeElement === document.querySelector('#studio [data-ui="ws:animation"]'))
   report.focus = { from, inBox, back }
   assert.deepEqual(report.focus, { from: true, inBox: true, back: true }, 'focus in and back: ' + JSON.stringify(report.focus))
+
+  // ---- a project without some of the workspaces ----
+  const leads = async (p) => {
+    const rows = await p.evaluate(() => (window.__studio.palette.open(), window.__studio.palette.find('').map((r) => ({ ...r, says: document.querySelector(`[data-dialog="palette"] [data-id="${CSS.escape(r.id)}"]`).textContent }))))
+    await p.evaluate(() => window.__studio.palette.close())
+    const to = (cmd) => rows.filter((r) => r.id.startsWith(cmd + '#')).map((r) => r.id.slice(cmd.length + 1))
+    return { show: to('ui.show'), toggle: to('ui.toggle'), ws: to('ws.show'), locked: rows.filter((r) => /^ws\./.test(r.id) && r.disabled).map((r) => [r.id, r.says]) }
+  }
+  const demo = await leads(page)
+  const made = await ev(() => fetch('/__studio/projects', { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Sân trống' }) }).then((r) => r.json()))
+  const bare = await open(1366, 768, '?project=' + made.id)
+  bare.on('pageerror', (e) => seen.push(e.message))
+  await bare.evaluate(() => window.__studio.ready)
+  const empty = await leads(bare)
+  // Words that only the locked rows match, then words nothing does.
+  report.nothing = await bare.evaluate(() => {
+    const says = (q) => (window.__studio.palette.find(q), [document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])').length > 0, document.querySelector('[data-dialog="palette"] [data-hook="command-empty"]').checkVisibility()])
+    window.__studio.palette.open()
+    const out = { locked: says('thu vien'), none: says('qqqq'), all: says('') }
+    window.__studio.palette.close()
+    return out
+  })
+  assert.deepEqual(report.nothing, { locked: [true, false], none: [false, true], all: [true, false] }, '[rows show, "Không thấy gì khớp" shows]: ' + JSON.stringify(report.nothing))
+  await bare.close()
+  report.project = { demo, empty }
+  const ALL = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena'],
+    GONE = ['ws:vfx', 'ws:sfx', 'ws:library', 'ws:arena', 'tab:shader', 'tab:skill', 'tab:effect', 'tab:sound', 'tab:checks', 'dock:compare', 'dock:dossier']
+  assert.deepEqual([demo.ws, demo.locked, GONE.filter((id) => !demo.show.includes(id) || !demo.toggle.includes(id))], [ALL, [], []], 'Studio Demo misses a row: ' + JSON.stringify(demo))
+  assert.deepEqual([empty.ws, empty.show.filter((id) => GONE.includes(id)), empty.toggle.filter((id) => GONE.includes(id))], [ALL.slice(0, 3), [], []], 'a row leads to a workspace the project does not have: ' + JSON.stringify(empty))
+  assert.deepEqual(empty.show, demo.show.filter((id) => !GONE.includes(id) && id !== 'panel:audio'), 'a tab the project has is not listed')
+  assert.deepEqual(empty.locked.map(([id, says]) => [id, /Khóa: Dự án chưa có/.test(says)]), ALL.slice(3).map((id) => ['ws.' + id, true]), 'the four it does not have, locked with the reason: ' + JSON.stringify(empty.locked))
 
   await page.close()
   assert.deepEqual(seen, [], 'page errors')

@@ -8,8 +8,11 @@ import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, offWhy } from "./ui/button";
 import { icon } from "./ui/icons";
+import { lockWhileBusy } from "./ui/progress";
+import { effect, every, type Read } from "./ui/store";
+import { job } from "./ui/tasks";
 import { tokenColour } from "./ui/token-colour";
 import { windowSize } from "../../packages/core/view-size";
 
@@ -28,6 +31,12 @@ interface MeasureHost {
   key(): string;
   /** The clip on the timeline: seconds in, none for loops and gait. */
   now(): { name: string; t?: number };
+  /** That clip's name as the clip list shows it. */
+  title(name: string): string;
+  /** There is a move or a clip for again(). */
+  playable(): boolean;
+  /** The tab is on screen. */
+  shown: Read<boolean>;
   /** Play the move on stage again from its stance; false when there is none. */
   again(): boolean;
   /** The reference video, when one is loaded. */
@@ -265,11 +274,15 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     }
     label(lineText(line).text, (line[0] + line[2]) / 2 + 8, (line[1] + line[3]) / 2 - 8);
   }
+  /** A line of words over the top of the picture (Studio v2 L9: the canvas is the viewport cell), the first or the one under it. */
+  function caption(text: string, row = 0) {
+    const r = canvas.getBoundingClientRect();
+    label(text, r.left + r.width / 2, r.top + 26 + row * 20, "center");
+  }
   function drawLive() {
     const last = live.at(-1);
     if (!last) return;
-    const r = canvas.getBoundingClientRect();
-    label([t("Cover {f}% · white {w}% · gold {g}%", { f: last.f.toFixed(1), w: last.w.toFixed(1), g: last.g.toFixed(1) }), ...(host.dark() ? [] : [t("light background: the numbers are wrong, switch the stage to Dark")])].join(" · "), r.left + r.width / 2, 48, "center");
+    caption([t("Cover {f}% · white {w}% · gold {g}%", { f: last.f.toFixed(1), w: last.w.toFixed(1), g: last.g.toFixed(1) }), ...(host.dark() ? [] : [t("light background: the numbers are wrong, switch the stage to Dark")])].join(" · "), rec ? 1 : 0);
   }
 
   // ---- Reading pixels ----
@@ -286,9 +299,13 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }
   const live: Sample[] = [];
   // A recording of one move: the stage and, when it follows, the reference video.
-  let rec: { game: Sample[]; video: Sample[]; name: string; t0: number; done: (r: Result) => void; start: number; area: number | null; videoArea: number | null } | null = null;
+  let rec: { game: Sample[]; video: Sample[]; name: string; title: string; light: boolean; t0: number; done: (r: Result) => void; start: number; area: number | null; videoArea: number | null } | null = null;
   interface Result {
     name: string;
+    /** The clip's name on the clip list. */
+    title: string;
+    /** The stage was light for some of it: the coverage numbers are wrong. */
+    light: boolean;
     game: Reading | null;
     video: Reading | null;
     checks: { key: string; game: number; video: number; ok: boolean }[];
@@ -326,11 +343,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     if (rulerOn) drawRuler();
     if (lineOn) drawLine();
     if (liveOn) drawLive();
-    if (rec) {
-      // Over the middle of the picture (Studio v2 L9: the canvas is the viewport cell).
-      const r = canvas.getBoundingClientRect();
-      label(t("● Measuring {name}", { name: rec.name }), r.left + r.width / 2, r.top + 26, "center");
-    }
+    if (rec) caption(t("● Measuring {name}", { name: rec.title }));
   }
   let drawn = false;
   function clearOverlay() {
@@ -343,6 +356,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     const over = n.name !== r.name || n.t === undefined || (r.game.length > 5 && n.t < r.game.at(-1)!.t - 1e-3);
     if (n.t !== undefined && n.name === r.name && !over) {
       r.game.push({ t: n.t, ...m });
+      r.light ||= !host.dark();
       const ref = host.ref();
       if (ref?.follow && ref.video.readyState >= 2) r.video.push({ t: ref.video.currentTime - ref.offset, ...sample(ref.video, ref.video.videoWidth, ref.video.videoHeight) });
     }
@@ -360,7 +374,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
           return { key, game: a, video: b, ok: Math.abs(a - b) <= (kind === "rel" ? tol * b : tol) };
         })
       : [];
-    lastResult = { name: r.name, game, video, checks };
+    lastResult = { name: r.name, title: r.title, light: r.light, game, video, checks };
     drawResult();
     r.done(lastResult);
   }
@@ -378,7 +392,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       // The clip starts on the next frame: wait for it, then record.
       requestAnimationFrame(() => {
         const n = host.now();
-        rec = { game: [], video: [], name: n.name, t0: n.t ?? 0, done, start: performance.now() / 1000, area, videoArea };
+        rec = { game: [], video: [], name: n.name, title: host.title(n.name), light: false, t0: n.t ?? 0, done, start: performance.now() / 1000, area, videoArea };
         status.textContent = t("Measuring…");
       });
     });
@@ -431,7 +445,8 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     live.length = 0;
   }, () => liveOn);
   const darkTitle = t("Switch the shared stage to Dark: measure.py's colour masks need a dark background, as in the original videos");
-  commands.add({ id: "measure.dark", title: darkTitle, group, run: () => (host.goDark(), sync()) });
+  const noDark = () => (host.dark() ? t("The stage is Dark already") : undefined);
+  commands.add({ id: "measure.dark", title: darkTitle, group, enabled: () => !noDark(), why: noDark, run: () => (host.goDark(), sync()) });
   const darkB = button({ variant: "outline", size: "sm", cmd: "measure.dark", attrs: { title: darkTitle } }, t("Dark background"));
   tools.append(darkB);
 
@@ -451,8 +466,11 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   const lineRow = h("div", { class: "mt-2 flex flex-wrap items-center gap-2 [&>button]:w-auto" }, lineInfo, setTallB);
 
   const runTitle = t("Play the chosen move or clip again and measure its coverage, rise and fall; with a reference video, measure the whole video too");
-  commands.add({ id: "measure.run", title: runTitle, group, run: () => measureMove() });
+  const noRun = () => (host.playable() ? undefined : t("Choose a move or a clip first"));
+  // It plays the clip on the stage, so it waits for the exclusive jobs (Đo clip này, Quét tất cả).
+  commands.add(job({ id: "measure.run", title: runTitle, group, enabled: () => !noRun(), why: noRun, run: () => measureMove() }));
   const runB = button({ variant: "secondary", size: "sm", cmd: "measure.run", attrs: { title: runTitle, data: { act: "measure-run" } } }, icon("play"), t("Measure the move"));
+  lockWhileBusy(runB);
   tools.prepend(runB, h("span", { class: "mx-1 h-4 w-px bg-line", "aria-hidden": "true" }));
   const status = h("p", { class: "st-soon" }, t("Choose a move or a clip, then press Measure the move."));
   const table = h("table", { class: "lab-table" });
@@ -464,6 +482,10 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     setTallB.hidden = !text?.video;
     lineRow.hidden = !lineInfo.textContent;
   }
+  function offs() {
+    offWhy(runB, noRun());
+    offWhy(darkB, noDark());
+  }
   function sync() {
     for (const [b, on] of [
       [rulerB, rulerOn],
@@ -473,7 +495,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
     }
-    darkB.disabled = host.dark();
+    offs();
     drawLineInfo();
   }
   const NAMES: Record<string, string> = { cover: t("Coverage (%)"), coverH: t("Coverage (H²)"), white: t("White (%)"), gold: t("Gold (%)"), rise: t("Rise (frames)"), fall: t("Fall (frames)"), life: t("Alive (s)"), peak: t("Peak (s)") };
@@ -485,8 +507,8 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       status.textContent = t("Cannot measure: the move is too short or there is no clip.");
       return;
     }
-    const said = r.video ? t("{name}: {n} frames, {video} frames of video", { name: r.name, n: r.game.samples, video: r.video.samples }) : t("{name}: {n} frames, no video for this clip", { name: r.name, n: r.game.samples });
-    status.textContent = [said, ...(host.dark() ? [] : [t("light background: the coverage numbers are wrong")])].join(" · ");
+    const said = r.video ? t("{name}: {n} frames, {video} frames of video", { name: r.title, n: r.game.samples, video: r.video.samples }) : t("{name}: {n} frames, no video for this clip", { name: r.title, n: r.game.samples });
+    status.textContent = [said, ...(r.light ? [t("measured on a light background, so the coverage numbers are wrong: measure again on Dark")] : [])].join(" · ");
     const head = h("tr");
     head.append(h("th"), h("th", null, "Game"), ...(r.video ? [h("th", null, "Video"), h("th", null, "1:1")] : []));
     table.append(head);
@@ -501,6 +523,11 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     }
   }
   sync();
+  // They follow the item, the bar and the stage while the tab is on screen.
+  effect(() => {
+    if (host.shown()) offs();
+  });
+  every(host.shown, offs, 300);
 
   return {
     ruler: (on: boolean) => ((rulerOn = on), sync()),

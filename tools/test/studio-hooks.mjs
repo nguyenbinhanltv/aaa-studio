@@ -49,6 +49,8 @@ function given(text) {
   const out = { 'data-hook': [], 'data-dialog': [], 'data-tick': [] }
   for (const [, v] of text.matchAll(/(?:(?<![\w.])hook: |\.dataset\.hook = |"data-hook": )"([a-z][a-z0-9-]*)"/g)) out['data-hook'].push(v)
   for (const [, body] of text.matchAll(/\bdialog\(\{((?:(?!\n {0,6}\}\)).)*?)\bclassName:/gs)) for (const [, v] of body.matchAll(/\bname: ["']([a-z][a-z0-9-]*)["']/g)) out['data-dialog'].push(v)
+  // A dialog with no class of its own: its name after its title, or after the line under the title.
+  for (const [, v] of text.matchAll(/\bdialog\(\{\s*(?:kind: "\w+",\s*)?title: (?:t\("[^"]*"\)|\w+),\s*(?:description: t\("[^"]*"\),\s*)?name: "([a-z][a-z0-9-]*)"/g)) out['data-dialog'].push(v)
   for (const [, v] of text.matchAll(/dataset\.dialog = "([a-z][a-z0-9-]*)"/g)) out['data-dialog'].push(v)
   if (/data: \{ tick: /.test(text)) for (const [, v] of text.matchAll(/\bmark\("([a-z]+)", /g)) out['data-tick'].push(v)
   return out

@@ -5,7 +5,7 @@
 // no change here. Old names of a workspace still open it (workspaceOf), for links, notes and scripts.
 import { t } from "./lang";
 import type { IconName } from "./ui/icons";
-import { fold } from "./ui/command";
+import { fold } from "./ui/find";
 
 export type WorkspaceId = "character" | "charakuru" | "animation" | "vfx" | "sfx" | "library" | "arena";
 /** What a row of the item tree is. `skill` the dev-only "Skill của tôi" videos, `local` a model opened from this

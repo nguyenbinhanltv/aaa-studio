@@ -7,7 +7,6 @@ import { PROJECT_ITEM } from "../characters/project";
 import { isModelItem } from "../characters/saved";
 import { SEED } from "../replay";
 import { studioState, type StudioState } from "../state";
-import type { Now } from "../subject";
 import { toast } from "../toast";
 import { report } from "../ui/errors";
 import { workspaceOf, type WorkspaceId } from "../workspaces";
@@ -18,7 +17,7 @@ export function stateHost(o: {
   sh: Pick<Shell, "ws" | "seen" | "tabs">;
   cam: Pick<Camera, "state" | "shot" | "setShot" | "restore" | "cut">;
   stage: Pick<Stage, "key">;
-  tl: Pick<Timeline, "clip" | "speed" | "loop" | "still" | "fps" | "stopped" | "pick" | "seek" | "stop" | "setSpeed" | "setLoop" | "setStill">;
+  tl: Pick<Timeline, "at" | "clip" | "speed" | "loop" | "still" | "fps" | "stopped" | "pick" | "seek" | "stop" | "setSpeed" | "setLoop" | "setStill">;
   vfx: Pick<Player, "state" | "restore" | "api">;
   skill: Pick<Skill, "sync">;
   shader: Pick<Shader, "heldValues" | "holdValues" | "missed">;
@@ -29,7 +28,6 @@ export function stateHost(o: {
   dummy: { readonly on: boolean };
   /** The project's one palette, by name. */
   palette(): string;
-  now(): Now;
   /** Whether the page can show an item now, and loading what it needs (apps/studio/mount/loading.ts). */
   loaded(id: string): boolean;
   bring(it: Item, url?: string): Promise<void>;
@@ -60,7 +58,7 @@ export function stateHost(o: {
     const v = vfx.state() ?? null,
       mine = `game:${cast.item.id}:`,
       move = v?.src.startsWith(mine) ? v.src.slice(mine.length) : null,
-      n = o.now(),
+      n = tl.at(),
       c = cam.state(),
       clip = !move && tl.clip ? tl.clip : undefined;
     const s: StudioState = {

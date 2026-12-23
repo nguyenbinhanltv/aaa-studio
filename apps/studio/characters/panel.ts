@@ -19,7 +19,10 @@ import { button } from "../ui/button";
 import { icon } from "../ui/icons";
 import { effect, every, type Read } from "../ui/store";
 import { toast } from "../toast";
+import { errorWords } from "../avatar/api";
 import { pressed } from "../ui/field";
+import { history } from "../ui/history";
+import { refill } from "../ui/refill";
 import { int } from "../ui/table";
 import type { CharacterBook, CharacterEntry } from "./registry";
 import { largestTexture, lodLevels, type ModelStats } from "./model";
@@ -99,8 +102,10 @@ export function characterPanel(
   const spine = h("textarea", { data: { hook: "spine-note" }, class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": t("Spine 4.1 notes (read only)") });
   const table = h("div", { class: "lab-scroll" });
   const hint = h("p", { class: HINT, data: { hook: "item-hint" } });
-  const file = h("input", { type: "file", accept: ".glb,.gltf,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": t("Choose a GLB or GLTF model") });
+  const file = h("input", { type: "file", accept: ".glb,.gltf,.vrm,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": t("Choose a GLB, GLTF or VRM model") });
   const localList = h("div", { class: "ch-local flex flex-col gap-2 empty:hidden" });
+  // The sheet is drawn anew at every choice: its buttons keep the keyboard's place (ui/refill.ts), else this one takes it.
+  const openB = button({ variant: "secondary", size: "sm", cmd: "char.open", attrs: { title: t("Open a self-contained .glb, .gltf or .vrm file on this machine, or drop it on the picture: it is not uploaded or copied into the project, and goes when the page reloads") } }, icon("folder"), t("Open a model from this machine…"));
   const part = (title: string, ...body: Node[]) => h("section", { class: PART }, h("h4", { class: HEAD }, title), ...body);
   pane.append(
     h(
@@ -113,12 +118,7 @@ export function characterPanel(
       part(
         t("Models from this machine"),
         localList,
-        h(
-          "div",
-          null,
-          button({ variant: "secondary", size: "sm", cmd: "char.open", attrs: { title: t("Open a self-contained .glb or .gltf file on this machine: it is not uploaded or copied into the project, and goes when the page reloads") } }, icon("folder"), t("Open a model from this machine…")),
-          file,
-        ),
+        h("div", null, openB, file),
       ),
       h(
         "details",
@@ -161,8 +161,9 @@ export function characterPanel(
   const goTo = (item: string, label = nameOf(item)) => button({ variant: "secondary", size: "sm", cmd: "item.choose", args: item, attrs: { data: { item } } }, label);
   /** Fill a section that is there only with something in it. */
   const fill = (box: HTMLElement, title: string, ...body: Node[]) => {
+    if (body.length) box.hidden = false;
+    refill(box, body.length ? [h("h4", { class: HEAD }, title), ...body] : [], openB);
     box.hidden = !body.length;
-    box.replaceChildren(...(body.length ? [h("h4", { class: HEAD }, title), ...body] : []));
   };
   const row = (dl: HTMLElement, k: string, v: string, stat?: string, title?: string) => dl.append(h("dt", null, k), h("dd", { data: { stat }, title }, v));
 
@@ -251,8 +252,8 @@ export function characterPanel(
         : t("A build has no file numbers: run npm run studio:assets in the copy that runs on this machine (npm run dev). Below are the numbers read from the scene.");
       const rows = r.skeletons.map((s) => h("tr", null, h("td", null, s.root), h("td", null, num(s.joints)), h("td", null, num(r.meshes.filter((m) => s.meshes.includes(m.name)).reduce((n, m) => n + m.triangles, 0)))));
       if (!rows.length) rows.push(h("tr", null, h("td", { colspan: 3 }, t("This item has no skeleton on stage."))));
-      table.replaceChildren(h("table", { class: "lab-table ch-table", data: { hook: "skeleton-table", from: "scene" } }, h("tr", null, h("th", null, t("Skeleton")), h("th", null, t("Bones")), h("th", null, t("Triangles"))), ...rows));
-      if (assets) table.append(button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, t("Read again")));
+      const seen = h("table", { class: "lab-table ch-table", data: { hook: "skeleton-table", from: "scene" } }, h("tr", null, h("th", null, t("Skeleton")), h("th", null, t("Bones")), h("th", null, t("Triangles"))), ...rows);
+      refill(table, assets ? [seen, button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, t("Read again"))] : [seen], openB);
       return;
     }
     const { manifest, budgets } = assets;
@@ -282,19 +283,20 @@ export function characterPanel(
           ),
         );
       }
-    table.replaceChildren(h("table", { class: "lab-table ch-table", data: { hook: "skeleton-table", from: "manifest" } }, head, ...rows), button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, t("Read again")));
+    refill(table, [h("table", { class: "lab-table ch-table", data: { hook: "skeleton-table", from: "manifest" } }, head, ...rows), button({ variant: "outline", size: "sm", cmd: "char.assets", args: true }, t("Read again"))], openB);
   }
 
   function drawLocal() {
     const list = o.stand.list();
-    localList.replaceChildren(
-      ...list.map((m) =>
+    refill(
+      localList,
+      list.map((m) =>
         h(
           "div",
-          { class: "ch-model flex flex-wrap items-center gap-1.5 rounded-xl bg-inset p-3", data: { hook: "model-card", id: m.entry.id } },
+          { class: "ch-model flex flex-wrap items-center gap-1.5 rounded-xl bg-inset p-3 [&>button]:w-auto", data: { hook: "model-card", id: m.entry.id } },
           h("span", { class: "min-w-0 flex-1 truncate text-sm font-medium", title: m.entry.name }, m.entry.name),
-          button({ variant: "outline", size: "sm", cmd: "item.choose", args: m.entry.id }, t("See")),
-          button({ variant: "ghost", size: "sm", cmd: "char.drop", args: m.entry.id, attrs: { title: t("Remove this model and give its GPU memory back") } }, t("Remove")),
+          button({ variant: "outline", size: "sm", cmd: "item.choose", args: m.entry.id, label: t("See {name}", { name: m.entry.name }) }, t("See")),
+          button({ variant: "ghost", size: "sm", cmd: "char.drop", args: m.entry.id, label: t("Remove {name}", { name: m.entry.name }), attrs: { title: t("Remove this model and give its GPU memory back") } }, t("Remove")),
           h(
             "small",
             { class: "w-full text-xs text-dim" },
@@ -304,6 +306,7 @@ export function characterPanel(
           ),
         ),
       ),
+      openB,
     );
   }
 
@@ -315,15 +318,18 @@ export function characterPanel(
     drawLocal();
   }
 
+  /** The file each model was opened from: one taken away can be read again. */
+  const sources = new Map<string, File>();
   async function open(f: File) {
     if (f.size > HEAVY_BYTES) toast(t("{name}: {n}, over 40 MB, it may be heavy", { name: f.name, n: MB(f.size) }), { error: true });
     try {
       const m = await o.stand.open(f);
+      sources.set(m.entry.id, f);
       drawLocal();
       o.opened(m);
       return m;
     } catch (e) {
-      toast(t("Could not open {name}: {error}", { name: f.name, error: (e as Error).message }), { error: true });
+      toast(t("Could not open {name}: {error}", { name: f.name, error: errorWords(e) }), { error: true });
       throw e;
     }
   }
@@ -339,10 +345,19 @@ export function characterPanel(
     drawLocal();
     return ok;
   }
+  /** Bỏ: at once, with "Hoàn tác" in the message (plan section 6), which reads the file again. */
+  function remove(id: string) {
+    const f = sources.get(id);
+    if (!f || !drop(id)) return false;
+    let now = id;
+    const e = history.push({ label: t("Remove {name}", { name: f.name }), by: "workspace", undo: () => void open(f).then((m) => (now = m.entry.id)).catch(() => undefined), redo: () => void drop(now) });
+    toast(t("Removed {name}", { name: f.name }), { action: { label: t("Undo"), run: () => history.take(e) } });
+    return true;
+  }
 
   commands.add(
-    { id: "char.open", title: t("Open a model from this machine (.glb, .gltf)"), group: t("Characters"), run: () => file.click() },
-    { id: "char.drop", title: t("Remove a model opened from this machine"), group: t("Characters"), run: (id) => typeof id === "string" && drop(id) },
+    { id: "char.open", title: t("Open a model from this machine (.glb, .gltf, .vrm)"), group: t("Characters"), run: () => file.click() },
+    { id: "char.drop", title: t("Remove a model opened from this machine"), group: t("Characters"), run: (id) => typeof id === "string" && remove(id) },
     { id: "char.assets", title: t("Read the model numbers and budgets again"), group: t("Characters"), run: (fresh) => fetchAssets(fresh === true) },
   );
 

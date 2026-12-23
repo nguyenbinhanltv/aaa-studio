@@ -4,12 +4,14 @@
 //   open      a character moved to Tỉ lệ by the agent (materials) opens with its head, body and hair, the four
 //             measurements (Chiều cao, Cao đầu, Ngang vai, Dài chân) and the guides' base saved once, as the kit does
 //   frames    the front and side frames are drawn by the one renderer into their boxes (Chính diện, Bên phải); the
-//             free frame keeps the Studio camera
+//             free frame keeps the Studio camera, and shows the whole figure clear of the strip, the step's frame and
+//             the two frames at 1024x700 and 1366x768, and for another character
 //   gizmo     a drag of the up arrow, of the ring and of the ball with the mouse moves or sizes the head, is saved
 //             when the drag ends and is one history entry; the Studio camera does not move with it; a click on the
 //             body chooses the body
 //   numbers   Chiều cao, Cỡ and the offsets typed into Nhập số; Về mặc định puts the part back
 //   guides    Ảnh ba mặt on and off (Shift+H), its size, height and sideways (per picture) and Về mặc định, each saved
+//   list      a read of the list that began before a save and ends after it does not load the model again
 //   undo      Ctrl+Z and redo take the last change back and forth, on screen and in the saved data
 //   keys      Shift+P changes the part
 //   readonly  a step already passed (character C, review) shows the step without the gizmo; its commands refuse
@@ -119,6 +121,21 @@ try {
   say('frames: drawn', s.views.drawn - drawn0, 'times in 0.4 s; shares', JSON.stringify(s.views.shares))
   assert(s.views.shares && s.views.shares.front.w > 0.05 && s.views.shares.side.h > 0.1, 'no frame boxes')
   assert(s.views.drawn > drawn0, 'the front and side frames are not drawn')
+  // The first look at Tự do shows the whole figure: none of it under the strip, the step's frame or the two frames.
+  const whole = () =>
+    v(() => {
+      const box = (ui) => document.querySelector(`#studio [data-ui="${ui}"]`).getBoundingClientRect()
+      const f = window.__studio.avatar.proportion.figure(), over = { strip: box('avatar-steps').bottom - f.top, frame: f.bottom - box('avatar-frame').top, views: f.right - box('avatar-views').left, left: box('viewport').left - f.left }
+      return { height: Math.round(f.bottom - f.top), over: Object.entries(over).filter(([, px]) => px > 0).map(([k, px]) => `${k} ${Math.round(px)} px`) }
+    })
+  report.whole = {}
+  for (const [width, height] of [[1024, 700], [1366, 768]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(900)
+    const w = (report.whole[width] = await whole())
+    assert(!w.over.length && w.height > 250, `the figure in Tự do at ${width}x${height}: ` + JSON.stringify(w))
+  }
+  say('whole figure in Tự do:', JSON.stringify(report.whole))
 
   // ---- gizmo ----
   const cam = () => v(() => window.__studio.state().cam)
@@ -185,6 +202,25 @@ try {
   assert.equal(s.proportion.bodyScale, 1, 'Về mặc định keeps the body size')
   say('numbers: height 170 cm, sideways 3 cm, reset:', JSON.stringify(s.proportion.bodyOff))
 
+  // The list is read every 2 s: one asked before a save and answered after it does not load the model again.
+  report.lateList = await v(async () => {
+    const a = window.__studio.avatar, list = a.api.listCharacters, seen = new Set(), wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    a.api.listCharacters = async (...x) => { const r = await list.apply(a.api, x); await wait(400); return r }
+    const watch = setInterval(() => seen.add(a.proportion.state().status), 5)
+    const read = a.refresh()
+    await wait(100)
+    window.__studio.commands.run('avatar.propSet', { part: 'body', key: 'z', value: 1 })
+    await a.proportion.settled()
+    await read
+    await wait(300)
+    clearInterval(watch)
+    a.api.listCharacters = list
+    window.__studio.history.undo()
+    await a.proportion.settled()
+    return [...seen]
+  })
+  assert.deepEqual(report.lateList, ['ready'], 'a late list loads the model again')
+
   // ---- undo ----
   await v(() => document.activeElement?.blur())
   await page.keyboard.press('Control+z')
@@ -244,6 +280,8 @@ try {
   s = await ps()
   report.readonly = { readOnly: s.readOnly, gizmo: s.gizmo }
   assert(s.readOnly && !s.gizmo.on, 'a step already passed is not read-only: ' + JSON.stringify(s))
+  report.whole.review = await whole()
+  assert.deepEqual(report.whole.review.over, [], 'the figure of another character in Tự do')
   assert.equal(await enabled('avatar.propSet'), false)
   assert.equal(await enabled('avatar.guides'), false)
   assert.equal(await run('avatar.propSet', { key: 'h', value: 150 }), undefined, 'a refused command ran')

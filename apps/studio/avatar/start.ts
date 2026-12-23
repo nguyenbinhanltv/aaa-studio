@@ -2,6 +2,7 @@
 // viewport, and the whole road in the Bước pane, so a first character can be made without the guide. The viewport is
 // the one place that says there is no character; the browser shows only its count.
 import { t } from "../lang";
+import { BESIDE_LIST } from "../ui/bits";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { icon, type IconName } from "../ui/icons";
@@ -38,7 +39,7 @@ const card = (cmd: string, name: IconName, title: string, text: string, key: str
 export const startCards = () =>
   h(
     "section",
-    { class: "av-start pointer-events-none absolute inset-0 @container grid place-items-center overflow-auto p-6", "aria-label": t("Start"), hidden: true, data: { ui: "avatar-start" } },
+    { class: "av-start pointer-events-none absolute inset-0 @container grid place-items-center overflow-auto p-6 " + BESIDE_LIST, "aria-label": t("Start"), hidden: true, data: { ui: "avatar-start" } },
     h(
       "div",
       { class: "pointer-events-auto flex w-full max-w-[640px] flex-col gap-4 rounded-2xl bg-ground p-6 font-sans shadow-float" },

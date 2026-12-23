@@ -1,7 +1,7 @@
 // The measuring tools of what plays: Chuyển động, Shader and Số đo, each in its tab; taken out of apps/studio/studio.ts (U4.2).
 import type { Subject } from "../camera";
 import { studioMeasure } from "../measure";
-import { studioMotion } from "../motion";
+import { clipTitle, studioMotion } from "../motion";
 import type { ShellHost } from "../project/host";
 import type { studioRefVideo } from "../refvideo";
 import { studioShaderLab } from "../shaderlab";
@@ -36,6 +36,8 @@ export function labTools(o: {
     inPlace: (on) => measured.inPlace(on),
     still: () => o.tl()?.still ?? true,
     clips: () => measured.clips(),
+    clip: () => o.tl()?.current ?? null,
+    shown: o.panes.shown("motion"),
     settle: () => measured.settle(),
   });
   const shader = studioShaderLab(host.scene, o.panes.lab("shader"), {
@@ -50,6 +52,9 @@ export function labTools(o: {
     at: () => subject.at,
     key: () => cast.item.id,
     now: () => measured.now(),
+    title: (name) => clipTitle(measured.hidden(name) ?? { name }),
+    playable: () => !!moves.last || !!o.tl()?.clip,
+    shown: o.panes.shown("measure"),
     again() {
       if (moves.last) {
         moves.once();

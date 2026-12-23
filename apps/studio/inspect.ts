@@ -21,13 +21,14 @@ import { renderHooks } from "./renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { fpsOf, type Clip, type timeline } from "./timeline";
-import { footLocks, type FootLock, type Sample, type studioMotion } from "./motion";
+import { clipTitle, footLocks, type FootLock, type Sample, type studioMotion } from "./motion";
 import type { CharacterEntry } from "./characters/registry";
 import type { MeasuredLocks } from "./ui/lanes";
 import { commands } from "./ui/commands";
 import { history } from "./ui/history";
 import { h } from "./ui/dom";
-import { button } from "./ui/button";
+import { emptyState } from "./ui/bits";
+import { button, offWhy } from "./ui/button";
 import { pressed, selectField } from "./ui/field";
 import { dataTable, int, measure as unit } from "./ui/table";
 import { job, startTask } from "./ui/tasks";
@@ -243,7 +244,8 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   } | null = null;
   let time = 0,
     speed = 1,
-    wall = 0;
+    wall = 0,
+    over = false;
   let report: AttachReport | null = null;
 
   function check(ref: ClipRef, to: string): { report: AttachReport; top?: T.Object3D; names?: Map<string, T.Object3D>; tracks?: T.KeyframeTrack[] } {
@@ -313,6 +315,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       before,
     };
     time = 0;
+    over = false;
     // The game's clock stands still while the Studio's mixer has the bones.
     host.rate(0);
     tl.pick(attached.clip.name);
@@ -546,17 +549,22 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const detachButton = button({ variant: "outline", size: "sm", cmd: "anim.detach", attrs: { title: t("Detach the clip and give back the game's clip and clock") } }, t("Detach"));
   const said = h("p", { class: "m-0 text-xs text-dim empty:hidden [overflow-wrap:anywhere]", role: "status", "aria-live": "polite" });
   const boneRow = h("div", { class: "flex items-end gap-2 [&>button]:w-auto" }, boneSelect.root, addBone);
-  pane.append(
-    h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts),
-    h("section", { class: SECTION }, heading(t("Bone paths"), boneToggle), boneRow, chips),
-    h(
+  // An item without a skeleton (the boss, a prop with clips) has neither part: one line says so instead of dead controls.
+  const noBones = emptyState({ compact: true, hidden: true, hook: "no-bones", class: "border-0 border-t border-solid border-line pt-4 mt-4", say: t("This item has no skeleton, so it has no bone paths and no foot contacts.") }),
+    bonePart = h("section", { class: SECTION }, heading(t("Bone paths"), boneToggle), boneRow, chips),
+    feetPart = h(
       "section",
       { class: SECTION },
       heading(t("Foot contacts", "heading"), feetToggle),
       table.root,
       h("div", { class: "flex [&>button]:w-auto" }, bakeButton),
       h("p", { class: "m-0 text-xs text-dim" }, t("Rings on the floor: green slides under {SLIDE_OK} cm, yellow under {SLIDE_BAD} cm, red from {SLIDE_BAD2} cm. A contact is a foot less than 2.5 cm above its lowest point and moving up or down slower than 0.3 m/s.", { SLIDE_OK, SLIDE_BAD, SLIDE_BAD2: SLIDE_BAD })),
-    ),
+    );
+  pane.append(
+    h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts),
+    noBones,
+    bonePart,
+    feetPart,
     h("section", { class: SECTION }, heading(t("Attach another clip")), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said),
   );
   file.addEventListener("change", () => {
@@ -594,14 +602,19 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       ),
     );
     chips.hidden = !marks.bones.length;
-    addBone.disabled = marks.bones.length >= MAX_BONES;
+    offWhy(addBone, marks.bones.length >= MAX_BONES && t("{MAX_BONES} bones at most: remove one first", { MAX_BONES }));
   }
+  /** The item has clips and no bone: it has no skeleton, and is not one still coming in. */
+  const bare = () => !host.bones().length && !!host.clips().length;
+  const ofBones = { enabled: () => !bare(), why: () => t("This item has no skeleton") };
   let bonesFor = "";
   function drawBones() {
     if (bonesFor === host.key()) return;
     const names = host.bones().map((b) => b.name);
     // The first tab of the workspace is open before the model is in: no bones yet, so ask again with the first clip.
-    if (names.length) bonesFor = host.key();
+    bonesFor = names.length ? host.key() : "";
+    noBones.hidden = !bare();
+    bonePart.hidden = feetPart.hidden = bare();
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
   }
   function drawLocks() {
@@ -615,7 +628,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     if (said.textContent !== text) said.textContent = text;
   }
   function drawAttach() {
-    attachButton.disabled = !clipSelect.select.value;
+    offWhy(attachButton, !clipSelect.select.value && t("Choose a source and one of its clips first"));
     detachButton.hidden = !attached;
     pane.dataset.attached = attached ? attached.ref.id : "";
   }
@@ -628,7 +641,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     clipSeen = c;
     rateSeen = rate;
     if (host.shown.peek()) drawBones();
-    clipName.textContent = c ? (c.label ?? c.name.replace(/_/g, " ")) : t("No clip on the transport bar");
+    clipName.textContent = c ? clipTitle(c) : t("No clip on the transport bar");
     clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : t("Choose a clip in the list.");
   }
   drawChips();
@@ -656,6 +669,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       id: "anim.markers.bones",
       title: t("Bone traces: on or off (with a list of bone names to set them)"),
       group,
+      ...ofBones,
       run(args) {
         const was = { on: marks.bonesOn, bones: marks.bones.slice() };
         const names = Array.isArray(args) ? args.map(String) : undefined;
@@ -668,6 +682,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       id: "anim.markers.feet",
       title: t("Foot lock traces: on or off"),
       group,
+      ...ofBones,
       run(args) {
         const was = marks.feet,
           to = typeof args === "boolean" ? args : !was;
@@ -680,7 +695,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       id: "anim.markers.add",
       title: t("Add a bone to the traces"),
       group,
-      enabled: () => marks.bones.length < MAX_BONES,
+      enabled: () => marks.bones.length < MAX_BONES && !bare(),
       run(args) {
         const n = typeof args === "string" ? args : boneSelect.select.value;
         if (!n || marks.bones.includes(n)) return false;
@@ -738,11 +753,12 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   return {
     rated,
     /** For the timeline host (apps/studio/mount/playback.ts): the attached clip stands in for the game's while it is on. */
-    now: () => (attached ? { name: attached.clip.name, t: time, dur: attached.clip.dur } : null),
+    now: () => (!attached ? null : over ? { name: "" } : { name: attached.clip.name, t: time, dur: attached.clip.dur }),
     play(name: string) {
       if (!attached) return false;
       if (name === attached.clip.name) {
         time = 0;
+        over = false;
         return true;
       }
       // Another clip from the list: the game's clock and bones come back first.
@@ -752,6 +768,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     seekTime(t: number) {
       if (!attached) return false;
       time = Math.min(Math.max(0, t), attached.clip.dur - 1e-3);
+      over = false;
       return true;
     },
     rate(r?: number) {
@@ -770,8 +787,11 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       if (attached) {
         if (host.key() !== attached.key) detach(false, false);
         else {
-          time += real * speed;
-          if (time >= attached.clip.dur) time = tl.loop ? time % attached.clip.dur : attached.clip.dur - 1e-3;
+          // With Lặp off it holds its last frame, and once that frame was shown it reads as ended, as a stand's clip does.
+          const last = attached.clip.dur - 1e-3;
+          if (time === last && speed && !tl.loop) over = true;
+          else time += real * speed;
+          if (time >= attached.clip.dur) time = tl.loop ? time % attached.clip.dur : last;
           if (host.rate() !== 0) host.rate(0);
         }
       }

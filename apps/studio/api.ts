@@ -38,10 +38,10 @@ export interface StudioApi {
   /** Long jobs running now ("Đo tất cả", "Quét tất cả", the Compare buttons): n of N done, and their stop. */
   tasks: { list(): { id: string; label: string; done: number; total: number }[]; cancel(id: string): void };
   /** Studio v2 L6: undo and redo (apps/studio/ui/history.ts), as Ctrl+Z and Ctrl+Shift+Z do; false when there was
-   *  nothing to take back. `list()`: the labels of both stacks, oldest first. U4.4: all three act on the scope now (the
+   *  nothing to take back, a promise when the step asks a server (false when it was refused). `list()`: the labels of both stacks, oldest first. U4.4: all three act on the scope now (the
    *  project, the workspace and the item, or the workshop's character); `rows()` lists every entry with its scope and
    *  whether it is of the scope now. */
-  history: { undo(): boolean; redo(): boolean; list(): { undo: string[]; redo: string[] }; rows(): ReturnType<typeof history.rows> };
+  history: { undo(): boolean | Promise<boolean>; redo(): boolean | Promise<boolean>; list(): { undo: string[]; redo: string[] }; rows(): ReturnType<typeof history.rows> };
   /** Studio v2 L7 (apps/studio/state.ts): where the Studio is, whole; back to such a state, part by part in a fixed
    *  order (which parts went and which could not); the address that opens it there (now by default). */
   snapshot(): StudioState;

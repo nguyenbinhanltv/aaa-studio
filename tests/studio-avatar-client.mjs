@@ -5,6 +5,8 @@
 //              in upper and lower case, an unknown code with an English message, an English message with no code, a
 //              non-JSON 500 and no answer at all. Each toasts "Không đổi được tên: <Vietnamese words>", never a code,
 //              an HTTP status or the server's English
+//   picture    a file named .png that is no picture, half of one and one wider than 8,192 px are each refused as a source
+//              picture with words that say so, and none is kept; the whole one is taken
 //   thrown     plain errors thrown under the client (an "HTTP 404" Error, fetch's TypeError, an English SyntaxError, a
 //              bare code) are worded too
 //   single     with a slow server the list is read one at a time; three refresh() calls during a read coalesce into
@@ -132,6 +134,28 @@ try {
   }
   await other.context().close()
   say('words:', CASES.length, 'routed refusals, each in Vietnamese words, no code or status')
+
+  // ---- picture: what the real server and the client refuse as a source picture
+  const pictures = await v(async () => {
+    const draw = async (w, h) => {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d')
+      for (let i = 0; i < 4000; i++) (g.fillStyle = `hsl(${(i * 7) % 360} 60% 50%)`), g.fillRect((i * 13) % w, (i * 29) % h, 9, 9)
+      return new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/png'))).arrayBuffer())
+    }
+    const whole = await draw(300, 400)
+    const out = {}
+    for (const [name, bytes] of Object.entries({ text: new TextEncoder().encode('not a picture'), half: whole.slice(0, whole.length >> 1), wide: await draw(9000, 20), whole })) {
+      window.__toasts = []
+      await window.__studio.commands.run('avatar.sourcePick', new File([bytes], 'a.png', { type: 'image/png' }))
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      out[name] = { toasts: window.__toasts, source: window.__studio.avatar.early.state().source }
+    }
+    return out
+  })
+  report.pictures = pictures
+  for (const name of ['text', 'half', 'wide']) assert(!pictures[name].source && pictures[name].toasts.some((t) => t.includes('Không tải được ảnh nguồn: Không đọc được ảnh này')), `${name}: ${JSON.stringify(pictures[name])}`)
+  assert(pictures.whole.source, 'the whole picture is refused: ' + JSON.stringify(pictures.whole))
+  say('picture: not a picture, half of one and a too wide one refused in words')
 
   // ---- thrown: plain errors under the client
   const thrown = await v(async () => {

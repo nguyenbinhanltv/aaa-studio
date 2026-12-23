@@ -12,6 +12,7 @@ import * as T from "three";
 import { catalog, markers, recordSockets, validate, type Variant } from "../../../../packages/vfx/library/koi-runtime.mjs";
 import { tide } from "../../../../packages/vfx/library/koi-stage.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
+import { finds, fold } from "../../ui/find";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
@@ -25,12 +26,12 @@ const FPS = 60,
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 // The lab's six buttons, in the order of tide()'s `layers`.
 const LAYERS = [
-  { id: "trail", name: t("52 Blade trail"), hint: t("The trail reads the blade's two sockets and the flow map (51).") },
-  { id: "sparks", name: t("54 Sparks"), hint: t("Only on a hit: one of the three impacts kept ready.") },
-  { id: "refraction", name: t("55 Refraction"), hint: t("A refracting ring over the whole picture after the hit."), motion: true },
-  { id: "camera", name: t("56 Camera"), hint: t("Compare at 750 ms: with it off the camera stands still."), motion: true },
-  { id: "spirit", name: t("57 Spirit beast"), hint: t("A koi with seven bones swims round the figure.") },
-  { id: "transform", name: t("58 Transformation"), hint: t("The body and blade light up with the spirit beast.") },
+  { id: "trail", name: t("Blade trail"), hint: t("The trail reads the blade's two sockets and the flow map.") },
+  { id: "sparks", name: t("Sparks"), hint: t("Only on a hit: one of the three impacts kept ready.") },
+  { id: "refraction", name: t("Refraction"), hint: t("A refracting ring over the whole picture after the hit."), motion: true },
+  { id: "camera", name: t("Camera"), hint: t("Compare at 750 ms: with it off the camera stands still."), motion: true },
+  { id: "spirit", name: t("Spirit beast"), hint: t("A koi with seven bones swims round the figure.") },
+  { id: "transform", name: t("Transformation"), hint: t("The body and blade light up with the spirit beast.") },
 ];
 /** The lab's six moments. */
 const MOMENTS: [string, number][] = [
@@ -145,11 +146,11 @@ export function koiRoom(): LabHost {
       ctx.panel.append(stats);
 
       // ---- 60: the variants, a search over their names, their five values and files. Every change goes through validate().
-      head(t("60 Move library"));
+      head(t("Move library"));
       ctx.text("room.find", t("Search"), "", (text) => {
-        const q = text.trim().toLowerCase();
+        const wanted = finds(text);
         // A style, not `hidden`: the buttons' own display would win over the attribute.
-        names.forEach(({ b }, i) => (b.style.display = libName(look.variants[i].name).toLowerCase().includes(q) ? "" : "none"));
+        names.forEach(({ b }, i) => (b.style.display = wanted(fold(libName(look.variants[i].name))) ? "" : "none"));
       }, t("Find a move by name"));
       const names = look.variants.map((p, i) => {
         const b = ctx.command("room.variant", libName(p.name), () => choose(i), t("{name}: see and edit this move", { name: libName(p.name) }));
@@ -239,7 +240,7 @@ export function koiRoom(): LabHost {
       look.variants.forEach((_, i) => icon(i));
 
       // ---- 51: the flow map on the paint pad: drag in the direction the trail should be pulled.
-      head(t("51 Flow map"));
+      ctx.fold("flow", t("Flow map"));
       const board = (pad = paintPad(ctx, {
         changed() {
           fx.map.needsUpdate = true;
@@ -252,7 +253,7 @@ export function koiRoom(): LabHost {
       note(t("Drag the brush along the flow: red is across, green is up and down, 128 is still. The eraser makes it still again. One PNG serves all three moves and is saved apart from the JSON."));
 
       // ---- 52: the blade's sockets at the six moments, recorded from the stage with recordSockets().
-      head(t("52 Blade sockets"));
+      ctx.fold("sockets", t("Blade sockets"));
       const sockets = h("table", { data: { hook: "sockets" }, class: "vx-bench vx-sockets" }, h("thead", null, h("tr", null, ...[t("Mark"), t("Hilt x, y, z"), t("Tip x, y, z")].map((c) => h("th", null, c)))));
       const rows = h("tbody");
       sockets.append(rows);

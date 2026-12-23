@@ -68,7 +68,7 @@ The exact times, crops and frame rates are `landing/works.json`, the one list be
 - **Themes.** The page follows the Studio's saved theme and offers the same switch.
 - **Motion.** Loops are muted, short and one at a time, with a **Dừng hình** button. With reduced motion every picture stands still.
 - **Flashes.** White-out frames are cut when the loop is captured (Ngọc Liệt ends before its flash). Each loop must stay under three flashes a second.
-- **Phone.** Hồng Nguyệt first, then name and button, then two columns. The page says beside the button that the Studio needs a wide screen.
+- **Phone.** Hồng Nguyệt first, then name and button, then two columns. The language stays in the bar; the theme goes to the foot. The page says beside the button that the Studio needs a wide screen.
 - **Without JavaScript.** Pictures, names, text and links remain.
 - **Weight.** Loops are 720 px, H.264, 84 to 277 KB; each loads only when about to play. 868 KB before scrolling, under the target of 900. No three.js on this page.
 - **Accessibility.** Contrast at least 4.5:1 in both themes, names over a dark veil, axe with no serious finding, everything by keyboard.
@@ -84,7 +84,7 @@ The exact times, crops and frame rates are `landing/works.json`, the one list be
 
 Checked on 2026-12-22 against a build of `main` at `15c3c9e0`: clip links open and hold the frame (`?ws=animation&item=hiyuki&clip=Hiyuki_Moon&t=1.4`). Room links hold it too when they name the clip as the Studio's own links do (`?ws=library&item=hiyuki&room=wyrm&clip=lib:wyrm&src=lib:wyrm&t=2.2`); an earlier version of this page said they play on, from an address without `clip`.
 
-On a machine without `HIYUKI.glb` the clip links open Hoạt ảnh with an empty stage and the Studio's own message naming the missing file. The page itself does not depend on the model.
+On a machine without `HIYUKI.glb` the clip links would open Hoạt ảnh with an empty stage, so a click on one of HIYUKI's pictures first says that her model is missing and which pictures open without it (`page.ts`, asked for at the first click). The page itself does not depend on the model.
 
 ## Steps
 

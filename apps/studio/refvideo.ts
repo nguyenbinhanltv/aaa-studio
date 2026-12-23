@@ -6,12 +6,15 @@ import { t } from "./lang";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { pressed } from "./ui/field";
-import { button, TOOL } from "./ui/button";
+import { numberField, pressed } from "./ui/field";
+import { button, offWhy, TOOL } from "./ui/button";
 import { emptyState } from "./ui/bits";
+import { history } from "./ui/history";
 import { icon } from "./ui/icons";
 import { slider } from "./ui/slider";
 import { projectKey } from "./project/storage";
+import { toast } from "./toast";
+import { workspace, type WorkspaceId } from "./workspaces";
 
 export type RefMode = "side" | "over" | "off";
 interface RefHost {
@@ -38,7 +41,7 @@ const KEY = projectKey("refVideo");
 const DRIFT = 2;
 
 function load(): Saved {
-  const base: Saved = { mode: "side", opacity: 0.5, size: 0.42, diff: false, files: {} };
+  const base: Saved = { mode: "side", opacity: 0.5, size: 0.34, diff: false, files: {} };
   try {
     return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
   } catch {
@@ -63,16 +66,15 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   file.accept = "video/*";
   file.hidden = true;
   file.dataset.act = "ref-file";
+  // Taken off, the file's own name still brings back how it was matched.
+  const removeB = button({ variant: "ghost", size: "sm", cmd: "ref.close", attrs: { title: t("Take the video off the stage. Its offset and FPS are kept by its file name") } }, t("Remove"));
   const openB = button({ variant: "outline", size: "sm", cmd: "ref.open", attrs: { title: t("Choose a video on this machine. It opens in this browser only: it is not uploaded anywhere and is not part of a build") } }, t("Change the video…"));
-  const name = h("span", { class: "min-w-0 flex-1 truncate text-sm font-semibold text-fg" });
-  const top = h("div", { class: "flex items-center gap-2 [&>button]:w-auto" }, name, openB);
+  const name = h("span", { class: "min-w-0 basis-full truncate text-sm font-semibold text-fg" });
+  const top = h("div", { class: "flex flex-wrap items-center gap-2 [&>button]:w-auto" }, name, openB, removeB);
   // UX9: until a video is in, the panel is one sentence and one button; its settings come with the video.
   const said = h("span");
-  const empty = emptyState({
-    icon: icon("video"),
-    say: said,
-    actions: [button({ cmd: "ref.open", attrs: { title: t("Choose a video on this machine. It opens in this browser only: it is not uploaded anywhere") } }, t("Open a video…"))],
-  });
+  const firstB = button({ cmd: "ref.open", attrs: { title: t("Choose a video on this machine. It opens in this browser only: it is not uploaded anywhere") } }, t("Open a video…"));
+  const empty = emptyState({ icon: icon("video"), say: said, actions: [firstB] });
 
   const modes = h("div", { class: "chips" });
   for (const [m, text, what] of [
@@ -129,12 +131,16 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   scrub.addEventListener("keydown", quiet);
   // Studio v2 L1: the drawer's buttons as commands.
   const group = t("Reference");
+  // Nothing to set before a video is in (Ctrl+K lists these commands anywhere).
+  const some = { enabled: () => loaded, why: () => t("no reference video yet") };
   commands.add(
     { id: "ref.open", title: t("Open a reference video"), group, run: () => file.click() },
+    { id: "ref.close", title: t("Remove the reference video"), group, ...some, run: () => close() },
     {
       id: "ref.mode",
       title: t("Video beside the stage, over the picture or hidden"),
       group,
+      ...some,
       run(m) {
         if (m !== "side" && m !== "over" && m !== "off") return;
         saved.mode = m;
@@ -146,16 +152,17 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       id: "ref.diff",
       title: t("Difference (with Over)"),
       group,
+      ...some,
       run() {
         saved.diff = !saved.diff;
         keep();
         draw();
       },
     },
-    { id: "ref.follow", title: t("The video follows the clip"), group, run: () => setFollow(!follow) },
-    { id: "ref.match", title: t("Match the video frame with the clip frame"), group, run: () => match() },
-    { id: "ref.nudge", title: t("Shift the video by 1 frame"), group, run: (by) => nudge(Number(by) < 0 ? -1 : 1) },
-    { id: "ref.step", title: t("Video back or forward 1 frame"), group, run: (by) => stepVideo(Number(by) < 0 ? -1 : 1) },
+    { id: "ref.follow", title: t("The video follows the clip"), group, ...some, run: () => setFollow(!follow) },
+    { id: "ref.match", title: t("Match the video frame with the clip frame"), group, enabled: () => loaded && clipT() !== undefined, why: () => (loaded ? t("no clip is on the time bar") : some.why()), run: () => match() },
+    { id: "ref.nudge", title: t("Shift the video by 1 frame"), group, ...some, run: (by) => nudge(Number(by) < 0 ? -1 : 1) },
+    { id: "ref.step", title: t("Video back or forward 1 frame"), group, ...some, run: (by) => stepVideo(Number(by) < 0 ? -1 : 1) },
   );
   const ownOut = h("output", { class: "w-10 flex-none text-right text-xs text-dim tabular-nums" });
   // Studio U0.3 (rule "No per-frame DOM writes"): frame() runs every frame, so each readout is one fixed text node,
@@ -164,20 +171,18 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   scrub.classList.add("min-w-0", "flex-1");
   own.append(back, scrub, fwd, ownOut);
 
-  const rateRow = h("div", { class: "lab-row lab-body" }),
-    rate = h("input", { class: "ui-input h-7 w-16 px-2 text-xs tabular-nums", "aria-label": "FPS video" });
-  rate.type = "number";
-  rate.min = "1";
-  rate.max = "240";
-  rate.step = "1";
-  rate.onkeydown = (e) => e.stopPropagation();
-  rate.onchange = () => {
-    fps = Math.min(240, Math.max(1, Math.round(Number(rate.value)) || 30));
-    remember();
-    draw();
-  };
-  rate.title = t("Frames per second of the video (usually 30 or 60)");
-  rateRow.append(h("label", null, "FPS video"), rate);
+  const rate = numberField({
+    label: "FPS video",
+    min: 1,
+    max: 240,
+    step: 1,
+    value: fps,
+    hook: "ref-fps",
+    attrs: { title: t("Frames per second of the video (usually 30 or 60)") },
+    onInput: (v) => change("fps", Math.round(v), "FPS video"),
+    onCommit: history.seal,
+  });
+  rate.root.addEventListener("keydown", quiet);
 
   const readout = h("p", { class: "st-soon", data: { hook: "ref-readout" } });
   const readText = readout.appendChild(document.createTextNode(""));
@@ -185,7 +190,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     if (t.data !== s) t.data = s;
   };
   const heading = (text: string) => h("h3", { class: "mt-4 mb-1 text-sm font-semibold text-fg" }, text);
-  const settings = h("div", { hidden: true }, top, heading(t("View", "how")), modes, opacityRow, sizeRow, heading(t("Match with the clip")), sync, own, rateRow);
+  const settings = h("div", { hidden: true }, top, heading(t("View", "how")), modes, opacityRow, sizeRow, heading(t("Match with the clip")), sync, own, rate.root);
   pane.append(file, empty, settings, readout);
 
   // ---- State ----
@@ -194,6 +199,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     loaded = false,
     failed = false,
     shown = -1;
+  /** The video in use, which comes back when the next file cannot be read. */
+  let kept: { src: Blob; label: string } | null = null;
   function remember() {
     if (!fileName) return;
     saved.files[fileName] = { offset, fps, ...(tall ? { tall } : {}) };
@@ -208,6 +215,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     const f = file.files?.[0];
     if (f) open(f, f.name);
     file.value = "";
+    // Asked for by its name (Ctrl+K) somewhere else: go where it shows, and where what went wrong is said.
+    if (f && !pane.checkVisibility()) void commands.run("ui.show", "tab:reference");
   };
   function open(src: Blob, label: string) {
     if (url) URL.revokeObjectURL(url);
@@ -218,23 +227,42 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     fps = was?.fps ?? 30;
     tall = was?.tall ?? 0;
     loaded = failed = false;
+    // The new file stands at its first frame, whatever the one before showed.
+    shown = -1;
     video.src = url;
     draw();
     video.load();
     return new Promise<boolean>((ok) => {
       video.onloadeddata = () => {
         loaded = true;
+        kept = { src, label };
         seekBar.range(0, video.duration || 0);
         draw();
         ok(true);
       };
       video.onerror = () => {
         loaded = false;
+        if (kept && kept.src !== src) {
+          toast(t("Could not open {fileName}. {label} stays.", { fileName: label, label: kept.label }), { error: true });
+          return void open(kept.src, kept.label).then(() => ok(false));
+        }
+        kept = null;
         failed = true;
         draw();
         ok(false);
       };
     });
+  }
+  function close() {
+    video.onloadeddata = video.onerror = null;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+    url = fileName = "";
+    loaded = failed = false;
+    kept = null;
+    draw();
   }
   /** The frame a time falls in; a seek goes to its middle, so the decoder never shows the one before. */
   const frameAt = (t: number) => Math.floor(t * fps + 1e-4);
@@ -259,17 +287,26 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   function match() {
     const t = clipT();
     if (!loaded || t === undefined) return;
-    offset = frameAt(video.currentTime) / fps - t;
-    // Whole frames of the video, so the same clip frame always gives the same video frame.
-    offset = Math.round(offset * fps) / fps;
-    remember();
+    shift(frameAt(video.currentTime) / fps - t, matchB.textContent!);
     setFollow(true);
   }
-  function nudge(by: number) {
-    offset = Math.round((offset + by / fps) * fps) / fps;
-    remember();
-    shown = -1;
-    draw();
+  const nudge = (by: number) => shift(offset + by / fps, (by < 0 ? minus : plus).title);
+  /** A new offset, in whole frames of the video, so the same clip frame always gives the same video frame. */
+  const shift = (to: number, label: string) => change("offset", Math.round(to * fps) / fps, label);
+  /** The offset or the frame rate, a step of the history, for this file only. */
+  function change(what: "offset" | "fps", now: number, label: string) {
+    const was = what === "fps" ? fps : offset,
+      of = fileName;
+    const put = (v: number) => {
+      if (of !== fileName) return void ((saved.files[of] = { ...saved.files[of], [what]: v }), keep());
+      if (what === "fps") fps = v;
+      else offset = v;
+      shown = -1;
+      remember();
+      draw();
+    };
+    put(now);
+    if (now !== was) history.push({ label, mergeKey: what === "fps" ? "ref.fps" : undefined, by: "workspace", undo: () => put(was), redo: () => put(now) });
   }
 
   /** The video's box last written: Cạnh places it every frame, so the style is touched only when the box moves. */
@@ -293,8 +330,11 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   function draw() {
     name.textContent = name.title = fileName;
     said.textContent = failed ? t("Could not open {fileName}. Choose another video.", { fileName }) : fileName ? t("Opening {fileName}…", { fileName }) : t("Open the original video to compare size, coverage and length 1:1 with the clip.");
+    // The part that goes hands the keyboard's place to the one that comes.
+    const had = (loaded ? empty : settings).contains(document.activeElement);
     empty.hidden = loaded;
     settings.hidden = readout.hidden = !loaded;
+    if (had) (loaded ? openB : firstB).focus();
     opacityRow.hidden = saved.mode !== "over";
     sizeRow.hidden = saved.mode !== "side";
     // Studio v2 L6: toggles say so with aria-pressed, beside the old class.
@@ -303,10 +343,11 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     diffB.disabled = saved.mode !== "over";
     followB.classList.toggle("on", follow);
     followB.setAttribute("aria-pressed", String(follow));
-    for (const b of [matchB, minus, plus, back, fwd, followB]) b.disabled = !loaded;
+    offWhy(matchB, noClip && t("Choose a clip first: there is no clip frame to match with"));
+    for (const b of [minus, plus, back, fwd, followB]) b.disabled = !loaded;
     scrub.disabled = !loaded;
-    rate.value = String(fps);
-    video.hidden = !loaded || saved.mode === "off";
+    rate.set(fps);
+    video.hidden = !loaded || !here || saved.mode === "off";
     video.classList.toggle("over", saved.mode === "over");
     video.style.opacity = saved.mode === "over" ? String(saved.opacity) : "1";
     video.style.mixBlendMode = saved.mode === "over" && saved.diff ? "difference" : "normal";
@@ -326,7 +367,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       readText,
       [
         `Video ${video.currentTime.toFixed(2)} s · frame ${v}/${Math.round(video.duration * fps)}`,
-        ...(at === undefined ? [] : [`clip frame ${Math.round(at * host.fps())}`]),
+        ...(at === undefined ? [] : [t("clip frame {n}", { n: Math.round(at * host.fps()) })]),
         t("offset {x}f", { x: lead >= 0 ? "+" + lead : lead }),
         ...(tall ? [`1 H = ${tall} px`] : []),
         ...(follow ? [] : [t("scrubbed by hand")]),
@@ -334,16 +375,34 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     );
   }
 
+  /** The workspace on show has this tab (Hoạt ảnh, Kỹ năng VFX). In another one nothing could hide the video or take it
+   *  off, so it waits there, off the picture. */
+  let here = false,
+    ws = "",
+    noClip = false;
   /** Each frame, from the studio's loop: hold the video on the clip's frame, or let it play at the clip's speed. */
   function frame() {
     if (!loaded) return;
+    if (shell.dataset.ws !== ws) {
+      ws = shell.dataset.ws ?? "";
+      here = !!ws && workspace(ws as WorkspaceId).inspector.includes("reference");
+      draw();
+    }
+    if (!here) {
+      if (!video.paused) video.pause();
+      return;
+    }
     if (saved.mode === "side") place();
+    const t = clipT();
+    if (noClip !== (t === undefined)) {
+      noClip = !noClip;
+      draw();
+    }
     if (!follow) {
       scrub.value = String(video.currentTime);
       say();
       return;
     }
-    const t = clipT();
     if (t === undefined) {
       if (!video.paused) video.pause();
       say();

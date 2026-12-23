@@ -7,8 +7,9 @@
 //   - a project with no capability offers Nhân vật and Hoạt ảnh only; each capability opens its own workspace
 //   node tests/project-session.mjs
 import assert from 'node:assert/strict'
-import { projectSession } from '../apps/studio/project/lifecycle.ts'
-import { workspaceAccess } from '../apps/studio/project/capabilities.ts'
+import './lib/studio-modules.mjs'
+const { projectSession } = await import('../apps/studio/project/lifecycle.ts')
+const { workspaceAccess } = await import('../apps/studio/project/capabilities.ts')
 
 const project = (capabilities = []) => ({ id: 'p', name: 'P', entry: '/projects/p/index.html', capabilities })
 const calls = []

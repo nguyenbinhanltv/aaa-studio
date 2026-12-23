@@ -37,7 +37,8 @@ export function undoScope(o: {
 export const elsewhere = (n: { skipped: number; places: string[] }) => t("{skipped} steps in {places}{x}", { skipped: n.skipped, places: n.places.slice(0, 2).join(", "), x: n.places.length > 2 ? "…" : "" });
 
 /** Ctrl+Z or Ctrl+Shift+Z in the scope now (U4.4), with the message: what was taken back, and the newer steps of
- *  other places it left; with nothing here, where the steps are. */
+ *  other places it left; with nothing here, where the steps are. A step that asks a server has its message once it is
+ *  saved, and none when it was refused: the change says so itself. */
 function step(way: "undo" | "redo") {
   const n = history.next(way),
     back = way === "undo";
@@ -45,9 +46,20 @@ function step(way: "undo" | "redo") {
     if (n.skipped) toast(back ? t("Nothing left to undo here: {n}", { n: elsewhere(n) }) : t("Nothing left to redo here: {n}", { n: elsewhere(n) }));
     return false;
   }
+  const at = document.activeElement,
+    name = at?.getAttribute("aria-label");
   const ok = way === "undo" ? history.undo() : history.redo();
-  if (ok) toast((back ? t("Undone: {label}", { label: n.label }) : t("Redone: {label}", { label: n.label })) + (n.skipped ? t(" · {n} left as they are", { n: elsewhere(n) }) : ""));
-  return ok;
+  // A panel that was drawn again (a uniform's rows): the control in the place of the one that had the focus takes it.
+  if (at && name && !at.isConnected) {
+    const now = [...document.querySelectorAll<HTMLElement>(`#studio [aria-label="${CSS.escape(name)}"]`)].find((n) => n.checkVisibility());
+    now?.focus();
+    if (now instanceof HTMLInputElement) now.select();
+  }
+  const say = (saved: boolean) => {
+    if (saved) toast((back ? t("Undone: {label}", { label: n.label! }) : t("Redone: {label}", { label: n.label! })) + (n.skipped ? t(" · {n} left as they are", { n: elsewhere(n) }) : ""));
+    return saved;
+  };
+  return typeof ok === "boolean" ? say(ok) : ok.then(say);
 }
 
 export const undoCommands: Command[] = [

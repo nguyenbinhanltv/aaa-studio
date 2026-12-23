@@ -6,6 +6,7 @@
 //   seal()        the gesture ended (the slider's change event, Enter in a number box)
 //   undo(), redo() Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y outside text fields (the commands are apps/studio/mount/undo.ts's)
 //   take(entry)   the "Hoàn tác" of a message: undoes that entry even when newer ones lie on top of it
+//   made, holds() the message's side of it (apps/studio/toast.ts): the entry pushed just now, and whether it is still done
 // While an entry is undone or redone, push() is ignored, so the code it calls may record as it always does.
 // 100 entries deep.
 //
@@ -14,7 +15,8 @@
 // the newest entry of the scope now and leave the others where they are, so Ctrl+Z in Nhân vật cannot undo a field of
 // Xưởng nhân vật; next() says how many newer entries of other places were left, for the notice. An entry `by:
 // "workspace"` (a stage or bar setting) belongs to its workspace whatever the item. A new entry clears what could be
-// redone in its own scope only. An entry whose undo or redo throws stays where it was, and the error goes on.
+// redone in its own scope only. An entry whose undo or redo throws stays where it was, and the error goes on. One that
+// asks a server answers with a promise: when it was refused (false), the entry goes back where it was.
 
 /** Where an entry was made: the project, the workspace id and the item (or the workshop's character). */
 export interface Scope {
@@ -26,8 +28,9 @@ export interface Scope {
 export interface Entry {
   /** What the user did, in words ("Sân Lưới trung tính", "uProgress"). */
   label: string;
-  undo(): void;
-  redo(): void;
+  /** A change that a server keeps answers whether it was saved; false puts the step back. */
+  undo: (() => void) | (() => Promise<boolean>);
+  redo: (() => void) | (() => Promise<boolean>);
   /** Entries with the same key merge while the top one is open (one slider, one colour well). */
   mergeKey?: string;
   /** "item" (the default): the item in its workspace; "workspace": the workspace whatever the item. */
@@ -41,9 +44,16 @@ type Open = Entry & { sealed?: boolean; scope: Scope };
 const done: Open[] = [],
   undone: Open[] = [];
 let replaying = false,
-  soon = false;
+  soon = false,
+  made: Entry | null = null;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
+/** The entry is the one just made, until the code that pushed it has finished. */
+function just(e: Entry) {
+  made = e;
+  queueMicrotask(() => (made = null));
+  return e;
+}
 
 const NOWHERE: Scope = { project: "", ws: "", item: "" };
 let where: () => Scope = () => NOWHERE;
@@ -58,27 +68,47 @@ function newest(stack: Open[], here: Scope) {
   return -1;
 }
 
-function replay(e: Entry, way: "undo" | "redo") {
+/** True, or a promise of whether the step was saved, for one that asks a server. */
+type Moved = boolean | Promise<boolean>;
+
+/** Run the undo or redo of entry `i` of a stack and move it to the other one (`to` null: it is dropped). It leaves at
+ *  once, so the next press takes the next one, and comes back when its server refused it. */
+function replay(from: Open[], i: number, to: Open[] | null, way: "undo" | "redo"): Moved {
+  const e = from[i];
+  let answer: unknown;
   replaying = true;
   try {
-    e[way]();
+    answer = e[way]();
   } finally {
     replaying = false;
   }
+  from.splice(i, 1);
+  to?.push(e);
+  changed();
+  if (!(answer instanceof Promise)) return true;
+  const back = () => {
+    if (from.includes(e)) return; // pressed back meanwhile
+    const at = to?.indexOf(e) ?? -1;
+    if (at >= 0) to!.splice(at, 1);
+    from.splice(i, 0, e);
+    changed();
+  };
+  return answer.then(
+    (saved) => saved !== false || (back(), false),
+    (error) => {
+      back();
+      throw error;
+    },
+  );
 }
 
 /** Move the newest entry of the scope now from one stack to the other, running its undo or redo; an entry that
  *  throws stays where it was. */
-function move(from: Open[], to: Open[], way: "undo" | "redo"): boolean {
+function move(from: Open[], to: Open[], way: "undo" | "redo"): Moved {
   const i = newest(from, where());
   if (i < 0) return false;
-  const e = from[i];
-  e.sealed = true;
-  replay(e, way);
-  from.splice(i, 1);
-  to.push(e);
-  changed();
-  return true;
+  from[i].sealed = true;
+  return replay(from, i, to, way);
 }
 
 export const history = {
@@ -94,35 +124,36 @@ export const history = {
       top.redo = e.redo;
       top.label = e.label;
       changed();
-      return top;
+      return just(top);
     }
     if (top) top.sealed = true;
     done.push(entry);
     if (done.length > DEPTH) done.shift();
     changed();
-    return entry;
+    return just(entry);
   },
   /** Close the open entry: the next push starts a new one, whatever its key. */
   seal() {
     const top = done.at(-1);
     if (top) top.sealed = true;
   },
-  /** Undo the newest entry of the scope now; false when it has none. */
-  undo: (): boolean => move(done, undone, "undo"),
-  /** Redo the newest undone entry of the scope now; false when it has none. */
-  redo: (): boolean => move(undone, done, "redo"),
+  /** Undo the newest entry of the scope now; false when it has none, or when its server refused. */
+  undo: () => move(done, undone, "undo"),
+  /** Redo the newest undone entry of the scope now; false when it has none, or when its server refused. */
+  redo: () => move(undone, done, "redo"),
   /** Undo this one entry (a message's "Hoàn tác"), wherever it was made: on top it leaves for the redo stack; deeper,
    *  it is undone and dropped. */
-  take(e: Entry): boolean {
+  take(e: Entry): Moved {
     const i = done.indexOf(e as Open);
     if (i < 0) return false;
-    const top = i === done.length - 1;
-    replay(e, "undo");
-    done.splice(i, 1);
-    if (top) undone.push(e as Open);
-    changed();
-    return true;
+    return replay(done, i, i === done.length - 1 ? undone : null, "undo");
   },
+  /** The entry the code running now has pushed: a message it shows ("Đã xóa … · Hoàn tác") is about that step. */
+  get made() {
+    return made;
+  },
+  /** The entry is done and take() can undo it; false once it was undone, or left the bottom of the stack. */
+  holds: (e: Entry) => done.includes(e as Open),
   /** An entry is being undone or redone now. */
   get replaying() {
     return replaying;

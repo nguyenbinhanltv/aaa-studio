@@ -30,6 +30,7 @@ import { offer } from "../../ui/palette";
 import { computed, effect, signal, type Read } from "../../ui/store";
 import { errorWords, fileBytes, type AvatarApi, type Character, type Early } from "../api";
 import type { Place } from "../steps";
+import { changeScope } from "../scope";
 import type { avatarStage } from "../stage";
 import {
   applyPlacement,
@@ -487,8 +488,9 @@ export function proportionStep(o: {
       if (loadedId) teardown();
       return;
     }
-    // Another character, or this one changed on the server (an undo while away, the agent): read it again.
-    if (c.id !== loadedId || (status.peek() !== "loading" && c.updatedAt !== stamp && !saving && !gesture && !guideGesture)) void enter(c.id);
+    // Another character, or this one changed on the server (an undo while away, the agent): read it again. A list asked
+    // before our own save and answered after it holds the time before: nothing changed there.
+    if (c.id !== loadedId || (status.peek() !== "loading" && c.updatedAt > (stamp ?? "") && !saving && !gesture && !guideGesture)) void enter(c.id);
   });
 
   /* ---------- saving and undo ---------- */
@@ -539,7 +541,7 @@ export function proportionStep(o: {
     const after = prop.peek();
     if (!g || !after || same(g.before, after)) return;
     void saveProp(g.id, after);
-    history.push({ label: g.label, undo: () => restoreProp(g.id, g.before), redo: () => restoreProp(g.id, after) });
+    history.push({ label: g.label, scope: changeScope(o, "proportion"), undo: () => restoreProp(g.id, g.before), redo: () => restoreProp(g.id, after) });
   }
   /** setPart: the part's values, kept only when they can be stored. */
   function setPart(which: Part, v: { scale: number; off: { x: number; y: number; z: number } }) {
@@ -559,7 +561,7 @@ export function proportionStep(o: {
     const after = tv.peek();
     if (!g || same(g.before, after)) return;
     void saveGuides(g.id, after);
-    history.push({ label: g.label, undo: () => restoreGuides(g.id, g.before), redo: () => restoreGuides(g.id, after) });
+    history.push({ label: g.label, scope: changeScope(o, "proportion"), undo: () => restoreGuides(g.id, g.before), redo: () => restoreGuides(g.id, after) });
   }
 
   /* ---------- actions ---------- */
@@ -708,7 +710,7 @@ export function proportionStep(o: {
       r = ro();
     panel.hidden = !on;
     if (!on) return;
-    put(state, st === "loading" ? t("Loading the model…") : st === "empty" ? t("The head and body are not joined yet: ask the agent in the Check meshes step.") : st === "error" ? t("This step's model could not be opened.") : o.locked() ? t("The agent is working on this character: view only.") : r ? t("A past step: view only. Go back to this step to change it.") : keyText(t("Every change saves itself; Ctrl+Z to undo.")));
+    put(state, st === "loading" ? t("Loading the model…") : st === "empty" ? t("The head and body are not joined yet: ask the agent in the Meshes step.") : st === "error" ? t("This step's model could not be opened.") : o.locked() ? t("The agent is working on this character: view only.") : r ? t("A past step: view only. Go back to this step to change it.") : keyText(t("Every change saves itself; Ctrl+Z to undo.")));
     for (const s of panel.querySelectorAll<HTMLElement>(".av-prop-sec")) s.hidden = st !== "ready";
     guideBox.hidden = st !== "ready" || !hasGuides();
   });
@@ -792,6 +794,7 @@ export function proportionStep(o: {
   const watch = new ResizeObserver(measureViews);
   for (const f of figs) watch.observe(f);
   watch.observe(o.viewport);
+  o.stage.cover("right", views);
 
   const viewScene = new T.Scene();
   viewScene.background = new T.Color(0x3a3d44); // check-ui: ok the frames' own scene: its ground and its lights
@@ -830,7 +833,7 @@ export function proportionStep(o: {
   };
   const gizmoOn = () => !!gizmo && !!fit && !!prop.peek() && ready.peek() && !ro.peek() && !!mainCam && !!canvasRect;
   const hooks = renderHooks(scene);
-  hooks.before("proportion.gizmo", (renderer, _scene, camera) => {
+  o.stage.before((renderer, camera) => {
     if (!own || drawing) return;
     if (!canvas) {
       canvas = renderer.domElement;
@@ -1046,6 +1049,12 @@ export function proportionStep(o: {
         else out[hd.key] = page(hd.hit.getWorldPosition(w));
       }
       return out;
+    },
+    /** The whole figure's box on the page. */
+    figure() {
+      const b = fit && fitBox(fit.root);
+      const at = b && [0, 1, 2, 3, 4, 5, 6, 7].map((i) => page(new T.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z))!);
+      return at && mainCam && { left: Math.min(...at.map((p) => p.x)), right: Math.max(...at.map((p) => p.x)), top: Math.min(...at.map((p) => p.y)), bottom: Math.max(...at.map((p) => p.y)) };
     },
     /** The middle of the head and of the body on the page, for a click that chooses one. */
     parts() {

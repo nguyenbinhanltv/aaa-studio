@@ -202,6 +202,8 @@ try {
       const tag = url === '/' ? 'root' : url.replace(/\W+/g, '-').replace(/^-|-$/g, '')
       for (const s of [0.5, 1.5, 3]) {
         await page.waitForTimeout(Math.max(0, s * 1000 - (Date.now() - t0)))
+        // As in studio-boot.mjs: on a busy machine the page can have no body yet at the first mark; what it must find stays.
+        if (!marks.length) await page.waitForFunction(() => document.body, null, { polling: 20 })
         const l = await looks(page)
         marks.push({ at: s, real: (Date.now() - t0) / 1000, ...l })
         if (shotDir) await page.screenshot({ path: path.join(shotDir, `boot-${tag}-${s}s.png`) })

@@ -5,7 +5,7 @@
 import { t } from "../lang";
 import { mode as control } from "../arenas/mode";
 import type { PracticeCtx } from "../arenas/practice";
-import { isOpponent, practicePanel, type Opponent } from "../arenas/practice-panel";
+import { isOpponent, keysOf, practicePanel, type Opponent } from "../arenas/practice-panel";
 import type { ShellHost } from "../project/host";
 import type { ProjectSession } from "../project/lifecycle";
 import { projectKey } from "../project/storage";
@@ -18,7 +18,7 @@ import type { Item, Shell } from "./parts";
 
 export function practiceRoom(o: {
   session: Pick<ProjectSession, "project" | "stage" | "caps">;
-  sh: Pick<Shell, "ws" | "section" | "transport">;
+  sh: Pick<Shell, "ws" | "section" | "transport" | "pop">;
   cast: Pick<Cast, "item" | "find" | "isBoss" | "show" | "fighterOf" | "playable">;
   host: Pick<ShellHost, "boss" | "dummy">;
   dummy: { readonly on: boolean };
@@ -43,6 +43,9 @@ export function practiceRoom(o: {
   const { practice } = session.caps;
   const { isBoss, fighterOf, playable } = cast;
   const OPPONENTS = practice?.opponents ?? [];
+  // The stand-in (projects/studio-demo/content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
+  // as herself when she is on stage.
+  const STAND_IN = practice?.standIn ?? { name: t("Stand-in fighter"), sub: t("No moves yet") };
   const hudOnPage = (on: boolean) => practice?.hud?.(on);
   // UX13: with no fighter of the project's on stage the stand-in is the subject: the item is put away (dress(), after
   // clean()), so the stage shows who will fight.
@@ -72,9 +75,7 @@ export function practiceRoom(o: {
   const roomFighter = computed(() => (!standIn() && fighterOf.has(o.onStage()) ? o.onStage() : ""));
   sh.section(
     practicePanel({
-      // The stand-in (projects/studio-demo/content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
-      // as herself when she is on stage.
-      standIn: practice?.standIn ?? { name: t("Stand-in fighter"), sub: t("No moves yet") },
+      standIn: STAND_IN,
       fighters: practice?.fighters ?? [],
       opponents: OPPONENTS,
       fighter: roomFighter,
@@ -160,11 +161,22 @@ export function practiceRoom(o: {
     },
   };
 
-  const keys: Command[] = [
+  /** Âm lượng, the one layer the fight leaves within reach; open before the fight, it waits under it. */
+  const volume = () => sh.pop("audio");
+  let before = false;
+  control.on((on) => void (before = on && !!volume()?.shown));
+  function closeVolume() {
+    const open = !!volume()?.shown;
+    if (open) volume()!.set(false);
+    return open;
+  }
+  const keys = (undraft: () => boolean): Command[] => [
     // The Phòng tập (G5): every key is the fight's but Esc (and M, C).
     // T in the fight: the next opponent (Studio Demo: stands still, or fights back). The card and the key are one choice.
     { id: "practice.swap", title: t("Change the opponent in the fight"), group: t("Training room"), keys: ["T"], scope: "captured", enabled: () => control.captured && OPPONENTS.length > 1, run: () => void fire("practice.opponent", OPPONENTS[(OPPONENTS.findIndex(([id]) => id === against.peek()) + 1) % OPPONENTS.length][0]) },
-    { id: "practice.leave", title: t("Leave control"), group: t("Training room"), keys: ["Escape"], scope: "captured", enabled: () => control.captured, run: () => api.leave() },
+    // Esc takes what was opened last, as everywhere: Âm lượng opened in the fight, then the fight. The bar's button (`now`)
+    // leaves at once.
+    { id: "practice.leave", title: t("Leave control"), group: t("Training room"), keys: ["Escape"], scope: "captured", enabled: () => control.captured, run: (now) => (now !== true && (undraft() || (!before && closeVolume())) ? undefined : api.leave()) },
   ];
   const list: Command[] = [
     { id: "practice.enter", title: t("Enter the fight (direct control)"), group: t("Training room"), enabled: () => !!practice, why: () => o.open.why(), run: () => api.enter() },
@@ -203,6 +215,16 @@ export function practiceRoom(o: {
     /** Another item came on stage: it fights as itself when it can. */
     own: () => standIn.set(false),
     opponents: OPPONENTS,
+    /** The fight's own keys, for the guide: those of who fights, then the project's fight buttons that have one. */
+    fightKeys(): [key: string, what: string][] {
+      if (!practice) return [];
+      const id = roomFighter.peek(),
+        buttons = session.caps.controls?.list ?? [];
+      return [
+        [fighterOf.get(id)?.name ?? STAND_IN.name, keysOf(practice.fighters, id)],
+        ...buttons.flatMap((c): [string, string][] => (c.kind === "action" && c.place === "practice" && c.key ? [[c.key, c.label]] : [])),
+      ];
+    },
     api,
     keys,
     commands: list,

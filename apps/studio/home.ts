@@ -46,11 +46,18 @@ function row(p: Row) {
   card.querySelector('[data-art]')!.append(...art(p))
   const title = card.querySelector('h2')!
   title.textContent = title.title = p.name
+  // Projects made before the form refused a name in use can share one: their cards then show the start of the id, which
+  // the project's address has too.
+  const id = names.filter((name) => name === plain(p.name)).length > 1 ? (/^local-([0-9a-f]{8})-/.exec(p.id)?.[1] ?? p.id) : ''
+  const called = id ? `${p.name} (${id})` : p.name
+  const twin = card.querySelector<HTMLElement>('[data-twin]')!
+  twin.hidden = !id
+  if (id) twin.textContent = t('Project id: {id}', { id })
   const count = p.assets === undefined ? (p.models ? tn('{n} model', '{n} models', p.models) : t('No model yet')) : tn('{n} asset', '{n} assets', p.assets)
   const at = opened[p.id]
   card.querySelector('[data-about]')!.textContent = count + ' · ' + (at ? t('Opened {at}', { at: whenOpened(at) }) : t('Not opened in this browser yet'))
-  launch.setAttribute('aria-label', t('Open the project {name}', { name: p.name }))
-  manage.setAttribute('aria-label', t('Assets of {name}', { name: p.name }))
+  launch.setAttribute('aria-label', t('Open the project {name}', { name: called }))
+  manage.setAttribute('aria-label', t('Assets of {name}', { name: called }))
   const url = new URL(p.entry, location.origin)
   if (!params.has('project') || params.get('project') === p.id) url.search = params.toString()
   url.searchParams.set('project', p.id)
@@ -72,8 +79,12 @@ function row(p: Row) {
   }
   return card
 }
+/** The names on the page: a new project may not take one, or its card could not be told from the other's. */
+let names: string[] = []
+const plain = (name: string) => name.trim().normalize('NFC').toLocaleLowerCase('vi')
 /** All cards, the last opened first; one main button on the page: open that project, or make the first one. */
 function show(projects: Row[]) {
+  names = projects.map((p) => plain(p.name))
   const cards = projects
     .map((p, i) => ({ p, i }))
     .sort((a, b) => (opened[b.p.id] ?? 0) - (opened[a.p.id] ?? 0) || a.i - b.i)
@@ -86,6 +97,14 @@ function show(projects: Row[]) {
 const form = document.querySelector<HTMLFormElement>('#create-project')!
 const nameField = form.querySelector('input')!
 const submit = form.querySelector('button')!
+/** What is wrong with the new project, said under its name; '' for nothing. */
+const problem = form.querySelector<HTMLElement>('#create-problem')!
+function say(text: string) {
+  problem.textContent = text
+  problem.hidden = !text
+  nameField.setAttribute('aria-invalid', String(!!text))
+}
+nameField.oninput = () => say('')
 document.title = t('Projects') + ' · AAA Studio'
 show(installed)
 if (params.has('project')) message.textContent = t('That project is not here. Choose one from the list.')
@@ -110,13 +129,20 @@ directory()
   })
 form.onsubmit = async (event) => {
   event.preventDefault()
-  if (!nameField.value.trim() || submit.disabled) return
+  const name = nameField.value.trim()
+  if (!name || submit.disabled) return
+  if (names.includes(plain(name))) {
+    say(t('There is already a project named “{name}”. Give this one another name.', { name }))
+    nameField.select()
+    return
+  }
+  say('')
   submit.disabled = true
   try {
-    const { id } = await directory(nameField.value.trim())
+    const { id } = await directory(name)
     location.assign('/editor.html?project=' + encodeURIComponent(id))
   } catch {
-    message.textContent = t('The project was not created. Check the project store and try again.')
+    say(t('The project was not created. Check the project store and try again.'))
     submit.disabled = false
   }
 }

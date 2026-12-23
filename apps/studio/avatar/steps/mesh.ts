@@ -4,7 +4,8 @@
 // unit, the recorded normalization and source orientation), shown one at a time on the workshop's spot of the shared
 // stage, drawn by the Studio's one renderer:
 //   - a plain grey solid for the whole mesh, both sides of the faces, to find faults (the file's own materials are
-//     only counted); the wireframe over it; turning slowly (0.45 rad/s) or still; Chính diện faces front;
+//     only counted); the wireframe over it; turning slowly (0.45 rad/s) or still;
+//   - Chính diện, and each Xoay 90°, stop the turning with the front to the camera, wherever the user has turned the view;
 //   - standing on the floor, fitted to the spot's height (as the kit's turntable frames each candidate);
 //   - the numbers in the Bước pane: vertices, triangles, materials of the file;
 //   - Dựng lại đầu, Dựng lại thân ask for the regenerate request with that part; Tách phần, UV, texture và ghép
@@ -14,7 +15,7 @@
 import { num, t } from "../../lang";
 import * as T from "three";
 import { h } from "../../ui/dom";
-import { button } from "../../ui/button";
+import { button, offWhy, WRAP } from "../../ui/button";
 import { commands, type Command } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
@@ -248,9 +249,23 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       raf = requestAnimationFrame(turn);
     }
   });
+  /** The front to the camera, standing still: on a mesh that goes on turning nobody can tell which side is the front. */
+  function front() {
+    spin.set(false);
+    angle = w.stage.facing();
+    if (table) table.rotation.y = angle;
+    return true;
+  }
+  // A quarter turn of the user's own file is judged by its front.
+  effect(() => {
+    const now = from.turned();
+    if (!now) return;
+    part.set(now.part);
+    front();
+  });
 
   // ---- commands -----------------------------------------------------------------------------------------------------
-  const why = () => (!here() ? t("only in the Check meshes step") : !files() ? t("there is no mesh yet") : undefined);
+  const why = () => (!here() ? t("only in the Meshes step") : !files() ? t("there is no mesh yet") : undefined);
   const list: Command[] = [
     { id: "avatar.meshPart", title: t("View the mesh"), group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (part.set(p), p) : false) },
     { id: "avatar.meshSpin", title: t("Turn the mesh slowly, or stop it"), group: GROUP, keys: ["Shift+Space"], enabled: () => !why(), why, run: () => (spin.set(!spin.peek()), spin.peek()) },
@@ -260,11 +275,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       group: GROUP,
       enabled: () => !why(),
       why,
-      run: () => {
-        angle = 0;
-        if (table) table.rotation.y = 0;
-        return true;
-      },
+      run: front,
     },
     { id: "avatar.meshWire", title: t("Turn the mesh's wireframe on or off"), group: GROUP, keys: ["Shift+L"], enabled: () => !why(), why, run: () => (wire.set(!wire.peek()), wire.peek()) },
   ];
@@ -296,7 +307,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
         ? t("No meshes yet: the agent builds the head and body in the Images step.")
         : again
           ? t("The agent is building the {PART_NAMES} again; this is the old one.", { PART_NAMES: PART_NAMES[again].toLowerCase() })
-          : s.state === "loading"
+          : s.state === "loading" || from.reading() === part()
             ? t("Reading the {PART_NAMES} mesh…", { PART_NAMES: PART_NAMES[part()].toLowerCase() })
             : s.state === "error"
               ? t("Could not read the {PART_NAMES} mesh: {error}", { PART_NAMES: PART_NAMES[part()].toLowerCase(), error: s.error ?? "" })
@@ -322,9 +333,9 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     button({ variant: "outline", cmd: "avatar.meshFile", args: p, attrs: { data: { hook: "mesh-change", part: p } } }, from.CHANGE[p]),
     button({ variant: "outline", cmd: "avatar.meshTurn", args: p, attrs: { data: { hook: "mesh-turn", part: p }, title: t("Turn the mesh a quarter round, until it faces front") } }, t("Turn 90°")),
   ]);
-  const remakes = h("div", { class: "av-actions", role: "group", "aria-label": t("Build again") }, regen);
-  const own = h("div", { class: "av-actions", role: "group", "aria-label": t("My mesh file") }, mine);
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, remakes, own);
+  const remakes = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Build again") }, regen);
+  const own = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("My mesh file") }, mine);
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": t("Meshes") }, title, dl, remakes, own);
   w.stepTools.append(pane);
   effect(() => {
     const on = here(),
@@ -332,8 +343,8 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       s = status()[part()],
       r = E.ro();
     pane.hidden = !on || !f;
-    const t = `Mesh ${PART_NAMES[part()].toLowerCase()}`;
-    if (title.textContent !== t) title.textContent = t;
+    const name = part() === "head" ? t("Head mesh") : t("Body mesh");
+    if (title.textContent !== name) title.textContent = name;
     for (const [k, dd] of nums) {
       const v = s.stats ? num(s.stats[k]) : "—";
       if (dd.textContent !== v) dd.textContent = v;
@@ -348,7 +359,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     }
     for (const b of mine) {
       b.hidden = b.dataset.part !== part();
-      b.disabled = !!from.why();
+      offWhy(b, from.off(b));
     }
   });
 
@@ -357,5 +368,5 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   w.askGate.regenerate = () => ({ hidden: true, why: !both() ? t("both the head and body meshes are needed") : undefined });
   w.askGate.materials = () => (!both() ? { why: t("both the head and body meshes are needed") } : {});
 
-  return { state: () => ({ part: part.peek(), spin: spin.peek(), wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
+  return { state: () => ({ part: part.peek(), spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
 }

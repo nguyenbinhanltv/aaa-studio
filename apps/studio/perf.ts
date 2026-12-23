@@ -9,7 +9,7 @@ import { commands } from "./ui/commands";
 import { job } from "./ui/tasks";
 import { h } from "./ui/dom";
 import { computed, effect, every, signal, text, type Read } from "./ui/store";
-import { button } from "./ui/button";
+import { button, offWhy } from "./ui/button";
 import { dataTable, int, measure } from "./ui/table";
 import { isStudio } from "./characters/model";
 
@@ -352,7 +352,8 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
 
   // ---- Drawer ----------------------------------------------------------------
   const head = h("div", { class: "chips" });
-  const now = h("dl", { data: { hook: "perf-now" }, class: "lab-now" });
+  // One line, so the moves' table shows under it in the panel's least height.
+  const now = h("dl", { data: { hook: "perf-now" }, class: "m-0 my-2 flex flex-wrap gap-x-4 gap-y-1 tabular-nums" });
   // Studio v2 L5: one row per record, newest first until a column is sorted (apps/studio/ui/table.ts).
   const table = dataTable<Cost>({
     id: "perf",
@@ -389,8 +390,8 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     ] as const
   ).map(([k, label]) => {
     const sig = signal(0),
-      dd = h("dd", null, "—");
-    now.append(h("dt", null, label), dd);
+      dd = h("dd", { class: "m-0 min-w-14 text-sm font-semibold text-fg" }, "—");
+    now.append(h("div", { class: "flex items-baseline gap-1.5" }, h("dt", { class: "text-xs text-dim" }, label), dd));
     text(dd.firstChild as Text, () => (k === "p95" ? measure(sig(), 1, "ms") : int(sig())));
     return [k, sig] as const;
   });
@@ -406,7 +407,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   const ofMoves: HTMLButtonElement[] = [];
   const draw = () => {
     table.set(costs);
-    for (const b of ofMoves) b.disabled = !costs.length;
+    for (const b of ofMoves) offWhy(b, !costs.length && t("Nothing is measured yet"));
   };
   /** UX7 (U3.10): in a workspace that plays no move, the cost of the item on stage in place of the moves' table: the
    *  same frame drawn with it and without it (cost()), again when the item changes. */

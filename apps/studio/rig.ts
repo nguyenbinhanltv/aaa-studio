@@ -13,10 +13,10 @@ import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button, TOOL } from "./ui/button";
+import { button, offWhy, TOOL } from "./ui/button";
 import { numberField, selectField } from "./ui/field";
 import { history } from "./ui/history";
-import { effect, type Read } from "./ui/store";
+import { effect, every, type Read } from "./ui/store";
 import { int } from "./ui/table";
 import { tokenColour } from "./ui/token-colour";
 import { icon, type IconName } from "./ui/icons";
@@ -46,6 +46,10 @@ export interface RigHost {
   facing(): number;
   /** The book entry of the item on stage (apps/studio/characters/registry.ts), for its gaze bones. */
   entry(): CharacterEntry | undefined;
+  /** The picture's cell: the ring of Hướng nhìn lies on it, so a page over the picture covers the ring too. */
+  cell: HTMLElement;
+  /** Why the item on stage is not there, in words: its file did not come. Empty while it is, or is on its way. */
+  missing(): string;
 }
 export interface GazeReading {
   head: string;
@@ -354,7 +358,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     scene.add(ray);
     helpers.push(ray);
     handle = gazeHandle();
-    document.body.append(handle);
+    // First, so that whatever else lies on the picture lies over it.
+    host.cell.prepend(handle);
   }
   /** The ray and a cross at the target: four segments, yellow. */
   function gazeLines() {
@@ -367,7 +372,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     return l;
   }
   function gazeHandle() {
-    const el = h("div", { class: "rig-gaze-handle", title: t("Drag to move the point it looks at"), "aria-hidden": "true" });
+    const el = h("div", { data: { hook: "gaze-ring" }, class: "rig-gaze-handle", title: t("Drag to move the point it looks at"), "aria-hidden": "true" });
     let id = -1;
     const plane = new T.Plane(),
       caster = new T.Raycaster(),
@@ -413,7 +418,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     if (handle && device) {
       const s = gd.copy(target).project(device.camera),
         r = host.canvas.getBoundingClientRect();
-      const v = s.z < 1 ? `translate(${(r.left + ((s.x + 1) / 2) * r.width).toFixed(0)}px, ${(r.top + ((1 - s.y) / 2) * r.height).toFixed(0)}px)` : "translate(-99px, -99px)";
+      const v = s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1 ? `translate(${(r.left + ((s.x + 1) / 2) * r.width).toFixed(0)}px, ${(r.top + ((1 - s.y) / 2) * r.height).toFixed(0)}px)` : "translate(-99px, -99px)";
       if (handle.style.transform !== v) handle.style.transform = v;
     }
   }
@@ -502,7 +507,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const gazeText = document.createTextNode("");
   const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText));
   const shapes = h("div");
-  pane.append(head0, modeRow, weightRow, gazeRow, shapes, h("details", { data: { fold: "rig" } }, h("summary", null, t("Rig numbers")), summary));
+  const away = h("p", { class: "mt-3 mb-0 text-sm text-dim", hidden: true, data: { hook: "rig-missing" } }),
+    numbers = h("details", { data: { fold: "rig" } }, h("summary", null, t("Rig numbers")), summary);
+  pane.append(head0, modeRow, away, weightRow, gazeRow, shapes, numbers);
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
     ["rig.skeleton", t("Skeleton", "drawn"), t("Draw the skeleton over the body"), () => skeletonOn, setSkeleton],
     ["rig.sockets", t("Attachment points"), t("Axes at the hand bones, weapons and attachment points"), () => socketsOn, setSockets],
@@ -560,12 +567,18 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     },
   );
   // UX7: Khung xương and Wireframe on the picture itself, in Nhân vật (apps/studio/mount/character.ts shows the bar there while the
-  // item has a skeleton).
+  // item has a skeleton). What else the Rig tab draws has its switch here only while it is on: the tab is Nhân vật's, and
+  // the drawing stays on the picture in Hoạt ảnh and Kỹ năng VFX.
   commands.add({ id: "rig.wire", title: t("Turn Wireframe on the stage on or off"), group: "Rig", run: () => (refresh(), setMode(mode === "wire" ? "base" : "wire"), draw()) });
   const tool = (cmd: string, name: IconName, text: string, title: string) =>
     button({ variant: "bare", cmd, label: text, attrs: { class: TOOL, title } }, icon(name), h("span", { class: "hidden min-[1280px]:inline" }, text));
   const boneTool = tool("rig.skeleton", "bone", t("Skeleton", "drawn"), toggles[0][2]),
     wireTool = tool("rig.wire", "box", "Wireframe", MODES[1][2]);
+  const only = (cmd: string, args: unknown, [text, title]: string[], on: () => boolean) => ({ on, tool: button({ variant: "bare", cmd, args, attrs: { class: TOOL, title, "aria-pressed": "true" } }, text) });
+  const rest = [
+    ...toggles.slice(1).map(([id, text, title, get]) => only(id, undefined, [text, title], get)),
+    ...MODES.slice(2).map(([m, text, title]) => only("rig.mode", "base", [text, title], () => mode === m)),
+  ];
   const bar = h(
     "div",
     { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 flex items-center gap-1 rounded-pill border border-solid border-line bg-panel p-1 shadow-float", role: "group", "aria-label": t("See the rig on stage"), hidden: true, data: { ui: "rig" } },
@@ -575,6 +588,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   function drawBar() {
     boneTool.setAttribute("aria-pressed", String(skeletonOn));
     wireTool.setAttribute("aria-pressed", String(mode === "wire"));
+    for (const { on, tool } of rest) {
+      if (on() === (tool.parentNode === bar)) continue;
+      if (on()) bar.append(tool);
+      else {
+        if (tool === document.activeElement) boneTool.focus();
+        tool.remove();
+      }
+    }
   }
   drawBar();
   head0.append(button({ variant: "bare", cmd: "rig.reread", attrs: { title: t("Find the rig of the item on view again") } }, icon("refresh"), t("Read again")));
@@ -592,9 +613,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   function draw() {
     toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
     modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i][0] === mode)));
-    // Nothing to draw on an item with no skin: its switches are off, and the summary says so.
-    for (const b of [...toggleButtons, ...modeButtons]) b.disabled = !skins.length;
-    toggleButtons[2].disabled = !head;
+    // Nothing to draw on an item with no skin: its switches are off, and the summary says so. One whose file did not come
+    // has no numbers either: the tab says what is missing in their place.
+    const none = !skins.length && (host.missing() || t("This item has no skeleton"));
+    away.textContent = host.missing();
+    away.hidden = !away.textContent;
+    numbers.hidden = !away.hidden;
+    for (const b of [...toggleButtons, ...modeButtons]) offWhy(b, none);
+    if (!head) offWhy(toggleButtons[2], none || t("This skeleton has no head bone"));
     drawBar();
     const r = info();
     summary.replaceChildren();
@@ -658,11 +684,13 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     stage();
     refresh();
   });
+  // Its file is read, or does not come, after the item is on stage: look again while there is nothing to show.
+  every(shown, () => !skins.length && (find().length || host.missing() !== away.textContent) && refresh(true));
 
   return {
     /** The switches on the picture (UX7), and whether something they show is on. */
     bar,
-    on: () => skeletonOn || mode !== "base",
+    on: () => skeletonOn || socketsOn || gazeOn || mode !== "base",
     info: () => (refresh(), info()),
     skeleton: (on: boolean) => (refresh(), setSkeleton(on), draw()),
     sockets: (on: boolean) => (refresh(), setSockets(on), draw(), sockets().map((b) => b.name)),

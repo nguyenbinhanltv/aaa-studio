@@ -4,7 +4,8 @@
 // scope now and leave the others in place; next() counts the newer entries of other places a press leaves, and names
 // them; an entry `by: "workspace"` follows its workspace across items; a new entry clears the redo of its own scope
 // only; a merge never crosses scopes; an entry pushed with a scope read before an await keeps it; an entry whose undo
-// throws stays where it was; take() undoes one entry wherever it was made; moved() tells the watchers once.
+// throws stays where it was; one whose server refused it goes back where it was, under what was done meanwhile; take()
+// undoes one entry wherever it was made; moved() tells the watchers once.
 import assert from 'node:assert/strict'
 
 const { history } = await import('../apps/studio/ui/history.ts')
@@ -111,6 +112,54 @@ assert(history.take(kept))
 assert.equal(value.b, 1)
 go('animation', 'hiyuki')
 assert.deepEqual(history.list(), { undo: ['Hỏng'], redo: ['B 2'] }, 'take() on top leaves the entry to redo')
+
+// A step that asks a server: it leaves its stack at once and comes back to its place when it was refused.
+go('sfx', 'hiyuki')
+let saves = [] // the answers still to come
+const server = (label) => ({ label, undo: () => new Promise((yes, no) => saves.push([yes, no])), redo: () => new Promise((yes, no) => saves.push([yes, no])) })
+const answer = (ok) => (ok instanceof Error ? saves.shift()[1](ok) : saves.shift()[0](ok))
+history.push(server('Một'))
+const second = history.push(server('Hai'))
+let asked = history.undo()
+assert(asked instanceof Promise, 'undo() does not hand on the answer')
+assert.deepEqual(history.list(), { undo: ['Một'], redo: ['Hai'] }, 'the step does not leave before the answer')
+answer(true)
+assert.equal(await asked, true)
+assert.deepEqual(history.list(), { undo: ['Một'], redo: ['Hai'] })
+asked = history.redo()
+answer(false)
+assert.equal(await asked, false)
+assert.deepEqual(history.list(), { undo: ['Một'], redo: ['Hai'] }, 'a redo that was refused')
+asked = history.redo()
+answer(true)
+await asked
+const both = [history.undo(), history.undo()]
+assert.deepEqual(history.list(), { undo: [], redo: ['Hai', 'Một'] })
+answer(false)
+answer(false)
+assert.deepEqual(await Promise.all(both), [false, false])
+assert.deepEqual(history.list(), { undo: ['Một', 'Hai'], redo: [] }, 'two refused undos: in the order they were made')
+asked = history.undo()
+set('b', 'B 3', 3)
+answer(false)
+await asked
+assert.deepEqual(history.list(), { undo: ['Một', 'Hai', 'B 3'], redo: [] }, 'a refused undo goes under the step made meanwhile')
+asked = history.take(second)
+assert.deepEqual(history.list().undo, ['Một', 'B 3'])
+answer(false)
+assert.equal(await asked, false)
+assert.deepEqual(history.list(), { undo: ['Một', 'Hai', 'B 3'], redo: [] }, 'a refused take()')
+assert(history.undo())
+asked = history.undo()
+answer(new Error('no server'))
+await assert.rejects(asked, /no server/)
+assert.deepEqual(history.list(), { undo: ['Một', 'Hai'], redo: ['B 3'] }, 'an answer that throws')
+asked = history.undo()
+const again = history.redo()
+answer(false)
+answer(true)
+await Promise.all([asked, again])
+assert.deepEqual(history.list().undo, ['Một', 'Hai'], 'undone and done again before the answer: once in the list')
 
 // moved(): the watchers once, after the caller.
 let told = 0

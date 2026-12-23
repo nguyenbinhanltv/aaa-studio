@@ -53,7 +53,9 @@ async function api(method, route, body, headers = {}) {
   const raw = body instanceof Uint8Array
   const r = await fetch(base + route, {
     method,
-    headers: { ...(body !== undefined && !raw ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    // A connection of its own: agent() and cli() block this process, on a busy machine past the 5 s after which the server
+    // closes an idle one, and the next call would go out on it (ECONNRESET).
+    headers: { connection: 'close', ...(body !== undefined && !raw ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   })
   const type = r.headers.get('content-type') || ''
@@ -92,7 +94,8 @@ try {
 
   // ---- Step 1 (Nguồn): the source picture and the features to keep.
   const picture = sample.png(8, 12)
-  same((await api('PUT', `/api/characters/${A}/early/source`, new Uint8Array(Buffer.from('not a picture')))).status, 400, 'step 1: a file that is not a picture is refused')
+  const refused = await api('PUT', `/api/characters/${A}/early/source`, new Uint8Array(Buffer.from('not a picture')))
+  same([refused.status, refused.json.error.code], [400, 'invalid_image'], 'step 1: a file that is not a picture is refused')
   let early = await api('PUT', `/api/characters/${A}/early/source`, new Uint8Array(picture), { 'X-Filename': 'source.png' })
   same(early.status, 200, 'step 1: source picture saved')
   const source = project(A).assets.find((a) => a.path === project(A).sourceImage)

@@ -5,12 +5,22 @@
 //             __studio.ui.list() for the weapon Xuyên Vũ and for the item with blendshapes (the shader list scanned, the blendshape
 //             groups open); every toggle button (shots, Xoay, arenas, ground, hình nộm, speeds, ½ ¼, loop rows, Lặp,
 //             Tại chỗ, note filters) carries aria-pressed, and every shown button with `.on` says why (0 missing)
-//   number    0.4321 typed into a uniform's number box and Enter: __studio.shader.value() within 1e-6
+//   number    0.4321 typed into a uniform's number box and Enter: __studio.shader.value() within 1e-6; Enter in a uniform's
+//             box and in a vector's with nothing typed, where the box says 0.037 for 0.0371234: nothing is set, no step
+//   esc       half a value typed, then Esc, in a uniform's number box, a vector's, the seed's and the Volume panel's: the
+//             text before comes back chosen, nothing is set or recorded, the focus stays and the panel stays open; the next
+//             Esc goes on as ever; after Enter, Esc gives back the value entered
+//   box       Ctrl+Z with the focus in a vector's, a uniform's and the Volume panel's box, after Enter: the box, its slider and the value go back together (a
+//             uniform's is the history's step, the Volume panel's the box's own), and the focus stays; a digit after Enter, then
+//             Ctrl+Z, only takes the digit; the number the box had as the focus came, typed again after Enter, is set by Tab
+//   error     a preset's name left empty, then Enter: the reason shows as an alert that the box is described by, the focus
+//             stays; Enter again writes nothing into it, so it is read once; the next key takes it away, Enter brings it back
 //   undo      five edits (uniform number and colour in Kỹ năng VFX; blendshape, stage mode, speed by click in Nhân vật);
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
 //             each in its workspace; 60 input events of one drag are 1 entry; Ctrl+Z in a text field is the field's own
-//   toasts    "Trả hết" and deleting a preset come back from the message's "Hoàn tác" (Chuyển động's "Xóa"
+//   toasts    "Trả hết" and deleting a preset come back from the message's "Hoàn tác", and the message goes when
+//             Ctrl+Z took the step back instead (Chuyển động's "Xóa"
 //             is no longer checked: since 2026-12-21 no item left has feet the motion lab finds, so its table stays empty)
 //             (Hiệu năng's "Xóa" is reported, not asserted: its table lives in perf.ts, which another round holds)
 //   baseline  "Lưu ảnh mốc" on a move with a baseline opens a dialog with the old one's date; Hủy leaves it byte for byte
@@ -98,6 +108,142 @@ export async function fields({ open, outDir, errors }) {
   report.number = { material: prog.key, uniform: uname, value: await ev(([k, n]) => window.__studio.shader.value(k, n), [prog.key, uname]) }
   say('number box', JSON.stringify(report.number))
   assert(Math.abs(report.number.value - 0.4321) < 1e-6, '0.4321 typed: ' + JSON.stringify(report.number))
+  // Enter with nothing typed: a box says fewer digits than the value has.
+  const vec = list.flatMap((m) => m.uniforms.filter((u) => u.kind === 'vector').map((u) => ({ key: m.key, name: u.name })))[0]
+  assert(vec, 'no uniform that is a vector')
+  report.untouched = {}
+  for (const [key, name, exact, says] of [[prog.key, uname, 0.0371234, '0.037'], [vec.key, vec.name, (await ev(([k, n]) => window.__studio.shader.value(k, n), [vec.key, vec.name])).map((x, i) => i + 0.0371234), '0.0371']]) {
+    await ev(([k, n, v]) => window.__studio.shader.hold(k, n, v), [key, name, exact])
+    await pickMaterial(list.find((m) => m.key !== key).key)
+    await pickMaterial(key)
+    const at = page.locator(`#studio [data-uniform="${name}"] input[type="number"]`).first()
+    await at.evaluate((b) => { for (let d = b.closest('details'); d; d = d.parentElement.closest('details')) d.open = true })
+    const now = async () => [await at.inputValue(), await ev(([k, n]) => window.__studio.shader.value(k, n), [key, name]), (await rows()).undo.length]
+    const was = await now()
+    assert.equal(was[0], says, `the box of ${name}: ` + JSON.stringify(was))
+    await at.press('Enter'); await wait(150)
+    report.untouched[name] = [was, await now()]
+    assert.deepEqual(await now(), was, `Enter with nothing typed in the box of ${name}: ` + JSON.stringify(report.untouched[name]))
+  }
+  say('untouched', JSON.stringify(report.untouched))
+  await ev(([key, name]) => window.__studio.commands.run('shader.release', { key, name }), [vec.key, vec.name])
+  await pickMaterial(prog.key)
+
+  // ---- Half a value typed, then Esc -------------------------------------------------------------------------------
+  // Typed key by key: fill() sends no beforeinput. `value` reads what is really set.
+  report.esc = {}
+  const half = async (name, at, value, open = () => true) => {
+    await at.evaluate((b) => { for (let d = b.closest('details'); d; d = d.parentElement.closest('details')) d.open = true })
+    const now = async () => JSON.stringify([await at.inputValue(), await value(), (await rows()).undo.length])
+    const was = await now()
+    await at.focus()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('7')
+    const typed = await at.inputValue()
+    await page.keyboard.press('Escape'); await wait(150)
+    const kept = { back: (await now()) === was, focus: await at.evaluate((b) => b === document.activeElement), open: await open() }
+    await page.keyboard.press('Escape'); await wait(150)
+    report.esc[name] = { typed, ...kept, left: (await at.evaluate((b) => b !== document.activeElement)), after: (await now()) === was }
+    assert.deepEqual(report.esc[name], { typed: '7', back: true, focus: true, open: true, left: true, after: true }, `half a value typed in ${name}, then Esc: ` + JSON.stringify([was, await now(), report.esc[name]]))
+  }
+  const uniform = (key, name) => () => ev(([k, n]) => window.__studio.shader.value(k, n), [key, name])
+  await half('a uniform', box, uniform(prog.key, uname))
+  await box.focus()
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('0.25')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('9')
+  await page.keyboard.press('Escape')
+  report.esc.entered = [await box.inputValue(), await uniform(prog.key, uname)()]
+  assert.deepEqual(report.esc.entered, ['0.25', 0.25], 'Enter, a digit more, then Esc: ' + JSON.stringify(report.esc.entered))
+  await pickMaterial(vec.key)
+  await half('a vector', page.locator(`#studio [data-uniform="${vec.name}"] input[type="number"]`).first(), uniform(vec.key, vec.name))
+  await ev(() => window.__studio.ui.show('tab:skill'))
+  await half('the seed', page.locator('#studio [data-skill="seed"]'), () => ev(() => window.__studio.link()))
+  // Enter in the Seed and the speed curve box as they stand, and leaving them, add no step to the history.
+  await ev(() => (document.querySelector('#studio [data-hook="skill-pane"] [data-fold="advanced"]').open = true))
+  const stepsBefore = await ev(() => window.__studio.history.rows().undo.length)
+  for (const box of ['seed', 'ramp']) {
+    await page.focus(`#studio [data-skill="${box}"]`)
+    await page.keyboard.press('Enter')
+    await ev(() => document.activeElement.blur())
+  }
+  assert.equal(await ev(() => window.__studio.history.rows().undo.length), stepsBefore, 'Enter in an untouched Seed or speed curve box adds a step')
+  await ev(() => window.__studio.ui.show('panel:audio'))
+  const loud = page.locator('#studio [data-hook="control-range"] input[type="number"]').first()
+  await half('the Volume panel', loud, () => ev(() => localStorage.getItem('vesper_audio_mix_v1')), () => loud.isVisible())
+  assert(!(await loud.isVisible()), 'the second Esc does not close the Volume panel')
+  say('esc', JSON.stringify(report.esc))
+
+  // ---- Ctrl+Z in the box ------------------------------------------------------------------------------------------
+  report.box = {}
+  const type = async (at, text) => { await at.focus(); await page.keyboard.press('Control+a'); await page.keyboard.type(text) }
+  const within = async (name, at, value, by, steps) => {
+    // What the box says, what its slider says (the box again without one), and what is set.
+    const now = async () => [+(await at.inputValue()), +(await at.evaluate((b) => (b.parentElement.querySelector('input[type="range"]') ?? b).value)), +(await value())]
+    const depth = async () => (await rows()).undo.length
+    const start = await now(), from = await depth()
+    await type(at, by)
+    await page.keyboard.press('Enter'); await wait(120)
+    const entered = await now(), recorded = (await depth()) - from
+    await page.keyboard.type('5')
+    await page.keyboard.press('Control+z'); await wait(120)
+    const digit = await now()
+    await type(at, by)
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Control+z'); await wait(120)
+    // The box's own undo: it may first give back the same number, typed twice, and Chrome makes one step of the digits or,
+    // on a busy machine, one of each.
+    for (let i = 0; !recorded && i < by.length && +(await at.inputValue()) !== start[0]; i++) { await page.keyboard.press('Control+z'); await wait(120) }
+    const back = await now(), focus = await at.evaluate((b) => b === document.activeElement)
+    await type(at, by)
+    await page.keyboard.press('Enter')
+    await type(at, String(start[0]))
+    await page.keyboard.press('Tab'); await wait(120)
+    const left = await now()
+    report.box[name] = { start, entered, recorded, digit, back, focus, left }
+    const to = [+by, +by, +by]
+    assert.deepEqual(report.box[name], { start, entered: to, recorded: steps, digit: to, back: start, focus: true, left: start }, `Ctrl+Z in the box of ${name}: ` + JSON.stringify(report.box[name]))
+  }
+  await ev(() => window.__studio.ui.show('tab:shader'))
+  await within('a vector', page.locator(`#studio [data-uniform="${vec.name}"] input[type="number"]`).first(), () => ev(([k, n]) => window.__studio.shader.value(k, n)[0], [vec.key, vec.name]), '0.75', 1)
+  await pickMaterial(prog.key)
+  await within('a uniform', box, uniform(prog.key, uname), '0.75', 1)
+  await ev(() => window.__studio.ui.show('panel:audio'))
+  await within('the Volume panel', loud, () => loud.evaluate((b) => b.parentElement.querySelector('input[type="range"]').value), '33', 0)
+  await page.keyboard.press('Escape')
+  say('box', JSON.stringify(report.box))
+
+  // ---- The reason under a field -----------------------------------------------------------------------------------
+  await ev(() => void window.__studio.commands.run('shader.savePreset'))
+  const nameBox = page.locator('[data-dialog="shader-preset"] input')
+  await nameBox.waitFor()
+  await nameBox.press('Control+a')
+  await nameBox.press('Backspace')
+  await ev(() => {
+    const e = document.querySelector('[data-dialog="shader-preset"] [data-hook="field-error"]')
+    window.__written = 0
+    new MutationObserver((l) => (window.__written += l.length)).observe(e, { childList: true, characterData: true, subtree: true })
+  })
+  const reason = () => nameBox.evaluate((b) => {
+    const e = document.querySelector('[data-dialog="shader-preset"] [data-hook="field-error"]')
+    return { says: e.checkVisibility() && e.textContent, role: e.getAttribute('role'), described: (b.getAttribute('aria-describedby') ?? '').split(' ').includes(e.id), invalid: b.getAttribute('aria-invalid'), focus: b === document.activeElement, written: window.__written }
+  })
+  report.error = { before: await reason() }
+  await nameBox.press('Enter')
+  report.error.empty = await reason()
+  await nameBox.press('Enter')
+  report.error.again = await reason()
+  await nameBox.press('Space')
+  report.error.typing = await reason()
+  await nameBox.press('Enter')
+  report.error.blank = await reason()
+  await page.keyboard.press('Escape')
+  await nameBox.waitFor({ state: 'detached' })
+  const told = { says: 'Cần một tên.', role: 'alert', described: true, invalid: 'true', focus: true, written: 1 }
+  const none = { says: false, role: 'alert', described: false, invalid: null, focus: true, written: 0 }
+  assert.deepEqual(report.error, { before: none, empty: told, again: told, typing: { ...none, written: 2 }, blank: { ...told, written: 3 } }, 'the reason under a name left empty: ' + JSON.stringify(report.error))
+  say('error', JSON.stringify(report.error.empty))
   await ev(() => window.__studio.shader.release())
 
   // ---- Five edits, five undos, five redos -------------------------------------------------------------------------
@@ -224,8 +370,15 @@ export async function fields({ open, outDir, errors }) {
   await wait(2500)
   await undoToast('Đã xóa preset').click()
   report.toasts.preset = { gone, back: await ev(() => window.__studio.shader.presets().includes('l6-test')) }
-  await ev(() => window.__studio.shader.remove('l6-test'))
   assert(report.toasts.preset.gone && report.toasts.preset.back, 'Xóa preset, Hoàn tác: ' + JSON.stringify(report.toasts.preset))
+  // Taken back with Ctrl+Z instead: the message goes, as its button would do nothing.
+  await page.click('#studio [data-cmd="shader.removePreset"][aria-label="Xóa preset l6-test"]')
+  const offered = await undoToast('Đã xóa preset').count()
+  await ev(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+z')
+  report.toasts.stale = { offered, back: await ev(() => window.__studio.shader.presets().includes('l6-test')), left: await undoToast('Đã xóa preset').count() }
+  await ev(() => window.__studio.shader.remove('l6-test'))
+  assert.deepEqual(report.toasts.stale, { offered: 1, back: true, left: 0 }, 'Xóa preset, Ctrl+Z: ' + JSON.stringify(report.toasts.stale))
   await choose('tacet')
   // Hiệu năng's Xóa: the rows come back in their order, from the message and with Ctrl+Z; Ctrl+Shift+Z clears them again.
   await ev(() => window.__studio.ui.show('dock:performance'))

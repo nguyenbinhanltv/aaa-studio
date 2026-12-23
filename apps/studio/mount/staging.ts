@@ -1,6 +1,7 @@
 // What the camera frames and what stands on the shared stage, taken out of apps/studio/studio.ts (U4.2): the item on
 // stage, or the workshop's character or the Phòng tập's stand-in in its place; the floor under it; the target dummy.
 import * as T from "three";
+import { t } from "../lang";
 import type { EnvironmentCapability } from "../../../packages/project-api/environment";
 import { fixedFrame, viewSize } from "../../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 import { mode as control } from "../arenas/mode";
@@ -9,6 +10,7 @@ import { studioCamera, type Subject } from "../camera";
 import type { ShellHost } from "../project/host";
 import { studioStage } from "../stage";
 import { floorFollow } from "../subject";
+import { commands } from "../ui/commands";
 import type { Cast } from "./cast";
 
 export function staging(o: {
@@ -77,6 +79,29 @@ export function staging(o: {
   // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (apps/studio/replay.ts).
   const cam = studioCamera(host.canvas, subject, () => fixedFrame() ?? viewSize()),
     stage = studioStage(host.scene, host.lights, environment);
+  // The same from the keyboard, with the focus on the picture (ui/shell.ts) or on nothing: the camera goes the arrow's way.
+  // Where the picture does not show (a page over it, an effect's room, the fight) the keys pass on.
+  for (const [id, title, key, round, up, away] of [
+    ["left", t("Turn the view to the left"), "Ctrl+Shift+ArrowLeft", -1, 0, 0],
+    ["right", t("Turn the view to the right"), "Ctrl+Shift+ArrowRight", 1, 0, 0],
+    ["up", t("Look more from above"), "Ctrl+Shift+ArrowUp", 0, 1, 0],
+    ["down", t("Look more from below"), "Ctrl+Shift+ArrowDown", 0, -1, 0],
+    ["closer", t("Move the view closer"), "Ctrl+ArrowUp", 0, 0, -1],
+    ["away", t("Move the view away"), "Ctrl+ArrowDown", 0, 0, 1],
+  ] as const)
+    commands.add({
+      id: "camera." + id,
+      title,
+      group: "Camera",
+      keys: [key],
+      scope: "viewport",
+      repeat: true,
+      enabled: () => !!document.getElementById("st-picture")?.checkVisibility(),
+      why: () => t("the stage does not show here"),
+      run: () => cam.step(round, up, away),
+    });
+  // A screen reader meets the picture in the shell's cell, with its name and its keys.
+  host.canvas.setAttribute("aria-hidden", "true");
   // U2.8: the stage floor under a stand whose clip travels (Tại chỗ off, or a recording of Chuyển động); clean() says
   // where it put the floor, each frame moves it after the root (apps/studio/subject.ts).
   const follow = floorFollow((at) => stage.book.kit.place(at, -0.004));

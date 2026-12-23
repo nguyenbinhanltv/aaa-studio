@@ -52,7 +52,7 @@ B1 and B2 are 16 pictures. Each run is started only after the user says so: it s
 
 ## The brief for Codex
 
-It runs in an empty folder, `work/logo/`, outside Git, so it cannot touch the code. The sketches stay there; only the SVG and what is made from it enter the repository. For B1, the shared part is sent once with each direction's own lines:
+It runs in an empty folder of its own (`logo`, in `work/`), outside Git, so it cannot touch the code. The sketches stay there; only the SVG and what is made from it enter the repository. For B1, the shared part is sent once with each direction's own lines:
 
 ```text
 $imagegen
