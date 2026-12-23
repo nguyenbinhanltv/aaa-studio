@@ -11,7 +11,8 @@
 //   dock       Tiến trình: the request in progress, the steps the agent reports, a log; Hiệu năng is the Studio's
 // Every action is an `avatar.*` command (palette row, key, data-cmd); edits on screen (Đặc điểm cần giữ, Thông tin VRM)
 // go into the Studio's history (Ctrl+Z); the list and the request are asked for again every 2 s only while the
-// workspace shows, one read at a time (poll() of ui/store.ts, U4.9): leaving aborts the read in flight, a read past
+// workspace shows (every 5 s elsewhere, while a request waits for the agent, to say what it did), one read at a time
+// (poll() of ui/store.ts, U4.9): leaving aborts the read in flight, a read past
 // 10 s is given up, failures wait longer (up to 16 s); a running request is a task of ui/tasks.ts (its Dừng stops the
 // agent's work). The request itself (the dialog, copy, the notices, stop, the time limit, the free request) is
 // ./requests.ts (round A7).
@@ -44,6 +45,8 @@ import { lateSteps } from "./steps/late";
 
 const GROUP = t("Character workshop");
 const POLL_MS = 2000;
+/** Between two reads while another workspace shows and a request waits for the agent. */
+const AWAY_MS = 5000;
 /** The longest wait between reads after failures, and the time limit of one read. */
 const POLL_MAX = 16000;
 const POLL_LIMIT = 10000;
@@ -104,7 +107,7 @@ export function avatarWorkshop(o: {
   /** The workspace is on screen. */
   shown: Read<boolean>;
   stage: ReturnType<typeof avatarStage>;
-  toast(text: string, o?: { action?: { label: string; run(): void } }): void;
+  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): void;
   /** The top bar's name and line under it. */
   title(name: string, sub: string): void;
   /** The step on the stage, or null: no character, or the workspace is not on screen. */
@@ -129,6 +132,8 @@ export function avatarWorkshop(o: {
   /** The step on view, or the character's own. */
   const view = computed(() => viewing() ?? place());
   const running = computed(() => !!request() && RUNNING.includes(request()!.stage));
+  /** The agent has a request to take or to end: worth a look also from another workspace. */
+  const awaited = computed(() => running() || request()?.stage === "copied");
   /** The chosen character is locked: the agent works on it. */
   const locked = computed(() => running() && request()!.characterId === chosenId());
   const reviewing = computed(() => !!view() && !!place() && view() !== place());
@@ -183,11 +188,18 @@ export function avatarWorkshop(o: {
         const before = request.peek();
         if (now && (!before || before.id !== now.id)) note(t("Copied the request: {title} ({characterId})", { title: kindOf(now.kind).title, characterId: nameOf(now.characterId) }));
         if (now && now.stage !== before?.stage && now.stage !== "copied") note(now.stage === "failed" ? t("Error: {error}", { error: now.error?.message ?? "" }) : STAGE_WORDS[now.stage]);
-        if (now?.stale && !before?.stale) note(`${STALE_WORDS}: ${kindOf(now.kind).title} (${nameOf(now.characterId)})`);
+        if (now?.stage === "failed" && before?.stage !== "failed") tell(t("The agent stopped: {title} ({characterId}). {error}", { title: kindOf(now.kind).title, characterId: nameOf(now.characterId), error: now.error?.message ?? "" }), now.characterId, true);
+        if (now?.stale && !before?.stale) {
+          const words = `${STALE_WORDS}: ${kindOf(now.kind).title} (${nameOf(now.characterId)})`;
+          note(words);
+          tell(words, now.characterId, true);
+        }
         if (now && now.index >= 0 && now.index !== before?.index && now.steps[now.index]) note(t("Step {index}/{n}: {now}{x}", { index: now.index + 1, n: now.steps.length, now: workList(now)[now.index], x: now.line ? " · " + now.line : "" }));
         if (!now && before) {
           const c = items.find((x) => x.id === before.characterId);
-          note(c && before.to && c.step === before.to && RUNNING.includes(before.stage) ? t("{ended}: on to {place}", { ended: ENDED_WORDS.done, place: placeName(placeOf(c)) }) : ENDED_WORDS.cancelled);
+          const done = c && before.to && c.step === before.to && RUNNING.includes(before.stage);
+          note(done ? t("{ended}: on to {place}", { ended: ENDED_WORDS.done, place: placeName(placeOf(c)) }) : ENDED_WORDS.cancelled);
+          if (done) tell(t("The agent is done: {title} ({characterId})", { title: kindOf(before.kind).title, characterId: c.name }), c.id);
         }
         lastStage = key;
       }
@@ -202,6 +214,12 @@ export function avatarWorkshop(o: {
       return false;
     }
   }
+  /** What the agent did, said where the workshop does not show; there the step says it. */
+  function tell(words: string, id: string, error = false) {
+    if (o.shown.peek()) return;
+    o.toast(words, { error, action: { label: t("Open the workshop"), run: () => void commands.run("ui.show", "ws:charakuru").then(() => commands.run("avatar.pick", id)) } });
+  }
+  poll(computed(() => !o.shown() && awaited()), read, { ms: AWAY_MS, max: POLL_MAX, timeout: POLL_LIMIT, reason: () => new AvatarError("timeout") });
   const polling = poll(o.shown, read, { ms: POLL_MS, max: POLL_MAX, timeout: POLL_LIMIT, reason: () => new AvatarError("timeout") });
   /** Read again now (after a change): resolves after a read that began after the call. */
   const refresh = () => polling.now();
