@@ -1,8 +1,8 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: plan, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Nothing here is built or installed.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The rest is a proposal; what still needs the user is under [Open decisions](#open-decisions).
+**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
 
-This page replaces two lines of older plans once it is approved: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
+This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
 ## Decided by the user (2026-12-24)
 
@@ -27,14 +27,14 @@ After [H0](#what-h0-found), the same day:
 
 ## What stands in the way today
 
-Read in the code of `main` at `8e911e81`.
+Read in the code of `main` at `8e911e81`, before H1. H1 took away rows 2 and 4.
 
 | | Today | Where |
 |---|---|---|
 | 1 | One store for one person. Whoever passes the login can change every project and load the private models, so adding names to the login's list is not a way to share | `apps/host/server.ts`, `k8s/studio.yaml` |
-| 2 | The database is called synchronously, on about 140 lines in 14 files. A PostgreSQL client is asynchronous, so every caller changes, not only `db.ts` | `apps/api/db.ts`, `apps/api/catalog.ts`, `apps/api/release.ts`, `apps/api/jobs.ts` |
+| 2 | *Gone with H1.* The database is called synchronously, on about 140 lines in 14 files. A PostgreSQL client is asynchronous, so every caller changes, not only `db.ts` | `apps/api/db.ts`, `apps/api/catalog.ts`, `apps/api/release.ts`, `apps/api/jobs.ts` |
 | 3 | One writer per store, held by `writer.lock`. Nothing in the code had to think about two writers | `apps/api/db.ts` |
-| 4 | Files are written while a transaction is open: a save stores the model and the document inside it | `editor` in `apps/api/editor.ts` |
+| 4 | *Gone with H1.* Files are written while a transaction is open: a save stores the model and the document inside it | `editor` in `apps/api/editor.ts` |
 | 5 | Characters, notes and their pictures are folders, not rows. The character engine reads its files synchronously and replaces `project.json` by a rename | `apps/api/avatar/store/project-folder.mjs`, `apps/api/notes.ts` |
 | 6 | `studio-demo` is the same project ID for everyone, so a project ID alone cannot say whose row it is | `apps/api/registry.ts` |
 | 7 | A model travels as base64 inside JSON and may be 22 MB at most | `checkGlb` in `apps/api/editor.ts` |
@@ -362,6 +362,22 @@ There is one store to move, that of the server. The stores on the user's compute
 
 **Going back** is the earlier image with the old volume. What was saved after the switch is then missing from it, so the comparison comes before the site opens again. The import can be repeated: a second run finds the same hashes and adds nothing.
 
+## What H1 built
+
+Nothing a person or a program can see has changed: the 507 recorded API calls answer as before, and what is stored is the same byte for byte.
+
+| | Where |
+|---|---|
+| **The two ports.** `Tx`: rows to read and write, files to read. `Store`: the same, and files to write | `apps/api/db.ts` |
+| **The local side of them:** SQLite, folders in `AAA_HOME`, `writer.lock`, the migrations | `apps/api/local.ts` |
+| **Files first, then the rows.** `keeping()` runs the work in a transaction. When it asks for files the store does not have, the work is undone, the files are written, and it runs again. So every check is made in the transaction that counts, and no file is written while one is open | `apps/api/catalog.ts` |
+| **Turns.** Calls no longer end before the next begins, so the API lets one write of a project through at a time, and one program that opens the store twice waits for itself | `inTurn` and `withStore` in `apps/api/local.ts` |
+
+- A function that takes a `Tx` cannot write a file: the type has no way to. One that writes files takes a `Store`.
+- A forgotten `await` is the mistake this change invites, because a promise is always true. `ensure()` refuses one, and `apps/api/tests/promises.test.ts` looks for the rest in the code and its tests.
+- `apps/api/tests/store.test.ts` sends saves at the same moment: one is kept whole, the others are told `STALE_BASE`, and a disk that fails leaves no row.
+- **Left for later:** the characters' folders and the user's notes still go round the ports (H4). "Something was saved" (`apps/api/events.ts`) still watches SQLite's own counter; its counterpart for PostgreSQL comes with H2.
+
 ## Rounds
 
 Each round is one pull request or one approved change of the cluster. The letter H keeps them apart from the rounds of other plans.
@@ -369,7 +385,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 | Round | Work | Done when |
 |---|---|---|
 | **H0 · Measure and decide** · done 2026-12-24 | Read the cluster: Kubernetes version, free disk and memory, whether the operator and SeaweedFS are there. Settle the open decisions and the rights below | The number of accounts the node carries is written here with how it was measured |
-| **H1 · Ports** | The store's database and file calls become asynchronous behind two ports, still on SQLite and folders | The full gate passes and every recorded API call answers as before; nothing visible changed |
+| **H1 · Ports** · done 2026-12-24 | The store's database and file calls become asynchronous behind two ports, still on SQLite and folders | The full gate passes and every recorded API call answers as before; nothing visible changed |
 | **H2 · Adapters** | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
 | **H3 · The cluster** | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
 | **H4 · Characters and notes** | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
@@ -436,7 +452,7 @@ Both accounts were on a paid plan at the time (user, 2026-12-24), so nothing abo
 
 The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What is left needs the user, not a choice between ways:
 
-- **The word to begin** H1, and separately H3, which is the first to touch the cluster.
+- **A yes to the exact list** of what H3 installs and changes in the cluster, before anything is applied. The user types every secret.
 
 ## Not checked
 

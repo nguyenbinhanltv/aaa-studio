@@ -31,7 +31,7 @@ In the diagram: the Studio in the browser calls the Vite plugin, for the working
 | Component | File | Role |
 |---|---|---|
 | Project registry | `apps/api/registry.ts` | The one list of projects and the one policy ([Projects](#projects)). Vite, the API, the avatar routes, MCP, the worker and the command line all ask it |
-| Store | `apps/api/db.ts` | Opens `studio.sqlite`, runs migrations, reads and writes the file store. Every write goes through here |
+| Store | `apps/api/db.ts`, `apps/api/local.ts` | `db.ts` says what a store is: rows and files, behind the ports `Tx` and `Store`, which every rule stands on. `local.ts` is the one on this computer: it opens `studio.sqlite`, runs migrations, reads and writes the files, and lets one write through at a time. Every write goes through here |
 | HTTP backend | `apps/api/server.ts` | Listens on `127.0.0.1`, port `AAA_PORT` (default 47831). Serves the API and the admin page |
 | Table of routes | `apps/api/routes/` | Every address of the three servers, once ([HTTP API](#http-api)) |
 | Table of refusals | `apps/api/faults.ts` | Every code with its status, sentence and hint |
@@ -170,7 +170,7 @@ Objects are stored by SHA-256, once per project. The integration run creates its
 1. Compute the SHA-256 of each file, check that JSON is valid, and refuse empty files and duplicate names.
 2. Walk the dependency tree and refuse cycles (`DEPENDENCY_CYCLE`).
 3. The revision hash covers the contract, metadata, rights, evidence, dependencies and the file list. If the hash already exists, return the old revision and write `import_map`. Importing the same data again creates no duplicate.
-4. If it does not exist yet, the base revision must equal the head (`STALE_BASE`, 412). Write the objects first, then raise the head conditionally in one transaction. If two sessions both edit revision 7, only one reaches 8.
+4. If it does not exist yet, the base revision must equal the head (`STALE_BASE`, 412). The objects are written first; then the rows, with the head raised conditionally, in one transaction (`keeping()`). If two sessions both edit revision 7, only one reaches 8.
 
 Over HTTP, the create-revision command also needs an `If-Match` header equal to the base revision. Only the editor may write the `studio-editor` and `local-*` assets of an editable project.
 
