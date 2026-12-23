@@ -386,6 +386,12 @@ try {
   await pick(page, 'w:xuyen-vu'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
   await tab(page, 'tab:rig')
   stageBar.weaponRig = await ev(() => [...document.querySelectorAll('#studio :is([data-hook="rig-actions"], [data-hook="rig-modes"]) button')].filter((b) => !b.disabled).map((b) => b.dataset.cmd))
+  // The two rows of the tab have their names over them: switches, and modes of which one is on.
+  const rowNames = await ev(() => ['rig-actions', 'rig-modes'].map((hook) => {
+    const row = document.querySelector(`#studio [data-hook="${hook}"]`), name = document.getElementById(row.getAttribute('aria-labelledby'))
+    return [name?.textContent, !!name?.checkVisibility() && name.getBoundingClientRect().bottom <= row.getBoundingClientRect().top]
+  }))
+  assert.deepEqual(rowNames, [['Xem rig trên sân', true], ['Chế độ vật liệu', true]], 'the names of the rows of the Rig tab')
   await pick(page, 'hiyuki'); await page.waitForTimeout(1200); stageBar.off = await bar()
   await page.click('#studio [data-ui="rig"] [data-cmd="rig.skeleton"]'); await page.click('#studio [data-ui="rig"] [data-cmd="rig.wire"]'); stageBar.on = await bar()
   stageBar.added = await ev(() => window.__studio.rig.added())
@@ -437,6 +443,13 @@ try {
   assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
   await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
+  // Where no move can be pressed the live numbers stand alone: no empty table that asks for one.
+  for (const ws of ['sfx', 'library', 'arena', 'charakuru']) {
+    await tab(page, 'ws:' + ws); await tab(page, 'dock:performance')
+    const says = await ev(() => { const p = document.querySelector('#studio [data-pane="performance"]'); return [p.querySelector('[data-hook="perf-now"]').checkVisibility(), p.querySelector('table').checkVisibility(), [...p.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd).filter((c) => /^perf\.(measureAll|clear|save)$/.test(c)).length, /danh sách chiêu/.test(p.innerText)] })
+    assert.deepEqual(says, [true, false, 0, false], 'Hiệu năng in ' + ws + ' offers the moves')
+  }
+  await tab(page, 'ws:vfx')
   // ---- 8. a character whose file is not on this computer ----
   if (!hoiYen) {
     const card = () => ev(() => { const c = document.querySelector('#studio [data-ui="stage-missing"]'); return c.checkVisibility() ? [c.innerText.replace(/\s+/g, ' ').trim(), ...[...c.querySelectorAll('button')].map((b) => b.dataset.cmd)] : null })

@@ -120,15 +120,17 @@ export function palette() {
         }
         continue;
       }
-      // An argument it cannot do without, and nobody offers its choices: shown, locked, with where it is used.
-      const needs = c.run.length > 0 && !BARE.has(c.id) && !choices;
+      // An argument it cannot do without, and nobody offers its choices: shown, locked, with where it is used. Offered, but
+      // with nothing to choose now (no long task to stop): locked too.
+      const needs = c.run.length > 0 && !BARE.has(c.id) && !choices,
+        none = c.run.length > 0 && !BARE.has(c.id) && !!choices;
       out.push({
         id: c.id,
         cmd: c,
         label,
-        hint: needs ? t("Locked: use it from its button in the panel (it needs a chosen item)") : why ? t("Locked: {why}", { why }) : about,
+        hint: needs ? t("Locked: use it from its button in the panel (it needs a chosen item)") : why || none ? t("Locked: {why}", { why: why ?? t("nothing to choose from right now") }) : about,
         keys,
-        disabled: !on || needs,
+        disabled: !on || needs || none,
       });
     }
     // Found by name: the lists at hand now, and those a search loaded before.
@@ -140,6 +142,9 @@ export function palette() {
     const first = used.map((id) => byId.get(id)).filter((r): r is Row => !!r && !r.disabled);
     const groups = new Map<string, Row[]>();
     for (const r of commandRows) (groups.get(r.cmd.group) ?? groups.set(r.cmd.group, []).get(r.cmd.group)!).push(r);
+    // What cannot run now comes last, as it does while typing: in its group, and a group of nothing else after the others.
+    const off = (rs: Row[]) => +rs.every((r) => r.disabled),
+      ordered = [...groups].sort(([, a], [, b]) => off(a) - off(b)).map(([heading, rs]) => ({ heading, rs: rs.sort((a, b) => +a.disabled - +b.disabled) }));
     // While typing, the last used comes a little higher: 24 for the last, 4 less for each before it.
     const boost = new Map(first.map((r, i) => [r.id, 24 - 4 * i]));
     const item = (r: Row, prefix = "") => ({
@@ -157,7 +162,7 @@ export function palette() {
       groups: [
         ...(first.length ? [{ heading: t("Recently used"), idle: true, items: first.map((r) => item(r, "recent:")) }] : []),
         ...(named.length ? [foundGroup(named)] : []),
-        ...[...groups].map(([heading, rs]) => ({ heading, items: rs.map((r) => item(r)) })),
+        ...ordered.map(({ heading, rs }) => ({ heading, items: rs.map((r) => item(r)) })),
       ],
     };
   }

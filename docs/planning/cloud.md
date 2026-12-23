@@ -2,6 +2,8 @@
 
 **Shipped:** the local version, with the API, a read-only MCP, the worker, SQLite and a file store outside the repo. See [local architecture](../architecture/local.md) and [how to run it](../operations/local.md).
 
+**Sharing the hosted Studio has a plan of its own** since 2026-12-24: [accounts, plans, API and MCP](hosted-accounts.md). For the database (PostgreSQL by CloudNativePG), the files (SeaweedFS), sign-in and remote MCP, that page is the one that counts, also where this one says otherwise.
+
 **Everything below is only a future option, not active backlog.** The “Stage” column C0–C3 is the ordering notation of this option. Every choice of database, remote access, infrastructure assumption and service target must be reassessed when there is a request to reopen cloud.
 
 If the project later moves to PostgreSQL, do it as a separate migration. Pin the schema version, snapshot SQLite and the file store, map IDs, timestamps and JSON, do a trial import into an isolated environment, then compare FKs, hashes, permissions and the ability to replay the game. Test interrupting midway and rolling back before changing the primary write location. Do not share an open SQLite file over the network. Do not build a cloud adapter ahead of time.

@@ -473,7 +473,8 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   lockWhileBusy(runB);
   tools.prepend(runB, h("span", { class: "mx-1 h-4 w-px bg-line", "aria-hidden": "true" }));
   const status = h("p", { class: "st-soon" }, t("Choose a move or a clip, then press Measure the move."));
-  const table = h("table", { class: "lab-table" });
+  // As wide as its words: one or three columns of short numbers over the whole panel stood far from their names.
+  const table = h("table", { class: "lab-table w-auto [&_:is(td,th)+:is(td,th)]:pl-8" });
   pane.append(tools, lineRow, status, table);
 
   function drawLineInfo() {

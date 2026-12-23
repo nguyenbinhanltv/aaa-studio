@@ -33,7 +33,7 @@ export function t(english: string, a?: string | Values, b?: Values): string {
 const plural = new Intl.PluralRules(LOCALE)
 export function tn(one: string, other: string, n: number, values?: Values): string {
   const english = langNow() === 'en' && plural.select(n) === 'one' ? one : other
-  return long(put(words[other] ?? english, { n: num(n), ...values }))
+  return long(put(words[other] ?? english, { n: int(n), ...values }))
 }
 
 /** The same words in the other language, for the search box: a command is found by either name. A text with values, or one
@@ -61,6 +61,9 @@ export function loadOther(): Promise<boolean> {
 }
 
 export const num = (n: number, o?: Intl.NumberFormatOptions) => n.toLocaleString(LOCALE, o)
+/** A whole number grouped by thousands with a narrow no-break space in both languages: 123 456. The dot of num() in
+ *  Vietnamese reads as a decimal beside a measure (16.7 ms). */
+export const int = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')
 export const when = (d: Date | number | string, o?: Intl.DateTimeFormatOptions) => new Date(d).toLocaleString(LOCALE, o)
 
 /** An error whose message is already the interface's own words, through t(): it may be shown as it is. Any other error's

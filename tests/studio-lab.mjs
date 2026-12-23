@@ -850,6 +850,12 @@ try {
     await dark('dark')
     const read = await page.evaluate((c) => ({ name: document.querySelector(`#studio [data-clip="${c}"] span`).textContent, text: document.querySelector('#studio [data-ui="dock"] [data-pane="measure"], #studio [data-ui="dock"] [role=tabpanel]:not([hidden])').textContent }), CLIP)
     assert(read.text.includes(read.name + ': ') && read.text.includes('đo trên nền sáng') && !read.text.includes(CLIP), 'what Số đo says of a reading on the light stage: ' + JSON.stringify(read))
+    // A number stands beside its name, not at the far edge of the panel.
+    const apart = await page.evaluate(() => [...document.querySelectorAll('#studio [data-pane="measure"] table tr')].slice(1).map((tr) => {
+      const [name, value] = [...tr.children].map((c) => { const r = document.createRange(); r.selectNodeContents(c); return r.getBoundingClientRect() })
+      return Math.round(value.left - name.right)
+    }))
+    assert(apart.length === 8 && Math.max(...apart) < 160, 'the numbers of Số đo stand far from their names: ' + apart)
     // Coverage on the dark backdrop: a move reads above its floor and has a lifetime.
     await page.evaluate(() => window.__studio.backdrop('arena'))
     await page.evaluate(() => window.__studio.measure.live(true))
