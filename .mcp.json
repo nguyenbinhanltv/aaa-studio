@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "aaa-studio": {
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/apps/mcp/index.mjs"]
+    }
+  }
+}
