@@ -105,7 +105,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
           if (named && ![...document.querySelectorAll('#studio th')].some((h) => h.checkVisibility() && h.textContent.trim() === named)) cuts.push(`no column is called "${named}": ${x.slice(0, 60)}`)
         }
         if (document.documentElement.scrollWidth > innerWidth) cuts.push('the page is wider than the window: ' + document.documentElement.scrollWidth)
-        for (const p of document.querySelectorAll('#studio [role="tabpanel"]')) if (p.checkVisibility() && p.scrollWidth > p.clientWidth + 1) {
+        for (const p of document.querySelectorAll('#studio :is([role="tabpanel"], [data-hook="hiyuki-tools"])')) if (p.checkVisibility() && p.scrollWidth > p.clientWidth + 1) {
           const wide = [...p.querySelectorAll('*')].find((e) => e.checkVisibility() && e.getBoundingClientRect().right > p.getBoundingClientRect().right + 1)
           cuts.push(`a panel scrolls sideways: ${p.scrollWidth} in ${p.clientWidth}, ${wide?.dataset.cmd ?? wide?.tagName}`)
         }
@@ -145,6 +145,16 @@ export async function screens({ browser, base, errors, colorScheme }) {
     await page.waitForTimeout(700)
     await look('the Rig tab of an item with no skeleton')
     await page.evaluate(() => window.__studio.choose('hiyuki'))
+    // HIYUKI's own tools stand under the clip list (shut in a window under 1280 px) while a combat clip or an R1 move is on
+    // the bar.
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await page.evaluate(() => document.querySelector('#studio [data-ui="dock"]').checkVisibility() && window.__studio.commands.run('panel.toggle', 'dock'))
+    for (const clip of ['HYK_CHAIN_1', 'Hiyuki_Hoa_Luan']) {
+      await page.evaluate(async (c) => { await window.__studio.ui.show('ws:animation'); await window.__studio.commands.run('clip.play', c) }, clip)
+      await page.waitForFunction(() => [...document.querySelectorAll('#studio [data-hook="hiyuki-tools"]')].some((e) => e.checkVisibility()), null, { timeout: 20000 })
+      await page.waitForTimeout(400)
+      await look("HIYUKI's tools, " + clip)
+    }
     if (rooms) {
       await page.evaluate(() => window.__studio.ui.show('ws:library'))
       for (const id of ROOMS) {
