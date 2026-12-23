@@ -92,8 +92,8 @@ export function shellCommands(o: {
   const { sh, access, cam, sync, setWorkspace } = o;
   const { need, isShown, openPanel, showTarget, hideTarget } = o.opens;
   return [
-    { id: "camera.shot", title: t("Camera angle"), group: "Camera", run: (s) => (cam.setShot(s as Shot), sync()) },
-    { id: "camera.spin", title: t("Turn round by itself"), group: "Camera", run: () => ((cam.spin = !cam.spin), sync()) },
+    { id: "camera.shot", title: t("Camera angle"), group: t("Camera"), run: (s) => (cam.setShot(s as Shot), sync()) },
+    { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
     { id: "project.edit", title: t("Project · Assets"), group: t("Navigation"), run: async () => (await import("../project/panel")).openProject(true) },
     { id: "ui.show", title: t("Open a workspace, tab, panel or floating layer"), group: t("Navigation"), run: (id) => showTarget(need(id)) },
     {
