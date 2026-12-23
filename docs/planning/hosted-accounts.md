@@ -1,6 +1,6 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: plan, 2026-12-24. Nothing here is built.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage. The rest is a proposal; what still needs an answer is under [Open decisions](#open-decisions).
+**Status: plan, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Nothing here is built or installed.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The rest is a proposal; what still needs the user is under [Open decisions](#open-decisions).
 
 This page replaces two lines of older plans once it is approved: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
@@ -9,13 +9,21 @@ This page replaces two lines of older plans once it is approved: "[Cloud](cloud.
 1. **Database: PostgreSQL, a cluster made by the CloudNativePG operator** in the user's own Kubernetes cluster.
 2. **Files: SeaweedFS, self-hosted in the same cluster**, through its S3 interface.
 
+After [H0](#what-h0-found), the same day:
+
+3. **The copy outside the cluster is in two places, both encrypted.** The user's Mac keeps the database dumps and the user's own account. Cloudflare R2 holds everything from the day the first friend comes in, because the Mac is not always on and has no room for full accounts. R2 has 10 GB free, then 0.015 USD per GB and month: about 1.7 USD a month for 125 GB. Only this copy leaves the user's own machines, readable only with the user's key.
+4. **The plans and the price** are those of [the table](#free-and-premium), with a limit on deleted versions: at most 10 Premium and 50 Free accounts at first, 99,000 đ a month or 990,000 đ a year, nothing charged before H10. Everything promised then fits on 69 % of the space for accounts.
+5. **The local Studio stays on SQLite**, with no database server, Docker or account. The price is two adapters, held together by one set of tests.
+6. **The repository stays public, with AGPL-3.0 for the code:** whoever offers a changed Studio as a service must give its users the changed source. Models, pictures and sound stay outside that licence, each under its own terms. The author of Charakuru agreed the same day that others may reuse the kit's parts under it (told by the user).
+
 ## In short
 
 - One Studio service for everyone. Every row and every file belongs to an account, and the database itself refuses a row of another account.
 - PostgreSQL holds everything that is a record. SeaweedFS holds everything that is a file. The Studio's pod keeps nothing.
 - A Studio on a person's own computer stays as it is: SQLite and a folder, with no Docker, account or Internet. Both kinds run the same code on two sets of adapters.
 - Friends come in by invitation first. Money comes last.
-- The cluster has one node. PostgreSQL and SeaweedFS on it do not survive the loss of its disk, so a copy outside the cluster is part of the plan and not an extra.
+- The cluster has one node with one disk. PostgreSQL and SeaweedFS on it do not survive the loss of that disk, so a copy outside the cluster is part of the plan and not an extra.
+- That disk carries **18 full Premium accounts, or 363 full Free ones, or a mix** such as 10 and 163 ([how it was counted](#how-many-accounts)).
 
 ## What stands in the way today
 
@@ -31,6 +39,84 @@ Read in the code of `main` at `8e911e81`.
 | 6 | `studio-demo` is the same project ID for everyone, so a project ID alone cannot say whose row it is | `apps/api/registry.ts` |
 | 7 | A model travels as base64 inside JSON and may be 22 MB at most | `checkGlb` in `apps/api/editor.ts` |
 | 8 | The network policy lets the pods talk to nothing in the cluster | `k8s/network.yaml` |
+
+## What H0 found
+
+Read on 2026-12-24 with `get`, `top`, `logs` and `get --raw` only. Nothing in the cluster was changed. Figures marked *estimate* were not measured.
+
+### The node
+
+| | Measured |
+|---|---|
+| Kubernetes | 1.37, the K3s distribution, one node, amd64 |
+| Processor | 20 cores; pods ask for 3.7; 0.7 in use |
+| Memory | 31.3 GiB; pods ask for 2.5 and may take 9.4; 8.8 in use, 22.5 available |
+| System disk | 97.9 GiB, 64.7 free. Images, logs and K3s' own records are here |
+| Longhorn's disk | 687.9 GiB, 687.3 free. One volume exists, the Studio's 20 GiB |
+| What Longhorn may still give out | 667.9 GiB: it promises no more than the disk has, and takes no new volume once less than 25 % is free |
+| Copies | One of each volume. No backup target is set |
+
+**All of it is one disk.** The system disk and Longhorn's are two logical volumes of one volume group, and every byte written to either was counted on the same block device. Separate volumes for PostgreSQL, its WAL and SeaweedFS therefore keep one from filling another, but none of them survives that disk. Whether it is an SSD, and how healthy it is, cannot be read from Kubernetes.
+
+### What is there and what is missing
+
+| Part | State | What follows |
+|---|---|---|
+| CloudNativePG, the Barman Cloud plugin | Not installed: no operator, `Cluster` or `ScheduledBackup`, and none of their resource types | A fresh installation, no version to respect |
+| SeaweedFS, or any other S3 store | Not installed; no program uses one | An installation of its own; there is nothing to share |
+| cert-manager | 1.21, working, certificates renewed by DNS | What the Barman Cloud plugin needs is there |
+| Prometheus, Alertmanager | Not installed; only metrics-server | **Nothing can raise the alarm at 75 %.** H3 has to bring it |
+| Network policies | Enforced, by the controller inside K3s: its counters show it at work, and the policy was tried from another pod on 2026-12-23 | The closed policy of `aaa-studio` will also stop PostgreSQL until it is [let through](#what-each-part-needs) |
+| Storage classes | Two are marked as the default, `local-path` and `longhorn`; both delete the data with the claim | Every claim names its class, and the databases get a class that keeps the data |
+| Longhorn's own checks | It warns that `multipathd` on the node is known to disturb its volumes | Settle this on the node before H3 |
+
+### The Studio's server
+
+The pod in the cluster used 101 MiB and 0.001 of a core with nobody working; its login 7 MiB.
+
+On a Mac (M4, other work running), the folder of `tools/host-image.mjs` on a temporary store. `tests/hosted.mjs` passed, both parts.
+
+| | Memory of the process | Speed |
+|---|---|---|
+| Just started | 56 MiB | |
+| 20 people load the whole build at once (829 MiB sent) | 82 MiB at most | 1.2 s of processor time |
+| 20 people read documents without a pause | 88 MiB at most | About 300 answers a second, on one core |
+| 10 people save without a pause | 94 MiB | Half within 65 ms, 95 % within 210 ms |
+| 10 models of 21 MiB at once | **323 MiB at most** (626 MiB of resident memory in another run) | The slowest took 0.9 s |
+| 100 open pages waiting for news of saves | 155 MiB | |
+
+A small document costs 3.7 KiB for each save, a new project 13 KiB. So neither processor nor memory limits the number of accounts. Only uploads need memory, because a model travels as base64 today; H2 ends that. How fast the site's own Internet line sends was not measured, and a first visit loads tens of megabytes.
+
+### How many accounts
+
+Nothing is oversold: every account can fill its whole storage. All in GiB.
+
+```text
+ceiling          C = 0.75 × 687.9                                  = 516
+other volumes    V = 20 today's store + 10 PostgreSQL + 10 WAL
+                   + 5 filer + 1 master + 10 monitoring            =  56
+SeaweedFS        S = C − V, rounded down                           = 450
+for accounts     A = 0.9 × S − 40 PostgreSQL's backups − 2 vacuum  = 363
+one account      a = storage × (1 + d) ÷ (1 − g)
+                 Free     0.47 × 1.5 ÷ 0.7                         =   1.0
+                 Premium  9.31 × 1.5 ÷ 0.7                         =  20.0
+the rule         20 × Premium + 1 × Free ≤ 363
+```
+
+| Premium, all full | 0 | 5 | 10 | 15 | 18 |
+|---|---|---|---|---|---|
+| Free, all full, beside them | 363 | 263 | 163 | 63 | 3 |
+
+The user's own account is one of the Premium ones. For the first friends the user chose at most 10 Premium and 50 Free, which is 69 % of A.
+
+The assumptions, all estimates:
+
+- **d = 0.5:** deleted versions of the last 30 days take at most half of an account's storage. This holds only if the Studio enforces it ([the rule](#free-and-premium)). Without it one person could fill the disk by uploading and deleting.
+- **g = 0.3:** SeaweedFS gives space back only when 30 % of a volume is garbage, its default.
+- **0.9:** uploads stop when SeaweedFS' volume is 90 % full.
+- **40 for PostgreSQL's backups:** 15 base backups of a database of up to 5 GiB and 14 days of WAL, both compressed.
+- **Longhorn does not take freed blocks back by itself.** Today's store has 56 MiB of files on 525 MiB of blocks. A weekly trim of the volumes is part of H3.
+- PostgreSQL holds records only. At 10 MiB for each account, 10 GiB is enough for several hundred.
 
 ## Architecture
 
@@ -76,11 +162,12 @@ The ports are asynchronous in both. The rules (revisions, rights, releases) are 
 
 | Setting | Proposal | Why |
 |---|---|---|
-| Operator | CloudNativePG 1.31, or the version already installed if it is still supported | 1.31 supports Kubernetes 1.35 to 1.37 and PostgreSQL 15 to 19; 1.30 supports Kubernetes 1.34 to 1.36 and ends on 2027-03-10 |
-| PostgreSQL | 18 | Inside the supported range, with a year of fixes behind it |
+| Operator | CloudNativePG 1.31.0 (2026-12-10) with the Barman Cloud plugin 0.16.0, both in the namespace `cnpg-system` | The only line that supports the cluster's Kubernetes 1.37; for 1.30 it is "tested, but not supported". 1.31 ends about June 2027, so an update every few months is part of running it. The project tests plain Kubernetes only, not K3s |
+| PostgreSQL | 18, from 18.7 | Inside the supported range, with a year of fixes behind it and more until November 2030. 19.0 came out on 2026-11-19 |
 | Place | The `Cluster` in the namespace `aaa-studio` | The operator puts the application's password in a Secret beside the cluster, and a pod reads only its own namespace's Secrets |
 | Instances | 1 while there is one node | A second instance on the same disk protects from nothing. With three nodes: 3 instances, each with its own disk |
-| Storage | Longhorn with one replica, WAL on its own volume | CloudNativePG advises against copies in both layers |
+| Storage | 10 GiB for data, 10 GiB for WAL, on Longhorn with one replica, through a storage class of our own that keeps the data when a claim is deleted | CloudNativePG advises against copies in both layers. A volume can grow but never shrink, so it starts small. By default a WAL file of 16 MiB may leave every 5 minutes, 4.5 GiB a day: 10 GiB lasts two days when SeaweedFS is away, and then PostgreSQL stops |
+| Memory | 1 GiB, asked for and limit alike | *Estimate*, measured again in H3 |
 | Pooler | None at first; the service keeps a small pool | Notifications need a direct connection. PgBouncer in transaction mode can be added later for the rest |
 | Deletion | `Prune=false,Delete=false` for Argo CD on the cluster and its volumes | The same protection the present volume has |
 
@@ -131,7 +218,9 @@ New tables:
 
 | Setting | Proposal | Why |
 |---|---|---|
-| How | The project's own Helm chart through Argo CD, version pinned (4.59 was the newest on 2026-12-21), in the namespace `seaweedfs` | Other programs of the user can use it later; the Studio has only its own key |
+| How | The project's own Helm chart through Argo CD, version pinned, in the namespace `seaweedfs`. H2 tests 4.59 (2026-12-21, still the newest on 2026-12-24); H3 installs the version that passed | Nothing to share is there yet. Other programs of the user can use it later; the Studio has only its own key |
+| Not the chart's defaults | It keeps its data in folders of the node, and S3 has no keys. Set: a claim with a named class for master, volume server and filer; `enableAuth` on; 10 % kept free instead of 1 % | With the defaults the files lie outside Longhorn and every pod that reaches the port may read them |
+| Size | 200 GiB at first, in steps up to 450 GiB | [The disk's budget](#how-many-accounts). A volume can grow but never shrink |
 | Parts | One master, one volume server, one filer with S3 | The project's own advice for a small installation. One node gives nothing to more of them |
 | Copies | `000`, one copy, while there is one node | A second copy on the same disk protects from nothing. With a second node: `001` |
 | The filer's own records | Its built-in store on its own volume, **not our PostgreSQL** | PostgreSQL's backups lie in SeaweedFS. If SeaweedFS needed PostgreSQL to start, neither could be restored |
@@ -185,7 +274,7 @@ What an agent does with Blender still runs on the person's own computer. The ser
 
 ## Free and Premium
 
-Every number is a proposal and stands in one file of the code.
+The user chose these numbers on 2026-12-24. In the code they stand in one file.
 
 | | Free | Premium |
 |---|---|---|
@@ -206,8 +295,9 @@ Every number is a proposal and stands in one file of the code.
 - **Only what the server controls is sold.** The code is public, so a lock in the page would be no lock. Storage, counts, history and writing through the API are checked on the server.
 - **Safety is never Premium.** Sign-in security, export and deletion are the same for all.
 - **The end of Premium loses nothing.** After 14 days of grace, what is above the free limits can be read and exported but not changed. Nothing is deleted.
-- **Bytes are counted from the rows, not from the disk**, so a person can check them. Backups and deleted versions do not count.
-- **The disk is the real limit.** Ten Premium accounts may fill 100 GB, before deleted versions and backups. The number of invitations follows the disk measured in H0.
+- **Bytes are counted from the rows, not from the disk**, so a person can check them. Backups do not count.
+- **Deleted versions have a limit of their own:** half of the account's storage. Above it the oldest go first, also before their 7 or 30 days are over, and the account page says so.
+- **The disk is the real limit.** A full Premium account takes 20 GiB of it with its deleted versions, a full Free one 1 GiB. The number of invitations follows [the rule of H0](#how-many-accounts).
 
 ### One rule for every kind of Premium
 
@@ -219,7 +309,7 @@ An account is Premium while one of its rows in `grants` is running. A trial, a g
 | The first friends | A code for 6 months |
 | Referral | One month for both, once the new person has saved a project; at most 6 months for one account |
 | Discount code | With an end date and a number of uses, once for each account |
-| Price | 99,000 đ a month or 990,000 đ a year |
+| Price, decided | 99,000 đ a month or 990,000 đ a year |
 
 The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody presses something that needs it. It never opens a dialog over work in progress.
 
@@ -231,7 +321,7 @@ The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody pre
 - Scopes are read and edit, for all projects or for chosen ones. A key has an end date, 90 days unless chosen otherwise.
 - The cookie of the page does not work here and a key does not work on the page, so another site cannot use a person's session.
 - Over the limit: 429, with the time to wait.
-- The routes, their descriptions and OpenAPI come from the one table that round AX2 of [agent access](agent-access.md) makes ([PR 102](https://github.com/nguyenbinhanltv/aaa-studio/pull/102), open on 2026-12-24). Each row says what an agent may do with it, and the server keeps to that.
+- The routes, their descriptions and OpenAPI come from the one table that round AX2 of [agent access](agent-access.md) made ([PR 102](https://github.com/nguyenbinhanltv/aaa-studio/pull/102), merged on 2026-12-24). Each row says what an agent may do with it, and the server keeps to that.
 
 **MCP**, at `/mcp`, over Streamable HTTP.
 
@@ -252,7 +342,9 @@ The three layers protect from different things. The first two lie on the same di
 | **Outside the cluster** | The loss of the disk, the node or the cluster | Every day a dump of the database, then a mirror of the objects, encrypted before they leave |
 
 - **The order matters.** Dump first, objects second. Objects never change and the sweep waits seven days, so every file the dump names is in the mirror.
-- **Encrypted for one reader.** The cluster holds only the public key. The daily copies go to the user's Mac today, readable; with other people's work in them that is no longer right.
+- **Encrypted for one reader.** The cluster holds only the public key. The daily copies go to [the user's Mac](../operations/hosted.md#the-copies-on-the-users-mac) today, readable; with other people's work in them that is no longer right.
+- **Compressed.** The plugin sends WAL and base backups uncompressed unless told otherwise. 14 days of WAL could then be 63 GiB, so compression is on for both.
+- **Room at the other end.** The mirror has to hold every file of every account: 125 GB for 10 full Premium and 50 full Free ones. The user's Mac does not have that much free, so the whole mirror goes to R2.
 - **The plugin, not the old setting.** CloudNativePG drops its built-in Barman support in 1.32.
 - **SeaweedFS is not on the plugin's list of tried providers.** The backup and the restore are therefore proven in H3, before any data moves. The plugin's two checksum settings (`when_required`) are the known remedy for stores that refuse the newer checksums.
 - **One account alone** can be brought back: its rows from a restored copy of the database, its files by their hash. H6 tests it with two accounts and shows that the other did not change.
@@ -276,10 +368,10 @@ Each round is one pull request or one approved change of the cluster. The letter
 
 | Round | Work | Done when |
 |---|---|---|
-| **H0 · Measure and decide** | Read the cluster: Kubernetes version, free disk and memory, whether the operator and SeaweedFS are there. Settle the open decisions and the rights below | The number of accounts the node carries is written here with how it was measured |
+| **H0 · Measure and decide** · done 2026-12-24 | Read the cluster: Kubernetes version, free disk and memory, whether the operator and SeaweedFS are there. Settle the open decisions and the rights below | The number of accounts the node carries is written here with how it was measured |
 | **H1 · Ports** | The store's database and file calls become asynchronous behind two ports, still on SQLite and folders | The full gate passes and every recorded API call answers as before; nothing visible changed |
 | **H2 · Adapters** | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
-| **H3 · The cluster** | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it |
+| **H3 · The cluster** | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
 | **H4 · Characters and notes** | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
 | **H5 · The move** | The user's hosted store goes to PostgreSQL and SeaweedFS; oauth2-proxy still in front, one account | The comparison is clean and a restore of the new setup has been practised |
 | **H6 · Accounts** | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
@@ -294,55 +386,72 @@ H1 is the largest and is useful alone. H3 touches other files than H2 and can ru
 
 ## What each part needs
 
-Starting values, not measurements. H0 replaces them.
+The Studio's row follows from H0's measurements, the operator's is what its own manifest asks for, the rest are *estimates* that H3 measures.
 
 | Part | Memory asked / limit | Disk |
 |---|---|---|
-| Studio service | 256 MiB / 1 GiB | 1 GiB temporary |
-| PostgreSQL | 512 MiB / 1 GiB | 10 GiB, and 5 GiB for WAL |
-| SeaweedFS | 512 MiB / 1.5 GiB | From the disk that is free, and an alarm at 75 % |
-| Operator and backup plugin | 200 MiB / 400 MiB | None |
+| Studio service | 256 MiB / 1 GiB | 1 GiB temporary, on the system disk |
+| PostgreSQL | 1 GiB / 1 GiB | 10 GiB, and 10 GiB for WAL |
+| SeaweedFS, all parts | 512 MiB / 2 GiB | 200 GiB at first, at most 450; filer 5 GiB, master 1 GiB |
+| Operator | 100 MiB / 200 MiB | None |
+| Backup plugin | 64 MiB / 256 MiB; its manifest sets nothing | None |
+| Prometheus and Alertmanager | 1 GiB / 2 GiB | 10 GiB |
 
-New network paths, each with its own policy: Studio to PostgreSQL (5432) and SeaweedFS (8333); PostgreSQL to SeaweedFS (8333); the operator to PostgreSQL (5432, 8000); Studio to Google and GitHub over HTTPS.
+Together they ask for 2.9 GiB and may take 6.5 GiB. With the 8.8 GiB in use today that is half of the node's memory.
+
+New network paths, each with its own policy:
+
+- Studio to PostgreSQL (5432) and SeaweedFS (8333), and to Google and GitHub over HTTPS.
+- PostgreSQL to SeaweedFS (8333), to the cluster's DNS, and **to the Kubernetes API**, which each instance needs to report its state and to read its Secrets. The closed policy of the namespace stops this today.
+- The operator to PostgreSQL (5432, 8000), from its own namespace.
 
 ## Before anybody else comes in
 
 | Subject | What is missing |
 |---|---|
-| Rights | Tacet Construct's mesh and the katana and scabbard made with Meshy have no recorded licence (`projects/studio-demo/catalog/sources.json`). Verify or replace them |
+| Rights | Tacet Construct's mesh, the katana and the scabbard are [the user's own and stay](#rights-of-the-three-files) |
 | Private models | HIYUKI and Tạ Hồi Yến only in the user's account; a stranger's and a friend's request are both tried |
 | Personal data | Vietnam's law on personal data, in force since 2026-01-01, asks for consent and for a report within 72 hours of a leak. A privacy page in both languages says what is kept, where, for how long, and that copies leave the cluster |
 | Reports | An address for abuse and copyright, and a way to block an account or a file |
 | Tax | Sources disagree about the threshold. Ask an accountant before H10 |
+
+### Rights of the three files
+
+`dummy.glb` (Tacet Construct), `katana.glb` and `saya.glb` were `unrecorded` in `projects/studio-demo/catalog/sources.json`, and H0 found no proof of who made them. **The user made all three, with Tripo and Meshy, and keeps them** (user, 2026-12-24). The [record](../../LICENSES/user-models.md) says so, and the catalogue points to it.
+
+Both accounts were on a paid plan at the time (user, 2026-12-24), so nothing about these files holds up inviting friends.
 
 ## Risks
 
 | Risk | Answer |
 |---|---|
 | A mistake in one query shows another person's work | Row security in the database, the tenant in every key, and a test that calls every route of the table as a stranger |
-| One node, one disk | The copy outside the cluster. A second node is the real answer when people pay |
-| The disk fills | Quotas, an alarm at 75 %, no new uploads at 90 %. PostgreSQL has its own volume, so files cannot stop it |
+| One node, one disk, also for the backups inside the cluster | The copy outside the cluster, proven by a restore before the first friend comes in. A second node is the real answer when people pay |
+| The disk fills | Quotas, a limit on deleted versions, an alarm at 75 %, no new uploads at 90 %. PostgreSQL has its own volume, so files cannot stop it |
 | Two databases drift apart | One set of rules, one set of tests on both |
 | SeaweedFS answers differently from S3 | Only put, get, head, delete, list and conditional put are used. The same tests can run on another S3 store, so it can be replaced |
 | The move takes long while others change `apps/api` | H1 lands in small steps, by module, and not beside AX2 |
 
 ## Open decisions
 
-1. **The copy outside the cluster:** the user chose their Mac on 2026-12-23 ([how it works](../operations/hosted.md#the-copies-on-the-users-mac)). It can stay, with the copies encrypted. Proposed: add Cloudflare R2 (10 GB free, then 0.015 USD per GB and month) once friends are in, because the Mac is not always on. Only this copy would leave the user's own machines.
-2. **The numbers and the price** in the table of plans.
-3. **The local Studio stays on SQLite.** Proposed: yes.
-4. **The public repository.** Proposed: stay public, and give it a licence, which it does not have today.
+The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What is left needs the user, not a choice between ways:
+
+- **The word to begin** H1, and separately H3, which is the first to touch the cluster.
 
 ## Not checked
 
-- The cluster could not be read from the Windows computer on 2026-12-24: the server refused its saved sign-in. Whether the operator or SeaweedFS is installed, the Kubernetes version and the free disk are not known. One node, Longhorn and Argo CD are from [the deployment plan](deploy.md) of 2026-12-23.
+- The disk itself: SSD or not, its health, and how fast it confirms a write, which PostgreSQL depends on. It needs a command on the node or a test pod.
+- The speed of the site's Internet line.
+- Whether the closed policy and the `restricted` pod security of `aaa-studio` accept PostgreSQL's pods and the plugin's. H3 tries it.
 - No part of this was run: not PostgreSQL, not SeaweedFS, not Better Auth, not the backup plugin against SeaweedFS.
 
 ## Sources
 
 Read on 2026-12-24.
 
-- CloudNativePG: [supported releases](https://cloudnative-pg.io/documentation/current/supported_releases/), [storage](https://cloudnative-pg.io/documentation/current/storage/), [1.31.0 and the end of built-in Barman support](https://www.postgresql.org/about/news/cloudnativepg-1310-and-1303-released-3480/), [Barman Cloud plugin](https://cloudnative-pg.io/plugin-barman-cloud/docs/usage/)
-- SeaweedFS: [S3 interface](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API), [conditional operations](https://github.com/seaweedfs/seaweedfs/wiki/S3-Conditional-Operations), [lifecycle](https://github.com/seaweedfs/seaweedfs/wiki/S3-Lifecycle), [production setup](https://github.com/seaweedfs/seaweedfs/wiki/Production-Setup), [Helm chart](https://github.com/seaweedfs/seaweedfs/tree/master/k8s/charts/seaweedfs)
+- CloudNativePG: [supported releases](https://github.com/cloudnative-pg/cloudnative-pg/blob/main/docs/src/supported_releases.md), [releases](https://github.com/cloudnative-pg/cloudnative-pg/releases), [ports and the calls to the Kubernetes API](https://github.com/cloudnative-pg/cloudnative-pg/blob/main/docs/src/security.md), [WAL every five minutes](https://github.com/cloudnative-pg/cloudnative-pg/blob/main/docs/src/postgresql_conf.md), [storage](https://cloudnative-pg.io/documentation/current/storage/), [1.31.0 and the end of built-in Barman support](https://www.postgresql.org/about/news/cloudnativepg-1310-and-1303-released-3480/), [Barman Cloud plugin](https://cloudnative-pg.io/plugin-barman-cloud/docs/usage/), [its installation](https://cloudnative-pg.io/plugin-barman-cloud/docs/installation/), [its compression](https://github.com/cloudnative-pg/plugin-barman-cloud/blob/main/web/docs/compression.md)
+- PostgreSQL: [versions and their end](https://www.postgresql.org/support/versioning/)
+- SeaweedFS: [S3 interface](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API), [conditional operations](https://github.com/seaweedfs/seaweedfs/wiki/S3-Conditional-Operations), [lifecycle](https://github.com/seaweedfs/seaweedfs/wiki/S3-Lifecycle), [production setup](https://github.com/seaweedfs/seaweedfs/wiki/Production-Setup), [Helm chart](https://github.com/seaweedfs/seaweedfs/tree/master/k8s/charts/seaweedfs), [releases](https://github.com/seaweedfs/seaweedfs/releases), [when space is given back](https://github.com/seaweedfs/seaweedfs/wiki/Optimization)
+- Rights: [Meshy's terms](https://www.meshy.ai/terms-of-use), last updated 2026-12-04; [Tripo's help page on commercial use](https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially), known from a search result only
 - Sign-in: [MCP authorization, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [Better Auth for MCP](https://better-auth.com/docs/plugins/mcp)
 - Services: [R2 prices](https://developers.cloudflare.com/r2/pricing/), [payOS](https://payos.vn/cong-thanh-toan-mien-phi-2026/), [the law on personal data](https://luattri.com/library/luat/91-2025-qh15-bao-ve-du-lieu-ca-nhan)
