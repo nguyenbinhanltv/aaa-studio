@@ -348,9 +348,10 @@
   background: var(--st-tick-note);
 }
 /* A beat: its number in a violet frame (text and frame in the tick colour, readable on the lane). */
-#studio .ui-lane-mark[data-kind="phase"] {
+#studio .ui-lane-track .ui-lane-mark[data-kind="phase"] {
   width: 18px;
   margin-left: -9px;
+  text-align: center;
   color: var(--st-tick-phase);
   font: 700 var(--st-text-xs) / 1 var(--st-font);
 }
@@ -364,6 +365,11 @@
 #studio .ui-lane-key[data-kind="phase"] {
   width: 10px;
   height: 10px;
+}
+/* The lane's own ground behind the number: the playhead stands on a beat, on the first one as a clip opens. */
+#studio .ui-lane-mark[data-kind="phase"]::before {
+  z-index: -1;
+  background: var(--st-surface-2);
 }
 /* Studio v2 A3: a foot's planted stretch, measured (filled) or declared by the clip (hollow); the left foot on the
    lane's upper half in blue, the right on its lower half in orange and dashed, as the Chuyển động graph draws them. */

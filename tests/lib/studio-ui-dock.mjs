@@ -367,6 +367,15 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.equal(report.idle.none, report.idle.lanes.length === 0, 'the "no marks" line does not match the lanes')
   report.laneHint.idle = (await keysOf()).length
   assert.equal(report.laneHint.idle, report.idle.none ? 2 : 4, 'the keys that go to a mark, on a clip with none')
+  // The number of a beat stands in the middle of its box, on the lane's ground (the playhead starts on the first).
+  await ev(() => { window.__studio.tl.pick(window.__studio.tl.list().find((c) => c.phases?.length > 2).name); window.__studio.tl.seek(0) }); await wait(400)
+  report.beats = await ev(() => [...document.querySelectorAll('#studio [data-hook="lane-mark"][data-kind="phase"]')].map((b) => {
+    const r = document.createRange()
+    r.selectNodeContents(b)
+    const t = r.getBoundingClientRect(), k = b.getBoundingClientRect(), box = getComputedStyle(b, '::before')
+    return { n: b.textContent, off: Math.round(Math.hypot((t.left + t.right - k.left - k.right) / 2, (t.top + t.bottom - k.top - k.bottom) / 2) * 10) / 10, inside: t.width <= parseFloat(box.width) - 4, ground: box.backgroundColor === getComputedStyle(b.parentElement).backgroundColor }
+  }))
+  assert(report.beats.length > 2 && report.beats.every((b) => b.off <= 1 && b.inside && b.ground), 'the number of a beat in its box: ' + JSON.stringify(report.beats))
   // Back where the lanes part left the page (Compare opens its address again).
   await ev(() => window.__studio.choose('tacet')); await wait(1200)
   await ev(() => { window.__studio.tl.pick('Strike_Parry'); window.__studio.tl.seek(34 / 30) }); await wait(400)
