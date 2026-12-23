@@ -1,6 +1,6 @@
 # VFX library: new sources
 
-**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V3 to V6 approved the same day. V1 to V5 are built; what they cost is [below](#what-v4-built). V7 waits for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
+**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V3 to V6 approved the same day. V1 to V6 are built; what they cost is [below](#what-v4-built). V7 waits for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
 
 ## What is there today
 
@@ -113,6 +113,34 @@ Grassfire was measured five times at its lightest level: 1.7, 2.1, 2.1, 2.2 and 
 **The room's floor** now hides what is under the ground for Eteru's effects, as the scene's floor does: the stones of Fault Line and Stone Ridge wait there and showed through the grid. For 00GameDevs' effects it stays open, since three of them reach below it on their author's page.
 
 **Worth a second look:** Ashfall is a thin veil of specks, the faintest of these. Open Chest is a burst of gold dust without a chest.
+
+## What V6 built
+
+The last 40, all 120 of Eteru now: four melee effects, two kinds of tracks, four of water, the northern lights, two fires, three marks on the ground, two buffs, four ways to hold a body, three rewards, two shots, three shields, a portal, six ultimates, a bush, a canopy and fireflies.
+
+29 of the 40 stay under 2 ms as they are. Eight more play lighter in the scene, compared by eye, and three stay in the room:
+
+| Effect | Full: middle, highest ms | In the scene: middle, highest ms |
+|---|---|---|
+| Four Winds | 0.7, 3.1 | level 2: 0.4, 1.5 |
+| Tidal Scissors | 0.6, 2.4 | level 1: 0.4, 1.7 |
+| Fault Spring | 1.7, 2.8 | level 2: 0.9, 1.5 |
+| Anchor of Matter | 0.2, 2.2 | level 1: 0.1, 0.4 |
+| Law of Gravity | 0.5, 2.5 | level 1: 0.3, 1.0 |
+| Quest Complete | 2.0, 2.7 | level 2: 0.6, 0.8 |
+| Legendary Chest | 2.1, 2.2 | level 1: 1.8, 1.8 |
+| King's Prism | 0.7, 2.2 | level 1: 0.6, 0.7 |
+| Wisp Circle | 6.0, 6.6 | room only |
+| Judgment from Heaven | 0.1, 11.4 | room only |
+| Heart of the Asteroid | 2.0, 6.6 | room only |
+
+Wisp Circle comes under 2 ms at the lightest level, but its flames then show a pattern of dots and hard steps at the foot. The two large ultimates are over even there, and fill far more than a fight's picture.
+
+**Heart of the Asteroid begins in space.** The engine draws that sky only in a scene with a background, so the room now has one while it draws; the stage covers it for every other effect.
+
+**All 120 together:** 96 play in the scene as they are, 19 at a lighter level and five in the room only.
+
+**Worth a second look:** Hunter's Scan and Double Jump are nearly the same ring on the ground. Wall Collapse is dust and crumbs without a wall.
 
 ## How Eteru comes in
 
