@@ -91,7 +91,7 @@ spec:
         env:
         - name: PORT
           value: "8080"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:f97ce805ee638755f9a7122e53e7f6ead46700b3
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:19330a111f502db97b4bdfba3aa9b027f2f927f9
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -165,7 +165,7 @@ spec:
           value: "8080"
         - name: HEALTH_PORT
           value: "8081"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:f97ce805ee638755f9a7122e53e7f6ead46700b3
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:19330a111f502db97b4bdfba3aa9b027f2f927f9
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -327,7 +327,21 @@ spec:
             name: landing
             port:
               name: http
+        path: /vi
+        pathType: Exact
+      - backend:
+          service:
+            name: landing
+            port:
+              name: http
         path: /robots.txt
+        pathType: Exact
+      - backend:
+          service:
+            name: landing
+            port:
+              name: http
+        path: /sitemap.xml
         pathType: Exact
       - backend:
           service:
