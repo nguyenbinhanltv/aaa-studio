@@ -144,6 +144,8 @@
     "It clashes with what you have not saved: {clash}; when you save, the Studio asks which to keep.": "Trùng với phần bạn chưa lưu: {clash}; lúc lưu Studio sẽ hỏi giữ bản nào.",
     "It failed at the step {name}.": "Hỏng ở bước {name}.",
     "Item tree": "Cây mục",
+    "Number box": "Ô số",
+    "Enter sets the number typed, Esc gives back the one before": "Enter đặt số vừa gõ, Esc trả lại số trước đó",
     "Search box of a list": "Ô tìm của một danh sách",
     "Enter chooses the first one found, ↓ goes to it, Esc clears the words": "Enter chọn mục đầu tiên tìm thấy, ↓ xuống mục đó, Esc xóa chữ đã gõ",
     "Keep it open": "Hủy đóng",

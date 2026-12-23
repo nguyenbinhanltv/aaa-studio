@@ -6,6 +6,9 @@
 //             groups open); every toggle button (shots, Xoay, arenas, ground, hình nộm, speeds, ½ ¼, loop rows, Lặp,
 //             Tại chỗ, note filters) carries aria-pressed, and every shown button with `.on` says why (0 missing)
 //   number    0.4321 typed into a uniform's number box and Enter: __studio.shader.value() within 1e-6
+//   esc       half a value typed, then Esc, in a uniform's number box, a vector's, the seed's and the Volume panel's: the
+//             text before comes back chosen, nothing is set or recorded, the focus stays and the panel stays open; the next
+//             Esc goes on as ever; after Enter, Esc gives back the value entered
 //   undo      five edits (uniform number and colour in Kỹ năng VFX; blendshape, stage mode, speed by click in Nhân vật);
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
@@ -99,6 +102,45 @@ export async function fields({ open, outDir, errors }) {
   report.number = { material: prog.key, uniform: uname, value: await ev(([k, n]) => window.__studio.shader.value(k, n), [prog.key, uname]) }
   say('number box', JSON.stringify(report.number))
   assert(Math.abs(report.number.value - 0.4321) < 1e-6, '0.4321 typed: ' + JSON.stringify(report.number))
+
+  // ---- Half a value typed, then Esc -------------------------------------------------------------------------------
+  // Typed key by key: fill() sends no beforeinput. `value` reads what is really set.
+  report.esc = {}
+  const half = async (name, at, value, open = () => true) => {
+    await at.evaluate((b) => { for (let d = b.closest('details'); d; d = d.parentElement.closest('details')) d.open = true })
+    const now = async () => JSON.stringify([await at.inputValue(), await value(), (await rows()).undo.length])
+    const was = await now()
+    await at.focus()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('7')
+    const typed = await at.inputValue()
+    await page.keyboard.press('Escape'); await wait(150)
+    const kept = { back: (await now()) === was, focus: await at.evaluate((b) => b === document.activeElement), open: await open() }
+    await page.keyboard.press('Escape'); await wait(150)
+    report.esc[name] = { typed, ...kept, left: (await at.evaluate((b) => b !== document.activeElement)), after: (await now()) === was }
+    assert.deepEqual(report.esc[name], { typed: '7', back: true, focus: true, open: true, left: true, after: true }, `half a value typed in ${name}, then Esc: ` + JSON.stringify([was, await now(), report.esc[name]]))
+  }
+  const uniform = (key, name) => () => ev(([k, n]) => window.__studio.shader.value(k, n), [key, name])
+  await half('a uniform', box, uniform(prog.key, uname))
+  await box.focus()
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('0.25')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('9')
+  await page.keyboard.press('Escape')
+  report.esc.entered = [await box.inputValue(), await uniform(prog.key, uname)()]
+  assert.deepEqual(report.esc.entered, ['0.25', 0.25], 'Enter, a digit more, then Esc: ' + JSON.stringify(report.esc.entered))
+  const vec = list.flatMap((m) => m.uniforms.filter((u) => u.kind === 'vector').map((u) => ({ key: m.key, name: u.name })))[0]
+  assert(vec, 'no uniform that is a vector')
+  await pickMaterial(vec.key)
+  await half('a vector', page.locator(`#studio [data-uniform="${vec.name}"] input[type="number"]`).first(), uniform(vec.key, vec.name))
+  await ev(() => window.__studio.ui.show('tab:skill'))
+  await half('the seed', page.locator('#studio [data-skill="seed"]'), () => ev(() => window.__studio.link()))
+  await ev(() => window.__studio.ui.show('panel:audio'))
+  const loud = page.locator('#studio [data-hook="control-range"] input[type="number"]').first()
+  await half('the Volume panel', loud, () => ev(() => localStorage.getItem('vesper_audio_mix_v1')), () => loud.isVisible())
+  assert(!(await loud.isVisible()), 'the second Esc does not close the Volume panel')
+  say('esc', JSON.stringify(report.esc))
   await ev(() => window.__studio.shader.release())
 
   // ---- Five edits, five undos, five redos -------------------------------------------------------------------------

@@ -150,6 +150,29 @@ export function numberField(o: NumberFieldOptions) {
   };
 }
 
+/** Esc in a number box with a value half typed, for every number box of the page (the kit's and a room's own). Leaving
+ *  the box sets what was typed, as Enter does, so Esc has to put back what it said before the first key: the text is
+ *  chosen, to type again, and nothing is set. Returns that, to call on Esc: false when nothing is half typed. */
+export function numberDrafts() {
+  const before = new WeakMap<EventTarget, string>();
+  const isNumber = (n: EventTarget | null): n is HTMLInputElement => n instanceof HTMLInputElement && n.type === "number";
+  addEventListener("beforeinput", ({ target: n }) => isNumber(n) && !before.has(n) && before.set(n, n.value), true);
+  // Set (Enter, the box's own arrows) or left: the next key starts from there.
+  const set = ({ target: n }: Event) => n && before.delete(n);
+  addEventListener("keydown", (e) => e.key === "Enter" && set(e), true);
+  addEventListener("change", set, true);
+  addEventListener("focusout", set, true);
+  return () => {
+    const n = document.activeElement,
+      was = n && before.get(n);
+    if (!isNumber(n) || was == null) return false;
+    before.delete(n);
+    n.value = was;
+    n.select();
+    return true;
+  };
+}
+
 /** A colour well under its label; `onInput` on every pick, `onCommit` once the picker closes. */
 export function colorField(o: { label: string; value: string; class?: string; reset?: { label: string; cmd: string; args?: unknown }; onInput(hex: string): void; onCommit?(): void }) {
   const well = h("input", { type: "color", class: "ui-color", id: uid("color"), value: o.value, on: { input: () => o.onInput(well.value), change: () => o.onCommit?.() } });

@@ -36,6 +36,7 @@ const OTHER: [string, [string, string][]][] = [
     t("Inside a control"),
     [
       [t("Search box of a list"), t("Enter chooses the first one found, ↓ goes to it, Esc clears the words")],
+      [t("Number box"), t("Enter sets the number typed, Esc gives back the one before")],
       [t("Item tree"), t("↑ ↓ change rows, → ← open or close a group, type the first letters to jump, Enter or Space to choose")],
       [t("Row of tabs"), t("The arrows go to the next tab and open it; Home and End go to the first and the last")],
       [t("Search box"), t("Type the name of a move, a clip, a sound, an effect or a command (accents do not matter), ↑ ↓ choose, Enter opens, Esc closes")],

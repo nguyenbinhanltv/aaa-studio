@@ -5,6 +5,7 @@ import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
 import { commands, type Command } from "../ui/commands";
+import { numberDrafts } from "../ui/field";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
@@ -24,6 +25,7 @@ export function pageCommands(o: {
   room: Command[];
 }): Command[] {
   const { sh, guide, tree, moves, tl } = o;
+  const undraft = numberDrafts();
   return [
     { id: "audio.mute", title: t("Mute or unmute"), group: t("Sound"), keys: ["M"], scope: ["global", "captured"], dialog: true, enabled: () => !!document.getElementById("mute"), why: () => t("the project has no sound"), run: () => document.getElementById("mute")?.click() },
     ...undoCommands,
@@ -36,6 +38,8 @@ export function pageCommands(o: {
       scope: ["global", "text"],
       dialog: true,
       run() {
+        // A number half typed goes back to the one before; what is open waits for the next Esc.
+        if (undraft()) return;
         if (o.notes().writing) o.notes().close();
         else if (guide.shown) guide.close();
         else if (tree.clear() || tl.clearFind()) return;
