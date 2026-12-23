@@ -17,7 +17,7 @@ flowchart LR
   Avatars -->|when the backend holds the write lock| API
   Avatars --> Store
   Console[Admin page] -->|loopback, owner key| API[server.ts]
-  MCP[MCP stdio] -->|loopback, read key| API
+  MCP[MCP stdio] -->|loopback, read or agent key| API
   W[Worker] -->|loopback, worker key| API
   Editor -->|when the backend holds the write lock| API
   Editor --> Store
@@ -26,7 +26,7 @@ flowchart LR
   R --> I[Game importer]
 ```
 
-In the diagram: the Studio in the browser calls the Vite plugin, for the working document and for the characters; the agent CLI calls back the address its request names; the admin page uses the owner key, MCP the read key and the worker the worker key, all over loopback; the editor and the character routes go through the API when the backend holds the write lock; the Store (SQLite and the file store) writes the release folder, which the game's importer reads. The user's notes are files that the Vite plugin, the API and the command line all keep through `notes.ts`. A save in the Store reaches every open window through `events.ts`.
+In the diagram: the Studio in the browser calls the Vite plugin, for the working document and for the characters; the agent CLI calls back the address its request names; the admin page uses the owner key, MCP the read key (and the agent key to change something) and the worker the worker key, all over loopback; the editor and the character routes go through the API when the backend holds the write lock; the Store (SQLite and the file store) writes the release folder, which the game's importer reads. The user's notes are files that the Vite plugin, the API and the command line all keep through `notes.ts`. A save in the Store reaches every open window through `events.ts`.
 
 | Component | File | Role |
 |---|---|---|
@@ -146,7 +146,8 @@ erDiagram
 ```text
 <AAA_HOME>/
   studio.sqlite  writer.lock  last-backup.json  before-v<N>-<uuid>.sqlite
-  sessions/<project>/owner.key  read.key  worker.key
+  sessions/<project>/owner.key  read.key  agent.key  worker.key
+  projects/<project>/inbox/                          files an agent may add as models
   projects/<project>/objects/<sha256>
   projects/<project>/staging/<uuid>/                 release being built
   projects/<project>/staging/<job>/<attempt>/report.json
@@ -159,7 +160,7 @@ erDiagram
   projects/<project>/avatars/settings.json  request.json  motions/  .trash/
 ```
 
-The notes in the tree, in order: the release being built; manifest.json and the bundle's files; the list of published releases; a copy taken before the working document is reset; the user's notes, the same to read, and their pictures; the models' pictures; one character's folder; the project's workshop settings, its one agent request, its motions and its deleted characters.
+The notes in the tree, in order: the folder an agent takes models from, made when the user lets agents edit; the release being built; manifest.json and the bundle's files; the list of published releases; a copy taken before the working document is reset; the user's notes, the same to read, and their pictures; the models' pictures; one character's folder; the project's workshop settings, its one agent request, its motions and its deleted characters.
 
 Objects are stored by SHA-256, once per project. The integration run creates its own store in `pilot/run-*` next to AAA_HOME.
 
@@ -272,7 +273,7 @@ Round A2 of the [character workshop plan](../planning/charakuru.md) puts each pr
 
 - **Store.** `AAA_HOME/projects/<project>/avatars/` holds the character folders directly (`store/paths.mjs` `isProjectStore`). Writing a character follows the engine's rule: files first with their SHA-256, then `project.json` in one rename, refused when it changed since it was read. `project.json` stays the kit's `charakit` format (version 4–6), so a `.charakit` exported here opens in the kit. A project's store defaults its agent texts to English.
 - **Where it runs.** On the Vite server in dev and preview (`tools/vite-avatars.ts`), for the projects of `projects/` and AAA_PROJECTS, only through `fromStudio` (loopback, same origin), and every write must carry `X-Studio: 1`. When another process holds `writer.lock` and the local API answers `/health`, Vite forwards the request to the API with the project's owner key and `X-Avatar-Callback` (its own address). On the local API the routes need the project's owner key (the read key may only GET); they also take PUT, PATCH, DELETE and HEAD, and bodies that are not JSON. Vite no longer takes `/api`, `/__vrm/api` or, since round A9, any `/__vrm/` route.
-- **Callback.** A request's text names the exact address to call back: the project's routes on the server the screen used (`http://<host>/studio-api/v1/projects/<project>/avatars`). `pipelines/avatar/agent-session.mjs` takes that address, sends `X-Studio: 1`, and adds the owner key from `AAA_HOME/sessions/<project>/owner.key` when the address is the local API's port.
+- **Callback.** A request's text names the exact address to call back: the project's routes on the server the screen used (`http://<host>/studio-api/v1/projects/<project>/avatars`). `pipelines/avatar/agent-session.mjs` takes that address, sends `X-Studio: 1`, and adds the agent key from `AAA_HOME/sessions/<project>/agent.key` when the address is the local API's port.
 - **Index.** After every write that succeeds, and for every project when the local API starts, `syncIndex()` reads the store (characters and **request.json**) and `indexAvatars()` updates `assets` (head 0 until the character has catalog revisions) and `avatars`; a character gone from the store is marked `trashed`. **Hoàn tất**, and an agent's `complete` on a finished character, keep the finished VRM (the same bytes as `export.vrm`) as an object and a numbered row in `avatar_versions`. The index is derived: the folders are the source of truth.
 - **Versions** (round A8). The version just kept, or the one that already had the same bytes, becomes the character's version in use (`avatar_current`). Going back to an earlier version is picking it (`POST <base>/<id>/versions/<n>/pick`); the next finished change is numbered after the newest and is in use again. The versions stay when the character is deleted (`trashed`). The Nhân vật and Hoạt ảnh workspaces open the version in use of every character that has one (`apps/studio/characters/project.ts`). A request for the versions waits for the writes before it to reach the index, so a list read right after Hoàn tất has the new version.
 - **Request state across processes.** The request store re-reads **request.json** when it changed on disk, so Vite and the local API can serve a project one after the other.
@@ -289,20 +290,24 @@ Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` 
 
 ## MCP
 
-The server `aaa-studio` shows an agent what a project contains. Its tools are on [a page made from the code](../reference/mcp-tools.md); how to connect it is under [the local store](../operations/local.md#mcp). It speaks the specification of 2026-07-28 and the older handshake, through version 2 of the MCP library.
+The server `aaa-studio` shows an agent what a project contains, and changes single things of it while the user lets it. Its tools are on [a page made from the code](../reference/mcp-tools.md); how to connect it is under [the local store](../operations/local.md#mcp). It speaks the specification of 2026-07-28 and the older handshake, through version 2 of the MCP library.
 
 | File | Does |
 |---|---|
 | `index.mjs` | Starts it. Plain JavaScript with no package: on a clone without its packages, or with an older Node, it still answers, with one tool that says what to run |
 | `server.ts` | Offers the tools, the documents (`studio://docs/…`) and the skills of `.agents/skills`; holds the words every agent reads first |
-| `tools.ts` | The nine tools: name, description, what each takes and answers |
+| `tools.ts` | The ten tools that look: name, description, what each takes and answers |
+| `changes.ts` | The eleven that change something |
 | `pages.ts` | The documents by path, a long one by its headings |
 | `packages.ts` | The eight tools for release packages, only with `--packages` |
-| `api.ts` | The one way to the store: HTTP with the project's `read` key, and only the rows of the route table marked `look` |
+| `api.ts` | The one way to the store: HTTP with the project's `read` key for the rows of the route table marked `look`, with its `agent` key for `edit` and `asked`; a row marked `never` has no way at all |
 
 - **It starts the API** (`apps/api/server.ts`) when none answers on `AAA_PORT`, as its child. The API ends with the server, also when that is killed, and after five minutes without a call. The Studio's dev server uses it while it runs, as it does any other. Two servers share one API; when the first ends, the second starts its own.
 - **The project** is an argument of every tool, else `--project` or `AAA_PROJECT`, else the one installed package.
 - **A private model** is its id and its name. A note's picture is not sent when the note names such a model: a picture goes to whoever runs the agent's model.
+- **Changes** ([changes.ts](../../apps/api/changes.ts)) are named one by one and made on the newest version of the working document, in one transaction: together or not at all. The new revision keeps in its metadata what changed, from what to what, and the name the agent's program gave when it connected. **Undo** is a new revision too: it puts back what is still as that call left it and names the rest. An agent never undoes an undoing.
+- **Whether agents may** is the last `agents` line of the project's `audit_events`; none means they only look. The API refuses the agent key everything marked `edit` until then (`AGENTS_LOOK_ONLY`). The steps of a workshop request need no switch, because the user made the request. The Studio's own address asks for no key, so the switch is a rule for the tools and no wall against a program of this computer.
+- **A model** comes from `projects/<project>/inbox` by its bare name, at most 22 MiB, and is saved as `private` whatever the agent says.
 - **An answer** stays under 24,000 characters, about 6,000 tokens. Lists have pages. A refusal is a sentence that says what to do.
 - **Nothing writes.** `api.ts` refuses every row that is not `look`, and the key could not do more.
 

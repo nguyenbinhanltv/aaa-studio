@@ -267,6 +267,11 @@ export class LocalStore extends Store {
       }
     })
   }
+  folder(name: string, make = false) {
+    const at = join(this.root, name)
+    if (make) mkdirSync(guardPath(at), { recursive: true })
+    return at
+  }
   /** One write of a project at a time, its files and its rows: a file is not taken away for good while another write counts
    *  on it. For whoever answers calls (server.ts); a piece of work in here never asks for a turn of its own. */
   async inTurn<T>(p: string, work: () => Promise<T>): Promise<T> {

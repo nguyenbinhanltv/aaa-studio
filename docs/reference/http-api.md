@@ -19,10 +19,10 @@ Every address a program can call, in one table that the servers themselves answe
 
 ### What an agent may do
 
-An agent only looks for now, with the read key. The column **Agent** says it of each call:
+An agent looks with the read key. It changes something with the agent key, in a project the user has opened for agents (panel Assets, **Agents: May edit**), and each change can be undone. The column **Agent** says it of each call:
 
 - **look**: may call it.
-- **edit**: only in a project the user has opened for editing; no agent may yet.
+- **edit**: only in a project the user lets agents edit, with the agent key; each change can be undone.
 - **asked**: only the agent the user handed this request to, through pipelines/avatar/agent-session.mjs.
 - **never**: may not: this is for the user, the page or the worker.
 
@@ -55,22 +55,33 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
-| [document.read](#documentread) | `GET /studio-api/v1/projects/{project}/editor` | owner | edit | The working document at its newest revision. |
+| [document.read](#documentread) | `GET /studio-api/v1/projects/{project}/editor` | owner | never | The working document at its newest revision. |
 | [document.events](#documentevents) | `GET /studio-api/v1/projects/{project}/events` | owner, read | look | Tells each save of the working document as it happens, whoever made it, until the caller hangs up. |
-| [document.save](#documentsave) | `POST /studio-api/v1/projects/{project}/editor` | owner | edit | Saves the working document as a new revision; with "upload", also a new model, or a new version of one. |
+| [document.save](#documentsave) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Saves the working document as a new revision; with "upload", also a new model, or a new version of one. |
 | [document.reset](#documentreset) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Empties the working document, after keeping a copy of it. |
-| [document.restore](#documentrestore) | `POST /studio-api/v1/projects/{project}/editor` | owner | edit | Brings back the copy a reset kept, as a new revision. |
+| [document.restore](#documentrestore) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Brings back the copy a reset kept, as a new revision. |
+
+### What agents change
+
+| Call | Address | Key | Agent | What it is for |
+|---|---|---|---|---|
+| [changes.read](#changesread) | `GET /studio-api/v1/projects/{project}/settings` | owner, read | look | What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox. |
+| [changes.make](#changesmake) | `POST /studio-api/v1/projects/{project}/changes` | agent | edit | Changes single things of the project, as one new revision of the working document. |
+| [changes.undo](#changesundo) | `POST /studio-api/v1/projects/{project}/changes/undo` | agent | edit | Undoes what an agent changed with one revision, as a new revision. |
+| [projects.add](#projectsadd) | `POST /studio-api/v1/projects/{project}/projects` | agent | edit | Makes a new, empty project beside this one. |
+| [agents.may](#agentsmay) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Whether agents may change this project, and their last ten sets of changes. With "may" the user says it anew. |
+| [agents.undo](#agentsundo) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | The user undoes what an agent changed with one revision, or what undoing one put back. |
 
 ### Saved models
 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
-| [models.versions](#modelsversions) | `POST /studio-api/v1/projects/{project}/editor` | owner | edit | Every version of a saved model, or of a finished character, newest first, with what the file holds and its rights. |
-| [models.characters](#modelscharacters) | `POST /studio-api/v1/projects/{project}/editor` | owner | edit | The characters finished in the workshop, each at the version in use. |
-| [models.deleted](#modelsdeleted) | `POST /studio-api/v1/projects/{project}/editor` | owner | edit | The models taken out of the document that the store still holds. A save that names one again puts it back. |
-| [models.file](#modelsfile) | `POST /studio-api/v1/projects/{project}/editor` | owner | edit | The file of a saved model or a finished character, at the version in use or at the one named. |
+| [models.versions](#modelsversions) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Every version of a saved model, or of a finished character, newest first, with what the file holds and its rights. |
+| [models.characters](#modelscharacters) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | The characters finished in the workshop, each at the version in use. |
+| [models.deleted](#modelsdeleted) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | The models taken out of the document that the store still holds. A save that names one again puts it back. |
+| [models.file](#modelsfile) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | The file of a saved model or a finished character, at the version in use or at the one named. |
 | [models.purge](#modelspurge) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Deletes a model for good, with all its versions. It cannot be brought back. |
-| [pictures.read](#picturesread) | `POST /studio-api/v1/projects/{project}/editor` | owner | edit | The small pictures of models, by the SHA-256 of their files; one that nobody drew yet is left out. |
+| [pictures.read](#picturesread) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | The small pictures of models, by the SHA-256 of their files; one that nobody drew yet is left out. |
 | [pictures.save](#picturessave) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Keeps the small picture the Studio drew of a model. |
 
 ### Catalogue
@@ -79,7 +90,7 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 |---|---|---|---|---|
 | [assets.list](#assetslist) | `GET /studio-api/v1/projects/{project}/assets` | owner, read | look | The assets of the project by id, 50 at a time, each at its newest version. |
 | [assets.read](#assetsread) | `GET /studio-api/v1/projects/{project}/assets/{asset}/versions/{rev}` | owner, read | look | One version of an asset: its files by name, size and SHA-256, its rights and what it depends on. |
-| [assets.save](#assetssave) | `POST /studio-api/v1/projects/{project}/assets/{asset}/versions` | owner | edit | Saves a new version of an asset. |
+| [assets.save](#assetssave) | `POST /studio-api/v1/projects/{project}/assets/{asset}/versions` | owner | never | Saves a new version of an asset. |
 | [remarks.list](#remarkslist) | `GET /studio-api/v1/projects/{project}/revision-remarks` | owner | never | The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio. |
 | [remarks.add](#remarksadd) | `POST /studio-api/v1/projects/{project}/revision-remarks` | owner | never | Writes a remark on one version of an asset. |
 | [remarks.old.list](#remarksoldlist) | `GET /studio-api/v1/projects/{project}/notes` | owner | never | The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio. Old: use [remarks.list](#remarkslist). |
@@ -91,8 +102,8 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 |---|---|---|---|---|
 | [notes.list](#noteslist) | `GET /studio-api/v1/projects/{project}/studio-notes` | owner, read | look | The notes the user wrote in the Studio and what was answered on them, in the order they were written. |
 | [notes.picture](#notespicture) | `GET /studio-api/v1/projects/{project}/studio-notes/{note}/picture` | owner, read | look | The picture of the moment a note was written on, with what the user drew on it. |
-| [notes.add](#notesadd) | `POST /studio-api/v1/projects/{project}/studio-notes` | owner | edit | Writes a new note on an item, a clip of it or a frame of that; the Studio shows it with the user's own. |
-| [notes.answer](#notesanswer) | `POST /studio-api/v1/projects/{project}/studio-notes/{note}/entries` | owner | edit | Answers a note: a state, a text, or both. |
+| [notes.add](#notesadd) | `POST /studio-api/v1/projects/{project}/studio-notes` | owner, agent | edit | Writes a new note on an item, a clip of it or a frame of that; the Studio shows it with the user's own. |
+| [notes.answer](#notesanswer) | `POST /studio-api/v1/projects/{project}/studio-notes/{note}/entries` | owner, agent | edit | Answers a note: a state, a text, or both. |
 | [notes.studio.list](#notesstudiolist) | `GET /__studio/projects/{project}/notes` | - | look | Every note of the project, in the order they were written. |
 | [notes.studio.save](#notesstudiosave) | `POST /__studio/projects/{project}/notes` | - | never | The Studio saves a note, new or changed, whole. |
 | [notes.studio.picture](#notesstudiopicture) | `GET /__studio/projects/{project}/notes/shots/{note}.jpg` | - | look | The picture of the moment a note was written on. |
@@ -109,16 +120,16 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 | [releases.read](#releasesread) | `GET /studio-api/v1/projects/{project}/releases/{name}/{version}` | owner, read | look | A published package: its hash and its manifest, after every file was checked. |
 | [releases.manifest](#releasesmanifest) | `GET /studio-api/v1/projects/{project}/releases/{name}/{version}/manifest` | owner, read | look | Only the manifest of a published package. |
 | [releases.revoke](#releasesrevoke) | `POST /studio-api/v1/projects/{project}/releases/{name}/{version}/revoke` | owner | never | Takes a published package back. Its number is not used again. |
-| [qa.add](#qaadd) | `POST /studio-api/v1/projects/{project}/qa-runs` | owner | edit | Keeps a tester's record of one moment of a package: what was expected and what happened. |
+| [qa.add](#qaadd) | `POST /studio-api/v1/projects/{project}/qa-runs` | owner | never | Keeps a tester's record of one moment of a package: what was expected and what happened. |
 
 ### Jobs
 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
 | [jobs.plan](#jobsplan) | `POST /studio-api/v1/projects/{project}/plans` | owner, read | look | Shows the check a job would run on a version, and starts nothing. |
-| [jobs.submit](#jobssubmit) | `POST /studio-api/v1/projects/{project}/jobs` | owner | edit | Puts a check of a version in the queue. The answer names its address in Location. |
+| [jobs.submit](#jobssubmit) | `POST /studio-api/v1/projects/{project}/jobs` | owner | never | Puts a check of a version in the queue. The answer names its address in Location. |
 | [jobs.read](#jobsread) | `GET /studio-api/v1/projects/{project}/jobs/{job}` | owner, read | look | How a job stands, and its report once it is done. |
-| [jobs.cancel](#jobscancel) | `POST /studio-api/v1/projects/{project}/jobs/{job}/cancel` | owner | edit | Stops a job: at once while it waits, at its next heartbeat while it runs. |
+| [jobs.cancel](#jobscancel) | `POST /studio-api/v1/projects/{project}/jobs/{job}/cancel` | owner | never | Stops a job: at once while it waits, at its next heartbeat while it runs. |
 | [worker.claim](#workerclaim) | `POST /studio-api/v1/projects/{project}/worker/claim` | worker | never | The worker takes the oldest waiting job for 30 seconds; null when there is none. |
 | [worker.report](#workerreport) | `POST /studio-api/v1/projects/{project}/attempts/{job}/{action}` | worker | never | The worker's side of a job it took: input gives the files, heartbeat asks for 30 more seconds, and complete, fail or cancel ends it. |
 
@@ -127,37 +138,37 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
 | [characters.list](#characterslist) | `GET /studio-api/v1/projects/{project}/avatars` | owner, read | look | The characters in the workshop, the last changed first. |
-| [characters.create](#characterscreate) | `POST /studio-api/v1/projects/{project}/avatars` | owner | edit | Starts a new character. |
+| [characters.create](#characterscreate) | `POST /studio-api/v1/projects/{project}/avatars` | owner | never | Starts a new character. |
 | [characters.import](#charactersimport) | `POST /studio-api/v1/projects/{project}/avatars/import` | owner | never | Adds the character in a .charakit file. |
-| [characters.read](#charactersread) | `GET /studio-api/v1/projects/{project}/avatars/{character}` | owner, read | edit | One character, with what the model says about its maker and the addresses of its files. |
-| [characters.rename](#charactersrename) | `PATCH /studio-api/v1/projects/{project}/avatars/{character}` | owner | edit | Gives a character another name. |
+| [characters.read](#charactersread) | `GET /studio-api/v1/projects/{project}/avatars/{character}` | owner, read | never | One character, with what the model says about its maker and the addresses of its files. |
+| [characters.rename](#charactersrename) | `PATCH /studio-api/v1/projects/{project}/avatars/{character}` | owner | never | Gives a character another name. |
 | [characters.delete](#charactersdelete) | `DELETE /studio-api/v1/projects/{project}/avatars/{character}` | owner | never | Puts a character in the bin; restore brings it back. |
-| [characters.restore](#charactersrestore) | `POST /studio-api/v1/projects/{project}/avatars/{character}/restore` | owner | edit | Takes a character back out of the bin. |
-| [characters.duplicate](#charactersduplicate) | `POST /studio-api/v1/projects/{project}/avatars/{character}/duplicate` | owner | edit | Makes a copy of a character. |
-| [characters.picture](#characterspicture) | `PUT /studio-api/v1/projects/{project}/avatars/{character}/thumbnail` | owner | edit | Sets the picture of a character in the list. |
-| [characters.file](#charactersfile) | `GET /studio-api/v1/projects/{project}/avatars/{character}/files/{path}` | owner, read | edit | A file of a character's folder; it takes a byte range. |
+| [characters.restore](#charactersrestore) | `POST /studio-api/v1/projects/{project}/avatars/{character}/restore` | owner | never | Takes a character back out of the bin. |
+| [characters.duplicate](#charactersduplicate) | `POST /studio-api/v1/projects/{project}/avatars/{character}/duplicate` | owner | never | Makes a copy of a character. |
+| [characters.picture](#characterspicture) | `PUT /studio-api/v1/projects/{project}/avatars/{character}/thumbnail` | owner | never | Sets the picture of a character in the list. |
+| [characters.file](#charactersfile) | `GET /studio-api/v1/projects/{project}/avatars/{character}/files/{path}` | owner, read | never | A file of a character's folder; it takes a byte range. |
 | [characters.vrm](#charactersvrm) | `GET /studio-api/v1/projects/{project}/avatars/{character}/export.vrm` | owner, read | never | Exports a finished character as a VRM. |
 | [characters.kit](#characterskit) | `GET /studio-api/v1/projects/{project}/avatars/{character}/export.charakit` | owner, read | never | Exports a character with everything it was made from, to import elsewhere. |
-| [finished.list](#finishedlist) | `GET /studio-api/v1/projects/{project}/avatars/versions` | owner, read | edit | The finished characters with their versions. |
-| [finished.vrm](#finishedvrm) | `GET /studio-api/v1/projects/{project}/avatars/{character}/versions/{version}.vrm` | owner, read | edit | The VRM of one version; send its ETag in If-None-Match and an unchanged one answers 304. |
-| [finished.pick](#finishedpick) | `POST /studio-api/v1/projects/{project}/avatars/{character}/versions/{version}/pick` | owner | edit | From now on the project uses this version. |
-| [finished.level](#finishedlevel) | `GET /studio-api/v1/projects/{project}/avatars/{character}/versions/{version}/lod/{level}.glb` | owner, read | edit | A lighter model of one version for seeing it from afar, once pipelines/avatar/lod.mjs has made them. |
+| [finished.list](#finishedlist) | `GET /studio-api/v1/projects/{project}/avatars/versions` | owner, read | never | The finished characters with their versions. |
+| [finished.vrm](#finishedvrm) | `GET /studio-api/v1/projects/{project}/avatars/{character}/versions/{version}.vrm` | owner, read | never | The VRM of one version; send its ETag in If-None-Match and an unchanged one answers 304. |
+| [finished.pick](#finishedpick) | `POST /studio-api/v1/projects/{project}/avatars/{character}/versions/{version}/pick` | owner | never | From now on the project uses this version. |
+| [finished.level](#finishedlevel) | `GET /studio-api/v1/projects/{project}/avatars/{character}/versions/{version}/lod/{level}.glb` | owner, read | never | A lighter model of one version for seeing it from afar, once pipelines/avatar/lod.mjs has made them. |
 
 ### Making a character
 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
-| [steps.read](#stepsread) | `GET /studio-api/v1/projects/{project}/avatars/{character}/early` | owner, read | edit | What the first four steps hold: the source picture, the drawn images, the marks, the model candidates and the proportions. |
-| [steps.save](#stepssave) | `PATCH /studio-api/v1/projects/{project}/avatars/{character}/early` | owner | edit | Saves what the user set in those steps. Send at least one field. |
-| [steps.source](#stepssource) | `PUT /studio-api/v1/projects/{project}/avatars/{character}/early/source` | owner | edit | Sets the source picture of a character. |
+| [steps.read](#stepsread) | `GET /studio-api/v1/projects/{project}/avatars/{character}/early` | owner, read | never | What the first four steps hold: the source picture, the drawn images, the marks, the model candidates and the proportions. |
+| [steps.save](#stepssave) | `PATCH /studio-api/v1/projects/{project}/avatars/{character}/early` | owner | never | Saves what the user set in those steps. Send at least one field. |
+| [steps.source](#stepssource) | `PUT /studio-api/v1/projects/{project}/avatars/{character}/early/source` | owner | never | Sets the source picture of a character. |
 | [steps.overlay](#stepsoverlay) | `PUT /studio-api/v1/projects/{project}/avatars/{character}/early/overlay/{image}` | owner | never | Keeps the picture of one image with the user's marks drawn on it, for the agent to look at. |
-| [steps.model](#stepsmodel) | `PUT /studio-api/v1/projects/{project}/avatars/{character}/early/model/{part}` | owner | edit | Gives the user's own FBX as the head or the body. |
-| [steps.models](#stepsmodels) | `POST /studio-api/v1/projects/{project}/avatars/{character}/early/model` | owner | edit | Goes on to the check of the meshes once the head and the body are there. |
-| [steps.info](#stepsinfo) | `PATCH /studio-api/v1/projects/{project}/avatars/{character}/info` | owner | edit | Changes what the model says about its maker and what others may do with it. Send only what changes. |
-| [steps.gaze](#stepsgaze) | `PATCH /studio-api/v1/projects/{project}/avatars/{character}/gaze` | owner | edit | Sets how far the eyes turn: 0.5 to 2.5 times. |
+| [steps.model](#stepsmodel) | `PUT /studio-api/v1/projects/{project}/avatars/{character}/early/model/{part}` | owner | never | Gives the user's own FBX as the head or the body. |
+| [steps.models](#stepsmodels) | `POST /studio-api/v1/projects/{project}/avatars/{character}/early/model` | owner | never | Goes on to the check of the meshes once the head and the body are there. |
+| [steps.info](#stepsinfo) | `PATCH /studio-api/v1/projects/{project}/avatars/{character}/info` | owner | never | Changes what the model says about its maker and what others may do with it. Send only what changes. |
+| [steps.gaze](#stepsgaze) | `PATCH /studio-api/v1/projects/{project}/avatars/{character}/gaze` | owner | never | Sets how far the eyes turn: 0.5 to 2.5 times. |
 | [steps.review](#stepsreview) | `POST /studio-api/v1/projects/{project}/avatars/{character}/review` | owner | never | The user goes on from the expressions to trying the character out. |
 | [steps.finish](#stepsfinish) | `POST /studio-api/v1/projects/{project}/avatars/{character}/finish` | owner | never | The user calls the character finished: its VRM is kept as a new version, ready for the project. |
-| [steps.remake](#stepsremake) | `POST /studio-api/v1/projects/{project}/avatars/{character}/remake` | owner | edit | Goes back to an earlier step, here or in a copy. |
+| [steps.remake](#stepsremake) | `POST /studio-api/v1/projects/{project}/avatars/{character}/remake` | owner | never | Goes back to an earlier step, here or in a copy. |
 
 ### Requests to an agent
 
@@ -166,10 +177,10 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 | [requests.create](#requestscreate) | `POST /studio-api/v1/projects/{project}/avatars/requests` | owner | never | The user asks for a step to be made: the answer holds the text to hand to an agent. One request at a time. |
 | [requests.current](#requestscurrent) | `GET /studio-api/v1/projects/{project}/avatars/requests/current` | owner, read | look | The request in progress, or null. |
 | [requests.attach](#requestsattach) | `PUT /studio-api/v1/projects/{project}/avatars/requests/{request}/attachment` | owner | never | Adds a picture of the screen to the request. |
-| [requests.begin](#requestsbegin) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/begin` | owner | asked | The agent takes the request, or takes it up again; the character is locked until it ends. A character's id works in place of the request's. |
-| [requests.progress](#requestsprogress) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/progress` | owner | asked | The agent says which step it is at. |
-| [requests.complete](#requestscomplete) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/complete` | owner | asked | The agent is done; the character goes on to the next step when everything that step needs is there. |
-| [requests.fail](#requestsfail) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/fail` | owner | asked | The agent cannot do it, and says why. |
+| [requests.begin](#requestsbegin) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/begin` | owner, agent | asked | The agent takes the request, or takes it up again; the character is locked until it ends. A character's id works in place of the request's. |
+| [requests.progress](#requestsprogress) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/progress` | owner, agent | asked | The agent says which step it is at. |
+| [requests.complete](#requestscomplete) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/complete` | owner, agent | asked | The agent is done; the character goes on to the next step when everything that step needs is there. |
+| [requests.fail](#requestsfail) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/fail` | owner, agent | asked | The agent cannot do it, and says why. |
 | [requests.cancel](#requestscancel) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/cancel` | owner | never | The user stops the agent. |
 | [requests.dismiss](#requestsdismiss) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/dismiss` | owner | never | The user puts a request that ended away. |
 | [requests.close](#requestsclose) | `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/close` | owner | never | The user closes a request past its time limit. |
@@ -179,12 +190,12 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
 | [motions.list](#motionslist) | `GET /studio-api/v1/projects/{project}/avatars/motions` | owner, read | look | The motions of the project to try a character with. |
-| [motions.add](#motionsadd) | `POST /studio-api/v1/projects/{project}/avatars/motions` | owner | edit | Adds a motion. |
-| [motions.file](#motionsfile) | `GET /studio-api/v1/projects/{project}/avatars/motions/{motion}.vrma` | owner, read | edit | The file of a motion. |
-| [settings.read](#settingsread) | `GET /studio-api/v1/projects/{project}/avatars/settings` | owner, read | edit | The workshop's settings in this project, and the folder its characters are in. |
+| [motions.add](#motionsadd) | `POST /studio-api/v1/projects/{project}/avatars/motions` | owner | never | Adds a motion. |
+| [motions.file](#motionsfile) | `GET /studio-api/v1/projects/{project}/avatars/motions/{motion}.vrma` | owner, read | never | The file of a motion. |
+| [settings.read](#settingsread) | `GET /studio-api/v1/projects/{project}/avatars/settings` | owner, read | never | The workshop's settings in this project, and the folder its characters are in. |
 | [settings.save](#settingssave) | `PATCH /studio-api/v1/projects/{project}/avatars/settings` | owner | never | Changes some of the settings. |
 | [settings.open](#settingsopen) | `POST /studio-api/v1/projects/{project}/avatars/settings/open-folder` | owner | never | Opens the folder of the characters in the file manager of this computer. |
-| [workshop.app](#workshopapp) | `GET /studio-api/v1/projects/{project}/avatars/app` | owner, read | asked | Which engine answers here; an agent that was given no address looks for it with this. |
+| [workshop.app](#workshopapp) | `GET /studio-api/v1/projects/{project}/avatars/app` | owner, read, agent | asked | Which engine answers here; an agent that was given no address looks for it with this. |
 
 ### Effect dossiers
 
@@ -313,7 +324,7 @@ POST /studio-api/v1/editor-projects
 
 What this project is and what your key may do in it.
 
-- Get `{ project: string, contract: sha256, version: 1, runners: string[], storage: "sqlite", access: "owner" | "read", kind: "package" | "local" | "listed", editable: boolean, features: ("vfx-library" | "vfx-jobs" | "asset-budgets" | "practice" | "avatar" | "audio")[] }`
+- Get `{ project: string, contract: sha256, version: 1, runners: string[], storage: "sqlite", access: "owner" | "read" | "agent", kind: "package" | "local" | "listed", editable: boolean, features: ("vfx-library" | "vfx-jobs" | "asset-budgets" | "practice" | "avatar" | "audio")[] }`
   - `editable`: It has a working document.
 
 ```http
@@ -346,9 +357,11 @@ GET /studio-api/v1/projects/my-game/contents?item=knight
 When the working document was saved and who said they saved it, newest first, 50 at a time.
 
 - Query `before` (may be left out): "next" of the page before. `integer`
-- Get `{ project: string, revisions: ({ revision: integer, at: integer, by: string | null, action: "save" | "reset" | "restore" | null })[], next: integer | null }`
+- Get `{ project: string, revisions: ({ revision: integer, at: integer, by: string | null, action: "save" | "reset" | "restore" | "change" | "undo" | null, changes?: Change[], undoes?: integer })[], next: integer | null }`
   - `revisions[].at`: Milliseconds since 1970.
   - `revisions[].by`: "Studio" for its own page, else the name the program gave; null when it gave none.
+  - `revisions[].changes`: What an agent changed with this one, or what undoing one changed back.
+  - `revisions[].undoes`: The revision this one undid.
 
 ```http
 GET /studio-api/v1/projects/my-game/history?before=9
@@ -436,6 +449,132 @@ POST /studio-api/v1/projects/my-game/editor
 {"action":"restore","base":9,"revision":8}
 
 {"project":"my-game","revision":10,"state":{"note":"Second pass on the sword","removed":[],"labels":{"sword":"Long sword"},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","label":"Sword","rev":1}],"extensions":{"effects.levels":{"version":1,"data":{"slash":0.8}}}},"modelHashes":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},"modelRights":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":{"scope":"private","author":"","source":"","licence":"","forbids":false}},"backups":[5],"backupTimes":[1798000000000]}
+```
+
+#### changes.read
+
+`GET /studio-api/v1/projects/{project}/settings`
+
+What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox. The saved models are in the contents, the notes at studio-notes.
+
+- Get `{ project: string, revision: integer, agents: "look" | "edit", note: string, levels: { <string>: number }, skillPresets: { <string>: SkillPreset | any }, shaderPresets: { <string>: ShaderPreset | any }, inbox: { folder: string, files: { name: string, bytes: integer, tooLarge?: true, model?: id }[] } }`
+  - `agents`: "edit": the user lets agents change this project.
+  - `note`: The project's note.
+  - `levels`: The sounds that are not as made, by their "level".
+  - `skillPresets`: By name.
+  - `shaderPresets`: By name.
+  - `inbox.folder`: Where a model is put for the change "model".
+  - `inbox.files[].tooLarge`: Above 22 MB.
+  - `inbox.files[].model`: The saved model that has this very file.
+- Refused with `NEWER_PART`, `BAD_EXTENSION`.
+
+```http
+GET /studio-api/v1/projects/my-game/settings
+
+{"project":"my-game","revision":8,"agents":"edit","note":"Second pass on the sword","levels":{"slash":0.8},"skillPresets":{},"shaderPresets":{},"inbox":{"folder":"<AAA_HOME>/projects/my-game/inbox","files":[{"name":"crate.glb","bytes":48213}]}}
+```
+
+#### changes.make
+
+`POST /studio-api/v1/projects/{project}/changes`
+
+Changes single things of the project, as one new revision of the working document. They are put on the newest document, so what the user saved in the meantime stays. All of them are made, or none. A model from the inbox is always private: only the user marks it "redistributable".
+
+- Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
+- Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
+- Send `{ changes: ({ change: "level", sound: string, level: number | null } | { change: "name", model: id, name: string } | { change: "skill-preset", name: string, value: SkillPreset | null } | { change: "shader-preset", name: string, value: ShaderPreset | null } | { change: "note", text: string, passage?: string } | { change: "model", file: string, name: string, author: string, source: string, licence: string, replace?: id })[], try?: boolean }`
+  - `changes`: Made together, in this order, or not at all.
+  - `try`: true: say what it would do, and save nothing.
+- Get `Changed`
+- Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `NEWER_PART`, `NO_SUCH_PASSAGE`, `BAD_EXTENSION`, `EXTERNAL_URI`, `INVALID_GLB`, `NOT_IN_INBOX`, `UNKNOWN_MODEL`, `UNKNOWN_PRESET`, `UNKNOWN_SOUND`.
+
+```http
+POST /studio-api/v1/projects/my-game/changes
+{"changes":[{"change":"level","sound":"slash","level":0.6}]}
+
+{"project":"my-game","revision":9,"saved":true,"changes":[{"change":"level","id":"slash","name":"Slash","how":"changed","from":0.8,"to":0.6}]}
+```
+
+#### changes.undo
+
+`POST /studio-api/v1/projects/{project}/changes/undo`
+
+Undoes what an agent changed with one revision, as a new revision. Only what is still as that revision left it is put back. What the user undid, only the user brings again.
+
+- Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
+- Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
+- Send `{ revision: integer, try?: boolean }`
+  - `revision`: The revision the changes made.
+  - `try`: true: say what it would do, and save nothing.
+- Get `Changed`
+- Refused with `AGENTS_LOOK_ONLY`, `ALREADY_UNDONE`, `CHANGED_SINCE`, `KEY_CONFLICT`, `NOT_A_CHANGE`, `UNKNOWN_MODEL`.
+
+```http
+POST /studio-api/v1/projects/my-game/changes/undo
+{"revision":9}
+
+{"project":"my-game","revision":10,"saved":true,"changes":[{"change":"level","id":"slash","name":"Slash","how":"changed","from":0.6,"to":0.8}],"left":[]}
+```
+
+#### projects.add
+
+`POST /studio-api/v1/projects/{project}/projects`
+
+Makes a new, empty project beside this one. It starts closed to agents, as every project: the user opens it.
+
+- Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
+- Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
+- Send `{ name: string }`
+- Get `{ id: string, name: string }`
+- Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `NAME_TAKEN`.
+
+```http
+POST /studio-api/v1/projects/my-game/projects
+{"name":"My other game"}
+
+{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"My other game"}
+```
+
+#### agents.may
+
+`POST /studio-api/v1/projects/{project}/editor`, on the Studio's server `POST /__studio/projects/{project}/editor`
+
+Whether agents may change this project, and their last ten sets of changes. With "may" the user says it anew.
+
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
+- Send `{ action: "agents", may?: "look" | "edit" }`
+  - `may`: Left out: only read it.
+- Get `{ may: "look" | "edit", tools: boolean, changes: ({ revision: integer, at: integer, by: string | null, changes: Change[], undo: boolean, undone: boolean })[] }`
+  - `tools`: Agents' tools reach this store; false on a server.
+  - `changes[].at`: Milliseconds since 1970.
+  - `changes[].undo`: Something of it can still be put back.
+- Refused with `NEWER_PART`, `BAD_EXTENSION`.
+
+```http
+POST /studio-api/v1/projects/my-game/editor
+{"action":"agents","may":"edit"}
+
+{"may":"edit","tools":true,"changes":[{"revision":9,"at":1798000000000,"by":"claude-code","changes":[{"change":"level","id":"slash","name":"Slash","how":"changed","from":0.8,"to":0.6}],"undo":true,"undone":false}]}
+```
+
+#### agents.undo
+
+`POST /studio-api/v1/projects/{project}/editor`, on the Studio's server `POST /__studio/projects/{project}/editor`
+
+The user undoes what an agent changed with one revision, or what undoing one put back.
+
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
+- Send `{ revision: integer, try?: boolean, action: "undo" }`
+  - `revision`: The revision the changes made.
+  - `try`: true: say what it would do, and save nothing.
+- Get `Changed`
+- Refused with `ALREADY_UNDONE`, `CHANGED_SINCE`, `NOT_A_CHANGE`, `UNKNOWN_MODEL`.
+
+```http
+POST /studio-api/v1/projects/my-game/editor
+{"action":"undo","revision":9}
+
+{"project":"my-game","revision":10,"saved":true,"changes":[{"change":"level","id":"slash","name":"Slash","how":"changed","from":0.6,"to":0.8}],"left":[]}
 ```
 
 #### models.versions
@@ -727,7 +866,7 @@ Writes a new note on an item, a clip of it or a frame of that; the Studio shows 
   - `frame`: A frame of the clip, at its own rate.
   - `fps`: The rate of a clip the contents do not list; 30 when left out.
 - Get `SignedNote`
-- Refused with `KEY_CONFLICT`, `UNKNOWN_ITEM`.
+- Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `UNKNOWN_ITEM`.
 
 ```http
 POST /studio-api/v1/projects/my-game/studio-notes
@@ -747,7 +886,7 @@ Answers a note: a state, a text, or both. "fixed" waits for the user, who alone 
 - Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
 - Send `{ status?: "working" | "fixed", text?: string }`
 - Get `SignedNote`
-- Refused with `KEY_CONFLICT`.
+- Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`.
 
 ```http
 POST /studio-api/v1/projects/my-game/studio-notes/n20261224-093000-k3f/entries
@@ -1894,6 +2033,7 @@ Starts a dossier with a brief filled in from an effect of the game or of a spec.
   - `character`: Small letters, digits and hyphens.
 - Get (201) `{ id: string, written: string[] }`
   - `id`: `<character>/<effect>`
+- Refused with `AGENTS_LOOK_ONLY`.
 - Refused with 400: A name is not one, or the source is of another kind.
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 - Refused with 409: The dossier has a brief already.
@@ -1932,6 +2072,7 @@ Writes brief.md, spec.json or perf.md of a dossier; the file before is kept.
 - Send the text.
 - Get `{ path: string, kept: string | null, same?: true, bytes?: integer }`
   - `kept`: What the file before was kept as.
+- Refused with `AGENTS_LOOK_ONLY`.
 - Refused with 400: spec.json is not JSON.
 - Refused with 403: The path leaves the dossier, or the tab does not write this file.
 - Refused with 404: No such dossier or file.
@@ -1953,6 +2094,7 @@ Keeps a still of a dossier: `pose-<frame>`, `take-<frame>` or `orbit-<number>`.
 - Send the picture.
 - Get `{ path: string, kept: string | null, same?: true, bytes?: integer }`
   - `kept`: What the file before was kept as.
+- Refused with `AGENTS_LOOK_ONLY`.
 - Refused with 400: The file is not a PNG.
 - Refused with 403: The path leaves the dossier, or is no still.
 - Refused with 404: No such dossier or file.
@@ -1988,6 +2130,7 @@ Runs one of the scripts of the effects skill: capture, measure, compare or audit
 - Also at `/__studio/vfx/job`, for the package marked "legacy".
 - Send `{ tool: "capture" | "measure" | "compare" | "audit", args: string[] }`
 - Get `EffectJob`
+- Refused with `AGENTS_LOOK_ONLY`.
 - Refused with 400: A flag or a path is not one the script takes.
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 - Refused with 409: Another script runs, or another program measures frames.
@@ -2056,6 +2199,13 @@ POST /__studio/projects/my-game/qa/file?name=2026-12-24%2Fknight-12.png
 
 A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit.
 
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model", id: string, name?: string, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+  - `id`: The sound's level, the model, or the name of the preset; "note" for the project's note.
+  - `from`: What it was: a level, a name, a version, or the words of the note.
+- **Changed**: What single changes did to the working document. `{ project: string, revision: integer, saved: boolean, changes: Change[], left?: Change[] }`
+  - `revision`: The revision the document has now.
+  - `saved`: false for a try, and when everything was so already.
+  - `left`: Of an undoing: what was not put back, because it was changed again since.
 - **Character**: A character as the workshop's list shows it. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, thumb: { kind: string, url: string | null }, error?: string }`
   - `id`: The id of the character.
   - `step`: Where the character is: source, images, candidates, proportion, rig, expressions, review, or finished.
@@ -2132,6 +2282,7 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
   - `qa[].created`: Milliseconds since 1970.
 - **Revision**: One saved version of an asset. It never changes; a change is a new version. `{ project: string, asset: id, rev: integer, hash: sha256, contract: sha256, metadata: object, created: integer, scope: "private" | "local-test" | "redistributable", proof: string, files: { name: string, hash: sha256, bytes: integer, missing: boolean }[], dependencies: { asset: id, rev: integer }[] }`
   - `created`: Milliseconds since 1970.
+- **ShaderPreset**: Held values by the key of a material, then by the name of its uniform. `{ <string>: { <string>: number | string | number[] } }`
 - **SignedNote**: A note with who wrote each entry. `{ id: string, created: string, updated?: string, status: "new" | "working" | "fixed" | "done" | "reopened", text: string, item: string, itemName: string, clip?: string, frame?: number, fps?: number, history: { at: string, status: string, text?: string, by: string, … }[], shot?: string, reply?: string, … }`
   - `id`: "n", the day, the time and three signs.
   - `created`: ISO 8601.
@@ -2141,6 +2292,13 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
   - `history[].at`: ISO 8601.
   - `history[].by`: "user" for the user, in the Studio.
   - `shot`: The picture of the moment, `shots/<id>.jpg`.
+- **SkillPreset**: The look of one move: its speed, its layers and its colours. `{ schema: "vesper-skill-preset", version: 1, source: string, seed: integer, ramp: [number, number][], layers: { <string>: { on: boolean, gain?: number } }, blade?: { <string>: number | [number, number, number] }, uniforms?: { <string>: number | string | number[] } }`
+  - `source`: The effect it is for: "game:`<character>`:`<move>`", as a saved preset has it.
+  - `seed`: The same number gives the same picture.
+  - `ramp`: The speed over the move as points [t, rate]: t from 0 to 1, rate 1 is as made. [[0, 1], [1, 1]] changes nothing.
+  - `layers`: The layers that are on; "gain" is for the shake of the camera.
+  - `blade`: Values of the shader the project tunes: a number or [r, g, b].
+  - `uniforms`: Held values by "`<material>`|`<uniform>`".
 - **ToolRefusal**: A call one of the Studio's tools refused. `{ error?: string }`
   - `error`: What happened.
 - **WorkshopJob**: How far an agent is with a request. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", stage: string, from: string, to: string | null, steps: string[], index: integer, line: string, progress: number, error: any, … }`
@@ -2160,6 +2318,8 @@ Any call may be refused because of who asks and how (`BAD_ORIGIN`, `UNAUTHORIZED
 
 | Code | Status | What happened | What to do |
 |---|---|---|---|
+| `AGENTS_LOOK_ONLY` | 403 | The user lets agents only look at this project. | Tell the user what you want to change. They allow it in the Studio, in the panel Assets of this project: Agents, "May edit". |
+| `ALREADY_UNDONE` | 409 | Everything that revision changed is as it was before. | Nothing to do. |
 | `APPROVAL_CHANGED` | 409 | An approval changed while the package was being published. | Read the review again, then publish again. |
 | `APPROVAL_REQUIRED` | 409 | The package has not been approved for publishing. | The user approves the content, then the publishing. |
 | `BACKUP_FAILED` | 503 | The copy that is kept before a reset could not be written. | The document is unchanged. Check the disk, then try again. |
@@ -2185,6 +2345,7 @@ Any call may be refused because of who asks and how (`BAD_ORIGIN`, `UNAUTHORIZED
 | `cancelled` | 409 | Stopped. The user stopped this request in the app. | Stop working on it. |
 | `CANCELLING` | 409 | The job is being stopped. | End the attempt with "cancel". |
 | `CAPABILITY_MISSING` | 404 | The project does not have what this tool needs. | Name the capability in `projects/<id>/project.json` if the project should have it. |
+| `CHANGED_SINCE` | 409 | Everything that revision changed was changed again since. | Nothing was undone. Look at the settings of the project and make the change you want. |
 | `CHECKSUM_FAILED` | 409 | A file in the store does not have the content it was saved with. | Restore the store from a backup (docs/operations/local.md). |
 | `conflict` | 409 | The character was changed by another operation. Reload and try again. | Read the character again first. |
 | `CONTENT_REQUIRED` | 409 | The content has not been approved yet. | The user approves the content first, then the publishing. |
@@ -2218,12 +2379,17 @@ Any call may be refused because of who asks and how (`BAD_ORIGIN`, `UNAUTHORIZED
 | `MIXED_REVISIONS` | 422 | Two versions of one asset are needed at once. | Let everything depend on the same version. |
 | `MODEL_IN_BACKUP` | 409 | A copy kept before a reset needs this model. | It stays as long as that copy. Nothing was deleted. |
 | `MODEL_IN_USE` | 409 | The project still uses this model, or a package, a review or a job does. | Take it out of the list first. Nothing was deleted. |
+| `NAME_TAKEN` | 409 | A project of this name is here already. | Use that one, or choose another name. |
+| `NEWER_PART` | 409 | This part of the document was saved by a newer version of the Studio. | Update the program. |
 | `NO_BACKUP` | 422 | There is no copy of that revision. | Use one of the revisions in "backups" of the document. |
+| `NO_SUCH_PASSAGE` | 409 | The note does not hold these words exactly once. | Read the settings of the project again and copy the passage as it stands, long enough to be the only one. |
 | `no_vrm` | 409 | There is no VRM to export yet. | The character needs its last step, and an author in its information. |
+| `NOT_A_CHANGE` | 422 | That revision was not made of single changes, so it cannot be undone this way. | The history of the project shows which revisions have "changes". |
 | `NOT_EDITABLE` | 403 | The project has data only (AAA_PROJECTS) and no Studio workspace to edit it in. | Use the catalogue's routes (assets, bundles, releases) for it. |
 | `not_finished` | 409 | Only finished characters can be exported as VRM. | The user finishes the character in the workshop. |
 | `not_found` | 404 | The character or file was not found. | List the characters and use an id from there. |
 | `NOT_FOUND` | 404 | There is nothing at this address, or no such thing in this project. | Ask the list first (assets, contents, history) and use an id from it. |
+| `NOT_IN_INBOX` | 422 | There is no such file in the inbox of the project. | Put the file in the inbox folder, which the settings of the project name, and give its name alone. |
 | `not_ready` | 409 | The result is not complete yet. Register what the next step needs, then complete again. | See the text of the request. |
 | `PROFILE_CONFLICT` | 409 | The store knows this project id with another profile. | Use another id, or the store the project was made in. |
 | `PROJECT_CONFLICT` | 409 | What the store holds here is not a document of the Studio. | Nothing was overwritten. Check which store this is (AAA_HOME). |
@@ -2255,6 +2421,8 @@ Any call may be refused because of who asks and how (`BAD_ORIGIN`, `UNAUTHORIZED
 | `UNAUTHORIZED` | 401 | The call has no session key, or one this server did not give out. | Send "Authorization: Bearer `<key>`" with the key in `<AAA_HOME>/sessions/<project>/<role>.key`. The server writes new keys each time it starts. |
 | `UNKNOWN_ITEM` | 422 | The project has no such item, or the item has no such clip. | Read the contents of the project and use the ids in it. |
 | `UNKNOWN_MODEL` | 422 | The list names a model, or a version of one, that the store does not hold. | Read the document again and use the ids and versions in it. |
+| `UNKNOWN_PRESET` | 422 | There is no preset of that name to delete. | Read the settings of the project for the names. |
+| `UNKNOWN_SOUND` | 422 | The project has no such sound, or the sound has no level of its own. | List the sounds; only one with "level" can be changed. |
 | `VERSION_CONFLICT` | 409 | This is not the next version, or its number is taken. | Publish the number after the last one. |
 | `WRITER_BUSY` | 409 | Another program holds the store: it has one writer at a time. | Go through the local API when it is running. A backup or an import ends by itself. |
 | `WRONG_BYTES` | 422 | A size in the report is not the file's. | Report the size of the file as it came. |

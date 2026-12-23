@@ -99,7 +99,7 @@ test('a transaction is one piece: nobody comes between, it is undone whole, and 
     // The store inside its own transaction would wait for itself.
     await assert.rejects(s.tx(async (t) => (await t.run(add, 'three'), s.run(add, 'four'))), /use the Tx it gave/)
     assert.deepEqual(await ids(), ['one', 'two'])
-    assert.throws(() => ensure(Promise.resolve(false), 'BUSY'), /was given a promise/)
+    assert.throws(() => ensure(Promise.resolve(false) as never, 'BUSY'), /was given a promise/)
   } finally {
     await s.close()
   }

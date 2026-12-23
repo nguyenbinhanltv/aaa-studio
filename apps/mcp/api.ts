@@ -1,11 +1,12 @@
-// The local API as an agent's tools reach it: only the addresses the table marks for looking (apps/api/routes), with the
-// project's read key. When no API answers, one is started for this program. It ends with the program, or after some
+// The local API as an agent's tools reach it: the addresses the table (apps/api/routes) marks for looking, with the
+// project's read key, and those it marks for changing, with the agent key. When no API answers, one is started for this program. It ends with the program, or after some
 // minutes without a call: while it runs it holds the store, and a backup would have to wait.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { z } from 'zod'
-import { keyPath, port } from '../api/client.ts'
+import { randomUUID } from 'node:crypto'
+import { keyPath, port, type Role } from '../api/client.ts'
 import { refusalOf, type Code } from '../api/faults.ts'
 import { STORE, WORKSHOP, addressOf, isBytes, type Route } from '../api/routes/index.ts'
 
@@ -89,9 +90,9 @@ export async function here() {
   throw new Refused('The local API that runs is an older one. Stop it and start it again (npm run local).')
 }
 
-function key(project: string) {
+function key(role: Role, project: string) {
   try {
-    return readFileSync(keyPath('read', project), 'utf8')
+    return readFileSync(keyPath(role, project), 'utf8')
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw e
@@ -107,15 +108,18 @@ async function unopened(project: string): Promise<Refused> {
     : new Refused(`The local API that runs keeps another store (${keys}). Set AAA_HOME to the same folder for this server, or stop that API.`)
 }
 
-/** Ask one address of the table by its name. */
-export async function ask<N extends RowName>(name: N, project: string, o: { params?: Record<string, string | number>; query?: Record<string, string | number | undefined>; body?: unknown } = {}): Promise<Answer<N>> {
+/** Ask one address of the table by its name; `by` is the program that changes something. */
+export async function ask<N extends RowName>(name: N, project: string, o: { params?: Record<string, string | number>; query?: Record<string, string | number | undefined>; body?: unknown; by?: string } = {}): Promise<Answer<N>> {
   const row: Route = ROWS[name]
+  const role: Role = row.agent === 'look' ? 'read' : 'agent'
   // Not a wall, the key is one: a tool that asks for more is a mistake of ours, found by its first test.
-  if (row.agent !== 'look' || !row.who.includes('read')) throw Error(`${name} is not for an agent that looks`)
+  if (row.agent === 'never' || !row.who.includes(role)) throw Error(`${name} is not for an agent`)
   const path = addressOf(row.api!, { ...o.params, project }, o.query)
+  // One key for the call, however often it is sent: what must be done once is done once.
+  const headers = { 'content-type': 'application/json', ...(row.once && { 'idempotency-key': randomUUID() }), ...(o.by && { 'x-studio-by': encodeURIComponent(o.by) }) }
   const go = async () => {
-    const secret = key(project)
-    return secret === undefined ? undefined : call(path, { method: row.method, headers: { authorization: 'Bearer ' + secret, 'content-type': 'application/json' }, body: o.body === undefined ? undefined : JSON.stringify(o.body) })
+    const secret = key(role, project)
+    return secret === undefined ? undefined : call(path, { method: row.method, headers: { ...headers, authorization: 'Bearer ' + secret }, body: o.body === undefined ? undefined : JSON.stringify(o.body) })
   }
   let res = await go()
   // No key, or one of an API that ran before: a new one is written when it starts.

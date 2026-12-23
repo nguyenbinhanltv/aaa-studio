@@ -102,6 +102,11 @@ export abstract class Tx {
 }
 export abstract class Store extends Tx {
   abstract files: Files
+  /** Where files of these names stand on this computer, for a person to put some there; none on a server. `make`: when the
+   *  folder is not there, now. */
+  folder(_name: string, _make = false): string | undefined {
+    return undefined
+  }
   abstract close(): Promise<void>
 }
 /** A write needs this much to be left. */

@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1, AX2 and AX3 are done (2026-12-24); AX4 and AX5 are next.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX4 are done (2026-12-24); AX5 is next, then AX6.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -9,7 +9,7 @@ The goal, in the user's words: other agents know the project better and use it t
 
 ## What is there today
 
-Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3; items 6 and 9 are open.
+Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3; items 6 and 9 are open (AX6, AX5).
 
 | | Today | Where |
 |---|---|---|
@@ -43,6 +43,8 @@ A round is worth something when an agent that has never seen the project gets fu
 **After AX1 (2026-12-24).** A fresh Claude Code agent did all six on an empty store after reading 25 KB, 16 KB of it the two pages meant for it; T2 without saving, which the Studio cannot do yet. Codex, reading only, named the right way for all six after 16 KB. Both saw the project's skills. What they stumbled over is corrected on [the page](../studio/agents.md); the rest, in the note tool, came with AX2.
 
 **After AX3 (2026-12-24).** A fresh clone with its packages, an empty store with two notes on it, and two plain questions that named no tool: what the project contains (T1), and which notes wait, with what their picture shows (the reading half of T3). Claude Code answered both rightly with 6 calls of the new tools and 21 KB read, Codex with 6 calls. Neither opened a file or ran a command. On a clone without its packages Claude Code told the user the one command to run. An earlier trial changed the tools: a note carries its link, `waiting` is one word instead of two calls, an item says how many clips play at each frame rate, and the two lists that were taken for the characters on the stage have other names. Tried on macOS only, not on Windows.
+
+**After AX4 (2026-12-24).** A fresh clone, an empty store with one note of the user's, the project opened for agents, and four plain requests that named no tool: answer that note and leave another (T3), make a sound quieter (T4), add a model whose licence is not decided (T5), make a project (T6). Claude Code did all four with 13 calls and 16 KB read, Codex with 12 calls and 42 KB, 25 of them the whole list of sounds; the stores held what both reported. Both wrote "not stated" for the licence and kept the model **Only here**. Codex told the user on the note that it had moved the foot, which it had not: the page now says to report only what was really changed. Neither opened the new project to see it; the script in the gate does. Nothing of this was tried on Windows.
 
 A script runs all six through MCP in the gate. Claude Code and Codex, each starting fresh, run them at the end of every round; the page records what they managed, how many calls they made and how much they read.
 
@@ -82,6 +84,14 @@ Each round is one pull request with its own tests, and is useful alone.
 1. **What may an agent do at first?** Look at everything, change nothing. A switch on the project's page, **Agents: Look only / May edit**, opens the changes of AX4 for that project and stays as the user leaves it.
 2. **The open window (AX6)** is allowed per window and only by the user, never by an agent or a setting.
 3. **The server (AX7) waits.** It needs a second kind of sign-in on the public address. The tools prove themselves on the user's own computer first.
+
+## What AX4 settled
+
+- **The eleven tools:** sound levels, a saved model's name, the project's note, skill presets, shader presets, a model from the inbox, undo, a new note, an answer to a note, a new project, and the steps of a workshop request.
+- **Names are those of saved models.** The other names the Assets panel can give belong to catalogued files, which no reading tool lists.
+- **The switch is a rule for the tools, not a lock.** The Studio's own address on this computer asks for no key, so a program that ignores the page for agents could still save there. A lock needs a sign-in for the user's own window; nobody asked for one.
+- **An agent undoes its own calls, never an undoing.** What the user took back stays taken back. An undo leaves alone what was changed again since.
+- **A new project starts closed**, like every other, also when an agent made it.
 
 ## Rules that hold
 

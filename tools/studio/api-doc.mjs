@@ -24,6 +24,7 @@ function line(s) {
   const any = s.anyOf ?? s.oneOf
   if (any) return any.map(line).join(' | ')
   if (s.type === 'array') {
+    if (s.prefixItems) return `[${s.prefixItems.map(line).join(', ')}]`
     const item = line(s.items ?? {})
     return / \| /.test(item) ? `(${item})[]` : item + '[]'
   }
@@ -79,7 +80,7 @@ say(
   '',
   '### What an agent may do',
   '',
-  'An agent only looks for now, with the read key. The column **Agent** says it of each call:',
+  'An agent looks with the read key. It changes something with the agent key, in a project the user has opened for agents (panel Assets, **Agents: May edit**), and each change can be undone. The column **Agent** says it of each call:',
   '',
   ...Object.entries(AGENT).map(([k, v]) => `- **${k}**: ${v}.`),
   '',

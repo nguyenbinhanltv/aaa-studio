@@ -211,7 +211,7 @@ async function theStore() {
     // A new project of the Studio's.
     await call(api.nobody, 'POST', '/studio-api/v1/editor-projects', { body: { name: 'One' } })
     const create = { kind: 'store', name: 'store create', origin: api.origin, headers: { Authorization: 'Bearer ' + fs.readFileSync(path.join(process.env.AAA_HOME, 'sessions/create.key'), 'utf8') } }
-    await call(create, 'POST', '/studio-api/v1/editor-projects', { body: { name: 'One' } })
+    const mine = (await call(create, 'POST', '/studio-api/v1/editor-projects', { body: { name: 'One' } })).doc.id
     await call(create, 'POST', '/studio-api/v1/editor-projects', { as: 'no name', body: {} })
     await call(create, 'POST', '/studio-api/v1/editor-projects', { as: 'long', body: { name: 'x'.repeat(2000) } })
 
@@ -247,9 +247,37 @@ async function theStore() {
     await call(api.as('read', P), 'GET', 'avatars')
     await call(api.as('read', P), 'POST', 'avatars', { body: {} })
     await call(api.as('worker', P), 'GET', 'avatars')
+    if (!WRITE) await agentCalls(api, mine, writeNew)
   } finally {
     await api.stop()
   }
+}
+
+/** What an agent changes, in a project of its own: the numbers of the other calls' revisions stay as they were written. */
+async function agentCalls(api, project, writeNew) {
+  const as = (role) => ({ ...api.as(role, project), name: `store ${role}@one` })
+  const agent = as('agent'), user = as('owner')
+  const note = { changes: [{ change: 'note', text: 'Looked at by an agent' }] }
+  const by = (body, more) => writeNew({ body, headers: { 'X-Studio-By': 'Helper' }, ...more })
+  await newCall(as('read'), 'GET', 'settings')
+  await newCall(agent, 'POST', 'changes', by(note, { as: 'not allowed' }))
+  await newCall(agent, 'POST', 'editor', { body: { action: 'agents', may: 'edit' } })
+  await newCall(user, 'POST', 'editor', { body: { action: 'agents', may: 'edit' } })
+  await newCall(agent, 'POST', 'changes', by({ ...note, try: true }, { as: 'try' }))
+  const made = (await newCall(agent, 'POST', 'changes', by(note))).doc.revision
+  await newCall(agent, 'POST', 'changes', { body: note, as: 'no key' })
+  for (const change of [{ change: 'level', sound: 'nothing', level: 1 }, { change: 'name', model: 'local-nothing', name: 'X' }, { change: 'note', text: 'x', passage: 'nowhere' }, { change: 'model', file: 'none.glb', name: 'X', author: 'x', source: 'x', licence: 'x' }, { change: 'skill-preset', name: 'X', value: null }, { change: 'dance' }])
+    await newCall(agent, 'POST', 'changes', by({ changes: [change] }, { as: change.change }))
+  await newCall(user, 'POST', 'editor', { as: 'the last changes', body: { action: 'agents' } })
+  await newCall(agent, 'POST', 'changes/undo', by({ revision: made, try: true }, { as: 'try' }))
+  const undone = (await newCall(agent, 'POST', 'changes/undo', by({ revision: made }))).doc.revision
+  await newCall(agent, 'POST', 'changes/undo', by({ revision: made }, { as: 'again' }))
+  await newCall(agent, 'POST', 'changes/undo', by({ revision: undone }, { as: 'an undoing' }))
+  await newCall(user, 'POST', 'editor', { as: 'undo', body: { action: 'undo', revision: undone } })
+  await newCall(agent, 'POST', 'projects', by({ name: 'Two' }))
+  await newCall(agent, 'POST', 'projects', by({ name: 'two' }, { as: 'same name' }))
+  await newCall(as('read'), 'POST', 'changes', by(note))
+  await newCall(user, 'POST', 'changes', by(note))
 }
 
 /** The working document's calls, at `at` of a server. */

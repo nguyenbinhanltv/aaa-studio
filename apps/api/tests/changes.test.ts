@@ -1,0 +1,242 @@
+// What an agent changes in a project (changes.ts): only when the user lets it, one thing at a time, on the newest
+// document, each set undone again; and what its key never opens.
+import '../../../tests/lib/tmp.mjs'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { LocalStore } from '../local.ts'
+import { client, keyPath, type Role } from '../client.ts'
+import { ROUTES, NAMES, addressOf } from '../routes/index.ts'
+import { opens } from '../routes/route.ts'
+import { demoId } from '../editor.ts'
+import { start } from '../server.ts'
+
+const glb = readFileSync(new URL('../../../tests/fixtures/projects/minimal/content/triangle.glb', import.meta.url))
+const skill = { schema: 'vesper-skill-preset', version: 1, source: 'game:tacet:parry', seed: 7, ramp: [[0, 1], [1, 1]], layers: { shake: { on: true, gain: 0.5 } } }
+
+/** An API on a store of its own, and calls into one project. */
+async function api(t: { after(fn: () => unknown): void }) {
+  const tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-changes-'))
+  const s = await LocalStore.open(tmp.path)
+  const server = await start(s, [demoId], 0)
+  t.after(async () => {
+    server.closeAllConnections()
+    await new Promise<void>((ok) => server.close(() => ok()))
+    await s.close()
+    tmp[Symbol.dispose]()
+  })
+  const { port } = server.address() as { port: number }
+  const as = (role: Role, p = demoId) => {
+    const call = client(role, p, readFileSync(keyPath(role, p, tmp.path), 'utf8'), port)
+    return (path: string, body?: unknown, by = 'claude-code') => call(path, body, role === 'read' ? {} : { 'x-studio-by': by })
+  }
+  const owner = as('owner'), agent = as('agent')
+  const let_ = (may: 'look' | 'edit') => owner('editor', { action: 'agents', may })
+  /** A save of the user's: the whole document, changed. */
+  const save = async (change: (state: any) => void) => {
+    const { revision, state: { cues, presets, shaders, prism, ...state } } = await owner('editor')
+    change(state)
+    return owner('editor', { action: 'save', base: revision, state }, 'Studio')
+  }
+  return { root: tmp.path, s, port, as, owner, agent, read: as('read'), let_, save, change: (...changes: unknown[]) => agent('changes', { changes }) }
+}
+const code = (c: string) => (e: Error) => (assert.equal(e.message, c), true)
+
+test('an agent changes only what the user lets it, and only while they do', async (t) => {
+  const { agent, read, change, let_, owner, root } = await api(t)
+  const level = { change: 'level', sound: 'sfx_dodge_whoosh', level: 0.5 }
+  assert.equal((await read('settings')).agents, 'look')
+  for (const [path, body] of [['changes', { changes: [level] }], ['changes/undo', { revision: 1 }], ['projects', { name: 'Mine' }], ['studio-notes', { item: 'hiyuki', text: 'Hello' }]] as const)
+    await assert.rejects(agent(path, body), code('AGENTS_LOOK_ONLY'), path)
+  assert.equal((await let_('edit')).may, 'edit')
+  assert.equal((await owner('editor', { action: 'agents' })).may, 'edit', 'asking does not change it')
+  // On a server no agent's tools reach the store, and the Studio does not offer the switch.
+  process.env.AAA_ORIGIN = 'https://studio.example'
+  const there = await owner('editor', { action: 'agents' }).finally(() => delete process.env.AAA_ORIGIN)
+  assert.deepEqual([there.tools, (await owner('editor', { action: 'agents' })).tools], [false, true])
+  assert.deepEqual((await change(level)).changes, [{ change: 'level', id: 'sfx_dodge_whoosh', name: 'Dodge whoosh', how: 'added', to: 0.5 }])
+  await let_('look')
+  await assert.rejects(change(level), code('AGENTS_LOOK_ONLY'))
+  assert.equal((await agent('settings')).levels.sfx_dodge_whoosh, 0.5, 'it still looks')
+  assert.ok(readFileSync(keyPath('agent', demoId, root)).length)
+})
+
+test('what no agent may is refused with its key, in a project it may edit', async (t) => {
+  const { let_, port, root } = await api(t)
+  await let_('edit')
+  const key = readFileSync(keyPath('agent', demoId, root), 'utf8')
+  const closed = NAMES.filter((n) => ROUTES[n].api?.includes('{project}') && !opens(ROUTES[n], 'agent'))
+  for (const n of ['document.read', 'document.save', 'document.reset', 'agents.may', 'agents.undo', 'models.purge', 'models.file', 'releases.publish', 'reviews.decide', 'characters.delete', 'requests.create', 'requests.close'] as const) assert.ok(closed.includes(n), n)
+  for (const n of closed) {
+    const r = ROUTES[n], { params, query, body } = r.example as { params?: {}; query?: {}; body?: unknown }
+    const res = await fetch(`http://127.0.0.1:${port}` + addressOf(r.api!, { project: demoId, ...params }, query), {
+      method: r.method,
+      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+      body: r.method === 'GET' ? undefined : JSON.stringify(body ?? {}),
+    })
+    const said = await res.json()
+    assert.ok(res.status === 403 || res.status === 404, `${n}: ${res.status} ${JSON.stringify(said)}`)
+    assert.match(said.code ?? said.error?.code, /^(FORBIDDEN|NOT_FOUND)$/i, n)
+  }
+  // Nor does a trick with the address open another row.
+  for (const at of ['avatars/requests/r_0123456789/begin%2F..%2F..%2F..', 'avatars/requests/r_0123456789%2Fcancel', 'editor/', 'changes%2F..%2Feditor']) {
+    const res = await fetch(`http://127.0.0.1:${port}/studio-api/v1/projects/${demoId}/${at}`, { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'idempotency-key': 'x' }, body: '{"action":"reset","base":1}' })
+    assert.ok(res.status === 403 || res.status === 404, `${at}: ${res.status}`)
+  }
+})
+
+test('each kind of change, tried first, then made and undone', async (t) => {
+  const { agent, read, change, let_, save, owner, root } = await api(t)
+  await let_('edit')
+  await save((state) => (state.note = 'The parry is right.\nThe dodge is slow.'))
+  writeFileSync(join(root, 'projects', demoId, 'inbox', 'crate.glb'), glb)
+  const from = { author: 'not stated', source: 'a test', licence: 'CC0' }
+  const { inbox } = await read('settings')
+  assert.deepEqual(inbox.files, [{ name: 'crate.glb', bytes: glb.length }])
+
+  const kinds = [
+    { ask: { change: 'level', sound: 'slot:sfx_dodge_whoosh', level: 1.5 }, tells: { id: 'sfx_dodge_whoosh', how: 'added', to: 1.5 }, now: async () => (await read('settings')).levels.sfx_dodge_whoosh, is: 1.5 },
+    { ask: { change: 'skill-preset', name: 'Soft', value: skill }, tells: { id: 'Soft', how: 'added' }, now: async () => (await read('settings')).skillPresets.Soft, is: skill },
+    { ask: { change: 'shader-preset', name: 'Warm', value: { 'Blade': { uGlow: 0.4, uTint: '#ff8800' } } }, tells: { id: 'Warm', how: 'added' }, now: async () => (await read('settings')).shaderPresets.Warm, is: { Blade: { uGlow: 0.4, uTint: '#ff8800' } } },
+    { ask: { change: 'note', passage: 'The dodge is slow.', text: 'The dodge is quicker now.' }, tells: { id: 'note', how: 'changed', from: 'slow.', to: 'quicker now.' }, now: async () => (await read('settings')).note.split('\n')[1], is: 'The dodge is quicker now.' },
+    { ask: { change: 'model', file: 'crate.glb', name: 'Crate', ...from }, tells: { name: 'Crate', how: 'added', to: 1 }, now: async () => (await read('contents?only=models')).models.map((m: any) => m.name)[0], is: 'Crate' },
+  ]
+  for (const { ask, tells, now, is } of kinds) {
+    const was = await now(), before = await owner('editor')
+    const tried = await agent('changes', { changes: [ask], try: true })
+    assert.equal(tried.saved, false)
+    assert.deepEqual(await owner('editor'), before, ask.change + ': trying it changed something')
+    const made = await change(ask)
+    assert.deepEqual([made.saved, made.revision], [true, before.revision + 1])
+    assert.partialDeepStrictEqual(made.changes[0], tells)
+    assert.partialDeepStrictEqual(tried.changes[0], tells)
+    assert.deepEqual(await now(), is)
+    assert.deepEqual((await agent('changes/undo', { revision: made.revision, try: true })).saved, false)
+    const back = await agent('changes/undo', { revision: made.revision })
+    assert.deepEqual(await now(), was, ask.change + ' is not as it was')
+    assert.deepEqual((await owner('editor')).state, before.state)
+    await assert.rejects(agent('changes/undo', { revision: made.revision }), code('ALREADY_UNDONE'))
+    await assert.rejects(agent('changes/undo', { revision: back.revision }), code('NOT_A_CHANGE'), 'an agent brings back what was undone')
+  }
+  // A model that is here: private, with what was said of it; then another name, and another file.
+  const model = (await change({ change: 'model', file: 'crate.glb', name: 'Crate', ...from })).changes[0].id
+  assert.partialDeepStrictEqual((await owner('editor')).modelRights[model], { scope: 'private', ...from })
+  assert.deepEqual((await read('settings')).inbox.files[0].model, model)
+  assert.partialDeepStrictEqual((await change({ change: 'name', model, name: 'Box' })).changes[0], { change: 'name', id: model, from: 'Crate', to: 'Box' })
+  assert.partialDeepStrictEqual((await change({ change: 'model', file: 'crate.glb', name: 'Box', replace: model, ...from })).changes[0], { id: model, how: 'changed', from: 1, to: 2 })
+  // Nothing to change is no revision.
+  assert.partialDeepStrictEqual(await change({ change: 'name', model, name: 'Box' }), { saved: false, changes: [] })
+  // The history says who and what.
+  const { revisions } = await read('history')
+  assert.partialDeepStrictEqual(revisions[0], { by: 'claude-code', action: 'change', changes: [{ change: 'model', id: model }] })
+  assert.ok(revisions.some((r: any) => r.action === 'undo' && r.undoes === r.revision - 1))
+})
+
+test('refusals say what is wrong, and a set of changes is made whole or not at all', async (t) => {
+  const { agent, change, let_, owner, root, read } = await api(t)
+  await let_('edit')
+  const inbox = join(root, 'projects', demoId, 'inbox')
+  writeFileSync(join(inbox, 'broken.glb'), 'glTF')
+  writeFileSync(join(inbox, 'huge.glb'), glb)
+  truncateSync(join(inbox, 'huge.glb'), 23 * 1024 ** 2)
+  writeFileSync(join(root, 'outside.glb'), glb)
+  symlinkSync(join(root, 'outside.glb'), join(inbox, 'link.glb'))
+  mkdirSync(join(inbox, 'folder.glb'))
+  const add = (file: string) => ({ change: 'model', file, name: 'X', author: 'a', source: 'b', licence: 'c' })
+  for (const [ask, why] of [
+    [{ change: 'level', sound: 'none', level: 1 }, 'UNKNOWN_SOUND'],
+    [{ change: 'level', sound: 'sfx_dodge_whoosh', level: 3 }, 'BAD_INPUT'],
+    [{ change: 'name', model: 'none', name: 'X' }, 'UNKNOWN_MODEL'],
+    [{ change: 'skill-preset', name: 'none', value: null }, 'UNKNOWN_PRESET'],
+    [{ change: 'skill-preset', name: 'X', value: { ...skill, ramp: [[0, 1]] } }, 'BAD_INPUT'],
+    [{ change: 'shader-preset', name: 'X', value: { Blade: { uTint: 'red' } } }, 'BAD_INPUT'],
+    [{ change: 'note', passage: 'not there', text: '' }, 'NO_SUCH_PASSAGE'],
+    [add('none.glb'), 'NOT_IN_INBOX'],
+    [add('folder.glb'), 'NOT_IN_INBOX'],
+    [add('../outside.glb'), 'BAD_INPUT'],
+    [add('broken.glb'), 'INVALID_GLB'],
+    [add('huge.glb'), 'BODY_LIMIT'],
+    [{ change: 'rights', id: 'x', scope: 'redistributable' }, 'BAD_INPUT'],
+    [{ ...add('broken.glb'), scope: 'redistributable' }, 'BAD_INPUT'],
+  ] as const) {
+    await assert.rejects(change({ change: 'level', sound: 'sfx_dodge_whoosh', level: 0.2 }, ask), code(why), JSON.stringify(ask).slice(0, 80))
+  }
+  await assert.rejects(change(add('link.glb')), 'a link leads out of the inbox')
+  assert.equal((await owner('editor')).revision, 0, 'half a set was made')
+  assert.deepEqual((await read('settings')).inbox.files.map((f: any) => [f.name, !!f.tooLarge]).sort(), [['broken.glb', false], ['huge.glb', true]])
+  await assert.rejects(agent('changes/undo', { revision: 5 }), code('NOT_FOUND'))
+  await owner('editor', { action: 'save', base: 0, state: { note: 'x', removed: [], labels: {}, view: '', models: [], extensions: {} } }, 'Studio')
+  await assert.rejects(agent('changes/undo', { revision: 1 }), code('NOT_A_CHANGE'), 'an agent undoes a save of the user')
+})
+
+test('the user and an agent change one project at once, and nothing is lost', async (t) => {
+  const { change, let_, save, owner, read } = await api(t)
+  await let_('edit')
+  const sounds = (await read('contents?only=sounds')).sounds.filter((x: any) => x.level).slice(0, 12)
+  const mine = async (i: number): Promise<unknown> => {
+    // The user's window saves the whole document from the revision it holds; told that it is old, it reads and saves again.
+    try {
+      return await save((state) => (state.note += `line ${i}\n`))
+    } catch (e) {
+      assert.equal((e as Error).message, 'STALE_BASE')
+      return mine(i)
+    }
+  }
+  await Promise.all([
+    ...sounds.map((x: any, i: number) => change({ change: 'level', sound: x.id, level: i / 10 })),
+    (async () => {
+      for (let i = 0; i < 12; i++) await mine(i)
+    })(),
+  ])
+  const { state, revision } = await owner('editor')
+  assert.equal(revision, 24)
+  assert.deepEqual(state.note.trim().split('\n'), Array.from({ length: 12 }, (_, i) => `line ${i}`))
+  assert.deepEqual(state.cues, Object.fromEntries(sounds.map((x: any, i: number) => [x.level, i / 10])))
+})
+
+test('undoing puts back what the change left, and never what somebody changed since', async (t) => {
+  const { agent, change, let_, save, owner } = await api(t)
+  await let_('edit')
+  const [a, b] = ['sfx_dodge_whoosh', 'sfx_parry_clang']
+  const level = (sound: string, level: number) => ({ change: 'level', sound, level })
+  const { revision } = await change(level(a, 0.5), level(b, 0.6))
+  await save((state) => {
+    state.extensions['cue-levels'].data[a] = 0.9
+    state.note = 'Mine'
+  })
+  const told = (await owner('editor', { action: 'agents' })).changes
+  assert.partialDeepStrictEqual(told, [{ revision, by: 'claude-code', undo: true, undone: false, changes: [{ id: a, to: 0.5 }, { id: b, to: 0.6 }] }])
+  // The user undoes it from the Studio.
+  const back = await owner('editor', { action: 'undo', revision }, 'Studio')
+  assert.partialDeepStrictEqual(back, { changes: [{ id: b, how: 'removed', from: 0.6 }], left: [{ id: a, from: 0.5, to: 0.9 }] })
+  assert.partialDeepStrictEqual((await owner('editor')).state, { note: 'Mine', cues: { [a]: 0.9 } })
+  assert.partialDeepStrictEqual((await owner('editor', { action: 'agents' })).changes, [{ revision, undo: false, undone: true }])
+  await assert.rejects(agent('changes/undo', { revision }), code('CHANGED_SINCE'))
+  // And brings it again; an agent may not.
+  await assert.rejects(agent('changes/undo', { revision: back.revision }), code('NOT_A_CHANGE'))
+  assert.partialDeepStrictEqual(await owner('editor', { action: 'undo', revision: back.revision }, 'Studio'), { changes: [{ id: b, to: 0.6 }] })
+})
+
+test('a new project, a note, and whose name stands on them', async (t) => {
+  const { agent, let_, as, read, change } = await api(t)
+  await let_('edit')
+  await assert.rejects(agent('projects', { name: ' vesper ' }).then(() => agent('projects', { name: 'Vesper' })), code('NAME_TAKEN'))
+  const made = await agent('projects', { name: 'Forest' })
+  const there = as('agent', made.id)
+  assert.partialDeepStrictEqual(await there('settings'), { project: made.id, agents: 'look', revision: 0 })
+  await assert.rejects(there('changes', { changes: [{ change: 'note', text: 'Hello' }] }), code('AGENTS_LOOK_ONLY'))
+  await as('owner', made.id)('editor', { action: 'agents', may: 'edit' })
+  assert.equal((await there('changes', { changes: [{ change: 'note', text: 'Hello' }] })).revision, 1)
+  assert.equal((await read('settings')).revision, 0, 'the other project was changed')
+  // A program that calls itself the Studio is not written down as the Studio.
+  await agent('changes', { changes: [{ change: 'note', text: 'Hi' }] }, 'Studio')
+  assert.equal((await read('history')).revisions[0].by, 'agent')
+  const n = await agent('studio-notes', { item: 'hiyuki', text: 'Look here' }, 'studio')
+  assert.equal(n.history[0].by, 'agent')
+  assert.equal((await agent(`studio-notes/${n.id}/entries`, { status: 'fixed' })).status, 'fixed')
+  await assert.rejects(agent(`studio-notes/${n.id}/entries`, { status: 'done' }), code('BAD_INPUT'))
+  await change({ change: 'note', text: 'More' })
+  assert.equal((await read('settings')).note, 'Hi\n\nMore')
+})

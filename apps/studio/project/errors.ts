@@ -38,6 +38,9 @@ const WORDS: Record<string, string> = {
   UNAUTHORIZED: t("The service refused the session key. Restart it and try again."),
   FORBIDDEN: t("This page may not read the store. Open the Studio from its own address."),
   NOT_EDITABLE: t("The project has data only and no Studio workspace."),
+  CHANGED_SINCE: t("This was changed again since, so there is nothing left to undo."),
+  ALREADY_UNDONE: t("This is undone already."),
+  NEWER_PART: t("A newer Studio saved a tool's data, and this one cannot undo changes in it. Update the Studio."),
   NO_STUDIO: t("Open the project in the Studio to see the model."),
 }
 

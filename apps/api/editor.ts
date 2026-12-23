@@ -4,7 +4,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { digest, ensure, ensureRoom, Fault, hash, id, nameOf, type Store, type Tx } from './db.ts'
 import { withStore } from './local.ts'
-import { addRevision, inspect, keeping, register, sealed } from './catalog.ts'
+import { addRevision, inspect, keeping, register, sealed, type Keep } from './catalog.ts'
+import { agentCommand, agents, change, inboxFiles, type Work } from './changes.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
 import { heldCharacter, heldModel, modelCommand, modelHash, models } from './models.ts'
@@ -91,7 +92,7 @@ const changes = z
     extensions: z.unknown().optional().describe('Every tool\'s part: { "<id>": { "version": 1, "data": … } }. Left out, the parts stay as they are.'),
   })
   .strict()
-type Doc = z.infer<z.ZodObject<typeof shared>> & { extensions: Parts }
+export type Doc = z.infer<z.ZodObject<typeof shared>> & { extensions: Parts }
 function fromStored(json: unknown): Doc {
   const { note, removed, labels, view, models, extensions, ...fields } = stored.parse(json)
   const all: Parts = {}
@@ -198,6 +199,27 @@ function checkGlb(bytes: Buffer) {
     ensure(group === undefined || (Array.isArray(group) && group.every((e) => !e.uri)), 'EXTERNAL_URI')
   }
 }
+/** What writes a project's documents and models in a transaction of keeping(); each answers with the new revision's number. */
+function writes(t: Tx, keep: Keep, project: string, contract: string) {
+  /** The document's next revision, or a version of a model. */
+  const put = (asset: string, base: number, name: string, data: Buffer, r?: Rights, metadata: Record<string, unknown> = {}) =>
+    addRevision(t, keep, project, asset, contract, sealed(
+      {
+        base,
+        source: 'local-editor',
+        scope: r?.scope ?? 'private',
+        proof: r ? proofOf(r) : 'Local workspace only',
+        metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...metadata },
+      },
+      [{ name, data }],
+    ))
+  const putDocument = (base: number, state: Doc, metadata: Record<string, unknown>) => {
+    const doc = toStored({ ...state, extensions: parts(state.extensions) })
+    stored.parse(doc)
+    return put(STATE, base, 'workspace.json', Buffer.from(JSON.stringify(doc)), undefined, metadata)
+  }
+  return { put, putDocument }
+}
 /** Its newest revision; 0 before the first save. */
 export const headOf = async (s: Tx, project: string) => Number((await s.get('select head from assets where project=? and asset=?', project, STATE))?.head ?? 0)
 /** Who saves, as the header X-Studio-By says it: a name a person reads in the project's history, no proof of anything. */
@@ -236,6 +258,30 @@ async function answer(s: Tx, project: string, revision: number) {
     backupTimes: kept.map((b) => b.at),
   }
 }
+const latest = async (s: Tx, project: string, asset: string) => Number((await s.one('select head from assets where project=? and asset=?', project, asset)).head)
+/** What agents change here, and the user's word on it (changes.ts). `by` has been read by `author`. */
+export async function agentWork(s: Store, contract: string, project: string, cmd: Work, by: string | undefined, who: 'user' | 'agent') {
+  const reads = (t: Tx) => ({ at: (revision: number) => savedAt(t, project, revision), head: () => headOf(t, project) })
+  if (cmd.action === 'agents') return agents(s, project, cmd.may, reads(s))
+  // Read before the transaction, so that it is short; and a new model keeps its id when keeping() runs the work again.
+  const files = cmd.action === 'change' ? await inboxFiles(s, project, cmd.changes) : new Map<string, Buffer>()
+  const names = [...Array(cmd.action === 'change' ? cmd.changes.length : 0)].map(() => 'local-' + randomUUID())
+  if (!cmd.try) await ensureRoom(s)
+  return keeping(s, project, (t, keep) => {
+    const { put, putDocument } = writes(t, keep, project, contract)
+    return change(t, project, cmd, by, files, {
+      ...reads(t),
+      who,
+      write: async (doc, metadata) => putDocument(await headOf(t, project), doc, metadata),
+      async model(nth, bytes, label, { author, source, licence }, replace, test) {
+        checkGlb(bytes)
+        const asset = replace ?? (test ? 'new' : names[nth])
+        const base = replace ? await latest(t, project, asset) : 0
+        return { id: asset, label, rev: test ? base + 1 : await put(asset, base, 'model.glb', bytes, { scope: 'private', author, source, licence }) }
+      },
+    })
+  })
+}
 export async function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
   id.parse(project)
   const saver = author.parse(by)
@@ -249,6 +295,8 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
     }))
   const picture = pictureCommand.safeParse(input)
   if (picture.success) return pictures(s, project, picture.data)
+  const agent = agentCommand.safeParse(input)
+  if (agent.success) return agentWork(s, contract, project, agent.data, saver, 'user')
   const cmd = documentCommand.parse(input)
   await ensureRoom(s)
   /** True when this very request was saved before and only its answer was lost; STALE_BASE when another save came first. */
@@ -279,17 +327,7 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
   // Everything a save rests on is looked at in the transaction that writes it.
   const revision = await keeping(s, project, async (t, keep) => {
     if (await saved(t)) return cmd.base + 1
-    const put = (asset: string, base: number, name: string, data: Buffer, r?: Rights) =>
-      addRevision(t, keep, project, asset, contract, sealed(
-        {
-          base,
-          source: 'local-editor',
-          scope: r?.scope ?? 'private',
-          proof: r ? proofOf(r) : 'Local workspace only',
-          metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...(cmd.request && asset === STATE && { request: cmd.request, action: cmd.action }), ...(saver && asset === STATE && { by: saver, action: cmd.action }) },
-        },
-        [{ name, data }],
-      ))
+    const { put, putDocument } = writes(t, keep, project, contract)
     let state = empty()
     if (cmd.action === 'save') {
       const { note, removed, labels, view, models } = cmd.state
@@ -297,7 +335,6 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
       // A version of the store's: the one in use, an older one gone back to, or a deleted model put back.
       for (const m of state.models) ensure(await heldModel(t, project, m), 'UNKNOWN_MODEL')
       ensure(new Set(state.models.map((m) => m.id)).size === state.models.length, 'UNKNOWN_MODEL')
-      const latest = async (asset: string) => Number((await t.one('select head from assets where project=? and asset=?', project, asset)).head)
       for (const { id: asset, hash: file, ...asked } of cmd.rights ?? []) {
         const m = state.models.find((x) => x.id === asset)
         if (!m) {
@@ -305,13 +342,13 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
           ensure(await heldCharacter(t, project, asset, file), 'UNKNOWN_MODEL')
           if (sameRights(asked, await characterRights(t, project, asset, file))) continue
           await checkRights(t, project, asked, file)
-          await put(asset, await latest(asset), 'model.vrm', await t.bytes(project, file), asked)
+          await put(asset, await latest(t, project, asset), 'model.vrm', await t.bytes(project, file), asked)
           continue
         }
         ensure((await modelHash(t, project, m)) === file, 'RIGHTS_STALE')
         if (sameRights(asked, await rightsOf(t, project, await inspect(t, project, asset, m.rev)))) continue
         await checkRights(t, project, asked, file)
-        const rev = await put(asset, await latest(asset), 'model.glb', await modelFile(t, project, m), asked)
+        const rev = await put(asset, await latest(t, project, asset), 'model.glb', await modelFile(t, project, m), asked)
         state.models = state.models.map((x) => (x === m ? { ...m, rev } : x))
       }
       if (upload) {
@@ -324,7 +361,7 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
         // keeps what was written of the one it replaces.
         const terms = termsOf(JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))))
         const kept = old && !terms.author && !terms.licence && (await rightsOf(t, project, await inspect(t, project, a, old.rev)))
-        const rev = await put(a, old ? await latest(a) : 0, 'model.glb', bytes, kept ? { ...kept, scope: 'private' } : undefined)
+        const rev = await put(a, old ? await latest(t, project, a) : 0, 'model.glb', bytes, kept ? { ...kept, scope: 'private' } : undefined)
         state.models = state.models
           .filter((m) => m.id !== a)
           .concat({ id: a, label, rev })
@@ -343,9 +380,7 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
       state = await savedAt(t, project, cmd.revision)
       for (const m of state.models) await modelFile(t, project, m)
     }
-    const doc = toStored(state)
-    stored.parse(doc)
-    return put(STATE, cmd.base, 'workspace.json', Buffer.from(JSON.stringify(doc)))
+    return putDocument(cmd.base, state, { ...(cmd.request && { request: cmd.request, action: cmd.action }), ...(saver && { by: saver, action: cmd.action }) })
   })
   return answer(s, project, revision)
 }

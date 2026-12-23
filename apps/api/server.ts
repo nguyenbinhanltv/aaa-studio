@@ -10,14 +10,16 @@ import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
 import { authorizedProjects, context, editableProject, legacyProject, projectInfo } from './packages.ts'
-import { insertProject, projectKeyFile } from './projects.ts'
+import { insertProject, projectInput, projectKeyFile } from './projects.ts'
+import { changesInput, mayEdit, settings, undoInput } from './changes.ts'
 import { contents, history, index, noteOn } from './contents.ts'
-import { author, editor } from './editor.ts'
+import { agentWork, author, editor, headOf, savedAt } from './editor.ts'
 import { hangUp, tellSaves } from './events.ts'
 import { answerNote, newNote, notesStore, signed } from './notes.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
 import { openapi } from './routes/openapi.ts'
+import { opens } from './routes/route.ts'
 
 // The character workshop's routes (round A2), in apps/api/avatar/studio.mjs: JavaScript, so loaded by URL.
 type Avatars = {
@@ -43,16 +45,18 @@ interface Call<S extends Tx = LocalStore> {
   key?: string
   base?: string
   by?: string
+  /** Opens sessions for a project that was just made. */
+  open(p: string): Promise<void>
 }
 type Rows = typeof STORE
 type Out<T> = T extends Record<string, z.ZodType> ? { [K in keyof T]: z.output<T[K]> } : {}
 type Given<N extends keyof Rows> = Out<Rows[N] extends { params: infer T } ? T : {}> & Out<Rows[N] extends { query: infer T } ? T : {}>
 /** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
-type Inside = Exclude<keyof Rows, 'health' | 'index' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `models.${string}` | `pictures.${string}`>
+type Inside = Exclude<keyof Rows, 'health' | 'index' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}`>
 
 /** Of the writes that are done once, those that save in steps of their own, or write files. The others and their entry in
  *  "requests" are one transaction, so they are given no more than that. */
-const OWN_TRANSACTION = ['assets.save', 'notes.add', 'notes.answer', 'bundles.prepare', 'releases.publish', 'releases.revoke'] as const
+const OWN_TRANSACTION = ['assets.save', 'changes.make', 'changes.undo', 'projects.add', 'notes.add', 'notes.answer', 'bundles.prepare', 'releases.publish', 'releases.revoke'] as const
 type Within = Exclude<{ [N in Inside]: Rows[N] extends { once: true } ? N : never }[Inside], (typeof OWN_TRANSACTION)[number]>
 
 const remarks = ({ s, p }: Call<Tx>, { asset, rev }: { asset: string; rev: number }) =>
@@ -62,6 +66,11 @@ async function remark({ s, p, body }: Call<Tx>) {
   await inspect(s, p, n.asset, n.rev)
   await s.run('insert into notes(project,asset,rev,frame,body,created) values(?,?,?,?,?,?)', p, n.asset, n.rev, n.frame, n.body, Date.now())
   return { saved: true }
+}
+/** Who writes, for a call programs make: a name of theirs, never the Studio's own. */
+const writer = ({ by }: Call<Tx>) => {
+  const name = author.parse(by)
+  return name && !/^studio$/i.test(name) ? name : 'agent'
 }
 /** The user's notes, where the Studio keeps them. */
 async function notes(s: LocalStore, p: string) {
@@ -87,6 +96,33 @@ const ANSWER: { [N in Inside]: (c: Call<N extends Within ? Tx : LocalStore>, a: 
   },
   contents: ({ s, p }, { only, item }) => contents(s, p, only, item),
   history: ({ s, p }, { before }) => history(s, p, before),
+  async 'changes.read'({ s, p }) {
+    ensure(await editableProject(s, p), 'NOT_EDITABLE')
+    const head = await headOf(s, p)
+    return settings(s, p, await savedAt(s, p, head), head)
+  },
+  async 'changes.make'(c) {
+    ensure(await editableProject(c.s, c.p), 'NOT_EDITABLE')
+    return agentWork(c.s, c.contract, c.p, { action: 'change', ...changesInput.parse(c.body) }, writer(c), 'agent')
+  },
+  async 'changes.undo'(c) {
+    ensure(await editableProject(c.s, c.p), 'NOT_EDITABLE')
+    return agentWork(c.s, c.contract, c.p, { action: 'undo', ...undoInput.parse(c.body) }, writer(c), 'agent')
+  },
+  async 'projects.add'(c) {
+    const { s, p, body } = c
+    ensure(await editableProject(s, p), 'NOT_EDITABLE')
+    const same = (name: string) => name.trim().toLowerCase()
+    const { name } = projectInput.parse(body)
+    ensure(!describeProjects(await context(s)).some((x) => same(x.name ?? x.id) === same(name)), 'NAME_TAKEN')
+    const made = await s.tx(async (t) => {
+      const project = await insertProject(t, { name })
+      await t.audit(project.id, 'created', project.id, { by: writer(c), from: p })
+      return project
+    })
+    await c.open(made.id)
+    return made
+  },
   'assets.list': ({ s, p }, { q, cursor }) => list(s, p, q, cursor),
   'assets.read': ({ s, p }, { asset, rev }) => inspect(s, p, asset, rev),
   async 'assets.save'({ s, p, contract, body, base }, { asset }) {
@@ -104,17 +140,19 @@ const ANSWER: { [N in Inside]: (c: Call<N extends Within ? Tx : LocalStore>, a: 
     ensure(picture, 'NOT_FOUND')
     return picture
   },
-  async 'notes.add'({ s, p, body, by }) {
+  async 'notes.add'(c) {
+    const { s, p, body } = c
     const { text, ...at } = STORE['notes.add'].body.parse(body)
-    const place = await noteOn(s, p, at), writer = author.parse(by) ?? 'agent'
-    return (await notes(s, p)).change((all) => (all.push(newNote(place, text, writer)), signed(all.at(-1)!)))
+    const place = await noteOn(s, p, at), by = writer(c)
+    return (await notes(s, p)).change((all) => (all.push(newNote(place, text, by)), signed(all.at(-1)!)))
   },
-  async 'notes.answer'({ s, p, body, by }, { note }) {
-    const { status, text } = STORE['notes.answer'].body.parse(body), writer = author.parse(by) ?? 'agent'
+  async 'notes.answer'(c, { note }) {
+    const { s, p, body } = c
+    const { status, text } = STORE['notes.answer'].body.parse(body), by = writer(c)
     return (await notes(s, p)).change((all) => {
       const n = all.find((x) => x.id === note)
       ensure(n, 'NOT_FOUND')
-      return signed(answerNote(n, writer, status, text))
+      return signed(answerNote(n, by, status, text))
     })
   },
   'bundles.validate': ({ s, p, body }) => bundle.candidate(s, p, ref.parse(body)),
@@ -149,7 +187,8 @@ async function answer(c: Call, method: string, path: string): Promise<{ row?: Ro
   ensure(url.pathname.slice(1).split('/').length <= 4, 'NOT_FOUND')
   const [hit] = find('api', method, addressOf(P, { project: p }) + url.pathname.slice(1).replace(/\/+$/, ''))
   const row = hit && ROUTES[hit.name]
-  const mine = row?.who.includes(role)
+  const mine = row && opens(row, role)
+  if (mine && role === 'agent' && row.agent === 'edit') ensure((await mayEdit(s, p)) === 'edit', 'AGENTS_LOOK_ONLY')
   if (row?.api === P + 'editor') {
     ensure(mine && (await editableProject(s, p)), 'FORBIDDEN')
     return { row, result: await editor(s, c.contract, method === 'POST' ? body : undefined, p, c.by) }
@@ -205,7 +244,7 @@ export async function start(s: LocalStore, projects: string[], n = port()) {
   atomic(projectKeyFile(s.root), createKey)
   async function authorize(p: string) {
     const contract = await init(s, p)
-    for (const role of ['owner', 'read', 'worker'] as const) {
+    for (const role of ['owner', 'read', 'agent', 'worker'] as const) {
       const key = randomBytes(32).toString('hex')
       atomic(guardPath(keyPath(role, p, s.root)), key)
       sessions.set('Bearer ' + key, { p, role, contract })
@@ -259,8 +298,10 @@ export async function start(s: LocalStore, projects: string[], n = port()) {
       const prefix = '/studio-api/v1/projects/' + p + '/'
       if (avatar) {
         ensure(url.startsWith(prefix + 'avatars'), 'NOT_FOUND')
+        // An agent that looks into the workshop, or reports the steps of a request the user made (the row says which).
+        const [hit] = role === 'agent' && !/[\\%]|\.\./.test(url.split('?')[0]) ? find('api', req.method!, url.split('?')[0]) : []
         ensure(
-          role === 'owner' || (role === 'read' && (req.method === 'GET' || req.method === 'HEAD')),
+          role === 'owner' || (role === 'read' && (req.method === 'GET' || req.method === 'HEAD')) || (hit && opens(ROUTES[hit.name], role)),
           'FORBIDDEN',
         )
         const a = await avatars()
@@ -284,7 +325,7 @@ export async function start(s: LocalStore, projects: string[], n = port()) {
         return tellSaves(res, p, s.root)
       }
       const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
-      const call = { s, p, contract, role, body, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string }
+      const call = { s, p, contract, role, body, open: authorize, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string }
       const reply = () => answer(call, req.method!, url.slice(prefix.length))
       const { row, result } = await (req.method === 'POST' ? s.inTurn(p, reply) : reply())
       if (row?.status) res.statusCode = row.status
