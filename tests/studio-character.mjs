@@ -614,7 +614,19 @@ try {
     await source.selectOption('hiyuki:HIYUKI'); await page.waitForFunction(() => !document.querySelector('#studio [data-cmd="anim.attach"]').disabled, null, { timeout: 20000 })
     await page.keyboard.press('Tab')
     at.attach = [await press('#studio [data-cmd="anim.attach"]'), await press('#studio [data-cmd="anim.detach"]')]
+    // A file of one's own: Hủy changes nothing, the file stands in the list by its name, and another can be chosen after it.
+    at.files = []
+    for (const name of ['', 'một.glb', 'hai.glb']) {
+      const chooser = page.waitForEvent('filechooser', { timeout: 10000 })
+      await source.selectOption('file')
+      const c = await chooser
+      if (name) await c.setFiles({ name, mimeType: 'model/gltf-binary', buffer: Buffer.from(clipGlb()) })
+      await page.waitForFunction((n) => !/Đang đọc/.test(document.querySelector('#studio [data-pane="clip"]').innerText) && (!n || [...document.querySelectorAll('#studio [data-pane="clip"] option')].some((o) => o.textContent === n)), name, { timeout: 20000 })
+      at.files.push(await source.evaluate((s) => [s.selectedOptions[0].textContent, s.options.length]))
+    }
     say('place', JSON.stringify(at))
+    const [none, one, two] = at.files
+    assert.deepEqual([none[0], one, two], ['HIYUKI · HIYUKI.glb', ['một.glb', none[1] + 1], ['hai.glb', none[1] + 1]], 'a file of one\'s own cannot be chosen again: ' + JSON.stringify(at.files))
     assert.deepEqual(at.clip, [second, second, second, 'true'], 'Enter on a clip loses the keyboard\'s place in the list')
     assert.equal(at.mouse, 'none', 'a click on a clip keeps the focus, so Space plays it again in place of holding it')
     assert.deepEqual(at.traces, ['anim.markers.removehead', 'anim.markers.removehips', 'anim.markers.add'], 'taking a trace off loses the keyboard')

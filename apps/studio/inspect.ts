@@ -575,9 +575,18 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   pane.append(h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts), noBones, bonePart, feetPart, attachPart);
   file.addEventListener("change", () => {
     const f = file.files?.[0];
-    if (f) void fill(loadClips(f), f.name);
     file.value = "";
+    if (!f) return;
+    // It stands in the list by its name, so "A file on this computer…" can be chosen again, for another one.
+    mine.option.textContent = f.name;
+    mine.clips = loadClips(f);
+    if (!mine.option.parentNode) sourceSelect.select.lastElementChild!.before(mine.option);
+    sourceSelect.select.value = "mine";
+    pickSource("mine");
   });
+  /** The file chosen last from this computer, and the source on show. */
+  const mine = { option: h("option", { value: "mine" }), clips: null as Promise<ClipRef[]> | null };
+  let source = "";
   /** The source asked for last: with the arrows several are passed, and a big file comes in after a small one. */
   let asked: Promise<ClipRef[]> | null = null;
   async function fill(p: Promise<ClipRef[]>, name: string) {
@@ -602,8 +611,13 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     drawAttach();
   }
   function pickSource(v: string) {
-    if (v === "file") file.click();
-    else if (v) void fill(loadClips(v), sourceSelect.select.selectedOptions[0].textContent!);
+    if (v === "file") {
+      // The source stays what it was until a file is chosen: Cancel changes nothing.
+      sourceSelect.select.value = source;
+      return file.click();
+    }
+    source = v;
+    if (v) void fill(v === "mine" ? mine.clips! : loadClips(v), sourceSelect.select.selectedOptions[0].textContent!);
   }
   function drawChips() {
     refill(
