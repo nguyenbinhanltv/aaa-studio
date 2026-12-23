@@ -94,6 +94,16 @@ for (const f of all) {
   }
   checkImport(ast)
 }
+// GitHub runs nothing at all for a workflow file it cannot read, and says so only in its list of runs. A plain value on
+// one line may hold neither ": " nor " #": such a command goes under `run: |`.
+for (const f of readdirSync(join(root, '.github/workflows')))
+  read('.github/workflows/' + f)
+    .split(/\r?\n/)
+    .forEach((line, n) => {
+      const value = /^\s*(?:- )?[\w-]+: +(?![|>"'\[{])(.*)$/.exec(line)?.[1] ?? ''
+      check(!/: | #\S*['"$)]/.test(value), `.github/workflows/${f}:${n + 1}: ": " or " #" in a plain value; write it under a block (|)`)
+    })
+
 const arg = process.argv.indexOf('--data')
 if (arg !== -1) {
   const data = realpathSync(resolve(process.argv[arg + 1]))
