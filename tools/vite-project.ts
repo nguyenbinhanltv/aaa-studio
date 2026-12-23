@@ -67,7 +67,7 @@ export function projectEditor(registry: StudioRegistry): Plugin {
       const lib = await import(
         pathToFileURL(resolve("apps/api/editor.ts")).href
       );
-      const response = await lib.localEditor(input, project);
+      const response = await lib.localEditor(input, project, req.headers["x-studio-by"]);
       res.end(JSON.stringify(response));
     } catch (err) {
       const f = failureOf(err);

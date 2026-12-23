@@ -161,7 +161,7 @@ q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, 
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
 run node tests/api-calls.mjs # some 500 calls to the store's server and the Studio's answer as before, and as the table of addresses says (apps/api/routes)
-run node tools/studio/api-doc.mjs # docs/reference/http-api.md says what the table of addresses does
+run node tools/studio/api-doc.mjs # docs/reference/http-api.md says what that table does
 q node tests/project-registry.mjs # the one project registry: Vite, the API and the avatar routes give the same answer; a build with a wrong package stops
 run node tests/project-session.mjs # a project's lifecycle and the workspaces its capabilities open
 run node tests/e-sources.mjs # 14 seeded breaks of a project's sources manifest are caught
@@ -193,6 +193,7 @@ run node tests/avatar-requests.mjs # Xưởng nhân vật A7: every state of an 
 run node tests/avatar-sources.mjs # the three mesh sources: Tripo, the agent's scripts, the user's own FBX files
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
+q node tools/studio/contents.mjs "$DIST" # projects/*/catalog/contents.json, the list the API gives of a project, is what the Studio shows
 q node tests/vfx-job.mjs
 q node tests/no-game.mjs
 q node tests/landing.mjs "$DIST" # The front page at `/`: works.json, first screen, widths, bytes, one loop at a time, themes and axe, flashes, links that hold their frame

@@ -14,7 +14,8 @@ import { characterRights, checkRights, fileTerms, proofOf, rights, rightsOf, sam
 // (registry.ts). Every newer caller names its project.
 import { legacyProject } from './packages.ts'
 export const demoId = legacyProject() ?? ''
-const stateId = 'studio-editor'
+/** The asset whose versions are the working document's. */
+export const STATE = 'studio-editor'
 const positive = z.number().int().positive()
 const short = z.string().trim().min(1).max(120)
 const model = z.object({ id, label: short, rev: positive }).strict()
@@ -142,9 +143,10 @@ export const documentCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('restore'), base: positive, revision: positive, request }).strict(),
 ])
 const empty = () => fromStored({ note: '', removed: [], labels: {}, ...defaults, view: '', models: [] })
-const at = (s: Store, project: string, rev: number): Doc => {
+/** The working document at one of its revisions. */
+export const savedAt = (s: Store, project: string, rev: number): Doc => {
   if (!rev) return empty()
-  const entry = inspect(s, project, stateId, rev)
+  const entry = inspect(s, project, STATE, rev)
   ensure(
     entry.scope === 'private' &&
       entry.metadata.editor === true &&
@@ -196,12 +198,23 @@ function checkGlb(bytes: Buffer) {
     ensure(group === undefined || (Array.isArray(group) && group.every((e) => !e.uri)), 'EXTERNAL_URI')
   }
 }
-export function editor(s: Store, contract: string, input?: unknown, project: string = demoId) {
+/** Its newest revision; 0 before the first save. */
+export const headOf = (s: Store, project: string) => Number(s.get('select head from assets where project=? and asset=?', project, STATE)?.head ?? 0)
+/** Who saves, as the header X-Studio-By says it: a name a person reads in the project's history, no proof of anything. */
+const author = z.string().max(400).transform((v, c) => {
+  try {
+    return decodeURIComponent(v).trim()
+  } catch {
+    c.addIssue({ code: 'custom', message: 'Not percent-encoded' })
+    return z.NEVER
+  }
+}).pipe(z.string().min(1).max(80).regex(/^[^\p{Cc}]+$/u)).optional()
+export function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
   id.parse(project)
-  const head = () =>
-    Number(s.get('select head from assets where project=? and asset=?', project, stateId)?.head ?? 0)
+  const saver = author.parse(by)
+  const head = () => headOf(s, project)
   const result = (revision: number) => {
-    const state = at(s, project, revision)
+    const state = savedAt(s, project, revision)
     const kept = s
       .all(
         "select detail, created from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
@@ -226,7 +239,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
   const library = modelCommand.safeParse(input)
   if (library.success)
     return models(s, project, library.data, {
-      models: (revision) => at(s, project, revision).models,
+      models: (revision) => savedAt(s, project, revision).models,
       head: head(),
       backups: s
         .all("select detail from audit_events where project=? and event='editor-reset'", project)
@@ -239,18 +252,18 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
   ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL')
   return s.tx(() => {
     if (cmd.request && head() === cmd.base + 1) {
-      const last = inspect(s, project, stateId, head()).metadata
+      const last = inspect(s, project, STATE, head()).metadata
       if (last.request === cmd.request && last.action === cmd.action && last.base === cmd.base) return result(head())
     }
     ensure(head() === cmd.base, 'STALE_BASE')
-    const current = at(s, project, cmd.base)
+    const current = savedAt(s, project, cmd.base)
     const put = (asset: string, base: number, name: string, base64: string, r?: Rights) =>
       loadRevision(s, project, asset, contract, {
         base,
         source: 'local-editor',
         scope: r?.scope ?? 'private',
         proof: r ? proofOf(r) : 'Local workspace only',
-        metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...(cmd.request && asset === stateId && { request: cmd.request, action: cmd.action }) },
+        metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...(cmd.request && asset === STATE && { request: cmd.request, action: cmd.action }), ...(saver && asset === STATE && { by: saver, action: cmd.action }) },
         files: [{ name, base64 }],
       })
     let state = empty()
@@ -307,7 +320,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
       } catch {
         throw new Fault('BACKUP_FAILED')
       }
-      s.audit(project, 'editor-reset', stateId, { revision: cmd.base })
+      s.audit(project, 'editor-reset', STATE, { revision: cmd.base })
     } else {
       ensure(
         cmd.revision <= cmd.base &&
@@ -318,26 +331,26 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
           ),
         'NO_BACKUP',
       )
-      state = at(s, project, cmd.revision)
+      state = savedAt(s, project, cmd.revision)
       for (const m of state.models) modelFile(s, project, m)
     }
     const doc = toStored(state)
     stored.parse(doc)
     const data = Buffer.from(JSON.stringify(doc))
-    const row = put(stateId, cmd.base, 'workspace.json', data.toString('base64'))
+    const row = put(STATE, cmd.base, 'workspace.json', data.toString('base64'))
     return result(row.rev)
   })
 }
 
 // Dev/preview use the same owner-only operations. Never send a session key to the browser.
-export async function localEditor(input?: unknown, project: string = demoId) {
+export async function localEditor(input?: unknown, project: string = demoId, by?: string) {
   id.parse(project)
   let store: Store
   try {
     store = new Store()
   } catch (e) {
     if (!(e instanceof Fault) || e.message !== 'WRITER_BUSY') throw e
-    return client('owner', project)('editor', input)
+    return client('owner', project)('editor', input, by === undefined ? {} : { 'x-studio-by': by })
   }
   try {
     const contract = register(
@@ -346,7 +359,7 @@ export async function localEditor(input?: unknown, project: string = demoId) {
       { projectId: project, sdk: 1, profile: 'generic' },
       { projectId: project, schema: 1 },
     )
-    return editor(store, contract, input, project)
+    return editor(store, contract, input, project, by)
   } finally {
     store.close()
   }

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { digest, id } from '../db.ts'
 import { ref, revision } from '../catalog.ts'
 import { documentCommand } from '../editor.ts'
+import { LISTS } from '../contents.ts'
 import { attemptInput } from '../jobs.ts'
 import { modelCommand } from '../models.ts'
 import { pictureCommand } from '../pictures.ts'
@@ -122,6 +123,60 @@ const version = z.strictObject({
   clips: z.number().int().optional(),
   forbids: z.boolean(),
 })
+// Both languages where they differ: a person may call a thing by either.
+const says = { name: z.string(), nameVi: z.string().optional().describe('Its name in Vietnamese, where that differs.') }
+const grouped = { group: z.string().optional(), groupVi: z.string().optional() }
+const about = { about: z.string().optional(), aboutVi: z.string().optional() }
+const count = z.number().int().nonnegative()
+const Clip = z
+  .strictObject({
+    name: z.string().describe('What a link and the Studio call it.'),
+    label: z.string().optional(),
+    labelVi: z.string().optional(),
+    ...grouped,
+    fps: z.number(),
+    frames: count,
+    seconds: z.number(),
+    hits: z.array(count).optional().describe('The frames its blows land on.'),
+    phases: z.array(z.strictObject({ frame: count, label: z.string(), labelVi: z.string().optional() })).optional(),
+  })
+  .meta({ id: 'Clip', description: 'One animation of an item.' })
+const owned = z.strictObject({
+  id,
+  name: z.string(),
+  rev: z.number().int().optional(),
+  scope: scope.optional(),
+  triangles: count.optional(),
+  bones: count.optional(),
+  clips: count.optional(),
+})
+/** What a project contains (contents.ts). The lists up to the effects are projects/<id>/catalog/contents.json. */
+export const Contents = z
+  .strictObject({
+    project: z.string(),
+    items: z
+      .array(
+        z.strictObject({
+          id: z.string(),
+          ...says,
+          kind: z.string(),
+          ...about,
+          private: z.literal(true).optional().describe('Its model is not part of the Studio, so nothing more is told.'),
+          clips: z.array(Clip),
+          moves: z.array(z.strictObject({ id: z.string(), ...says, fps: z.number(), frames: count })).describe('Attacks that bring their own effects.'),
+        }),
+      )
+      .describe('What stands on the stage: characters, bosses, weapons.'),
+    arenas: z.array(z.strictObject({ id: z.string(), ...says })),
+    rooms: z.array(z.strictObject({ id: z.string(), ...says, ...about })).describe('Test rooms of effects.'),
+    sounds: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, level: z.string().optional().describe('The name under which the project saves its level, in the part "cue-levels".') })),
+    effects: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, from: z.string(), seconds: z.number(), placeable: z.literal(true).optional().describe('It can stand in the scene, on a character.') })).describe('The VFX library.'),
+    models: z.array(owned).describe('Saved models: on the stage, the item "model:<id>". One with only a name is private.'),
+    characters: z.array(owned).describe('Characters finished in the workshop: on the stage, the item "avatar:<id>". One with only a name is private.'),
+  })
+  .partial()
+  .required({ project: true })
+  .meta({ id: 'Contents', description: 'What a project contains; the lists that were not asked for are left out.' })
 const NewProject = z.strictObject({ id: z.string(), name: z.string() })
 
 // ---- Examples -------------------------------------------------------------------------------------------------------
@@ -170,6 +225,7 @@ const RELEASE = { name: id.describe('The id of the package: that of its main ass
 /** One command of the working document's address, by its "action". */
 const command = <T extends { options: readonly { shape: { action: { value: string } } }[] }, A extends T['options'][number]['shape']['action']['value']>(all: T, action: A) =>
   all.options.find((o) => o.shape.action.value === action) as Extract<T['options'][number], { shape: { action: { value: A } } }>
+const BY = { 'X-Studio-By': 'who saves, percent-encoded, at most 80 characters: the project\'s history says it; optional' }
 const editing = { group: 'Working document', method: 'POST', api: P + 'editor', studio: EDITOR, hosted: true, who: ['owner'] } as const
 const ONCE = 'A change nobody has seen is never lost: a save from an older revision is refused, and "request" (a UUID of yours) makes a save that is sent twice count once.'
 
@@ -184,6 +240,30 @@ export const STORE = {
     does: 'Says that the local API answers.',
     answer: z.strictObject({ ready: z.literal(true) }),
     example: { answer: { ready: true } },
+  }),
+  index: route({
+    group: 'The server',
+    method: 'GET',
+    api: '/studio-api/v1',
+    who: ['anyone'],
+    agent: 'look',
+    does: 'What is here: the projects this API has open, and where to go on.',
+    answer: z.strictObject({
+      name: z.literal('AAA Studio'),
+      version: z.string().nullable().describe('The commit it runs from; null for a copy without Git.'),
+      description: z.string().describe('The address of the whole description.'),
+      keys: z.string().describe('The file that holds the read key of a project.'),
+      projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.enum(['package', 'local', 'listed']), editable: z.boolean(), contents: z.string(), history: z.string() })),
+    }),
+    example: {
+      answer: {
+        name: 'AAA Studio',
+        version: '4c1d5e0f9b1a4c1d5e0f9b1a4c1d5e0f9b1a4c1d',
+        description: '/studio-api/v1/openapi.json',
+        keys: '<AAA_HOME>/sessions/<project>/read.key',
+        projects: [{ id: 'my-game', name: 'My game', kind: 'package', editable: true, contents: '/studio-api/v1/projects/my-game/contents', history: '/studio-api/v1/projects/my-game/history' }],
+      },
+    },
   }),
   description: route({
     group: 'The server',
@@ -245,6 +325,48 @@ export const STORE = {
     example: { answer: { project: 'my-game', contract: OTHER, version: 1, runners: ['verify'], storage: 'sqlite', access: 'read', kind: 'package', editable: true, features: ['vfx-library', 'avatar'] } },
   }),
 
+  contents: route({
+    group: 'Projects',
+    method: 'GET',
+    api: P + 'contents',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, and the models and characters saved in it.',
+    more: 'All of it is about 100 KB: ask for one list, or for one item.',
+    query: { only: z.enum(LISTS).optional().describe('One of the lists.'), item: z.string().optional().describe('One of "items", with its clips and moves.') },
+    answer: Contents,
+    errors: ['MISSING_ARTIFACT', 'CHECKSUM_FAILED', 'BAD_MODEL'],
+    example: {
+      query: { item: 'knight' },
+      answer: {
+        project: 'my-game',
+        items: [{ id: 'knight', name: 'Knight', nameVi: 'Hiệp sĩ', kind: 'character', clips: [{ name: 'slash_01', label: 'Slash', labelVi: 'Chém', group: 'Sword', groupVi: 'Kiếm', fps: 60, frames: 72, seconds: 1.2, hits: [24, 41] }], moves: [] }], // words: both
+      },
+    },
+  }),
+  history: route({
+    group: 'Projects',
+    method: 'GET',
+    api: P + 'history',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'When the working document was saved and who said they saved it, newest first, 50 at a time.',
+    query: { before: whole.optional().describe('"next" of the page before.') },
+    answer: z.strictObject({
+      project: z.string(),
+      revisions: z.array(
+        z.strictObject({
+          revision: z.number().int(),
+          at: time,
+          by: z.string().nullable().describe('"Studio" for its own page, else the name the program gave; null when it gave none.'),
+          action: z.enum(['save', 'reset', 'restore']).nullable(),
+        }),
+      ),
+      next: z.number().int().nullable(),
+    }),
+    example: { query: { before: 9 }, answer: { project: 'my-game', revisions: [{ revision: 8, at: AT, by: 'Studio', action: 'save' }], next: 8 } },
+  }),
+
   // ---- The working document ----
   'document.read': route({
     group: 'Working document',
@@ -264,6 +386,7 @@ export const STORE = {
     agent: 'edit',
     does: 'Saves the working document as a new revision; with "upload", also a new model, or a new version of one.',
     more: `${ONCE} Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.`,
+    headers: BY,
     body: command(documentCommand, 'save'),
     answer: Document,
     errors: ['STALE_BASE', 'EXTENSION_CONFLICT', 'BAD_EXTENSION', 'EXTENSION_LIMIT', 'UNKNOWN_MODEL', 'INVALID_GLB', 'EXTERNAL_URI', 'RIGHTS_INCOMPLETE', 'RIGHTS_FORBIDDEN', 'RIGHTS_STALE', 'DISK_FULL', 'WRITER_BUSY'],
@@ -273,6 +396,7 @@ export const STORE = {
     ...editing,
     agent: 'never',
     does: 'Empties the working document, after keeping a copy of it.',
+    headers: BY,
     body: command(documentCommand, 'reset'),
     answer: Document,
     errors: ['STALE_BASE', 'BACKUP_FAILED', 'DISK_FULL', 'WRITER_BUSY'],
@@ -282,6 +406,7 @@ export const STORE = {
     ...editing,
     agent: 'edit',
     does: 'Brings back the copy a reset kept, as a new revision.',
+    headers: BY,
     body: command(documentCommand, 'restore'),
     answer: Document,
     errors: ['STALE_BASE', 'NO_BACKUP', 'DISK_FULL', 'WRITER_BUSY'],

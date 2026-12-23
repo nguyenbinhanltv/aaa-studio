@@ -59,7 +59,7 @@ async function request<T = DocumentState>(body?: unknown): Promise<T> {
       method: body ? 'POST' : 'GET',
       cache: 'no-store',
       redirect: 'error',
-      headers: { 'X-Studio': '1', 'Content-Type': 'application/json' },
+      headers: { 'X-Studio': '1', 'X-Studio-By': 'Studio', 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(30000),
     })

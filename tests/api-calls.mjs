@@ -108,7 +108,7 @@ async function theStore() {
     await call(api.nobody, 'GET', '/app.js')
     await call(api.nobody, 'GET', '/style.css')
     await call(api.nobody, 'GET', '/nothing')
-    await newCall(api.nobody, 'GET', '/studio-api/v1/openapi.json')
+    for (const at of ['', '/openapi.json']) await newCall(api.nobody, 'GET', '/studio-api/v1' + at)
     await call(api.nobody, 'PUT', '/health')
     await call(api.nobody, 'GET', '/studio-api/v1/projects/alpha/assets')
     await call(api.nobody, 'GET', '/health', { as: 'another site', headers: { Origin: 'http://evil.invalid' } })
@@ -213,6 +213,9 @@ async function theStore() {
     await call(api.as('worker', P), 'POST', 'editor', { body: { action: 'characters' } })
     await call(doc, 'GET', 'capabilities')
     await editorCalls(doc, 'editor')
+    const look = api.as('read', P)
+    for (const at of ['contents', 'contents?only=effects', 'contents?item=hiyuki', 'contents?item=nobody', 'contents?only=nothing', 'history', 'history?before=3', 'history?before=x']) await newCall(look, 'GET', at)
+    for (const at of ['contents', 'history']) for (const who of [read, api.as('worker', P)]) await newCall(who, 'GET', at)
     // The workshop, on the same server.
     await workshopCalls({ ...doc, name: 'store owner@studio-demo' }, 'avatars', path.join(process.env.AAA_HOME, 'projects', P, 'avatars'))
     await call(api.as('read', P), 'GET', 'avatars')

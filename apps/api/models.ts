@@ -49,14 +49,14 @@ export const heldModel = (s: Store, project: string, item: { id: string; rev: nu
 export const heldCharacter = (s: Store, project: string, avatar: string, hash: string) =>
   !!s.get('select 1 from avatar_versions where project=? and avatar=? and hash=?', project, avatar, hash)
 /** The characters that have a finished version, each at the one in use; one deleted in the workshop is no longer here. */
-const finished = (s: Store, project: string) =>
+export const finished = (s: Store, project: string) =>
   avatarIndex(s, project).flatMap((c) => {
     const used = c.status !== 'trashed' && c.versions.find((v) => v.version === c.current)
     return used ? [{ ...c, used }] : []
   })
 
 /** What a GLB holds, from its JSON alone. Null for a file that says nothing sensible. */
-function facts(doc: Record<string, any> | null) {
+export function facts(doc: Record<string, any> | null) {
   if (!doc) return null
   const count = (accessor: number | undefined) => Number(doc.accessors?.[accessor as number]?.count ?? 0)
   try {

@@ -9,12 +9,12 @@ import { Fault } from '../db.ts'
 const root = join(import.meta.dirname, '../../..')
 const read = (dir: string) =>
   readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile() && /\.(ts|mjs)$/.test(e.name) && e.name !== 'faults.ts' && !/node_modules|\/(tests|routes)$/.test(e.parentPath))
+    .filter((e) => e.isFile() && /\.(ts|mjs)$/.test(e.name) && !['faults.ts', 'api-doc.mjs'].includes(e.name) && !/node_modules|\/(tests|routes)$/.test(e.parentPath))
     .map((e) => readFileSync(join(e.parentPath, e.name), 'utf8'))
     .join('\n')
 
 test('every code is used, says what happened and what to do, and has the status of a refusal', () => {
-  // The table of addresses names the codes that others throw.
+  // The table of addresses and the page written from it name the codes that others throw.
   const code = ['apps/api', 'apps/host', 'pipelines/avatar', 'tools'].map(read).join('\n')
   // failureOf itself says BAD_INPUT, from the error of a schema.
   assert.deepEqual([...CODES, ...WORKSHOP_CODES].filter((c) => !new RegExp(`\\b${c}\\b`).test(code)), ['BAD_INPUT'], 'codes used nowhere')

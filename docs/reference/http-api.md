@@ -33,6 +33,7 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
 | [health](#health) | `GET /health` | none | look | Says that the local API answers. |
+| [index](#index) | `GET /studio-api/v1` | none | look | What is here: the projects this API has open, and where to go on. |
 | [description](#description) | `GET /studio-api/v1/openapi.json` | none | look | This description of the API, in OpenAPI 3.1. |
 | [admin.page](#adminpage) | `GET /` | none | never | The admin page: the owner pastes a key and looks at the catalogue, decides on packages and starts jobs. |
 | [admin.script](#adminscript) | `GET /app.js` | none | never | The script of the admin page. |
@@ -44,6 +45,8 @@ An agent only looks for now, with the read key. The column **Agent** says it of 
 |---|---|---|---|---|
 | [projects.create](#projectscreate) | `POST /studio-api/v1/editor-projects` | create | never | Makes a new, empty project. |
 | [capabilities](#capabilities) | `GET /studio-api/v1/projects/{project}/capabilities` | owner, read | look | What this project is and what your key may do in it. |
+| [contents](#contents) | `GET /studio-api/v1/projects/{project}/contents` | owner, read | look | What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, and the models and characters saved in it. |
+| [history](#history) | `GET /studio-api/v1/projects/{project}/history` | owner, read | look | When the working document was saved and who said they saved it, newest first, 50 at a time. |
 | [registry](#registry) | `GET /__studio/registry` | - | look | Every project this computer knows, also one that does not open, and why. |
 | [projects.list](#projectslist) | `GET /__studio/projects` | - | look | The projects made in the Studio. |
 | [projects.read](#projectsread) | `GET /__studio/projects/{project}` | - | look | Whether one project opens here, and why not. The status of the answer is that of its "code". |
@@ -213,6 +216,23 @@ GET /health
 {"ready":true}
 ```
 
+#### index
+
+`GET /studio-api/v1`
+
+What is here: the projects this API has open, and where to go on.
+
+- Get `{ name: "AAA Studio", version: string | null, description: string, keys: string, projects: ({ id: string, name: string, kind: "package" | "local" | "listed", editable: boolean, contents: string, history: string })[] }`
+  - `version`: The commit it runs from; null for a copy without Git.
+  - `description`: The address of the whole description.
+  - `keys`: The file that holds the read key of a project.
+
+```http
+GET /studio-api/v1
+
+{"name":"AAA Studio","version":"4c1d5e0f9b1a4c1d5e0f9b1a4c1d5e0f9b1a4c1d","description":"/studio-api/v1/openapi.json","keys":"<AAA_HOME>/sessions/<project>/read.key","projects":[{"id":"my-game","name":"My game","kind":"package","editable":true,"contents":"/studio-api/v1/projects/my-game/contents","history":"/studio-api/v1/projects/my-game/history"}]}
+```
+
 #### description
 
 `GET /studio-api/v1/openapi.json`
@@ -295,6 +315,40 @@ GET /studio-api/v1/projects/my-game/capabilities
 {"project":"my-game","contract":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","version":1,"runners":["verify"],"storage":"sqlite","access":"read","kind":"package","editable":true,"features":["vfx-library","avatar"]}
 ```
 
+#### contents
+
+`GET /studio-api/v1/projects/{project}/contents`
+
+What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, and the models and characters saved in it. All of it is about 100 KB: ask for one list, or for one item.
+
+- Query `only` (may be left out): One of the lists. `"items" | "arenas" | "rooms" | "sounds" | "effects" | "models" | "characters"`
+- Query `item` (may be left out): One of "items", with its clips and moves. `string`
+- Get `Contents`
+- Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`.
+
+```http
+GET /studio-api/v1/projects/my-game/contents?item=knight
+
+{"project":"my-game","items":[{"id":"knight","name":"Knight","nameVi":"Hiệp sĩ","kind":"character","clips":[{"name":"slash_01","label":"Slash","labelVi":"Chém","group":"Sword","groupVi":"Kiếm","fps":60,"frames":72,"seconds":1.2,"hits":[24,41]}],"moves":[]}]}
+```
+
+#### history
+
+`GET /studio-api/v1/projects/{project}/history`
+
+When the working document was saved and who said they saved it, newest first, 50 at a time.
+
+- Query `before` (may be left out): "next" of the page before. `integer`
+- Get `{ project: string, revisions: ({ revision: integer, at: integer, by: string | null, action: "save" | "reset" | "restore" | null })[], next: integer | null }`
+  - `revisions[].at`: Milliseconds since 1970.
+  - `revisions[].by`: "Studio" for its own page, else the name the program gave; null when it gave none.
+
+```http
+GET /studio-api/v1/projects/my-game/history?before=9
+
+{"project":"my-game","revisions":[{"revision":8,"at":1798000000000,"by":"Studio","action":"save"}],"next":8}
+```
+
 #### document.read
 
 `GET /studio-api/v1/projects/{project}/editor`, on the Studio's server `GET /__studio/projects/{project}/editor`
@@ -316,6 +370,7 @@ GET /studio-api/v1/projects/my-game/editor
 
 Saves the working document as a new revision; with "upload", also a new model, or a new version of one. A change nobody has seen is never lost: a save from an older revision is refused, and "request" (a UUID of yours) makes a save that is sent twice count once. Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "save", base: integer | 0, request?: uuid, state: { note: string, removed: id[], labels: { <id>: string }, view: string, models: { id: id, label: string, rev: integer }[], cues?: { <id>: number }, presets?: string, shaders?: string, prism?: string, extensions?: any }, upload?: { label: string, base64: base64, replace?: id }, rights?: ({ scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, id: id, hash: sha256 })[] }`
   - `state.extensions`: Every tool's part: { "`<id>`": { "version": 1, "data": … } }. Left out, the parts stay as they are.
 - Get `Document`
@@ -334,6 +389,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 Empties the working document, after keeping a copy of it.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "reset", base: integer, request?: uuid }`
 - Get `Document`
 - Refused with `STALE_BASE`, `BACKUP_FAILED`.
@@ -351,6 +407,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 Brings back the copy a reset kept, as a new revision.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "restore", base: integer, revision: integer, request?: uuid }`
 - Get `Document`
 - Refused with `STALE_BASE`, `NO_BACKUP`.
@@ -368,6 +425,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 Every version of a saved model, or of a finished character, newest first, with what the file holds and its rights.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "versions", id: id }`
 - Get `{ versions: ({ rev: integer, created: integer, hash: sha256, bytes: integer, rights: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string }, triangles?: integer, bones?: integer, clips?: integer, forbids: boolean })[] }`
   - `versions[].created`: Milliseconds since 1970.
@@ -385,6 +443,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 The characters finished in the workshop, each at the version in use.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "characters" }`
 - Get `{ characters: ({ id: id, label: string, rev: integer, hash: sha256, versions: integer, rights: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } })[] }`
   - `characters[].rights.forbids`: The terms inside the file do not allow sharing it.
@@ -402,6 +461,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 The models taken out of the document that the store still holds. A save that names one again puts it back.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "deleted" }`
 - Get `{ deleted: { id: id, label: string, rev: integer, hash: sha256, versions: integer, bytes: integer, inBackup: boolean }[] }`
 
@@ -418,6 +478,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 The file of a saved model or a finished character, at the version in use or at the one named.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "model", id: id, rev?: integer }`
 - Get `{ base64: string }`
 - Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`.
@@ -435,6 +496,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 Deletes a model for good, with all its versions. It cannot be brought back.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "purge", id: id }`
 - Get `{ freed: integer }`
   - `freed`: Bytes given back.
@@ -453,6 +515,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 The small pictures of models, by the SHA-256 of their files; one that nobody drew yet is left out.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "pictures", hashes: sha256[] }`
 - Get `{ pictures: { <sha256>: string } }`
 
@@ -469,6 +532,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 Keeps the small picture the Studio drew of a model.
 
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
 - Send `{ action: "picture", hash: sha256, base64: base64 }`
 - Get `{ saved: sha256 }`
 - Refused with `BAD_PICTURE`.
@@ -1876,6 +1940,25 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
   - `step`: Where the character is: source, images, candidates, proportion, rig, expressions, review, or finished.
   - `error`: Why the character cannot be opened.
   - `integrated`: The expressions are on the body.
+- **Clip**: One animation of an item. `{ name: string, label?: string, labelVi?: string, group?: string, groupVi?: string, fps: number, frames: integer, seconds: number, hits?: integer[], phases?: { frame: integer, label: string, labelVi?: string }[] }`
+  - `name`: What a link and the Studio call it.
+  - `hits`: The frames its blows land on.
+- **Contents**: What a project contains; the lists that were not asked for are left out. `{ project: string, items?: { id: string, name: string, nameVi?: string, kind: string, about?: string, aboutVi?: string, private?: true, clips: Clip[], moves: { id: string, name: string, nameVi?: string, fps: number, frames: integer }[] }[], arenas?: { id: string, name: string, nameVi?: string }[], rooms?: { id: string, name: string, nameVi?: string, about?: string, aboutVi?: string }[], sounds?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, level?: string }[], effects?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, from: string, seconds: number, placeable?: true }[], models?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[], characters?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[] }`
+  - `items`: What stands on the stage: characters, bosses, weapons.
+  - `items[].nameVi`: Its name in Vietnamese, where that differs.
+  - `items[].private`: Its model is not part of the Studio, so nothing more is told.
+  - `items[].moves`: Attacks that bring their own effects.
+  - `items[].moves[].nameVi`: Its name in Vietnamese, where that differs.
+  - `arenas[].nameVi`: Its name in Vietnamese, where that differs.
+  - `rooms`: Test rooms of effects.
+  - `rooms[].nameVi`: Its name in Vietnamese, where that differs.
+  - `sounds[].nameVi`: Its name in Vietnamese, where that differs.
+  - `sounds[].level`: The name under which the project saves its level, in the part "cue-levels".
+  - `effects`: The VFX library.
+  - `effects[].nameVi`: Its name in Vietnamese, where that differs.
+  - `effects[].placeable`: It can stand in the scene, on a character.
+  - `models`: Saved models: on the stage, the item "model:`<id>`". One with only a name is private.
+  - `characters`: Characters finished in the workshop: on the stage, the item "avatar:`<id>`". One with only a name is private.
 - **Document**: The working document of a project: everything the Studio saves. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[] }`
   - `revision`: The number to send as "base" with the next save; 0 before the first.
   - `state.removed`: Items of the project's own list that are hidden.

@@ -10,6 +10,7 @@ import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
 import { authorizedProjects, context, editableProject, projectInfo } from './packages.ts'
 import { insertProject, projectKeyFile } from './projects.ts'
+import { contents, history, index } from './contents.ts'
 import { editor } from './editor.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
@@ -38,12 +39,13 @@ interface Call {
   /** The headers this server reads. */
   key?: string
   base?: string
+  by?: string
 }
 type Rows = typeof STORE
 type Out<T> = T extends Record<string, z.ZodType> ? { [K in keyof T]: z.output<T[K]> } : {}
 type Given<N extends keyof Rows> = Out<Rows[N] extends { params: infer T } ? T : {}> & Out<Rows[N] extends { query: infer T } ? T : {}>
 /** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
-type Inside = Exclude<keyof Rows, 'health' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `models.${string}` | `pictures.${string}`>
+type Inside = Exclude<keyof Rows, 'health' | 'index' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `models.${string}` | `pictures.${string}`>
 
 /** What answers each row of the table (routes/store.ts), with the parts of the path and the query as the row says they are. */
 const ANSWER: { [N in Inside]: (c: Call, a: Given<N>) => unknown } = {
@@ -61,6 +63,8 @@ const ANSWER: { [N in Inside]: (c: Call, a: Given<N>) => unknown } = {
       features: info.capabilities,
     }
   },
+  contents: ({ s, p }, { only, item }) => contents(s, p, only, item),
+  history: ({ s, p }, { before }) => history(s, p, before),
   'assets.list': ({ s, p }, { q, cursor }) => list(s, p, q, cursor),
   'assets.read': ({ s, p }, { asset, rev }) => inspect(s, p, asset, rev),
   'assets.save'({ s, p, contract, body, base }, { asset }) {
@@ -113,7 +117,7 @@ function answer(c: Call, method: string, path: string): { row?: Route; result: u
   const mine = row?.who.includes(role)
   if (row?.api === P + 'editor') {
     ensure(mine && editableProject(s, p), 'FORBIDDEN')
-    return { row, result: editor(s, c.contract, method === 'POST' ? body : undefined, p) }
+    return { row, result: editor(s, c.contract, method === 'POST' ? body : undefined, p, c.by) }
   }
   // An owner is told that an address is not there; the other keys, that they may not.
   if (method === 'GET' && role !== 'worker') ensure(row && mine, (row && row.refused) ?? 'NOT_FOUND')
@@ -122,7 +126,7 @@ function answer(c: Call, method: string, path: string): { row?: Route; result: u
     ensure(row && mine, 'NOT_FOUND')
     const given = (shape: Route['params'] = {}, value: (name: string) => unknown) =>
       Object.entries(shape).map(([name, form]) => [name, form.parse(value(name))])
-    const a = Object.fromEntries([...given(row.params, (n) => hit.params[n]), ...given(row.query, (n) => url.searchParams.get(n) ?? '')])
+    const a = Object.fromEntries([...given(row.params, (n) => hit.params[n]), ...given(row.query, (n) => url.searchParams.get(n) ?? undefined)])
     return (ANSWER[hit.name as Inside] as (c: Call, a: unknown) => unknown)(c, a)
   }
   if (row && mine && !row.once) return { row, result: reply() }
@@ -202,6 +206,7 @@ export async function start(s: Store, projects: string[], n = port()) {
       ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD')
       const [open] = find('api', req.method!, url)
       if (open?.name === 'health') return void res.end('{"ready":true}')
+      if (open?.name === 'index') return void res.end(JSON.stringify(index(s, [...new Set([...sessions.values()].map((x) => x.p))])))
       if (open?.name === 'description') return void res.end(JSON.stringify(openapi()))
       const page = open && PAGE[open.name]
       if (page) {
@@ -241,7 +246,7 @@ export async function start(s: Store, projects: string[], n = port()) {
       ensure(url.startsWith(prefix) && !/[\\%]|\.\./.test(url.split('?')[0]), 'NOT_FOUND')
       const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
       const { row, result } = answer(
-        { s, p, contract, role, body, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'] },
+        { s, p, contract, role, body, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string },
         req.method!,
         url.slice(prefix.length),
       )
