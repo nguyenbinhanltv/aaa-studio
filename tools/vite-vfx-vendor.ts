@@ -52,7 +52,7 @@ interface EteruManifest {
   license: string
   module: { file: string; sha256: string }
   files: Record<string, string>
-  assets: (Omit<Entry, 'sha256'> & { preset: number })[]
+  assets: (Omit<Entry, 'sha256'> & { preset: number; sceneDetail?: number })[]
 }
 interface MaterialEntry {
   id: string
@@ -186,7 +186,7 @@ export function vfxVendor(enabled = true): Plugin {
       if (id === '\0' + VIRTUAL) {
         const list = [
           ...catalog.assets.map(({ id, name, category, seconds, page, sha256 }) => ({ from: '00gamedevs', id, name, category, seconds, page, sha256 })),
-          ...eteru.assets.map(({ id, preset, name, category, seconds, page, sha256 }) => ({ from: 'eteru', id, preset, name, category, seconds, page, sha256 })),
+          ...eteru.assets.map(({ id, preset, sceneDetail, name, category, seconds, page, sha256 }) => ({ from: 'eteru', id, preset, sceneDetail, name, category, seconds, page, sha256 })),
         ]
         return `export const base = ${JSON.stringify(command === 'serve' ? DEV : PREVIEW)};\nexport const catalog = ${JSON.stringify(list)};\n` + sceneOk(root)
       }

@@ -433,6 +433,7 @@ export function libraryPanel(ctx: LibraryCtx) {
               : button({ variant: "secondary", size: "sm", cmd: "lib.place", attrs: { data: { act: "place" } } }, t("Place it in the scene")),
           ),
           h("p", { class: NOTE }, t("In the Studio's scene the colours differ from trying it alone, because ACES and bloom are added.")),
+          !!c.fx.sceneDetail && h("p", { class: NOTE }, t("In the scene it plays with less smoke and fewer sparks, so that the fight stays smooth.")),
         ),
       );
     } else kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: this effect has not passed the test in the Studio's scene (tools/studio/vfx-scene-ok.json).")));

@@ -8,7 +8,7 @@ import type { Placed, VendorEntry, VendorSource } from "./vendor";
 /** The presets' settings are the engine's business: the Studio hands them over as they are. */
 export type Preset = Record<string, unknown>;
 export interface EteruModule {
-  createEffect(settings: Preset): { group: T.Group; update(seconds: number): void; dispose(): void; readonly duration: number };
+  createEffect(settings: Preset): { group: T.Group; update(seconds: number): void; setLOD(level: number): void; dispose(): void; readonly duration: number };
   createFilm(gl: T.WebGLRenderer): { draw(scene: T.Scene, camera: T.Camera, seconds: number, settings: Preset): void; dispose(): void };
 }
 const FPS = 60;
@@ -16,6 +16,7 @@ const FPS = 60;
 export function eteruSource(entry: VendorEntry, module: EteruModule, preset: Preset, scene: T.Scene, gl: T.WebGLRenderer, camera: T.PerspectiveCamera, redraw: () => void, placed?: Placed): VendorSource {
   const fx = module.createEffect(preset);
   const { group, duration } = fx;
+  if (placed && entry.sceneDetail) fx.setLOD(entry.sceneDetail);
   scene.add(group);
   // r180 can reuse the last explicit precision (adapters/vendor.ts): pin the default.
   group.traverse((o) => {

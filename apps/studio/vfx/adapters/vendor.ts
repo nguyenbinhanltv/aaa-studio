@@ -15,6 +15,9 @@ export interface VendorEntry {
   id: string;
   /** Eteru: which preset of its engine. */
   preset?: number;
+  /** Eteru: how much its engine leaves out in the Studio's scene (its detail levels, 0 all to 3 least), for an effect
+   *  that costs more than a skill may when a fight is watched close (docs/planning/vfx-library.md). */
+  sceneDetail?: number;
   name: string;
   category: string;
   seconds: number;
