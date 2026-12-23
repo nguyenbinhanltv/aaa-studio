@@ -125,6 +125,13 @@ try {
 
   // ---- 3. A change in Đã xong: version 2.
   same((await api('PATCH', `${base}/${A}/info`, info('Mẫu hai'))).status, 200, 'Thông tin VRM in Đã xong')
+  // Fields changed one right after the other are saved together: none is refused, none is lost.
+  const fields = { avatar: 'everyone', commercial: 'personalProfit', modify: 'allowModification', credit: 'unnecessary' }
+  const at = await Promise.all([...Object.entries(fields).map(([k, v]) => api('PATCH', `${base}/${A}/info`, { [k]: v })), api('PATCH', `${base}/${A}/gaze`, { scale: 1.2 })])
+  same(at.map((r) => r.status), [200, 200, 200, 200, 200], 'five fields saved at once')
+  const all = (await api('GET', `${base}/${A}`)).json
+  same(Object.keys(fields).map((k) => all.info[k]), Object.values(fields), 'every one of them is kept')
+  same((await api('PATCH', `${base}/${A}/info`, info('Mẫu hai'))).status, 200, 'and back')
   await change(A, 'Đổi màu tóc')
   list = await versions()
   same([list[0].current, list[0].versions.map((v) => v.version)], [2, [2, 1]], 'after the change: version 2 in use, newest first')

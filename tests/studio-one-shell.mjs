@@ -317,6 +317,7 @@ try {
   await save()
   same(await v((id) => document.querySelector(`[data-hook="tree"] [data-item="${id}"]`).textContent, BOX), 'Mẫu của tôiVRM · Tài nguyên', 'models: the new file and the new name')
   await el('remove').click()
+  await el('proceed').click() // the project opens on it: asked first
   await save(true)
   await el('done').click()
   await wait(() => window.__studio.state().item === 'stage', null, 'back to the stage')

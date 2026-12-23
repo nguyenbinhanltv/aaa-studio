@@ -21,8 +21,6 @@ export interface Conflict {
   /** What each side has, in words. */
   mine: string
   theirs: string
-  /** The model another window deleted has no file left to keep: only their side can be taken, and it is still said. */
-  only?: 'theirs'
 }
 /** How the caller calls things; an id stands in for a name nobody gives. */
 export interface Names {
@@ -110,6 +108,15 @@ function joinPart(r: Resolver, names: Names | undefined, id: string, base: Part 
   return { version: mine.version, data: typeof mine.data === 'string' ? (empty ? '' : JSON.stringify(out)) : out }
 }
 
+const version = (m: Model) => t('Version {version}', { version: m.rev })
+/** What was done to a model, in words: a new file is a higher version, an older one was gone back to. */
+function changed(was: Model, now: Model) {
+  const { label, rev } = now
+  if (rev === was.rev) return t('Rename it {label}', { label })
+  if (rev > was.rev) return label === was.label ? t('Replace the file') : t('Replace the file and rename it {label}', { label })
+  return label === was.label ? t('Use version {version}', { version: rev }) : t('Use version {version} and rename it {label}', { version: rev, label })
+}
+
 /** One part alone, for a document that arrives while its tool holds unsaved data (session.ts). */
 export function rebasePart(id: string, base: Part | undefined, mine: Part | undefined, theirs: Part | undefined) {
   const r = resolver({})
@@ -141,8 +148,8 @@ export function rebase(base: Workspace, mine: Workspace, theirs: Workspace, o: R
     out(mine, id) === out(base, id) ? out(theirs, id) : out(mine, id),
   )
 
-  // The store takes only models it holds, at the revision it holds: the list is theirs, less what was deleted here, with
-  // the names given here.
+  // The store keeps every version of every model (apps/api/models.ts), so each side may name, delete, put back or choose
+  // a version: the list is theirs with what was done here.
   const models: Model[] = []
   const was = new Map(base.models.map((m) => [m.id, m])),
     here = new Map(mine.models.map((m) => [m.id, m]))
@@ -152,19 +159,21 @@ export function rebase(base: Workspace, mine: Workspace, theirs: Workspace, o: R
       field = 'models.' + their.id
     if (m) {
       const label = r.settle(field, b?.label ?? m.label, m.label, their.label, () => ({ label: t('Name of the model {label}', { label: b?.label ?? their.label }), mine: m.label, theirs: their.label }))
-      models.push({ ...their, label })
+      const rev = r.settle(field + '.rev', b?.rev ?? m.rev, m.rev, their.rev, () => ({ label: t('Version of the model {label}', { label: b?.label ?? their.label }), mine: version(m), theirs: version(their) }))
+      models.push({ ...their, label, rev })
     } else if (!b) models.push(their)
     else {
-      const how = their.rev === b.rev ? t('Rename it {label}', { label: their.label }) : their.label === b.label ? t('Replace the file') : t('Replace the file and rename it {label}', { label: their.label })
+      const how = changed(b, their)
       if (r.settle<Model | null>(field, b, null, their, () => ({ label: `Model ${b.label}`, mine: t('Delete'), theirs: how }))) models.push(their)
     }
   }
   const left = new Set(theirs.models.map((m) => m.id))
   for (const m of mine.models) {
-    const b = was.get(m.id),
-      field = 'models.' + m.id
-    if (left.has(m.id) || !b || b.label === m.label || o.choices?.[field]) continue
-    r.conflicts.push({ field, label: `Model ${b.label}`, mine: t('Rename it {label}', { label: m.label }), theirs: t('Deleted (there is no file left to keep)'), only: 'theirs' })
+    const b = was.get(m.id)
+    if (left.has(m.id)) continue
+    // Not in the document before: put back here.
+    if (!b) models.push(m)
+    else if (r.settle<Model | null>('models.' + m.id, b, m, null, () => ({ label: `Model ${b.label}`, mine: changed(b, m), theirs: t('Delete') }))) models.push(m)
   }
 
   // Every save captures the view: only one the person changed here speaks against theirs.

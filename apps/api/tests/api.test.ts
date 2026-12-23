@@ -38,7 +38,7 @@ test(
     await assert.rejects(owner('assets', undefined, { authorization: '' }), /UNAUTHORIZED/)
     const input = {
       base: 0,
-      scope: 'local-test',
+      scope: 'redistributable',
       proof: 'test',
       source: 'qa',
       files: [{ name: 'sample.json', base64: 'e30=' }],

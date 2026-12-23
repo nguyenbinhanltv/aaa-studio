@@ -366,7 +366,7 @@ try {
     // A reset over a document nobody here has seen: refused, shown, and asked again.
     await check(a, 'Bảng này đã nạp bản mới')
     await saveElsewhere((s) => (s.note = 'Chưa ai thấy'))
-    await a.click('[data-dialog="project"] summary')
+    await a.click('[data-dialog="project"] details:has([data-reset]) > summary')
     await el(a, 'reset').click()
     await el(a, 'proceed').click()
     await check(a, 'nên chưa đặt lại')
