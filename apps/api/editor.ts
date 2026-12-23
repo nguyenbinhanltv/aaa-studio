@@ -1,6 +1,7 @@
 // The caller selects an authorized project. Keep edits in private, immutable catalog revisions, never in Git or the demo seed.
 import { randomUUID } from 'node:crypto'
 import { statfsSync, readFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { Store, ensure, id, createFile, digest, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
@@ -153,14 +154,25 @@ const at = (s: Store, project: string, rev: number): Doc => {
   )
   return fromStored(JSON.parse(s.bytes(project, entry.files[0].hash).toString()))
 }
-/** The parts a save leaves: the ones it sends (or, from a client that sends none, the ones held), then each format 1
- *  field it sends that differs from the held value. */
+/** The parts a save leaves: the ones it sends or, from a client that sends none, the ones held. Four of them may also come
+ *  as format 1's field, because an answer gives them twice, and a client that sends a whole answer back has usually changed
+ *  one of the two. So each side is compared with what is held, and the side that was changed is kept: an old client that
+ *  knows only the fields, the Studio, which sends only parts, and a program that edits either form all save what they
+ *  meant. Refusing whenever the two differ would have broken the first of these. Only when both were changed, to different
+ *  values, can nobody tell which was meant: the save is refused. */
 function merge(held: Parts, input: z.infer<typeof changes>): Parts {
   const out = input.extensions === undefined ? { ...held } : parts(input.extensions)
-  const before = toStored({ ...input, extensions: out }) as Record<Field, unknown>
+  const before = toStored({ ...input, extensions: held }) as Record<Field, unknown>
   for (const [field, id] of Object.entries(LEGACY) as [Field, string][]) {
     const value = input[field]
-    if (value !== undefined && JSON.stringify(value) !== JSON.stringify(before[field])) out[id] = { version: 1, data: value }
+    if (value === undefined) continue
+    const sent = out[id]
+    if (sent) {
+      if (isDeepStrictEqual(value, before[field])) continue // the field is as it was read: the part says it all
+      if (sent.version === 1 && isDeepStrictEqual(value, sent.data)) continue
+      ensure(isDeepStrictEqual(sent, held[id]), 'EXTENSION_CONFLICT')
+    } else if (isDeepStrictEqual(value, defaults[field])) continue
+    out[id] = { version: 1, data: value }
   }
   ensure(Object.keys(out).length <= PARTS, 'EXTENSION_LIMIT', 413)
   return out
