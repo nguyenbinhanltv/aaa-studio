@@ -37,3 +37,14 @@ Choose **Training room** to pick an opponent, change the backdrop and turn the H
 | Source data, cache and rights | [Data management](docs/operations/data.md) |
 
 Technical version information lives in the contracts and migrations. Use Git to look up old content. Keep only one default version of each document and module.
+
+## Licence
+
+The code of AAA Studio is free software under the [GNU Affero General Public License, version 3](LICENSE) (user, 2026-12-24). You may use, change and share it. Whoever offers a changed Studio over a network must give its users the changed source. This includes the parts that came from the Charakuru kit, by its author's [permission](LICENSES/charakuru.md).
+
+The licence does not cover:
+
+| What | Terms |
+|---|---|
+| Characters, models, pictures, clips, sound and voices: `public`, the content data in `projects/studio-demo/content`, and the pictures in `docs` | All rights reserved unless a file's own record says otherwise ([rights of the public files](docs/operations/data.md), [voice and foley](LICENSES/foley.md)) |
+| Third-party code, effects, fonts and icons: `vendor`, `LICENSES` | Each under the licence that lies beside it |

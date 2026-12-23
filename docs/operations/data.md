@@ -30,7 +30,7 @@ A project owns its sources manifest, `projects/<id>/catalog/sources.json`, and i
 
 `node tools/studio/project-catalog.mjs --project <id>` checks all of it and never writes: each file's size and hash against the catalog, every public file with rights and a pin, every pin still backed by a declared file, and every `/assets/...` string in the project's `studio/`, `runtime/` and `content/` code served by a pin or a local folder. `npm run check:layout` runs it for each installed project (`tools/test/projects.mjs`); `node tests/e-sources.mjs` proves each kind of break is caught. Writing under `public/` still needs the user's approval each time: the check only reads.
 
-Studio Demo declares 14 public files. Eleven are made by its own pipelines (the arena, the effect meshes, the flipbooks), HIYUKI.glb is the user's private avatar (`LICENSES/charakuru.md`), and three are `unrecorded`: `dummy.glb` (tracked since the stage-0 baseline, origin not recorded) and the katana and saya from a Meshy output whose terms are not in the repository. Only the user can record those three.
+Studio Demo declares 14 public files. Eleven are made by its own pipelines (the arena, the effect meshes, the flipbooks), HIYUKI.glb is the user's private avatar (`LICENSES/charakuru.md`), and the other three, `dummy.glb`, the katana and the saya, are models the user made with Tripo and Meshy (`LICENSES/user-models.md`).
 
 ## Old notes
 

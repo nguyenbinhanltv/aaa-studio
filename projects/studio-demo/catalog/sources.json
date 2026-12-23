@@ -43,8 +43,9 @@
   ],
   "rights": {
     "public/assets/dummy.glb": {
-      "origin": "Tacet Construct's mesh, tracked since the stage-0 baseline (commit fd01984, 2026-12-15); where it was made is not recorded",
-      "license": "unrecorded"
+      "origin": "Tacet Construct's mesh, made by the user with Tripo (user, 2026-12-24); tracked since the stage-0 baseline (commit fd01984, 2026-12-15)",
+      "license": "user-private",
+      "record": "LICENSES/user-models.md"
     },
     "public/assets/env/crowns.json": {
       "origin": "Procedural arena of the project, written by its Blender pipeline",
@@ -72,12 +73,14 @@
       "record": "LICENSES/charakuru.md"
     },
     "public/assets/hiyuki/katana.glb": {
-      "origin": "Meshy's Shadow Katana, split, scaled and fitted to HIYUKI's hand in work/hiyuki-katana (docs/production/assets.md); the terms of the Meshy output are not recorded in the repository",
-      "license": "unrecorded"
+      "origin": "The user's Shadow Katana, made with Meshy (user, 2026-12-24), split, scaled and fitted to HIYUKI's hand in work/hiyuki-katana (docs/production/assets.md)",
+      "license": "user-private",
+      "record": "LICENSES/user-models.md"
     },
     "public/assets/hiyuki/saya.glb": {
-      "origin": "The scabbard of Meshy's Shadow Katana, split and fitted with the katana (docs/production/assets.md); the terms of the Meshy output are not recorded in the repository",
-      "license": "unrecorded"
+      "origin": "The scabbard of the user's Shadow Katana, made with Meshy (user, 2026-12-24), split and fitted with the katana (docs/production/assets.md)",
+      "license": "user-private",
+      "record": "LICENSES/user-models.md"
     },
     "public/assets/vfx/flipbook_energy_slash.webp": {
       "origin": "Procedural flipbook of the project: bake_flipbooks.py draws the PNG, optimize-assets.mjs writes this lossless WebP",
