@@ -9,7 +9,7 @@
 // and the camera keys are written out as JSON as the lab did.
 // The stage is moon-lab.mjs's own; moon-stage.mjs, moon-motion.mjs and moon-field.mjs moved byte for byte into
 // packages/vfx/library/. The library's pages: .agents/skills/aaa-combat-vfx/references/moon.md.
-import { num, t } from "../../lang";
+import { int, t } from "../../lang";
 import * as T from "three";
 import { moonStage } from "../../../../packages/vfx/library/moon-stage.mjs";
 import { defaultShot } from "../../../../packages/vfx/library/moon-motion.mjs";
@@ -183,7 +183,7 @@ export function moonRoom(): LabHost {
       ctx.choice(
         "room.key",
         t("Camera key"),
-        look.keys.map((k, i) => ({ value: String(i), label: num(Math.round(k[0] * 1000)) + " ms" })),
+        look.keys.map((k, i) => ({ value: String(i), label: int(Math.round(k[0] * 1000)) + " ms" })),
         String(at),
         (v) => {
           at = +v;

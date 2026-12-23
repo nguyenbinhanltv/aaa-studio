@@ -11,7 +11,7 @@ export type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "des
 export type ButtonSize = "sm" | "default" | "lg" | "icon";
 
 const BASE =
-  "ui-btn inline-flex flex-none cursor-pointer items-center justify-center rounded-pill border font-sans font-medium whitespace-nowrap no-underline transition-colors duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+  "ui-btn inline-flex flex-none cursor-pointer items-center justify-center rounded-pill border font-sans font-medium whitespace-nowrap no-underline transition-colors duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-(--st-focus-offset) focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 const LOOK: Record<Exclude<ButtonVariant, "bare">, string> = {
   default: "border-transparent bg-fill text-fill-text hover:bg-fill-hover",
   secondary: "border-transparent bg-inset text-fg hover:bg-hover",
@@ -64,6 +64,15 @@ export function button(o: ButtonOptions, ...children: (Node | string)[]) {
     ...children,
   );
   return o.cmd ? bind(b, o.cmd, o.args, o.stop) : b;
+}
+
+/** Give a button another look: the main button of a region goes to the next thing to do. Its size and state stay. */
+export function lookAs(b: HTMLButtonElement, variant: Exclude<ButtonVariant, "bare">) {
+  const was = b.dataset.variant as typeof variant;
+  if (was === variant) return;
+  b.classList.remove(...LOOK[was].split(" "));
+  b.classList.add(...LOOK[variant].split(" "));
+  b.dataset.variant = variant;
 }
 
 /** The title each button was made with, and why it is off now (empty while it is on). */

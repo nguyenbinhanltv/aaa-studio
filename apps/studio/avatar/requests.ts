@@ -11,7 +11,7 @@
 // Commands: avatar.stop (Shift+X), avatar.recopy, avatar.closeRequest, avatar.freeSkill, avatar.freeAttach.
 // The kit's behaviour the screen keeps: one request at a time; Rút lại on a copied request takes it back without
 // asking; stopping a working request puts the character back as it was at begin; a failure stays until it is closed.
-import { SaidError, t, when } from "../lang";
+import { int, SaidError, t, when } from "../lang";
 import { progress } from "../ui/bits";
 import { h } from "../ui/dom";
 import { keyText } from "../ui/keymap";
@@ -364,7 +364,7 @@ export function requestFlow(c: RequestContext) {
     { class: "av-free", data: { slot: "free-request" } },
     h("h4", { class: "av-pane-subtitle" }, t("Ask the agent to change the finished character")),
     skills,
-    field({ label: t("What to do"), control: freeBox, hint: t("4,000 characters at most.") }).root,
+    field({ label: t("What to do"), control: freeBox, hint: t("{n} characters at most.", { n: int(4000) }) }).root,
     h("label", { class: "av-switch" }, attachSwitch.root, h("span", null, t("Send a picture of the screen now with it"))),
   );
   effect(() => {

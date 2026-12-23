@@ -17,8 +17,9 @@ export interface ThumbGrid<T> {
   cursor(): HTMLElement[];
   /** The keys of the cards in the DOM now. */
   shown(): string[];
-  /** Mark one item picked (aria-selected), or none. */
-  select(key: string | null): void;
+  /** Mark one item picked (aria-selected), or none. With `show` its card is brought into view, now or, while the grid is
+   *  out of sight, when it comes back; not one pressed in the grid: it would move under the second press of a double click. */
+  select(key: string | null, show?: boolean): void;
   /** What the card shows has changed: build it again. */
   redraw(key: string): void;
 }
@@ -51,7 +52,9 @@ export function thumbGrid<T>(o: {
     cols = 1,
     cursor = 0,
     picked: string | null = null,
-    queued = false;
+    queued = false,
+    toShow = false,
+    pressing = false;
   const built = new Map<string, HTMLElement>(),
     inDom = new Map<string, HTMLElement>();
   const cardOf = (item: T) => {
@@ -63,7 +66,9 @@ export function thumbGrid<T>(o: {
       el.setAttribute("role", "option");
       el.addEventListener("click", () => {
         cursor = items.indexOf(item);
+        pressing = true;
         o.pick(item);
+        pressing = false;
       });
       built.set(k, el);
     }
@@ -117,8 +122,14 @@ export function thumbGrid<T>(o: {
   new ResizeObserver(() => {
     if (!root.clientWidth) return;
     layout();
+    bring();
     paint();
   }).observe(root);
+  function bring() {
+    if (!toShow || !root.clientWidth) return;
+    toShow = false;
+    move(cursor);
+  }
   /** Move the cursor and keep its row in view. */
   function move(to: number) {
     if (!items.length) return;
@@ -154,10 +165,12 @@ export function thumbGrid<T>(o: {
       return el ? [el] : [];
     },
     shown: () => [...inDom.keys()],
-    select(key) {
+    select(key, show = false) {
       picked = key;
       const at = key === null ? -1 : items.findIndex((i) => o.key(i) === key);
       if (at >= 0) cursor = at;
+      toShow ||= show && !pressing;
+      bring();
       paint();
     },
     redraw(key) {

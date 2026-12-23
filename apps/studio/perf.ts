@@ -411,8 +411,9 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     for (const b of ofMoves) offWhy(b, !costs.length && t("Nothing is measured yet"));
   };
   /** UX7 (U3.10): in a workspace that plays no move, the cost of the item on stage in place of the moves' table: the
-   *  same frame drawn with it and without it (cost()), again when the item changes. */
-  function itemCost(o: { on: Read<boolean>; now(): { key: string; name: string; roots: T.Object3D[]; bytes: number } | null; hide: HTMLElement[] }) {
+   *  same frame drawn with it and without it (cost()), again when the item changes. `noMoves`: where neither a move nor
+   *  an item is chosen the live numbers stand alone. */
+  function itemCost(o: { on: Read<boolean>; noMoves: Read<boolean>; now(): { key: string; name: string; roots: T.Object3D[]; bytes: number } | null; hide: HTMLElement[] }) {
     const title = h("h4", { class: "m-0 text-sm font-semibold text-fg" }, t("Cost of the item")),
       list = h("dl", { class: "m-0 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2" });
     itemBox.append(title, list, h("p", { class: "m-0 text-xs text-dim" }, t("Compares the same frame with and without this item, the shadow pass included. Measured again whenever the item changes, while Skeleton and the Rig modes are off. To measure each move, open Skill VFX.")));
@@ -430,9 +431,9 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       return c;
     }
     effect(() => {
-      const on = o.on();
-      itemBox.hidden = !on;
-      for (const n of [moves, ...o.hide]) n.hidden = on;
+      itemBox.hidden = !o.on();
+      const none = o.noMoves();
+      for (const n of [moves, ...o.hide]) n.hidden = none;
     });
     // Once the item has stood unchanged for a second; nothing runs while the tab is closed.
     every(

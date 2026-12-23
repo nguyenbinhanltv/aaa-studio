@@ -187,6 +187,8 @@ export function takeBrowser() {
       selected = b;
       if (!b) return;
       b.setAttribute("aria-current", "true");
+      // Chosen elsewhere while the words in the box leave it out: they were for another move.
+      if (find.value && b.closest("[hidden]")) (find.value = ""), filter();
       // A part chosen elsewhere (a link, Hoạt ảnh, the search) shows under its move.
       const move = b.closest(".vx-parts")?.closest<HTMLElement>("[data-move]")?.dataset.move;
       if (move) {

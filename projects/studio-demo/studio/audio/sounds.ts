@@ -41,7 +41,6 @@ async function decode(file: string) {
 export async function soundLibrary(): Promise<SoundLibrary> {
   const tables = await loadCueTables();
   const sounds = catalogue(tables);
-  let bank: ReturnType<typeof loadBank> | undefined;
   return {
     SOURCES: sources(tables),
     catalogue: () => sounds,
@@ -49,7 +48,8 @@ export async function soundLibrary(): Promise<SoundLibrary> {
     samplesOf: (key, variant) => foleyOf(key, variant).map((r) => "foley:" + r),
     async render(s: Sound, variant) {
       if (s.source === "recorded") return decode(RECORDED_ROWS.find((r) => r.key === s.key)!.file);
-      return renderSound(s, await (bank ??= loadBank()), tables, variant);
+      // The fight starts without a bank that is late; someone who chose a sound to hear it waits longer for it.
+      return renderSound(s, (await loadBank()) ?? (await loadBank(15_000)), tables, variant);
     },
     // Only the combat slots are played by name in a fight; the cues belong to their clip, the samples to other sounds.
     performs: (s) => s.source === "slot",

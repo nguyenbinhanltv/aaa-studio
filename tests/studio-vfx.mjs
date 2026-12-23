@@ -979,7 +979,7 @@ try {
       assert(layers.find((l) => l.id === 'embers').resim, 'the embers layer is not marked as resimulated')
       assert.equal(await page.textContent('#studio [data-hook="layer-row"][data-layer="embers"] [data-hook="resim"]'), 'mô phỏng lại')
       assert.equal(await page.$$eval('#studio [data-hook="layer-row"] [data-hook="resim"]', (n) => n.length), 1, 'another layer is marked as resimulated')
-      assert(notes.includes('1.024 hạt GPU · 30 bước/giây'), 'the embers note: ' + notes)
+      assert(notes.includes('1\u202f024 hạt GPU · 30 bước/giây'), 'the embers note: ' + notes)
     } else assert(notes.includes('Thiếu EXT_color_buffer_float. Đã tắt hạt GPU.'), 'the missing extension is not said: ' + notes)
     await cmd('room.motion', false) // whatever this machine prefers
     const base = await shot(at(1520))
@@ -1099,7 +1099,7 @@ try {
       stats.push(await page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-note"]'))
     }
     assert.equal(new Set(stats).size, 3, 'the tiers draw the same: ' + stats.join(' | '))
-    assert(stats.every((s) => / lệnh vẽ · [\d.]+ △$/.test(s)), 'the counts line: ' + stats[0])
+    assert(stats.every((s) => / lệnh vẽ · [\d\u202f]+ △$/.test(s)), 'the counts line: ' + stats[0])
     await cmd('room.quality', 'medium')
     // An invalid graph is refused and the last one kept; the graph out and in again is the same.
     const saved = async (id) => {
@@ -1310,7 +1310,7 @@ try {
     for (const o of ['hit', 'miss', 'cancel']) outcomes[o] = (await shot(at(1120), o)).hash
     assert.equal(new Set(Object.values(outcomes)).size, 3, 'at 1.12 s two outcomes look the same')
     await same((await shot(at(1130))).hash, base.hash, '1130 ms differs the second time')
-    assert.match(await page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-note"]'), /^Va chạm 1\/3 · \d+ lệnh vẽ · [\d.]+ △$/)
+    assert.match(await page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-note"]'), /^Va chạm 1\/3 · \d+ lệnh vẽ · [\d\u202f]+ △$/)
     await shot(at(1130), 'miss')
     assert.match(await page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-note"]'), /^Va chạm 0\/3/)
     await page.click('#studio [data-cmd="room.moment"]:text-is("Chạm")')

@@ -7,7 +7,7 @@
 // MOMENTS below). 51: the flow map is painted on the paint pad, the ink the stroke's direction. 52: the blade's two
 // sockets are recorded with recordSockets() and shown at the six moments as a table.
 // The library's pages: .agents/skills/aaa-combat-vfx/references/koi.md.
-import { num, t } from "../../lang";
+import { int, t } from "../../lang";
 import * as T from "three";
 import { catalog, markers, recordSockets, validate, type Variant } from "../../../../packages/vfx/library/koi-runtime.mjs";
 import { tide } from "../../../../packages/vfx/library/koi-stage.mjs";
@@ -105,7 +105,7 @@ export function koiRoom(): LabHost {
         const q = pose();
         view.draw();
         const r = gl.info.render,
-          line = t("Impacts {active}/3 · {calls} draw calls · {triangles} △", { active: q.active, calls: r.calls, triangles: num(r.triangles) });
+          line = t("Impacts {active}/3 · {calls} draw calls · {triangles} △", { active: q.active, calls: r.calls, triangles: int(r.triangles) });
         if (line !== said) stats.value = said = line;
       };
       settle(scene, () => fx.seek(OPENING, variant(), { camera, aspect: camera.aspect, mode: "hit", layers: now.layers }));
@@ -142,7 +142,7 @@ export function koiRoom(): LabHost {
       // ---- The six moments.
       const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
       const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
-      for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), t("Go to {ms} ms", { ms: num(ms) }));
+      for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), t("Go to {ms} ms", { ms: int(ms) }));
       ctx.panel.append(stats);
 
       // ---- 60: the variants, a search over their names, their five values and files. Every change goes through validate().

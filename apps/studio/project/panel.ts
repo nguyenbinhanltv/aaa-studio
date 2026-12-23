@@ -1,4 +1,4 @@
-import { num, when, t, tn } from '../lang'
+import { int, num, when, t, tn } from '../lang'
 import type { Project } from '../../../packages/project-api'
 import { badge, emptyState } from '../ui/bits'
 import { button } from '../ui/button'
@@ -85,7 +85,7 @@ const HEAD = 'm-0 text-sm font-semibold text-fg'
 /** `hash`: a model's file, which its picture goes by (./pictures.ts); `url`: where a packaged one is read from, `rev`:
  *  the version of a saved one. `made`: a character finished in the workshop. `gone`: a deleted model; `stored` once the
  *  store knows that it is. */
-type Row = { id: string; name: string; label: string; kind: string; removed: boolean; model?: Model; made?: Character; hash?: string; url?: string; rev?: number; gone?: Model & { stored?: DeletedModel } }
+type Row = { id: string; name: string; folder?: string; label: string; kind: string; removed: boolean; model?: Model; made?: Character; hash?: string; url?: string; rev?: number; gone?: Model & { stored?: DeletedModel } }
 /** A model file to show a picture of. */
 type Shown = Pick<Row, 'id' | 'hash' | 'url' | 'rev'>
 
@@ -195,8 +195,8 @@ export async function openProject(inStudio: boolean) {
   const work = h(
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
-    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: 'min-h-0 flex-1 overflow-auto max-[760px]:max-h-80' }, list, none, first)),
-    h('div', { class: 'flex min-h-0 flex-col gap-5 overflow-auto p-0.5' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, backups),
+    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: '-m-0.5 min-h-0 flex-1 overflow-auto p-0.5 max-[760px]:max-h-80' }, list, none, first)),
+    h('div', { class: '-m-0.5 flex min-h-0 flex-col gap-5 overflow-auto p-1' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, backups),
   )
   const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
 
@@ -322,11 +322,13 @@ export async function openProject(inStudio: boolean) {
         .filter((m) => !state.models.some((x) => x.id === m.id))
         .map((m) => ({ id: m.id, name: m.label, label: m.label, kind: 'local', removed: true, rev: m.rev, hash: hashOf(m), gone: { ...m, stored: deleted.find((x) => x === m) } })),
       ...catalog.assets.map((a) => {
-        const name = a.source.split('/').pop()!
+        const [folder, name] = a.source.split('/').slice(-2)
         const model = a.category === 'models' && /^public\/.+\.(glb|vrm)$/i.test(a.source) && { hash: a.sha256, url: a.source.slice('public'.length) }
-        return { id: a.id, name, label: state.labels[a.id] ?? name, kind: a.category, removed: state.removed.includes(a.id), ...model }
+        return { id: a.id, name, folder, label: state.labels[a.id] ?? name, kind: a.category, removed: state.removed.includes(a.id), ...model }
       }),
     ].sort((a, b) => order(a) - order(b))
+  /** "folder/name" of a catalogue file when another card has the same label: nothing else tells the two apart. */
+  const twin = (r: Row, every = all()) => (r.folder && every.some((x) => x.id !== r.id && x.label === r.label) ? r.folder + '/' + r.name : '')
   // By kind in the order of the tabs; the catalogue's own order inside a kind.
   const order = (r: Row) => (Object.keys(KINDS).indexOf(r.kind) + 1 || 99)
   const options = () => [...list.children] as HTMLElement[]
@@ -351,18 +353,19 @@ export async function openProject(inStudio: boolean) {
         r.removed === (was === 'removed') &&
         (was === 'all' || was === 'removed' || r.kind === was) &&
         (!byRights.select.value || scopeOf(r) === byRights.select.value) &&
-        wanted(fold(r.label + ' ' + r.name + ' ' + (KINDS[r.kind]?.label ?? ''))),
+        wanted(fold([r.label, r.name, r.folder, KINDS[r.kind]?.label].join(' '))),
     )
     if (!shown.some((r) => r.id === chosen)) chosen = shown[0]?.id ?? ''
     const focused = list.contains(document.activeElement)
     list.replaceChildren(
-      ...shown.map((r) =>
+      ...shown.map((r, i) =>
         h(
           'div',
           {
-            class: CARD,
+            // Each kind begins a row: a model's tall card and a clip's low one in one row left a hole under the low one.
+            class: CARD + (r.kind === shown[i - 1]?.kind ? '' : ' col-start-1'),
             role: 'option',
-            title: r.label,
+            title: twin(r, every) || r.label,
             tabIndex: r.id === chosen ? 0 : -1,
             'aria-selected': String(r.id === chosen),
             data: { asset: r.id, kind: r.kind, hash: r.hash },
@@ -371,7 +374,7 @@ export async function openProject(inStudio: boolean) {
           },
           picture(r, r.hash ? 'aspect-3/4' : 'h-14 group-aria-selected:bg-panel group-aria-selected:text-accent'),
           h('span', { class: 'truncate px-1 text-sm text-fg', data: { label: '' } }, r.label),
-          h('span', { class: 'truncate px-1 pb-0.5 text-xs text-dim' }, r.made ? t('Made in the workshop') : (KINDS[r.kind]?.label ?? r.kind)),
+          h('span', { class: 'truncate px-1 pb-0.5 text-xs text-dim' }, twin(r, every) && r.folder + ' · ', r.made ? t('Made in the workshop') : (KINDS[r.kind]?.label ?? r.kind)),
         ),
       ),
     )
@@ -433,8 +436,14 @@ export async function openProject(inStudio: boolean) {
     const cards = options(),
       at = cards.findIndex((c) => c.dataset.asset === chosen)
     if (at < 0) return
-    const across = Math.max(1, cards.filter((c) => c.offsetTop === cards[0].offsetTop).length)
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: at + across, ArrowUp: at - across, Home: 0, End: cards.length - 1 }[e.key]
+    /** The card of the row above or below that is nearest to this one: the last row of a kind may be a short one. */
+    const row = (by: 1 | -1) => {
+      const tops = [...new Set(cards.map((c) => c.offsetTop))],
+        top = tops[tops.indexOf(cards[at].offsetTop) + by],
+        off = (c: HTMLElement) => Math.abs(c.offsetLeft - cards[at].offsetLeft)
+      return cards.indexOf(cards.filter((c) => c.offsetTop === top).sort((a, b) => off(a) - off(b))[0])
+    }
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: row(1), ArrowUp: row(-1), Home: 0, End: cards.length - 1 }[e.key]
     if (to !== undefined) {
       e.preventDefault()
       if (cards[to]) choose(cards[to].dataset.asset!, true)
@@ -518,7 +527,7 @@ export async function openProject(inStudio: boolean) {
     detail.replaceChildren(
       h('h3', { class: HEAD }, KINDS[r.kind]?.label ?? r.kind),
       r.hash ? h('div', data('look'), picture(r, 'h-48 bg-panel')) : '',
-      field({ label: t('Name'), control: name, hint: r.made ? t('Renamed and changed in the Character workshop.') : r.name === r.label ? undefined : t('Original file: {name}', { name: r.name }) }).root,
+      field({ label: t('Name'), control: name, hint: r.made ? t('Renamed and changed in the Character workshop.') : r.name === r.label && !twin(r) ? undefined : t('Original file: {name}', { name: twin(r) || r.name }) }).root,
       h(
         'div',
         { class: 'flex flex-wrap gap-2' },
@@ -735,7 +744,7 @@ export async function openProject(inStudio: boolean) {
         h('th', { scope: 'row', class: 'py-0.5 text-left font-normal text-dim' }, name),
         ...columns.map((v) => h('td', { class: 'py-0.5 text-right text-fg ' + (of(v) === of(used) ? '' : 'font-semibold') }, of(v))),
       )
-    const count = (n?: number) => (n === undefined ? '–' : num(n))
+    const count = (n?: number) => (n === undefined ? '–' : int(n))
     root.replaceChildren(
       h('h4', { class: 'm-0 text-sm font-semibold text-fg' }, list.length > 1 ? t('Versions') : t('Version {version}', { version: used.rev })),
       list.length > 1

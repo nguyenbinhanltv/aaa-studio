@@ -369,6 +369,38 @@ try {
   walk.group = await where()
   assert.deepEqual(walk, { room: ['rooms', 'moon', 'stage'], back: ['rooms', null, 'grid', 'moon'], effect: ['projectile', 'vendor', 'stage'], group: ['beam', null, 'grid', null] }, 'the group marked, the room, what shows, the card chosen')
   await v(() => window.__studio.vfx.library().group(''))
+  // The way back is to the card of what showed, far down the grid too: opened from elsewhere, or reached by Hiệu ứng kế. One
+  // pressed at the grid's edge stays where it is, under the second press of a double click.
+  const inSight = () => v(() => {
+    const c = document.querySelector('#studio [data-hook="card"][aria-selected="true"]'), g = document.querySelector('#studio [data-hook="thumb-grid"]')
+    const r = c?.getBoundingClientRect(), k = g.getBoundingClientRect()
+    return [c?.dataset.fx ?? null, !!c && r.top >= k.top - 1 && r.bottom <= k.bottom + 1]
+  })
+  const backTo = {}
+  await v(() => { document.querySelector('#studio [data-hook="thumb-grid"]').scrollTop = 0; return window.__studio.commands.run('lib.room', 'thousand-slashes') })
+  await wait(400)
+  await page.click('#studio [data-cmd="lib.grid"]')
+  await wait(400)
+  backTo.far = await inSight()
+  await v(() => window.__studio.commands.run('lib.room', 'ice-shard'))
+  for (let i = 0; i < 18; i++) await v(() => window.__studio.commands.run('room.next'))
+  await wait(600)
+  const last = await v(() => window.__studio.vfx.room()?.state?.id)
+  await page.click('#studio [data-cmd="lib.grid"]')
+  await wait(400)
+  backTo.next = await inSight()
+  assert.deepEqual(backTo, { far: ['thousand-slashes', true], next: [last, true] }, 'Về lưới does not come back to the card')
+  const edge = await v(async () => {
+    const g = document.querySelector('#studio [data-hook="thumb-grid"]')
+    g.scrollTop = 60
+    await new Promise((r) => setTimeout(r, 200))
+    const k = g.getBoundingClientRect(), c = [...document.querySelectorAll('#studio [data-hook="card"]')].map((e) => [e.dataset.fx, e.getBoundingClientRect()]).find(([, r]) => r.top < k.top - 10 && r.bottom > k.top + 10)
+    return { id: c[0], x: c[1].left + c[1].width / 2, y: (k.top + c[1].bottom) / 2 }
+  })
+  await page.mouse.click(edge.x, edge.y)
+  await wait(300)
+  assert.equal(await v(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-hook="card"]')?.dataset.fx, edge), edge.id, 'a card pressed at the edge moves away from under the mouse')
+  await v(() => { document.querySelector('#studio [data-hook="thumb-grid"]').scrollTop = 0 })
 
   // ---- card ----
   const id = 'fireball'
@@ -440,18 +472,33 @@ try {
       on: [...document.querySelectorAll('#studio [data-hook="library-filters"] [aria-pressed="true"]')].map((b) => b.dataset.filter),
       groups: Object.fromEntries([...document.querySelectorAll('#studio [data-cmd="lib.group"]')].map((b) => [b.dataset.group, Number(b.querySelector('small').textContent)]).filter(([g, n]) => n && g !== 'rooms')),
     }))
+    // The chips run on from one kind to the next: no line of its own for the one that did not fit, and the kinds stay apart.
+    const row = await v(() => {
+      const kinds = [...document.querySelectorAll('#studio [data-hook="library-filters"] [role="group"]')].map((g) => [...g.querySelectorAll('[data-filter]')].map((b) => b.getBoundingClientRect()))
+      const all = kinds.flat(), gaps = kinds.slice(1).map((k, i) => [k[0], kinds[i].at(-1)]).filter(([a, b]) => a.top === b.top).map(([a, b]) => Math.round(a.left - b.right))
+      return { kinds: kinds.length, lines: new Set(all.map((r) => r.top)).size, gaps, starts: [...new Set(all.map((r) => r.top))].map((top) => Math.min(...all.filter((r) => r.top === top).map((r) => r.left))) }
+    })
+    assert(row.kinds === 3 && row.lines <= 2 && row.gaps.length > 0 && row.gaps.every((g) => g >= 14) && new Set(row.starts).size === 1, 'the chips at 1366 x 768: ' + JSON.stringify(row))
+    const top = () => v(() => document.querySelector('#studio [data-hook="thumb-grid"]').getBoundingClientRect().top)
+    const rest = await top()
     await chip('element:water')
     await chip('plays:on')
+    assert.equal(await top(), rest, 'the grid moves when a filter comes on')
     const both = await left()
     assert.deepEqual(both.on, ['element:water', 'plays:on'])
     assert(both.ids.includes('steam-jet') && !both.ids.includes('tidal-surge') && !both.ids.includes('eteru-splash-crown'), 'water, continuous: ' + both.ids)
     assert.equal(both.groups.all, both.ids.length, 'the groups count something else: ' + JSON.stringify(both.groups))
+    // The groups the filters leave effects in stand out from those with none, and each title has the number shown.
+    const looks = () => v(() => [...document.querySelectorAll('#studio [data-cmd="lib.group"]:not([data-group="rooms"]):not([aria-pressed="true"])')].map((b) => ({ n: Number(b.querySelector('small').textContent), colour: getComputedStyle(b).color, title: Number(b.title.split(': ').pop()) })))
+    const rows = await looks(), colours = (left) => [...new Set(rows.filter((r) => !!r.n === left).map((r) => r.colour))]
+    assert(colours(true).length === 1 && colours(false).length === 1 && colours(true)[0] !== colours(false)[0] && rows.every((r) => r.title === r.n), 'groups with and without effects left: ' + JSON.stringify(rows))
     await chip('plays:on')
     await chip('source:eteru')
     const own = await left()
     assert(own.ids.includes('eteru-splash-crown') && own.ids.every((x) => x.startsWith('eteru-')), 'water, Eteru: ' + own.ids)
     await page.click('#studio [data-hook="library-filters"] [data-cmd="lib.filter.clear"]')
     assert.deepEqual(await v(() => [window.__studio.vfx.library().count(), !!document.querySelector('#studio [data-cmd="lib.filter.clear"]')?.checkVisibility()]), [ALL, false], 'Bỏ lọc')
+    assert.equal(new Set((await looks()).map((r) => r.colour)).size, 1, 'the groups look unlike each other with no filter')
     await v(() => window.__studio.vfx.library().group('rooms'))
     assert(await v(() => !document.querySelector('#studio [data-hook="library-filters"]').checkVisibility()), 'the filters stand over the test rooms')
     await v(() => window.__studio.vfx.library().group(''))

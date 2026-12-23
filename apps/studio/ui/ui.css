@@ -92,7 +92,7 @@
   @apply flex-1;
 }
 .ui-reset {
-  @apply min-h-6 min-w-6 flex-none;
+  @apply grid size-6 flex-none place-items-center rounded-pill p-0;
 }
 
 /* ---- Select (native) */

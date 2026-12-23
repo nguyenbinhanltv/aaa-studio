@@ -428,7 +428,7 @@ try {
   assert.deepEqual(report.hints, { source: [], mesh: ['Kéo để xoay', 'Cuộn để zoom'] }, 'the hints of the status bar: ' + JSON.stringify(report.hints))
   assert(spot.place === 'candidates' && spot.geometries >= 1 && e.turntable === 1, 'the mesh is not on the turntable: ' + JSON.stringify({ spot, e }))
   const statText = await v(() => [...document.querySelectorAll('#studio [data-stat]')].map((n) => n.textContent))
-  assert(statText.every((t) => /^[\d.]+$/.test(t)), 'the numbers in the Bước pane: ' + statText)
+  assert(statText.every((t) => /^\d{1,3}(\u202f\d{3})*$/.test(t)) && statText.some((t) => t.length > 4), 'the numbers in the Bước pane: ' + statText)
   // The whole mesh stands between the strip and the step's frame.
   const clear = async (what) => {
     await page.waitForTimeout(400)
@@ -563,8 +563,16 @@ try {
   })
   const hold = () => v(() => void (window.__saves.held = new Promise((r) => (window.__saves.release = r))))
   const release = () => v(() => window.__saves.release())
-  const press = (sel) => page.focus(sel).then(() => page.keyboard.press('Enter'))
   const holds = (sel) => v((s) => document.activeElement === document.querySelector(s), sel)
+  // The buttons are drawn again a moment after Ctrl+Z: a key pressed between two drawings lands on the page.
+  const press = async (sel) => {
+    for (let i = 0; i < 20; i++) {
+      await page.focus(sel)
+      await frames()
+      if (await holds(sel)) break
+    }
+    await page.keyboard.press('Enter')
+  }
   await press('#studio [data-source="file"]')
   await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'file', null, { timeout: 5000 })
   await frames()
