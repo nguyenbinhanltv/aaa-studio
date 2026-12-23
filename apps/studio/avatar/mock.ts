@@ -11,9 +11,9 @@
 // `agent` plays the agent's side (pipelines/avatar/agent-session.mjs: begin, progress, complete, fail) for the tests.
 // Round A4: the data of steps 1-3 (source picture, images and marks, meshes) is ./steps/mock-early.ts.
 import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Info, type Job, type Motion, type Request } from "./api";
-import { kindOf, placeIndex, RUNNING, WORK, type KindId, type Place, type StepId } from "./steps";
+import { kindOf, placeIndex, RUNNING, workOf, type KindId, type Place, type StepId } from "./steps";
 import { mockProportion, patchProportion, proportionEarly, type MockProportion } from "./steps/proportion-mock";
-import { copyEarly, describe, done, emptyEarly, filled, patchMarks, produce, putOverlay, putSource, serverInput, undoAfter, type EarlyData } from "./steps/mock-early";
+import { copyEarly, describe, done, emptyEarly, filled, patchMarks, produce, putModel, putOverlay, putSource, serverInput, setMeshSource, turnModel, undoAfter, type EarlyData } from "./steps/mock-early";
 
 const INFO: Omit<Info, "name"> = { author: "", version: "1.0", contact: "", avatar: "everyone", commercial: "personalNonProfit", modify: "prohibited", credit: "required" };
 const LEVEL: Record<StepId, number> = { source: 0, images: 1, candidates: 2, proportion: 2, rig: 3, expressions: 4, review: 4 };
@@ -116,7 +116,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       k = kindOf(kind) ?? fail("bad_request");
     if (k.from !== place(r)) fail("bad_stage");
     const t = now();
-    const steps = [...WORK[kind]];
+    const steps = [...workOf(kind, r.early.meshSource)];
     const made = serverInput(kind, r.early, r.features, clone(input ?? {}));
     return { id: id ?? "r_" + token(10), characterId, kind, from: k.from, to: k.to, stage: "preview", steps, index: -1, line: "", progress: 0, error: null, input: made, createdAt: t, updatedAt: t };
   }
@@ -287,6 +287,8 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
         if (refused) throw new AvatarError("bad_request", refused, 400);
       }
       if (patch.marks !== undefined) patchMarks(await filled(r.early), patch.marks);
+      if (patch.meshSource !== undefined) setMeshSource(await filled(r.early), patch.meshSource, r.step);
+      if (patch.turn !== undefined) turnModel(await filled(r.early), patch.turn);
       touch(r);
       return early(r);
     },
@@ -294,6 +296,22 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       const r = row(id);
       writable(id);
       await putSource(await filled(r.early), file);
+      touch(r);
+      return early(r);
+    },
+    async putModel(id, part, file, name) {
+      const r = row(id);
+      writable(id);
+      await putModel(await filled(r.early), part, file, name, r.step);
+      touch(r);
+      return early(r);
+    },
+    async useModels(id) {
+      const r = row(id);
+      writable(id);
+      if (r.early.meshSource !== "file" || r.step !== "images") fail("bad_stage");
+      if (!done(r.early, "models")) fail("not_ready");
+      r.step = "candidates";
       touch(r);
       return early(r);
     },

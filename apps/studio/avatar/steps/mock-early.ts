@@ -11,7 +11,7 @@
 //   - remake from step N undoes the kinds after N: images (images, views and marks go), models (the meshes go).
 // The pictures and meshes are the samples of ./sample.ts, made when first needed.
 import { AvatarError, type Early } from "../api";
-import type { KindId, StepId } from "../steps";
+import type { KindId, MeshSource, StepId } from "../steps";
 import { cleanMarks } from "../../../../packages/avatar/steps/early-data.mjs";
 import { IMAGE_KEYS, noMarks, type Marks } from "./marks";
 
@@ -24,7 +24,8 @@ export interface EarlyData {
   /** The marked pictures the screen sent (work/marks/<key>.png in the kit). */
   overlays: Record<string, Blob>;
   threeViews: Record<string, { url: string }>;
-  candidates: { head: Model; body: Model } | null;
+  candidates: Partial<Record<"head" | "body", Model>> | null;
+  meshSource: MeshSource;
   /** How many times images and meshes were made, for the next sample's version. */
   made: { images: number; head: number; body: number };
   /** Seeded characters fill their samples on first use, up to this step. */
@@ -37,7 +38,7 @@ const fail = (code: string): never => {
 };
 const sample = () => import("./sample");
 
-export const emptyEarly = (fill?: StepId): EarlyData => ({ source: null, images: {}, marks: noMarks(), overlays: {}, threeViews: {}, candidates: null, made: { images: 0, head: 0, body: 0 }, fill });
+export const emptyEarly = (fill?: StepId): EarlyData => ({ source: null, images: {}, marks: noMarks(), overlays: {}, threeViews: {}, candidates: null, meshSource: "tripo", made: { images: 0, head: 0, body: 0 }, fill });
 export const copyEarly = (e: EarlyData): EarlyData => ({ ...e, images: { ...e.images }, marks: structuredClone(e.marks), overlays: { ...e.overlays }, threeViews: { ...e.threeViews }, candidates: e.candidates && { ...e.candidates }, made: { ...e.made } });
 
 /** A seeded character's samples, made the first time they are read. */
@@ -59,12 +60,13 @@ export function describe(id: string, updatedAt: string, features: string, e: Ear
     updatedAt,
     source: e.source && { ...e.source },
     features,
+    meshSource: e.meshSource,
     images: Object.fromEntries(IMAGE_KEYS.map((k) => [k, e.images[k] ? { ...e.images[k]! } : null])),
     marks: structuredClone(e.marks),
     threeViews: structuredClone(e.threeViews),
     threeView: null,
     production: e.candidates ? { phase: "candidates", selected: {} } : null,
-    candidates: e.candidates && { head: { ...e.candidates.head }, body: { ...e.candidates.body } },
+    candidates: e.candidates && { head: e.candidates.head ? { ...e.candidates.head } : null, body: e.candidates.body ? { ...e.candidates.body } : null },
     assembled: [],
     placements: { head: null, body: null, hair: null },
     proportion: null,
@@ -102,6 +104,28 @@ export function patchMarks(e: EarlyData, marks: unknown) {
   }
 }
 
+/** PATCH …/early {meshSource}: only in Ảnh; another source starts without the old one's meshes. */
+export function setMeshSource(e: EarlyData, next: MeshSource, step: StepId) {
+  if (next === e.meshSource) return;
+  if (step !== "images") fail("bad_stage");
+  e.meshSource = next;
+  e.candidates = null;
+}
+/** PUT …/early/model/<part>: the mock knows a binary FBX by its first bytes only. */
+export async function putModel(e: EarlyData, part: "head" | "body", file: Blob, name: string | undefined, step: StepId) {
+  if (e.meshSource !== "file" || (step !== "images" && step !== "candidates")) fail("bad_stage");
+  if ((await file.slice(0, 18).text()) !== "Kaydara FBX Binary") fail("bad_model");
+  const m = await (await sample()).sampleModel(part, ++e.made[part]);
+  e.candidates = { ...e.candidates, [part]: { ...m, name: name || part + ".fbx", url: URL.createObjectURL(file), normalization: null, orientation: [0, 0, 0] } };
+}
+/** PATCH …/early {turn}: a quarter turn of the user's own file. */
+export function turnModel(e: EarlyData, part: "head" | "body") {
+  const m = e.candidates?.[part] ?? fail("not_found");
+  if (e.meshSource !== "file") fail("bad_stage");
+  const o = (m.orientation as number[] | null) ?? [0, 0, 0];
+  e.candidates = { ...e.candidates, [part]: { ...m, orientation: [o[0], o[1], (o[2] + 90) % 360] } };
+}
+
 /** PUT …/early/overlay/<key>. */
 export function putOverlay(e: EarlyData, key: string, png: Blob) {
   if (!(IMAGE_KEYS as readonly string[]).includes(key)) fail("bad_request");
@@ -111,13 +135,16 @@ export function putOverlay(e: EarlyData, key: string, png: Blob) {
 
 /** The input the server makes for a request of this kind (the kit's kinds' `input`). */
 export function serverInput(kind: KindId, e: EarlyData, features: string, body: Record<string, unknown>) {
+  // The mesh source goes into the requests it changes, unless it is Tripo (the kit's own requests).
+  const from = e.meshSource === "tripo" ? {} : { source: e.meshSource };
   if (kind === "images") return { features: features.slice(0, 2000) };
   if (kind === "image-fix") {
     const all = e.marks.items.map((m, i) => ({ n: i + 1, image: m.key, type: m.type, note: m.note }));
     return { marks: all.filter((m) => m.type !== "whole"), redo: all.filter((m) => m.type === "whole") };
   }
-  if (kind === "regenerate") return { part: body.part === "body" ? "body" : "head" };
-  if (kind === "models") return {};
+  if (kind === "regenerate") return { part: body.part === "body" ? "body" : "head", ...from };
+  if (kind === "models") return from;
+  if (kind === "materials") return { ...body, ...from };
   return body;
 }
 
@@ -148,7 +175,7 @@ export async function produce(e: EarlyData, kind: KindId, input: Record<string, 
 /** The kind's done-check (not_ready when it fails). */
 export function done(e: EarlyData, kind: KindId) {
   if (kind === "images") return IMAGE_KEYS.every((k) => e.images[k]);
-  if (kind === "models") return !!e.candidates;
+  if (kind === "models") return !!e.candidates?.head && !!e.candidates.body;
   return true;
 }
 

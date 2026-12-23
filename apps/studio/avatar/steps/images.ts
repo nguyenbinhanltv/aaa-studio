@@ -23,6 +23,7 @@ import { offer } from "../../ui/palette";
 import { computed, effect, signal } from "../../ui/store";
 import { RUNNING } from "../steps";
 import { COLORS, IMAGE_KEYS, IMAGE_NAMES, markSvg, svgEl, TYPE_NAMES, VIEW_NAMES, viewHeight, WHOLE_COLOR, type ImageKey, type Mark, type Marks, type MarkType } from "./marks";
+import type { MeshSourceState } from "./mesh-source";
 import type { EarlyState, Workshop } from "./steps13";
 
 const GROUP = t("Character workshop");
@@ -40,7 +41,7 @@ const NAV: Key[] = ["source", ...IMAGE_KEYS];
 const NOTE_LIMIT = 1000;
 const clone = (m: Marks): Marks => structuredClone(m);
 
-export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
+export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: MeshSourceState) {
   const here = computed(() => E.on() && w.view() === "images");
   const sel = signal<Key | "">("");
   const tool = signal<Tool>("pen");
@@ -423,7 +424,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   // ---- the agent buttons of the step (the kit's ftImages) -----------------------------------------------------------
   const all8 = () => IMAGE_KEYS.every((k) => E.data()?.images?.[k]);
   w.askGate["image-fix"] = () => (notes().length ? { label: t("Ask the agent: Draw the marked images again ({n})", { n: notes().length }) } : { hidden: true, why: t("there are no marks yet") });
-  w.askGate.models = () => (notes().length ? { hidden: true, why: t("some marks are not done: ask for new images or delete the marks first") } : !all8() ? { why: t("all 8 images are needed") } : {});
+  w.askGate.models = () => (from.source() === "file" ? { hidden: true, why: t("the meshes come from your own files") } : notes().length ? { hidden: true, why: t("some marks are not done: ask for new images or delete the marks first") } : !all8() ? { why: t("all 8 images are needed") } : {});
 
   return { state: () => ({ open: big.peek() || null, tool: tool.peek(), color: color.peek(), compare: cmp.peek() }) };
 }

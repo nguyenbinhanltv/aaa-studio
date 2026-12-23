@@ -15,8 +15,10 @@
 //   GET    …/avatars/<id>/export.vrm | export.charakit                downloads (a finished character for the VRM)
 //   POST   …/avatars/<id>/remake        {from, copy}                  make again from a step (Character; 201 with copy)
 //   GET    …/avatars/<id>/early                                       the data of steps 1-4 (Early)
-//   PATCH  …/avatars/<id>/early         {features?, marks?, proportion?, threeView?}   autosave (Early)
+//   PATCH  …/avatars/<id>/early         {features?, marks?, proportion?, threeView?, meshSource?, turn?}   autosave (Early)
 //   PUT    …/avatars/<id>/early/source  image bytes, X-Filename       the source picture (Early)
+//   PUT    …/avatars/<id>/early/model/<head|body>  FBX bytes, X-Filename   the user's own mesh (Early)
+//   POST   …/avatars/<id>/early/model                                on to Kiểm mesh with the two (Early)
 //   PUT    …/avatars/<id>/early/overlay/<key>  PNG (empty: remove)    an image's marks for the agent ({ok})
 //   PATCH  …/avatars/<id>/info          Partial<Info>                 VRM information ({info})
 //   PATCH  …/avatars/<id>/gaze          {scale}                       how far the eyes turn, 0.5-2.5 ({gazeScale})
@@ -44,7 +46,7 @@
 // Round A2 serves these routes on the Vite server (dev and preview) and the local API; since A7 the workspace uses this
 // client by default, and `?avatars=mock` picks the in-browser mock (apps/studio/avatar/mock.ts) for the tests.
 import { SaidError, t } from "../lang";
-import type { KindId, Place, Stage, StepId } from "./steps";
+import type { KindId, MeshSource, Place, Stage, StepId } from "./steps";
 
 export interface Thumb {
   /** "image", "video", "snapshot" or "none". */
@@ -65,6 +67,8 @@ export interface Job {
   /** 0..1 */
   progress: number;
   error: { message: string } | null;
+  /** The mesh source it works with, when it is not Tripo. */
+  source?: MeshSource;
   /** Round A7: the last sign of the agent (or the copy); after `staleAt` the request is `stale` (past its time limit). */
   seenAt?: string | null;
   staleAt?: string | null;
@@ -115,6 +119,8 @@ export interface Early {
   updatedAt: string | null;
   source: { url: string; width: number | null; height: number | null } | null;
   features: string;
+  /** Where the meshes come from (./steps/mesh-source.ts). */
+  meshSource: MeshSource;
   images: Record<string, { url: string; width: number; height: number; id: string } | null>;
   marks: unknown;
   threeViews: Record<string, { url: string }>;
@@ -130,6 +136,9 @@ export interface EarlyPatch {
   marks?: unknown;
   proportion?: unknown;
   threeView?: unknown;
+  meshSource?: MeshSource;
+  /** A quarter turn of the user's own mesh file. */
+  turn?: "head" | "body";
 }
 export interface Motion {
   id: string;
@@ -175,6 +184,9 @@ export interface AvatarApi {
   getEarly(id: string, o?: Ask): Promise<Early>;
   patchEarly(id: string, patch: EarlyPatch): Promise<Early>;
   putSource(id: string, file: Blob, name?: string): Promise<Early>;
+  /** The user's own FBX as the head or the body, then on to Kiểm mesh with the two. */
+  putModel(id: string, part: "head" | "body", file: Blob, name?: string): Promise<Early>;
+  useModels(id: string): Promise<Early>;
   putOverlay(id: string, key: string, png: Blob): Promise<{ ok: true }>;
   listMotions(): Promise<Motion[]>;
   addMotion(file: Blob, name?: string): Promise<Motion>;
@@ -193,6 +205,8 @@ interface CallOptions extends Ask {
 /** The kit's error codes (charakuru/server-api.mjs STATUS), in the Studio's words. */
 const ERROR_WORDS: Record<string, string> = {
   bad_request: t("The request is not valid."),
+  bad_model: t("This file cannot be read as a model. Export a binary FBX (7.4 or newer) with one or more meshes."),
+  rigged_model: t("This FBX has bones. Export the meshes without the skeleton."),
   invalid_name: t("The name needs 1 to 200 characters."),
   invalid_setting: t("The setting's value is not valid."),
   invalid_kit: t("This file cannot be imported as a .charakit file."),
@@ -377,6 +391,8 @@ export function httpAvatarApi(project: string): AvatarApi {
       await createImageBitmap(file).then((b) => b.close(), () => { throw new AvatarError("invalid_image"); });
       return call("PUT", `/${enc(id)}/early/source`, { ...bytes(file), headers: name ? { "X-Filename": enc(name) } : {} });
     },
+    putModel: (id, part, file, name) => call("PUT", `/${enc(id)}/early/model/${part}`, { ...bytes(file), headers: name ? { "X-Filename": enc(name) } : {} }),
+    useModels: (id) => call("POST", `/${enc(id)}/early/model`, { json: {} }),
     putOverlay: (id, key, png) => call("PUT", `/${enc(id)}/early/overlay/${enc(key)}`, { body: png, type: "image/png" }),
     listMotions: () => call("GET", "/motions"),
     addMotion: (file, name) => call("POST", `/motions?name=${enc(name ?? "")}`, { body: file, type: "application/octet-stream" }),

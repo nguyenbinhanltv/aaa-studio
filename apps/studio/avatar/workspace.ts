@@ -813,7 +813,7 @@ export function avatarWorkshop(o: {
     redoField.root.hidden = !here || now !== "expressions";
     flow.freePanel.hidden = !here || now !== "finished";
     // One main button a step: the user's own step forward where there is one, else the first request that can be made.
-    const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", t("Go on to Test run"), "Shift+C"]] : here && now === "review" ? [["avatar.finish", t("Finish"), "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", t("Export VRM"), "Shift+E"], ["avatar.exportKit", t("Export .charakit"), "Shift+K"]] : [];
+    const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", t("Go on to Test run"), "Shift+C"]] : here && now === "images" && early.ownMeshes() ? [["avatar.toMeshes", t("Go on to Meshes"), "Shift+Y"]] : here && now === "review" ? [["avatar.finish", t("Finish"), "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", t("Export VRM"), "Shift+E"], ["avatar.exportKit", t("Export .charakit"), "Shift+K"]] : [];
     const kinds = here ? stepOf(now!).kinds.filter((k) => !askGate[k]?.().hidden) : [];
     const main = flows.length ? null : kinds[0];
     keyed(agentButtons, kinds, (k) => k + (k === main), (k) => button({ variant: k === main ? "default" : "outline", cmd: "avatar.ask", args: k, attrs: { data: { ask: k }, title: kindOf(k).makes } }, t("Ask the agent: {title}", { title: kindOf(k).title })));
@@ -832,8 +832,10 @@ export function avatarWorkshop(o: {
     for (const b of flowButtons.querySelectorAll<HTMLButtonElement>("button")) {
       const [, words, key] = flows.find((f) => f[0] === b.dataset.cmd)!;
       const noAuthor = b.dataset.cmd === "avatar.exportVrm" && !author;
-      const title = noAuthor && !lock ? t("{words}: fill in Author in VRM details first", { words }) : `${words} (${key})`;
-      b.disabled = lock || noAuthor;
+      const own = b.dataset.cmd === "avatar.toMeshes" && early.ownMeshes();
+      const noFiles = !!own && !own.ready;
+      const title = noAuthor && !lock ? t("{words}: fill in Author in VRM details first", { words }) : noFiles ? t("{words}: choose the head and body files first", { words }) : `${words} (${key})`;
+      b.disabled = lock || noAuthor || noFiles;
       if (b.title !== title) b.title = title;
     }
     remakeButton.hidden = !c || v === now || v === "finished";
@@ -909,7 +911,7 @@ export function avatarWorkshop(o: {
     const stage = r.stale ? STALE_WORDS : STAGE_WORDS[r.stage];
     if (reqStage.textContent !== stage) reqStage.textContent = stage;
     reqBar.set(Math.round(r.progress * 100));
-    keyed(reqSteps, workList(r).map((s, i) => ({ s, i })), (x) => String(x.i), (x) => h("li", { data: { i: x.i } }, h("span", { class: "av-mark", "aria-hidden": "true" }), h("span", null, x.s)), (li, x) => {
+    keyed(reqSteps, workList(r).map((s, i) => ({ s, i })), (x) => r.id + ":" + x.i, (x) => h("li", { data: { i: x.i } }, h("span", { class: "av-mark", "aria-hidden": "true" }), h("span", null, x.s)), (li, x) => {
       const state = x.i < r.index ? "done" : x.i === r.index ? "now" : "todo";
       if (li.dataset.state !== state) {
         li.dataset.state = state;

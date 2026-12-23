@@ -13,6 +13,7 @@
 //   <base>/versions               (the SQLite index)          round A8: GET the characters with finished VRM versions
 //   <base>/<c_id>/versions/<n>.vrm                            GET one version's VRM (the blob in objects/)
 //   <base>/<c_id>/versions/<n>/pick                           POST: the project uses this version from now on
+//   <base>/<c_id>/versions/<n>/lod/<1|2>.glb                  GET a lower level of it, once pipelines/avatar/lod.mjs made them
 //
 // Data: AAA_HOME/projects/<project>/avatars/ holds the character folders c_xxxxxxxx (project.json stays charakit
 // version 4-6, so an exported .charakit opens in the kit), .trash/, settings.json, request.json and motions/. The
@@ -89,11 +90,18 @@ export async function syncIndex(index,project,root,finished=null){
 }
 
 // Round A8: the finished VRM versions are read from the index, not the engine (docs/architecture/local.md#characters).
-const VERSIONS=/^\/(?:versions|(c_[0-9a-z]{8})\/versions\/([1-9][0-9]{0,8})(\.vrm|\/pick))$/;
+const VERSIONS=/^\/(?:versions|(c_[0-9a-z]{8})\/versions\/([1-9][0-9]{0,8})(\.vrm|\/pick|\/lod\/[12]\.glb))$/;
 /** One character of the index as the Studio's item list reads it: the versions with their URLs, newest first. */
-const versionsOf=(base,r)=>({id:r.id,name:r.name,status:r.status,current:r.current,
- versions:r.versions.map(v=>({...v,url:`${base}/${r.id}/versions/${v.version}.vrm`}))});
-async function serveVersions(req,res,{project,m,index}){
+const versionsOf=(base,r,root)=>({id:r.id,name:r.name,status:r.status,current:r.current,
+ versions:r.versions.map(v=>{const url=`${base}/${r.id}/versions/${v.version}`,levels=levelsOf(root,r.id,v.hash);
+  return {...v,url:url+'.vrm',...(levels.length?{levels:levels.map((l,i)=>({url:`${url}/lod/${i+1}.glb`,distance:l.distance,triangles:l.triangles}))}:{})};})});
+/** The lower levels of one finished VRM (its SHA-256), as pipelines/avatar/lod.mjs left them in the character's work folder; none before. */
+function levelsOf(root,avatar,hash){
+ const dir=path.join(root,avatar,'work','lod',hash);
+ try{const r=JSON.parse(fs.readFileSync(path.join(dir,'report.json'),'utf8'));return r.source===hash?[1,2].map(i=>({...r.levels[i],file:path.join(dir,`lod${i}.glb`)})).filter(l=>Number.isFinite(l.distance)&&fs.existsSync(l.file)):[];}
+ catch{return [];}
+}
+async function serveVersions(req,res,{project,m,index,root}){
  const base=baseOf(project),[,avatar,n,what]=m,version=Number(n),method=req.method;
  const fail=(status,code,message)=>sendJSON(res,status,{error:{code,message}});
  const want=what==='/pick'?'POST':'GET';
@@ -101,13 +109,17 @@ async function serveVersions(req,res,{project,m,index}){
  if(!index)return fail(503,'store_busy','The Store is busy.');
  try{
   const out=await index(s=>{
-   if(!avatar)return avatarIndex(s,project).filter(r=>r.versions.length).map(r=>versionsOf(base,r));
-   if(what==='.vrm')return avatarVersionFile(s,project,avatar,version);
+   if(!avatar)return avatarIndex(s,project).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root));
+   if(want==='GET'){
+    const file=avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];if(!level)return file;
+    const l=levelsOf(root,avatar,file.hash)[level-1];if(!l)throw new Fault('NOT_FOUND',404);
+    return {hash:`${file.hash}-lod${level}-${Math.round(fs.statSync(l.file).mtimeMs)}`,file:l.file};
+   }
    pickAvatarVersion(s,project,avatar,version);
-   return versionsOf(base,avatarIndex(s,project).find(r=>r.id===avatar));
+   return versionsOf(base,avatarIndex(s,project).find(r=>r.id===avatar),root);
   });
   if(out===null||out===undefined)return fail(503,'store_busy','The Store is busy.');
-  if(what!=='.vrm')return sendJSON(res,200,out);
+  if(!avatar||want==='POST')return sendJSON(res,200,out);
   const etag=`"${out.hash}"`;
   if(req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag});return res.end();}
   const bytes=await fs.promises.readFile(out.file);
@@ -123,7 +135,7 @@ async function serveVersions(req,res,{project,m,index}){
 export async function serveAvatars(req,res,{project,rest='',search='',callback,index,root=avatarRoot(project)}){
  const m=VERSIONS.exec(rest);
  // The versions are read once the writes that came before have reached the index (it follows each answer).
- if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index}));
+ if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index,root}));
  const write=!['GET','HEAD'].includes(req.method);
  if(!write)return serveEngine(req,res,{project,rest,search,callback,index,root});
  const job=serveEngine(req,res,{project,rest,search,callback,index,root});
