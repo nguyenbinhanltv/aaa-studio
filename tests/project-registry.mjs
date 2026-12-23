@@ -7,6 +7,7 @@
 // build: a full Studio build of a tree holding only alpha, beta and gamma (no page of its own: the Studio supplies it),
 //   which declare no vfx capability and have no vendor/ folder, passes; a package declaring "vfx-library" stops the
 //   build when the vendor manifest is missing or a file's SHA-256 is wrong.
+import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
