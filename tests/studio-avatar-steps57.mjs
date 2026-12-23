@@ -5,6 +5,7 @@
 //             Tệp VRM shows the file's bones, swaying bones and 13 expressions; the export line asks for Tác giả;
 //             an expression from the grid shows on the preview; Xuất VRM (avatar.exportVrm, its button) is off with
 //             its reason until Thông tin VRM names an author (U0.5)
+//             The checkboxes and switches of Đã xong, Rig and Biểu cảm keep their own size, their words whole in the pane
 //   rig       on Rig the bones show and hide (Shift+B); a joint slider turns the arm by its degrees, Về tư thế đầu
 //             puts it back; Lắc thử moves the swaying hair
 //   faces     on Biểu cảm an expression moves its morph, at the strength set; the eyes turn left; blink switches
@@ -79,6 +80,23 @@ try {
   const shown = (sel) => v((s) => [...document.querySelectorAll(s)].filter((n) => n.checkVisibility()).length, sel)
   const textOf = (sel) => v((s) => document.querySelector(s)?.textContent ?? null, sel)
 
+  /** The checkboxes and switches of the pane, each with its words: the box is small and filled when on, the words are in
+   *  the pane. */
+  const boxes = async (where, count) => {
+    const got = await v(() => {
+      const pane = document.querySelector('#studio [data-ui="inspector"]').getBoundingClientRect()
+      return [...document.querySelectorAll('#studio [data-ui="inspector"] :is([role="checkbox"], [role="switch"])')]
+        .filter((b) => b.checkVisibility())
+        .map((b) => {
+          const words = b.parentElement.querySelector(':scope > span'),
+            on = b.getAttribute('aria-checked') === 'true'
+          return { words: words.textContent, width: Math.round(b.getBoundingClientRect().width), inside: words.getBoundingClientRect().right < pane.right, shown: getComputedStyle(b).borderTopWidth !== '0px' && (!on || getComputedStyle(b).backgroundColor !== getComputedStyle(b.parentElement).backgroundColor) }
+        })
+    })
+    ;(report.boxes ??= {})[where] = got
+    assert(got.length === count && got.every((b) => b.width <= 36 && b.inside && b.shown), `${where}: a checkbox or its words: ` + JSON.stringify(got))
+  }
+
   const glBefore = await v(() => window.__gl.length)
   await v(() => window.__studio.ui.show('panel:inspector'))
   await v(() => window.__studio.ui.show('ws:charakuru'))
@@ -130,6 +148,7 @@ try {
   await page.waitForTimeout(150)
   assert((await probe()).morph > 0.9, 'the preview does not wear the expression')
   assert.equal(await v(() => document.querySelector('#studio [data-late="face-list"] [data-face="happy"]').getAttribute('aria-pressed')), 'true')
+  await boxes('finished', 1)
   report.finished = { clip: [t0, t1], legs, facts }
 
   // ---- rig ----
@@ -138,6 +157,7 @@ try {
   let p = await probe()
   assert(p.bonesShown > 10 && p.springsShown >= 1, 'the bones do not show: ' + JSON.stringify(p))
   assert.equal(await shown('#studio [data-late="rig-test"] input[type="range"]'), 5)
+  await boxes('rig', 2)
   await page.keyboard.press('Shift+B')
   await frames()
   assert.equal((await probe()).bonesShown, 0, 'Shift+B does not hide the bones')
@@ -160,6 +180,7 @@ try {
   // ---- faces (reviewing Biểu cảm of a finished character) ----
   assert(await run('avatar.step', 'expressions'))
   await loaded('expressions')
+  await boxes('expressions', 1)
   assert(await run('avatar.face', 'surprised'))
   await frames()
   const full = (await probe()).morph
