@@ -1,5 +1,10 @@
 # Rules for agents working in this folder
 
+## Start here
+
+- **You use the Studio** (look at a character, a clip or an effect, take a picture, answer a note, change a project): read [Using the Studio as an agent](docs/studio/agents.md) and nothing else. It has the words, the commands and what is never yours to do.
+- **You change its code, documents or content:** this page, then [the current state](docs/overview/current-state.md), then the skill below that fits. Claude Code lists the same skills through the small files in `.claude/skills`; edit a skill only in `.agents/skills`, then run `node tools/studio/skill-pointers.mjs --write`.
+
 ## Character design, animation and effects
 
 For character design, modeling, materials, static LODs and rest-pose model export, use [`$aaa-character-3d`](.agents/skills/aaa-character-3d/SKILL.md). Respect the current stage and user approvals.
@@ -10,7 +15,7 @@ For ability effects, weapon trails, impacts, cinematic VFX and effect performanc
 
 ## Studio interface
 
-For Studio interface work (panels, commands, keys, wording, `data-*` hooks, accessibility), use [`$studio-ui`](.agents/skills/studio-ui/SKILL.md).
+For Studio interface work (panels, commands, keys, wording, `data-*` hooks, accessibility), use [`$studio-ui`](.agents/skills/studio-ui/SKILL.md). The other skills belong to requests from the Character workshop; their request names them.
 
 ## Keep the game silent while testing
 
@@ -23,7 +28,7 @@ The user works next to these sessions and must not hear the game.
 
 ## Changing shared code
 
-The folder has git with a GitHub remote (`origin`). Edit files directly, commit each change on its own with only your own files, and undo with git. Changes reach `main` only through a GitHub pull request that the user merges (user, 2026-12-21): work on a branch, run the gate, push the branch and open the PR. Never merge into `main` or push `main` yourself. The old `wire-*.py` patch scripts were removed on 2026-12-18; they are kept at tag `patches-frozen`.
+The folder has git with a GitHub remote (`origin`). Edit files directly, commit each change on its own with only your own files, and undo with git. Changes reach `main` only through a GitHub pull request that the user merges (user, 2026-12-21): work on a branch, run the gate, push the branch and open the PR. Never merge into `main` or push `main` yourself.
 
 Models of 5 MB or more (`HIYUKI.glb`) are not committed: they are listed in `.gitignore` and rebuilt from their pipeline (see `docs/production/assets.md`). Do not force-add them.
 
