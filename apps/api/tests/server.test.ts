@@ -20,6 +20,10 @@ import { hearSaves } from '../saves.ts'
 import { init } from '../server.ts'
 import { servers } from './kept.ts'
 
+const [{ RowShelf }, characters, projects, requests, early] = await Promise.all(
+  ['apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/characters.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/requests/store.mjs', 'pipelines/avatar/early-store.mjs'].map((f) => import(new URL('../../../' + f, import.meta.url).href)),
+)
+
 if (!servers) test('the server\'s store', { skip: 'node tests/server-store.mjs starts the servers it needs' }, () => {})
 else {
   const { app, owner, bucket } = servers
@@ -83,12 +87,15 @@ else {
     const db = new DatabaseSync(':memory:')
     const dir = new URL('../', import.meta.url)
     for (const f of readdirSync(dir).filter((f) => /^\d{3}-.+\.sql$/.test(f)).sort()) db.exec(readFileSync(new URL(f, dir), 'utf8'))
+    // What is a folder on a person's computer has tables here only.
+    const folders = readFileSync(new URL('postgres/002-workshop.sql', dir), 'utf8').match(/(?<=^create table )\w+/gm)!
+    assert.equal(folders.length, 5)
     const local = db.prepare("select t.name || '.' || c.name || ' ' || lower(c.type) col from sqlite_master t join pragma_table_info(t.name) c where t.type='table' and t.name not like 'sqlite%'").all().map((r) => String(r.col))
     const c = new pg.Client({ connectionString: owner })
     await c.connect()
     try {
       const { rows } = await c.query("select table_name || '.' || column_name || ' ' || case when data_type='bigint' then 'integer' when data_type='json' then 'text' else data_type end col from information_schema.columns where table_schema='public' and table_name<>'schema_migrations' and column_name not in ('tenant','rowid')")
-      assert.deepEqual(rows.map((r) => r.col).sort(), local.sort())
+      assert.deepEqual(rows.map((r) => r.col).filter((col) => !folders.includes(col.split('.')[0])).sort(), local.sort())
       const { rows: open } = await c.query("select relname from pg_class where relnamespace='public'::regnamespace and relkind='r' and relname<>'schema_migrations' and not (relrowsecurity and relforcerowsecurity)")
       assert.deepEqual(open, [])
       const { rows: keys } = await c.query("select conrelid::regclass::text t, conname, contype from pg_constraint k where contype in ('p','u','f') and connamespace='public'::regnamespace and conrelid<>'schema_migrations'::regclass and conkey[1] <> (select attnum from pg_attribute where attrelid=k.conrelid and attname='tenant')")
@@ -96,7 +103,7 @@ else {
       const { rows: words } = await c.query("select c.conrelid::regclass::text t, a.attname from pg_constraint c join pg_attribute a on a.attrelid=c.conrelid and a.attnum=any(c.conkey) where c.contype='p' and c.connamespace='public'::regnamespace and a.atttypid='text'::regtype and a.attcollation<>(select oid from pg_collation where collname='C')")
       assert.deepEqual(words, [], 'a key ordered as words, not as bytes')
       // Again changes nothing; two at once wait for each other.
-      assert.deepEqual(await Promise.all([migrate(owner), migrate(owner)]), [1, 1])
+      assert.deepEqual(await Promise.all([migrate(owner), migrate(owner)]), [2, 2])
     } finally {
       await c.end()
     }
@@ -219,6 +226,46 @@ else {
     } finally {
       await line.close()
     }
+  })
+
+  test('the workshop on two servers: every small save is kept, one request runs, and no file goes that a character names', async () => {
+    const [a, b] = both(), shelf = [new RowShelf(a, demoId), new RowShelf(b, demoId)]
+    const id: string = await characters.createCharacter(shelf[0], { name: 'Mẫu' })
+    const count = (path: string, by: { character(id: string): any }) => early.updateCharacter(by.character(id), (p: any) => void (p.app = { ...p.app, [path]: (p.app?.[path] ?? 0) + 1 }), { retries: 50 })
+    await Promise.all(Array.from({ length: 12 }, (_, i) => count(i % 3 ? 'x' : 'y', shelf[i % 2])))
+    const at = async (n = 0) => (await projects.readProject(shelf[n].character(id))).project
+    assert.deepEqual([(await at()).app.x, (await at(1)).app.y], [8, 4])
+
+    // One request for the project, whichever server is asked; its reports come in by both.
+    const stores = shelf.map((s) => requests.requestStore(s)), project = await at()
+    const make = (n: number) => stores[n].create({ characterId: id, kind: 'image-fix', project })
+    const made = await Promise.all([make(0), make(1), make(0), make(1)])
+    const begun = await Promise.allSettled(made.map((r: { id: string }, i: number) => stores[(i + 1) % 2].begin(r.id)))
+    assert.equal(begun.filter((r) => r.status === 'fulfilled').length, 1)
+    const { id: running } = await stores[0].current()
+    assert.equal((await stores[1].current()).stage, 'lock')
+    await stores[1].progress(running, { step: 1, steps: 2, line: 'nửa chừng' })
+    assert.equal((await stores[0].current()).line, 'nửa chừng')
+    const ended = await Promise.allSettled([stores[0].complete(running, async () => {}), stores[1].cancel(running)])
+    assert.deepEqual([ended.filter((r) => r.status === 'fulfilled').length, await stores[0].current(), await shelf[1].character(id).state('project.request.json')], [1, null, null])
+
+    // The same bytes let go by one character while another, on the other server, takes them.
+    const bytes = (n: number) => Buffer.from('cùng tệp ' + n), folder = nameOf(demoId, 'avatars', 'files')
+    const other: string = await characters.createCharacter(shelf[1], { name: 'Hai' })
+    for (let n = 0; n < 12; n++) {
+      const one = shelf[0].character(id), two = shelf[1].character(other)
+      await one.write('work/a.bin', bytes(n))
+      await Promise.all([one.remove('work/a.bin'), wait(n % 4).then(() => two.write('work/b.bin', bytes(n)))])
+      assert.deepEqual(await two.read('work/b.bin'), bytes(n))
+    }
+    // Only what a character names is left, and what a stopped save left goes after a week.
+    const names = async () => (await a.files.list(folder)).map((f) => f.name)
+    assert.deepEqual(await names(), [`${folder}/${hash(bytes(11))}`])
+    await a.files.add(`${folder}/${hash('lost')}`, Buffer.from('lost'))
+    assert.deepEqual([await shelf[0].sweep(), await shelf[1].sweep(Date.now() + 60000), (await names()).length], [0, 1, 1])
+    // Another account sees none of it.
+    const stranger = new RowShelf(storeOf(randomUUID()), demoId)
+    assert.deepEqual([await stranger.ids(), await stranger.character(id).state(), await stranger.character(other).read('work/b.bin')], [[], null, null])
   })
 
   test('files left by a save that ended half way are swept after a week, and never one a row names', async () => {

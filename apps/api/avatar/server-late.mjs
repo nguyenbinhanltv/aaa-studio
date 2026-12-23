@@ -8,15 +8,12 @@
 //   GET   /api/motions                      motions registered for every character (VRMA)
 //   POST  /api/motions?name=NAME            register a VRMA (body: the file)
 //   GET   /api/motions/:id.vrma             the file
-// Motions are kept app-wide under the data root (<root>/motions/), not per character: a
+// Motions are kept for the whole shelf (store/folders.mjs), not per character: a
 // motion is the user's, used to try any character, and a .charakit stays a character.
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import {randomBytes} from 'node:crypto';
-import {dataRoot,validId} from './store/paths.mjs';
-import {readProject,saveLocked,withLock,FolderFiles,fileIn,StoreError} from './store/project-folder.mjs';
-import {characterFolder} from './store/characters.mjs';
-import {atomicWrite} from './store/atomic.mjs';
+import {dataRoot} from './store/paths.mjs';
+import {characterIn,shelfOf} from './store/folders.mjs';
+import {readProject,saveLocked,StoreError} from './store/project-folder.mjs';
 import {isFinished} from './store/progress.mjs';
 import {currentReviewVRM,validGazeScale} from '../../../packages/avatar/review-vrm.mjs';
 import {currentExpressions,currentExpressionIntegration} from '../../../packages/avatar/expression-authoring.mjs';
@@ -51,20 +48,13 @@ export function metadataOf(info){
  return {name:info.name,authors:[info.author],version:info.version,contactInformation:info.contact,
   avatarPermission:info.avatar,commercialUsage:info.commercial,modification:info.modify,creditNotation:info.credit};
 }
-// A small save from a screen. Those of one character run one after the other, each on what the one before it wrote: two
-// fields changed at once are both kept. Another writer's save (another window, the agent's result) is waited for under the
-// folder's lock. An edit that answers false saves nothing.
-const small=new Map();
-function change(folder,edit){
- const run=(small.get(folder)??Promise.resolve()).then(()=>withLock(folder,async()=>{
-  const {project,stamp}=await readProject(folder),out=edit(project);
-  if(out!==false)await saveLocked(folder,project,new FolderFiles(folder),{expected:stamp,snapshot:false});
-  return out;
- }));
- const over=run.catch(()=>{}).then(()=>{if(small.get(folder)===over)small.delete(folder);});
- small.set(folder,over);
- return run;
-}
+// A small save from a screen. The writers of a character take turns, each on what the one before it wrote: two fields
+// changed at once are both kept. An edit that answers false saves nothing.
+const change=(c,edit)=>c.held(async()=>{
+ const {project,stamp}=await readProject(c),out=edit(project);
+ if(out!==false)await saveLocked(c,project,null,{expected:stamp,snapshot:false});
+ return out;
+});
 
 export function applyInfo(p,patch){
  const info={...infoOf(p)};
@@ -80,9 +70,9 @@ export function applyInfo(p,patch){
 }
 
 /* ---------- what the late screens need in GET /api/characters/:id ---------- */
-export async function lateDetail(p,id,folder){
+export async function lateDetail(p,id,c){
  const e=currentExpressions(p),integrated=!!currentExpressionIntegration(p),review=currentReviewVRM(p);
- let vrmSize=0;if(review)try{vrmSize=(await fs.stat(fileIn(folder,review.path))).size;}catch{}
+ const vrmSize=review?(await c.stats([review.path])).get(review.path)?.size??0:0;
  const warnings=p.springVerification?.warnings||[];
  return {info:infoOf(p),vrmSize,gazeScale:validGazeScale(p.gazeScale)?p.gazeScale:1,
   // The authored expression head until the VRM step puts the expressions on the body.
@@ -91,10 +81,8 @@ export async function lateDetail(p,id,folder){
 }
 
 /* ---------- motions (app-wide) ---------- */
-export const motionsDir=root=>path.join(root,'motions');
-async function readMotions(root){try{const list=JSON.parse(await fs.readFile(path.join(motionsDir(root),'motions.json'),'utf8'));return Array.isArray(list)?list:[];}catch{return [];}}
 const motionURL=m=>`${apiBase()}/motions/${m.id}.vrma`;
-export async function listMotions(root){return (await readMotions(root)).map(m=>({id:m.id,name:m.name,url:motionURL(m),createdAt:m.createdAt}));}
+const listMotions=async root=>(await shelfOf(root).motions()).map(m=>({id:m.id,name:m.name,url:motionURL(m),createdAt:m.createdAt}));
 // A VRM animation is a binary glTF whose JSON names the VRMC_vrm_animation extension.
 export function checkVRMA(bytes){
  const b=Buffer.from(bytes);
@@ -103,13 +91,10 @@ export function checkVRMA(bytes){
  if(!json.extensions?.VRMC_vrm_animation)throw new ApiError('bad_request','VRM アニメーション（VRMC_vrm_animation）を含むファイルを選んでください。');
  return json;
 }
-export async function addMotion(root,bytes,name){
+async function addMotion(root,bytes,name){
  checkVRMA(bytes);
- const dir=motionsDir(root);await fs.mkdir(dir,{recursive:true});
- const id='m_'+randomBytes(5).toString('hex'),clean=String(name||'').replace(/\.vrma$/i,'').replace(/[\x00-\x1f]/g,'').trim().slice(0,80)||id;
- await atomicWrite(path.join(dir,id+'.vrma'),bytes);
- const list=await readMotions(root);list.push({id,name:clean,createdAt:new Date().toISOString()});
- await atomicWrite(path.join(dir,'motions.json'),Buffer.from(JSON.stringify(list,null,2)));
+ const shelf=shelfOf(root),id='m_'+randomBytes(5).toString('hex'),clean=String(name||'').replace(/\.vrma$/i,'').replace(/[\x00-\x1f]/g,'').trim().slice(0,80)||id;
+ await shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString()},bytes));
  return {id,name:clean,url:motionURL({id})};
 }
 
@@ -125,36 +110,35 @@ export function createLateHandler({root=dataRoot()}={}){
     }
     const m=/^\/api\/motions\/(m_[0-9a-f]{10})\.vrma$/.exec(pathname);
     if(!m||!['GET','HEAD'].includes(req.method))throw new StoreError('not_found','モーションが見つかりません。');
-    const bytes=await fs.readFile(path.join(motionsDir(root),m[1]+'.vrma')).catch(()=>{throw new StoreError('not_found','モーションが見つかりません。');});
+    const bytes=await shelfOf(root).motion(m[1]);if(!bytes)throw new StoreError('not_found','モーションが見つかりません。');
     res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':bytes.length,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});
     res.end(req.method==='HEAD'?undefined:bytes);return true;
    }
    const m=/^\/api\/characters\/([^/]+)\/(info|gaze|finish|review)$/.exec(pathname);
    if(!m)return false;
-   const [,id,action]=m;if(!validId(id))throw new StoreError('not_found','キャラクターが見つかりません。');
-   const folder=characterFolder(id,root);
+   const [,id,action]=m,c=characterIn(root,id);
    // While the agent works on this character, the screen does not save into it.
    if(req.method!=='GET')await requestStore(root).assertWritable(id);
    if(action==='info'){
     if(req.method!=='PATCH')throw new ApiError('method_not_allowed');
-    const patch=await readJSON(req),info=await change(folder,p=>applyInfo(p,patch));
+    const patch=await readJSON(req),info=await change(c,p=>applyInfo(p,patch));
     return sendJSON(res,200,{info}),true;
    }
    if(action==='gaze'){
     if(req.method!=='PATCH')throw new ApiError('method_not_allowed');
     const {scale}=await readJSON(req);
     if(!validGazeScale(scale))throw new ApiError('bad_request','視線の動く大きさは 50〜250% で指定してください。');
-    const gazeScale=await change(folder,p=>p.gazeScale=Math.round(scale*100)/100);
+    const gazeScale=await change(c,p=>p.gazeScale=Math.round(scale*100)/100);
     return sendJSON(res,200,{gazeScale}),true;
    }
    if(action==='review'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');
-    await moveStep(folder,'review',{check:reviewReady});
+    await moveStep(c,'review',{check:reviewReady});
     return sendJSON(res,200,{ok:true,id,step:'review'}),true;
    }
    if(action==='finish'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');
-    await change(folder,p=>{
+    await change(c,p=>{
      if(!currentReviewVRM(p))throw new ApiError('no_vrm','動作確認できる VRM がまだありません。');
      if(isFinished(p))return false;
      p.app={...(p.app||{}),finished:true};

@@ -1,8 +1,7 @@
-// The one request the app works on with the agent (plan.md section 4). It lives in
-// <data root>/request.json so it survives an app restart; only server processes write it (the
-// agent reports through pipelines/avatar/agent-session.mjs and the HTTP API). In the Studio the
-// Vite server and the local API can both serve a project (one after the other): the state is read
-// again when request.json changed on disk.
+// The one request the app works on with the agent (plan.md section 4). It is request.json, one of
+// the papers of a shelf (../store/folders.mjs), so it survives an app restart; only server processes
+// write it (the agent reports through pipelines/avatar/agent-session.mjs and the HTTP API). Several
+// may serve a project: the state is read again when another one wrote it.
 //
 //   copied  the user copied the request text; waiting for the paste
 //   lock    the agent ran `begin`; the screen of that character is locked
@@ -19,18 +18,15 @@
 // offers to take it back (cancel, as the kit does) or to close it (`close`: the request ends as
 // `expired`, what the agent saved stays, like a failure). A report on a closed request tells the
 // agent to stop (code cancelled).
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import {randomBytes} from 'node:crypto';
-import {atomicWrite,digest,retry} from '../store/atomic.mjs';
-import {StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE,readProject,readProjectBytes,saveLocked,withLock,FolderFiles,sweep} from '../store/project-folder.mjs';
-import {characterFolder} from '../store/characters.mjs';
-import {dataRoot,validId} from '../store/paths.mjs';
+import {dataRoot,validId,StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE} from '../store/paths.mjs';
+import {shelfOf,characterIn} from '../store/folders.mjs';
+import {readProject,saveLocked,sweep} from '../store/project-folder.mjs';
 import {readSettings} from '../store/settings.mjs';
 import {KINDS} from './registry.mjs';
 import {kindFor,pick,str} from './kind.mjs';
 
-export const REQUEST_FILE='request.json';
+const REQUEST_FILE='request.json';
 export const RUNNING=Object.freeze(['lock','run']);
 /** How long a request may go without a sign from the agent before the screen offers to take it back or close it. */
 export const REQUEST_LIMIT_MS=30*60*1000;
@@ -69,27 +65,28 @@ const say=(key,lang,...a)=>{const m=MESSAGES[key][lang]??MESSAGES[key].en;return
 
 export class RequestStore{
  constructor(root=dataRoot(),{kinds=KINDS,language}={}){
-  this.root=root;this.kinds=kinds;this.language=language||(async()=>{try{return (await readSettings(root)).language;}catch{return 'ja';}});this.state=null;this.stamp=null;this.busy=0;this.queue=Promise.resolve();
+  this.shelf=shelfOf(root);this.kinds=kinds;this.language=language||(async()=>{try{return (await readSettings(this.shelf)).language;}catch{return 'ja';}});
+  this.kept=null;this.stamp=null;   // what was read last, and when it was written
+  this.state=null;                  // what the change that runs now works on (serial)
  }
- async fileStamp(){const s=await fs.stat(this.file).catch(()=>null);return s?`${s.mtimeMs}:${s.size}`:'none';}
- get file(){return path.join(this.root,REQUEST_FILE);}
+ character(r){return characterIn(this.shelf,r.characterId);}
  async load(){
-  if(this.state&&this.busy)return this.state;
-  const stamp=await this.fileStamp();
-  if(this.state&&stamp===this.stamp)return this.state;
-  this.stamp=stamp;
   let s;
-  try{s=JSON.parse(await fs.readFile(this.file,'utf8'));}
-  catch(e){if(e.code!=='ENOENT')console.warn('依頼の状態を読み取れないため、空にします: '+e.message);s=null;}
+  try{s=JSON.parse(await this.shelf.paper(REQUEST_FILE)??'null');}
+  catch(e){console.warn('依頼の状態を読み取れないため、空にします: '+e.message);s=null;}
   if(!s||s.version!==1||typeof s!=='object')s=fresh();
   if(s.current&&(!validRequestId(s.current.id)||!validId(s.current.characterId)||!this.kinds[s.current.kind]))s.current=null;
   if(!Array.isArray(s.ended))s.ended=[];
-  this.state=s;return s;
+  return s;
  }
- async save(){await atomicWrite(this.file,Buffer.from(JSON.stringify(this.state,null,2)));this.stamp=await this.fileStamp();}
- // One change at a time.
- serial(fn){const r=this.queue.then(async()=>{await this.load();this.busy++;try{return await fn();}finally{this.busy--;}});this.queue=r.catch(()=>{});return r;}
- async current(){await this.load();return this.state.current;}
+ save(){return this.shelf.keepPaper(REQUEST_FILE,JSON.stringify(this.state,null,2));}
+ // One change at a time, on a reading of its own: who only asks sees what is kept, and a change that failed leaves nothing.
+ serial(fn){return this.shelf.alone(async()=>{this.state=await this.load();return fn();});}
+ async current(){
+  const stamp=await this.shelf.paperStamp(REQUEST_FILE);
+  if(!this.kept||stamp!==this.stamp){const s=await this.load();this.kept=s;this.stamp=stamp;}
+  return this.kept.current;
+ }
  async jobFor(characterId){const c=await this.current();return c?.characterId===characterId?summary(c):null;}
  async isLocked(characterId){const c=await this.current();return !!c&&c.characterId===characterId&&RUNNING.includes(c.stage);}
  // For every screen save of a character (PATCH routes of the steps): 409 while the agent works on it.
@@ -119,7 +116,7 @@ export class RequestStore{
    if(!kind)throw new StoreError('bad_request',lang==='ja'?'依頼の種類が正しくありません。':'Unknown request kind.');
    const c=this.state.current;
    if(c&&RUNNING.includes(c.stage)){
-    let other=c.characterId;try{other=(await readProject(characterFolder(c.characterId,this.root))).project.name;}catch{}
+    let other=c.characterId;try{other=(await readProject(this.character(c))).project.name;}catch{}
     throw new StoreError('request_busy',say('busy',lang,other));
    }
    const reuse=validRequestId(id)&&c?.id!==id&&!this.state.ended.some(e=>e.id===id);
@@ -145,7 +142,7 @@ export class RequestStore{
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',lang));
    const resumed=RUNNING.includes(r.stage);
    if(!resumed){
-    await keepBase(characterFolder(r.characterId,this.root));
+    await keepBase(this.character(r));
     const t=now();Object.assign(r,{stage:'lock',line:'',index:-1,progress:0,updatedAt:t,seenAt:t});await this.save();
    }else{r.seenAt=now();await this.save();}   // A7: a resumed begin is a sign of the agent (the step stays)
    return {request:r,resumed};
@@ -156,7 +153,7 @@ export class RequestStore{
   return this.serial(async()=>{
    const r=await this.find(id);
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',await this.language()));
-   if(r.stage==='copied')await keepBase(characterFolder(r.characterId,this.root));   // a missed begin
+   if(r.stage==='copied')await keepBase(this.character(r));   // a missed begin
    const n=Number.isInteger(steps)&&steps>0?steps:r.steps.length||1;
    if(Number.isInteger(step)&&step>0){r.index=Math.min(step-1,Math.max(r.steps.length-1,0));r.progress=Math.max(0,Math.min(0.99,(step-1)/n));}
    if(line!==undefined)r.line=str(line,200);
@@ -171,7 +168,7 @@ export class RequestStore{
    const r=await this.find(id);
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',await this.language()));
    await finishing(r,this.kinds[r.kind]);
-   await dropBase(characterFolder(r.characterId,this.root));
+   await dropBase(this.character(r));
    await this.end('completed');
    return r;
   });
@@ -182,7 +179,7 @@ export class RequestStore{
    const r=await this.find(id);
    if(r.stage==='failed')return r;
    r.stage='failed';r.error={message:str(reason,1000)||say('failNoReason',r.lang)};r.updatedAt=now();
-   await dropBase(characterFolder(r.characterId,this.root));
+   await dropBase(this.character(r));
    await this.save();return r;
   });
  }
@@ -192,7 +189,7 @@ export class RequestStore{
   return this.serial(async()=>{
    const r=this.state.current;
    if(!r||r.id!==id)throw new StoreError('not_found',say('unknown',await this.language()));
-   if(RUNNING.includes(r.stage))await restoreBase(characterFolder(r.characterId,this.root));
+   if(RUNNING.includes(r.stage))await restoreBase(this.character(r));
    await this.end(r.stage==='failed'?'dismissed':'cancelled');
    return null;
   });
@@ -214,7 +211,7 @@ export class RequestStore{
    const r=this.state.current,lang=await this.language();
    if(!r||r.id!==id)throw new StoreError('not_found',say('unknown',lang));
    if(!staleness(r).stale)throw new StoreError('bad_stage',say('notStale',lang));
-   if(RUNNING.includes(r.stage))await dropBase(characterFolder(r.characterId,this.root));
+   if(RUNNING.includes(r.stage))await dropBase(this.character(r));
    await this.end('expired');return null;
   });
  }
@@ -226,46 +223,45 @@ export class RequestStore{
 }
 
 /* ---------- the character's state before the request ---------- */
-const baseFile=folder=>path.join(folder,REQUEST_BASE_FILE);
-async function keepBase(folder){
- const bytes=await readProjectBytes(folder);
+async function keepBase(c){
+ const bytes=await c.state();
  if(!bytes)throw new StoreError('not_found','キャラクターが見つかりません。');
- await atomicWrite(baseFile(folder),bytes);
+ await c.keepState(REQUEST_BASE_FILE,bytes);
 }
-async function dropBase(folder){await retry(()=>fs.rm(baseFile(folder),{force:true})).catch(()=>{});}
+const dropBase=c=>c.keepState(REQUEST_BASE_FILE,null).catch(()=>{});
 // Put project.json back as it was at begin. What the agent saved meanwhile becomes the
 // previous generation (so its files stay one generation), then unused files are swept.
-async function restoreBase(folder){
- let base;try{base=await fs.readFile(baseFile(folder));}catch(e){if(e.code==='ENOENT')return;throw e;}
- await withLock(folder,async()=>{
-  const current=await readProjectBytes(folder);
-  if(current&&digest(current)!==digest(base)){
-   await atomicWrite(path.join(folder,PREVIOUS_FILE),current);
-   await atomicWrite(path.join(folder,PROJECT_FILE),base);
+async function restoreBase(c){
+ const base=await c.state(REQUEST_BASE_FILE);if(!base)return;
+ await c.held(async()=>{
+  const current=await c.state();
+  if(current&&!current.equals(base)){
+   await c.keepState(PREVIOUS_FILE,current);
+   await c.keepState(PROJECT_FILE,base);
   }
-  await dropBase(folder);
+  await dropBase(c);
+  await sweep(c).catch(()=>{});
  });
- await sweep(folder).catch(()=>{});
 }
 
 // Move the character to the step a completed request leads to (project.json app.step).
 // No new generation: the agent's registrations already made them.
-export async function moveStep(folder,to,{check}={}){
- return withLock(folder,async()=>{
-  const {project,stamp}=await readProject(folder);
+export async function moveStep(c,to,{check}={}){
+ return c.held(async()=>{
+  const {project,stamp}=await readProject(c);
   const problem=check?.(project);
   if(problem)throw new StoreError('not_ready',problem);
   if(!to)return project;
   project.app={...(project.app&&typeof project.app==='object'?project.app:{}),step:to};
-  await saveLocked(folder,project,new FolderFiles(folder),{expected:stamp,snapshot:false});
+  await saveLocked(c,project,null,{expected:stamp,snapshot:false});
   return project;
  });
 }
 
-const stores=new Map();
-// The store of a data root, shared by every handler of the server process.
-export function requestStore(root=dataRoot(),options){
- const key=path.resolve(root);
- if(!stores.has(key))stores.set(key,new RequestStore(key,options));
- return stores.get(key);
+const stores=new WeakMap();
+// The store of a shelf, shared by every handler of the server process.
+export function requestStore(root=dataRoot()){
+ const shelf=shelfOf(root);
+ if(!stores.has(shelf))stores.set(shelf,new RequestStore(shelf));
+ return stores.get(shelf);
 }

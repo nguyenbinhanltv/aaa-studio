@@ -44,13 +44,13 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
     const store = notesStore(id, legacy)
     if (req.method === 'GET' && url.startsWith('/__studio/notes/shots/')) {
       const name = url.slice('/__studio/notes/shots/'.length).split('?')[0]
-      const picture = name.endsWith('.jpg') && store.picture(name.slice(0, -4))
+      const picture = name.endsWith('.jpg') && await store.picture(name.slice(0, -4))
       if (!picture) return send(res, 404, {})
       res.setHeader('Content-Type', 'image/jpeg')
       res.setHeader('Cache-Control', 'no-store')
       return res.end(picture)
     }
-    if (req.method === 'GET') return send(res, 200, store.load())
+    if (req.method === 'GET') return send(res, 200, await store.load())
     if (req.method !== 'POST') return send(res, 405, {})
     const data = JSON.parse(await body(req)) as { note: Note; image?: string }
     const n = data.note
@@ -58,10 +58,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
     if (data.image) {
       const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(data.image)
       if (!m) return send(res, 400, { error: 'bad image' })
-      n.shot = store.keepPicture(n.id, Buffer.from(m[1], 'base64'))
+      n.shot = await store.keepPicture(n.id, Buffer.from(m[1], 'base64'))
     }
     n.updated = new Date().toISOString()
-    send(res, 200, store.change((notes) => {
+    send(res, 200, await store.change((notes) => {
       const at = notes.findIndex((x) => x.id === n.id)
       if (at < 0) {
         notes.push(n)

@@ -8,6 +8,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { answerNote, newNote, notesStore, placeOf, signed, type Note } from '../notes.ts'
+import { rowNotes } from '../notes-rows.ts'
+import { LocalStore } from '../local.ts'
+import { localOnly, open } from './kept.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const node = promisify(execFile)
@@ -25,7 +28,7 @@ test('a note says who wrote each entry; the Studio\'s own are the user\'s', () =
   assert.equal(old.reply, 'done so')
 })
 
-test('programs that write at once lose nothing, and one that was stopped holds nobody up', async () => {
+test('programs that write at once lose nothing, and one that was stopped holds nobody up', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
   const store = notesStore('studio-demo', false, tmp.path)
   const dir = join(tmp.path, 'projects/studio-demo/annotations')
@@ -33,16 +36,16 @@ test('programs that write at once lose nothing, and one that was stopped holds n
   writeFileSync(join(dir, 'notes.lock'), '')
   utimesSync(join(dir, 'notes.lock'), 1, 1)
   const place = placeOf([{ id: 'knight', name: 'Knight' }], { item: 'knight' })!
-  store.change((all) => all.push(newNote(place, 'the first', 'me')))
+  await store.change((all) => all.push(newNote(place, 'the first', 'me')))
   const write = `import { newNote, notesStore } from ${JSON.stringify(join(root, 'apps/api/notes.ts'))}
     const s = notesStore('studio-demo', false, ${JSON.stringify(tmp.path)})
-    for (let i = 0; i < 25; i++) s.change((all) => all.push(newNote({ item: 'knight', itemName: 'Knight' }, 'x', 'p')))`
+    for (let i = 0; i < 25; i++) await s.change((all) => all.push(newNote({ item: 'knight', itemName: 'Knight' }, 'x', 'p')))`
   await Promise.all(Array.from({ length: 4 }, () => node(process.execPath, ['--input-type=module', '-e', write])))
-  assert.equal(store.load().length, 101)
+  assert.equal((await store.load()).length, 101)
   assert.deepEqual(readdirSync(dir).sort(), ['notes.json', 'notes.md', 'shots'])
 })
 
-test('the command line lists, adds and answers in English, in the store or through a running Studio', async () => {
+test('the command line lists, adds and answers in English, in the store or through a running Studio', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-note-cli-'))
   const none = await run(tmp.path, 'list', ...P)
   assert.equal(none.stdout, '')
@@ -85,4 +88,31 @@ test('the command line lists, adds and answers in English, in the store or throu
     studio.close()
   }
   await assert.rejects(cli(tmp.path, 'list', '--at', 'https://example.com', ...P), /only a Studio on this computer/)
+})
+
+test('the notes of a project on either store: many at once are all kept, a picture has its name in the note', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
+  const s = await open(join(tmp.path, 'home'))
+  try {
+    const notes = s instanceof LocalStore ? notesStore('p-one', false, s.root) : rowNotes(s, 'p-one')
+    const other = s instanceof LocalStore ? notesStore('p-two', false, s.root) : rowNotes(s, 'p-two')
+    assert.deepEqual([await notes.load(), await notes.picture('n20261224-093000-k3f')], [[], undefined])
+    const place = { item: 'knight', itemName: 'Knight' }
+    const written = await Promise.all(Array.from({ length: 12 }, (_, i) => notes.change((all) => (all.push(newNote(place, 'số ' + i, 'user')), all.at(-1)!))))
+    assert.deepEqual((await notes.load()).map((n) => n.text).sort(), written.map((n) => n.text).sort())
+    const [first, second] = await notes.load(), jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+    const shot = await notes.keepPicture(first.id, jpeg)
+    await Promise.all([
+      notes.change((all) => void Object.assign(all.find((n) => n.id === first.id)!, { shot })),
+      notes.change((all) => void all.splice(0, all.length, ...all.map((n) => (n.id === first.id ? answerNote(n, 'Helper', 'fixed', 'xong') : n)))),
+      notes.change((all) => void all.splice(all.findIndex((n) => n.id === second.id), 1)),
+    ])
+    const now = await notes.load()
+    assert.deepEqual([now.length, now[0].id, now[0].status, now[0].shot, now[0].history?.at(-1)?.text], [11, first.id, 'fixed', `shots/${first.id}.jpg`, 'xong'])
+    assert.deepEqual([await notes.picture(first.id), await notes.picture(now[1].id), await notes.picture('../notes')], [jpeg, undefined, undefined])
+    await assert.rejects(notes.change((all) => { all.length = 0; throw Error('stopped') }), /stopped/)
+    assert.deepEqual([(await notes.load()).length, await other.load(), await other.picture(first.id)], [11, [], undefined])
+  } finally {
+    await s.close()
+  }
 })

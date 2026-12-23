@@ -17,8 +17,8 @@ import {readSettings} from '../../apps/api/avatar/store/settings.mjs';
 import {IMAGE_KEYS,slotOf,marksOf} from '../../packages/avatar/steps/early-data.mjs';
 import {keyPrefix,idOf,isMain} from './early-store.mjs';
 
-const OVERLAY_DIR='work/marks';
-export const overlayPath=(folder,key)=>path.join(folder,...OVERLAY_DIR.split('/'),key+'.png');
+/** The picture of an image with the user's marks, among a character's files. */
+export const overlayName=key=>`work/marks/${key}.png`;
 
 export async function earlyInfo(target,{root}={}){
  const folder=resolveCharacter(target,root),{project:p}=await readProject(folder);
@@ -27,7 +27,7 @@ export async function earlyInfo(target,{root}={}){
  const images=IMAGE_KEYS.map(key=>{const v=l.versions.find(v=>v.id===l.slots[slotOf(key)]?.adopted);return {key,slot:slotOf(key),file:abs(v?.path),sha256:v?.sha256||null,width:v?.width||null,height:v?.height||null};});
  const m=marksOf(p),number=new Map(m.items.map((n,i)=>[n.id,i+1]));
  const marks=m.items.map(n=>({number:number.get(n.id),image:n.key,type:n.type,color:n.color,points:n.points,note:n.note}));
- const overlays=Object.fromEntries([...new Set(m.items.filter(n=>n.type!=='whole').map(n=>n.key))].map(k=>[k,overlayPath(folder,k)]).filter(([,f])=>fs.existsSync(f)));
+ const overlays=Object.fromEntries([...new Set(m.items.filter(n=>n.type!=='whole').map(n=>n.key))].map(k=>[k,fileIn(folder,overlayName(k))]).filter(([,f])=>fs.existsSync(f)));
  const w=p.production,model=d=>d?{id:d.id,file:abs(d.path),...(d.orientation?{orientation:d.orientation}:{}),...(d.tripo?{tripo:d.tripo}:{})}:null;
  return {
   id:idOf(folder),name:p.name,folder,keyPrefix:keyPrefix(folder),settings,

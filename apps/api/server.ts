@@ -137,9 +137,9 @@ const ANSWER: { [N in Inside]: (c: Call<N extends Within ? Tx : LocalStore>, a: 
   'remarks.add': remark,
   'remarks.old.list': remarks,
   'remarks.old.add': remark,
-  'notes.list': async ({ s, p }, { status, item }) => (await notes(s, p)).load().filter((n) => (!status || n.status === status) && (!item || n.item === item)).map(signed),
+  'notes.list': async ({ s, p }, { status, item }) => (await (await notes(s, p)).load()).filter((n) => (!status || n.status === status) && (!item || n.item === item)).map(signed),
   async 'notes.picture'({ s, p }, { note }) {
-    const picture = (await notes(s, p)).picture(note)
+    const picture = await (await notes(s, p)).picture(note)
     ensure(picture, 'NOT_FOUND')
     return picture
   },

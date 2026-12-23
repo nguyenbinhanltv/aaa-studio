@@ -1,4 +1,4 @@
-// ⑤ One change to a character folder from a command or a route: load project.json and its files, apply the change,
+// ⑤ One change to a character from a command (its id or folder) or a route: load project.json and its files, apply the change,
 // save with the stamp that was read. A save that lost a race with another writer (the screen's autosave, say) is
 // redone once from the new state; the change functions are written to be safe to run again.
 import path from 'node:path';
@@ -7,7 +7,7 @@ import {resolveCharacter} from '../../apps/api/avatar/store/characters.mjs';
 import {loadProject,saveProject,StoreError} from '../../apps/api/avatar/store/project-folder.mjs';
 
 export async function updateCharacter(target,change,{snapshot=true,root,retries=2}={}){
- const folder=resolveCharacter(target,root);
+ const folder=typeof target==='string'?resolveCharacter(target,root):target;
  for(let attempt=0;;attempt++){
   const {project,files,stamp}=await loadProject(folder);
   const result=await change(project,files,folder);

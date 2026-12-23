@@ -27,7 +27,7 @@ After [H0](#what-h0-found), the same day:
 
 ## What stands in the way today
 
-Read in the code of `main` at `8e911e81`, before H1. H1 took away rows 2 and 4, H2 rows 3 and half of 7.
+Read in the code of `main` at `8e911e81`, before H1. H1 took away rows 2 and 4, H2 rows 3 and half of 7, H4 row 5.
 
 | | Today | Where |
 |---|---|---|
@@ -35,7 +35,7 @@ Read in the code of `main` at `8e911e81`, before H1. H1 took away rows 2 and 4, 
 | 2 | *Gone with H1.* The database is called synchronously, on about 140 lines in 14 files. A PostgreSQL client is asynchronous, so every caller changes, not only `db.ts` | `apps/api/db.ts`, `apps/api/catalog.ts`, `apps/api/release.ts`, `apps/api/jobs.ts` |
 | 3 | *Gone with H2, on the server's store.* One writer per store, held by `writer.lock`. Nothing in the code had to think about two writers | `apps/api/db.ts` |
 | 4 | *Gone with H1.* Files are written while a transaction is open: a save stores the model and the document inside it | `editor` in `apps/api/editor.ts` |
-| 5 | Characters, notes and their pictures are folders, not rows. The character engine reads its files synchronously and replaces `project.json` by a rename | `apps/api/avatar/store/project-folder.mjs`, `apps/api/notes.ts` |
+| 5 | *Gone with H4, on the server's store.* Characters, notes and their pictures are folders, not rows. The character engine reads its files synchronously and replaces `project.json` by a rename | `apps/api/avatar/store/project-folder.mjs`, `apps/api/notes.ts` |
 | 6 | `studio-demo` is the same project ID for everyone, so a project ID alone cannot say whose row it is | `apps/api/registry.ts` |
 | 7 | *On its way in, gone with H2.* A model travels as base64 inside JSON and may be 22 MB at most | `checkGlb` in `apps/api/uploads.ts` |
 | 8 | The network policy lets the pods talk to nothing in the cluster | `k8s/network.yaml` |
@@ -194,8 +194,9 @@ New tables:
 | `codes`, `redemptions`, `referrals` | Gift and discount codes, and who used them |
 | `usage` | Bytes, projects and characters in use for each account, one row that a write locks |
 | `rate_windows` | Calls of the day by API and by MCP |
-| `characters`, `character_files` | A character's `project.json` as `jsonb` with its revision, and the files it names |
-| `studio_notes`, `studio_note_entries` | The notes people write in the Studio, now files |
+| `characters`, `character_files` | A character's `project.json`, the one before it and the one before a request that runs, and the files it holds. The JSON is `text`: the stamp a save names is the SHA-256 of exactly these bytes |
+| `workshop_papers`, `motions` | The workshop's settings and its one request, and the motions of a project |
+| `studio_notes` | The notes people write in the Studio, one row each with its history in it |
 | `private_files` | Which account may load which file that is in no build, such as HIYUKI's model |
 | `orders`, `payments` | Only from the payment round on |
 
@@ -207,7 +208,7 @@ New tables:
 |---|---|
 | Any write | Each transaction that writes first takes a lock on its account (`pg_advisory_xact_lock`), so an account's writes stand in a line, on one server or on several, and two accounts never wait for each other. Reading waits for nobody. This is the rule the store had with `writer.lock`, now one per account, and the cases below rest on it |
 | Two saves of one document | The check that exists: raise `head` only where it is still the base. The second gets `STALE_BASE` and the Studio asks |
-| A character | Its revision is raised the same way |
+| A character | Reading, checking the stamp and saving are one transaction, and so is every step of a request |
 | The next number of a finished character, or of a release | Counted in the transaction that writes it |
 | A job taken by a worker | Taken only where it is still `queued` |
 | A file deleted while another save names it | The file goes inside a transaction that looks again whether a row names it |
@@ -242,12 +243,12 @@ studio-files/
   t/<tenant>/projects/<project>/backups/<uuid>.json         copies taken before a reset
   t/<tenant>/projects/<project>/releases/<name>/<version>/  release packages
   t/<tenant>/projects/<project>/inbox/<name>                files an agent may add as models (H9)
-  t/<tenant>/projects/<project>/characters/<c_id>/<sha256>  a character's files, by content (H4)
-  t/<tenant>/projects/<project>/shots/<note>.jpg            pictures of notes (H4)
+  t/<tenant>/projects/<project>/avatars/files/<sha256>      the characters' files, once for the project
+  t/<tenant>/projects/<project>/annotations/shots/<note>.jpg  pictures of notes
   t/<tenant>/private/<sha256>                               files listed in private_files
 ```
 
-The tree in words: each account has its own prefix; under it the names are those of the folders in AAA_HOME: each project has its objects by SHA-256, its models' pictures, its copies from before a reset, its releases, and later its inbox, its characters' files and its notes' pictures; private files of the account stand beside the projects.
+The tree in words: each account has its own prefix; under it the names are those of the folders in AAA_HOME: each project has its objects by SHA-256, its models' pictures, its copies from before a reset, its releases, its characters' files and its notes' pictures, and later its inbox; private files of the account stand beside the projects.
 
 Files are never shared between accounts, not even equal ones. Otherwise a person could learn that somebody else has a file by uploading it.
 
@@ -263,9 +264,9 @@ Cloudflare's free plan stops a request at 100 MB, so a single file stays under 9
 
 ### Characters and notes
 
-These are the largest change, since their code works on folders. The character engine gets a file interface of its own, asynchronous, with two versions: the folder as it is now, and PostgreSQL with SeaweedFS. `project.json` becomes a row, so a save changes one row instead of renaming a file. The engine's rules, the `.charakit` format and the kit's test data stay the same, and an exported character still opens in the kit.
+The character engine is written once above a *shelf*, one project's characters, and there are two kinds of shelf: folders, as the kit has them, and rows with files in the bucket. The engine's rules, the `.charakit` format and the kit's test data are the same on both, and an exported character still opens in the kit ([what H4 built](#what-h4-built)).
 
-What an agent does with Blender still runs on the person's own computer. The server never runs a script of a user.
+What an agent does with Blender still runs on the person's own computer, in a folder. The server never runs a script of a user.
 
 ## Accounts and sign-in
 
@@ -381,7 +382,7 @@ Nothing a person or a program can see has changed: the 507 recorded API calls an
 - A function that takes a `Tx` cannot write a file: the type has no way to. One that writes files takes a `Store`.
 - A forgotten `await` is the mistake this change invites, because a promise is always true. `ensure()` refuses one, and `apps/api/tests/promises.test.ts` looks for the rest in the code and its tests.
 - `apps/api/tests/store.test.ts` sends saves at the same moment: one is kept whole, the others are told `STALE_BASE`, and a disk that fails leaves no row.
-- **Left for later:** the characters' folders and the user's notes still go round the ports (H4). "Something was saved" (`apps/api/events.ts`) still watches SQLite's own counter; its counterpart for PostgreSQL came with H2.
+- **Left for later:** the characters' folders and the user's notes went round the ports until H4. "Something was saved" (`apps/api/events.ts`) still watches SQLite's own counter; its counterpart for PostgreSQL came with H2.
 
 ## What H2 built
 
@@ -403,7 +404,26 @@ The store a second time, for the server. The Studio does not use it yet: that is
 - Two servers on one account: of four saves at once one is kept and three are told `STALE_BASE`; eight finished characters get the numbers 1 to 8; four jobs go to six workers once each; a model deleted for good while the other server puts it back never leaves a document that names a file that is gone.
 - On the Mac, in those containers, a save takes about 28 ms and a single read 1 ms. In the cluster this is measured again in H3.
 
-**Left for later:** session keys, the characters and the notes still need the local store (H4, H5), and a model still comes back as base64 (H5).
+**Left for later:** session keys still need the local store (H5), and a model still comes back as base64 (H5). The characters and the notes came with H4.
+
+## What H4 built
+
+The workshop and the notes on the server's store. The Studio does not use it yet: that is H5. On a person's computer nothing changed: the same folders, and the same answers to the 507 recorded calls.
+
+| | Where |
+|---|---|
+| **One engine above a shelf.** Creating, saving, requests, remaking, copies, the bin, thumbnails and motions ask a shelf or a character on it. A script still names a character by its folder | `apps/api/avatar/store/folders.mjs` says what both kinds answer to and is the kind for folders |
+| **Characters as rows.** What belongs together is one transaction: a save, a step of a request, the list and the project's index of it. A character without a folder says so to an agent (`folder: null`) and gives its pictures as addresses | `apps/api/avatar/store/rows.mjs`, `apps/api/postgres/002-workshop.sql` |
+| **Files once for a project.** By their SHA-256, so a copy of a character adds rows and no bytes. A file goes when no row of the project names it any more; one that a stopped save left goes after a week | the same |
+| **Notes as rows.** Read, change and write is one transaction | `apps/api/notes-rows.ts`, next to the folder in `apps/api/notes.ts` |
+
+`apps/api/tests/workshop.test.ts` asks the workshop's routes on both stores, as the screen and an agent do. What it showed:
+
+- The kit's workflow data (`tests/fixtures/avatar-workflow.json`): each of the 9 kinds of request from its step to the next, each change of a request's stage and each refusal with its code, and what remaking from each step undoes.
+- A finished character leaves the server as a `.charakit`, becomes a folder on another computer and comes back: the same files with the same bytes. A damaged one leaves nothing behind.
+- Two servers on one account: twelve small saves at once are all kept, of four requests one runs, a request that is stopped on one server and completed on the other ends once, and a file let go by one character while another takes it is still there.
+
+**Left for later:** an agent on the person's own computer needs the character's folder there, and no route gives it yet (H9). Until then a hosted Studio refuses the steps that make a character, as it does today.
 
 ## Rounds
 
@@ -415,7 +435,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H1 · Ports** · done 2026-12-24 | The store's database and file calls become asynchronous behind two ports, still on SQLite and folders | The full gate passes and every recorded API call answers as before; nothing visible changed |
 | **H2 · Adapters** · done 2026-12-24 | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
 | **H3 · The cluster** | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
-| **H4 · Characters and notes** | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
+| **H4 · Characters and notes** · done 2026-12-24 | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
 | **H5 · The move** | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64; oauth2-proxy still in front, one account | The comparison is clean and a restore of the new setup has been practised |
 | **H6 · Accounts** | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
 | **H7 · API and MCP, reading** | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
