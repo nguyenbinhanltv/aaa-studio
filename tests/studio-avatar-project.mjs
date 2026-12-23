@@ -3,7 +3,8 @@
 // project's real routes (`?avatars=http`) on a temporary AAA_HOME (tests/lib/demo-url.mjs): no mock, no paid service.
 //   setup     a sample character of studio-demo (tests/lib/avatar-sample.mjs, a real VRM from
 //             packages/avatar/sample-vrm.mjs) at Chạy thử, Thông tin VRM named "Mẫu một"
-//   finish 1  in the workshop: the character chosen, Hoàn tất (avatar.finish): version 1 in the project's index
+//   finish 1  in the workshop: the character chosen, four quick changes of Thông tin VRM all saved, Hoàn tất
+//             (avatar.finish): version 1 in the project's index
 //   finish 2  Thông tin VRM renamed "Mẫu hai", then a change in Đã xong (the agent's free request through
 //             pipelines/avatar/agent-session.mjs, a new review VRM): version 2, in use
 //   Nhân vật  the item avatar:<id> is in the item tree and in Sổ nhân vật's "Trong sổ"; on stage it shows version 2 (the
@@ -138,6 +139,26 @@ try {
   same(await run('avatar.pick', A), true, 'workshop: the character is chosen')
   await page.waitForFunction(() => window.__studio.avatar.state().place === 'review', null, { timeout: 20000 })
   same(await versions(), [], 'workshop: no version before Hoàn tất')
+  // Thông tin VRM changed faster than it is saved: every change is kept, the last one of a field wins, none is refused.
+  await v(() => window.__studio.ui.show('tab:vrm'))
+  const kept = async () => (await api('GET', `${base}/${A}`)).json.info
+  const first = await kept()
+  const refused = []
+  const watch = (r) => { if (/\/info$/.test(r.url()) && r.status() >= 400) refused.push(r.status()) }
+  page.on('response', watch)
+  const wanted = await v(() => {
+    const set = (key, value) => { const e = document.querySelector(`#studio [data-info="${key}"]`); e.value = value; e.dispatchEvent(new Event('change', { bubbles: true })) }
+    const other = (key) => { const e = document.querySelector(`#studio [data-info="${key}"]`); return [...e.options].find((o) => o.value !== e.value).value }
+    const was = document.querySelector('#studio [data-info="avatar"]').value, next = { avatar: was, commercial: other('commercial'), modify: other('modify') }
+    set('avatar', other('avatar')); set('commercial', next.commercial); set('modify', next.modify); set('avatar', was)
+    return next
+  })
+  await page.waitForTimeout(1500)
+  same({ refused, ...(await kept()) }, { refused: [], ...first, ...wanted }, 'workshop: Thông tin VRM changed quickly')
+  same(await v(() => Object.fromEntries(['avatar', 'commercial', 'modify'].map((k) => [k, document.querySelector(`#studio [data-info="${k}"]`).value]))), wanted, 'workshop: Thông tin VRM shows what was chosen')
+  page.off('response', watch)
+  same((await api('PATCH', `${base}/${A}/info`, first)).status, 200, 'workshop: Thông tin VRM as before')
+  await v(() => window.__studio.avatar.refresh())
   await run('avatar.finish', true) // sure: the confirm is tests/studio-avatar-steps57.mjs's (U0.5)
   await page.waitForFunction((a) => window.__studio.avatar.state().characters.find((c) => c.id === a)?.place === 'finished', A, { timeout: 20000 })
   let list = await versions()

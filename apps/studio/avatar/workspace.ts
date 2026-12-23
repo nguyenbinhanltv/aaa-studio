@@ -509,6 +509,9 @@ export function avatarWorkshop(o: {
         redo: () => chosenId.peek() === id && void saveFeatures(next, false),
       });
   }
+  /** The VRM details on their way: one save at a time, in the order of the changes. The store takes a change only on what it
+   *  read last, so two at once refused the second. */
+  let infoSaves: Promise<unknown> = Promise.resolve();
   async function saveInfo(key: keyof Info, value: string, record = true) {
     const c = chosen(),
       now = info.peek();
@@ -517,9 +520,14 @@ export function avatarWorkshop(o: {
     const id = c.id;
     const scope = changeScope(standing, null);
     info.set({ ...now, [key]: value } as Info);
-    const done = await attempt(t("Could not save the VRM details"), () => api.patchInfo(id, { [key]: value }));
-    if (!done) return void info.set(now);
-    info.set(done.info);
+    const done = await attempt(t("Could not save the VRM details"), () => {
+      const save = infoSaves.then(() => api.patchInfo(id, { [key]: value }));
+      infoSaves = save.catch(() => {});
+      return save;
+    });
+    // This field only: another one may have changed meanwhile.
+    if (chosenId.peek() === id) info.set({ ...info.peek()!, [key]: done ? done.info[key] : before } as Info);
+    if (!done) return;
     if (key === "name") void refresh();
     if (record)
       history.push({
