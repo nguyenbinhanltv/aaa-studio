@@ -1,5 +1,5 @@
 // The Studio's effect sources (docs/roadmap.md section 8): one contract, one frame clock (V1); rooms with their own
-// renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
+// renderer, Nhật thực first (V2); six of the reference effects on their shelf (V3); the rooms of group A, one part
 // each (V7), and of group B (V8); the "Hồ sơ" tab and its routes on a sample dossier in a temp folder (V5); the skill's
 // scripts run from the tab and step 20's performance runs, on dossiers of their own in the same folder (V6). Headless and muted.
 //   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier jobs tour load
@@ -422,7 +422,7 @@ try {
     const manifest = JSON.parse(fs.readFileSync(new URL('../vendor/00gamedevs/manifest.json', import.meta.url), 'utf8'))
     const SAMPLES = ['fireball', 'dark-annihilation-beam', 'impact-frame', 'interactive-ground-fog', 'thunderstorm', 'stellar-explosion']
     const catalog = await v(() => window.__studio.vfx.catalog())
-    assert.equal(catalog.length, 98)
+    assert.equal(catalog.length, manifest.assets.length)
     assert(catalog.every((e) => e.origin === 'vendor' && /Tham khảo/.test(e.note)), 'an entry is not labelled as a reference')
     await v(() => window.__studio.tl.stop(true))
     const shelf = []

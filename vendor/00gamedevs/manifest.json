@@ -1,5 +1,5 @@
 {
-  "contentVersion": "203b64a58540d6e7f56258c96ee709a0f97f347d881c3dba5e217d47e5dfbf17",
+  "contentVersion": "82ae71c9f55f94460a7b5fb07c69a050424471d1b96fd325a07c766ce168a3a2",
   "license": "MIT; preserve the license notices embedded in every downloaded module.",
   "three": "0.187.0",
   "assets": [
@@ -27,10 +27,10 @@
       "id": "ice-shard",
       "name": "Frostcrystal Dart",
       "category": "projectile",
-      "origin": null,
-      "seconds": 4,
+      "origin": "ground-midpoint",
+      "seconds": 4.8,
       "page": "https://00gamedevs.com/en/effects/ice-shard/",
-      "sha256": "1e4435794dfacfaea3852ca748dc14f6440d17ad1112ebba46c84913ceb02861",
+      "sha256": "a5e2a53fbb8cddd0a47fda275fc145620dede2cfd31f8fe2e610f364c0ac3ff1",
       "url": "https://00gamedevs.com/downloads/effects/ice-shard.js"
     },
     {
@@ -982,6 +982,26 @@
       "page": "https://00gamedevs.com/en/effects/impact-frame-2/",
       "sha256": "d015ddaa6998cf1a7065bdc7f23528eb5e01f1945bc611e8cf8114b935845b4f",
       "url": "https://00gamedevs.com/downloads/effects/impact-frame-2.js"
+    },
+    {
+      "id": "rainbow-flame",
+      "name": "Rainbow Flame",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 8,
+      "page": "https://00gamedevs.com/en/effects/rainbow-flame/",
+      "sha256": "425a6f3a7e587a30321188eb4cc709b6330af217197cdfa989089ed8040faaf3",
+      "url": "https://00gamedevs.com/downloads/effects/rainbow-flame.js"
+    },
+    {
+      "id": "precision-sword-rain",
+      "name": "Precision Sword Rain",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 7,
+      "page": "https://00gamedevs.com/en/effects/precision-sword-rain/",
+      "sha256": "c4d03aecbebd6574746662064177146502bbf7825352a28342ae53f2c3aa7b65",
+      "url": "https://00gamedevs.com/downloads/effects/precision-sword-rain.js"
     }
   ]
 }

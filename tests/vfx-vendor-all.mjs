@@ -1,4 +1,4 @@
-// All 98 reference effects in the Studio's reference room, from a build served by vite preview (Studio v2 V3). Not in
+// Every reference effect of 00GameDevs in the Studio's reference room, from a build served by vite preview (Studio v2 V3). Not in
 // the gate: run once before the skill's old gallery files are deleted, and when the vendor files change.
 //   node tests/vfx-vendor-all.mjs <buildDir>        headless, muted, port 14242
 // Each effect: loaded by import() from /vfx-vendor/, its fx.group the app's own three, five moments drawn with no GL
@@ -33,7 +33,7 @@ try {
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   const v = (fn, arg) => page.evaluate(fn, arg)
   const list = await v(() => window.__studio.vfx.catalog())
-  assert.equal(list.length, 98)
+  assert.equal(list.length, JSON.parse(readFileSync('vendor/00gamedevs/manifest.json', 'utf8')).assets.length)
   await v(() => window.__studio.vfx.open('vendor'))
   await v(() => window.__studio.tl.stop(true))
   for (const [i, e] of list.entries()) {

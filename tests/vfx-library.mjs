@@ -1,6 +1,6 @@
 // Studio v2 V4: the card grid of the "Thư viện VFX" workspace, on a build served by vite preview (headless, muted,
 // port 14247). The bars of docs/studio/guide.md:
-//   grid     98 cards; "impact-frame" leaves 2; the group screen leaves 2; opening the grid asks for exactly one image,
+//   grid     a card for every effect of manifest.json; "impact-frame" leaves 2; the group screen leaves 2; opening the grid asks for exactly one image,
 //            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; (UX11) at 1366 x 768 at least 12 cards are
 //            whole in the main region and a scroll of 120 frames has a median frame of at most 17.5 ms
 //   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, Về lưới
@@ -30,6 +30,7 @@ import { buildDir, launch, requests } from './lib/studio-page.mjs'
 const USAGE = 'node tests/vfx-library.mjs <buildDir>'
 const outDir = buildDir(USAGE, true)
 const manifest = JSON.parse(readFileSync('vendor/00gamedevs/manifest.json', 'utf8'))
+const ALL = manifest.assets.length
 const thumbs = JSON.parse(readFileSync('vendor/thumbs/thumbs.json', 'utf8'))
 const sceneOk = JSON.parse(readFileSync('tools/studio/vfx-scene-ok.json', 'utf8'))
 const say = (...a) => console.log('[vfx-library]', ...a)
@@ -41,7 +42,7 @@ const say = (...a) => console.log('[vfx-library]', ...a)
   for (const t of thumbs.effects) assert.equal(t.sha256, sha[t.id], 'thumbs.json sha256 of ' + t.id)
   const bytes = statSync('vendor/thumbs/00gamedevs.webp').size
   assert(bytes <= 1.5 * 1024 * 1024, 'atlas ' + bytes + ' B')
-  say('thumbs: 98 sha256 equal to manifest.json; atlas', bytes, 'B')
+  say('thumbs: ' + ALL + ' sha256 equal to manifest.json; atlas', bytes, 'B')
 }
 
 // ---- fail (U1.2): lazy chunks and card files that do not load, and fast picks ----
@@ -73,7 +74,7 @@ async function failures() {
     await p.click(grid + ' button')
     await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
     report.grid.again = await v(() => ({ cards: window.__studio.vfx.library().count(), left: document.querySelectorAll('#studio [data-main="library"] [data-lazy]').length }))
-    assert.deepEqual(report.grid.again, { cards: 98, left: 0 }, 'Thử lại on the grid: ' + JSON.stringify(report.grid.again))
+    assert.deepEqual(report.grid.again, { cards: ALL, left: 0 }, 'Thử lại on the grid: ' + JSON.stringify(report.grid.again))
 
     // The dossier's chunk.
     const dos = await block(/\/assets\/dossier-[^/]+\.js$/)
@@ -171,8 +172,8 @@ try {
     return { count: L.count(), dom: cards.length, shown: L.shown().length, atlas: L.atlas(), room: !!document.querySelector('canvas[data-hook="view"]'), item: window.__studio.state().item, viewport: [vp.width, vp.height], dockTab: document.querySelector('#studio [data-ui="dock"] [role="tab"][aria-selected="true"]')?.textContent }
   })
   say('grid', JSON.stringify({ ...grid, images, vendorJs }))
-  assert.equal(grid.count, 98, 'the grid holds ' + grid.count + ' cards')
-  assert(grid.dom > 0 && grid.dom < 98 && grid.dom === grid.shown, 'cards in the DOM (only the rows in view): ' + grid.dom + ', grid says ' + grid.shown)
+  assert.equal(grid.count, ALL, 'the grid holds ' + grid.count + ' cards')
+  assert(grid.dom > 0 && grid.dom < ALL && grid.dom === grid.shown, 'cards in the DOM (only the rows in view): ' + grid.dom + ', grid says ' + grid.shown)
   assert.deepEqual(images, [new URL(grid.atlas, base).pathname], 'opening the grid asked for these images: ' + images)
   assert.deepEqual(vendorJs, [], 'opening the grid asked for effect files: ' + vendorJs)
   assert(!grid.room && grid.item === 'hiyuki', 'a room is open, or the subject changed, with the grid open: ' + JSON.stringify(grid))

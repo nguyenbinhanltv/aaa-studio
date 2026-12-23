@@ -10,7 +10,7 @@ Paths are relative to the skill's assets/library/ folder at the tag. "Removed, s
 | --- | --- | --- |
 | textures, shaders, slash, particles, impact, cinematic, duel, eclipse-fx `.mjs` (8) | `packages/vfx/library/<same name>.mjs`, unchanged (R100), each with a `.d.mts` | V2 |
 | lab.mjs, lab.html, qa.mjs | Removed, see tag (room Nhật thực: `apps/studio/vfx/rooms/eclipse.ts`) | V2 |
-| 00gamedevs/ (98 effects, manifest.json, .gitattributes: 100 files) | `vendor/00gamedevs/<same name>`, unchanged (R100) | V3 |
+| 00gamedevs/ (98 effects, manifest.json, .gitattributes: 100 files) | `vendor/00gamedevs/<same name>`, unchanged (R100) but for `vendor/00gamedevs/ice-shard.js` and `vendor/00gamedevs/manifest.json`, replaced on 2026-12-23 | V3 |
 | gallery.mjs, gallery.html, gallery-build.mjs, gallery-test.mjs, collection.mjs, preview.mjs | Removed, see tag (the reference shelf in Thư viện VFX) | V3 |
 | arts, arts-primitives, brushes, brush-fx, tempest, bloom, bloom-stage `.mjs` (7) | `packages/vfx/library/<same name>.mjs`, unchanged (R100) | V7 |
 | arts-, brush-, tempest-, bloom- lab.mjs, test.mjs and .html (12) | Removed, see tag (rooms Lục thức, Nét chém, Thiên Lôi, Tứ Linh) | V7 |
@@ -29,7 +29,7 @@ In all: 195 files R100 (25 modules, 170 third-party files) and 43 deleted. The p
 | Boundary | Dependency observed | Production rule |
 | --- | --- | --- |
 | Studio | Every room runs in the project Studio's Thư viện VFX; the old shell and its builders are only in the tag | Change a room in `apps/studio/vfx/rooms/`; keep `packages/vfx/library/` byte-identical to the tag (`node tests/vfxlib.mjs`). |
-| Third-party | The 98 effects in `vendor/00gamedevs/` and the 66 material samples in `vendor/00gamedevs-materials/`, both MIT, 00GameDevs | Served verbatim by `tools/vite-vfx-vendor.ts` in dev and preview, and the 98 effects by the hosted Studio (`apps/host/server.ts`; the user, 2026-12-23: they may be distributed), never copied into a build; the server refuses to start when a hash or notice is off. Keep hashes, attribution and licenses intact. Reference only: never attached to a character's kit. |
+| Third-party | The 100 effects in `vendor/00gamedevs/` and the 66 material samples in `vendor/00gamedevs-materials/`, both MIT, 00GameDevs | Served verbatim by `tools/vite-vfx-vendor.ts` in dev and preview, and the effects by the hosted Studio (`apps/host/server.ts`; the user, 2026-12-23: they may be distributed), never copied into a build; the server refuses to start when a hash or notice is off. Keep hashes, attribution and licenses intact. Reference only: never attached to a character's kit. |
 | Techniques | Rooms import shared primitives, materials, shaders and stage helpers from `packages/vfx/library/` | Read a relevant technique on demand. Trace imports, renderer assumptions, resource ownership and licenses before porting. Keep UI, DOM handlers, editor state and preview dependencies out of gameplay. |
 | Evidence | Skill scripts use the effect spec, captures, traces and measurement files independently of the Studio | Use those scripts or a character-specific equivalent. Confirm the real pose, clock, camera and GPU on the target scene when authorized. |
 

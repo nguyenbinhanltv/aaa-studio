@@ -19,7 +19,7 @@ const REFERENCE: Record<string, () => Promise<() => LabHost>> = {
   trinity: async () => (await import("./rooms/trinity")).trinityRoom,
   koi: async () => (await import("./rooms/koi")).koiRoom,
   prism: async () => (await import("./rooms/prism")).prismRoom,
-  // The 98 reference effects (V3): not a library room, the reference shelf.
+  // The reference effects (V3): not a library room, the reference shelf.
   vendor: async () => (await import("./library")).vendorRoom,
   // The 66 material samples (V9): reference, like the shelf.
   materials: async () => (await import("./rooms/materials")).materialsRoom,
