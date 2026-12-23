@@ -45,8 +45,13 @@ export function pageCommands(o: {
         else if (tree.clear() || tl.clearFind()) return;
         // Studio v2 L4: Esc closes floating layers only ("Cảnh", "Âm thanh", the browser where it floats); panels stay.
         else if (sh.closeFloating()) return;
-        // Nothing floating: the focus goes back to the stage.
-        else (document.activeElement as HTMLElement | null)?.blur?.();
+        // Nothing floating: the focus goes back to the stage. Already there, an effect tried on it gives way to the grid of
+        // Thư viện VFX (mount/library.ts says when).
+        else {
+          const at = document.activeElement as HTMLElement | null;
+          if (at && at !== document.body && at.tagName !== "CANVAS") at.blur?.();
+          else void commands.run("lib.grid", "Escape");
+        }
       },
     },
     ...o.room,

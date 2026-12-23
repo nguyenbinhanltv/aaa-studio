@@ -38,8 +38,13 @@ export function libraryWorkspace(o: {
   const libGroups = sh.section(h("section", { class: "sh-panel", data: { pane: "rooms" } }), "rooms");
   const libBack = button({ variant: "secondary", size: "sm", cmd: "lib.grid", attrs: { class: "sh-back pointer-events-auto absolute top-3 left-3 z-2 shadow-float", title: t("Close the effect on view and go back to the grid") } }, icon("grid"), t("Back to the grid"));
   sh.over(libBack);
+  let page: HTMLElement | null = null,
+    byEsc = false;
   effect(() => {
     libBack.hidden = sh.ws() !== "library" || sh.mainNow() !== null;
+    // Back by Esc, the keyboard goes on from the card, as a dialog gives the focus back to what opened it.
+    if (byEsc && sh.mainNow() === "library") page?.querySelector<HTMLElement>('[data-hook="thumb-grid"]')?.focus({ preventScroll: true });
+    if (sh.mainNow() !== null) byEsc = false;
     // The pointer turns and zooms the picture only while the picture shows.
     o.hints.hidden = sh.mainNow() !== null;
   });
@@ -47,7 +52,7 @@ export function libraryWorkspace(o: {
   function start(vfx: Player) {
     // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
     return vfx.library({
-      main: sh.main("library", t("VFX library")),
+      main: (page = sh.main("library", t("VFX library"))),
       browser: libGroups,
       inspector: sh.tabs.inspector.pane("effect"),
       shown: computed(() => sh.ws() === "library"),
@@ -78,7 +83,11 @@ export function libraryWorkspace(o: {
     {
       id: "lib.grid", title: t("Back to the grid of effects"), group: t("VFX library"),
       enabled: () => sh.ws.peek() === "library", why: () => t("only in the VFX library"),
-      async run() {
+      // By Esc only from a reference effect: a test room may hold a drawing, which closing it would lose.
+      async run(by) {
+        const room = o.vfx()?.api.room()?.id;
+        if (by === "Escape" && (sh.mainNow.peek() !== null || (room && room !== "vendor"))) return;
+        byEsc = by === "Escape";
         await o.vfx()?.stop();
         sh.stage(false);
       },
