@@ -150,7 +150,19 @@ export function moonRoom(): LabHost {
         },
         t("Keep the camera on a fixed view; the Camera layer does not run"),
       );
+      ctx.command(
+        "room.vat",
+        t("Download the VAT"),
+        () => {
+          const { data, width, height } = fx.vat.image as { data: Float32Array; width: number; height: number };
+          const json = { width, height, fps: 36, format: "RGBA32F", space: "local", layout: "frame-major", geometry: "PlaneGeometry(2.24,.32,44,5).translate(-1.12,0,0)", data: Array.from(data) };
+          download("scarf-vat.json", new Blob([JSON.stringify(json)], { type: "application/json" }));
+        },
+        t("Save the scarf's vertex animation (48 frames, 36 a second) as a JSON file"),
+      );
       note(fx.gpu ? t("1,024 GPU particles · 30 steps a second") : t("EXT_color_buffer_float is missing. The GPU particles are off."));
+      // What one uses less folds: the panel was 1.6 times as long as its view.
+      ctx.fold("mask", t("RGB mask"));
       const board = (pad = paintPad(ctx, {
         changed() {
           fx.map.needsUpdate = true;
@@ -162,16 +174,7 @@ export function moonRoom(): LabHost {
       board.attach({ canvas: fx.map.image as HTMLCanvasElement, erase: "black", ink: "rgb", file: "moon-mask.png", name: t("RGB mask") });
       ctx.panel.append(board.root);
       note(t("Draw one colour channel at a time: the blade trail reads the mask while the RGB mask layer is on. Go to 1,420 ms to see it."));
-      ctx.command(
-        "room.vat",
-        t("Download the VAT"),
-        () => {
-          const { data, width, height } = fx.vat.image as { data: Float32Array; width: number; height: number };
-          const json = { width, height, fps: 36, format: "RGBA32F", space: "local", layout: "frame-major", geometry: "PlaneGeometry(2.24,.32,44,5).translate(-1.12,0,0)", data: Array.from(data) };
-          download("scarf-vat.json", new Blob([JSON.stringify(json)], { type: "application/json" }));
-        },
-        t("Save the scarf's vertex animation (48 frames, 36 a second) as a JSON file"),
-      );
+      ctx.fold("camera", t("Camera keys"));
       let at = 1;
       const focus = () => {
         fov.set(look.keys[at][1]);

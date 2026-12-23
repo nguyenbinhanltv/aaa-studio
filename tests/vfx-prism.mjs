@@ -578,11 +578,11 @@ try {
     // What one uses first shows, the rest folds: these panels were up to 2.4 times as long as their view, and nothing folded.
     // A section opened is open again with its room.
     const sections = () => small.$$eval('#studio [data-hook="room-panel"] details', (all) => all.map((d) => [d.dataset.fold, d.open]))
-    for (const id of ['wyrm', 'trinity', 'koi', 'prism']) {
+    for (const [id, folded] of [['brush', 2], ['bloom', 1], ['moon', 2], ['wyrm', 2], ['trinity', 2], ['koi', 2], ['prism', 4]]) {
       await small.evaluate((id) => window.__studio.vfx.open(id), id)
       const long = await small.$eval('#studio [data-hook="room-panel"]', (p) => { while (!/auto|scroll/.test(getComputedStyle(p).overflowY)) p = p.parentElement; return p.scrollHeight / p.clientHeight })
       const folds = await sections()
-      check(folds.length >= 2 && folds.every(([, open]) => !open) && long < 1.5, id + ': the panel is ' + long.toFixed(2) + ' times its view, its sections ' + JSON.stringify(folds))
+      check(folds.length === folded && folds.every(([, open]) => !open) && long < 1.5, id + ': the panel is ' + long.toFixed(2) + ' times its view, its sections ' + JSON.stringify(folds))
       rows.push([id, +long.toFixed(2), folds.length])
     }
     await small.click('#studio [data-hook="room-panel"] details[data-fold="mask"] > summary')

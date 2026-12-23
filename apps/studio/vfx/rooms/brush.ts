@@ -147,7 +147,6 @@ export function brushRoom(): LabHost {
       });
 
       // ---- The room's own controls: the ink, the impact drawing, the paint pad.
-      const head = (text: string) => ctx.panel.appendChild(h("strong", { class: "vx-head", data: { hook: "room-head" } }, text));
       const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note", data: { hook: "room-note" } }, text));
       /** A small picture on a button: the ink's mask, an impact drawing. */
       const thumb = (b: HTMLElement, w: number, h: number) => {
@@ -158,7 +157,7 @@ export function brushRoom(): LabHost {
         b.prepend(c);
         return c.getContext("2d")!;
       };
-      head(t("Brush strokes"));
+      ctx.panel.append(h("strong", { class: "vx-head", data: { hook: "room-head" } }, t("Brush strokes")));
       const thumbs = new Map<string, CanvasRenderingContext2D>();
       const inks = brushes.map((name, i) => {
         const b = ctx.command("room.brush", INKS[i][0], () => choose(name), INKS[i][1]);
@@ -173,7 +172,8 @@ export function brushRoom(): LabHost {
       };
       brushes.forEach(sketch);
       const tip = note("");
-      head(t("Impact drawings"));
+      // What one uses less folds: the panel was twice as long as its view.
+      ctx.fold("drawings", t("Impact drawings"));
       const tileThumbs: CanvasRenderingContext2D[] = [];
       tiles = Array.from({ length: 8 }, (_, i) => {
         // The middle of the drawing's two frames: 30 drawings a second on a clock of 60.
@@ -197,6 +197,7 @@ export function brushRoom(): LabHost {
         });
       drawings();
       note(t("Choose a cell to see the hit at 30 drawings a second. Turn off the glow and second trails to compare the strokes at the same moment."));
+      ctx.fold("mask", t("Slash mask"));
       // The pad paints the ink shown, or one of the two sheets of eight drawings (4 x 2 cells, top left first).
       const sheets = SHEETS.map(([name, label, sheet]) => {
         const b = ctx.command("room.sheet", label, () => onPad(name, sheet), t("Put the sheet of eight impact drawings on the drawing pad: four columns, two rows, the top left cell is drawing 1"));
