@@ -9,6 +9,11 @@
 #studio .vx-sources button {
   width: auto;
 }
+/* A long name takes a second line in its pill. */
+#studio .sh-panel .chips.vx-sources button {
+  padding-block: 3px;
+  text-align: left;
+}
 #studio .vx-sources button.on {
   background: var(--st-surface-3);
   border-color: var(--st-accent);
@@ -62,7 +67,7 @@
   font-size: 12px;
 }
 /* A room's sections, value rows and picture buttons (V7), and the paint pad (paintpad.ts). */
-#studio .vx-roompanel .vx-head {
+#studio .vx-panel .vx-head {
   width: 100%;
   margin-top: 4px;
   font-size: 12px;

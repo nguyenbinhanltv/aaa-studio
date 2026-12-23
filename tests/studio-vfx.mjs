@@ -540,6 +540,21 @@ try {
       rows.push([id, pose.bright, +pose.white.toFixed(4)])
     }
     say('arts', rows.map((r) => r.join(' ')).join(' · '))
+    // The panel says how many moves the room holds and has a button for each, by mouse and by keyboard: they were in the
+    // folded Nguồn thử alone, and the room looked as if it had one.
+    const moves = page.locator('#studio [data-hook="room-moves"]')
+    const lit = () => moves.locator('[aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.dataset.src))
+    assert(await moves.isVisible(), 'the panel does not list the moves of the room')
+    assert.equal(await moves.locator('[data-hook="room-head"]').textContent(), src.length + ' chiêu trong phòng')
+    assert.deepEqual(await moves.locator('button').evaluateAll((l) => l.map((b) => b.dataset.src)), src.map((s) => s.id))
+    await moves.locator('button').nth(4).click()
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[4].id)
+    assert.deepEqual(await lit(), [src[4].id])
+    await moves.locator('button').nth(4).focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[5].id)
+    assert.deepEqual([await lit(), await v(() => document.activeElement.dataset.src)], [[src[5].id], src[5].id], 'a move chosen by keyboard loses the focus')
     // Điểm chạm holds the first frame at or after the contact; a drag orbits, Góc gốc brings the designed view back.
     await v(() => window.__studio.vfx.pick('lib:arts:fan'))
     await page.click('#studio [data-cmd="room.contact"]')
@@ -647,6 +662,7 @@ try {
     // Nét chém: the checks of the library's brush-test.mjs, then the paint pad on the ink shown.
     const { brushes } = await import('../packages/vfx/library/brushes.mjs')
     const before = await enter('brush')
+    assert(!(await page.isVisible('#studio [data-hook="room-moves"]')), 'a room with one effect lists its moves')
     const a = await v(() => window.__studio.vfx.active())
     assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:brush', 48, 'pure', 'library', 'room', 'hit,miss,cancel'])
     assert.deepEqual((await v(() => window.__studio.vfx.layers())).map((l) => [l.id, l.on]), [['echo', true], ['glow', true], ['burst', true], ['freeze', true], ['shake', false]])

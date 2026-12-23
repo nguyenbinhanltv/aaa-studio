@@ -19,9 +19,10 @@ import { takeBrowser } from "./browser";
 import { sample } from "./adapters/frame";
 import { labShell, type LabHost, type RoomHost } from "./labhost";
 import type { PlaceHost } from "./place";
-import { bind, commands } from "../ui/commands";
+import { commands } from "../ui/commands";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
+import { pressed } from "../ui/field";
 import { effect, signal, text, type Read } from "../ui/store";
 import { lazyPart } from "../ui/lazy";
 import type { EffectCost } from "../perf";
@@ -159,6 +160,9 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     outcomes = h("div", { class: "vx-outcomes flex flex-wrap gap-1 empty:hidden", role: "group", "aria-label": t("Outcome") }),
     layers = h("div", { class: "vx-layers flex flex-wrap gap-x-4 gap-y-1 empty:hidden", role: "group", "aria-label": t("Layers") }),
     rooms = h("div", { class: "vx-rooms" }),
+    // The effects of a room that holds more than one, under its controls as the rooms list what they hold; the fold keeps
+    // the sources of no room, and the only one of a room.
+    held = h("div", { data: { hook: "room-moves" }, class: "chips vx-sources", role: "group" }),
     list = h("div", { class: "chips vx-sources" });
   goto.type = "number";
   goto.min = "0";
@@ -211,7 +215,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
   // Studio v3 W6: the Kỹ năng VFX keeps the move's head and the item's takes; the open room's panel and the test sources
   // (the frame-contract sample, a room's own) are the Thư viện VFX's (`library` below, under its card's details).
   root.append(head, swords.root);
-  const libraryPart = h("div", { data: { hook: "source-panel" }, class: "vx-panel vx-libpart" }, rooms, h("details", { data: { fold: "sources" } }, h("summary", null, t("Test source")), list));
+  const libraryPart = h("div", { data: { hook: "source-panel" }, class: "vx-panel vx-libpart" }, rooms, held, h("details", { data: { fold: "sources" } }, h("summary", null, t("Test source")), list));
   head.hidden = true;
 
   /** The timeline's scrub bar, marked with how the active source scrubs. */
@@ -257,22 +261,28 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
       layers.append(row);
     }
   }
-  // Studio v2 A3: a looping clip played again each round leaves the list as it was: no nodes rebuilt for nothing.
-  let listKey = "";
-  function drawList() {
-    const all = [...spec, ...extra],
-      key = all.map((s) => s.id + (active === s ? "*" : "")).join("|");
-    if (key === listKey && list.childElementCount === all.length) return;
-    listKey = key;
-    list.replaceChildren();
-    for (const s of all) {
-      const b = h("button", { class: "vx-src" }, s.name);
-      b.dataset.src = s.id;
-      b.title = `${ORIGIN[s.origin]} · ${SCRUB_NOTE[s.scrub]}`;
-      b.classList.toggle("on", active === s);
-      bind(b, "vfx.pick", s.id);
-      list.append(b);
+  /** The buttons of `box`, one a source; true when they were made again. Studio v2 A3: a looping clip played again each
+   *  round leaves them as they were, and so does choosing one, which would lose the keyboard its place. */
+  const listed = new Map<HTMLElement, string>();
+  function drawSources(box: HTMLElement, sources: EffectSource[]) {
+    const key = sources.map((s) => s.id).join("|"),
+      other = listed.get(box) !== key;
+    if (other) {
+      listed.set(box, key);
+      box.replaceChildren(...sources.map((s) => button({ variant: "bare", cmd: "vfx.pick", args: s.id, attrs: { class: "vx-src", title: `${ORIGIN[s.origin]} · ${SCRUB_NOTE[s.scrub]}`, data: { src: s.id } } }, s.name)));
     }
+    for (const b of box.querySelectorAll<HTMLElement>("button")) pressed(b, b.dataset.src === active?.id);
+    return other;
+  }
+  function drawList() {
+    const moves = extra.size > 1 ? [...extra] : [];
+    if (drawSources(held, moves)) {
+      held.hidden = !moves.length;
+      const title = t("{n} moves in this room", { n: moves.length });
+      held.setAttribute("aria-label", title);
+      if (moves.length) held.prepend(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, title));
+    }
+    drawSources(list, [...spec, ...(moves.length ? [] : extra)]);
   }
 
   // ---- Sources -----------------------------------------------------------------
