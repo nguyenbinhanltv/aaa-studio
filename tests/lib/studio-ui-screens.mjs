@@ -186,6 +186,23 @@ export async function screens({ browser, base, errors, colorScheme }) {
     })
     if (names.of < 20 || names.cut.length) cut.set(`${names.cut.length} of ${names.of} names of bones are longer than the select: ${names.cut[0]}`, 'the Rig tab, weights')
     await page.evaluate(() => window.__studio.commands.run('rig.mode', 'base'))
+    // A button that is on answers the mouse, as one that is off does: a press turns it off. One of each kind of button.
+    for (const [ws, tab, id] of [['character', 'tab:rig', 'rig.sockets'], ['animation', null, 'play.loop'], ['animation', null, 'anim.markers.feet'], ['library', null, 'lib.filter'], ['arena', null, 'arena.hitstop']]) {
+      await page.evaluate(([ws, tab]) => { window.__studio.ui.show('ws:' + ws); if (tab) window.__studio.ui.show(tab) }, [ws, tab])
+      const toggle = page.locator(`#studio [data-cmd="${id}"]:visible`).first(), is = () => toggle.evaluate((e) => e.getAttribute('aria-pressed') === 'true'), looks = () => toggle.evaluate((e) => getComputedStyle(e).boxShadow + getComputedStyle(e).backgroundColor)
+      await toggle.waitFor({ timeout: 20000 })
+      const off = !(await is())
+      if (off) await toggle.click()
+      if (!(await is())) cut.set(`${id} does not go on`, ws)
+      await page.mouse.move(1, 1)
+      await page.waitForTimeout(300)
+      const before = await looks()
+      await toggle.hover()
+      await page.waitForTimeout(300)
+      if ((await looks()) === before) cut.set(`${id}, on, does not answer the mouse`, ws)
+      if (off) await toggle.click()
+      await page.mouse.move(1, 1)
+    }
     // HIYUKI's own tools stand under the clip list (shut in a window under 1280 px) while a combat clip or an R1 move is on
     // the bar.
     await page.setViewportSize({ width: 1366, height: 768 })

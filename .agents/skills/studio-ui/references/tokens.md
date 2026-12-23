@@ -35,7 +35,7 @@ colour alone: a tick, a flag or a state also has a shape, an icon or words.
 | A panel's body | `--st-surface-1` (= `--card`) |
 | Inputs, panel heads | `--st-surface-2` (= `--secondary`) |
 | Hover | `--accent` |
-| The selected row | `--st-surface-3` with `--st-mark` (a hairline of the accent); a pill, a chip or a tab takes `--st-glow` instead |
+| The selected row | `--st-surface-3` with `--st-mark` (a hairline of the accent); a pill, a chip or a tab takes `--st-glow` instead; a button that is on (`aria-pressed`) takes `--st-mark-hover` under the pointer |
 | The main button (one a region) | `--st-accent-fill`, `--st-accent-fill-hover`, words `--st-accent-fill-text` |
 | Under white words (delete, an error badge) | `--st-danger-fill` |
 | Error, passed, warning | `--destructive`, `--st-ok`, `--st-warn` (4.5:1 as words) |

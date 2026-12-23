@@ -93,6 +93,9 @@ html.studio-shell:not(.studio-practice) #notice {
   box-shadow: var(--st-glow);
   color: var(--st-accent);
 }
+#studio .sh-panel .chips button:is(.on, [aria-pressed="true"]):not(:disabled):hover {
+  box-shadow: var(--st-mark-hover);
+}
 #studio .sh-panel .chips button:not(:disabled, .on, [aria-pressed="true"]):hover {
   background: var(--accent);
 }

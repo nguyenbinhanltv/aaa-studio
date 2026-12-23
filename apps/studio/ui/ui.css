@@ -186,7 +186,7 @@
   @apply h-10 min-w-10 px-4 text-md;
 }
 .ui-toggle[data-state="on"] {
-  @apply border-transparent bg-tint text-accent shadow-glow;
+  @apply border-transparent bg-tint text-accent shadow-glow hover:shadow-mark-hover;
 }
 .ui-toggle-group {
   @apply flex w-fit items-center gap-1 rounded-pill;

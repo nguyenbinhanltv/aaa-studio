@@ -248,7 +248,7 @@ const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
 /** The chips of every kind run on in one flow (their groups are `contents`), so a kind that breaks leaves no line of its own;
  *  the last of a kind keeps the next one 16 px away. */
 const CHIP =
-  "vx-chip last:mr-3 inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow";
+  "vx-chip last:mr-3 inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow aria-pressed:hover:shadow-mark-hover";
 const NOTE = "m-0 text-xs text-dim";
 
 export function libraryPanel(ctx: LibraryCtx) {
