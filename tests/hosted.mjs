@@ -1,39 +1,33 @@
 // The Studio on a server (docs/planning/deploy.md, apps/host/server.ts): the two programs as they run there, on
-// temporary folders. Headless and muted.
-//   node tests/hosted.mjs <build> [serve|page]   both parts, or one
+// temporary folders: the folder tools/host-image.mjs makes for the image, run from there. Headless and muted.
+//   node tests/hosted.mjs [serve|page]   both parts, or one
 //   serve   what each program answers and refuses, what keeps it from starting, the private folder, a restart
 //   page    in Chrome, at one public address with the two behind it as the cluster's ingress has them: the front page for
 //           everyone, a picture that opens the Studio, a project made, saved and there again, an agent's step refused in words
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { chromium } from 'playwright-core'
-import { buildDir } from './lib/studio-page.mjs'
 
-const outDir = resolve(buildDir('node tests/hosted.mjs <build> [serve|page]', true))
-const part = process.argv[3]
+const part = process.argv[2]
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-'))
 const at = (...p) => join(tmp.path, ...p)
 const HIYUKI = 'assets/hiyuki/HIYUKI.glb'
 const hasModel = existsSync('public/' + HIYUKI)
 const SITE = 'http://studio.test' // the test's own name: Chrome is told where it is, nothing asks a name server
 
-process.env.VITE_FRONT_ONLY = '1'
-await (await import('vite')).build({ logLevel: 'error', build: { outDir: at('landing') } })
-delete process.env.VITE_FRONT_ONLY
-await (await import('esbuild')).build({
-  entryPoints: ['apps/host/server.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24', outfile: at('server.mjs'), logLevel: 'error',
-})
+// It stops by itself when a private model would be in there (this machine may have HIYUKI's in public/).
+console.log(execFileSync(process.execPath, ['tools/host-image.mjs', at('app')], { encoding: 'utf8' }).trim())
 
 const running = new Set()
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^AAA_|^PORT$|^HEALTH_PORT$|^STUDIO_NOTES_DIR$/.test(k)))
 function start(mode, env) {
-  const child = spawn(process.execPath, [at('server.mjs'), mode], { env: { ...clean, PORT: '0', HEALTH_PORT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, ['server.mjs', mode], { cwd: at('app'), env: { ...clean, PORT: '0', HEALTH_PORT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
   const it = { child, said: '', ended: new Promise((r) => child.once('exit', (code, signal) => r(code ?? signal))) }
   for (const s of [child.stdout, child.stderr]) s.on('data', (b) => (it.said += b))
   running.add(child)
@@ -50,7 +44,7 @@ async function ports(it, ...names) {
   }
   throw Error('did not start: ' + it.said)
 }
-const studioEnv = { AAA_ORIGIN: SITE, AAA_HOME: at('home'), AAA_PRIVATE: at('private'), AAA_BUILD: outDir }
+const studioEnv = { AAA_ORIGIN: SITE, AAA_HOME: at('home'), AAA_PRIVATE: at('private') }
 /** One request, its path and Host sent exactly as written. */
 const ask = (port, path, { method = 'GET', headers = {}, body } = {}) =>
   new Promise((done, fail) => {
@@ -92,14 +86,10 @@ async function serve() {
   // A private file with other bytes than the catalogue's is not served.
   mkdirSync(at('private', 'assets/hiyuki'), { recursive: true })
   writeFileSync(at('private', HIYUKI), 'another file')
-  // The build may hold the model already (made on the user's machine): then this only shows that the private one is not taken.
-  const inBuild = existsSync(join(outDir, HIYUKI))
   let it = start('studio', studioEnv)
   let [{ host, port }, health] = await ports(it, 'Studio for', 'health')
   assert.match(it.said, /private file refused/)
-  const wrong = await ask(port, '/' + HIYUKI)
-  assert.equal(wrong.status, inBuild ? 200 : 404)
-  assert.notEqual(wrong.text, 'another file')
+  assert.equal((await ask(port, '/' + HIYUKI)).status, 404)
 
   // Only this machine reaches the Studio's port; the health port says one thing.
   assert.equal(host, '127.0.0.1')
@@ -192,7 +182,7 @@ async function serve() {
   await it.ended
 
   // The front page's program: its page, its files, the way to the Studio, nothing else.
-  const front = start('landing', { AAA_BUILD: at('landing') })
+  const front = start('landing', {})
   const [{ port: open }] = await ports(front, 'front page')
   const page = await ask(open, '/')
   assert.match(page.text, /<html data-site lang="en">/)
@@ -218,13 +208,19 @@ async function inChrome() {
   mkdirSync(at('private', 'assets/hiyuki'), { recursive: true })
   if (hasModel) copyFileSync('public/' + HIYUKI, at('private', HIYUKI))
   const studio = start('studio', { ...studioEnv, AAA_HOME: at('home-page') })
-  const front = start('landing', { AAA_BUILD: at('landing') })
+  const front = start('landing', {})
   const [[a], [b]] = await Promise.all([ports(studio, 'Studio for'), ports(front, 'front page')])
-  // The ingress's rule, as k8s/ writes it: `/`, /robots.txt and /landing/ are public; everything else is the Studio's.
+  // The ingress's own rule, read from its file: an exact path first, then the longest prefix by whole parts.
+  const rules = [...readFileSync('k8s/ingress.yaml', 'utf8').matchAll(/path: (\S+), pathType: (\w+), backend: \{ service: \{ name: (\w+)/g)].map(([, path, type, name]) => ({ path, type, name }))
+  assert.deepEqual(rules.filter((r) => r.name === 'landing').map((r) => r.type + ' ' + r.path), ['Exact /', 'Exact /robots.txt', 'Prefix /landing'])
+  const goesTo = (path) =>
+    (rules.find((r) => r.type === 'Exact' && r.path === path) ??
+      rules.filter((r) => r.type === 'Prefix' && (r.path === '/' || path === r.path || path.startsWith(r.path + '/'))).sort((a, b) => b.path.length - a.path.length)[0]).name
+  assert.deepEqual(['/', '/landing/a.jpg', '/landingx', '/studio', '/index.html', '/assets/a.js', '/projects/studio-demo/index.html'].map(goesTo), ['landing', 'landing', 'studio', 'studio', 'studio', 'studio', 'studio'])
   const asked = []
   const ingress = http.createServer((req, res) => {
     const path = req.url.split('?')[0]
-    const isPublic = path === '/' || path === '/robots.txt' || path.startsWith('/landing/')
+    const isPublic = goesTo(path) === 'landing'
     asked.push([isPublic ? 'public' : 'studio', path])
     req.pipe(http.request({ host: '127.0.0.1', port: (isPublic ? b : a).port, path: req.url, method: req.method, headers: req.headers }, (up) => {
       res.writeHead(up.statusCode, up.headers)

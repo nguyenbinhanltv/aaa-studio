@@ -1,0 +1,8 @@
+# The Deploy workflow puts the commit in place of RELEASE and writes the result to the branch `deploy`, which Argo CD follows.
+namespace: aaa-studio
+resources:
+  - namespace.yaml
+  - network.yaml
+  - studio.yaml
+  - landing.yaml
+  - ingress.yaml

@@ -1,0 +1,24 @@
+# One address, two programs: the first three paths are for everyone, all the rest goes to the login.
+# tests/hosted.mjs reads these paths; the front page's build puts all its files under /landing/.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: studio3d
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 100m # what Cloudflare lets through
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k # the login's cookies
+spec:
+  ingressClassName: nginx
+  tls: [{ hosts: [studio3d.alandev.io.vn], secretName: studio3d-tls }]
+  rules:
+    - host: studio3d.alandev.io.vn
+      http:
+        paths:
+          - { path: /, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
+          - { path: /robots.txt, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
+          - { path: /landing, pathType: Prefix, backend: { service: { name: landing, port: { name: http } } } }
+          - { path: /, pathType: Prefix, backend: { service: { name: studio, port: { name: http } } } }

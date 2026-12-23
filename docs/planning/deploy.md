@@ -1,6 +1,6 @@
 # Deploying the Studio to the k3s cluster
 
-The user asked for this plan on 2026-12-23: the Studio on their own k3s cluster, namespace `aaa-studio`, at `https://studio3d.alandev.io.vn`. **Status: approved by the user on 2026-12-23. D1 is written (`apps/host`, `tests/hosted.mjs`); nothing is on the cluster.**
+The user asked for this plan on 2026-12-23: the Studio on their own k3s cluster, namespace `aaa-studio`, at `https://studio3d.alandev.io.vn`. **Status: approved by the user on 2026-12-23. D1, D2 and D3 are written; nothing is on the cluster.** The user made the GitHub OAuth app and the DNS record (D0) and gave the word to start on 2026-12-23.
 
 This is a smaller job than [Cloud](cloud.md), which stays on hold: one user, one server process, the same SQLite store. No PostgreSQL, no S3, no accounts of our own. The approval lifts two lines for this deployment only: "Do not turn on remote services or change cluster configuration" in the [roadmap](../roadmap.md), and "Out of scope" in [AAA Studio local](../operations/local.md).
 
@@ -85,13 +85,29 @@ Each round is one pull request or one approved change on the cluster.
 |---|---|---|
 | D0 | The GitHub OAuth app (callback `https://studio3d.alandev.io.vn/oauth2/callback`), the DNS record made like the ones of the other sites | The app exists; the name resolves |
 | D1 · written | The two programs; `AAA_ORIGIN` in the guard; `/healthz`; private file folder; cache headers; the front page's own build; the interface explains what does not run there, and no longer says "on this machine" of the store | A test runs it on a temporary store: another Host, another Origin, a write without `X-Studio` and a path outside the build are refused; saving, notes and HIYUKI work; `npm run dev` behaves as before |
-| D2 | `Dockerfile` (Node 24, linux/amd64, two stages) and `k8s/` (Kustomize): namespace with the `restricted` pod security level, two Deployments and Services, the Ingress with its public paths, volume claim, network policy | The image runs in Docker on the Mac as a non-root user with a read-only root; a scan finds no VRM, no `HIYUKI.glb`, no key and no path of a personal machine in it |
-| D3 | GitHub Actions: on a pull request, types, the quick checks and an image build; on a button, build → GHCR → the `deploy` branch | A run on a test tag writes a manifest that names the image by commit |
+| D2 · written | `Dockerfile` (Node 24, linux/amd64, two stages) and `k8s/` (Kustomize): namespace with the `restricted` pod security level, two Deployments and Services, the Ingress with its public paths, volume claim, network policy | The image runs in Docker on the Mac as a non-root user with a read-only root; a scan finds no VRM, no `HIYUKI.glb`, no key and no path of a personal machine in it |
+| D3 · written | GitHub Actions (`.github/workflows/studio.yml`): on a pull request, types, the quick checks and the server's own test on the folder the image is made of; on a button, image → GHCR → the `deploy` branch | The first run of the button writes a manifest that names the image by commit |
 | D4 | First start on the cluster with an empty store: namespace, Secret (typed by the user), the Argo CD application, certificate | Signed out: the front page opens; every other address answers with the login page or 401, also for a picture fetched a minute earlier while signed in. A second GitHub account is refused. The Studio opens signed in |
 | D5 | The private data: a snapshot of the user's store (`apps/api/backup.ts`) restored on the volume, the character folders `projects/<project>/avatars` copied beside it (a snapshot leaves them out), and `HIYUKI.glb` copied with its SHA-256 checked | Same record counts and hashes as the source; both characters open; a saved change is still there after the pod restarts |
 | D6 | Backup and care: a nightly snapshot with the character folders, made by the running server (today's command wants it stopped), copied off the node; a restore drill; how to go back a version; [operations](../operations/local.md) gets its own page for this | A snapshot restored into a second volume opens with the same counts |
 
 D2 and D3 can go side by side. Nothing touches the cluster before D4, and D4 starts only on the user's word.
+
+### What is in the image
+
+`tools/host-image.mjs <folder>` makes the folder the image runs from, and `tests/hosted.mjs` runs that same folder: the two builds, `apps/host/server.ts` in one file, the modules the server imports by path and what they import, the projects' manifests and catalogues, the 98 effects with their cards. About 2,450 files and 124 MB before compression. It takes the catalogues' optional files out of the build and stops when a VRM, a `.blend`, a key or one of those files is left. `.dockerignore` and `.gitignore` keep them out of the build's input too.
+
+Tried in Docker on the Mac on 2026-12-23 (linux/amd64, user 10001, read-only root, no capabilities), with the login beside it on placeholder keys. Signed out, every address but the front page answered with the sign-in page (403) or 401, also with forged `X-Forwarded-User` headers and a made-up cookie; the return address of a sign-in cannot leave the site. Inside, a project, a character and a note were saved.
+
+### The first start (D4)
+
+1. `kubectl --context alandev apply -f k8s/namespace.yaml`
+2. The user runs `sh k8s/secrets.sh` and types the client id and the client secret of the OAuth app. Nobody else sees or handles them.
+3. Actions > Studio > Run workflow on `main`. The first image package on GHCR may start private: make it public (it holds nothing the public repository does not), so the cluster needs no key for it.
+4. `kubectl --context alandev apply -f k8s/argocd.yaml`
+5. `node tools/host-check.mjs https://studio3d.alandev.io.vn`, then the checks that need a person: sign in, sign in with a second account.
+
+`tools/host-check.mjs` visits the site as a stranger: the front page and its files must open; every other address must give 401 or the sign-in page, asked twice, with and without forged headers, and never from Cloudflare's cache. Run it after every deploy and every change to the login.
 
 **Deploying is a button, not every merge.** Two machines merge into `main` several times a day, and the full browser gate does not run on GitHub. The user picks the commit.
 

@@ -1,0 +1,65 @@
+// The hosted Studio as a stranger meets it: signed out, no cookie, from the Internet. Run it after every deploy and after
+// every change to the login (docs/planning/deploy.md).
+//   node tools/host-check.mjs https://studio.example
+// The front page must open for everyone; every other address must give nothing of the Studio, also from the cache in
+// front of it. It asks twice, so an answer the cache kept from the first round shows in the second.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+
+const root = new URL('../', import.meta.url)
+const json = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
+const site = process.argv[2] && new URL(process.argv[2]).origin
+if (!site) {
+  console.error('usage: node tools/host-check.mjs https://studio.example')
+  process.exit(2)
+}
+const wrong = []
+const check = (ok, what) => {
+  if (!ok) wrong.push(what)
+}
+const ask = (path, options) => fetch(site + path, { redirect: 'manual', signal: AbortSignal.timeout(20000), ...options })
+
+const front = await ask('/')
+const page = await front.text()
+check(front.status === 200 && page.includes('data-site'), `/ answers ${front.status}, not the public front page`)
+const files = [...new Set([...page.matchAll(/(?:src|href|poster)="(\/landing\/[^"?]+)"/g)].map((m) => m[1]))]
+check(files.length > 40, `the front page names ${files.length} files of its own`)
+await Promise.all(files.map(async (f) => {
+  const r = await ask(f)
+  check(r.status === 200 && !/text\/html/.test(r.headers.get('content-type') ?? ''), `${f} answers ${r.status}`)
+}))
+const link = await ask('/?project=x&t=1')
+check(link.status === 302 && link.headers.get('location')?.endsWith('/studio?project=x&t=1'), 'a picture does not lead to /studio')
+const plain = await ask('/', {}).then(() => fetch(site.replace('https:', 'http:') + '/', { redirect: 'manual' }))
+check(!site.startsWith('https:') || (plain.status >= 300 && plain.status < 400), `http answers ${plain.status}, not a redirect to https`)
+
+// What the installed projects have there: their pages, their store, and every model or picture of their catalogues,
+// the private ones among them.
+const api = ['/__studio/registry', '/__studio/projects']
+const pages = ['/studio', '/studio/', '/editor.html', '/index.html', '/vfx-vendor/thumbs/00gamedevs.webp', '/nothing.jpg']
+for (const e of readdirSync(new URL('projects/', root), { withFileTypes: true })) {
+  const at = `projects/${e.name}/`
+  if (!e.isDirectory() || !existsSync(new URL(at + 'project.json', root))) continue
+  api.push(`/__studio/projects/${e.name}/editor`, `/__studio/projects/${e.name}/notes`, `/studio-api/v1/projects/${e.name}/avatars`)
+  pages.push('/studio?project=' + e.name, '/' + at + 'index.html')
+  if (!existsSync(new URL(at + 'catalog/sources.json', root))) continue
+  const sources = json(at + 'catalog/sources.json')
+  pages.push(...new Set([...(sources.optional ?? []), ...sources.public].map((f) => f.replace(/^public/, ''))))
+}
+const forged = { 'X-Studio': '1', 'X-Forwarded-User': 'someone', 'X-Forwarded-For': '127.0.0.1', 'X-Real-IP': '127.0.0.1', 'X-Forwarded-Uri': '/oauth2/sign_in', 'X-Original-URL': '/', Cookie: '__Host-studio=AAAA' }
+for (const round of [1, 2])
+  await Promise.all([...api, ...pages].flatMap((path) => [{}, { headers: forged }].map(async (options) => {
+    const r = await ask(path, options)
+    const cached = r.headers.get('cf-cache-status')
+    const want = api.includes(path) ? [401] : [401, 403]
+    check(want.includes(r.status), `${path} answers ${r.status} to someone who is not signed in${options.headers ? ' (with forged headers)' : ''}, round ${round}`)
+    check(!cached || !/HIT|STALE|REVALIDATED/.test(cached), `${path} came from the cache (${cached})`)
+  })))
+const write = await ask('/__studio/projects', { method: 'POST', headers: { ...forged, 'Content-Type': 'application/json' }, body: '{"name":"x"}' })
+check(write.status === 401, `a write answers ${write.status}`)
+const start = await ask('/oauth2/start?rd=https://evil.example/')
+const to = start.headers.get('location') ?? ''
+check(start.status === 302 && to.startsWith('https://github.com/login/oauth/authorize?') && to.includes(encodeURIComponent(site + '/oauth2/callback')) && !decodeURIComponent(decodeURIComponent(to)).includes('evil.example'), 'the sign-in does not go to GitHub and back here')
+
+for (const w of wrong) console.error('  ' + w)
+console.log(`${site}: front page and ${files.length} files open; ${api.length + pages.length} private addresses asked twice, with and without forged headers; ${wrong.length} wrong`)
+process.exit(wrong.length ? 1 : 0)

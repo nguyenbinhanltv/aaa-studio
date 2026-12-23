@@ -1,0 +1,21 @@
+# Only what the build reads. Private models are kept out here, by tools/host-image.mjs and by .gitignore.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!index.html
+!editor.html
+!apps
+!packages
+!pipelines
+!projects
+!public
+!tools
+!vendor
+!LICENSES
+**/node_modules
+**/.env*
+**/*.vrm
+**/*.blend
+public/assets/hiyuki/HIYUKI.glb
