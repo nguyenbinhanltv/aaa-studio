@@ -568,6 +568,7 @@ try {
     const lit = () => moves.locator('[aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.dataset.src))
     assert(await moves.isVisible(), 'the panel does not list the moves of the room')
     assert.equal(await moves.locator('[data-hook="room-head"]').textContent(), src.length + ' chiêu trong phòng')
+    assert((await page.textContent('#studio [data-hook="card-facts"]')).includes(`Phòng thử · ${src.length} chiêu`), 'the card does not say how many moves the room has')
     assert.deepEqual(await moves.locator('button').evaluateAll((l) => l.map((b) => b.dataset.src)), src.map((s) => s.id))
     await moves.locator('button').nth(4).click()
     await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[4].id)
@@ -630,6 +631,9 @@ try {
   async function padChecks(id, { ink, rub, file }) {
     const start = await pad(), drawn = await picture()
     assert.deepEqual([start.steps, start.erasing], [0, false], id + ': the pad does not start clean')
+    // The original already: Đặt lại adds no step.
+    await page.click('#studio [data-cmd="pad.reset"]')
+    assert.deepEqual([(await pad()).steps, (await pad()).hash], [0, start.hash], id + ': resetting an untouched mask adds an undo step')
     assert.equal(await page.isDisabled('#studio [data-cmd="pad.undo"]'), true, id + ': undo is enabled with nothing to undo')
     await stroke(...ink)
     const one = await pad(), onePicture = await picture()

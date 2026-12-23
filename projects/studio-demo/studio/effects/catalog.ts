@@ -1,7 +1,7 @@
 import { say } from "../../../../packages/project-api/words"
 import {casts} from "./casts"
 import type {MoveLayer, RoomInfo, ShaderTune} from "../../../../packages/project-api/effects"
-const row = (id: string, range: string, title: string, topics: string, loop: string, ready = false): RoomInfo => ({ id, range, title, topics, loop, ready, summary:id==="materials"?say("66 samples", "66 mẫu"):id==="huyet-hoa"?say("10 moves", "10 chiêu"):undefined });
+const row = (id: string, range: string, title: string, topics: string, loop: string, ready = false): RoomInfo => ({ id, range, title, topics, loop, ready, summary:id==="materials"?say("66 samples", "66 mẫu"):id==="huyet-hoa"?say("10 moves", "10 chiêu"):id==="arts"?say("14 moves", "14 chiêu"):undefined });
 export const ROOMS: RoomInfo[] = [
   row("huyet-hoa", "10", "Huyết Hoa", say("sword, petals, moon, vortex, lightning", "kiếm, cánh hoa, trăng, xoáy, sét"), "VFX", true), // words: name
   row("eclipse", "LAB", say("Eclipse", "Nhật thực"), say("duel, magic circle, ultimate", "duel, vòng phép, chiêu cuối"), "V2", true),

@@ -211,7 +211,8 @@ export function paintPad(
     "pad.reset",
     t("Reset"),
     () => {
-      if (!surface) return;
+      // The original already: nothing to take back.
+      if (!surface || !drawing(surface.canvas)) return;
       push();
       put(memory().original);
       settle();
