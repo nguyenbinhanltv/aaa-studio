@@ -4,21 +4,24 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta name="description" content="Make characters, build their moves and try them in a fight, right in the browser.">
-    <title>AAA Studio</title>
+    <meta name="description" data-l="en" content="Build 3D characters, edit combat moves frame by frame and tune effects in the browser. Made with three.js. Run your own copy from GitHub.">
+    <meta name="description" data-l="vi" content="Làm nhân vật 3D, chỉnh chiêu từng khung hình và hiệu ứng ngay trên trình duyệt. Dựng bằng three.js. Tải từ GitHub về chạy trên máy bạn.">
+    <title data-l="en">AAA Studio: 3D character and combat animation editor</title>
+    <title data-l="vi">AAA Studio: làm nhân vật 3D và dựng chiêu trên trình duyệt</title>
     <!-- studio front -->
     <link rel="stylesheet" href="./page.css">
   </head>
   <body>
     <!-- The front page (docs/planning/landing.md). Every picture opens the Studio on its own frame; the pictures, their
          clips and times are landing/works.json, made again by pipelines/landing/capture.mjs, and tests/landing.mjs keeps
-         this page and that list the same. Both languages stand here (docs/planning/languages.md): page.css shows the one
-         named by `lang` on <html>, English without scripts; data-vi is a picture's or a link's Vietnamese name. -->
+         this page and that list the same. Both languages stand here, and tools/front-page.ts makes a page of each: English at
+         /, Vietnamese at /vi. data-l is the language of an element, data-vi an attribute's Vietnamese. -->
     <a class="skip" href="#more"><span data-l="en">Skip the pictures</span><span data-l="vi">Bỏ qua lưới hình</span></a>
     <header class="bar">
       <strong class="brand"><i class="brand-mark" aria-hidden="true"></i>AAA Studio</strong>
       <button class="soft" id="hold" type="button" hidden></button>
-      <button class="soft wide" data-page-lang type="button"></button>
+      <a class="soft wide" data-page-lang data-l="en" href="/vi" hreflang="vi" lang="vi">Tiếng Việt</a>
+      <a class="soft wide" data-page-lang data-l="vi" href="/" hreflang="en" lang="en">English</a>
       <button class="soft wide" data-page-theme type="button"></button>
       <a class="go wide" href="/studio"><span data-l="en">Open the Studio</span><span data-l="vi">Vào Studio</span></a>
     </header>
@@ -184,7 +187,8 @@ npm run dev</code></pre>
       <strong class="brand">AAA Studio</strong>
       <a href="https://github.com/nguyenbinhanltv/aaa-studio/tree/main/docs"><span data-l="en">Documentation</span><span data-l="vi">Tài liệu</span></a>
       <a href="https://github.com/nguyenbinhanltv/aaa-studio/tree/main/LICENSES"><span data-l="en">Licenses</span><span data-l="vi">Giấy phép</span></a>
-      <button class="soft narrow" data-page-lang type="button"></button>
+      <a class="soft narrow" data-page-lang data-l="en" href="/vi" hreflang="vi" lang="vi">Tiếng Việt</a>
+      <a class="soft narrow" data-page-lang data-l="vi" href="/" hreflang="en" lang="en">English</a>
       <button class="soft narrow" data-page-theme type="button"></button>
     </footer>
     <script type="module" src="./page.ts"></script>

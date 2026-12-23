@@ -1,9 +1,10 @@
 import { studioRegistry, projectPackages } from './tools/project-packages'
 import { projectScope } from './tools/project-scope'
-import { pageFor } from './tools/project-route'
+import { pageFor, type Pages } from './tools/project-route'
+import { frontPage, robots, sitemap, siteOf } from './tools/front-page'
 import { projectEditor } from './tools/vite-project'
 const editorOnly = process.env.VITE_EDITOR_ONLY === '1'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
@@ -30,14 +31,17 @@ const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
 const front = installed.find((p) => p.front)?.front
 
 // The front page alone (VITE_FRONT_ONLY=1), for a site that shows it to everyone while the Studio is behind a login
-// (docs/planning/deploy.md): its files go to landing/, and nothing of the Studio is built with it.
+// (docs/planning/deploy.md): its files go to landing/, and nothing of the Studio is built with it. AAA_SITE is that
+// site's address, for the page's canonical address, its two languages and the sitemap (tools/front-page.ts).
 const frontOnly = process.env.VITE_FRONT_ONLY === '1' && !!front
+const site = frontOnly ? siteOf(process.env.AAA_SITE) : undefined
+const isFront = (file: string) => !!front && file.replaceAll('\\', '/').endsWith(front)
 
 function studioRoute(): Plugin {
   let outDir = ''
   // In a build the root's index.html is the front page, so the project list is read from /studio.
-  const rewrite = (list: string) => (req: { url?: string }, _res: unknown, next: () => void) => {
-    req.url = pageFor(req.url ?? '/', { installed, front, list }) ?? req.url
+  const rewrite = (pages: Omit<Pages, 'installed'>) => (req: { url?: string }, _res: unknown, next: () => void) => {
+    req.url = pageFor(req.url ?? '/', { installed, ...pages }) ?? req.url
     next()
   }
   return {
@@ -46,34 +50,39 @@ function studioRoute(): Plugin {
       outDir = resolve(c.root, c.build.outDir)
     },
     configureServer(server) {
-      server.middlewares.use(rewrite('/index.html'))
+      server.middlewares.use(rewrite({ front: front && { en: front, vi: front }, list: '/index.html' }))
     },
-    // In development the front page answers at `/`, out of its own folder: its relative addresses are written in full.
-    // A build writes its own.
+    // In development the front page answers at `/` and `/vi`, out of its own folder: its relative addresses are written in
+    // full. A build writes its own, and is cut into its two languages at the end, when the files of both are in it.
     transformIndexHtml: {
       order: 'pre',
       handler: (html, ctx) =>
         // Alone on a public site: the page says that the Studio behind its button is private (page.css .site).
         frontOnly
           ? html.replace('<html ', '<html data-site ')
-          : ctx.server && front && ctx.filename.replaceAll('\\', '/').endsWith(front)
-            ? html.replace(/(\s(?:src|href|poster)=")(?:\.\/)?(?![a-z]+:|[/#"])/g, (_, at) => at + front.slice(0, front.lastIndexOf('/') + 1))
+          : ctx.server && isFront(ctx.filename)
+            ? frontPage(html, /^\/vi(?:\?|$)/.test(ctx.originalUrl ?? '') ? 'vi' : 'en').replace(/(\s(?:src|href|poster)=")(?:\.\/)?(?![a-z]+:|[/#"])/g, (_, at) => at + front!.slice(0, front!.lastIndexOf('/') + 1))
             : html,
     },
     configurePreviewServer(server) {
-      server.middlewares.use(rewrite(front ? '/studio/index.html' : '/index.html'))
+      server.middlewares.use(rewrite(front ? { front: { en: '/index.html', vi: '/vi.html' }, list: '/studio/index.html' } : { list: '/index.html' }))
     },
     closeBundle() {
       const page = resolve(outDir, 'index.html')
-      if (frontOnly) {
-        renameSync(resolve(outDir, front!.slice(1)), page)
-        for (let dir = dirname(resolve(outDir, front!.slice(1))); dir !== outDir && !readdirSync(dir).length; dir = dirname(dir)) rmdirSync(dir)
-        return
+      if (!frontOnly && existsSync(page)) {
+        mkdirSync(resolve(outDir, 'studio'), { recursive: true })
+        copyFileSync(page, resolve(outDir, 'studio', 'index.html'))
       }
-      if (!existsSync(page)) return
-      mkdirSync(resolve(outDir, 'studio'), { recursive: true })
-      copyFileSync(page, resolve(outDir, 'studio', 'index.html'))
-      if (front) copyFileSync(resolve(outDir, front.slice(1)), page)
+      const both = front && resolve(outDir, front.slice(1))
+      if (!both || !existsSync(both)) return
+      const html = readFileSync(both, 'utf8')
+      writeFileSync(page, frontPage(html, 'en', site))
+      writeFileSync(resolve(outDir, 'vi.html'), frontPage(html, 'vi', site))
+      rmSync(both)
+      for (let dir = dirname(both); dir !== outDir && !readdirSync(dir).length; dir = dirname(dir)) rmdirSync(dir)
+      if (!frontOnly) return
+      writeFileSync(resolve(outDir, 'robots.txt'), robots(site))
+      if (site) writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap(site))
     },
   }
 }
@@ -87,7 +96,7 @@ function studioTheme(): Plugin {
 }
 
 // The interface language (L1): first in every page's <head> too. A Vietnamese page gets apps/studio/lang/vi.json as a
-// plain script before its modules; an English page asks for nothing. The front page brings its own words.
+// plain script before its modules; an English page asks for nothing. The front page has its language in its address.
 function studioWords(): Plugin {
   const file = resolve('apps/studio/lang/vi.json'),
     dev = '/apps/studio/lang/vi.js'
@@ -104,9 +113,9 @@ function studioWords(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(_, ctx) {
+        if (isFront(ctx.filename)) return
         const built = Object.values(ctx.bundle ?? {}).find((f) => f.type === 'asset' && f.names.includes('vi.js'))
-        const words = front && ctx.filename.replaceAll('\\', '/').endsWith(front) ? undefined : built ? '/' + built.fileName : dev
-        return [{ tag: 'script', children: langBoot(words), injectTo: 'head-prepend' }]
+        return [{ tag: 'script', children: langBoot(built ? '/' + built.fileName : dev), injectTo: 'head-prepend' }]
       },
     },
   }

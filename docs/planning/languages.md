@@ -82,7 +82,7 @@ The interface stayed Vietnamese by default until L8, so `main` never showed half
 | L4 | **VFX.** Kỹ năng VFX (moves, shader, dossier, compare), then Thư viện VFX and its rooms: two pull requests | |
 | L5 | **Xưởng nhân vật.** Seven steps, marks, requests to an agent, error words | An agent request is complete in each language |
 | L6 | **Sounds, practice, Studio Demo.** Thư viện SFX, Phòng tập, fight HUD, the project's labels through `Text` | A package with plain strings still passes `projects-matrix.mjs` |
-| L7 | **Landing page.** Both languages in the page, the wrong one hidden before the first paint, English without scripts. Done | `tests/landing.mjs` passes in both; the headline fits from 320 px |
+| L7 | **Landing page.** An address for each language, `/` and `/vi`, both made from one file, English without a choice. Done | `tests/landing.mjs` passes in both; the headline fits from 320 px |
 | L8 | **English by default.** API messages, the guide, README, `$studio-ui`, the landing page's pictures of the Studio; the default flips; the full gate and the whole-Studio sweep in both languages | No Vietnamese on an English screen outside names and what the user wrote |
 
 L2 to L7 each end with the same check in both languages: no text cut off at 1024x700, 1366x768 and 1920x1080, axe clean, light and dark. English is often longer on buttons and shorter in sentences, so widths are measured, not assumed.
