@@ -125,7 +125,7 @@ export function characterWorkspace(o: {
     },
   });
   // The same from a file dropped where the picture is an item's: Nhân vật, Hoạt ảnh and Kỹ năng VFX.
-  modelDrop({ cell: sh.viewport, on: () => !!workspace(sh.ws.peek()).items.length, open: chars.open });
+  modelDrop({ cell: sh.viewport, on: () => !!workspace(sh.ws.peek()).items.length, place: () => workspace(sh.ws.peek()).label, open: chars.open });
   /** What the item costs a frame, in Hiệu năng while Nhân vật shows; `hide` are the buttons of the moves. */
   const cost = (perf: Perf, hide: HTMLElement[]) => perf.itemCost({
     on: o.inCharacter,

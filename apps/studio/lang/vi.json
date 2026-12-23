@@ -723,6 +723,7 @@
     "{name}: {n} frames, {video} frames of video": "{name}: {n} khung, video {video} khung",
     "{n} open notes": "{n} ghi chú chưa xong",
     "{n} presets not loaded: they need the Skill VFX workshop (A4).": "{n} preset chưa nạp: cần xưởng Kỹ năng VFX (A4).",
+    "{place} takes no dropped file. Drop a .glb, .gltf or .vrm model in Character.": "{place} không nhận file thả vào. Hãy thả model .glb, .gltf hoặc .vrm ở Nhân vật.",
     "● Measuring {name}": "● Đang đo {name}"
   },
   "characters": {

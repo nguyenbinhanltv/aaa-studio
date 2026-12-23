@@ -33,7 +33,8 @@
 //    after a fight; the clip list and Soi clip say where her clips are. Over the grid of Thư viện VFX, one message. An item
 //    or a clip that does not exist is still named.
 // 9. A .glb or .vrm dropped on the picture comes on stage as one opened from the sheet; another file is told what is taken,
-//    and the browser opens none of them itself.
+//    and the browser opens none of them itself. Over Thư viện VFX, Thư viện SFX, Phòng tập and a dialog any file is refused, the
+//    first three with words on where a model goes, and the Studio stays; Xưởng nhân vật still takes its own.
 // 10. In a choice box (the character's, in Hoạt ảnh) a letter or a digit goes to the option that begins with it and runs no
 //    key of the Studio's (H opens the guide, N a note); Space and the arrows are the box's; Ctrl, Alt, F6 and Esc still work.
 // 11. What a screen reader meets on the way through Hoạt ảnh and Nhân vật (the browser's accessibility tree): one picture, the
@@ -510,6 +511,28 @@ try {
       const now = await ev(() => ({ item: document.title.split(' · ').at(-1), kind: window.__studio.state().item.split(':')[0], drawn: window.__studio.characters.model().meshes > 0, clips: window.__studio.tl.list().length, said: [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].at(-1)?.textContent ?? '' }))
       report.drop[name] = { over, after: await veil(), ws: await ev(() => document.documentElement.dataset.studioWs), tabs: page.context().pages().length, ...now }
     }
+    // Where nothing takes a file.
+    report.refused = {}
+    for (const [ws, name] of [['library', 'ảnh.png'], ['sfx', 'ảnh.png'], ['arena', 'Hộp.glb'], ['guide', 'ảnh.png'], ['charakuru', 'ảnh.png']]) {
+      if (ws === 'guide') await ev(() => window.__studio.commands.run('guide.toggle'))
+      else await tab(page, 'ws:' + ws)
+      await page.waitForTimeout(500)
+      const [x, y] = ws === 'guide' ? await ev(() => { const r = document.querySelector('[data-dialog="guide"] input').getBoundingClientRect(); return [r.x + 20, r.y + 60] }) : await ev(() => { const r = window.__studio.ui.viewport(); return [r.x + r.width / 2, r.y + r.height / 2] })
+      await ev(() => { window.__over = null; addEventListener('dragover', (e) => (window.__over = [e.defaultPrevented, e.dataTransfer.dropEffect]), { once: true }) })
+      const was = page.url(), item = await ev(() => window.__studio.state().item)
+      const drag = (type) => cdp.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [path.join(tmp, name)], dragOperationsMask: 1 } })
+      await drag('dragEnter'); await drag('dragOver'); await page.waitForTimeout(150)
+      const said = await ev(() => { const n = document.querySelector('#studio [data-hook="model-drop"]'); return n.checkVisibility() ? n.textContent : '' })
+      const over = await ev(() => window.__over)
+      if (ws === 'library' && process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'drop-refused.png') })
+      await drag('drop').catch(() => {}); await page.waitForTimeout(1200)
+      report.refused[ws] = { over, said, stays: page.url().split('?')[0] === was.split('?')[0] && page.context().pages().length === 1, item: (await ev(() => window.__studio.state().item)) === item, after: await veil() }
+      if (ws === 'guide') await ev(() => window.__studio.commands.run('guide.toggle'))
+    }
+    say('drop refused', JSON.stringify(report.refused))
+    const no = (place) => ({ over: [true, 'none'], said: place && `${place} không nhận file thả vào. Hãy thả model .glb, .gltf hoặc .vrm ở Nhân vật.`, stays: true, item: true, after: false })
+    assert.deepEqual([report.refused.library, report.refused.sfx, report.refused.arena, report.refused.guide], [no('Thư viện VFX'), no('Thư viện SFX'), no('Phòng tập'), no('')], 'a file dropped where nothing takes one')
+    assert.deepEqual([report.refused.charakuru.over[0], report.refused.charakuru.over[1] !== 'none', report.refused.charakuru.said, report.refused.charakuru.stays], [true, true, '', true], 'Xưởng nhân vật no longer takes its files')
     fs.rmSync(tmp, { recursive: true, force: true })
     say('drop', JSON.stringify(report.drop))
     const { 'Hộp.glb': glb, 'Mẫu.vrm': vrm, 'ảnh.png': png } = report.drop
