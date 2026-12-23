@@ -1,6 +1,6 @@
 ---
 name: avatar-rigging
-description: きゃらくるの「リギング」依頼（rig）。頭身を合わせた頭と体に Tripo Studio MCP で VRM の骨を入れ、骨の配置だけを取り込み、同梱素体から体のウェイトを転送し、揺れものを設定して確認用 VRM まで作る。
+description: "Read it for a rigging request (rig) from the Character workshop: put VRM bones in the matched head and body through the Tripo Studio MCP (paid, ask first), take only the bone placement, transfer the body's weights from the bundled base, set up swaying parts and build the review VRM. The instructions are in Japanese."
 ---
 
 # リギング（rig の依頼）

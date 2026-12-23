@@ -1,6 +1,6 @@
 ---
 name: avatar-expression-authoring
-description: Create and refine attractive avatar facial expressions in Blender using agent-fitted eye masks, separate lip-rim transfer and brow poses, then compare and return editable results to the kit project.
+description: "Make or redo a workshop character's facial expressions (requests expressions and expressions-redo) in Blender: eye masks fitted by the agent, separate lip-rim transfer and brow poses, compared with the reference and returned to the character's folder with a review VRM. The instructions are in Japanese."
 ---
 
 # 表情を、そのモデルらしく綺麗に仕上げる
