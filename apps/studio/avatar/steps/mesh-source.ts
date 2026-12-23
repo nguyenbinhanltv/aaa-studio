@@ -13,7 +13,7 @@ import { pressed } from "../../ui/field";
 import { history } from "../../ui/history";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal } from "../../ui/store";
-import { errorWords, type Early } from "../api";
+import { errorWords, fileBytes, type Early } from "../api";
 import { MESH_SOURCES, type MeshSource } from "../steps";
 import type { EarlyState, Workshop } from "./steps13";
 
@@ -32,7 +32,7 @@ const CHANGE: Record<Part, string> = { head: t("Change the head FBX"), body: t("
 export function meshSource(w: Workshop, E: EarlyState) {
   const here = computed(() => E.on() && (w.view() === "images" || w.view() === "candidates"));
   const source = computed<MeshSource>(() => E.data()?.meshSource ?? "tripo");
-  const files = computed(() => (E.data()?.candidates ?? {}) as Partial<Record<Part, { name?: string } | null>>);
+  const files = computed(() => (E.data()?.candidates ?? {}) as Partial<Record<Part, { url: string; name?: string; orientation?: number[] | null } | null>>);
   const both = computed(() => PARTS.every((p) => files()[p]));
   const busy = signal(false);
   /** The part whose file is on its way: a large one takes seconds, and its row says so. */
@@ -62,7 +62,30 @@ export function meshSource(w: Workshop, E: EarlyState) {
       busy.set(false);
     }
   }
-  const setSource = (next: MeshSource) => save((id) => w.api.patchEarly(id, { meshSource: next }), (e) => t("Could not change where the meshes come from: {e}", { e }));
+  /** The user's files as they were when another source took their place (it starts without them): they come back with
+   *  their choice, by its button or Ctrl+Z, while this page is open. */
+  const kept = new Map<string, { part: Part; name?: string; turns: number; file: Blob }[]>();
+  async function choice(id: string, next: MeshSource) {
+    const was = files.peek();
+    if (source.peek() === "file")
+      kept.set(
+        id,
+        await Promise.all(
+          PARTS.filter((p) => was[p]).map(async (part) => {
+            const { url, name, orientation } = was[part]!;
+            return { part, name, turns: (orientation?.[2] ?? 0) / 90, file: new Blob([await fileBytes(url)]) };
+          }),
+        ),
+      );
+    let d = await w.api.patchEarly(id, { meshSource: next });
+    if (next !== "file") return d;
+    for (const f of kept.get(id) ?? []) {
+      d = await w.api.putModel(id, f.part, f.file, f.name);
+      for (let i = 0; i < f.turns; i++) d = await w.api.patchEarly(id, { turn: f.part });
+    }
+    return d;
+  }
+  const setSource = (next: MeshSource) => save((id) => choice(id, next), (e) => t("Could not change where the meshes come from: {e}", { e }));
   async function choose(next: MeshSource) {
     const old = source.peek(),
       id = E.id();

@@ -440,6 +440,12 @@ try {
   await drop('#studio [data-ui="avatar-frame"]', 'than.fbx', 'dau.fbx')
   await page.locator('[role="alertdialog"]', { hasText: 'than.fbx là đầu hay thân?' }).getByRole('button', { name: 'Thân' }).click()
   await filesAre('dau.fbx,than.fbx')
+  // Another source and back: the two files are there again, the head turned as it was (once more below).
+  assert(await run('avatar.meshTurn', 'head'))
+  assert.equal(await run('avatar.meshSource', 'agent'), 'agent')
+  assert(await v(() => window.__studio.history.undo()), 'Ctrl+Z takes my files back')
+  await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'file', null, { timeout: 5000 })
+  await filesAre('dau.fbx,than.fbx')
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-mesh-source.png') })
   await page.keyboard.press('Shift+Y')
   await page.waitForFunction(() => window.__studio.avatar.state().place === 'candidates' && window.__studio.avatar.early.state().meshes?.head.state === 'ready', null, { timeout: 15000 })
@@ -452,7 +458,7 @@ try {
   const key0 = (await early()).meshes.head.key
   await press('#studio [data-hook="mesh-turn"][data-part="head"]')
   await page.waitForFunction((k) => { const m = window.__studio.avatar.early.state().meshes.head; return m.key !== k && m.state === 'ready' }, key0, { timeout: 15000 })
-  assert(/@0,0,90$/.test((await early()).meshes.head.key), 'the head is turned: ' + (await early()).meshes.head.key)
+  assert(/@0,0,180$/.test((await early()).meshes.head.key), 'the head is turned: ' + (await early()).meshes.head.key)
   assert(await holds('#studio [data-hook="mesh-turn"][data-part="head"]'), 'the turn button lost the keyboard: a second press turns nothing')
   await axe('mesh check, my files')
   await finish((await ask('materials')).id)
@@ -461,7 +467,7 @@ try {
   await refresh()
   assert(await run('avatar.pick', a.id))
   await loaded()
-  say('mesh source: Tripo, the agent (its own work list), undo, my files (refused, two given, dropped, on, turned) → Tỉ lệ')
+  say('mesh source: Tripo, the agent (its own work list), undo, my files (refused, two given, dropped, back after another source, on, turned) → Tỉ lệ')
 
   // ---- read-only while looking back ----
   assert(await run('avatar.step', 'images'))
