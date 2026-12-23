@@ -219,14 +219,15 @@ try {
   assert.deepEqual((await agent.get('describe_item', { item: it })).item, { id: it, name: 'Triangle', private: true })
   await change('rename_model', { model: it, name: 'Marker' })
   assert.deepEqual((await agent.get('list_contents', { list: 'saved_models' })).entries.map((e) => e.name), ['Secret crate', 'Marker'])
-  assert.match((await agent.call('add_model', { file: '../triangle.glb', name: 'X', author: 'x', source: 'x', licence: 'x' })).refused ?? 'x', /./)
+  for (const file of ['../triangle.glb', '/etc/hosts', 'a/b.glb']) assert.ok((await agent.call('add_model', { file, name: 'X', author: 'x', source: 'x', licence: 'x' })).refused, 'taken from outside the inbox: ' + file)
 
   // T3: a note, and an answer.
   const mark = await agent.get('add_note', { item: 'hiyuki', clip: 'idle', frame: 30, text: 'The left foot slides' })
   assert.match(mark.note.open, /item=hiyuki&clip=idle&t=0\.5$/)
   assert.deepEqual((await agent.get('answer_note', { note: written[0].id, status: 'fixed', text: 'It stops at 40 degrees' })).note.status, 'fixed')
   assert.deepEqual((await a.get('read_note', { note: written[0].id })).history.at(-1).by, 'Claude Code')
-  assert.ok((await agent.call('answer_note', { note: written[0].id, status: 'done' })).refused ?? true)
+  assert.ok((await agent.call('answer_note', { note: written[0].id, status: 'done' })).refused, 'only the user closes a note')
+  assert.equal((await a.get('read_note', { note: written[0].id })).note.status, 'fixed')
 
   // T6: a project, closed until the user opens it.
   const made = await agent.get('make_project', { name: 'Forest' })

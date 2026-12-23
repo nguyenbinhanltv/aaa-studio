@@ -556,6 +556,17 @@ try {
           (await window.axe.run('[data-agents]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target)))
         assert.deepEqual(bad, [], 'the agents\' part in ' + theme)
       }
+      // A project an agent made opens like one of the user's, and is closed to agents.
+      const made2 = await ask('agent', 'projects', { name: 'Rừng thử' })
+      assert.equal(made2.status, 200, JSON.stringify(made2.doc))
+      const c = await page(ctx, base + 'editor.html?project=' + made2.doc.id)
+      assert.deepEqual(await c.evaluate(() => [window.__studio.project, window.__studio.ui.workspace().id]), [made2.doc.id, 'character'])
+      await panel(c)
+      await el(c, 'agents-may').waitFor()
+      assert.equal(await el(c, 'agents-may').getAttribute('aria-checked'), 'false')
+      await c.close()
+      say('a project an agent made opens, and starts closed to agents')
+
       await may.click()
       await check(a, 'Từ giờ agent chỉ được xem dự án này')
       assert.equal((await level(sounds[0], 0.2)).status, 403)
