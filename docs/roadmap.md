@@ -26,7 +26,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 
 | Milestone | Output |
 |---|---|
-| P7 | Extend the local model library with thumbnails, dependency editing, rights controls and a browsable revision history |
+| P7 | Extend the local model library with thumbnails, dependency editing, rights controls and a browsable revision history ([plan](planning/model-library.md), waiting for the user) |
 | P8 | A standalone worker for licensed pipelines, with reports and step-by-step review |
 | P9 | Grant MCP write access when approved, separate creating from publishing |
 | P10 | Deliver licensed production packages to Tu Tiên, offline tests, revocation and rollback |
