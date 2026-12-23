@@ -5,7 +5,7 @@ tên riêng. Tên riêng của nhân vật, chiêu, clip và sản phẩm giữ 
 Charakuru); ở tiếng Anh, tên chiêu tiếng Việt kèm nghĩa trong ngoặc, "Hồng Nguyệt (Crimson Moon)". Bảng này là nguồn của
 cả hai thứ tiếng: cột **Dùng** cho bản tiếng Việt (`apps/studio/lang/vi.json`), cột **English** cho chữ trong mã.
 `scripts/check-ui.mjs` đọc bảng: một câu tiếng Việt đúng bằng một từ ở cột **Không dùng** bị báo, và một chuỗi chứa một
-nhãn ở bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ mỗi từ trong dấu backtick.
+nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ không dùng trong câu** bị báo. Thêm dòng khi có từ mới; giữ mỗi từ trong dấu backtick.
 
 ## Bảng thuật ngữ
 
@@ -26,7 +26,7 @@ nhãn ở bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ m�
 | Tiến trình | `Progress`, `Tiến độ` | Tab dock của Xưởng nhân vật: việc đang nhờ và Nhật ký. | Progress |
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). | Go back to this step |
 | Tỉ lệ | `Tỷ lệ`, `Proportion` | Bước 4 của Xưởng nhân vật (vòng A5): cỡ và chỗ của đầu và thân, đo bằng thước. | Proportions |
-| Ảnh ba mặt | `Three-view`, `Ảnh 3 mặt` | Ảnh chính diện, bên phải, sau lưng của nhân vật, đặt sau mô hình ở khung Chính diện và Bên phải của bước Tỉ lệ. | Three-view image |
+| Ảnh ba mặt | `Three-view`, `Ảnh 3 mặt` | Ảnh chính diện, bên phải, sau lưng của nhân vật, đặt sau model ở khung Chính diện và Bên phải của bước Tỉ lệ. | Three-view image |
 | Ảnh mốc | `Baseline`, `Lưu mốc`, `So với mốc` | Tab So sánh (UX10): ảnh của một chiêu lưu trước khi sửa, để so với bây giờ. "Mốc" một mình là dấu trên dòng thời gian. | Baseline |
 | Ảnh nguồn | `Ảnh gốc`, `Source` | Bước 1 · Nguồn của Xưởng nhân vật (vòng A4): ảnh agent dựa vào để vẽ 8 ảnh. | Source picture |
 | Dấu, Chỗ cần sửa | `Annotation` | Bước 2 · Ảnh: bút, khoanh, mũi tên, ghi chú, làm lại cả ảnh; mỗi dấu có một ghi chú có số. | Mark, What to change |
@@ -82,6 +82,14 @@ nhãn ở bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ m�
 Cách viết hoa: tên workspace, tab và nút viết hoa chữ đầu ("Đo tất cả", "Sổ nhân vật"), không viết hoa mọi chữ, không
 `text-transform: uppercase`, không giãn chữ (tiếng Việt có dấu chồng). Tên chiêu tiếng Anh cả câu ("Severing Note (E)")
 gắn `lang="en"` (hàm `langOf` của `apps/studio/words.ts`); tên trộn ("Chuỗi Ephemeral 1→4") giữ tiếng Việt.
+
+## Từ không dùng trong câu
+
+Một thứ có một tên trong cả Studio, kể cả ở giữa câu.
+
+| Chữ | Thay bằng |
+|---|---|
+| `mô hình`, `Mô hình` | model |
 
 ## Chữ của game cũ
 
