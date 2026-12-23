@@ -46,6 +46,8 @@ export interface RigHost {
   facing(): number;
   /** The book entry of the item on stage (apps/studio/characters/registry.ts), for its gaze bones. */
   entry(): CharacterEntry | undefined;
+  /** The picture's cell: the ring of Hướng nhìn lies on it, so a page over the picture covers the ring too. */
+  cell: HTMLElement;
 }
 export interface GazeReading {
   head: string;
@@ -354,7 +356,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     scene.add(ray);
     helpers.push(ray);
     handle = gazeHandle();
-    document.body.append(handle);
+    // First, so that whatever else lies on the picture lies over it.
+    host.cell.prepend(handle);
   }
   /** The ray and a cross at the target: four segments, yellow. */
   function gazeLines() {
@@ -413,7 +416,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     if (handle && device) {
       const s = gd.copy(target).project(device.camera),
         r = host.canvas.getBoundingClientRect();
-      const v = s.z < 1 ? `translate(${(r.left + ((s.x + 1) / 2) * r.width).toFixed(0)}px, ${(r.top + ((1 - s.y) / 2) * r.height).toFixed(0)}px)` : "translate(-99px, -99px)";
+      const v = s.z < 1 && Math.abs(s.x) < 1 && Math.abs(s.y) < 1 ? `translate(${(r.left + ((s.x + 1) / 2) * r.width).toFixed(0)}px, ${(r.top + ((1 - s.y) / 2) * r.height).toFixed(0)}px)` : "translate(-99px, -99px)";
       if (handle.style.transform !== v) handle.style.transform = v;
     }
   }
@@ -560,12 +563,18 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     },
   );
   // UX7: Khung xương and Wireframe on the picture itself, in Nhân vật (apps/studio/mount/character.ts shows the bar there while the
-  // item has a skeleton).
+  // item has a skeleton). What else the Rig tab draws has its switch here only while it is on: the tab is Nhân vật's, and
+  // the drawing stays on the picture in Hoạt ảnh and Kỹ năng VFX.
   commands.add({ id: "rig.wire", title: t("Turn Wireframe on the stage on or off"), group: "Rig", run: () => (refresh(), setMode(mode === "wire" ? "base" : "wire"), draw()) });
   const tool = (cmd: string, name: IconName, text: string, title: string) =>
     button({ variant: "bare", cmd, label: text, attrs: { class: TOOL, title } }, icon(name), h("span", { class: "hidden min-[1280px]:inline" }, text));
   const boneTool = tool("rig.skeleton", "bone", t("Skeleton", "drawn"), toggles[0][2]),
     wireTool = tool("rig.wire", "box", "Wireframe", MODES[1][2]);
+  const only = (cmd: string, args: unknown, [text, title]: string[], on: () => boolean) => ({ on, tool: button({ variant: "bare", cmd, args, attrs: { class: TOOL, title, "aria-pressed": "true" } }, text) });
+  const rest = [
+    ...toggles.slice(1).map(([id, text, title, get]) => only(id, undefined, [text, title], get)),
+    ...MODES.slice(2).map(([m, text, title]) => only("rig.mode", "base", [text, title], () => mode === m)),
+  ];
   const bar = h(
     "div",
     { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 flex items-center gap-1 rounded-pill border border-solid border-line bg-panel p-1 shadow-float", role: "group", "aria-label": t("See the rig on stage"), hidden: true, data: { ui: "rig" } },
@@ -575,6 +584,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   function drawBar() {
     boneTool.setAttribute("aria-pressed", String(skeletonOn));
     wireTool.setAttribute("aria-pressed", String(mode === "wire"));
+    for (const { on, tool } of rest) {
+      if (on() === (tool.parentNode === bar)) continue;
+      if (on()) bar.append(tool);
+      else {
+        if (tool === document.activeElement) boneTool.focus();
+        tool.remove();
+      }
+    }
   }
   drawBar();
   head0.append(button({ variant: "bare", cmd: "rig.reread", attrs: { title: t("Find the rig of the item on view again") } }, icon("refresh"), t("Read again")));
@@ -663,7 +680,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   return {
     /** The switches on the picture (UX7), and whether something they show is on. */
     bar,
-    on: () => skeletonOn || mode !== "base",
+    on: () => skeletonOn || socketsOn || gazeOn || mode !== "base",
     info: () => (refresh(), info()),
     skeleton: (on: boolean) => (refresh(), setSkeleton(on), draw()),
     sockets: (on: boolean) => (refresh(), setSockets(on), draw(), sockets().map((b) => b.name)),

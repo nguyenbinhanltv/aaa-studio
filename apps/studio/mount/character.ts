@@ -38,6 +38,7 @@ export function characterWorkspace(o: {
     canvas: host.canvas,
     facing: () => subject.facing(),
     entry: () => book.characterOf(cast.item.id) ?? local.entry(cast.item.id),
+    cell: sh.viewport,
   });
   // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
   // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),

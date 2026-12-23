@@ -340,6 +340,24 @@ try {
   assert.equal(stageBar.elsewhere[0], true, 'an overlay left on has no switch in Hoạt ảnh')
   assert.deepEqual(stageBar.next.slice(1), ['false', 'false'], 'the switches do not follow a new item')
 
+  // What else the Rig tab draws stays on the picture in Hoạt ảnh and Kỹ năng VFX, which have no Rig tab: each has a switch on
+  // the picture while it is on. The ring of Hướng nhìn is part of the picture: a page over the picture covers it.
+  await pick(page, 'hiyuki')
+  await tab(page, 'tab:rig')
+  for (const c of ['rig.sockets', 'rig.gaze']) await page.click(`#studio [data-pane="rig"] [data-cmd="${c}"]`)
+  await page.click('#studio [data-pane="rig"] [data-mode="weight"]')
+  const switches = () => ev(() => [...document.querySelectorAll('#studio [data-ui="rig"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd + ' ' + b.getAttribute('aria-pressed')))
+  const ring = () => ev(() => { const r = document.querySelector('.rig-gaze-handle')?.getBoundingClientRect(); return r ? !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.rig-gaze-handle') : null })
+  await tab(page, 'ws:library'); const left = (report.rigLeft = { library: await ring() })
+  await tab(page, 'ws:animation'); Object.assign(left, { animation: await ring(), switches: await switches() })
+  for (const n of [2, 2, 2]) { const b = page.locator('#studio [data-ui="rig"] button').nth(n); if (!(await b.count())) break; await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200) }
+  Object.assign(left, { off: await switches(), added: await ev(() => window.__studio.rig.added()), focus: await ev(() => document.activeElement?.dataset.cmd) })
+  say('rig left on', JSON.stringify(left))
+  assert.deepEqual([left.library, left.animation], [false, true], 'the ring of Hướng nhìn over the page of Thư viện VFX, or not on the picture of Hoạt ảnh')
+  assert.deepEqual(left.switches, ['rig.skeleton false', 'rig.wire false', 'rig.sockets true', 'rig.gaze true', 'rig.mode true'], 'the Rig tab drew on the picture of Hoạt ảnh with no switch there')
+  assert.deepEqual([left.off, left.added, left.focus], [['rig.skeleton false', 'rig.wire false'], 0, 'rig.skeleton'], 'the switches on the picture do not turn it off, or lose the keyboard')
+  await tab(page, 'ws:character')
+
   await pick(page, 'hiyuki')
   await tab(page, 'dock:performance')
   await page.waitForTimeout(2600)
