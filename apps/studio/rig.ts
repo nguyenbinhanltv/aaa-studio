@@ -16,7 +16,7 @@ import { h } from "./ui/dom";
 import { button, offWhy, TOOL } from "./ui/button";
 import { numberField, selectField } from "./ui/field";
 import { history } from "./ui/history";
-import { effect, type Read } from "./ui/store";
+import { effect, every, type Read } from "./ui/store";
 import { int } from "./ui/table";
 import { tokenColour } from "./ui/token-colour";
 import { icon, type IconName } from "./ui/icons";
@@ -48,6 +48,8 @@ export interface RigHost {
   entry(): CharacterEntry | undefined;
   /** The picture's cell: the ring of Hướng nhìn lies on it, so a page over the picture covers the ring too. */
   cell: HTMLElement;
+  /** Why the item on stage is not there, in words: its file did not come. Empty while it is, or is on its way. */
+  missing(): string;
 }
 export interface GazeReading {
   head: string;
@@ -505,7 +507,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const gazeText = document.createTextNode("");
   const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText));
   const shapes = h("div");
-  pane.append(head0, modeRow, weightRow, gazeRow, shapes, h("details", { data: { fold: "rig" } }, h("summary", null, t("Rig numbers")), summary));
+  const away = h("p", { class: "mt-3 mb-0 text-sm text-dim", hidden: true, data: { hook: "rig-missing" } }),
+    numbers = h("details", { data: { fold: "rig" } }, h("summary", null, t("Rig numbers")), summary);
+  pane.append(head0, modeRow, away, weightRow, gazeRow, shapes, numbers);
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
     ["rig.skeleton", t("Skeleton", "drawn"), t("Draw the skeleton over the body"), () => skeletonOn, setSkeleton],
     ["rig.sockets", t("Attachment points"), t("Axes at the hand bones, weapons and attachment points"), () => socketsOn, setSockets],
@@ -609,8 +613,12 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   function draw() {
     toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
     modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i][0] === mode)));
-    // Nothing to draw on an item with no skin: its switches are off, and the summary says so.
-    const none = !skins.length && t("This item has no skeleton");
+    // Nothing to draw on an item with no skin: its switches are off, and the summary says so. One whose file did not come
+    // has no numbers either: the tab says what is missing in their place.
+    const none = !skins.length && (host.missing() || t("This item has no skeleton"));
+    away.textContent = host.missing();
+    away.hidden = !away.textContent;
+    numbers.hidden = !away.hidden;
     for (const b of [...toggleButtons, ...modeButtons]) offWhy(b, none);
     if (!head) offWhy(toggleButtons[2], none || t("This skeleton has no head bone"));
     drawBar();
@@ -676,6 +684,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     stage();
     refresh();
   });
+  // Its file is read, or does not come, after the item is on stage: look again while there is nothing to show.
+  every(shown, () => !skins.length && (find().length || host.missing() !== away.textContent) && refresh(true));
 
   return {
     /** The switches on the picture (UX7), and whether something they show is on. */

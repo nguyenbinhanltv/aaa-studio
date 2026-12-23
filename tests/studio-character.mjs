@@ -27,6 +27,8 @@
 // 7. Turned or zoomed by hand or by keys, the camera select reads Tùy chỉnh, so choosing the shot it was turned from brings it back; a
 //    view put back from a link or a note still names its shot. F6 comes to the picture, which says its keys; each turns or
 //    zooms a step, the arrows alone turn nothing, and where a page lies over the picture both are away.
+// 8. A character whose file is not on this computer (Tạ Hồi Yến, unless AAA_HOI_YEN_VRM gives it): the picture says so in
+//    Nhân vật, Hoạt ảnh and Kỹ năng VFX, with the way to Tài nguyên, and the Rig tab says it in place of zeros.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -417,6 +419,23 @@ try {
   assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
   await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
+  // ---- 8. a character whose file is not on this computer ----
+  if (!hoiYen) {
+    const card = () => ev(() => { const c = document.querySelector('#studio [data-ui="stage-missing"]'); return c.checkVisibility() ? [c.innerText.replace(/\s+/g, ' ').trim(), ...[...c.querySelectorAll('button')].map((b) => b.dataset.cmd)] : null })
+    const rigTab = () => ev(() => { const p = document.querySelector('#studio [data-pane="rig"]'), m = p.querySelector('[data-hook="rig-missing"]'); return [m.hidden ? '' : m.textContent, p.querySelector('[data-fold="rig"]').checkVisibility(), p.querySelector('[data-cmd="rig.skeleton"]').title] })
+    await pick(page, 'ta-hoi-yen')
+    const gone = (report.missing = { rows: {} })
+    for (const ws of ['animation', 'vfx', 'library', 'character']) { await tab(page, 'ws:' + ws); await page.waitForTimeout(700); gone.rows[ws] = await card() }
+    await tab(page, 'tab:rig'); await page.waitForTimeout(1200)
+    gone.rig = await rigTab()
+    await pick(page, 'hiyuki'); await page.waitForTimeout(1200)
+    gone.back = [await card(), await rigTab()]
+    say('missing', JSON.stringify(gone))
+    const what = 'Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng Xie-Huiyan-v2.vrm, lưu rồi mở lại.'
+    assert.deepEqual(gone.rows, { animation: [what + ' Mở Tài nguyên', 'project.edit'], vfx: [what + ' Mở Tài nguyên', 'project.edit'], library: null, character: [what + ' Mở Tài nguyên', 'project.edit'] }, 'the empty stage does not say what is missing')
+    assert.deepEqual(gone.rig, [what, false, what], 'the Rig tab counts zeros for a file that is not there')
+    assert.deepEqual([gone.back[0], gone.back[1].slice(0, 2)], [null, ['', true]], 'the words stay with an item that is there')
+  }
   // ---- 7. the way back after turning and zooming the picture ----
   await tab(page, 'ws:character')
   const view = () => ev(() => { const s = document.querySelector('#studio [data-act="shot"]'), c = window.__studio.snapshot(); return { value: s.value, text: s.selectedOptions[0].textContent, listed: [...s.options].filter((o) => !o.hidden).map((o) => o.value), shot: c.shot, cam: c.cam } })
