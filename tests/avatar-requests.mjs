@@ -283,9 +283,9 @@ try {
 
   // ---- the local API's own refusal, as the agent prints it ({code, requestId} has no message)
   await wait(300) // the preview server's last index write
-  const { Store } = await import('../apps/api/db.ts')
+  const { LocalStore } = await import('../apps/api/local.ts')
   const { start } = await import('../apps/api/server.ts')
-  const s = new Store(home)
+  const s = await LocalStore.open(home)
   const http = await start(s, [P], apiPort)
   try {
     const local = `http://127.0.0.1:${apiPort}${base}`
@@ -300,7 +300,7 @@ try {
     same([run.code, run.err.trim()], [1, 'UNAUTHORIZED (HTTP 401)'], 'local API: without the key the agent names the code, not a bare status')
   } finally {
     await new Promise((done) => http.close(done))
-    s.close()
+    await s.close()
   }
 } finally {
   for (const v of servers) await v.close().catch(() => {})

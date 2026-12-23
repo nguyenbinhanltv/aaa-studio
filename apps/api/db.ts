@@ -1,25 +1,16 @@
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import { createHash, randomUUID } from 'node:crypto'
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  openSync,
-  closeSync,
-  fsyncSync,
-  writeSync,
-} from 'node:fs'
-import { dirname, join, resolve, parse } from 'node:path'
-import { homedir } from 'node:os'
-import { fileURLToPath } from 'node:url'
+// The store as the rules see it: rows and files, behind two ports. The rules (catalog.ts, editor.ts, release.ts, jobs.ts,
+// models.ts, rights.ts, avatars.ts) are written once above them and know neither a database nor a disk. What stands below on
+// a person's computer is local.ts: SQLite, and folders in AAA_HOME.
+//
+//   Tx      rows to read and write, files to read. A function that takes one works inside a transaction and outside
+//   Store   the same, and files to write
+//
+// No file is written while a transaction is open: a transaction hands its work a Tx, which cannot. Rows that name new files
+// are written with keeping() (catalog.ts): the files first, then the rows.
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { refusalOf, type Code } from './faults.ts'
 
-export const home = () =>
-  resolve(process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local'))
 export const id = z
   .string()
   .regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)
@@ -36,161 +27,70 @@ export class Fault extends Error {
   }
 }
 export function ensure(ok: unknown, code: Code): asserts ok {
+  // A promise is always true: a check that forgot to wait would let everything through.
+  if (ok instanceof Promise) throw Error(`ensure(…, '${code}') was given a promise: await it first`)
   if (!ok) throw new Fault(code)
 }
+
+/** The name of a project's file in the store: its parts joined by "/", the same on a disk and on a server. */
+export const nameOf = (p: string, ...parts: string[]) => ['projects', id.parse(p), ...parts].join('/')
+/** A file kept by its content: models, documents, finished characters. It is never changed. */
+export const objectOf = (p: string, h: string) => nameOf(p, 'objects', digest.parse(h))
+
+export interface Kept {
+  name: string
+  bytes: number
+  /** When it was written, in milliseconds since 1970. */
+  at: number
+}
+export interface FileReads {
+  has(name: string): Promise<boolean>
+  /** The whole file; MISSING_ARTIFACT when there is none. */
+  get(name: string): Promise<Buffer>
+  /** `length` bytes of it from `start` on, fewer where it ends. */
+  part(name: string, start: number, length: number): Promise<Buffer>
+  /** Every file below a folder, at any depth; none when there is no such folder. */
+  list(folder: string): Promise<Kept[]>
+}
+export interface Files extends FileReads {
+  /** Whole or not at all; it takes the place of the one there was. */
+  put(name: string, data: Buffer | string): Promise<void>
+  /** A new folder with these files, all of them or none. */
+  putAll(folder: string, files: Map<string, Buffer | string>): Promise<void>
+  /** No complaint when it is gone already. */
+  remove(name: string): Promise<void>
+  /** The room that is left, in bytes. */
+  free(): Promise<number>
+}
+
 export type Row = Record<string, any>
-export function guardPath(file: string) {
-  const p = resolve(file)
-  let cur = parse(p).root
-  for (const part of p.slice(cur.length).split(/[\\/]/)) {
-    cur = join(cur, part)
-    if (existsSync(cur))
-      ensure(
-        !lstatSync(cur).isSymbolicLink() && realpathSync.native(cur).toLowerCase() === cur.toLowerCase(),
-        'UNSAFE_PATH',
-      )
-  }
-  return p
-}
-export function createFile(file: string, data: Buffer | string) {
-  guardPath(file)
-  mkdirSync(dirname(file), { recursive: true })
-  const fd = openSync(file, 'wx', 0o600)
-  try {
-    const bytes = Buffer.from(data)
-    let n = 0
-    while (n < bytes.length) {
-      const wrote = writeSync(fd, bytes, n, bytes.length - n)
-      ensure(wrote > 0, 'SHORT_WRITE')
-      n += wrote
-    }
-    fsyncSync(fd)
-  } finally {
-    closeSync(fd)
-  }
-}
-export function atomic(file: string, data: Buffer | string) {
-  guardPath(file)
-  const tmp = file + '.' + randomUUID() + '.tmp'
-  createFile(tmp, data)
-  renameSync(tmp, file)
-}
-export class Store {
-  lock: DatabaseSync
-  db: DatabaseSync
-  root: string
-  constructor(root = home()) {
-    this.root = guardPath(root)
-    const repo = resolve(fileURLToPath(new URL('../../', import.meta.url)))
-    ensure(
-      !this.root.toLowerCase().startsWith(repo.toLowerCase()) && !this.root.startsWith('\\\\'),
-      'USE_LOCAL_DIRECTORY_OUTSIDE_REPO',
-    )
-    mkdirSync(this.root, { recursive: true })
-    this.lock = new DatabaseSync(guardPath(join(this.root, 'writer.lock')))
-    try {
-      this.lock.exec('begin exclusive')
-    } catch {
-      this.lock.close()
-      throw new Fault('WRITER_BUSY')
-    }
-    try {
-      this.db = new DatabaseSync(guardPath(join(this.root, 'studio.sqlite')))
-    } catch (e) {
-      this.lock.close()
-      throw e
-    }
-    try {
-      this.db.exec(
-        'PRAGMA foreign_keys=ON; PRAGMA busy_timeout=2500; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL',
-      )
-      ensure(
-        this.one('pragma foreign_keys').foreign_keys === 1 &&
-          this.one('pragma journal_mode').journal_mode === 'wal',
-        'SQLITE_CONFIG',
-      )
-      this.db.exec(
-        'CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY,checksum TEXT NOT NULL,applied INTEGER NOT NULL)',
-      )
-      const files = ['001-catalog.sql', '002-release.sql', '003-jobs.sql', '004-requests.sql', '005-avatars.sql', '006-avatar-current.sql', '007-editor-projects.sql']
-      const versions = this.all('select version from schema_migrations order by version')
-      ensure(versions.length <= files.length, 'NEWER_SCHEMA')
-      ensure(
-        versions.every((r, i) => r.version === i + 1),
-        'MIGRATION_GAP',
-      )
-      if (versions.length && versions.length < files.length) {
-        // Leave the old catalog and its immutable objects available for rollback.
-        const copy = guardPath(
-          join(this.root, 'before-v' + (versions.length + 1) + '-' + randomUUID() + '.sqlite'),
-        )
-        this.db.prepare('VACUUM INTO ?').run(copy)
-      }
-      for (const [i, file] of files.entries()) {
-        const sql = readFileSync(new URL(file, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
-        this.tx(() => {
-          const prior = this.get('select * from schema_migrations where version=?', i + 1)
-          if (prior) {
-            ensure(prior.checksum === hash(sql), 'MIGRATION_CHANGED')
-            return
-          }
-          this.db.exec(sql)
-          this.run('insert into schema_migrations values(?,?,?)', i + 1, hash(sql), Date.now())
-        })
-      }
-    } catch (e) {
-      this.close()
-      throw e
-    }
-  }
-  get(sql: string, ...args: SQLInputValue[]): Row | undefined {
-    return this.db.prepare(sql).get(...args)
-  }
-  one(sql: string, ...args: SQLInputValue[]): Row {
-    const row = this.get(sql, ...args)
+export type Value = string | number | null
+export abstract class Tx {
+  abstract files: FileReads
+  abstract get(sql: string, ...args: Value[]): Promise<Row | undefined>
+  abstract all(sql: string, ...args: Value[]): Promise<Row[]>
+  /** How many rows it changed. */
+  abstract run(sql: string, ...args: Value[]): Promise<number>
+  /** All of the work or none of it, and nobody else's between. Its work uses the Tx it is given; inside a transaction it is
+   *  a part of that one. */
+  abstract tx<T>(work: (t: Tx) => Promise<T>): Promise<T>
+
+  async one(sql: string, ...args: Value[]): Promise<Row> {
+    const row = await this.get(sql, ...args)
     ensure(row, 'NOT_FOUND')
     return row
   }
-  all(sql: string, ...args: SQLInputValue[]): Row[] {
-    return this.db.prepare(sql).all(...args)
-  }
-  run(sql: string, ...args: SQLInputValue[]) {
-    return this.db.prepare(sql).run(...args).changes
-  }
-  tx<T>(work: () => T): T {
-    if (this.db.isTransaction) return work()
-    this.db.exec('BEGIN IMMEDIATE')
-    try {
-      const result = work()
-      this.db.exec('COMMIT')
-      return result
-    } catch (e) {
-      this.db.exec('ROLLBACK')
-      throw e
-    }
-  }
-  close() {
-    this.db.close()
-    this.lock.close()
-  }
-  project(p: string) {
+  async project(p: string) {
     return this.one('select * from projects where id=?', id.parse(p))
   }
-  file(p: string, ...parts: string[]) {
-    return guardPath(join(this.root, 'projects', id.parse(p), ...parts))
-  }
-  object(p: string, h: string) {
-    return this.file(p, 'objects', digest.parse(h))
-  }
-  bytes(p: string, h: string) {
-    const file = this.object(p, h)
-    ensure(existsSync(file), 'MISSING_ARTIFACT')
-    const data = readFileSync(file)
+  /** A file kept by its content, checked against its name. */
+  async bytes(p: string, h: string) {
+    const data = await this.files.get(objectOf(p, h))
     ensure(hash(data) === h, 'CHECKSUM_FAILED')
     return data
   }
-  audit(p: string, event: string, subject: string, detail: unknown) {
-    this.run(
+  async audit(p: string, event: string, subject: string, detail: unknown) {
+    await this.run(
       'insert into audit_events(project,event,subject,detail,created) values(?,?,?,?,?)',
       p,
       event,
@@ -200,3 +100,9 @@ export class Store {
     )
   }
 }
+export abstract class Store extends Tx {
+  abstract files: Files
+  abstract close(): Promise<void>
+}
+/** A write needs this much to be left. */
+export const ensureRoom = async (s: Store) => ensure((await s.files.free()) > 128 * 1024 ** 2, 'DISK_FULL')

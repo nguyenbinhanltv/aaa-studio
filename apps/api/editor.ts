@@ -1,10 +1,10 @@
 // The caller selects an authorized project. Keep edits in private, immutable catalog revisions, never in Git or the demo seed.
 import { randomUUID } from 'node:crypto'
-import { statfsSync, readFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { Store, ensure, id, createFile, digest, hash, Fault } from './db.ts'
-import { register, loadRevision, inspect } from './catalog.ts'
+import { digest, ensure, ensureRoom, Fault, hash, id, nameOf, type Store, type Tx } from './db.ts'
+import { withStore } from './local.ts'
+import { addRevision, inspect, keeping, register, sealed } from './catalog.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
 import { heldCharacter, heldModel, modelCommand, modelHash, models } from './models.ts'
@@ -144,16 +144,16 @@ export const documentCommand = z.discriminatedUnion('action', [
 ])
 const empty = () => fromStored({ note: '', removed: [], labels: {}, ...defaults, view: '', models: [] })
 /** The working document at one of its revisions. */
-export const savedAt = (s: Store, project: string, rev: number): Doc => {
+export const savedAt = async (s: Tx, project: string, rev: number): Promise<Doc> => {
   if (!rev) return empty()
-  const entry = inspect(s, project, STATE, rev)
+  const entry = await inspect(s, project, STATE, rev)
   ensure(
     entry.scope === 'private' &&
       entry.metadata.editor === true &&
       entry.files[0]?.name === 'workspace.json',
     'PROJECT_CONFLICT',
   )
-  return fromStored(JSON.parse(s.bytes(project, entry.files[0].hash).toString()))
+  return fromStored(JSON.parse((await s.bytes(project, entry.files[0].hash)).toString()))
 }
 /** The parts a save leaves: the ones it sends or, from a client that sends none, the ones held. Four of them may also come
  *  as format 1's field, because an answer gives them twice, and a client that sends a whole answer back has usually changed
@@ -178,8 +178,8 @@ function merge(held: Parts, input: z.infer<typeof changes>): Parts {
   ensure(Object.keys(out).length <= PARTS, 'EXTENSION_LIMIT')
   return out
 }
-function modelFile(s: Store, project: string, item: z.infer<typeof model>) {
-  return s.bytes(project, modelHash(s, project, item))
+async function modelFile(s: Tx, project: string, item: z.infer<typeof model>) {
+  return s.bytes(project, await modelHash(s, project, item))
 }
 function checkGlb(bytes: Buffer) {
   ensure(bytes.length <= 22 * 1024 ** 2, 'BODY_LIMIT')
@@ -199,7 +199,7 @@ function checkGlb(bytes: Buffer) {
   }
 }
 /** Its newest revision; 0 before the first save. */
-export const headOf = (s: Store, project: string) => Number(s.get('select head from assets where project=? and asset=?', project, STATE)?.head ?? 0)
+export const headOf = async (s: Tx, project: string) => Number((await s.get('select head from assets where project=? and asset=?', project, STATE))?.head ?? 0)
 /** Who saves, as the header X-Studio-By says it: a name a person reads in the project's history, no proof of anything. */
 export const author = z.string().max(400).transform((v, c) => {
   try {
@@ -209,158 +209,162 @@ export const author = z.string().max(400).transform((v, c) => {
     return z.NEVER
   }
 }).pipe(z.string().min(1).max(80).regex(/^[^\p{Cc}]+$/u)).optional()
-export function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
+/** The document at one of its revisions, as the API sends it. */
+async function answer(s: Tx, project: string, revision: number) {
+  const state = await savedAt(s, project, revision)
+  const kept = (
+    await s.all(
+      "select detail, created from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
+      project,
+    )
+  ).map((row) => ({ revision: JSON.parse(row.detail).revision as number, at: Number(row.created) }))
+  // Derived from the selected versions, never accepted as editable state.
+  const modelHashes: Record<string, string> = {}
+  const modelRights: Record<string, Rights & { forbids: boolean }> = {}
+  for (const m of state.models) {
+    modelHashes[m.id] = await modelHash(s, project, m)
+    modelRights[m.id] = { ...(await rightsOf(s, project, await inspect(s, project, m.id, m.rev))), forbids: (await fileTerms(s, project, modelHashes[m.id])).forbids }
+  }
+  return {
+    project,
+    revision,
+    state: view(state),
+    modelHashes,
+    modelRights,
+    backups: kept.map((b) => b.revision),
+    // When each of them was made (ms), in the same order.
+    backupTimes: kept.map((b) => b.at),
+  }
+}
+export async function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
   id.parse(project)
   const saver = author.parse(by)
-  const head = () => headOf(s, project)
-  const result = (revision: number) => {
-    const state = savedAt(s, project, revision)
-    const kept = s
-      .all(
-        "select detail, created from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
-        project,
-      )
-      .map((row) => ({ revision: JSON.parse(row.detail).revision as number, at: Number(row.created) }))
-    return {
-      project,
-      revision,
-      state: view(state),
-      // Derived from the selected versions, never accepted as editable state.
-      modelHashes: Object.fromEntries(state.models.map((m) => [m.id, modelHash(s, project, m)])),
-      modelRights: Object.fromEntries(
-        state.models.map((m) => [m.id, { ...rightsOf(s, project, inspect(s, project, m.id, m.rev)), forbids: fileTerms(s, project, modelHash(s, project, m)).forbids }]),
-      ),
-      backups: kept.map((b) => b.revision),
-      // When each of them was made (ms), in the same order.
-      backupTimes: kept.map((b) => b.at),
-    }
-  }
-  if (input === undefined) return result(head())
+  if (input === undefined) return answer(s, project, await headOf(s, project))
   const library = modelCommand.safeParse(input)
   if (library.success)
-    return models(s, project, library.data, {
-      models: (revision) => savedAt(s, project, revision).models,
-      head: head(),
-      backups: s
-        .all("select detail from audit_events where project=? and event='editor-reset'", project)
-        .map((row) => JSON.parse(row.detail).revision as number),
-    })
+    return models(s, project, library.data, async (t) => ({
+      models: async (revision) => (await savedAt(t, project, revision)).models,
+      head: await headOf(t, project),
+      backups: (await t.all("select detail from audit_events where project=? and event='editor-reset'", project)).map((row) => JSON.parse(row.detail).revision as number),
+    }))
   const picture = pictureCommand.safeParse(input)
   if (picture.success) return pictures(s, project, picture.data)
   const cmd = documentCommand.parse(input)
-  const disk = statfsSync(s.root)
-  ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL')
-  return s.tx(() => {
-    if (cmd.request && head() === cmd.base + 1) {
-      const last = inspect(s, project, STATE, head()).metadata
-      if (last.request === cmd.request && last.action === cmd.action && last.base === cmd.base) return result(head())
+  await ensureRoom(s)
+  /** True when this very request was saved before and only its answer was lost; STALE_BASE when another save came first. */
+  const saved = async (t: Tx) => {
+    const head = await headOf(t, project)
+    if (cmd.request && head === cmd.base + 1) {
+      const last = (await inspect(t, project, STATE, head)).metadata
+      if (last.request === cmd.request && last.action === cmd.action && last.base === cmd.base) return true
     }
-    ensure(head() === cmd.base, 'STALE_BASE')
-    const current = savedAt(s, project, cmd.base)
-    const put = (asset: string, base: number, name: string, base64: string, r?: Rights) =>
-      loadRevision(s, project, asset, contract, {
-        base,
-        source: 'local-editor',
-        scope: r?.scope ?? 'private',
-        proof: r ? proofOf(r) : 'Local workspace only',
-        metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...(cmd.request && asset === STATE && { request: cmd.request, action: cmd.action }), ...(saver && asset === STATE && { by: saver, action: cmd.action }) },
-        files: [{ name, base64 }],
-      })
+    ensure(head === cmd.base, 'STALE_BASE')
+    return false
+  }
+  if (await saved(s)) return answer(s, project, cmd.base + 1)
+  const current = await savedAt(s, project, cmd.base)
+  // Preserve the last committed document plus references to verified immutable objects.
+  if (cmd.action === 'reset') {
+    for (const m of current.models) await modelFile(s, project, m)
+    const file = nameOf(project, 'backups', randomUUID() + '.json')
+    const copy = JSON.stringify({ project, revision: cmd.base, state: toStored(current) })
+    try {
+      await s.files.put(file, copy)
+      ensure(hash(await s.files.get(file)) === hash(copy), 'BACKUP_FAILED')
+    } catch {
+      throw new Fault('BACKUP_FAILED')
+    }
+  }
+  const upload = cmd.action === 'save' && cmd.upload ? { ...cmd.upload, bytes: Buffer.from(cmd.upload.base64, 'base64'), asset: 'local-' + randomUUID() } : undefined
+  // Everything a save rests on is looked at in the transaction that writes it.
+  const revision = await keeping(s, project, async (t, keep) => {
+    if (await saved(t)) return cmd.base + 1
+    const put = (asset: string, base: number, name: string, data: Buffer, r?: Rights) =>
+      addRevision(t, keep, project, asset, contract, sealed(
+        {
+          base,
+          source: 'local-editor',
+          scope: r?.scope ?? 'private',
+          proof: r ? proofOf(r) : 'Local workspace only',
+          metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...(cmd.request && asset === STATE && { request: cmd.request, action: cmd.action }), ...(saver && asset === STATE && { by: saver, action: cmd.action }) },
+        },
+        [{ name, data }],
+      ))
     let state = empty()
     if (cmd.action === 'save') {
       const { note, removed, labels, view, models } = cmd.state
       state = { note, removed, labels, view, models, extensions: merge(current.extensions, cmd.state) }
-      ensure(
-        // A version of the store's: the one in use, an older one gone back to, or a deleted model put back.
-        state.models.every((m) => heldModel(s, project, m)) &&
-          new Set(state.models.map((m) => m.id)).size === state.models.length,
-        'UNKNOWN_MODEL',
-      )
-      const latest = (asset: string) => Number(s.one('select head from assets where project=? and asset=?', project, asset).head)
+      // A version of the store's: the one in use, an older one gone back to, or a deleted model put back.
+      for (const m of state.models) ensure(await heldModel(t, project, m), 'UNKNOWN_MODEL')
+      ensure(new Set(state.models.map((m) => m.id)).size === state.models.length, 'UNKNOWN_MODEL')
+      const latest = async (asset: string) => Number((await t.one('select head from assets where project=? and asset=?', project, asset)).head)
       for (const { id: asset, hash: file, ...asked } of cmd.rights ?? []) {
         const m = state.models.find((x) => x.id === asset)
         if (!m) {
           // A finished character: the document does not name it, and the record stands beside the workshop's own versions.
-          ensure(heldCharacter(s, project, asset, file), 'UNKNOWN_MODEL')
-          if (sameRights(asked, characterRights(s, project, asset, file))) continue
-          checkRights(s, project, asked, file)
-          put(asset, latest(asset), 'model.vrm', s.bytes(project, file).toString('base64'), asked)
+          ensure(await heldCharacter(t, project, asset, file), 'UNKNOWN_MODEL')
+          if (sameRights(asked, await characterRights(t, project, asset, file))) continue
+          await checkRights(t, project, asked, file)
+          await put(asset, await latest(asset), 'model.vrm', await t.bytes(project, file), asked)
           continue
         }
-        ensure(modelHash(s, project, m) === file, 'RIGHTS_STALE')
-        if (sameRights(asked, rightsOf(s, project, inspect(s, project, asset, m.rev)))) continue
-        checkRights(s, project, asked, file)
-        const row = put(asset, latest(asset), 'model.glb', modelFile(s, project, m).toString('base64'), asked)
-        state.models = state.models.map((x) => (x === m ? { ...m, rev: row.rev } : x))
+        ensure((await modelHash(t, project, m)) === file, 'RIGHTS_STALE')
+        if (sameRights(asked, await rightsOf(t, project, await inspect(t, project, asset, m.rev)))) continue
+        await checkRights(t, project, asked, file)
+        const rev = await put(asset, await latest(asset), 'model.glb', await modelFile(t, project, m), asked)
+        state.models = state.models.map((x) => (x === m ? { ...m, rev } : x))
       }
-      if (cmd.upload) {
-        const upload = cmd.upload
-        const bytes = Buffer.from(upload.base64, 'base64')
+      if (upload) {
+        const { bytes, label, replace } = upload
         checkGlb(bytes)
-        const old = state.models.find((m) => m.id === upload.replace)
-        ensure(!upload.replace || old, 'UNKNOWN_MODEL')
-        const a = old?.id ?? 'local-' + randomUUID()
+        const old = state.models.find((m) => m.id === replace)
+        ensure(!replace || old, 'UNKNOWN_MODEL')
+        const a = old?.id ?? upload.asset
         // A new file is only for here until someone says otherwise. Its own terms name the maker; a file that names none
         // keeps what was written of the one it replaces.
         const terms = termsOf(JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))))
-        const kept = old && !terms.author && !terms.licence && rightsOf(s, project, inspect(s, project, a, old.rev))
-        const row = put(a, old ? latest(a) : 0, 'model.glb', upload.base64, kept ? { ...kept, scope: 'private' } : undefined)
+        const kept = old && !terms.author && !terms.licence && (await rightsOf(t, project, await inspect(t, project, a, old.rev)))
+        const rev = await put(a, old ? await latest(a) : 0, 'model.glb', bytes, kept ? { ...kept, scope: 'private' } : undefined)
         state.models = state.models
           .filter((m) => m.id !== a)
-          .concat({ id: a, label: upload.label, rev: row.rev })
+          .concat({ id: a, label, rev })
       }
-    } else if (cmd.action === 'reset') {
-      // Preserve the last committed document plus references to verified immutable objects.
-      for (const m of current.models) modelFile(s, project, m)
-      const file = s.file(project, 'backups', randomUUID() + '.json')
-      const copy = JSON.stringify({ project, revision: cmd.base, state: toStored(current) })
-      try {
-        createFile(file, copy)
-        ensure(hash(readFileSync(file)) === hash(Buffer.from(copy)), 'BACKUP_FAILED')
-      } catch {
-        throw new Fault('BACKUP_FAILED')
-      }
-      s.audit(project, 'editor-reset', STATE, { revision: cmd.base })
-    } else {
+    } else if (cmd.action === 'reset') await t.audit(project, 'editor-reset', STATE, { revision: cmd.base })
+    else {
       ensure(
         cmd.revision <= cmd.base &&
-          s.get(
+          (await t.get(
             "select 1 from audit_events where project=? and event='editor-reset' and json_extract(detail,'$.revision')=?",
             project,
             cmd.revision,
-          ),
+          )),
         'NO_BACKUP',
       )
-      state = savedAt(s, project, cmd.revision)
-      for (const m of state.models) modelFile(s, project, m)
+      state = await savedAt(t, project, cmd.revision)
+      for (const m of state.models) await modelFile(t, project, m)
     }
     const doc = toStored(state)
     stored.parse(doc)
-    const data = Buffer.from(JSON.stringify(doc))
-    const row = put(STATE, cmd.base, 'workspace.json', data.toString('base64'))
-    return result(row.rev)
+    return put(STATE, cmd.base, 'workspace.json', Buffer.from(JSON.stringify(doc)))
   })
+  return answer(s, project, revision)
 }
 
 // Dev/preview use the same owner-only operations. Never send a session key to the browser.
 export async function localEditor(input?: unknown, project: string = demoId, by?: string) {
   id.parse(project)
-  let store: Store
   try {
-    store = new Store()
+    return await withStore(async (store) => {
+      const contract = await register(
+        store,
+        project,
+        { projectId: project, sdk: 1, profile: 'generic' },
+        { projectId: project, schema: 1 },
+      )
+      return editor(store, contract, input, project, by)
+    })
   } catch (e) {
     if (!(e instanceof Fault) || e.message !== 'WRITER_BUSY') throw e
-    return client('owner', project)('editor', input, by === undefined ? {} : { 'x-studio-by': by })
   }
-  try {
-    const contract = register(
-      store,
-      project,
-      { projectId: project, sdk: 1, profile: 'generic' },
-      { projectId: project, schema: 1 },
-    )
-    return editor(store, contract, input, project, by)
-  } finally {
-    store.close()
-  }
+  return client('owner', project)('editor', input, by === undefined ? {} : { 'x-studio-by': by })
 }

@@ -57,7 +57,7 @@ export function projectEditor(registry: StudioRegistry): Plugin {
       }
       if (!project) {
         const dir = await import(pathToFileURL(resolve("apps/api/projects.ts")).href);
-        res.end(JSON.stringify(req.method === "GET" ? dir.listProjects() : await dir.createProject(input)));
+        res.end(JSON.stringify(await (req.method === "GET" ? dir.listProjects() : dir.createProject(input))));
         return;
       }
       const decision = await registry.resolve(project);

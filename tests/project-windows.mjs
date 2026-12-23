@@ -460,8 +460,8 @@ try {
     await holder.close()
     await one()
     // The same with the local API running: the save goes through it, and the history knows the name.
-    const { Store } = await import('../apps/api/db.ts'), { start } = await import('../apps/api/server.ts'), { keyPath } = await import('../apps/api/client.ts')
-    const store = new Store(), api = await start(store, ['studio-demo'], 0)
+    const { LocalStore } = await import('../apps/api/local.ts'), { start } = await import('../apps/api/server.ts'), { keyPath } = await import('../apps/api/client.ts')
+    const store = await LocalStore.open(), api = await start(store, ['studio-demo'], 0)
     process.env.AAA_PORT = String(api.address().port)
     try {
       await saveElsewhere((s) => (s.note = 'Qua API'), 'Máy phụ')
@@ -473,7 +473,7 @@ try {
       delete process.env.AAA_PORT
       api.closeAllConnections()
       await new Promise((ok) => api.close(ok))
-      store.close()
+      await store.close()
     }
     assert.equal(await other.evaluate(() => (dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })), window.lines.size + window.channels.size)), 0)
     say('one window has the line to the store, the next takes it over; the same through the local API')

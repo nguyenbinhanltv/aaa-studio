@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
-import { Store } from '../db.ts'
+import { LocalStore } from '../local.ts'
 import { client, keyPath } from '../client.ts'
 import { start } from '../server.ts'
 import { chromium } from 'playwright-core'
@@ -17,12 +17,12 @@ test(
   { timeout: 90000 },
   async (t) => {
     const root = mkdtempSync(join(tmpdir(), 'aaa-http-'))
-    const s = new Store(root)
+    const s = await LocalStore.open(root)
     const server = await start(s, ['alpha', 'beta'], 0)
     t.after(async () => {
       server.closeAllConnections()
       await new Promise<void>((ok) => server.close(() => ok()))
-      s.close()
+      await s.close()
     })
     const address = server.address()
     assert.ok(address && typeof address !== 'string')

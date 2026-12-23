@@ -3,9 +3,8 @@
 // in use. A model the document no longer names is "deleted": it can be put back as long as its revisions are here.
 // M4: the characters finished in the workshop stand in the same list. Their versions are the workshop's (avatars.ts) and
 // are only read here; `rev` is the version's number.
-import { rmSync } from 'node:fs'
 import { z } from 'zod'
-import { Store, ensure, id } from './db.ts'
+import { ensure, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import { inspect } from './catalog.ts'
 import { avatarIndex, avatarVersionFile } from './avatars.ts'
 import { characterRights, fileTerms, gltfHead, rightsOf } from './rights.ts'
@@ -25,13 +24,13 @@ export interface Named {
 }
 /** The working document's models at a revision of it, its newest revision, and the revisions a restore can bring back. */
 export interface Documents {
-  models(revision: number): Named[]
+  models(revision: number): Promise<Named[]>
   head: number
   backups: number[]
 }
 
-export function modelHash(s: Store, project: string, item: { id: string; rev: number }) {
-  const data = inspect(s, project, item.id, item.rev)
+export async function modelHash(s: Tx, project: string, item: { id: string; rev: number }) {
+  const data = await inspect(s, project, item.id, item.rev)
   ensure(
     item.id.startsWith('local-') &&
       data.metadata.editor === true &&
@@ -42,15 +41,15 @@ export function modelHash(s: Store, project: string, item: { id: string; rev: nu
   return data.files[0].hash
 }
 /** The store holds this version of a saved model. */
-export const heldModel = (s: Store, project: string, item: { id: string; rev: number }) =>
-  item.id.startsWith('local-') && !!s.get('select 1 from asset_versions where project=? and asset=? and rev=?', project, item.id, item.rev)
+export const heldModel = async (s: Tx, project: string, item: { id: string; rev: number }) =>
+  item.id.startsWith('local-') && !!(await s.get('select 1 from asset_versions where project=? and asset=? and rev=?', project, item.id, item.rev))
 
 /** The store holds this file as a finished version of the character. */
-export const heldCharacter = (s: Store, project: string, avatar: string, hash: string) =>
-  !!s.get('select 1 from avatar_versions where project=? and avatar=? and hash=?', project, avatar, hash)
+export const heldCharacter = async (s: Tx, project: string, avatar: string, hash: string) =>
+  !!(await s.get('select 1 from avatar_versions where project=? and avatar=? and hash=?', project, avatar, hash))
 /** The characters that have a finished version, each at the one in use; one deleted in the workshop is no longer here. */
-export const finished = (s: Store, project: string) =>
-  avatarIndex(s, project).flatMap((c) => {
+export const finished = async (s: Tx, project: string) =>
+  (await avatarIndex(s, project)).flatMap((c) => {
     const used = c.status !== 'trashed' && c.versions.find((v) => v.version === c.current)
     return used ? [{ ...c, used }] : []
   })
@@ -78,85 +77,95 @@ export function facts(doc: Record<string, any> | null) {
   }
 }
 
-const files = (s: Store, project: string, asset: string) =>
+const files = (s: Tx, project: string, asset: string) =>
   s.all(
     'select v.rev,v.created,f.hash,b.bytes from asset_versions v join version_files f using(project,asset,rev) join blobs b on b.project=f.project and b.hash=f.hash where v.project=? and v.asset=? order by v.rev desc',
     project,
     asset,
   )
+/** The models a restore of the document would bring back. */
+const inBackup = async (docs: Documents) => new Set((await Promise.all(docs.backups.map((r) => docs.models(r)))).flat().map((m) => m.id))
 
-export function models(s: Store, project: string, cmd: z.infer<typeof modelCommand>, docs: Documents) {
-  const now = docs.models(docs.head)
+export async function models(s: Store, project: string, cmd: z.infer<typeof modelCommand>, documents: (t: Tx) => Promise<Documents>) {
+  if (cmd.action === 'purge') return purge(s, project, cmd.id, documents)
   if (cmd.action === 'characters')
     return {
-      characters: finished(s, project).map(({ id, name, used, versions }) => ({
-        id,
-        label: name,
-        rev: used.version,
-        hash: used.hash,
-        versions: versions.length,
-        rights: { ...characterRights(s, project, id, used.hash), forbids: fileTerms(s, project, used.hash).forbids },
-      })),
+      characters: await Promise.all(
+        (await finished(s, project)).map(async ({ id, name, used, versions }) => ({
+          id,
+          label: name,
+          rev: used.version,
+          hash: used.hash,
+          versions: versions.length,
+          rights: { ...(await characterRights(s, project, id, used.hash)), forbids: (await fileTerms(s, project, used.hash)).forbids },
+        })),
+      ),
     }
-  const character = 'id' in cmd ? finished(s, project).find((c) => c.id === cmd.id) : undefined
-  if (cmd.action === 'model') {
-    if (character) return { base64: s.bytes(project, avatarVersionFile(s, project, character.id, cmd.rev ?? character.used.version).hash).toString('base64') }
-    const item = cmd.rev ? { id: cmd.id, rev: cmd.rev } : now.find((m) => m.id === cmd.id)
-    ensure(item && heldModel(s, project, item), 'NOT_FOUND')
-    return { base64: s.bytes(project, modelHash(s, project, item)).toString('base64') }
-  }
-  if (cmd.action === 'versions') {
-    ensure(character || cmd.id.startsWith('local-'), 'NOT_FOUND')
-    const all = character
-      ? character.versions.map(({ version, ...v }) => ({ rev: version, ...v, rights: characterRights(s, project, cmd.id, v.hash) }))
-      : files(s, project, cmd.id).map((v) => ({
-          rev: Number(v.rev),
-          created: Number(v.created),
-          hash: String(v.hash),
-          bytes: Number(v.bytes),
-          rights: rightsOf(s, project, inspect(s, project, cmd.id, Number(v.rev))),
-        }))
-    return { versions: all.map((v) => ({ ...v, ...facts(gltfHead(s.object(project, v.hash))), forbids: fileTerms(s, project, v.hash).forbids })) }
-  }
-  const inBackup = new Set(docs.backups.flatMap((r) => docs.models(r).map((m) => m.id)))
+  const docs = await documents(s)
+  const now = await docs.models(docs.head)
   if (cmd.action === 'deleted') {
+    const backed = await inBackup(docs)
     const here = new Set(now.map((m) => m.id))
     const gone = new Set(
-      s
-        .all("select asset from assets where project=? and asset like 'local-%' and head>0", project)
+      (await s.all("select asset from assets where project=? and asset like 'local-%' and head>0", project))
         .map((r) => String(r.asset))
         .filter((a) => !here.has(a)),
     )
     const out = []
     // Its name and version are the ones it had last: the newest document that names it.
     for (let r = docs.head; r > 0 && gone.size; r--)
-      for (const m of docs.models(r))
+      for (const m of await docs.models(r))
         if (gone.delete(m.id)) {
-          const all = files(s, project, m.id)
-          out.push({ ...m, hash: modelHash(s, project, m), versions: all.length, bytes: sum(new Map(all.map((f) => [f.hash, Number(f.bytes)]))), inBackup: inBackup.has(m.id) })
+          const all = await files(s, project, m.id)
+          out.push({ ...m, hash: await modelHash(s, project, m), versions: all.length, bytes: sum(new Map(all.map((f) => [f.hash, Number(f.bytes)]))), inBackup: backed.has(m.id) })
         }
     return { deleted: out }
   }
-  // Delete for good: the model's versions, and each file nothing else uses.
-  const { id: asset } = cmd
-  ensure(asset.startsWith('local-') && s.get('select 1 from assets where project=? and asset=?', project, asset), 'NOT_FOUND')
-  ensure(!now.some((m) => m.id === asset), 'MODEL_IN_USE')
-  ensure(!inBackup.has(asset), 'MODEL_IN_BACKUP')
-  const free = s.tx(() => {
+  const character = (await finished(s, project)).find((c) => c.id === cmd.id)
+  if (cmd.action === 'model') {
+    if (character) return { base64: (await s.bytes(project, (await avatarVersionFile(s, project, character.id, cmd.rev ?? character.used.version)).hash)).toString('base64') }
+    const item = cmd.rev ? { id: cmd.id, rev: cmd.rev } : now.find((m) => m.id === cmd.id)
+    ensure(item && (await heldModel(s, project, item)), 'NOT_FOUND')
+    return { base64: (await s.bytes(project, await modelHash(s, project, item))).toString('base64') }
+  }
+  ensure(character || cmd.id.startsWith('local-'), 'NOT_FOUND')
+  const all = character
+    ? await Promise.all(character.versions.map(async ({ version, ...v }) => ({ rev: version, ...v, rights: await characterRights(s, project, cmd.id, v.hash) })))
+    : await Promise.all(
+        (await files(s, project, cmd.id)).map(async (v) => ({
+          rev: Number(v.rev),
+          created: Number(v.created),
+          hash: String(v.hash),
+          bytes: Number(v.bytes),
+          rights: await rightsOf(s, project, await inspect(s, project, cmd.id, Number(v.rev))),
+        })),
+      )
+  return { versions: await Promise.all(all.map(async (v) => ({ ...v, ...facts(await gltfHead(s, project, v.hash)), forbids: (await fileTerms(s, project, v.hash)).forbids }))) }
+}
+/** Delete for good: the model's versions, and each file nothing else uses. */
+async function purge(s: Store, project: string, asset: string, documents: (t: Tx) => Promise<Documents>) {
+  const free = await s.tx(async (t) => {
+    ensure(asset.startsWith('local-') && (await t.get('select 1 from assets where project=? and asset=?', project, asset)), 'NOT_FOUND')
+    const docs = await documents(t)
+    ensure(!(await docs.models(docs.head)).some((m) => m.id === asset), 'MODEL_IN_USE')
+    ensure(!(await inBackup(docs)).has(asset), 'MODEL_IN_BACKUP')
     for (const [table, column] of [['bundle_items', 'asset'], ['job_inputs', 'asset'], ['dependencies', 'input'], ['notes', 'asset']])
-      ensure(!s.get(`select 1 from ${table} where project=? and ${column}=?`, project, asset), 'MODEL_IN_USE')
-    const held = new Map(files(s, project, asset).map((f) => [String(f.hash), Number(f.bytes)]))
+      ensure(!(await t.get(`select 1 from ${table} where project=? and ${column}=?`, project, asset)), 'MODEL_IN_USE')
+    const held = new Map((await files(t, project, asset)).map((f) => [String(f.hash), Number(f.bytes)]))
     for (const table of ['version_files', 'rights', 'dependencies', 'import_map', 'asset_versions', 'assets'])
-      s.run(`delete from ${table} where project=? and asset=?`, project, asset)
-    for (const hash of [...held.keys()])
-      if (['version_files', 'avatar_versions'].some((table) => s.get(`select 1 from ${table} where project=? and hash=?`, project, hash))) held.delete(hash)
-      else s.run('delete from blobs where project=? and hash=?', project, hash)
-    s.audit(project, 'model-purge', asset, { files: held.size, bytes: sum(held) })
+      await t.run(`delete from ${table} where project=? and asset=?`, project, asset)
+    for (const hash of [...held.keys()]) {
+      let used = false
+      for (const table of ['version_files', 'avatar_versions']) used ||= !!(await t.get(`select 1 from ${table} where project=? and hash=?`, project, hash))
+      if (used) held.delete(hash)
+      else await t.run('delete from blobs where project=? and hash=?', project, hash)
+    }
+    await t.audit(project, 'model-purge', asset, { files: held.size, bytes: sum(held) })
     return held
   })
   for (const hash of free.keys()) {
-    rmSync(s.object(project, hash), { force: true })
-    rmSync(s.file(project, 'pictures', hash), { force: true })
+    await s.files.remove(objectOf(project, hash))
+    await s.files.remove(nameOf(project, 'pictures', hash))
   }
   return { freed: sum(free) }
 }

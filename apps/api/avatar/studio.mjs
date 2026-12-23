@@ -35,7 +35,8 @@ import {createRequestsHandler} from './server-requests.mjs';
 import {listCharacters} from './store/characters.mjs';
 import {requestStore} from './requests/store.mjs';
 import {ROOT} from '../../../pipelines/avatar/layout.mjs';
-import {Store,Fault,home,guardPath,id as projectId} from '../db.ts';
+import {Fault,id as projectId,objectOf} from '../db.ts';
+import {guardPath,home,withStore} from '../local.ts';
 import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVersion} from '../avatars.ts';
 
 import { listProjects } from '../projects.ts';
@@ -58,8 +59,9 @@ export function avatarRoot(project,h=home()){
 /** The registry's decision on a project (apps/api/registry.ts): the same one the editor, notes, QA and VFX routes use.
  *  An installed package, a local project or an id the owner lists in AAA_PROJECTS; a folder with only project.json is
  *  not opened (PROJECT_UNSUPPORTED), and a package left out of the allow list is refused (PROJECT_NOT_AUTHORIZED). */
-export function projectAccess(project,env=process.env){
- return resolveProject(project,{scan:repoPackages(),locals:listProjects,env});
+export async function projectAccess(project,env=process.env){
+ const locals=String(project).startsWith('local-')?await listProjects():[];
+ return resolveProject(project,{scan:repoPackages(),locals:()=>locals,env});
 }
 
 // The engine's path for the part after <base>.
@@ -84,8 +86,8 @@ export async function syncIndex(index,project,root,finished=null){
  const items=await listCharacters(root),r=await requestStore(root).current();
  let vrm=null;
  if(finished&&items.find(c=>c.id===finished)?.finished)vrm=(await finishedVRM(root,finished).catch(()=>null))?.bytes??null;
- return index(s=>{
-  indexAvatars(s,project,items.map(({id,name,updatedAt,step,level,finished,error})=>({id,name,updatedAt,step,level,finished,error})),
+ return index(async s=>{
+  await indexAvatars(s,project,items.map(({id,name,updatedAt,step,level,finished,error})=>({id,name,updatedAt,step,level,finished,error})),
    r&&{id:r.id,characterId:r.characterId,kind:r.kind,stage:r.stage});
   if(vrm)return addAvatarVersion(s,project,finished,vrm);
  });
@@ -109,21 +111,22 @@ async function serveVersions(req,res,{project,m,index,root}){
  if(method!==want&&!(want==='GET'&&method==='HEAD'))return refuse(res,'method_not_allowed');
  if(!index)return refuse(res,'store_busy');
  try{
-  const out=await index(s=>{
-   if(!avatar)return avatarIndex(s,project).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root));
+  const out=await index(async s=>{
+   if(!avatar)return (await avatarIndex(s,project)).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root));
    if(want==='GET'){
-    const file=avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];if(!level)return file;
-    const l=levelsOf(root,avatar,file.hash)[level-1];if(!l)throw new Fault('NOT_FOUND');
-    return {hash:`${file.hash}-lod${level}-${Math.round(fs.statSync(l.file).mtimeMs)}`,file:l.file};
+    const {hash}=await avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];
+    const l=level&&levelsOf(root,avatar,hash)[level-1];if(level&&!l)throw new Fault('NOT_FOUND');
+    const etag=`"${l?`${hash}-lod${level}-${Math.round(fs.statSync(l.file).mtimeMs)}`:hash}"`;
+    if(req.headers['if-none-match']===etag)return {etag};
+    return {etag,bytes:l?await fs.promises.readFile(l.file):await s.files.get(objectOf(project,hash))};
    }
-   pickAvatarVersion(s,project,avatar,version);
-   return versionsOf(base,avatarIndex(s,project).find(r=>r.id===avatar),root);
+   await pickAvatarVersion(s,project,avatar,version);
+   return versionsOf(base,(await avatarIndex(s,project)).find(r=>r.id===avatar),root);
   });
   if(out===null||out===undefined)return refuse(res,'store_busy');
   if(!avatar||want==='POST')return sendJSON(res,200,out);
-  const etag=`"${out.hash}"`;
-  if(req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag});return res.end();}
-  const bytes=await fs.promises.readFile(out.file);
+  const {etag,bytes}=out;
+  if(!bytes){res.writeHead(304,{ETag:etag});return res.end();}
   res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':bytes.length,'Cache-Control':'no-cache',ETag:etag,'X-Content-Type-Options':'nosniff'});
   res.end(method==='HEAD'?undefined:bytes);
  }catch(e){
@@ -174,16 +177,12 @@ async function serveEngine(req,res,{project,rest,search,callback,index,root}){
  if(write&&index&&res.statusCode<400)await syncIndex(index,project,root,finished).catch(e=>console.warn('avatar index: '+e.message));
 }
 
-/** Run fn with the Store opened in this process, one at a time; skipped while another process holds it. */
-let queue=Promise.resolve();
-export function localIndex(fn){
- const run=queue.then(()=>{
-  let s;
-  try{s=new Store();}catch(e){if(e instanceof Fault&&e.message==='WRITER_BUSY'){console.warn('avatar index: the Store is busy; the local API indexes the project when it starts');return null;}throw e;}
-  try{return fn(s);}finally{s.close();}
- });
- queue=run.catch(()=>{});
- return run;
+/** Run fn with the Store opened in this process; skipped while another process holds it. */
+export async function localIndex(fn){
+ try{return await withStore(fn);}
+ catch(e){if(!(e instanceof Fault&&e.message==='WRITER_BUSY'))throw e;}
+ console.warn('avatar index: the Store is busy; the local API indexes the project when it starts');
+ return null;
 }
 
 /** The address the agent calls back: this server as the screen reached it (loopback only), at the project's base. */
@@ -230,7 +229,7 @@ function forward(req,res,{key,callback,port}){
 /** The Vite server's side: a known project, served here or by the local API when that holds the Store. */
 export async function serveStudio(req,res,{project,rest='',search=''}){
  try{
-  const access=projectAccess(project);
+  const access=await projectAccess(project);
   if(access.status!=='available')return refuse(res,access.code.toLowerCase(),access.message);
   const callback=callbackFor(req,project),port=apiPort();
   if(storeHeld()){

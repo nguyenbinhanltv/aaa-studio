@@ -1,7 +1,6 @@
-import { existsSync } from 'node:fs'
 import { editableProject } from './packages.ts'
 import { z } from 'zod'
-import { Store, ensure, id, hash, fingerprint, atomic } from './db.ts'
+import { ensure, Fault, id, hash, fingerprint, objectOf, type Store, type Tx } from './db.ts'
 
 export const ref = z.object({ asset: id, rev: z.number().int().positive() }).strict()
 export type Ref = z.infer<typeof ref>
@@ -9,7 +8,8 @@ const fileName = z
   .string()
   .regex(/^[a-z0-9_-]{1,80}\.(?:json|glb|vrm|vrma|wav|ogg|webp|png)$/)
   .refine((x) => id.safeParse(x.split('.')[0]).success)
-export const revision = z
+/** What a revision says of itself, without its files. */
+const about = z
   .object({
     base: z.number().int().nonnegative(),
     source: z.string().trim().min(1).max(160),
@@ -17,33 +17,35 @@ export const revision = z
     proof: z.string().trim().min(1).max(300),
     metadata: z.record(z.string(), z.unknown()).default({}),
     dependencies: z.array(ref).max(32).default([]),
-    files: z
-      .array(z.object({ name: fileName, base64: z.string().base64().min(4) }).strict())
-      .min(1)
-      .max(64),
   })
   .strict()
-export function register(s: Store, p: string, profile: unknown, contract: unknown) {
+export const revision = about.extend({
+  files: z
+    .array(z.object({ name: fileName, base64: z.string().base64().min(4) }).strict())
+    .min(1)
+    .max(64),
+})
+export async function register(s: Tx, p: string, profile: unknown, contract: unknown) {
   id.parse(p)
   const a = fingerprint(profile),
     b = fingerprint(contract)
-  s.tx(() => {
-    if (editableProject(s,p)) {
-      ensure(!s.get('select 1 from project_profiles where project=? and hash<>?',p,a),'PROFILE_CONFLICT')
+  await s.tx(async (t) => {
+    if (await editableProject(t, p)) {
+      ensure(!(await t.get('select 1 from project_profiles where project=? and hash<>?', p, a)), 'PROFILE_CONFLICT')
     }
-    s.run('insert or ignore into projects values (?,?)', p, Date.now())
-    s.run('insert or ignore into project_profiles values(?,?,?)', p, a, JSON.stringify(profile))
-    s.run('insert or ignore into move_contracts values(?,?,?,?)', p, b, a, JSON.stringify(contract))
+    await t.run('insert or ignore into projects values (?,?)', p, Date.now())
+    await t.run('insert or ignore into project_profiles values(?,?,?)', p, a, JSON.stringify(profile))
+    await t.run('insert or ignore into move_contracts values(?,?,?,?)', p, b, a, JSON.stringify(contract))
     ensure(
-      s.one('select profile from move_contracts where project=? and hash=?', p, b).profile === a,
+      (await t.one('select profile from move_contracts where project=? and hash=?', p, b)).profile === a,
       'PROFILE_CONFLICT',
     )
   })
   return b
 }
-export function list(s: Store, p: string, q = '', cursor = '') {
-  s.project(p)
-  const data = s.all(
+export async function list(s: Tx, p: string, q = '', cursor = '') {
+  await s.project(p)
+  const data = await s.all(
     'select a.asset,a.head,v.hash,v.created,r.scope from assets a join asset_versions v on a.project=v.project and a.asset=v.asset and a.head=v.rev join rights r on r.project=v.project and r.asset=v.asset and r.rev=v.rev where a.project=? and a.asset>? and instr(a.asset,lower(?))>0 order by a.asset limit 51',
     p,
     cursor,
@@ -51,20 +53,20 @@ export function list(s: Store, p: string, q = '', cursor = '') {
   )
   return { items: data.slice(0, 50), next: data.length > 50 ? data[49].asset : null }
 }
-export function inspect(s: Store, p: string, a: string, n: number) {
-  const v = s.one(
+export async function inspect(s: Tx, p: string, a: string, n: number) {
+  const v = await s.one(
     'select v.*,r.scope,r.proof from asset_versions v join rights r using(project,asset,rev) where project=? and asset=? and rev=?',
     p,
     a,
     n,
   )
-  const files = s.all(
+  const files = await s.all(
     'select f.name,f.hash,b.bytes from version_files f join blobs b using(project,hash) where f.project=? and asset=? and rev=? order by name',
     p,
     a,
     n,
   )
-  const dependencies = s.all(
+  const dependencies = await s.all(
     'select input as asset,input_rev as rev from dependencies where project=? and asset=? and rev=? order by input',
     p,
     a,
@@ -78,24 +80,59 @@ export function inspect(s: Store, p: string, a: string, n: number) {
     scope: String(v.scope),
     contract: String(v.contract),
     metadata: JSON.parse(v.metadata),
-    files: files.map((f) => ({
-      ...f,
-      name: String(f.name),
-      hash: String(f.hash),
-      bytes: Number(f.bytes),
-      missing: !existsSync(s.object(p, f.hash)),
-    })),
+    files: await Promise.all(
+      files.map(async (f) => ({
+        ...f,
+        name: String(f.name),
+        hash: String(f.hash),
+        bytes: Number(f.bytes),
+        missing: !(await s.files.has(objectOf(p, f.hash))),
+      })),
+    ),
     dependencies: dependencies.map((d) => ({ asset: String(d.asset), rev: Number(d.rev) })),
   }
 }
-export function loadRevision(s: Store, p: string, a: string, contract: string, input: unknown) {
-  s.project(p)
-  id.parse(a)
-  s.one('select 1 from move_contracts where project=? and hash=?', p, contract)
-  const v = revision.parse(input)
-  const files = v.files
-    .map(({ name, base64 }) => {
-      const data = Buffer.from(base64, 'base64')
+
+/** Keep a file by its content; the answer is its name, the SHA-256. */
+export type Keep = (data: Buffer) => Promise<string>
+const NOT_YET = Symbol('its files are not written yet')
+/** Rows that name new files. No file is written while a transaction is open, and no row names a file that is not there: the
+ *  work runs, and when it asked for files the store does not have, it is undone, they are written, and it runs again. So it
+ *  checks everything in the transaction that counts, and it asks for the same files each time. */
+export async function keeping<T>(s: Store, p: string, work: (t: Tx, keep: Keep) => Promise<T>): Promise<T> {
+  const sound = new Set<string>()
+  for (let tries = 0; tries < 5; tries++) {
+    const wanted = new Map<string, Buffer>()
+    try {
+      return await s.tx(async (t) => {
+        const result = await work(t, async (data) => {
+          const h = hash(data)
+          if (sound.has(h)) return h
+          if (await t.files.has(objectOf(p, h))) {
+            await t.bytes(p, h)
+            sound.add(h)
+          } else wanted.set(h, data)
+          return h
+        })
+        if (wanted.size) throw NOT_YET
+        return result
+      })
+    } catch (e) {
+      if (e !== NOT_YET) throw e
+    }
+    for (const [h, data] of wanted) {
+      await s.files.put(objectOf(p, h), data)
+      sound.add(h)
+    }
+  }
+  throw new Fault('BUSY')
+}
+
+/** A revision that was read and found whole: what addRevision takes. */
+export function sealed(input: unknown, given: { name: string; data: Buffer }[]) {
+  const v = about.parse(input)
+  const files = given
+    .map(({ name, data }) => {
       ensure(data.length > 0, 'EMPTY_FILE')
       if (name.endsWith('.json')) JSON.parse(data.toString())
       return { name, data, hash: hash(data), bytes: data.length }
@@ -103,93 +140,93 @@ export function loadRevision(s: Store, p: string, a: string, contract: string, i
     .sort((a, b) => a.name.localeCompare(b.name))
   ensure(new Set(files.map((f) => f.name)).size === files.length, 'DUPLICATE_FILE')
   ensure(new Set(v.dependencies.map((r) => r.asset)).size === v.dependencies.length, 'DUPLICATE_DEPENDENCY')
+  return { ...v, files }
+}
+/** Add a revision inside a transaction of keeping(); one with the same content is not added again. The answer is its number. */
+export async function addRevision(t: Tx, keep: Keep, p: string, a: string, contract: string, v: ReturnType<typeof sealed>) {
   const seen = new Set<string>()
-  function visit(r: Ref) {
+  async function visit(r: Ref) {
     ensure(r.asset !== a, 'DEPENDENCY_CYCLE')
     const key = r.asset + '@' + r.rev
     if (seen.has(key)) return
     seen.add(key)
-    const d = inspect(s, p, r.asset, r.rev)
-    d.dependencies.forEach(visit)
+    for (const d of (await inspect(t, p, r.asset, r.rev)).dependencies) await visit(d)
   }
-  v.dependencies.forEach(visit)
+  for (const d of v.dependencies) await visit(d)
   const h = fingerprint({
     contract,
     metadata: v.metadata,
     scope: v.scope,
     proof: v.proof,
     dependencies: v.dependencies,
-    files: files.map((f) => [f.name, f.hash]),
+    files: v.files.map((f) => [f.name, f.hash]),
   })
-  const existing = s.get('select rev from asset_versions where project=? and asset=? and hash=?', p, a, h)
-  if (!existing)
-    ensure(
-      (s.get('select head from assets where project=? and asset=?', p, a)?.head ?? 0) === v.base,
-      'STALE_BASE',
-    )
-  for (const f of files) {
-    const target = s.object(p, f.hash)
-    if (existsSync(target)) s.bytes(p, f.hash)
-    else atomic(target, f.data)
+  const prior = await t.get('select rev from asset_versions where project=? and asset=? and hash=?', p, a, h)
+  if (!prior)
+    ensure(((await t.get('select head from assets where project=? and asset=?', p, a))?.head ?? 0) === v.base, 'STALE_BASE')
+  for (const f of v.files) await keep(f.data)
+  if (prior) {
+    await t.run('insert or ignore into import_map values(?,?,?,?,?)', p, v.source, h, a, prior.rev)
+    return Number(prior.rev)
   }
-  const rev = s.tx(() => {
-    const prior = s.get('select rev from asset_versions where project=? and asset=? and hash=?', p, a, h)
-    if (prior) {
-      s.run('insert or ignore into import_map values(?,?,?,?,?)', p, v.source, h, a, prior.rev)
-      return Number(prior.rev)
-    }
-    s.run('insert or ignore into assets values(?,?,0)', p, a)
-    ensure(
-      s.run('update assets set head=head+1 where project=? and asset=? and head=?', p, a, v.base) === 1,
-      'STALE_BASE',
-    )
-    const rev = v.base + 1
-    s.run(
-      'insert into asset_versions values(?,?,?,?,?,?,?)',
-      p,
-      a,
-      rev,
-      h,
-      contract,
-      JSON.stringify(v.metadata),
-      Date.now(),
-    )
-    s.run('insert into rights values(?,?,?,?,?)', p, a, rev, v.scope, v.proof)
-    for (const f of files) {
-      s.run('insert or ignore into blobs values(?,?,?)', p, f.hash, f.bytes)
-      s.run('insert into version_files values(?,?,?,?,?)', p, a, rev, f.name, f.hash)
-    }
-    for (const d of v.dependencies)
-      s.run('insert into dependencies values(?,?,?,?,?)', p, a, rev, d.asset, d.rev)
-    s.run('insert into import_map values(?,?,?,?,?)', p, v.source, h, a, rev)
-    s.audit(p, 'import', a, { rev, h, source: v.source })
-    return rev
-  })
-  return inspect(s, p, a, rev)
+  await t.run('insert or ignore into assets values(?,?,0)', p, a)
+  ensure(
+    (await t.run('update assets set head=head+1 where project=? and asset=? and head=?', p, a, v.base)) === 1,
+    'STALE_BASE',
+  )
+  const rev = v.base + 1
+  await t.run(
+    'insert into asset_versions values(?,?,?,?,?,?,?)',
+    p,
+    a,
+    rev,
+    h,
+    contract,
+    JSON.stringify(v.metadata),
+    Date.now(),
+  )
+  await t.run('insert into rights values(?,?,?,?,?)', p, a, rev, v.scope, v.proof)
+  for (const f of v.files) {
+    await t.run('insert or ignore into blobs values(?,?,?)', p, f.hash, f.bytes)
+    await t.run('insert into version_files values(?,?,?,?,?)', p, a, rev, f.name, f.hash)
+  }
+  for (const d of v.dependencies)
+    await t.run('insert into dependencies values(?,?,?,?,?)', p, a, rev, d.asset, d.rev)
+  await t.run('insert into import_map values(?,?,?,?,?)', p, v.source, h, a, rev)
+  await t.audit(p, 'import', a, { rev, h, source: v.source })
+  return rev
 }
-export function readClosure(s: Store, p: string, r: Ref) {
-  const items = new Map<string, ReturnType<typeof inspect>>()
-  function walk({ asset, rev }: Ref) {
+export async function loadRevision(s: Store, p: string, a: string, contract: string, input: unknown) {
+  await s.project(p)
+  id.parse(a)
+  await s.one('select 1 from move_contracts where project=? and hash=?', p, contract)
+  const { files, ...said } = revision.parse(input)
+  const v = sealed(said, files.map(({ name, base64 }) => ({ name, data: Buffer.from(base64, 'base64') })))
+  return inspect(s, p, a, await keeping(s, p, (t, keep) => addRevision(t, keep, p, a, contract, v)))
+}
+export async function readClosure(s: Tx, p: string, r: Ref) {
+  const items = new Map<string, Awaited<ReturnType<typeof inspect>>>()
+  async function walk({ asset, rev }: Ref) {
     const prior = items.get(asset)
     if (prior) {
       ensure(prior.rev === rev, 'MIXED_REVISIONS')
       return
     }
-    const v = inspect(s, p, asset, rev)
+    const v = await inspect(s, p, asset, rev)
     ensure(v.scope !== 'private', 'RIGHTS_DENIED')
     ensure(
-      s.one('select head from assets where project=? and asset=?', p, asset).head === rev,
+      (await s.one('select head from assets where project=? and asset=?', p, asset)).head === rev,
       'STALE_CANDIDATE',
     )
     items.set(asset, v)
-    v.dependencies.forEach(walk)
+    for (const d of v.dependencies) await walk(d)
   }
-  walk(r)
+  await walk(r)
   const files = new Map<string, Buffer>()
   for (const v of items.values())
     for (const f of v.files) {
       ensure(!files.has(f.name), 'DUPLICATE_FILE')
-      files.set(f.name, s.bytes(p, f.hash))
+      files.set(f.name, await s.bytes(p, f.hash))
     }
   return { items: [...items.values()], files }
 }
