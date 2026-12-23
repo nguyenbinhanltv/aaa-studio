@@ -22,7 +22,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 |---|---|
 | P7 | Extend the local model library with thumbnails, dependency editing, rights controls and a browsable revision history ([plan](planning/model-library.md), approved 2026-12-23) |
 | P8 | A standalone worker for licensed pipelines, with reports and step-by-step review |
-| P9 | Grant MCP write access when approved, separate creating from publishing |
+| P9 | Grant MCP write access when approved, separate creating from publishing ([plan](planning/agent-access.md), approved 2026-12-23) |
 | P11 | Move data in groups with reconciliation, drop redundant sources once nothing depends on them |
 
 ### 4. Code structure
