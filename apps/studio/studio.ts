@@ -203,7 +203,7 @@ export function mount(session: ProjectSession) {
 
   // ---- Guide and keys -------------------------------------------------------
   const skills = import.meta.env.DEV && effects?.videos ? skillViewer(host.rate, effects.videos) : null;
-  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, fight: sh.ws.peek() === "arena" }));
+  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, room: sh.ws.peek() === "arena", captured: control.captured, fight: room.fightKeys() }));
   // The guide's button, the Studio's own, in the top bar's corner beside what the project's page brings there.
   const helpButton =
     (document.getElementById("help") as HTMLButtonElement | null) ??

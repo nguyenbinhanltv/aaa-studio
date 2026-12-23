@@ -420,6 +420,13 @@ try {
     const swap = []
     for (let i = 0; i < 3; i++) { if (i) { await p.keyboard.press('t'); await w(200) } swap.push(await says()) }
     const words = await e(() => document.getElementById('hud').innerText)
+    // The guide in the fight lists what does something there, the fighter's own keys and X among it, and Esc closes it alone.
+    const keysShown = () => e(() => [...document.querySelectorAll('[data-dialog="guide"] dt')].filter((d) => d.checkVisibility()).map((d) => d.dataset.key))
+    await p.click('#help'); await w(200)
+    r.guide = { fight: await keysShown() }
+    await p.keyboard.press('Escape'); await w(200)
+    r.guide.stays = [await e(() => window.__studio.practice.captured), (await keysShown()).length]
+    assert.deepEqual(r.guide, { fight: ['M', 'T', 'Esc', 'Đấu thủ tạm', 'X', 'Kéo trên khung hình'], stays: [true, 0] }, 'the guide in the fight: ' + JSON.stringify(r.guide))
     const bars = await e(() => ['#player', '#target'].map((q) => document.querySelector(q).checkVisibility()))
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
