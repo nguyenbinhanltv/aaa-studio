@@ -178,8 +178,9 @@ html.studio-shell:not(.studio-practice) #notice {
   background: var(--st-surface-2);
   border-left: 3px solid var(--st-tick-note);
 }
+/* The words run beside the picture and on under it: in a column of their own a long note took twice the height. */
 #studio .sh-panel button.st-notecard-go {
-  align-items: flex-start;
+  display: flow-root;
   padding: 0;
   min-height: var(--st-control-sm);
 }
@@ -211,17 +212,19 @@ html.studio-shell:not(.studio-practice) #notice {
   max-height: 96px;
   object-fit: contain;
   border-radius: var(--st-radius-sm);
-  flex: none;
+  float: left;
+  margin: 0 var(--st-space-4) var(--st-space-1) 0;
 }
 #studio .st-notecard-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
   overflow-wrap: anywhere;
 }
+#studio .st-notecard-text > * {
+  display: block;
+}
+#studio .st-notecard-text > * + * {
+  margin-top: 2px;
+}
 #studio .st-notecard-body {
-  margin: 0;
   white-space: pre-wrap;
   font-size: var(--st-text-xs);
 }

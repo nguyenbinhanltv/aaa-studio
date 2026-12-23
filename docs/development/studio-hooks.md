@@ -161,7 +161,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `no-bones` | **Soi clip** on an item without a skeleton: the line that stands in for its bone parts and the attached clip. |
 | `clip-without` | The clip list's words on an item that has no clip (a weapon, an empty stage), or whose file did not load. |
 | `clip-none`, `move-none`, `sfx-none` | The words of a list (clips, moves, sounds) when nothing matches its search, with **Xóa ô tìm** (`noMatch` in `apps/studio/ui/field.ts`; the tree's is `tree-none`). |
-| `note-picture`, `note-saving`, `note-problem`, `note-actions`, `note-reply`, `note-group` | Ghi chú: the picture one draws on, the line that says it is being saved, why a save failed, a card's buttons, the agent's answer, a heading in the list. |
+| `note-picture`, `note-saving`, `note-problem`, `note-actions`, `note-words`, `note-reply`, `note-group` | Ghi chú: the picture one draws on, the line that says it is being saved, why a save failed, a card's buttons, the note's words in the list, the agent's answer, a heading in the list. |
 | `item-facts`, `item-figures`, `item-hint`, `item-cost`, `model-card`, `skeleton-table`, `spine-note` | Sổ nhân vật and Hiệu năng: name and value rows, the large numbers, a line of explanation, the item's cost, a model opened from this computer (`data-id`), the skeletons, the Spine note. |
 | `gaze-ring` | The ring of **Hướng nhìn** on the picture (`apps/studio/rig.ts`), dragged to move the point the eyes look at. |
 | `rig-actions`, `rig-modes`, `rig-bone`, `rig-group` | Rig: its switches, the material modes, the bone whose weights show, a kind of blendshape. |

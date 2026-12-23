@@ -580,7 +580,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       go.append(img);
     }
     const words = h("span", { class: "st-notecard-text" });
-    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { class: "st-notecard-body" }, n.text), h("small", null, whereText(n, host.arenas)));
+    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { data: { hook: "note-words" }, class: "st-notecard-body" }, n.text), h("small", null, whereText(n, host.arenas).replace(/(\d) s\b/, "$1\u00a0s")));
     if (n.reply) words.append(h("small", { data: { hook: "note-reply" }, class: "st-reply" }, t("Fixed: {reply}", { reply: n.reply.replace(/^Đã sửa:\s*/, "") })));
     go.append(words);
     el.append(go);
