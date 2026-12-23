@@ -185,6 +185,16 @@ export const STORE = {
     answer: z.strictObject({ ready: z.literal(true) }),
     example: { answer: { ready: true } },
   }),
+  description: route({
+    group: 'The server',
+    method: 'GET',
+    api: '/studio-api/v1/openapi.json',
+    who: ['anyone'],
+    agent: 'look',
+    does: 'This description of the API, in OpenAPI 3.1.',
+    answer: z.looseObject({ openapi: z.string(), info: z.looseObject({}), paths: z.looseObject({}) }),
+    example: { answer: { openapi: '3.1.0', info: { title: 'AAA Studio', version: '1' }, paths: {} } },
+  }),
   'admin.page': route({
     group: 'The server',
     method: 'GET',

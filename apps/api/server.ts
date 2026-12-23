@@ -13,6 +13,7 @@ import { insertProject, projectKeyFile } from './projects.ts'
 import { editor } from './editor.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
+import { openapi } from './routes/openapi.ts'
 
 // The character workshop's routes (round A2), in apps/api/avatar/studio.mjs: JavaScript, so loaded by URL.
 type Avatars = {
@@ -42,7 +43,7 @@ type Rows = typeof STORE
 type Out<T> = T extends Record<string, z.ZodType> ? { [K in keyof T]: z.output<T[K]> } : {}
 type Given<N extends keyof Rows> = Out<Rows[N] extends { params: infer T } ? T : {}> & Out<Rows[N] extends { query: infer T } ? T : {}>
 /** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
-type Inside = Exclude<keyof Rows, 'health' | 'projects.create' | `admin.${string}` | `document.${string}` | `models.${string}` | `pictures.${string}`>
+type Inside = Exclude<keyof Rows, 'health' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `models.${string}` | `pictures.${string}`>
 
 /** What answers each row of the table (routes/store.ts), with the parts of the path and the query as the row says they are. */
 const ANSWER: { [N in Inside]: (c: Call, a: Given<N>) => unknown } = {
@@ -201,6 +202,7 @@ export async function start(s: Store, projects: string[], n = port()) {
       ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD')
       const [open] = find('api', req.method!, url)
       if (open?.name === 'health') return void res.end('{"ready":true}')
+      if (open?.name === 'description') return void res.end(JSON.stringify(openapi()))
       const page = open && PAGE[open.name]
       if (page) {
         res.setHeader('Content-Type', (ROUTES[open.name].answer as Bytes).type + '; charset=utf-8')

@@ -56,7 +56,7 @@ const plain = (v) => {
 }
 const calls = []
 /** One call. `server` holds the address, the key and a name; `as` says what is special about this call. */
-async function call(server, method, at, { as = '', body, raw, type, headers = {} } = {}) {
+async function call(server, method, at, { as = '', body, raw, type, headers = {}, fresh = false } = {}) {
   const given = body !== undefined ? JSON.stringify(body) : raw
   const r = await fetch(server.origin + at, {
     method,
@@ -71,9 +71,12 @@ async function call(server, method, at, { as = '', body, raw, type, headers = {}
   const named = `${server.name} ${method} ${plain(at)}${as ? ' · ' + as : ''}`
   const n = calls.filter((c) => c.named === named).length + 1
   const name = n > 1 ? `${named} (${n})` : named
-  calls.push({ name, named, server: server.kind, method, at: new URL(server.origin + at), body, says: r.headers, status: r.status, type: sort, doc, answer: doc === undefined ? (bytes.length ? '<bytes>' : '') : plain(doc) })
+  calls.push({ name, named, fresh, server: server.kind, method, at: new URL(server.origin + at), body, says: r.headers, status: r.status, type: sort, doc, answer: doc === undefined ? (bytes.length ? '<bytes>' : '') : plain(doc) })
   return { status: r.status, doc, bytes, headers: r.headers }
 }
+
+/** A call to an address the code before did not have: it is compared with the table only. */
+const newCall = (server, method, at, o) => !WRITE && call(server, method, at, { ...o, fresh: true })
 
 // ---- The store's server -----------------------------------------------------------------------------------------------
 const { Store } = await from('apps/api/db.ts')
@@ -105,6 +108,7 @@ async function theStore() {
     await call(api.nobody, 'GET', '/app.js')
     await call(api.nobody, 'GET', '/style.css')
     await call(api.nobody, 'GET', '/nothing')
+    await newCall(api.nobody, 'GET', '/studio-api/v1/openapi.json')
     await call(api.nobody, 'PUT', '/health')
     await call(api.nobody, 'GET', '/studio-api/v1/projects/alpha/assets')
     await call(api.nobody, 'GET', '/health', { as: 'another site', headers: { Origin: 'http://evil.invalid' } })
@@ -577,7 +581,7 @@ function less(now, was) {
 }
 const before = new Map(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).map((c) => [c.name, c]))
 const wrong = []
-for (const c of calls) {
+for (const c of calls.filter((c) => !c.fresh)) {
   const old = before.get(c.name)
   if (!old) {
     wrong.push(`${c.name}: not in the fixture`)
@@ -640,7 +644,7 @@ for (const name of NAMES) {
   if (!isBytes(answer)) fits('answer', answer, example.answer)
 }
 fail('things differ from the table (apps/api/routes)')
-console.log(`api-calls: ${calls.length} calls answer as before, and as the table of ${NAMES.length} addresses says`)
+console.log(`api-calls: ${calls.filter((c) => !c.fresh).length} calls answer as before, and with ${calls.filter((c) => c.fresh).length} new ones as the table of ${NAMES.length} addresses says`)
 
 function fail(what) {
   if (!wrong.length) return
