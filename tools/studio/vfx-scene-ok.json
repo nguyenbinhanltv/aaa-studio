@@ -102,11 +102,11 @@
   "precision-sword-rain",
   "eteru-rock-splitter-iron",
   "eteru-contact-spark",
-  "eteru-hiking-boots-clay"
+  "eteru-splash-crown",
+  "eteru-hiking-boots-clay",
+  "eteru-haste-amber"
  ],
  "not": {
-  "eteru-splash-crown": "failed in the room",
-  "eteru-haste-amber": "failed in the room",
   "impact-frame": "impact-frame không có group để đặt vào cảnh"
  }
 }
