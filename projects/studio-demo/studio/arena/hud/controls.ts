@@ -44,7 +44,7 @@ export function lookButtons(look: Look) {
 }
 
 const box = (id: string) => byId(id) as HTMLInputElement;
-const slider = (bus: "master" | "sfx" | "voice", id: string, label: string): Control => ({
+const slider = (bus: "master" | "sfx" | "voice" | "music", id: string, label: string): Control => ({
   kind: "range",
   id,
   place: "audio",
@@ -119,6 +119,7 @@ export function hudControls(look: Look, paint: () => void): ControlsCapability {
     slider("master", "volMaster", say("Master", "Tổng")),
     slider("sfx", "volSfx", say("Effects", "Hiệu ứng")),
     slider("voice", "volVoice", say("Voice", "Lời thoại")),
+    slider("music", "volMusic", say("Music", "Nhạc")),
     {
       kind: "toggle",
       look: "button",

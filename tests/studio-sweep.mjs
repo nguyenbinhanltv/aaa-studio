@@ -6,7 +6,8 @@
 // the old game shows (its HUD, its panel, its words) outside the Phòng tập, and any step over 15 s (recorded only).
 // Headless and muted. Writes nothing under apps/, packages/, projects/ or public/; notes, QA bundles and VFX dossiers go to temp folders.
 //   node tests/studio-sweep.mjs <buildDir> [record|strict] [part...] [--shots <dir>] [--out <file.json>]
-//   parts: boot ui items commands (the default), shots (one picture per workspace at 1366x768 and 1920x1080,
+//   parts: boot ui items commands controls (the default), controls: every slider, list, switch and command button shown in
+//          the panels, moved and put back, or pressed once, with the argument its panel gives it; shots (one picture per workspace at 1366x768 and 1920x1080,
 //          needs --shots), dev (the Vite dev server once: the Studio and Xưởng nhân vật on the project's real routes)
 //   --dark: on a computer set to dark (the interface follows it, UX2); light without it
 //   record (default): print and save the findings, exit 0. strict (the gate's mode since F1): exit 1 on any error.
@@ -17,7 +18,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-sweep.mjs <buildDir> [record|strict] [boot ui items commands shots dev] [--dark] [--shots <dir>] [--out <file.json>]'
+const USAGE = 'node tests/studio-sweep.mjs <buildDir> [record|strict] [boot ui items commands controls shots dev] [--dark] [--shots <dir>] [--out <file.json>]'
 const outDir = buildDir(USAGE, true)
 const args = process.argv.slice(3)
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined }
@@ -25,9 +26,9 @@ const shotDir = opt('--shots')
 const outFile = opt('--out') || 'work/logs/studio-sweep.json'
 const colorScheme = args.includes('--dark') ? 'dark' : 'light'
 const strict = args.includes('strict')
-const PARTS = ['boot', 'ui', 'items', 'commands', 'shots', 'dev']
+const PARTS = ['boot', 'ui', 'items', 'commands', 'controls', 'shots', 'dev']
 const want = args.filter((a) => PARTS.includes(a))
-const parts = want.length ? want : ['boot', 'ui', 'items', 'commands']
+const parts = want.length ? want : ['boot', 'ui', 'items', 'commands', 'controls']
 if (parts.includes('shots') && !shotDir) { console.error('the shots part needs --shots <dir>\nusage: ' + USAGE); process.exit(2) }
 if (shotDir) fs.mkdirSync(shotDir, { recursive: true })
 
@@ -55,7 +56,7 @@ const SKIP = [
 const LEGACY = ['VESPER', 'Synchronizing', 'Combat Test', 'Reset Fight', 'Tacet Construct', 'Lv. 90', 'Lv. 80', 'Qin Heart', 'Sword Cadence', 'Victory']
 
 const findings = [] // { kind, step, text, ms? }
-const report = { build: outDir, parts, started: new Date().toISOString(), timeline: {}, ui: [], items: [], commands: { ran: [], skipped: [], disabled: [] }, shots: [], layers: [], dev: null, findings }
+const report = { build: outDir, parts, started: new Date().toISOString(), timeline: {}, ui: [], items: [], commands: { ran: [], skipped: [], disabled: [] }, controls: [], shots: [], layers: [], dev: null, findings }
 const say = (...a) => console.log(...a)
 let step = 'start'
 let current = 'animation' // the workspace now: the old game may show in the Phòng tập ('arena')
@@ -329,7 +330,87 @@ try {
     await page.close()
   }
 
-  // 4. One picture of each workspace at 1366x768 and 1920x1080.
+  // 4. The controls of every panel: what the palette cannot run, because the argument comes from the panel. A slider, a
+  // list and a switch are moved as a hand does (input, then change) and put back; a button with a command is pressed
+  // once per command. Xưởng nhân vật's steps have tests of their own (tests/studio-avatar*.mjs).
+  if (parts.includes('controls')) {
+    const { page } = await open('/?item=hiyuki')
+    page.on('filechooser', () => {})
+    const targets = await page.evaluate(() => window.__studio.ui.list())
+    // Other parts and tests do these: the items and the panels themselves, and Xưởng nhân vật.
+    const ELSEWHERE = [/^item\.choose$/, /^ui\.(show|toggle)$/, /^avatar\./]
+    const done = new Set()
+    const count = { slider: 0, list: 0, switch: 0, button: 0 }
+    const each = async (where) => {
+      for (;;) {
+        // One control at a time: pressing one may redraw the panel. The next is the first one not done yet.
+        const next = await page.evaluate(({ done, skip }) => {
+          const seen = new Set(done), off = skip.map(([s, f]) => new RegExp(s, f))
+          const areas = ['browser', 'viewport', 'transport', 'inspector', 'dock', 'panel:scene', 'panel:audio'].map((id) => `#studio [data-ui="${id}"]`).join(', ')
+          for (const root of document.querySelectorAll(areas)) for (const el of root.querySelectorAll('input[type="range"], input[type="checkbox"], select, [data-cmd]')) {
+            if (el.disabled || !el.checkVisibility({ visibilityProperty: true }) || el.closest('[inert], [data-pane="charakuru"]')) continue
+            // A row or a card with a command counts as a button; a box around fields does not.
+            if (!el.matches('input, select, button') && el.querySelector('input, select, textarea')) continue
+            const kind = el.tagName === 'SELECT' ? 'list' : el.type === 'range' ? 'slider' : el.type === 'checkbox' ? 'switch' : 'button'
+            const cmd = el.dataset.cmd || el.closest('[data-cmd]')?.dataset.cmd || ''
+            const name = cmd || el.getAttribute('aria-label') || el.labels?.[0]?.textContent?.trim() || el.id || el.name || '?'
+            const key = kind + ' ' + name
+            if (seen.has(key) || (cmd && off.some((r) => r.test(cmd)))) continue
+            document.querySelector('[data-sweep]')?.removeAttribute('data-sweep')
+            el.dataset.sweep = ''
+            return { kind, key }
+          }
+          return null
+        }, { done: [...done], skip: [...SKIP.map(([re]) => re), ...ELSEWHERE].map((re) => [re.source, re.flags]) })
+        if (!next) return
+        done.add(next.key)
+        count[next.kind]++
+        const r = await timed(`control ${next.key} (in ${where})`, () => page.evaluate(async (kind) => {
+          const el = document.querySelector('[data-sweep]')
+          if (!el) return
+          const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
+          const say = async () => { for (const t of ['input', 'change']) el.dispatchEvent(new Event(t, { bubbles: true })); await frame() }
+          if (kind === 'button') { el.click(); await frame(); return }
+          if (kind === 'switch') { el.click(); await frame(); if (el.isConnected) { el.click(); await frame() } return }
+          const was = el.value
+          if (kind === 'slider') { if (el.value === el.max) el.stepDown(); else el.stepUp() } else {
+            const other = [...el.options].find((o) => !o.disabled && o.value !== was)
+            if (!other) return
+            el.value = other.value
+          }
+          await say()
+          if (el.isConnected) { el.value = was; await say() }
+        }, next.kind))
+        report.controls.push({ id: next.key, where, ms: r.ms, error: r.error })
+        await page.waitForTimeout(80)
+        // Esc closes a dialog, the palette or a menu it opened, as a user would.
+        for (let i = 0; i < 3 && await page.evaluate(() => window.__studio.palette.shown || !!document.querySelector('dialog[open], [aria-modal="true"]')); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(120) }
+      }
+    }
+    for (const t of targets) {
+      if (t.startsWith('ws:')) current = t.slice(3)
+      if (current === 'charakuru' && t.startsWith('ws:')) continue
+      // Each panel over the same character, whatever the one before put on the stage; its own file may still load.
+      await page.evaluate(async (t) => { await window.__studio.choose('hiyuki'); await window.__studio.ui.show(t) }, t)
+      await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {})
+      await page.waitForTimeout(350)
+      await each(t)
+      // A card pressed in Thư viện VFX has filled the Hiệu ứng tab, or opened a room with controls of its own.
+      if (t === 'ws:library') {
+        await page.evaluate(() => window.__studio.ui.show('tab:effect'))
+        await page.waitForTimeout(1500)
+        await each('tab:effect')
+      }
+      await oldGame(page, current)
+    }
+    const ran = new Set([...report.commands.ran.map((c) => c.id.split(' · ')[0]), ...report.controls.map((c) => c.id.split(' ')[1])])
+    const left = (await page.evaluate(() => window.__studio.commands.list().map((c) => c.id))).filter((id) => !ran.has(id) && !SKIP.some(([re]) => re.test(id)) && !id.startsWith('avatar.'))
+    say(`controls: ${count.slider} sliders, ${count.list} lists, ${count.switch} switches moved and put back; ${count.button} buttons pressed`)
+    say(`  commands reached by neither part: ${left.join(', ') || 'none'}`)
+    await page.close()
+  }
+
+  // 5. One picture of each workspace at 1366x768 and 1920x1080.
   if (parts.includes('shots')) {
     const { page } = await open('/')
     const workspaces = (await page.evaluate(() => window.__studio.ui.list())).filter((t) => t.startsWith('ws:'))
@@ -349,7 +430,7 @@ try {
     await page.close()
   }
 
-  // 5. The dev server once: the Studio, then Xưởng nhân vật on the project's routes (tools/vite-avatars.ts).
+  // 6. The dev server once: the Studio, then Xưởng nhân vật on the project's routes (tools/vite-avatars.ts).
   if (parts.includes('dev')) {
     const DEV = 14297
     step = 'dev server'

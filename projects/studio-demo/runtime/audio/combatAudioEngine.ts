@@ -64,6 +64,8 @@ export type AudioMixState = {
   sfx: number
   /** Spoken lines (U3.6). A mix saved before it had one takes the level its lines played at, the effects'. */
   voice: number
+  /** The clips' and the cast rooms' soundtracks (U3.6); taken from the effects' level the same way. */
+  music: number
   muted: boolean
 }
 
@@ -96,6 +98,7 @@ export class CombatAudioEngine {
   private poolIndex = new Map<string, number>()
   private loopBus: GainNode | null = null
   private voiceBus: GainNode | null = null
+  private musicBus: GainNode | null = null
   private reverb: ConvolverNode | null = null
   private sends: GainNode[] = []
 
@@ -104,7 +107,7 @@ export class CombatAudioEngine {
   private warmed = false
   private warming: Promise<void> | null = null
   private synthMs = 0
-  private mix: AudioMixState = { master: 0.85, sfx: 0.92, voice: 0.92, muted: false }
+  private mix: AudioMixState = { master: 0.85, sfx: 0.92, voice: 0.92, music: 0.92, muted: false }
   private listeners = new Set<(state: AudioMixState, status: AudioEngineStatus) => void>()
 
   private procBuffers = new Map<string, AudioBuffer[]>()
@@ -125,8 +128,9 @@ export class CombatAudioEngine {
       if (!raw) return
       const parsed = JSON.parse(raw) as Partial<AudioMixState>
       if (typeof parsed.master === 'number') this.mix.master = Math.max(0, Math.min(1, parsed.master))
-      if (typeof parsed.sfx === 'number') this.mix.sfx = this.mix.voice = Math.max(0, Math.min(1, parsed.sfx))
+      if (typeof parsed.sfx === 'number') this.mix.sfx = this.mix.voice = this.mix.music = Math.max(0, Math.min(1, parsed.sfx))
       if (typeof parsed.voice === 'number') this.mix.voice = Math.max(0, Math.min(1, parsed.voice))
+      if (typeof parsed.music === 'number') this.mix.music = Math.max(0, Math.min(1, parsed.music))
       if (typeof parsed.muted === 'boolean') this.mix.muted = parsed.muted
     } catch {
       // Ignore private-browsing storage errors.
@@ -186,7 +190,11 @@ export class CombatAudioEngine {
     const voiceBus = c.createGain()
     voiceBus.gain.value = this.mix.voice
     voiceBus.connect(filter)
+    const musicBus = c.createGain()
+    musicBus.gain.value = this.mix.music
+    musicBus.connect(filter)
     this.voiceBus = voiceBus
+    this.musicBus = musicBus
     this.detailBus = detailBus
 
     // One reverb for every effect: voices feed it through a few fixed send
@@ -216,24 +224,24 @@ export class CombatAudioEngine {
     return this.prepare()
   }
 
-  /** Route synchronized Studio soundtracks through the existing SFX and master controls, at the project's level of
+  /** Route synchronized Studio soundtracks through the music and master controls, at the project's level of
    *  the track it plays (a registry key). Returns the setter for an element that changes track. */
   attachStudioAudio(element: HTMLMediaElement, sound?: string): (sound: string) => void {
     const context = this.prepare()
     return this.levelled(context.createMediaElementSource(element), sound)
   }
 
-  /** A room's own soundtrack node, into the SFX bus (the cast rooms' synthesized tracks have no registry row yet). */
-  connectStudioSfx(node: AudioNode) {
+  /** A room's own soundtrack node, into the music bus (the cast rooms' synthesized tracks have no registry row yet). */
+  connectSoundtrack(node: AudioNode) {
     this.prepare()
-    node.connect(this.sfxBus!)
+    node.connect(this.musicBus!)
   }
 
-  /** node -> the project's level of `sound` -> the SFX bus. */
+  /** node -> the project's level of `sound` -> the music bus. */
   private levelled(node: AudioNode, sound?: string) {
     const entry = { key: sound ?? '', gain: this.ctx!.createGain() }
     entry.gain.gain.value = levelOf(sound)
-    node.connect(entry.gain).connect(this.sfxBus!)
+    node.connect(entry.gain).connect(this.musicBus!)
     levelled.add(entry)
     return (key: string) => {
       entry.key = key
@@ -265,10 +273,11 @@ export class CombatAudioEngine {
     this.sfxBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
     this.loopBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
     this.voiceBus?.gain.setTargetAtTime(this.mix.voice, t, 0.025)
+    this.musicBus?.gain.setTargetAtTime(this.mix.music, t, 0.025)
   }
 
   /** Set a level. Muted stays muted (U3.6): only setMuted() and toggleMute() bring the sound back. */
-  setVolume(bus: 'master' | 'sfx' | 'voice', value: number) {
+  setVolume(bus: 'master' | 'sfx' | 'voice' | 'music', value: number) {
     this.mix[bus] = Math.max(0, Math.min(1, value))
     this.applyBusGains()
     this.persistMix()

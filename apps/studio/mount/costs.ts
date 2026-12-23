@@ -1,6 +1,8 @@
 // The buttons of Hiệu năng that measure the item's moves; taken out of apps/studio/studio.ts (U4.2).
-import { t } from "../lang";
+import { t, tn } from "../lang";
 import type { studioPerf } from "../perf";
+import { toast } from "../toast";
+import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { lockWhileBusy } from "../ui/progress";
 import { effect, type Read } from "../ui/store";
@@ -46,7 +48,14 @@ export function moveCosts(o: {
   });
   /** The buttons over the records, once So sánh is in: every button of the moves, hidden while the item's cost shows. */
   function records() {
-    const clearCosts = perf.button("perf.clear", t("Delete"), t("Clear the measurements"), () => perf.clear());
+    // At once, with Undo in the message, as every delete that can be taken back; the table belongs to no item.
+    const clearCosts = perf.button("perf.clear", t("Delete"), t("Clear the measurements"), () => {
+      const was = perf.costs;
+      if (!was.length) return;
+      perf.clear();
+      const e = history.push({ label: t("Clear the measurements"), by: "workspace", undo: () => perf.restore(was), redo: () => perf.clear(was) });
+      toast(tn("Cleared {n} measurement", "Cleared {n} measurements", was.length), { action: { label: t("Undo"), run: () => history.take(e) } });
+    });
     const saveCosts = perf.button("perf.save", t("Download JSON"), t("Save the measurements as a JSON file"), () => perf.save());
     perf.onRecords(clearCosts, saveCosts);
     return [measureButton, clearCosts, saveCosts];

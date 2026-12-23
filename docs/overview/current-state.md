@@ -40,12 +40,8 @@ The user works in Vietnamese. This page records what is true now: standing decis
 
 - Waiting for the user to listen to the audio again.
 - Waiting for the user to choose on the two listening pages `work/sfx-pilot/index.html` and `work/sfx-pilot/library.html`. The katana part is chosen. See the [audio plan](../planning/audio.md).
-- The **Xóa** (clear) button of the Hiệu năng (performance) panel cannot be undone yet.
-- The VFX test rooms do not apply the main scene's color grading yet, so their framing does not match the main stage.
-- The sweep does not reach yet: 52 commands of the palette, actions inside tabs (drags, sliders, buttons with parameters), direct control in Phòng tập, file pickers, downloads, the clipboard and the steps of Xưởng nhân vật (the `tests/studio-avatar*.mjs` tests cover them). See the [audit](../research/studio-audit.md).
+- The sweep moves the sliders, lists and switches in the panels and presses their command buttons. It leaves out drags, the picture cards of the library, direct control in Phòng tập, file pickers, downloads, the clipboard and the steps of Xưởng nhân vật, which have tests of their own or none yet. See the [audit](../research/studio-audit.md).
 - Notes with screenshots remain files in the project's private folder. The worker has only the `verify` runner. See [local architecture](../architecture/local.md) for backup coverage.
-- `tools/studio/merge-batch.sh` still fast-forwards the local `main` when the gate is green, against the PR-only rule. It should only run the gate and leave the batch branch for a PR.
-- Code that disagrees with the docs: `projects/studio-demo/pipelines/twin-casts/compare.ps1` uses `-b:a` with AAC (FFmpeg 9.1 hangs on that combination); the header comments of `tests/studio.mjs`, `tools/studio/golden.mjs`, `projects/studio-demo/pipelines/runtime-inventory/main-inventory.mjs` and `apps/studio/project/storage.ts` still point at old rounds or docs.
 - Codex's worktree `D:\METAGRIT\aaa-studio-check` and branch `codex/studio-layout-wip` are still on the machine. Their content is in main; leave them until the user says to clean up.
 
 ## Character workshop (2026-12-22)
