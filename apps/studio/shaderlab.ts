@@ -213,10 +213,11 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     put(p);
     return { p, entry: was ? history.push({ label: t("Replace the preset {name}", { name }), undo: () => put(was), redo: () => put(p) }) : null };
   }
-  /** Save from the page: a preset that was replaced is told, with "Hoàn tác". */
+  /** Save from the page: told, and with "Hoàn tác" when it replaced a preset. */
   function saveAs(name: string) {
     const { p, entry } = save(name);
     if (entry) toast(t("Replaced the preset \"{name}\"", { name }), { action: { label: t("Undo"), run: () => history.take(entry) } });
+    else toast(t("Saved the preset \"{name}\"", { name }));
     return p;
   }
   /** Apply a preset: one entry of the history for all its values. */

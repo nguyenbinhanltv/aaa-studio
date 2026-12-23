@@ -775,6 +775,7 @@
     "Save the held values of every shader under this name.": "Lưu các giá trị đang giữ của mọi shader dưới tên này.",
     "Save the values held now as a preset": "Lưu các giá trị đang giữ thành một preset",
     "Saved on this machine": "Đã lưu trên máy",
+    "Saved the preset \"{name}\"": "Đã lưu preset \"{name}\"",
     "Saving…": "Đang lưu…",
     "Scan again": "Quét lại",
     "Scan the shader materials": "Quét vật liệu shader",

@@ -441,10 +441,11 @@ export function skillWorkshop(host: SkillHost) {
     put(p);
     return { p, entry: was ? history.push({ label: t("Replace the preset {name}", { name }), undo: () => put(was), redo: () => put(p) }) : null };
   }
-  /** Save from the page: a preset that was replaced is told, with "Hoàn tác" (as the Shader tab does). */
+  /** Save from the page: told, and with "Hoàn tác" when it replaced a preset (as the Shader tab does). */
   function saveAs(name: string) {
     const { p, entry } = save(name);
     if (entry) toast(t("Replaced the preset \"{name}\"", { name }), { action: { label: t("Undo"), run: () => history.take(entry) } });
+    else toast(t("Saved the preset \"{name}\"", { name }));
     return p;
   }
   function askName() {

@@ -340,10 +340,13 @@ try {
       s.hold(key, name, 0.77)
       await run('shader.savePreset'); await tick()
       out.offered = document.querySelector('[data-dialog="shader-preset"] input').value
+      const last = () => [...document.querySelectorAll('[data-hook="toast"]')].at(-1)?.textContent ?? ''
       document.querySelector('[data-dialog="shader-preset"] [data-hook="dialog-footer"] button').click(); await tick()
+      await run('shader.savePreset', 'preset 3'); await tick()
+      out.saved = last()
       s.hold(key, name, 0.77)
       await run('shader.savePreset', 'preset 2'); await tick()
-      out.toast = [...document.querySelectorAll('[data-hook="toast"]')].at(-1)?.textContent ?? ''
+      out.toast = last()
       out.replaced = read()
       ;[...document.querySelectorAll('[data-hook="toast"] button')].at(-1).click(); await tick()
       out.undone = read()
@@ -353,6 +356,7 @@ try {
       s.release(); for (const n of s.presets()) s.remove(n)
       return out
     }, [target.key, uniform.name])
+    assert.equal(kept.saved, 'Đã lưu preset "preset 3"', 'a new preset is saved without a word')
     assert(kept.offered === 'preset 1' && /preset 2/.test(kept.toast), 'the preset dialog offers a used name, or a replaced preset is not told: ' + JSON.stringify(kept))
     assert(Math.abs(kept.replaced - 0.77) < 1e-6 && Math.abs(kept.undone - 0.21) < 1e-6 && Math.abs(kept.empty - 0.21) < 1e-6, 'a replaced preset is lost: ' + JSON.stringify(kept))
     // U2.4: stable keys. The parry plays on, so materials show and hide between two scans: no key changes material.

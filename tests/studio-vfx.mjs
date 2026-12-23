@@ -188,6 +188,7 @@ try {
     const whose = () => page.$$eval('#studio [data-hook="skill-presets"]', (l) => l.map((g) => [g.querySelector('p').textContent, ...[...g.querySelectorAll('[data-cmd="skill.preset"]')].map((b) => b.textContent)]))
     const [one, two] = clips.map((c) => c.name.replace(/ \([\d.,]+ s\)$/, ''))
     await preset('a')
+    assert.equal(await page.$$eval('[data-hook="toast"]', (l) => l.at(-1)?.textContent ?? ''), 'Đã lưu preset "a"', 'a new skill preset is saved without a word')
     await v((id) => window.__studio.vfx.pick(id), clips[1].id)
     await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, clips[1].id, { timeout: 20000 })
     await preset('b')
