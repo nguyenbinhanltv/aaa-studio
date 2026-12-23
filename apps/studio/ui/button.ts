@@ -66,6 +66,15 @@ export function button(o: ButtonOptions, ...children: (Node | string)[]) {
   return o.cmd ? bind(b, o.cmd, o.args, o.stop) : b;
 }
 
+/** Give a button another look: the main button of a region goes to the next thing to do. Its size and state stay. */
+export function lookAs(b: HTMLButtonElement, variant: Exclude<ButtonVariant, "bare">) {
+  const was = b.dataset.variant as typeof variant;
+  if (was === variant) return;
+  b.classList.remove(...LOOK[was].split(" "));
+  b.classList.add(...LOOK[variant].split(" "));
+  b.dataset.variant = variant;
+}
+
 /** The title each button was made with, and why it is off now (empty while it is on). */
 const own = new WeakMap<HTMLButtonElement, string>(),
   off = new WeakMap<HTMLButtonElement, string>();

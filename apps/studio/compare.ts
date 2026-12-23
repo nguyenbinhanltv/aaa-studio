@@ -18,7 +18,7 @@ import { t, when } from "./lang";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, lookAs } from "./ui/button";
 import { effect, type Read } from "./ui/store";
 import { job, startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
@@ -124,7 +124,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   const head = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" });
   /** The user picked an entry by hand on this item: the picker stops following the source on the bar. */
   let byHand = "";
-  const pickField = selectField({ label: t("Effect sources"), class: "ui-numfield lab-body [&>.ui-label]:flex-none", options: [], onChange: () => (byHand = host.item()) });
+  const pickField = selectField({ label: t("Effect sources"), class: "ui-numfield lab-body [&>.ui-label]:flex-none", options: [], onChange: () => ((byHand = host.item()), next()) });
   const pick = pickField.select;
   const status = h("p", { class: "m-0 w-full text-xs text-dim", "aria-live": "polite" });
   /** The source, the buttons and what they say: a narrow column beside the pictures, a row as long as there are none. */
@@ -186,7 +186,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
           });
       },
     }));
-    const b = button({ variant: id === "compare.against" ? "default" : "outline", size: "sm", cmd: id, attrs: { title } }, text);
+    const b = button({ variant: id === "compare.save" ? "default" : "outline", size: "sm", cmd: id, attrs: { title } }, text);
     lockWhileBusy(b);
     head.append(b);
     buttons.push(b);
@@ -228,6 +228,20 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     const now = byHand === host.item() ? undefined : host.now?.();
     if (now && list.some((e) => e.id === now)) pick.value = now;
     else if (list.some((e) => e.id === was)) pick.value = was;
+    next();
+  }
+  let asked = 0;
+  /** The main button is the next step: Save baseline until the source picked has one to compare with. */
+  function next() {
+    const n = ++asked;
+    find(pick.value).then(
+      (b) => {
+        if (n !== asked) return;
+        const ready = !!b && !old(b);
+        for (const x of buttons) lookAs(x, x.dataset.cmd === (ready ? "compare.against" : "compare.save") ? "default" : "outline");
+      },
+      () => {}, // No store: the buttons say so when they are pressed.
+    );
   }
   const name = (id: string) => host.entries().find((e) => e.id === id)?.name ?? id;
   /** Show the move in the picker: a call from a script names its own. */
@@ -260,6 +274,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     const frames = await shoot(id, steps, job);
     if (!frames || stopped(job)) return null;
     await put({ key: key(id), at: new Date().toISOString(), steps, frames: frames.map(raw), rev: REV, size: [frames[0].width, frames[0].height], state });
+    next();
     status.textContent = t("{id}: baseline saved, {n} frames (steps {steps}).", { id: name(id), n: frames.length, steps: steps.join(", ") });
     job?.step();
     draw(steps, frames.map((f) => [f, null, null]));

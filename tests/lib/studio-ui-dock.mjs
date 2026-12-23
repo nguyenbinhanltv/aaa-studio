@@ -373,8 +373,13 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.equal(tops.length, 1, 'the buttons of So sánh stand in rows of their own on a wide window: ' + tops)
   const how = () => p2.evaluate(() => { const p = document.querySelector('#studio [data-pane="compare"] [aria-live]'); return p.checkVisibility() ? p.textContent : '' })
   assert.equal(await how(), 'Chưa so. Bấm Lưu ảnh mốc, sửa, rồi So với ảnh mốc.', 'So sánh does not say how to begin')
+  // The one main button is the next step: a baseline first, then the comparison with it.
+  const main = () => p2.evaluate(() => [...document.querySelectorAll('#studio [data-pane="compare"] [data-variant="default"]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd))
+  assert.deepEqual(await main(), ['compare.save'], 'the main button with no baseline')
   await p2.evaluate(() => window.__studio.compare.save('parry'))
   assert(/đã lưu ảnh mốc/i.test(await how()), 'after Lưu ảnh mốc: ' + await how())
+  await p2.waitForFunction(() => document.querySelector('#studio [data-cmd="compare.against"]').dataset.variant === 'default', null, { timeout: 5000 })
+  assert.deepEqual(await main(), ['compare.against'], 'the main button once a baseline is saved')
   const diffs = await p2.evaluate(() => window.__studio.compare.against('parry'))
   // Studio v2 L7: the move's own steps, as many as its baseline says.
   const steps = (await p2.evaluate(() => window.__studio.compare.info('parry'))).steps.length
