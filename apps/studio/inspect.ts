@@ -139,6 +139,8 @@ export interface InspectHost {
   entry(): CharacterEntry | undefined;
   /** The timeline's clips of the item on stage. */
   clips(): Clip[];
+  /** The item is loaded: what has no clip or bone now has none. */
+  whole(): boolean;
   /** The subject's body bones (apps/studio/rig.ts bones()). */
   bones(): T.Bone[];
   /** The game's clock (0 stops it). */
@@ -549,7 +551,8 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const detachButton = button({ variant: "outline", size: "sm", cmd: "anim.detach", attrs: { title: t("Detach the clip and give back the game's clip and clock") } }, t("Detach"));
   const said = h("p", { class: "m-0 text-xs text-dim empty:hidden [overflow-wrap:anywhere]", role: "status", "aria-live": "polite" });
   const boneRow = h("div", { class: "flex items-end gap-2 [&>button]:w-auto" }, boneSelect.root, addBone);
-  // An item without a skeleton (the boss, a prop with clips) has neither part: one line says so instead of dead controls.
+  // An item without a skeleton (the boss, a weapon, an empty stage) has none of the parts: one line says so instead of
+  // dead controls. (A clip from elsewhere goes on by the names of the bones.)
   const noBones = emptyState({ compact: true, hidden: true, hook: "no-bones", class: "border-0 border-t border-solid border-line pt-4 mt-4", say: t("This item has no skeleton, so it has no bone paths and no foot contacts.") }),
     bonePart = h("section", { class: SECTION }, heading(t("Bone paths"), boneToggle), boneRow, chips),
     feetPart = h(
@@ -559,14 +562,9 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       table.root,
       h("div", { class: "flex [&>button]:w-auto" }, bakeButton),
       h("p", { class: "m-0 text-xs text-dim" }, t("Rings on the floor: green slides under {SLIDE_OK} cm, yellow under {SLIDE_BAD} cm, red from {SLIDE_BAD2} cm. A contact is a foot less than 2.5 cm above its lowest point and moving up or down slower than 0.3 m/s.", { SLIDE_OK, SLIDE_BAD, SLIDE_BAD2: SLIDE_BAD })),
-    );
-  pane.append(
-    h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts),
-    noBones,
-    bonePart,
-    feetPart,
-    h("section", { class: SECTION }, heading(t("Attach another clip")), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said),
-  );
+    ),
+    attachPart = h("section", { class: SECTION }, heading(t("Attach another clip")), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said);
+  pane.append(h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts), noBones, bonePart, feetPart, attachPart);
   file.addEventListener("change", () => {
     const f = file.files?.[0];
     if (f) void fill(loadClips(f));
@@ -604,8 +602,8 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     chips.hidden = !marks.bones.length;
     offWhy(addBone, marks.bones.length >= MAX_BONES && t("{MAX_BONES} bones at most: remove one first", { MAX_BONES }));
   }
-  /** The item has clips and no bone: it has no skeleton, and is not one still coming in. */
-  const bare = () => !host.bones().length && !!host.clips().length;
+  /** The item has no skeleton (the boss, a weapon, an empty stage), and is not one still coming in. */
+  const bare = () => !host.bones().length && (!!host.clips().length || host.whole());
   const ofBones = { enabled: () => !bare(), why: () => t("This item has no skeleton") };
   let bonesFor = "";
   function drawBones() {
@@ -614,7 +612,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     // The first tab of the workspace is open before the model is in: no bones yet, so ask again with the first clip.
     bonesFor = names.length ? host.key() : "";
     noBones.hidden = !bare();
-    bonePart.hidden = feetPart.hidden = bare();
+    bonePart.hidden = feetPart.hidden = attachPart.hidden = bare();
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
   }
   function drawLocks() {
@@ -634,15 +632,18 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   }
   // Written only when the clip or its rate changes (rule R2).
   let clipSeen: Clip | null | undefined,
-    rateSeen = 0;
+    rateSeen = 0,
+    noneSeen = false;
   function drawClip(c: Clip | null) {
-    const rate = c ? fpsOf(c) : 0;
-    if (c === clipSeen && rate === rateSeen) return;
+    const rate = c ? fpsOf(c) : 0,
+      none = !c && !host.clips().length && host.whole();
+    if (c === clipSeen && rate === rateSeen && none === noneSeen) return;
     clipSeen = c;
     rateSeen = rate;
+    noneSeen = none;
     if (host.shown.peek()) drawBones();
     clipName.textContent = c ? clipTitle(c) : t("No clip on the transport bar");
-    clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : t("Choose a clip in the list.");
+    clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : none ? t("This item has no clip.") : t("Choose a clip in the list.");
   }
   drawChips();
   drawLocks();

@@ -157,7 +157,8 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `field-error` | The reason under a labelled field (`field()` in `apps/studio/ui/field.ts`), `role="alert"`; hidden while there is none. |
 | `command-input`, `command-list`, `command-group`, `command-heading`, `command-item`, `command-label`, `command-match`, `command-empty` | A command list (`apps/studio/ui/command.ts`), as in the search: the box, the list, a group and its heading, a row (`data-id`, `aria-disabled`), its name, the matched letters, the line when nothing matches. |
 | `control-check`, `control-range` | A project's own control (`apps/studio/controls.ts`): a checkbox, a slider (`data-ctl`). |
-| `no-bones` | **Soi clip** on an item without a skeleton: the line that stands in for its two bone parts. |
+| `no-bones` | **Soi clip** on an item without a skeleton: the line that stands in for its bone parts and the attached clip. |
+| `clip-without` | The clip list's words on an item that has no clip (a weapon, an empty stage). |
 | `clip-none` | The clip list's words when no clip matches the search, with **Xóa ô tìm**. |
 | `note-picture`, `note-saving`, `note-problem`, `note-actions`, `note-reply`, `note-group` | Ghi chú: the picture one draws on, the line that says it is being saved, why a save failed, a card's buttons, the agent's answer, a heading in the list. |
 | `item-facts`, `item-figures`, `item-hint`, `item-cost`, `model-card`, `skeleton-table`, `spine-note` | Sổ nhân vật and Hiệu năng: name and value rows, the large numbers, a line of explanation, the item's cost, a model opened from this computer (`data-id`), the skeletons, the Spine note. |

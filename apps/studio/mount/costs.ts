@@ -34,18 +34,19 @@ export function moveCosts(o: {
     }
     return perf.costs.slice(0, job.done.peek()).reverse();
   }
+  // UX7: no move, nothing to measure; Nhân vật plays none and shows the item's own cost instead (below).
+  const noMoves = () => (moves.of().length ? undefined : t("This item has no fight moves to measure in turn"));
   let measuring = false;
   const measureButton = perf.button("perf.measureAll", t("Measure all"), t("Play every move of this item in turn and measure each"), () => {
     if (measuring) return;
     measuring = true;
     void measureAll().finally(() => (measuring = false));
-  }, true);
+  }, noMoves);
   measureButton.prepend(icon("play"));
   lockWhileBusy(measureButton);
-  // UX7: no move, nothing to measure; Nhân vật plays none and shows the item's own cost instead (below).
   effect(() => {
     o.onStage();
-    offWhy(measureButton, !moves.of().length && t("This item has no fight moves to measure in turn"));
+    offWhy(measureButton, noMoves());
   });
   /** The buttons over the records, once So sánh is in: every button of the moves, hidden while the item's cost shows. */
   function records() {

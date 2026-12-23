@@ -655,6 +655,7 @@
     "The share of the picture that is effect (white, blue, gold), read as measure.py does": "Phần trăm khung hình là hiệu ứng (trắng, lam, vàng), đọc như measure.py",
     "The video did not load. Run node tools/studio/import-skills.mjs to bring in the exports again.": "Không tải được video. Chạy node tools/studio/import-skills.mjs để nhập lại các bản xuất.",
     "This item has no clip to measure": "Mục này không có clip nào để đo",
+    "This item has no clip.": "Mục này không có clip nào.",
     "This item has no feet to measure": "Mục này không có bàn chân để đo",
     "Time in the clip": "Thời điểm trong clip",
     "Trail": "Vết",

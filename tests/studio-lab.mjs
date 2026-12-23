@@ -170,6 +170,23 @@ try {
     for (const [id, why] of [['w:xuyen-vu', 'Mục này không có clip nào để đo'], ['tacet', 'Mục này không có bàn chân để đo']])
       for (const b of offs[id]) assert(b.off && b.why === why && b.locked && b.row.includes(why), `a measuring button of Chuyển động on ${id}: ` + JSON.stringify(b))
     assert(offs.hiyuki.every((b) => !b.off && !b.locked), 'the measuring buttons stay off on HIYUKI: ' + JSON.stringify(offs.hiyuki))
+    // A weapon has no clip and no skeleton: the list says so in place of its search box, Soi clip shows no tool for
+    // bones, feet or a clip from elsewhere, and Đo tất cả is off, for it has no move.
+    const has1 = () => page.evaluate(() => {
+      const seen = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility())
+      return { list: seen('#studio [data-part="clips"] [data-hook="clip-without"]').map((e) => e.textContent), search: seen('#studio [data-part="clips"] input').length, facts: seen('#studio [data-ui="clip-facts"] p').map((e) => e.textContent), says: seen('#studio [data-hook="no-bones"]').length, tools: seen('#studio [data-pane="clip"] :is(button, select)').length, moves: window.__studio.commands.list().find((c) => c.id === 'perf.measureAll').enabled }
+    })
+    await show(page, 'tab:clip')
+    await choose('w:xuyen-vu')
+    await wait(600)
+    const weapon = await has1()
+    say('motion a weapon', JSON.stringify(weapon))
+    assert.deepEqual(weapon, { list: ['Mục này không có clip nào.'], search: 0, facts: ['Mục này không có clip nào.'], says: 1, tools: 0, moves: false }, 'a weapon in Hoạt ảnh')
+    await choose('hiyuki')
+    await wait(1500)
+    const back = await has1()
+    assert(!back.list.length && back.search === 1 && !back.says && back.tools > 4, 'the tools do not come back with HIYUKI: ' + JSON.stringify(back))
+    await section(page, 'Chuyển động')
     const subject = await page.evaluate(() => window.__studio.subject())
     say('motion subject', JSON.stringify(subject))
     assert.equal(subject.kind, 'stand', 'HIYUKI is not measured as her stand')

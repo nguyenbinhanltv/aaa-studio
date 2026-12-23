@@ -140,6 +140,11 @@ try {
     assert.ok(at.open && at.card >= at.list && !at.wide, `the list covers the card of ${id}: ` + JSON.stringify(at))
   }
   await p.setViewportSize({ width: 1366, height: 768 })
+  // Nothing on stage: Hoạt ảnh has no clip to search and no tool for bones it has not.
+  await workspace('animation')
+  await p.waitForSelector('#studio [data-hook="clip-without"]:visible')
+  assert.equal(await p.evaluate(() => [...document.querySelectorAll('#studio :is([data-part="clips"], [data-pane="clip"]) :is(input, select, button)')].filter((e) => e.checkVisibility()).length), 0, 'dead tools on an empty stage')
+  await workspace('character')
   // Looking around an empty stage is nothing to save.
   await p.click('[data-ui="stage-empty"] [data-cmd="project.edit"]')
   await p.waitForSelector('[data-note]')

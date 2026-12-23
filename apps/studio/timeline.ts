@@ -29,6 +29,8 @@ export type { Clip } from "../../packages/project-api/scene";
 export interface TimelineHost {
   /** The clips on the list, in its order. */
   clips(): Clip[];
+  /** The item is loaded: with no clip in clips() it has none. */
+  whole(): boolean;
   /** Start a clip from its first frame. */
   play(name: string): void;
   /** A clip the list leaves out (an old note's). */
@@ -81,7 +83,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   const noneText = document.createTextNode(""),
     none = emptyState({ compact: true, hidden: true, hook: "clip-none", say: noneText, actions: [button({ variant: "outline", size: "sm", cmd: "clip.clearFind" }, t("Clear the search"))] });
   none.setAttribute("role", "status");
-  list.prepend(search, none, rows);
+  // A weapon, an empty stage or a model without animation: no list, so nothing to search either.
+  const without = emptyState({ compact: true, hidden: true, hook: "clip-without", say: t("This item has no clip.") });
+  list.prepend(search, none, without, rows);
   /** The clips the search keeps, each group's clips together (Studio U0.2: a group whose clips are not next to each
    *  other no longer gets a second header). Groups keep the order of their first clip; clips keep theirs. */
   const shown = () => {
@@ -111,7 +115,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       if (clip?.name === c.name) b.setAttribute("aria-current", "true");
       rows.append(b);
     }
-    none.hidden = !filter || !!rows.childElementCount;
+    without.hidden = !!host.clips().length || !host.whole();
+    search.hidden = !without.hidden;
+    none.hidden = !filter || !!rows.childElementCount || !without.hidden;
     if (!none.hidden) noneText.data = t("No clip matches “{text}”.", { text: filter });
   }
 
