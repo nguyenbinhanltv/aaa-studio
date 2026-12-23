@@ -45,7 +45,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 
 The deep dive of every Studio feature (2026-12-22, [findings](research/studio-features.md)) produced the [upgrade plan](planning/studio-upgrade.md): U0 correctness quick wins, U1 feedback and safety, U2 tools that work on today's content, U3 an interface pass per workspace, U4 structure. A [redesign with light and dark themes](planning/studio-redesign.md) replaced U3 (approved 2026-12-22). Both are merged (2026-12-23), but for a music volume (U3.6); the rounds and what they left open are in the [loop state](studio-loop-state.md).
 
-The VFX library gets two effects 00GameDevs published since and up to 120 from a second source, Eteru: [plan](planning/vfx-library.md). Rounds V1 and V2 approved 2026-12-23; V1 is built.
+The VFX library gets two effects 00GameDevs published since and up to 120 from a second source, Eteru: [plan](planning/vfx-library.md). Rounds V1 and V2, approved 2026-12-23, are built: 100 effects of the first source, five of Eteru's on trial. V3 to V7 wait for the user.
 
 Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 and P9 come after P7. P10 needs P7–P9. P11 comes last.
 
