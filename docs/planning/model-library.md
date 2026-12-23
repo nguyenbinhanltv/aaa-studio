@@ -1,6 +1,6 @@
 # Model library: pictures, versions, rights
 
-**Status: plan, waiting for the user (2026-12-23). Nothing is built.** This is milestone P7 of the [roadmap](../roadmap.md): "thumbnails, dependency editing, rights controls and a browsable revision history".
+**Status: approved by the user on 2026-12-23, with the three proposals below. M1 is being built.** This is milestone P7 of the [roadmap](../roadmap.md): "thumbnails, dependency editing, rights controls and a browsable revision history".
 
 The library is the **Assets** window: the models a project saved, its packaged models, clips and sounds. It works, but every model looks the same in it, an old file cannot be brought back, and nobody can see what a model may be used for.
 
@@ -40,13 +40,13 @@ Each round is one pull request with its own tests, and is useful alone.
 | **M4 · One list** | Finished characters stand in Assets beside the saved models, with the same card, versions and rights; the workshop stays the place to change them. A filter by rights. For each model, what in the project uses it: the saved view, notes, presets | A character finished in the workshop shows in Assets with the version in use; deleting a model names what would lose it |
 | **M5 · Goes with** | Link a model to what it needs: a clip file, a weapon, an outfit. Shown both ways, set by hand, checked for circles by the store as today. Publishing takes them along | A linked weapon travels with its character in a test package |
 
-M1 to M3 are what the user meets every day. M5 serves publishing to Tu Tiên (P10); it can wait until that starts.
+M1 to M3 are what the user meets every day. M5 serves publishing to Tu Tiên (P10) and waits until that starts.
 
-## Decisions for the user
+## Decided by the user (2026-12-23)
 
-1. **Delete for good.** Today nothing is ever removed. Proposed: **Delete** keeps meaning "off the list, can be put back", and **Removed** gets **Delete for good**, which asks first, names the size, and frees the file when no other version uses it. A project's backups that need the file block it.
-2. **What a new model may be used for.** Proposed: always **Only here** until someone changes it, also when its VRM allows sharing.
-3. **M5 now or with P10.** Proposed: with P10.
+1. **Delete for good.** Today nothing is ever removed. **Delete** keeps meaning "off the list, can be put back", and **Removed** gets **Delete for good**, which asks first, names the size, and frees the file when no other version uses it. A project's backups that need the file block it.
+2. **What a new model may be used for.** Always **Only here** until someone changes it, also when its VRM allows sharing.
+3. **M5** is built with P10, not now.
 
 ## Rules that hold
 
