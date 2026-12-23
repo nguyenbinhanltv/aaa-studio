@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: a plan, waiting for the user's approval (2026-12-23). Nothing is built.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 and AX2 are being built.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -61,7 +61,7 @@ Each round is one pull request with its own tests, and is useful alone.
 | **AX4 · An agent changes the project** | A key of its own for agents, between reading and owning. Tools that send single changes, not a whole document, so the user's other edits are never touched: names, sound levels, presets, the project's note, notes and answers, a new model from an inbox folder (always **Only here**), a new project, and the steps of a workshop request. Each change can be tried without saving, is written down with the agent's name, shows in the Studio, and has **Undo** | T3 to T6 pass; a test makes user and agent change the same project at once and loses nothing; every forbidden action is tried with the agent's key and refused |
 | **AX5 · Placed effects belong to the project** | What item 9 lists is saved in the project: the placed effect with its clip, the frame it starts at, place, colours and size, and the changed colours per effect. Useful to the user without any agent: it opens on the other computer and on the server | A placed effect returns after opening the project in another browser; a project saved before this opens unchanged |
 | **AX6 · An agent works in the open Studio** | A switch in the Studio, **Let an agent use this window**, off until pressed, with a mark while it is on; **Esc** stops the agent. Tools: what is open, open an item at a clip and frame, run a listed command, take a picture, measure the frame's cost. Each of the 247 commands says what it takes and whether an agent may look with it, change with it, or not use it. With no window open, a picture is taken by a hidden, silent browser | T2 passes in both programs; a command with no such mark fails the gate; an agent cannot reach a window whose switch is off |
-| **AX7 · On the server** | The same tools at studio3d.alandev.io.vn, reading only, behind a sign-in made for programs | Not now: see the proposals |
+| **AX7 · On the server** | The same tools at studio3d.alandev.io.vn, reading only, behind a sign-in made for programs | Not now: see the decisions |
 
 **Order.** AX1 and AX2 touch different files and can run side by side. AX3 needs AX2. Then AX4 and AX5 side by side, then AX6, which needs both.
 
@@ -73,7 +73,7 @@ Each round is one pull request with its own tests, and is useful alone.
 - **Changes, not documents.** `sound level of X = 0.8` is applied to the newest version inside one transaction. The rules for joining two edits already exist (`apps/studio/project/rebase.ts`) and run without a browser.
 - **The old eight tools** serve release packages. Their work stays, as a group that is off unless asked for.
 
-## Proposals for the user
+## Decided by the user (2026-12-23)
 
 1. **What may an agent do at first?** Look at everything, change nothing. A switch on the project's page, **Agents: Look only / May edit**, opens the changes of AX4 for that project and stays as the user leaves it.
 2. **The open window (AX6)** is allowed per window and only by the user, never by an agent or a setting.
