@@ -89,6 +89,13 @@ export async function palette({ open, outDir }) {
   assert.equal(moved.records, 0, 'the same words moved rows: ' + JSON.stringify(moved))
   assert.equal(cleared.length, all.length, 'clearing the box does not give every row back')
   assert(!idleGroups.includes('Khớp nhất'), 'the ranked group stays with nothing typed')
+  // With nothing typed too: the first row runs, a group lists what is locked last, and a group of nothing else is after the
+  // others. Stopping a long task is one of those while none runs.
+  const idle = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-group"]')].filter((g) => !g.hidden).map((g) => [...g.querySelectorAll('[data-hook="command-item"]:not([hidden])')].map((e) => e.getAttribute('aria-disabled') === 'true')))
+  const sorted = (l) => l.every((x, i) => !i || +l[i - 1] <= +x)
+  assert(!idle[0][0] && idle.every(sorted) && sorted(idle.map((g) => g.every(Boolean))), 'locked rows before those that run, with nothing typed: ' + JSON.stringify(idle.map((g) => g.map(Number).join(''))))
+  const stop = cleared.find((r) => r.id === 'task.cancel')
+  assert(stop?.disabled, 'a long task can be stopped while none runs: ' + JSON.stringify(stop))
   await closeIt()
 
   // ---- recents ----

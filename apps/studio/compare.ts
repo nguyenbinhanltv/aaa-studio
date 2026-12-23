@@ -18,7 +18,7 @@ import { t, when } from "./lang";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, lookAs } from "./ui/button";
 import { effect, type Read } from "./ui/store";
 import { job, startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
@@ -38,6 +38,8 @@ const DB = projectDatabase("baselines"),
 const OLD_STEPS = [15, 30, 45, 60],
   // U2.2: the picker's empty state and the reason its commands are off.
   NOTHING = t("This item has no move or effect source to compare"),
+  // What to do, until something was done: beside the buttons, and in the table of numbers.
+  HOW = t("Not compared yet. Press Save baseline, make your change, then Compare with baseline."),
   REST = 1500,
   // Under this share of pixels changed, a step is the same as its baseline (tests/studio-lab.mjs, part compare).
   SAME = 0.02;
@@ -122,7 +124,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   const head = h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" });
   /** The user picked an entry by hand on this item: the picker stops following the source on the bar. */
   let byHand = "";
-  const pickField = selectField({ label: t("Effect sources"), class: "ui-numfield lab-body [&>.ui-label]:flex-none", options: [], onChange: () => (byHand = host.item()) });
+  const pickField = selectField({ label: t("Effect sources"), class: "ui-numfield lab-body [&>.ui-label]:flex-none", options: [], onChange: () => ((byHand = host.item()), next()) });
   const pick = pickField.select;
   const status = h("p", { class: "m-0 w-full text-xs text-dim", "aria-live": "polite" });
   /** The source, the buttons and what they say: a narrow column beside the pictures, a row as long as there are none. */
@@ -139,7 +141,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     id: "compare",
     label: t("Difference from the baseline by step"),
     class: "lab-table",
-    empty: t("Not compared yet. Press Save baseline, make your change, then Compare with baseline."),
+    empty: HOW,
     columns: [
       { id: "step", label: t("Step"), title: t("Fixed 1/60 s steps since the move began"), num: true, value: (r) => r.step, cell: (r) => String(r.step) },
       { id: "t", label: t("Time"), title: t("Seconds since the move began"), num: true, value: (r) => r.step, cell: (r) => measure(r.step / 60, 2, "s") },
@@ -184,7 +186,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
           });
       },
     }));
-    const b = button({ variant: id === "compare.against" ? "default" : "outline", size: "sm", cmd: id, attrs: { title } }, text);
+    const b = button({ variant: id === "compare.save" ? "default" : "outline", size: "sm", cmd: id, attrs: { title } }, text);
     lockWhileBusy(b);
     head.append(b);
     buttons.push(b);
@@ -196,10 +198,13 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     return !!job?.signal.aborted;
   };
 
+  let listed: string | undefined;
   function entries() {
     const list = host.entries(),
-      was = pick.value;
-    if (pick.options.length !== list.length || [...pick.options].some((o, i) => o.value !== list[i]?.id)) {
+      was = pick.value,
+      ids = JSON.stringify(list.map((e) => e.id));
+    if (ids !== listed) {
+      listed = ids;
       // U2.2: one group per kind of entry (game moves, takes, test sources), in the order they come.
       const groups = new Map<string, HTMLElement>();
       pick.replaceChildren(
@@ -218,11 +223,25 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
       );
       for (const b of buttons) b.disabled = !list.length;
       if (!list.length) status.textContent = NOTHING + ".";
-      else if (status.textContent === NOTHING + ".") status.textContent = "";
+      else if (!status.textContent || status.textContent === NOTHING + ".") status.textContent = HOW;
     }
     const now = byHand === host.item() ? undefined : host.now?.();
     if (now && list.some((e) => e.id === now)) pick.value = now;
     else if (list.some((e) => e.id === was)) pick.value = was;
+    next();
+  }
+  let asked = 0;
+  /** The main button is the next step: Save baseline until the source picked has one to compare with. */
+  function next() {
+    const n = ++asked;
+    find(pick.value).then(
+      (b) => {
+        if (n !== asked) return;
+        const ready = !!b && !old(b);
+        for (const x of buttons) lookAs(x, x.dataset.cmd === (ready ? "compare.against" : "compare.save") ? "default" : "outline");
+      },
+      () => {}, // No store: the buttons say so when they are pressed.
+    );
   }
   const name = (id: string) => host.entries().find((e) => e.id === id)?.name ?? id;
   /** Show the move in the picker: a call from a script names its own. */
@@ -255,6 +274,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     const frames = await shoot(id, steps, job);
     if (!frames || stopped(job)) return null;
     await put({ key: key(id), at: new Date().toISOString(), steps, frames: frames.map(raw), rev: REV, size: [frames[0].width, frames[0].height], state });
+    next();
     status.textContent = t("{id}: baseline saved, {n} frames (steps {steps}).", { id: name(id), n: frames.length, steps: steps.join(", ") });
     job?.step();
     draw(steps, frames.map((f) => [f, null, null]));

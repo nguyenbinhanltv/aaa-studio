@@ -36,6 +36,8 @@
   gap: var(--st-space-3);
   min-height: 0;
   overflow: auto;
+  /* As in the clips: under the group's name, which may take two lines. */
+  scroll-padding-top: 48px;
 }
 #studio .sh-panel section.sfx-group {
   gap: 0;

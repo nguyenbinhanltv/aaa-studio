@@ -12,7 +12,7 @@
 //     (materials) needs both meshes. With the user's own files, Đổi tệp FBX and Xoay take the place of Dựng lại.
 // The parsed meshes are kept on the CPU while the character is open; the stage frees their GPU buffers whenever
 // another step shows (apps/studio/avatar/stage.ts), and they upload again when this one comes back.
-import { num, t } from "../../lang";
+import { int, t } from "../../lang";
 import * as T from "three";
 import { h } from "../../ui/dom";
 import { button, offWhy, WRAP } from "../../ui/button";
@@ -346,7 +346,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     const name = part() === "head" ? t("Head mesh") : t("Body mesh");
     if (title.textContent !== name) title.textContent = name;
     for (const [k, dd] of nums) {
-      const v = s.stats ? num(s.stats[k]) : "—";
+      const v = s.stats ? int(s.stats[k]) : "—";
       if (dd.textContent !== v) dd.textContent = v;
     }
     const given = from.source() === "file";

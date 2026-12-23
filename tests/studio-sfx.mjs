@@ -143,10 +143,21 @@ try {
   await search.fill('')
   await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'who')
   await page.waitForTimeout(100)
-  const groups = await v(() => [...document.querySelectorAll('#studio [data-hook="sfx-group"]')].map((t) => t.textContent))
-  for (const who of ['HIYUKI (', 'Tạ Hồi Yến (', 'Mọi nhân vật (', 'Giao diện (', 'HIYUKI · Kiếm Iai (', 'Chưa chiêu nào gọi ('])
-    assert(groups.some((g) => g.startsWith(who)), `groups by who: no "${who.slice(0, -2)}" in ` + groups.join(' | '))
+  const groups = await v(() => [...document.querySelectorAll('#studio [data-hook="sfx-group"]')].map((t) => t.textContent.replaceAll('\u00a0', ' ')))
+  for (const who of ['HIYUKI', 'Tạ Hồi Yến', 'Mọi nhân vật', 'Giao diện', 'HIYUKI · Kiếm Iai', 'Chưa chiêu nào gọi'])
+    assert(groups.some((g) => g.replace(/ \d+$/, '') === who), `groups by who: no "${who}" in ` + groups.join(' | '))
   await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'source')
+  await page.waitForTimeout(100)
+  // A heading's count is in one column with the rows' "×2", on the title's first line.
+  const counts = await v(() => {
+    const end = (e) => Math.round(e.getBoundingClientRect().right)
+    return {
+      rows: [...new Set([...document.querySelectorAll('#studio [data-sfx]')].map((b) => b.lastElementChild).filter((n) => /^×\d+$/.test(n.textContent)).map(end))],
+      heads: [...new Set([...document.querySelectorAll('#studio [data-hook="sfx-group"]')].map((t) => end(t.lastElementChild)))],
+      low: [...document.querySelectorAll('#studio [data-hook="sfx-group"]')].filter((t) => t.lastElementChild.getBoundingClientRect().top - t.getBoundingClientRect().top > 12).map((t) => t.textContent),
+    }
+  })
+  assert(counts.heads.length === 1 && counts.rows.length === 1 && Math.abs(counts.heads[0] - counts.rows[0]) <= 1 && !counts.low.length, 'the counts of the groups: ' + JSON.stringify(counts))
   report.search = { found: found.length, groupsByWho: groups }
   say('search: "trung nhe" leaves', found.length, '; by who:', groups.length, 'groups')
 
@@ -353,6 +364,38 @@ try {
   report.level = 140
   say('level: 140 % typed, undone and redone, saved and there after a reload')
   await page.close()
+
+  // ---- the foley bank does not come ----
+  // Why, with a button; once the file is there the button measures the sound, with no reload, and the focus is on Nghe.
+  const cut = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  let down = true
+  await cut.route(/foley-bank.*\.wav/, (r) => (down ? r.fulfill({ status: 503, body: '' }) : r.continue()))
+  await cut.goto(demoURL(base))
+  await cut.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
+  await cut.evaluate(() => window.__studio.ready)
+  await cut.evaluate(() => window.__studio.ui.show('ws:sfx'))
+  await cut.click('#studio [data-sfx="recorded:hiyuki-combat-parry"]')
+  await cut.waitForFunction(() => document.querySelectorAll('#studio [data-hook="sfx-numbers"] tr').length > 3, null, { timeout: 20000 })
+  await cut.click('#studio [data-sfx="foley:punch0"]')
+  const told = cut.locator('#studio [data-hook="sfx-fail"]')
+  await told.locator('p').waitFor({ timeout: 10000 })
+  assert.equal(await told.locator('p').textContent(), 'Không đo được: kho foley chưa tải được')
+  assert.deepEqual(await cut.evaluate(() => {
+    const q = (hook) => document.querySelector(`#studio [data-hook="${hook}"]`), wave = q('sfx-canvas')
+    return [q('sfx-fail').getBoundingClientRect().bottom <= q('sfx-plots').getBoundingClientRect().top, q('sfx-numbers').childElementCount, wave.getContext('2d').getImageData(0, 0, wave.width, wave.height).data.some(Boolean)]
+  }), [true, 0, false], 'over the plots, with nothing of the sound before it')
+  if (process.env.SHOTS) await cut.screenshot({ path: join(outDir, 'sfx-no-foley.png') })
+  await told.locator('button').focus()
+  await cut.keyboard.press('Enter')
+  await told.locator('button').waitFor({ timeout: 10000 }) // still down: told again
+  down = false
+  await told.locator('button').focus()
+  await cut.keyboard.press('Enter')
+  await cut.waitForFunction(() => /^Đo: /.test(document.querySelector('#studio [data-hook="sfx-measured"]').textContent), null, { timeout: 20000 })
+  assert.equal(await cut.evaluate(() => document.activeElement.dataset.cmd), 'sfx.play', 'the focus after Thử lại')
+  assert.equal(await told.textContent(), '', 'the message stays after the sound came')
+  await cut.close()
+  say('foley: a bank that does not come is told, and Thử lại gets it')
 } finally {
   await browser.close()
   await new Promise((r) => server.httpServer.close(r))

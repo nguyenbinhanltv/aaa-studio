@@ -160,12 +160,35 @@ try {
   await p.keyboard.press("ArrowDown");
   await p.keyboard.press("Home");
   assert.equal(await picked(), first);
+  // Each kind begins a row of its own; down goes to the card under this one, at the end of a kind's short row too, and up back.
+  const places = await p.locator("[data-asset]").evaluateAll((n) => n.map((e) => ({ id: e.dataset.asset, kind: e.dataset.kind, x: e.offsetLeft, y: e.offsetTop })));
+  assert(places.every((c, i) => c.kind === places[i - 1]?.kind || c.x === places[0].x), "a kind begins in the middle of a row");
+  assert(new Set(places.map((c) => c.y)).size === new Set(places.map((c) => c.kind + c.y)).size, "two kinds in one row");
+  const second = places.find((c) => c.y > places[0].y);
+  assert.notEqual(second.kind, places[0].kind);
+  await p.keyboard.press("ArrowRight");
+  const beside = await picked();
+  await p.keyboard.press("ArrowDown");
+  assert.equal(await picked(), places.find((c) => c.y === second.y && c.x === places[1].x).id, "down from the second card");
+  await p.keyboard.press("ArrowUp");
+  assert.equal(await picked(), beside);
+  await p.keyboard.press("Home");
   const total = await p.locator("[data-asset]").count();
   await p.getByRole("tab", { name: /^Âm thanh/ }).click();
   const sounds = await p.locator("[data-asset]").evaluateAll((n) => n.map((e) => e.dataset.kind));
   assert(sounds.length > 0 && sounds.length < total && sounds.every((k) => k === "audio"), "the tab Âm thanh");
   await p.getByRole("tab", { name: /^Tất cả/ }).click();
   assert.equal(await p.locator("[data-asset]").count(), total);
+  // Two files of one name: the folder tells them apart on the card and beside the name; the others say their kind only.
+  const lines = () => p.locator("[data-asset]").evaluateAll((n) => n.map((e) => [e.querySelector("[data-label]").textContent, e.lastElementChild.textContent]));
+  const cards = await lines(), named = (label) => cards.filter(([l]) => l === label);
+  assert(cards.every(([label, line]) => new Set(named(label).map(([, l]) => l)).size === named(label).length && line.includes(" · ") === named(label).length > 1), "cards that look the same: " + JSON.stringify(cards));
+  assert.deepEqual(named("motion.bin.gz").map(([, l]) => l), ["hiyuki-combat · Hoạt ảnh", "hiyuki-r1 · Hoạt ảnh"]);
+  const box = p.locator("[data-dialog='project'] input[type=search]");
+  await box.fill("hiyuki r1 motion");
+  assert.deepEqual(await lines(), [["motion.bin.gz", "hiyuki-r1 · Hoạt ảnh"]], "a file is not found by its folder");
+  await p.getByText("Tệp gốc: hiyuki-r1/motion.bin.gz").waitFor({ timeout: 3000 });
+  await box.fill("");
   await p.locator("[data-asset]").first().click();
   await el("remove").click();
   // Files dropped on the panel wait for the save; one that is no model is refused by name.

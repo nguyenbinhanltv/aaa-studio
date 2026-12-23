@@ -187,7 +187,7 @@ export async function keyboard({ open, outDir, errors }) {
   // UX15: it opens on the keys that work here, with the focus in its search; a search looks through all of them, accents
   // or not; key names are this computer's, and data-key keeps the documents' name.
   const guideRows = () => ev(() => [...document.querySelectorAll('[data-dialog="guide"] dt')].filter((d) => d.checkVisibility()).map((d) => d.dataset.key))
-  const guide = { focus: await ev(() => !!document.activeElement?.closest('[data-dialog="guide"] input[type=search]')), here: await guideRows() }
+  const guide = { focus: await ev(() => !!document.activeElement?.closest('[data-dialog="guide"] input[type=search]')), here: await guideRows(), where: await ev(() => ['p', 'dd'].map((n) => [...document.querySelectorAll(`[data-dialog="guide"] section ${n}`)].filter((e) => e.checkVisibility() && /trên khung hình và thanh phát/i.test(e.innerText)).length)) }
   await page.keyboard.type('hoan tac')
   guide.found = await guideRows()
   guide.shown = await ev(() => [...document.querySelectorAll('[data-dialog="guide"] dt')].find((d) => d.checkVisibility())?.textContent)
@@ -195,6 +195,7 @@ export async function keyboard({ open, outDir, errors }) {
   guide.all = await guideRows()
   report.guide = guide
   assert(guide.focus, 'the guide does not open in its search')
+  assert.deepEqual(guide.where, [2, 0], 'where the keys work, said once a group and in no row: ' + guide.where)
   assert(guide.here.length > 5 && guide.here.length < guide.all.length, `the guide does not open on this screen's keys: ${guide.here.length} of ${guide.all.length}`)
   assert.deepEqual(guide.found, ['Ctrl+Z'], 'the guide does not find "hoan tac"')
   assert.equal(guide.shown, (await ev(() => /mac/i.test(navigator.platform))) ? '⌘Z' : 'Ctrl+Z', "the key's name is another computer's")
@@ -227,6 +228,54 @@ export async function keyboard({ open, outDir, errors }) {
   await ev(() => window.__studio.commands.run('keys.single', true))
   report.singleOff = { ...report.singleOff, rDidNothing: r0 === r1, paletteOpens }
   assert.deepEqual(report.singleOff, { saved: false, checked: 'true', rDidNothing: true, paletteOpens: true }, 'single-character shortcuts off: ' + JSON.stringify(report.singleOff))
+
+  // The focus ring of a row stands whole inside the list that scrolls it, and that of a tab's panel inside the panel.
+  const rings = {}
+  for (const [ws, what] of [['animation', '[data-cmd="clip.play"]'], ['animation', '[data-ui="inspector"] [role="tabpanel"]'], ['sfx', '[data-cmd="sfx.pick"]'], ['sfx', '[data-ui="status"] button']]) {
+    await ev((w) => window.__studio.ui.show('ws:' + w), ws)
+    // The status bar names the bottom panel's tabs while that is closed.
+    if (/status/.test(what)) await ev(() => document.querySelector('#studio [data-ui="dock"]').checkVisibility() && window.__studio.commands.run('panel.toggle', 'dock'))
+    await page.waitForFunction((what) => [...document.querySelectorAll('#studio ' + what)].some((x) => x.checkVisibility()), what, { timeout: 20000 })
+    await wait(300)
+    rings[ws + ' ' + what] = await ev((what) => {
+      const e = [...document.querySelectorAll('#studio ' + what)].find((x) => x.checkVisibility())
+      e.focus({ focusVisible: true })
+      const s = getComputedStyle(e), out = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset)
+      let box = e
+      while (!/auto|scroll|hidden|clip/.test(getComputedStyle(box).overflowX)) box = box.parentElement
+      const r = e.getBoundingClientRect(), k = box.getBoundingClientRect()
+      // A box that does not scroll shows no more above and below either.
+      const still = box.scrollHeight <= box.clientHeight + 1, high = !still || (r.top - out >= k.top - 0.5 && r.bottom + out <= k.bottom + 0.5)
+      return [s.outlineStyle, box === e ? out <= 0 : high && r.left - out >= k.left - 0.5 && r.right + out <= k.left + box.clientWidth + 0.5]
+    }, what)
+  }
+  report.rings = rings
+  assert(Object.values(rings).every(([style, whole]) => style === 'solid' && whole), 'a focus ring is cut by the box round it: ' + JSON.stringify(rings))
+
+  // Going up a list, the row on now stands clear of its group's name, which stays at the top of the list.
+  const under = (row, head) => ev(([row, head]) => {
+    const r = [...document.querySelectorAll('#studio ' + row)].find((x) => x.checkVisibility()).getBoundingClientRect()
+    return Math.max(0, ...[...document.querySelectorAll('#studio ' + head)].filter((h) => h.checkVisibility()).map((h) => h.getBoundingClientRect()).map((h) => Math.min(h.bottom, r.bottom) - Math.max(h.top, r.top)))
+  }, [row, head])
+  const hidden = { clips: 0, sounds: 0 }
+  await ev(async () => { await window.__studio.choose('hiyuki'); await window.__studio.ui.show('ws:animation') })
+  await wait(600)
+  await ev(() => window.__studio.commands.run('clip.play', 'HYK_CHAIN_6'))
+  await wait(500)
+  for (let i = 0; i < 40; i++) {
+    await ev(() => window.__studio.commands.run('clip.prev'))
+    await wait(120)
+    if ((await under('[data-clip][aria-current="true"]', '[data-hook="clip-group"]')) > 3) hidden.clips++
+  }
+  await ev(() => window.__studio.ui.show('ws:sfx'))
+  await wait(500)
+  await ev(() => [...document.querySelectorAll('#studio [data-sfx]')][60].focus())
+  for (let i = 0; i < 30; i++) {
+    await press('ArrowUp')
+    if ((await under('[data-sfx]:focus', '[data-hook="sfx-group"]')) > 3) hidden.sounds++
+  }
+  report.hidden = hidden
+  assert.deepEqual(hidden, { clips: 0, sounds: 0 }, "rows on now behind their group's name: " + JSON.stringify(hidden))
 
   // The key table of docs/studio/guide.md is the English guide's.
   const english = await open(1366, 768, '', { studioLang: 'en' })

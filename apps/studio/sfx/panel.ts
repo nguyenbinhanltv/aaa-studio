@@ -104,7 +104,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     count.textContent = shown.length === sounds.length ? t("{n} sounds", { n: sounds.length }) : t("{n} / {n2} sounds", { n: shown.length, n2: sounds.length });
     // keyed() runs `fill` on a group it keeps; a new group is filled as it is made.
     const fill = (el: HTMLElement, g: Group) => {
-      el.querySelector("h3")!.textContent = `${g.title} (${g.items.length})`;
+      // The count stands in the column of the rows' "×2", whatever the length of the title; a title that breaks keeps its
+      // "·" at the end of the first line.
+      el.querySelector("h3")!.replaceChildren(h("span", { class: "text-balance" }, g.title.replaceAll(" · ", "\u00a0· ")), " ", h("small", { class: "flex-none text-xs font-normal tabular-nums" }, String(g.items.length)));
       keyed(el.querySelector(".sfx-group-rows")!, g.items, (s) => s.id, row);
     };
     keyed(
@@ -112,7 +114,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
       ordered,
       (g) => g.key,
       (g) => {
-        const el = h("section", { class: "sfx-group", data: { group: g.key } }, h("h3", { data: { hook: "sfx-group" }, class: "sfx-group-title" }), h("div", { class: "sfx-group-rows" }));
+        const el = h("section", { class: "sfx-group", data: { group: g.key } }, h("h3", { data: { hook: "sfx-group" }, class: "sfx-group-title flex items-baseline justify-between gap-2 pr-1.5" }), h("div", { class: "sfx-group-rows" }));
         fill(el, g);
         return el;
       },
@@ -210,6 +212,8 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   const auto = button({ cmd: "sfx.auto", variant: "outline", size: "sm", attrs: { "aria-pressed": "false", title: t("Choosing a sound plays it") } }, t("Play when chosen"));
   const muteNote = h("p", { data: { hook: "sfx-note" }, class: "sfx-note", role: "status" });
   effect(() => (muteNote.textContent = muted() ? t("Sound is off: Listen plays nothing. Turn it on with the M key or the speaker button in the top bar.") : ""));
+  /** Why the picked sound has no waveform, over the plots, with Try again. */
+  const trouble = h("div", { data: { hook: "sfx-fail" }, class: "flex empty:hidden flex-wrap items-center gap-3 text-sm text-fg", role: "alert" });
   const measured = h("p", { data: { hook: "sfx-measured" }, class: "sfx-dock-title m-0 text-xs text-dim" });
   const wave = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas", "aria-label": t("Waveform"), role: "img" });
   const spec = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas sfx-spectrum", "aria-label": t("Spectrum"), role: "img" });
@@ -224,6 +228,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     h("div", { class: "flex flex-wrap items-start justify-between gap-3" }, h("div", { class: "flex min-w-0 flex-col gap-2" }, title, meta), auto),
     actions,
     muteNote,
+    trouble,
     h("div", { data: { hook: "sfx-plots" }, class: "sfx-plots" }, plot(t("Waveform"), h("div", { class: "relative" }, wave, head)), plot(t("Spectrum, 20 Hz to 20 kHz"), spec)),
     levels.root,
     facts,
@@ -344,6 +349,22 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     if (token === measuring) showNumbers(s, v, m);
     return m;
   }
+  /** Measure the sound on the page; when that fails, say why and leave nothing of the sound before it. */
+  function measureOrTell(s: Sound, v: number) {
+    // Try again goes with the message; its focus moves to Listen.
+    if (trouble.contains(document.activeElement)) actions.querySelector("button")!.focus();
+    trouble.replaceChildren();
+    measureNow(s, v).catch((e) => {
+      if (s !== picked.peek() || v !== variant.peek()) return;
+      last = null;
+      for (const c of [wave, spec]) sized(c);
+      for (const old of [measured, facts, numbers]) old.replaceChildren();
+      trouble.replaceChildren(
+        h("p", { class: "m-0" }, t("Could not measure: {error}", { error: (e as Error).message })),
+        button({ variant: "outline", size: "sm", cmd: "sfx.variant", args: v, attrs: { class: "w-auto" } }, t("Try again")),
+      );
+    });
+  }
   const sourceOf = (args: unknown) => {
     const a = (typeof args === "object" && args ? args : { id: args }) as { id?: unknown; variant?: unknown };
     const s = typeof a.id === "string" ? byId.get(a.id) : picked.peek();
@@ -366,7 +387,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
         variant.set(0);
         picked.set(s);
         showPicked(s);
-        void measureNow(s, 0).catch((e) => (measured.textContent = t("Could not measure: {error}", { error: (e as Error).message })));
+        measureOrTell(s, 0);
         list.querySelector<HTMLElement>(`[data-sfx="${CSS.escape(s.id)}"]`)?.scrollIntoView({ block: "nearest" });
         stop();
         if (autoOn && !output.isMuted) void commands.run("sfx.play");
@@ -383,7 +404,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
         const v = Number(n);
         if (!(v >= 0 && v < s.variants)) return;
         variant.set(v);
-        void measureNow(s, v).catch((e) => (measured.textContent = t("Could not measure: {error}", { error: (e as Error).message })));
+        measureOrTell(s, v);
       },
     },
     {

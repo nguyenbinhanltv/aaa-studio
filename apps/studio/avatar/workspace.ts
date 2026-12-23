@@ -19,7 +19,7 @@
 // The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
 // `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`. Steps 1-3 (A4) are
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
-import { when, t, tn } from "../lang";
+import { int, when, t, tn } from "../lang";
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
 import { keyText } from "../ui/keymap";
@@ -874,7 +874,7 @@ export function avatarWorkshop(o: {
   const stepDoes = h("p");
   const stepDone = h("p", { class: "av-muted" });
   const featuresBox = textarea({ rows: 4, maxLength: 2000, class: "av-features", data: { field: "features" } });
-  const featuresField = field({ label: t("Features to keep"), control: featuresBox, hint: keyText(t("2,000 characters at most. Saved when you leave the field; Ctrl+Z to undo.")) });
+  const featuresField = field({ label: t("Features to keep"), control: featuresBox, hint: keyText(t("{n} characters at most. Saved when you leave the field; Ctrl+Z to undo.", { n: int(2000) })) });
   featuresBox.addEventListener("change", () => void saveFeatures(featuresBox.value));
   effect(() => {
     const v = features();

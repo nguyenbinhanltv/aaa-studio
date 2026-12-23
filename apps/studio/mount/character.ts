@@ -129,6 +129,8 @@ export function characterWorkspace(o: {
   /** What the item costs a frame, in Hiệu năng while Nhân vật shows; `hide` are the buttons of the moves. */
   const cost = (perf: Perf, hide: HTMLElement[]) => perf.itemCost({
     on: o.inCharacter,
+    // The Training room, the workshop and the two libraries have no move list, and nothing for Measure all.
+    noMoves: computed(() => o.inCharacter() || !workspace(sh.ws()).items.length),
     now() {
       const m = modelNow();
       const roots = modelRoots().flatMap((r) => (floors.has(r) ? r.children.filter((o) => !isDisc(o)) : [r]));

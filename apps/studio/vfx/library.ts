@@ -7,7 +7,7 @@
 // cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
 // that ignores accents, the groups in the browser, the chosen card's details in the inspector, "Thử trên sân" and "Đặt vào
 // cảnh" (place.ts) for the effects of vfx-scene-ok.json.
-import { loadOther, num, otherWords, t } from "../lang";
+import { loadOther, otherWords, t } from "../lang";
 import * as T from "three";
 import { base, catalog, sceneOk } from "virtual:vfx-vendor";
 import type { VendorEntry, VendorSource } from "./adapters/vendor";
@@ -190,7 +190,7 @@ const FILTERS = {
   source: { label: t("Source"), of: (e: Entry): string[] => [e.from], values: Object.entries(SOURCES).map(([id, s]) => [id, s.name]) },
 };
 type Filter = keyof typeof FILTERS;
-const gpuLine = ([middle, most]: [number, number]) => t("{middle} ms, {most} ms at most", { middle: num(middle), most: num(most) });
+const gpuLine = ([middle, most]: [number, number]) => t("{middle} ms, {most} ms at most", { middle, most });
 /** Over 2 ms of GPU time seen close, and no lighter version of it that is under (tools/studio/vfx-cost.mjs). */
 const heavy = (e: Entry) => !!e.gpu && e.gpu[1] > 2 && !e.sceneDetail;
 /** How long the effect plays, at the speed the user gave it. */
@@ -240,11 +240,14 @@ export interface LibraryCtx {
 
 const frames = (n: number) => new Promise<void>((r) => (function go(k: number) { requestAnimationFrame(() => (k > 1 ? go(k - 1) : r())); })(n));
 
+/** With a filter on, `data-left` marks the groups that still have effects: they stand out from those with none. */
 const GROUP =
-  "vx-group flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg aria-pressed:bg-tint aria-pressed:font-medium aria-pressed:text-accent";
+  "vx-group flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg aria-pressed:bg-tint aria-pressed:font-medium aria-pressed:text-accent not-aria-pressed:data-left:font-medium not-aria-pressed:data-left:text-fg";
 const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
+/** The chips of every kind run on in one flow (their groups are `contents`), so a kind that breaks leaves no line of its own;
+ *  the last of a kind keeps the next one 16 px away. */
 const CHIP =
-  "vx-chip inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow";
+  "vx-chip last:mr-3 inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow";
 const NOTE = "m-0 text-xs text-dim";
 
 export function libraryPanel(ctx: LibraryCtx) {
@@ -349,14 +352,15 @@ export function libraryPanel(ctx: LibraryCtx) {
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
     count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),
     chips = new Map<string, HTMLButtonElement>(),
-    clear = button({ variant: "ghost", size: "sm", cmd: "lib.filter.clear", attrs: { class: "h-6 min-h-6 w-auto" } }, t("Clear the filters")),
+    // 28 px among chips of 24: it takes no more height than they do, so the grid stays put when it comes and goes.
+    clear = button({ variant: "ghost", size: "sm", cmd: "lib.filter.clear", attrs: { class: "-my-0.5 w-auto" } }, t("Clear the filters")),
     filterRow = h(
       "div",
-      { class: "vx-filters flex flex-wrap items-center gap-x-4 gap-y-1.5", data: { hook: "library-filters" } },
+      { class: "vx-filters flex flex-wrap items-center gap-x-1 gap-y-1.5", data: { hook: "library-filters" } },
       ...(Object.keys(FILTERS) as Filter[]).map((kind) =>
         h(
           "div",
-          { class: "flex flex-wrap items-center gap-1", role: "group", "aria-label": FILTERS[kind].label },
+          { class: "contents", role: "group", "aria-label": FILTERS[kind].label },
           ...FILTERS[kind].values.flatMap(([value, label]) => {
             const n = effects.filter((c) => "fx" in c && FILTERS[kind].of(c.fx).includes(value)).length;
             if (!n) return [];
@@ -459,7 +463,13 @@ export function libraryPanel(ctx: LibraryCtx) {
     clear.hidden = !filtered;
     for (const [key, b] of chips) b.setAttribute("aria-pressed", String(filters[key.slice(0, key.indexOf(":")) as Filter] === key.slice(key.indexOf(":") + 1)));
     // A group says how many of its effects the filters leave.
-    for (const [id, b] of groupButtons) if (id !== ROOMS_GROUP) b.querySelector("small")!.textContent = String(effects.filter((c) => (!id || c.group === id) && asked(c)).length);
+    for (const [id, b] of groupButtons) {
+      if (id === ROOMS_GROUP) continue;
+      const left = effects.filter((c) => (!id || c.group === id) && asked(c)).length;
+      b.querySelector("small")!.textContent = String(left);
+      b.title = `${nameOf(id)}: ${left}`;
+      b.toggleAttribute("data-left", filtered && left > 0);
+    }
     mark();
   }
   /** Something came on the stage or left it. One that the grid does not list (Ctrl+K, a note, the next effect) brings the

@@ -45,7 +45,7 @@ const OTHER: [string, [string, string, boolean?][]][] = [
 ];
 
 /** One row per command with keys; the numbered ones of a group (Alt+1 … Alt+7, 1 2 3) in one row. */
-type Row = [key: string, what: string, single?: boolean, here?: boolean];
+type Row = [key: string, what: string, single?: boolean, here?: boolean, where?: string];
 function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
   const rows: Row[] = [];
   // It would do something now: the fight leaves the Studio only a few of its keys.
@@ -56,7 +56,7 @@ function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
     let run = [c];
     while (numbered(c) && list[i + 1] && numbered(list[i + 1]) && list[i + 1].id.split(".")[0] === c.id.split(".")[0]) run.push(list[++i]);
     const where = scopeLabel(c.scope);
-    const tail = where && where !== t("everywhere except while typing") ? ` (${where})` : "";
+    const tail = where !== t("everywhere except while typing") ? where : "";
     // A numbered row names what the project has: a workspace it does not offer is left out.
     if (run.some(works)) run = run.filter(works);
     if (run.length > 1) {
@@ -64,8 +64,8 @@ function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
       const head = c.title.split(" ")[0];
       const same = run.every((x) => x.title.startsWith(head + " "));
       const names = run.map((x) => (same ? x.title.slice(head.length + 1) : x.title)).join(", ");
-      rows.push([`${keyLabel(run[0].keys[0])} … ${keyLabel(run.at(-1)!.keys[0])}`, (same ? `${head}: ${names}` : names) + tail, run.some((x) => isSingle(x.keys[0])), run.some(works)]);
-    } else rows.push([run[0].keys.map(keyLabel).join(t(" or ")), run[0].title + tail, run[0].keys.some(isSingle), works(run[0])]);
+      rows.push([`${keyLabel(run[0].keys[0])} … ${keyLabel(run.at(-1)!.keys[0])}`, same ? `${head}: ${names}` : names, run.some((x) => isSingle(x.keys[0])), run.some(works), tail]);
+    } else rows.push([run[0].keys.map(keyLabel).join(t(" or ")), run[0].title, run[0].keys.some(isSingle), works(run[0]), tail]);
   }
   return rows;
 }
@@ -106,24 +106,29 @@ export function studioGuide(place: () => { label: string; room: boolean; capture
     h("span", null, t("Turn off single-key shortcuts"), h("small", { class: "block text-xs text-dim" }, keyText(t("R, N, M, ?, 1 2 3…: when off, only keys with Ctrl, Alt, F6, Esc, the arrows and the search box (Ctrl+K) are left")).replace("Ctrl, Alt", keyText("Ctrl+, Alt+").replaceAll("+", "")))),
   );
   const cols = h("div", { class: "grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-x-8 gap-y-5" });
-  const section = (name: string, rows: Row[], src: string) =>
-    h(
+  const section = (name: string, rows: Row[], src: string) => {
+    // Where the keys work, once under the name when it is the same for all of them; the rows keep it, unseen, for the
+    // search and for the key table of the documents.
+    const where = (rows.length > 1 && rows.every((r) => r[4] === rows[0][4]) && rows[0][4]) || "";
+    return h(
       "section",
       { data: { src } },
-      h("h3", { class: "m-0 mb-2 text-sm font-semibold" }, name),
+      h("h3", { class: "m-0 text-sm font-semibold" }, name),
+      h("p", { class: "m-0 mb-2 text-xs text-dim" }, where.charAt(0).toUpperCase() + where.slice(1)),
       h(
         "dl",
         { class: "m-0 flex flex-col gap-1" },
-        rows.map(([key, what, one, now = true]) =>
+        rows.map(([key, what, one, now = true, at]) =>
           h(
             "div",
-            { class: "grid grid-cols-[7rem_1fr] gap-3 text-sm", data: { here: now ? "1" : undefined, find: fold(key + " " + keyText(key) + " " + what) } },
+            { class: "grid grid-cols-[7rem_1fr] gap-3 text-sm", data: { here: now ? "1" : undefined, find: fold([key, keyText(key), what, at].join(" ")) } },
             h("dt", { class: "font-semibold", data: { key, single: one ? "1" : undefined } }, keyText(key)),
-            h("dd", { class: "m-0 text-dim" }, what),
+            h("dd", { class: "m-0 text-dim" }, what, !!at && h("span", { hidden: !!where }, ` (${at})`)),
           ),
         ),
       ),
     );
+  };
   function filter() {
     let shown = 0;
     const wanted = finds(asked);

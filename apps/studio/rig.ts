@@ -12,7 +12,7 @@ import * as T from "three";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
-import { h } from "./ui/dom";
+import { h, uid } from "./ui/dom";
 import { button, offWhy, TOOL } from "./ui/button";
 import { numberField, selectField } from "./ui/field";
 import { history } from "./ui/history";
@@ -498,8 +498,12 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   });
 
   // ---- Drawer ----------------------------------------------------------------
-  const head0 = h("div", { class: "chips", data: { hook: "rig-actions" } });
-  const modeRow = h("div", { class: "chips rig-modes", data: { hook: "rig-modes" }, role: "group", "aria-label": t("Material mode") });
+  // What is drawn over the body goes on and off by itself; of the material modes one is on. Each row has its name.
+  const named = (text: string) => h("h3", { class: "rig-group", id: uid("rig") }, text);
+  const seeName = named(t("See the rig on stage")),
+    modeName = named(t("Material mode"));
+  const head0 = h("div", { class: "chips", data: { hook: "rig-actions" }, role: "group", "aria-labelledby": seeName.id });
+  const modeRow = h("div", { class: "chips rig-modes", data: { hook: "rig-modes" }, role: "group", "aria-labelledby": modeName.id });
   const summary = h("dl", { class: "lab-now" });
   const boneField = selectField({ label: t("Bone whose weights show"), class: "ui-numfield lab-body", options: [], onChange: (v) => pickBone(v) });
   const boneSelect = boneField.select;
@@ -509,7 +513,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const shapes = h("div");
   const away = h("p", { class: "mt-3 mb-0 text-sm text-dim", hidden: true, data: { hook: "rig-missing" } }),
     numbers = h("details", { data: { fold: "rig" } }, h("summary", null, t("Rig numbers")), summary);
-  pane.append(head0, modeRow, away, weightRow, gazeRow, shapes, numbers);
+  pane.append(seeName, head0, modeName, modeRow, away, weightRow, gazeRow, shapes, numbers);
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
     ["rig.skeleton", t("Skeleton", "drawn"), t("Draw the skeleton over the body"), () => skeletonOn, setSkeleton],
     ["rig.sockets", t("Attachment points"), t("Axes at the hand bones, weapons and attachment points"), () => socketsOn, setSockets],
