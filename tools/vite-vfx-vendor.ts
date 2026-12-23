@@ -6,7 +6,7 @@
 // import, as the library's materials/build.mjs checked; and each carries 00GameDevs' copyright line.
 // Dev: Vite serves /vendor/<package>/<id>.js from the tree (its own module graph resolves "three").
 // Preview: a middleware serves the same bytes at /vfx-vendor/<package>/<id>.js, unchanged.
-// Build: no vendor file is copied (the user's answer to question 5: local builds only). Two mask chunks re-export the
+// Build: no vendor file is copied; the hosted Studio (apps/host/server.ts) serves the 98 effects beside its build. Two mask chunks re-export the
 // app's own three and Pass, and an import map at the top of <head> points the files' bare imports at them, so an
 // effect and the Studio share one three (two copies on one renderer would clash on ids).
 // virtual:vfx-vendor also says which effects may be put in the Studio scene ("Đặt vào cảnh"): `sceneOk`, read from

@@ -1,8 +1,9 @@
 import { studioRegistry, projectPackages } from './tools/project-packages'
 import { projectScope } from './tools/project-scope'
+import { pageFor } from './tools/project-route'
 import { projectEditor } from './tools/vite-project'
 const editorOnly = process.env.VITE_EDITOR_ONLY === '1'
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
@@ -21,7 +22,6 @@ import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundl
 // services start only for a declared capability, never because some package is installed.
 const registry = studioRegistry(editorOnly)
 const installed = registry.installed
-const legacy = installed.find((p) => p.legacy)
 const entries = Object.fromEntries(installed.map((p) => ['project-' + p.id, p.entry.slice(1)]))
 // The dependency scan reads files: a page the Studio supplies (no "entry" in project.json) has none on disk.
 const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
@@ -29,33 +29,15 @@ const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
 // shows it; without one `/` is the project list, which always has /studio.
 const front = installed.find((p) => p.front)?.front
 
-// Both routes start with an empty session unless given an explicit project. The one kept default: ?qa or ?teamQA
-// without a project opens the legacy package, for the QA hooks written before projects (docs/architecture/local.md).
+// The front page alone (VITE_FRONT_ONLY=1), for a site that shows it to everyone while the Studio is behind a login
+// (docs/planning/deploy.md): its files go to landing/, and nothing of the Studio is built with it.
+const frontOnly = process.env.VITE_FRONT_ONLY === '1' && !!front
+
 function studioRoute(): Plugin {
   let outDir = ''
   // In a build the root's index.html is the front page, so the project list is read from /studio.
   const rewrite = (list: string) => (req: { url?: string }, _res: unknown, next: () => void) => {
-    const m = req.url?.match(/^\/studio\/?(\?.*)?$/)
-    const url = new URL(req.url || '/', 'http://localhost')
-    const project = url.searchParams.get('project')
-    if (/^\/projects\/[^/]+\/(?:index\.html)?$/.test(url.pathname)) {
-      const pack = installed.find(
-        (p) => p.entry === url.pathname || p.entry === url.pathname + 'index.html',
-      )
-      if (!pack || (project && project !== pack.id)) req.url = list + url.search
-    } else if (m || url.pathname === '/' || url.pathname === '/index.html') {
-      const pack =
-        installed.find((p) => p.id === project) ??
-        (!project && (url.searchParams.has('qa') || url.searchParams.has('teamQA')) ? legacy : undefined)
-      if (pack) req.url = pack.entry + url.search
-      else if (project?.startsWith('local-')) req.url = '/editor.html' + url.search
-      else if (front && !m && !url.search) req.url = front
-      else req.url = list + url.search
-    } else if (url.pathname === '/editor.html') {
-      // The page of the projects made in the Studio: an installed one has its own.
-      const pack = installed.find((p) => p.id === project)
-      if (pack) req.url = pack.entry + url.search
-    }
+    req.url = pageFor(req.url ?? '/', { installed, front, list }) ?? req.url
     next()
   }
   return {
@@ -71,15 +53,23 @@ function studioRoute(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler: (html, ctx) =>
-        ctx.server && front && ctx.filename.replaceAll('\\', '/').endsWith(front)
-          ? html.replace(/(\s(?:src|href|poster)=")(?:\.\/)?(?![a-z]+:|[/#"])/g, (_, at) => at + front.slice(0, front.lastIndexOf('/') + 1))
-          : html,
+        // Alone on a public site: the page says that the Studio behind its button is private (page.css .site).
+        frontOnly
+          ? html.replace('<html ', '<html data-site ')
+          : ctx.server && front && ctx.filename.replaceAll('\\', '/').endsWith(front)
+            ? html.replace(/(\s(?:src|href|poster)=")(?:\.\/)?(?![a-z]+:|[/#"])/g, (_, at) => at + front.slice(0, front.lastIndexOf('/') + 1))
+            : html,
     },
     configurePreviewServer(server) {
       server.middlewares.use(rewrite(front ? '/studio/index.html' : '/index.html'))
     },
     closeBundle() {
       const page = resolve(outDir, 'index.html')
+      if (frontOnly) {
+        renameSync(resolve(outDir, front!.slice(1)), page)
+        for (let dir = dirname(resolve(outDir, front!.slice(1))); dir !== outDir && !readdirSync(dir).length; dir = dirname(dir)) rmdirSync(dir)
+        return
+      }
       if (!existsSync(page)) return
       mkdirSync(resolve(outDir, 'studio'), { recursive: true })
       copyFileSync(page, resolve(outDir, 'studio', 'index.html'))
@@ -109,7 +99,7 @@ function studioWords(): Plugin {
       server.watcher.add(file).on('change', (f) => resolve(f) === file && server.ws.send({ type: 'full-reload' }))
     },
     generateBundle() {
-      this.emitFile({ type: 'asset', name: 'vi.js', source: script() })
+      if (!frontOnly) this.emitFile({ type: 'asset', name: 'vi.js', source: script() })
     },
     transformIndexHtml: {
       order: 'post',
@@ -137,7 +127,7 @@ export default defineConfig({
     projectScope(registry),
     studioNotes(), // studio-3
     studioAvatars(registry), // Xưởng nhân vật's routes, dev and preview
-    vfxVendor(registry.uses('vfx-library')), // empty catalogues unless a package declares the library
+    vfxVendor(!frontOnly && registry.uses('vfx-library')), // empty catalogues unless a package declares the library
     registry.uses('vfx-library') && vfxThumbs(),
     registry.uses('vfx-jobs') && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
     registry.uses('asset-budgets') && studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
@@ -146,6 +136,7 @@ export default defineConfig({
       name: 'project-assets',
       apply: 'build',
       writeBundle({ dir }) {
+        if (frontOnly) return
         const copied = new Map<string, string>()
         for (const { id } of installed) {
           const path = 'projects/' + id + '/catalog/'
@@ -191,8 +182,9 @@ export default defineConfig({
   }, // scan only the app, not worktrees or work/
   build: {
     copyPublicDir: false,
+    assetsDir: frontOnly ? 'landing' : 'assets',
     rollupOptions: {
-      input: { home: 'index.html', editor: 'editor.html', ...entries, ...(front && { front: front.slice(1) }) },
+      input: frontOnly ? { front: front!.slice(1) } : { home: 'index.html', editor: 'editor.html', ...entries, ...(front && { front: front.slice(1) }) },
       output: {
         manualChunks(id) {
           if (id.endsWith('/three/build/three.core.js')) return 'three-core'

@@ -11,14 +11,21 @@ export function local(req: IncomingMessage) {
 const HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
 
 /**
- * Same origin as the server: the Host is this machine's (no DNS rebinding), and an Origin
+ * The one address of a hosted Studio (AAA_ORIGIN, set only for apps/host), instead of this machine's names. Its login
+ * proxy runs beside it, so a request still comes over loopback; what changes is the Host and the Origin it carries.
+ */
+const hosted = () => (process.env.AAA_ORIGIN ? new URL(process.env.AAA_ORIGIN) : undefined)
+
+/**
+ * Same origin as the server: the Host is this machine's or the hosted address (no DNS rebinding), and an Origin
  * or Sec-Fetch-Site, when the browser sends one, says same origin. Tools (no such headers) pass.
  */
 export function sameSite(req: IncomingMessage) {
   const host = req.headers.host ?? ''
-  if (!HOST.test(host)) return false
+  const address = hosted()
+  if (address ? host !== address.host : !HOST.test(host)) return false
   const origin = req.headers.origin
-  if (origin && origin !== `http://${host}`) return false
+  if (origin && origin !== (address ? address.origin : `http://${host}`)) return false
   const site = req.headers['sec-fetch-site']
   return !site || site === 'same-origin' || site === 'none'
 }
