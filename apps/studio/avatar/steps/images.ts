@@ -96,7 +96,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
       after = clone(before);
     change(after);
     E.setMarks(after);
-    const back = (m: Marks) => () => E.id() === id && !E.ro.peek() && E.setMarks(clone(m));
+    const back = (m: Marks) => async () => E.id() === id && !E.ro.peek() && E.setMarks(clone(m));
     history.push({ label, scope: scope(), undo: back(before), redo: back(after) });
     return true;
   }
@@ -387,11 +387,12 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
         cid = E.id();
       before.set(id, now);
       if (old === now) return;
-      const put = (v: string) => () => {
-        if (E.id() !== cid || E.ro.peek()) return;
+      const put = (v: string) => async () => {
         const l = clone(E.marks.peek()),
           n = l.items.find((x) => x.id === id);
-        if (n) (n.note = v), E.setMarks(l);
+        if (E.id() !== cid || E.ro.peek() || !n) return false;
+        n.note = v;
+        return E.setMarks(l);
       };
       history.push({ label: t("The mark's note"), scope: scope(), undo: put(old), redo: put(now) });
     });

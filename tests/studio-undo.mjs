@@ -12,7 +12,8 @@
 //   english   the count of the steps elsewhere: "1 step", "2 steps"
 //   message   two deletes, each with a message and its Hoàn tác: Ctrl+Z takes the last one back and its message with it,
 //             the other message stays and its button still brings its character back
-//   refused   Ctrl+Shift+Z of a delete, or Ctrl+Z of a field, that the server refuses says only that, and the step stays
+//   refused   Ctrl+Shift+Z of a delete, or Ctrl+Z of a field or of the marks on an image, that the server refuses says
+//             only that, and the step stays with what it changed
 // Writes <buildDir>/studio-undo.json.
 //   node tests/studio-undo.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -172,6 +173,32 @@ try {
   await v(() => (window.__studio.avatar.api.patchEarly = window.__patch))
   assert.equal(await key('Control+z'), 'Đã hoàn tác: Đặc điểm cần giữ', 'the same step once the server takes it')
   assert.notEqual(await features(), 'Áo choàng trắng')
+
+  // ---- the marks on an image are saved a moment later: the same, for one step and for two at once ----
+  const marked = await v(async (id) => { const c = await window.__studio.avatar.api.remake(id, 'images', true, 'Bản có dấu'); await window.__studio.avatar.refresh(); return c.id }, b.id)
+  await run('avatar.pick', marked)
+  await page.waitForFunction(() => window.__studio.avatar.early.state().images.length === 8, null, { timeout: 10000 })
+  await run('avatar.image', 'head-front')
+  await run('avatar.whole')
+  await page.locator(`#studio textarea[data-note]`).fill('Mắt xanh')
+  await v(() => document.activeElement.blur())
+  await v(() => window.__studio.avatar.early.flush())
+  const steps = ['Làm lại cả ảnh', 'Ghi chú của dấu']
+  assert.deepEqual((await list()).undo, steps, 'the two changes of the marks')
+  await v(() => { const api = window.__studio.avatar.api; api.patchEarly = () => Promise.reject(new Error('no')) })
+  report.refusedMarks = []
+  for (const presses of [1, 2]) {
+    await clearToasts()
+    for (let i = 0; i < presses; i++) await page.keyboard.press('Control+z')
+    await page.waitForTimeout(900)
+    report.refusedMarks.push({ told: await v(() => [...document.querySelectorAll('[data-hook="toast"] span')].map((n) => n.textContent)), notes: await v(() => window.__studio.avatar.early.state().marks.map((m) => m.note)), list: await list() })
+  }
+  for (const r of report.refusedMarks) assert(r.told.length === 1 && r.told[0].startsWith('Không lưu được dấu') && r.notes.join() === 'Mắt xanh' && r.list.undo.join() === steps.join() && !r.list.redo.length, 'refused marks: ' + JSON.stringify(r))
+  await v(() => (window.__studio.avatar.api.patchEarly = window.__patch))
+  await key('Control+z')
+  await page.waitForFunction(() => document.querySelector('[data-hook="toast"] span')?.textContent === 'Đã hoàn tác: Ghi chú của dấu', null, { timeout: 5000 })
+  assert.deepEqual(await v((id) => window.__studio.avatar.api.getEarly(id).then((e) => e.marks.items.map((m) => m.note)), marked), [''], 'the note is undone in the store too')
+  await run('avatar.pick', a.id)
 
   // ---- message ----
   await ws('charakuru')
