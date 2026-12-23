@@ -29,7 +29,7 @@ const count = { R100: 0, D: 0 }
 let later = 0 // changed or added by 00GameDevs after the tag
 for (const line of drift) {
   const [status, from, to] = line.split('\t')
-  if (status === 'A' && /^(?:src\/vfxlib|packages\/vfx\/library)\/[\w-]+\.d\.mts$|^vendor\/README\.md$|^vendor\/thumbs\//.test(from)) continue // V4 adds the card atlas
+  if (status === 'A' && /^(?:src\/vfxlib|packages\/vfx\/library)\/[\w-]+\.d\.mts$|^vendor\/README\.md$|^vendor\/(?:thumbs|eteru)\//.test(from)) continue // the card atlas; a second source, pinned by its own manifest (vfx-vendor.mjs)
   if (since(line)) { later++; continue }
   assert(status in count && from.startsWith(LIBRARY + '/'), 'library drift: ' + line)
   if (to) assert(/^((?:src\/vfxlib|packages\/vfx\/library)|vendor\/00gamedevs(-materials)?)\//.test(to), 'moved somewhere else: ' + line)

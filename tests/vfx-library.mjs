@@ -270,6 +270,8 @@ try {
 
   // ---- card, Eteru ----
   {
+    // While the room is open a card chosen is shown there, so it is closed first.
+    await v(() => window.__studio.vfx.close())
     const one = eteru.assets[1], from = asked.paths.length
     const files = () => asked.paths.slice(from).filter((p) => p.startsWith('/vfx-vendor/') && !p.includes('/thumbs/'))
     await v((x) => window.__studio.vfx.library().pick(x), one.id)
