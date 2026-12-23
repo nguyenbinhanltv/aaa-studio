@@ -34,6 +34,21 @@ const outOfButtons = (page) =>
     return out
   })
 
+/** Folding headings that look the same under the mouse, each tried once (`tried`: their words). */
+const deafFolds = async (page, tried) => {
+  const out = [], folds = page.locator('#studio summary:visible')
+  for (let i = 0, n = await folds.count(); i < n; i++) {
+    const fold = folds.nth(i), words = (await fold.textContent()).trim(), ground = () => fold.evaluate((e) => getComputedStyle(e).backgroundColor)
+    if (tried.has(words)) continue
+    tried.add(words)
+    await page.mouse.move(1, 1)
+    const before = await ground()
+    await fold.hover({ timeout: 5000 })
+    if ((await ground()) === before) out.push(`"${words.slice(0, 40)}" does not answer the mouse`)
+  }
+  await page.mouse.move(1, 1)
+  return out
+}
 /** Words under a heading that are heavier than it, at its size or over: they would read as the heading. */
 const heavyWords = (page) =>
   page.evaluate(() => {
@@ -79,7 +94,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
     await page.evaluate(() => window.__studio.ready)
     if (lang === 'en') await loadAxe(page)
-    const foreign = new Map(), cut = new Map(), barred = []
+    const foreign = new Map(), cut = new Map(), barred = [], folds = new Set()
     let views = 0
     const vietnamese = (text) => new RegExp(MARKED + '|' + PLAIN, 'iu').test(text.replace(new RegExp(NAMES + '|' + MEANT, 'gu'), ''))
     const look = async (at) => {
@@ -128,7 +143,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
       // Counts are grouped by a narrow space (12 345, apps/studio/lang/index.ts int): in Vietnamese a dot there reads as a decimal.
       // Not the name of a material (tripo_mat_01a28d91.002), nor the fight's own HUD (12.000 / 12.000).
       if (lang === 'vi') for (const t of seen.texts) if (!/^[\d.,]+ \/ [\d.,]+$/.test(t) && /(?<![\w.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.,]*\d|\s?s\b)/.test(t) && !cut.has('a count grouped by a dot: ' + t)) cut.set('a count grouped by a dot: ' + t, at)
-      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page)), ...(await heavyWords(page))]) if (!cut.has(c)) cut.set(c, at)
+      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page)), ...(await heavyWords(page)), ...(await deafFolds(page, folds))]) if (!cut.has(c)) cut.set(c, at)
     }
     const tabs = async (at, region) => {
       const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)

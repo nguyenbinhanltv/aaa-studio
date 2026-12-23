@@ -189,7 +189,7 @@ export async function openProject(inStudio: boolean) {
   const backups = h(
     'details',
     { class: 'text-sm' },
-    h('summary', { class: 'min-h-6 cursor-pointer rounded-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus' }, t('Backups and restore')),
+    h('summary', { class: '-mx-1 min-h-6 cursor-pointer rounded-sm px-1 font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus focus-visible:-outline-offset-2' }, t('Backups and restore')),
     h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, t('A reset makes a backup, then puts the assets and settings back as they were at first.')), reset, restore),
   )
   const work = h(
@@ -640,7 +640,7 @@ export async function openProject(inStudio: boolean) {
       h(
         'details',
         { class: 'text-sm', open: rightsOpen, on: { toggle: (e: Event) => (rightsOpen = (e.target as HTMLDetailsElement).open) } },
-        h('summary', { class: 'min-h-6 cursor-pointer rounded-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus' }, t('Rights') + ': ', answer),
+        h('summary', { class: '-mx-1 min-h-6 cursor-pointer rounded-sm px-1 font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus focus-visible:-outline-offset-2' }, t('Rights') + ': ', answer),
         h(
           'div',
           { class: 'mt-2 flex flex-col gap-3' },

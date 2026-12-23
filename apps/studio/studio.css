@@ -107,7 +107,10 @@ html.studio-shell:not(.studio-practice) #notice {
   justify-content: space-between;
   gap: 8px;
   min-height: 28px;
-  padding: 0;
+  /* Room for the ground under the mouse; the words stay in line with what is under them. */
+  margin-inline: calc(-1 * var(--st-space-2));
+  padding: 0 var(--st-space-2);
+  border-radius: var(--st-radius-sm);
   cursor: pointer;
   color: var(--foreground);
   font-size: var(--st-text-xs);
@@ -115,6 +118,9 @@ html.studio-shell:not(.studio-practice) #notice {
   letter-spacing: normal;
   text-transform: none;
   list-style: none;
+}
+#studio .sh-panel summary:hover {
+  background: var(--accent);
 }
 #studio .sh-panel summary::-webkit-details-marker {
   display: none;
