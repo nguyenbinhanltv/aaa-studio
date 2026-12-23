@@ -62,4 +62,11 @@ export function job(c: Command): Command {
 export const taskInfo = () => list.peek().map((t) => ({ id: t.id, label: t.label, kind: t.kind, done: t.done.peek(), total: t.total }));
 /** Stop a task by id (its "Dừng" button, `__studio.tasks.cancel`). */
 export const cancelTask = (id: string) => list.peek().find((t) => t.id === id)?.cancel();
-commands.add({ id: "task.cancel", title: t("Stop the running task"), group: t("Long tasks"), run: (id) => cancelTask(String(id)) });
+commands.add({
+  id: "task.cancel",
+  title: t("Stop the running task"),
+  group: t("Long tasks"),
+  enabled: () => list.peek().length > 0,
+  why: () => t("no long task is running"),
+  run: (id) => cancelTask(String(id)),
+});
