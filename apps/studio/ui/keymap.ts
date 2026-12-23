@@ -3,7 +3,8 @@
 //   captured  the Phòng tập has the controls (apps/studio/arenas/mode.ts): only "captured" keys, the rest go to the fight
 //   text      typing in a text field: only "text" keys
 //   list      in a list, tree or tab row: "list" and "global" keys (arrows move between its rows)
-//   viewport  nothing focused (the stage): "viewport" and "global" keys
+//   viewport  nothing focused (the stage), or a button of the transport bar, which keeps its Space: "viewport" and
+//             "global" keys
 //   otherwise a focused control (a button, slider, select): "global" keys; Space and arrows stay the control's, and in a
 //             select the letters and digits too
 // A taken key goes no further. Focus inside a popup of the kit (`.ui-portal`: dialogs, menus, the command list) leaves
@@ -85,6 +86,8 @@ const typing = (n: Element | null) =>
  *  by itself) lets an `untouched` command's key through: Ctrl+Z there undoes the mark, not an empty field. */
 const typed = new WeakSet<EventTarget>();
 
+/** A button of the transport bar: after Play by keyboard, ← → go on from there, frame by frame. */
+const BAR = '[data-ui="transport"] button';
 /** Keys the focused control keeps, with no Ctrl, Alt or Cmd. A select keeps every letter and digit: they jump to the option
  *  that begins with them. A tree keeps arrows, Home, End and letters (to jump to a row), but the keys that work everywhere,
  *  even while the Phòng tập has the controls (M mutes), stay theirs. */
@@ -94,6 +97,7 @@ const ownKeys = (e: KeyboardEvent) =>
   !e.metaKey &&
   !e.altKey &&
   ((e.target.matches("select") && /^[\p{L}\p{N}]$/u.test(e.key)) ||
+    (e.target.matches(BAR) && e.key === " ") ||
     (e.target.matches('[role="treeitem"]') &&
       (/^(Arrow(Up|Down|Left|Right)|Home|End)$/.test(e.key) ||
         (e.key.length === 1 && e.key !== " " && ![...commands.all()].some((c) => commands.scopes(c).includes("captured") && c.keys?.some((k) => matches(k, e)))))));
@@ -111,7 +115,7 @@ export function keymap(opts: {
   const where = (): Scope | "control" => {
     if (mode.captured) return "captured";
     const a = document.activeElement;
-    if (!a || a === document.body || a === document.documentElement || a.tagName === "CANVAS") return "viewport";
+    if (!a || a === document.body || a === document.documentElement || a.tagName === "CANVAS" || a.matches(BAR)) return "viewport";
     if (typing(a)) return "text";
     if (a.closest(opts.lists)) return "list";
     return "control";
