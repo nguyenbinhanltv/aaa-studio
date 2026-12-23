@@ -24,6 +24,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 | P8 | A standalone worker for licensed pipelines, with reports and step-by-step review |
 | P9 | Grant MCP write access when approved, separate creating from publishing ([plan](planning/agent-access.md), approved 2026-12-23) |
 | P11 | Move data in groups with reconciliation, drop redundant sources once nothing depends on them |
+| P12 | The hosted Studio for friends: accounts, a free and a Premium plan, a personal API and MCP, on PostgreSQL (CloudNativePG) and SeaweedFS in the user's cluster ([plan](planning/hosted-accounts.md), 2026-12-24, waiting for approval) |
 
 ### 4. Code structure
 
@@ -45,4 +46,4 @@ Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 a
 ## Shared constraints
 
 - Do each task on its own branch and worktree, pass the gate (`bash tools/test/suite.sh <tên>`) and compare golden images when it touches visuals, then open a PR into `main`. See [coordinating work](development/studio-agents.md).
-- Do not move production data to SQLite yet. Do not turn on remote services or change cluster configuration, except as [the deployment plan](planning/deploy.md) says. [Cloud](planning/cloud.md) is on hold.
+- Do not move production data to SQLite yet. Do not turn on remote services or change cluster configuration, except as [the deployment plan](planning/deploy.md) says. [Cloud](planning/cloud.md) is on hold; its database, files, sign-in and remote MCP are now planned in [the hosted Studio for friends](planning/hosted-accounts.md).

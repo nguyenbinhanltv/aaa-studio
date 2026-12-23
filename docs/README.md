@@ -82,6 +82,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Studio Demo's files in `work/`: the cleanup and what is left](planning/work-cleanup.md)
 - [Deploying to the k3s cluster: plan](planning/deploy.md)
 - [Being found: search engines and AI answers](planning/seo.md)
+- [The hosted Studio for friends: accounts, plans, API and MCP](planning/hosted-accounts.md)
 - [Cloud · On hold](planning/cloud.md)
 
 ## Research
