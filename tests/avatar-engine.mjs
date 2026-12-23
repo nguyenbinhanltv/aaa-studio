@@ -53,7 +53,9 @@ async function api(method, route, body, headers = {}) {
   const raw = body instanceof Uint8Array
   const r = await fetch(base + route, {
     method,
-    headers: { ...(body !== undefined && !raw ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    // A connection of its own: agent() and cli() block this process, on a busy machine past the 5 s after which the server
+    // closes an idle one, and the next call would go out on it (ECONNRESET).
+    headers: { connection: 'close', ...(body !== undefined && !raw ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   })
   const type = r.headers.get('content-type') || ''
