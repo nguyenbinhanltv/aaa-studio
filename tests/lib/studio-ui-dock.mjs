@@ -1,7 +1,8 @@
 // Studio v2, loop L5: the `dock` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> dock).
 // The dock's tables, timeline lanes and Compare row (apps/studio/ui/table.ts, apps/studio/ui/lanes.ts, compare.ts):
 //   tables    at 1366x768 with the dock at its default 200 px: Hiệu năng shows all 7 columns and Chuyển động all 5,
-//             with nothing to scroll sideways (scrollWidth <= clientWidth); the Hiệu năng panel scrolled by 300 px
+//             with nothing to scroll sideways (scrollWidth <= clientWidth); after Đo tất cả the header and the first move
+//             of Hiệu năng are in sight under the live numbers; the Hiệu năng panel scrolled by 300 px
 //             keeps the header row's top on the top of the dock's content area; a click or Enter on a header sorts
 //             and sets aria-sort; every flagged row has its icon and a reason in words (one slow frame is forced);
 //   lanes     the construct's Strike_Parry in "Dòng thời gian" (a clip that declares no foot locks): the six lanes carry their
@@ -65,6 +66,12 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(perf.heads.every((x) => x.shown), 'a Hiệu năng column is cut: ' + JSON.stringify(perf.heads))
   assert(perf.panel.scrollWidth <= perf.panel.clientWidth && perf.table.width <= perf.panel.clientWidth + 0.5, 'Hiệu năng scrolls sideways: ' + JSON.stringify(perf))
   assert(perf.rows >= 16, 'too few cost rows to scroll: ' + perf.rows)
+  report.sight = await ev(() => {
+    const t = document.querySelector('#studio [data-table="perf"]'), panel = t.closest('[role="tabpanel"]')
+    return { scrolled: panel.scrollTop, bottom: Math.round(panel.getBoundingClientRect().bottom), head: Math.round(t.querySelector('thead').getBoundingClientRect().bottom), first: Math.round(t.querySelector('tbody tr td:nth-child(2)').getBoundingClientRect().bottom) }
+  })
+  say('in sight', JSON.stringify(report.sight))
+  assert(!report.sight.scrolled && report.sight.first <= report.sight.bottom, 'the first measured move is under the edge of the panel: ' + JSON.stringify(report.sight))
 
   // The header row stays on top of the dock's content area as the rows scroll.
   report.sticky = await ev(() => {
