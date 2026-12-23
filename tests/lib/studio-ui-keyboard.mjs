@@ -274,6 +274,34 @@ export async function keyboard({ open, outDir, errors }) {
     await press('ArrowUp')
     if ((await under('[data-sfx]:focus', '[data-hook="sfx-group"]')) > 3) hidden.sounds++
   }
+  // An item put on stage from elsewhere is in sight in the tree, also when the tree was away at the time.
+  await page.setViewportSize({ width: 1366, height: 700 })
+  await ev(() => window.__studio.ui.show('ws:character'))
+  await ev(() => window.__studio.ui.show('dock:lod'))
+  await page.fill('#studio [data-hook="tree-find"]', '') // the words of a step above
+  await ev(() => document.activeElement.blur())
+  const inTree = async (id) => {
+    await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 30000 })
+    await wait(400)
+    return ev(() => {
+      const row = document.querySelector('#studio [data-hook="tree"] [aria-selected="true"]'), r = row.getBoundingClientRect()
+      let box = row.parentElement
+      while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+      const k = box.getBoundingClientRect()
+      return r.height > 0 && r.top >= k.top - 1 && r.bottom <= k.bottom + 1 && box.scrollHeight > box.clientHeight
+    })
+  }
+  const sight = []
+  for (const id of ['w:xuyen-vu', 'hiyuki']) {
+    await ev((id) => window.__studio.choose(id), id)
+    sight.push(await inTree(id))
+  }
+  await ev(() => window.__studio.ui.show('ws:sfx'))
+  await ev(() => window.__studio.choose('w:xuyen-vu'))
+  await ev(() => window.__studio.ui.show('ws:character'))
+  sight.push(await inTree('w:xuyen-vu'))
+  assert.deepEqual(sight, [true, true, true], 'the item on stage is out of sight in the tree: ' + sight)
+  await page.setViewportSize({ width: 1366, height: 768 })
   report.hidden = hidden
   assert.deepEqual(hidden, { clips: 0, sounds: 0 }, "rows on now behind their group's name: " + JSON.stringify(hidden))
 

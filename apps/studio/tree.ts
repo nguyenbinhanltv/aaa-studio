@@ -149,6 +149,17 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
     if (current && current.tabIndex !== 0) current.tabIndex = 0;
     if (focus) current?.focus();
   }
+  // Another item came on stage (Ctrl+K, a link, a note, not only a press here): its row is to be brought into view, now or
+  // when the list shows it next. The user's own scrolling is left alone.
+  let onStage = "",
+    toShow = false;
+  function bring() {
+    const b = rows.get(onStage)?.b;
+    if (!toShow || !b?.checkVisibility()) return;
+    toShow = false;
+    b.scrollIntoView({ block: "nearest" });
+  }
+  new ResizeObserver(bring).observe(root);
   const groupOf = (n: HTMLElement) => [...heads].find(([, g]) => g.head === n || g.group.contains(n));
   // The grid's ↓ and ↑: the card below or above, else the head of the next group or of its own. From a head, ↑ goes to
   // the first card of the last row above it.
@@ -283,6 +294,8 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
       }
       // The selected row is the tree's Tab stop, unless the focus is in the tree already.
       if (!box.contains(document.activeElement)) rove(rows.get(id)?.b);
+      if (id !== onStage) (onStage = id), (toShow = true);
+      bring();
     },
     counts(open: (id: string) => number) {
       for (const [id, { count }] of rows) {
