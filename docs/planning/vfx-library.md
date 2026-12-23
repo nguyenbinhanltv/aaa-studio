@@ -1,6 +1,6 @@
 # VFX library: new sources
 
-**Status: proposed on 2026-12-23, waiting for the user. Nothing is built.** The library's 98 reference effects are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
+**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V1 is built. V3 to V7 wait for V2's numbers and the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
 
 ## What is there today
 
@@ -70,7 +70,7 @@ The other 4,810 presets (colour variants, repeats of what the library has, looks
 
 ## To decide
 
-1. **The order**: V1, then V2, then the rest if V2 holds. Proposed: yes.
-2. **Running Eteru's catalogue once in the closed container** to write the settings. Proposed: yes.
+1. **The order**: V1, then V2, then the rest if V2 holds. V1 and V2 approved on 2026-12-23; the rest is asked again with V2's numbers.
+2. **Running Eteru's catalogue once in the closed container** to write the settings. Approved on 2026-12-23.
 3. **How many**: the 120 in three waves, or only the first 40. Proposed: 40, then look.
 4. **On the server**: Eteru's effects behind the login, as the 98 are. Its licence allows it. Proposed: yes.

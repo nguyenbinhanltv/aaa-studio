@@ -1,6 +1,6 @@
 // UX4: what the search in the top bar (Ctrl+K, ui/palette.ts) finds by name beside the commands: moves, clips, test
 // rooms, sounds and reference effects. A row says its kind; choosing it opens the workspace it is worked on in and
-// shows it there. All of them run one command, find.open. The names of the sounds and of the 98 reference effects come
+// shows it there. All of them run one command, find.open. The names of the sounds and of the reference effects come
 // in chunks of their own, asked for with the first letter typed, so opening the search loads nothing.
 import { t } from "./lang";
 import type { Clip } from "../../packages/project-api/scene";

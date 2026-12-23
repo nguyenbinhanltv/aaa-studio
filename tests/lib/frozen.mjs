@@ -11,5 +11,15 @@ const lab = git('ls-tree', '-r', '--name-only', TAG).split('\n').filter((f) => f
 if (lab.length !== 1) throw Error(`${TAG}: expected one prism-lab.mjs, found ${lab.length}`)
 /** The library folder in the tag, without a trailing slash. */
 export const LIBRARY = dirname(lab[0])
+/** What 00GameDevs changed or added after the tag (docs/planning/vfx-library.md, V1): the only files of vendor/00gamedevs
+ *  that are not the sealed ones. Everything else there stays R100. */
+export const SINCE = { changed: ['ice-shard.js', 'manifest.json'], added: ['rainbow-flame.js', 'precision-sword-rain.js'] }
+/** Whether a line of `git diff -M100% --name-status` against the tag is one of them: gone from the library, new in vendor/. */
+export const since = (line) => {
+  const [status, path] = line.split('\t')
+  const file = path.split('/').pop()
+  return (status === 'D' && path === `${LIBRARY}/00gamedevs/${file}` && SINCE.changed.includes(file)) ||
+    (status === 'A' && path === `vendor/00gamedevs/${file}` && [...SINCE.changed, ...SINCE.added].includes(file))
+}
 /** A file of the sealed library, byte for byte. */
 export const sealed = (file) => execFileSync('git', ['show', `${TAG}:${LIBRARY}/${file}`], { cwd: root, maxBuffer: 1 << 28 })

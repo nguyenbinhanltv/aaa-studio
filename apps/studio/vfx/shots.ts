@@ -1,4 +1,4 @@
-// How each of the 98 reference effects is framed (docs/studio/guide.md), from the skill library's collection.mjs
+// How each of the reference effects is framed (docs/studio/guide.md), from the skill library's collection.mjs
 // (`shots`) and gallery.mjs (`views` and its defaults), which leave HEAD in this loop.
 // A shot: label, focal height (m), viewing distance (m), preview time (s), yaw and elevation (rad).
 import { t } from "../lang";
@@ -17,6 +17,8 @@ const SHOTS: Record<string, Shot> = {
   "lightning-fire-tornado": [t("Lightning Fire Tornado"), 3, 17, 4],
   "dark-annihilation-beam": [t("Dark Annihilation Beam"), 6, 46, 3.7, 0.67],
   "meteor-strike": [t("Meteor Strike"), 7, 67, 1.63],
+  "rainbow-flame": [t("Rainbow Flame"), 3.6, 23, 2.7],
+  "precision-sword-rain": [t("Precision Sword Rain"), 5.6, 40, 2.3],
   "hyperdimensional-meteor-arrow": [t("Hyperdimensional Meteor Arrow"), 5, 30, 4],
   "doomsday-meteor": [t("Colossal Doomsday Meteor Impact"), 64, 398, 10.6],
   "flame-magic-bolt": [t("Flame Magic Bolt"), 1, 9, 1.2, 1.22],
@@ -27,6 +29,7 @@ const SHOTS: Record<string, Shot> = {
 const VIEWS: Record<string, [number, number, number, number?]> = {
   "comic-ink-arcs": [0, 4, 0.22],
   "impact-frame": [1.4, 7, 0.1],
+  "ice-shard": [1.6, 16, 2.2],
   "impact-frame-2": [1.4, 7, 0.15],
   thunderstorm: [6, 38, 3],
   "rainbow-black-hole": [3, 26, 4],
