@@ -431,8 +431,10 @@ export function avatarWorkshop(o: {
     const scope = history.here();
     info.set({ ...now, [key]: value } as Info);
     const done = await attempt(t("Could not save the VRM details"), () => api.patchInfo(id, { [key]: value }));
-    if (!done) return void info.set(now);
-    info.set(done.info);
+    // Only this field: another one may have been changed, or another character opened, while this was being saved.
+    const at = info.peek();
+    if (at && chosenId.peek() === id && at[key] === value) info.set({ ...at, [key]: done ? done.info[key] : before });
+    if (!done) return;
     if (key === "name") void refresh();
     if (record)
       history.push({
