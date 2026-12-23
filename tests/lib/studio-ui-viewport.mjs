@@ -131,8 +131,18 @@ export async function viewport({ browser, base, outDir, errors }) {
     const ev = (fn, arg) => page.evaluate(fn, arg)
     // Only the drag may resize the canvas: on a busy machine Độ nét Auto steps the resolution down with the frame rate.
     assert.notEqual(await ev(() => window.__studio.commands.run('scene.quality', 'full')), false, 'Độ nét is not held')
-    await page.waitForTimeout(1500)
     const textures = () => ev(() => window.__studio.perf.live().textures)
+    // The first pictures and shaders load after `ready`, on a busy computer for longer than any fixed wait: the drag starts
+    // once nothing was compiled, loaded or resized for 1.5 s, so that what it counts is its own.
+    await ev(() => Object.assign(window.__l9, { on: true, writes: [], links: 0 }))
+    const loading = async () => JSON.stringify([await textures(), await ev(() => [window.__l9.links, window.__l9.writes.length])])
+    for (let was = '', same = 0, until = Date.now() + 60000; same < 6; ) {
+      assert(Date.now() < until, 'the Studio was still loading after 60 s: ' + was)
+      await page.waitForTimeout(250)
+      const now = await loading()
+      same = now === was ? same + 1 : 0
+      was = now
+    }
     const before = { textures: await textures(), width: await ev(() => document.getElementById('field').width) }
     const bar = await ev(() => { const r = document.querySelector('#studio [data-ui="inspector"] > [data-hook="splitter"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })
     await page.mouse.move(bar[0], bar[1])

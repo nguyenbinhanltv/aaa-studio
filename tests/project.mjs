@@ -205,7 +205,7 @@ try {
   assert.equal(await p.getByText("Đưa lại", { exact: true }).count(), 1);
   await p.getByRole("tab", { name: /^Tất cả/ }).click();
   assert.equal(await p.getByText("Xem 3D", { exact: true }).count(), 1);
-  await p.click("[data-dialog='project'] summary");
+  await p.click("[data-dialog='project'] details:has([data-reset]) > summary");
   await click("reset");
   await click("stay");
   await click("reset");

@@ -525,8 +525,9 @@ export function avatarWorkshop(o: {
       infoSaves = save.catch(() => {});
       return save;
     });
-    // This field only: another one may have changed meanwhile.
-    if (chosenId.peek() === id) info.set({ ...info.peek()!, [key]: done ? done.info[key] : before } as Info);
+    // Only this field: another one may have been changed, or another character opened, while this was being saved.
+    const at = info.peek();
+    if (at && chosenId.peek() === id && at[key] === value) info.set({ ...at, [key]: done ? done.info[key] : before });
     if (!done) return;
     if (key === "name") void refresh();
     if (record)
@@ -1007,6 +1008,8 @@ export function avatarWorkshop(o: {
     },
     api,
     refresh,
+    /** Choose a character on the list; false for one that is not there. */
+    choose: (id: string) => list.peek().some((c) => c.id === id) && (choose(id), true),
     /** The id of the character chosen (U4.4: the item of the history's scope in this workspace). */
     chosenId: () => chosenId.peek(),
     /** What the workspace shows, plain values (for tests and agents). */

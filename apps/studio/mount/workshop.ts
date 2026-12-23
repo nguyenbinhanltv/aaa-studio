@@ -56,6 +56,12 @@ export function workshopWorkspace(o: {
     agent: o.data.agent,
     show: () => o.setWorkspace("charakuru"),
     hide: () => sh.ws.peek() === "charakuru" && o.setWorkspace("character"),
+    /** The workshop with this character chosen (Assets); false when it is not on the list. */
+    async open(id: string) {
+      o.setWorkspace("charakuru");
+      await workshop.refresh();
+      return workshop.choose(id);
+    },
   });
   let on = false,
     rate = 1;

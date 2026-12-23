@@ -24,7 +24,7 @@ export function askConflicts(conflicts: Conflict[]): Promise<Choices | null> {
         label: c.label,
         type: 'single',
         variant: 'outline',
-        items: SIDES.filter(([side]) => !c.only || side === c.only).map(([side, name]) => ({
+        items: SIDES.map(([side, name]) => ({
           value: side,
           label: `${name}: ${c[side]}`,
           content: h('span', { class: 'flex min-w-0 flex-col gap-0.5 text-left' }, h('span', { class: 'text-xs' }, name), h('span', { class: 'text-sm font-semibold wrap-anywhere whitespace-normal' }, c[side])),
@@ -35,7 +35,7 @@ export function askConflicts(conflicts: Conflict[]): Promise<Choices | null> {
           save.disabled = conflicts.some((x) => !choices[x.field])
         },
       })
-      group.root.classList.add('grid', 'w-full', c.only ? 'grid-cols-1' : 'grid-cols-2', 'gap-2')
+      group.root.classList.add('grid', 'w-full', 'grid-cols-2', 'gap-2')
       for (const b of group.root.children) b.classList.add('h-auto!', 'min-w-0', 'justify-start!', 'rounded-xl!', 'p-3!')
       return h('div', { class: 'flex flex-col gap-1.5', data: { conflict: c.field } }, h('p', { class: 'm-0 text-sm font-semibold text-fg wrap-anywhere' }, c.label), group.root)
     })

@@ -255,7 +255,7 @@ try {
   await check('Đã lưu')
   assert.equal(await el('note').inputValue(), 'Vòng đời P6 sau khi API dừng')
   assert.equal(await el('gain').inputValue(), '99')
-  assert.equal(await el('bin').textContent(), 'Đã gỡ (1)')
+  assert.equal(await el('bin').textContent(), 'Đã gỡ (2)') // the sample asset taken off the catalog, and the model deleted above
   assert.equal(await p.getByText('Xem 3D', { exact: true }).count(), 0)
   doc = await stored()
   assert.equal(doc.revision, 3)
