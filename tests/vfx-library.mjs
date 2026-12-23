@@ -6,6 +6,8 @@
 //   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, Về lưới
 //            brings the grid back, and the card keeps the room's last picture. A room not opened yet has its cell of the
 //            project's one picture, at most 200 kB, asked for when the group shows; a room the project has none of, the icon
+//   groups   while a room or an effect shows, the list marks the group it is in, and Về lưới comes back to its card; a
+//            group pressed then goes back to the grid, on that group
 //   card     choosing a card asks for nothing, Thử trên sân for exactly its one effect file; the inspector shows "MIT · © 2026 00GameDevs", the
 //            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
 //   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
@@ -276,6 +278,28 @@ try {
   await v(() => window.__studio.commands.run('lib.grid'))
   await v(() => window.__studio.vfx.library().group(''))
   say('rooms', JSON.stringify(rooms))
+
+  // ---- groups: where one is while something shows, and the way back by a group ----
+  const where = async () => {
+    await wait(400)
+    return v(() => {
+      const marked = [...document.querySelectorAll('#studio [data-cmd="lib.group"][aria-pressed="true"]')].map((b) => b.dataset.group).join()
+      if (document.querySelector('#studio [data-main="library"]').hidden) return [marked, window.__studio.vfx.room()?.id ?? null, 'stage']
+      return [marked, window.__studio.vfx.room()?.id ?? null, 'grid', document.querySelector('#studio [data-hook="card"][aria-selected="true"]')?.dataset.room ?? null]
+    })
+  }
+  const walk = {}
+  await v(() => window.__studio.commands.run('vfx.room.open', 'moon'))
+  walk.room = await where()
+  await page.click('#studio [data-cmd="lib.grid"]')
+  walk.back = await where()
+  await v(() => window.__studio.vfx.library().group('smoke'))
+  await v(() => window.__studio.commands.run('lib.room', 'ice-shard'))
+  walk.effect = await where()
+  await page.click('#studio [data-cmd="lib.group"][data-group="beam"]')
+  walk.group = await where()
+  assert.deepEqual(walk, { room: ['rooms', 'moon', 'stage'], back: ['rooms', null, 'grid', 'moon'], effect: ['projectile', 'vendor', 'stage'], group: ['beam', null, 'grid', null] }, 'the group marked, the room, what shows, the card chosen')
+  await v(() => window.__studio.vfx.library().group(''))
 
   // ---- card ----
   const id = 'fireball'

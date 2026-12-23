@@ -320,17 +320,42 @@ export function libraryPanel(ctx: LibraryCtx) {
         .map(([id, n]) => groupButton(id, nameOf(id), n)),
     ),
   );
-  function filter() {
+  const inGroup = (c: Card) => (group ? c.group === group : c.group !== ROOMS_GROUP);
+  /** The card of the room or the effect on the stage. */
+  const onStage = () => {
+    const id = ctx.room();
+    return id ? cardOf(id === "vendor" ? (shownNow ?? "") : "room:" + id) : undefined;
+  };
+  /** The group one is in: the one chosen, or that of what is on the stage when it is of another. */
+  function mark() {
+    const c = onStage(),
+      here = c && !inGroup(c) ? c.group : group;
+    for (const [id, b] of groupButtons) b.setAttribute("aria-pressed", String(id === here));
+  }
+  /** What the grid shows. Without a word, "all" is the effects; a search with no group reads the rooms too. */
+  const listed = () => {
     const words = query.trim(),
       wanted = finds(words);
-    // Without a word, "all" is the effects; a search with no group reads the rooms too.
-    const shown = cards.filter((c) => (group ? c.group === group : words || c.group !== ROOMS_GROUP) && wanted(c.hay));
+    return cards.filter((c) => ((words && !group) || inGroup(c)) && wanted(c.hay));
+  };
+  function filter() {
+    const words = query.trim(),
+      shown = listed();
     grid.set(shown);
     grid.select(picked?.key ?? null);
     title.textContent = nameOf(group);
     count.textContent = words ? t("{n} results", { n: shown.length }) : String(shown.length);
     note.hidden = group === ROOMS_GROUP;
-    for (const [id, b] of groupButtons) b.setAttribute("aria-pressed", String(id === group));
+    mark();
+  }
+  /** Something came on the stage or left it. One that the grid does not list (Ctrl+K, a note, the next effect) brings the
+   *  grid to its group, so its card is there on the way back. */
+  function follow() {
+    const c = onStage();
+    if (!c || listed().includes(c)) return mark();
+    group = c.group;
+    query = search.value = "";
+    filter();
   }
 
   // ---- Inspector: the picked card ----
@@ -507,7 +532,8 @@ export function libraryPanel(ctx: LibraryCtx) {
   const g = t("VFX library");
   commands.add(
     { id: "lib.search", title: t("Find a reference effect or a test room"), group: g, run: (q) => ((query = String(q ?? "")), search.value !== query && (search.value = query), filter()) },
-    { id: "lib.group", title: t("Filter the library by group"), group: g, run: (id) => ((group = String(id ?? "")), filter()) },
+    // A group pressed while an effect or a room shows is a way back to the grid, on that group.
+    { id: "lib.group", title: t("Filter the library by group"), group: g, run: (id) => ((group = String(id ?? "")), filter(), ctx.main.hidden ? commands.run("lib.grid") : undefined) },
     { id: "lib.pick", title: t("Choose a reference effect or a test room"), group: g, run: (id) => pick(String(id)) },
     { id: "lib.room", title: t("Try the chosen effect on the stage"), group: g, enabled: () => effects.length > 0, run: (id) => view(String(id ?? picked?.id)) },
     { id: "lib.place", title: t("Place the chosen effect in the scene, on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: place },
@@ -519,6 +545,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     const c = cardOf(id);
     if (c && c !== picked) choose(c);
     else drawProps();
+    follow();
   };
   filter();
   drawProps();
@@ -529,6 +556,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       const c = id && id !== "vendor" ? cardOf("room:" + id) : undefined;
       if (c) choose(c);
       drawProps();
+      follow();
     },
     leaving(id: string, canvas: HTMLCanvasElement) {
       if (cardOf("room:" + id) && pictures.take(id, canvas)) grid.redraw("room:" + id);

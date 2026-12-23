@@ -320,7 +320,7 @@ A list of every sound (`apps/studio/sfx/`, loaded the first time the workspace o
 
 ## VFX library
 
-The main region is one grid of picture cards: the 100 reference effects and the project's test rooms. The left panel holds the groups: **Test room**, **Every effect** and the ten groups of effects.
+The main region is one grid of picture cards: the 100 reference effects and the project's test rooms. The left panel holds the groups: **Test room**, **Every effect** and the ten groups of effects. While an effect or a room shows, the list marks the group it is in; a click on a group goes back to the grid, on that group.
 
 - **Find a card:** the box over the grid searches names, original names, groups and topics, without diacritics; with a word typed and **Every effect** chosen it finds rooms too. In the grid: arrows, **Home**, **End**, **Enter**. Ctrl+K finds effects and rooms as well and opens them at once.
 - **Click a card** to choose it: the **Effects** tab shows its details. **Try it on the stage** plays an effect, **Open the room** opens a room; a second click on the chosen card does the same. The picture then takes the grid's place, with the transport row under it, and **Back to the grid** returns, as **Esc** does from an effect; a test room, which may hold a drawing, closes only with the button.
