@@ -161,7 +161,7 @@ q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, 
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
 run node tests/api-calls.mjs # some 500 calls to the store's server and the Studio's answer as before, and as the table of addresses says (apps/api/routes)
-run node --test apps/api/tests/{contents,events,faults,notes,routes}.test.ts # the API's lists, its stream of saves, its refusals, the user's notes, the table of routes
+run node --test apps/api/tests/{changes,contents,events,faults,notes,routes}.test.ts # the API's lists, what agents change and undo, its stream of saves, its refusals, the user's notes, the table of routes
 run node tools/studio/api-doc.mjs # docs/reference/http-api.md says what that table does
 run node tests/mcp.mjs # the MCP server as an agent's program sees it: tools, answers, notes, private models, the API it starts, a clone without packages
 run node tools/studio/mcp-doc.mjs # docs/reference/mcp-tools.md says what its tools are
