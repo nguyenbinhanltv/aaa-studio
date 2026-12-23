@@ -338,7 +338,7 @@ try {
     const opened = await fresh.evaluate(async () => {
       const s = window.__studio, pick = document.querySelector('#studio [data-pane="shader"] select'), rest = (ms) => new Promise((r) => setTimeout(r, ms))
       const now = () => pick.selectedOptions[0]
-      const until = async (ok) => { for (let i = 0; i < 150 && !ok(); i++) await rest(100) }
+      const until = async (ok) => { for (let i = 0; i < 600 && !ok(); i++) await rest(100) }
       // Stopped, and the tab has listed that frame's materials (each scan writes the options anew).
       const hold = async () => { const was = pick.firstElementChild; s.tl.stop(true); await until(() => pick.firstElementChild !== was) }
       const midway = async (clip, t) => { await s.commands.run('vfx.pick', 'clip:hiyuki:' + clip); await until(() => s.now().name === clip && s.now().t > t); await hold() }
@@ -375,9 +375,17 @@ try {
     }
     assert.deepEqual(place.slice(2), ['x', 'Xóa preset x', 'Xóa preset y', 'Nâng cao'], 'a preset of the Shader tab loses the focus: ' + JSON.stringify(place))
     await fresh.close()
-    // Mid-way through the parried strike: its warning is on stage.
-    await page.evaluate(() => window.__studio.fx('parry'))
-    await wait(1000)
+    // Mid-way through the parried strike: its warning is on stage. By the strike's own clock and by frames drawn, never by
+    // a fixed time: a busy computer draws a few frames in the time a free one draws forty.
+    const midParry = async () => {
+      await page.evaluate(() => window.__studio.fx('parry'))
+      await page.waitForFunction(() => { const n = window.__studio.now(); return n.name === 'Strike_Parry' && n.t > 0.5 }, null, { timeout: 30000 })
+    }
+    await page.evaluate(() => {
+      window.__frames = (n = 24) => new Promise((done) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : done()); next() })
+      window.__until = async (ok, ms = 20000) => { for (const t0 = performance.now(); !ok() && performance.now() - t0 < ms; ) await new Promise((r) => setTimeout(r, 50)) }
+    })
+    await midParry()
     const list = await page.evaluate(() => window.__studio.shader.scan())
     const shown = list.filter((m) => m.visible)
     const progress = list.filter((m) => m.uniforms.some((u) => u.name === 'uProgress'))
@@ -387,7 +395,7 @@ try {
     const target = progress[0] ?? list.find((m) => m.uniforms.some((u) => u.kind === 'number'))
     const uniform = target.uniforms.find((u) => u.name === 'uProgress') ?? target.uniforms.find((u) => u.kind === 'number')
     const r = await page.evaluate(async ([key, name]) => {
-      const s = window.__studio.shader, tick = () => new Promise((r) => setTimeout(r, 400))
+      const s = window.__studio.shader, tick = window.__frames
       s.hold(key, name, 0.4321)
       await tick()
       const heldValue = s.value(key, name)
@@ -409,21 +417,21 @@ try {
     // Saving never loses an older preset: the dialog offers a free name, a name used twice is told and undone, and with
     // nothing held there is nothing to save.
     const kept = await page.evaluate(async ([key, name]) => {
-      const s = window.__studio.shader, run = window.__studio.commands.run, tick = () => new Promise((r) => setTimeout(r, 250)), read = () => (s.release(), s.load('preset 2'), s.value(key, name)), out = {}
+      const s = window.__studio.shader, run = window.__studio.commands.run, until = window.__until, dialog = () => document.querySelector('[data-dialog="shader-preset"]'), read = () => (s.release(), s.load('preset 2'), s.value(key, name)), out = {}
       for (const n of ['preset 1', 'preset 2']) s.hold(key, name, 0.21), s.save(n)
       s.remove('preset 1')
       s.hold(key, name, 0.77)
-      await run('shader.savePreset'); await tick()
-      out.offered = document.querySelector('[data-dialog="shader-preset"] input').value
+      await run('shader.savePreset'); await until(dialog)
+      out.offered = dialog().querySelector('input').value
       const last = () => [...document.querySelectorAll('[data-hook="toast"]')].at(-1)?.textContent ?? ''
-      document.querySelector('[data-dialog="shader-preset"] [data-hook="dialog-footer"] button').click(); await tick()
-      await run('shader.savePreset', 'preset 3'); await tick()
+      dialog().querySelector('[data-hook="dialog-footer"] button').click(); await until(() => !dialog())
+      await run('shader.savePreset', 'preset 3'); await until(() => /preset 3/.test(last()))
       out.saved = last()
       s.hold(key, name, 0.77)
-      await run('shader.savePreset', 'preset 2'); await tick()
+      await run('shader.savePreset', 'preset 2'); await until(() => /preset 2/.test(last()))
       out.toast = last()
       out.replaced = read()
-      ;[...document.querySelectorAll('[data-hook="toast"] button')].at(-1).click(); await tick()
+      ;[...document.querySelectorAll('[data-hook="toast"] button')].at(-1).click(); await until(() => read() !== out.replaced)
       out.undone = read()
       s.release()
       try { await run('shader.savePreset', 'preset 2') } catch { /* locked */ }
@@ -440,9 +448,10 @@ try {
       const a = s.scan(), mats = new Map(a.map((e) => [e.key, s.material(e.key)]))
       const shownA = new Map(a.map((e) => [e.key, e.visible]))
       let b = a, changed = 0
-      for (let i = 0; i < 12 && !changed; i++) {
-        await new Promise((r) => setTimeout(r, 250))
-        if (i === 6) window.__studio.fx('parry')
+      // The strike again each time it is over: what it shows and hides comes round.
+      for (const t0 = performance.now(); !changed && performance.now() - t0 < 30000; ) {
+        await window.__frames(12)
+        if (window.__studio.now().t === undefined) window.__studio.fx('parry')
         b = s.scan()
         changed = b.filter((e) => shownA.has(e.key) && shownA.get(e.key) !== e.visible).length
       }
@@ -496,15 +505,15 @@ try {
     await page.reload()
     await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+    await page.evaluate(() => window.__studio.ready)
     await wait(1500)
     await choose('tacet')
-    await page.evaluate(() => window.__studio.fx('parry'))
-    await wait(1000)
+    await midParry()
     const reloaded = await page.evaluate(async ([key, name]) => {
       const s = window.__studio.shader
       s.scan()
       const loaded = s.load('lab-stable')
-      await new Promise((r) => setTimeout(r, 400))
+      for (let n = 24; n--; ) await new Promise((r) => requestAnimationFrame(r))
       const out = { loaded, missed: s.missed(), value: s.value(key, name), held: s.heldValues() }
       s.remove('lab-stable')
       s.release()

@@ -129,24 +129,28 @@ export async function palette({ open, outDir }) {
   await openIt()
   const idleNames = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')].filter((e) => /^find\.open#/.test(e.dataset.id)).length)
   await closeIt()
-  const byName = async (words, want) => {
+  // `there`: what the choice leads to has come (a reference effect opens a room, slowly on a busy computer). The page is
+  // read 1.5 s after that, so what goes away again is seen too.
+  const byName = async (words, want, there) => {
     await openIt()
     await typed(words)
     // Sounds and effects load with the first letter.
-    await page.waitForFunction((want) => document.querySelector('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')?.textContent.includes(want), want, { timeout: 15000 }).catch(() => {})
+    await page.waitForFunction((want) => document.querySelector('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')?.textContent.includes(want), want, { timeout: 30000 }).catch(() => {})
     const first = await ev(() => { const e = document.querySelector('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])'); return e && [e.querySelector('[data-hook="command-label"]')?.textContent, e.textContent] })
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => !window.__studio.palette.shown)
+    const at = () => ev(() => ({ ws: document.querySelector('#studio').dataset.ws, item: window.__studio.state().item, active: window.__studio.vfx.active()?.name ?? null, sound: document.querySelector('#studio [data-sfx][aria-pressed="true"]')?.dataset.sfx ?? null, room: window.__studio.vfx.room()?.id ?? null }))
+    for (const t0 = Date.now(); !there(await at()) && Date.now() - t0 < 30000; ) await wait(100)
     await wait(1500)
-    return { first, ...(await ev(() => ({ ws: document.querySelector('#studio').dataset.ws, item: window.__studio.state().item, active: window.__studio.vfx.active()?.name ?? null, sound: document.querySelector('#studio [data-sfx][aria-pressed="true"]')?.dataset.sfx ?? null, room: window.__studio.vfx.room()?.id ?? null }))) }
+    return { first, ...(await at()) }
   }
   report.names = {
     idleNames,
-    move: await byName('hong nguyet', 'Hồng Nguyệt'),
-    clip: await byName('chao don', 'Chào đón'),
-    other: await byName('don do duoc', 'Đòn đỡ được'),
-    effect: await byName('thien tram', 'Thiên trảm'),
-    sound: await byName('rut kiem 1', 'Rút kiếm 1'),
+    move: await byName('hong nguyet', 'Hồng Nguyệt', (x) => x.ws === 'vfx' && x.active === 'Hồng Nguyệt'),
+    clip: await byName('chao don', 'Chào đón', (x) => x.ws === 'animation'),
+    other: await byName('don do duoc', 'Đòn đỡ được', (x) => x.ws === 'vfx' && x.item === 'tacet'),
+    effect: await byName('thien tram', 'Thiên trảm', (x) => x.ws === 'library' && x.room === 'vendor'),
+    sound: await byName('rut kiem 1', 'Rút kiếm 1', (x) => x.ws === 'sfx' && x.sound),
   }
   const N = report.names
   assert.equal(idleNames, 0, 'names are listed with nothing typed')
