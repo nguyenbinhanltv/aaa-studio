@@ -114,7 +114,7 @@ async function serve() {
   // Every answer is for this reader's browser alone: a cache on the way would hand it to people without the login.
   for (const p of ['/studio', script, '/editor.html', '/nothing', editor, avatars, '/vfx-vendor/thumbs/thumbs.json'])
     assert.match((await ask(port, p, { headers: own })).headers['cache-control'], /private|no-store/, p)
-  // The 98 effects run here; the material samples do not (vendor/README.md).
+  // The reference effects run here; the material samples do not (vendor/README.md).
   const effects = JSON.parse(readFileSync('vendor/00gamedevs/manifest.json', 'utf8')).assets
   const effect = await ask(port, `/vfx-vendor/00gamedevs/${effects[0].id}.js`)
   assert.deepEqual([effect.status, effect.bytes.equals(readFileSync(`vendor/00gamedevs/${effects[0].id}.js`))], [200, true])
@@ -222,6 +222,7 @@ async function serve() {
   }
   const named = [...new Set([...(page.text + vi.text).matchAll(/(?:src|href|poster)="(\/[^"?]+)"/g)].map((m) => m[1]))].filter((p) => !['/studio', '/', '/vi'].includes(p))
   assert(named.length > 40)
+  assert.equal((await ask(open, '/robots.txt')).headers['cache-control'], 'no-store') // Cloudflare keeps a text file otherwise
   for (const p of named) {
     assert(p.startsWith('/landing/'), p + ' would go to the Studio behind the login')
     const file = await ask(open, p)

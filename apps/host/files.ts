@@ -54,12 +54,12 @@ export function filesOf(root: string, hashed: string): Files {
   return files
 }
 
-/** `kept`: who may keep a copy. `private` is the reader's browser alone, never a cache on the way. */
-export function send(req: IncomingMessage, res: ServerResponse, file: Served, kept: 'public' | 'private') {
+/** `kept`: who may keep a copy. `private` is the reader's browser alone, never a cache on the way; `no-store` nobody. */
+export function send(req: IncomingMessage, res: ServerResponse, file: Served, kept: 'public' | 'private' | 'no-store') {
   res.setHeader('Content-Type', file.type)
   res.setHeader('ETag', file.etag)
   res.setHeader('Accept-Ranges', 'bytes')
-  res.setHeader('Cache-Control', kept + (file.fixed ? ', max-age=31536000, immutable' : ', no-cache'))
+  res.setHeader('Cache-Control', kept === 'no-store' ? kept : kept + (file.fixed ? ', max-age=31536000, immutable' : ', no-cache'))
   if (req.headers['if-none-match'] === file.etag) return void res.writeHead(304).end()
   let from = 0,
     to = file.size - 1

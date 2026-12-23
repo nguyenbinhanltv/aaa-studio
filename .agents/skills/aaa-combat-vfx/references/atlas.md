@@ -1,6 +1,6 @@
 # Atlas 03 · 00GameDevs effects for Three.js
 
-The [official collection](https://00gamedevs.com/en/) supplies the original effect modules under MIT. The [integration guide](https://00gamedevs.com/ai/integration.en.md) and [catalog](https://00gamedevs.com/ai/catalog.v2.json) describe timing, dependencies, options, origin and rendering hooks. The local [manifest](../../../../vendor/00gamedevs/manifest.json) pins the catalog content version, per-file SHA-256 and source links. The Vietnamese labels, adapter and shot choices are independent additions. Since Studio v2 (loop V3, 2026-12-19) the 98 files live in `vendor/00gamedevs/` and play in the project Studio's reference room, one file at a time. The original website UI and media are excluded.
+The [official collection](https://00gamedevs.com/en/) supplies the original effect modules under MIT. The [integration guide](https://00gamedevs.com/ai/integration.en.md) and [catalog](https://00gamedevs.com/ai/catalog.v2.json) describe timing, dependencies, options, origin and rendering hooks. The local [manifest](../../../../vendor/00gamedevs/manifest.json) pins the catalog content version, per-file SHA-256 and source links. The Vietnamese labels, adapter and shot choices are independent additions. Since Studio v2 (loop V3, 2026-12-19) the files live in `vendor/00gamedevs/` (100 since 2026-12-23) and play in the project Studio's reference room, one file at a time. The original website UI and media are excluded.
 
 ## Build, inspect and maintain
 
@@ -11,7 +11,7 @@ node tests/vfx-vendor.mjs work/<build>
 node tests/vfx-vendor-all.mjs work/<build>
 ```
 
-The [plugin](../../../../tools/vite-vfx-vendor.ts) checks every pinned digest and MIT marker when the server or build starts and points the files' bare `three` imports at the app's own copy through an import map. The [byte test](../../../../tests/vfx-vendor.mjs) checks the files and that the build carries none of them. The [room test](../../../../tests/vfx-vendor-all.mjs) loads all 98 from a preview server, draws five moments of each and checks the browser error stream, GL status and that the picture differs from the empty room. It exercises reset, replacement, portrait layout and monochrome. It does not certify artistic quality or benchmark a GPU.
+The [plugin](../../../../tools/vite-vfx-vendor.ts) checks every pinned digest and MIT marker when the server or build starts and points the files' bare `three` imports at the app's own copy through an import map. The [byte test](../../../../tests/vfx-vendor.mjs) checks the files and that the build carries none of them. The [room test](../../../../tests/vfx-vendor-all.mjs) loads every effect from a preview server, draws five moments of each and checks the browser error stream, GL status and that the picture differs from the empty room. It exercises reset, replacement, portrait layout and monochrome. It does not certify artistic quality or benchmark a GPU.
 
 The [reference room](../../../../apps/studio/vfx/library.ts) frames each effect from its [shot](../../../../apps/studio/vfx/shots.ts) and plays it on the Studio timeline: pause, scrub and replay there. Displayed draw calls include the test scene. Large effects have different framing. Never compare range by screenshot size alone.
 

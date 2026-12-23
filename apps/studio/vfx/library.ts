@@ -1,8 +1,8 @@
-// The 98 reference effects of 00GameDevs (MIT) in a room of their own (docs/roadmap.md loop V3): each file is loaded
+// The reference effects of 00GameDevs (MIT) in a room of their own (docs/roadmap.md loop V3): each file is loaded
 // with the browser's import() when picked, byte for byte, and drawn in the room's viewport the way the library's
 // gallery drew it, with no tone mapping and no bloom. Reference only: "Tham khảo, không phải hiệu ứng của Vesper".
 // Files are served in dev and preview only (tools/vite-vfx-vendor.ts).
-// The page of the "Thư viện VFX" workspace (libraryPanel, below; Studio v2 V4, in the main region since UX11): the 98
+// The page of the "Thư viện VFX" workspace (libraryPanel, below; Studio v2 V4, in the main region since UX11): the
 // cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
 // that ignores accents, the groups in the browser, the chosen card's details in the inspector, "Thử trên sân" and "Đặt vào
 // cảnh" (place.ts) for the effects of vfx-scene-ok.json.
@@ -183,7 +183,7 @@ export interface LibraryCtx {
   inspector: HTMLElement;
   rooms: readonly RoomInfo[];
   casts: readonly Cast[];
-  /** The project uses the reference library: its 98 cards are in the grid. */
+  /** The project uses the reference library: its cards are in the grid. */
   reference: boolean;
   place: PlaceHost;
   /** Open the reference room on one effect, or switch the open one. */

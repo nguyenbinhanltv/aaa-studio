@@ -7,7 +7,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as T from 'three'
-import { git, LIBRARY, root, TAG } from './lib/frozen.mjs'
+import { git, LIBRARY, root, since, SINCE, TAG } from './lib/frozen.mjs'
 
 const lib = join(root, 'packages/vfx/library')
 const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage', 'trinity-art', 'trinity-stage', 'koi-runtime', 'koi-stage', 'prism']
@@ -22,19 +22,24 @@ for (const f of modules) {
   assert(existsSync(join(lib, f.replace(/\.mjs$/, '.d.mts'))), `packages/vfx/library/${f} has no .d.mts`)
 }
 // The library's drift since the tag (archive-policy.md): every file moved unchanged (R100: the 25 modules to packages/vfx/library,
-// the 98 effects and the 66 material samples with their manifests to vendor/) or deleted (D: the labs, their tests and
+// the effects and the 66 material samples with their manifests to vendor/) or deleted (D: the labs, their tests and
 // pages, the builders), nothing modified. Once the folder is gone from HEAD (V9), the counts are final.
 const drift = git('diff', '-M100%', '--name-status', TAG, 'HEAD', '--', LIBRARY, 'src/vfxlib', 'packages/vfx/library', 'vendor').split('\n').filter(Boolean)
 const count = { R100: 0, D: 0 }
+let later = 0 // changed or added by 00GameDevs after the tag
 for (const line of drift) {
   const [status, from, to] = line.split('\t')
   if (status === 'A' && /^(?:src\/vfxlib|packages\/vfx\/library)\/[\w-]+\.d\.mts$|^vendor\/README\.md$|^vendor\/thumbs\//.test(from)) continue // V4 adds the card atlas
+  if (since(line)) { later++; continue }
   assert(status in count && from.startsWith(LIBRARY + '/'), 'library drift: ' + line)
   if (to) assert(/^((?:src\/vfxlib|packages\/vfx\/library)|vendor\/00gamedevs(-materials)?)\//.test(to), 'moved somewhere else: ' + line)
   count[status]++
 }
 const tracked = git('ls-files', '--', LIBRARY)
-if (!tracked) assert.deepEqual(count, { R100: 195, D: 43 }, 'the final move table of archive-policy.md')
+if (!tracked) {
+  assert.deepEqual(count, { R100: 195 - SINCE.changed.length, D: 43 }, 'the final move table of archive-policy.md')
+  assert.equal(later, 2 * SINCE.changed.length + SINCE.added.length, 'the files 00GameDevs changed or added since')
+}
 console.log(`${modules.length} modules equal to ${TAG}, each with its .d.mts; library drift ${count.R100} R100 and ${count.D} D${tracked ? ', folder not yet empty' : ', folder empty'}`)
 
 // ---- What runs without a browser

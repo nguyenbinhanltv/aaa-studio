@@ -14,7 +14,7 @@ export const ROOMS: RoomInfo[] = [
   row("trinity", "41–50", "Tam Ấn", say("fire, ice, lightning, benchmark", "lửa, băng, sét, benchmark"), "V8", true), // words: name
   row("koi", "51–60", "Cẩm Lý", say("sword, flow map, spirit beast, socket, animation", "kiếm, flow map, linh thú, socket, animation"), "V8", true), // words: name
   row("prism", "61–70", say("Mixing Desk", "Bàn phối"), say("HDR, dissolve, GPU shards, surroundings, many characters, preset", "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset"), "V9", true),
-  // The 66 material samples of 00GameDevs (MIT): reference only, as the 98 effects of the shelf.
+  // The 66 material samples of 00GameDevs (MIT): reference only, as the effects of the shelf.
   row("materials", "MIT", say("Material Samples", "Mẫu vật liệu"), say("shader, object, oil paint, pixel outline, reference", "shader, vật thể, sơn dầu, viền pixel, tham khảo"), "V9", true),
   ...casts.map(c => row(c.id, c.duration + "s", c.title, "3D · SFX · 360°", "VFX", true)),
 ];
