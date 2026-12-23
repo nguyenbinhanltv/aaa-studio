@@ -12,6 +12,7 @@ import { select } from "./ui/select";
 import { slider } from "./ui/slider";
 import { history } from "./ui/history";
 import { finds, fold } from "./ui/find";
+import { refill } from "./ui/refill";
 /** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
 const SPEEDS: readonly (readonly [number, string])[] = [
@@ -29,6 +30,10 @@ export type { Clip } from "../../packages/project-api/scene";
 export interface TimelineHost {
   /** The clips on the list, in its order. */
   clips(): Clip[];
+  /** The item is loaded: with no clip in clips() it has none. */
+  whole(): boolean;
+  /** The item's file did not come, and its clips are in it. */
+  lost(): boolean;
   /** Start a clip from its first frame. */
   play(name: string): void;
   /** A clip the list leaves out (an old note's). */
@@ -81,7 +86,11 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   const noneText = document.createTextNode(""),
     none = emptyState({ compact: true, hidden: true, hook: "clip-none", say: noneText, actions: [button({ variant: "outline", size: "sm", cmd: "clip.clearFind" }, t("Clear the search"))] });
   none.setAttribute("role", "status");
-  list.prepend(search, none, rows);
+  // A weapon, an empty stage or a model without animation: no list, so nothing to search either.
+  // One whose file did not come has them, but not here.
+  const withoutText = document.createTextNode(""),
+    without = emptyState({ compact: true, hidden: true, hook: "clip-without", say: withoutText });
+  list.prepend(search, none, without, rows);
   /** The clips the search keeps, each group's clips together (Studio U0.2: a group whose clips are not next to each
    *  other no longer gets a second header). Groups keep the order of their first clip; clips keep theirs. */
   const shown = () => {
@@ -96,10 +105,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     return [...by.values()].flat();
   };
   function drawList() {
-    rows.replaceChildren();
+    const list: HTMLElement[] = [];
     let group = "";
     for (const c of shown()) {
-      if (c.group && c.group !== group) rows.append(h("h4", { data: { hook: "clip-group" }, class: "st-clipgroup" }, (group = c.group)));
+      if (c.group && c.group !== group) list.push(h("h4", { data: { hook: "clip-group" }, class: "st-clipgroup [overflow-wrap:anywhere]" }, (group = c.group)));
       const b = button(
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: t("{dur} frames at {c} FPS", { dur: Math.round(c.dur * fpsOf(c)), c: fpsOf(c) }), data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
@@ -109,9 +118,15 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       b.classList.toggle("on", clip?.name === c.name);
       // The clip on the bar (Studio v2 L6): a selection, so aria-current, not a toggle.
       if (clip?.name === c.name) b.setAttribute("aria-current", "true");
-      rows.append(b);
+      list.push(b);
     }
-    none.hidden = !filter || !!rows.childElementCount;
+    // Enter on a row plays it and draws the list anew: the keyboard stays on that row.
+    refill(rows, list, search);
+    const lost = host.lost();
+    without.hidden = !!host.clips().length || !(lost || host.whole());
+    if (!without.hidden) withoutText.data = lost ? t("Its clips are in its file, which did not load.") : t("This item has no clip.");
+    search.hidden = !without.hidden;
+    none.hidden = !filter || !!rows.childElementCount || !without.hidden;
     if (!none.hidden) noneText.data = t("No clip matches “{text}”.", { text: filter });
   }
 
@@ -411,10 +426,13 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // Two lines (U3.2): the seconds over the frame; read as one ("1.51 s frame 91/736") by the tests and a screen reader.
     const s = clip ? `${at.toFixed(2)} s\nframe ${f}/${Math.round(clip.dur * fpsOf(clip))}` : t("No clip chosen");
     if (timeText.data !== s) timeText.data = s;
+    // Held, the scrub says it too, not a bare number of seconds; playing, it is told nothing.
+    attr(scrub.root, "aria-valuetext", clip && (stopped || ended) ? s.replace("\n", " ") : null);
   }
   /** A mark on the track at `at` seconds, `kind` its data-tick; a click goes there. */
   function mark(kind: "swing" | "cut" | "stop" | "cancel" | "hit" | "phase" | "note", at: number, title: string) {
-    const m = h("i", { class: kind === "note" ? "st-tl-mark" : `st-tl-tick st-tl-${kind}`, data: { tick: kind } });
+    // For the mouse: a screen reader has them with their names in Dòng thời gian (ui/lanes.ts), here only bare numbers.
+    const m = h("i", { class: kind === "note" ? "st-tl-mark" : `st-tl-tick st-tl-${kind}`, "aria-hidden": "true", data: { tick: kind } });
     m.style.setProperty("--at", String(at / clip!.dur));
     m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * fpsOf(clip))}`;
     m.onclick = () => {

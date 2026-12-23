@@ -1,0 +1,69 @@
+{
+ "about": "Pictures of the test rooms in rooms.webp, written by tools/studio/vfx-thumbs.mjs --rooms",
+ "width": 256,
+ "height": 144,
+ "columns": 5,
+ "quality": 0.82,
+ "rooms": [
+  {
+   "id": "huyet-hoa",
+   "frame": 186
+  },
+  {
+   "id": "eclipse",
+   "frame": 51
+  },
+  {
+   "id": "arts",
+   "frame": 48
+  },
+  {
+   "id": "brush",
+   "frame": 23
+  },
+  {
+   "id": "tempest",
+   "frame": 77
+  },
+  {
+   "id": "bloom",
+   "frame": 72
+  },
+  {
+   "id": "moon",
+   "frame": 94
+  },
+  {
+   "id": "wyrm",
+   "frame": 140
+  },
+  {
+   "id": "trinity",
+   "frame": 84
+  },
+  {
+   "id": "koi",
+   "frame": 69
+  },
+  {
+   "id": "prism",
+   "frame": 72
+  },
+  {
+   "id": "materials",
+   "frame": 96
+  },
+  {
+   "id": "eclipse-13",
+   "frame": 117
+  },
+  {
+   "id": "crystal-prism-slash",
+   "frame": 116
+  },
+  {
+   "id": "crimson-starburst-leap",
+   "frame": 94
+  }
+ ]
+}

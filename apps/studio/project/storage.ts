@@ -19,6 +19,7 @@ const CONTENT = {
   tree: 'vesper_studio_tree_v1',
   itemPictures: 'vesper_studio_item_pictures_v1',
   roomPictures: 'vesper_studio_room_pictures_v1',
+  library: 'vesper_studio_library_v1',
   refVideo: 'studio-ref-v1',
   shaderPresets: 'studio_shader_presets_v1',
   skillPresets: 'studio_skill_presets_v1',

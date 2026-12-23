@@ -21,7 +21,9 @@
 //             table is checked for its columns only, as no item left has feet the motion lab finds)
 //   compare   at 1366x768 with the dock at 260 px: after Lưu ảnh mốc and So với ảnh mốc one step shows, the
 //             baseline and now under a divider that follows the keys, the steps in a list; the page does not scroll,
-//             Chỗ khác nhau shows the difference, and Phóng to opens the picture large (UX10).
+//             Chỗ khác nhau shows the difference, and Phóng to opens the picture large (UX10);
+//   wide      at 2560x1440 no line of words in the dock is over 800 px long and no table over 960 px, and Soi clip keeps
+//             each part whole in one of its two columns.
 // Writes <buildDir>/studio-ui-dock.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -365,6 +367,10 @@ export async function dock({ open, browser, outDir, errors }) {
   await p2.waitForTimeout(800)
   await p2.evaluate(async () => { await window.__studio.choose('tacet'); window.__studio.ui.show('ws:vfx') })
   await p2.evaluate(() => window.__studio.ui.show('dock:compare'))
+  await p2.waitForTimeout(300)
+  // With no picture yet the buttons lie in one row; the narrow column is for beside the pictures.
+  const tops = await p2.evaluate(() => [...new Set([...document.querySelectorAll('#studio [data-ui="dock"] [data-cmd^="compare."]')].filter((b) => b.checkVisibility()).map((b) => Math.round(b.getBoundingClientRect().top)))])
+  assert.equal(tops.length, 1, 'the buttons of So sánh stand in rows of their own on a wide window: ' + tops)
   await p2.evaluate(() => window.__studio.compare.save('parry'))
   const diffs = await p2.evaluate(() => window.__studio.compare.against('parry'))
   // Studio v2 L7: the move's own steps, as many as its baseline says.
@@ -407,6 +413,31 @@ export async function dock({ open, browser, outDir, errors }) {
   await p2.keyboard.press('Escape'); await p2.waitForTimeout(200)
   assert(!(await p2.$('[data-dialog="compare-zoom"]')), 'Esc does not close the large picture')
   await p2.close()
+
+  // ---- Wide ---------------------------------------------------------------------------------------------------
+  const p3 = await open(2560, 1440)
+  await p3.evaluate(() => window.__studio.ui.show('ws:animation'))
+  report.wide = {}
+  for (const id of ['timeline', 'performance', 'motion', 'measure']) {
+    await p3.evaluate((id) => window.__studio.ui.show('dock:' + id), id)
+    await p3.waitForTimeout(300)
+    report.wide[id] = await p3.evaluate(() => {
+      const seen = (sel) => [...document.querySelectorAll('#studio [data-ui="dock"] ' + sel)].filter((e) => e.checkVisibility())
+      const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width }
+      return { words: Math.round(Math.max(0, ...seen('p').map(words))), tables: seen('table').map((e) => Math.round(e.getBoundingClientRect().width)) }
+    })
+  }
+  report.wide.clip = await p3.evaluate(async () => {
+    await window.__studio.ui.show('tab:clip')
+    const left = (e) => Math.round(e.getBoundingClientRect().left)
+    const seen = (list) => [...list].filter((e) => e.checkVisibility())
+    // The first and the last thing that shows of each part, by the column they stand in.
+    return seen(document.querySelectorAll('#studio [data-pane="clip"] section')).map((s) => [left(seen(s.children)[0]), left(seen(s.children).at(-1))])
+  })
+  say('wide', JSON.stringify(report.wide))
+  for (const id of ['timeline', 'performance', 'motion', 'measure']) assert(report.wide[id].words <= 800 && report.wide[id].tables.every((w) => w <= 960), `the dock at 2560 px, ${id}: ` + JSON.stringify(report.wide[id]))
+  assert(report.wide.clip.length === 4 && report.wide.clip.every(([a, b]) => a === b), 'a part of Soi clip goes over two columns: ' + JSON.stringify(report.wide.clip))
+  await p3.close()
 
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-ui-dock.json'), JSON.stringify(report, null, 2))

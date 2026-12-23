@@ -16,13 +16,13 @@ export function rewind(project,from,kinds=KINDS){
  return project;
 }
 
-// copy: make a duplicate first (named like a duplicate) and rewind that one. Returns the id
+// copy: make a duplicate first (named like a duplicate, or by `name`) and rewind that one. Returns the id
 // of the character that was put back.
-export async function remakeCharacter(root,id,{from,copy=false,suffix=' のコピー',kinds=KINDS}={}){
+export async function remakeCharacter(root,id,{from,copy=false,suffix=' のコピー',name,kinds=KINDS}={}){
  if(!REMAKE_FROM.includes(from))throw new StoreError('bad_request','作り直す工程が正しくありません。');
  const {project:now}=await readProject(characterFolder(id,root));
  if(STEP_ORDER.indexOf(from)>STEP_ORDER.indexOf(progressOf(now).step))throw new StoreError('bad_request','まだ進んでいない工程からは作り直せません。');
- const target=copy?await duplicateCharacter(root,id,{suffix}):id,folder=characterFolder(target,root);
+ const target=copy?await duplicateCharacter(root,id,{suffix,name}):id,folder=characterFolder(target,root);
  await withLock(folder,async()=>{
   const {project,stamp}=await readProject(folder);
   rewind(project,from,kinds);

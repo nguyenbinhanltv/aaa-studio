@@ -3,7 +3,7 @@
 //   English     no Vietnamese in a text, a title, a name for screen readers or a placeholder, but for names, nor in a
 //               command's name or a room's, and axe finds nothing serious in any workspace
 //   both        no text is cut off by its box (one that ends in an ellipsis has its whole text in a title or a name), no
-//               placeholder is longer than its box, no word runs out over the edges of its button (here also the seven steps
+//               placeholder is longer than its box, a hint that names a column names one of the table's, no word runs out over the edges of its button (here also the seven steps
 //               of Xưởng nhân vật, on made-up characters), a button that is off says why in its title, a
 //               checkbox or a switch looks as the kit's own in every panel, the page does not scroll sideways, and the moves of Kỹ năng VFX have
 //               the same parts and versions under them (they are joined by name)
@@ -98,6 +98,11 @@ export async function screens({ browser, base, errors, colorScheme }) {
             if (!dots || !e.closest('[title], [data-tip], [aria-label]')) cuts.push(`${e.tagName}.${String(e.className).slice(0, 30)}: ${e.textContent.trim().slice(0, 70)}`)
             break
           }
+        }
+        // A hint that names a column names one of the table's.
+        for (const e of document.querySelectorAll('#studio p')) {
+          const x = e.checkVisibility() ? e.textContent : '', named = /\(the ([\p{L} ]+) column\)|\(cột ([\p{L} ]+)\)/u.exec(x)?.slice(1).find(Boolean)
+          if (named && ![...document.querySelectorAll('#studio th')].some((h) => h.checkVisibility() && h.textContent.trim() === named)) cuts.push(`no column is called "${named}": ${x.slice(0, 60)}`)
         }
         if (document.documentElement.scrollWidth > innerWidth) cuts.push('the page is wider than the window: ' + document.documentElement.scrollWidth)
         return { texts: [...new Set(texts)], cuts }

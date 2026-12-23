@@ -39,6 +39,8 @@ export function expressionTools(s: LateState, c: LateContext) {
   // ---- the gaze range: on screen at once, saved a moment after the last change, one undo entry per drag
   let timer = 0;
   let saving: Promise<boolean> = Promise.resolve(true);
+  /** Who waits for the save on its way: every change since the last one goes with it. */
+  let waiting: ((saved: boolean) => void)[] = [];
   function range(v: number, record = true): Promise<boolean> {
     const ch = c.chosen.peek();
     if (!ch || !Number.isFinite(v)) return Promise.resolve(false);
@@ -52,21 +54,26 @@ export function expressionTools(s: LateState, c: LateContext) {
         label: t("Eye turn"),
         mergeKey: "avatar.gazeRange:" + id,
         scope: changeScope(c, "expressions"),
-        undo: () => void (c.chosen.peek()?.id === id && range(before, false)),
-        redo: () => void (c.chosen.peek()?.id === id && range(next, false)),
+        undo: () => c.chosen.peek()?.id === id && range(before, false),
+        redo: () => c.chosen.peek()?.id === id && range(next, false),
       });
     window.clearTimeout(timer);
     saving = new Promise((done) => {
+      waiting.push(done);
       timer = window.setTimeout(async () => {
+        const all = waiting;
+        waiting = [];
+        const answer = (saved: boolean) => all.forEach((d) => d(saved));
         try {
-          const r = await c.api.patchGaze(id, s.gazeScale.peek());
+          // The value of this change: the slider may show another character's by now, or the saved one read again.
+          const r = await c.api.patchGaze(id, next);
           const d = s.detail.peek();
           if (d?.id === id) d.gazeScale = r.gazeScale;
-          done(true);
+          answer(true);
         } catch (e) {
           c.toast(t("Could not save the eye turn: {e}", { e: errorWords(e) }));
           if (c.chosen.peek()?.id === id) s.gazeScale.set(s.detail.peek()?.gazeScale ?? 1);
-          done(false);
+          answer(false);
         }
       }, 300);
     });

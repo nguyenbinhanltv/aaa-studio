@@ -83,7 +83,13 @@ export async function tasks({ open, outDir }) {
   await ev(() => window.__studio.ui.toggle('panel:dock'))
   await page.waitForSelector(TOP, { state: 'visible', timeout: 5000 })
   // Its Dừng stops the job; every lock lifts.
-  await page.click(`${TOP} [data-cmd="task.cancel"]`)
+  // While the move it plays runs out, the button says so.
+  report.stopping = await ev((sel) => {
+    const b = document.querySelector(sel)
+    b.click()
+    return [b.textContent, window.__studio.tasks.list().length]
+  }, `${TOP} [data-cmd="task.cancel"]`)
+  assert.deepEqual(report.stopping, ['Đang dừng…', 1], 'Dừng pressed: ' + JSON.stringify(report.stopping))
   await page.waitForFunction(() => window.__studio.tasks.list().length === 0, null, { timeout: 30000 })
   await frames(2)
   assert.equal(await visible(TOP), false, 'the top-bar task stays after the job')

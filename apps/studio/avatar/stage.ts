@@ -110,7 +110,11 @@ export interface StepView {
   dispose(): void;
   /** Still fetching or parsing what it shows. */
   loading?(): boolean;
+  /** Where the head of its figure is (world y), for the close shot; null while there is none. */
+  head?(): number | null;
 }
+
+const FOOT_ROOM = 8; // px
 
 export function avatarStage(
   scene: T.Scene,
@@ -159,9 +163,10 @@ export function avatarStage(
     const all = canvas!.getBoundingClientRect(),
       box = (side: keyof typeof over) => (over[side]?.checkVisibility() ? over[side]!.getBoundingClientRect() : null),
       top = box("top")?.bottom ?? all.top,
+      foot = box("foot"),
       width = (box("right")?.left ?? all.right) - all.left,
-      // A little air under the feet: a figure at rest sways, and stood on the frame's edge or a pixel under it.
-      height = (box("foot")?.top ?? all.bottom) - (box("foot") ? 8 : 0) - top,
+      // A walking foot comes a little lower than a standing one: room for it above the frame.
+      height = (foot ? foot.top - FOOT_ROOM : all.bottom) - top,
       s = Math.min(width / all.width, height / all.height);
     // The frame of the picture steps takes the whole viewport: hardly anything is seen of the spot.
     if (!(s > 0.2)) return c.clearViewOffset();
@@ -233,7 +238,7 @@ export function avatarStage(
     },
     /** The turn (rad) that shows the front of what stands on the spot to the camera. */
     facing: () => (camera ? Math.atan2(camera.position.x - at.x, camera.position.z - at.z) : 0),
-    head: () => at.y + 1.55,
+    head: () => view?.head?.() ?? at.y + 1.55,
     top: () => size.tall + 0.1,
     /** Where the meshes of the step lie on the page (px), vertex by vertex: for the tests, not for a frame. */
     figure() {

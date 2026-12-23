@@ -253,11 +253,11 @@ Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are
 | POST `<base>/import` | `.charakit` bytes | 201, the imported character (new id) |
 | GET, PATCH, DELETE `<base>/<id>` | PATCH `{name}` | GET adds `files: {source, vrm, expressions}`, `info`, `vrmSize`, `gazeScale`, `integrated`, `warnings`; DELETE moves it to `.trash` and answers `{ok, id}` |
 | POST `<base>/<id>/restore` | — | the character, back from `.trash` with everything its folder held (the one deleted last under this id); 404 when there is none, 409 when the id is in use |
-| POST `<base>/<id>/duplicate` | — | 201, the copy |
+| POST `<base>/<id>/duplicate` | `{name?}` (the copy's name) | 201, the copy |
 | PUT `<base>/<id>/thumbnail?kind=custom\|snapshot` | image or video bytes | the character |
 | GET `<base>/<id>/files/<path>` | — | a file the character lists (Range supported) |
 | GET `<base>/<id>/export.vrm`, `<base>/<id>/export.charakit` | — | downloads |
-| POST `<base>/<id>/remake` | `{from, copy}` | the character (201 for a copy) |
+| POST `<base>/<id>/remake` | `{from, copy, name?}` | the character (201 for a copy) |
 | GET, PATCH `<base>/<id>/early` | `{features?, marks?, proportion?, threeView?, meshSource?, turn?}`; `meshSource` is `tripo`, `agent` or `file` (step Ảnh only), `turn` (`head` or `body`) turns the user's own file a quarter | the data of steps 1–4 |
 | PUT `<base>/<id>/early/source` | PNG, JPEG or WebP bytes; `X-Filename` (URL-encoded) | the data of steps 1–4 |
 | PUT `<base>/<id>/early/model/<head or body>` | binary FBX bytes, up to 256 MB; `X-Filename` | the data of steps 1–4; `bad_model` or `rigged_model` when it cannot be used. Mesh source `file` only |

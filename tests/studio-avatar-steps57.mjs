@@ -11,13 +11,15 @@
 //             puts it back; Lắc thử moves the swaying hair
 //   faces     on Biểu cảm an expression moves its morph, at the strength set; the eyes turn left; blink switches
 //   flow      remake from Rig; the agent's expressions request (begin locks Độ xoay mắt, complete moves on); Độ xoay mắt
-//             scales the eyes' turn, is saved, undone (Ctrl+Z) and redone; Sang Chạy thử
+//             scales the eyes' turn, is saved, undone (Ctrl+Z) and redone; set, and a note for the agent typed, then
+//             another character chosen at once: both stay with the first one; Sang Chạy thử
 //   motion    Chạy thử: walk runs, pauses (Shift+U) and goes on, Đứng chờ and Đứng yên; a VRMA added runs; a file that
 //             is not a VRMA is refused with the Vietnamese words; Hoàn tất asks first (Hủy keeps Chạy thử, U0.5)
 //   clear     in each of the four steps the whole figure stands between the strip and the step's frame, at 1024x700 and
-//             1366x768
+//             1366x768, all through the walk
 //   memory    going through Rig, Biểu cảm, Chạy thử and Đã xong three times leaves the renderer's geometries and
 //             textures where they were; one WebGL context; an idle Chạy thử writes no DOM; no page errors
+//   size      a file of over a megabyte is written the page's way: 1,2 MB in Vietnamese, 1.2 MB in English
 // Writes <buildDir>/studio-avatar-steps57.json and .png.
 //   node tests/studio-avatar-steps57.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -192,6 +194,9 @@ try {
   assert(await run('avatar.step', 'expressions'))
   await loaded('expressions')
   await boxes('expressions', 1)
+  // The user goes on when they like: no line of what the step waits for, as the others have.
+  const waits = () => v(() => [...document.querySelectorAll('#studio [data-hook="avatar-pane"] p')].filter((p) => p.checkVisibility() && /^Đi tiếp khi: /.test(p.textContent)).length)
+  assert.equal(await waits(), 0, 'Biểu cảm says what it waits for')
   assert(await run('avatar.face', 'surprised'))
   await frames()
   const full = (await probe()).morph
@@ -251,6 +256,22 @@ try {
   assert.equal(await saved(), 2, 'the redone gaze range is not saved')
   report.gaze = { outer: [outer1, p.lookOuter], eye: [at1, p.leftEye] }
   say('gaze range: outer', outer1, '->', p.lookOuter, '· eye', at1, '->', p.leftEye, '· saved, undone, redone')
+  // Another character chosen at once: the range just set and the note just typed stay with the one they were for.
+  const twin = await v((id) => window.__studio.avatar.api.duplicateCharacter(id, 'Bản thứ hai').then((d) => d.id), c.id)
+  await refresh()
+  const note = page.getByLabel('Cần sửa gì ở biểu cảm')
+  await note.fill('Vui: miệng mở to hơn')
+  await v((id) => { const { commands } = window.__studio; void commands.run('avatar.gazeRange', 1.5); void commands.run('avatar.pick', id) }, twin)
+  await page.waitForTimeout(800)
+  await loaded('expressions')
+  report.twin = { saved: await saved(), its: (await late()).gazeScale, note: [await note.inputValue()] }
+  await run('avatar.pick', c.id)
+  await page.waitForTimeout(300)
+  await loaded('expressions')
+  report.twin.note.push(await note.inputValue())
+  assert.deepEqual(report.twin, { saved: 1.5, its: 2, note: ['', 'Vui: miệng mở to hơn'] }, 'a quick change of character')
+  await v((id) => window.__studio.avatar.api.deleteCharacter(id), twin)
+  await refresh()
   assert(await run('avatar.review'))
   await refresh()
   assert.equal((await st()).place, 'review')
@@ -322,7 +343,8 @@ try {
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps57.png') })
 
   // ---- clear ----
-  // The first look shows the whole figure: the strip of steps not over its head, the step's frame not over its feet.
+  // The first look shows the whole figure: the strip of steps not over its head, the step's frame not over its feet. Biểu
+  // cảm opens on the head and shoulders, close; Toàn thân there shows the whole figure, and the next step does again.
   report.clear = {}
   for (const [width, height] of [[1024, 700], [1366, 768]]) {
     await page.setViewportSize({ width, height })
@@ -330,13 +352,29 @@ try {
       await run('avatar.step', p)
       await loaded(p)
       await page.waitForTimeout(900)
-      const at = await v(() => {
+      // Over `ms`: the least room there is above the head and under the feet.
+      const look = (ms = 0) => v((ms) => new Promise((done) => {
         const box = (ui) => document.querySelector(`#studio [data-ui="${ui}"]`).getBoundingClientRect()
-        const f = window.__studio.avatar.figure()
-        return { head: Math.round(f.top - box('avatar-steps').bottom), feet: Math.round(box('avatar-frame').top - f.bottom), height: Math.round(f.bottom - f.top) }
-      })
+        const end = performance.now() + ms
+        let head = Infinity, feet = Infinity
+        const step = () => {
+          const f = window.__studio.avatar.figure()
+          head = Math.min(head, Math.round(f.top - box('avatar-steps').bottom))
+          feet = Math.min(feet, Math.round(box('avatar-frame').top - f.bottom))
+          if (performance.now() < end) requestAnimationFrame(step)
+          else done({ head, feet, height: Math.round(f.bottom - f.top), shot: document.querySelector('#studio [data-act="shot"]').value })
+        }
+        step()
+      }), ms)
+      if (p === 'expressions') {
+        const close = (report.clear[`${p} ${width}, close`] = await look())
+        assert(close.shot === 'portrait' && close.head >= 0 && close.height > 1000, `Biểu cảm does not open on the head at ${width}x${height}: ` + JSON.stringify(close))
+        await run('camera.shot', 'full')
+        await page.waitForTimeout(900)
+      }
+      const at = await look(p === 'review' || p === 'finished' ? 1500 : 0) // the whole walk, not one moment of it
       report.clear[`${p} ${width}`] = at
-      assert(at.head >= 0 && at.feet >= 0 && at.height > 250, `the figure in ${p} at ${width}x${height}: ` + JSON.stringify(at))
+      assert(at.shot === 'full' && at.head >= 0 && at.feet >= 0 && at.height > 250, `the figure in ${p} at ${width}x${height}: ` + JSON.stringify(at))
     }
   }
   say('clear of the strip and the frame:', JSON.stringify(report.clear))
@@ -366,6 +404,39 @@ try {
   await v(() => window.__studio.ui.show('ws:sfx'))
   await page.waitForTimeout(200)
   assert.equal((await v(() => window.__studio.avatar.stage())).visible, false, 'the VRM stays on stage after leaving')
+
+  // ---- size ----
+  const english = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })).newPage()
+  await english.goto(demoURL(base + '?ws=charakuru&avatars=mock'))
+  await english.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  report.size = []
+  for (const p of [page, english]) {
+    await p.evaluate(async () => {
+      const s = window.__studio, api = s.avatar.api, get = api.getCharacter
+      await s.ready
+      // The sample VRM with 1.2 million bytes of nothing after its meshes.
+      api.getCharacter = async (id) => {
+        const d = await get.call(api, id), pad = 1200000
+        if (!d.files.vrm) return d
+        const was = new Uint8Array(await (await fetch(d.files.vrm)).arrayBuffer()), glb = new Uint8Array(was.length + pad), head = new DataView(glb.buffer)
+        glb.set(was)
+        head.setUint32(8, glb.length, true)
+        const bin = 20 + head.getUint32(12, true)
+        head.setUint32(bin, head.getUint32(bin, true) + pad, true)
+        return { ...d, files: { ...d.files, vrm: URL.createObjectURL(new Blob([glb])) } }
+      }
+      s.ui.show('ws:charakuru')
+      await s.avatar.refresh()
+      const all = s.avatar.state().characters
+      await s.commands.run('avatar.pick', all.find((c) => c.place !== 'finished').id)
+      await new Promise((r) => setTimeout(r, 300))
+      await s.commands.run('avatar.pick', all.find((c) => c.place === 'finished').id)
+    })
+    await p.waitForFunction(() => / MB$/.test(document.querySelector('#studio [data-late="file-facts"] [data-fact="size"]')?.textContent), null, { timeout: 15000 })
+    report.size.push(await p.evaluate(() => document.querySelector('#studio [data-late="file-facts"] [data-fact="size"]').textContent))
+  }
+  assert.deepEqual(report.size, ['1,2 MB', '1.2 MB'], 'the size of a file in Vietnamese and in English')
+  await english.close()
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-avatar-steps57.json'), JSON.stringify(report, null, 2))
   say('passed ->', path.join(outDir, 'studio-avatar-steps57.json'))

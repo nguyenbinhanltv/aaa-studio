@@ -9,16 +9,16 @@
     <title>AAA Studio</title>
   </head>
   <body class="project-home">
-    <header class="flex items-center gap-3 px-6 py-3">
-      <i class="brand-mark" aria-hidden="true"></i>
-      <strong class="text-md font-semibold">AAA Studio</strong>
-      <button data-page-lang type="button" title="English / Tiếng Việt" class="ml-auto h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"></button> <!-- words: name -->
-      <button id="home-theme" data-page-theme type="button" class="h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"></button>
+    <header class="flex items-center gap-3 px-6 py-3 max-[480px]:gap-2 max-[480px]:px-4">
+      <!-- The front page, where a package brings one; on a phone the mark alone. -->
+      <a href="/" class="inline-flex min-h-8 items-center gap-3 rounded-sm text-fg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><i class="brand-mark" aria-hidden="true"></i><strong class="text-md font-semibold whitespace-nowrap max-[480px]:sr-only">AAA Studio</strong></a>
+      <button data-page-lang type="button" title="English / Tiếng Việt" class="ml-auto h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium whitespace-nowrap text-fg max-[480px]:px-3 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"></button> <!-- words: name -->
+      <button id="home-theme" data-page-theme type="button" class="h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium whitespace-nowrap text-fg max-[480px]:px-3 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"></button>
     </header>
     <main class="mx-auto box-border w-full max-w-[1120px] flex-1 px-6 pt-10 pb-12">
       <h1 class="m-0 text-xl font-semibold"><span data-l="en">Projects</span><span data-l="vi">Dự án</span></h1>
       <p id="home-hint" role="status" class="mt-1 mb-6 text-dim"><span data-l="en">Choose a project to start editing.</span><span data-l="vi">Chọn dự án để bắt đầu chỉnh sửa.</span></p>
-      <div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4">
         <section id="project-list" class="contents" aria-label="Your projects" data-vi="Dự án của bạn"></section>
         <form id="create-project" class="flex min-h-64 flex-col justify-center gap-3 rounded-2xl border border-dashed border-edge p-5">
           <h2 class="m-0 text-md font-semibold"><span data-l="en">New project</span><span data-l="vi">Dự án mới</span></h2>

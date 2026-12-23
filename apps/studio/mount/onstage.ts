@@ -1,6 +1,5 @@
 // Putting an item on stage: its stand, its clips and moves, the camera, and what the shell says of it; taken out of
 // apps/studio/studio.ts (U4.2).
-import { t } from "../lang";
 import { mode as control } from "../arenas/mode";
 import type { ShellHost } from "../project/host";
 import { roomOf, type studioNotes } from "../notes";
@@ -8,7 +7,7 @@ import { toast } from "../toast";
 import { history } from "../ui/history";
 import type { timelineLanes } from "../ui/lanes";
 import { effect, type Signal } from "../ui/store";
-import type { WorkspaceId } from "../workspaces";
+import { workspace, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { pageLoader } from "./loading";
 import type { Moves } from "./moves";
@@ -48,6 +47,8 @@ export function itemStage(o: {
   const { isBoss, own, apart, avatar, showcase: AVATAR, playable, restClip, made, saved } = cast;
   const { loaded, bring, needFight, fightFirst } = o.page;
   const showcaseClip = AVATAR?.clip ?? "";
+  /** Closes the last message about a file that did not come: a new one takes its place. */
+  let unsay = () => {};
   const { title } = sh;
   function sync() {
     // In Xưởng nhân vật the bar names the character being made (apps/studio/avatar/workspace.ts).
@@ -111,7 +112,8 @@ export function itemStage(o: {
     moves.drop();
     o.skill()?.start(0);
     o.unrig();
-    const wasBoss = isBoss();
+    const wasBoss = isBoss(),
+      retried = it === cast.item && !!cast.missing() && !playable.has(it.id);
     modes.sharedStage();
     cast.show(it);
     cam.setShot(cam.shot);
@@ -136,9 +138,14 @@ export function itemStage(o: {
         if (who)
           void who.load().then((ok) => {
             if (own() !== who || control.captured) return;
-            if (!ok && playable.has(it.id)) return toast(t("Could not load {name}. In Project, import exactly {file}, save, then open it again.", { name: it.name, file: playable.get(it.id)!.entry.file ?? "" }));
-            if (!ok && (made.has(it.id) || saved.has(it.id))) return toast(t("Could not load the VRM of {name}: {error}", { name: it.name, error: who.error }), { error: true });
-            if (!ok) return toast(t("The file {url} is missing: rebuild it by docs/production/assets.md", { url: AVATAR?.url ?? it.name }));
+            if (!ok) {
+              tl.refresh();
+              // The picture says it (./character.ts). A page over the picture (Thư viện VFX) leaves it to a message, and so
+              // does a second try from the card, which would change nothing on screen.
+              if (!workspace(sh.ws()).main && !retried) return;
+              unsay();
+              return void (unsay = toast(cast.missing(), { error: made.has(it.id) || saved.has(it.id) }));
+            }
             if (who === avatar) {
               o.vfx()?.clipsReady();
               o.sourcesRev.set(o.sourcesRev.peek() + 1);

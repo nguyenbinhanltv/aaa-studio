@@ -8,13 +8,14 @@ import type { avatarStage } from "../avatar/stage";
 import type { AvatarApi } from "../avatar/api";
 import type { mockAvatarApi } from "../avatar/mock";
 import type { ShellHost } from "../project/host";
+import type { Shot } from "../stagekit/shots";
 import { toast } from "../toast";
 import { h } from "../ui/dom";
 import { computed } from "../ui/store";
 import type { WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import { onWorkspace } from "./router";
-import type { Item, Shell } from "./parts";
+import type { Camera, Item, Shell } from "./parts";
 
 export function workshopWorkspace(o: {
   sh: Pick<Shell, "ws" | "tabs" | "viewport" | "title">;
@@ -25,14 +26,32 @@ export function workshopWorkspace(o: {
   data: { api: AvatarApi; agent: ReturnType<typeof mockAvatarApi>["agent"] | null };
   /** clean(): the floor under what stands; cut(): the camera there at once; rest(): no move goes on. */
   stage: { clean(): void; cut(): void; rest(): void };
+  cam: Pick<Camera, "shot" | "setShot">;
+  /** The camera's buttons follow. */
+  sync(): void;
   choose(it: Item): void;
   setWorkspace(id: WorkspaceId): void;
   /** The picture of the next drawn frame (apps/studio/qa.ts). */
   picture(): Promise<HTMLCanvasElement>;
 }) {
-  const { sh, host, cast } = o;
+  const { sh, host, cast, cam } = o;
   const { name: titleName, sub: titleSub } = sh.title;
   const shown = computed(() => sh.ws() === "charakuru");
+  /** Biểu cảm opens on the head and shoulders, where the faces are; the angle from before comes back with the next step,
+   *  unless another one was chosen there. */
+  let before: Shot | null = null;
+  function onStep(p: string | null) {
+    const faces = p === "expressions";
+    if (faces === (before !== null)) return;
+    if (faces) {
+      before = cam.shot;
+      cam.setShot("portrait");
+    } else {
+      if (cam.shot === "portrait") cam.setShot(before!);
+      before = null;
+    }
+    o.sync();
+  }
   // Its part of the browser.
   const avatarSection = h("section", { class: "sh-panel av-browser", data: { pane: "workshop" } });
   const workshop = avatarWorkshop({
@@ -50,6 +69,7 @@ export function workshopWorkspace(o: {
     },
     // Round A7: the picture of the view a free request carries (the next drawn frame, apps/studio/qa.ts).
     picture: o.picture,
+    onStep,
   });
   /** __studio.avatar: the workspace, plus the mock's agent for the tests. */
   const avatarApi = Object.assign(workshop, {

@@ -20,7 +20,7 @@ What tests, tools and agents hold on to in the Studio page: `data-*` attributes,
 | `[data-fail="<id>"]` | U1.2: in **Hiệu ứng**, the `role="alert"` block of a reference card whose file did not load, with **Thử lại** (`data-cmd="lib.room"`). |
 | `[data-ui="avatar-steps"]`, `[data-ui="avatar-frame"]` | **Xưởng nhân vật**: the strip of steps at the top of the viewport cell and the frame at its foot (`apps/studio/avatar/workspace.ts`). On steps Nguồn and Ảnh the frame fills the viewport under the strip (`data-wide`) and the camera bar goes. |
 | `[data-ui="stage-empty"]` | U4.8 (`apps/studio/mount/emptystage.ts`): the card over the picture of **Nhân vật** and **Hoạt ảnh** while the project's stage stands empty (item `stage`), with **Mở Tài nguyên**; hidden otherwise. |
-| `[data-ui="stage-missing"]` | `apps/studio/mount/character.ts`: the card over the picture while the file of the item chosen did not come (a character not on this computer), with the next step (**Mở Tài nguyên**, or **Thử lại**); hidden otherwise, and in **Thư viện VFX**. |
+| `[data-ui="stage-missing"]` | `apps/studio/mount/character.ts`: the card over the picture while the file of the item chosen did not come (a character not on this computer), with the next step (**Mở Tài nguyên**, or **Thử lại**); hidden otherwise, and in **Thư viện VFX**. It lies in a `role="status"`, and it is the one place that says so: a message comes only over the grid of **Thư viện VFX** and after **Thử lại**. |
 | `[data-ui="avatar-start"]` | **Xưởng nhân vật** with no character: the two cards on the viewport (`apps/studio/avatar/start.ts`); `[data-hook="avatar-road"]` is the seven steps in the Bước tab. |
 | `[data-ui="avatar-action"]` | The foot of the Bước tab: the step's main button, `[data-why="step-action"]` the line that says why it is off, and the agent's progress while it works. |
 | `[data-ui="avatar-sheet"]` | The tools of steps 1 to 3 inside the frame (`apps/studio/avatar/steps/`); each step's part is `[data-pane="source"]`, `"images"` or `"candidates"`, here and in the Bước pane. |
@@ -144,7 +144,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `tree`, `tree-find`, `tree-item`, `tree-none`, `item-picture`, `open-notes` | The item tree (`apps/studio/tree.ts`): the tree, its search box, a row (`[data-item]`, `aria-selected`), the line when nothing matches, a row's picture and its number of open notes. |
 | `picture` | The picture for the keyboard and a screen reader (`apps/studio/ui/shell.ts`): an empty canvas over the viewport cell that takes the focus (F6), its item and its keys as its description; the commands `camera.left`, `right`, `up`, `down`, `closer` and `away` (`apps/studio/mount/staging.ts`) turn and zoom while it shows. Hidden wherever the camera's bar is. |
 | `rig-missing` | Rig: what the same item is missing, in place of its numbers. |
-| `model-drop` | Over the picture while a file is dragged over the Studio: what can be dropped (`apps/studio/characters/drop.ts`). |
+| `model-drop` | Over the picture while a file is dragged over the Studio: what can be dropped, or (`data-takes="false"`) that this workspace takes no file (`apps/studio/characters/drop.ts`). |
 | `picker` | The one-row item picker. |
 | `clip-group` | A group's heading in the clip list. |
 | `timeline`, `scrub`, `rate` | The transport: the bar, its range input, the group of Tốc độ, Lặp and Tại chỗ. |
@@ -157,7 +157,8 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `field-error` | The reason under a labelled field (`field()` in `apps/studio/ui/field.ts`), `role="alert"`; hidden while there is none. |
 | `command-input`, `command-list`, `command-group`, `command-heading`, `command-item`, `command-label`, `command-match`, `command-empty` | A command list (`apps/studio/ui/command.ts`), as in the search: the box, the list, a group and its heading, a row (`data-id`, `aria-disabled`), its name, the matched letters, the line when nothing matches. |
 | `control-check`, `control-range` | A project's own control (`apps/studio/controls.ts`): a checkbox, a slider (`data-ctl`). |
-| `no-bones` | **Soi clip** on an item without a skeleton: the line that stands in for its two bone parts. |
+| `no-bones` | **Soi clip** on an item without a skeleton: the line that stands in for its bone parts and the attached clip. |
+| `clip-without` | The clip list's words on an item that has no clip (a weapon, an empty stage), or whose file did not load. |
 | `clip-none` | The clip list's words when no clip matches the search, with **Xóa ô tìm**. |
 | `note-picture`, `note-saving`, `note-problem`, `note-actions`, `note-reply`, `note-group` | Ghi chú: the picture one draws on, the line that says it is being saved, why a save failed, a card's buttons, the agent's answer, a heading in the list. |
 | `item-facts`, `item-figures`, `item-hint`, `item-cost`, `model-card`, `skeleton-table`, `spine-note` | Sổ nhân vật and Hiệu năng: name and value rows, the large numbers, a line of explanation, the item's cost, a model opened from this computer (`data-id`), the skeletons, the Spine note. |
@@ -179,7 +180,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `dossier-status`, `dossier-empty`, `dossier-brief`, `dossier-spec`, `dossier-check`, `dossier-step`, `dossier-job`, `dossier-result`, `dossier-table`, `dossier-budget`, `dossier-still` | Hồ sơ (`apps/studio/vfx/dossier.ts`): its state, the line when there is none, `brief.md`, what the check says of the whole spec, a field's faults (`data-field`), a step, a job (`data-step`), its result, a table read from a report (`data-rows`), the frame budget, a picture. |
 | `sfx-search`, `sfx-groupby`, `sfx-group`, `sfx-stage`, `sfx-title`, `sfx-plots`, `sfx-canvas`, `sfx-playhead`, `sfx-measured`, `sfx-numbers`, `sfx-facts`, `sfx-uses`, `sfx-link`, `sfx-note`, `sfx-level` | Thư viện SFX (`apps/studio/sfx/panel.ts`): the search, the grouping, a group's heading, the sound's page with its title, the two plots and their canvases, the play head, what the measuring says, every number, the facts in the inspector, where the sound is used with its links, a note, the level row. |
 | `status-hints`, `status-keys` | The status bar: what the pointer does on the picture, with the fight's own buttons during a fight; the shell's keys. |
-| `practice-bar`, `practice-keys` | The Phòng tập's bar in the transport row, and in it the keys of who fights. |
+| `practice-bar`, `practice-keys`, `practice-away` | The Phòng tập's bar in the transport row, and in it the keys of who fights; in its browser, the line that says the character on stage cannot fight and is put away. |
 | `avatar-tools`, `avatar-thumb`, `avatar-name`, `avatar-step`, `avatar-twin`, `avatar-state`, `avatar-step-label` | Xưởng nhân vật, Danh mục: its tools, a character's picture, name, step, what tells it from another of the same name, and state; the words of a step in the strip. |
 | `avatar-pane`, `avatar-road`, `avatar-frame-note` | The Bước tab, the seven steps before there is a character, the line in the step's frame. |
 | `avatar-source`, `avatar-tips` | Step Nguồn: the source picture, what makes a good one. |

@@ -10,8 +10,9 @@
 //   lock       begin: the dialog closes, the character locks (strip, rename), a task, the notice
 //   progress   the work list in Vietnamese (the server sends its store's English), the step, the line, the task
 //   stop       avatar.stop asks first (Hủy keeps the work), then stops: the request ends, the agent is told to stop
-//   complete   the agent registers 8 images and completes: the character moves to Ảnh
+//   complete   the agent registers 8 images and completes: the character moves to Ảnh, also said in another workspace
 //   fail       the reason in the notice and the browser's badge until Đóng lỗi
+//   away       in another workspace a message says what the agent did, and Mở xưởng leads to its character
 //   take back  Rút lại in the waiting dialog: the request ends, the agent's begin is told to stop
 //   time limit past the limit: Quá hạn in the notice, the row and Tiến trình; Đóng việc (asked) keeps what the agent
 //              saved; Rút lại (asked) puts the character back
@@ -258,8 +259,8 @@ try {
     rename: window.__studio.commands.list().find((c) => c.id === 'avatar.rename').enabled,
     tasks: window.__studio.tasks.list().map((t) => t.label),
     kinds: window.__studio.tasks.list().map((t) => t.kind),
-    // U1.4: the request is a background task: Đo tất cả and Quét tất cả stay on.
-    jobs: window.__studio.commands.list().filter((c) => c.id === 'perf.measureAll' || c.id === 'motion.scanAll').map((c) => c.enabled),
+    // U1.4: the request is a background task: Chuỗi frame and Quét tất cả stay on. (Đo tất cả needs an item with moves.)
+    jobs: window.__studio.commands.list().filter((c) => c.id === 'qa.sequence' || c.id === 'motion.scanAll').map((c) => c.enabled),
   }))
   n = await notice()
   assert(s.locked && s.request.stage === 'lock' && lockUi.strip && !lockUi.rename && lockUi.tasks.includes('Agent: Vẽ 8 ảnh và 3 ảnh ba mặt') && n.state === 'working', 'begin does not lock: ' + JSON.stringify({ s: s.request, lockUi, n }))
@@ -297,8 +298,13 @@ try {
   r = await node('pipelines/avatar/register-images.mjs', folderOf(A), imagesConfig())
   assert.equal(r.code, 0, 'register-images: ' + r.err)
   assert.equal((await agent('progress', q.url, q.id, '--step', '5/5', '--line', 'ghi ảnh')).code, 0)
+  // Another workspace shows when the agent ends: a message says it there.
+  await refresh()
+  await run('ui.show', 'ws:animation')
   r = await agent('complete', q.url, q.id)
   assert.equal(r.code, 0, 'complete: ' + r.err)
+  await page.waitForFunction(() => window.__toasts.some((t) => /^Agent đã xong: .+ \(.+\)/.test(t)), null, { timeout: 20000 })
+  await run('ui.show', 'ws:charakuru')
   await refresh()
   s = await st()
   assert(!s.request && s.place === 'images' && s.log.includes('Xong: sang Bước 2 · Ảnh'), 'complete: ' + JSON.stringify({ place: s.place, log: s.log.slice(0, 4) }))
@@ -315,6 +321,23 @@ try {
   await page.click('#studio [data-hook="avatar-pane"] [data-notice] [data-act="stop"]')
   await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
   say('fail: the reason until Đóng lỗi')
+
+  // ---- from another workspace: what the agent did is said there, with the way back
+  q = await ask('models')
+  await run('ui.show', 'ws:animation')
+  await agent('begin', q.url, q.id)
+  await page.waitForFunction(() => window.__studio.avatar.state().request?.stage !== 'copied', null, { timeout: 20000 })
+  assert.equal((await agent('fail', q.url, q.id, '--reason', 'Tripo hết lượt')).code, 0)
+  await page.waitForFunction(() => document.querySelector('[data-hook="toast"][data-kind="error"]')?.textContent.includes('Tripo'), null, { timeout: 20000 })
+  report.away = { ws: await v(() => window.__studio.ui.workspace().id), said: await v(() => document.querySelector('[data-hook="toast"][data-kind="error"] span').textContent) }
+  await page.click('[data-hook="toast"][data-kind="error"] button:has-text("Mở xưởng")')
+  await page.waitForFunction(() => window.__studio.ui.workspace().id === 'charakuru', null, { timeout: 5000 })
+  report.away.back = (await st()).chosen === A
+  assert.deepEqual([report.away.ws, /^Agent đã dừng: .+ \(.+\)\. .*Tripo hết lượt/.test(report.away.said), report.away.back], ['animation', true, true], 'away: ' + JSON.stringify(report.away))
+  await refresh()
+  await run('avatar.stop')
+  await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
+  say('away: a failure is said in another workspace, Mở xưởng leads back')
 
   // ---- take back from the waiting dialog
   q = await ask('models', { keep: true })

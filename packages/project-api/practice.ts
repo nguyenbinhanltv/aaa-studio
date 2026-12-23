@@ -207,6 +207,9 @@ export interface PracticeCapability {
   fighters: FighterEntry[]
   /** id, label, title of each opponent the Phòng tập offers. */
   opponents: readonly (readonly [string, string, string])[]
+  /** Keys of the fight itself, whoever fights, that no fighter's `help` names: the key and what it does. The Studio shows
+   *  them in its guide and on the fight's bar. */
+  keys?: readonly (readonly [key: string, what: string])[]
   /** The opponent faced until the person picks another (an id of `opponents`); the first one when left out. */
   opponent?: string
   /** The Phòng tập takes the controls: the fighter in its rest stance and clean, then the fighter `fighter` makes on

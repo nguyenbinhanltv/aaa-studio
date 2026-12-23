@@ -39,6 +39,8 @@ export interface VendorEntry {
 /** Where an effect placed in the Studio's scene goes: called after each pose. */
 export interface Placed {
   origin: T.Vector3;
+  /** The origin is on the ground, not at a hand or a blade. */
+  ground(): boolean;
   after(group: T.Object3D): void;
 }
 /** A reference effect as the reference room and the Studio's scene use it. */
@@ -93,8 +95,8 @@ function seen(object: () => T.Object3D | undefined, visible: boolean): Pass {
 
 /** The effect `make()` built, mounted in `scene` and drawn by `gl` with `camera`; `redraw` asks the room's viewport for a
  *  frame, which calls back render(). With `placed` (Studio v2 V4, "Đặt vào cảnh"), `scene` is the Studio's own: only
- *  the effect's objects are touched, the stand-in weapon turns about `placed.origin`, and after each pose(seconds)
- *  `placed.after` moves the group there. */
+ *  the effect's objects are touched, the stand-in weapon turns about `placed.origin` (1.3 m over it where that is the
+ *  ground, `placed.ground()`), and after each pose(seconds) `placed.after` moves the group there. */
 export function vendorSource(
   entry: VendorEntry,
   make: (options: object) => unknown,
@@ -152,7 +154,7 @@ export function vendorSource(
     while (elapsed < seconds) {
       const next = Math.min(seconds, elapsed + STEP);
       if (weapon) {
-        weapon.position.set(0, 1.3, 0);
+        weapon.position.set(0, !placed || placed.ground() ? 1.3 : 0, 0);
         if (placed) weapon.position.add(placed.origin);
         weapon.rotation.set(0, next * 5, 0.35 * Math.sin(next * 5));
         weapon.updateMatrixWorld(true);

@@ -7,7 +7,9 @@ import { mode as control } from "../arenas/mode";
 import type { PracticeCtx } from "../arenas/practice";
 import { isOpponent, keysOf, practicePanel, type Opponent } from "../arenas/practice-panel";
 import type { ShellHost } from "../project/host";
+import { resources } from "../project/installed";
 import type { ProjectSession } from "../project/lifecycle";
+import { watchDocument } from "../project/session";
 import { projectKey } from "../project/storage";
 import { toast } from "../toast";
 import { fire, type Command } from "../ui/commands";
@@ -17,9 +19,9 @@ import type { Cast } from "./cast";
 import type { Item, Shell } from "./parts";
 
 export function practiceRoom(o: {
-  session: Pick<ProjectSession, "project" | "stage" | "caps">;
+  session: Pick<ProjectSession, "project" | "stage" | "caps" | "own">;
   sh: Pick<Shell, "ws" | "section" | "transport" | "pop">;
-  cast: Pick<Cast, "item" | "find" | "isBoss" | "show" | "fighterOf" | "playable">;
+  cast: Pick<Cast, "item" | "find" | "own" | "isBoss" | "show" | "fighterOf" | "playable">;
   host: Pick<ShellHost, "boss" | "dummy">;
   dummy: { readonly on: boolean };
   /** The id of the item on stage. */
@@ -72,13 +74,40 @@ export function practiceRoom(o: {
       // A browser that keeps nothing: they hold for this page.
     }
   };
-  const roomFighter = computed(() => (!standIn() && fighterOf.has(o.onStage()) ? o.onStage() : ""));
+  /** The fighters whose model the project does not have: the card says so, and the stand-in stands and fights for them. */
+  const missing = signal<readonly string[]>([]);
+  const lacks = (id: string) => (missing().includes(id) ? t("Model missing: in Project, import {file} and save", { file: playable.get(id)?.entry.file ?? "" }) : undefined);
+  /** The item on stage fights as itself. */
+  const own = () => fighterOf.has(cast.item.id) && !standIn.peek() && !missing.peek().includes(cast.item.id);
+  // A model is told by its file's hash; an old server that sends none leaves it to the load.
+  session.own(
+    watchDocument((doc) => {
+      if (!doc.modelHashes) return;
+      const held = Object.values(doc.modelHashes);
+      void resources().then(({ pins }) => {
+        const now = Object.keys(pins).filter((hash) => fighterOf.has(pins[hash]) && !held.includes(hash)).map((hash) => pins[hash]);
+        if (now.join() === missing.peek().join()) return;
+        const had = own();
+        missing.set(now);
+        if (sh.ws.peek() !== "arena" || control.captured || own() === had) return;
+        // Its model came: on stage with its clips, as its card would put it.
+        if (own()) o.open.choose(cast.item);
+        else dress();
+      });
+    }),
+  );
+  const roomFighter = computed(() => (!standIn() && fighterOf.has(o.onStage()) && !missing().includes(o.onStage()) ? o.onStage() : ""));
   sh.section(
     practicePanel({
       standIn: STAND_IN,
       fighters: practice?.fighters ?? [],
       opponents: OPPONENTS,
       fighter: roomFighter,
+      away: computed(() => {
+        const it = cast.find(o.onStage());
+        return it && cast.own(it) && !fighterOf.has(it.id) ? it.name : "";
+      }),
+      lacks,
       opponent: against,
       hud: hudShown,
       picture: o.panel.picture,
@@ -90,11 +119,16 @@ export function practiceRoom(o: {
   );
   // The fight's HUD is in the page only in the Phòng tập, and there only with "HUD trận đấu" on (W7).
   effect(() => hudOnPage(sh.ws() === "arena" && hudShown()));
+  /** A portrait of the item: the stand-in is seen whole, as its head would fill the picture, and the portrait comes back
+   *  with the item unless another angle was chosen meanwhile. */
+  let portrait = false;
+  /** The item is put away, and the stand-in stands there. */
+  const away = () => !!practice && sh.ws.peek() === "arena" && !own();
   /** UX13: who stands on stage in the Phòng tập: the project's fighter that is the item, else the stand-in, with the item
    *  put away until the workspace or the fighter changes. Asked at once on a change of either, since entering the fight
    *  can end in the same task. */
   function dress() {
-    const on = !!practice && sh.ws.peek() === "arena" && !(fighterOf.has(cast.item.id) && !standIn.peek());
+    const on = away();
     if (on) {
       cast.show(null);
       // With the controls the fight's, who stands opposite is the fight's.
@@ -105,6 +139,10 @@ export function practiceRoom(o: {
     }
     if (on === inRoom) return;
     inRoom = on;
+    const { cam, sync } = o.run();
+    if (on) portrait = cam.shot === "portrait";
+    if (portrait && cam.shot === (on ? "portrait" : "full")) cam.setShot(on ? "full" : "portrait");
+    sync();
     if (!on && !o.stage.workshop()) {
       cast.show(cast.item);
       if (isBoss()) host.boss?.show(cast.item.id);
@@ -130,7 +168,7 @@ export function practiceRoom(o: {
         // loaded character (apps/studio/vrm-stand.ts lend()) and the project's builder makes the fighter of it.
         async prepareFighter() {
           const fighter = playable.get(cast.item.id)
-          if (!fighter?.fighter || standIn.peek()) return undefined
+          if (!fighter?.fighter || !own()) return undefined
           const {entry,stand,fighter: duel} = fighter
           const [ok,build] = await Promise.all([stand.load(),duel.build()])
           if (!ok) {
@@ -203,7 +241,7 @@ export function practiceRoom(o: {
         keepRoom();
       },
     },
-    ...(practice?.fighters ?? []).map(f=>({id:f.command,title:t("Put {name} on stage", { name: f.name }),group:t("Training room"),run:()=>{standIn.set(false);o.open.choose(cast.find(f.id)!)}})),
+    ...(practice?.fighters ?? []).map(f=>({id:f.command,title:t("Put {name} on stage", { name: f.name }),group:t("Training room"),enabled:()=>!missing.peek().includes(f.id),why:()=>lacks(f.id),run:()=>{standIn.set(false);o.open.choose(cast.find(f.id)!)}})),
     { id: "practice.standIn", title: t("Put the stand-in fighter on stage"), group: t("Training room"), enabled: () => !!practice, why: () => o.open.why(), run: () => (standIn.set(true), sh.ws.peek() === "arena" ? dress() : o.open.workspace("arena")) },
   ];
   return {
@@ -214,14 +252,18 @@ export function practiceRoom(o: {
     hud: (id: WorkspaceId) => hudOnPage(id === "arena" && hudShown.peek()),
     /** Another item came on stage: it fights as itself when it can. */
     own: () => standIn.set(false),
+    /** Who stands on the stage in place of the item ("" for nobody), for a note's words. */
+    instead: () => (away() ? STAND_IN.name : ""),
     opponents: OPPONENTS,
-    /** The fight's own keys, for the guide: those of who fights, then the project's fight buttons that have one. */
+    /** The fight's own keys, for the guide: those of who fights, those of the fight, then the project's fight buttons that
+     *  have one. */
     fightKeys(): [key: string, what: string][] {
       if (!practice) return [];
       const id = roomFighter.peek(),
         buttons = session.caps.controls?.list ?? [];
       return [
         [fighterOf.get(id)?.name ?? STAND_IN.name, keysOf(practice.fighters, id)],
+        ...(practice.keys ?? []).map(([key, what]): [string, string] => [key, what]),
         ...buttons.flatMap((c): [string, string][] => (c.kind === "action" && c.place === "practice" && c.key ? [[c.key, c.label]] : [])),
       ];
     },

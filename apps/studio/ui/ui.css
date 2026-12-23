@@ -34,6 +34,10 @@
 .ui-input {
   @apply flex h-8 w-full min-w-0 rounded-lg border border-edge bg-panel px-3 py-1 font-sans text-sm text-fg transition-colors duration-150 placeholder:text-dim hover:border-fg focus:border-fg disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger;
 }
+/* Text to read or copy, not to write in: no edge that asks for typing. One that is off keeps its own look. */
+.ui-input:read-only:enabled {
+  @apply cursor-default border-transparent bg-inset;
+}
 .ui-textarea {
   @apply h-auto min-h-16 resize-y py-2;
   field-sizing: content;
@@ -302,7 +306,7 @@
 }
 .ui-menu-shortcut,
 .ui-command-shortcut {
-  @apply ml-auto pl-4;
+  @apply ml-auto flex-none pl-4;
 }
 
 /* ---- Command */
@@ -336,6 +340,13 @@
 .ui-command-item[data-selected="true"] {
   @apply bg-hover text-fg;
 }
+/* A file can have a name of any length: two lines of it, and all of it on the row one is on. */
+.ui-command-label {
+  @apply line-clamp-2 min-w-0 wrap-anywhere;
+}
+.ui-command-item[data-selected="true"] .ui-command-label {
+  @apply line-clamp-none;
+}
 .ui-command-item[aria-disabled="true"] {
   @apply pointer-events-none opacity-50;
 }
@@ -344,7 +355,7 @@
   @apply flex min-w-0 flex-col;
 }
 .ui-command-hint {
-  @apply text-xs text-dim;
+  @apply text-xs wrap-anywhere text-dim;
 }
 .ui-command-item[data-selected="true"] .ui-command-hint {
   @apply text-inherit;

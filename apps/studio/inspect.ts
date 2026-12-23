@@ -26,6 +26,7 @@ import type { CharacterEntry } from "./characters/registry";
 import type { MeasuredLocks } from "./ui/lanes";
 import { commands } from "./ui/commands";
 import { history } from "./ui/history";
+import { refill } from "./ui/refill";
 import { h } from "./ui/dom";
 import { emptyState } from "./ui/bits";
 import { button, offWhy } from "./ui/button";
@@ -139,6 +140,10 @@ export interface InspectHost {
   entry(): CharacterEntry | undefined;
   /** The timeline's clips of the item on stage. */
   clips(): Clip[];
+  /** The item is loaded: what has no clip or bone now has none. */
+  whole(): boolean;
+  /** The item's file did not come: its clips and bones are in it. */
+  lost(): boolean;
   /** The subject's body bones (apps/studio/rig.ts bones()). */
   bones(): T.Bone[];
   /** The game's clock (0 stops it). */
@@ -549,7 +554,8 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const detachButton = button({ variant: "outline", size: "sm", cmd: "anim.detach", attrs: { title: t("Detach the clip and give back the game's clip and clock") } }, t("Detach"));
   const said = h("p", { class: "m-0 text-xs text-dim empty:hidden [overflow-wrap:anywhere]", role: "status", "aria-live": "polite" });
   const boneRow = h("div", { class: "flex items-end gap-2 [&>button]:w-auto" }, boneSelect.root, addBone);
-  // An item without a skeleton (the boss, a prop with clips) has neither part: one line says so instead of dead controls.
+  // An item without a skeleton (the boss, a weapon, an empty stage) has none of the parts: one line says so instead of
+  // dead controls. (A clip from elsewhere goes on by the names of the bones.)
   const noBones = emptyState({ compact: true, hidden: true, hook: "no-bones", class: "border-0 border-t border-solid border-line pt-4 mt-4", say: t("This item has no skeleton, so it has no bone paths and no foot contacts.") }),
     bonePart = h("section", { class: SECTION }, heading(t("Bone paths"), boneToggle), boneRow, chips),
     feetPart = h(
@@ -557,29 +563,47 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       { class: SECTION },
       heading(t("Foot contacts", "heading"), feetToggle),
       table.root,
-      h("div", { class: "flex [&>button]:w-auto" }, bakeButton),
-      h("p", { class: "m-0 text-xs text-dim" }, t("Rings on the floor: green slides under {SLIDE_OK} cm, yellow under {SLIDE_BAD} cm, red from {SLIDE_BAD2} cm. A contact is a foot less than 2.5 cm above its lowest point and moving up or down slower than 0.3 m/s.", { SLIDE_OK, SLIDE_BAD, SLIDE_BAD2: SLIDE_BAD })),
-    );
-  pane.append(
-    h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts),
-    noBones,
-    bonePart,
-    feetPart,
-    h("section", { class: SECTION }, heading(t("Attach another clip")), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said),
-  );
+      // One part of three: in the two columns of a very wide window it stays whole.
+      h(
+        "div",
+        { class: "flex flex-col items-start gap-2 [&>button]:w-auto" },
+        bakeButton,
+        h("p", { class: "m-0 text-xs text-dim" }, t("Rings on the floor: green slides under {SLIDE_OK} cm, yellow under {SLIDE_BAD} cm, red from {SLIDE_BAD2} cm. A contact is a foot less than 2.5 cm above its lowest point and moving up or down slower than 0.3 m/s.", { SLIDE_OK, SLIDE_BAD, SLIDE_BAD2: SLIDE_BAD })),
+      ),
+    ),
+    attachPart = h("section", { class: SECTION }, heading(t("Attach another clip")), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said);
+  pane.append(h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts), noBones, bonePart, feetPart, attachPart);
   file.addEventListener("change", () => {
     const f = file.files?.[0];
-    if (f) void fill(loadClips(f));
     file.value = "";
+    if (!f) return;
+    // It stands in the list by its name, so "A file on this computer…" can be chosen again, for another one.
+    mine.option.textContent = f.name;
+    mine.clips = loadClips(f);
+    if (!mine.option.parentNode) sourceSelect.select.lastElementChild!.before(mine.option);
+    sourceSelect.select.value = "mine";
+    pickSource("mine");
   });
-  async function fill(p: Promise<ClipRef[]>) {
+  /** The file chosen last from this computer, and the source on show. */
+  const mine = { option: h("option", { value: "mine" }), clips: null as Promise<ClipRef[]> | null };
+  let source = "";
+  /** The source asked for last: with the arrows several are passed, and a big file comes in after a small one. */
+  let asked: Promise<ClipRef[]> | null = null;
+  async function fill(p: Promise<ClipRef[]>, name: string) {
+    asked = p;
+    drawReport();
     clipSelect.root.hidden = false;
     clipSelect.select.replaceChildren(h("option", { value: "" }, t("Reading…")));
     drawAttach();
     try {
       const refs = await p;
+      if (p !== asked) return;
+      // A sword or a boss has none. Without a word on it the box is empty and Gắn stays off for no reason to be seen.
+      clipSelect.root.hidden = !refs.length;
+      if (!refs.length) said.textContent = t("{name} has no clip.", { name });
       clipSelect.select.replaceChildren(...refs.map((r) => h("option", { value: r.id }, `${r.name} · ${r.dur.toFixed(2)} s`)));
     } catch (e) {
+      if (p !== asked) return;
       clipSelect.select.replaceChildren();
       clipSelect.root.hidden = true;
       toast(t("Could not read the clip: {error}", { error: (e as Error).message }));
@@ -587,12 +611,18 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     drawAttach();
   }
   function pickSource(v: string) {
-    if (v === "file") file.click();
-    else if (v) void fill(loadClips(v));
+    if (v === "file") {
+      // The source stays what it was until a file is chosen: Cancel changes nothing.
+      sourceSelect.select.value = source;
+      return file.click();
+    }
+    source = v;
+    if (v) void fill(v === "mine" ? mine.clips! : loadClips(v), sourceSelect.select.selectedOptions[0].textContent!);
   }
   function drawChips() {
-    chips.replaceChildren(
-      ...marks.bones.map((n, i) =>
+    refill(
+      chips,
+      marks.bones.map((n, i) =>
         h(
           "span",
           { role: "listitem", class: "inline-flex items-center gap-1 rounded-sm border border-solid border-line pl-1.5 text-xs before:size-2 before:rounded-pill before:bg-(--dot) before:content-['']", style: `--dot: var(${BONE_INKS[i % BONE_INKS.length]})` },
@@ -600,21 +630,22 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
           button({ variant: "ghost", size: "sm", cmd: "anim.markers.remove", args: n, label: t("Remove the trace of {n}", { n }), attrs: { class: "h-[22px] min-h-0 w-auto px-1.5" } }, "×"),
         ),
       ),
+      addBone,
     );
     chips.hidden = !marks.bones.length;
     offWhy(addBone, marks.bones.length >= MAX_BONES && t("{MAX_BONES} bones at most: remove one first", { MAX_BONES }));
   }
-  /** The item has clips and no bone: it has no skeleton, and is not one still coming in. */
-  const bare = () => !host.bones().length && !!host.clips().length;
-  const ofBones = { enabled: () => !bare(), why: () => t("This item has no skeleton") };
+  /** The item has no skeleton (the boss, a weapon, an empty stage), and is not one still coming in. */
+  const bare = () => !host.bones().length && (!!host.clips().length || host.whole() || host.lost());
+  const ofBones = { enabled: () => !bare(), why: () => (host.lost() ? t("Its file did not load") : t("This item has no skeleton")) };
   let bonesFor = "";
   function drawBones() {
     if (bonesFor === host.key()) return;
     const names = host.bones().map((b) => b.name);
     // The first tab of the workspace is open before the model is in: no bones yet, so ask again with the first clip.
     bonesFor = names.length ? host.key() : "";
-    noBones.hidden = !bare();
-    bonePart.hidden = feetPart.hidden = bare();
+    noBones.hidden = !bare() || host.lost();
+    bonePart.hidden = feetPart.hidden = attachPart.hidden = bare();
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
   }
   function drawLocks() {
@@ -629,20 +660,26 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   }
   function drawAttach() {
     offWhy(attachButton, !clipSelect.select.value && t("Choose a source and one of its clips first"));
+    // Bỏ gắn goes once it is done: the keyboard's place passes to the button beside it.
+    const had = !attached && detachButton.matches(":focus-visible");
     detachButton.hidden = !attached;
+    if (had) (attachButton.disabled ? sourceSelect.select : attachButton).focus();
     pane.dataset.attached = attached ? attached.ref.id : "";
   }
   // Written only when the clip or its rate changes (rule R2).
   let clipSeen: Clip | null | undefined,
-    rateSeen = 0;
+    rateSeen = 0,
+    noneSeen = "";
   function drawClip(c: Clip | null) {
-    const rate = c ? fpsOf(c) : 0;
-    if (c === clipSeen && rate === rateSeen) return;
+    const rate = c ? fpsOf(c) : 0,
+      none = c || host.clips().length ? "" : host.lost() ? t("Its clips are in its file, which did not load.") : host.whole() ? t("This item has no clip.") : "";
+    if (c === clipSeen && rate === rateSeen && none === noneSeen) return;
     clipSeen = c;
     rateSeen = rate;
+    noneSeen = none;
     if (host.shown.peek()) drawBones();
     clipName.textContent = c ? clipTitle(c) : t("No clip on the transport bar");
-    clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : t("Choose a clip in the list.");
+    clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : none || t("Choose a clip in the list.");
   }
   drawChips();
   drawLocks();

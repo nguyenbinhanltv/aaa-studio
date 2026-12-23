@@ -208,6 +208,20 @@ const NAMES: Record<string, string> = {
   "impact-frame-2": t("Impact Frame 2"),
 };
 
+/** Words that mean one thing to someone who searches, in both languages without accents: a card whose words have the first
+ *  is found by them all, so "fire slash" and "chem lua" find Fire God Sword Descent. */
+const MEANINGS: [RegExp, string][] = [
+  [/fire|flame|magma|molten/, "fire flame lua chay"],
+  [/sword|blade|slash|glaive/, "sword blade slash trail kiem chem vet nhat"],
+  [/\bice\b|frost|freeze/, "ice frost bang"],
+  [/lightning|thunder|electric|\barc\b/, "lightning thunder electric set loi dien"],
+  [/wind|gale|vortex|tornado/, "wind vortex tornado gio loc"],
+  [/smoke|fog|mist|steam|dust/, "smoke fog dust khoi suong bui"],
+  [/explo|burst|detonation|shatter/, "explosion burst no"],
+  [/shield|barrier|aegis|guard|bulwark/, "shield barrier khien chan"],
+];
+export const meaningsOf = (words: string) => MEANINGS.flatMap(([has, all]) => (has.test(words) ? [all] : [])).join(" ");
+
 /** The shot of one catalogue entry, as gallery.mjs fills it in. */
 export function shotOf(e: { id: string; name: string; seconds: number; category: string }): Shot {
   const own = SHOTS[e.id];

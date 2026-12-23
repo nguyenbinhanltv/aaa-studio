@@ -46,7 +46,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   output.subscribe((m) => muted.set(m.muted));
 
   const usesText = (s: Sound) => usesOf(s.key).map((u) => `${u.who} ${u.move}`).join(" ");
-  const haystack = new Map(sounds.map((s) => [s.id, fold([s.label, s.key, s.group, SOURCES[s.source], usesText(s)].join(" "))]));
+  /** What a sound is, and what a search looks through: that and the moves that play it. */
+  const called = new Map(sounds.map((s) => [s.id, fold([s.label, s.key, s.group, SOURCES[s.source]].join(" "))]));
+  const haystack = new Map(sounds.map((s) => [s.id, called.get(s.id)! + " " + fold(usesText(s))]));
   const whoOf = (s: Sound) => {
     if (s.cue) return [s.cue.owner + " · " + s.cue.group];
     if (s.sample) return [t("{SOURCES} (source of other sounds)", { SOURCES: SOURCES[s.source] })];
@@ -83,7 +85,10 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   type Group = { key: string; title: string; items: Sound[] };
   effect(() => {
     const wanted = finds(query());
-    const shown = sounds.filter((s) => wanted(haystack.get(s.id)!));
+    // A sound that is what was typed comes before one a move of that name plays: "chém" gives the cuts, then the dodge's
+    // whoosh a slash mixes in. Enter takes the first.
+    const other = (s: Sound) => +!wanted(called.get(s.id)!);
+    const shown = sounds.filter((s) => wanted(haystack.get(s.id)!)).sort((a, b) => other(a) - other(b));
     const groups = new Map<string, Group>();
     const put = (key: string, title: string, s: Sound) => {
       const g = groups.get(key) ?? { key, title, items: [] };

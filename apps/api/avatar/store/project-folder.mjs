@@ -33,7 +33,7 @@ export const PROJECT_FILE='project.json',PREVIOUS_FILE='project.prev.json',LOCK_
 export const REQUEST_BASE_FILE='project.request.json';
 export const MANAGED=['assets','images','documents'];
 export const KIT_LIMIT=1024**3,KIT_ENTRIES=512;
-const STALE_LOCK=10*60*1000;
+const STALE_LOCK=10*60*1000,LOCK_WAIT=5000;
 const crc32=zlib.crc32?(b=>zlib.crc32(b)>>>0):jsCrc32;
 
 export class StoreError extends Error{constructor(code,message,detail){super(message);this.code=code;if(detail)this.detail=detail;}}
@@ -61,18 +61,21 @@ export class FolderFiles{
  location(name){const s=this.staged.get(name);if(s)return s.source??null;return this.file(name);}
 }
 
+// A save takes a fraction of a second: who finds the lock taken (another window, a script) waits for it.
 export async function withLock(folder,fn){
- const lock=path.join(folder,LOCK_FILE);
+ const lock=path.join(folder,LOCK_FILE),until=Date.now()+LOCK_WAIT;
  let handle;
- for(let attempt=0;!handle;attempt++){
+ while(!handle){
   try{handle=await fs.open(lock,'wx');}
   catch(e){
    if(e.code==='ENOENT')throw new StoreError('not_found','キャラクターが見つかりません。');
-   if(e.code!=='EEXIST')throw e;
-   // A writer that crashed leaves its lock behind; saves are short, so an old lock is stale.
+   // Windows answers EPERM while another writer's lock is being removed.
+   if(e.code!=='EEXIST'&&e.code!=='EPERM')throw e;
+   // A writer that crashed leaves its lock behind; an old lock is stale.
    const stat=await fs.stat(lock).catch(()=>null);
-   if(attempt<1&&(!stat||Date.now()-stat.mtimeMs>STALE_LOCK)){await fs.rm(lock,{force:true});continue;}
-   throw new StoreError('busy','別の保存が進行中です。少し待ってからもう一度お試しください。');
+   if(stat&&Date.now()-stat.mtimeMs>STALE_LOCK)await fs.rm(lock,{force:true});
+   else if(Date.now()<until)await new Promise(r=>setTimeout(r,30));
+   else throw e.code==='EEXIST'?new StoreError('busy','別の保存が進行中です。少し待ってからもう一度お試しください。'):e;
   }
  }
  try{return await fn();}finally{await handle.close();await fs.rm(lock,{force:true}).catch(()=>{});}

@@ -28,6 +28,8 @@ export function noteHost(o: {
   choose(it: Item): void;
   setArena(key: string): boolean;
   allowedKey(key: string): string;
+  /** Who stands on the stage in place of the item, in the Phòng tập ("" for nobody). */
+  instead(): string;
   sync(): void;
   pane: HTMLElement;
   /** The count of open notes shows on it. */
@@ -47,13 +49,16 @@ export function noteHost(o: {
       where() {
         const c = tl.at(),
           // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
-          fps = tl.clip === c.name ? tl.fps : 30;
+          fps = tl.clip === c.name ? tl.fps : 30,
+          instead = o.instead();
+        // The item is put away, its clip with it: the picture shows who stands there. Its id is the way back.
+        const about = instead ? { itemName: t("Training room") + " · " + instead } : { itemName: cast.item.name + " · " + cast.item.sub, clip: c.name };
+        if (instead) c.t = undefined;
         return {
           item: cast.item.id,
-          itemName: cast.item.name + " · " + cast.item.sub,
-          clip: c.name,
+          ...about,
           // As the lists write it, without the length some names carry ("Iai katana (9.9 s)").
-          clipName: tl.clip === c.name ? tl.current?.label?.replace(/\s*\([\d.,]+ s\)$/, "") : undefined,
+          clipName: !instead && tl.clip === c.name ? tl.current?.label?.replace(/\s*\([\d.,]+ s\)$/, "") : undefined,
           t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
           frame: c.t !== undefined ? Math.round(c.t * fps) : undefined,
           fps: c.t !== undefined ? fps : undefined,

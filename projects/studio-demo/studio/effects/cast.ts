@@ -59,7 +59,10 @@ export function castRoom({ id, title, duration }: typeof casts[number]): CastRoo
       const sun = id === "eclipse-13";
       const fps = sun ? 60 : 24;
       const beats = sun ? eclipse.beats : twin.tracks[index].at;
-      const names = sun ? [say("Eclipse", "Nhật thực"), say("Pillar of fire", "Trụ lửa"), say("Lightning", "Lôi quang"), say("Overload", "Quá tải"), say("Burst", "Bùng nổ"), say("Embers", "Tàn lửa")] : twin.tracks[index].names;
+      const names = sun ? [say("Eclipse", "Nhật thực"), say("Pillar of fire", "Trụ lửa"), say("Lightning", "Lôi quang"), say("Overload", "Quá tải"), say("Burst", "Bùng nổ"), say("Embers", "Tàn lửa")] 
+        // The names of the tracks (content/effects/twin-casts/casts.mjs), for the page.
+        : index ? [say("Ascent", "Bay lên"), say("Vortex", "Xoáy"), say("Leap", "Nhảy vọt"), say("Ignition", "Bùng cháy"), say("Starburst", "Nổ sao"), say("Afterglow", "Dư quang")]
+        : [say("Ignition", "Bùng sáng"), say("Prism arc", "Cung lăng kính"), say("Twirl", "Xoay kiếm"), say("Dash", "Lướt"), say("Orbit cuts", "Chém vòng quanh"), say("Shatter", "Vỡ vụn")];
       const fx = sun ? eclipse.create(T, { fragmentShader }) : null;
       const pair = sun ? null : twin.create(view.gl);
       const camera = pair?.camera ?? new T.PerspectiveCamera(45, 16 / 9, .025, 260);

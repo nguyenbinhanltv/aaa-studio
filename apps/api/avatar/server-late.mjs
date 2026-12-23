@@ -14,7 +14,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {dataRoot,validId} from './store/paths.mjs';
-import {readProject,saveProject,saveLocked,withLock,FolderFiles,fileIn,StoreError} from './store/project-folder.mjs';
+import {readProject,saveLocked,withLock,FolderFiles,fileIn,StoreError} from './store/project-folder.mjs';
 import {characterFolder} from './store/characters.mjs';
 import {atomicWrite} from './store/atomic.mjs';
 import {isFinished} from './store/progress.mjs';
@@ -51,19 +51,16 @@ export function metadataOf(info){
  return {name:info.name,authors:[info.author],version:info.version,contactInformation:info.contact,
   avatarPermission:info.avatar,commercialUsage:info.commercial,modification:info.modify,creditNotation:info.credit};
 }
-// A one-field save from a screen. Those of one character run one after the other, each on what the one before it wrote:
-// two fields changed at once are both kept. Another writer's save (the agent's result) is waited for, for up to a second.
+// A small save from a screen. Those of one character run one after the other, each on what the one before it wrote: two
+// fields changed at once are both kept. Another writer's save (another window, the agent's result) is waited for under the
+// folder's lock. An edit that answers false saves nothing.
 const small=new Map();
 function change(folder,edit){
- const run=(small.get(folder)??Promise.resolve()).then(async()=>{
-  for(let left=20;;left--)try{
-   return await withLock(folder,async()=>{
-    const {project,stamp}=await readProject(folder),out=edit(project);
-    await saveLocked(folder,project,new FolderFiles(folder),{expected:stamp,snapshot:false});
-    return out;
-   });
-  }catch(e){if(e.code!=='busy'||!left)throw e;await new Promise(r=>setTimeout(r,50));}
- });
+ const run=(small.get(folder)??Promise.resolve()).then(()=>withLock(folder,async()=>{
+  const {project,stamp}=await readProject(folder),out=edit(project);
+  if(out!==false)await saveLocked(folder,project,new FolderFiles(folder),{expected:stamp,snapshot:false});
+  return out;
+ }));
  const over=run.catch(()=>{}).then(()=>{if(small.get(folder)===over)small.delete(folder);});
  small.set(folder,over);
  return run;
@@ -157,9 +154,11 @@ export function createLateHandler({root=dataRoot()}={}){
    }
    if(action==='finish'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');
-    const {project:p,stamp}=await readProject(folder);
-    if(!currentReviewVRM(p))throw new ApiError('no_vrm','動作確認できる VRM がまだありません。');
-    if(!isFinished(p)){p.app={...(p.app||{}),finished:true};await saveProject(folder,p,null,{expected:stamp,snapshot:false});}
+    await change(folder,p=>{
+     if(!currentReviewVRM(p))throw new ApiError('no_vrm','動作確認できる VRM がまだありません。');
+     if(isFinished(p))return false;
+     p.app={...(p.app||{}),finished:true};
+    });
     return sendJSON(res,200,{ok:true,id,finished:true}),true;
    }
   }catch(e){await sendError(res,e,root);return true;}

@@ -451,9 +451,11 @@ try {
     await panel(p)
     const first = p.locator('[data-hook="assets-empty"]')
     const empty = async () => [await first.isVisible(), await p.getByText('Không có tài nguyên nào khớp').isVisible(), await p.evaluate(() => document.activeElement.textContent)]
+    // Waited for before the page is asked something else: Chrome is told to hand the chooser over only then, and without
+    // a window it cancels at once one that opens sooner (6 of 40 on a busy machine).
+    const chooser = p.waitForEvent('filechooser')
     assert.deepEqual(await empty(), [true, false, 'Thêm model'], 'a project with no model says how to add one')
     assert.match(await first.textContent(), /^Chưa có model nào\. Thêm tệp GLB hoặc VRM/)
-    const chooser = p.waitForEvent('filechooser')
     await p.keyboard.press('Enter')
     await (await chooser).setFiles([file('một.glb', clipGlb())])
     await p.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-upload]').textContent.includes('một.glb'))

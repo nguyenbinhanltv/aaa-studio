@@ -14,6 +14,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { base, catalog } from "virtual:vfx-materials";
 import { materialSource, objectStudy, shaderStudy, REFERENCE, type MaterialEntry, type SampleModule, type Study, type View } from "../adapters/material";
 import { h } from "../../ui/dom";
+import { finds, fold } from "../../ui/find";
 import type { LabHost } from "../labhost";
 
 const entries = catalog as MaterialEntry[];
@@ -58,11 +59,10 @@ const FILTERS: { kind: "" | "shader" | "object"; label: string }[] = [
   { kind: "shader", label: "Shader" },
   { kind: "object", label: "Object" },
 ];
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d"); // words: name
 /** The words a sample is found by: its name, id, family, the lab's lesson heading and category. */
 function words(a: MaterialEntry) {
   const label = lesson(a).split(" · ")[0] + " " + (a.id === "sword" ? t("sword", "search word") : a.id === "custom-fire" ? t("fire", "search word") : a.id.includes("shield") ? t("shield", "search word") : "");
-  return norm([a.name, a.id, a.sourceEffect ?? "", label, CATEGORIES[a.category ?? ""] ?? ""].join(" "));
+  return fold([a.name, a.id, a.sourceEffect ?? "", label, CATEGORIES[a.category ?? ""] ?? ""].join(" "));
 }
 /** The lab's transmission backdrop for the distortion sample: an opaque pattern behind the cut. */
 function backdrop(scene: T.Scene) {
@@ -95,11 +95,12 @@ function backdrop(scene: T.Scene) {
     map.dispose();
   };
 }
-/** A note's state: the sample shown, its view and animation. */
+/** A note's state: the sample shown, its view and animation, and its main colour once another was picked. */
 export interface MaterialsState {
   id: string;
   view: View;
   animation: string | null;
+  tint?: string;
 }
 
 export interface MaterialsRoom extends LabHost {
@@ -114,6 +115,8 @@ export function materialsRoom(): MaterialsRoom {
   let select: (id: string) => Promise<void> = async () => {};
   let leave = () => {};
   let view: View = "after";
+  /** The colour picked for the sample on show, in place of its own. */
+  let picked: string | undefined;
   const loaded: string[] = [];
   return {
     id: "materials",
@@ -124,7 +127,7 @@ export function materialsRoom(): MaterialsRoom {
         unwall: (() => void) | null = null,
         epoch = 0,
         filter: "" | "shader" | "object" = "",
-        query = "";
+        wanted = finds("");
       const draw = () => ctx.view.draw();
       ctx.view.set({
         draw: () => {
@@ -204,6 +207,7 @@ export function materialsRoom(): MaterialsRoom {
         "#ffffff",
         (v) => {
           if (!colorKey || !source) return;
+          picked = v;
           source.study.setOptions({ [colorKey]: v });
           draw();
         },
@@ -226,7 +230,7 @@ export function materialsRoom(): MaterialsRoom {
         b.append(h("span", { data: { hook: "count" }, class: "vx-count" }, " " + entries.filter((a) => !f.kind || a.kind === f.kind).length));
         return b;
       });
-      ctx.text("room.find", t("Search"), "", (v) => ((query = norm(v.trim())), list()), t("Name, id, sword, dragon, fire…"));
+      ctx.text("room.find", t("Search"), "", (v) => ((wanted = finds(v)), list()), t("Name, id, sword, dragon, fire…"), () => buttons);
       const shelf = h("div", { class: "vx-samples" });
       ctx.panel.append(shelf);
       const buttons = entries.map((a, i) => {
@@ -244,7 +248,7 @@ export function materialsRoom(): MaterialsRoom {
       function list() {
         let shown = 0;
         entries.forEach((a, i) => {
-          const on = (!filter || filter === a.kind) && words(a).includes(query);
+          const on = (!filter || filter === a.kind) && wanted(words(a));
           buttons[i].hidden = !on;
           mark(buttons[i], a.id === source?.entry.id);
           shown += +on;
@@ -297,6 +301,7 @@ export function materialsRoom(): MaterialsRoom {
         grid.set(true);
         colorKey = ["color", "primary", "leafLightColor"].find((k) => typeof mod.defaultOptions?.[k] === "string") ?? null;
         tint.root.hidden = !colorKey;
+        picked = undefined;
         if (colorKey) tint.set(String(mod.defaultOptions![colorKey]));
         orbit = new OrbitControls(study.camera, ctx.view.canvas);
         orbit.enablePan = false;
@@ -329,7 +334,7 @@ export function materialsRoom(): MaterialsRoom {
       };
       const first = (ctx.initial as Partial<MaterialsState> | undefined) ?? {};
       await select(entries.some((e) => e.id === first.id) ? first.id! : "pixel-outline");
-      // A note's view and animation, as the lists would set them.
+      // A note's view, animation and colour, as the panel would set them.
       if (source && (first.view === "before" || (first.view === "split" && source.entry.id !== "oil-paint")) && source.entry.kind === "shader") {
         view = first.view;
         views.set(view);
@@ -338,6 +343,11 @@ export function materialsRoom(): MaterialsRoom {
         source.study.obj?.setAnimation?.(first.animation, { fade: false });
         anim.set(first.animation);
         ctx.refresh();
+      }
+      if (source && colorKey && first.tint && /^#[0-9a-f]{6}$/i.test(first.tint)) {
+        picked = first.tint;
+        source.study.setOptions({ [colorKey]: picked });
+        tint.set(picked);
       }
       draw();
       leave = () => {
@@ -353,7 +363,7 @@ export function materialsRoom(): MaterialsRoom {
       leave = () => {};
     },
     sources: () => (source ? [source] : []),
-    state: (): MaterialsState => ({ id: source?.entry.id ?? "", view, animation: source?.study.obj?.currentAnimation ?? null }),
+    state: (): MaterialsState => ({ id: source?.entry.id ?? "", view, animation: source?.study.obj?.currentAnimation ?? null, ...(picked && { tint: picked }) }),
     select: (id) => select(id),
     loaded: () => [...loaded],
   };

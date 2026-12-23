@@ -356,6 +356,18 @@ try {
   await page.keyboard.press('Control+z')
   await page.waitForTimeout(200)
   assert.equal(await author(), '', 'Ctrl+Z does not take the author back')
+  // A name in use is refused under the box, as F2 does, and stays to be corrected, a poll later too; a free one is saved.
+  const nameBox = page.locator('#studio [data-info="name"]')
+  const b0 = (await byName('Nhân vật mẫu B')).name
+  const named = async (name) => {
+    await nameBox.fill(name)
+    await nameBox.press('Tab')
+    await v(() => window.__studio.avatar.refresh())
+    await page.waitForTimeout(200)
+    return [await nameBox.inputValue(), await nameBox.evaluate((e) => (e.hasAttribute('aria-invalid') ? document.getElementById(e.getAttribute('aria-describedby')).textContent : '')), (await st()).characters.find((x) => x.id === a.id).name]
+  }
+  report.name = [await named(b0), await named(''), await named('Nhân vật mẫu A2'), await named(a.name)]
+  assert.deepEqual(report.name, [[b0, `Đã có nhân vật tên “${b0}”. Đặt tên khác cho nhân vật này.`, a.name], ['', 'Cần một tên.', a.name], ['Nhân vật mẫu A2', '', 'Nhân vật mẫu A2'], [a.name, '', a.name]], 'the name in Thông tin VRM: ' + JSON.stringify(report.name))
   report.undo = await v(() => window.__studio.history.list())
   say('undo: features and author saved, undone, redone')
 

@@ -19,14 +19,17 @@ for (const b of buttons) b.onclick = () => void nextTheme()
 onTheme(show)
 show()
 
-// The language button beside it, marked `data-page-lang` (L1): it names the language the page has now. On the front page
-// it is a link to the page in the other language, which it names; the Studio then opens in that language too.
+// The language button beside it, marked `data-page-lang` (L1): it names the language it changes to, in that language, so
+// whoever cannot read the page finds theirs. On the front page it is a link to the page in the other language; the Studio
+// then opens in that language too.
 // Whoever comes straight to the Vietnamese page, with no choice made yet, has made it.
 for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-page-lang]')) {
   if (lang === 'vi' && !langChosen) keepLang('vi')
   a.onclick = () => void (isLang(a.hreflang) && keepLang(a.hreflang))
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-page-lang]')) {
-  b.textContent = LANG_NAMES[lang]
-  b.onclick = () => void setLang(lang === 'en' ? 'vi' : 'en')
+  const other = lang === 'en' ? 'vi' : 'en'
+  b.textContent = LANG_NAMES[other]
+  b.lang = other
+  b.onclick = () => void setLang(other)
 }

@@ -101,6 +101,8 @@ async function open(url = base, { lang, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', studioLang: lang ?? null, ...options })
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
+  // A picture's file taken away on purpose is no error of the page's own.
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()))
   await page.goto(url)
   return page
 }

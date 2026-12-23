@@ -1,6 +1,6 @@
 // U4.4 scoped undo in the shell (apps/studio/ui/history.ts): which place a step belongs to, and Ctrl+Z and Ctrl+Shift+Z
 // with their messages.
-import { t } from "../lang";
+import { t, tn } from "../lang";
 import type { avatarWorkshop } from "../avatar/workspace";
 import { toast } from "../toast";
 import type { Command } from "../ui/commands";
@@ -34,7 +34,7 @@ export function undoScope(o: {
 }
 
 /** "2 bước ở Xưởng nhân vật": the steps of other places a press of Ctrl+Z leaves where they are. */
-export const elsewhere = (n: { skipped: number; places: string[] }) => t("{skipped} steps in {places}{x}", { skipped: n.skipped, places: n.places.slice(0, 2).join(", "), x: n.places.length > 2 ? "…" : "" });
+export const elsewhere = (n: { skipped: number; places: string[] }) => tn("{n} step in {places}{x}", "{n} steps in {places}{x}", n.skipped, { places: n.places.slice(0, 2).join(", "), x: n.places.length > 2 ? "…" : "" });
 
 /** Ctrl+Z or Ctrl+Shift+Z in the scope now (U4.4), with the message: what was taken back, and the newer steps of
  *  other places it left; with nothing here, where the steps are. A step that asks a server has its message once it is
