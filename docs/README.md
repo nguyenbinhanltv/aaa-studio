@@ -75,6 +75,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Interface languages: English and Vietnamese](planning/languages.md)
 - [Logo and icons, sketched with Codex](planning/logo.md)
 - [Model library: pictures, versions, rights](planning/model-library.md)
+- [Agent access: documents, API and MCP](planning/agent-access.md)
 - [VFX library: new sources](planning/vfx-library.md)
 - [Studio Demo's files in `work/`: the cleanup and what is left](planning/work-cleanup.md)
 - [Deploying to the k3s cluster: plan](planning/deploy.md)
