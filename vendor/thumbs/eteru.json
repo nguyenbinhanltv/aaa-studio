@@ -57,354 +57,554 @@
    "sha256": "6e6c2c64c36c6d49903380da6ca7b0708a1d268b73b73127a18e331c28f26aca"
   },
   {
-   "id": "eteru-critical-hit",
+   "id": "eteru-close-quarters-iron",
    "cell": 10,
+   "sha256": "7fc5c0d26f9a5d8fcbc5eceee76979737c5287c1504baa70e259016d38bcfe25"
+  },
+  {
+   "id": "eteru-four-winds",
+   "cell": 11,
+   "sha256": "821e3e0b2007865b0b18316ec14950ecd8ec6073cc01be47c30ed4df82da8e34"
+  },
+  {
+   "id": "eteru-silver-full-moon",
+   "cell": 12,
+   "sha256": "92e1cb3da8e0622baaf6f2bfb94df91c860e2ef7b536645021caae0c6c312538"
+  },
+  {
+   "id": "eteru-campfire-claw",
+   "cell": 13,
+   "sha256": "dd93db4122fa82b4a6bd356c8bd6e49d69e9ab8bb751050725b94e84126e8a6c"
+  },
+  {
+   "id": "eteru-critical-hit",
+   "cell": 14,
    "sha256": "531111a480a695843ac6e7d791bf928be117ec9e871b50d2a30f59c2f73e1687"
   },
   {
    "id": "eteru-parry-window",
-   "cell": 11,
+   "cell": 15,
    "sha256": "088a2cc8e917d7879e4bd9cd1a94c9fbea34d7fd849d5fa1f06054921a4cd247"
   },
   {
    "id": "eteru-contact-spark",
-   "cell": 12,
+   "cell": 16,
    "sha256": "cf0b90fea8b6d53ac6c8572c04730c339dbdc4edcd9ce0626847eb507c874182"
   },
   {
    "id": "eteru-weapon-clash",
-   "cell": 13,
+   "cell": 17,
    "sha256": "402dc6b7fb6d3d2faae243424551b4ee646894f5987eadc89a51f384aa22473b"
   },
   {
    "id": "eteru-shield-ricochet",
-   "cell": 14,
+   "cell": 18,
    "sha256": "aedd92ba5ce172aa52d3a5e0c8b19d03231aff7965b8a5f9d3a577a8bf478f73"
   },
   {
    "id": "eteru-broken-bulwark",
-   "cell": 15,
+   "cell": 19,
    "sha256": "b087904b24702760944a8346756f10788bf089a1703bdcec82a0d6ec6e1f0c44"
   },
   {
    "id": "eteru-aegis-reversal",
-   "cell": 16,
+   "cell": 20,
    "sha256": "1cae32c1aef7753b04fedf2c668e1f393e5d46a71ce0a74c04c00ba3aa95168a"
   },
   {
    "id": "eteru-bolt-deflection",
-   "cell": 17,
+   "cell": 21,
    "sha256": "db25faa14ad42e2a20b4657e8750749c71ae62635493b91888712d40df7bdedd"
   },
   {
    "id": "eteru-dawn-riposte",
-   "cell": 18,
+   "cell": 22,
    "sha256": "e1e5183ead87121820ca72b3caa4ff6523010923f1b65d4c063fc570373ef706"
   },
   {
    "id": "eteru-footfall-dry-earth",
-   "cell": 19,
+   "cell": 23,
    "sha256": "f58ee6c1855272589042c4ef0f39e63bf32a4651b3886b806c1a6a4e58cc9235"
   },
   {
    "id": "eteru-hiking-boots-clay",
-   "cell": 20,
+   "cell": 24,
    "sha256": "a2b7a00e43411ac041aecb0d68cf9f0657fc4f6e78be2309a52fac542be85c50"
   },
   {
    "id": "eteru-hiking-boots-snow",
-   "cell": 21,
+   "cell": 25,
    "sha256": "5c8ac1480d910db832b4beccb2cbe49abed9905df0cb168ba14db88ecc5767d4"
   },
   {
    "id": "eteru-hiking-boots-water",
-   "cell": 22,
+   "cell": 26,
    "sha256": "2266f531b9fb8fbd5ae53735771d32f3d746c15b09b2dba74e3085df5c0a83a7"
   },
   {
    "id": "eteru-hiking-boots-sand",
-   "cell": 23,
+   "cell": 27,
    "sha256": "1cb59979f88314aa803e3055932e97b49e26e60be32826590cd26af655eee89c"
   },
   {
    "id": "eteru-heavy-landing",
-   "cell": 24,
+   "cell": 28,
    "sha256": "7c932455f2944e7b9c3be83f45b4bd94c4b7d874930a45531de3d806d82978a9"
   },
   {
    "id": "eteru-double-jump",
-   "cell": 25,
+   "cell": 29,
    "sha256": "4970bdd97742329715d70f87e19c5bdef08a9e430c1fcedeb6bdac71fc74a076"
   },
   {
    "id": "eteru-shadow-dash",
-   "cell": 26,
+   "cell": 30,
    "sha256": "8317ee96838ca839d7d410d6ea8f7585e1d674d290d8d07b60068f4dd8f64c89"
   },
   {
    "id": "eteru-hiking-boots-blood",
-   "cell": 27,
+   "cell": 31,
    "sha256": "5b70e5f556a83af00572723df4117365ed8bc0b3c03af28e7a55723a25a2b829"
   },
   {
+   "id": "eteru-wolf-tracks-clay",
+   "cell": 32,
+   "sha256": "241bd18141ee2135a2cc8d2f4d89d8ff6087ff8177047adf11f4f2f155a9305f"
+  },
+  {
+   "id": "eteru-dragon-tracks-embers",
+   "cell": 33,
+   "sha256": "2b45201fcf9005aa74587b2ec42db341e6ad24d44a5e9c22bf2f126cef2d1348"
+  },
+  {
    "id": "eteru-splash-crown",
-   "cell": 28,
+   "cell": 34,
    "sha256": "689ffee8e621d305015e3cb99606f6b71bed0acfefb657340150d2dbc78f1191"
   },
   {
    "id": "eteru-broadside",
-   "cell": 29,
+   "cell": 35,
    "sha256": "2f59cab7708a0e36e7113acbfb387bed09f515616dc83317f523042d98f00450"
   },
   {
    "id": "eteru-cataract",
-   "cell": 30,
+   "cell": 36,
    "sha256": "b8046b44f03cf48d5f43d21f77950ca53f2e6747b00e3388976ce569d0f24269"
   },
   {
    "id": "eteru-throat-of-the-ocean",
-   "cell": 31,
+   "cell": 37,
    "sha256": "2179eaee155feebe4e35f2974ea676cbb9698f3bfc03238842276b847e2162fb"
   },
   {
    "id": "eteru-hot-springs",
-   "cell": 32,
+   "cell": 38,
    "sha256": "7b78e42080d04a1b1735eb612bc1928d48d438146bc5963e5bf644fdff85a453"
   },
   {
    "id": "eteru-tidal-sabre",
-   "cell": 33,
+   "cell": 39,
    "sha256": "1c118ca25587cedbb4968dc1f6980ddb480a1341a350fa3c86981a07490738e7"
   },
   {
+   "id": "eteru-tidal-scissors",
+   "cell": 40,
+   "sha256": "6c2d9d5beb928b46409d630b2be27663bc09a7379fff72f5ec90f1474ad450a4"
+  },
+  {
+   "id": "eteru-waterspout",
+   "cell": 41,
+   "sha256": "4f2d15b1f55be7c2f388a8e72cf28d86849c5ae0199ce87cff0716285fe739cd"
+  },
+  {
+   "id": "eteru-river-whip-source",
+   "cell": 42,
+   "sha256": "ef44abf76334c6b137eae84ffda9da3c2807112cf8041e3c2e3bae21f3eb5f84"
+  },
+  {
+   "id": "eteru-fault-spring",
+   "cell": 43,
+   "sha256": "aa3757f26ba04f889665047589deb89fbad449d179baa2108f7c78c2d546b724"
+  },
+  {
    "id": "eteru-downpour",
-   "cell": 34,
+   "cell": 44,
    "sha256": "424630eee545fb70ddac7dae9ca58ae23b1a1b7351d801a648569e8eb4a5af17"
   },
   {
    "id": "eteru-light-snow",
-   "cell": 35,
+   "cell": 45,
    "sha256": "937578252e2a5ff8caed24ed070c134609229737a378ff3f651cad6655932ff3"
   },
   {
    "id": "eteru-cherry-blossoms",
-   "cell": 36,
+   "cell": 46,
    "sha256": "4906e5a3a27c1735c928f48e8401fd8ab5e42e1cec86b9ebddb076fde13ea3c4"
   },
   {
    "id": "eteru-blizzard-light-veil",
-   "cell": 37,
+   "cell": 47,
    "sha256": "79350bb91a2b9c12f6c733b3dba382aa906463cc98a8425a4600e83943b1c498"
   },
   {
    "id": "eteru-sandstorm-light-veil",
-   "cell": 38,
+   "cell": 48,
    "sha256": "45ec7da02f8cbf6d020e60f388bbb2fe93c7a121b593b5325676f3e0c18f3634"
   },
   {
    "id": "eteru-ashfall",
-   "cell": 39,
+   "cell": 49,
    "sha256": "cac5aa09927bd1292ecdd3e22a721469c615dc99a098611ddbeebd44d5f569f5"
   },
   {
+   "id": "eteru-northern-lights",
+   "cell": 50,
+   "sha256": "da834b6004ea1f0fb8569c67b592b1ff6b6cac5566c43c1a5fa0726dd8129259"
+  },
+  {
    "id": "eteru-campfire",
-   "cell": 40,
+   "cell": 51,
    "sha256": "7b026981a7c8890989045d05a3db5013f5dffa6afe9b6992ef37526e7ce28b18"
   },
   {
    "id": "eteru-curtain-of-fire",
-   "cell": 41,
+   "cell": 52,
    "sha256": "2a1e5f38792fa448fdcda2114922a88e8af3e7cf1a56f7044abc2a289eff086f"
   },
   {
    "id": "eteru-grassfire",
-   "cell": 42,
+   "cell": 53,
    "sha256": "42b48f8443c47ba323bab355784ea6fe60d566bd96a42c22b987dc7f85d2d11b"
   },
   {
    "id": "eteru-fire-whirl",
-   "cell": 43,
+   "cell": 54,
    "sha256": "9211acc4ed58cb38956911e14cc28126e4c2d6d7118f9801f2b2716a3ffdd6fd"
   },
   {
+   "id": "eteru-wisp-circle",
+   "cell": 55,
+   "sha256": "4e0476100e2995e024e484e96fa89dd9f203c39762f43de3b25979e955c845d8"
+  },
+  {
+   "id": "eteru-heart-of-collapse",
+   "cell": 56,
+   "sha256": "569f8a958e101ae772b0ceadd772826824ed8c35544384916f149cf2cf3e1bcd"
+  },
+  {
    "id": "eteru-earth-fissure",
-   "cell": 44,
+   "cell": 57,
    "sha256": "bc19f973b96e67dc205df5d5aa202c7e3bd48daf9b2b0e4ad2652dd21ccb8768"
   },
   {
    "id": "eteru-ground-impact-low-force",
-   "cell": 45,
+   "cell": 58,
    "sha256": "6139e2891d633f18d177916aabe72dc9f8d406ab95dd181ad339f5b0b85bbf8a"
   },
   {
    "id": "eteru-fault-line-source",
-   "cell": 46,
+   "cell": 59,
    "sha256": "25f073a62c59aba42ca17991e7977b307cd4c6a01e991dd2137f5cc691a9c909"
   },
   {
    "id": "eteru-stone-ridge-source",
-   "cell": 47,
+   "cell": 60,
    "sha256": "2c5da77aca60871e4d9dadb5997eaf7292592bebebc60c5839842efda50ed465"
   },
   {
    "id": "eteru-wall-crater",
-   "cell": 48,
+   "cell": 61,
    "sha256": "d62e78d0b52504a1a40452073e60ee9e2556f7962ac24eacdca621e63f4aed40"
   },
   {
+   "id": "eteru-lichtenberg-figure",
+   "cell": 62,
+   "sha256": "7519fe44012dd51cf4f9570808d215a448e5899346a306e6fb1895e567dd17d0"
+  },
+  {
+   "id": "eteru-wall-collapse-low-force",
+   "cell": 63,
+   "sha256": "3a83527a49a4568d4b194ff89ac35132b19364841d71827c84a8d3c0f895eb73"
+  },
+  {
+   "id": "eteru-ice-ridge",
+   "cell": 64,
+   "sha256": "10fb5fd893ec286ccaeb89ffa2213a2f3fc481365abea673f169c2e1c43fd14b"
+  },
+  {
    "id": "eteru-battle-rage-amber",
-   "cell": 49,
+   "cell": 65,
    "sha256": "642e7c98c55420abb3b073a2400a0c772316d83994ebed96102992dd44440855"
   },
   {
    "id": "eteru-haste-amber",
-   "cell": 50,
+   "cell": 66,
    "sha256": "08a76f5b410d7d32c4240a9fea3d45266c095483b867b1745131ee6bc1d9f2e9"
   },
   {
    "id": "eteru-regeneration-jade",
-   "cell": 51,
+   "cell": 67,
    "sha256": "a44dbfa471a0607fc73f7b8fca6d8192d9a22ba41832628edac36d4ed0fa332e"
   },
   {
    "id": "eteru-weapon-infusion-amethyst",
-   "cell": 52,
+   "cell": 68,
    "sha256": "8317ccedcfc214ff2b7894f5d8bfd5452ae4e50e9e1538bb3d299875f5703fba"
   },
   {
    "id": "eteru-ascension-amber",
-   "cell": 53,
+   "cell": 69,
    "sha256": "e53905f9d20d2b3241652d02e5fc6f927a08e74491bc05a69892984b25b39021"
   },
   {
    "id": "eteru-static-aura",
-   "cell": 54,
+   "cell": 70,
    "sha256": "e7be2c5537ab02a7255066cc63d0d38be2db6e6d7b83e4eef0c1cd23f948aafb"
   },
   {
+   "id": "eteru-enchanted-armor-frost",
+   "cell": 71,
+   "sha256": "d764a0f9a05e738b01cf4824754ca195031c2ad2ba4b60df3c32265f09259c42"
+  },
+  {
+   "id": "eteru-life-steal-crimson",
+   "cell": 72,
+   "sha256": "d40a9e1075dd0693ea72cbbb0296f84c6d81cda52c0b52ba3a09a94753c645cc"
+  },
+  {
    "id": "eteru-burning",
-   "cell": 55,
+   "cell": 73,
    "sha256": "2127860d5ce20f40ffd406d73f760f1160b45710049a9bbc8858b14b9944d916"
   },
   {
    "id": "eteru-chilled",
-   "cell": 56,
+   "cell": 74,
    "sha256": "8865fe726d44cdaa6f332b8237d4f2a239d780ecd9bc93368fb49b04c677e3c6"
   },
   {
    "id": "eteru-voltage-cage",
-   "cell": 57,
+   "cell": 75,
    "sha256": "9242bfbb36e2ce254cb2dcf72aebf3ca55c439a4cea57f3c4b713b15d48f1a77"
   },
   {
    "id": "eteru-frozen-root",
-   "cell": 58,
+   "cell": 76,
    "sha256": "11c4fe8a0b91b5666a8c35ff80aad0e54ac39b002189f840d2c62442ea3640fc"
   },
   {
    "id": "eteru-shocked",
-   "cell": 59,
+   "cell": 77,
    "sha256": "4fa7609804d66ec0ce89b615c0ba3708ca66455209a31aaf6692293aa3a4396f"
   },
   {
+   "id": "eteru-anchor-of-matter",
+   "cell": 78,
+   "sha256": "754a773d28424f3387f05e20a7c45a07f5524ed32f786680437dc29b92e7806c"
+  },
+  {
+   "id": "eteru-prison-of-time",
+   "cell": 79,
+   "sha256": "41adcda77b4b14285c5fae4427d2db43ddda283c89ada0f5351997227a65bee9"
+  },
+  {
+   "id": "eteru-seal-of-seven-shores",
+   "cell": 80,
+   "sha256": "f748db5dde0632c151e90fc2752a22742bac399bae00b65f15a320d318e89eb2"
+  },
+  {
+   "id": "eteru-law-of-gravity",
+   "cell": 81,
+   "sha256": "b8e883d652b27ccbd3528cfc6b5c0a1cd8ddd9299276c61aad1a9b6f3a104ec9"
+  },
+  {
    "id": "eteru-level-up",
-   "cell": 60,
+   "cell": 82,
    "sha256": "9dfc429e983b448f5d19ff8f46c0c395bea24c530f3c854ab30d6fac9847f7a6"
   },
   {
    "id": "eteru-item-pickup",
-   "cell": 61,
+   "cell": 83,
    "sha256": "a2c11a824b8acdc368d80166cfcc35321d2ef87609dc26063d730edf7aed3404"
   },
   {
    "id": "eteru-legendary-loot",
-   "cell": 62,
+   "cell": 84,
    "sha256": "5e3e114e31866ab659e0038d5272f74e76559d3799cff64b73d711ef35acaca9"
   },
   {
    "id": "eteru-open-chest",
-   "cell": 63,
+   "cell": 85,
    "sha256": "347bf34e9da7a74cd4776afb284fbd8f9cbe6c8d474f9800764bd2837a0188a5"
   },
   {
    "id": "eteru-experience-orbs",
-   "cell": 64,
+   "cell": 86,
    "sha256": "ca360508bee7d043ad4bed3d4cab40b638ba0943731329601708b8a33e7011e8"
   },
   {
    "id": "eteru-upgrade-success",
-   "cell": 65,
+   "cell": 87,
    "sha256": "37ad8953132f56000cdea5d905771dd34a4109d6516a21dbd8dbe496d8ef318d"
   },
   {
+   "id": "eteru-quest-complete",
+   "cell": 88,
+   "sha256": "edd0f9364f984c960481c07a78f812f7e5ba25ae539e8c4d38bf0ed14ccb6a0d"
+  },
+  {
+   "id": "eteru-legendary-chest",
+   "cell": 89,
+   "sha256": "8de11ac3e7618d66dcc07d08f42b87d46a65cb091f8fc68545a1a7394b3809ec"
+  },
+  {
+   "id": "eteru-hunters-scan",
+   "cell": 90,
+   "sha256": "f8e65325525923f871c1f1fa58aeda3aecd9870f5bbb463fad1b159e7e0b9075"
+  },
+  {
    "id": "eteru-ember-arrow",
-   "cell": 66,
+   "cell": 91,
    "sha256": "0246c24e1a44c75656a09df6646030259e764a092e2c360b944dc82836bfbead"
   },
   {
    "id": "eteru-ember-arrow-three",
-   "cell": 67,
+   "cell": 92,
    "sha256": "d5c22b80ee541630f4987e34b1348ebfe6a1565256eb470d8edfe9e2234cfd70"
   },
   {
    "id": "eteru-breeze-blade",
-   "cell": 68,
+   "cell": 93,
    "sha256": "a9429250e86ad4783ed0364cabb809441893ab519533dec460e5bbd435d89fe0"
   },
   {
    "id": "eteru-mountain-fist",
-   "cell": 69,
+   "cell": 94,
    "sha256": "949c659801b66e2561af01857b08f88b7deec25e1fd7962565918941e63b6252"
   },
   {
    "id": "eteru-storm-needle",
-   "cell": 70,
+   "cell": 95,
    "sha256": "43ee910e94e0306f0c71ded9b71e15c5450b46e1e72edca41d293f559af4142e"
   },
   {
    "id": "eteru-conductor-chain",
-   "cell": 71,
+   "cell": 96,
    "sha256": "34128c66d81222452ba87412cf24c07311c212946cdb87fabd0bf807d0bb56e8"
   },
   {
+   "id": "eteru-mirror-zigzag",
+   "cell": 97,
+   "sha256": "9639dbbfe40312a34a4c00c7b82a3ea29dae09c061837f5944e98e5f6943c90b"
+  },
+  {
+   "id": "eteru-evernight-bow",
+   "cell": 98,
+   "sha256": "4349f964b586610b41541aff889bb41625e9782d5c9550f37b1ab4ad4dce90fd"
+  },
+  {
    "id": "eteru-thousand-scales",
-   "cell": 72,
+   "cell": 99,
    "sha256": "56d89f45f3e1ac5f8f89f459e51dfedac57c95523906dafc223b4e49ea87697e"
   },
   {
    "id": "eteru-glacier-curtain",
-   "cell": 73,
+   "cell": 100,
    "sha256": "effb57e707a8e3a59b664bd9cd40c313f7cd45e56eee7e03449a19be3c548008"
   },
   {
+   "id": "eteru-dawn-crest",
+   "cell": 101,
+   "sha256": "28fbf3d1f3cde68a29653a521474af040c80d030fae2e98b2179a56c0426c525"
+  },
+  {
+   "id": "eteru-vernal-lotus",
+   "cell": 102,
+   "sha256": "61c625f071a237534a9d76c6111ac543ae9bd8f5e0541b789d7dff9e726a74a6"
+  },
+  {
+   "id": "eteru-iris-shutter",
+   "cell": 103,
+   "sha256": "ee7e5cb512fa790969a224fd660b0df47dbdd06c7e80f9ec3e657fbfd2ed6718"
+  },
+  {
    "id": "eteru-gate-to-infinity-andromeda",
-   "cell": 74,
+   "cell": 104,
    "sha256": "ff5746fabde13eab0fc5887a0e68c77ca2179b4cfd1e54c22a8795886da882dd"
   },
   {
+   "id": "eteru-gates-of-zenith",
+   "cell": 105,
+   "sha256": "492524db7ded3b2c426e0fc0366ac7bf31bc1e28312ddbf93d6d69903e5c86aa"
+  },
+  {
    "id": "eteru-angel-strike",
-   "cell": 75,
+   "cell": 106,
    "sha256": "4cc0c543771b9b88adc926edfd2709e67a3110b85f3544108e3bb7da42468e24"
   },
   {
    "id": "eteru-dawn-pillar",
-   "cell": 76,
+   "cell": 107,
    "sha256": "33e50cf8630580820033d7e5083ded6b4a8f9a3f89a77ae1ae1a55b39e41b0f9"
   },
   {
    "id": "eteru-ryumon",
-   "cell": 77,
+   "cell": 108,
    "sha256": "acb680881210370d14e2de68eec648cec188e465a440a3c8c75a2a0d8beb2d78"
   },
   {
    "id": "eteru-foundry-phoenix",
-   "cell": 78,
+   "cell": 109,
    "sha256": "1c1b4f1b2a13f88ac80ff8714049233d2e0cd52f4b108a3a0a713473cbd15464"
   },
   {
+   "id": "eteru-judgment-from-heaven",
+   "cell": 110,
+   "sha256": "9ce537cb6bb9e403b26ac27874ec9e8e2ab2ee182ddd388a23c0aba0d85575a1"
+  },
+  {
+   "id": "eteru-heart-of-the-asteroid",
+   "cell": 111,
+   "sha256": "837435fd4e36e302f5cb8e9cdb1b4c055dc533292fe12681b164c9a46c668993"
+  },
+  {
+   "id": "eteru-kings-prism",
+   "cell": 112,
+   "sha256": "ec6b6561e67a291c99c959dfb01f2037ba55681958cea29c49ef52e5dafb1526"
+  },
+  {
+   "id": "eteru-approaching-lances",
+   "cell": 113,
+   "sha256": "30ca252222da11436b8b2e9576a923c18c9fdad7bb86e0d218c9e707be65b8f8"
+  },
+  {
+   "id": "eteru-thirteenth-hour",
+   "cell": 114,
+   "sha256": "c822010e62d4e5653b18a56edd01d456fc83291d2670f8f13da1c384b213f6b0"
+  },
+  {
+   "id": "eteru-kitsunebi",
+   "cell": 115,
+   "sha256": "52c0acfacbacfaebbc8dcd48cbfafe08d654cc3cbb7688d0cf5b6294599bb839"
+  },
+  {
    "id": "eteru-watercolor-tree",
-   "cell": 79,
+   "cell": 116,
    "sha256": "f99ad22e81a4ddbad0fa28fa2dfc05b90e287d4ffe45b812c0667e79a1989bbb"
+  },
+  {
+   "id": "eteru-watercolor-bush",
+   "cell": 117,
+   "sha256": "e5b42e4edd99babf7968e22f1aed28b1a5581b91be307b24d1851e3e8a1f4f1a"
+  },
+  {
+   "id": "eteru-twilight-canopy-source",
+   "cell": 118,
+   "sha256": "46e708c70a5d1efccd57d7a9ea7084fdf46a345d0b3ec5c195bb2d13016e7096"
+  },
+  {
+   "id": "eteru-fireflies",
+   "cell": 119,
+   "sha256": "e80b276391d76ff36bb3c4b416b109bf1c2236026b7ec8ac30ac861f751bc5d3"
   }
  ]
 }
