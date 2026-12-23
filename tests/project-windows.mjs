@@ -13,7 +13,9 @@
 //            disposed session holds no channel
 //   errors   each refusal of the store is said in its own words, never as a code or as a lost connection
 //   files    four files chosen at once, two of them no model: those are left out by name with why, the others and the note
-//            are saved and shown; a file left out alone still saves the edits, and keeps the panel open when it was closing
+//            are saved and shown; a file left out alone still saves the edits, and keeps the panel open when it was closing.
+//            A project with no model says how to add one, with the focus on it: chosen from there, the focus goes to Lưu;
+//            the last model deleted, it says so again
 //   editor   a project made in the Studio (data only, in the same shell since U4.8): the same notice, the same question
 //            on closing
 import './lib/tmp.mjs'
@@ -431,6 +433,17 @@ try {
     const apart = Buffer.concat([Buffer.from(new Uint32Array([0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a]).buffer), json])
     const shown = () => p.evaluate(() => ['[data-asset]', '[data-upload] > span'].map((s) => [...document.querySelectorAll('[data-dialog="project"] ' + s)].map((e) => e.title || e.textContent)))
     await panel(p)
+    const first = p.locator('[data-hook="assets-empty"]')
+    const empty = async () => [await first.isVisible(), await p.getByText('Không có tài nguyên nào khớp').isVisible(), await p.evaluate(() => document.activeElement.textContent)]
+    assert.deepEqual(await empty(), [true, false, 'Thêm model'], 'a project with no model says how to add one')
+    assert.match(await first.textContent(), /^Chưa có model nào\. Thêm tệp GLB hoặc VRM/)
+    const chooser = p.waitForEvent('filechooser')
+    await p.keyboard.press('Enter')
+    await (await chooser).setFiles([file('một.glb', clipGlb())])
+    await p.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-upload]').textContent.includes('một.glb'))
+    assert.deepEqual(await empty(), [false, false, 'Lưu trên máy'], 'a file chosen: the save is next')
+    await el(p, 'upload').locator('button').click()
+    assert.ok(await first.isVisible(), 'the file left out')
     await el(p, 'note').fill('Bốn tệp')
     await el(p, 'file').setInputFiles([file('hỏng.glb', 'không phải model'), file('một.glb', clipGlb()), file('rời.glb', apart), file('hai.glb', clipGlb())])
     await save(p)
@@ -448,7 +461,9 @@ try {
     assert.ok(await el(p, 'cancel').isHidden(), 'the question about closing is over')
     now = await state()
     assert.deepEqual([now.note, now.models.length], ['Một tệp hỏng', 2])
-    say('files that are no model are left out by name, the rest is saved')
+    for (let n = 2; n; n--) await el(p, 'remove').press('Enter')
+    assert.deepEqual(await empty(), [true, false, 'Thêm model'], 'the last model deleted')
+    say('files that are no model are left out by name, the rest is saved; an empty project says how to add one')
     await ctx.close()
   }
   if (wants('editor')) {

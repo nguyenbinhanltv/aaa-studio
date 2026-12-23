@@ -114,6 +114,8 @@ export async function openProject(inStudio: boolean) {
     ...data('list'),
   })
   const none = emptyState({ compact: true, say: t('No asset matches. Change the words or choose All.'), hidden: true })
+  const addFirst = button({ variant: 'outline', onClick: () => pick() }, t('Add models'))
+  const first = emptyState({ icon: icon('folder'), hook: "assets-empty", say: t('No models here yet. Add GLB or VRM files, or drag them onto this panel, then save.'), actions: [addFirst], hidden: true })
   const detail = h('section', { class: 'flex flex-col gap-3 rounded-xl bg-inset p-3', 'aria-label': t('Selected asset'), ...data('detail') })
   const note = textarea({ rows: 3, maxLength: 16000, placeholder: t('Notes on this machine…'), ...data('note') })
   const slot = select({ size: 'sm', options: Object.entries(catalog.cues).map(([value, label]) => ({ value, label: label ?? value })), onChange: () => showLevel() })
@@ -145,7 +147,7 @@ export async function openProject(inStudio: boolean) {
   const work = h(
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
-    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap gap-2' }, filter, add, file), kinds.root, upload, h('div', { class: 'min-h-0 flex-1 overflow-auto max-[760px]:max-h-80' }, list, none)),
+    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap gap-2' }, filter, add, file), kinds.root, upload, h('div', { class: 'min-h-0 flex-1 overflow-auto max-[760px]:max-h-80' }, list, none, first)),
     h('div', { class: 'flex min-h-0 flex-col gap-5 overflow-auto p-0.5' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, backups),
   )
   const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
@@ -297,7 +299,8 @@ export async function openProject(inStudio: boolean) {
         ),
       ),
     )
-    none.hidden = shown.length > 0
+    none.hidden = shown.length > 0 || !every.length
+    start()
     if (focused) options().find((e) => e.dataset.asset === chosen)?.focus()
     showDetail()
   }
@@ -375,7 +378,8 @@ export async function openProject(inStudio: boolean) {
               } else state.removed = r.removed ? state.removed.filter((i) => i !== r.id) : [...state.removed, r.id]
               rows()
               change()
-              ;(detail.querySelector<HTMLElement>('[data-remove]') ?? filter).focus()
+              if (!first.hidden) addFirst.focus()
+              else (detail.querySelector<HTMLElement>('[data-remove]') ?? filter).focus()
             },
           },
           model ? t('Delete') : r.removed ? t('Put back') : t('Remove from the catalog'),
@@ -385,7 +389,14 @@ export async function openProject(inStudio: boolean) {
   }
 
   // ---- files to add ----
+  /** A project with nothing in it, and no file waiting for the save, says where its models come from. */
+  function start() {
+    // Files chosen from here: the save is next.
+    if (queue.length && document.activeElement === addFirst) save.focus()
+    first.hidden = !!queue.length || !!all().length
+  }
   function showQueue() {
+    start()
     upload.replaceChildren(
       ...queue.map((u) => {
         const old = u.replace && state.models.find((m) => m.id === u.replace)?.label
@@ -611,7 +622,8 @@ export async function openProject(inStudio: boolean) {
   )
   if (!inStudio)
     stops.push(followWindows((news) => 'error' in news && (status.textContent = t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: message(news.error) }))))
-  filter.focus()
+  if (first.hidden) filter.focus()
+  else addFirst.focus()
 }
 
 /** What to say of a file the store refused, so it is left out and the rest is saved; '' when it is not the file's fault. */

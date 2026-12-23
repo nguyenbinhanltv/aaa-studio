@@ -173,6 +173,7 @@
     "No asset matches. Change the words or choose All.": "Không có tài nguyên nào khớp. Đổi từ khóa hoặc chọn Tất cả.",
     "No key matches. Try another name, or look for a command in the search box above the picture.": "Không có phím nào khớp. Thử tên khác, hoặc tìm lệnh ở ô tìm phía trên khung hình.",
     "No model yet": "Chưa có model",
+    "No models here yet. Add GLB or VRM files, or drag them onto this panel, then save.": "Chưa có model nào. Thêm tệp GLB hoặc VRM, hoặc kéo tệp vào bảng này, rồi lưu.",
     "No results.": "Không có kết quả.",
     "None yet": "Chưa có",
     "Not accepted: {bad}. Choose GLB or VRM files of 22 MiB at most.": "Không nhận {bad}. Chọn GLB hoặc VRM tối đa 22 MiB.",
