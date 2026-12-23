@@ -188,10 +188,11 @@ html.studio-shell #notice {
   font-size: var(--st-text-xs);
   font-weight: 600;
 }
+/* The whole picture, however the stage was cut: the pose and the ring are what one knows the note by. */
 #studio .st-notecard img {
   width: 84px;
-  height: 48px;
-  object-fit: cover;
+  max-height: 96px;
+  object-fit: contain;
   border-radius: var(--st-radius-sm);
   flex: none;
 }

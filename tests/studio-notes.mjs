@@ -32,6 +32,7 @@
 //   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
 //              its picture there too; localStorage holds no picture
+//   thumb      the small picture in the list shows the whole of it (it was cut to the middle: no head, no feet, no ring)
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -281,6 +282,13 @@ try {
   assert(!(await oev((k) => localStorage.getItem(k), KEY)).includes('data:image'), 'a picture went into localStorage')
   await off.waitForSelector(`${PANE} [data-note="${fresh}"] img`)
   assert((await off.getAttribute(`${PANE} [data-note="${fresh}"] img`, 'src')).startsWith('data:image/jpeg'), 'the new picture does not show')
+  report.thumb = await oev(async (sel) => {
+    const img = document.querySelector(sel)
+    await img.decode()
+    const b = img.getBoundingClientRect(), whole = img.naturalWidth / img.naturalHeight
+    return { cut: getComputedStyle(img).objectFit === 'cover' && Math.abs(b.width / b.height - whole) > 0.02, fits: b.width <= 84 && b.height <= 96 && b.height > 0, box: [b.width, Math.round(b.height)] }
+  }, `${PANE} [data-note="${fresh}"] img`)
+  assert(!report.thumb.cut && report.thumb.fits, 'the small picture in the list: ' + JSON.stringify(report.thumb))
   await off.close()
 
   // ---- a note written when a clip has just run out (Lặp off) keeps the clip and its last frame, and goes back there ----
