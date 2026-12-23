@@ -22,7 +22,8 @@
 //   remake    "Làm lại từ bước này" from a step already passed moves the character back
 //   poll      the list is asked for again only while the workspace shows; an idle workspace writes no DOM
 //   start     UX8: with no character the page says so once, in the viewport, with two cards (Tạo nhân vật mới, Nhập
-//             tệp .charakit) and the seven steps in Bước; a card makes the first one and its drop zone is there at once
+//             tệp .charakit) and the seven steps in Bước; a card makes the first one and its drop zone is there at once,
+//             the keyboard on the new character in the list
 //   drop      a file dropped anywhere on the workshop stays out of the browser's hands: a picture is the source picture
 //             (of a new character when there is none; past Nguồn a message says why not), a .charakit is imported
 // Writes <buildDir>/studio-avatar.json and studio-avatar.png.
@@ -435,10 +436,12 @@ try {
   })
   report.start = start
   assert.deepEqual(start, { shown: true, said: 1, chosen: false, cards: ['avatar.create', 'avatar.import'], road: 7, rest: [] }, 'the first page')
-  await page.click('#studio [data-ui="avatar-start"] [data-cmd="avatar.create"]')
+  await page.focus('#studio [data-ui="avatar-start"] [data-cmd="avatar.create"]')
+  await page.keyboard.press('Enter')
   await page.waitForFunction(() => window.__studio.avatar.state().characters.length === 1, null, { timeout: 5000 })
   await page.waitForSelector('#studio [data-act="source-drop"]', { state: 'visible', timeout: 5000 })
   assert.equal(await v(() => document.querySelector('#studio [data-ui="avatar-start"]').checkVisibility()), false, 'the cards stay after the first character')
+  assert.equal(await v(() => document.activeElement.dataset.avatar), (await st()).chosen, 'the keyboard is lost after the first character')
   say('start: one message, two cards, seven steps; a card made the first character')
 
   // ---- drop ----

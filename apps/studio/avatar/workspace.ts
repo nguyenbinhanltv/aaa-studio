@@ -735,7 +735,11 @@ export function avatarWorkshop(o: {
     // What the step is and asks for is in Bước; the frame holds the step's own tools and what is on the stage. Before
     // the first read it says that the list is on its way; when that read fails, the browser says why.
     frame.hidden = !on || none || (!chosen() && !!failure());
+    // The card pressed goes away: the keyboard goes on from the character it made, not from the top of the page.
+    const left = on && !none && start.contains(document.activeElement);
     start.hidden = !on || !none;
+    // Its row is made by another effect of this frame, before or after this one.
+    if (left) queueMicrotask(() => rows.querySelector("button")?.focus());
   });
   effect(() => {
     const now = place(),
