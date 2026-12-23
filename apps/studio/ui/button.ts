@@ -65,3 +65,17 @@ export function button(o: ButtonOptions, ...children: (Node | string)[]) {
   );
   return o.cmd ? bind(b, o.cmd, o.args, o.stop) : b;
 }
+
+/** The title each button was made with, and why it is off now (empty while it is on). */
+const own = new WeakMap<HTMLButtonElement, string>(),
+  off = new WeakMap<HTMLButtonElement, string>();
+export const offReason = (b: HTMLButtonElement) => off.get(b) || undefined;
+/** Turn a button off with `why` as its title, so it says what would turn it on; or on (no `why`), with its own title. */
+export function offWhy(b: HTMLButtonElement, why?: string | false | null) {
+  if (!own.has(b)) own.set(b, b.title);
+  off.set(b, why || "");
+  if (b.disabled !== !!why) b.disabled = !!why;
+  // While a running job locks it, the title is the job's (ui/progress.ts lockWhileBusy), which puts this one back.
+  const say = why || own.get(b)!;
+  if (b.title !== say && b.getAttribute("aria-disabled") !== "true") b.title = say;
+}

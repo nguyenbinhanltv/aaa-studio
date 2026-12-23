@@ -13,7 +13,7 @@ import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button, TOOL } from "./ui/button";
+import { button, offWhy, TOOL } from "./ui/button";
 import { numberField, selectField } from "./ui/field";
 import { history } from "./ui/history";
 import { effect, type Read } from "./ui/store";
@@ -593,8 +593,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
     modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i][0] === mode)));
     // Nothing to draw on an item with no skin: its switches are off, and the summary says so.
-    for (const b of [...toggleButtons, ...modeButtons]) b.disabled = !skins.length;
-    toggleButtons[2].disabled = !head;
+    const none = !skins.length && t("This item has no skeleton");
+    for (const b of [...toggleButtons, ...modeButtons]) offWhy(b, none);
+    if (!head) offWhy(toggleButtons[2], none || t("This skeleton has no head bone"));
     drawBar();
     const r = info();
     summary.replaceChildren();

@@ -28,7 +28,7 @@ import { commands } from "./ui/commands";
 import { history } from "./ui/history";
 import { h } from "./ui/dom";
 import { emptyState } from "./ui/bits";
-import { button } from "./ui/button";
+import { button, offWhy } from "./ui/button";
 import { pressed, selectField } from "./ui/field";
 import { dataTable, int, measure as unit } from "./ui/table";
 import { job, startTask } from "./ui/tasks";
@@ -602,7 +602,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       ),
     );
     chips.hidden = !marks.bones.length;
-    addBone.disabled = marks.bones.length >= MAX_BONES;
+    offWhy(addBone, marks.bones.length >= MAX_BONES && t("{MAX_BONES} bones at most: remove one first", { MAX_BONES }));
   }
   /** The item has clips and no bone: it has no skeleton, and is not one still coming in. */
   const bare = () => !host.bones().length && !!host.clips().length;
@@ -628,7 +628,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     if (said.textContent !== text) said.textContent = text;
   }
   function drawAttach() {
-    attachButton.disabled = !clipSelect.select.value;
+    offWhy(attachButton, !clipSelect.select.value && t("Choose a source and one of its clips first"));
     detachButton.hidden = !attached;
     pane.dataset.attached = attached ? attached.ref.id : "";
   }

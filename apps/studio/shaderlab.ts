@@ -16,7 +16,7 @@ import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button, TOOL } from "./ui/button";
+import { button, offWhy, TOOL } from "./ui/button";
 import { dialog } from "./ui/dialog";
 import { colorField, field, input, numberField, numbersField, selectField } from "./ui/field";
 import { history } from "./ui/history";
@@ -372,7 +372,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   add(more, "shader.download", t("Download JSON"), t("Save every preset as a JSON file"));
   /** The two buttons for held values work once something is held. */
   const drawTools = () => {
-    for (const b of heldTools) if (b.disabled === !!held.size) b.disabled = !held.size;
+    for (const b of heldTools) offWhy(b, !held.size && t("Drag a value first: nothing is held yet"));
   };
   // The scan follows the picture: once it has stood still for a moment, on a frame not scanned yet.
   let seen = "",

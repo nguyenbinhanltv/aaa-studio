@@ -8,7 +8,7 @@ import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, offWhy } from "./ui/button";
 import { icon } from "./ui/icons";
 import { tokenColour } from "./ui/token-colour";
 import { windowSize } from "../../packages/core/view-size";
@@ -473,7 +473,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
     }
-    darkB.disabled = host.dark();
+    offWhy(darkB, host.dark() && t("The stage is Dark already"));
     drawLineInfo();
   }
   const NAMES: Record<string, string> = { cover: t("Coverage (%)"), coverH: t("Coverage (H²)"), white: t("White (%)"), gold: t("Gold (%)"), rise: t("Rise (frames)"), fall: t("Fall (frames)"), life: t("Alive (s)"), peak: t("Peak (s)") };

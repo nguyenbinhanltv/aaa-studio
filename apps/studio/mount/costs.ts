@@ -1,6 +1,7 @@
 // The buttons of Hiệu năng that measure the item's moves; taken out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
 import type { studioPerf } from "../perf";
+import { offWhy } from "../ui/button";
 import { icon } from "../ui/icons";
 import { lockWhileBusy } from "../ui/progress";
 import { effect, type Read } from "../ui/store";
@@ -42,7 +43,7 @@ export function moveCosts(o: {
   // UX7: no move, nothing to measure; Nhân vật plays none and shows the item's own cost instead (below).
   effect(() => {
     o.onStage();
-    measureButton.disabled = !moves.of().length;
+    offWhy(measureButton, !moves.of().length && t("This item has no fight moves to measure in turn"));
   });
   /** The buttons over the records, once So sánh is in: every button of the moves, hidden while the item's cost shows. */
   function records() {

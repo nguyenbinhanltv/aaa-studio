@@ -9,7 +9,7 @@ import { commands } from "./ui/commands";
 import { job } from "./ui/tasks";
 import { h } from "./ui/dom";
 import { computed, effect, every, signal, text, type Read } from "./ui/store";
-import { button } from "./ui/button";
+import { button, offWhy } from "./ui/button";
 import { dataTable, int, measure } from "./ui/table";
 import { isStudio } from "./characters/model";
 
@@ -406,7 +406,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   const ofMoves: HTMLButtonElement[] = [];
   const draw = () => {
     table.set(costs);
-    for (const b of ofMoves) b.disabled = !costs.length;
+    for (const b of ofMoves) offWhy(b, !costs.length && t("Nothing is measured yet"));
   };
   /** UX7 (U3.10): in a workspace that plays no move, the cost of the item on stage in place of the moves' table: the
    *  same frame drawn with it and without it (cost()), again when the item changes. */

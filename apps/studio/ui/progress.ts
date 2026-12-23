@@ -10,7 +10,7 @@ import { t } from "../lang";
 import { h, keyed, uid } from "./dom";
 import { effect, text, type Read } from "./store";
 import { progress } from "./bits";
-import { button } from "./button";
+import { button, offReason } from "./button";
 import { busy, busyWhy, tasks, type Task } from "./tasks";
 
 const stops = new WeakMap<Element, () => void>();
@@ -48,7 +48,7 @@ export function lockWhileBusy(btn: HTMLButtonElement, why?: string) {
   btn.addEventListener("click", (e) => btn.getAttribute("aria-disabled") === "true" && e.stopImmediatePropagation(), true);
   effect(() => {
     const job = busy(),
-      say = job ? (why ?? busyWhy(job)!) : own;
+      say = job ? (why ?? busyWhy(job)!) : (offReason(btn) ?? own);
     if (job && note.textContent !== say) note.textContent = say;
     if (job && !note.isConnected) btn.after(note);
     if (job) btn.setAttribute("aria-disabled", "true"), btn.setAttribute("aria-describedby", note.id);

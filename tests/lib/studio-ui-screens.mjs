@@ -4,7 +4,7 @@
 //               command's name or a room's, and axe finds nothing serious in any workspace
 //   both        no text is cut off by its box (one that ends in an ellipsis has its whole text in a title or a name), no
 //               placeholder is longer than its box, no word runs out over the edges of its button (here also the seven steps
-//               of Xưởng nhân vật, on made-up characters), the page does not scroll sideways, and the moves of Kỹ năng VFX have
+//               of Xưởng nhân vật, on made-up characters), a button that is off says why in its title, the page does not scroll sideways, and the moves of Kỹ năng VFX have
 //               the same parts and versions under them (they are joined by name)
 // Sizes: English at 1024x700 and 1366x768, Vietnamese at 1024x700; STUDIO_SIZES=1920x1080 gives others to both.
 import assert from 'node:assert/strict'
@@ -31,6 +31,17 @@ const outOfButtons = (page) =>
       if (box.width && by > 1.5) out.push(`words out of their button by ${Math.round(by)} px: ${e.textContent.trim().slice(0, 70)}`)
     }
     return out
+  })
+
+/** Buttons that are off and do not say why: no title, or still the title of what they do when they are on. */
+const offForNoReason = (page) =>
+  page.evaluate(() => {
+    const does = new Map(window.__studio.commands.list().map((c) => [c.id, c.title]))
+    // The two whose command has another title than their button.
+    const own = [/^(Gắn clip đã chọn|Attach the chosen clip)/, /^(Lưu các giá trị|Save the values held)/, /^(Trả mọi uniform|Give every held)/]
+    return [...document.querySelectorAll('#studio button')]
+      .filter((b) => b.disabled && b.checkVisibility() && (!b.title || b.title === does.get(b.dataset.cmd) || own.some((r) => r.test(b.title))))
+      .map((b) => `off for no reason: ${b.dataset.cmd ?? ''} "${b.textContent.trim().slice(0, 40)}", title "${b.title.slice(0, 60)}"`)
   })
 
 export async function screens({ browser, base, errors, colorScheme }) {
@@ -80,7 +91,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
         return { texts: [...new Set(texts)], cuts }
       })
       if (lang === 'en') for (const t of seen.texts) if (vietnamese(t) && !foreign.has(t)) foreign.set(t, at)
-      for (const c of [...seen.cuts, ...(await outOfButtons(page))]) if (!cut.has(c)) cut.set(c, at)
+      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page))]) if (!cut.has(c)) cut.set(c, at)
     }
     const tabs = async (at, region) => {
       const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
@@ -105,6 +116,11 @@ export async function screens({ browser, base, errors, colorScheme }) {
         await tabs(`${size} ${ws}`, 'dock')
       }
     }
+    // An item with no skeleton: the switches of its Rig tab are off.
+    await page.evaluate(async () => { await window.__studio.ui.show('ws:character'); await window.__studio.choose('tacet'); await window.__studio.ui.show('tab:rig') })
+    await page.waitForTimeout(700)
+    await look('the Rig tab of an item with no skeleton')
+    await page.evaluate(() => window.__studio.choose('hiyuki'))
     if (rooms) {
       await page.evaluate(() => window.__studio.ui.show('ws:library'))
       for (const id of ROOMS) {
@@ -137,7 +153,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
     }
     const list = (map) => [...map].map(([text, at]) => `${at}: ${text}`)
     assert.deepEqual(list(foreign), [], 'Vietnamese on an English screen')
-    assert.deepEqual(list(cut), [], `text cut off in "${lang}"`)
+    assert.deepEqual(list(cut), [], `text cut off, or a button off for no reason, in "${lang}"`)
     assert.deepEqual(barred, [], 'axe on the English screens')
     console.log(`screens ok: ${lang}, ${sizes.join(', ')}, ${views} views`)
     await page.context().close()

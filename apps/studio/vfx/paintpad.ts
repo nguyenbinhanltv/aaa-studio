@@ -8,6 +8,7 @@
 import { t } from "../lang";
 import { h } from "../ui/dom";
 import type { LabCtx } from "./labhost";
+import { offWhy } from "../ui/button";
 
 /** Undo steps kept for each canvas. */
 const UNDO = 5;
@@ -83,7 +84,7 @@ export function paintPad(
   /** The undo button says how many steps it has. */
   function count() {
     const n = surface ? memory().undo.length : 0;
-    back.disabled = !n;
+    offWhy(back, !n && t("Nothing left to undo"));
     back.textContent = n ? t("Undo ({n})", { n }) : t("Undo");
   }
   /** A change is finished: say so, and show how many steps can be undone. */
