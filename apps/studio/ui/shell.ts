@@ -406,7 +406,9 @@ export function studioShell(o: {
   // A panel that hangs from a button of the top bar or the transport row. It stays inside #studio, right after
   // its button, so Tab walks into it; Esc closes the one opened last.
   const pops = new Map<string, { el: HTMLElement; set(on: boolean): void; readonly shown: boolean }>();
-  let stack: string[] = [];
+  let stack: string[] = [],
+    // The layers open as the Phòng tập took the controls.
+    kept: string[] = [];
   function popover(p: { id: string; label: string; anchor: HTMLElement; /** The layer goes after this element (the button itself if left out). */ after?: HTMLElement; side: "above" | "below"; align: "start" | "end" }, ...content: Node[]) {
     const el = h("div", { id: "st-pop-" + p.id, class: "sh-pop sh-panel", role: "dialog", "aria-label": p.label, hidden: true, data: { hook: "pop", ui: "panel:" + p.id, side: p.side, align: p.align } }, content);
     p.anchor.setAttribute("aria-haspopup", "dialog");
@@ -559,9 +561,12 @@ export function studioShell(o: {
       layout();
       return bare;
     },
-    /** The Phòng tập took or gave back the controls: the panels fold away while it has them. */
+    /** The Phòng tập took or gave back the controls: the panels fold away while it has them, and a layer opened
+     *  meanwhile closes with it. */
     capture(on: boolean) {
       captured = on;
+      if (on) kept = [...stack];
+      else for (const id of stack.filter((x) => !kept.includes(x))) pops.get(id)!.set(false);
       layout();
     },
     /** The workspace page `id` of the main region: its pane, made the first time it is asked for. */

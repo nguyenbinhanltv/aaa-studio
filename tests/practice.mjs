@@ -23,8 +23,9 @@
 // the bar); the fighter row names the stand-in;
 // "HUD trận đấu" off takes #hud out of the page, in and out of captured control, and on puts it back; Đặt lại trận đấu
 // says "Reset"; Cho boss đánh flips; the arena row picks the ink-wash stage; a workspace
-// picked on the rail in the fight opens; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and its "Điều khiển
-// trực tiếp" button do the same.
+// picked on the rail in the fight opens; Bảng âm lượng opens in the fight and closes with it; the practice chunk is not
+// loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
+// its "Điều khiển trực tiếp" button do the same.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -395,6 +396,23 @@ try {
     await p.click(`${panel} [data-arena="neutral-grid"]`); await w(300)
     r.stage = { ink, back: await e(() => window.__studio.arena().id), fighterButton: await e((s) => !!document.querySelector(s + ' [data-cmd="practice.fighter"]'), panel) }
     assert.deepEqual(r.stage, { ink: 'ink-wash-stage', back: 'neutral-grid', fighterButton: false }, 'the arena row: ' + JSON.stringify(r.stage))
+    // Bảng âm lượng in the fight: it opens there and sets the mix, and goes with the fight; one open before is there after.
+    const layer = () => e(() => { const l = document.querySelector('#studio [data-ui="panel:audio"]'), b = document.querySelector('#studio [aria-controls="' + l.id + '"]'); return [l.checkVisibility(), b.getAttribute('aria-expanded')] })
+    const fight = async (on) => { await e((x) => window.__studio.practice[x ? 'enter' : 'leave'](), on); await p.waitForFunction((x) => window.__studio.practice.captured === x, on); await w(200) }
+    await fight(true)
+    await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
+    r.volume = [await layer()]
+    const level = p.locator('#studio [data-ui="panel:audio"] input[type="number"]').first()
+    await level.fill('61'); await level.press('Enter')
+    r.volume.push(await e(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1')).master))
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !window.__studio.practice.captured); await w(300)
+    r.volume.push(await layer())
+    await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
+    await fight(true); await fight(false)
+    r.volume.push(await layer())
+    await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
+    assert.deepEqual(r.volume, [[true, 'true'], 0.61, [false, 'false'], [true, 'true']], 'Bảng âm lượng in the fight')
     // The rail in the fight: the workspace picked opens (choosing the item again on the way out leaves Xưởng nhân vật).
     r.rail = []
     for (const to of ['animation', 'charakuru', 'library']) {

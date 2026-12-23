@@ -408,15 +408,16 @@ html.studio-practice #studio .sh-capture {
 }
 
 /* ---- The Phòng tập has the controls: its bar takes the transport row; the panels are folded by shell.ts. The
-   camera on the picture is the stage's: it goes then, and while a room draws there ---- */
+   camera on the picture is the stage's: it goes then, and while a room draws there. Of the floating layers only Bảng âm
+   lượng stays, as its button does ---- */
 html.studio-practice #studio [data-ui="transport"] > :not(.st-practice),
-html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside)),
+html.studio-practice #studio :is(.sh-search, .sh-tools > :not(aside, .sh-pop)),
 html.studio-practice #studio :is(.sh-camera, .sh-rig),
 #studio > [data-ui="viewport"]:has(> canvas.vx-view) > :is(.sh-camera, .sh-rig),
 #studio > [data-ui="viewport"]:has(> .sh-main:not([hidden])) > :is(.sh-camera, .sh-rig),
 /* UX8: a step of the workshop, or its first page, lies over the whole picture. */
 #studio > [data-ui="viewport"]:has(> :is(.av-frame[data-wide], .av-start):not([hidden])) > .sh-camera,
-html.studio-practice #studio .sh-pop {
+html.studio-practice #studio .sh-pop:not([data-ui="panel:audio"]) {
   display: none !important;
 }
 /* ---- The fight's HUD is laid out in the viewport cell (--vp-*, written by shell.ts) ---- */
