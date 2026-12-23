@@ -60,6 +60,16 @@ const start = await ask('/oauth2/start?rd=https://evil.example/')
 const to = start.headers.get('location') ?? ''
 check(start.status === 302 && to.startsWith('https://github.com/login/oauth/authorize?') && to.includes(encodeURIComponent(site + '/oauth2/callback')) && !decodeURIComponent(decodeURIComponent(to)).includes('evil.example'), 'the sign-in does not go to GitHub and back here')
 
-for (const w of wrong) console.error('  ' + w)
+// One line for each kind of answer: when the Studio is down, every address says the same thing.
+const kinds = new Map()
+for (const w of wrong) {
+  const [, path, rest] = /^(\/\S*) (.*)$/.exec(w) ?? [, '', w]
+  const kind = rest.replace(/ \(with forged headers\)|, round \d/g, '')
+  kinds.set(kind, (kinds.get(kind) ?? new Set()).add(path))
+}
+for (const [kind, paths] of kinds) {
+  const list = [...paths].filter(Boolean)
+  console.error('  ' + (list.length > 4 ? `${list.length} addresses (${list.slice(0, 3).join(', ')}, …)` : list.join(', ')) + (list.length ? ': ' : '') + kind)
+}
 console.log(`${site}: front page and ${files.length} files open; ${api.length + pages.length} private addresses asked twice, with and without forged headers; ${wrong.length} wrong`)
 process.exit(wrong.length ? 1 : 0)
