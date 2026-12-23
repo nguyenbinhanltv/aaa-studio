@@ -225,6 +225,9 @@ try {
   await ev(() => window.__studio.practice.enter())
   await page.waitForFunction(() => window.__studio.practice.captured)
   const hud = await ev(() => ({ hud: !!document.getElementById('hud'), fighter: document.getElementById('fighter')?.textContent }))
+  // Its numbers as every other in the Studio: a narrow space between the thousands, never a dot (12.000 reads as twelve).
+  const health = await ev(() => document.getElementById('health')?.textContent)
+  assert.match(health, /^\d{1,3}(\u202f\d{3})+ \/ \d{1,3}(\u202f\d{3})+$/, 'the health in the fight: ' + health)
   const pos = async () => (await state()).pos
   const away = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
   // Walk 0.8 s, then run 0.8 s: the run covers more ground.

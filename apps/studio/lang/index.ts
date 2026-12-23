@@ -7,7 +7,7 @@
 //   num(12.5), when(date, options)                  numbers and dates as the language writes them
 // A text is a literal, so tools/test/words.mjs can check it against vi.json. Write whole sentences: never join two t().
 // The words are here before any module runs, so t() also works in a constant at the top of a file.
-import { otherWords as projectWords } from '../../../packages/project-api/words'
+import { int, otherWords as projectWords } from '../../../packages/project-api/words'
 import { langNow, LONG } from './setting'
 
 export type Values = Record<string, string | number>
@@ -61,9 +61,8 @@ export function loadOther(): Promise<boolean> {
 }
 
 export const num = (n: number, o?: Intl.NumberFormatOptions) => n.toLocaleString(LOCALE, o)
-/** A whole number grouped by thousands with a narrow no-break space in both languages: 123 456. The dot of num() in
- *  Vietnamese reads as a decimal beside a measure (16.7 ms). */
-export const int = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')
+/** Whole numbers, 123 456: the projects write theirs the same way. */
+export { int }
 export const when = (d: Date | number | string, o?: Intl.DateTimeFormatOptions) => new Date(d).toLocaleString(LOCALE, o)
 
 /** An error whose message is already the interface's own words, through t(): it may be shown as it is. Any other error's
