@@ -5,7 +5,8 @@
 //             __studio.ui.list() for the weapon Xuyên Vũ and for the item with blendshapes (the shader list scanned, the blendshape
 //             groups open); every toggle button (shots, Xoay, arenas, ground, hình nộm, speeds, ½ ¼, loop rows, Lặp,
 //             Tại chỗ, note filters) carries aria-pressed, and every shown button with `.on` says why (0 missing)
-//   number    0.4321 typed into a uniform's number box and Enter: __studio.shader.value() within 1e-6
+//   number    0.4321 typed into a uniform's number box and Enter: __studio.shader.value() within 1e-6; Enter in a uniform's
+//             box and in a vector's with nothing typed, where the box says 0.037 for 0.0371234: nothing is set, no step
 //   esc       half a value typed, then Esc, in a uniform's number box, a vector's, the seed's and the Volume panel's: the
 //             text before comes back chosen, nothing is set or recorded, the focus stays and the panel stays open; the next
 //             Esc goes on as ever; after Enter, Esc gives back the value entered
@@ -107,6 +108,26 @@ export async function fields({ open, outDir, errors }) {
   report.number = { material: prog.key, uniform: uname, value: await ev(([k, n]) => window.__studio.shader.value(k, n), [prog.key, uname]) }
   say('number box', JSON.stringify(report.number))
   assert(Math.abs(report.number.value - 0.4321) < 1e-6, '0.4321 typed: ' + JSON.stringify(report.number))
+  // Enter with nothing typed: a box says fewer digits than the value has.
+  const vec = list.flatMap((m) => m.uniforms.filter((u) => u.kind === 'vector').map((u) => ({ key: m.key, name: u.name })))[0]
+  assert(vec, 'no uniform that is a vector')
+  report.untouched = {}
+  for (const [key, name, exact, says] of [[prog.key, uname, 0.0371234, '0.037'], [vec.key, vec.name, (await ev(([k, n]) => window.__studio.shader.value(k, n), [vec.key, vec.name])).map((x, i) => i + 0.0371234), '0.0371']]) {
+    await ev(([k, n, v]) => window.__studio.shader.hold(k, n, v), [key, name, exact])
+    await pickMaterial(list.find((m) => m.key !== key).key)
+    await pickMaterial(key)
+    const at = page.locator(`#studio [data-uniform="${name}"] input[type="number"]`).first()
+    await at.evaluate((b) => { for (let d = b.closest('details'); d; d = d.parentElement.closest('details')) d.open = true })
+    const now = async () => [await at.inputValue(), await ev(([k, n]) => window.__studio.shader.value(k, n), [key, name]), (await rows()).undo.length]
+    const was = await now()
+    assert.equal(was[0], says, `the box of ${name}: ` + JSON.stringify(was))
+    await at.press('Enter'); await wait(150)
+    report.untouched[name] = [was, await now()]
+    assert.deepEqual(await now(), was, `Enter with nothing typed in the box of ${name}: ` + JSON.stringify(report.untouched[name]))
+  }
+  say('untouched', JSON.stringify(report.untouched))
+  await ev(([key, name]) => window.__studio.commands.run('shader.release', { key, name }), [vec.key, vec.name])
+  await pickMaterial(prog.key)
 
   // ---- Half a value typed, then Esc -------------------------------------------------------------------------------
   // Typed key by key: fill() sends no beforeinput. `value` reads what is really set.
@@ -135,8 +156,6 @@ export async function fields({ open, outDir, errors }) {
   await page.keyboard.press('Escape')
   report.esc.entered = [await box.inputValue(), await uniform(prog.key, uname)()]
   assert.deepEqual(report.esc.entered, ['0.25', 0.25], 'Enter, a digit more, then Esc: ' + JSON.stringify(report.esc.entered))
-  const vec = list.flatMap((m) => m.uniforms.filter((u) => u.kind === 'vector').map((u) => ({ key: m.key, name: u.name })))[0]
-  assert(vec, 'no uniform that is a vector')
   await pickMaterial(vec.key)
   await half('a vector', page.locator(`#studio [data-uniform="${vec.name}"] input[type="number"]`).first(), uniform(vec.key, vec.name))
   await ev(() => window.__studio.ui.show('tab:skill'))

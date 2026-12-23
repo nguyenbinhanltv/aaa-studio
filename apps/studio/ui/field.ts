@@ -67,6 +67,13 @@ function tell(box: HTMLInputElement, text: string, moved: boolean) {
   if (here) box.select();
 }
 
+/** A number as a box says it. */
+const shown = (v: number, digits: number) => (+v.toFixed(digits)).toString();
+/** The digits of a value just entered, for each box. */
+const ENTERED = 6;
+/** The box says what is set, short or as entered: Enter there must not set the short number over the exact one. */
+const unchanged = (box: HTMLInputElement, v: number, digits: number) => box.value === shown(v, digits) || box.value === shown(v, ENTERED);
+
 /** Decimals that show a step: 0.01 shows 2, 0.005 shows 3, 1 shows 0. */
 const decimals = (step: number) => Math.min(4, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
 
@@ -99,8 +106,7 @@ export function numberField(o: NumberFieldOptions) {
   const digits = decimals(o.step);
   const inside = (v: number) => (clamp ? Math.min(o.max, Math.max(o.min, v)) : v);
   let now = o.value;
-  const show = (v: number) => (+v.toFixed(Math.max(digits, 0))).toString();
-  const exact = (v: number) => (+v.toFixed(6)).toString();
+  const show = (v: number) => shown(v, digits);
   const sl = slider({
     label: o.label,
     look: "native",
@@ -138,9 +144,10 @@ export function numberField(o: NumberFieldOptions) {
       box.value = show(now);
       return;
     }
-    const x = inside(v),
+    const same = unchanged(box, now, digits),
+      x = same ? now : inside(v),
       moved = x !== now;
-    box.value = exact(x);
+    if (!same) box.value = shown(x, ENTERED);
     if (moved) {
       now = x;
       sl.set(x);
@@ -259,11 +266,12 @@ export function numbersField(o: { label: string; value: number[]; class?: string
   let now = o.value.slice();
   const name = h("span", { class: "ui-label", id: uid("lbl"), title: o.label }, o.label);
   const boxes = now.map((v, i) => {
-    const box = h("input", { type: "number", class: "ui-input ui-number", step: "any", value: (+v.toFixed(4)).toString(), inputmode: "decimal", "aria-label": `${o.label} ${AXES[i]}` });
+    const box = h("input", { type: "number", class: "ui-input ui-number", step: "any", value: shown(v, 4), inputmode: "decimal", "aria-label": `${o.label} ${AXES[i]}` });
     const commit = () => {
       const x = parseFloat(box.value.replace(",", "."));
-      if (!Number.isFinite(x)) return void (box.value = (+now[i].toFixed(4)).toString());
-      box.value = (+x.toFixed(6)).toString();
+      if (!Number.isFinite(x)) return void (box.value = shown(now[i], 4));
+      if (unchanged(box, now[i], 4)) return;
+      box.value = shown(x, ENTERED);
       if (x === now[i]) return;
       now = now.slice();
       now[i] = x;
@@ -284,7 +292,7 @@ export function numbersField(o: { label: string; value: number[]; class?: string
     set(v: number[]) {
       const was = now;
       now = v.slice();
-      boxes.forEach((b, i) => tell(b, (+(v[i] ?? 0).toFixed(4)).toString(), v[i] !== was[i]));
+      boxes.forEach((b, i) => tell(b, shown(v[i] ?? 0, 4), v[i] !== was[i]));
     },
   };
 }
