@@ -56,7 +56,7 @@ async function read() {
   const placeable = new Set(library.sceneOk())
   await studio.ui.show('ws:sfx')
   await until('the sounds', () => document.querySelector('[data-sfx]'))
-  const heard = [...document.querySelectorAll('[data-group] [data-sfx]')].map((e) => ({ id: e.dataset.sfx, name: text(e.querySelector('span')), group: e.closest('[data-group]').querySelector('[data-hook="sfx-group"]').textContent.replace(/ \(\d+\)$/, '') }))
+  const heard = [...document.querySelectorAll('[data-group] [data-sfx]')].map((e) => ({ id: e.dataset.sfx, name: text(e.querySelector('span')), group: text(e.closest('[data-group]').querySelector('[data-hook="sfx-group"] span')).replaceAll('\u00a0', ' ') }))
   void studio.commands.run('project.edit')
   const levels = await until('the sound levels', () => document.querySelector('[data-dialog="project"] select[data-slot]'))
   // A sound's name in the code comes after its source; the levels a project saves go by that name.
