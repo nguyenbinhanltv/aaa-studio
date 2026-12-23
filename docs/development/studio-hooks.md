@@ -146,6 +146,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `toast` | A message. |
 | `tasks` | The list of running tasks. |
 | `dialog-title`, `dialog-footer`, `dialog-close` | The parts of a dialog. |
+| `field-error` | The reason under a labelled field (`field()` in `apps/studio/ui/field.ts`), `role="alert"`; hidden while there is none. |
 | `command-input`, `command-list`, `command-group`, `command-heading`, `command-item`, `command-label`, `command-match`, `command-empty` | A command list (`apps/studio/ui/command.ts`), as in the search: the box, the list, a group and its heading, a row (`data-id`, `aria-disabled`), its name, the matched letters, the line when nothing matches. |
 | `control-check`, `control-range` | A project's own control (`apps/studio/controls.ts`): a checkbox, a slider (`data-ctl`). |
 | `no-bones` | **Soi clip** on an item without a skeleton: the line that stands in for its two bone parts. |

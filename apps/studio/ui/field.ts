@@ -17,16 +17,17 @@ export const label = (text: string, forId?: string) => h("label", { class: "ui-l
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-/** A labelled control with an optional hint; error(msg) shows or clears a message and aria-invalid. */
+/** A labelled control with an optional hint; error(msg) shows or clears a message and aria-invalid. The message is read out
+ *  as it comes (the focus may stay in the box), and once: the same one given again is not written again. */
 export function field(o: { label: string; control: Control; hint?: string; error?: string }) {
   const c = o.control;
   if (!c.id) c.id = uid("field");
   const hint = o.hint ? h("p", { class: "ui-hint", id: uid("hint") }, o.hint) : null;
-  const msg = h("p", { class: "ui-error", id: uid("err"), hidden: true });
+  const msg = h("p", { data: { hook: "field-error" }, class: "ui-error", id: uid("err"), role: "alert", hidden: true });
   const root = h("div", { class: "ui-field" }, label(o.label, c.id), c.closest(".ui-select") ?? c, hint, msg);
   const error = (text: string | null) => {
     msg.hidden = !text;
-    msg.textContent = text ?? "";
+    if (msg.textContent !== (text ?? "")) msg.textContent = text ?? "";
     if (text) c.setAttribute("aria-invalid", "true");
     else c.removeAttribute("aria-invalid");
     c.setAttribute("aria-describedby", [hint?.id, text ? msg.id : null].filter(Boolean).join(" "));

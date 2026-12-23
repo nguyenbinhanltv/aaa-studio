@@ -12,6 +12,8 @@
 //   box       Ctrl+Z with the focus in a vector's, a uniform's and the Volume panel's box, after Enter: the box, its slider and the value go back together (a
 //             uniform's is the history's step, the Volume panel's the box's own), and the focus stays; a digit after Enter, then
 //             Ctrl+Z, only takes the digit; the number the box had as the focus came, typed again after Enter, is set by Tab
+//   error     a preset's name left empty, then Enter: the reason shows as an alert that the box is described by, the focus
+//             stays; Enter again and a key more write nothing into it, so it is read once
 //   undo      five edits (uniform number and colour in Kỹ năng VFX; blendshape, stage mode, speed by click in Nhân vật);
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
@@ -182,6 +184,34 @@ export async function fields({ open, outDir, errors }) {
   await within('the Volume panel', loud, () => loud.evaluate((b) => b.parentElement.querySelector('input[type="range"]').value), '33', 0)
   await page.keyboard.press('Escape')
   say('box', JSON.stringify(report.box))
+
+  // ---- The reason under a field -----------------------------------------------------------------------------------
+  await ev(() => void window.__studio.commands.run('shader.savePreset'))
+  const nameBox = page.locator('[data-dialog="shader-preset"] input')
+  await nameBox.waitFor()
+  await nameBox.press('Control+a')
+  await nameBox.press('Backspace')
+  await ev(() => {
+    const e = document.querySelector('[data-dialog="shader-preset"] [data-hook="field-error"]')
+    window.__written = 0
+    new MutationObserver((l) => (window.__written += l.length)).observe(e, { childList: true, characterData: true, subtree: true })
+  })
+  const reason = () => nameBox.evaluate((b) => {
+    const e = document.querySelector('[data-dialog="shader-preset"] [data-hook="field-error"]')
+    return { says: e.checkVisibility() && e.textContent, role: e.getAttribute('role'), described: (b.getAttribute('aria-describedby') ?? '').split(' ').includes(e.id), invalid: b.getAttribute('aria-invalid'), focus: b === document.activeElement, written: window.__written }
+  })
+  report.error = { before: await reason() }
+  await nameBox.press('Enter')
+  report.error.empty = await reason()
+  await nameBox.press('Enter')
+  await nameBox.press('Space')
+  await nameBox.press('Enter')
+  report.error.again = await reason()
+  await page.keyboard.press('Escape')
+  await nameBox.waitFor({ state: 'detached' })
+  const told = { says: 'Cần một tên.', role: 'alert', described: true, invalid: 'true', focus: true, written: 1 }
+  assert.deepEqual(report.error, { before: { says: false, role: 'alert', described: false, invalid: null, focus: true, written: 0 }, empty: told, again: told }, 'the reason under a name left empty: ' + JSON.stringify(report.error))
+  say('error', JSON.stringify(report.error.empty))
   await ev(() => window.__studio.shader.release())
 
   // ---- Five edits, five undos, five redos -------------------------------------------------------------------------
