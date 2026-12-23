@@ -110,9 +110,7 @@ html.studio-shell:not(.studio-practice) #notice {
   justify-content: space-between;
   gap: 8px;
   min-height: 28px;
-  /* Room for the ground under the mouse; the words stay in line with what is under them. */
-  margin-inline: calc(-1 * var(--st-space-2));
-  padding: 0 var(--st-space-2);
+  padding: 0;
   border-radius: var(--st-radius-sm);
   cursor: pointer;
   color: var(--foreground);
@@ -122,8 +120,12 @@ html.studio-shell:not(.studio-practice) #notice {
   text-transform: none;
   list-style: none;
 }
+/* The ground goes 4 px past the words on both sides, as shadows: a margin made a narrow panel scroll sideways. */
 #studio .sh-panel summary:hover {
   background: var(--accent);
+  box-shadow:
+    calc(-1 * var(--st-space-2)) 0 0 var(--accent),
+    var(--st-space-2) 0 0 var(--accent);
 }
 #studio .sh-panel summary::-webkit-details-marker {
   display: none;
