@@ -27,6 +27,9 @@ const SIZE: Record<ButtonSize, string> = {
   icon: "size-8 min-h-8 p-0",
 };
 
+/** For the row or column that holds buttons with long words in a narrow panel: the words take a second line there. */
+export const WRAP = "[&>button]:h-auto [&>button]:py-1 [&>button]:text-center [&>button]:text-balance [&>button]:whitespace-normal";
+
 /** A small tool on a bar (the transport row, the stage's camera): with variant "bare". Chosen is the tinted pill. */
 export const TOOL =
   "inline-flex h-7 min-w-7 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-pill border-0 bg-transparent px-1.5 font-sans text-xs whitespace-nowrap text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:text-off aria-pressed:bg-tint aria-pressed:text-accent aria-expanded:bg-hover aria-expanded:text-fg";
@@ -61,4 +64,18 @@ export function button(o: ButtonOptions, ...children: (Node | string)[]) {
     ...children,
   );
   return o.cmd ? bind(b, o.cmd, o.args, o.stop) : b;
+}
+
+/** The title each button was made with, and why it is off now (empty while it is on). */
+const own = new WeakMap<HTMLButtonElement, string>(),
+  off = new WeakMap<HTMLButtonElement, string>();
+export const offReason = (b: HTMLButtonElement) => off.get(b) || undefined;
+/** Turn a button off with `why` as its title, so it says what would turn it on; or on (no `why`), with its own title. */
+export function offWhy(b: HTMLButtonElement, why?: string | false | null) {
+  if (!own.has(b)) own.set(b, b.title);
+  off.set(b, why || "");
+  if (b.disabled !== !!why) b.disabled = !!why;
+  // While a running job locks it, the title is the job's (ui/progress.ts lockWhileBusy), which puts this one back.
+  const say = why || own.get(b)!;
+  if (b.title !== say && b.getAttribute("aria-disabled") !== "true") b.title = say;
 }

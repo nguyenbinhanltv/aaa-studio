@@ -35,7 +35,7 @@ export function clipBar(o: {
     item: () => cast.item.id,
     key: () => cast.item.id,
     entry: () => book.characterOf(cast.item.id) ?? cast.local.entry(cast.item.id),
-    clips: () => tl.list(),
+    clips: () => measured.clips(),
     bones: () => o.bones(),
     rate: host.rate,
     now: () => measured.now(),
@@ -61,7 +61,7 @@ export function clipBar(o: {
   const lanes = timelineLanes(sh.tabs.dock.pane("timeline"), {
     clip: () => tl.current ?? null,
     t: () => {
-      const n = measured.now();
+      const n = tl.at();
       return tl.clip === n.name ? n.t : undefined;
     },
     seek: (t) => tl.seek(t),

@@ -95,11 +95,10 @@ try {
     await page.click('#studio [data-ui="rail"] [data-cmd="project.edit"]')
     await el('note').waitFor({ timeout: 15000 })
   }
-  /** `moved`: the save takes the clip or the item on stage away, so the view is no longer the saved one and the panel
-   *  says so in place of "Đã lưu". */
-  const save = async (moved = false) => {
+  /** Saved also when the save takes the clip or the item on stage away: where the stage goes then is nothing to save. */
+  const save = async () => {
     await el('save').click()
-    await wait((s) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === s, moved ? 'Chưa lưu: Góc nhìn' : 'Đã lưu', 'saved')
+    await wait((s) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === s, 'Đã lưu', 'saved')
   }
   const items = () => v(() => [...document.querySelectorAll('[data-hook="tree"] [data-item]')].map((e) => e.dataset.item))
   const onStage = () => v(() => window.__studio.state().item)
@@ -175,8 +174,10 @@ try {
   const offered = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.ui.slice(3)))
   same(offered, ['character', 'charakuru', 'animation'], 'offers: the rail')
   same(await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-hook="rail-label"]')].some((e) => e.textContent === 'Thư viện')), false, 'offers: no heading over nothing')
+  const at = () => v(() => document.querySelector('#studio').dataset.ws)
+  const before = await at()
   await page.keyboard.press('Alt+7')
-  same(await v(() => document.querySelector('#studio').dataset.ws), 'animation', 'offers: Alt+7 opens no Phòng tập')
+  same([before, await at()], ['character', 'character'], 'offers: Alt+7 opens no Phòng tập')
   same(await v(() => [!!document.querySelector('#studio [aria-label="Bảng âm lượng"]'), window.__studio.ui.has('panel:audio'), window.__studio.commands.list().find((c) => c.id === 'audio.mute').enabled]), [false, false, false], 'offers: no sound layer and no sound key')
   await open(plain(first) + '&ws=arena')
   same(await v(() => document.querySelector('#studio').dataset.ws), 'animation', 'offers: a link to a closed workspace opens the default')
@@ -308,7 +309,7 @@ try {
   await el('replace').click()
   const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
   await (await chooser).setFiles([{ name: 'mau.vrm', mimeType: 'model/gltf-binary', buffer: Buffer.from(sampleVRM({ name: 'Mẫu' })) }])
-  await save(true)
+  await save()
   await el('done').click()
   await wait((id) => ((p) => p?.kind === 'vrm' && p.loaded && p.label === 'mau.vrm')(window.__studio.characters.saved.probe(id)), BOX, 'the new file on stage')
   await panel()
@@ -318,7 +319,7 @@ try {
   same(await v((id) => document.querySelector(`[data-hook="tree"] [data-item="${id}"]`).textContent, BOX), 'Mẫu của tôiVRM · Tài nguyên', 'models: the new file and the new name')
   await el('remove').click()
   await el('proceed').click() // the project opens on it: asked first
-  await save(true)
+  await save()
   await el('done').click()
   await wait(() => window.__studio.state().item === 'stage', null, 'back to the stage')
   same([await items(), await page.isVisible('[data-ui="stage-empty"]')], [['stage'], true], 'models: Xóa leaves the empty stage')

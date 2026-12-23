@@ -21,7 +21,8 @@ import { slider } from "../../ui/slider";
 import { effect } from "../../ui/store";
 import { switchControl } from "../../ui/toggle";
 import { errorWords } from "../api";
-import { BLINKS, faceOrder, faceWords, GAZE, GAZE_RANGE, GAZE_WORDS, GROUP, put, section, VOWELS, when, type Gaze, type LateContext, type LateState } from "./state";
+import { changeScope } from "../scope";
+import { BLINKS, faceOrder, faceWords, GAZE, GAZE_RANGE, GAZE_WORDS, GROUP, put, putValue, section, VOWELS, when, type Gaze, type LateContext, type LateState } from "./state";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -50,6 +51,7 @@ export function expressionTools(s: LateState, c: LateContext) {
       history.push({
         label: t("Eye turn"),
         mergeKey: "avatar.gazeRange:" + id,
+        scope: changeScope(c, "expressions"),
         undo: () => void (c.chosen.peek()?.id === id && range(before, false)),
         redo: () => void (c.chosen.peek()?.id === id && range(next, false)),
       });
@@ -115,7 +117,7 @@ export function expressionTools(s: LateState, c: LateContext) {
   effect(() => {
     const v = Math.round(s.strength() * 100);
     if (strength.value() !== v) strength.set(v);
-    put(strengthOut, `${v}%`);
+    putValue(strength.root, strengthOut, `${v}%`);
   });
 
   // ---- Khẩu hình
@@ -150,7 +152,7 @@ export function expressionTools(s: LateState, c: LateContext) {
       f = s.facts();
     const v = Math.round(k * 100);
     if (rangeSlider.value() !== v) rangeSlider.set(v);
-    put(rangeOut, f?.gaze ? `${Math.round(f.outer * k)}°` : "");
+    putValue(rangeSlider.root, rangeOut, f?.gaze ? `${Math.round(f.outer * k)}°` : "");
     put(rangeHint, f && !f.gaze ? t("This VRM does not turn its eyes with bones.") : keyText(t("Written into the VRM on export. Ctrl+Z to undo.")));
   });
   effect(() => {

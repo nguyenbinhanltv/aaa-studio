@@ -8,6 +8,7 @@
 import { t } from "../lang";
 import { h } from "../ui/dom";
 import type { LabCtx } from "./labhost";
+import { offWhy } from "../ui/button";
 
 /** Undo steps kept for each canvas. */
 const UNDO = 5;
@@ -25,6 +26,8 @@ export interface PadSurface {
   ink?: "rgb" | "grey" | "flow";
   /** The exported file's name. */
   file: string;
+  /** Which mask of the room it is, where two have the same file name (the default). */
+  id?: string;
   /** What the pad's heading says is being painted. */
   name: string;
 }
@@ -37,6 +40,8 @@ export interface PadInfo {
   steps: number;
   /** Strokes, undos, resets and imports finished since the pad was made. */
   changes: number;
+  /** A mask of the room holds a drawing that is nowhere else: not its original, nor a saved copy's. */
+  drawn: boolean;
   erasing: boolean;
   size: number;
   shade: number;
@@ -47,12 +52,16 @@ export interface PaintPad {
   root: HTMLElement;
   /** Paint on another canvas (the room changed what is painted). Each canvas keeps its own undo steps and original. */
   attach(surface: PadSurface): void;
+  /** Another picture on the mask: a saved copy's, or with none its original. A drawing it replaces can be undone. */
+  show(copy?: CanvasImageSource): void;
+  /** The picture on the mask now is in a saved copy. */
+  saved(): void;
   info(): PadInfo;
   dispose(): void;
 }
 
 export function paintPad(
-  ctx: Pick<LabCtx, "command" | "toggle" | "slider" | "choice" | "toast">,
+  ctx: Pick<LabCtx, "command" | "toggle" | "slider" | "choice" | "toast" | "drawn">,
   o: {
     /** The canvas changed (a stroke under way, an undo, a reset, an import): mark the texture and draw. */
     changed(): void;
@@ -62,7 +71,7 @@ export function paintPad(
     channels?: string[];
   },
 ): PaintPad {
-  const kept = new WeakMap<HTMLCanvasElement, { original: ImageData; undo: ImageData[] }>();
+  const kept = new Map<HTMLCanvasElement, { id: string; original: ImageData; undo: ImageData[]; drawn: boolean; saved: boolean }>();
   let surface: PadSurface | null = null,
     g: CanvasRenderingContext2D | null = null,
     erasing = false,
@@ -83,14 +92,22 @@ export function paintPad(
   /** The undo button says how many steps it has. */
   function count() {
     const n = surface ? memory().undo.length : 0;
-    back.disabled = !n;
+    offWhy(back, !n && t("Nothing left to undo"));
     back.textContent = n ? t("Undo ({n})", { n }) : t("Undo");
   }
   /** A change is finished: say so, and show how many steps can be undone. */
   function settle() {
     changes++;
+    Object.assign(memory(), { drawn: true, saved: false });
     count();
     o.changed();
+  }
+  /** What is on a mask drawn on that is not its original again, else null. One never drawn on is not compared: a canvas may
+   *  read back a little differently the second time. */
+  function drawing(c: HTMLCanvasElement) {
+    const { drawn, original } = kept.get(c)!;
+    const now = drawn ? c.getContext("2d")!.getImageData(0, 0, c.width, c.height) : null;
+    return now?.data.some((v, i) => v !== original.data[i]) ? now : null;
   }
   function put(picture: ImageData) {
     g!.putImageData(picture, 0, 0);
@@ -239,21 +256,48 @@ export function paintPad(
       if (surface) listen(surface.canvas, false);
       surface = next;
       g = next.canvas.getContext("2d", { willReadFrequently: true })!;
-      if (!kept.has(next.canvas)) kept.set(next.canvas, { original: all(), undo: [] });
+      const id = next.id ?? next.file,
+        drawn = kept.has(next.canvas) ? undefined : ctx.drawn.get(id);
+      if (!kept.has(next.canvas)) kept.set(next.canvas, { id, original: all(), undo: [], drawn: !!drawn, saved: !!drawn?.saved });
       next.canvas.classList.add("vx-pad-canvas");
       next.canvas.dataset.hook = "paint-pad";
       listen(next.canvas, true);
       frame.replaceChildren(next.canvas);
       heading.textContent = t("Drawing pad · {name}", { name: next.name });
       count();
+      // What was drawn on it the last time the room was open; "Đặt lại" still gives the original.
+      if (drawn) put(drawn.picture), o.changed();
     },
+    show(copy) {
+      const m = memory();
+      if (!m.saved && drawing(surface!.canvas)) push();
+      if (copy) {
+        g!.save();
+        g!.globalAlpha = 1;
+        g!.globalCompositeOperation = "copy";
+        g!.drawImage(copy, 0, 0);
+        g!.restore();
+        m.drawn = true;
+      } else put(m.original);
+      m.saved = !!copy;
+      count();
+      o.changed();
+    },
+    saved: () => void (memory().saved = true),
     info() {
       const c = surface?.canvas;
       let hash = 2166136261;
       if (c) for (let px = all().data, i = 0; i < px.length; i++) hash = Math.imul(hash ^ px[i], 16777619);
-      return { width: c?.width ?? 0, height: c?.height ?? 0, hash: hash >>> 0, steps: c ? memory().undo.length : 0, changes, erasing, size, shade, channel };
+      return { width: c?.width ?? 0, height: c?.height ?? 0, hash: hash >>> 0, steps: c ? memory().undo.length : 0, changes, drawn: [...kept].some(([c, m]) => !m.saved && drawing(c)), erasing, size, shade, channel };
     },
     dispose() {
+      // Left for the next time the room opens.
+      for (const [c, { id, drawn, saved }] of kept) {
+        if (!drawn) continue;
+        const picture = drawing(c);
+        if (picture) ctx.drawn.set(id, { picture, saved });
+        else ctx.drawn.delete(id);
+      }
       if (surface) listen(surface.canvas, false);
       surface?.canvas.remove();
       surface = g = null;

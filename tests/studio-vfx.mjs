@@ -172,12 +172,41 @@ try {
     await frames(page, 2)
     assert.equal(await v(() => window.__studio.replay.fixed()), false, 'still held after "▶ Tiếp"')
     assert.equal(await page.isVisible('#studio [data-ui="hold"]'), false, 'the hold chip stays after "▶ Tiếp"')
+    // The Kỹ năng tab names the strike, and a preset saved now is the strike's.
+    const preset = (name) => v((n) => window.__studio.commands.run('skill.savePreset', n), name)
+    assert.equal(await page.textContent('#studio [data-hook="skill-source"] strong'), src[0].name, 'the Kỹ năng tab does not name the strike')
+    await preset('c')
     // A clip with effects is pure: the bar scrubs. Back to HIYUKI, where the other parts run.
     await v(() => window.__studio.choose('hiyuki'))
     await page.waitForTimeout(800)
     await v((id) => window.__studio.vfx.pick(id), clips[0].id)
     await page.waitForTimeout(300)
     assert.equal(await page.getAttribute('#studio [data-hook="scrub"]', 'data-scrub'), 'pure')
+    // The Kỹ năng tab says whose each preset is before it is pressed: the move on the bar's first, the others under
+    // their moves' names, also after another move came on the bar.
+    await v(() => window.__studio.ui.show('tab:skill'))
+    const whose = () => page.$$eval('#studio [data-hook="skill-presets"]', (l) => l.map((g) => [g.querySelector('p').textContent, ...[...g.querySelectorAll('[data-cmd="skill.preset"]')].map((b) => b.textContent)]))
+    const [one, two] = clips.map((c) => c.name.replace(/ \([\d.,]+ s\)$/, ''))
+    await preset('a')
+    assert.equal(await page.$$eval('[data-hook="toast"]', (l) => l.at(-1)?.textContent ?? ''), 'Đã lưu preset "a"', 'a new skill preset is saved without a word')
+    await v((id) => window.__studio.vfx.pick(id), clips[1].id)
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, clips[1].id, { timeout: 20000 })
+    await preset('b')
+    assert.deepEqual(await whose(), [['Của chiêu này', 'b'], ['Của chiêu ' + src[0].name, 'c'], ['Của chiêu ' + one, 'a']], 'the presets do not say whose they are')
+    await v((id) => window.__studio.vfx.pick(id), clips[0].id)
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, clips[0].id, { timeout: 20000 })
+    assert.deepEqual(await whose(), [['Của chiêu này', 'a'], ['Của chiêu ' + src[0].name, 'c'], ['Của chiêu ' + two, 'b']], 'the presets keep the move before')
+    // Deleted with the keyboard: told, with Hoàn tác, and the focus goes on to the next preset's button.
+    const place = () => v(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent)
+    await page.locator('#studio [data-hook="skill-presets"] [data-cmd="skill.preset"]').first().focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    assert.equal(await place(), 'Xóa preset c', 'the focus is lost with a deleted preset')
+    const told = page.locator('[data-hook="toast"]').last()
+    assert.equal(await told.textContent(), 'Đã xóa preset "a"Hoàn tác', 'a skill preset goes without a word')
+    await told.locator('button').click()
+    assert.deepEqual((await whose())[0], ['Của chiêu này', 'a'], 'Hoàn tác does not bring the preset back')
+    for (const n of ['a', 'b', 'c']) await v((x) => window.__studio.commands.run('skill.removePreset', x), n)
     report.sources = { game: src.length, clips: clips.length }
   }
 
@@ -458,12 +487,34 @@ try {
     const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
     await v((id) => window.__studio.vfx.open(id), id)
     await v(() => window.__studio.tl.stop(true))
+    // Every section of its panel open, as they stay for the rest of the page.
+    await v(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
     // One canvas to draw the room on; the small pictures in the room's panel (ink masks, the paint pad) are apart.
     assert.equal(await v(() => document.querySelectorAll('canvas:not([data-hook="room-panel"] *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
     assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
     assert(await page.isVisible('canvas[data-hook="view"]'), id + ': the room canvas does not show')
     const loose = await v(() => [...document.querySelectorAll('#studio [data-hook="room-panel"] :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
     assert.deepEqual(loose, [], id + ': a control of the room is not a command')
+    // What the room's effect can be switched to is in the room's own panel: its outcomes and its layers were only in Kỹ năng
+    // VFX, whose opening closes the room.
+    const switches = await v(() => {
+      const x = window.__studio.vfx, seen = (q, k) => [...document.querySelectorAll('#studio [data-hook="room-source"] ' + q)].filter((n) => n.checkVisibility()).map((n) => n.dataset[k])
+      const o = x.active().outcomes
+      return { outcomes: seen('[data-outcome]', 'outcome'), layers: seen('[data-layer]', 'layer'), want: { outcomes: o.length > 1 ? [...o] : [], layers: x.layers().map((l) => l.id) } }
+    })
+    assert.deepEqual({ outcomes: switches.outcomes, layers: switches.layers }, switches.want, id + ': the outcomes and layers of the room\'s effect do not show')
+    // A heading or a layer is not named by its number in the library's list ("49 Cấu hình chiêu"), and the words of a button
+    // with a picture stand clear of its edge.
+    const odd = await v(() => [
+      ...[...document.querySelectorAll('#studio :is([data-hook="room-panel"] [data-hook="room-head"], [data-hook="layer-row"])')].map((n) => n.textContent).filter((s) => /^\d\d /.test(s)),
+      ...[...document.querySelectorAll('#studio [data-hook="room-panel"] button:has(canvas)')].filter((b) => {
+        const words = document.createRange(), box = b.getBoundingClientRect()
+        words.selectNode(b.lastChild)
+        const w = words.getBoundingClientRect(), cut = parseFloat(getComputedStyle(b).borderRadius) * 0.3 // what the corner takes of the edge
+        return box.bottom - w.bottom < 4 || w.left - box.left < cut
+      }).map((b) => b.textContent),
+    ])
+    assert.deepEqual(odd, [], id + ': numbered names, or words at the edge of their button')
     return before
   }
   /** Leave the room: one canvas fewer, the main renderer as before, and nothing left on the room's renderer. */
@@ -532,6 +583,21 @@ try {
       rows.push([id, pose.bright, +pose.white.toFixed(4)])
     }
     say('arts', rows.map((r) => r.join(' ')).join(' · '))
+    // The panel says how many moves the room holds and has a button for each, by mouse and by keyboard: they were in the
+    // folded Nguồn thử alone, and the room looked as if it had one.
+    const moves = page.locator('#studio [data-hook="room-moves"]')
+    const lit = () => moves.locator('[aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.dataset.src))
+    assert(await moves.isVisible(), 'the panel does not list the moves of the room')
+    assert.equal(await moves.locator('[data-hook="room-head"]').textContent(), src.length + ' chiêu trong phòng')
+    assert.deepEqual(await moves.locator('button').evaluateAll((l) => l.map((b) => b.dataset.src)), src.map((s) => s.id))
+    await moves.locator('button').nth(4).click()
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[4].id)
+    assert.deepEqual(await lit(), [src[4].id])
+    await moves.locator('button').nth(4).focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[5].id)
+    assert.deepEqual([await lit(), await v(() => document.activeElement.dataset.src)], [[src[5].id], src[5].id], 'a move chosen by keyboard loses the focus')
     // Điểm chạm holds the first frame at or after the contact; a drag orbits, Góc gốc brings the designed view back.
     await v(() => window.__studio.vfx.pick('lib:arts:fan'))
     await page.click('#studio [data-cmd="room.contact"]')
@@ -547,7 +613,24 @@ try {
     assert.equal((await v(() => window.__studio.vfx.room().state.camera)).length, 6, 'the orbited view is not in the room state')
     await page.click('#studio [data-cmd="room.home"]')
     await same((await v(() => window.__studio.vfx.probe())).hash, home.hash, 'Góc gốc does not bring the designed view back')
-    report.arts = { spells: rows.length, left: await leave('arts', before) }
+    // Another outcome by keyboard keeps the focus. Left on another move with a layer off, the room opens again on all three
+    // and says so; "Mở từ đầu" opens it as the library has it.
+    const setting = () => v(() => { const x = window.__studio.vfx, a = x.active(); return [a.id, a.state.outcome, x.layers().filter((l) => !l.on).map((l) => l.id)] })
+    await moves.locator('button').nth(4).click()
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[4].id)
+    await page.focus('#studio [data-hook="room-source"] [data-outcome="miss"]')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await v(() => [document.activeElement.dataset.outcome, document.activeElement.getAttribute('aria-pressed')]), ['miss', 'true'], 'an outcome chosen by keyboard loses the focus')
+    await page.uncheck('#studio [data-hook="room-source"] [data-layer="glow"] input')
+    assert.deepEqual(await setting(), [src[4].id, 'miss', ['glow']])
+    const left = await leave('arts', before)
+    await v(() => window.__studio.vfx.open('arts'))
+    assert.deepEqual([await setting(), await lit()], [[src[4].id, 'miss', ['glow']], [src[4].id]], 'the room does not open again as it was left')
+    await page.locator('[data-hook="toast"]', { hasText: 'mở lại như lúc bạn rời đi' }).last().locator('button').click()
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, src[0].id, { timeout: 20000 })
+    assert.deepEqual(await setting(), [src[0].id, 'hit', []], '"Mở từ đầu" keeps something')
+    await leave('arts', before)
+    report.arts = { spells: rows.length, left }
   }
 
   /** A stroke on the paint pad with the mouse, between two points given as fractions of the pad's canvas. */
@@ -639,6 +722,7 @@ try {
     // Nét chém: the checks of the library's brush-test.mjs, then the paint pad on the ink shown.
     const { brushes } = await import('../packages/vfx/library/brushes.mjs')
     const before = await enter('brush')
+    assert(!(await page.isVisible('#studio [data-hook="room-moves"]')), 'a room with one effect lists its moves')
     const a = await v(() => window.__studio.vfx.active())
     assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:brush', 48, 'pure', 'library', 'room', 'hit,miss,cancel'])
     assert.deepEqual((await v(() => window.__studio.vfx.layers())).map((l) => [l.id, l.on]), [['echo', true], ['glow', true], ['burst', true], ['freeze', true], ['shake', false]])
@@ -689,11 +773,17 @@ try {
     // The paint pad paints the mask of the ink shown: its canvas is the texture's image.
     await shot(23, 'hit', still)
     const silk = (await thumbs('room.brush'))[0]
+    /** Would the browser ask before this page goes? Only for a drawing: not for the ink or the slider set above. */
+    const asks = () => v(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented })
+    await cmd('pad.size', 40)
+    assert.equal(await asks(), false, 'a reload asks with nothing drawn')
+    await cmd('pad.size', 17)
     const padReport = await padChecks('brush', { ink: [0.3, 0.12, 0.9, 0.12], rub: [0.2, 0.5, 0.8, 0.5], file: 'net-chem-silk.png' })
     assert.deepEqual([padReport.width, padReport.height], [1024, 256])
     assert.notEqual((await thumbs('room.brush'))[0], silk, 'the ink button does not show what was painted')
     // Each ink keeps its own canvas and undo steps.
     const kept = await pad()
+    assert.equal(await asks(), true, 'a reload does not ask with a drawing in the open room')
     await page.click('#studio [data-cmd="room.brush"][data-brush="quill"]')
     const other = await pad()
     assert(other.hash !== kept.hash && other.steps === 0, 'the pad did not move to the other ink')
@@ -704,6 +794,7 @@ try {
     await page.click('#studio [data-cmd="room.sheet"][data-sheet="cuts"]')
     const sheet = await pad()
     assert.deepEqual([sheet.width, sheet.height, sheet.steps], [1024, 512, 0])
+    assert.equal(await page.locator('#studio [data-hook="room-head"]', { hasText: 'Bảng vẽ' }).textContent(), 'Bảng vẽ · Tấm cắt') // in English it said "w the slash sheet"
     await stroke(0.26, 0.05, 0.48, 0.45) // across the second cell of the top row: the drawing frame 21 shows
     assert.notEqual(await picture(), drawing, 'a stroke on the sheet does not change the impact drawing')
     assert.notEqual((await thumbs('room.tile'))[1], pictures[1], 'the tile does not show what was painted')
@@ -712,6 +803,29 @@ try {
     assert.equal((await pad()).hash, sheet.hash)
     say('brush', 'frame 23', base.bright, +base.white.toFixed(4), 'pad', JSON.stringify(padReport))
     const left = await leave('brush', before)
+    // Left with a stroke drawn on the silk, the room opens again as it was and says so (a look at another workspace lost
+    // the drawing before); "Mở từ đầu" gives the library's own mask again, and leaves nothing to come back to.
+    // Until then a reload, which loses it, is asked about first.
+    const leaving = []
+    const stay = (d) => (leaving.push(d.type()), d.dismiss())
+    page.on('dialog', stay)
+    await v(() => setTimeout(() => location.reload(), 0))
+    await page.waitForTimeout(1200)
+    page.off('dialog', stay)
+    assert.deepEqual(leaving, ['beforeunload'], 'a reload does not ask with a drawing in a room left')
+    const openBrush = async () => { await v(() => window.__studio.vfx.open('brush')); return (await thumbs('room.brush'))[0] }
+    const lines = () => page.locator('[data-hook="toast"]', { hasText: 'mở lại như lúc bạn rời đi' })
+    assert.notEqual(await openBrush(), silk, 'what was drawn is lost when the room closes')
+    assert.equal((await pad()).hash, kept.hash, 'another drawing came back')
+    await lines().last().locator('button').click()
+    await page.waitForFunction((hash) => window.__studio.vfx.pad() && window.__studio.vfx.pad().hash !== hash, kept.hash, { timeout: 20000 })
+    assert.equal((await thumbs('room.brush'))[0], silk, '"Mở từ đầu" is not the library\'s mask')
+    assert.equal(await asks(), false, 'a reload asks after the drawing is gone')
+    await v(() => window.__studio.vfx.close())
+    await v(() => document.querySelectorAll('[data-hook="toast"]').forEach((t) => t.remove()))
+    assert.equal(await openBrush(), silk)
+    assert.equal(await lines().count(), 0, 'a room left untouched says it is as it was left')
+    await leave('brush', before)
     // A note's state opens the room on its ink.
     await v(() => window.__studio.vfx.open('brush', { brush: 'flame' }))
     assert.deepEqual(await v(() => [window.__studio.vfx.room().state.brush, document.querySelector('#studio [data-cmd="room.brush"][aria-pressed="true"]').dataset.brush]), ['flame', 'flame'])
@@ -1273,10 +1387,37 @@ try {
     await show(page, 'VFX')
     await v(() => window.__studio.vfx.pick('spec:sample'))
     await v(() => window.__studio.tl.stop(true))
+    // Until the server has answered, the tab says neither that there is no dossier nor shows the parts of one.
+    let answer
+    const held = new Promise((r) => (answer = r))
+    await page.route(/\/vfx\/effects/, async (r) => { await held; await r.continue() })
     await v(() => window.__studio.ui.show('dock:dossier'))
+    await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="loading"]', { timeout: 15000 })
+    const early = await v(() => { const t = document.querySelector('#studio [data-ui="tab:dossier"]'); return { empty: t.querySelector('[data-hook="dossier-empty"]').checkVisibility(), parts: [...t.querySelectorAll('[role="tab"]')].filter((e) => e.checkVisibility()).length } })
+    answer()
+    assert.deepEqual(early, { empty: false, parts: 0 }, 'Hồ sơ before the server has answered')
     await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="empty"]', { timeout: 15000 })
-    assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-hook="dossier-empty"]'), 'no "Chưa có hồ sơ" before a dossier is opened')
+    await page.unroute(/\/vfx\/effects/)
+    assert.equal(await page.textContent('#studio [data-ui="tab:dossier"] [data-hook="dossier-empty"]'), 'Chưa mở hồ sơ nào. Chọn một hồ sơ ở trên.', 'what the tab says with a dossier in the list and none open')
+    assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-hook="dossier-empty"]'), 'nothing says that no dossier is open')
     assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-cmd="dossier.create"]'), 'no "Tạo hồ sơ từ hiệu ứng này" on a spec source')
+    // Its button makes a dossier and opens it, and the line says which file was written.
+    await page.fill('#studio [data-ui="tab:dossier"] [data-part="source"] input >> nth=0', 'sample')
+    await page.fill('#studio [data-ui="tab:dossier"] [data-part="source"] input >> nth=1', 'from-tab')
+    await page.click('#studio [data-ui="tab:dossier"] [data-cmd="dossier.create"]')
+    await page.waitForFunction(() => /brief\.md|undefined/.test(document.querySelector('#studio [data-hook="dossier-status"]').textContent), null, { timeout: 15000 })
+    await page.waitForTimeout(600)
+    const fromTab = await v(() => { const t = document.querySelector('#studio [data-ui="tab:dossier"]'); return { state: t.dataset.state, picked: t.querySelector('select').value, says: t.querySelector('[data-hook="dossier-status"]').textContent, brief: t.querySelector('[data-hook="dossier-brief"]').value.split('\n')[0] } })
+    assert.deepEqual(fromTab, { state: 'ready', picked: 'sample/from-tab', says: 'Đã tạo sample/from-tab/brief.md.', brief: '# VFX brief · sample · from-tab' }, 'a dossier made with its button')
+    // Its five parts are in reach of the mouse, and each shows what it holds.
+    for (const part of ['steps', 'run', 'spec', 'stills', 'brief']) {
+      await page.click(`#studio [data-ui="tab:dossier"] [role="tab"][data-value="${part}"]`, { timeout: 5000 })
+      const seen = await v(() => { const t = document.querySelector('#studio [data-ui="tab:dossier"]'), row = t.querySelector('[role="tablist"]').getBoundingClientRect(), p = [...t.querySelectorAll('[role="tabpanel"]')].find((x) => !x.hidden); return { out: [...t.querySelectorAll('[role="tab"]')].filter((x) => x.getBoundingClientRect().right > row.right + 1).length, tall: Math.round(p.getBoundingClientRect().height), holds: p.scrollHeight } })
+      assert(seen.out === 0 && seen.tall > 60 && seen.tall >= seen.holds, `the part ${part} of a dossier: ` + JSON.stringify(seen))
+    }
+    fs.rmSync(path.join(ref, 'sample', 'from-tab'), { recursive: true })
+    await v(() => window.__studio.commands.run('dossier.open', ''))
+    await v(() => window.__studio.commands.run('dossier.refresh'))
     await v(() => window.__studio.commands.run('dossier.open', 'sample/impact'))
     await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="ready"]')
     const tab = await v(() => {

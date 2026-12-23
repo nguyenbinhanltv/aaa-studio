@@ -25,13 +25,13 @@ const FPS = 60,
   OPENING = 1.34;
 // The lab's seven buttons with their hints, in the order of regalia()'s `layers`.
 const LAYERS = [
-  { id: "warp", name: t("14 Deformation"), hint: t("Compare the curve and depth of the 12 strips with deformation off.") },
-  { id: "dissolve", name: t("15 Dissolve"), hint: t("Go to 2,200 ms, then change the threshold to see the dissolving edge.") },
-  { id: "motes", name: t("16 Element particles"), hint: t("Compare rising embers, falling drops, crystals and twisting streaks of wind.") },
-  { id: "aura", name: t("17 Aura"), hint: t("Watch the line of light go from the hem of the robe to the top of the head.") },
-  { id: "fracture", name: t("18 Broken ground"), hint: t("Change to a miss to keep the ring of stone whole.") },
-  { id: "grade", name: t("19 Colour grade"), hint: t("Compare the colours of the shadows and the lights. Bloom still runs with the grade off.") },
-  { id: "camera", name: t("20 Camera"), hint: t("Go from 900 to 1,600 ms to see the camera push in and come back.") },
+  { id: "warp", name: t("Deformation"), hint: t("Compare the curve and depth of the 12 strips with deformation off.") },
+  { id: "dissolve", name: t("Dissolve"), hint: t("Go to 2,200 ms, then change the threshold to see the dissolving edge.") },
+  { id: "motes", name: t("Element particles"), hint: t("Compare rising embers, falling drops, crystals and twisting streaks of wind.") },
+  { id: "aura", name: t("Aura"), hint: t("Watch the line of light go from the hem of the robe to the top of the head.") },
+  { id: "fracture", name: t("Broken ground"), hint: t("Change to a miss to keep the ring of stone whole.") },
+  { id: "grade", name: t("Colour grade"), hint: t("Compare the colours of the shadows and the lights. Bloom still runs with the grade off.") },
+  { id: "camera", name: t("Camera"), hint: t("Go from 900 to 1,600 ms to see the camera push in and come back.") },
 ];
 const ELEMENTS = Object.keys(palettes) as Element[];
 const NAMES = [t("Fire"), t("Water"), t("Ice"), t("Wind")];
@@ -160,9 +160,9 @@ export function bloomRoom(): LabHost {
           look.cut = v;
           redraw();
         },
-        t("Added to the robe's dissolve threshold (percent); not used with layer 15 off"),
+        t("Added to the robe's dissolve threshold (percent); not used with the Dissolve layer off"),
       );
-      note(t("00 Charge · 1,120 ms Seal opens · 1,880 ms Dissolve."));
+      note(t("0 ms Charge · 1,120 ms Seal opens · 1,880 ms Dissolve."));
       const board = (pad = paintPad(ctx, {
         changed() {
           texture.needsUpdate = true;

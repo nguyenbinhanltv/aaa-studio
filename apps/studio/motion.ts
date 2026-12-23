@@ -8,14 +8,16 @@ import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, offWhy } from "./ui/button";
 import { icon } from "./ui/icons";
-import { job, startTask } from "./ui/tasks";
+import { job, startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
+import { effect, every, type Read } from "./ui/store";
 import { dataTable, measure as unit } from "./ui/table";
 import { history } from "./ui/history";
 import { toast } from "./toast";
 import type { Feet, Now } from "./subject";
+import { fpsOf, type Clip } from "./timeline";
 import { onTheme } from "./ui/theme";
 import { tokenColour } from "./ui/token-colour";
 
@@ -25,6 +27,9 @@ const PLANT = 0.025,
   FLOOR = 0.2;
 /** The graph's line for the left and the right foot (Studio v2 L5): blue and orange, apart for colour-blind eyes. */
 const FOOT = ["--st-foot-l", "--st-foot-r"] as const;
+
+/** A clip's name as the clip list shows it. */
+export const clipTitle = (c: Pick<Clip, "name" | "label">) => c.label ?? c.name.replace(/_/g, " ");
 
 export interface Sample {
   t: number;
@@ -48,6 +53,8 @@ export interface FootLock {
 }
 export interface Motion {
   clip: string;
+  /** Its name on the clip list. */
+  title: string;
   frames: number;
   seconds: number;
   /** Straight-line and path length of the root's travel, m. */
@@ -69,7 +76,11 @@ interface MotionHost {
   play(name: string): boolean;
   inPlace(on: boolean): void;
   still(): boolean;
-  clips(): { name: string; dur: number }[];
+  clips(): Clip[];
+  /** The clip on the bar: it stays there once it has run out, when now() names no clip. */
+  clip(): Clip | null;
+  /** The tab is on screen. */
+  shown: Read<boolean>;
   /** Back to the idle stance, nothing left from the last clip. */
   settle(): void;
 }
@@ -132,7 +143,7 @@ export function footLocks(s: Sample[]) {
   return { steps, mx, mz, spans };
 }
 
-function measure(clip: string, all: Sample[]): Motion {
+function measure(clip: string, title: string, all: Sample[]): Motion {
   // Short clips are kept whole: their blend is most of them.
   const s = all.length > 2 && all[all.length - 1].t - all[0].t > 3 * BLEND ? all.filter((x) => x.t - all[0].t >= BLEND) : all;
   const { steps, mx, mz, spans: locks } = footLocks(s);
@@ -163,6 +174,7 @@ function measure(clip: string, all: Sample[]): Motion {
   for (let i = 1; i < s.length; i++) path += Math.hypot(s[i].root[0] - s[i - 1].root[0], s[i].root[2] - s[i - 1].root[2]);
   return {
     clip,
+    title,
     frames: s.length,
     seconds: +((s[s.length - 1]?.t ?? 0) - (s[0]?.t ?? 0)).toFixed(3),
     travel: +Math.hypot(last[0] - first[0], last[2] - first[2]).toFixed(3),
@@ -173,7 +185,7 @@ function measure(clip: string, all: Sample[]): Motion {
 }
 
 export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost) {
-  let recording: { clip: string; samples: Sample[]; feet: Feet; last: number; started: number; wall?: number; done: (m: Motion | null) => void } | null = null;
+  let recording: { clip: string; title: string; samples: Sample[]; feet: Feet; last: number; started: number; wall?: number; task?: Task; done: (m: Motion | null) => void } | null = null;
   let lastSamples: Sample[] = [];
   const results: Motion[] = [];
   const p = new T.Vector3(),
@@ -203,6 +215,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     }
     const r = recording;
     if (!r) return;
+    if (r.task?.signal.aborted) return drop();
     const n = host.now();
     const wall = (performance.now() - r.started) / 1000,
       dur = n.dur ?? host.clips().find((c) => c.name === r.clip)?.dur;
@@ -224,47 +237,53 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       root: rootNow(),
       feet: r.feet.map(([ankle, toe]) => lower(ankle, toe)),
     });
+    // Four times a second: the bar and its count are not written every frame.
+    if (r.task && dur) {
+      const more = Math.floor((n.t / dur) * r.task.total) - r.task.done.peek();
+      if (more >= r.task.total / dur / 4) r.task.step(more);
+    }
     if (dur !== undefined && n.t >= dur - 1 / 120) finish();
   });
 
   let keepStill = true;
+  /** End the recording with nothing measured. */
+  function drop() {
+    const r = recording!;
+    recording = null;
+    host.inPlace(keepStill);
+    r.done(null);
+  }
   function finish() {
     const r = recording;
     if (!r) return;
+    if (r.samples.length < 3) return drop();
     recording = null;
     host.inPlace(keepStill);
-    if (r.samples.length < 3) return r.done(null);
     lastSamples = r.samples;
-    const m = measure(r.clip, r.samples);
+    const m = measure(r.clip, r.title, r.samples);
     results.unshift(m);
     if (results.length > 120) results.pop();
     draw();
     trail();
     r.done(m);
   }
-  /** Play `clip` once with its travel and measure it. */
-  function record(clip: string): Promise<Motion | null> {
+  /** Play `clip` once with its travel and measure it; `task` counts its frames, and its Dừng ends it with nothing measured. */
+  function record(clip: string, task?: Task): Promise<Motion | null> {
     finish();
     const feet = host.feet();
     if (!feet) return Promise.resolve(null);
     return new Promise((done) => {
       keepStill = host.still();
       host.inPlace(false);
-      recording = { clip, samples: [], feet, last: -1, started: performance.now(), done };
-      if (!host.play(clip)) {
-        recording = null;
-        host.inPlace(keepStill);
-        done(null);
-      }
+      recording = { clip, title: clip, samples: [], feet, last: -1, started: performance.now(), task, done };
+      if (host.play(clip)) recording.title = clipTitle(host.clip() ?? { name: clip });
+      else drop();
     });
   }
   /** Every clip in turn, as a task (Studio v2 L3b: n of N, "Dừng" stops after the clip being measured). */
   async function scan() {
     // Without feet every clip would play through and measure nothing.
-    if (!host.feet()) {
-      toast(t("Cannot scan: this item's skeleton has no feet."));
-      return [];
-    }
+    if (!host.feet()) return [];
     const list = host.clips().map((c) => c.name),
       out: Motion[] = [],
       task = startTask(t("Scan every clip"), list.length);
@@ -329,7 +348,8 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     class: "lab-table",
     empty: t("No clip measured yet. Press Measure this clip, or Scan every clip."),
     columns: [
-      { id: "clip", label: "Clip", value: (m) => m.clip },
+      // Studio v3 F2: a clip with no name of its own shows its code, which is not words.
+      { id: "clip", label: "Clip", value: (m) => m.title, cell: (m) => (m.title === clipTitle({ name: m.clip }) ? h("span", { translate: "no", lang: "en" }, m.title) : m.title) },
       { id: "left", label: t("Left slide"), title: t("How far the left foot slides while planted, less the carried speed, cm"), num: true, value: (m) => m.feet[0].skate, cell: (m) => unit(m.feet[0].skate, 1, "cm") },
       { id: "right", label: t("Right slide"), title: t("How far the right foot slides while planted, less the carried speed, cm"), num: true, value: (m) => m.feet[1].skate, cell: (m) => unit(m.feet[1].skate, 1, "cm") },
       {
@@ -354,32 +374,42 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     t("Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Carried column): the clips in the list do not hold the game's travel."),
   );
   pane.append(head, drawn, table.root, foot);
-  /** A button in the drawer's head, as a command (Studio v2 L1). */
-  const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, exclusive = false) => {
+  /** A button in the drawer's head, as a command (Studio v2 L1); `why` says what keeps it from doing anything now. */
+  const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, why?: () => string | undefined) => {
     // U1.4: the two that play clips on the stage are exclusive jobs: off while another runs.
     const c = { id, title, group: t("Motion"), run: act };
-    commands.add(exclusive ? job(c) : c);
+    commands.add(why ? job({ ...c, enabled: () => !why(), why }) : c);
     const b = button({ variant, size: "sm", cmd: id, attrs: { title } }, icon(pic), text);
     head.append(b);
     return b;
   };
+  /** Why no clip of the item, or not the one on the bar, can be measured. */
+  const noScan = () => (!host.clips().length ? t("This item has no clip to measure") : !host.feet() ? t("This item has no feet to measure") : undefined);
+  const noRecord = () => noScan() ?? (host.clip() ? undefined : t("Choose a clip in the list first"));
   let busy = false;
   const record1 = add("motion.record", "circleDot", "secondary", t("Measure this clip"), t("Play the chosen clip once, travelling, and measure both feet"), () => {
-    const c = host.now().name;
-    if (!busy && c) {
-      busy = true;
-      // Research Chuyển động UI 2: a run that measures nothing says why.
-      void record(c)
-        .then((m) => m || toast(host.feet() ? t("Cannot measure {c}: the clip did not run for three frames.", { c }) : t("Cannot measure: this item's skeleton has no feet.")))
-        .finally(() => (busy = false));
-    }
-  }, true);
+    if (busy) return;
+    const clip = host.clip()!,
+      c = clipTitle(clip),
+      task = startTask(t("Measure {c}", { c }), Math.max(1, Math.round(clip.dur * fpsOf(clip))));
+    busy = true;
+    // Research Chuyển động UI 2: a run that measures nothing says why.
+    void record(clip.name, task)
+      .then((m) => m || task.signal.aborted || toast(t("Cannot measure {c}: the clip did not run for three frames.", { c })))
+      .finally(() => (task.end(), (busy = false)));
+  }, noRecord);
   const scanAll = add("motion.scanAll", "play", "outline", t("Scan every clip"), t("Measure every clip of this item, one after another"), () => {
     if (busy) return;
     busy = true;
     void scan().finally(() => (busy = false));
-  }, true);
+  }, noScan);
   for (const b of [record1, scanAll]) lockWhileBusy(b);
+  // They follow the item and the clip on the bar while the tab is on screen.
+  const offs = () => (offWhy(record1, noRecord()), offWhy(scanAll, noScan()));
+  effect(() => {
+    if (host.shown()) offs();
+  });
+  every(host.shown, offs, 300);
   const trailButton = add("motion.trail", "footprints", "outline", t("Trail"), t("Draw the root's path and the frames with a planted foot"), () => {
     trailOn = !trailOn;
     trailButton.setAttribute("aria-pressed", String(trailOn));
@@ -445,7 +475,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       }
     });
     key.replaceChildren(
-      h("b", { class: "font-semibold text-fg" }, results[0]?.clip ?? ""),
+      h("b", { class: "font-semibold text-fg" }, results[0]?.title ?? ""),
       h("span", { class: "inline-flex items-center gap-1.5" }, line2(0), t("Left foot")),
       h("span", { class: "inline-flex items-center gap-1.5" }, line2(1), t("Right foot")),
       h("span", null, t("Highest {top} cm", { top: Math.round(top * 100) })),

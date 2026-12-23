@@ -125,7 +125,27 @@ export function requestFlow(c: RequestContext) {
       manual,
     );
     const copyButton = button({ onClick: () => void copy(), attrs: { data: { act: "copy-request" } } }, t("Copy the request"));
-    const draftFoot = [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), copyButton];
+    // A request someone has written into is theirs: Hủy, Esc, the X and the overlay ask before it goes, as a note does.
+    const edited = () => !made && box.value !== draft.text && !!box.value.trim();
+    let asking = false;
+    const leave = () => {
+      if (!edited()) return d.close();
+      if (asking) return;
+      asking = true;
+      const a = dialog({
+        kind: "alert",
+        title: t("Discard the request you edited?"),
+        description: t("What you changed in the text will be lost."),
+        name: "request-discard",
+        footer: [
+          button({ variant: "outline", onClick: () => a.close(), attrs: { data: { cancel: "true" } } }, t("Keep writing")),
+          button({ variant: "destructive", onClick: () => (a.close(), d.close()), attrs: { data: { act: "discard-request" } } }, t("Discard the request")),
+        ],
+        onClose: () => (asking = false),
+      });
+      a.open();
+    };
+    const draftFoot = [button({ variant: "outline", onClick: leave }, t("Cancel")), copyButton];
     const waitFoot = [
       button({ variant: "outline", cmd: "avatar.stop", attrs: { data: { act: "withdraw" }, title: t("Withdraw the request: the agent can no longer take it") } }, t("Withdraw")),
       button({ variant: "outline", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again")),
@@ -139,6 +159,11 @@ export function requestFlow(c: RequestContext) {
       className: "av-request",
       body: [draftView, waitView],
       footer: draftFoot,
+      canClose() {
+        if (!edited()) return true;
+        leave();
+        return false;
+      },
       onClose: () => watch(),
     });
     d.content.dataset.stage = "preview";

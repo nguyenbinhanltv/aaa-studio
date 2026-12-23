@@ -4,7 +4,7 @@ import path from 'node:path';
 import {dataRoot,validId} from './store/paths.mjs';
 import {readSettings} from './store/settings.mjs';
 import {readProject,checkFiles,fileIn,StoreError,KIT_LIMIT} from './store/project-folder.mjs';
-import {listCharacters,summarize,createCharacter,renameCharacter,duplicateCharacter,trashCharacter,importCharacter,exportCharacter,setThumbnail,characterFolder,characterFile} from './store/characters.mjs';
+import {listCharacters,summarize,createCharacter,renameCharacter,duplicateCharacter,trashCharacter,restoreCharacter,importCharacter,exportCharacter,setThumbnail,characterFolder,characterFile} from './store/characters.mjs';
 import {currentReviewVRM,finalizeVRM} from '../../../packages/avatar/review-vrm.mjs';
 import {sendJSON,sendError,readBody,readJSON,writer,attachment,ApiError,charactersBase} from './server-api.mjs';
 import {lateDetail} from './server-late.mjs';   // ⑥
@@ -101,6 +101,11 @@ export function createCharactersHandler({root=dataRoot()}={}){
     }
     if(method==='DELETE'){await item(root,id);await requestStore(root).assertWritable(id);await trashCharacter(root,id);await requestStore(root).forget(id);return sendJSON(res,200,{ok:true,id}),true;}
     throw new ApiError('method_not_allowed');
+   }
+   if(action==='restore'&&parts.length===2){
+    if(method!=='POST')throw new ApiError('method_not_allowed');
+    await restoreCharacter(root,id);
+    return sendJSON(res,200,await item(root,id)),true;
    }
    if(action==='duplicate'&&parts.length===2){
     if(method!=='POST')throw new ApiError('method_not_allowed');

@@ -20,11 +20,11 @@ const FPS = 60,
   OPENING = 1.36;
 // The lab's five buttons with their hints, in the order of ultimate()'s `layers`.
 const LAYERS = [
-  { id: "flow", name: t("09 Particle stream"), hint: t("Watch which way the particles turn as the height changes. Scrub to the same moment again to check the spiral.") },
-  { id: "bolt", name: t("10 Forked lightning"), hint: t("At 1,100 ms, compare where the branches start with the main bolt. From 1,200 ms, change to a miss to check the answer.") },
-  { id: "ripple", name: t("11 Distortion wave"), hint: t("Watch the petals inside the seal from 1,250 to 1,650 ms. The wave runs only on a hit, and not with reduced motion on.") },
-  { id: "sigil", name: t("12 Ground seal"), hint: t("The outer gold ring keeps its radius. The bright ring inside shows the time of the charge.") },
-  { id: "cinema", name: t("13 Cinematic finish"), hint: t("Compare the camera at 1,180 and 1,640 ms. Turn reduced motion on to keep the camera still.") },
+  { id: "flow", name: t("Particle stream"), hint: t("Watch which way the particles turn as the height changes. Scrub to the same moment again to check the spiral.") },
+  { id: "bolt", name: t("Forked lightning"), hint: t("At 1,100 ms, compare where the branches start with the main bolt. From 1,200 ms, change to a miss to check the answer.") },
+  { id: "ripple", name: t("Distortion wave"), hint: t("Watch the petals inside the seal from 1,250 to 1,650 ms. The wave runs only on a hit, and not with reduced motion on.") },
+  { id: "sigil", name: t("Ground seal"), hint: t("The outer gold ring keeps its radius. The bright ring inside shows the time of the charge.") },
+  { id: "cinema", name: t("Cinematic finish"), hint: t("Compare the camera at 1,180 and 1,640 ms. Turn reduced motion on to keep the camera still.") },
 ];
 /** A note's state: whether motion is reduced. */
 export interface TempestState {
@@ -124,7 +124,7 @@ export function tempestRoom(): LabHost {
       const tip = document.createElement("em");
       tip.className = "vx-note";
       tip.dataset.hook = "room-note";
-      tip.textContent = t("Turn each of the layers 09-13 on or off above. Scrub past 1,200 ms to compare the charge with the discharge.");
+      tip.textContent = t("Turn each layer on or off above. Scrub past 1,200 ms to compare the charge with the discharge.");
       ctx.panel.append(tip);
       unmount = () => {
         fx.dispose();

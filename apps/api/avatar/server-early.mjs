@@ -121,8 +121,8 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
    if(what==='source'&&!key){
     if(method!=='PUT')throw new ApiError('method_not_allowed');
     const bytes=new Uint8Array(await readBody(req,SOURCE_LIMIT));await guard();
-    let info;try{info=imageInfo(bytes);}catch(e){throw new ApiError('bad_request',e.message);}
-    if(!['image/png','image/jpeg','image/webp'].includes(info.mime))throw new ApiError('bad_request','PNG・JPEG・WebP の画像を選んでください。');
+    let info;try{info=imageInfo(bytes);}catch(e){throw new ApiError('invalid_image',e.message);}
+    if(!['image/png','image/jpeg','image/webp'].includes(info.mime))throw new ApiError('invalid_image','PNG・JPEG・WebP の画像を選んでください。');
     const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[info.mime];
     const name=givenName(req);
     const {project}=await updateCharacter(folder,async(p,files)=>{

@@ -5,6 +5,7 @@ import { button } from '../ui/button'
 import { dialog } from '../ui/dialog'
 import { h } from '../ui/dom'
 import { field, input, searchField, textarea } from '../ui/field'
+import { finds, fold } from '../ui/find'
 import { icon, type IconName } from '../ui/icons'
 import { select } from '../ui/select'
 import { slider } from '../ui/slider'
@@ -51,7 +52,7 @@ import {
 
 // Tài nguyên (UX6, U3.9): the project's assets as a filtered grid with the chosen one's details beside it, models to
 // add (picked or dropped, several at once), the project's note and sound levels, and its dated backups. Opened from the
-// project page and from the Studio, on the kit's dialog. Nothing is written before "Lưu trên máy".
+// project page and from the Studio, on the kit's dialog. Nothing is written before "Lưu dự án".
 // U4.5: Đóng dự án asks when the Studio holds something the project does not (session.ts unsaved()), another window's
 // save shows here at once, and a save joins the two, asking about a field both changed (conflicts.ts).
 // M2 (docs/planning/model-library.md): the chosen model's versions with their pictures and numbers, an older one to look
@@ -125,7 +126,7 @@ export async function openProject(inStudio: boolean) {
     file.multiple = !replace
     file.click()
   }
-  const filter = searchField({ label: t('Search assets'), placeholder: t('Find a model, clip, sound…'), class: 'ui-input min-w-40 flex-1', onInput: () => rows() })
+  const filter = searchField({ label: t('Search assets'), placeholder: t('Find a model, clip, sound…'), class: 'ui-input min-w-40 flex-1', onInput: () => rows(), results: () => [...list.querySelectorAll<HTMLElement>('[data-asset]')] })
   filter.dataset.filter = ''
   const byRights = select({
     size: 'sm',
@@ -160,6 +161,8 @@ export async function openProject(inStudio: boolean) {
     ...data('list'),
   })
   const none = emptyState({ compact: true, say: t('No asset matches. Change the words or the rights, or choose All.'), hidden: true })
+  const addFirst = button({ variant: 'outline', onClick: () => pick() }, t('Add models'))
+  const first = emptyState({ icon: icon('folder'), hook: "assets-empty", say: t('No models here yet. Add GLB or VRM files, or drag them onto this panel, then save.'), actions: [addFirst], hidden: true })
   const detail = h('section', { class: 'flex flex-col gap-3 rounded-xl bg-inset p-3', 'aria-label': t('Selected asset'), ...data('detail') })
   const note = textarea({ rows: 3, maxLength: 16000, placeholder: t('Notes on this project…'), ...data('note') })
   const slot = select({ size: 'sm', options: Object.entries(catalog.cues).map(([value, label]) => ({ value, label: label ?? value })), onChange: () => showLevel() })
@@ -191,7 +194,7 @@ export async function openProject(inStudio: boolean) {
   const work = h(
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
-    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: 'min-h-0 flex-1 overflow-auto max-[760px]:max-h-80' }, list, none)),
+    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: 'min-h-0 flex-1 overflow-auto max-[760px]:max-h-80' }, list, none, first)),
     h('div', { class: 'flex min-h-0 flex-col gap-5 overflow-auto p-0.5' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, backups),
   )
   const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
@@ -341,13 +344,13 @@ export async function openProject(inStudio: boolean) {
     const every = all()
     if (!counts(every)) return
     const was = kinds.value()
-    const term = filter.value.trim().toLowerCase()
+    const wanted = finds(filter.value)
     const shown = every.filter(
       (r) =>
         r.removed === (was === 'removed') &&
         (was === 'all' || was === 'removed' || r.kind === was) &&
         (!byRights.select.value || scopeOf(r) === byRights.select.value) &&
-        (r.label + ' ' + r.name + ' ' + (KINDS[r.kind]?.label ?? '')).toLowerCase().includes(term),
+        wanted(fold(r.label + ' ' + r.name + ' ' + (KINDS[r.kind]?.label ?? ''))),
     )
     if (!shown.some((r) => r.id === chosen)) chosen = shown[0]?.id ?? ''
     const focused = list.contains(document.activeElement)
@@ -362,7 +365,8 @@ export async function openProject(inStudio: boolean) {
             tabIndex: r.id === chosen ? 0 : -1,
             'aria-selected': String(r.id === chosen),
             data: { asset: r.id, kind: r.kind, hash: r.hash },
-            on: { click: () => choose(r.id, true), dblclick: () => r.model ? void view(r.model) : r.made && void open(r.made, 'stage') },
+            // Enter in the search presses the first card too, with no mouse: the box keeps the focus.
+            on: { click: (e) => choose(r.id, (e as MouseEvent).detail > 0), focus: () => r.id !== chosen && choose(r.id), dblclick: () => r.model ? void view(r.model) : r.made && void open(r.made, 'stage') },
           },
           picture(r, r.hash ? 'aspect-3/4' : 'h-14 group-aria-selected:bg-panel group-aria-selected:text-accent'),
           h('span', { class: 'truncate px-1 text-sm text-fg', data: { label: '' } }, r.label),
@@ -370,7 +374,8 @@ export async function openProject(inStudio: boolean) {
         ),
       ),
     )
-    none.hidden = shown.length > 0
+    none.hidden = shown.length > 0 || !every.some((r) => r.removed === (was === 'removed'))
+    start()
     if (focused) options().find((e) => e.dataset.asset === chosen)?.focus()
     showDetail()
   }
@@ -527,6 +532,8 @@ export async function openProject(inStudio: boolean) {
             attrs: data('remove'),
             onClick: () => {
               const uses = model ? usesOf(r) : []
+              // The keyboard goes on from the next card's button, or from the first thing to do in an empty project.
+              const onward = () => (first.hidden ? (detail.querySelector<HTMLElement>('[data-remove]') ?? filter) : addFirst).focus()
               if (model) {
                 const away = () => {
                   queue = queue.filter((u) => u.replace !== r.id)
@@ -534,7 +541,7 @@ export async function openProject(inStudio: boolean) {
                   showQueue()
                   rows()
                   change()
-                  ;(detail.querySelector<HTMLElement>('[data-remove]') ?? filter).focus()
+                  onward()
                 }
                 if (uses.length) ask(t('Delete {name}? It is used by: {uses}.', { name: r.label, uses: uses.join(', ') }), away)
                 else away()
@@ -544,7 +551,7 @@ export async function openProject(inStudio: boolean) {
               else state.removed = r.removed ? state.removed.filter((i) => i !== r.id) : [...state.removed, r.id]
               rows()
               change()
-              ;(detail.querySelector<HTMLElement>('[data-remove]') ?? filter).focus()
+              onward()
             },
           },
           model ? t('Delete') : r.removed ? t('Put back') : t('Remove from the catalog'),
@@ -790,7 +797,14 @@ export async function openProject(inStudio: boolean) {
   }
 
   // ---- files to add ----
+  /** A project with nothing in it but what was deleted, and no file waiting for the save, says where its models come from. */
+  function start() {
+    // Files chosen from here: the save is next.
+    if (queue.length && document.activeElement === addFirst) save.focus()
+    first.hidden = !!queue.length || kinds.value() === 'removed' || all().some((r) => !r.removed)
+  }
   function showQueue() {
+    start()
     upload.replaceChildren(
       ...queue.map((u) => {
         const old = u.replace && state.models.find((m) => m.id === u.replace)?.label
@@ -953,9 +967,12 @@ export async function openProject(inStudio: boolean) {
       entry: (part: string, key: string) => (part === cueLevels.id ? catalog.cues[key] : undefined),
     }
     try {
-      let refused: string[] = []
-      const joined = new Set<string>()
-      // One file a request: the first carries the edits, each next one is added to what was just saved.
+      let refused: string[] = [],
+        edits = true
+      const joined = new Set<string>(),
+        bad: string[] = []
+      // One file a request: the first carries the edits, each next one is added to what was just saved. A file that cannot
+      // be read is left out, and what it carried goes with the next one, or alone.
       do {
         const up = action === 'save' ? queue[0] : undefined
         status.textContent = total > 1 && up ? t('Saving {total}/{total2}…', { total: total - queue.length + 1, total2: total }) : t('Saving…')
@@ -971,7 +988,15 @@ export async function openProject(inStudio: boolean) {
             upload: up && { label: up.file.name.slice(0, 120), base64: await encode(up.file), replace: up.replace },
             names,
             ask: askConflicts,
+          }).catch((e) => {
+            const why = up && leftOut(e, up.file.name)
+            if (!why) throw e
+            bad.push(why)
           })
+          attempt = undefined
+          if (up) queue.shift()
+          if (!done) continue
+          edits = false
           // A tool's part, or the view, that is too large or invalid keeps its saved value and is named after the save.
           refused = done.refused.map((r) => r.message)
           for (const name of done.joined) joined.add(name)
@@ -980,12 +1005,13 @@ export async function openProject(inStudio: boolean) {
         written.clear()
         ;({ from, state } = draft())
         at = lastSaved()!.revision
-        if (up) queue.shift()
-      } while (action === 'save' && queue.length)
+      } while (action === 'save' && (queue.length || edits))
+      const leaving = bad.length ? null : closing
+      if (closing && !leaving) stay()
       refresh()
       if (joined.size) status.textContent += t('. Joined from another window: {x}', { x: [...joined].join(', ') })
-      if (refused.length) status.textContent += '. ' + refused.join(' ')
-      if (closing) leave(closing)
+      if (refused.length || bad.length) status.textContent += '. ' + [...refused, ...bad].join(' ')
+      if (leaving) leave(leaving)
       // The address still holds the place from before: the bare one opens on what was brought back.
       else if (inStudio && action !== 'save') location.assign(projectHome())
     } catch (e) {
@@ -1004,9 +1030,13 @@ export async function openProject(inStudio: boolean) {
             : t('The project was just saved in another window, so nothing was restored. This panel now shows the new version: look at it, then try again.')
       }
       showQueue()
+      // What was saved before the error is in the project already.
+      rows()
     } finally {
       busy = save.disabled = false
       work.inert = false
+      // Off while it saved, the button lost the focus.
+      if (box.opened && !box.content.contains(document.activeElement)) save.focus()
     }
   }
   save.disabled = false
@@ -1029,7 +1059,18 @@ export async function openProject(inStudio: boolean) {
   )
   if (!inStudio)
     stops.push(followWindows((news) => 'error' in news && (status.textContent = t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: message(news.error) }))))
-  filter.focus()
+  if (first.hidden) filter.focus()
+  else addFirst.focus()
+}
+
+/** What to say of a file the store refused, so it is left out and the rest is saved; '' when it is not the file's fault. */
+function leftOut(error: unknown, name: string) {
+  const code = (error as Error).message
+  return code === 'INVALID_GLB'
+    ? t('{name} was left out: it is not a GLB or VRM file the Studio can read.', { name })
+    : code === 'EXTERNAL_URI'
+      ? t('{name} was left out: it keeps some of its data in other files. Export it again as one GLB file.', { name })
+      : ''
 }
 
 /** This page with the project alone in its address (and the parameters every link keeps). */

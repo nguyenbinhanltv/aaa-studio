@@ -2,6 +2,7 @@
 import { t, tn } from "../lang";
 import type { studioPerf } from "../perf";
 import { toast } from "../toast";
+import { offWhy } from "../ui/button";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { lockWhileBusy } from "../ui/progress";
@@ -44,12 +45,12 @@ export function moveCosts(o: {
   // UX7: no move, nothing to measure; Nhân vật plays none and shows the item's own cost instead (below).
   effect(() => {
     o.onStage();
-    measureButton.disabled = !moves.of().length;
+    offWhy(measureButton, !moves.of().length && t("This item has no fight moves to measure in turn"));
   });
   /** The buttons over the records, once So sánh is in: every button of the moves, hidden while the item's cost shows. */
   function records() {
     // At once, with Undo in the message, as every delete that can be taken back; the table belongs to no item.
-    const clearCosts = perf.button("perf.clear", t("Delete"), t("Clear the measurements"), () => {
+    const clearCosts = perf.button("perf.clear", t("Clear"), t("Clear the measurements"), () => {
       const was = perf.costs;
       if (!was.length) return;
       perf.clear();

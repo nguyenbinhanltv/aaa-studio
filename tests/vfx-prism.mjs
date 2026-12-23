@@ -142,6 +142,7 @@ try {
     // The frame it opens on is read in the page, at once: the room plays on while the test asks.
     before.frame = await v(async ([id, state]) => { await window.__studio.vfx.open(id, state); return window.__studio.vfx.active()?.frame }, [id, state])
     await v(() => window.__studio.tl.stop(true))
+    await v(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
     assert.equal(await v(() => document.querySelectorAll('canvas:not([data-hook="room-panel"] *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
     assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
     assert(await page.isVisible('canvas[data-hook="view"]'), id + ': the room canvas does not show')
@@ -247,7 +248,10 @@ try {
     check.equal(await page.$eval('canvas[data-hook="view"]', (c) => c.style.filter), 'grayscale(1)')
     await same(await shot(at(1340)), colour, 'Thang xám changed the picture read')
     await cmd('room.gray', false)
-    // 63: another seed, other colours, more emission: other pictures; the field is a 256 x 256 PNG.
+    // 63: another seed, other colours, more emission: other pictures; the field is a 256 x 256 PNG. Its button is a button's
+    // height, not the picture's beside it.
+    const tall = await page.$eval('#studio [data-cmd="room.roll"]', (b) => b.getBoundingClientRect().height)
+    check(tall <= 32, 'Tạo vân is ' + tall + ' px high')
     await cmd('room.roll')
     check.equal((await v(() => window.__studio.vfx.room().state)).recipe.seed, recipes[0].seed + 1)
     await differ(await shot(at(1340)), colour, 'a new seed')
@@ -351,10 +355,39 @@ try {
     await page.setInputFiles('#studio input[data-cmd="room.import"]', bad)
     await page.waitForTimeout(400)
     check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 5, 'a set past 24 was taken')
-    // Xóa bản removes the snapshot chosen.
+    // Xóa bản removes the snapshot chosen; the message gives it back, and so does Ctrl+Z after the room was left.
+    const copies = () => v(() => JSON.parse(localStorage.getItem('studio-demo:vesper_prism_presets_v1')).map((x) => x.p.name))
+    const five = await copies()
     await page.click('#studio button[data-cmd="room.snapshot"] >> nth=4')
     await cmd('room.drop')
-    check.equal(await v(() => JSON.parse(localStorage.getItem('studio-demo:vesper_prism_presets_v1')).length), 4)
+    check.deepEqual(await copies(), five.slice(0, 4))
+    await page.locator('section[data-ui="toasts"] button', { hasText: 'Hoàn tác' }).last().click({ timeout: 5000 }).catch((e) => check(false, 'a deleted copy cannot be taken back: ' + e.message.split('\n')[0]))
+    check.deepEqual(await copies(), five, 'Hoàn tác does not bring the copy back')
+    check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 5, 'the copy that came back does not show')
+    if ((await copies()).length === 5) await cmd('room.drop')
+    // The mask of a copy opened, in a room nothing was drawn in, is there again when the room is, and a reload asks nothing:
+    // the set holds it.
+    await leave('prism', before)
+    await enter('prism', null)
+    await page.click('#studio button[data-cmd="room.snapshot"] >> nth=2')
+    await page.waitForFunction(() => window.__studio.vfx.room().state.recipe.name === 'Thử nghiệm')
+    const copied = await pad()
+    check(copied.hash !== start.hash && !copied.drawn, 'a copy opened: ' + JSON.stringify({ start, copied }))
+    await leave('prism', before)
+    await cmd('history.undo')
+    check.deepEqual(await copies(), five, 'Ctrl+Z does not bring the copy back once the room was left')
+    await cmd('history.redo')
+    await enter('prism')
+    const again2 = await pad()
+    check.deepEqual([again2.hash, again2.drawn], [copied.hash, false], "a copy's mask is lost with a look away from the room")
+    check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 4)
+    // A drawing that a recipe replaces can be undone.
+    await stroke(0.05, 0.6, 0.95, 0.6)
+    const over = await pad()
+    await cmd('room.theme', recipes[0].name)
+    check.equal((await pad()).hash, start.hash)
+    await cmd('pad.undo')
+    check.equal((await pad()).hash, over.hash, 'a recipe takes a drawing away for good')
     // 0 programs linked while playing after warm().
     await cmd('room.theme', recipes[0].name)
     await cmd('room.count', '7')
@@ -519,12 +552,26 @@ try {
     // does not spill sideways and its last control can be reached.
     const small = await open('studio?item=hiyuki', { width: 1024, height: 768 })
     const rows = []
+    // What one uses first shows, the rest folds: these panels were up to 2.4 times as long as their view, and nothing folded.
+    // A section opened is open again with its room.
+    const sections = () => small.$$eval('#studio [data-hook="room-panel"] details', (all) => all.map((d) => [d.dataset.fold, d.open]))
+    for (const id of ['wyrm', 'trinity', 'koi', 'prism']) {
+      await small.evaluate((id) => window.__studio.vfx.open(id), id)
+      const long = await small.$eval('#studio [data-hook="room-panel"]', (p) => { while (!/auto|scroll/.test(getComputedStyle(p).overflowY)) p = p.parentElement; return p.scrollHeight / p.clientHeight })
+      const folds = await sections()
+      check(folds.length >= 2 && folds.every(([, open]) => !open) && long < 1.5, id + ': the panel is ' + long.toFixed(2) + ' times its view, its sections ' + JSON.stringify(folds))
+      rows.push([id, +long.toFixed(2), folds.length])
+    }
+    await small.click('#studio [data-hook="room-panel"] details[data-fold="mask"] > summary')
+    await small.evaluate(async () => { await window.__studio.vfx.close(); await window.__studio.vfx.open('prism') })
+    check.deepEqual((await sections()).filter(([, open]) => open), [['mask', true]], 'the section left open')
     for (const [id, last] of [['prism', 'room.import'], ['materials', 'room.backdrop']]) {
       await show(small, 'VFX')
       // The room's panel is in the browser column, folded at 1024 x 768: open it (the old id tab:VFX did, F2 dropped it).
       await show(small, 'panel:browser')
       await small.evaluate((id) => window.__studio.vfx.open(id), id)
       await small.evaluate(() => window.__studio.tl.stop(true))
+      await small.evaluate(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
       const box = await small.$eval('canvas[data-hook="view"]', (c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })
       check(box[0] >= 300 && box[1] >= 200, id + ': the room picture is ' + box.join(' x ') + ' at 1024 x 768')
       const spill = await small.$eval('#studio [data-hook="room-panel"]', (p) => p.scrollWidth - p.clientWidth)

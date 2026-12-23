@@ -1,6 +1,7 @@
 // The bars around the picture: the camera's on it, the top bar's buttons, the floating layers and the status bar; taken
 // out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
+import { moved } from "../camera";
 import { SHOTS, SPIN } from "../stagekit/shots";
 import { button, TOOL } from "../ui/button";
 import { fire } from "../ui/commands";
@@ -21,8 +22,19 @@ export function cameraBar() {
   const shots = select({ size: "sm", label: t("Camera angle"), look: "min-w-0 rounded-pill pr-7 pl-3", yields: true, options: SHOTS.map((s) => ({ value: s.id, label: s.label })), onChange: (s) => void fire("camera.shot", s) });
   const shotSelect = shots.select;
   shotSelect.dataset.act = "shot";
-  shotSelect.title = t("Camera angle");
   for (const o of shotSelect.options) o.dataset.shot = o.value;
+  // A view turned or zoomed by hand is no shot of the list: the select says so, so that choosing any shot, the one it was
+  // turned from too, is a change and brings it back (a browser tells nothing when the row chosen already is chosen again).
+  const custom = h("option", { value: "", hidden: true }, t("Custom", "camera"));
+  let shot = shotSelect.value;
+  function show() {
+    if (moved()) shotSelect.prepend(custom);
+    else custom.remove();
+    const now = moved() ? "" : shot;
+    if (shotSelect.value !== now) shotSelect.value = now;
+    shotSelect.title = moved() ? t("You turned or zoomed the view: choose an angle to go back to it") : t("Camera angle");
+  }
+  effect(show);
   const spin = button({ variant: "bare", cmd: "camera.spin", label: SPIN.label, attrs: { class: TOOL, data: { act: "spin" }, title: SPIN.title } }, icon("rotateCw"));
   const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: t("Scene"), attrs: { class: TOOL, title: t("Scene: the shared stage Light or Dark, Bloom, Sharpness, Reduced flashing") } }, icon("image"));
   const root = h(
@@ -43,7 +55,8 @@ export function cameraBar() {
     sceneButton,
     /** The select and Xoay show the camera as it is. */
     draw(cam: Pick<Camera, "shot" | "spin">) {
-      if (shotSelect.value !== cam.shot) shotSelect.value = cam.shot;
+      shot = cam.shot;
+      show();
       pressed(spin, cam.spin);
     },
   };
@@ -62,7 +75,7 @@ export function topBar(o: {
   const { sh, camera, scene, audio, hints } = o;
   for (const n of audio.querySelectorAll("details")) n.open = true;
 
-  const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: t("Note on this frame (N)") } }, icon("pencil"), t("Notes"));
+  const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: t("Write a note on this frame (N). The list is in the Notes tab.") } }, icon("pencil"), t("Notes"));
   // Studio v2 L6: undo and redo (apps/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
   const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: t("Undo"), attrs: { title: keyText(t("Undo (Ctrl+Z)")) } }, icon("undo"));
   const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: t("Redo"), attrs: { title: keyText(t("Redo (Ctrl+Shift+Z)")) } }, icon("redo"));
@@ -103,7 +116,7 @@ export function topBar(o: {
     else noteButton.before(audioButton);
     sh.popover({ id: "audio", label: t("Volume"), anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
   }
-  sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, t("F6 next region")), h("span", null, keyText(t("Ctrl+\\ hide or show the panels")))));
+  sh.status.append(hints, h("div", { data: { hook: "status-keys" }, class: "sh-keys" }, h("span", null, t("F6 next region")), h("span", null, keyText(t("Ctrl+\\ hide or show the panels")))));
   return {
     /** Where the timeline's transport goes. */
     tbar,

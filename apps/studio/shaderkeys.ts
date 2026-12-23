@@ -19,10 +19,26 @@ export interface MaterialEntry {
   material: T.ShaderMaterial;
   objects: number;
   visible: boolean;
+  /** Under a named object that draws something: hidden, it is a part of what stands on stage. What draws nothing (a
+   *  pool's free slot, an item not on stage) is not. */
+  onStage: boolean;
 }
 
-/** The material's own label: its name, else its type and first uniform that is not a clock. */
-const label = (m: T.ShaderMaterial) => m.name || m.type + ":" + (Object.keys(m.uniforms).find((u) => u !== "time" && u !== "uTime") ?? "");
+/** The first uniform that is not a clock. */
+const first = (m: T.ShaderMaterial) => Object.keys(m.uniforms).find((u) => u !== "time" && u !== "uTime") ?? "";
+/** The material's own label: its name, else its type and first uniform. */
+const label = (m: T.ShaderMaterial) => m.name || m.type + ":" + first(m);
+/** What a list calls it: "hue #13 · Hiyuki_Violet_fx". What tells two apart comes first, because a closed select shows
+ *  some 20 letters; a type every row shares and an id no one reads are left out. The key itself stays as it is. */
+export function titleOf(e: MaterialEntry): string {
+  const n = /#(\d+)$/.exec(e.key.slice(e.key.lastIndexOf("/") + 1 + (e.material.name || label(e.material)).length));
+  const what = (e.material.name || first(e.material) || Object.keys(e.material.uniforms)[0]) + (n ? " #" + n[1] : "");
+  const where = e.owner.replace(/[-_ ]?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "");
+  return where && where !== e.material.name ? `${what} · ${where}` : what;
+}
+/** Where a list puts it: an effect's or an object's own first, those of what stands on stage before the shared pools and
+ *  the items away, then the unnamed ones of the whole scene (the shadows under the feet), the Studio's floor last. */
+export const placeOf = (e: MaterialEntry) => (e.material.name.startsWith("studio-") || e.owner.startsWith("stage:") ? 3 : !e.owner ? 2 : e.onStage ? 0 : 1);
 
 /** Gives each entry `base`'s name plus "#n" from the second of a name on, in the entries' order. */
 function number(list: MaterialEntry[], base: (e: MaterialEntry) => string, put: (e: MaterialEntry, key: string) => void) {
@@ -35,30 +51,39 @@ function number(list: MaterialEntry[], base: (e: MaterialEntry) => string, put: 
   }
 }
 
+/** Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (a swarm at rest). */
+const draws = (o: T.Object3D) => o.layers.mask !== 0 && !((o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).count === 0);
+
 /** Every shader material with uniforms under the scene, in scene order (`hidden` false: only those that draw). */
 export function scanMaterials(scene: T.Object3D, hidden = true): MaterialEntry[] {
   const seen = new Map<T.ShaderMaterial, MaterialEntry>(),
     paths = new Map<T.ShaderMaterial, string>(),
-    shown = new Set<T.Object3D>();
-  scene.traverseVisible((o) => shown.add(o));
+    shown = new Set<T.Object3D>(),
+    drawing = new Set<T.Object3D>();
+  scene.traverseVisible((o) => {
+    shown.add(o);
+    if ((o as T.Mesh).material && draws(o)) for (let p: T.Object3D | null = o; p && !drawing.has(p); p = p.parent) drawing.add(p);
+  });
   scene.traverse((o) => {
     const mats = (o as T.Mesh).material;
     if (!mats) return;
     for (const m of Array.isArray(mats) ? mats : [mats]) {
       const sm = m as T.ShaderMaterial;
       if (!sm.isShaderMaterial || !Object.keys(sm.uniforms ?? {}).length) continue;
-      // Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (a swarm at rest).
-      const vis = shown.has(o) && o.layers.mask !== 0 && !((o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).count === 0);
+      const vis = shown.has(o) && draws(o);
       if (!vis && !hidden) continue;
+      const above: T.Object3D[] = [];
+      for (let p: T.Object3D | null = o; p && p !== scene; p = p.parent) if (p.name) above.push(p);
+      const onStage = above.some((p) => drawing.has(p));
       const e = seen.get(sm);
       if (e) {
         e.objects++;
         e.visible ||= vis;
+        e.onStage ||= onStage;
         continue;
       }
-      const names: string[] = [];
-      for (let p: T.Object3D | null = o; p && p !== scene; p = p.parent) if (p.name) names.push(p.name);
-      seen.set(sm, { key: "", legacy: "", owner: names[0] ?? "", material: sm, objects: 1, visible: vis });
+      const names = above.map((p) => p.name);
+      seen.set(sm, { key: "", legacy: "", owner: names[0] ?? "", material: sm, objects: 1, visible: vis, onStage });
       paths.set(sm, "/" + names.reverse().concat(label(sm)).join("/"));
     }
   });

@@ -123,10 +123,27 @@ try {
     // Its one row is its empty stage, and the picture says where a model comes from.
     assert.deepEqual(await items(), ['stage'])
     assert.ok(await p.isVisible('[data-ui="stage-empty"] [data-cmd="project.edit"]'))
+    assert.doesNotMatch(await p.textContent('[data-ui="stage-empty"]'), /có sẵn/, 'an empty project offers an item to choose')
     return base + 'editor.html?project=' + (await p.evaluate(() => window.__studio.project))
   }
   const a = await create('Sân A')
+  // It opens where its first model will stand, and Vật liệu says once that there is none.
+  assert.equal(await p.evaluate(() => document.querySelector('#studio').dataset.ws), 'character')
+  await p.click('#studio [data-ui="tab:materials"]')
+  assert.equal(await p.evaluate(() => document.querySelector('#studio [data-pane="materials"]').innerText.trim().split(/\s*\n\s*/).join(' | ')), 'Vật liệu của model | Chưa có model trên sân.')
+  // At 1024 px the list opens over the picture: the cards that say how to begin stand beside it.
+  await p.setViewportSize({ width: 1024, height: 768 })
+  for (const [id, card] of [['charakuru', 'avatar-start'], ['animation', 'stage-empty'], ['character', 'stage-empty']]) {
+    await workspace(id)
+    await p.waitForFunction((c) => document.querySelector(`[data-ui="${c}"]`).checkVisibility(), card)
+    const at = await p.evaluate((c) => { const list = document.querySelector('#studio [data-ui="browser"]'), r = (e) => e.getBoundingClientRect(); return { open: list.checkVisibility(), list: r(list).right, card: r(document.querySelector(`[data-ui="${c}"] > div`)).left, wide: document.querySelector(`[data-ui="${c}"]`).scrollWidth - document.querySelector(`[data-ui="${c}"]`).clientWidth } }, card)
+    assert.ok(at.open && at.card >= at.list && !at.wide, `the list covers the card of ${id}: ` + JSON.stringify(at))
+  }
+  await p.setViewportSize({ width: 1366, height: 768 })
+  // Looking around an empty stage is nothing to save.
   await p.click('[data-ui="stage-empty"] [data-cmd="project.edit"]')
+  await p.waitForSelector('[data-note]')
+  assert.equal(await p.textContent('[data-status]'), 'Sẵn sàng chỉnh sửa')
   await p.setInputFiles('[data-file]', {
     name: 'actor.glb',
     mimeType: 'model/gltf-binary',
@@ -163,6 +180,27 @@ try {
   await p.waitForFunction(() => document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
   await p.click('[data-home]')
   await p.waitForURL(base + 'studio')
+  // A name in use makes no second project: the form says so under the name, and typing takes the words away.
+  await p.goto(base + 'studio')
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-project] h2')].some((e) => e.textContent === 'Sân A'))
+  await p.fill('#project-name', '  sân a ')
+  await p.press('#project-name', 'Enter')
+  const refused = () => p.evaluate(() => { const e = document.querySelector('#create-problem'); return { says: e.checkVisibility() ? e.textContent : '', invalid: document.querySelector('#project-name').getAttribute('aria-invalid'), cards: document.querySelectorAll('[data-project]').length, at: location.pathname } })
+  const cards = standalone ? 1 : 2
+  assert.deepEqual(await refused(), { says: 'Đã có dự án tên “sân a”. Đặt tên khác cho dự án này.', invalid: 'true', cards, at: '/studio' })
+  await p.fill('#project-name', 'sân ab')
+  assert.deepEqual(await refused(), { says: '', invalid: 'false', cards, at: '/studio' })
+  // Two projects of one name, made before the form refused it: their cards show the start of the id, the others do not.
+  const twins = []
+  for (const name of ['Sân đôi', 'sân đôi ']) {
+    const made = await fetch(base + '__studio/projects', { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
+    twins.push((await made.json()).id)
+  }
+  await p.goto(base + 'studio')
+  await p.waitForSelector(`[data-project="${twins[1]}"]`)
+  const told = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-project]')].map((c) => [c.dataset.project, [c.querySelector('[data-twin]').checkVisibility() && c.querySelector('[data-twin]').textContent, c.querySelector('a').getAttribute('aria-label')]])))
+  for (const [i, id] of twins.entries()) assert.deepEqual(told[id], ['Mã dự án: ' + id.slice(6, 14), `Mở dự án ${['Sân đôi', 'sân đôi'][i]} (${id.slice(6, 14)})`])
+  assert.deepEqual(told[new URL(a).searchParams.get('project')], [false, 'Mở dự án Sân A'])
   const b = await create('Sân B')
   assert.notEqual(a, b)
   function notes(url) {

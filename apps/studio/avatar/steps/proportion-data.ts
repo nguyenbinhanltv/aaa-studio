@@ -437,7 +437,9 @@ export function worldPerPixel(at: T.Vector3, c: T.Camera, r: Rect) {
   const o = c as T.OrthographicCamera;
   if (o.isOrthographicCamera) return (o.top - o.bottom) / o.zoom / r.h;
   const p = c as T.PerspectiveCamera;
-  return (2 * p.position.distanceTo(at) * Math.tan(T.MathUtils.degToRad(p.fov / 2))) / r.h;
+  // A view offset (../stage.ts, beside the panels) shows more or less of the lens's height.
+  const share = p.view?.enabled ? p.view.height / p.view.fullHeight : 1;
+  return (2 * p.position.distanceTo(at) * Math.tan(T.MathUtils.degToRad(p.fov / 2)) * share) / r.h;
 }
 export const ndc = (x: number, y: number, r: Rect) => new T.Vector2(((x - r.x) / r.w) * 2 - 1, -((y - r.y) / r.h) * 2 + 1);
 /** The handles: X, Y, Z arrows in the Blender colours (Blender's Y is three.js -z, its Z three.js y), the ring, the ball. */

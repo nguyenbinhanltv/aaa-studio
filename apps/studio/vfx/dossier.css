@@ -61,6 +61,23 @@
   flex-direction: column;
   gap: var(--st-space-6);
 }
+/* The parts' tabs stand inside a tab of the bottom panel: not as wide as the panel's buttons, and their panel has the
+   height of what it holds (the bottom panel scrolls). */
+#studio .vx-dossier .vx-dz-body .ui-tablist {
+  padding-inline: 0;
+}
+#studio .vx-dossier .vx-dz-body .ui-tab {
+  width: auto;
+}
+#studio .vx-dossier .vx-dz-body .ui-tabpanel {
+  flex: none;
+  padding: 0;
+  overflow: visible;
+}
+/* A step's files go on to a second line in a narrow panel. */
+#studio .vx-dossier [data-table="dossier-steps"] td:last-child {
+  white-space: normal;
+}
 #studio .vx-dz-part h4 {
   margin: 0;
   font-size: var(--st-text-sm);

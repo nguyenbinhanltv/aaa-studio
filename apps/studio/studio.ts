@@ -19,6 +19,7 @@ import "./vfx/vfx.css";
 import { characterBook } from "./characters/registry";
 import { studioLook } from "./characters/vrm";
 import { studioGuide } from "./guide";
+import { roomOf } from "./notes";
 import { showFaults } from "./toast";
 import { projectControls } from "./controls";
 import { studioPerf } from "./perf";
@@ -192,7 +193,7 @@ export function mount(session: ProjectSession) {
     if (key !== markKey) {
       markKey = key;
       marks();
-      tree.counts((id) => (notes?.notes ?? []).filter((n) => n.item === id && n.status !== "done").length);
+      tree.counts((id) => (notes?.notes ?? []).filter((n) => !roomOf(n) && n.item === id && n.status !== "done").length);
     }
     moves.frame(Math.min(raw, 1 / 24));
     return raw;
@@ -202,7 +203,7 @@ export function mount(session: ProjectSession) {
 
   // ---- Guide and keys -------------------------------------------------------
   const skills = import.meta.env.DEV && effects?.videos ? skillViewer(host.rate, effects.videos) : null;
-  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, fight: sh.ws.peek() === "arena" }));
+  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, room: sh.ws.peek() === "arena", captured: control.captured, fight: room.fightKeys() }));
   // The guide's button, the Studio's own, in the top bar's corner beside what the project's page brings there.
   const helpButton =
     (document.getElementById("help") as HTMLButtonElement | null) ??
@@ -390,7 +391,6 @@ export function mount(session: ProjectSession) {
     copyLink: (s) => copyLink(s),
     arenas: environment?.names,
     palette: () => effects?.palette?.(),
-    now: nowOf,
     choose: (it) => choose(it),
     restore: (state) => stateApi.restore(state),
     pane: notePane,
@@ -423,7 +423,6 @@ export function mount(session: ProjectSession) {
   const { read, stateApi, copyLink } = stateHost({
     sh, cam, stage, tl, vfx, skill, shader, replay, ctl, cast, dummy,
     palette: () => effects?.palette?.() ?? "",
-    now: nowOf,
     loaded,
     bring,
     captured: () => control.captured,

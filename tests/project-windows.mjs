@@ -1,6 +1,6 @@
 // U4.5, project lifecycle v2: what closing would lose is asked or kept, a second window is told at once, and a save
 // joins what two windows changed (apps/studio/project/session.ts, rebase.ts, windows.ts, conflicts.ts, errors.ts).
-//   node tests/project-windows.mjs <buildDir> [close|windows|errors|editor]
+//   node tests/project-windows.mjs <buildDir> [close|windows|errors|files|editor]
 // Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
 // windows are two pages of one browser context, so they share localStorage and the BroadcastChannel as two real windows
 // do; "another browser" is a save sent straight to the store.
@@ -13,6 +13,10 @@
 //            keeps the edits, each side can be kept, axe-core finds nothing in either theme; the same from another browser; a reset waits for a second look; a
 //            disposed session holds no channel
 //   errors   each refusal of the store is said in its own words, never as a code or as a lost connection
+//   files    four files chosen at once, two of them no model: those are left out by name with why, the others and the note
+//            are saved and shown; a file left out alone still saves the edits, and keeps the panel open when it was closing.
+//            A project with no model says how to add one, with the focus on it: chosen from there, the focus goes to Lưu
+//            and stays there after the save; the last model deleted, it says so again
 //   editor   a project made in the Studio (data only, in the same shell since U4.8): the same notice, the same question
 //            on closing
 import './lib/tmp.mjs'
@@ -21,10 +25,11 @@ import { mkdtempDisposableSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { clipGlb } from './lib/clip-glb.mjs'
 import { launch, buildDir, still } from './lib/studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|errors|editor]', true)
+const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|errors|files|editor]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-windows-'))
@@ -431,6 +436,51 @@ try {
     assert.match(await status(p), /Góc nhìn dài 1\d nghìn ký tự/)
     assert.match((await stored()).state.note, /^lỗi/)
     say(cases.length + ' refusals of the store in words, and a view too large named')
+    await ctx.close()
+  }
+  if (wants('files')) {
+    const ctx = await context()
+    const { id } = await (await fetch(base + '__studio/projects', { method: 'POST', headers, body: JSON.stringify({ name: 'Dự án đầu tiên' }) })).json()
+    const p = await page(ctx, base + 'editor.html?project=' + id)
+    const state = async () => (await (await fetch(base + `__studio/projects/${id}/editor`, { headers })).json()).state
+    const file = (name, bytes) => ({ name, mimeType: 'model/gltf-binary', buffer: Buffer.from(bytes) })
+    // A GLB whose buffer is another file.
+    const json = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, scenes: [], buffers: [{ uri: 'x.bin', byteLength: 4 }] }).padEnd(100))
+    const apart = Buffer.concat([Buffer.from(new Uint32Array([0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a]).buffer), json])
+    const shown = () => p.evaluate(() => ['[data-asset]', '[data-upload] > span'].map((s) => [...document.querySelectorAll('[data-dialog="project"] ' + s)].map((e) => e.title || e.textContent)))
+    await panel(p)
+    const first = p.locator('[data-hook="assets-empty"]')
+    const empty = async () => [await first.isVisible(), await p.getByText('Không có tài nguyên nào khớp').isVisible(), await p.evaluate(() => document.activeElement.textContent)]
+    assert.deepEqual(await empty(), [true, false, 'Thêm model'], 'a project with no model says how to add one')
+    assert.match(await first.textContent(), /^Chưa có model nào\. Thêm tệp GLB hoặc VRM/)
+    const chooser = p.waitForEvent('filechooser')
+    await p.keyboard.press('Enter')
+    await (await chooser).setFiles([file('một.glb', clipGlb())])
+    await p.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-upload]').textContent.includes('một.glb'))
+    assert.deepEqual(await empty(), [false, false, 'Lưu dự án'], 'a file chosen: the save is next')
+    await el(p, 'upload').locator('button').click()
+    assert.ok(await first.isVisible(), 'the file left out')
+    await el(p, 'note').fill('Bốn tệp')
+    await el(p, 'file').setInputFiles([file('hỏng.glb', 'không phải model'), file('một.glb', clipGlb()), file('rời.glb', apart), file('hai.glb', clipGlb())])
+    await save(p)
+    assert.equal(await status(p), 'Đã lưu. Đã bỏ hỏng.glb ra: đây không phải tệp GLB hoặc VRM mà Studio đọc được. Đã bỏ rời.glb ra: một phần dữ liệu của tệp nằm ở tệp khác. Xuất lại thành một tệp GLB duy nhất.')
+    assert.deepEqual(await shown(), [['một.glb', 'hai.glb'], []], 'the two models are shown, no file waits')
+    assert.equal((await empty())[2], 'Lưu dự án', 'the focus stays on Lưu after a save')
+    let now = await state()
+    assert.deepEqual([now.note, now.models.map((m) => m.label)], ['Bốn tệp', ['một.glb', 'hai.glb']])
+    // Alone, and saved on the way out: the edits are saved, the panel stays to say what was left out.
+    await el(p, 'note').fill('Một tệp hỏng')
+    await el(p, 'file').setInputFiles([file('hỏng.vrm', 'x')])
+    await el(p, 'done').click()
+    await check(p, 'Bạn có thay đổi chưa lưu')
+    await save(p)
+    assert.match(await status(p), /Đã bỏ hỏng\.vrm ra/)
+    assert.ok(await el(p, 'cancel').isHidden(), 'the question about closing is over')
+    now = await state()
+    assert.deepEqual([now.note, now.models.length], ['Một tệp hỏng', 2])
+    for (let n = 2; n; n--) await el(p, 'remove').press('Enter')
+    assert.deepEqual(await empty(), [true, false, 'Thêm model'], 'the last model deleted')
+    say('files that are no model are left out by name, the rest is saved; an empty project says how to add one')
     await ctx.close()
   }
   if (wants('editor')) {

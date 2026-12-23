@@ -11,12 +11,38 @@
 //              row to row and skip the actions, ↓ from an action goes to the next row, Enter goes back to the note's
 //              item, Tab reaches the card's own buttons, Enter on OK closes a fixed note on disk; the focus stays on
 //              the same note through a redraw caused by a change on disk
+//   which      the top bar's button opens a card named as the list's own button is (Ghi chú mới), and its title says where the
+//              list is
 //   discard    Esc on a note with text asks (alertdialog .st-note-discard), Esc keeps writing, Bỏ ghi chú closes and
 //              saves nothing; Esc on an empty note closes at once
+//   end        a note written when a clip has just run out with Lặp off keeps the clip and its last frame, and Về chỗ
+//              ghi chú này goes back there; one written while the clip plays goes back to its frame and holds it, and its
+//              link names that frame
+//   names      the card's line calls a clip what the clip list does (Chào đón, not greet), and a note in a test room names the
+//              room as its card in the library does, not the item chosen before; it goes back to the room, on its frame
+//   whose      a note in a test room is the room's: under Mục đang xem and on the time line there, whichever item was chosen
+//              before, not in that item's count in the tree, and Ctrl+K names the room; a note on a clip counts for its item
+//              and has its tick, also one written before notes kept the Studio's state
+//   notes.md   what agents read has the card's words with the code beside them (Chào đón (clip `greet`), Sân chung: Sáng
+//              (nền `studio`)), a room's notes under the room, and no palette
+//   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
+//              and a ring drawn over the picture lies where it was drawn
+//   stage      the card's line and the list, for a note written now or by an older Studio, call the stage what its buttons in
+//              the Cảnh layer do (Sân chung: Sáng, Sân chung: Tối); an old note goes back to its stage
+//   reload     F5 with words on the card asks and, stayed, keeps them; with an empty card, or once saved, it does not
+//   one card   Ctrl+Enter three times while the server is slow (1.2 s) sends and saves one note; a save still on its way
+//              when Esc is pressed asks nothing and saves, Ctrl+Enter on the question saves and takes the question away, and
+//              the next card stays open with its text; a save whose answer was lost, saved
+//              again, is still one note; without an answer the card says why in Vietnamese (role alert), keeps the words,
+//              and the message goes when the next save starts
+//   saving     while a save is on its way the card says so (role status) and takes no more words or rings, so none are lost
+//              with it; a server that never answers is told within 10 s, and the card takes words again
+//   told       going to a note says so in the note's own words, cut to 48 letters, not by its id
 //   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
 //   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
 //              its picture there too; localStorage holds no picture
+//   thumb      the small picture in the list shows the whole of it (it was cut to the middle: no head, no feet, no ring)
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -39,9 +65,9 @@ const seed = (id, item, itemName, text, status = 'new') => ({ id, created: at, u
 const A = 'n20261222-080000-aaa', B = 'n20261222-080100-bbb', C = 'n20261222-080200-ccc', D = 'n20261222-080300-ddd'
 fs.writeFileSync(FILE, JSON.stringify([
   seed(A, 'hiyuki', 'HIYUKI · thử', 'cổ tay gập quá'),
-  seed(B, 'tacet', 'Tacet Construct · thử', 'vai lệch'),
+  { ...seed(B, 'tacet', 'Tacet Construct · thử', 'vai lệch'), backdrop: 'neutral-grid:dark', palette: 'Havoc' },
   seed(C, 'hiyuki', 'HIYUKI · thử', 'tóc xuyên vai'),
-  seed(D, 'hiyuki', 'HIYUKI · thử', 'bóng chân trễ'),
+  { ...seed(D, 'hiyuki', 'HIYUKI · thử', 'bóng chân trễ'), clip: 'greet', t: 1, frame: 30 },
 ], null, 2))
 const saved = () => JSON.parse(fs.readFileSync(FILE, 'utf-8'))
 const agent = (...args) => execFileSync('node', ['tools/studio-note.mjs', 'set', ...args], { env: process.env })
@@ -176,6 +202,12 @@ try {
   assert.deepEqual(await active(), { cmd: 'notes.go', note: B }, 'the arrows do not reach the Tacet note')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 5000 })
+  const wentTo = (page, words) => page.waitForFunction((w) => [...document.querySelectorAll('section[data-ui="toasts"] [data-hook="toast"]')].some((e) => e.textContent === w), `Đã về chỗ ghi chú “${words}”`, { timeout: 5000 }).then(() => true, () => false)
+  report.told = { old: await wentTo(page, 'vai lệch') } // written before notes kept the Studio's state
+  report.stage = {
+    back: await ev(() => window.__studio.snapshot().arena),
+    list: await ev((id) => document.querySelector(`[data-note="${id}"] [data-cmd="notes.go"] small`).textContent, B),
+  }
   // Enter on OK closes the fixed note on disk.
   await ev((id) => document.querySelector(`[data-note="${id}"] [data-cmd="notes.accept"]`).focus(), A)
   await page.keyboard.press('Enter')
@@ -189,6 +221,11 @@ try {
   await ev(() => document.activeElement?.blur())
   await page.keyboard.press('n')
   await page.waitForSelector('[data-dialog="note"] textarea')
+  report.which = await ev((pane) => ({
+    card: document.querySelector('[data-dialog="note"] [data-hook="dialog-title"]').textContent, list: document.querySelector(pane + ' [data-cmd="notes.open"]').textContent,
+    title: document.querySelector('[data-ui="top"] [data-cmd="notes.open"]').title.includes('tab ' + document.querySelector('[data-ui="tab:notes"]').textContent),
+  }), PANE)
+  assert.deepEqual(report.which, { card: 'Ghi chú mới', list: 'Ghi chú mới', title: true }, 'what the button of the top bar opens: ' + JSON.stringify(report.which))
   await page.keyboard.type('chưa xong ý')
   await page.keyboard.press('Escape')
   await page.waitForSelector('[data-dialog="note-discard"][role="alertdialog"]', { timeout: 3000 })
@@ -262,7 +299,325 @@ try {
   assert(!(await oev((k) => localStorage.getItem(k), KEY)).includes('data:image'), 'a picture went into localStorage')
   await off.waitForSelector(`${PANE} [data-note="${fresh}"] img`)
   assert((await off.getAttribute(`${PANE} [data-note="${fresh}"] img`, 'src')).startsWith('data:image/jpeg'), 'the new picture does not show')
+  report.thumb = await oev(async (sel) => {
+    const img = document.querySelector(sel)
+    await img.decode()
+    const b = img.getBoundingClientRect(), whole = img.naturalWidth / img.naturalHeight
+    return { cut: getComputedStyle(img).objectFit === 'cover' && Math.abs(b.width / b.height - whole) > 0.02, fits: b.width <= 84 && b.height <= 96 && b.height > 0, box: [b.width, Math.round(b.height)] }
+  }, `${PANE} [data-note="${fresh}"] img`)
+  assert(!report.thumb.cut && report.thumb.fits, 'the small picture in the list: ' + JSON.stringify(report.thumb))
   await off.close()
+
+  // ---- a note written when a clip has just run out (Lặp off) keeps the clip and its last frame, and goes back there ----
+  const ran = await open()
+  // The item's own first clip starts once its file is in: after that, the clip asked for here stays.
+  await ran.waitForFunction(() => window.__studio?.ready && window.__studio.tl.clip, null, { timeout: 60000 })
+  await ran.evaluate(() => window.__studio.ready)
+  const spot = () => ran.evaluate(() => { const n = window.__studio.notes.notes.at(-1); return { clip: n.clip, frame: n.frame, bar: document.querySelector('[data-cmd="time.goto"]').textContent.replace(/\s+/g, ' '), button: document.querySelector('[data-act="play"]').getAttribute('aria-label') } })
+  await ran.evaluate(() => { const s = window.__studio; if (s.tl.loop) s.commands.run('play.loop'); s.commands.run('clip.play', 'greet') })
+  await ran.waitForFunction(() => /144\/144/.test(document.querySelector('[data-cmd="time.goto"]').textContent) && window.__studio.now().t === undefined, null, { timeout: 8000 })
+  await ran.evaluate(() => window.__studio.commands.run('notes.open'))
+  const line = () => ran.evaluate(() => document.getElementById(document.querySelector('[data-dialog="note"]').getAttribute('aria-describedby')).textContent)
+  report.names = { clip: await line(), clipList: await ran.evaluate(() => document.querySelector('[data-clip="greet"] span').textContent) }
+  await ran.locator('[data-dialog="note"] textarea').fill('tư thế cuối')
+  await ran.keyboard.press('Control+Enter')
+  await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
+  report.atEnd = { wrote: await spot() }
+  await ran.evaluate(() => window.__studio.commands.run('clip.play', 'idle'))
+  await ran.waitForTimeout(500)
+  await ran.evaluate(() => window.__studio.commands.run('notes.go', window.__studio.notes.notes.at(-1).id))
+  await ran.waitForTimeout(900)
+  report.atEnd.back = await spot()
+  // Held on the last frame, one Space plays the clip from its start.
+  await ran.evaluate(() => document.activeElement?.blur())
+  await ran.keyboard.press('Space')
+  await ran.waitForTimeout(500)
+  report.atEnd.space = +(await spot()).bar.match(/frame (\d+)\//)[1]
+  // One written while the clip plays holds its frame too, and its link names that frame.
+  await ran.evaluate(() => { const s = window.__studio; s.commands.run('play.loop'); s.commands.run('clip.play', 'greet') })
+  await ran.waitForTimeout(900)
+  await ran.evaluate(() => window.__studio.commands.run('notes.open'))
+  await ran.locator('[data-dialog="note"] textarea').fill('giữa clip')
+  await ran.keyboard.press('Control+Enter')
+  await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
+  await ran.evaluate(() => {
+    navigator.clipboard.writeText = (text) => ((window.__copied = text), Promise.resolve())
+    const id = window.__studio.notes.notes.at(-1).id
+    window.__studio.commands.run('notes.link', id)
+    window.__studio.commands.run('clip.play', 'idle')
+    return window.__studio.commands.run('notes.go', id)
+  })
+  await ran.waitForTimeout(1500)
+  const mid = await spot(), link = await ran.evaluate(() => new URL(window.__copied).searchParams.get('t'))
+  report.midway = { frame: mid.frame, bar: +mid.bar.match(/frame (\d+)\//)[1], button: mid.button, link: Math.round(link * 60) }
+  assert(mid.frame > 0 && report.midway.bar === mid.frame && mid.button === 'Chạy' && Math.abs(report.midway.link - mid.frame) <= 1, 'a note written while the clip plays: ' + JSON.stringify(report.midway))
+  const theEnd = { clip: 'greet', frame: 144, bar: '2.40 s frame 144/144', button: 'Chạy' }
+  assert.deepEqual(report.atEnd, { wrote: theEnd, back: theEnd, space: report.atEnd.space }, 'a note at the end of a clip: ' + JSON.stringify(report.atEnd))
+  assert(report.atEnd.space > 5 && report.atEnd.space < 100, 'Space on the last frame: ' + JSON.stringify(report.atEnd))
+  // Whose the notes are: the tree's count of HIYUKI, the ticks of the clip on the bar, the count under Mục đang xem.
+  const whose = () => ran.evaluate(() => ({
+    tree: +document.querySelector('[data-hook="tree-item"][data-item="hiyuki"] [data-hook="open-notes"]').textContent,
+    ticks: document.querySelectorAll('[data-tick="note"]').length,
+    view: +document.querySelector('[data-pane="notes"] [data-filter="item"] b').textContent,
+  }))
+  const mine = saved().filter((n) => n.status !== 'done' && n.item === 'hiyuki'), onClip = mine.filter((n) => n.clip === 'greet')
+  assert(onClip.length === 3 && onClip.some((n) => !n.state), 'notes on Chào đón, one of them old: ' + JSON.stringify(onClip.map((n) => n.id)))
+  report.whose = { clip: await whose() }
+  // A note in a test room, and back to it from another workspace.
+  const petals = 'cánh hoa thưa quá, thêm chừng gấp đôi ở vòng ngoài và bay chậm hơn'
+  await ran.evaluate(() => window.__studio.commands.run('vfx.room.open', 'bloom'))
+  await ran.waitForFunction(() => window.__studio.snapshot().t > 0.2 && window.__studio.tl.clip === 'lib:bloom', null, { timeout: 30000 })
+  await ran.evaluate(() => window.__studio.commands.run('notes.open'))
+  report.names.room = await line()
+  await ran.locator('[data-dialog="note"] textarea').fill(petals)
+  await ran.keyboard.press('Control+Enter')
+  await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
+  await ran.waitForTimeout(300)
+  report.whose.room = await whose()
+  report.whose.palette = await ran.evaluate(() => {
+    const { palette } = window.__studio
+    palette.open()
+    const row = palette.find('canh hoa thua').find((r) => r.id.startsWith('notes.go'))?.label
+    palette.close()
+    return row
+  })
+  report.names.roomTitle = await ran.evaluate(async () => (await window.__studio.vfx.rooms()).find((r) => r.id === 'bloom').title)
+  await ran.evaluate(() => window.__studio.commands.run('ws.character'))
+  await ran.waitForFunction(() => !window.__studio.snapshot().room, null, { timeout: 8000 })
+  await ran.evaluate(() => window.__studio.commands.run('notes.go', window.__studio.notes.notes.at(-1).id))
+  await ran.waitForFunction(() => window.__studio.snapshot().room?.id === 'bloom', null, { timeout: 30000 })
+  report.told.long = await wentTo(ran, petals.slice(0, 47) + '…')
+  assert.deepEqual(report.told, { old: true, long: true }, 'the message after going to a note: ' + JSON.stringify(report.told))
+  await ran.waitForTimeout(900)
+  report.names.back = await ran.evaluate(() => Math.round(window.__studio.snapshot().t * 60) - window.__studio.notes.notes.at(-1).frame)
+  const { names } = report
+  assert(names.clip.includes(` · ${names.clipList} · 2.40 s · `) && names.roomTitle && names.room.startsWith(names.roomTitle + ' · ') && Math.abs(names.back) <= 1, 'the names in the line of a note: ' + JSON.stringify(names))
+  await ran.evaluate(() => window.__studio.commands.run('ws.character'))
+  await ran.evaluate(() => window.__studio.commands.run('item.choose', 'tacet'))
+  await ran.waitForFunction(() => window.__studio.state().item === 'tacet' && !window.__studio.snapshot().room, null, { timeout: 15000 })
+  await ran.evaluate(() => window.__studio.commands.run('vfx.room.open', 'bloom'))
+  await ran.waitForFunction(() => window.__studio.tl.clip === 'lib:bloom', null, { timeout: 30000 })
+  await show(ran, 'tab:notes')
+  await ran.waitForTimeout(500)
+  report.whose.tacet = await whose()
+  const tree = mine.length, room = { tree, ticks: 1, view: 1 }
+  assert.deepEqual(report.whose, { clip: { tree, ticks: 3, view: saved().filter((n) => n.item === 'hiyuki' && !n.state?.room).length }, room, palette: 'Về chỗ ghi chú: ' + petals.slice(0, 47) + '… · ' + names.roomTitle, tacet: room }, 'whose the notes are: ' + JSON.stringify(report.whose))
+  // What agents read of the same notes.
+  const md = fs.readFileSync(path.join(notesDir, 'notes.md'), 'utf-8'), part = (head) => md.split('\n## ').find((s) => s.startsWith(head)) ?? ''
+  report.md = {
+    clip: part('HIYUKI · Avatar VRM').includes('- Ở đâu: Chào đón (clip `greet`) · 2.40 s · frame 144 (60 fps) · Sân chung: Sáng (nền `studio`)\n'),
+    room: part('Phòng thử `bloom`').includes(petals) && part('Phòng thử `bloom`').includes('- Ở đâu: Tứ Linh (clip `lib:bloom`) · '),
+    old: part('Tacet Construct').includes('- Ở đâu: Sân chung: Tối (nền `neutral-grid:dark`)\n') && part('HIYUKI · thử').includes('- Ở đâu: clip `greet` · 1.00 s · frame 30 (30 fps)\n'),
+    palette: md.includes('Havoc'),
+  }
+  assert.deepEqual(report.md, { clip: true, room: true, old: true, palette: false }, 'notes.md: ' + JSON.stringify(report.md) + '\n' + md)
+  await ran.close()
+
+  // ---- the card fits the window ----
+  const fit = await open()
+  report.card = {}
+  for (const [width, height] of [[1366, 768], [1366, 650], [1024, 768]]) {
+    await fit.setViewportSize({ width, height })
+    await fit.waitForTimeout(400)
+    await fit.evaluate(() => window.__studio.commands.run('notes.open'))
+    await fit.waitForSelector('[data-dialog="note"] textarea')
+    await fit.waitForTimeout(250)
+    // A ring drawn from corner to corner lies on the picture: its red reaches near the picture's lower edge.
+    const pic = await fit.locator('[data-hook="note-picture"] canvas').first().boundingBox()
+    await fit.mouse.move(pic.x + 12, pic.y + 12)
+    await fit.mouse.down()
+    await fit.mouse.move(pic.x + pic.width - 12, pic.y + pic.height - 12, { steps: 4 })
+    await fit.mouse.up()
+    report.card[`${width}x${height}`] = await fit.evaluate(() => {
+      const d = document.querySelector('[data-dialog="note"]'),
+        [frame, ink] = d.querySelectorAll('[data-hook="note-picture"] canvas'),
+        inView = (e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth },
+        a = frame.getBoundingClientRect(), b = ink.getBoundingClientRect(),
+        px = ink.getContext('2d').getImageData(0, 0, ink.width, ink.height).data
+      let low = 0
+      for (let i = 3; i < px.length; i += 4) if (px[i]) low = Math.floor(i / 4 / ink.width)
+      return {
+        hidden: ['notes.unmark', 'notes.close', 'notes.save'].filter((c) => !inView(d.querySelector(`[data-cmd="${c}"]`))),
+        picture: inView(frame),
+        scrolls: d.scrollHeight > d.clientHeight + 1,
+        off: Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)),
+        ratio: Math.abs(a.width / a.height - frame.width / frame.height) < 0.02,
+        ringEnds: +(low / ink.height).toFixed(2),
+      }
+    })
+    await fit.locator('[data-dialog="note"] [data-cmd="notes.unmark"]').click()
+    await fit.keyboard.press('Escape')
+    await fit.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
+  }
+  for (const ground of ['light', 'dark']) {
+    report.stage[ground] = await fit.evaluate(async (g) => {
+      const { commands } = window.__studio
+      await commands.run('arena.ground', g)
+      await commands.run('notes.open')
+      const d = document.querySelector('[data-dialog="note"]'), line = document.getElementById(d.getAttribute('aria-describedby')).textContent
+      await commands.run('notes.close')
+      return { line: line.split(' fps) · ')[1], button: document.querySelector(`[data-cmd="arena.ground"][data-ground="${g}"]`).title }
+    }, ground)
+  }
+  assert.deepEqual(report.stage, {
+    back: 'neutral-grid:dark', list: 'Tacet Construct · thử · Sân chung: Tối',
+    light: { line: 'Sân chung: Sáng', button: 'Sân chung: Sáng' }, dark: { line: 'Sân chung: Tối', button: 'Sân chung: Tối' },
+  }, 'the stage in the words of a note: ' + JSON.stringify(report.stage))
+  for (const [size, c] of Object.entries(report.card)) {
+    assert.deepEqual({ ...c, off: c.off < 0.5, ringEnds: c.ringEnds > 0.93 }, { hidden: [], picture: true, scrolls: false, off: true, ratio: true, ringEnds: true }, `the note card at ${size}: ${JSON.stringify(c)}`)
+  }
+  await fit.close()
+
+  // ---- F5 with a note half written asks; an empty card and a saved note do not ----
+  const half = await open()
+  let asked = 0
+  half.on('dialog', (d) => (asked++, d.dismiss()))
+  const f5 = async () => {
+    asked = 0
+    await half.evaluate(() => { window.__same = true })
+    await half.reload({ timeout: 5000 }).catch(() => {})
+    const stayed = await half.evaluate(() => !!window.__same).catch(() => false)
+    if (!stayed) await half.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    return { asked, stayed, words: await half.evaluate(() => document.querySelector('[data-dialog="note"] textarea')?.value ?? null) }
+  }
+  const card = async (words) => {
+    await half.mouse.click(600, 300) // the browser asks only on a page someone has touched
+    await half.evaluate(() => window.__studio.commands.run('notes.open'))
+    await half.waitForSelector('[data-dialog="note"] textarea')
+    if (words) await half.keyboard.type(words)
+  }
+  await card('')
+  report.reload = { empty: await f5() }
+  await card('viết dở')
+  report.reload.typed = await f5()
+  if (report.reload.typed.stayed) {
+    await half.keyboard.press('Control+Enter')
+    await half.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
+    report.reload.saved = await f5()
+  }
+  const left = { asked: 0, stayed: false, words: null }
+  assert.deepEqual(report.reload, { empty: left, typed: { asked: 1, stayed: true, words: 'viết dở' }, saved: left }, 'F5 while a note is written: ' + JSON.stringify(report.reload))
+  await half.close()
+
+  // ---- one card is one note, however the save goes ----
+  const slow = await open()
+  let answer = 'late', posts = 0, release
+  await slow.route(/\/notes$/, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    posts++
+    if (answer === 'never') return
+    if (answer === 'held') await new Promise((ok) => (release = ok))
+    if (answer === 'late') await new Promise((ok) => setTimeout(ok, 1200))
+    if (answer !== 'lost') return route.continue()
+    await route.fetch() // the server writes the note, and its answer never comes back
+    return route.abort()
+  })
+  const CARD = '[data-dialog="note"]'
+  const write = async (words) => {
+    await slow.evaluate(() => window.__studio.commands.run('notes.open'))
+    await slow.locator(`${CARD} textarea`).fill(words)
+  }
+  const many = (words) => saved().filter((n) => n.text === words).length
+  const done = () => slow.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 10000 })
+  await write('lưu ba lần')
+  for (let i = 0; i < 3; i++) await slow.keyboard.press('Control+Enter')
+  await done()
+  report.oneNote = { posts, late: many('lưu ba lần') }
+  // While a save is on its way the card says so and takes nothing more: it would not be in the note.
+  const taken = () => slow.evaluate((c) => {
+    const d = document.querySelector(c), s = d.querySelector('[data-hook="note-saving"]'), ink = d.querySelectorAll('[data-hook="note-picture"] canvas')[1]
+    return {
+      says: s?.checkVisibility() ? s.textContent : '', role: s?.getAttribute('role'), words: d.querySelector('textarea').value,
+      ring: ink.getContext('2d').getImageData(0, 0, ink.width, ink.height).data.some(Boolean),
+      off: [...d.querySelectorAll('[data-hook="dialog-footer"] button:disabled')].map((b) => b.dataset.cmd),
+    }
+  }, CARD)
+  const more = async () => {
+    await slow.locator(CARD + ' textarea').press('End')
+    await slow.keyboard.type(' thêm')
+    const b = await slow.locator('[data-hook="note-picture"] canvas').first().boundingBox()
+    await slow.mouse.move(b.x + 40, b.y + 40)
+    await slow.mouse.down()
+    await slow.mouse.move(b.x + 160, b.y + 160, { steps: 4 })
+    await slow.mouse.up()
+    return taken()
+  }
+  answer = 'held'
+  await write('chờ máy chủ')
+  await slow.keyboard.press('Control+Enter')
+  report.saving = await more()
+  release()
+  await done()
+  report.saving.saved = saved().at(-1).text
+  assert.deepEqual(report.saving, { says: 'Đang lưu ghi chú…', role: 'status', words: 'chờ máy chủ', ring: false, off: ['notes.unmark', 'notes.close', 'notes.save'], saved: 'chờ máy chủ' }, 'the card while its note is being saved: ' + JSON.stringify(report.saving))
+  // A server that never answers: told within 10 s, and the card takes words and rings again.
+  answer = 'never'
+  await write('không trả lời')
+  await slow.keyboard.press('Control+Enter')
+  await slow.waitForSelector(CARD + ' [data-hook="note-problem"]:not([hidden])', { timeout: 13000 }).catch(() => {})
+  report.never = await more()
+  answer = 'now'
+  await slow.keyboard.press('Control+Enter')
+  await done()
+  report.never.saved = many('không trả lời thêm')
+  assert.deepEqual(report.never, { says: '', role: 'status', words: 'không trả lời thêm', ring: true, off: [], saved: 1 }, 'the card of a save nobody answered: ' + JSON.stringify(report.never))
+  answer = 'late'
+  // Esc once it is on its way does not offer to drop what is then saved.
+  const drop = slow.locator('[data-dialog="note-discard"] button', { hasText: 'Bỏ ghi chú' })
+  await write('bỏ khi đang lưu')
+  await slow.keyboard.press('Control+Enter')
+  await slow.keyboard.press('Escape')
+  report.dropped = { asked: await drop.count() }
+  if (report.dropped.asked) await drop.click()
+  await done()
+  report.dropped.saved = many('bỏ khi đang lưu')
+  // Ctrl+Enter on the question saves the note: the question is answered, and goes.
+  await write('hỏi rồi lưu')
+  await slow.keyboard.press('Escape')
+  await drop.waitFor()
+  await slow.keyboard.press('Control+Enter')
+  report.dropped.askedStill = await drop.count()
+  await done()
+  report.dropped.savedToo = many('hỏi rồi lưu')
+  assert.deepEqual(report.dropped, { asked: 0, saved: 1, askedStill: 0, savedToo: 1 }, 'a note dropped while it is being saved: ' + JSON.stringify(report.dropped))
+  // The card opened after it stays, with its text.
+  await write('ghi chú viết sau')
+  await slow.waitForTimeout(1800)
+  report.oneNote.next = await slow.evaluate((c) => document.querySelector(c + ' textarea')?.value ?? null, CARD)
+  // The answer is lost: the card stays, and saving again writes the same note.
+  answer = 'lost'
+  if (report.oneNote.next === null) await write('ghi chú viết sau')
+  await slow.keyboard.press('Control+Enter')
+  await slow.waitForFunction((c) => !document.querySelector(c + ' [data-cmd="notes.save"]').disabled, CARD, { timeout: 10000 })
+  // Why, in the Studio's words, read out at once, with the words still on the card; gone once the next save starts.
+  const problem = () => slow.evaluate((c) => {
+    const p = document.querySelector(c + ' [data-hook="note-problem"]'), r = p?.getBoundingClientRect()
+    return p && { shown: p.checkVisibility() && r.bottom <= innerHeight, role: p.getAttribute('role'), says: p.innerText.replace(/\s*\n+\s*/g, ' '), kept: document.querySelector(c + ' textarea').value }
+  }, CARD)
+  report.noAnswer = await problem()
+  answer = 'late'
+  await slow.keyboard.press('Control+Enter')
+  report.noAnswer.whileAgain = (await problem()).shown
+  answer = 'now'
+  await done()
+  report.oneNote.lost = many('ghi chú viết sau')
+  assert.deepEqual(report.oneNote, { posts: 1, late: 1, next: 'ghi chú viết sau', lost: 1 }, 'one card wrote more than one note, or closed another card')
+  assert.deepEqual(report.noAnswer, { shown: true, role: 'alert', says: 'Máy chủ dự án không trả lời. Xem Studio còn chạy không. Ghi chú vẫn còn ở đây: bấm Lưu để thử lại.', kept: 'ghi chú viết sau', whileAgain: false }, 'a save without an answer: ' + JSON.stringify(report.noAnswer))
+  // OK on a note without the server says the same, not the browser's "Failed to fetch". A command that fails is an error of
+  // the page too (ui/commands.ts fire()): these are ours.
+  answer = 'lost'
+  const before = errors.length
+  await slow.evaluate(() => {
+    const b = document.createElement('button') // any button that runs the command, as a card's OK does
+    const id = window.__studio.notes.notes[0].id
+    b.onclick = () => window.__studio.commands.run('notes.accept', id)
+    document.body.append(b)
+    b.click()
+  })
+  await slow.waitForTimeout(600)
+  report.acceptWords = errors.splice(before)
+  assert(report.acceptWords.length > 0 && report.acceptWords.every((m) => m.startsWith('Máy chủ dự án không trả lời')), 'a note action without the server: ' + JSON.stringify(report.acceptWords))
+  await slow.close()
 
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-notes.json'), JSON.stringify(report, null, 2))

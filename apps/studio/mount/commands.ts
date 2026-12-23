@@ -5,11 +5,21 @@ import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
 import { commands, type Command } from "../ui/commands";
+import { numberDrafts } from "../ui/field";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
 import type { targets } from "./targets";
 import { undoCommands } from "./undo";
+
+/** Empties the search box that has the focus, as if by hand: its list shows every row again. */
+function clearSearch() {
+  const box = document.activeElement;
+  if (!(box instanceof HTMLInputElement) || box.type !== "search" || !box.value) return false;
+  box.value = "";
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  return true;
+}
 
 /** Sound, undo and redo, the guide, Esc and R. */
 export function pageCommands(o: {
@@ -19,11 +29,12 @@ export function pageCommands(o: {
   /** Esc empties the tree's search first. */
   tree: { clear(): boolean };
   moves: Pick<Moves, "last" | "of" | "run">;
-  tl: Pick<Timeline, "clip" | "pick">;
-  /** The Phòng tập's keys, before R. */
-  room: Command[];
+  tl: Pick<Timeline, "clearFind" | "clip" | "pick">;
+  /** The Phòng tập's keys, before R; `undraft`: Esc gives a number half typed back first, there too (true when it did). */
+  room(undraft: () => boolean): Command[];
 }): Command[] {
   const { sh, guide, tree, moves, tl } = o;
+  const undraft = numberDrafts();
   return [
     { id: "audio.mute", title: t("Mute or unmute"), group: t("Sound"), keys: ["M"], scope: ["global", "captured"], dialog: true, enabled: () => !!document.getElementById("mute"), why: () => t("the project has no sound"), run: () => document.getElementById("mute")?.click() },
     ...undoCommands,
@@ -36,16 +47,24 @@ export function pageCommands(o: {
       scope: ["global", "text"],
       dialog: true,
       run() {
+        // A number half typed goes back to the one before; what is open waits for the next Esc.
+        if (undraft()) return;
         if (o.notes().writing) o.notes().close();
         else if (guide.shown) guide.close();
-        else if (tree.clear()) return;
+        // The words of a search go first; the next Esc leaves the box.
+        else if (tree.clear() || tl.clearFind() || clearSearch()) return;
         // Studio v2 L4: Esc closes floating layers only ("Cảnh", "Âm thanh", the browser where it floats); panels stay.
         else if (sh.closeFloating()) return;
-        // Nothing floating: the focus goes back to the stage.
-        else (document.activeElement as HTMLElement | null)?.blur?.();
+        // Nothing floating: the focus goes back to the stage. Already there, an effect tried on it gives way to the grid of
+        // Thư viện VFX (mount/library.ts says when).
+        else {
+          const at = document.activeElement as HTMLElement | null;
+          if (at && at !== document.body && at.tagName !== "CANVAS") at.blur?.();
+          else void commands.run("lib.grid", "Escape");
+        }
       },
     },
-    ...o.room,
+    ...o.room(undraft),
     {
       id: "play.replay",
       title: t("Replay the chosen clip or move"),

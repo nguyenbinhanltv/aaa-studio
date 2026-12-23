@@ -83,7 +83,7 @@ export function eclipseRoom(): LabHost {
       // The shared stage under the orbit, its floor below the rings, where the lab had its night and stars (Studio v3
       // N2). The duel is the sealed library's own scene (packages/vfx/library/duel.mjs, kept byte for byte): its eclipse sky and
       // ground are part of that showcase.
-      ctx.stage.dress(scene, { ground: -2.8 });
+      const dressed = ctx.stage.dress(scene, { ground: -2.8 });
       const orbit = new T.Group();
       for (const r of [1.72, 1.78, 2.55]) orbit.add(new T.Mesh(new T.RingGeometry(r, r + 0.006, 192), new T.MeshBasicMaterial({ color: 0x375471, side: T.DoubleSide })));
       const marks = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 48);
@@ -189,8 +189,11 @@ export function eclipseRoom(): LabHost {
         dispose() {},
       };
       source = stageSource(stage);
+      // The duel has a sky and a ground of its own: "Sân" is offered with the orbit only.
+      const offer = () => dressed.hold?.(look.scene === "duel" ? "dark" : null);
       redraw = () => {
         mark();
+        offer();
         view.draw();
       };
       // The room's own controls: the scene, and the particle family of the orbit.
@@ -215,6 +218,7 @@ export function eclipseRoom(): LabHost {
         buttons.push(b);
       }
       mark();
+      offer();
       unmount = () => {
         showcase.dispose();
         post.dispose();

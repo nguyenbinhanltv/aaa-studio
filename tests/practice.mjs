@@ -19,11 +19,13 @@
 // before.
 // Studio v3 W7, the Phòng tập's browser (apps/studio/arenas/practice-panel.ts): on /studio?item=hiyuki, whose set has no
 // fight (Studio v3 B2), the opponent chosen there as the workspace opens (the fight still loading behind the cover)
-// is the one the fight faces on entering (#hud[data-boss=fights], the bar's chip pressed); the fighter row names the stand-in;
+// is the one the fight faces on entering (#hud[data-boss=fights], the bar's chip pressed, the fighter's keys on
+// the bar); the fighter row names the stand-in;
 // "HUD trận đấu" off takes #hud out of the page, in and out of captured control, and on puts it back; Đặt lại trận đấu
-// says "Reset"; Cho boss đánh flips; the arena row picks the ink-wash stage; the practice chunk is not loaded by any of
-// it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and its "Điều khiển
-// trực tiếp" button do the same.
+// says "Reset"; after Esc the focus is back on Vào trận when a key pressed it; Cho boss đánh flips; the arena row picks
+// the ink-wash stage; a workspace picked on the rail in the fight opens; Bảng âm lượng opens in the fight and closes with
+// it; the status bar offers only what works in the fight, Đặt lại trận đấu among it; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
+// its "Điều khiển trực tiếp" button do the same.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -102,9 +104,14 @@ try {
   const muteShows = () => ev(() => /M31 19L42 30/.test(document.getElementById('mute').innerHTML))
   const choose = async (id) => { await ev((id) => window.__studio.choose(id), id); await wait(900) }
   const until = async (fn, ms) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(50)) { const v = await fn(); if (v) return v } return null }
-  // The #notice line: emptied first, then waited for (the stand-in says it once per press).
+  // The #notice line: emptied first, then waited for (the stand-in says it once per press), on screen: in the upper half
+  // of the picture, clear of the fight's bar and not faded.
   const clearNotice = () => ev(() => { document.getElementById('notice').textContent = '' })
-  const noticeSays = (text, ms = 1500) => until(async () => (await ev(() => document.getElementById('notice').textContent)) === text, ms)
+  const shownNotice = () => ev(() => {
+    const n = document.getElementById('notice'), r = n?.getBoundingClientRect(), v = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect()
+    return n?.checkVisibility({ visibilityProperty: true }) && +n.style.opacity > 0.5 && r.top >= v.top && r.bottom < v.top + v.height / 2 && r.left >= v.left && r.right <= v.right ? n.textContent : null
+  })
+  const noticeSays = (text, ms = 1500) => until(async () => (await shownNotice()) === text, ms)
   assert(!page.requests.some(practiceJs), 'the practice chunk loads before the first enter')
 
   // ---- Outside captured control ----
@@ -245,6 +252,25 @@ try {
   assert(report.move.walk > 0.6 && report.move.run > report.move.walk * 1.5, 'WASD and Shift: ' + JSON.stringify(report.move))
   assert(report.echo.length > 0, 'Q did not bring the Echo out: ' + JSON.stringify({ vis0, vis1 }))
   assert.deepEqual(refused, { e: true, f: true, r: true }, 'E F R in the Phòng tập do not say the stand-in has no moves')
+  // It stays long enough to read, by its length as the Studio's own messages do (4 s and more), then fades.
+  await clearNotice()
+  await page.keyboard.press('e')
+  assert(await noticeSays(REFUSED), 'E says nothing the second time')
+  const said = Date.now()
+  assert(await until(async () => (await shownNotice()) === null, 9000), 'the fight\'s line never goes')
+  report.noticeSeconds = (Date.now() - said) / 1000
+  assert(report.noticeSeconds > 3.4, 'the fight\'s line is gone after ' + report.noticeSeconds + ' s')
+  // The same line in a small window; Alt's two in Vietnamese; the lock leaves with Alt.
+  await page.setViewportSize({ width: 1024, height: 700 }); await wait(400)
+  await clearNotice()
+  await page.keyboard.press('e')
+  report.notices = [await noticeSays(REFUSED)]
+  await page.setViewportSize({ width: 1600, height: 900 }); await wait(400)
+  await page.keyboard.press('Alt')
+  report.notices.push(await noticeSays('Nhìn tự do · bấm Alt để thả chuột'))
+  await page.keyboard.press('Alt')
+  report.notices.push(await until(() => ev(() => !document.pointerLockElement), 1500))
+  assert.deepEqual(report.notices, [true, true, true], 'the fight\'s line at 1024 x 700, and of Alt')
   // The construct fights back (the Tacet chip): its warning comes, and the fight goes on while the keys are pressed.
   await page.click('#studio [data-hook="practice-bar"] [data-opponent="tacet"]')
   const fighting = await ev(() => document.getElementById('hud')?.dataset.boss === 'fights')
@@ -263,6 +289,7 @@ try {
   await page.waitForFunction(() => !window.__studio.practice.captured)
   await wait(600)
   const after = await snap()
+  assert.equal(await shownNotice(), null, 'the fight\'s line stays on screen after Esc')
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   report.leave = {
     clip: [before.clip, after.clip], t: [before.t, after.t], frames: +((after.t - before.t) / FRAME).toFixed(3),
@@ -332,10 +359,44 @@ try {
     await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 30000 })
     await w(300)
     r.entered = { test: await testOn(), bar: await e(() => document.querySelector('#studio [data-hook="practice-bar"] [data-opponent="tacet"]')?.getAttribute('aria-pressed')), hud: await onPage() }
+    // The status bar offers what works there: turning, and the reset with its key, which puts the fighter back.
+    const status = () => e(() => [...document.querySelectorAll('#studio :is([data-hook="status-hints"], [data-hook="status-keys"]) > *')].filter((n) => n.checkVisibility({ visibilityProperty: true })).map((n) => n.innerText.replace(/\s+/g, ' ')))
+    const reset = '#studio [data-ui="status"] [data-cmd="fight.reset"]'
+    const start = (await e(() => window.__studio.state())).pos
+    await p.keyboard.down('w'); await w(500); await p.keyboard.up('w')
+    const walked = (await e(() => window.__studio.state())).pos
+    r.status = { fight: await status(), walked: Math.hypot(walked[0] - start[0], walked[1] - start[1]) > 0.2 }
+    await p.click(reset); await w(150)
+    r.status.back = (await e(() => window.__studio.state())).pos.every((x, i) => Math.abs(x - start[i]) < 0.01)
+    // X does the same, and says so: the fighter is suddenly back at the start.
+    await e(() => { document.getElementById('notice').textContent = '' })
+    await p.keyboard.down('w'); await w(500); await p.keyboard.up('w')
+    await p.keyboard.press('x'); await w(150)
+    r.x = { back: (await e(() => window.__studio.state())).pos.every((x, i) => Math.abs(x - start[i]) < 0.01), says: await e(() => document.getElementById('notice').textContent) }
+    // The browser and its line on the keys are folded away: the fight's bar says them.
+    r.keys = await e(() => { const k = document.querySelector('#studio [data-hook="practice-keys"]'); return k?.checkVisibility() ? k.textContent : null })
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
     await w(400)
+    assert.equal(r.keys, 'WASD để đi, Shift để chạy, Q gọi Tiếng Vọng. Đấu thủ tạm chưa có đòn đánh.', 'the keys on the bar of the fight')
+    r.status.after = await status()
+    assert.deepEqual(r.status, { fight: ['Kéo để xoay', 'Đặt lại trận đấu X'], walked: true, back: true, after: ['Kéo để xoay', 'Cuộn để zoom', 'F6 sang vùng kế', 'Ctrl+\\ ẩn hoặc hiện các bảng'] }, 'the status bar: ' + JSON.stringify(r.status))
     assert.deepEqual(r.entered, { test: true, bar: 'true', hud: true }, 'entering did not face the opponent kept: ' + JSON.stringify(r.entered))
+    assert.deepEqual(r.x, { back: true, says: 'Đã đặt lại trận đấu' }, 'X in the fight: ' + JSON.stringify(r.x))
+    // Entered by a click (the one above loaded the fight's code, this one finds it), the focus is the stage's; by keyboard
+    // it comes back to the button that was pressed.
+    const focus = () => e(() => document.activeElement === document.body ? 'stage' : document.activeElement.dataset.act)
+    r.focus = [await focus()]
+    for (const press of [() => p.click(`${panel} [data-act="practice"]`), async () => { await p.focus(`${panel} [data-act="practice"]`); await p.keyboard.press('Enter') }]) {
+      await press()
+      await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
+      await w(300)
+      await p.keyboard.press('Escape')
+      await p.waitForFunction(() => !window.__studio.practice.captured)
+      await w(400)
+      r.focus.push(await focus())
+    }
+    assert.deepEqual(r.focus, ['stage', 'stage', 'practice'], 'the focus after Esc: entered by a click, by a click, by keyboard')
     // "HUD trận đấu".
     await p.click(`${panel} [data-act="hud"]`); await w(200)
     const off = { hud: await onPage(), checked: await e((s) => document.querySelector(s + ' [data-act="hud"]').getAttribute('aria-checked'), panel) }
@@ -359,6 +420,13 @@ try {
     const swap = []
     for (let i = 0; i < 3; i++) { if (i) { await p.keyboard.press('t'); await w(200) } swap.push(await says()) }
     const words = await e(() => document.getElementById('hud').innerText)
+    // The guide in the fight lists what does something there, the fighter's own keys and X among it, and Esc closes it alone.
+    const keysShown = () => e(() => [...document.querySelectorAll('[data-dialog="guide"] dt')].filter((d) => d.checkVisibility()).map((d) => d.dataset.key))
+    await p.click('#help'); await w(200)
+    r.guide = { fight: await keysShown() }
+    await p.keyboard.press('Escape'); await w(200)
+    r.guide.stays = [await e(() => window.__studio.practice.captured), (await keysShown()).length]
+    assert.deepEqual(r.guide, { fight: ['M', 'T', 'Esc', 'Đấu thủ tạm', 'X', 'Kéo trên khung hình'], stays: [true, 0] }, 'the guide in the fight: ' + JSON.stringify(r.guide))
     const bars = await e(() => ['#player', '#target'].map((q) => document.querySelector(q).checkVisibility()))
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
@@ -374,6 +442,43 @@ try {
     await p.click(`${panel} [data-arena="neutral-grid"]`); await w(300)
     r.stage = { ink, back: await e(() => window.__studio.arena().id), fighterButton: await e((s) => !!document.querySelector(s + ' [data-cmd="practice.fighter"]'), panel) }
     assert.deepEqual(r.stage, { ink: 'ink-wash-stage', back: 'neutral-grid', fighterButton: false }, 'the arena row: ' + JSON.stringify(r.stage))
+    // Bảng âm lượng in the fight: it opens there and sets the mix, and goes with the fight; one open before is there after.
+    const layer = () => e(() => { const l = document.querySelector('#studio [data-ui="panel:audio"]'), b = document.querySelector('#studio [aria-controls="' + l.id + '"]'); return [l.checkVisibility(), b.getAttribute('aria-expanded')] })
+    const fight = async (on) => { await e((x) => window.__studio.practice[x ? 'enter' : 'leave'](), on); await p.waitForFunction((x) => window.__studio.practice.captured === x, on); await w(200) }
+    await fight(true)
+    await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
+    r.volume = [await layer()]
+    const level = p.locator('#studio [data-ui="panel:audio"] input[type="number"]').first()
+    await level.fill('61'); await level.press('Enter')
+    r.volume.push(await e(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1')).master))
+    // Esc takes what was opened last: a number half typed, the layer, then the fight. The bar's button leaves with it open.
+    const esc = async () => { await p.keyboard.press('Escape'); await w(300); return [await level.inputValue(), (await layer())[0], await e(() => window.__studio.practice.captured)] }
+    await level.fill('7')
+    r.volumeEsc = [await esc(), await esc(), await esc()]
+    assert.deepEqual(r.volumeEsc, [['61', true, true], ['61', false, true], ['61', false, false]], 'Esc with Bảng âm lượng open in the fight: ' + JSON.stringify(r.volumeEsc))
+    await fight(true)
+    await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
+    await p.click('#studio [data-act="leave"]')
+    await p.waitForFunction(() => !window.__studio.practice.captured); await w(300)
+    r.volume.push(await layer())
+    await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
+    await fight(true); await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !window.__studio.practice.captured); await w(300)
+    r.volume.push(await layer())
+    await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
+    assert.deepEqual(r.volume, [[true, 'true'], 0.61, [false, 'false'], [true, 'true']], 'Bảng âm lượng in the fight')
+    // The rail in the fight: the workspace picked opens (choosing the item again on the way out leaves Xưởng nhân vật).
+    r.rail = []
+    for (const to of ['animation', 'charakuru', 'library']) {
+      await e(() => window.__studio.ui.show('ws:arena'))
+      await e(() => window.__studio.practice.enter())
+      await p.waitForFunction(() => window.__studio.practice.captured)
+      await p.click(`#studio [data-ui="ws:${to}"]`)
+      await p.waitForFunction(() => !window.__studio.practice.captured)
+      await w(1200)
+      r.rail.push(await e(() => { const s = window.__studio.snapshot(); return [s.ws, s.item, s.arena, document.querySelectorAll('[data-hook="toast"]').length] }))
+    }
+    assert.deepEqual(r.rail, [['animation', 'hiyuki', 'studio', 0], ['charakuru', 'hiyuki', 'studio', 0], ['library', 'hiyuki', 'neutral-grid:dark', 0]], 'a workspace picked in the fight')
     await p.close()
   }
 

@@ -44,7 +44,7 @@ export function savedModels(o: {
   added(item: { id: string; name: string; sub: string }): void;
   /** It went (Xóa in Tài nguyên). */
   removed(item: string): void;
-  /** Its file changed while it may be on stage (Thay tệp). */
+  /** Its file changes while it may be on stage (Thay tệp); the item is ready for the new file in the next microtask. */
   changed(item: string): void;
   toast(text: string, o?: { error?: boolean }): void;
 }) {
@@ -80,12 +80,13 @@ export function savedModels(o: {
       const renamed = s.model.label !== m.label;
       s.model = { ...m };
       if (m.rev !== s.shows) {
-        // Thay tệp: the next show fetches the new file and tells its kind again.
+        // Thay tệp: the next show fetches the new file and tells its kind again. The stage hears of it while it still
+        // stands as the user left it.
+        o.changed(item);
         release(item, s);
         s.kind = null;
         s.shows = m.rev;
         s.error = "";
-        o.changed(item);
         moved = true;
       }
       if (renamed) {

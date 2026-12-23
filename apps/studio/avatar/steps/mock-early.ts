@@ -1,7 +1,7 @@
 // Round A4: the mock's data of steps 1-3 (apps/studio/avatar/mock.ts), following the kit's server
 // (charakuru/server-early.mjs describeEarly and its routes) and the kinds' outputs, done-checks and undo
 // (charakuru/scripts/requests/kinds, tests/fixtures/avatar-workflow.json):
-//   - the source picture: PNG, JPEG or WebP by its bytes (bad_request), at most 20 MiB (too_large), replacing the old one;
+//   - the source picture: PNG, JPEG or WebP by its bytes, at most 8192 px a side (invalid_image), at most 20 MiB (too_large), replacing the old one;
 //   - the marks: checked by the engine's own cleanMarks (packages/avatar/steps/early-data.mjs);
 //   - the marked pictures for the agent: one PNG per image key, an empty body removes it;
 //   - the request inputs the server computes: images {features}, image-fix {marks, redo} numbered over all 8 images in
@@ -41,16 +41,22 @@ const sample = () => import("./sample");
 export const emptyEarly = (fill?: StepId): EarlyData => ({ source: null, images: {}, marks: noMarks(), overlays: {}, threeViews: {}, candidates: null, meshSource: "tripo", made: { images: 0, head: 0, body: 0 }, fill });
 export const copyEarly = (e: EarlyData): EarlyData => ({ ...e, images: { ...e.images }, marks: structuredClone(e.marks), overlays: { ...e.overlays }, threeViews: { ...e.threeViews }, candidates: e.candidates && { ...e.candidates }, made: { ...e.made } });
 
-/** A seeded character's samples, made the first time they are read. */
+/** A seeded character's samples, made the first time they are read; a read meanwhile waits for them. */
+const filling = new WeakMap<EarlyData, Promise<void>>();
 export async function filled(e: EarlyData) {
   const to = e.fill;
-  if (!to) return e;
-  delete e.fill;
+  if (to) {
+    delete e.fill;
+    filling.set(e, fill(e, to));
+  }
+  await filling.get(e);
+  return e;
+}
+async function fill(e: EarlyData, to: StepId) {
   const s = await sample();
   e.source = await s.sourcePicture();
   if (to !== "source") await produce(e, "images", {});
   if (to !== "source" && to !== "images") await produce(e, "models", {});
-  return e;
 }
 
 /** The step's data as GET …/early answers it (the parts of steps 1-3; proportions are round A5's). */
@@ -82,15 +88,16 @@ const MIME: [string, (b: Uint8Array) => boolean][] = [
 export async function putSource(e: EarlyData, file: Blob) {
   if (file.size > SOURCE_LIMIT) fail("too_large");
   const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  const mime = MIME.find(([, is]) => is(head))?.[0] ?? fail("bad_request");
+  const mime = MIME.find(([, is]) => is(head))?.[0] ?? fail("invalid_image");
   let size: { width: number; height: number };
   try {
     const bmp = await createImageBitmap(file);
     size = { width: bmp.width, height: bmp.height };
     bmp.close();
   } catch {
-    return fail("bad_request");
+    return fail("invalid_image");
   }
+  if (Math.max(size.width, size.height) > 8192) fail("invalid_image");
   e.source = { url: URL.createObjectURL(new Blob([file], { type: mime })), ...size };
 }
 

@@ -5,6 +5,8 @@
 //             Tệp VRM shows the file's bones, swaying bones and 13 expressions; the export line asks for Tác giả;
 //             an expression from the grid shows on the preview; Xuất VRM (avatar.exportVrm, its button) is off with
 //             its reason until Thông tin VRM names an author (U0.5)
+//             The sliders of Rig and Biểu cảm say their value with its unit to a screen reader
+//             The checkboxes and switches of Đã xong, Rig and Biểu cảm keep their own size, their words whole in the pane
 //   rig       on Rig the bones show and hide (Shift+B); a joint slider turns the arm by its degrees, Về tư thế đầu
 //             puts it back; Lắc thử moves the swaying hair
 //   faces     on Biểu cảm an expression moves its morph, at the strength set; the eyes turn left; blink switches
@@ -12,6 +14,8 @@
 //             scales the eyes' turn, is saved, undone (Ctrl+Z) and redone; Sang Chạy thử
 //   motion    Chạy thử: walk runs, pauses (Shift+U) and goes on, Đứng chờ and Đứng yên; a VRMA added runs; a file that
 //             is not a VRMA is refused with the Vietnamese words; Hoàn tất asks first (Hủy keeps Chạy thử, U0.5)
+//   clear     in each of the four steps the whole figure stands between the strip and the step's frame, at 1024x700 and
+//             1366x768
 //   memory    going through Rig, Biểu cảm, Chạy thử and Đã xong three times leaves the renderer's geometries and
 //             textures where they were; one WebGL context; an idle Chạy thử writes no DOM; no page errors
 // Writes <buildDir>/studio-avatar-steps57.json and .png.
@@ -79,6 +83,30 @@ try {
   const shown = (sel) => v((s) => [...document.querySelectorAll(s)].filter((n) => n.checkVisibility()).length, sel)
   const textOf = (sel) => v((s) => document.querySelector(s)?.textContent ?? null, sel)
 
+  /** The checkboxes and switches of the pane, each with its words: the box is small and filled when on, the words are in
+   *  the pane. */
+  const boxes = async (where, count) => {
+    const got = await v(() => {
+      const pane = document.querySelector('#studio [data-ui="inspector"]').getBoundingClientRect()
+      return [...document.querySelectorAll('#studio [data-ui="inspector"] :is([role="checkbox"], [role="switch"])')]
+        .filter((b) => b.checkVisibility())
+        .map((b) => {
+          const words = b.parentElement.querySelector(':scope > span'),
+            on = b.getAttribute('aria-checked') === 'true'
+          return { words: words.textContent, width: Math.round(b.getBoundingClientRect().width), inside: words.getBoundingClientRect().right < pane.right, shown: getComputedStyle(b).borderTopWidth !== '0px' && (!on || getComputedStyle(b).backgroundColor !== getComputedStyle(b.parentElement).backgroundColor) }
+        })
+    })
+    ;(report.boxes ??= {})[where] = got
+    assert(got.length === count && got.every((b) => b.width <= 36 && b.inside && b.shown), `${where}: a checkbox or its words: ` + JSON.stringify(got))
+  }
+
+  /** The sliders of the pane say their value as it stands beside them, with its unit. */
+  const spoken = async (where, count) => {
+    const got = await v(() => [...document.querySelectorAll('#studio [data-ui="avatar-late"] input[type="range"]')].filter((r) => r.checkVisibility()).map((r) => [r.getAttribute('aria-label'), r.getAttribute('aria-valuetext'), r.parentElement.querySelector('output').textContent]))
+    ;(report.spoken ??= {})[where] = got
+    assert(got.length === count && got.every(([, said, shown]) => said === shown && /\d(°|%)$/.test(said)), `${where}: a slider does not say its unit: ` + JSON.stringify(got))
+  }
+
   const glBefore = await v(() => window.__gl.length)
   await v(() => window.__studio.ui.show('panel:inspector'))
   await v(() => window.__studio.ui.show('ws:charakuru'))
@@ -130,6 +158,7 @@ try {
   await page.waitForTimeout(150)
   assert((await probe()).morph > 0.9, 'the preview does not wear the expression')
   assert.equal(await v(() => document.querySelector('#studio [data-late="face-list"] [data-face="happy"]').getAttribute('aria-pressed')), 'true')
+  await boxes('finished', 1)
   report.finished = { clip: [t0, t1], legs, facts }
 
   // ---- rig ----
@@ -138,6 +167,7 @@ try {
   let p = await probe()
   assert(p.bonesShown > 10 && p.springsShown >= 1, 'the bones do not show: ' + JSON.stringify(p))
   assert.equal(await shown('#studio [data-late="rig-test"] input[type="range"]'), 5)
+  await boxes('rig', 2)
   await page.keyboard.press('Shift+B')
   await frames()
   assert.equal((await probe()).bonesShown, 0, 'Shift+B does not hide the bones')
@@ -154,12 +184,14 @@ try {
   await run('avatar.rigShake')
   const hair = await most('hair', 900)
   assert(hair > 0.5, 'Lắc thử does not move the hair: ' + hair)
+  await spoken('rig', 5)
   report.rig = { bones: p.bonesShown, springs: p.springsShown, arm: p.leftUpperArm, hair }
   say('rig: bones', p.bonesShown, 'swaying', p.springsShown, '· arm', p.leftUpperArm + '°', '· hair swings', hair.toFixed(2) + '°')
 
   // ---- faces (reviewing Biểu cảm of a finished character) ----
   assert(await run('avatar.step', 'expressions'))
   await loaded('expressions')
+  await boxes('expressions', 1)
   assert(await run('avatar.face', 'surprised'))
   await frames()
   const full = (await probe()).morph
@@ -177,6 +209,7 @@ try {
   await run('avatar.faceBlink')
   assert.notEqual(await run('avatar.gazeRange', 2), true, 'Độ xoay mắt is written while reviewing')
   assert.equal((await late()).gazeScale, 1)
+  await spoken('expressions', 2)
   report.faces = { full, half, eye }
   say('faces: surprised', full, 'at 100%,', half, 'at 50% · eye turns', eye + '°')
 
@@ -287,6 +320,26 @@ try {
   assert.equal((await st()).place, 'finished')
   await loaded('finished')
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps57.png') })
+
+  // ---- clear ----
+  // The first look shows the whole figure: the strip of steps not over its head, the step's frame not over its feet.
+  report.clear = {}
+  for (const [width, height] of [[1024, 700], [1366, 768]]) {
+    await page.setViewportSize({ width, height })
+    for (const p of ['rig', 'expressions', 'review', 'finished']) {
+      await run('avatar.step', p)
+      await loaded(p)
+      await page.waitForTimeout(900)
+      const at = await v(() => {
+        const box = (ui) => document.querySelector(`#studio [data-ui="${ui}"]`).getBoundingClientRect()
+        const f = window.__studio.avatar.figure()
+        return { head: Math.round(f.top - box('avatar-steps').bottom), feet: Math.round(box('avatar-frame').top - f.bottom), height: Math.round(f.bottom - f.top) }
+      })
+      report.clear[`${p} ${width}`] = at
+      assert(at.head >= 0 && at.feet >= 0 && at.height > 250, `the figure in ${p} at ${width}x${height}: ` + JSON.stringify(at))
+    }
+  }
+  say('clear of the strip and the frame:', JSON.stringify(report.clear))
 
   // ---- memory ----
   const mem = () => v(() => ({ ...window.__studio.perf.memory(), spot: window.__studio.avatar.stage() }))

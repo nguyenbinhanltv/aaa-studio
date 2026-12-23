@@ -3,7 +3,9 @@
 //   English     no Vietnamese in a text, a title, a name for screen readers or a placeholder, but for names, nor in a
 //               command's name or a room's, and axe finds nothing serious in any workspace
 //   both        no text is cut off by its box (one that ends in an ellipsis has its whole text in a title or a name), no
-//               placeholder is longer than its box, the page does not scroll sideways, and the moves of Kỹ năng VFX have
+//               placeholder is longer than its box, no word runs out over the edges of its button (here also the seven steps
+//               of Xưởng nhân vật, on made-up characters), a button that is off says why in its title, a
+//               checkbox or a switch looks as the kit's own in every panel, the page does not scroll sideways, and the moves of Kỹ năng VFX have
 //               the same parts and versions under them (they are joined by name)
 // Sizes: English at 1024x700 and 1366x768, Vietnamese at 1024x700; STUDIO_SIZES=1920x1080 gives others to both.
 import assert from 'node:assert/strict'
@@ -17,6 +19,42 @@ const MEANT = '[\\p{Lu}][\\p{L} ]+ \\([A-Z][A-Za-z\' ]+\\)'
 const MARKED = '[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđăâêôơưàáãèéìíòóõùúý]'
 const PLAIN = '(?<![\\w./#-])(sau|xem|soi|theo|khung|trong|xong|nghe|xoay|khi|tua|vung)(?![\\w./-])'
 const ROOMS = ['huyet-hoa', 'eclipse', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'prism', 'materials']
+
+/** Words that run out over the edges of their button: a button clips nothing, so the check for cut text cannot see them. */
+const outOfButtons = (page) =>
+  page.evaluate(() => {
+    const out = []
+    for (const e of document.querySelectorAll('#studio button, [data-dialog] button')) {
+      if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.clientWidth <= 1 || [e, ...e.querySelectorAll('*')].some((x) => /hidden|clip/.test(getComputedStyle(x).overflowX))) continue
+      const words = document.createRange()
+      words.selectNodeContents(e)
+      const box = words.getBoundingClientRect(), k = e.getBoundingClientRect(), by = Math.max(k.left - box.left, box.right - k.right, k.top - box.top, box.bottom - k.bottom)
+      if (box.width && by > 1.5) out.push(`words out of their button by ${Math.round(by)} px: ${e.textContent.trim().slice(0, 70)}`)
+    }
+    return out
+  })
+
+/** Checkboxes and switches of the kit that a rule of their panel has bent: beside a copy that stands outside the Studio. */
+const bentBoxes = (page) =>
+  page.evaluate(() => {
+    const look = (e) => { const s = getComputedStyle(e); return ['width', 'height', 'gap', 'padding', 'borderTopWidth', 'borderTopColor', 'borderRadius', 'backgroundColor'].map((k) => `${k} ${s[k]}`) }
+    return [...document.querySelectorAll('#studio :is([role="checkbox"], [role="switch"])')].filter((e) => e.checkVisibility()).flatMap((e) => {
+      const copy = document.body.appendChild(e.cloneNode(true)), kit = look(copy), bent = look(e).filter((x, i) => x !== kit[i])
+      copy.remove()
+      return bent.length ? [`not the kit's ${e.getAttribute('role')} "${e.getAttribute('aria-label')}": ${bent.join(', ')}`] : []
+    })
+  })
+
+/** Buttons that are off and do not say why: no title, or still the title of what they do when they are on. */
+const offForNoReason = (page) =>
+  page.evaluate(() => {
+    const does = new Map(window.__studio.commands.list().map((c) => [c.id, c.title]))
+    // The two whose command has another title than their button.
+    const own = [/^(Gắn clip đã chọn|Attach the chosen clip)/, /^(Lưu các giá trị|Save the values held)/, /^(Trả mọi uniform|Give every held)/]
+    return [...document.querySelectorAll('#studio button')]
+      .filter((b) => b.disabled && b.checkVisibility() && (!b.title || b.title === does.get(b.dataset.cmd) || own.some((r) => r.test(b.title))))
+      .map((b) => `off for no reason: ${b.dataset.cmd ?? ''} "${b.textContent.trim().slice(0, 40)}", title "${b.title.slice(0, 60)}"`)
+  })
 
 export async function screens({ browser, base, errors, colorScheme }) {
   const given = process.env.STUDIO_SIZES?.split(/[ ,]+/)
@@ -65,7 +103,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
         return { texts: [...new Set(texts)], cuts }
       })
       if (lang === 'en') for (const t of seen.texts) if (vietnamese(t) && !foreign.has(t)) foreign.set(t, at)
-      for (const c of seen.cuts) if (!cut.has(c)) cut.set(c, at)
+      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page))]) if (!cut.has(c)) cut.set(c, at)
     }
     const tabs = async (at, region) => {
       const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
@@ -90,19 +128,51 @@ export async function screens({ browser, base, errors, colorScheme }) {
         await tabs(`${size} ${ws}`, 'dock')
       }
     }
+    // An item with no skeleton: the switches of its Rig tab are off.
+    await page.evaluate(async () => { await window.__studio.ui.show('ws:character'); await window.__studio.choose('tacet'); await window.__studio.ui.show('tab:rig') })
+    await page.waitForTimeout(700)
+    await look('the Rig tab of an item with no skeleton')
+    await page.evaluate(() => window.__studio.choose('hiyuki'))
     if (rooms) {
       await page.evaluate(() => window.__studio.ui.show('ws:library'))
       for (const id of ROOMS) {
         await page.evaluate((r) => window.__studio.commands.run('vfx.room.open', r), id)
         await page.waitForTimeout(700)
+        await page.evaluate(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
         await look('room ' + id)
       }
       await page.evaluate(() => window.__studio.commands.run('vfx.cast.close')).catch(() => {}) // the last one is a page, not a room
       for (const [id, title] of await page.evaluate(() => window.__studio.commands.list().map((c) => [c.id, c.title + ' | ' + c.group]))) if (vietnamese(title)) foreign.set(title, 'the command ' + id)
     }
+    // The seven steps of Xưởng nhân vật, on made-up characters: every step any of them may open, at each size.
+    await page.goto(demoURL(base + 'studio?ws=charakuru&avatars=mock'))
+    await page.waitForFunction(() => window.__studio?.avatar?.state().loaded, null, { timeout: 90000 })
+    for (const size of sizes) {
+      const [width, height] = size.split('x').map(Number)
+      await page.setViewportSize({ width, height })
+      const seenSteps = new Set()
+      for (const id of await page.evaluate(() => window.__studio.avatar.state().characters.map((c) => c.id))) {
+        await page.evaluate((c) => window.__studio.commands.run('avatar.pick', c), id)
+        await page.waitForTimeout(250)
+        for (const step of await page.evaluate(() => [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].filter((b) => !b.disabled).map((b) => b.dataset.step))) {
+          await page.evaluate((x) => window.__studio.commands.run('avatar.step', x), step)
+          await page.waitForTimeout(200)
+          for (const c of [...(await outOfButtons(page)), ...(await bentBoxes(page))]) if (!cut.has(c)) cut.set(c, `${size} workshop step ${step}`)
+          // The strip of steps shows its eight entries whole: none is scrolled out of it.
+          const strip = await page.evaluate(() => {
+            const all = [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')], k = all[0].closest('ol').getBoundingClientRect()
+            return all.filter((b) => { const r = b.getBoundingClientRect(); return r.left < k.left - 1 || r.right > k.right + 1 }).map((b) => b.dataset.step)
+          })
+          if (strip.length) cut.set(`out of the strip of steps: ${strip}`, `${size} workshop step ${step}`)
+          seenSteps.add(step)
+          views++
+        }
+      }
+      assert(seenSteps.size >= 7, `the workshop at ${size} opened only the steps ${[...seenSteps]}`)
+    }
     const list = (map) => [...map].map(([text, at]) => `${at}: ${text}`)
     assert.deepEqual(list(foreign), [], 'Vietnamese on an English screen')
-    assert.deepEqual(list(cut), [], `text cut off in "${lang}"`)
+    assert.deepEqual(list(cut), [], `text cut off, or a button off for no reason, in "${lang}"`)
     assert.deepEqual(barred, [], 'axe on the English screens')
     console.log(`screens ok: ${lang}, ${sizes.join(', ')}, ${views} views`)
     await page.context().close()

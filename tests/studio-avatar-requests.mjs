@@ -180,15 +180,40 @@ try {
   await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 10000 })
   await asked
   const dialogUi = await v(() => ({ title: document.querySelector('[data-dialog="request"] [data-hook="dialog-title"]').textContent, route: document.querySelector('[data-dialog="request"] [data-hook="request-route"]').textContent, text: document.querySelector('[data-dialog="request"] [data-field="request-text"]').value }))
-  const original = dialogUi.text
+  let original = dialogUi.text
   assert(dialogUi.title === 'Nhờ agent: Vẽ 8 ảnh và 3 ảnh ba mặt' && /Bước 1 · Nguồn → Bước 2 · Ảnh/.test(dialogUi.route), 'the dialog: ' + JSON.stringify(dialogUi))
-  const parsed = parseRequestText(original)
+  let parsed = parseRequestText(original)
   assert(parsed.characterId === A && parsed.kind === 'images' && parsed.url === routes.replace(/\/$/, '') && original.includes(`agent-session.mjs begin ${parsed.url} ${parsed.requestId}`), 'the server\'s text: ' + original)
   await axe('dialog: draft', '[data-dialog="request"]')
-  const edited = original + '\nGhi chú của người dùng: giữ màu tóc.'
+  let edited = original + '\nGhi chú của người dùng: giữ màu tóc.'
   await page.fill('[data-dialog="request"] [data-field="request-text"]', original + '\nsẽ bỏ')
   await page.click('[data-dialog="request"] [data-act="reset-request"]')
   assert.equal(await v(() => document.querySelector('[data-dialog="request"] [data-field="request-text"]').value), original, 'Đặt lại does not bring the server\'s text back')
+  await page.fill('[data-dialog="request"] [data-field="request-text"]', edited)
+  // An edited request is the user's: Esc asks, Viết tiếp keeps every word, and only Bỏ lời nhờ throws it away. An untouched one just closes.
+  const open_ = (name) => page.locator(`[data-dialog="${name}"]`).count()
+  const askAgain = async () => {
+    const again = run('avatar.ask', 'images')
+    await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 10000 })
+    await again
+  }
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-dialog="request-discard"]', { timeout: 5000 })
+  await axe('dialog: discard the edited request', '[data-dialog="request-discard"]')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-dialog="request-discard"]', { state: 'detached', timeout: 5000 })
+  assert.equal(await v(() => document.querySelector('[data-dialog="request"] [data-field="request-text"]')?.value), edited, 'Esc lost the edited request')
+  await page.click('[data-dialog="request"] [data-hook="dialog-close"]')
+  await page.click('[data-dialog="request-discard"] [data-act="discard-request"]')
+  await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
+  await askAgain()
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
+  assert.equal(await open_('request-discard'), 0, 'an untouched request asks before it closes')
+  await askAgain()
+  original = await v(() => document.querySelector('[data-dialog="request"] [data-field="request-text"]').value)
+  parsed = parseRequestText(original)
+  edited = original + '\nGhi chú của người dùng: giữ màu tóc.'
   await page.fill('[data-dialog="request"] [data-field="request-text"]', edited)
   // Windows' clipboard keeps line ends as CRLF.
   const clipboard = async () => (await v(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')

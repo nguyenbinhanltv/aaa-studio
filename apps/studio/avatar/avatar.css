@@ -239,7 +239,7 @@
 #studio .av-switch {
   display: flex;
   align-items: center;
-  gap: var(--st-space-2);
+  gap: var(--st-space-3);
   font-size: var(--st-text-sm);
 }
 /* The dialog lives in the page's portal, outside #studio. */

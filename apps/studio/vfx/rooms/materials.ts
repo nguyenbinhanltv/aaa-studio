@@ -143,7 +143,7 @@ export function materialsRoom(): MaterialsRoom {
       // ---- The heading: what is shown, the reference label, the original page.
       const kind = h("small", { data: { hook: "room-note" }, class: "vx-note" }),
         title = h("strong", { data: { hook: "room-head" }, class: "vx-head" }),
-        page = h("a", { target: "_blank", rel: "noopener noreferrer" }, t("Original page ↗"));
+        page = h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", target: "_blank", rel: "noopener noreferrer" }, t("Original page ↗"));
       ctx.panel.append(kind, title, h("em", { data: { hook: "reference" }, class: "vx-note vx-reference" }, REFERENCE), page);
       const status = h("output", { data: { hook: "room-stats" }, class: "vx-note vx-stats" }, t("Loading…"));
       const event = h("output", { data: { hook: "room-event" }, class: "vx-note vx-event", "aria-live": "polite" });

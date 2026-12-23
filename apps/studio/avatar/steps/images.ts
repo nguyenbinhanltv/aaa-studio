@@ -21,6 +21,7 @@ import { pressed, textarea } from "../../ui/field";
 import { history } from "../../ui/history";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal } from "../../ui/store";
+import { changeScope } from "../scope";
 import { RUNNING } from "../steps";
 import { COLORS, IMAGE_KEYS, IMAGE_NAMES, markSvg, svgEl, TYPE_NAMES, VIEW_NAMES, viewHeight, WHOLE_COLOR, type ImageKey, type Mark, type Marks, type MarkType } from "./marks";
 import type { MeshSourceState } from "./mesh-source";
@@ -81,6 +82,13 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
 
   // ---- edits: each one an entry of the history -------------------------------------------------------------------
   let focusNote = "";
+  /** Registering a new image ends its marks: what was changed on the ones before is no longer there to take back. */
+  const pictures = () => IMAGE_KEYS.map(url).join();
+  function scope() {
+    const was = pictures();
+    return changeScope(w, "images", () => (pictures() === was ? undefined : t("images drawn again since")));
+  }
+  effect(() => (pictures(), history.moved()));
   function edit(label: string, change: (m: Marks) => void) {
     const id = E.id();
     if (!id || E.ro.peek()) return false;
@@ -89,7 +97,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     change(after);
     E.setMarks(after);
     const back = (m: Marks) => () => E.id() === id && !E.ro.peek() && E.setMarks(clone(m));
-    history.push({ label, undo: back(before), redo: back(after) });
+    history.push({ label, scope: scope(), undo: back(before), redo: back(after) });
     return true;
   }
   function addMark(m: Pick<Mark, "type" | "color" | "points">) {
@@ -232,12 +240,18 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
   const view = h("div", { class: "av-images", data: { pane: "images" } }, sheet, large);
   box.append(view);
 
+  // The keyboard goes with the picture: onto the image it opened, and back to that image's place on the sheet.
+  let last: Key | "" = "";
   effect(() => {
     const on = here(),
-      k = big();
+      k = big(),
+      held = k !== last && view.contains(document.activeElement);
     view.hidden = !on;
     sheet.hidden = !!k;
     large.hidden = !k;
+    if (held && k && !last) art.focus({ preventScroll: true });
+    if (held && on && !k) view.querySelector<HTMLElement>(`button[data-image="${last}"]`)?.focus();
+    last = k;
   });
   effect(() => {
     const k = big();
@@ -292,10 +306,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
       if (g?.dataset.mark) removeMark(g.dataset.mark);
       return;
     }
-    if (t === "select") {
-      if (g?.dataset.mark) focusMark(g.dataset.mark);
-      return;
-    }
+    if (t === "select") return;
     const p = point(e);
     if (t === "pin") {
       addMark({ type: "pin", color: color.peek(), points: [p] });
@@ -304,6 +315,11 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     draft = { type: t, color: color.peek(), points: [p, p] };
     svg.setPointerCapture(e.pointerId);
     e.preventDefault();
+  });
+  // Chọn dấu waits for the click: the press itself puts the focus on the image.
+  svg.addEventListener("click", (e) => {
+    const id = (e.target as Element).closest<SVGGElement>("[data-mark]")?.dataset.mark;
+    if (id && tool.peek() === "select" && markable()) focusMark(id);
   });
   svg.addEventListener("pointermove", (e) => {
     if (!draft) return;
@@ -329,7 +345,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
   });
   // The keyboard's way to mark: Enter puts a pin in the middle of the image.
   art.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || !markable()) return;
+    // Not the Enter still held down that opened the image.
+    if (e.key !== "Enter" || e.repeat || !markable()) return;
     e.preventDefault();
     const vb = svg.viewBox.baseVal;
     addMark({ type: "pin", color: color.peek(), points: [[500, Math.round(vb.height / 2)]] });
@@ -370,13 +387,14 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
           n = l.items.find((x) => x.id === id);
         if (n) (n.note = v), E.setMarks(l);
       };
-      history.push({ label: t("The mark's note"), undo: put(old), redo: put(now) });
+      history.push({ label: t("The mark's note"), scope: scope(), undo: put(old), redo: put(now) });
     });
     const li = h("li", { class: "av-note", data: { hook: "avatar-note", mark: m.id } }, h("div", { class: "av-nh" }, num, open, del), box);
     li.addEventListener("pointerenter", () => hot.set(m.id));
     li.addEventListener("pointerleave", () => hot.peek() === m.id && hot.set(""));
     li.addEventListener("focusin", () => hot.set(m.id));
     li.addEventListener("focusout", () => hot.peek() === m.id && hot.set(""));
+    fillNote(li, m); // keyed() fills only the ones it keeps
     return li;
   };
   const fillNote = (li: HTMLLIElement, m: Mark) => {

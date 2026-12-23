@@ -40,6 +40,10 @@ export function card(o: { title: string; description?: string; action?: Node; co
   );
 }
 
+/** For a card that stands on the picture: under 1280 px the list opens over the left of it (240 px,
+ *  ../styles/shell.css), and the card then stands in what is left. */
+export const BESIDE_LIST = "in-[#studio:has(>[data-float=true][data-open=true])]:pl-66";
+
 /** What a panel shows while it has nothing (UX3): a line icon, one sentence that says what to do, and at most two
  *  buttons that do it. `compact` drops the picture, for a list or a table with no row. */
 export function emptyState(o: { icon?: Node; say: string | Node; actions?: Node[]; compact?: boolean; class?: string; hook?: string; hidden?: boolean }) {

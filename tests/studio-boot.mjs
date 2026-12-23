@@ -92,6 +92,9 @@ try {
     const marks = []
     for (const s of [0.5, 1.5, 3]) {
       await page.waitForTimeout(Math.max(0, s * 1000 - (Date.now() - t0)))
+      // On a busy machine the words' script (vi.js, in the <head>) can still hold the page back at the first mark: there is
+      // no body to look at. The look is then the first moment there is one; what it must find stays the same.
+      if (!marks.length) await page.waitForFunction(() => document.body, null, { polling: 20 })
       marks.push({ at: s, ...(await looks(page)) })
       await page.screenshot({ path: path.join(shotDir, `boot-${s}s.png`) })
     }

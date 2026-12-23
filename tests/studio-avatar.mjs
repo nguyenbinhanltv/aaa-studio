@@ -9,7 +9,8 @@
 //   memory    going through every step three times leaves the renderer's geometries and textures where they were, and
 //             the workshop's spot holds only the step on view
 //   browser   create, duplicate, rename, delete (asked, then confirmed) and import a .charakit, each by its command;
-//             a file that is not a .charakit is refused with the Vietnamese words
+//             a file that is not a .charakit is refused with the Vietnamese words; F2 with no name or a name in use
+//             says so under the field and stays open; one file imported twice gives two rows that can be told apart
 //   steps     a step already passed opens to review and back; a step ahead does not open; the stage shows the step
 //   request   Nhờ agent opens the draft, "Chép lời nhờ" makes the request (copied); the agent's begin locks the
 //             character (strip closed, rename refused, a task in ui/tasks.ts); progress shows in Tiến trình; the task's
@@ -21,7 +22,11 @@
 //   remake    "Làm lại từ bước này" from a step already passed moves the character back
 //   poll      the list is asked for again only while the workspace shows; an idle workspace writes no DOM
 //   start     UX8: with no character the page says so once, in the viewport, with two cards (Tạo nhân vật mới, Nhập
-//             tệp .charakit) and the seven steps in Bước; a card makes the first one and its drop zone is there at once
+//             tệp .charakit) and the seven steps in Bước; a card makes the first one and its drop zone is there at once,
+//             the keyboard on the new character in the list
+//   drop      a file dropped anywhere on the workshop stays out of the browser's hands: a picture is the source picture
+//             (of a new character when there is none; past Nguồn a message says why not), a .charakit is imported,
+//             of a model in another format or any other file a message says what the step takes
 // Writes <buildDir>/studio-avatar.json and studio-avatar.png.
 //   node tests/studio-avatar.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -169,6 +174,22 @@ try {
   const made = await run('avatar.create')
   assert(made && (await st()).chosen === made && (await st()).characters.length === n0 + 1, 'create')
   assert.equal(await run('avatar.rename', 'Thử đổi tên'), 'Thử đổi tên')
+  // F2 with no name or another character's name: the dialog says so under the field and waits for another one.
+  await v(() => document.activeElement?.blur())
+  await page.keyboard.press('F2')
+  const box = page.locator('[data-dialog] input')
+  const wrong = () => box.evaluate((e) => [e.getAttribute('aria-invalid'), document.getElementById(e.getAttribute('aria-describedby'))?.textContent ?? '', document.activeElement === e])
+  await box.fill('  ')
+  await box.press('Enter')
+  assert.deepEqual(await wrong(), ['true', 'Cần một tên.', true], 'F2 without a name')
+  await box.fill(' nhân vật MẪU b ')
+  await page.click('[data-dialog] [data-hook="dialog-footer"] button:last-child')
+  assert.deepEqual(await wrong(), ['true', 'Đã có nhân vật tên “nhân vật MẪU b”. Đặt tên khác cho nhân vật này.', true], 'F2 with a name in use')
+  await box.fill('Tên khác')
+  assert.deepEqual(await wrong(), [null, '', true], 'the words stay while another name is typed')
+  await box.press('Enter')
+  await page.waitForFunction((id) => window.__studio.avatar.state().characters.find((c) => c.id === id).name === 'Tên khác', made, { timeout: 5000 })
+  assert.equal(await run('avatar.rename', 'Thử đổi tên'), 'Thử đổi tên')
   const copy = await run('avatar.duplicate')
   assert(copy && copy !== made && (await byName('Thử đổi tên (bản sao)')), 'duplicate')
   // Delete asks first: the dialog, then Hủy keeps it.
@@ -179,8 +200,37 @@ try {
   assert((await st()).characters.some((x) => x.id === copy), 'Hủy deleted the character')
   assert.equal(await run('avatar.delete', true), true)
   assert(!(await st()).characters.some((x) => x.id === copy), 'delete')
+  // The bin gives it back: Ctrl+Z whatever character is chosen by then, Ctrl+Shift+Z again, and the message's Hoàn tác.
+  const has = (on) => page.waitForFunction(([id, want]) => { const s = window.__studio.avatar.state(); return s.characters.some((x) => x.id === id) === want && (!want || s.chosen === id) }, [copy, on], { timeout: 5000 })
+  const said = page.locator('[data-hook="toast"]').filter({ hasText: 'Đã xóa Thử đổi tên (bản sao)' }).locator('button').first()
+  assert.equal(await said.textContent(), 'Hoàn tác', 'the message of a delete has no Hoàn tác')
+  await v(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+z'); await has(true)
+  await page.keyboard.press('Control+Shift+z'); await has(false)
+  await page.keyboard.press('Control+z'); await has(true)
+  assert.equal(await run('avatar.delete', true), true)
+  await page.locator('[data-hook="toast"]').filter({ hasText: 'Đã xóa Thử đổi tên (bản sao)' }).locator('button').last().click(); await has(true)
+  assert.equal((await v(() => window.__studio.avatar.state().characters.find((x) => x.id === window.__studio.avatar.state().chosen))).name, 'Thử đổi tên (bản sao)', 'the character came back under another name')
+  assert.equal(await run('avatar.delete', true), true)
   const imported = await v(() => window.__studio.commands.run('avatar.import', new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], 'Nhập thử.charakit')))
   assert(imported && (await byName('Nhập thử')), 'import')
+  // The same file again is taken; the two rows say when each was last changed (or its id), the others nothing more.
+  const twinsOf = (name) => v((n) => [...document.querySelectorAll('#studio [data-avatar]')].filter((r) => r.querySelector('[data-hook="avatar-name"]').textContent === n).map((r) => r.querySelector('[data-hook="avatar-twin"]').textContent), name)
+  await frames() // its row is drawn in the next frame
+  assert.deepEqual(await twinsOf('Nhập thử'), [''])
+  const twice = await v(() => window.__studio.commands.run('avatar.import', new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], 'Nhập thử.charakit')))
+  await frames()
+  const twins = await twinsOf('Nhập thử')
+  report.twins = twins
+  assert(twins.length === 2 && twins[0] !== twins[1] && twins.every(Boolean), 'two characters of one name look the same: ' + twins)
+  assert.deepEqual(await twinsOf('Nhân vật mẫu C'), [''])
+  assert(await run('avatar.pick', twice) && (await run('avatar.delete', true)), 'the second import is not deleted')
+  // Shift+N pressed twice at once: two characters, each with its own name.
+  const pair = await v(() => Promise.all([0, 1].map(() => window.__studio.commands.run('avatar.create'))))
+  const names = (await st()).characters.filter((c) => pair.includes(c.id)).map((c) => c.name)
+  assert(names.length === 2 && names[0] !== names[1], 'two characters made at once share a name: ' + names)
+  for (const id of pair) assert(await run('avatar.pick', id) && (await run('avatar.delete', true)), 'not deleted')
+  await run('avatar.pick', imported)
   await v(() => window.__studio.commands.run('avatar.import', new File([new Uint8Array([1, 2, 3])], 'hỏng.charakit')))
   const refused = await v(() => window.__studio.avatar.state().log[0])
   assert(/Không nhập được: .*charakit/.test(refused), 'a bad .charakit: ' + refused)
@@ -311,10 +361,41 @@ try {
 
   // ---- remake ----
   await run('avatar.pick', b.id)
+  // ---- drop: past Nguồn a picture is refused in words, and never opened by the browser
+  const drop = async (sel, kind, name) => {
+    const at = page.locator(`#studio ${sel}:visible`).first()
+    await at.waitFor({ timeout: 5000 })
+    return at.evaluate(dropped, [kind, name])
+  }
+  const dropped = async (at, [kind, name]) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 30, height: 40 })
+    c.getContext('2d').fillRect(5, 5, 20, 30)
+    const file = kind === 'png' ? new File([await new Promise((r) => c.toBlob(r, 'image/png'))], name, { type: 'image/png' }) : new File([new Uint8Array(kind === 'kit' ? [0x50, 0x4b, 3, 4, 0, 0] : [1, 2, 3])], name)
+    const data = new DataTransfer()
+    data.items.add(file)
+    return ['dragover', 'drop'].map((type) => {
+      const e = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })
+      at.dispatchEvent(e)
+      return e.defaultPrevented
+    })
+  }
+  assert.deepEqual(await drop('[data-avatar]', 'png', 'a.png'), [true, true], 'the browser opens a dropped picture')
+  const says = (hasText) => page.locator('[data-hook="toast"]').filter({ hasText }).waitFor({ timeout: 5000 })
+  await says('Chưa nhận ảnh: chỉ ở bước Nguồn.')
+  // A model in another format, or any other file, is no broken .charakit: the message says what this step takes.
+  await drop('[data-avatar]', 'other', 'HIYUKI.glb')
+  await says('Chưa nhận HIYUKI.glb: ở bước này chỉ thả được tệp .charakit')
   await run('avatar.step', 'images')
   const back = await run('avatar.remake', { copy: false })
   s = await st()
   assert(back === b.id && s.place === 'images' && s.viewing === 'images', 'remake: ' + JSON.stringify(s))
+  await page.waitForFunction(() => window.__studio.avatar.early.state().loaded, null, { timeout: 5000 })
+  await drop('[data-avatar]', 'other', 'đầu.obj')
+  await says('Chưa nhận đầu.obj: để dùng mesh của bạn, chọn “Tệp FBX của tôi”')
+  await run('avatar.meshSource', 'file')
+  await drop('[data-avatar]', 'other', 'đầu.vrm')
+  await says('Chưa nhận đầu.vrm: bước này nhận mesh của bạn dạng tệp FBX nhị phân')
+  await run('avatar.meshSource', 'tripo')
   say('remake: back to', s.place)
 
   // ---- poll and idle ----
@@ -368,11 +449,31 @@ try {
   })
   report.start = start
   assert.deepEqual(start, { shown: true, said: 1, chosen: false, cards: ['avatar.create', 'avatar.import'], road: 7, rest: [] }, 'the first page')
-  await page.click('#studio [data-ui="avatar-start"] [data-cmd="avatar.create"]')
+  await page.focus('#studio [data-ui="avatar-start"] [data-cmd="avatar.create"]')
+  await page.keyboard.press('Enter')
   await page.waitForFunction(() => window.__studio.avatar.state().characters.length === 1, null, { timeout: 5000 })
   await page.waitForSelector('#studio [data-act="source-drop"]', { state: 'visible', timeout: 5000 })
   assert.equal(await v(() => document.querySelector('#studio [data-ui="avatar-start"]').checkVisibility()), false, 'the cards stay after the first character')
+  assert.equal(await v(() => document.activeElement.dataset.avatar), (await st()).chosen, 'the keyboard is lost after the first character')
   say('start: one message, two cards, seven steps; a card made the first character')
+
+  // ---- drop ----
+  const sourced = () => page.waitForFunction(() => window.__studio.avatar.state().characters.length === 1 && window.__studio.avatar.early.state().source?.width === 30, null, { timeout: 5000 })
+  assert.deepEqual(await drop('[data-hook="avatar-tips"]', 'png', 'a.png'), [true, true], 'a picture on the Bước pane')
+  await sourced()
+  assert(await run('avatar.delete', true))
+  await frames()
+  assert.deepEqual(await drop('[data-ui="avatar-start"] [data-cmd="avatar.create"]', 'png', 'a.png'), [true, true], 'a picture on the first card')
+  await sourced()
+  assert.deepEqual(await drop('[data-avatar]', 'kit', 'Thả vào.charakit'), [true, true], 'a .charakit on the list')
+  await page.waitForFunction(() => window.__studio.avatar.state().characters.some((c) => c.name === 'Thả vào'), null, { timeout: 5000 })
+  await drop('[data-avatar]', 'other', 'ghi chú.txt')
+  await says('Chưa nhận ghi chú.txt: bước này nhận ảnh (PNG, JPEG hoặc WebP) hoặc tệp .charakit.')
+  await drop('[data-avatar]', 'other', 'thân.OBJ')
+  await says('Mesh của bạn thì đưa vào ở bước sau, bước Ảnh, dạng tệp FBX nhị phân.')
+  assert.deepEqual(await drop('[data-avatar]', 'other', 'hỏng.charakit'), [true, true], 'a broken .charakit on the list')
+  await page.waitForFunction(() => /^Không nhập được: /.test(window.__studio.avatar.state().log[0]), null, { timeout: 5000 })
+  say('drop: a picture and a .charakit taken anywhere, another file refused with what the step takes')
   await page.close()
   assert.deepEqual(errors, [], 'page errors')
 } finally {

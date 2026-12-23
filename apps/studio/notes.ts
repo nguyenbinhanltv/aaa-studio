@@ -18,7 +18,7 @@ import {projectTool} from "./project/storage"
 import { toast } from "./toast";
 import { commands } from "./ui/commands";
 import { h, keyed } from "./ui/dom";
-import { button } from "./ui/button";
+import { button, offWhy } from "./ui/button";
 import { emptyState } from "./ui/bits";
 import { icon } from "./ui/icons";
 import { dialog } from "./ui/dialog";
@@ -27,6 +27,7 @@ import { keyText } from "./ui/keymap";
 import { offer } from "./ui/palette";
 import { effect, every, type Read } from "./ui/store";
 import { tokenColour } from "./ui/token-colour";
+import { modeLabel } from "./stagekit";
 import type { StudioState } from "./state";
 import { projectKey } from "./project/storage";
 
@@ -40,6 +41,8 @@ export interface Note {
   item: string;
   itemName: string;
   clip?: string;
+  /** What the lists call the clip, the move or the room ("Tử Đoạn" for Hiyuki_Violet). A note written before has none. */
+  clipName?: string;
   t?: number;
   frame?: number;
   /** The rate `frame` is counted at (Studio v2 L5: the clip's own). A note written before has none: 30. */
@@ -58,7 +61,7 @@ export interface Note {
   reply?: string;
   history?: { at: string; status: string; text?: string }[];
 }
-export type Where = Pick<Note, "item" | "itemName" | "clip" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "state">;
+export type Where = Pick<Note, "item" | "itemName" | "clip" | "clipName" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "state">;
 
 export interface NotesHost {
   canvas: HTMLCanvasElement;
@@ -89,8 +92,10 @@ const API = projectTool("notes");
 const LOCAL = projectKey("notes");
 /** How often the list is read again while the Ghi chú tab shows (U1.5: a change on disk shows within 5 s). */
 const POLL_MS = 4000;
+/** A save without an answer for this long has failed: its card holds the words, and gives them back. */
+const SAVE_MS = 10_000;
 /** A message the user can show: the first line of a note, cut short. */
-const gist = (n: Note) => {
+export const gist = (n: Note) => {
   const line = n.text.split("\n")[0].trim();
   return line.length > 48 ? line.slice(0, 47) + "…" : line;
 };
@@ -159,17 +164,26 @@ function newId() {
     Math.random().toString(36).slice(2, 5).padEnd(3, "0")
   );
 }
+/** The test room a note was written in: the note is the room's, and the item chosen before is only where to go back to.
+ *  One from before `state` has its room in `vfx`. */
+export const roomOf = (n: Partial<Note>): string | undefined => (n.state?.room ?? (n.vfx as { room?: { id: string } | null } | undefined)?.room)?.id;
+/** What a note is about, or what is on view: a room, else an item. */
+const about = (n: Partial<Note>) => {
+  const room = roomOf(n);
+  return room ? "room:" + room : n.item;
+};
 /** `arenas`: what the project calls its own arena keys (its environment capability). */
 export function whereText(n: Partial<Note>, arenas: Record<string, string> = {}) {
+  const shared = (m: "light" | "dark") => t("Shared stage: {m}", { m: modeLabel(m) });
   return [
-    n.itemName,
-    n.clip,
+    roomOf(n) ? "" : n.itemName,
+    n.clipName ?? n.clip,
     n.t !== undefined ? n.t.toFixed(2) + " s" : "",
     n.frame !== undefined ? `frame ${n.frame} (${n.fps ?? 30} fps)` : "",
     n.speed !== undefined && n.speed !== 1 ? n.speed + "x" : "",
-    // The arena (Studio v2 A1, apps/studio/stage.ts): old notes say "studio" or "arena".
-    ({ studio: t("neutral grid"), "neutral-grid:dark": t("dark grid"), ...arenas } as Record<string, string>)[n.backdrop ?? ""] ?? "",
-    n.palette,
+    // The stage by the names the Cảnh layer gives it; the key is what a note keeps (apps/studio/stage.ts). The palette is
+    // kept too and not said: a project has one, and no part of the Studio names it.
+    ({ studio: shared("light"), "neutral-grid:dark": shared("dark"), ...arenas } as Record<string, string>)[n.backdrop ?? ""] ?? "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -274,6 +288,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       toast(t("{n} notes fixed, waiting for you{x}", { n: fixed.length, x: moved.length > fixed.length ? t(", {n} done", { n: moved.length - fixed.length }) : "" }), { action: { label: t("See"), run: () => void commands.run("notes.filter", "fixed") } });
     } else toast(t("{n} notes done", { n: moved.length }));
   }
+  /** The browser's own words ("Failed to fetch") say neither what is gone nor what to look at. */
+  function noAnswer(): never {
+    throw new Error(t("The project server does not answer. Check that the Studio is still running."));
+  }
   async function put(n: Note, image?: string) {
     n.updated = new Date().toISOString();
     writes++;
@@ -283,9 +301,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ note: n, image }),
-        });
+          signal: AbortSignal.timeout(SAVE_MS),
+        }).catch(noAnswer);
         if (!r.ok) throw new Error(t("Could not save (the server answered {status}).", { status: r.status }));
-        const saved = (await r.json()) as Note;
+        const saved = (await r.json().catch(noAnswer)) as Note;
         const at = notes.findIndex((x) => x.id === n.id);
         if (at >= 0) notes[at] = saved;
         else notes.push(saved);
@@ -316,8 +335,12 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   }
   // U1.5: read again while the tab shows, at once when it comes into view. Nothing runs while it is hidden.
   effect(() => {
-    if (shown() && loaded && online) void load();
+    if (!shown() || !loaded) return;
+    queueMicrotask(draw); // what is on view may be another by now
+    if (online) void load();
   });
+  // A test room that opens or closes tells no one: Mục đang xem follows it here.
+  every(shown, draw);
   every(shown, () => online && void load(), POLL_MS);
 
   // ---- Writing a note ---------------------------------------------------------
@@ -326,11 +349,12 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   let modal: ReturnType<typeof dialog> | null = null,
     opening = false;
   /** The open card's own actions, for its buttons and Ctrl+Enter. */
-  let sheet: { save(): Promise<void>; unmark(): void; typed(): boolean } | null = null;
+  let sheet: { save(): Promise<void>; unmark(): void; typed(): boolean; saving(): boolean } | null = null;
   let asking: ReturnType<typeof dialog> | null = null;
   /** Close the card. With words typed or rings drawn, ask first (U1.5): Esc, Hủy, the X and the overlay all come here. */
   function close() {
-    if (!modal) return;
+    // Save was pressed, and dropping the note would not call it back: the card goes with the answer, or stays with why.
+    if (!modal || sheet?.saving()) return;
     if (!sheet?.typed()) return modal.close();
     if (asking) return;
     const a = (asking = dialog({
@@ -356,6 +380,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     }));
     a.open();
   }
+  /** F5, or closing the tab, asks first while the card has words or a ring (as Tài nguyên does with its own edits). */
+  const keep = (e: BeforeUnloadEvent) => {
+    if (sheet?.typed()) e.preventDefault();
+  };
   async function open() {
     if (modal || opening) return;
     opening = true;
@@ -388,6 +416,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     };
     const box = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
     ink.onpointerdown = (e) => {
+      if (saving) return;
       from = at(e);
       ink.setPointerCapture(e.pointerId);
     };
@@ -399,16 +428,23 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       from = null;
       paint();
     };
-    const text = textarea({ placeholder: keyText(t("What needs fixing? (Ctrl+Enter to save)")), "aria-label": t("Note text") });
-    const save = button({ cmd: "notes.save" }, t("Save"));
+    const text = textarea({ class: "read-only:text-dim", placeholder: keyText(t("What needs fixing? (Ctrl+Enter to save)")), "aria-label": t("Note text") });
+    const save = button({ cmd: "notes.save" }, t("Save")),
+      unmark = button({ variant: "outline", cmd: "notes.unmark" }, t("Clear the ring")),
+      cancel = button({ variant: "outline", cmd: "notes.close" }, t("Cancel"));
     const hint = h("small", { class: "st-note-hint" }, t("Drag on the picture to ring what needs fixing."));
+    // Says that the note is being saved, in the hint's place.
+    const status = h("p", { data: { hook: "note-saving" }, class: "m-0 text-sm", role: "status" });
+    // A save that failed: why, and that nothing is lost. Read out at once; gone when the next save starts.
+    const why = h("strong", { class: "font-semibold" });
+    const problem = h("p", { data: { hook: "note-problem" }, class: "m-0 flex flex-col gap-1 text-sm text-danger", role: "alert", hidden: true }, why, h("span", null, t("Your note is still here: press Save to try again.")));
     modal = dialog({
-      title: t("Notes"),
+      title: t("New note"),
       description: whereText(where, host.arenas),
       name: "note",
       className: "st-note",
-      body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint)),
-      footer: [button({ variant: "outline", cmd: "notes.unmark" }, t("Clear the ring")), button({ variant: "outline", cmd: "notes.close" }, t("Cancel")), save],
+      body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint, status, problem)),
+      footer: [unmark, cancel, save],
       // Esc, the X and the overlay: ask first when there is something to lose.
       canClose() {
         if (!sheet?.typed()) return true;
@@ -419,16 +455,34 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         modal = null;
         sheet = null;
         asking?.close();
+        removeEventListener("beforeunload", keep);
         host.freeze(false);
       },
     });
     modal.open();
+    addEventListener("beforeunload", keep);
+    // One card is one note: its id is made once, a save on its way is not started again (Ctrl+Enter pressed twice wrote
+    // the note twice), and a save that comes back closes its own card, not one opened since.
+    const card = modal,
+      id = newId();
+    let saving = false;
+    // Nothing more is taken while the save is on its way: words typed and rings drawn then would not be in the note, and
+    // would go with the card.
+    const lock = (on: boolean) => {
+      saving = text.readOnly = hint.hidden = on;
+      status.textContent = on ? t("Saving the note…") : "";
+      for (const b of [save, unmark, cancel]) offWhy(b, on && t("The note is being saved"));
+    };
     const commit = async () => {
+      if (saving) return;
       if (!text.value.trim()) {
         text.focus();
         return;
       }
-      save.disabled = true;
+      problem.hidden = true;
+      // Saved from the question whether to drop it: that is the answer.
+      asking?.close();
+      lock(true);
       const out = h("canvas");
       out.width = frame.width;
       out.height = frame.height;
@@ -437,7 +491,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       o.drawImage(ink, 0, 0);
       const now = new Date().toISOString(),
         n: Note = {
-          id: newId(),
+          id,
           created: now,
           updated: now,
           status: "new",
@@ -447,11 +501,14 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         };
       try {
         await put(n, out.toDataURL("image/jpeg", 0.85));
-        modal?.close();
+        card.close();
         toast(t("Note saved{x}", { x: online ? "" : t(" (in the browser)") }));
       } catch (e) {
-        save.disabled = false;
-        hint.textContent = failure(e);
+        lock(false);
+        why.textContent = failure(e);
+        problem.hidden = false;
+        // The button pressed went off and lost the focus.
+        if (!card.content.contains(document.activeElement)) save.focus();
       }
     };
     // Ctrl+Enter is the command notes.save (apps/studio/ui/keymap.ts lets a card's own commands through); Esc closes
@@ -459,7 +516,9 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     sheet = {
       save: commit,
       typed: () => !!text.value.trim() || marks.length > 0,
+      saving: () => saving,
       unmark() {
+        if (saving) return;
         marks = [];
         paint();
       },
@@ -482,8 +541,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     ["reopened", t("Reopened")],
     ["done", t("Done")],
   ];
-  const passes = (n: Note, f: Filter, item: string) =>
-    f === "all" || (f === "open" ? n.status !== "done" : f === "item" ? n.item === item : n.status === f);
+  const passes = (n: Note, f: Filter, here?: string) =>
+    f === "all" || (f === "open" ? n.status !== "done" : f === "item" ? about(n) === here : n.status === f);
   for (const [f, label] of filters) {
     which.append(button({ variant: "bare", cmd: "notes.filter", args: f, attrs: { data: { filter: f } } }, label, h("b", { class: "st-n" })));
   }
@@ -527,13 +586,13 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   /** What the list was last drawn from: the same means no DOM write (a poll that found nothing new, a refresh). */
   let drawn = "";
   function draw() {
-    const item = host.where().item;
-    const key = [rev, filter, item, online, notes.map(rank).join("")].join("|");
+    const here = about(host.where());
+    const key = [rev, filter, here, online, notes.map(rank).join("")].join("|");
     if (key === drawn) return;
     drawn = key;
     for (const b of which.children as HTMLCollectionOf<HTMLElement>) {
       const f = b.dataset.filter as Filter,
-        count = notes.filter((n) => passes(n, f, item)).length;
+        count = notes.filter((n) => passes(n, f, here)).length;
       // Studio v2 L6: a filter is a toggle: aria-pressed beside the old class.
       pressed(b, f === filter);
       b.querySelector(".st-n")!.textContent = String(count);
@@ -541,7 +600,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       b.hidden = f in LABEL && !count && f !== filter;
     }
     const rows = notes
-      .filter((n) => passes(n, filter, item))
+      .filter((n) => passes(n, filter, here))
       .reverse()
       // Open notes first, then those about items no longer here, closed notes last; each group newest first.
       .sort((a, b) => rank(a) - rank(b));
@@ -680,7 +739,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       .filter((n) => n.status !== "done" && host.known(n.item))
       .slice(-20)
       .reverse()
-      .map((n) => ({ label: `${gist(n)} · ${n.itemName}`, args: n.id })),
+      .map((n) => ({ label: `${gist(n)} · ${roomOf(n) ? (n.clipName ?? n.clip) : n.itemName}`, args: n.id })),
   );
   void load();
   return {

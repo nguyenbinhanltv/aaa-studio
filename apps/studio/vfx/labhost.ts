@@ -23,6 +23,10 @@ import { button } from "../ui/button";
 import { slider } from "../ui/slider";
 import { select } from "../ui/select";
 import { h } from "../ui/dom";
+import { trackUnsaved } from "../project/session";
+
+/** A row of a room's panel: the inspector's (ui/field.ts), its control under its name. */
+const row = (label: string, title: string | undefined, ...control: Node[]) => h("label", { class: "ui-numfield vx-row", title }, h("span", { class: "ui-label" }, label), ...control);
 
 // Studio v2 L1: a room's buttons are commands too. One id can name several buttons (eclipse's scenes): the argument is
 // the button's label, and with none the id's only button runs. Nothing runs when no room is open.
@@ -71,7 +75,8 @@ export interface Dressing {
   tint(color: T.ColorRepresentation, amount: number): void;
   /** Tam Ấn's lab let its background be picked; only its frozen backdrop takes it (the test's own colour). */
   background?(color: string): void;
-  /** Hold one mode whatever the room's "Sân" says (a reference effect drawn in ink for paper); null follows it again. */
+  /** Hold one mode whatever the room's "Sân" says (a reference effect drawn in ink for paper, a scene not on view); null
+   *  follows it again. With every stage held the room does not offer "Sân". */
   hold?(m: StageMode | null): void;
   dispose(): void;
 }
@@ -101,8 +106,11 @@ export interface RoomStage {
 
 /** What a room gets from the Studio while it is mounted. */
 export interface LabCtx {
-  /** The room's own controls go here (the inspector of the shell to come). */
-  panel: HTMLElement;
+  /** The room's own controls go here, as those made below do: its panel, or the section fold() began last. */
+  readonly panel: HTMLElement;
+  /** Begin a section of the panel that folds: what follows goes in it, up to the next. It starts closed, and is as it was
+   *  left when the room opens again. */
+  fold(id: string, title: string): void;
   /** The room's renderer and camera. */
   view: RoomView;
   /** A button that runs a command; `id` becomes its data-cmd. */
@@ -126,15 +134,18 @@ export interface LabCtx {
   /** Switch the playing source's outcome, or one of its layers, as the player's own controls do. */
   outcome(o: Outcome): void;
   layer(id: string, on: boolean): void;
-  toast(text: string): void;
+  toast: RoomHost["toast"];
   /** A progress line; null clears it. */
   progress(text: string | null): void;
   /** The room changed its sources' layers or names: draw the player's controls again. */
   refresh(): void;
   /** The room replaces a source by another (the reference shelf, one effect at a time) and plays it. */
   swap(old: EffectSource | null, next: EffectSource): Promise<void>;
-  /** The state to open in (a note's), or undefined. */
+  /** The state to open in (a note's, or the one the room was left in), or undefined. */
   initial: unknown;
+  /** What was on the room's masks when it was left, by mask, where it was not the original; its paint pad puts it back and
+   *  leaves it here. `saved`: a copy of the room's own holds it too. */
+  drawn: Map<string, { picture: ImageData; saved: boolean }>;
   /** The shared stage the room stands on (N2). */
   stage: RoomStage;
 }
@@ -168,6 +179,11 @@ export interface RoomHost {
   /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */
   toRoom?(): void;
 }
+export interface Setting {
+  src: string;
+  outcome: Outcome;
+  off: string[];
+}
 /** What the player gives the rooms: where their controls go, and the source on the bar, as LabCtx hands it on. */
 export interface RoomPlayer extends Pick<LabCtx, "clock" | "seek" | "outcome" | "layer" | "refresh"> {
   /** Where the room's controls go. */
@@ -177,6 +193,9 @@ export interface RoomPlayer extends Pick<LabCtx, "clock" | "seek" | "outcome" | 
   activate(s: EffectSource): Promise<void>;
   /** The source playing now. */
   current(): EffectSource | null;
+  /** The source playing, its outcome and the layers turned off; `put` goes back to one, or with none to a hit. */
+  setting(): Setting | null;
+  put(saved: Setting | null): Promise<void>;
   /** The room `id` is about to close; `canvas` still holds its last frame (UX11). */
   leaving?(id: string, canvas: HTMLCanvasElement): void;
   /** A room has opened, or closed (null). */
@@ -210,7 +229,12 @@ interface Opened {
   infos: Map<Dressing, () => StageInfo>;
   /** The room's sources were handed to the player. */
   added: boolean;
+  drawn: LabCtx["drawn"];
+  /** Its state, and its effect's, before a hand changed them, as JSON. */
+  made: string;
 }
+/** How a room was left. */
+type Left = Pick<Opened, "drawn" | "made"> & { state: unknown; setting: Setting | null };
 
 export function labShell(host: RoomHost, player: RoomPlayer) {
   /** The room that is open, set only once it has opened completely. */
@@ -220,15 +244,42 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
   let busy: Promise<unknown> = Promise.resolve();
   // What the last room's renderer still held after the room and the viewport's passes were disposed (a leak check).
   let left: { room: string; geometries: number; textures: number } | null = null;
+  /** The rooms left with something set or drawn by hand, until the page reloads: a look at another workspace or room
+   *  closes this one, and it opens again as it was. The reference shelf keeps nothing: its card says what it shows. */
+  const leftAs = new Map<string, Left>();
+  /** The sections of the rooms' panels the user has open, "<room>:<section>", until the page reloads. */
+  const unfolded = new Set<string>();
+  /** The rooms with a drawing that only this page has: a reload, a closed tab or closing the project loses it, so each asks
+   *  first. From the first room with a paint pad on. */
+  const drawnIn = () => [...(open?.room.pad?.()?.drawn ? [open.id] : []), ...[...leftAs].filter(([id, l]) => id !== open?.id && [...l.drawn.values()].some((d) => !d.saved)).map(([id]) => id)];
+  let untrack: (() => void) | null = null;
+  const track = () =>
+    (untrack ??= trackUnsaved({
+      get label() {
+        return t("Drawing in {rooms} (keep it with Export PNG)", { rooms: drawnIn().map((id) => host.rooms.find((r) => r.id === id)?.title ?? id).join(", ") });
+      },
+      changed: () => drawnIn().length > 0,
+      into() {}, // the project's document has no place for a picture
+      discard() {
+        // Thrown away with the page, which goes next: it is not asked about twice.
+        untrack?.();
+        untrack = null;
+      },
+    }));
 
-  /** Open a room. A throw at any step (a chunk that does not load, the viewport, the room's mount, its first source)
+  /** Open a room: as it was left, or in `state` (a note's), or as the library has it (null). A throw at any step (a chunk that does not load, the viewport, the room's mount, its first source)
    *  undoes everything done so far, leaves no room open, toasts the reason and throws it on. */
   async function openRoom(id: string, state?: unknown) {
     await closeRoom();
-    const job: Opened = { id, room: null, view: null, panel: null, rate: null, unwatch: null, dressings: new Set(), infos: new Map(), added: false };
+    if (state === null) leftAs.delete(id);
+    const was = state === undefined && !frozen ? leftAs.get(id) : undefined;
+    const job: Opened = { id, room: null, view: null, panel: null, rate: null, unwatch: null, dressings: new Set(), infos: new Map(), added: false, drawn: was?.drawn ?? new Map(), made: "" };
     try {
-      const done = await mountRoom(job, state);
+      const done = await mountRoom(job, was ? was.state : state);
+      await player.put(was?.setting ?? null);
+      job.made = was?.made ?? JSON.stringify([done.state?.(), player.setting()]);
       player.changed?.(id);
+      if (was) host.toast(t("The room {title} is as you left it", { title: done.title }), { action: { label: t("Start over"), run: () => void openQueued(id, null).catch(() => {}) } });
       return done;
     } catch (e) {
       if (open === job) open = null;
@@ -252,6 +303,10 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     const infos = job.infos;
     /** Each stage dressed, by the mode it follows. */
     const kits = new Set<(m: StageMode) => void>();
+    /** Those that hold a mode of their own, and the "Sân" box, once there is one, shown while another follows it. */
+    const held = new Set<Dressing>();
+    let stageBox = (_on: boolean) => {};
+    const offerStage = () => stageBox([...dressings].some((d) => !held.has(d)));
     const stageOf: RoomStage = {
       frozen: !!lab,
       dress(scene, o = {}) {
@@ -304,11 +359,18 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
           infos.set(d, () => ({ kind, mode: own.mode, floor: own.root.children.some((c) => c.name === "stage:floor" && c.visible), root: own.root.parent === scene }));
         }
         if (!infos.has(d)) infos.set(d, () => ({ kind, mode: null, floor: false, root: false }));
-        const own = d.dispose;
+        const { dispose, hold } = d;
         d.dispose = () => {
           if (!dressings.delete(d)) return;
+          held.delete(d);
           infos.delete(d);
-          own();
+          dispose();
+        };
+        d.hold = (m) => {
+          hold?.(m);
+          if (m) held.add(d);
+          else held.delete(d);
+          offerStage();
         };
         dressings.add(d);
         return d;
@@ -318,19 +380,29 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     panel.dataset.room = id;
     player.panel.append(panel);
     job.panel = panel;
+    /** Where the next control goes. */
+    let into: HTMLElement = panel;
     job.rate = host.rate();
     host.rate(0);
     const progress = h("output", { data: { hook: "progress" }, class: "vx-progress" });
     progress.hidden = true;
     await room.mount(host.viewport, {
-      panel,
+      get panel() {
+        return into;
+      },
+      fold(name, title) {
+        const key = `${id}:${name}`,
+          box = h("details", { class: "w-full", open: unfolded.has(key), data: { fold: name } }, h("summary", null, title), (into = h("div", { class: "chips items-start" })));
+        box.addEventListener("toggle", () => (box.open ? unfolded.add(key) : unfolded.delete(key)));
+        panel.append(box);
+      },
       view,
       command(cmd, label, run, title) {
         if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
         roomRuns.get(cmd)!.set(label, run);
         roomCommand(cmd, title ?? label);
         const b = button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
-        panel.append(b);
+        into.append(b);
         return b;
       },
       toggle(cmd, label, on, set, title) {
@@ -346,7 +418,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         });
         roomCommand(cmd, title ?? label);
         paint(on);
-        panel.append(b);
+        into.append(b);
         return { root: b, set: paint };
       },
       slider(cmd, label, range, set, title) {
@@ -361,10 +433,10 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         });
         roomCommand(cmd, title ?? label);
         paint();
-        const row = h("label", { class: "vx-row", title }, h("span", null, label), s.root, out);
-        panel.append(row);
+        const root = row(label, title, s.root, out);
+        into.append(root);
         return {
-          root: row,
+          root,
           set(to) {
             s.set(to);
             paint();
@@ -380,33 +452,33 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
           set(s.select.value);
         });
         roomCommand(cmd, title ?? label);
-        const row = h("label", { class: "vx-row", title }, h("span", null, label), s.root);
-        panel.append(row);
-        return { root: row, set: (to) => (s.select.value = to) };
+        const root = row(label, title, s.root);
+        into.append(root);
+        return { root, set: (to) => (s.select.value = to) };
       },
       color(cmd, label, value, set, title) {
-        const input = h("input", { type: "color", value, class: "vx-color", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
+        const input = h("input", { type: "color", value, class: "ui-color", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
         roomValues.set(cmd, (to) => {
           if (typeof to !== "string" || !/^#[0-9a-f]{6}$/i.test(to)) return;
           input.value = to.toLowerCase();
           set(input.value);
         });
         roomCommand(cmd, title ?? label);
-        const row = h("label", { class: "vx-row", title }, h("span", null, label), input);
-        panel.append(row);
-        return { root: row, set: (to) => (input.value = to) };
+        const root = row(label, title, input);
+        into.append(root);
+        return { root, set: (to) => (input.value = to) };
       },
       text(cmd, label, value, set, title) {
-        const input = h("input", { type: "search", value, class: "vx-text", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
+        const input = h("input", { type: "search", value, class: "ui-input", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
         roomValues.set(cmd, (to) => {
           if (typeof to !== "string") return;
           input.value = to;
           set(to);
         });
         roomCommand(cmd, title ?? label);
-        const row = h("label", { class: "vx-row", title }, h("span", null, label), input);
-        panel.append(row);
-        return { root: row, set: (to) => (input.value = to) };
+        const root = row(label, title, input);
+        into.append(root);
+        return { root, set: (to) => (input.value = to) };
       },
       file(cmd, label, accept, read, title) {
         const input = h("input", { type: "file", accept, hidden: true, data: { cmd } });
@@ -419,7 +491,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         roomRuns.get(cmd)!.set(label, () => input.click());
         roomCommand(cmd, title ?? label);
         const b = button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
-        panel.append(b, input);
+        into.append(b, input);
         return b;
       },
       clock: player.clock,
@@ -439,10 +511,12 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         await player.activate(next);
       },
       initial: state,
+      drawn: job.drawn,
       stage: stageOf,
     });
-    // The stage's two modes, for every room on the stage (not in the comparison, where the lab's backdrop is drawn).
-    if (!lab) {
+    // The stage's two modes, for every room on the stage: not in the comparison, where the lab's backdrop is drawn, nor in a
+    // room with a scene of its own (the three builds), where they would change nothing.
+    if (!lab && kits.size) {
       const modes: StageMode[] = ["dark", "light"];
       const set = (m: string) => {
         roomMode = m === "light" ? "light" : "dark";
@@ -454,19 +528,26 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         for (const follow of kits) follow(roomMode);
         view.draw();
       };
-      roomValues.set("room.stage", (to) => {
+      const pick = (to: unknown) => {
         if (!modes.includes(to as StageMode)) return;
         choice.select.value = String(to);
         set(String(to));
-      });
+      };
       roomCommand("room.stage", t("Shared stage: Light or Dark"));
       const choice = select({ options: modes.map((m) => ({ value: m, label: modeLabel(m) })), value: roomMode, size: "sm", label: t("Stage"), onChange: (to) => void commands.run("room.stage", to) });
       choice.select.dataset.cmd = "room.stage";
-      const row = h("label", { class: "vx-row", title: t("Shared stage: Light or Dark") }, h("span", null, t("Stage")), choice.root);
-      panel.prepend(row);
+      const box = row(t("Stage"), t("Shared stage: Light or Dark"), choice.root);
+      panel.prepend(box);
+      stageBox = (on) => {
+        box.hidden = !on;
+        if (on) roomValues.set("room.stage", pick);
+        else roomValues.delete("room.stage");
+      };
+      offerStage();
     }
     job.unwatch = host.watch(view.meter);
     open = Object.assign(job, { room, view, panel, added: true });
+    if (room.pad) track();
     for (const s of room.sources()) player.add(s);
     const first = room.sources()[0];
     if (first && player.current() !== first) await player.activate(first);
@@ -502,7 +583,13 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     const canvas = frozen ? null : o.view.canvas;
     if (canvas) player.leaving?.(o.id, canvas);
     open = null;
+    const state = o.room.state?.(),
+      setting = player.setting();
     const e = teardown(o);
+    if (!frozen && o.id !== "vendor") {
+      if (o.drawn.size || JSON.stringify([state, setting]) !== o.made) leftAs.set(o.id, { state, setting, drawn: o.drawn, made: o.made });
+      else leftAs.delete(o.id);
+    }
     player.changed?.(null);
     if (e === null) return;
     console.error(e);

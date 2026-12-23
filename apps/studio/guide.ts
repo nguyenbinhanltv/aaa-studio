@@ -10,7 +10,7 @@
 import { t } from "./lang";
 import { bind, commands, type CommandInfo } from "./ui/commands";
 import { isSingle, keyLabel, keyText, scopeLabel, singleKeys } from "./ui/keymap";
-import { fold } from "./ui/command";
+import { finds, fold } from "./ui/find";
 import { h } from "./ui/dom";
 import { emptyState } from "./ui/bits";
 import { pressed, searchField } from "./ui/field";
@@ -19,35 +19,37 @@ import { dialog } from "./ui/dialog";
 import { switchControl } from "./ui/toggle";
 
 /** The sections of the card, in this order; a group not named here comes after them. */
-const ORDER = [t("Playback"), t("Timeline"), t("Notes"), t("Edit"), t("Navigation"), t("Sound"), t("Stage"), t("Testing"), t("Training room"), t("Help")];
-/** What is not a command: the mouse and the keys a component keeps for itself. */
-const OTHER: [string, [string, string][]][] = [
+const ORDER = [t("Playback"), t("Timeline"), "Camera", t("Notes"), t("Edit"), t("Navigation"), t("Sound"), t("Stage"), t("Testing"), t("Training room"), t("Help")];
+/** What is not a command: the mouse and the keys a component keeps for itself; `true`: in the fight too. */
+const OTHER: [string, [string, string, boolean?][]][] = [
   [
     t("Mouse"),
     [
-      [t("Drag on the picture"), t("Turn the view round")],
+      [t("Drag on the picture"), t("Turn the view round"), true],
       [t("Scroll"), "Zoom"],
       [t("Drag a panel's edge"), t("Resize the panel; with the edge focused, the arrow keys move it by 8 px (Shift: 32 px)")],
+      [t("Press a workspace in the sidebar, in a window under 1280 px"), t("Open its list over the picture, or close it; Esc closes it too")],
       [t("Drag on a note's picture"), t("Circle what needs fixing")],
     ],
   ],
   [
     t("Inside a control"),
     [
+      [t("Search box of a list"), t("Enter chooses the first one found, ↓ goes to it, Esc clears the words")],
+      [t("Number box"), t("Enter sets the number typed, Esc gives back the one before")],
       [t("Item tree"), t("↑ ↓ change rows, → ← open or close a group, type the first letters to jump, Enter or Space to choose")],
       [t("Row of tabs"), t("The arrows go to the next tab and open it; Home and End go to the first and the last")],
       [t("Search box"), t("Type the name of a move, a clip, a sound, an effect or a command (accents do not matter), ↑ ↓ choose, Enter opens, Esc closes")],
-      [t("Training room"), t("The fight keys E Q F Shift, R for the ultimate, WASD: only while the Training room has the controls")],
     ],
   ],
 ];
 
 /** One row per command with keys; the numbered ones of a group (Alt+1 … Alt+7, 1 2 3) in one row. */
 type Row = [key: string, what: string, single?: boolean, here?: boolean];
-function rowsOf(list: CommandInfo[], fight: boolean): Row[] {
+function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
   const rows: Row[] = [];
-  // It would do something now; a key of the fight only where the fight is.
-  const works = (c: CommandInfo) => c.enabled && (fight || c.scope.some((s) => s !== "captured"));
+  // It would do something now: the fight leaves the Studio only a few of its keys.
+  const works = (c: CommandInfo) => c.enabled && (!captured || c.scope.includes("captured"));
   const numbered = (c: CommandInfo) => c.keys.length === 1 && /^(Alt\+)?\d$/.test(c.keys[0]);
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
@@ -68,8 +70,9 @@ function rowsOf(list: CommandInfo[], fight: boolean): Row[] {
   return rows;
 }
 
-/** `place`: the workspace on screen, and whether it is the fight's. */
-export function studioGuide(place: () => { label: string; fight: boolean }) {
+/** `place`: the workspace on screen, whether it is the Phòng tập and the fight has the controls there, and the fight's own
+ *  keys (none for a project without one). */
+export function studioGuide(place: () => { label: string; room: boolean; captured: boolean; fight: [key: string, what: string][] }) {
   // Studio v2 L3b: a dialog of the kit (apps/studio/ui/dialog.ts): focus kept inside, Esc and a click beside it close
   // it, focus goes back to what had it. The content keeps the class `st-guide`.
   const sw = switchControl({ label: t("Turn off single-key shortcuts"), attrs: { data: { act: "single-keys" } } });
@@ -81,7 +84,7 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     placeholder: t("Find a key or something to do…"),
     class: "ui-input min-w-0 flex-1",
     onInput(text) {
-      asked = fold(text.trim());
+      asked = text.trim();
       filter();
     },
   });
@@ -123,10 +126,11 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     );
   function filter() {
     let shown = 0;
+    const wanted = finds(asked);
     for (const s of cols.children as HTMLCollectionOf<HTMLElement>) {
       let n = 0;
       for (const row of s.querySelectorAll<HTMLElement>("[data-find]")) {
-        const on = asked ? asked.split(/\s+/).every((w) => row.dataset.find!.includes(w)) : everything || row.dataset.here === "1";
+        const on = asked ? wanted(row.dataset.find!) : everything || row.dataset.here === "1";
         row.hidden = !on;
         row.style.display = on ? "" : "none";
         if (on) n++;
@@ -145,9 +149,12 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     const groups = new Map<string, CommandInfo[]>();
     for (const c of commands.list()) if (c.keys.length) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
     const names = [...groups.keys()].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
-    // The fight's own keys only for a project that has one.
-    const fight = commands.list().some((c) => c.id === "practice.enter" && c.enabled);
-    cols.replaceChildren(...names.map((g) => section(g, rowsOf(groups.get(g)!, at.fight), "keymap")), ...OTHER.map(([g, rows]) => section(g, fight ? rows : rows.filter(([key]) => key !== t("Training room")), "other")));
+    const other = (g: string, rows: Row[]) => section(g, rows, "other");
+    cols.replaceChildren(
+      ...names.map((g) => section(g, rowsOf(groups.get(g)!, at.captured), "keymap")),
+      ...(at.fight.length ? [other(t("In the fight"), at.fight.map(([key, what]) => [key, what, false, at.room]))] : []),
+      ...OTHER.map(([g, rows]) => other(g, rows.map(([key, what, fight]) => [key, what, false, !at.captured || !!fight]))),
+    );
     find.value = asked = "";
     everything = false;
     filter();

@@ -19,6 +19,9 @@
 //            frames; its second play links 0 programs; the scene's lights stay as many. host.tip() is the fight's
 //            fighter's (the stand-in's, which stands still), not HIYUKI's katana: the anchor is checked, not the swing
 //   cost     the frame-contract sample at frame 44 adds 2 draw calls
+//   panel    with the effect on the stage every control of Hiệu ứng has a name in words, a list's arrow is in its box and
+//            the link has the text's colour
+//   esc      Esc goes back from an effect to the grid, after a number half typed and the field; a test room stays open
 //   absent   no "Đặt vào cảnh" in the DOM for an effect outside tools/studio/vfx-scene-ok.json
 //   fail     (U1.2, a page of its own) the grid's, the dossier's and the rooms' chunks and one card's file, each
 //            blocked once: the grid's page and the Hồ sơ tab show "Không mở được …" (role=alert, data-lazy="failed")
@@ -241,9 +244,28 @@ try {
   await page.click('#studio [data-hook="card-facts"] [data-cmd="vfx.room.open"]')
   await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse' && document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
   await wait(500)
-  await page.click('#studio [data-cmd="lib.grid"]')
+  // Esc leaves a test room open: it may hold a drawing.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+  await wait(300)
+  assert.equal(await v(() => window.__studio.vfx.room()?.id), 'eclipse', 'Esc closed a test room')
+  // Về lưới by keyboard: the button goes with the room, and the focus is on the grid, at the room's card.
+  await page.focus('#studio [data-cmd="lib.grid"]')
+  await page.keyboard.press('Enter')
   await page.waitForFunction(() => !window.__studio.vfx.room() && !document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
+  assert.deepEqual(await v(() => { const g = document.activeElement; return [g.dataset.hook, document.getElementById(g.getAttribute('aria-activedescendant'))?.dataset.room] }), ['thumb-grid', 'eclipse'], 'Về lưới drops the focus')
   assert(await v(() => !!document.querySelector('#studio [data-hook="card"][data-room="eclipse"] img')), "the room's card did not keep its last picture")
+  // Sân is offered only where it changes the picture: the builds and Nhật thực's duel have a scene of their own, and the ink
+  // effect is always on light paper.
+  const offered = () => v(() => [!!document.querySelector('#studio [data-hook="room-panel"] [data-cmd="room.stage"]')?.checkVisibility(), window.__studio.commands.list().find((c) => c.id === 'room.stage').enabled])
+  const stageBox = async (room, state) => { await v(([r, s]) => window.__studio.vfx.open(r, s), [room, state]); return offered() }
+  const boxes = { brush: await stageBox('brush'), build: await stageBox('crystal-prism-slash'), ink: await stageBox('vendor', { id: 'comic-ink-arcs' }), effect: await stageBox('vendor', { id: 'plasma-bolt' }), duel: await stageBox('eclipse', { scene: 'duel' }) }
+  await page.click('#studio [data-cmd="room.scene"][data-scene="orbit"]')
+  boxes.orbit = await offered()
+  await page.click('#studio [data-cmd="room.scene"][data-scene="duel"]')
+  boxes.back = await offered()
+  const [yes, no] = [[true, true], [false, false]]
+  assert.deepEqual(boxes, { brush: yes, build: no, ink: no, effect: yes, duel: no, orbit: yes, back: no }, 'where the Sân box shows, and its command works')
+  await v(() => window.__studio.commands.run('lib.grid'))
   await v(() => window.__studio.vfx.library().group(''))
   say('rooms', JSON.stringify(rooms))
 
@@ -274,6 +296,20 @@ try {
   assert(!card.buttons.some((b) => /bộ chiêu|hồ sơ/i.test(b)), 'a kit or dossier button: ' + card.buttons)
   assert(card.calls && card.calls.calls > 0 && !card.calls.whole, 'no cost of its own: ' + JSON.stringify(card.calls))
 
+  // The panel is the inspector's: every control says its name in words, a list's arrow stands in its box, and the link has
+  // the colour of the text, not the browser's own.
+  const look = await v(() => {
+    const p = document.querySelector('#studio [data-hook="card-facts"]').parentElement, inside = (a, b) => a.left >= b.left && a.right <= b.right
+    const shown = (s) => [...p.querySelectorAll(s)].filter((e) => e.checkVisibility())
+    return {
+      controls: shown('button, input, select').length,
+      nameless: shown('button, input, select').map((e) => e.getAttribute('aria-label') ?? e.labels?.[0]?.textContent ?? e.textContent).filter((n) => !/\p{L}{2}/u.test(n)),
+      arrowsOut: shown('select').filter((s) => !inside(s.parentElement.querySelector('svg').getBoundingClientRect(), s.getBoundingClientRect())).length,
+      link: getComputedStyle(p.querySelector('[data-fact="page"] a')).color === getComputedStyle(p.querySelector('[data-fact="page"]')).color,
+    }
+  })
+  say('panel', JSON.stringify(look))
+  assert(look.controls >= 9 && !look.nameless.length && !look.arrowsOut && look.link, 'the panel of an effect on the stage: ' + JSON.stringify(look))
   // ---- card, Eteru ----
   {
     // While the room is open a card chosen is shown there, so it is closed first.
@@ -445,6 +481,25 @@ try {
   assert.equal(after.placed, null, 'still placed after unplace')
   // The scene's visible lights: as many before, while and after the effect is there (its own lights are hidden).
   assert(samples.every((s) => s.lights === lights0) && after.lights === lights0, `lights ${lights0} → ${samples.map((s) => s.lights)} → ${after.lights}`)
+
+  // ---- esc ----
+  // With an effect on the stage Esc takes what is on top, one at a time: a number half typed, the field, the effect. Back
+  // in the grid the focus is on it, at the card the effect came from.
+  await v((x) => window.__studio.vfx.library().view(x), id)
+  const box = page.locator('#studio [data-ui="inspector"]').getByLabel('Tỉ lệ: số')
+  await box.click()
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('2')
+  const esc = []
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Escape')
+    await wait(400)
+    esc.push(await v(() => ({ room: window.__studio.vfx.room()?.id ?? null, grid: !document.querySelector('#studio [data-main="library"]').hidden, focus: document.activeElement.dataset.hook ?? document.activeElement.tagName })))
+    if (!i) assert.equal(await box.inputValue(), '1', 'Esc did not give the number back')
+  }
+  say('esc', JSON.stringify(esc))
+  assert.deepEqual(esc, [{ room: 'vendor', grid: false, focus: 'INPUT' }, { room: 'vendor', grid: false, focus: 'BODY' }, { room: null, grid: true, focus: 'thumb-grid' }], 'Esc with an effect on the stage')
+  assert.equal(await v(() => { const g = document.activeElement; return document.getElementById(g.getAttribute('aria-activedescendant'))?.dataset.fx }), id, 'the grid is not at the card the effect came from')
 
   // ---- cost ----
   await v(() => window.__studio.ui.show('ws:vfx'))

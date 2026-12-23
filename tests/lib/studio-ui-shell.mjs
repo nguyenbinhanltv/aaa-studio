@@ -145,6 +145,23 @@ export async function shell({ open, browser, base, outDir, errors }) {
       await page.keyboard.press('Escape'); await page.waitForTimeout(120)
       assert(!(await grid(page)).floating.browser, size + ': Esc leaves the floating browser open')
       report.sizes[size].floatingBrowser = g3.floating.browser.map(Math.round).join(' ')
+      // The rail is where one looks for the folded list: a press opens it, another workspace keeps it open with its own
+      // list, a press on the lit one closes it; Esc from inside gives the focus back to that button.
+      const rail = (id) => page.locator(`#studio [data-ui="ws:${id}"]`)
+      const list = async () => ({ open: !!(await grid(page)).floating.browser, ws: await page.evaluate(() => document.querySelector('#studio').dataset.ws), says: await page.evaluate(() => document.querySelector('#studio [data-ui="rail"] [role="tab"][aria-selected="true"]').getAttribute('aria-expanded')) })
+      const lit = (await list()).ws
+      const other = lit === 'sfx' ? 'library' : 'sfx'
+      const steps = []
+      for (const id of [lit, other, other, lit]) { await rail(id).click(); await page.waitForTimeout(150); steps.push(await list()) }
+      assert.deepEqual(steps, [{ open: true, ws: lit, says: 'true' }, { open: true, ws: other, says: 'true' }, { open: false, ws: other, says: 'false' }, { open: true, ws: lit, says: 'true' }], size + ': the rail and the folded list: ' + JSON.stringify(steps))
+      await page.evaluate(() => [...document.querySelectorAll('#studio [data-ui="browser"] button')].find((b) => b.checkVisibility()).focus())
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150)
+      assert.deepEqual([(await list()).open, await page.evaluate(() => document.activeElement.dataset.ui)], [false, 'ws:' + lit], size + ': Esc from the folded list')
+      // Closed here, it is still open in a wide window, which never asked for it to go.
+      await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(250)
+      assert(await page.locator('#st-browser').isVisible(), 'closing the list in a small window hides it in a wide one')
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250)
+      assert(!(await list()).open, size + ': the list is open over the picture without being asked for')
     }
     say(size, JSON.stringify(report.sizes[size].regions))
     await page.close()
@@ -372,6 +389,23 @@ export async function shell({ open, browser, base, outDir, errors }) {
   report.keys.esc = { afterOne, afterTwo }
   assert.deepEqual([afterOne, afterTwo], [[true, false], [false, false]], 'Esc on two layers: ' + JSON.stringify(report.keys.esc))
   assert.deepEqual((await grid(page)).boxes, full.boxes, 'Esc closed a docked panel')
+  // By keyboard no layer stays open behind: Tab or F6 out of it closes it, Esc in it gives the keyboard back to its button.
+  // The mouse leaves it open.
+  report.keys.layers = {}
+  for (const id of ['scene', 'audio', 'layout']) {
+    const button = `#studio [aria-controls="st-pop-${id}"]`
+    const now = () => ev((id) => { const a = document.activeElement, p = document.getElementById('st-pop-' + id); return p.contains(a) ? 'in it' : (a.getAttribute('aria-controls') === p.id ? 'on its button' : 'elsewhere') + (p.checkVisibility() ? ', open' : ', closed') }, id)
+    const into = async () => { await page.focus(button); await page.keyboard.press('Enter'); await page.keyboard.press('Tab'); return now() }
+    const seen = { tab: await into() }
+    for (let i = 0; i < 40 && (await now()) === 'in it'; i++) await page.keyboard.press('Tab')
+    seen.out = await now()
+    await into(); await page.keyboard.press('F6'); seen.f6 = await now()
+    await into(); await page.keyboard.press('Escape'); seen.esc = await now()
+    await page.click(button); await page.click('#studio [data-ui="rail"] [role="tab"][aria-selected="true"]'); seen.mouse = await now()
+    await page.keyboard.press('Escape')
+    report.keys.layers[id] = seen
+    assert.deepEqual(seen, { tab: 'in it', out: 'elsewhere, closed', f6: 'elsewhere, closed', esc: 'on its button, closed', mouse: 'elsewhere, open' }, `the ${id} layer by keyboard`)
+  }
 
   // ---- cell: a note's picture and the fight's HUD ----
   const cell = (await grid(page)).boxes.viewport

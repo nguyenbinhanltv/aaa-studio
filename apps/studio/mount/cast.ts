@@ -10,7 +10,7 @@ import { savedModels } from "../characters/saved";
 import { emptyStand, type ShellHost } from "../project/host";
 import type { ProjectSession } from "../project/lifecycle";
 import { resources } from "../project/installed";
-import { connect, modelBytes, watchDocument, type Model } from "../project/session";
+import { connect, modelBytes, stageFollows, watchDocument, type Model } from "../project/session";
 import { activeProject } from "../project/storage";
 import { toast } from "../toast";
 import { vrmStand } from "../vrm-stand";
@@ -119,18 +119,29 @@ export function stageCast(o: {
       o.rows.add(ITEMS.find((i) => i.id === id)!);
     },
     removed(id) {
-      if (item.id === id) o.choose(ITEMS[0]);
+      if (item.id === id) stageFollows(() => (o.choose(ITEMS[0]), standing(ITEMS[0])));
       const at = ITEMS.findIndex((i) => i.id === id);
       if (at >= 0) ITEMS.splice(at, 1);
       o.rows.remove(id);
     },
     changed(id) {
-      if (item.id === id) queueMicrotask(() => item.id === id && o.choose(item));
+      if (item.id === id) stageFollows(async () => {
+        await null;
+        if (item.id !== id) return;
+        o.choose(item);
+        await saved.prepare(id);
+        await standing(item);
+      });
     },
     toast,
   });
   const localOn = (it = item) => it.id.startsWith("local:") || saved.glb(it.id);
   const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? saved.stand(it.id) ?? null);
+  /** The item just chosen stands there: its file is read and its rest clip has started (choose() in ./onstage.ts). */
+  const standing = async (it: Item) => {
+    await own(it)?.load();
+    await new Promise((done) => setTimeout(done));
+  };
   /** An item with a spot of its own, away from the fighters: a weapon on its stand, a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
   /** The project's document read (once) and the saved models' items brought up to date with the latest one. */

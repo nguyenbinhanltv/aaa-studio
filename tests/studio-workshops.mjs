@@ -42,6 +42,7 @@
 // bar (five input events between frames) writes the frame box at most once per frame. The idle of her own HIYUKI.glb
 // attached to hiyuki: ok, the share of matched bones logged; the same clip on the Tacet Construct (no skeleton): refused.
 // After detach() the clip on the bar is the one before and __studio.tip() is within 0.001 m of it.
+// With Lặp off an attached clip that ran out stands at its last frame with Chạy, and play.toggle plays it again.
 // Undo after an attach detaches; the markers link 0 shader programs and change no light.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -673,7 +674,40 @@ async function inspect() {
   assert(a.handOff < 0.001, 'after detach(): the drawn right hand moved ' + a.handOff + ' m')
   assert(!a.refused.ok && a.refused.reason, 'HIYUKI\'s idle on the Tacet Construct was not refused: ' + JSON.stringify(a.refused))
   assert.equal(a.attachedAfterRefusal, null, 'a refused clip is attached')
+  // With Lặp off an attached clip that runs out ends as the item's own clips do: its last frame, Chạy, Space from the start.
+  r.attachEnd = await ev(async () => {
+    const s = window.__studio, i = s.inspect, wait = (ms) => new Promise((d) => setTimeout(d, ms)), out = {}
+    await s.choose('hiyuki'); await wait(400)
+    const ref = i.clips().filter((c) => c.source === 'file').sort((x, y) => x.dur - y.dur)[0]
+    const bar = () => ({ button: document.querySelector('#studio [data-act="play"]').getAttribute('aria-label'), readout: document.querySelector('#studio [data-cmd="time.goto"]').textContent.replace(/\s+/g, ' ') })
+    const looped = s.tl.loop
+    i.play(ref.id, { loop: false }); await wait(ref.dur * 1000 + 700)
+    out.end = bar(); out.last = Math.round(ref.dur * s.tl.fps)
+    s.commands.run('play.toggle'); await wait(400)
+    out.again = bar()
+    if (looped) s.commands.run('play.loop')
+    await wait(ref.dur * 1000)
+    out.loops = bar().button
+    s.commands.run('anim.detach')
+    return out
+  })
+  const end = r.attachEnd, frameOf = (b) => +b.readout.match(/frame (\d+)\//)[1]
+  assert(end.end.button === 'Chạy' && frameOf(end.end) === end.last, 'an attached clip that ran out: ' + JSON.stringify(end))
+  assert(end.again.button === 'Dừng' && frameOf(end.again) > 0 && frameOf(end.again) < end.last - 5 && end.loops === 'Dừng', 'an attached clip does not play again: ' + JSON.stringify(end))
   assert.equal(a.nameAfterRefusal, a.nameBeforeRefusal, 'a refused clip changed the clip on the bar')
+  // The Construct has no skeleton: one line stands in for the bone and foot parts, which come back with HIYUKI's.
+  const parts = () => ev(() => {
+    const p = document.querySelector('#studio [data-pane="clip"]'), seen = (e) => !!e?.checkVisibility()
+    return { says: seen(p.querySelector('[data-hook="no-bones"]')) ? p.querySelector('[data-hook="no-bones"]').textContent : '', bones: seen(p.querySelector('[data-cmd="anim.markers.add"]')), feet: seen(p.querySelector('[data-cmd="anim.markers.feet"]')), names: p.querySelector('[data-cmd="anim.markers.add"]').parentElement.querySelector('select').options.length }
+  })
+  await ev(async () => { await window.__studio.ui.show('ws:animation'); await window.__studio.ui.show('tab:clip'); await window.__studio.choose('tacet') })
+  await page.waitForTimeout(900)
+  r.noSkeleton = { boss: await parts() }
+  await ev(() => window.__studio.choose('hiyuki'))
+  await page.waitForTimeout(1500)
+  r.noSkeleton.back = await parts()
+  assert.deepEqual(r.noSkeleton.boss, { says: 'Mục này không có khung xương nên không có đường đi của xương và chân chạm đất.', bones: false, feet: false, names: 0 }, 'Soi clip on an item without a skeleton: ' + JSON.stringify(r.noSkeleton))
+  assert(r.noSkeleton.back.says === '' && r.noSkeleton.back.bones && r.noSkeleton.back.feet && r.noSkeleton.back.names > 20, 'the bone parts do not come back: ' + JSON.stringify(r.noSkeleton))
   keep('inspect-attach.png', await page.screenshot())
   await page.close()
   console.log('inspect', JSON.stringify({ step: r.step, walk: { samples: r.walk.samples, frames: r.walk.frames }, markers: r.markers, scrub: r.scrub.most }))

@@ -26,6 +26,8 @@
 //             it opens on the stage and in the workshop, and is renamed and deleted only there. The list can be narrowed
 //             by rights. A model says what uses it (the view the project opens on, a note, a tool's data), and is
 //             deleted only after those are named
+//   deleted   the model on stage deleted in Tài nguyên and saved: the panel says saved, now and opened again, the saved
+//             view is empty, and the project opens again without a message
 // No page error. Writes <buildDir>/studio-project-models.json.
 //   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list]   (stage: tree to removed; all without)
 import { demoURL } from './lib/demo-url.mjs'
@@ -500,6 +502,31 @@ try {
     await d('[data-remove]').click()
     same(await d(`[data-asset="${vrmModel.id}"]`).count(), 0, 'list: and it goes without a question')
     report.list = 1
+  }
+  if (does('deleted')) {
+    // ---- deleted on stage: the stage goes to another item by itself, which is nothing to save, and the project keeps no
+    //      view of a model it no longer has.
+    const gone = (await upload('Xóa trên sân.glb', clipGlb())).state.models.at(-1), ITEM = 'model:' + gone.id
+    await open()
+    await page.waitForFunction((i) => window.__studio.characters.saved.list().includes(i), ITEM, { timeout: 20000 })
+    await v((i) => window.__studio.choose(i), ITEM)
+    await page.waitForFunction((i) => window.__studio.state().item === i, ITEM, { timeout: 20000 })
+    await assets()
+    await d(`[data-asset="${gone.id}"]`).click()
+    await d('[data-remove]').click()
+    await d('[data-save]').click()
+    await page.waitForFunction((i) => window.__studio.state().item !== i, ITEM, { timeout: 20000 })
+    const status = () => d('[data-status]').textContent()
+    await page.waitForFunction(() => /^Đã lưu|Chưa lưu:/.test(document.querySelector('[data-dialog="project"] [data-status]').textContent), null, { timeout: 20000 })
+    await page.waitForTimeout(1200)
+    report.deleted = { status: await status(), view: (await localEditor()).state.view }
+    same(report.deleted, { status: 'Đã lưu', view: '' }, 'deleted: the panel calls the view unsaved, or the project keeps a view of the model')
+    await page.keyboard.press('Escape')
+    await assets()
+    same(await status(), 'Đã lưu', 'deleted: opened again, the panel calls the view unsaved')
+    await open()
+    await page.waitForTimeout(1200)
+    same(await v(() => [...document.querySelectorAll('[data-hook="toast"]')].map((t) => t.textContent)), [], 'deleted: the project opens with a message about the model')
   }
   await page.close()
   same(errors, [], 'no page error')

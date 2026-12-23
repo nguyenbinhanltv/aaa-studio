@@ -21,12 +21,11 @@ import { ANCHORS, lightCount, placeEffect, socketsOf, type Anchor, type AnchorKi
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
 import { projectKey } from "../project/storage";
+import { finds, fold } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
-import { input, field, searchField } from "../ui/field";
-import { select } from "../ui/select";
-import { slider } from "../ui/slider";
+import { numberField, numbersField, searchField, selectField } from "../ui/field";
 import { emptyState } from "../ui/bits";
 import { icon } from "../ui/icons";
 import { commands } from "../ui/commands";
@@ -108,8 +107,8 @@ export function vendorRoom(): VendorRoom {
         const at = entries.findIndex((e) => e.id === source?.entry.id);
         void select(entries[(at + by + entries.length) % entries.length].id);
       };
-      ctx.command("room.prev", "◀", () => step(-1), t("Previous effect"));
-      ctx.command("room.next", "▶", () => step(1), t("Next effect"));
+      ctx.command("room.prev", t("Previous effect"), () => step(-1));
+      ctx.command("room.next", t("Next effect"), () => step(1));
       // U1.2 (Library L1-L2): each pick carries a sequence number. Files load side by side; a pick that a newer one has
       // overtaken stops when its file comes, before it shows anything, and the swaps run one at a time, so the last card
       // picked is always the one shown. A file that does not load clears "Đang tải" and rejects.
@@ -172,13 +171,6 @@ export function vendorRoom(): VendorRoom {
 
 // ---- The library's page (Studio v2 V4; UX11: in the main region, with the test rooms) ----------------------------------
 
-/** "nguyệt môn" and "Nguyet Mon" read the same: lower case, no accents, đ as d. */
-const fold = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase();
 type Entry = ReturnType<typeof list>[number];
 /** A card of the grid: a reference effect, or a test room of the project. `key` tells them apart ("room:<id>"). */
 type Card = { key: string; id: string; label: string; group: string; hay: string } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
@@ -316,6 +308,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     placeholder: t("Find a name, a group or a test room…"),
     hook: "library-search", class: "ui-input vx-search h-9 w-full max-w-[420px]",
     onInput: (text) => void commands.run("lib.search", text),
+    results: () => grid.cursor(),
   });
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
     count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),
@@ -374,15 +367,16 @@ export function libraryPanel(ctx: LibraryCtx) {
     ),
   );
   function filter() {
-    const words = fold(query).split(/\s+/).filter(Boolean);
+    const words = query.trim(),
+      wanted = finds(words);
     // Without a word, "all" is the effects; a search with no group reads the rooms too.
     const rooms = group === ROOMS_GROUP,
       filtered = !rooms && Object.values(filters).some(Boolean);
-    const shown = cards.filter((c) => (group ? c.group === group : words.length || c.group !== ROOMS_GROUP) && (rooms || asked(c)) && words.every((w) => c.hay.includes(w)));
+    const shown = cards.filter((c) => (group ? c.group === group : words || c.group !== ROOMS_GROUP) && (rooms || asked(c)) && wanted(c.hay));
     grid.set(shown);
     grid.select(picked?.key ?? null);
     title.textContent = nameOf(group);
-    count.textContent = words.length || filtered ? t("{n} results", { n: shown.length }) : String(shown.length);
+    count.textContent = words || filtered ? t("{n} results", { n: shown.length }) : String(shown.length);
     note.hidden = filterRow.hidden = rooms;
     clear.hidden = !filtered;
     for (const [key, b] of chips) b.setAttribute("aria-pressed", String(filters[key.slice(0, key.indexOf(":")) as Filter] === key.slice(key.indexOf(":") + 1)));
@@ -396,20 +390,15 @@ export function libraryPanel(ctx: LibraryCtx) {
   // ---- Inspector: the picked card ----
   const props = h("div", { data: { hook: "card-facts" }, class: "vx-cardprops flex flex-col gap-4 font-sans" });
   ctx.inspector.prepend(props);
-  const anchorSelect = select({
+  const anchorSelect = selectField({
     label: t("Anchor"),
-    size: "sm",
     value: anchor.kind,
     options: (Object.keys(ANCHORS) as AnchorKind[]).map((k) => ({ value: k, label: ANCHORS[k], disabled: (k === "tip" && !ctx.place.tip) || (k === "hilt" && !ctx.place.hilt) || (k === "socket" && !ctx.place.bones) })),
     onChange: (v) => void commands.run("lib.anchor", { kind: v }),
   });
-  const boneSelect = select({ label: t("Bone"), size: "sm", options: [], onChange: (v) => void commands.run("lib.anchor", { bone: v }) });
-  const offsets = (["x", "y", "z"] as const).map((axis, i) =>
-    input({ type: "number", step: "0.05", value: "0", class: "vx-offset", "aria-label": t("Offset {axis} (m)", { axis }), title: t("Offset {axis}, metres", { axis }), on: { change: (e: Event) => void commands.run("lib.anchor", { offset: i, value: +(e.target as HTMLInputElement).value || 0 }) } }),
-  );
-  for (const o of offsets) o.addEventListener("keydown", (e) => e.stopPropagation());
-  const scale = slider({ label: t("Scale"), min: 0.1, max: 3, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }) });
-  const scaleOut = h("output", { class: "vx-scaleout" }, "1.00");
+  const boneSelect = selectField({ label: t("Bone"), options: [], onChange: (v) => void commands.run("lib.anchor", { bone: v }) });
+  const offset = numbersField({ label: t("Offset (m)"), value: anchor.offset, onInput: (v) => v.forEach((value, i) => value !== anchor.offset[i] && void commands.run("lib.anchor", { offset: i, value })) });
+  const scale = numberField({ label: t("Scale"), min: 0.1, max: 3, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }) });
   function fillBones() {
     const names = socketsOf(ctx.place).map((b) => b.name);
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
@@ -445,7 +434,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     row(t("Its own cost"), cost ? costLine(cost) : viewing ? t("measuring…") : t("measured when it is tried on the stage"), "cost");
     if (placed?.entry.id === c.id) row(t("In the scene"), placed.cost ? costLine(placed.cost) : t("measuring…"), "scene-cost");
     row(t("Licence"), SOURCES[e.from].licence, "licence");
-    row(t("Original page"), h("a", { href: e.page, target: "_blank", rel: "noopener noreferrer" }, SOURCES[e.from].site + " ↗"), "page");
+    row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, SOURCES[e.from].site + " ↗"), "page");
     row("sha256", h("code", null, sha12(e)), "sha");
     row("three", t("{three} from the vendor, {PROJECT_THREE} in the project", { three: THUMBS[e.from].three, PROJECT_THREE }), "three");
     const kids: (Node | false)[] = [
@@ -471,12 +460,12 @@ export function libraryPanel(ctx: LibraryCtx) {
       kids.push(
         h(
           "div",
-          { class: "vx-place flex flex-col gap-2", role: "group", "aria-label": t("Place it in the scene") },
+          { class: "vx-place flex flex-col gap-1", role: "group", "aria-label": t("Place it in the scene") },
           h("h4", { class: HEAD }, t("Place it by the character")),
-          field({ label: t("Anchor"), control: anchorSelect.select }).root,
+          anchorSelect.root,
           boneSelect.root,
-          h("div", { class: "vx-offsets" }, h("span", { class: "ui-label" }, t("Offset (m)")), ...offsets),
-          h("div", { class: "vx-scale" }, h("span", { class: "ui-label whitespace-nowrap" }, t("Scale")), scale.root, scaleOut),
+          offset.root,
+          scale.root,
           h(
             "div",
             null,
@@ -599,12 +588,9 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (a.kind && a.kind in ANCHORS) anchor.kind = a.kind as AnchorKind;
     if (a.bone) anchor.bone = a.bone;
     if (a.offset !== undefined) anchor.offset[a.offset] = a.value ?? 0;
-    if (a.scale !== undefined) {
-      anchor.scale = a.scale;
-      scaleOut.textContent = a.scale.toFixed(2);
-    }
+    if (a.scale !== undefined) anchor.scale = a.scale;
     anchorSelect.select.value = anchor.kind;
-    offsets.forEach((o, i) => (o.value = String(anchor.offset[i])));
+    offset.set(anchor.offset);
     fillBones();
   }
   const g = t("VFX library");
@@ -631,7 +617,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   );
   offer("lib.filter", () => (Object.keys(FILTERS) as Filter[]).flatMap((kind) => FILTERS[kind].values.filter(([v]) => chips.has(`${kind}:${v}`)).map(([value, label]) => ({ args: { kind, value }, label: `${FILTERS[kind].label}: ${label}` }))));
   offer("lib.group", () => [...groupButtons.keys()].map((id) => ({ args: id, label: nameOf(id) })));
-  // The reference room moved to another effect by itself (its ◀ ▶, a note): its card is the chosen one.
+  // The reference room moved to another effect by itself (its two buttons, a note): its card is the chosen one.
   onShown = (id) => {
     const c = cardOf(id);
     if (c && c !== picked) choose(c);

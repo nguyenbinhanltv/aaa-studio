@@ -28,8 +28,8 @@ const INKS = [
   [t("Shards"), t("The gaps between the shards make the direction clear. Try it with the second trails off.")],
 ];
 const SHEETS = [
-  ["cuts", t("Draw the slash sheet")],
-  ["rings", t("Draw the ring sheet")],
+  ["cuts", t("Draw the slash sheet"), t("Slash sheet")],
+  ["rings", t("Draw the ring sheet"), t("Ring sheet")],
 ];
 const LAYERS = [
   { id: "echo", name: t("Second trails"), hint: t("Two trails that follow the main one.") },
@@ -198,8 +198,8 @@ export function brushRoom(): LabHost {
       drawings();
       note(t("Choose a cell to see the hit at 30 drawings a second. Turn off the glow and second trails to compare the strokes at the same moment."));
       // The pad paints the ink shown, or one of the two sheets of eight drawings (4 x 2 cells, top left first).
-      const sheets = SHEETS.map(([name, label]) => {
-        const b = ctx.command("room.sheet", label, () => onPad(name, label.slice(3)), t("Put the sheet of eight impact drawings on the drawing pad: four columns, two rows, the top left cell is drawing 1"));
+      const sheets = SHEETS.map(([name, label, sheet]) => {
+        const b = ctx.command("room.sheet", label, () => onPad(name, sheet), t("Put the sheet of eight impact drawings on the drawing pad: four columns, two rows, the top left cell is drawing 1"));
         b.dataset.sheet = name;
         return b;
       });
@@ -228,6 +228,8 @@ export function brushRoom(): LabHost {
         onPad(name, INKS[i][0]);
         redraw();
       }
+      // The other masks drawn on when the room was left show in the effect and the pictures too.
+      for (const name of Object.keys(set.maps)) if (ctx.drawn.has(`net-chem-${name}.png`)) onPad(name, name);
       choose(brush);
 
       unmount = () => {

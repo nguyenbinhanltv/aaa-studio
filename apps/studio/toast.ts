@@ -6,6 +6,8 @@
 //     message added to it. An error is role=alert, read at once;
 //   - a message stays by its length: 1.5 s plus 60 ms a character, at least 4 s (8 s for an error or a message with an
 //     action), at most 12 s. Every timer pauses while the pointer is over the stack or the focus is in it;
+//   - a message with an action shown right after a step ("Đã xóa … · Hoàn tác") goes once that step is undone another way
+//     (Ctrl+Z): its button would do nothing;
 //   - at most three. A new message pushes out the oldest one without an action; an action is pushed out only by a newer
 //     action (three actions and a plain message make four for a while).
 // U1.1: showFaults() turns the error channel (apps/studio/ui/errors.ts) into error messages with "Chép chi tiết".
@@ -13,6 +15,7 @@ import { t } from "./lang";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { onFault, report } from "./ui/errors";
+import { history } from "./ui/history";
 
 interface ToastOptions {
   /** An error is read out at once (role=alert). */
@@ -31,6 +34,8 @@ interface Shown {
   /** Time left, ms, counted from `since` while the timer runs. */
   left: number;
   since: number;
+  /** Stop watching the step it is about. */
+  unwatch?(): void;
 }
 const shown: Shown[] = [];
 let stack: HTMLElement | null = null;
@@ -63,6 +68,7 @@ function drop(t: Shown) {
   if (i < 0) return;
   shown.splice(i, 1);
   clearTimeout(t.timer);
+  t.unwatch?.();
   // The focus inside a message that goes (its action pressed) leaves no focus to wait for; nor does a pointer over an
   // empty stack.
   const hadFocus = t.el.contains(document.activeElement);
@@ -109,6 +115,8 @@ export function toast(text: string, o: ToastOptions = {}) {
       ),
   );
   t = { el, action: !!o.action, timer: 0, left: ms, since: 0 };
+  const step = o.action && !o.error ? history.made : null;
+  if (step) t.unwatch = history.watch(() => history.holds(step) || drop(t));
   root.append(el);
   shown.push(t);
   while (shown.length > MAX) {

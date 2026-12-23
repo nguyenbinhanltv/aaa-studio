@@ -93,12 +93,13 @@
   margin: 4px 0;
   font-variant-numeric: tabular-nums;
 }
-/* Over the viewport at the gaze target; fixed, placed by a transform written at most once a frame. */
+/* On the picture at the gaze target, under what else lies there; fixed, placed by a transform written at most once a
+   frame. */
 .rig-gaze-handle {
   position: fixed;
   left: -9px;
   top: -9px;
-  z-index: 20;
+  pointer-events: auto;
   width: 18px;
   height: 18px;
   border: 2px solid var(--st-gaze);

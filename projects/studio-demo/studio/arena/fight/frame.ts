@@ -183,10 +183,13 @@ export function stageFrame(st: Stage): StageFrame {
   const { preview } = previews({ S, echo: () => fightNow()?.echo() });
   // The construct fights back only through the fight: the button brings it in first.
   $("test").onclick = () => void slots.fight.load().then(toggleTest, (e) => console.warn("fight unavailable", e));
-  $("reset").onclick = () => {
+  /** The reset a person asks for, by the button or by X: the health and the places are the first ones again, and the fight
+   *  says why. */
+  function startOver() {
     reset();
     notice(say("The fight is reset", "Đã đặt lại trận đấu"));
-  };
+  }
+  $("reset").onclick = startOver;
   // Studio v3 W7: "Bảng màu" (#theme, C) went: the fight keeps one palette (projects/studio-demo/runtime/effects/theme.ts).
   colors();
   // The screen layer the renderer applies (no fighter's move dims it now).
@@ -359,7 +362,7 @@ export function stageFrame(st: Stage): StageFrame {
   // Studio v3 B2: the fight's slot. Its code is a chunk of its own (fight/runtime.ts); built from what the frame has, its
   // parry ring in the slot's group, and shown to the GPU before it counts as loaded (projects/studio-demo/studio/arena/warm.ts warmObject, under
   // the Studio's cover), so the first strike links no program. The fight is never given back: once in, it stays.
-  const core: FightCore = { studioPage, r, cast, S, standIn, rig, jolt, studioCtl, fx, vfx, kit, warnLight, pos, target, right, forward, move, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning, tick, preview };
+  const core: FightCore = { studioPage, r, cast, S, standIn, rig, jolt, studioCtl, fx, vfx, kit, warnLight, pos, target, right, forward, move, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, startOver, toggleTest, warning, tick, preview };
   slots.fight.bind(
     async (group, progress) => {
       const m = await import("./runtime");

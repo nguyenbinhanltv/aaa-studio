@@ -7,13 +7,14 @@
 // mesh (./mesh.ts) reads it for its buttons: a file is changed or turned there, the other two are built again.
 import { t } from "../../lang";
 import { h } from "../../ui/dom";
-import { button } from "../../ui/button";
+import { button, offWhy, WRAP } from "../../ui/button";
 import { commands } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { history } from "../../ui/history";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal } from "../../ui/store";
-import { errorWords, type Early } from "../api";
+import { errorWords, fileBytes, type Early } from "../api";
+import { changeScope } from "../scope";
 import { MESH_SOURCES, type MeshSource } from "../steps";
 import type { EarlyState, Workshop } from "./steps13";
 
@@ -32,16 +33,27 @@ const CHANGE: Record<Part, string> = { head: t("Change the head FBX"), body: t("
 export function meshSource(w: Workshop, E: EarlyState) {
   const here = computed(() => E.on() && (w.view() === "images" || w.view() === "candidates"));
   const source = computed<MeshSource>(() => E.data()?.meshSource ?? "tripo");
-  const files = computed(() => (E.data()?.candidates ?? {}) as Partial<Record<Part, { name?: string } | null>>);
+  const files = computed(() => (E.data()?.candidates ?? {}) as Partial<Record<Part, { url: string; name?: string; orientation?: number[] | null } | null>>);
   const both = computed(() => PARTS.every((p) => files()[p]));
   const busy = signal(false);
-  const why = () => (!here() ? t("only in the Images and Check meshes steps") : E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : busy() ? t("a file is being saved") : undefined);
+  /** The part whose file is on its way: a large one takes seconds, and its row says so. */
+  const reading = signal<Part | null>(null);
+  const why = () => (!here() ? t("only in the Images and Meshes steps") : E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : busy() ? t("a file is being saved") : undefined);
+  /** Why a button of these is off. The one pressed stays on while its save runs, or the keyboard would lose its place. */
+  const off = (b: HTMLButtonElement) => (busy() && b === document.activeElement ? undefined : why());
   const fileWhy = () => why() ?? (source() !== "file" ? t("only when the meshes come from your own files") : undefined);
 
-  /** One save on the character on view: what waits goes first, the answer is the step's new data. */
-  async function save(change: (id: string) => Promise<Early>, failed: (words: string) => string) {
+  /** One save on the character on view, after the one before it (Ctrl+Z may come while a file is being saved). */
+  let last: Promise<unknown> = Promise.resolve();
+  function save(change: (id: string) => Promise<Early>, failed: (words: string) => string): Promise<boolean> {
     const id = E.id();
-    if (!id || busy.peek()) return false;
+    if (!id) return Promise.resolve(false);
+    const mine = last.then(() => send(id, change, failed));
+    last = mine;
+    return mine;
+  }
+  /** What waits goes first; the answer is the step's new data. */
+  async function send(id: string, change: (id: string) => Promise<Early>, failed: (words: string) => string) {
     busy.set(true);
     try {
       await E.flush();
@@ -58,17 +70,67 @@ export function meshSource(w: Workshop, E: EarlyState) {
       busy.set(false);
     }
   }
-  const setSource = (next: MeshSource) => save((id) => w.api.patchEarly(id, { meshSource: next }), (e) => t("Could not change where the meshes come from: {e}", { e }));
+  /** The user's files as they were when another source took their place (it starts without them): they come back with
+   *  their choice, by its button or Ctrl+Z, while this page is open. */
+  const kept = new Map<string, { part: Part; name?: string; turns: number; file: Blob }[]>();
+  async function choice(id: string, next: MeshSource) {
+    const was = files.peek();
+    if (source.peek() === "file")
+      kept.set(
+        id,
+        await Promise.all(
+          PARTS.filter((p) => was[p]).map(async (part) => {
+            const { url, name, orientation } = was[part]!;
+            return { part, name, turns: (orientation?.[2] ?? 0) / 90, file: new Blob([await fileBytes(url)]) };
+          }),
+        ),
+      );
+    let d = await w.api.patchEarly(id, { meshSource: next });
+    if (next !== "file") return d;
+    for (const f of kept.get(id) ?? []) {
+      d = await w.api.putModel(id, f.part, f.file, f.name);
+      for (let i = 0; i < f.turns; i++) d = await w.api.patchEarly(id, { turn: f.part });
+    }
+    return d;
+  }
+  const setSource = (next: MeshSource) => save((id) => choice(id, next), (e) => t("Could not change where the meshes come from: {e}", { e }));
   async function choose(next: MeshSource) {
     const old = source.peek(),
-      id = E.id();
+      scope = changeScope(w, "images");
     if (next === old || !(await setSource(next))) return false;
-    const put = (v: MeshSource) => () => void (E.id() === id && !why() && setSource(v));
-    history.push({ label: t("Where the meshes come from"), undo: put(old), redo: put(next) });
+    const put = (v: MeshSource) => () => setSource(v);
+    history.push({ label: t("Where the meshes come from"), scope, undo: put(old), redo: put(next) });
     return next;
   }
 
   // ---- the user's files ----
+  /** How often a file was given for a mesh of a character: a turn is of the file it turned, and only that. */
+  const given = new Map<string, number>();
+  /** The part turned last, by a press or by Ctrl+Z: Meshes shows it from the front (./mesh.ts). */
+  const turned = signal<{ part: Part } | null>(null);
+  /** `times` quarter turns of a file, one save each: the server turns it one way only. */
+  async function quarters(part: Part, times: number) {
+    turned.set({ part });
+    reading.set(part);
+    const turnOne = (id: string) => w.api.patchEarly(id, { turn: part });
+    const ok = await save(
+      async (id) => {
+        for (let i = 1; i < times; i++) await turnOne(id);
+        return turnOne(id);
+      },
+      (e) => t("Could not turn the mesh: {e}", { e }),
+    );
+    reading.set(null);
+    return ok;
+  }
+  async function turn(part: Part) {
+    const key = E.id() + part,
+      was = given.get(key),
+      scope = changeScope(w, w.place.peek(), () => (source.peek() === "file" && given.get(key) === was ? undefined : t("a mesh file changed since")));
+    if (!(await quarters(part, 1))) return false;
+    history.push({ label: part === "head" ? t("Turn the head") : t("Turn the body"), scope, undo: () => quarters(part, 3), redo: () => quarters(part, 1) });
+    return true;
+  }
   let asked: Part = "head";
   const picker = h("input", { type: "file", accept: ".fbx", hidden: true, tabIndex: -1, "aria-hidden": "true" });
   picker.addEventListener("change", () => {
@@ -77,10 +139,16 @@ export function meshSource(w: Workshop, E: EarlyState) {
     if (f) void upload(asked, f);
   });
   async function upload(part: Part, file: Blob) {
-    const name = (file as File).name ?? "";
+    const name = (file as File).name ?? "",
+      key = E.id() + part;
+    reading.set(part);
     const ok = await save((id) => w.api.putModel(id, part, file, name), (e) => (part === "head" ? t("Could not use this file for the head: {e}", { e }) : t("Could not use this file for the body: {e}", { e })));
-    if (ok) w.note(part === "head" ? t("The head mesh is now the file {name}.", { name }) : t("The body mesh is now the file {name}.", { name }));
-    return ok;
+    reading.set(null);
+    if (!ok) return false;
+    given.set(key, (given.get(key) ?? 0) + 1);
+    history.moved();
+    w.note(part === "head" ? t("The head mesh is now the file {name}.", { name }) : t("The body mesh is now the file {name}.", { name }));
+    return true;
   }
 
   commands.add(
@@ -113,16 +181,16 @@ export function meshSource(w: Workshop, E: EarlyState) {
       group: GROUP,
       enabled: () => !fileWhy() && both(),
       why: () => fileWhy() ?? (!both() ? t("both the head and body meshes are needed") : undefined),
-      run: (part) => (part === "head" || part === "body" ? save((id) => w.api.patchEarly(id, { turn: part }), (e) => t("Could not turn the mesh: {e}", { e })) : false),
+      run: (part) => (part === "head" || part === "body" ? turn(part) : false),
     },
     {
       id: "avatar.toMeshes",
-      title: t("Go on to Check meshes"),
+      title: t("Go on to Meshes"),
       group: GROUP,
       keys: ["Shift+Y"],
       enabled: () => !fileWhy() && both() && w.view() === "images",
       why: () => fileWhy() ?? (!both() ? t("both the head and body files are needed") : t("only in the Images step")),
-      run: () => save((id) => w.api.useModels(id), (e) => t("Could not go on to Check meshes: {e}", { e })),
+      run: () => save((id) => w.api.useModels(id), (e) => t("Could not go on to Meshes: {e}", { e })),
     },
   );
   offer("avatar.meshSource", () => MESH_SOURCES.map((s) => ({ args: s, label: NAMES[s] })));
@@ -137,33 +205,33 @@ export function meshSource(w: Workshop, E: EarlyState) {
   const choices = MESH_SOURCES.map((s) => button({ variant: "outline", size: "sm", cmd: "avatar.meshSource", args: s, attrs: { data: { source: s }, title: SAYS[s] } }, NAMES[s]));
   const says = h("p", { class: "av-muted", "aria-live": "polite", data: { hook: "mesh-source" } });
   const rows = PARTS.map((p) => {
-    const name = h("dd", { data: { meshFile: p }, class: "truncate" });
+    const name = h("dd", { data: { meshFile: p }, class: "truncate", "aria-live": "polite" });
     const pick = button({ variant: "outline", size: "sm", cmd: "avatar.meshFile", args: p, attrs: { data: { pick: p } } }, PICK[p]);
     return { p, name, pick };
   });
-  const own = h("div", { class: "flex flex-col gap-2" }, h("dl", { class: "av-kv" }, rows.map(({ p, name }) => [h("dt", null, p === "head" ? t("Head") : t("Body")), name])), h("div", { class: "av-actions" }, rows.map((r) => r.pick)));
-  const pane = h("section", { class: "av-s13-pane av-sec mb-3", data: { pane: "mesh-source" }, "aria-label": title }, h("h4", null, title), h("div", { class: "av-actions", role: "group", "aria-label": title }, choices), says, own, picker);
+  const own = h("div", { class: "flex flex-col gap-2" }, h("dl", { class: "av-kv" }, rows.map(({ p, name }) => [h("dt", null, p === "head" ? t("Head") : t("Body")), name])), h("div", { class: "av-actions " + WRAP }, rows.map((r) => r.pick)));
+  const pane = h("section", { class: "av-s13-pane av-sec mb-3", data: { pane: "mesh-source" }, "aria-label": title }, h("h4", null, title), h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": title }, choices), says, own, picker);
   w.stepTools.append(pane);
   effect(() => {
     const s = source(),
       f = files(),
-      off = !!why();
+      now = reading();
     pane.hidden = !here() || w.view() !== "images" || !E.data();
     for (const b of choices) {
       pressed(b, b.dataset.source === s);
-      b.disabled = off;
+      offWhy(b, off(b));
     }
     if (says.textContent !== SAYS[s]) says.textContent = SAYS[s];
     own.hidden = s !== "file";
     for (const { p, name, pick } of rows) {
       const has = f[p],
-        said = has ? has.name || t("Received") : t("Not chosen yet"),
+        said = p === now ? t("Reading the file…") : has ? has.name || t("Received") : t("Not chosen yet"),
         words = has ? CHANGE[p] : PICK[p];
       if (name.textContent !== said) name.textContent = name.title = said;
       if (pick.textContent !== words) pick.textContent = words;
-      pick.disabled = off;
+      offWhy(pick, off(pick));
     }
   });
-  return { source, both, why, CHANGE };
+  return { source, both, off, reading, turned, CHANGE };
 }
 export type MeshSourceState = ReturnType<typeof meshSource>;

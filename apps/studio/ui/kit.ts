@@ -48,7 +48,7 @@ function buttons() {
 function fields() {
   const name = field({ label: "Tên chiêu", control: input({ placeholder: "Huyết Nhật" }), hint: "Tên hiện trong danh mục." });
   const frames = field({ label: "Số frame", control: input({ type: "number", value: "0", min: 1, max: 240 }), error: "Phải từ 1 đến 240." });
-  frames.control.addEventListener("input", () => {
+  frames.control.addEventListener("change", () => {
     const v = +frames.control.value;
     frames.error(v >= 1 && v <= 240 ? null : "Phải từ 1 đến 240.");
   });

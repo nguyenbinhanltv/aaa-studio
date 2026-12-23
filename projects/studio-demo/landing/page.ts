@@ -2,6 +2,7 @@
 //   One picture moves at a time: a calm round over those in view, or the one under the pointer, the finger or the focus.
 //   The button in the bar stops them all; with reduced motion they start stopped.
 //   A picture that was playing opens the Studio on the frame just seen.
+//   Without HIYUKI's model her pictures say so before they open an empty stage.
 const vi = document.documentElement.lang === 'vi'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -81,6 +82,24 @@ function onFrame(link: HTMLAnchorElement, from: string | undefined) {
 }
 for (const t of tiles) for (const type of ['click', 'auxclick']) t.addEventListener(type, () => onFrame(t, t.dataset.from))
 for (const type of ['click', 'auxclick']) stage.addEventListener(type, () => onFrame(stage, groups.find((g) => g.ariaPressed === 'true')?.dataset.from))
+
+// Her model is not in Git (docs/production/assets.md). It is asked for at the first click on one of her pictures, so the
+// page itself loads nothing of the Studio; a server that cannot tell lets the visitor through.
+const without = $<HTMLDialogElement>('without')
+let model: Promise<boolean> | undefined
+const hasModel = () =>
+  (model ??= fetch('/assets/hiyuki/HIYUKI.glb', { method: 'HEAD' }).then(
+    (r) => r.ok && !r.headers.get('content-type')?.includes('text/html'), // some servers answer a lost file with a page
+    () => true,
+  ))
+for (const link of document.querySelectorAll<HTMLAnchorElement>('[href*="ws=animation&item=hiyuki"]'))
+  link.addEventListener('click', async (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return // a new tab or window is the browser's
+    e.preventDefault()
+    if (await hasModel()) return location.assign(link.href)
+    without.querySelector('a')!.href = link.href
+    without.showModal()
+  })
 
 for (const g of groups)
   g.addEventListener('click', () => {

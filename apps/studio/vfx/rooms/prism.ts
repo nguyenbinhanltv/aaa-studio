@@ -9,7 +9,7 @@
 // in this browser like apps/studio/shaderlab.ts's presets (localStorage, at most 24) and go out and in as the lab's JSON;
 // the JSON of Cẩm Lý, Tam Ấn or Long Ấn gives its colours through adaptPalette(). The library's pages:
 // .agents/skills/aaa-combat-vfx/references/studio.md.
-import { num, t } from "../../lang";
+import { num, t, tn } from "../../lang";
 import * as T from "three";
 import { recipes, validate, adaptPalette, budget, caster, horizon, element, type Recipe } from "../../../../packages/vfx/library/prism.mjs";
 import { paintBrush } from "../../../../packages/vfx/library/brushes.mjs";
@@ -19,6 +19,7 @@ import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
 import { projectKey } from "../../project/storage";
+import { history } from "../../ui/history";
 import { libName } from "./names";
 
 const FPS = 60,
@@ -30,13 +31,15 @@ const FPS = 60,
   STORE = projectKey("prismPresets");
 // The lab's six layer buttons, in the order caster.seek() reads them.
 const LAYERS = [
-  { id: "slash", name: t("61 Slash trail"), hint: t("Two slash trails drawn from the mask (62).") },
-  { id: "bloom", name: "64 Bloom HDR", hint: t("The glow is chosen by brightness, threshold 1.01. Compare on and off at the same moment.") },
-  { id: "dissolve", name: t("65 Dissolve"), hint: t("One GLSL gate for the surface and the shards: off turns both off.") },
-  { id: "shards", name: t("66 GPU shards"), hint: t("Instanced shards, their age counted from absolute time. Try 1,650 ms.") },
-  { id: "network", name: t("67 Light veins"), hint: t("Two lines of energy on the main figure.") },
-  { id: "world", name: t("68 Scene change"), hint: t("The world of the ultimate: mountains, light rays, an eclipse.") },
+  { id: "slash", name: t("Slash trail"), hint: t("Two slash trails drawn from the mask.") },
+  { id: "bloom", name: "Bloom HDR", hint: t("The glow is chosen by brightness, threshold 1.01. Compare on and off at the same moment.") },
+  { id: "dissolve", name: t("Dissolve"), hint: t("One GLSL gate for the surface and the shards: off turns both off.") },
+  { id: "shards", name: t("GPU shards"), hint: t("Instanced shards, their age counted from absolute time. Try 1,650 ms.") },
+  { id: "network", name: t("Light veins"), hint: t("Two lines of energy on the main figure.") },
+  { id: "world", name: t("Scene change"), hint: t("The world of the ultimate: mountains, light rays, an eclipse.") },
 ];
+/** The rooms whose JSON has colours a recipe can take. */
+const COLOUR_ROOMS = "Cẩm Lý, Tam Ấn, Long Ấn"; // words: name
 const SHAPES = [
   { value: "silk", label: t("Silk") },
   { value: "flame", label: t("Fire") },
@@ -61,6 +64,17 @@ export interface PrismState {
   limit: number;
   gray: boolean;
 }
+
+const store = (): PrismItem[] => {
+  try {
+    const all = JSON.parse(localStorage.getItem(STORE) ?? "[]");
+    return Array.isArray(all) ? all : [];
+  } catch {
+    return [];
+  }
+};
+/** The open room shows the snapshots kept now, `at` chosen: one deleted can come back after the room was left. */
+let relist = (_at: number) => {};
 
 /** The checks the lab made on a snapshot before it took it; the mask decoded, 1024 x 256. */
 async function decode(v: Partial<PrismItem> | null) {
@@ -119,14 +133,12 @@ export function prismRoom(): LabHost {
       // layer acts, and always in the comparison with the sealed lab.
       const scene = new T.Scene();
       ctx.stage.dress(scene);
-      // One canvas per shape: the mask texture reads the one of the recipe's shape. The pad keeps each one's original.
-      // Each shape drawn once, then copied: a GPU's canvas 2D does not rasterize the same paths to the same pixels twice,
-      // and a theme's mask must be the pad's "Đặt lại" original pixel for pixel. One canvas per shape is painted on.
-      const brushes = new Map(SHAPES.map((s) => [s.value, paintBrush(s.value)]));
+      // One canvas per shape: the mask texture reads the one of the recipe's shape. The pad keeps each one's original, which
+      // a theme goes back to: a GPU's canvas 2D does not rasterize the same paths to the same pixels twice.
       const masks = new Map(
         SHAPES.map((s) => {
           const c = h("canvas", { width: 1024, height: 256 });
-          c.getContext("2d")!.drawImage(brushes.get(s.value)!, 0, 0);
+          c.getContext("2d")!.drawImage(paintBrush(s.value), 0, 0);
           return [s.value, c];
         }),
       );
@@ -216,7 +228,6 @@ export function prismRoom(): LabHost {
       });
 
       // ---- The panel. Every control is a command (labhost.ts).
-      const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
       const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
       const mark = (b: HTMLElement, on: boolean) => {
         b.classList.toggle("on", on);
@@ -229,7 +240,7 @@ export function prismRoom(): LabHost {
         form.edge.set(p.edge);
         form.emission.set(p.emission);
         form.speed.set(p.speed);
-        form.name.set(p.name);
+        title.set(p.name);
         draft = p.name;
         shape.set(p.shape);
         themes.forEach((b, i) => mark(b, recipes[i].name === p.name));
@@ -245,114 +256,21 @@ export function prismRoom(): LabHost {
         const canvas = masks.get(p.shape)!;
         mask.image = canvas;
         mask.needsUpdate = true;
-        board.attach({ canvas, erase: "clear", file: "slash.png", name: t("Slash trail · {label}", { label: SHAPES.find((s) => s.value === p.shape)!.label }) });
+        board.attach({ canvas, erase: "clear", file: "slash.png", id: p.shape, name: t("Slash trail · {label}", { label: SHAPES.find((s) => s.value === p.shape)!.label }) });
       }
       /** The lab's choose(): a recipe and its opening moment; the mask is the shape's drawing, or a snapshot's. */
       function choose(v: Recipe, img?: CanvasImageSource) {
         p = validate(v);
-        const g = masks.get(p.shape)!.getContext("2d")!;
-        g.save();
-        g.globalCompositeOperation = "copy";
-        g.drawImage(img ?? brushes.get(p.shape)!, 0, 0);
-        g.restore();
         attach();
+        board.show(img);
         noise();
         show();
         ctx.refresh();
         ctx.seek(Math.round(1340 / p.speed) * (FPS / 1000));
       }
 
-      head(t("61 Recipes"));
+      ctx.panel.append(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, t("Recipes")));
       const themes = recipes.map((v) => ctx.command("room.theme", libName(v.name), () => choose(v), t("{name}: {label}, pace {speed}×", { name: libName(v.name), label: SHAPES.find((s) => s.value === v.shape)!.label, speed: v.speed })));
-      ctx.choice(
-        "room.count",
-        t("Character"),
-        COUNTS,
-        String(look.count),
-        (v) => {
-          look.count = +v;
-          redraw();
-        },
-        t("One, three or seven figures share the particle budget (69)"),
-      );
-      ctx.toggle(
-        "room.gray",
-        t("Greyscale"),
-        look.gray,
-        (on) => {
-          look.gray = on;
-          view.canvas.style.filter = on ? "grayscale(1)" : "";
-        },
-        t("See the picture in greyscale to compare the shapes (a downloaded picture keeps its colours)"),
-      );
-      note(t("Try 1,650 ms to see the shards leave the figure. Change to 7 figures to check the particle limit."));
-      ctx.panel.append(stats);
-      ctx.slider(
-        "room.limit",
-        t("Particle budget"),
-        { min: 0, max: 1400, step: 100, value: look.limit },
-        (v) => {
-          look.limit = v;
-          redraw();
-        },
-        t("The most GPU shards for the whole group (69): the main figure takes 55%"),
-      );
-      ctx.command(
-        "room.capture",
-        t("Download the picture"),
-        () => {
-          redraw();
-          view.canvas.toBlob((b) => b && download("scene.png", b), "image/png");
-        },
-        t("Save the picture on show as a PNG file (in colour, even while you see it in greyscale)"),
-      );
-
-      // ---- 62: the slash mask on the paint pad.
-      head(t("62 Slash mask"));
-      const shape = ctx.choice(
-        "room.shape",
-        t("Lines"),
-        SHAPES,
-        p.shape,
-        (v) => {
-          const next = { ...p, shape: v };
-          try {
-            p = validate(next);
-          } catch {
-            return;
-          }
-          look.recipe = { ...p };
-          attach();
-          redraw();
-        },
-        t("The shape of the mask's brush stroke; each stroke keeps what you drew on it"),
-      );
-      const board = (pad = paintPad(ctx, {
-        changed() {
-          mask.needsUpdate = true;
-          redraw();
-        },
-        size: 31,
-      }));
-      ctx.panel.append(board.root);
-      note(t("Ink and eraser change the alpha channel. The horizontal axis goes from the tail to the tip. Use a 1024 × 256 PNG with a transparent background."));
-
-      // ---- 63: the elemental field and the recipe's colours.
-      head(t("63 Element pattern"));
-      const seedView = h("canvas", { width: 256, height: 256, class: "vx-field" });
-      ctx.panel.append(seedView);
-      ctx.command(
-        "room.roll",
-        t("New pattern"),
-        () => {
-          p = validate({ ...p, seed: (p.seed % 255) + 1 });
-          look.recipe = { ...p };
-          noise();
-          redraw();
-        },
-        t("Change the pattern's seed (1 to 255)"),
-      );
-      ctx.command("room.field", t("Download the pattern"), () => (field.image as HTMLCanvasElement).toBlob((b) => b && download("element.png", b), "image/png"), t("Save the element pattern as a PNG file"));
       /** One of the recipe's fields changed: validate() takes the whole recipe or refuses it. */
       function edit(next: Partial<Recipe>) {
         try {
@@ -382,37 +300,127 @@ export function prismRoom(): LabHost {
           },
           t("The move's pace (0.25 to 2): it changes the length of the source"),
         ),
-        name: ctx.text("room.name", t("Name"), p.name, (v) => (draft = v), t("The name of the saved copy (42 characters)")),
       };
-      (form.name.root.querySelector("input") as HTMLInputElement).maxLength = 42;
+      ctx.toggle(
+        "room.gray",
+        t("Greyscale"),
+        look.gray,
+        (on) => {
+          look.gray = on;
+          view.canvas.style.filter = on ? "grayscale(1)" : "";
+        },
+        t("See the picture in greyscale to compare the shapes (a downloaded picture keeps its colours)"),
+      );
+      ctx.command(
+        "room.capture",
+        t("Download the picture"),
+        () => {
+          redraw();
+          view.canvas.toBlob((b) => b && download("scene.png", b), "image/png");
+        },
+        t("Save the picture on show as a PNG file (in colour, even while you see it in greyscale)"),
+      );
+
+      // ---- 69: the casters and the particles they share.
+      ctx.fold("figures", t("Figures and particles"));
+      ctx.choice(
+        "room.count",
+        t("Character"),
+        COUNTS,
+        String(look.count),
+        (v) => {
+          look.count = +v;
+          redraw();
+        },
+        t("One, three or seven figures share the particle budget"),
+      );
+      note(t("Try 1,650 ms to see the shards leave the figure. Change to 7 figures to check the particle limit."));
+      ctx.panel.append(stats);
+      ctx.slider(
+        "room.limit",
+        t("Particle budget"),
+        { min: 0, max: 1400, step: 100, value: look.limit },
+        (v) => {
+          look.limit = v;
+          redraw();
+        },
+        t("The most GPU shards for the whole group: the main figure takes 55%"),
+      );
+
+      // ---- 62: the slash mask on the paint pad.
+      ctx.fold("mask", t("Slash mask"));
+      const shape = ctx.choice(
+        "room.shape",
+        t("Lines"),
+        SHAPES,
+        p.shape,
+        (v) => {
+          const next = { ...p, shape: v };
+          try {
+            p = validate(next);
+          } catch {
+            return;
+          }
+          look.recipe = { ...p };
+          attach();
+          redraw();
+        },
+        t("The shape of the mask's brush stroke; each stroke keeps what you drew on it"),
+      );
+      const board = (pad = paintPad(ctx, {
+        changed() {
+          mask.needsUpdate = true;
+          redraw();
+        },
+        size: 31,
+      }));
+      ctx.panel.append(board.root);
+      note(t("Ink and eraser change the alpha channel. The horizontal axis goes from the tail to the tip. Use a 1024 × 256 PNG with a transparent background."));
+
+      // ---- 63: the elemental field.
+      ctx.fold("pattern", t("Element pattern"));
+      const seedView = h("canvas", { width: 256, height: 256, class: "vx-field" });
+      ctx.panel.append(seedView);
+      ctx.command(
+        "room.roll",
+        t("New pattern"),
+        () => {
+          p = validate({ ...p, seed: (p.seed % 255) + 1 });
+          look.recipe = { ...p };
+          noise();
+          redraw();
+        },
+        t("Change the pattern's seed (1 to 255)"),
+      );
+      ctx.command("room.field", t("Download the pattern"), () => (field.image as HTMLCanvasElement).toBlob((b) => b && download("element.png", b), "image/png"), t("Save the element pattern as a PNG file"));
 
       // ---- 70: snapshots in this browser, out and in as JSON.
-      head(t("70 Collection"));
+      ctx.fold("copies", t("Collection"));
+      const title = ctx.text("room.name", t("Name"), p.name, (v) => (draft = v), t("The name of the saved copy (42 characters)"));
+      // A name, not a search: Esc does not empty it.
+      Object.assign(title.root.querySelector("input")!, { type: "text", maxLength: 42 });
       const shelf = h("div", { class: "chips vx-shelf" });
       ctx.panel.append(shelf);
-      const store = (): PrismItem[] => {
-        try {
-          const all = JSON.parse(localStorage.getItem(STORE) ?? "[]");
-          return Array.isArray(all) ? all.slice(0, KEEP) : [];
-        } catch {
-          return [];
-        }
-      };
-      let items: PrismItem[] = [];
+      let items: PrismItem[] = [],
+        chosen = -1;
       const label = (i: number) => `${i + 1} · ${libName(items[i].p.name)}`;
-      function keep(next: PrismItem[]) {
+      relist = (at) => {
+        items = store();
+        chosen = at;
+        list();
+      };
+      function keep(next: PrismItem[], at = chosen) {
         try {
           localStorage.setItem(STORE, JSON.stringify(next));
         } catch {
           ctx.toast(t("It could not be saved in the browser (no room left). Export the set to keep it."));
           return false;
         }
-        items = next;
-        list();
+        relist(at);
         return true;
       }
-      let chosen = -1;
       function list() {
+        const focused = [...shelf.children].indexOf(document.activeElement!);
         shelf.replaceChildren(
           ...items.map((_, i) => {
             const name = label(i);
@@ -422,6 +430,8 @@ export function prismRoom(): LabHost {
           }),
         );
         if (!items.length) shelf.append(h("em", { data: { hook: "room-note" }, class: "vx-note" }, t("No saved copies yet.")));
+        // Opening one by keyboard keeps the keyboard on it.
+        (shelf.children[focused] as HTMLElement | undefined)?.focus();
       }
       /** Open snapshot `i`: its recipe, mask and layers, at the recipe's opening moment. */
       async function load(i: number) {
@@ -447,10 +457,9 @@ export function prismRoom(): LabHost {
         t("Save a copy"),
         () => {
           if (items.length >= KEEP) return ctx.toast(t("24 copies at most."));
-          if (!keep([...items, snapshot()])) return;
-          chosen = items.length - 1;
-          list();
-          ctx.toast(t("{n} copies are kept in the browser.", { n: items.length }));
+          if (!keep([...items, snapshot()], items.length)) return;
+          board.saved();
+          ctx.toast(tn("{n} copy is kept in the browser.", "{n} copies are kept in the browser.", items.length));
         },
         t("Keep the recipe, the six layers and the mask being drawn in this browser (24 at most)"),
       );
@@ -459,11 +468,18 @@ export function prismRoom(): LabHost {
         t("Delete the copy"),
         () => {
           if (chosen < 0 || !items[chosen]) return ctx.toast(t("Choose a saved copy to delete."));
-          const gone = items[chosen].p.name;
-          keep(items.filter((_, i) => i !== chosen));
-          chosen = -1;
-          list();
-          ctx.toast(t("Deleted the copy \"{gone}\".", { gone }));
+          const at = chosen,
+            gone = items[at],
+            { name } = gone.p;
+          /** Out of its place, or back in it, in the set as it is then: copies may have been saved since, and the room left. */
+          const put = (back: PrismItem[]) => {
+            const all = store();
+            all.splice(at, 1 - back.length, ...back);
+            return keep(all, back.length ? at : -1);
+          };
+          if (!put([])) return;
+          const e = history.push({ label: t("Delete the copy {name}", { name }), by: "workspace", undo: () => void put([gone]), redo: () => void put([]) });
+          ctx.toast(t("Deleted the copy \"{gone}\".", { gone: name }), { action: { label: t("Undo"), run: () => history.take(e) } });
         },
         t("Delete the chosen copy from the browser"),
       );
@@ -494,23 +510,27 @@ export function prismRoom(): LabHost {
             const start = items.length;
             if (!keep([...items, ...incoming])) return;
             await load(start);
-            ctx.toast(t("Loaded {n} copies.", { n: incoming.length }));
+            ctx.toast(tn("Loaded {n} copy.", "Loaded {n} copies.", incoming.length));
           } catch {
             ctx.toast(t("Check the JSON and the limit of 24 copies."));
           }
         },
-        t("Load a JSON set of the Mixing Desk, or take the colours from the JSON of the rooms koi, trinity or wyrm"),
+        t("Load a JSON set of the Mixing Desk, or take the colours from the JSON of another room ({rooms})", { rooms: COLOUR_ROOMS }),
       );
-      note(t("Load a set, or take the colours from the JSON of the rooms koi, trinity or wyrm. Saved copies stay in this browser; export the set to take them with you."));
+      note(t("Load a set, or take the colours from the JSON of another room ({rooms}). Saved copies stay in this browser; export the set to take them with you.", { rooms: COLOUR_ROOMS }));
 
-      items = store();
-      list();
+      relist(-1);
+      // The other shapes drawn on when the room was left are put back at once: a recipe or a copy loaded later replaces them.
+      const opens = p;
+      for (const { value } of SHAPES) if (ctx.drawn.has(value)) (p = { ...opens, shape: value as Recipe["shape"] }), attach();
+      p = opens;
       attach();
       noise();
       show();
       redraw();
 
       unmount = () => {
+        relist = () => {};
         board.dispose();
         for (const u of units) u.dispose();
         sky.geometry.dispose();

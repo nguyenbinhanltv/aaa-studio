@@ -2,8 +2,9 @@
 /* What the Studio's panels hold (/studio). Two themes (styles/tokens.css): solid panels
    around the stage, no blur, the same colours on every backdrop. Where the panels stand: styles/shell.css (L4). */
 /* Studio v3 B3: the fight's HUD is in the page only in the Phòng tập (legacy-game-arena/hud/page.ts); the Studio
-   says what happens in a toast, not in the game's banner. */
-html.studio-shell #notice {
+   says what happens in a toast, not in the game's banner. While the fight has the controls the banner is the fight's:
+   why a key does nothing, what T changed, a broken guard, a fall. */
+html.studio-shell:not(.studio-practice) #notice {
   display: none !important;
 }
 #studio {
@@ -16,6 +17,10 @@ html.studio-shell #notice {
 }
 #studio button {
   pointer-events: auto;
+}
+/* A checkbox and a switch of the kit (ui/ui.css) keep their own box: none of the rules for a button of words below is
+   theirs. */
+#studio button:where(:not(.ui-checkbox, .ui-switch)) {
   font: inherit;
   color: inherit;
   background: none;
@@ -23,7 +28,7 @@ html.studio-shell #notice {
   cursor: pointer;
   text-shadow: none;
 }
-#studio :where(button:not(:disabled)):hover {
+#studio :where(button:not(:disabled, .ui-checkbox, .ui-switch)):hover {
   filter: none;
   background-color: var(--accent);
   color: var(--accent-foreground);
@@ -55,7 +60,7 @@ html.studio-shell #notice {
   flex-direction: column;
   gap: 4px;
 }
-#studio .sh-panel button {
+#studio .sh-panel button:where(:not(.ui-checkbox, .ui-switch)) {
   display: flex;
   width: 100%;
   align-items: center;
@@ -188,10 +193,11 @@ html.studio-shell #notice {
   font-size: var(--st-text-xs);
   font-weight: 600;
 }
+/* The whole picture, however the stage was cut: the pose and the ring are what one knows the note by. */
 #studio .st-notecard img {
   width: 84px;
-  height: 48px;
-  object-fit: cover;
+  max-height: 96px;
+  object-fit: contain;
   border-radius: var(--st-radius-sm);
   flex: none;
 }
@@ -241,8 +247,8 @@ html.studio-shell #notice {
 
 /* The note card: a dialog of the kit (apps/studio/ui/dialog.ts), as wide as the picture needs. */
 .ui-dialog.st-note {
-  width: min(1280px, 94vw);
-  max-width: none;
+  width: max-content;
+  max-width: min(1280px, 94vw);
 }
 .st-note-card {
   display: flex;
@@ -250,21 +256,27 @@ html.studio-shell #notice {
 }
 .st-note-pic {
   position: relative;
-  flex: 1;
+  flex: 0 1 auto;
+  align-self: flex-start;
   min-width: 0;
 }
 /* The game styles every canvas as a full-screen layer: not these two. */
 .st-note .st-note-pic canvas {
   position: static;
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
+  /* The whole picture and the buttons under it stay in view: 212 px is the card's margins, head and foot. */
+  max-height: max(220px, calc(100dvh - 212px));
   border-radius: var(--st-radius-md);
 }
 .st-note .st-note-pic canvas + canvas {
   position: absolute;
   inset: 0;
+  width: 100%;
   height: 100%;
+  max-height: none;
   cursor: crosshair;
   pointer-events: auto;
 }

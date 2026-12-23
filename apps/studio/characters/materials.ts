@@ -54,17 +54,15 @@ export function materialPanel(pane: HTMLElement, o: Common) {
       { id: "bytes", label: "GPU", num: true, title: t("An estimate: 4 bytes a pixel, a third more with mipmaps"), value: (t) => t.bytes, cell: (t) => MB(t.bytes) },
     ],
   });
-  pane.append(
-    h("div", { class: "lab-section" }, h("h4", null, t("The model's materials")), head, list),
-    h("div", { class: "lab-section" }, h("h4", null, "Texture"), h("div", { class: "lab-scroll" }, textures.root)),
-  );
+  const texture = h("div", { class: "lab-section" }, h("h4", null, "Texture"), h("div", { class: "lab-scroll" }, textures.root));
+  pane.append(h("div", { class: "lab-section" }, h("h4", null, t("The model's materials")), head, list), texture);
 
   const card = (m: MaterialRow) =>
     h(
       "div",
       { class: "ch-material", data: { material: m.name, type: m.type } },
       h("div", { class: "ch-material-head" }, h("strong", null, m.name), badge(m.type, "secondary")),
-      h("small", null, [t("{meshes} meshes · {triangles} triangles", { meshes: int(m.meshes), triangles: int(m.triangles) }), ...(m.transparent ? [t("transparent")] : []), ...(m.doubleSided ? [t("double-sided")] : [])].join(" · ")),
+      h("small", null, [m.meshes === 1 ? t("1 mesh · {triangles} triangles", { triangles: int(m.triangles) }) : t("{meshes} meshes · {triangles} triangles", { meshes: int(m.meshes), triangles: int(m.triangles) }), ...(m.transparent ? [t("transparent")] : []), ...(m.doubleSided ? [t("double-sided")] : [])].join(" · ")),
       m.textures.length
         ? h("dl", { class: "ch-slots" }, ...m.textures.flatMap((t) => [h("dt", null, t.slot), h("dd", null, `${t.texture} · ${px(t.width, t.height)}`)]))
         : h("small", { class: "ch-none" }, t("No textures")),
@@ -89,6 +87,7 @@ export function materialPanel(pane: HTMLElement, o: Common) {
           : h("p", { data: { hook: "item-hint" }, class: "ch-hint" }, t("No model on stage yet.")),
       );
       list.replaceChildren(...m.materials.map(card));
+      texture.hidden = !m.meshes;
       textures.set(m.textures);
     },
   );

@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 
-const { scanMaterials, findEntry } = await import('../apps/studio/shaderkeys.ts')
+const { scanMaterials, findEntry, titleOf, placeOf } = await import('../apps/studio/shaderkeys.ts')
 
 const mat = (name, uniforms) => Object.assign(new T.ShaderMaterial({ uniforms }), { name })
 /** A fight-like scene: an effect group, a pool of three sparks (each its own material, as pools clone them), a flash
@@ -44,6 +44,24 @@ assert.deepEqual(first.map((e) => e.visible), [true, false, true, false, true])
 // The old keys, worked out as the old lab did: visible ones first, then numbered by name.
 assert.deepEqual(first.map((e) => e.legacy), ['Trail', 'Spark#2', 'Spark', 'Spark#3', 'Flash'])
 console.log('keys', JSON.stringify(keys))
+// What the list calls them: what tells two apart first, no type every row shares, no id; a named place before the
+// unnamed ones of the scene, the Studio's floor last.
+assert.deepEqual(first.map(titleOf), ['uProgress · Trail', 'Spark · pool', 'Spark #2 · pool', 'Spark #3 · pool', 'Flash'])
+{
+  const s = new T.Scene(), at = (name, m) => { const g = new T.Group(); g.name = name; g.add(new T.Mesh(new T.PlaneGeometry(), m)); s.add(g) }
+  s.add(new T.Mesh(new T.PlaneGeometry(), mat('', { strength: { value: 1 } })))
+  at('stage:floor', mat('studio-grid', { uSize: { value: 1 } }))
+  at('node_01a26e75-a6b6-77d7-a36c-85b1e5a0cd81', mat('', { time: { value: 0 } }))
+  assert.deepEqual(scanMaterials(s).sort((a, b) => placeOf(a) - placeOf(b)).map(titleOf), ['time · node', 'strength', 'studio-grid · stage:floor'])
+}
+// Of the hidden ones, the parts of what stands on stage come before what draws nothing: a pool's free slots, an item
+// away (its group shows, with everything in it hidden). The scene has them the other way round.
+{
+  const s = new T.Scene(), group = (name, ...kids) => Object.assign(new T.Group(), { name }).add(...kids)
+  const part = (name, u, visible) => Object.assign(new T.Mesh(new T.PlaneGeometry(), mat('', { [u]: { value: 0 } })), { name, visible })
+  s.add(part('slot', 'sheet', false), part('slot', 'sheet', false), group('boss', part('cape', 'tint', false)), group('hero', group('hero_fx', part('', 'glow', false), part('', 'flow', true))))
+  assert.deepEqual(scanMaterials(s).sort((a, b) => placeOf(a) - placeOf(b)).map((e) => titleOf(e) + (e.visible ? '' : ' (hidden)')), ['glow · hero_fx (hidden)', 'flow · hero_fx', 'sheet · slot (hidden)', 'sheet #2 · slot (hidden)', 'tint · cape (hidden)'])
+}
 
 // Toggling visibility: another spark shows, the first one too, the effect group hides. No key moves.
 const byMaterial = (list) => new Map(list.map((e) => [e.material, e.key]))

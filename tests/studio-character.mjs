@@ -24,6 +24,13 @@
 // 6. UX7: the grid of pictures (each item shown has its own picture, kept over a reload; the list is remembered; ↑ ↓ ← →
 //    follow the cards), Khung xương and Wireframe on the stage (there for a skeleton only, following the item and the
 //    Rig tab), the item's cost in Hiệu năng in place of the moves' table, and no inert button in the workspace.
+// 7. Turned or zoomed by hand or by keys, the camera select reads Tùy chỉnh, so choosing the shot it was turned from brings it back; a
+//    view put back from a link or a note still names its shot. F6 comes to the picture, which says its keys; each turns or
+//    zooms a step, the arrows alone turn nothing, and where a page lies over the picture both are away.
+// 8. A character whose file is not on this computer (Tạ Hồi Yến, unless AAA_HOI_YEN_VRM gives it): the picture says so in
+//    Nhân vật, Hoạt ảnh and Kỹ năng VFX, with the way to Tài nguyên, and the Rig tab says it in place of zeros.
+// 9. A .glb or .vrm dropped on the picture comes on stage as one opened from the sheet; another file is told what is taken,
+//    and the browser opens none of them itself.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -32,6 +39,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { readGlb } from '../tools/studio/manifest.mjs'
+import { clipGlb } from './lib/clip-glb.mjs'
+import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 
 const outDir = buildDir('node tests/studio-character.mjs <buildDir>', true)
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
@@ -270,6 +279,20 @@ try {
   // ---- 5. a model from this machine ----
   const dummy = 'public/assets/dummy.glb', file = readGlb(dummy)
   await tab(page, 'tab:book')
+  // A file that does not open says why in the interface's words, never in the loader's.
+  const lone = { asset: { version: '2.0' }, buffers: [{ uri: 'khac.bin', byteLength: 12 }], bufferViews: [{ buffer: 0, byteLength: 12 }], accessors: [{ bufferView: 0, componentType: 5126, count: 1, type: 'VEC3' }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 }
+  const packed = { asset: { version: '2.0' }, extensionsUsed: ['KHR_draco_mesh_compression'], extensionsRequired: ['KHR_draco_mesh_compression'], scenes: [{ nodes: [] }], scene: 0 }
+  report.unread = {}
+  for (const [name, body, why] of [
+    ['hong.glb', 'not a model', 'tệp bị hỏng hoặc không phải model glTF 2.0'],
+    ['thieu.gltf', JSON.stringify(lone), 'tệp cần thêm tệp khác đi kèm; hãy xuất thành một tệp .glb duy nhất'],
+    ['nen.gltf', JSON.stringify(packed), 'tệp nén bằng Draco hoặc KTX2, Studio không đọc được; hãy xuất lại mà không nén kiểu này'],
+  ]) {
+    await page.setInputFiles('#studio input[type=file][data-local]', { name, mimeType: 'model/gltf-binary', buffer: Buffer.from(body) })
+    await page.waitForFunction((n) => [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].some((x) => x.textContent.includes(n)), name, { timeout: 10000 })
+    report.unread[name] = await ev((n) => [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].find((x) => x.textContent.includes(n)).textContent, name)
+    assert.equal(report.unread[name], `Không mở được ${name}: ${why}`, 'a model file that does not open')
+  }
   await page.setInputFiles('#studio input[type=file][data-local]', dummy)
   await page.waitForFunction(() => window.__studio.characters.local().length === 1, null, { timeout: 30000 })
   await page.waitForTimeout(1500)
@@ -287,6 +310,30 @@ try {
   await page.click(`#studio [data-hook="model-card"][data-id="${local.id}"] [data-cmd="char.drop"]`)
   await page.waitForTimeout(800)
   assert(!(await ev((id) => !!document.querySelector(`#studio [data-hook="model-card"], #studio [data-hook="tree-item"][data-item="${id}"]`), local.id)), 'the local model stays after Bỏ')
+  // Bỏ says so and can be taken back, from the message and with Ctrl+Z; the sheet, drawn anew at every choice, keeps the
+  // keyboard on the button that was pressed.
+  const at = () => ev(() => ({ item: window.__studio.state().item, models: window.__studio.characters.local().length, focus: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent.trim() }))
+  const press = async (sel) => { await page.focus(sel); await page.keyboard.press('Enter'); await page.waitForTimeout(1200); return at() }
+  const models = (n) => page.waitForFunction((k) => window.__studio.characters.local().length === k, n, { timeout: 30000 })
+  const card = (n, cmd) => `#studio [data-hook="model-card"]:nth-of-type(${n}) [data-cmd="${cmd}"]`
+  const sheet = (report.sheet = {})
+  sheet.said = await ev(() => [...document.querySelectorAll('[data-ui="toasts"] > *')].map((x) => x.textContent).find((x) => /^Đã bỏ/.test(x)))
+  assert.match(sheet.said ?? '', /^Đã bỏ dummy\.glb.*Hoàn tác/, 'Bỏ says nothing, or cannot be taken back')
+  await page.keyboard.press('Control+z')
+  await models(1)
+  await page.setInputFiles('#studio input[type=file][data-local]', { name: 'hai.glb', mimeType: 'model/gltf-binary', buffer: fs.readFileSync(dummy) })
+  await models(2)
+  await page.waitForTimeout(800)
+  sheet.see = await press(card(1, 'item.choose'))
+  sheet.last = await press(card(2, 'char.drop'))
+  sheet.none = await press(card(1, 'char.drop'))
+  await pick(page, 'w:xuyen-vu')
+  sheet.owner = await press('#studio [data-pane="book"] [data-cmd="item.choose"][data-item="ta-hoi-yen"]')
+  say('sheet', JSON.stringify(sheet))
+  assert.equal(sheet.see.focus, 'Xem dummy.glb', 'Xem loses the keyboard')
+  assert.deepEqual([sheet.last.models, sheet.last.focus], [1, 'Bỏ dummy.glb'], 'Bỏ loses the keyboard')
+  assert.deepEqual([sheet.none.models, sheet.none.focus], [0, 'Mở model từ máy…'], 'Bỏ on the last model loses the keyboard')
+  assert.deepEqual([sheet.owner.item, sheet.owner.focus], ['ta-hoi-yen', 'Xuyên Vũ'], 'the button to the owner loses the keyboard')
 
   // ---- 6. the grid, the stage's switches, the cost, no inert button ----
   await pick(page, 'hiyuki')
@@ -299,6 +346,8 @@ try {
   assert.equal(grid.view, 'grid', 'Nhân vật opens as a grid')
   for (const id of ['hiyuki', 'tacet', 'w:xuyen-vu']) if (!report.items[id].skipped) assert(grid.pictures[id] > 2000, `${id}: no picture in the grid ` + JSON.stringify(grid))
   assert.equal(new Set(Object.values(grid.pictures).filter(Boolean)).size, Object.values(grid.pictures).filter(Boolean).length, 'two items with one picture')
+  // The line under a card's name tells two items apart, so all of it shows.
+  assert.deepEqual(await ev(() => [...document.querySelectorAll('#studio [data-hook="tree-item"] em')].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)).map((e) => e.textContent)), [], 'cut off in the grid')
   const focus = () => ev(() => document.activeElement?.dataset.item ?? document.activeElement?.textContent.trim())
   await page.focus('#studio [data-hook="tree-item"][data-item="hiyuki"]')
   const walk = []
@@ -338,6 +387,24 @@ try {
   assert.equal(stageBar.elsewhere[0], true, 'an overlay left on has no switch in Hoạt ảnh')
   assert.deepEqual(stageBar.next.slice(1), ['false', 'false'], 'the switches do not follow a new item')
 
+  // What else the Rig tab draws stays on the picture in Hoạt ảnh and Kỹ năng VFX, which have no Rig tab: each has a switch on
+  // the picture while it is on. The ring of Hướng nhìn is part of the picture: a page over the picture covers it.
+  await pick(page, 'hiyuki')
+  await tab(page, 'tab:rig')
+  for (const c of ['rig.sockets', 'rig.gaze']) await page.click(`#studio [data-pane="rig"] [data-cmd="${c}"]`)
+  await page.click('#studio [data-pane="rig"] [data-mode="weight"]')
+  const switches = () => ev(() => [...document.querySelectorAll('#studio [data-ui="rig"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd + ' ' + b.getAttribute('aria-pressed')))
+  const ring = () => ev(() => { const r = document.querySelector('[data-hook="gaze-ring"]')?.getBoundingClientRect(); return r ? !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-hook="gaze-ring"]') : null })
+  await tab(page, 'ws:library'); const left = (report.rigLeft = { library: await ring() })
+  await tab(page, 'ws:animation'); Object.assign(left, { animation: await ring(), switches: await switches() })
+  for (const n of [2, 2, 2]) { const b = page.locator('#studio [data-ui="rig"] button').nth(n); if (!(await b.count())) break; await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200) }
+  Object.assign(left, { off: await switches(), added: await ev(() => window.__studio.rig.added()), focus: await ev(() => document.activeElement?.dataset.cmd) })
+  say('rig left on', JSON.stringify(left))
+  assert.deepEqual([left.library, left.animation], [false, true], 'the ring of Hướng nhìn over the page of Thư viện VFX, or not on the picture of Hoạt ảnh')
+  assert.deepEqual(left.switches, ['rig.skeleton false', 'rig.wire false', 'rig.sockets true', 'rig.gaze true', 'rig.mode true'], 'the Rig tab drew on the picture of Hoạt ảnh with no switch there')
+  assert.deepEqual([left.off, left.added, left.focus], [['rig.skeleton false', 'rig.wire false'], 0, 'rig.skeleton'], 'the switches on the picture do not turn it off, or lose the keyboard')
+  await tab(page, 'ws:character')
+
   await pick(page, 'hiyuki')
   await tab(page, 'dock:performance')
   await page.waitForTimeout(2600)
@@ -356,6 +423,95 @@ try {
   assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
   await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
+  // ---- 8. a character whose file is not on this computer ----
+  if (!hoiYen) {
+    const card = () => ev(() => { const c = document.querySelector('#studio [data-ui="stage-missing"]'); return c.checkVisibility() ? [c.innerText.replace(/\s+/g, ' ').trim(), ...[...c.querySelectorAll('button')].map((b) => b.dataset.cmd)] : null })
+    const rigTab = () => ev(() => { const p = document.querySelector('#studio [data-pane="rig"]'), m = p.querySelector('[data-hook="rig-missing"]'); return [m.hidden ? '' : m.textContent, p.querySelector('[data-fold="rig"]').checkVisibility(), p.querySelector('[data-cmd="rig.skeleton"]').title] })
+    await pick(page, 'ta-hoi-yen')
+    const gone = (report.missing = { rows: {} })
+    for (const ws of ['animation', 'vfx', 'library', 'character']) { await tab(page, 'ws:' + ws); await page.waitForTimeout(700); gone.rows[ws] = await card() }
+    await tab(page, 'tab:rig'); await page.waitForTimeout(1200)
+    gone.rig = await rigTab()
+    await pick(page, 'hiyuki'); await page.waitForTimeout(1200)
+    gone.back = [await card(), await rigTab()]
+    say('missing', JSON.stringify(gone))
+    const what = 'Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng Xie-Huiyan-v2.vrm, lưu rồi mở lại.'
+    assert.deepEqual(gone.rows, { animation: [what + ' Mở Tài nguyên', 'project.edit'], vfx: [what + ' Mở Tài nguyên', 'project.edit'], library: null, character: [what + ' Mở Tài nguyên', 'project.edit'] }, 'the empty stage does not say what is missing')
+    assert.deepEqual(gone.rig, [what, false, what], 'the Rig tab counts zeros for a file that is not there')
+    assert.deepEqual([gone.back[0], gone.back[1].slice(0, 2)], [null, ['', true]], 'the words stay with an item that is there')
+  }
+  // ---- 9. a file dropped on the picture ----
+  {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-drop-')), cdp = await page.context().newCDPSession(page)
+    const files = { 'Hộp.glb': clipGlb(), 'Mẫu.vrm': sampleVRM({ name: 'Mẫu' }), 'ảnh.png': 'not a model' }
+    for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(tmp, name), bytes)
+    const veil = () => ev(() => document.querySelector('#studio [data-hook="model-drop"]')?.checkVisibility() ?? false)
+    report.drop = {}
+    for (const [ws, name] of [['animation', 'Hộp.glb'], ['vfx', 'Mẫu.vrm'], ['character', 'ảnh.png']]) {
+      await tab(page, 'ws:' + ws)
+      const [x, y] = await ev(() => { const r = window.__studio.ui.viewport(); return [r.x + 60, r.y + 90] })
+      const drag = (type) => cdp.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [path.join(tmp, name)], dragOperationsMask: 1 } })
+      await drag('dragEnter'); await drag('dragOver'); await page.waitForTimeout(150)
+      const over = await veil()
+      await drag('drop'); await page.waitForTimeout(2500)
+      const now = await ev(() => ({ item: document.title.split(' · ').at(-1), kind: window.__studio.state().item.split(':')[0], drawn: window.__studio.characters.model().meshes > 0, clips: window.__studio.tl.list().length, said: [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].at(-1)?.textContent ?? '' }))
+      report.drop[name] = { over, after: await veil(), ws: await ev(() => document.documentElement.dataset.studioWs), tabs: page.context().pages().length, ...now }
+    }
+    fs.rmSync(tmp, { recursive: true, force: true })
+    say('drop', JSON.stringify(report.drop))
+    const { 'Hộp.glb': glb, 'Mẫu.vrm': vrm, 'ảnh.png': png } = report.drop
+    assert.deepEqual([glb.over, glb.after, glb.ws, glb.item, glb.kind, glb.drawn, glb.clips], [true, false, 'animation', 'Hộp.glb', 'local', true, 2], 'a .glb dropped on the picture')
+    assert.deepEqual([vrm.over, vrm.after, vrm.ws, vrm.item, vrm.kind, vrm.drawn], [true, false, 'vfx', 'Mẫu.vrm', 'local', true], 'a .vrm dropped on the picture')
+    assert.deepEqual([png.item, png.said], ['Mẫu.vrm', 'Không mở được ảnh.png: chỉ nhận .glb, .gltf hoặc .vrm tự chứa'], 'another file dropped on the picture')
+    assert.deepEqual([glb.tabs, vrm.tabs, png.tabs], [1, 1, 1], 'the browser opened the dropped file itself')
+    await pick(page, 'hiyuki')
+  }
+  // ---- 7. the way back after turning and zooming the picture ----
+  await tab(page, 'ws:character')
+  const view = () => ev(() => { const s = document.querySelector('#studio [data-act="shot"]'), c = window.__studio.snapshot(); return { value: s.value, text: s.selectedOptions[0].textContent, listed: [...s.options].filter((o) => !o.hidden).map((o) => o.value), shot: c.shot, cam: c.cam } })
+  await ev(() => window.__studio.commands.run('camera.shot', 'back')); await page.waitForTimeout(300)
+  await ev(() => window.__studio.restore(window.__studio.snapshot())); await page.waitForTimeout(400)
+  const put = await view()
+  assert.equal(put.value, 'back', 'a view put back from its link reads as turned by hand: ' + JSON.stringify(put))
+  const cell = await ev(() => { const r = window.__studio.ui.viewport(); return [r.x + r.width / 2, r.y + r.height / 2] })
+  report.view = { put }
+  for (const [how, turn] of [
+    ['drag', async () => { await page.mouse.move(...cell); await page.mouse.down(); await page.mouse.move(cell[0] + 120, cell[1] + 40, { steps: 5 }); await page.mouse.up() }],
+    ['wheel', async () => { await page.mouse.move(...cell); await page.mouse.wheel(0, 600) }],
+    ['keys', async () => { await page.focus('#studio [data-hook="picture"]'); await page.keyboard.press('Control+Shift+ArrowLeft'); await page.keyboard.press('Control+Shift+ArrowUp'); await page.keyboard.press('Control+ArrowUp') }],
+  ]) {
+    await ev(() => window.__studio.commands.run('camera.shot', 'full')); await page.waitForTimeout(200)
+    const was = await view()
+    await turn(); await page.waitForTimeout(300)
+    const turned = await view()
+    // The shot it was turned from is a choice like any other: the browser tells a change only when another row was chosen.
+    await page.selectOption('#studio [data-act="shot"]', 'full'); await page.waitForTimeout(300)
+    const back = await view()
+    report.view[how] = { was, turned, back }
+    assert.equal(was.value, 'full')
+    assert.deepEqual([turned.value, turned.text, turned.shot], ['', 'Tùy chỉnh', 'full'], `${how}: the camera select still names the shot: ` + JSON.stringify(turned))
+    assert.deepEqual(turned.listed, ['full', 'portrait', 'back'], how + ': the list of shots')
+    assert.deepEqual(back, was, how + ': choosing the shot does not bring the view back')
+  }
+  // By keyboard: F6 comes to the picture, which says what it is and its keys; an arrow alone stays the timeline's.
+  await ev(() => document.activeElement?.blur())
+  const reached = []
+  for (let i = 0; i < 8 && reached.at(-1) !== 'picture'; i++) { await page.keyboard.press('F6'); reached.push(await ev(() => document.activeElement?.dataset.hook ?? '')) }
+  assert.equal(reached.at(-1), 'picture', 'F6 does not come to the picture: ' + reached)
+  const said = await ev(() => { const p = document.activeElement; return [p.getAttribute('role'), p.getAttribute('aria-label'), ...p.getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id).textContent)] })
+  assert.deepEqual(said, ['application', 'Hình trên sân', 'HIYUKI', 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Ctrl+↑ ↓ lại gần hoặc ra xa'])
+  const each = {}
+  for (const key of ['Control+Shift+ArrowLeft', 'Control+Shift+ArrowRight', 'Control+Shift+ArrowUp', 'Control+Shift+ArrowDown', 'Control+ArrowUp', 'Control+ArrowDown', 'ArrowLeft', 'ArrowUp']) {
+    const a = (await view()).cam
+    await page.keyboard.press(key)
+    each[key] = (await view()).cam.map((v, i) => +(v - a[i]).toFixed(2) || 0)
+  }
+  assert.deepEqual(each, { 'Control+Shift+ArrowLeft': [-0.26, 0, 0], 'Control+Shift+ArrowRight': [0.26, 0, 0], 'Control+Shift+ArrowUp': [0, 0.17, 0], 'Control+Shift+ArrowDown': [0, -0.17, 0], 'Control+ArrowUp': [0, 0, -0.17], 'Control+ArrowDown': [0, 0, 0.17], ArrowLeft: [0, 0, 0], ArrowUp: [0, 0, 0] })
+  // Where a page lies over the picture neither it nor its keys are there.
+  await tab(page, 'ws:library')
+  assert.deepEqual(await ev(() => [document.querySelector('#studio [data-hook="picture"]').checkVisibility(), window.__studio.commands.list().find((c) => c.id === 'camera.left').enabled]), [false, false], 'the picture is reached behind the grid of Thư viện VFX')
+  report.view.keys.each = each
+  say('view', JSON.stringify(report.view))
   await page.close()
 
   // ---- 4. labels, and the pictures ----

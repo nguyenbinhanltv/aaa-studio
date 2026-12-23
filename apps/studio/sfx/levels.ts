@@ -1,7 +1,8 @@
 // UX12 (U3.11): "Mức phát" of the picked sound, beside the buttons that play it: the project's level of a named cue
 // (the cue-levels part of the working document, apps/studio/project/parts.ts), the one Phòng tập plays it at. A change is
-// heard at once; "Lưu trên máy" saves the document the way the project panel does (session.ts saveDocument()). Until then
-// it is unsaved work (U4.5): Đóng dự án names it, and a save in Tài nguyên carries it.
+// heard at once; "Lưu dự án" saves the document the way the project panel does (session.ts saveDocument()). Until then
+// it is unsaved work (U4.5): Đóng dự án names it, and a save in Tài nguyên carries it. Ctrl+Z takes a change back
+// whatever sound is on screen; after a save that level is not saved again, since nothing is written by itself.
 // Without the local API (a build served on its own) there is no document, so no row.
 import { t } from "../lang";
 import { cueLevels } from "../project/parts";
@@ -10,14 +11,13 @@ import { resources } from "../project/installed";
 import { askConflicts } from "../project/conflicts";
 import { projectErrorWords } from "../project/errors";
 import { connect, draft, lastSaved, saveDocument, trackUnsaved, watchDocument } from "../project/session";
-import { button } from "../ui/button";
+import { button, offWhy } from "../ui/button";
 import { h } from "../ui/dom";
 import { numberField } from "../ui/field";
+import { history } from "../ui/history";
 
-const UNSAVED = t("Not saved yet");
-
-/** `own`: the session takes what is to stop with the project. */
-export function soundLevels(own: (cleanup: () => void) => void) {
+/** `own`: the session takes what is to stop with the project; `nameOf`: what the list calls the sound of a cue's key. */
+export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: string) => string) {
   let key: string | null = null;
   /** The levels as heard now: the saved ones with this page's changes. */
   let changed: Record<string, number> = {};
@@ -26,8 +26,30 @@ export function soundLevels(own: (cleanup: () => void) => void) {
     return doc ? readPart(cueLevels, doc.state.extensions[cueLevels.id]) : {};
   };
   const now = () => ({ ...saved(), ...changed });
+  /** What is not saved, by name: the button saves every level, so the line beside it says whose they are; the sound on
+   *  screen alone needs no name. */
+  const unsaved = () => {
+    const keys = Object.keys(changed);
+    if (!keys.length) return "";
+    if (keys.length === 1 && keys[0] === key) return t("Not saved yet");
+    const names = keys.slice(0, 3).map(nameOf).join(", ");
+    return keys.length > 3 ? t("Not saved yet: {names} and {n} more", { names, n: keys.length - 3 }) : t("Not saved yet: {names}", { names });
+  };
+  /** The line and the button for what is not saved now. `said`: the outcome of a save, which stays until the next change. */
+  function tell(said = "") {
+    note.textContent = [unsaved(), said].filter(Boolean).join(". ");
+    offWhy(save, !Object.keys(changed).length && t("Every level is saved"));
+  }
+  /** Sound `k` at level `to`, heard at once. Back at the saved level, nothing of this sound is left to save. */
+  function put(k: string, to: number) {
+    if (to === (saved()[k] ?? 1)) delete changed[k];
+    else changed[k] = to;
+    cueLevels.apply?.(now(), lastSaved()?.revision ?? 0);
+    tell();
+  }
+  const drawLevel = (k: string) => level.set(Math.round((now()[k] ?? 1) * 100));
   const note = h("p", { class: "m-0 text-xs text-dim", role: "status" });
-  const save = button({ variant: "outline", size: "sm", disabled: true, attrs: { data: { act: "save-level" } }, onClick: () => void write() }, t("Save the project"));
+  const save = button({ variant: "outline", size: "sm", attrs: { data: { act: "save-level" }, title: t("Save every level changed here into the project") }, onClick: () => void write() }, t("Save the project"));
   const level = numberField({
     label: t("Level", "sound"),
     min: 0,
@@ -38,11 +60,13 @@ export function soundLevels(own: (cleanup: () => void) => void) {
     attrs: { title: t("This sound's level in the project, heard wherever the project plays it: the Training room, the clips and Hear it as in a fight") },
     onInput(v) {
       if (!key) return;
-      changed[key] = v / 100;
-      cueLevels.apply?.(now(), lastSaved()?.revision ?? 0);
-      save.disabled = false;
-      note.textContent = UNSAVED;
+      const k = key,
+        was = now()[k] ?? 1;
+      const back = (to: number) => () => (put(k, to), k === key && drawLevel(k));
+      put(k, v / 100);
+      history.push({ label: t("Level of {name}", { name: nameOf(k) }), by: "workspace", mergeKey: "sfx.level:" + k, undo: back(was), redo: back(v / 100) });
     },
+    onCommit: history.seal,
   });
   const root = h("div", { data: { hook: "sfx-level" }, class: "sfx-level flex flex-wrap items-center gap-3", hidden: true }, h("div", { class: "min-w-64 flex-1" }, level.root), save, note);
 
@@ -51,15 +75,10 @@ export function soundLevels(own: (cleanup: () => void) => void) {
   own(
     watchDocument((doc) => {
       const levels = saved();
-      let left = false;
-      for (const [k, v] of Object.entries(changed)) {
-        if ((levels[k] ?? 1) === v) delete changed[k];
-        else left = true;
-      }
-      if (left) cueLevels.apply?.(now(), doc.revision);
-      save.disabled = !left;
-      if (!left && note.textContent === UNSAVED) note.textContent = "";
-      if (key) level.set(Math.round((now()[key] ?? 1) * 100));
+      for (const [k, v] of Object.entries(changed)) if ((levels[k] ?? 1) === v) delete changed[k];
+      if (Object.keys(changed).length) cueLevels.apply?.(now(), doc.revision);
+      tell();
+      if (key) drawLevel(key);
     }),
   );
   own(
@@ -70,6 +89,7 @@ export function soundLevels(own: (cleanup: () => void) => void) {
       discard() {
         changed = {};
         cueLevels.apply?.(now(), lastSaved()?.revision ?? 0);
+        tell();
       },
     }),
   );
@@ -81,16 +101,13 @@ export function soundLevels(own: (cleanup: () => void) => void) {
     try {
       const { cues } = await resources();
       const { refused, joined } = await saveDocument({ ...draft(), id: crypto.randomUUID(), names: { entry: (_, k) => cues[k] }, ask: askConflicts });
-      const left = Object.keys(changed).length > 0;
-      note.textContent = [
-        left ? UNSAVED : t("Saved"),
-        joined.length ? t("Joined from another window: {joined}", { joined: joined.join(", ") }) : "",
-        ...refused.map((r) => r.message),
-      ].filter(Boolean).join(". ");
+      tell(
+        [Object.keys(changed).length ? "" : t("Saved"), joined.length ? t("Joined from another window: {joined}", { joined: joined.join(", ") }) : "", ...refused.map((r) => r.message)].filter(Boolean).join(". "),
+      );
     } catch (e) {
+      tell();
       note.textContent = projectErrorWords(e);
     }
-    save.disabled = !Object.keys(changed).length;
   }
 
   return {
@@ -106,8 +123,8 @@ export function soundLevels(own: (cleanup: () => void) => void) {
       } catch {
         return; // No local API: nothing to save to.
       }
-      level.set(Math.round((now()[k] ?? 1) * 100));
-      if (save.disabled) note.textContent = "";
+      drawLevel(k);
+      tell();
       root.hidden = false;
     },
   };

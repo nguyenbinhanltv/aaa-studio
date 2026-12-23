@@ -75,7 +75,7 @@ export function sourceStep(w: Workshop, E: EarlyState, box: HTMLElement) {
       keys: ["Shift+O"],
       enabled: () => !why(),
       why,
-      // A file given (a test, a drop) is uploaded; none opens the file picker. Rest args: the palette runs it bare.
+      // A file given (a test, a drop anywhere on the workshop, ../workspace.ts) is uploaded; none opens the file picker. Rest args: the palette runs it bare.
       run: (...a: unknown[]) => (a[0] instanceof Blob ? upload(a[0]) : void picker.click()),
     },
     {
@@ -108,16 +108,6 @@ export function sourceStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   const shown = h("div", { class: "av-checker", data: { hook: "avatar-source", zoombox: "" } }, img);
   const view = h("div", { class: "av-source", data: { pane: "source" } }, drop, bar, shown, picker);
   box.append(view);
-  // A picture dropped on the step.
-  view.addEventListener("dragover", (e) => {
-    if (here.peek() && !E.ro.peek()) e.preventDefault();
-  });
-  view.addEventListener("drop", (e) => {
-    const f = e.dataTransfer?.files?.[0];
-    if (!f || !here.peek()) return;
-    e.preventDefault();
-    void upload(f);
-  });
   effect(() => {
     const on = here(),
       pic = E.data()?.source ?? null,
