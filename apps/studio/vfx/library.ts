@@ -20,9 +20,7 @@ import { finds, fold } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
-import { input, field, searchField } from "../ui/field";
-import { select } from "../ui/select";
-import { slider } from "../ui/slider";
+import { numberField, numbersField, searchField, selectField } from "../ui/field";
 import { emptyState } from "../ui/bits";
 import { icon } from "../ui/icons";
 import { commands } from "../ui/commands";
@@ -100,8 +98,8 @@ export function vendorRoom(): VendorRoom {
         const at = entries.findIndex((e) => e.id === source?.entry.id);
         void select(entries[(at + by + entries.length) % entries.length].id);
       };
-      ctx.command("room.prev", "◀", () => step(-1), t("Previous effect"));
-      ctx.command("room.next", "▶", () => step(1), t("Next effect"));
+      ctx.command("room.prev", t("Previous effect"), () => step(-1));
+      ctx.command("room.next", t("Next effect"), () => step(1));
       // U1.2 (Library L1-L2): each pick carries a sequence number. Files load side by side; a pick that a newer one has
       // overtaken stops when its file comes, before it shows anything, and the swaps run one at a time, so the last card
       // picked is always the one shown. A file that does not load clears "Đang tải" and rejects.
@@ -333,20 +331,15 @@ export function libraryPanel(ctx: LibraryCtx) {
   // ---- Inspector: the picked card ----
   const props = h("div", { data: { hook: "card-facts" }, class: "vx-cardprops flex flex-col gap-4 font-sans" });
   ctx.inspector.prepend(props);
-  const anchorSelect = select({
+  const anchorSelect = selectField({
     label: t("Anchor"),
-    size: "sm",
     value: anchor.kind,
     options: (Object.keys(ANCHORS) as AnchorKind[]).map((k) => ({ value: k, label: ANCHORS[k], disabled: (k === "tip" && !ctx.place.tip) || (k === "hilt" && !ctx.place.hilt) || (k === "socket" && !ctx.place.bones) })),
     onChange: (v) => void commands.run("lib.anchor", { kind: v }),
   });
-  const boneSelect = select({ label: t("Bone"), size: "sm", options: [], onChange: (v) => void commands.run("lib.anchor", { bone: v }) });
-  const offsets = (["x", "y", "z"] as const).map((axis, i) =>
-    input({ type: "number", step: "0.05", value: "0", class: "vx-offset", "aria-label": t("Offset {axis} (m)", { axis }), title: t("Offset {axis}, metres", { axis }), on: { change: (e: Event) => void commands.run("lib.anchor", { offset: i, value: +(e.target as HTMLInputElement).value || 0 }) } }),
-  );
-  for (const o of offsets) o.addEventListener("keydown", (e) => e.stopPropagation());
-  const scale = slider({ label: t("Scale"), min: 0.1, max: 3, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }) });
-  const scaleOut = h("output", { class: "vx-scaleout" }, "1.00");
+  const boneSelect = selectField({ label: t("Bone"), options: [], onChange: (v) => void commands.run("lib.anchor", { bone: v }) });
+  const offset = numbersField({ label: t("Offset (m)"), value: anchor.offset, onInput: (v) => v.forEach((value, i) => value !== anchor.offset[i] && void commands.run("lib.anchor", { offset: i, value })) });
+  const scale = numberField({ label: t("Scale"), min: 0.1, max: 3, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }) });
   function fillBones() {
     const names = socketsOf(ctx.place).map((b) => b.name);
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
@@ -381,7 +374,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     row(t("Its own cost"), cost ? costLine(cost) : viewing ? t("measuring…") : t("measured when it is tried on the stage"), "cost");
     if (placed?.entry.id === c.id) row(t("In the scene"), placed.cost ? costLine(placed.cost) : t("measuring…"), "scene-cost");
     row(t("Licence"), "MIT · © 2026 00GameDevs", "licence");
-    row(t("Original page"), h("a", { href: e.page, target: "_blank", rel: "noopener noreferrer" }, "00gamedevs.com ↗"), "page");
+    row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, "00gamedevs.com ↗"), "page");
     row("sha256", h("code", null, sha12(e)), "sha");
     row("three", t("{three} from the vendor, {PROJECT_THREE} in the project", { three: thumbs.three, PROJECT_THREE }), "three");
     const kids: (Node | false)[] = [
@@ -405,12 +398,12 @@ export function libraryPanel(ctx: LibraryCtx) {
       kids.push(
         h(
           "div",
-          { class: "vx-place flex flex-col gap-2", role: "group", "aria-label": t("Place it in the scene") },
+          { class: "vx-place flex flex-col gap-1", role: "group", "aria-label": t("Place it in the scene") },
           h("h4", { class: HEAD }, t("Place it by the character")),
-          field({ label: t("Anchor"), control: anchorSelect.select }).root,
+          anchorSelect.root,
           boneSelect.root,
-          h("div", { class: "vx-offsets" }, h("span", { class: "ui-label" }, t("Offset (m)")), ...offsets),
-          h("div", { class: "vx-scale" }, h("span", { class: "ui-label whitespace-nowrap" }, t("Scale")), scale.root, scaleOut),
+          offset.root,
+          scale.root,
           h(
             "div",
             null,
@@ -501,12 +494,9 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (a.kind && a.kind in ANCHORS) anchor.kind = a.kind as AnchorKind;
     if (a.bone) anchor.bone = a.bone;
     if (a.offset !== undefined) anchor.offset[a.offset] = a.value ?? 0;
-    if (a.scale !== undefined) {
-      anchor.scale = a.scale;
-      scaleOut.textContent = a.scale.toFixed(2);
-    }
+    if (a.scale !== undefined) anchor.scale = a.scale;
     anchorSelect.select.value = anchor.kind;
-    offsets.forEach((o, i) => (o.value = String(anchor.offset[i])));
+    offset.set(anchor.offset);
     fillBones();
   }
   const g = t("VFX library");
@@ -519,7 +509,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     { id: "lib.unplace", title: t("Take the effect out of the scene"), group: g, enabled: () => !!placed, run: unplace },
     { id: "lib.anchor", title: t("Anchor, offset and scale of the effect in the scene"), group: g, run: (a) => setAnchor((a ?? {}) as Parameters<typeof setAnchor>[0]) },
   );
-  // The reference room moved to another effect by itself (its ◀ ▶, a note): its card is the chosen one.
+  // The reference room moved to another effect by itself (its two buttons, a note): its card is the chosen one.
   onShown = (id) => {
     const c = cardOf(id);
     if (c && c !== picked) choose(c);

@@ -24,6 +24,9 @@ import { slider } from "../ui/slider";
 import { select } from "../ui/select";
 import { h } from "../ui/dom";
 
+/** A row of a room's panel: the inspector's (ui/field.ts), its control under its name. */
+const row = (label: string, title: string | undefined, ...control: Node[]) => h("label", { class: "ui-numfield vx-row", title }, h("span", { class: "ui-label" }, label), ...control);
+
 // Studio v2 L1: a room's buttons are commands too. One id can name several buttons (eclipse's scenes): the argument is
 // the button's label, and with none the id's only button runs. Nothing runs when no room is open.
 const roomRuns = new Map<string, Map<string, () => void>>();
@@ -361,10 +364,10 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         });
         roomCommand(cmd, title ?? label);
         paint();
-        const row = h("label", { class: "vx-row", title }, h("span", null, label), s.root, out);
-        panel.append(row);
+        const root = row(label, title, s.root, out);
+        panel.append(root);
         return {
-          root: row,
+          root,
           set(to) {
             s.set(to);
             paint();
@@ -380,33 +383,33 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
           set(s.select.value);
         });
         roomCommand(cmd, title ?? label);
-        const row = h("label", { class: "vx-row", title }, h("span", null, label), s.root);
-        panel.append(row);
-        return { root: row, set: (to) => (s.select.value = to) };
+        const root = row(label, title, s.root);
+        panel.append(root);
+        return { root, set: (to) => (s.select.value = to) };
       },
       color(cmd, label, value, set, title) {
-        const input = h("input", { type: "color", value, class: "vx-color", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
+        const input = h("input", { type: "color", value, class: "ui-color", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
         roomValues.set(cmd, (to) => {
           if (typeof to !== "string" || !/^#[0-9a-f]{6}$/i.test(to)) return;
           input.value = to.toLowerCase();
           set(input.value);
         });
         roomCommand(cmd, title ?? label);
-        const row = h("label", { class: "vx-row", title }, h("span", null, label), input);
-        panel.append(row);
-        return { root: row, set: (to) => (input.value = to) };
+        const root = row(label, title, input);
+        panel.append(root);
+        return { root, set: (to) => (input.value = to) };
       },
       text(cmd, label, value, set, title) {
-        const input = h("input", { type: "search", value, class: "vx-text", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
+        const input = h("input", { type: "search", value, class: "ui-input", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
         roomValues.set(cmd, (to) => {
           if (typeof to !== "string") return;
           input.value = to;
           set(to);
         });
         roomCommand(cmd, title ?? label);
-        const row = h("label", { class: "vx-row", title }, h("span", null, label), input);
-        panel.append(row);
-        return { root: row, set: (to) => (input.value = to) };
+        const root = row(label, title, input);
+        panel.append(root);
+        return { root, set: (to) => (input.value = to) };
       },
       file(cmd, label, accept, read, title) {
         const input = h("input", { type: "file", accept, hidden: true, data: { cmd } });
@@ -462,8 +465,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
       roomCommand("room.stage", t("Shared stage: Light or Dark"));
       const choice = select({ options: modes.map((m) => ({ value: m, label: modeLabel(m) })), value: roomMode, size: "sm", label: t("Stage"), onChange: (to) => void commands.run("room.stage", to) });
       choice.select.dataset.cmd = "room.stage";
-      const row = h("label", { class: "vx-row", title: t("Shared stage: Light or Dark") }, h("span", null, t("Stage")), choice.root);
-      panel.prepend(row);
+      panel.prepend(row(t("Stage"), t("Shared stage: Light or Dark"), choice.root));
     }
     job.unwatch = host.watch(view.meter);
     open = Object.assign(job, { room, view, panel, added: true });

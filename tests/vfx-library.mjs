@@ -12,6 +12,8 @@
 //            frames; its second play links 0 programs; the scene's lights stay as many. host.tip() is the fight's
 //            fighter's (the stand-in's, which stands still), not HIYUKI's katana: the anchor is checked, not the swing
 //   cost     the frame-contract sample at frame 44 adds 2 draw calls
+//   panel    with the effect on the stage every control of Hiệu ứng has a name in words, a list's arrow is in its box and
+//            the link has the text's colour
 //   absent   no "Đặt vào cảnh" in the DOM for an effect outside tools/studio/vfx-scene-ok.json
 //   fail     (U1.2, a page of its own) the grid's, the dossier's and the rooms' chunks and one card's file, each
 //            blocked once: the grid's page and the Hồ sơ tab show "Không mở được …" (role=alert, data-lazy="failed")
@@ -259,6 +261,21 @@ try {
   assert(card.room === 'vendor' && card.active === 'vendor:' + id, 'the room does not show ' + id)
   assert(!card.buttons.some((b) => /bộ chiêu|hồ sơ/i.test(b)), 'a kit or dossier button: ' + card.buttons)
   assert(card.calls && card.calls.calls > 0 && !card.calls.whole, 'no cost of its own: ' + JSON.stringify(card.calls))
+
+  // The panel is the inspector's: every control says its name in words, a list's arrow stands in its box, and the link has
+  // the colour of the text, not the browser's own.
+  const look = await v(() => {
+    const p = document.querySelector('#studio [data-hook="card-facts"]').parentElement, inside = (a, b) => a.left >= b.left && a.right <= b.right
+    const shown = (s) => [...p.querySelectorAll(s)].filter((e) => e.checkVisibility())
+    return {
+      controls: shown('button, input, select').length,
+      nameless: shown('button, input, select').map((e) => e.getAttribute('aria-label') ?? e.labels?.[0]?.textContent ?? e.textContent).filter((n) => !/\p{L}{2}/u.test(n)),
+      arrowsOut: shown('select').filter((s) => !inside(s.parentElement.querySelector('svg').getBoundingClientRect(), s.getBoundingClientRect())).length,
+      link: getComputedStyle(p.querySelector('[data-fact="page"] a')).color === getComputedStyle(p.querySelector('[data-fact="page"]')).color,
+    }
+  })
+  say('panel', JSON.stringify(look))
+  assert(look.controls >= 9 && !look.nameless.length && !look.arrowsOut && look.link, 'the panel of an effect on the stage: ' + JSON.stringify(look))
 
   // ---- absent ----
   const outside = manifest.assets.map((e) => e.id).find((x) => !sceneOk.ok.includes(x))

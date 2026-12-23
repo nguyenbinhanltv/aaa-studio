@@ -43,7 +43,7 @@
 #studio .vx-hold-text {
   font-variant-numeric: tabular-nums;
 }
-/* A room's own controls (scene, particle family, the reference shelf's ◀ ▶) under the player's header. */
+/* A room's own controls (scene, particle family, the reference shelf's two buttons) under the player's header. */
 #studio .vx-rooms:empty {
   display: none;
 }
@@ -71,17 +71,11 @@
 }
 #studio .vx-roompanel .vx-row {
   width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  margin: 0;
 }
-#studio .vx-roompanel .vx-row > span {
-  flex: 0 0 30%;
-}
-#studio .vx-roompanel .vx-row input[type="range"] {
-  flex: 1;
-  min-width: 0;
+/* A room's longer names take a second line: nothing else says them in full. */
+#studio .vx-roompanel .vx-row > .ui-label {
+  white-space: normal;
 }
 #studio .vx-roompanel .vx-row output {
   flex: 0 0 34px;
@@ -129,22 +123,10 @@
 #studio .vx-pad button:disabled {
   opacity: 0.5;
 }
-/* V8: a list in a room's value row, and the label of a layer simulated on (Nguyệt Môn's embers). */
-#studio .vx-roompanel .vx-row .ui-select {
-  flex: 1;
-  min-width: 0;
-}
+/* V8: the label of a layer simulated on (Nguyệt Môn's embers). */
 #studio .vx-layer .vx-resim {
   font-size: var(--st-text-xs);
   color: var(--st-warn);
-}
-#studio .vx-roompanel .vx-row input.vx-color {
-  flex: 0 0 44px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--st-radius-sm);
-  background: none;
 }
 /* Tam Ấn's 30-frame measures, one row each. */
 #studio .vx-roompanel table.vx-bench {
@@ -161,14 +143,10 @@
 #studio .vx-roompanel table.vx-bench :is(th, td):first-child {
   text-align: left;
 }
-/* Cẩm Lý: the variants' icons, the search row and the socket table. */
+/* Cẩm Lý: the variants' icons and the socket table. */
 #studio .vx-roompanel button[data-cmd="room.variant"] canvas {
   width: 78px;
   height: 34px;
-}
-#studio .vx-roompanel .vx-row input.vx-text {
-  flex: 1;
-  min-width: 0;
 }
 #studio .vx-roompanel table.vx-sockets td {
   white-space: nowrap;
@@ -229,20 +207,6 @@
 #studio .vx-cardmeta {
   font-size: var(--st-text-xs);
   color: var(--muted-foreground);
-}
-#studio .vx-offsets,
-#studio .vx-scale {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-#studio .vx-offsets .vx-offset {
-  width: 4.5em;
-  height: 26px;
-  padding: 2px 4px;
-}
-#studio .vx-scale .ui-slider {
-  flex: 1 1 auto;
 }
 /* V9 · Bàn phối: the element field's preview, a picture in the panel, not a full-screen layer. */
 #studio .vx-roompanel canvas.vx-field {
