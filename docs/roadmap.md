@@ -10,9 +10,7 @@ Studio v3 is complete (startup and the error screen, the game removed from the p
 
 ### 1. Pay down open debt
 
-| Task | Done when |
-|---|---|
-| The sweeper reaches the missing parts | It sweeps commands with parameters, actions inside tabs and direct controls; 0 errors |
+Nothing is open. What the sweep still leaves out is listed at the end of the [audit](research/studio-audit.md).
 
 ### 2. Xưởng nhân vật
 
