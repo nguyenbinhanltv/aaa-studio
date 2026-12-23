@@ -44,8 +44,9 @@
   --st-mark: inset 0 0 0 1px color-mix(in oklab, var(--st-accent) 24%, transparent);
   --st-glow: var(--st-mark), 0 10px 15px -3px color-mix(in oklab, var(--st-accent) 10%, transparent), 0 4px 6px -4px color-mix(in oklab, var(--st-accent) 10%, transparent);
   --st-overlay: #00000099;
-  /* Under what floats: a dialog, a menu, the search box. */
-  --st-float: 0 7px 21px 0 #00000059, 0 1px 3px 0 #00000040;
+  /* Under what floats: a dialog, a menu, the search box. A shadow does not show on a dark panel, so here a light line
+     round it says where the layer ends. */
+  --st-float: 0 0 0 1px #ffffff33, 0 7px 21px 0 #00000059, 0 1px 3px 0 #00000040;
   /* What a shadow is mixed from. */
   --st-shadow: #000000;
   /* Under white words: a button that deletes, an error badge. */

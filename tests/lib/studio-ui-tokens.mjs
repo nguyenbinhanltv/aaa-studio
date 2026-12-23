@@ -116,6 +116,21 @@ export async function tokens({ open, outDir, colorScheme }) {
   }
   await closeLayers(page)
   await page.evaluate(() => window.__studio.backdrop('studio'))
+  // A layer over a panel of its own colour ends in a line one can see: a shadow alone does not show on a dark panel. The
+  // picture is read down through the foot of Âm lượng, which hangs over the inspector.
+  await show(page, 'panel:audio')
+  await page.waitForTimeout(300)
+  const foot = await page.evaluate(() => { const r = document.querySelector('#studio [data-ui="panel:audio"]').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.bottom) - 6, width: 1, height: 12 } })
+  report.layerEdge = await page.evaluate(async (png) => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + png
+    await img.decode()
+    const g = Object.assign(document.createElement('canvas'), { width: 1, height: img.height }).getContext('2d')
+    g.drawImage(img, 0, 0)
+    const lum = (y) => { const [r, gr, b] = [...g.getImageData(0, y, 1, 1).data].map((x) => (x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * gr + 0.0722 * b + 0.05 }
+    return Math.max(...[...Array(img.height).keys()].map((y) => Math.max(lum(0) / lum(y), lum(y) / lum(0))))
+  }, (await page.screenshot({ clip: foot })).toString('base64'))
+  await closeLayers(page)
   report.minFont = [minFont.min, minFont.minAt]
   report.shouty = [...shouty]
 
@@ -232,6 +247,7 @@ export async function tokens({ open, outDir, colorScheme }) {
   assert.equal(report.pairs.theme, colorScheme, 'the theme on the page')
   for (const x of report.textRatios) assert(x >= 4.5, 'a word colour under 4.5:1: ' + report.textRatios.join(' '))
   for (const [k, r] of Object.entries(report.ratios)) for (const x of [r].flat()) assert(x >= 3, `${k} under 3:1: ${x}`)
+  assert(report.layerEdge >= (colorScheme === 'dark' ? 1.6 : 1.25), 'the edge of a floating layer over a panel: ' + report.layerEdge.toFixed(2) + ':1')
   assert(report.focus.reached >= 20, 'Tab reached only ' + report.focus.reached)
   assert.deepEqual(report.focus.thin, [], 'controls without a 2 px focus ring')
   assert(report.minFont[0] >= 12, 'smallest font ' + report.minFont.join(' at '))
