@@ -575,11 +575,26 @@ try {
     const facts = (x) => v(async (x) => {
       await window.__studio.vfx.library().view(x)
       const p = document.querySelector('#studio [data-hook="card-facts"]')
-      return { colours: p.querySelectorAll('[data-hook="tweaks"] input[type="color"]').length, numbers: [...p.querySelectorAll('[data-hook="tweak"]')].map((e) => e.dataset.setting), gpu: p.querySelector('[data-fact="gpu"]')?.textContent ?? '', place: !!p.querySelector('[data-cmd="lib.place"], [data-cmd="lib.unplace"]'), text: p.textContent }
+      return { colours: p.querySelectorAll('[data-hook="tweaks"] input[type="color"]').length, numbers: [...p.querySelectorAll('[data-hook="tweak"]')].map((e) => e.dataset.setting), gpu: p.querySelector('[data-fact="gpu"]')?.textContent ?? '', scene: p.querySelector('[data-fact="scene-gpu"]')?.textContent ?? '', place: !!p.querySelector('[data-cmd="lib.place"], [data-cmd="lib.unplace"]'), text: p.textContent }
     }, x)
     const rain = await facts('eteru-downpour'), snow = await facts('eteru-light-snow'), wall = await facts('eteru-curtain-of-fire'), camp = await facts('eteru-campfire')
     assert.deepEqual([rain.colours, rain.numbers, snow.colours], [3, ['scale', 'density', 'rate', 'seed'], 2], 'controls: ' + JSON.stringify([rain, snow]))
-    assert(eteru.assets.every((e) => e.gpu) && /ms/.test(rain.gpu) && /bản nhẹ/.test(camp.gpu), 'GPU: ' + rain.gpu + ' | ' + camp.gpu)
+    assert(eteru.assets.every((e) => e.gpu) && /ms/.test(rain.gpu) && !rain.scene && /^bản nhẹ: /.test(camp.scene), 'GPU: ' + rain.gpu + ' | ' + camp.gpu + ' | ' + camp.scene)
+    // Each time on one line of the card, a number with its unit.
+    const lines = await v(async (ids) => {
+      const bad = []
+      for (const id of ids) {
+        await window.__studio.vfx.library().view(id)
+        for (const e of document.querySelectorAll('#studio [data-hook="card-facts"] :is([data-fact="gpu"], [data-fact="scene-gpu"])')) {
+          const r = document.createRange()
+          r.selectNodeContents(e)
+          const n = new Set([...r.getClientRects()].map((k) => Math.round(k.top))).size
+          if (n !== 1) bad.push(`${id}: ${n} lines: ${e.textContent}`)
+        }
+      }
+      return bad
+    }, eteru.assets.filter((e) => e.sceneGpu).map((e) => e.id))
+    assert(eteru.assets.some((e) => e.sceneGpu) && !lines.length, lines.length + ' GPU times on more than one line: ' + lines[0])
     assert(camp.place && !wall.place && /bản nhẹ nhất/.test(wall.text), 'the heavy one: ' + wall.text)
     await v(() => window.__studio.vfx.library().view('fireball'))
     assert.equal(await v(() => document.querySelectorAll('#studio [data-hook="card-facts"] [data-hook="tweaks"]').length), 0, 'an effect of 00GameDevs has controls')
