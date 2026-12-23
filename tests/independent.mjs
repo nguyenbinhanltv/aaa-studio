@@ -130,6 +130,8 @@ try {
   // It opens where its first model will stand, and Vật liệu says once that there is none.
   assert.equal(await p.evaluate(() => document.querySelector('#studio').dataset.ws), 'character')
   await p.click('#studio [data-ui="tab:materials"]')
+  // The tab draws its numbers in the turn after it opens; a fast machine reads it before that.
+  await p.waitForSelector('#studio [data-pane="materials"] [data-hook="item-hint"]')
   assert.equal(await p.evaluate(() => document.querySelector('#studio [data-pane="materials"]').innerText.trim().split(/\s*\n\s*/).join(' | ')), 'Vật liệu của model | Chưa có model trên sân.')
   // At 1024 px the list opens over the picture: the cards that say how to begin stand beside it.
   await p.setViewportSize({ width: 1024, height: 768 })

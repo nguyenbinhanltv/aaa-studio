@@ -137,7 +137,7 @@ export async function fields({ open, outDir, errors }) {
     const now = async () => JSON.stringify([await at.inputValue(), await value(), (await rows()).undo.length])
     const was = await now()
     await at.focus()
-    await page.keyboard.press('Control+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('7')
     const typed = await at.inputValue()
     await page.keyboard.press('Escape'); await wait(150)
@@ -149,7 +149,7 @@ export async function fields({ open, outDir, errors }) {
   const uniform = (key, name) => () => ev(([k, n]) => window.__studio.shader.value(k, n), [key, name])
   await half('a uniform', box, uniform(prog.key, uname))
   await box.focus()
-  await page.keyboard.press('Control+a')
+  await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('0.25')
   await page.keyboard.press('Enter')
   await page.keyboard.type('9')
@@ -177,7 +177,7 @@ export async function fields({ open, outDir, errors }) {
 
   // ---- Ctrl+Z in the box ------------------------------------------------------------------------------------------
   report.box = {}
-  const type = async (at, text) => { await at.focus(); await page.keyboard.press('Control+a'); await page.keyboard.type(text) }
+  const type = async (at, text) => { await at.focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type(text) }
   const within = async (name, at, value, by, steps) => {
     // What the box says, what its slider says (the box again without one), and what is set.
     const now = async () => [+(await at.inputValue()), +(await at.evaluate((b) => (b.parentElement.querySelector('input[type="range"]') ?? b).value)), +(await value())]
@@ -187,14 +187,14 @@ export async function fields({ open, outDir, errors }) {
     await page.keyboard.press('Enter'); await wait(120)
     const entered = await now(), recorded = (await depth()) - from
     await page.keyboard.type('5')
-    await page.keyboard.press('Control+z'); await wait(120)
+    await page.keyboard.press('ControlOrMeta+z'); await wait(120)
     const digit = await now()
     await type(at, by)
     await page.keyboard.press('Enter')
-    await page.keyboard.press('Control+z'); await wait(120)
+    await page.keyboard.press('ControlOrMeta+z'); await wait(120)
     // The box's own undo: it may first give back the same number, typed twice, and Chrome makes one step of the digits or,
     // on a busy machine, one of each.
-    for (let i = 0; !recorded && i < by.length && +(await at.inputValue()) !== start[0]; i++) { await page.keyboard.press('Control+z'); await wait(120) }
+    for (let i = 0; !recorded && i < by.length && +(await at.inputValue()) !== start[0]; i++) { await page.keyboard.press('ControlOrMeta+z'); await wait(120) }
     const back = await now(), focus = await at.evaluate((b) => b === document.activeElement)
     await type(at, by)
     await page.keyboard.press('Enter')
@@ -231,7 +231,7 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => void window.__studio.commands.run('shader.savePreset'))
   const nameBox = page.locator('[data-dialog="shader-preset"] input')
   await nameBox.waitFor()
-  await nameBox.press('Control+a')
+  await nameBox.press('ControlOrMeta+a')
   await nameBox.press('Backspace')
   await ev(() => {
     const e = document.querySelector('[data-dialog="shader-preset"] [data-hook="field-error"]')
@@ -348,13 +348,13 @@ export async function fields({ open, outDir, errors }) {
   for (const k of NV) assert(near(redoneVfx[k], first[k]), `Ctrl+Shift+Z in Kỹ năng VFX redid ${k} of Nhân vật`)
   for (const k of Object.keys(first)) assert(near(redone[k], edited[k]), `Ctrl+Shift+Z x3 in Nhân vật: ${k} is ${redone[k]}, edited ${edited[k]}`)
   // Ctrl+Y redoes too, Ctrl+Z in a text field is the field's.
-  await page.keyboard.press('Control+z'); await wait(100)
-  await page.keyboard.press('Control+y'); await wait(100)
+  await page.keyboard.press('ControlOrMeta+z'); await wait(100)
+  await page.keyboard.press('ControlOrMeta+y'); await wait(100)
   report.ctrlY = (await read()).speed === edited.speed
   await page.focus('#studio [data-hook="tree-find"]')
   const inText = (await stack()).undo.length
   await page.keyboard.type('ab')
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   report.textField = { before: inText, after: (await stack()).undo.length, speed: (await read()).speed }
   await ev(() => { const f = document.querySelector('#studio [data-hook="tree-find"]'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.blur() })
   assert(report.ctrlY, 'Ctrl+Y does not redo')
@@ -388,7 +388,7 @@ export async function fields({ open, outDir, errors }) {
   await page.click('#studio [data-cmd="shader.removePreset"][aria-label="Xóa preset l6-test"]')
   const offered = await undoToast('Đã xóa preset').count()
   await ev(() => document.activeElement?.blur())
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   report.toasts.stale = { offered, back: await ev(() => window.__studio.shader.presets().includes('l6-test')), left: await undoToast('Đã xóa preset').count() }
   await ev(() => window.__studio.shader.remove('l6-test'))
   assert.deepEqual(report.toasts.stale, { offered: 1, back: true, left: 0 }, 'Xóa preset, Ctrl+Z: ' + JSON.stringify(report.toasts.stale))

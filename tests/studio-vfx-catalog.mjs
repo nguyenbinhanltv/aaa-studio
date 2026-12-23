@@ -74,7 +74,7 @@ try {
   if (process.env.SHOTS) await page.screenshot({ path: 'work/studio/library-test.jpg' })
   await page.click('[data-cmd="lib.group"][data-group="all"]')
   await page.waitForSelector('[data-hook="card"][data-fx]')
-  assert.equal(await js(async () => (await __studio.vfx.catalog()).length), 140) // 100 of 00GameDevs, 40 of Eteru
+  assert.equal(await js(async () => (await __studio.vfx.catalog()).length), 180) // 100 of 00GameDevs, 80 of Eteru
   await page.fill('[data-hook="library-search"]', 'huyet hoa')
   assert.equal(await page.locator('[data-hook="card"][data-room]').count(), 1)
   await page.dblclick('[data-hook="card"][data-room="huyet-hoa"]') // chosen, then opened
