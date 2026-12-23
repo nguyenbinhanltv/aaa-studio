@@ -151,7 +151,7 @@ export function koiRoom(): LabHost {
         const wanted = finds(text);
         // A style, not `hidden`: the buttons' own display would win over the attribute.
         names.forEach(({ b }, i) => (b.style.display = wanted(fold(libName(look.variants[i].name))) ? "" : "none"));
-      }, t("Find a move by name"));
+      }, t("Find a move by name"), () => names.map(({ b }) => b));
       const names = look.variants.map((p, i) => {
         const b = ctx.command("room.variant", libName(p.name), () => choose(i), t("{name}: see and edit this move", { name: libName(p.name) }));
         const c = document.createElement("canvas");

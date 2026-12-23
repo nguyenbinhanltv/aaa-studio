@@ -472,8 +472,31 @@ try {
       check.equal(linked, 0, id + ': playing after warm() linked ' + linked + ' programs')
       rows.push([id, first.colors, await stats()])
     }
-    // The tint, on a sample that has one; the backdrop switch only shows for the distortion sample.
+    // The backdrop switch only shows for the distortion sample.
     check.equal(await page.isVisible('#studio [data-cmd="room.backdrop"]'), false)
+    // The search as in the Studio's other lists: the words in any order, ArrowDown to the first found, Enter takes it.
+    const find = page.locator('#studio [data-cmd="room.find"]')
+    await find.fill('spell indicator')
+    const found = await page.$$eval('#studio button[data-cmd="room.sample"]:not([hidden])', (b) => b.map((e) => e.dataset.id))
+    await find.fill('indicator spell')
+    check.deepEqual(await page.$$eval('#studio button[data-cmd="room.sample"]:not([hidden])', (b) => b.map((e) => e.dataset.id)), found, 'two words the other way round')
+    check(found.length > 0 && found.length < 66, 'the search finds ' + found.length)
+    await find.press('ArrowDown')
+    check.equal(await v(() => document.activeElement.dataset.id), found[0], 'ArrowDown does not go to the first sample found')
+    await find.press('Enter')
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === 'mat:' + id, found[0], { timeout: 5000 }).catch(() => check(false, 'Enter does not open the first sample found'))
+    // A colour picked for a sample is there again when the room is.
+    await cmd('room.sample', manifest.assets.find((a) => a.id === 'custom-fire').name)
+    await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'mat:custom-fire', null, { timeout: 20000 })
+    await v(() => window.__studio.tl.stop(true))
+    const own = await shot(20)
+    await cmd('room.tint', '#00ff00')
+    const green = await shot(20)
+    await differ(green, own, 'the main colour')
+    await leave('materials', before)
+    await enter('materials')
+    check.deepEqual([(await v(() => window.__studio.vfx.active())).id, await page.inputValue('#studio [data-cmd="room.tint"]')], ['mat:custom-fire', '#00ff00'], 'the room does not open again as it was left')
+    await same(await shot(20), green, 'the colour picked, after a look away from the room')
     const left = await leave('materials', before)
     // A note's state opens the room on its sample and animation.
     await enter('materials', { id: 'orc-warlord', view: 'after', animation: manifest.assets.find((a) => a.id === 'orc-warlord').animations[1] })

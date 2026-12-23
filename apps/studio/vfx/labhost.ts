@@ -22,6 +22,7 @@ import { reported } from "../ui/errors";
 import { button } from "../ui/button";
 import { slider } from "../ui/slider";
 import { select } from "../ui/select";
+import { searchField } from "../ui/field";
 import { h } from "../ui/dom";
 import { trackUnsaved } from "../project/session";
 
@@ -123,8 +124,9 @@ export interface LabCtx {
   choice(id: string, label: string, options: { value: string; label: string }[], value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
   /** A colour (#rrggbb) in a row with its name. The command's argument is the colour. */
   color(id: string, label: string, value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
-  /** A line of text (a search), in a row with its name. The command's argument is the text. */
-  text(id: string, label: string, value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
+  /** A line of text, in a row with its name; with `results`, what the words find in the list's order, a search with the
+   *  keys of the Studio's others. The command's argument is the text. */
+  text(id: string, label: string, value: string, set: (value: string) => void, title?: string, results?: () => HTMLElement[]): { root: HTMLElement; set(value: string): void };
   /** A button that opens a file (a preset, a graph): `read` gets it. The command opens the file chooser. */
   file(id: string, label: string, accept: string, read: (file: File) => void, title?: string): HTMLButtonElement;
   /** The frame clock: the frame the player is on and whether it runs. */
@@ -468,8 +470,11 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         into.append(root);
         return { root, set: (to) => (input.value = to) };
       },
-      text(cmd, label, value, set, title) {
-        const input = h("input", { type: "search", value, class: "ui-input", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
+      text(cmd, label, value, set, title, results) {
+        const onInput = (text: string) => void commands.run(cmd, text);
+        const input = results ? searchField({ label, placeholder: "", onInput, results }) : h("input", { type: "text", class: "ui-input", "aria-label": label, on: { input: () => onInput(input.value) } });
+        Object.assign(input, { value, title: title ?? "" });
+        input.dataset.cmd = cmd;
         roomValues.set(cmd, (to) => {
           if (typeof to !== "string") return;
           input.value = to;
