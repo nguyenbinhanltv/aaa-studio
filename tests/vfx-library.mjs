@@ -20,6 +20,10 @@
 //            presets); the inspector shows the source's licence ("MIT · © 2026 00GameDevs", "Apache-2.0 · SunneV, …"), the
 //            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
 //   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
+//   follow   (V7) an effect that can follow a move offers it first and takes it when a clip plays: Rock Splitter finds the one
+//            swing of HYK_H1 and draws at it, the three of HYK_CHAIN_1 once that clip is picked, Boot Prints in Clay a step of
+//            jog, Ember Arrow its throws; the second round of each links 0 programs, the lights stay as many, and nothing is
+//            left in the scene. What the trails and prints touch is checked in Node (tests/vfx-follow.mjs)
 //   place    with no anchor chosen an effect goes to the grip of HIYUKI's katana, on a clip that starts again; the fight's
 //            blade is not offered, 300 m from her
 //   scene    fireball at the tip anchor while HIYUKI's ue_katana_iai plays: within 5 cm of host.tip() at three sampled
@@ -325,6 +329,8 @@ try {
   await page.focus('#studio [data-cmd="lib.grid"]')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => !window.__studio.vfx.room() && !document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
+  // The grid shows a moment before the focus comes to it.
+  await page.waitForFunction(() => document.activeElement?.dataset.hook === 'thumb-grid', null, { timeout: 2000 }).catch(() => {})
   assert.deepEqual(await v(() => { const g = document.activeElement; return [g.dataset.hook, document.getElementById(g.getAttribute('aria-activedescendant'))?.dataset.room] }), ['thumb-grid', 'eclipse'], 'Về lưới drops the focus')
   assert(await v(() => !!document.querySelector('#studio [data-hook="card"][data-room="eclipse"] img')), "the room's card did not keep its last picture")
   // Sân is offered only where it changes the picture: the builds and Nhật thực's duel have a scene of their own, and the ink
@@ -542,6 +548,66 @@ try {
     const place = await v(() => [...document.querySelectorAll('#studio [data-cmd="lib.place"]')].length)
     assert.equal(place, 0, '"Đặt vào cảnh" shown for ' + outside)
     say('absent: no "Đặt vào cảnh" for', outside)
+  }
+
+  // ---- follow ----
+  {
+    const pick = async (clip) => {
+      await v((c) => window.__studio.tl.pick(c), clip)
+      await page.waitForFunction((c) => window.__studio.now().name === c, clip, { timeout: 15000 })
+    }
+    const place = async (effect) => {
+      await v((e) => window.__studio.vfx.library().pick(e), effect)
+      await page.click('#studio [data-cmd="lib.place"]')
+      await page.waitForFunction(() => window.__studio.vfx.library().placed(), null, { timeout: 15000 })
+    }
+    const look = () => v(() => {
+      const p = window.__studio.vfx.library().placed(), box = document.querySelector('#studio [data-hook="card-facts"] select')
+      return { kind: p.anchor.kind, follows: p.follows, note: document.querySelector('#studio [data-hook="follows"]').textContent, first: box.options[0].value, has: [...box.options].map((o) => o.value) }
+    })
+    /** The clip played for `n` rounds: what the last one links, the most the effect draws at once, and the most lights the
+     *  scene has (a move brings lights of its own). */
+    const rounds = (n) => v(async (n) => {
+      const s = window.__studio, lib = s.vfx.library(), dur = s.now().dur, frame = () => new Promise((r) => requestAnimationFrame(r))
+      let most = 0, lights = 0, before = 0
+      for (let i = 0; i < n; i++) {
+        before = s.vfx.programs()
+        for (const end = performance.now() + dur * 1000 + 100; performance.now() < end; ) await frame(), (most = Math.max(most, lib.placed()?.draws ?? 0)), (lights = Math.max(lights, lib.lights()))
+      }
+      return { linked: s.vfx.programs() - before, most, lights }
+    }, n)
+    const seen = {}
+    for (const [effect, clip, count, next, then] of [
+      ['eteru-rock-splitter-iron', 'HYK_H1', [1, 1], 'HYK_CHAIN_1', [3, 3]],
+      ['eteru-hiking-boots-clay', 'jog', [4, 12]],
+      ['eteru-ember-arrow', 'HYK_H1', [1, 1], 'HYK_CHAIN_1', [3, 3]],
+    ]) {
+      await pick(clip)
+      const own = await rounds(1)
+      await place(effect)
+      const a = await look(), r = await rounds(2)
+      seen[effect] = { [clip]: a.follows, ...r }
+      assert.deepEqual([a.kind, a.first, r.lights], ['clip', 'clip', own.lights], effect + ': ' + JSON.stringify(a))
+      assert(a.follows >= count[0] && a.follows <= count[1] && a.note.includes(String(a.follows)), `${effect} on ${clip}: ${a.follows}, "${a.note}"`)
+      assert(r.linked === 0 && r.most > 0, `${effect} on ${clip}: ${JSON.stringify(r)}`)
+      if (next) {
+        await pick(next)
+        await page.waitForFunction((n) => window.__studio.vfx.library().placed().follows >= n[0] && window.__studio.vfx.library().placed().follows <= n[1], then, { timeout: 15000 })
+        const b = await look(), q = await rounds(2)
+        seen[effect][next] = b.follows
+        await v(() => window.__studio.vfx.library().unplace())
+        const alone = await rounds(1)
+        assert.equal(q.lights, alone.lights, `${effect} on ${next}: lights`)
+        assert(q.linked === 0 && q.most > 0 && b.note.includes(String(b.follows)), `${effect} on ${next}: ${JSON.stringify({ ...q, ...b })}`)
+      }
+      await v(() => window.__studio.vfx.library().unplace())
+      assert.equal(await v(() => window.__studio.vfx.library().placed()), null, effect + ' is still placed')
+    }
+    // An effect with nothing to follow by does not offer the move.
+    await v((x) => window.__studio.vfx.library().pick(x), id)
+    await wait(300)
+    assert.deepEqual(await v(() => [...document.querySelector('#studio [data-hook="card-facts"] select').options].map((o) => o.value)), ['pos', 'tip', 'hilt', 'socket'], 'the places of ' + id)
+    say('follow', JSON.stringify(seen))
   }
 
   // ---- scene ----
