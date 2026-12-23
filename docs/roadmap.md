@@ -23,7 +23,6 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 | P7 | Extend the local model library with thumbnails, dependency editing, rights controls and a browsable revision history ([plan](planning/model-library.md), approved 2026-12-23) |
 | P8 | A standalone worker for licensed pipelines, with reports and step-by-step review |
 | P9 | Grant MCP write access when approved, separate creating from publishing |
-| P10 | Deliver licensed production packages to Tu Tiên, offline tests, revocation and rollback |
 | P11 | Move data in groups with reconciliation, drop redundant sources once nothing depends on them |
 
 ### 4. Code structure
@@ -41,7 +40,7 @@ The deep dive of every Studio feature (2026-12-22, [findings](research/studio-fe
 
 The VFX library gets two effects 00GameDevs published since and up to 120 from a second source, Eteru: [plan](planning/vfx-library.md). Rounds V1 to V6 were approved on 2026-12-23. V1 to V6 are built: 100 effects of the first source, 120 of Eteru's with their measured GPU time, filters, and Eteru's colours and numbers can be changed. V7 waits for the user.
 
-Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 and P9 come after P7. P10 needs P7–P9. P11 comes last.
+Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 and P9 come after P7. P11 comes last. P10, packages for the game Tu Tiên, was dropped by the user on 2026-12-23.
 
 ## Shared constraints
 

@@ -17,7 +17,6 @@ Rules in force when adding or moving content:
 
 - **Split by behavior, not by file.** An emitter that takes time and parameters belongs to the Studio; a character's sword chain, with its colors, timing and meshes, belongs to the project. Keep shared technical modules in `packages/`. Until a second project uses it, do not put character configuration into the SDK.
 - **Data and rights keep their current owner.** Outside download sources, the 98 reference effects, the 66 material samples, the Charakuru kit, skills, API keys and other game data do not belong to the demo. The demo only references the parts it is allowed to. Do not ship user notes or the `work/` folder.
-- **Tu Tiên** is an optional integration: not preinstalled, no card shown, loaded only when the user chooses to connect it or when the integration test runs in its own test store ([contract](../../integrations/tutien3d/README.md)).
 - **Stable IDs** such as `character-xiao`; do not use paths as keys, and do not tag v2, final or latest.
 
 ## Boundary audit after PR #10

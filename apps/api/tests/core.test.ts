@@ -179,10 +179,10 @@ test('restart and restore a crashed worker, preserve same-named assets in differ
     restored.close()
   }
 })
-test('only what may be shared is published; the test package only what is for testing', (t) => {
+test('only what may be shared is published', (t) => {
   const { s, contract } = setup(t)
-  const say = (b: { bundle: string; preview: string }, step: string, actor?: string) =>
-    decide(s, p, b.bundle, { step, decision: 'approved', preview: b.preview }, actor)
+  const say = (b: { bundle: string; preview: string }, step: string) =>
+    decide(s, p, b.bundle, { step, decision: 'approved', preview: b.preview })
   // A file for testing, alone and as a part of something that may be shared: read and reviewed, never published.
   const alone = prepare(s, p, r)
   loadRevision(s, p, 'hero', contract, { ...input(5, 0, 'redistributable'), files: [{ name: 'hero.json', base64: 'e30=' }], dependencies: [r] })
@@ -194,10 +194,6 @@ test('only what may be shared is published; the test package only what is for te
   }
   // Refusing one needs no right to it.
   decide(s, p, alone.bundle, { step: 'publish', decision: 'changes_requested', preview: alone.preview })
-  // The connector's test package keeps its way, and cannot take anything else with it.
-  for (const step of ['content', 'publish']) say(alone, step, 'fixture-test')
-  assert.equal(publish(s, p, alone.bundle, 1).manifest.files[0].scope, 'local-test')
-  assert.throws(() => say(mixed, 'content', 'fixture-test'), /TEST_ONLY/)
   // An approval from before the rule does not carry it through.
   s.run('insert into approvals(project,bundle,step,preview,actor,decision,created) values(?,?,?,?,?,?,?)', p, mixed.bundle, 'publish', mixed.preview, 'local-owner', 'approved', Date.now())
   assert.throws(() => publish(s, p, mixed.bundle, 1), /RIGHTS_DENIED/)

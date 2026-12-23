@@ -32,7 +32,6 @@ Choose **Phòng tập** to pick an opponent, change the arena and turn the HUD o
 | Runtime, animation, renderer, audio and effects | [packages](packages) |
 | Creating and checking assets | [pipelines](pipelines) and [tools](tools) |
 | Sample game data and content | [studio-demo](projects/studio-demo) |
-| Contracts for separately connected games | [integrations](integrations) |
 | Tests and samples | [tests](tests) |
 | Source data, cache and rights | [Data management](docs/operations/data.md) |
 

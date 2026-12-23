@@ -7,7 +7,7 @@ import { register, list, inspect, loadRevision, ref } from './catalog.ts'
 import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
-import { authorizedProjects, connector, context, editableProject, projectInfo } from './packages.ts'
+import { authorizedProjects, context, editableProject, projectInfo } from './packages.ts'
 import { insertProject, projectKeyFile } from './projects.ts'
 import { editor } from './editor.ts'
 import { describeProjects } from './registry.ts'
@@ -23,13 +23,7 @@ type Avatars = {
 const avatars = (): Promise<Avatars> => import(new URL('./avatar/studio.mjs', import.meta.url).href)
 
 export function init(s: Store, p: string) {
-  const adapter = connector(p)
-  return register(
-    s,
-    p,
-    { projectId: p, sdk: 1, profile: adapter?.profile ?? 'generic' },
-    adapter?.contract ?? { projectId: p, schema: 1 },
-  )
+  return register(s, p, { projectId: p, sdk: 1, profile: 'generic' }, { projectId: p, schema: 1 })
 }
 const positive = z.number().int().positive()
 const note = ref.extend({ frame: z.number().int().nonnegative(), body: z.string().trim().min(1).max(4096) })
