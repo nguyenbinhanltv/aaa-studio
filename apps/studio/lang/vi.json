@@ -1966,6 +1966,8 @@
     "Gaze": "Hướng nhìn",
     "Go back": "Làm lại",
     "Go back on a copy": "Làm lại trên bản sao",
+    "{name} (copy)": "{name} (bản sao)",
+    "{name} (copy {n})": "{name} (bản sao {n})",
     "Go back to the step on show": "Làm lại từ bước đang xem",
     "Go back to the step on show (Shift+R)": "Làm lại từ bước đang xem (Shift+R)",
     "Go back to this step": "Làm lại từ bước này",

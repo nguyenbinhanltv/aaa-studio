@@ -60,7 +60,7 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
     const id=remake[1],body=await readJSON(req),copy=body.copy===true,lang=await language();
     await character(id);
     if(!copy)await store.assertWritable(id);
-    const target=await remakeCharacter(root,id,{from:body.from,copy,suffix:COPY_SUFFIX[lang]||' (copy)'});
+    const target=await remakeCharacter(root,id,{from:body.from,copy,suffix:COPY_SUFFIX[lang]||' (copy)',name:body.name});
     return sendJSON(res,copy?201:200,await characterItem(root,target)),true;
    }
    const parts=pathname.split('/').slice(3);

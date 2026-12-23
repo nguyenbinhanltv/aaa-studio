@@ -19,6 +19,7 @@
 //             of bones and materials for all, a blink reaches LOD2), and version 2, which has none, lists one level; the
 //             renderer's geometries come back
 //   reopen    a new page with ?item=avatar:<id> opens on version 1
+//   copies    a copy, and one made to go back on, are named in the page's language, each with a name of its own
 // No page error. Writes <buildDir>/studio-avatar-project.json and .png.
 //   node tests/studio-avatar-project.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -300,6 +301,18 @@ try {
   await open(`avatars=http&item=${encodeURIComponent(ITEM)}`)
   p = await showing(1)
   same([p.version, p.name], [1, 'Mẫu một'], 'reopen: version 1')
+
+  // ---- copies: the Studio names them, not the store, which writes English.
+  await ws('charakuru')
+  await v(() => window.__studio.avatar.refresh())
+  const names = () => v(() => window.__studio.avatar.state().characters.map((c) => c.name).sort())
+  const [own] = await names()
+  await run('avatar.pick', A)
+  ok(await run('avatar.duplicate'), 'copies: made')
+  await run('avatar.pick', A)
+  await run('avatar.step', 'rig')
+  ok(await run('avatar.remake', { from: 'rig', copy: true }), 'copies: made to go back on')
+  same(await names(), [own, `${own} (bản sao 2)`, `${own} (bản sao)`], 'copies: their names')
   await page.close()
   same(errors, [], 'no page error')
 } finally {

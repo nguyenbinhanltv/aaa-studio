@@ -282,10 +282,17 @@ export function avatarWorkshop(o: {
     choose(c.id);
     return c.id;
   }
+  /** The name of a copy, given here for the same reason; free in the list, and no longer than a name may be. */
+  function copyName(of: string) {
+    const name = of.slice(0, 180);
+    let made = t("{name} (copy)", { name });
+    for (let n = 2; namesakes("", made).length; n++) made = t("{name} (copy {n})", { name, n });
+    return made;
+  }
   async function duplicate() {
     const c = chosen();
     if (!c) return;
-    const copy = await attempt(t("Could not make the copy"), () => api.duplicateCharacter(c.id));
+    const copy = await attempt(t("Could not make the copy"), () => api.duplicateCharacter(c.id, copyName(c.name)));
     if (!copy) return;
     note(t("Copied {name} as {name2}", { name: c.name, name2: copy.name }));
     await refresh();
@@ -455,7 +462,7 @@ export function avatarWorkshop(o: {
       ]);
       if (copy === undefined) return;
     }
-    const done = await attempt(t("Could not go back"), () => api.remake(c.id, to as StepId, copy!));
+    const done = await attempt(t("Could not go back"), () => api.remake(c.id, to as StepId, copy!, copy ? copyName(c.name) : undefined));
     if (!done) return;
     note(copy ? t("Went back to {to} on the copy {name}", { to: placeName(to), name: done.name }) : t("Went back to {to}", { to: placeName(to) }));
     await refresh();

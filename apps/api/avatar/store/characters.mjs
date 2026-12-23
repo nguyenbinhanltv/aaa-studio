@@ -113,11 +113,12 @@ export async function renameCharacter(root,id,name){
 }
 
 // Copy the current state (not the previous generation, not work/ files) and the thumbnail.
-export async function duplicateCharacter(root,id,{suffix=' のコピー'}={}){
+// name: the copy's own name; without one, the character's with the suffix.
+export async function duplicateCharacter(root,id,{suffix=' のコピー',name}={}){
  const source=characterFolder(id,root);
  const {project}=await readProject(source);
  project.id=randomUUID();
- project.name=(project.name.slice(0,NAME_LIMIT-suffix.length)+suffix).trim();
+ project.name=name===undefined?(project.name.slice(0,NAME_LIMIT-suffix.length)+suffix).trim():cleanName(name);
  const dir=await staging(root);
  try{
   await saveLocked(dir,project,new FolderFiles(source),{});
