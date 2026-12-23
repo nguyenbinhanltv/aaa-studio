@@ -385,6 +385,8 @@ export function studioShell(o: {
       if (switches[p].getAttribute("aria-pressed") !== pressed) switches[p].setAttribute("aria-pressed", pressed);
       seenNow[p].set(seen[p]);
     }
+    // Opened by keyboard from the status bar: its buttons go, and the focus goes on to the tab that opened.
+    if (seen.dock && shortcuts.querySelector(":focus-visible")) requestAnimationFrame(() => dock.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
     shortcuts.hidden = seen.dock || captured;
     tellRail();
     showMain();

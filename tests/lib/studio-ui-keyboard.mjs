@@ -305,6 +305,31 @@ export async function keyboard({ open, outDir, errors }) {
   report.hidden = hidden
   assert.deepEqual(hidden, { clips: 0, sounds: 0 }, "rows on now behind their group's name: " + JSON.stringify(hidden))
 
+  // A button that goes, or goes off, with what it did leaves the focus on a control beside it, never on nothing.
+  const after = async (selector) => {
+    await page.waitForFunction((s) => [...document.querySelectorAll('#studio ' + s)].some((b) => b.checkVisibility() && !b.disabled), selector, { timeout: 20000 })
+    await ev((s) => [...document.querySelectorAll('#studio ' + s)].find((b) => b.checkVisibility() && !b.disabled).focus({ focusVisible: true }), selector)
+    await press('Enter')
+    await wait(700)
+    return ev((s) => {
+      const at = document.activeElement, was = [...document.querySelectorAll('#studio ' + s)].find((b) => b.checkVisibility() && !b.disabled)
+      return at === document.body ? 'nothing' : was ? 'the button is still there' : at.getAttribute('role') === 'tab' ? 'tab ' + at.textContent : at.closest('[role="tabpanel"], [data-ui]') ? 'beside it' : at.tagName
+    }, selector)
+  }
+  await ev(async () => { await window.__studio.choose('hiyuki'); await window.__studio.ui.show('ws:animation') })
+  await wait(500)
+  await ev(() => document.querySelector('#studio [data-ui="dock"]').checkVisibility() && window.__studio.commands.run('panel.toggle', 'dock'))
+  await wait(300)
+  const kept = { opened: await after('[data-ui="status"] [data-tab="measure"]') }
+  await ev(() => window.__studio.commands.run('arena.ground', 'light'))
+  await wait(700)
+  kept.off = await after('[data-cmd="measure.dark"]')
+  await ev(() => window.__studio.commands.run('arena.ground', 'light'))
+  await ev(async () => { await window.__studio.ui.show('ws:vfx'); await window.__studio.ui.show('tab:shader'); await window.__studio.commands.run('shader.scan') })
+  kept.gone = await after('[data-pane="shader"] [data-cmd="play.toggle"]')
+  report.kept = kept
+  assert.deepEqual(kept, { opened: 'tab Số đo', off: 'beside it', gone: 'beside it' }, 'the focus after a button that went: ' + JSON.stringify(kept))
+
   // The key table of docs/studio/guide.md is the English guide's.
   const english = await open(1366, 768, '', { studioLang: 'en' })
   const want = await guideTable(english), have = docTable()
