@@ -76,6 +76,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Interface languages: English and Vietnamese](planning/languages.md)
 - [Logo and icons, sketched with Codex](planning/logo.md)
 - [Model library: pictures, versions, rights](planning/model-library.md)
+- [VFX library: new sources](planning/vfx-library.md)
 - [Studio Demo's files in `work/`: the cleanup and what is left](planning/work-cleanup.md)
 - [Deploying to the k3s cluster: plan](planning/deploy.md)
 - [Being found: search engines and AI answers](planning/seo.md)
@@ -88,3 +89,5 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Startup and workspace review](research/studio-audit.md)
 - [Feasibility of moving to WebGPU](research/webgpu.md)
 - [Studio feature deep dive: findings per feature](research/studio-features.md)
+- [VFX sources: Eteru and 00GameDevs, taken apart](research/vfx-sources.md)
+- [Eteru, pack by pack](research/eteru-packs.md)
