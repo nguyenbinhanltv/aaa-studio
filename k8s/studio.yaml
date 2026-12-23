@@ -1,0 +1,115 @@
+# The Studio, for one GitHub account. The Studio listens on 127.0.0.1 inside the pod; the login beside it is the only way in.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: studio-data
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false # the project store
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: { requests: { storage: 20Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: studio
+  labels: { app: studio }
+spec:
+  replicas: 1 # the store has one writer
+  strategy: { type: Recreate }
+  revisionHistoryLimit: 5
+  selector: { matchLabels: { app: studio } }
+  template:
+    metadata:
+      labels: { app: studio }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: studio
+          image: ghcr.io/nguyenbinhanltv/aaa-studio:RELEASE
+          args: [studio]
+          env:
+            - { name: AAA_ORIGIN, value: https://studio3d.alandev.io.vn }
+            - { name: AAA_HOME, value: /data/home }
+            - { name: AAA_PRIVATE, value: /data/private }
+            - { name: AAA_BACKUPS, value: /data/backups }
+            - { name: PORT, value: "8080" }
+            - { name: HEALTH_PORT, value: "8081" }
+          ports: [{ name: health, containerPort: 8081 }]
+          startupProbe: { httpGet: { path: /healthz, port: health }, periodSeconds: 2, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /healthz, port: health }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: health }, periodSeconds: 20, failureThreshold: 3 }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+        - name: login
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+          args:
+            - --http-address=0.0.0.0:4180
+            - --upstream=http://127.0.0.1:8080/
+            - --upstream-timeout=300s
+            - --provider=github
+            # The lock: any other account is refused ("missing github user").
+            - --github-user=nguyenbinhanltv
+            - --email-domain=*
+            - --redirect-url=https://studio3d.alandev.io.vn/oauth2/callback
+            # The browser keeps the session for a week, in a cookie no other host can set; no GitHub token is in it.
+            - --cookie-name=__Host-studio
+            - --cookie-secure=true
+            - --cookie-httponly=true
+            - --cookie-samesite=lax
+            - --cookie-expire=168h
+            - --session-cookie-minimal=true
+            - --pass-user-headers=false
+            - --pass-basic-auth=false
+            - --pass-access-token=false
+            - --proxy-websockets=false
+            # The store's routes answer 401, not a page.
+            - --api-route=^/(__studio|studio-api)/
+            - --banner=The Studio on this site is private. Sign in with its owner's GitHub account.
+            - --custom-sign-in-logo=/etc/sign-in/logo.svg
+            - --footer=-
+            - --silence-ping-logging=true
+          env:
+            - { name: OAUTH2_PROXY_CLIENT_ID, valueFrom: { secretKeyRef: { name: studio-login, key: client-id } } }
+            - { name: OAUTH2_PROXY_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: studio-login, key: client-secret } } }
+            - { name: OAUTH2_PROXY_COOKIE_SECRET, valueFrom: { secretKeyRef: { name: studio-login, key: cookie-secret } } }
+          ports: [{ name: http, containerPort: 4180 }]
+          readinessProbe: { httpGet: { path: /ping, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /ping, port: http }, periodSeconds: 20, failureThreshold: 3 }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext: *locked
+          volumeMounts:
+            - { name: sign-in, mountPath: /etc/sign-in, readOnly: true }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: studio-data } }
+        - { name: tmp, emptyDir: { sizeLimit: 256Mi } }
+        - { name: sign-in, configMap: { name: sign-in } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: studio
+  labels: { app: studio }
+spec:
+  selector: { app: studio }
+  ports: [{ name: http, port: 80, targetPort: http }]

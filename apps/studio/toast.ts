@@ -146,7 +146,7 @@ export function showFaults() {
     const at = new Date().toISOString();
     log.push({ title, message, at });
     if (log.length > 20) log.shift();
-    const details = [t("Vesper Studio: error"), t("At: {title}", { title }), t("Error: {message}", { message }), t("Address: {href}", { href: location.href }), t("Time: {at}", { at }), t("Browser: {userAgent}", { userAgent: navigator.userAgent }), "Stack:", e.stack ?? t("(none)")].join("\n");
+    const details = [t("AAA Studio: error"), t("At: {title}", { title }), t("Error: {message}", { message }), t("Address: {href}", { href: location.href }), t("Time: {at}", { at }), t("Browser: {userAgent}", { userAgent: navigator.userAgent }), "Stack:", e.stack ?? t("(none)")].join("\n");
     toast(text, { error: true, action: { label: t("Copy the details"), run: () => void copy(details) } });
   });
   const booting = () => !!document.getElementById("st-boot");

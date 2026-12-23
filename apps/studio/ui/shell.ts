@@ -171,7 +171,8 @@ export function studioShell(o: {
     foot.append(help);
   }
   foot.append(langButton(), themeButton());
-  rail.append(project, railTabs.root, foot);
+  const brand = h("div", { class: "sh-brand", "aria-hidden": "true" }, h("i", { class: "brand-mark" }), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, "AAA Studio"));
+  rail.append(brand, project, railTabs.root, foot);
 
   // Browser: sections stacked in one column; each is a part the workspaces that want it name in their contract.
   const column = h("div", { data: { hook: "browser-column" }, class: "sh-column" });

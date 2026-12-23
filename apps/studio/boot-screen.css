@@ -37,16 +37,14 @@
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
 }
-.bt-mark {
-  width: 8px;
-  height: 8px;
-  margin-right: var(--st-space-2);
-  transform: rotate(45deg);
-  border: 2px solid var(--primary);
-}
+/* The logo stands where the rail has it (styles/shell.css .sh-brand). */
 .bt-rail {
   grid-area: rail;
+  display: flex;
+  align-items: center;
+  height: 48px;
   margin-right: -8px;
+  padding-left: 11px;
 }
 .bt-side {
   grid-area: side;

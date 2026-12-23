@@ -1,0 +1,17 @@
+# Applied once by hand: kubectl apply -f k8s/argocd.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aaa-studio
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nguyenbinhanltv/aaa-studio.git
+    targetRevision: deploy
+    path: .
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: aaa-studio
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

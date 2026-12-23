@@ -53,10 +53,14 @@ export function studioRegistry(editorOnly: boolean, root = 'projects'): StudioRe
   }
 }
 
+/** The Studio's icon (docs/planning/logo.md), for every page of a project: the tab's, and a phone's home screen. */
+const ICONS =
+  '<link rel="icon" type="image/svg+xml" href="/apps/studio/brand/icon.svg"><link rel="apple-touch-icon" href="/apps/studio/brand/touch.png">'
+
 /** The page the Studio supplies to a package without one of its own: nothing but the Studio's entry, which the
  *  transform below turns into the Studio's boot script. The Studio builds its frame itself. */
 export const studioPage = (p: Package) =>
-  `<!doctype html>\n<html lang="vi">\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width,initial-scale=1" />\n    <link rel="icon" href="data:," />\n    <title>${p.name.replace(/[<>&"]/g, '')} · Studio</title>\n  </head>\n  <body>\n    <!-- studio entry -->\n  </body>\n</html>\n`
+  `<!doctype html>\n<html lang="vi">\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width,initial-scale=1" />\n    <title>${p.name.replace(/[<>&"]/g, '')} · Studio</title>\n  </head>\n  <body>\n    <!-- studio entry -->\n  </body>\n</html>\n`
 
 /** `front`: the URL of the page a package brings for `/`; the Studio gives it its colours and its theme button. */
 export function projectPackages(installed: Package[], front?: string): Plugin[] {
@@ -100,7 +104,9 @@ export function projectPackages(installed: Package[], front?: string): Plugin[] 
     },
     transformIndexHtml: {
       order: 'pre',
-      handler(html, ctx) {
+      handler(page, ctx) {
+        // In the head: a browser that reads the page's body before it knows the icon asks for /favicon.ico.
+        const html = page.replace('</head>', ICONS + '</head>')
         if (front && ctx.filename.replaceAll('\\', '/').endsWith(front))
           return html.replace(
             '<!-- studio front -->',
@@ -111,7 +117,7 @@ export function projectPackages(installed: Package[], front?: string): Plugin[] 
             '<!-- studio entry -->',
             '<script type="module" src="/apps/studio/boot.ts"></script>',
           )
-        return html
+        return page
       },
     },
   }

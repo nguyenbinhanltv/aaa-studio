@@ -98,7 +98,7 @@ try {
   /** Saved also when the save takes the clip or the item on stage away: where the stage goes then is nothing to save. */
   const save = async () => {
     await el('save').click()
-    await wait((s) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === s, 'Đã lưu trên máy', 'saved')
+    await wait((s) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === s, 'Đã lưu', 'saved')
   }
   const items = () => v(() => [...document.querySelectorAll('[data-hook="tree"] [data-item]')].map((e) => e.dataset.item))
   const onStage = () => v(() => window.__studio.state().item)

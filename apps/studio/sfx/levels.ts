@@ -1,6 +1,6 @@
 // UX12 (U3.11): "Mức phát" of the picked sound, beside the buttons that play it: the project's level of a named cue
 // (the cue-levels part of the working document, apps/studio/project/parts.ts), the one Phòng tập plays it at. A change is
-// heard at once; "Lưu trên máy" saves the document the way the project panel does (session.ts saveDocument()). Until then
+// heard at once; "Lưu dự án" saves the document the way the project panel does (session.ts saveDocument()). Until then
 // it is unsaved work (U4.5): Đóng dự án names it, and a save in Tài nguyên carries it. Ctrl+Z takes a change back
 // whatever sound is on screen; after a save that level is not saved again, since nothing is written by itself.
 // Without the local API (a build served on its own) there is no document, so no row.
@@ -49,7 +49,7 @@ export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: st
   }
   const drawLevel = (k: string) => level.set(Math.round((now()[k] ?? 1) * 100));
   const note = h("p", { class: "m-0 text-xs text-dim", role: "status" });
-  const save = button({ variant: "outline", size: "sm", attrs: { data: { act: "save-level" }, title: t("Save every level changed here into the project on this machine") }, onClick: () => void write() }, t("Save on this machine"));
+  const save = button({ variant: "outline", size: "sm", attrs: { data: { act: "save-level" }, title: t("Save every level changed here into the project") }, onClick: () => void write() }, t("Save the project"));
   const level = numberField({
     label: t("Level", "sound"),
     min: 0,
@@ -102,7 +102,7 @@ export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: st
       const { cues } = await resources();
       const { refused, joined } = await saveDocument({ ...draft(), id: crypto.randomUUID(), names: { entry: (_, k) => cues[k] }, ask: askConflicts });
       tell(
-        [Object.keys(changed).length ? "" : t("Saved on this machine"), joined.length ? t("Joined from another window: {joined}", { joined: joined.join(", ") }) : "", ...refused.map((r) => r.message)].filter(Boolean).join(". "),
+        [Object.keys(changed).length ? "" : t("Saved"), joined.length ? t("Joined from another window: {joined}", { joined: joined.join(", ") }) : "", ...refused.map((r) => r.message)].filter(Boolean).join(". "),
       );
     } catch (e) {
       tell();

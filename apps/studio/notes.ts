@@ -290,7 +290,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   }
   /** The browser's own words ("Failed to fetch") say neither what is gone nor what to look at. */
   function noAnswer(): never {
-    throw new Error(t("The project server does not answer. Check that the Studio is still running on this machine."));
+    throw new Error(t("The project server does not answer. Check that the Studio is still running."));
   }
   async function put(n: Note, image?: string) {
     n.updated = new Date().toISOString();

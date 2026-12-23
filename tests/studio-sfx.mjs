@@ -15,7 +15,7 @@
 //            plays a sound as it is picked; Nghe như trong trận plays a combat slot and is off for a Foley region
 //   volume   (UX12) the layer's sliders and number boxes set the mix; while muted a drag changes the level and the
 //            sound stays off
-//   level    (UX12) Mức phát of a combat slot: typed, kept by Lưu trên máy (the run's only POST, to a throwaway store) and
+//   level    (UX12) Mức phát of a combat slot: typed, kept by Lưu dự án (the run's only POST, to a throwaway store) and
 //            there after a reload, which asks first while it is not saved; Ctrl+Z and Ctrl+Shift+Z move it, one drag being
 //            one step, and name the sound when another is on screen; a Foley region has none; a clip's cue, a footstep and a recorded line have one (U4.7)
 //   disk     `git status` is the same after the run, and the page sent no request other than GET but that save
@@ -345,7 +345,7 @@ try {
   }
   methods.length = 0
   report.level = 140
-  say('level: 140 % typed, undone and redone, saved on this machine and there after a reload')
+  say('level: 140 % typed, undone and redone, saved and there after a reload')
   await page.close()
 } finally {
   await browser.close()

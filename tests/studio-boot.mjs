@@ -8,7 +8,7 @@
 //      not shown at all (Studio v3 B3: they are built in code for ?qa and the Phòng tập; only the damage labels are in
 //      the page during the warm-up), the tab title is the Studio's, no "VESPER" or "Synchronizing" anywhere; the steps run in
 //      order, the cast step shows bytes of a known total; at ready the frame is gone, #studio is the real shell and
-//      the title is "Vesper Studio · <item>"; no page error.
+//      the title is "AAA Studio · <item>"; no page error.
 //   2. a model answering 404 (Playwright route on /assets/dummy.glb): the error screen, with the step's name, the
 //      message, "Tải lại" and "Chép chi tiết"; the copied text has the step, the file and the GPU; "Tải lại"
 //      reloads into the loading screen.
@@ -112,7 +112,7 @@ try {
         assert.deepEqual(k.oldPage, [], `at ${k.at} s the old HUD or panel shows`)
         assert.deepEqual(k.words, [], `at ${k.at} s no VESPER or Synchronizing on the page`)
         assert.ok(!k.loading, 'no #loading')
-        assert.match(k.title, /^Vesper Studio/, `the tab title is the Studio's at ${k.at} s: ${k.title}`)
+        assert.match(k.title, /^AAA Studio/, `the tab title is the Studio's at ${k.at} s: ${k.title}`)
       }
       assert.deepEqual(m.steps, ['Khởi tạo đồ họa', 'Tải nhân vật', 'Dựng sân', 'Làm nóng shader', 'Mở Studio'], 'the five steps')
       // Follow the steps to ready; the cast step's bytes stay written on its row once it is done.
@@ -130,7 +130,10 @@ try {
       const [loaded, total] = (bytes ?? '0/0').split('/').map(Number)
       assert.ok(total > 1e6 && loaded >= total * 0.99, `the cast step counted bytes of a known total: ${bytes}`)
       await page.evaluate(() => window.__studio.ready)
-      const end = await page.evaluate(() => ({
+      const end = await page.evaluate(async () => ({
+        // The icon is in the head (a page that names it later asks for /favicon.ico) and is a picture.
+        icon: await (async (i) => ((i.src = document.head.querySelector('link[rel="icon"]').href), await i.decode(), i.naturalWidth > 0))(new Image()).catch(() => false),
+        logo: [...document.querySelectorAll('#studio > [data-ui="rail"] .brand-mark')].map((e) => e.getBoundingClientRect().width > 20 && getComputedStyle(e).maskImage !== 'none'),
         frame: !!document.querySelector('[data-boot]'),
         shell: !!document.querySelector('#studio > [data-ui="rail"]'),
         studios: document.querySelectorAll('#studio').length,
@@ -139,7 +142,9 @@ try {
         muteInBar: !!document.querySelector('#st-top #mute'),
       }))
       assert.ok(!end.frame && end.shell && end.studios === 1, 'at ready the frame is gone and #studio is the real shell: ' + JSON.stringify(end))
-      assert.equal(end.title, 'Vesper Studio · ' + end.name, 'the title names the item')
+      assert.equal(end.title, 'AAA Studio · ' + end.name, 'the title names the item')
+      assert.ok(end.icon, 'the tab has an icon')
+      assert.deepEqual(end.logo, [true], 'the rail has the logo')
       assert.ok(end.muteInBar, '#mute is in the shell\'s top bar')
       assert.deepEqual(page.errors, [], 'no page error')
       say(`1. / ready at ${((Date.now() - t0) / 1000).toFixed(1)} s; steps ${seen.join(' > ')}; cast bytes ${bytes}; title "${end.title}"`)

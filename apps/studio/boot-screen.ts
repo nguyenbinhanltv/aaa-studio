@@ -46,12 +46,12 @@ const openingWords = (name?: string) => (name ? t("Opening {name}…", { name })
 function buildFrame(name?: string) {
   const have = document.querySelector<HTMLElement>(".st-boot");
   if (have) return have;
-  const blank = (cls: string, data?: { hook: string }) => h("div", { class: cls, "aria-hidden": "true", data });
+  const blank = (cls: string) => h("div", { class: cls, "aria-hidden": "true" });
   const frame = h(
     "div",
     { id: "studio", class: "st-boot", data: { boot: "gpu" } },
-    h("header", { data: { hook: "boot-top" }, class: "bt-top" }, h("i", { class: "bt-mark" }), h("b", null, "Vesper Studio"), h("span", null, openingWords(name))),
-    blank("bt-rail", { hook: "boot-rail" }),
+    h("header", { data: { hook: "boot-top" }, class: "bt-top" }, h("b", null, "AAA Studio"), h("span", null, openingWords(name))),
+    h("div", { class: "bt-rail", "aria-hidden": "true", data: { hook: "boot-rail" } }, h("i", { class: "brand-mark" })),
     blank("bt-side"),
     h(
       "main",
@@ -148,7 +148,7 @@ export function bootScreen(name?: string) {
     const name = rows[at].firstChild!.textContent!.trim();
     const after = num((performance.now() - t0) / 1000, { maximumFractionDigits: 1 });
     const details = [
-      t("Vesper Studio: error at start-up"),
+      t("AAA Studio: error at start-up"),
       t("Step: {name} ({STEPS})", { name, STEPS: STEPS[at] }),
       t("Error: {error}", { error: error.message }),
       t("Address: {href}", { href: location.href }),

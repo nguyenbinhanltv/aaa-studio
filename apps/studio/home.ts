@@ -107,7 +107,7 @@ function say(text: string) {
 nameField.oninput = () => say('')
 document.title = t('Projects') + ' · AAA Studio'
 show(installed)
-if (params.has('project')) message.textContent = t('That project is not on this machine. Choose one from the list.')
+if (params.has('project')) message.textContent = t('That project is not here. Choose one from the list.')
 else if (!installed.length) message.textContent = t('Create an empty project to start.')
 const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
 async function directory(name?: string) {
@@ -125,7 +125,7 @@ directory()
     if (projects.length) show([...installed, ...projects.map((p) => ({ ...p, entry: '/editor.html' }))])
   })
   .catch(() => {
-    message.textContent = t('The project store on this machine does not answer yet.')
+    message.textContent = t('The project store does not answer yet.')
   })
 form.onsubmit = async (event) => {
   event.preventDefault()
@@ -142,7 +142,7 @@ form.onsubmit = async (event) => {
     const { id } = await directory(name)
     location.assign('/editor.html?project=' + encodeURIComponent(id))
   } catch {
-    say(t('The project was not created. Check the store on this machine and try again.'))
+    say(t('The project was not created. Check the project store and try again.'))
     submit.disabled = false
   }
 }

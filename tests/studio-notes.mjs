@@ -602,7 +602,7 @@ try {
   await done()
   report.oneNote.lost = many('ghi chú viết sau')
   assert.deepEqual(report.oneNote, { posts: 1, late: 1, next: 'ghi chú viết sau', lost: 1 }, 'one card wrote more than one note, or closed another card')
-  assert.deepEqual(report.noAnswer, { shown: true, role: 'alert', says: 'Máy chủ dự án không trả lời. Xem Studio còn chạy trên máy này không. Ghi chú vẫn còn ở đây: bấm Lưu để thử lại.', kept: 'ghi chú viết sau', whileAgain: false }, 'a save without an answer: ' + JSON.stringify(report.noAnswer))
+  assert.deepEqual(report.noAnswer, { shown: true, role: 'alert', says: 'Máy chủ dự án không trả lời. Xem Studio còn chạy không. Ghi chú vẫn còn ở đây: bấm Lưu để thử lại.', kept: 'ghi chú viết sau', whileAgain: false }, 'a save without an answer: ' + JSON.stringify(report.noAnswer))
   // OK on a note without the server says the same, not the browser's "Failed to fetch". A command that fails is an error of
   // the page too (ui/commands.ts fire()): these are ours.
   answer = 'lost'

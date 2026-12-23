@@ -139,6 +139,7 @@ finish() {
 }
 if [ "$MODE" = build ]; then
   ALWAYS=1 run npx tsc --noEmit
+  ALWAYS=1 run npx tsc -p apps/host
   ALWAYS=1 run npx vite build --outDir "$DIST" --emptyOutDir || finish # nothing to test without a build
 fi
 [ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
@@ -190,6 +191,8 @@ run node tools/studio/manifest.mjs --quiet
 q node tests/vfx-job.mjs
 q node tests/no-game.mjs
 q node tests/landing.mjs "$DIST" # The front page at `/`: works.json, first screen, widths, bytes, one loop at a time, themes and axe, flashes, links that hold their frame
+q node tests/hosted.mjs # The Studio on a server: the folder of its image, the public front page and the Studio behind its login
+run node tests/host-copies.mjs # Its nightly copies brought to the user's machine, against a stand-in kubectl
 q node tests/studio-boot.mjs "$DIST" # Studio v3 B1: the frame at 0.5 s, the stepped loading screen, the error screen
 qx node tests/studio.mjs # frame times
 qx node tests/studio-lab.mjs # frame times

@@ -5,12 +5,13 @@ The user works in Vietnamese. This page records what is true now: standing decis
 ## Studio
 
 - **Studio v3 is complete** (PR #3 on GitHub, merged 2026-12-21). The Studio is the default page; there is no standalone game any more.
-- **Landing page.** `/` shows a wall of works made in the Studio (concept approved by the user, 2026-12-22); **Vào Studio** and `/studio` open the project list. Local start page only: a build published on the web must not contain HIYUKI's model. See [the page's plan](../planning/landing.md).
+- **Landing page.** `/` shows a wall of works made in the Studio (concept approved by the user, 2026-12-22); **Vào Studio** and `/studio` open the project list. A build published on the web must not contain HIYUKI's model. See [the page's plan](../planning/landing.md).
 - **Independent editor.** The project list opens before any scene. A new project has a neutral stage, local models, a timeline and Xưởng nhân vật. The bundled sample registers its scene through `projects/studio-demo/studio/index.ts`. Its default item defers combat. Project data, workshop versions, annotations and backups are scoped by ID. See [ownership and verification](../planning/studio-demo.md).
 - **Folder layout:** `apps/` (studio, api, mcp, worker), `packages/` (core, renderer, animation, audio, vfx, project-api), `projects/studio-demo/`, `integrations/tutien3d/`, `pipelines/`, `tools/`, `tests/`. See the [architecture](../architecture/overview.md).
 - **Interface:** seven workspaces (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX, Phòng tập) on one shared stage with a light and a dark mode (Sáng, Tối). Every action is a command, reachable from the Ctrl+K command palette. All the main tasks can be done with the keyboard alone. Axe reports 0 serious violations. See the [Studio guide](../studio/guide.md).
 - **Phòng tập** (practice room) loads the fight only when needed. The fight HUD shows only in Phòng tập or with `?qa`. Tạ Hồi Yến fights there with Xuyên Vũ when she is on stage; any other item hands the controls to a stand-in fighter with no moves (`projects/studio-demo/content/practice/stand-in.ts`).
 - **Local:** SQLite, an API on the machine, a read-only MCP, a worker that checks files. Two test packages passed backup, restore and rollback. See [local operations](../operations/local.md).
+- **On the web since 2026-12-23:** <https://studio3d.alandev.io.vn> on the user's k3s cluster. The landing page is public; the Studio opens only for the user's GitHub account and has a store of its own there. A deploy is a button, not every merge. It copies its store every night, and the user's Mac fetches the copies. See [how to run it](../operations/hosted.md).
 - **Interface skill:** every change to the Studio interface follows [`$studio-ui`](../../.agents/skills/studio-ui/SKILL.md).
 
 ## The user's standing decisions

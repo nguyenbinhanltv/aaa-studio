@@ -283,7 +283,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   });
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
     count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),
-    note = h("p", { class: NOTE }, t("{REFERENCE}. Only in the copy that runs on this machine.", { REFERENCE }));
+    note = h("p", { class: NOTE }, t("{REFERENCE}. Needs the Studio's own server: a static copy does not have them.", { REFERENCE }));
   ctx.main.append(
     h(
       "div",

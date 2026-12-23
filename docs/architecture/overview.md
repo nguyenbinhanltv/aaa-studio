@@ -9,6 +9,7 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 | `apps/studio` | Browser interface, project launcher, standalone editor, project host and workspaces |
 | `apps/api` | The local backend: the SQLite Store in `apps/api/db.ts` with seven migrations `001`–`007`, catalog, release, jobs, editor (the project's working document), the character index (`avatars.ts`), backup, the loopback HTTP server and the admin page (`index.html`, `app.js`, `style.css`). `apps/api/client.ts` is the shared Node HTTP client. `integrations/tutien3d/demo.ts` and `integrations/tutien3d/verify.ts` run the integration with Tu Tiên |
 | `apps/api/avatar` | The avatar (Charakuru) engine's backend, brought in from kit 2.0.0: the character folder store `store/` (atomic save with SHA-256 stamp and conflict check, `.charakit` export and import), the requests `requests/` (the request store, the 9 kinds, remake, request text), and the route handlers `server-*.mjs`. `server.mjs` serves the API only, on loopback, with `CHARAKURU_DATA_DIR` for the data folder. `studio.mjs` mounts the handlers per project under `/studio-api/v1/projects/<project>/avatars`, with the store in `AAA_HOME/projects/<project>/avatars`, for the Vite plugin (`tools/vite-avatars.ts`) and `server.ts` ([local architecture](local.md#characters)). Where each file came from: `packages/avatar/PROVENANCE.json` |
+| `apps/host` | The Studio on a server: `apps/host/server.ts` runs the public front page or the Studio with its store behind a login proxy, `apps/host/files.ts` serves a build. `tools/host-image.mjs`, `Dockerfile`, `k8s/` and `.github/workflows/studio.yml` bring it to the cluster. See [the deployment plan](../planning/deploy.md) |
 | `apps/mcp` | Read-only MCP adapter over stdio |
 | `apps/worker` | Worker that takes file-check jobs over HTTP |
 | `apps/package.json` | The separate Node package for the three processes above (Node 24, `zod`, MCP SDK). How to run: [AAA Studio local](../operations/local.md) |
@@ -37,6 +38,7 @@ Besides the folders above: `public/assets` holds prebuilt models and data, serve
 | `packages/*` | Other packages in `packages` | `apps`, `projects`, `pipelines`, `tools` |
 | `apps/mcp`, `apps/worker` | `apps/api/client.ts`, that is, HTTP to the backend | SQLite, files in AAA_HOME |
 | `apps/api` | Its own modules and trusted server connectors | Vite, browser code |
+| `apps/host` | The Vite plugins of `tools` whose routes it mounts, bundled into one file; `apps/api` at run time through them | Vite itself, browser code |
 | `pipelines` | Project content, `packages/*` | `apps/studio` |
 | `packages/avatar` | npm packages (`three`, `@pixiv/three-vrm`) | Every repo folder outside it |
 | `apps/api/avatar`, `pipelines/avatar` | `packages/avatar`, and each other: the routes start the agent CLIs, the CLIs write through the backend's store. `apps/api/avatar/studio.mjs` also uses the Store (`apps/api/db.ts`) and the character index (`apps/api/avatars.ts`) | `apps/studio`, the rest of `apps/api` |
@@ -52,6 +54,7 @@ The Studio does not import the backend. The browser only reads and writes projec
 
 1. The launcher reads installed metadata and calls `GET /__studio/projects` for local entries. Creating a project assigns a random local ID. Opening another project navigates to its entry page.
 2. Vite discovers `projects/<id>/project.json` and registers the package's `studio/index.ts`. Only the selected package loads. `apps/studio/boot.ts` makes the canvas and the loading frame, then runs the project session (see [Project API](#project-api)). Legacy QA links resolve to the one package marked `legacy`.
+   One rule says which page an address opens, `tools/project-route.ts`, for Vite's servers and the hosted one.
 3. `VITE_EDITOR_ONLY=1` disables package registration and public copying. The same two HTML pages and JS bundles run when the projects directory is absent.
 4. A project made in the Studio (`local-<uuid>`) opens at `editor.html`, a page that holds nothing but `apps/studio/boot.ts`: the same boot, session and shell as an installed project (U4.8). `/?project=<id>` and `/studio?project=<id>` lead there. `localProject()` in `apps/studio/project/installed.ts` finds it in the local store and gives it one capability, `avatar`; it has no integration, so `start()` is skipped and the shell mounts on the neutral stage. What it shows comes from its data: the saved models and the characters finished in **Xưởng nhân vật** as items, its notes and its working document. The rail has **Nhân vật**, **Xưởng nhân vật** and **Hoạt ảnh**. `editor.html?project=<installed id>` leads to that package's own page.
 

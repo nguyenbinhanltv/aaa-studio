@@ -1,0 +1,319 @@
+// The Studio on a server (docs/planning/deploy.md, apps/host/server.ts): the two programs as they run there, on
+// temporary folders: the folder tools/host-image.mjs makes for the image, run from there. Headless and muted.
+//   node tests/hosted.mjs [serve|page]   both parts, or one
+//   serve   what each program answers and refuses, what keeps it from starting, the private folder, a restart
+//   page    in Chrome, at one public address with the two behind it as the cluster's ingress has them: the front page for
+//           everyone, a picture that opens the Studio, a project made, saved and there again, an agent's step refused in words
+import './lib/tmp.mjs'
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
+import net from 'node:net'
+import { networkInterfaces, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright-core'
+
+const part = process.argv[2]
+using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-'))
+const at = (...p) => join(tmp.path, ...p)
+const HIYUKI = 'assets/hiyuki/HIYUKI.glb'
+const hasModel = existsSync('public/' + HIYUKI)
+const SITE = 'http://studio.test' // the test's own name: Chrome is told where it is, nothing asks a name server
+
+// It stops by itself when a private model would be in there (this machine may have HIYUKI's in public/).
+console.log(execFileSync(process.execPath, ['tools/host-image.mjs', at('app')], { encoding: 'utf8' }).trim())
+
+const running = new Set()
+const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^AAA_|^PORT$|^HEALTH_PORT$|^STUDIO_NOTES_DIR$/.test(k)))
+function start(mode, env) {
+  const child = spawn(process.execPath, ['server.mjs', mode], { cwd: at('app'), env: { ...clean, PORT: '0', HEALTH_PORT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const it = { child, said: '', ended: new Promise((r) => child.once('exit', (code, signal) => r(code ?? signal))) }
+  for (const s of [child.stdout, child.stderr]) s.on('data', (b) => (it.said += b))
+  running.add(child)
+  child.once('exit', () => running.delete(child))
+  return it
+}
+/** The ports a program says it listens on, by what it calls them. */
+async function ports(it, ...names) {
+  for (let i = 0; i < 200; i++) {
+    const found = names.map((n) => new RegExp(n + '.* on ([\\d.]+):(\\d+)').exec(it.said))
+    if (found.every(Boolean)) return found.map((m) => ({ host: m[1], port: Number(m[2]) }))
+    if (it.child.exitCode !== null) break
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  throw Error('did not start: ' + it.said)
+}
+const studioEnv = { AAA_ORIGIN: SITE, AAA_HOME: at('home'), AAA_PRIVATE: at('private') }
+/** One request, its path and Host sent exactly as written. */
+const ask = (port, path, { method = 'GET', headers = {}, body } = {}) =>
+  new Promise((done, fail) => {
+    const req = http.request({ host: '127.0.0.1', port, path, method, headers: { Host: 'studio.test', ...headers } }, (res) => {
+      const parts = []
+      res.on('data', (b) => parts.push(b)).on('end', () => {
+        const bytes = Buffer.concat(parts)
+        done({ status: res.statusCode, headers: res.headers, bytes, text: bytes.toString(), get json() { return JSON.parse(bytes) } })
+      })
+    })
+    req.on('error', fail)
+    req.end(body)
+  })
+const answers = (host, port) =>
+  new Promise((r) => {
+    const s = net.connect({ host, port, timeout: 1500 }, () => (s.destroy(), r(true)))
+    s.on('error', () => r(false)).on('timeout', () => (s.destroy(), r(false)))
+  })
+const own = { 'X-Studio': '1' }
+const write = (body, headers = {}) => ({ method: 'POST', headers: { ...own, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
+const editor = '/__studio/projects/studio-demo/editor'
+const avatars = '/studio-api/v1/projects/studio-demo/avatars'
+
+async function serve() {
+  // What keeps it from starting: no address, an address with a path, no store named, no build.
+  for (const [env, why] of [
+    [{ ...studioEnv, AAA_ORIGIN: '' }, /AAA_ORIGIN is not set/],
+    [{ ...studioEnv, AAA_ORIGIN: SITE + '/studio' }, /not an origin/],
+    [{ ...studioEnv, AAA_HOME: '' }, /AAA_HOME is not set/],
+    [{ ...studioEnv, AAA_HOME: 'home' }, /not a full path/],
+    [{ ...studioEnv, AAA_BUILD: at('nothing') }, /no build in/],
+  ]) {
+    const it = start('studio', env)
+    assert.equal(await it.ended, 1, it.said)
+    assert.match(it.said, why)
+  }
+  assert(!existsSync(at('home')), 'a program that did not start made a store')
+
+  // A private file with other bytes than the catalogue's is not served.
+  mkdirSync(at('private', 'assets/hiyuki'), { recursive: true })
+  writeFileSync(at('private', HIYUKI), 'another file')
+  let it = start('studio', studioEnv)
+  let [{ host, port }, health] = await ports(it, 'Studio for', 'health')
+  assert.match(it.said, /private file refused/)
+  assert.equal((await ask(port, '/' + HIYUKI)).status, 404)
+
+  // Only this machine reaches the Studio's port; the health port says one thing.
+  assert.equal(host, '127.0.0.1')
+  const outside = Object.values(networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address
+  if (outside) assert.equal(await answers(outside, port), false, 'the Studio answers on the network, past its login')
+  assert.deepEqual([(await ask(health.port, '/healthz')).status, (await ask(health.port, '/studio')).status, (await ask(health.port, editor, { headers: own })).status], [200, 404, 404])
+
+  // Pages and files.
+  assert.match((await ask(port, '/studio')).text, /id="create-project"/)
+  assert.match((await ask(port, '/studio?project=studio-demo&ws=vfx')).text, /assets\/boot-|assets\/studio-demo|type="module"/)
+  assert.doesNotMatch((await ask(port, '/studio?project=studio-demo')).text, /id="create-project"/)
+  const script = /src="(\/assets\/[^"]+\.js)"/.exec((await ask(port, '/studio')).text)[1]
+  const js = await ask(port, script)
+  assert.deepEqual([js.status, js.headers['cache-control'], js.headers['x-content-type-options']], [200, 'private, max-age=31536000, immutable', 'nosniff'])
+  assert.equal((await ask(port, script, { headers: { 'If-None-Match': js.headers.etag } })).status, 304)
+  const piece = await ask(port, script, { headers: { Range: 'bytes=2-5' } })
+  assert.deepEqual([piece.status, piece.text, piece.headers['content-range']], [206, js.text.slice(2, 6), `bytes 2-5/${js.bytes.length}`])
+  assert.equal((await ask(port, script, { headers: { Range: `bytes=${js.bytes.length}-` } })).status, 416)
+  assert.equal((await ask(port, script, { method: 'HEAD' })).bytes.length, 0)
+  // Every answer is for this reader's browser alone: a cache on the way would hand it to people without the login.
+  for (const p of ['/studio', script, '/editor.html', '/nothing', editor, avatars, '/vfx-vendor/thumbs/thumbs.json'])
+    assert.match((await ask(port, p, { headers: own })).headers['cache-control'], /private|no-store/, p)
+  // The 98 effects run here; the material samples do not (vendor/README.md).
+  const effects = JSON.parse(readFileSync('vendor/00gamedevs/manifest.json', 'utf8')).assets
+  const effect = await ask(port, `/vfx-vendor/00gamedevs/${effects[0].id}.js`)
+  assert.deepEqual([effect.status, effect.bytes.equals(readFileSync(`vendor/00gamedevs/${effects[0].id}.js`))], [200, true])
+  assert.equal((await ask(port, '/vfx-vendor/00gamedevs-materials/shared.js')).status, 404)
+  // Outside the build there is nothing, however it is written.
+  for (const p of ['/package.json', '/../package.json', '/assets/../../package.json', '/%2e%2e/package.json', '/..%2fpackage.json', '/assets/%00', '/%zz', '//etc/passwd', '/apps/host/server.ts', '/vfx-vendor/00gamedevs/../../package.json', '/__studio/nothing'])
+    assert.equal((await ask(port, p, { headers: own })).status, 404, p)
+
+  // An address that is no URL ends its own request, not the program.
+  for (const p of ['//', '///', '/\\', '//:99999/']) assert((await ask(port, p, { headers: own })).status >= 400, p)
+  assert.equal((await ask(port, '/studio')).status, 200)
+
+  // Who may ask: the one Host, the one Origin, the Studio's own header on every store address.
+  for (const p of ['/studio', script, editor, avatars]) {
+    for (const Host of ['127.0.0.1:' + port, 'localhost', 'studio.test.evil.example', 'studio.test:8080', ''])
+      assert.equal((await ask(port, p, { headers: { ...own, Host } })).status, 403, `${p} for ${Host}`)
+  }
+  for (const p of [editor, avatars, '/__studio/projects', '/__studio/registry', '/__studio/projects/studio-demo/notes']) {
+    const got = async (headers) => (await ask(port, p, { headers })).status
+    assert.equal(await got(own), 200, p)
+    assert.equal(await got({ ...own, Origin: SITE }), 200, p)
+    // Pictures of characters and notes are read by plain <img>, so reading there needs the right address only; writing asks
+    // for the header too.
+    if (p !== avatars && !p.endsWith('/notes')) assert.equal(await got({}), 403, p + ' without X-Studio')
+    for (const Origin of ['https://evil.example', 'null', 'https://studio.test', 'http://127.0.0.1:' + port]) assert.equal(await got({ ...own, Origin }), 403, `${p} from ${Origin}`)
+    assert.equal(await got({ ...own, 'Sec-Fetch-Site': 'cross-site' }), 403, p)
+  }
+  const doc = (await ask(port, editor, { headers: own })).json
+  const save = { action: 'save', base: doc.revision, state: { ...doc.state, note: 'kept' } }
+  assert.equal((await ask(port, editor, { ...write(save), headers: { 'Content-Type': 'application/json' } })).status, 403)
+  assert.equal((await ask(port, editor, write(save, { Origin: 'https://evil.example' }))).status, 403)
+  // The one kind of body another site's page can send without asking first.
+  for (const p of [avatars, '/__studio/projects/studio-demo/notes', '/__studio/projects', editor])
+    assert.equal((await ask(port, p, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status, 403, p)
+  const preflight = await ask(port, editor, { method: 'OPTIONS', headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' } })
+  assert.deepEqual([preflight.status >= 400, preflight.headers['access-control-allow-origin']], [true, undefined])
+  assert.equal((await ask(port, editor, { headers: own })).json.revision, doc.revision, 'a refused save was kept')
+  assert.equal((await ask(port, editor, write(save, { Origin: SITE }))).status, 200)
+  const note = { id: 'n20261223-101500-abc', item: 'hiyuki', text: 'a note' }
+  assert.equal((await ask(port, '/__studio/projects/studio-demo/notes', write({ note }))).status, 200)
+  const made = await ask(port, avatars, write({ name: 'Một' }))
+  assert.equal(made.status, 201)
+
+  // What needs the user's own machine is refused here, and nothing is written for it.
+  const requests = avatars + '/requests'
+  for (const p of [requests, requests.replace('requests', '%72equests'), requests + '/r1/begin', avatars + '/settings/open-folder']) {
+    const no = await ask(port, p, write({ characterId: made.json.id, kind: 'images' }))
+    assert.deepEqual([no.status, no.json.error?.code], [403, 'hosted'], p)
+    assert.equal((await ask(port, p, { method: 'POST' })).json.error, undefined, p + ' tells a stranger')
+  }
+  assert.equal((await ask(port, requests + '/current', { headers: own })).text, 'null')
+
+  // Stopped as the cluster stops it, and started again with the right private file: all of it is still there.
+  it.child.kill('SIGTERM')
+  assert.equal(await it.ended, 0, it.said)
+  if (hasModel) copyFileSync('public/' + HIYUKI, at('private', HIYUKI))
+  // Now with a place for nightly copies: seven old ones are there, and one that was cut off.
+  const old = [1, 2, 3, 4, 5, 6, 7].map((d) => `2026-01-0${d}T19-00-00Z`)
+  for (const name of [...old, '2026-01-08T19-00-00Z.partial-1', 'mine']) mkdirSync(at('backups', name), { recursive: true })
+  it = start('studio', { ...studioEnv, AAA_BACKUPS: at('backups') })
+  ;[{ port }] = await ports(it, 'Studio for')
+  // Asked while the copy is being made: the page at once, the store when it is done.
+  assert.equal((await ask(port, '/studio')).status, 200)
+  assert.equal((await ask(port, editor, { headers: own })).json.state.note, 'kept')
+  const [, copy] = /backup (\S+): /.exec(it.said) ?? assert.fail('no copy was made: ' + it.said)
+  assert.deepEqual(readdirSync(at('backups')).sort(), [...old.slice(1), copy, 'mine'].sort())
+  const files = Object.keys(JSON.parse(readFileSync(at('backups', copy, 'backup.json'), 'utf8')).files)
+  assert(files.includes(`projects/studio-demo/avatars/${made.json.id}/project.json`) && files.some((f) => f.endsWith('annotations/notes.json')), files.join('\n'))
+  assert.deepEqual((await ask(port, '/__studio/projects/studio-demo/notes', { headers: own })).json.map((n) => n.text), ['a note'])
+  assert.deepEqual((await ask(port, avatars, { headers: own })).json.map((c) => c.name), ['Một'])
+  if (hasModel) {
+    const model = await ask(port, '/' + HIYUKI)
+    assert.deepEqual([model.status, model.headers['content-type'], model.headers['cache-control'], model.bytes.equals(readFileSync('public/' + HIYUKI))], [200, 'model/gltf-binary', 'private, no-cache', true])
+  }
+  it.child.kill('SIGTERM')
+  await it.ended
+  // The copy, restored into a folder of its own, is the same Studio; and tonight's copy is not made twice.
+  execFileSync(process.execPath, ['apps/api/backup.ts', 'restore', at('backups', copy)], { cwd: at('app'), env: { ...clean, AAA_HOME: at('again') }, stdio: 'pipe' })
+  it = start('studio', { ...studioEnv, AAA_HOME: at('again'), AAA_BACKUPS: at('backups') })
+  ;[{ port }] = await ports(it, 'Studio for')
+  assert.equal((await ask(port, editor, { headers: own })).json.state.note, 'kept')
+  assert.deepEqual((await ask(port, '/__studio/projects/studio-demo/notes', { headers: own })).json.map((n) => n.text), ['a note'])
+  assert.equal((await ask(port, `${avatars}/${made.json.id}`, { headers: own })).json.name, 'Một')
+  assert.doesNotMatch(it.said, /backup 2|BACKUP FAILED/)
+  it.child.kill('SIGTERM')
+  await it.ended
+  // A copy that cannot be made is said in the log, and the Studio goes on.
+  writeFileSync(at('a file'), '')
+  it = start('studio', { ...studioEnv, AAA_BACKUPS: at('a file') })
+  ;[{ port }] = await ports(it, 'Studio for')
+  assert.equal((await ask(port, editor, { headers: own })).json.state.note, 'kept')
+  assert.match(it.said, /BACKUP FAILED/)
+  it.child.kill('SIGTERM')
+  await it.ended
+
+  // The front page's program: its page, its files, the way to the Studio, nothing else.
+  const front = start('landing', {})
+  const [{ port: open }] = await ports(front, 'front page')
+  const page = await ask(open, '/')
+  assert.match(page.text, /<html data-site lang="en">/)
+  assert.deepEqual([page.status, page.headers['cache-control']], [200, 'public, no-cache'])
+  const named = [...new Set([...page.text.matchAll(/(?:src|href|poster)="(\/[^"?]+)"/g)].map((m) => m[1]))].filter((p) => p !== '/studio' && p !== '/')
+  assert(named.length > 40)
+  for (const p of named) {
+    assert(p.startsWith('/landing/'), p + ' would go to the Studio behind the login')
+    const file = await ask(open, p)
+    assert.deepEqual([file.status, file.headers['cache-control']], [200, 'public, max-age=31536000, immutable'], p)
+  }
+  const link = await ask(open, '/?project=studio-demo&ws=animation&t=0.2')
+  assert.deepEqual([link.status, link.headers.location], [302, '/studio?project=studio-demo&ws=animation&t=0.2'])
+  assert.match((await ask(open, '/robots.txt')).text, /Disallow: \//)
+  for (const p of ['/studio', editor, '/' + HIYUKI, '/index.htm', '/landing/../package.json', '/landing/', '//evil.example']) assert.equal((await ask(open, p, { headers: own })).status, 404, p)
+  assert.equal((await ask(open, '/', { method: 'POST' })).status, 405)
+  front.child.kill('SIGTERM')
+  assert.equal(await front.ended, 0)
+  console.log(`serve ok: ${named.length} public files; Host, Origin and X-Studio asked; saved work there after a restart and out of the night's copy; ${hasModel ? 'the private model by its SHA-256' : 'no model on this machine'}`)
+}
+
+async function inChrome() {
+  mkdirSync(at('private', 'assets/hiyuki'), { recursive: true })
+  if (hasModel) copyFileSync('public/' + HIYUKI, at('private', HIYUKI))
+  const studio = start('studio', { ...studioEnv, AAA_HOME: at('home-page') })
+  const front = start('landing', {})
+  const [[a], [b]] = await Promise.all([ports(studio, 'Studio for'), ports(front, 'front page')])
+  // The ingress's own rule, read from its file: an exact path first, then the longest prefix by whole parts.
+  const rules = [...readFileSync('k8s/ingress.yaml', 'utf8').matchAll(/path: (\S+), pathType: (\w+), backend: \{ service: \{ name: (\w+)/g)].map(([, path, type, name]) => ({ path, type, name }))
+  assert.deepEqual(rules.filter((r) => r.name === 'landing').map((r) => r.type + ' ' + r.path), ['Exact /', 'Exact /robots.txt', 'Prefix /landing'])
+  const goesTo = (path) =>
+    (rules.find((r) => r.type === 'Exact' && r.path === path) ??
+      rules.filter((r) => r.type === 'Prefix' && (r.path === '/' || path === r.path || path.startsWith(r.path + '/'))).sort((a, b) => b.path.length - a.path.length)[0]).name
+  assert.deepEqual(['/', '/landing/a.jpg', '/landingx', '/studio', '/index.html', '/assets/a.js', '/projects/studio-demo/index.html'].map(goesTo), ['landing', 'landing', 'studio', 'studio', 'studio', 'studio', 'studio'])
+  const asked = []
+  const ingress = http.createServer((req, res) => {
+    const path = req.url.split('?')[0]
+    const isPublic = goesTo(path) === 'landing'
+    asked.push([isPublic ? 'public' : 'studio', path])
+    req.pipe(http.request({ host: '127.0.0.1', port: (isPublic ? b : a).port, path: req.url, method: req.method, headers: req.headers }, (up) => {
+      res.writeHead(up.statusCode, up.headers)
+      up.pipe(res)
+    }).on('error', () => res.destroy()))
+  })
+  await new Promise((r) => ingress.listen(0, '127.0.0.1', r))
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    args: ['--mute-audio', `--host-resolver-rules=MAP studio.test 127.0.0.1:${ingress.address().port}`, '--unsafely-treat-insecure-origin-as-secure=' + SITE],
+  })
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, studioLang: 'en' })).newPage()
+    const wrong = []
+    page.on('pageerror', (e) => wrong.push(e.message))
+    page.on('response', (r) => r.status() >= 400 && wrong.push(r.status() + ' ' + new URL(r.url()).pathname))
+
+    await page.goto(SITE + '/')
+    await page.waitForSelector('.tile.playing', { timeout: 15000 })
+    assert.match(await page.locator('.mid .site').innerText(), /private/)
+    assert.deepEqual(asked.filter(([to]) => to === 'studio'), [], 'the front page asks for something behind the login')
+
+    // A picture opens the Studio on its frame, one address further on.
+    await page.locator('.tile:has(img[src*="long-an"])').click()
+    await page.waitForURL(/\/studio\?project=studio-demo/)
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    await page.evaluate(() => window.__studio.ready)
+    assert.equal(await page.evaluate(() => new URLSearchParams(location.search).get('room')), 'wyrm')
+    assert.deepEqual(wrong.filter((w) => hasModel || !w.includes(HIYUKI)), [], 'opening the Studio')
+
+    // An agent's step: the reason in words, from the page's own client.
+    const said = await page.evaluate(async (url) => (await fetch(url, { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: '{}' })).json(), avatars + '/requests')
+    assert.equal(said.error.code, 'hosted')
+    wrong.length = 0
+
+    // A project made on the list, saved, and there after the page is opened again.
+    await page.goto(SITE + '/studio')
+    await page.fill('#project-name', 'On the server')
+    await page.locator('#create-project button').click()
+    await page.waitForURL(/\/editor\.html\?project=local-/)
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    await page.evaluate(() => window.__studio.ready)
+    const id = new URL(page.url()).searchParams.get('project')
+    const saved = await page.evaluate(async (url) => {
+      const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
+      const doc = await (await fetch(url, { headers })).json()
+      return (await fetch(url, { headers, method: 'POST', body: JSON.stringify({ action: 'save', base: doc.revision, state: { ...doc.state, note: 'from the page' } }) })).status
+    }, `/__studio/projects/${id}/editor`)
+    assert.equal(saved, 200)
+    await page.goto(SITE + '/studio')
+    await page.locator(`[data-project="${id}"]`).waitFor({ timeout: 10000 })
+    assert.match(await page.locator(`[data-project="${id}"]`).innerText(), /On the server/)
+    assert.deepEqual(wrong, [], 'making and saving a project')
+    console.log('page ok: front page, a picture into the Studio, a project made and saved at', SITE)
+  } finally {
+    await browser.close()
+    ingress.closeAllConnections()
+    ingress.close()
+    for (const it of [studio, front]) it.child.kill('SIGTERM')
+    await Promise.all([studio.ended, front.ended])
+  }
+}
+
+try {
+  if (!part || part === 'serve') await serve()
+  if (!part || part === 'page') await inChrome()
+} finally {
+  for (const child of running) child.kill('SIGKILL')
+}

@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="description" content="Make characters, build their moves and try them in a fight, right in the browser.">
-    <link rel="icon" href="data:,">
     <title>AAA Studio</title>
     <!-- studio front -->
     <link rel="stylesheet" href="./page.css">
@@ -17,7 +16,7 @@
          named by `lang` on <html>, English without scripts; data-vi is a picture's or a link's Vietnamese name. -->
     <a class="skip" href="#more"><span data-l="en">Skip the pictures</span><span data-l="vi">Bỏ qua lưới hình</span></a>
     <header class="bar">
-      <strong class="brand">AAA Studio</strong>
+      <strong class="brand"><i class="brand-mark" aria-hidden="true"></i>AAA Studio</strong>
       <button class="soft" id="hold" type="button" hidden></button>
       <button class="soft" data-page-lang type="button"></button>
       <button class="soft wide" data-page-theme type="button"></button>
@@ -31,6 +30,7 @@
           <p><span data-l="en">A 3D workshop that runs in your browser.</span><span data-l="vi">Xưởng 3D chạy ngay trong trình duyệt của bạn.</span></p>
           <a class="go" href="/studio"><span data-l="en">Open the Studio</span><span data-l="vi">Vào Studio</span></a>
           <small class="narrow"><span data-l="en">The Studio needs a wide screen, so open it on a computer.</span><span data-l="vi">Studio cần màn hình rộng, nên mở trên máy tính.</span></small>
+          <small class="site"><span data-l="en">The Studio on this site is private. The end of the page has the commands for a copy of your own.</span><span data-l="vi">Studio ở trang này là riêng tư. Cuối trang có lệnh để bạn chạy một bản của mình.</span></small>
         </div>
         <a class="tile" href="/?project=studio-demo&amp;ws=animation&amp;item=hiyuki&amp;clip=guard_idle&amp;t=1&amp;shot=portrait" style="--area:1/1/5/4;--at:50% 20%">
           <img src="media/hiyuki.jpg" alt="">
@@ -172,7 +172,9 @@
         <a class="go" href="/studio"><span data-l="en">Open the Studio</span><span data-l="vi">Vào Studio</span></a>
         <div class="setup">
           <h3><span data-l="en">Set it up on a new machine</span><span data-l="vi">Cài trên máy mới</span></h3>
-          <pre tabindex="0" aria-label="Three commands that install and start the Studio" data-vi="Ba lệnh cài và chạy Studio"><code>npm ci
+          <pre tabindex="0" aria-label="The commands that install and start the Studio" data-vi="Các lệnh cài và chạy Studio"><code>git clone https://github.com/nguyenbinhanltv/aaa-studio.git
+cd aaa-studio
+npm ci
 npm --prefix apps ci --ignore-scripts
 npm run dev</code></pre>
         </div>

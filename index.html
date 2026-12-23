@@ -4,12 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <link rel="icon" href="data:,">
+    <link rel="icon" type="image/svg+xml" href="/apps/studio/brand/icon.svg">
+    <link rel="apple-touch-icon" href="/apps/studio/brand/touch.png">
     <title>AAA Studio</title>
   </head>
   <body class="project-home">
     <header class="flex items-center gap-3 px-6 py-3">
-      <svg class="text-accent" viewBox="0 0 44 32" width="36" height="26" aria-hidden="true"><path fill="currentColor" d="M1 29 14 3h6L7 29zm10 0L24 3h6L17 29zm10 0L33 5l11 24h-7l-4-10-5 10z"/></svg>
+      <i class="brand-mark" aria-hidden="true"></i>
       <strong class="text-md font-semibold">AAA Studio</strong>
       <button data-page-lang type="button" title="English / Tiếng Việt" class="ml-auto h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"></button> <!-- words: name -->
       <button id="home-theme" data-page-theme type="button" class="h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"></button>
@@ -18,7 +19,7 @@
       <h1 class="m-0 text-xl font-semibold"><span data-l="en">Projects</span><span data-l="vi">Dự án</span></h1>
       <p id="home-hint" role="status" class="mt-1 mb-6 text-dim"><span data-l="en">Choose a project to start editing.</span><span data-l="vi">Chọn dự án để bắt đầu chỉnh sửa.</span></p>
       <div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
-        <section id="project-list" class="contents" aria-label="Projects on this machine" data-vi="Dự án trên máy"></section>
+        <section id="project-list" class="contents" aria-label="Your projects" data-vi="Dự án của bạn"></section>
         <form id="create-project" class="flex min-h-64 flex-col justify-center gap-3 rounded-2xl border border-dashed border-edge p-5">
           <h2 class="m-0 text-md font-semibold"><span data-l="en">New project</span><span data-l="vi">Dự án mới</span></h2>
           <label for="project-name" class="text-dim"><span data-l="en">Name of the new project</span><span data-l="vi">Tên dự án mới</span></label>
@@ -44,7 +45,7 @@
         </article>
       </template>
     </main>
-    <footer class="px-6 py-4 text-xs text-dim"><span data-l="en">Projects are saved on this machine.</span><span data-l="vi">Dự án được lưu trên máy này.</span></footer>
+    <footer class="px-6 py-4 text-xs text-dim"><span data-l="en">Projects are kept in this Studio's own store.</span><span data-l="vi">Dự án được giữ trong kho riêng của Studio này.</span></footer>
     <script type="module" src="/apps/studio/home.ts"></script>
   </body>
 </html>

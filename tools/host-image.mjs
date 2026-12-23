@@ -1,0 +1,71 @@
+// The folder a server runs the Studio from (docs/planning/deploy.md): the two builds, apps/host/server.ts in one file, and
+// only the files it reads or imports while it runs. The Dockerfile copies it into the image; tests/hosted.mjs runs it too.
+//   node tools/host-image.mjs <new folder>
+// Private models never go in, also when this machine has them: a file the catalogues call optional is taken out of the
+// build, and the script stops if a VRM or one of those files is left anywhere.
+import { build } from 'esbuild'
+import { execFile } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
+import { promisify } from 'node:util'
+
+const root = resolve(import.meta.dirname, '..')
+process.chdir(root)
+const out = process.argv[2] && resolve(process.argv[2])
+if (!out || existsSync(out)) {
+  console.error(out ? out + ' is already there' : 'usage: node tools/host-image.mjs <new folder>')
+  process.exit(2)
+}
+const copy = (from, to = from) => {
+  mkdirSync(dirname(join(out, to)), { recursive: true })
+  cpSync(from, join(out, to), { recursive: true, dereference: true })
+}
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
+
+// The two builds.
+const vite = (name, env) =>
+  promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', join(out, 'dist', name), '--logLevel', 'error'], { env: { ...process.env, VITE_EDITOR_ONLY: '', VITE_FRONT_ONLY: '', ...env } })
+await Promise.all([vite('studio', {}), vite('landing', { VITE_FRONT_ONLY: '1' })])
+
+// The server, and the modules it imports by path while it runs (tools/vite-project.ts, vite-avatars.ts, project-packages.ts)
+// with everything they import. A package from npm goes in whole; its licence with it.
+await build({ entryPoints: ['apps/host/server.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24', outfile: join(out, 'server.mjs'), logLevel: 'warning' })
+const { metafile } = await build({
+  entryPoints: ['apps/api/projects.ts', 'apps/api/editor.ts', 'apps/api/backup.ts', 'apps/api/avatar/studio.mjs'],
+  bundle: true, write: false, metafile: true, platform: 'node', format: 'esm', outdir: join(out, 'unused'), logLevel: 'warning', preserveSymlinks: true,
+})
+const npm = new Set()
+for (const file of Object.keys(metafile.inputs)) {
+  const inPackage = /^(?:apps\/)?node_modules\/(?:@[^/]+\/)?[^/]+/.exec(file)?.[0]
+  if (inPackage) npm.add(inPackage)
+  else copy(file)
+}
+for (const name of npm) copy(name)
+for (const f of readdirSync('apps/api').filter((f) => f.endsWith('.sql'))) copy('apps/api/' + f)
+writeFileSync(join(out, 'package.json'), JSON.stringify({ name: 'aaa-studio-host', private: true, type: 'module' }) + '\n')
+copy('apps/package.json')
+
+// The installed projects as the registry reads them: the manifest, the files it asks for, the catalogue. No content.
+const optional = new Set()
+for (const id of readdirSync('projects')) {
+  const at = 'projects/' + id + '/'
+  if (!existsSync(at + 'project.json')) continue
+  const manifest = json(at + 'project.json')
+  for (const f of ['project.json', 'index.html', 'studio/index.ts', manifest.catalog, manifest.front, 'catalog/assets.json', 'catalog/sources.json', 'catalog/budgets.json'])
+    if (f && existsSync(at + f)) copy(at + f)
+  if (existsSync(at + 'catalog/sources.json')) for (const f of json(at + 'catalog/sources.json').optional ?? []) optional.add(f)
+}
+for (const f of optional) rmSync(join(out, 'dist/studio', f.replace(/^public\//, '')), { force: true })
+
+// The reference effects and their cards; the material samples stay out (vendor/README.md).
+for (const f of ['vendor/00gamedevs', 'vendor/thumbs', 'vendor/README.md', 'LICENSES']) copy(f)
+
+const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name))
+const names = new Set([...optional].map((f) => basename(f)))
+const wrong = files.filter((f) => /\.(vrm|blend|fbx|env|pem|key)$/i.test(f) || names.has(basename(f)))
+if (wrong.length) {
+  console.error('host-image: these may not be in an image:\n  ' + wrong.join('\n  '))
+  process.exit(1)
+}
+const mb = files.reduce((n, f) => n + statSync(f).size, 0) / 2 ** 20
+console.log(`host-image: ${files.length} files, ${mb.toFixed(1)} MB, from npm: ${[...npm].join(', ')}`)

@@ -46,7 +46,7 @@ Each project keeps its characters in `<AAA_HOME>\projects\<project>\avatars\` (r
 - **Where they are served.** `npm run dev` and `npm run preview` answer `/studio-api/v1/projects/<project>/avatars/...` for the projects in `projects/` and in AAA_PROJECTS. When `npm start` in `apps` holds the store, the Vite server forwards these routes to it with the project's owner key, so there is still one writer.
 - **The agent.** A request's text ends with `node pipelines/avatar/agent-session.mjs begin <address> <request>`, where the address is the project's routes on the server the screen used, for example `http://127.0.0.1:5173/studio-api/v1/projects/studio-demo/avatars`. Run it from the repo root. If the address is the local API's (port AAA_PORT), the command reads the owner key from `<AAA_HOME>\sessions\<project>\owner.key`; set AAA_HOME the same as the backend.
 - **The index.** After each change the server updates the `avatars` and `avatar_versions` tables; the local API also does it for every project when it starts, which covers changes made while the store was held by another process.
-- **Backup.** The snapshot (below) holds the index and the finished VRM versions (they are objects), not the character folders. Copy `projects\<project>\avatars` yourself while no server runs.
+- **Backup.** The snapshot (below) holds the index, the finished VRM versions (they are objects) and the character folders `projects\<project>\avatars`. One made before 2026-12-23 has no character folders.
 
 ### Copying the kit's old characters
 
@@ -129,11 +129,13 @@ node api/backup.ts check
 ```
 
 - `check` reports free space, WAL, the last backup, overdue jobs, missing files, unreferenced blobs, the record count per table and the file count. The two `check` runs before and after restoring must give the same record counts.
-- The snapshot includes SQLite, objects (with the finished VRM versions of the characters), manifests, and the demo's notes and images; it does not contain session keys or the character folders in `projects\<project>\avatars`.
+- The snapshot includes SQLite, objects (with the finished VRM versions of the characters), manifests, and the demo's notes and images; and the character folders in `projects\<project>\avatars`. It does not contain session keys.
 - Restore only into a folder that does not exist yet: an existing destination is refused with `NEW_LOCAL_DIRECTORY_REQUIRED`.
 
 Switch the writer to the restored store only after comparing revision counts, approvals and hashes and running the game. To go back, stop the backend and point AAA_HOME at the old store. If the new store has already been written to, compare the audit first; do not merge two stores yourself. Do not copy the main sqlite file alone while it is open. Migration keeps the pre-upgrade DB on the same drive; the object store must be kept as well. Disk-full errors, missing files, half-finished releases and unknown files are kept for reconciliation, not deleted automatically. A backup on the same machine does not protect against losing the machine.
 
 ## Out of scope
+
+The Studio on a server is another program with its own rules: [deployment plan](../planning/deploy.md).
 
 Not included: moving production data into the store (except the characters copied by `import-legacy.mjs`), Blender automation, mocap or GPU, uploads, paid services, multi-user accounts, a standalone release SDK, 3D preview in the admin page, art review. Sound is checked only at the cue configuration level, not by listening. Headless Chrome measurements are results of the test machine. Cloud is on hold.
