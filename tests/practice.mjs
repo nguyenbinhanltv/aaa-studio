@@ -228,6 +228,21 @@ try {
   // Its numbers as every other in the Studio: a narrow space between the thousands, never a dot (12.000 reads as twelve).
   const health = await ev(() => document.getElementById('health')?.textContent)
   assert.match(health, /^\d{1,3}(\u202f\d{3})+ \/ \d{1,3}(\u202f\d{3})+$/, 'the health in the fight: ' + health)
+  // The row under it holds its words at the width of a 150 % zoom (911 px): none is cut, and Esc's button stays whole.
+  const wide = page.viewportSize()
+  await page.setViewportSize({ width: 911, height: 600 }); await wait(300)
+  const row = await ev(() => {
+    const bar = document.querySelector('#studio [data-hook="practice-bar"]'), box = bar.closest('[data-ui="transport"]').getBoundingClientRect(), cut = []
+    const walk = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT), r = document.createRange()
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.data.trim() || !n.parentElement.checkVisibility()) continue
+      r.selectNodeContents(n)
+      for (const k of r.getClientRects()) if (k.top < box.top - 1 || k.bottom > box.bottom + 1 || k.right > box.right + 1) cut.push(n.data.trim())
+    }
+    return { cut, hint: bar.querySelector('[data-hook="practice-keys"]').title.length > 60 }
+  })
+  assert.deepEqual(row, { cut: [], hint: true }, 'the row under the fight, 911 px wide: ' + JSON.stringify(row))
+  await page.setViewportSize(wide); await wait(300)
   const pos = async () => (await state()).pos
   const away = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
   // Walk 0.8 s, then run 0.8 s: the run covers more ground.
