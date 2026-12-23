@@ -53,6 +53,7 @@
   display: none;
 }
 #studio .vx-roompanel {
+  align-items: flex-start; /* a button beside a picture (Tạo vân) keeps its own height */
   margin: 6px 0;
 }
 #studio .vx-roompanel button.on {

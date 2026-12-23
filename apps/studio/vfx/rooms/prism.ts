@@ -496,7 +496,7 @@ export function prismRoom(): LabHost {
             const start = items.length;
             if (!keep([...items, ...incoming])) return;
             await load(start);
-            ctx.toast(t("Loaded {n} copies.", { n: incoming.length }));
+            ctx.toast(tn("Loaded {n} copy.", "Loaded {n} copies.", incoming.length));
           } catch {
             ctx.toast(t("Check the JSON and the limit of 24 copies."));
           }

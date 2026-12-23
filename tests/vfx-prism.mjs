@@ -247,7 +247,10 @@ try {
     check.equal(await page.$eval('canvas[data-hook="view"]', (c) => c.style.filter), 'grayscale(1)')
     await same(await shot(at(1340)), colour, 'Thang xám changed the picture read')
     await cmd('room.gray', false)
-    // 63: another seed, other colours, more emission: other pictures; the field is a 256 x 256 PNG.
+    // 63: another seed, other colours, more emission: other pictures; the field is a 256 x 256 PNG. Its button is a button's
+    // height, not the picture's beside it.
+    const tall = await page.$eval('#studio [data-cmd="room.roll"]', (b) => b.getBoundingClientRect().height)
+    check(tall <= 32, 'Tạo vân is ' + tall + ' px high')
     await cmd('room.roll')
     check.equal((await v(() => window.__studio.vfx.room().state)).recipe.seed, recipes[0].seed + 1)
     await differ(await shot(at(1340)), colour, 'a new seed')
