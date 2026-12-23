@@ -24,7 +24,17 @@ The log has one line for each copy, `backup <time>: … MB`, or `BACKUP FAILED` 
 kubectl --context alandev -n aaa-studio logs deploy/studio -c studio | grep -i backup
 ```
 
-These copies are on the same disk as the store. They help after a mistake, not when the disk fails. Where copies go outside the server is not decided yet.
+These copies are on the same disk as the store. They help after a mistake, not when the disk fails.
+
+## The copies on the user's Mac
+
+The user chose their MacBook as the second place (2026-12-23). A job there brings each new copy into `~/AAAStudio/server-backups` every day at ten and at sign-in, or when the Mac wakes after that. It compares every file with its SHA-256 and keeps the newest fourteen. It writes to `log.txt` in that folder, and shows a notification when no new copy has come for three days. The copies hold private models: do not share the folder.
+
+```bash
+node tools/host-copies.mjs
+```
+
+brings what is missing now. `--install` sets the daily job up, also after a change to the tool; `--uninstall` takes it away and leaves the copies.
 
 Not in a copy: `HIYUKI.glb` in `/data/private`. It comes from the private release, see [assets](../production/assets.md).
 
@@ -53,6 +63,20 @@ Not in a copy: `HIYUKI.glb` in `/data/private`. It comes from the private releas
    ```
 
 4. When all is well, delete `/data/home-before`. The next time step 3 stops if it is still there.
+
+## After losing the server's disk
+
+With an empty volume the Studio starts with an empty store. Send a copy from the Mac, then go on with step 2 above:
+
+```bash
+COPYFILE_DISABLE=1 tar --no-xattrs -C ~/AAAStudio/server-backups -cf - <time> | kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- tar -C /data/backups -xf -
+```
+
+HIYUKI's model goes back from the project folder, before the restart in step 3:
+
+```bash
+kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- sh -c 'mkdir -p /data/private/assets/hiyuki && cat > /data/private/assets/hiyuki/HIYUKI.glb' < public/assets/hiyuki/HIYUKI.glb
+```
 
 ## Going back to an earlier version
 
