@@ -193,8 +193,16 @@ export async function keyboard({ open, outDir, errors }) {
   guide.shown = await ev(() => [...document.querySelectorAll('[data-dialog="guide"] dt')].find((d) => d.checkVisibility())?.textContent)
   await ev(() => window.__studio.commands.run('guide.all'))
   guide.all = await guideRows()
+  // Its groups fill two columns with no hole beside a short one, and none goes on in the next column.
+  guide.columns = await ev(() => {
+    const groups = [...document.querySelectorAll('[data-dialog="guide"] section')].filter((e) => e.checkVisibility()), boxes = groups.map((e) => e.getBoundingClientRect())
+    const lefts = (all) => new Set(all.map((x) => Math.round(x.left))).size
+    const high = Math.max(...boxes.map((x) => x.bottom)) - Math.min(...boxes.map((x) => x.top))
+    return { columns: lefts(boxes), full: Math.round((boxes.reduce((n, x) => n + x.height, 0) / (lefts(boxes) * high)) * 100), broken: groups.filter((e) => lefts([...e.querySelectorAll('dt')].filter((d) => d.checkVisibility()).map((d) => d.getBoundingClientRect())) > 1).length }
+  })
   report.guide = guide
   assert(guide.focus, 'the guide does not open in its search')
+  assert(guide.columns.columns === 2 && guide.columns.full >= 75 && !guide.columns.broken, 'the columns of the guide: ' + JSON.stringify(guide.columns))
   assert.deepEqual(guide.where, [2, 0], 'where the keys work, said once a group and in no row: ' + guide.where)
   assert(guide.here.length > 5 && guide.here.length < guide.all.length, `the guide does not open on this screen's keys: ${guide.here.length} of ${guide.all.length}`)
   assert.deepEqual(guide.found, ['Ctrl+Z'], 'the guide does not find "hoan tac"')
