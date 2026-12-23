@@ -9,4 +9,4 @@ On 2026-12-24 the user stated that they made these three models of Studio Demo t
 
 The models are the user's work and are not offered under the licence of the Studio's code.
 
-**Not recorded yet:** whether each account was on a paid or a free plan when the model was made. Meshy gives a model made on a paid plan to its maker; one made on its free plan is under CC BY 4.0 and needs a credit to Meshy, which would be added here. Tripo's own pages disagree about its free plan.
+Both accounts were on a paid plan when the models were made (user, 2026-12-24). Meshy gives a model made on a paid plan to its maker, and Tripo's paid plans are described as giving commercial use, so no credit is needed. This rests on the user's word: no invoice is in the repository.

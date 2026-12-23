@@ -409,7 +409,7 @@ New network paths, each with its own policy:
 
 | Subject | What is missing |
 |---|---|
-| Rights | Tacet Construct's mesh, the katana and the scabbard are [the user's own and stay](#rights-of-the-three-files). Left: a credit to Meshy if the katana was made on its free plan |
+| Rights | Tacet Construct's mesh, the katana and the scabbard are [the user's own and stay](#rights-of-the-three-files) |
 | Private models | HIYUKI and Tạ Hồi Yến only in the user's account; a stranger's and a friend's request are both tried |
 | Personal data | Vietnam's law on personal data, in force since 2026-01-01, asks for consent and for a report within 72 hours of a leak. A privacy page in both languages says what is kept, where, for how long, and that copies leave the cluster |
 | Reports | An address for abuse and copyright, and a way to block an account or a file |
@@ -419,7 +419,7 @@ New network paths, each with its own policy:
 
 `dummy.glb` (Tacet Construct), `katana.glb` and `saya.glb` were `unrecorded` in `projects/studio-demo/catalog/sources.json`, and H0 found no proof of who made them. **The user made all three, with Tripo and Meshy, and keeps them** (user, 2026-12-24). The [record](../../LICENSES/user-models.md) says so, and the catalogue points to it.
 
-One detail is left: whether the accounts were on a paid or a free plan at the time. A model from Meshy's free plan needs a credit to Meshy. For Tripo's free plan its own pages disagree: one says CC BY 4.0, one says Tripo keeps all rights.
+Both accounts were on a paid plan at the time (user, 2026-12-24), so nothing about these files holds up inviting friends.
 
 ## Risks
 
@@ -436,7 +436,6 @@ One detail is left: whether the accounts were on a paid or a free plan at the ti
 
 The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What is left needs the user, not a choice between ways:
 
-- **The plan behind the user's models:** [paid or free](#rights-of-the-three-files) when Tacet Construct and the katana were made.
 - **The word to begin** H1, and separately H3, which is the first to touch the cluster.
 
 ## Not checked
