@@ -385,7 +385,7 @@ try {
   for (const c of ['rig.sockets', 'rig.gaze']) await page.click(`#studio [data-pane="rig"] [data-cmd="${c}"]`)
   await page.click('#studio [data-pane="rig"] [data-mode="weight"]')
   const switches = () => ev(() => [...document.querySelectorAll('#studio [data-ui="rig"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd + ' ' + b.getAttribute('aria-pressed')))
-  const ring = () => ev(() => { const r = document.querySelector('.rig-gaze-handle')?.getBoundingClientRect(); return r ? !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.rig-gaze-handle') : null })
+  const ring = () => ev(() => { const r = document.querySelector('[data-hook="gaze-ring"]')?.getBoundingClientRect(); return r ? !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-hook="gaze-ring"]') : null })
   await tab(page, 'ws:library'); const left = (report.rigLeft = { library: await ring() })
   await tab(page, 'ws:animation'); Object.assign(left, { animation: await ring(), switches: await switches() })
   for (const n of [2, 2, 2]) { const b = page.locator('#studio [data-ui="rig"] button').nth(n); if (!(await b.count())) break; await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200) }

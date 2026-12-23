@@ -370,7 +370,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     return l;
   }
   function gazeHandle() {
-    const el = h("div", { class: "rig-gaze-handle", title: t("Drag to move the point it looks at"), "aria-hidden": "true" });
+    const el = h("div", { data: { hook: "gaze-ring" }, class: "rig-gaze-handle", title: t("Drag to move the point it looks at"), "aria-hidden": "true" });
     let id = -1;
     const plane = new T.Plane(),
       caster = new T.Raycaster(),

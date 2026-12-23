@@ -90,6 +90,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-hook="scrub"][data-scrub]`, `[data-hook="source"][data-scrub][data-src]` | What the effect on the bar can do (`pure`, `resim`, `live`; absent on the scrub without an effect), and the source's head with its id. |
 | `[data-hook="layer-row"][data-layer="<id>"]`, `[data-cmd="skill.layer"][data-layer]` | A layer of the effect in Hiệu ứng, and of the move in Kỹ năng. |
 | `[data-material="<name>"][data-type]` | A material's card in **Vật liệu**, with its three.js type. |
+| `[data-cmd="rig.mode"][data-mode="<mode>"]` | A material mode in the tab **Rig**: `base`, `wire`, `weight`, `segment`. |
 | `[data-hook="skeleton-table"][data-from]` | The skeletons in Sổ nhân vật, read from the `scene` or from the `manifest`. |
 | `input[data-local]` | The file input in Sổ nhân vật that opens a model of this computer (`char.open`). |
 | `[data-shape="<blendshape>"]` | A blendshape's slider in **Rig**, inside its mesh's `[data-mesh]`. |
@@ -154,6 +155,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `clip-none` | The clip list's words when no clip matches the search, with **Xóa ô tìm**. |
 | `note-picture`, `note-saving`, `note-problem`, `note-actions`, `note-reply`, `note-group` | Ghi chú: the picture one draws on, the line that says it is being saved, why a save failed, a card's buttons, the agent's answer, a heading in the list. |
 | `item-facts`, `item-figures`, `item-hint`, `item-cost`, `model-card`, `skeleton-table`, `spine-note` | Sổ nhân vật and Hiệu năng: name and value rows, the large numbers, a line of explanation, the item's cost, a model opened from this computer (`data-id`), the skeletons, the Spine note. |
+| `gaze-ring` | The ring of **Hướng nhìn** on the picture (`apps/studio/rig.ts`), dragged to move the point the eyes look at. |
 | `rig-actions`, `rig-modes`, `rig-group` | Rig: its switches, the material modes, a kind of blendshape. |
 | `perf-now`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the strip of numbers over the stage and its row. |
 | `measure-overlay` | The canvas Đo trên màn draws on. |
