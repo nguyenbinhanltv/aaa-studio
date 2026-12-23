@@ -143,7 +143,9 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const createB = button({ variant: "secondary", size: "sm", cmd: "dossier.create", attrs: { title: t("Create work/vfx-ref/<character>/<effect>/brief.md from the skill's brief template, filled in from the open source") } }, t("Create a dossier from this effect"));
   const make = h("div", { class: "vx-dz-make chips" }, character, h("span", null, "/"), effectName, createB);
   const source = h("section", { class: "vx-dz-part", data: { part: "source" } }, h("h4", null, t("Open source")), srcName, make);
-  const empty = emptyState({ compact: true, hook: "dossier-empty", class: "vx-dz-empty", say: t("No dossiers yet.") });
+  // This and the parts wait for the server's list: until then nobody knows whether there is a dossier.
+  const emptyWords = document.createTextNode("");
+  const empty = emptyState({ compact: true, hidden: true, hook: "dossier-empty", class: "vx-dz-empty", say: emptyWords });
 
   const briefArea = textarea({ rows: 10, data: { hook: "dossier-brief" }, class: "vx-dz-text", "aria-label": "brief.md", spellcheck: false });
   const brief = h("section", { class: "vx-dz-part", data: { part: "brief" } }, h("h4", null, t("Brief (step 00)")), briefArea, h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.saveBrief", attrs: { title: t("Write brief.md; the copy before is kept as brief.r<n>.md") } }, t("Save the brief"))));
@@ -244,7 +246,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       { id: "stills", label: t("Stills"), panel: part(stills) },
     ].map((x) => ({ ...x, cmd: "dossier.part", args: x.id })),
   });
-  const body = h("div", { class: "vx-dz-body" }, parts.root);
+  const body = h("div", { class: "vx-dz-body", hidden: true }, parts.root);
   const root = h("div", { class: "vx-dossier", data: { ui: "tab:dossier", state: "loading" } }, head, note, status, source, empty, body);
   pane.append(root);
 
@@ -261,7 +263,8 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     status.dataset.error = String(error);
   };
 
-  async function refresh() {
+  /** Read the list again and open `want`: the dossier open now, or the last one, when left out. */
+  async function refresh(want = current?.id ?? localStorage.getItem(KEY) ?? "") {
     try {
       const r = await ask<{ effects: Listed[] }>("/effects");
       list = r.data.effects;
@@ -270,7 +273,6 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       online = false;
       list = [];
     }
-    const want = current?.id ?? localStorage.getItem(KEY) ?? "";
     picker.select.replaceChildren(
       h("option", { value: "" }, list.length ? t("Choose a dossier…") : t("No dossiers yet")),
       ...list.map((d) => h("option", { value: d.id }, [d.id, ...(d.approved.length ? [tn("{n} step approved", "{n} steps approved", d.approved.length)] : d.log ? [] : [t("no log.md yet")])].join(" · "))),
@@ -327,6 +329,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     picker.select.value = current?.id ?? "";
     drawSource();
     empty.hidden = !online || !!current;
+    emptyWords.data = list.length ? t("No dossier is open. Choose one above.") : t("No dossiers yet.");
     body.hidden = !current;
     jobs.draw();
     if (!current) return;
@@ -571,9 +574,8 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     if (r.status === 409) say(t("The dossier {id} exists already: it was not overwritten.", { id: r.data.id ?? "" }), true);
     else if (r.status !== 201) say(t("Could not create the dossier: {error}", { error: r.data.error ?? r.status }), true);
     else {
+      await refresh(r.data.id);
       say(t("Created {id}/brief.md.", { id: r.data.id ?? "" }));
-      current = { id: r.data.id! } as Dossier;
-      await refresh();
     }
     return r.status;
   }
@@ -647,7 +649,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   };
   const group = t("VFX dossier");
   commands.add(
-    { id: "dossier.refresh", title: t("Read the dossiers under work/vfx-ref/ again"), group, run: () => once(refresh) },
+    { id: "dossier.refresh", title: t("Read the dossiers under work/vfx-ref/ again"), group, run: () => once(() => refresh()) },
     { id: "dossier.part", title: t("See a part of the dossier"), group, enabled: () => !!current, why: () => t("no dossier is open"), run: (id) => parts.select(String(id ?? "brief")) },
     { id: "dossier.open", title: t("Open a dossier"), group, run: (id) => once(() => (say(""), open(String(id ?? "")))) },
     { id: "dossier.create", title: t("Create a dossier from the open effect"), group, enabled: () => online, run: () => once(create) },

@@ -1364,10 +1364,37 @@ try {
     await show(page, 'VFX')
     await v(() => window.__studio.vfx.pick('spec:sample'))
     await v(() => window.__studio.tl.stop(true))
+    // Until the server has answered, the tab says neither that there is no dossier nor shows the parts of one.
+    let answer
+    const held = new Promise((r) => (answer = r))
+    await page.route(/\/vfx\/effects/, async (r) => { await held; await r.continue() })
     await v(() => window.__studio.ui.show('dock:dossier'))
+    await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="loading"]', { timeout: 15000 })
+    const early = await v(() => { const t = document.querySelector('#studio [data-ui="tab:dossier"]'); return { empty: t.querySelector('[data-hook="dossier-empty"]').checkVisibility(), parts: [...t.querySelectorAll('[role="tab"]')].filter((e) => e.checkVisibility()).length } })
+    answer()
+    assert.deepEqual(early, { empty: false, parts: 0 }, 'Hồ sơ before the server has answered')
     await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="empty"]', { timeout: 15000 })
-    assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-hook="dossier-empty"]'), 'no "Chưa có hồ sơ" before a dossier is opened')
+    await page.unroute(/\/vfx\/effects/)
+    assert.equal(await page.textContent('#studio [data-ui="tab:dossier"] [data-hook="dossier-empty"]'), 'Chưa mở hồ sơ nào. Chọn một hồ sơ ở trên.', 'what the tab says with a dossier in the list and none open')
+    assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-hook="dossier-empty"]'), 'nothing says that no dossier is open')
     assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-cmd="dossier.create"]'), 'no "Tạo hồ sơ từ hiệu ứng này" on a spec source')
+    // Its button makes a dossier and opens it, and the line says which file was written.
+    await page.fill('#studio [data-ui="tab:dossier"] [data-part="source"] input >> nth=0', 'sample')
+    await page.fill('#studio [data-ui="tab:dossier"] [data-part="source"] input >> nth=1', 'from-tab')
+    await page.click('#studio [data-ui="tab:dossier"] [data-cmd="dossier.create"]')
+    await page.waitForFunction(() => /brief\.md|undefined/.test(document.querySelector('#studio [data-hook="dossier-status"]').textContent), null, { timeout: 15000 })
+    await page.waitForTimeout(600)
+    const fromTab = await v(() => { const t = document.querySelector('#studio [data-ui="tab:dossier"]'); return { state: t.dataset.state, picked: t.querySelector('select').value, says: t.querySelector('[data-hook="dossier-status"]').textContent, brief: t.querySelector('[data-hook="dossier-brief"]').value.split('\n')[0] } })
+    assert.deepEqual(fromTab, { state: 'ready', picked: 'sample/from-tab', says: 'Đã tạo sample/from-tab/brief.md.', brief: '# VFX brief · sample · from-tab' }, 'a dossier made with its button')
+    // Its five parts are in reach of the mouse, and each shows what it holds.
+    for (const part of ['steps', 'run', 'spec', 'stills', 'brief']) {
+      await page.click(`#studio [data-ui="tab:dossier"] [role="tab"][data-value="${part}"]`, { timeout: 5000 })
+      const seen = await v(() => { const t = document.querySelector('#studio [data-ui="tab:dossier"]'), row = t.querySelector('[role="tablist"]').getBoundingClientRect(), p = [...t.querySelectorAll('[role="tabpanel"]')].find((x) => !x.hidden); return { out: [...t.querySelectorAll('[role="tab"]')].filter((x) => x.getBoundingClientRect().right > row.right + 1).length, tall: Math.round(p.getBoundingClientRect().height), holds: p.scrollHeight } })
+      assert(seen.out === 0 && seen.tall > 60 && seen.tall >= seen.holds, `the part ${part} of a dossier: ` + JSON.stringify(seen))
+    }
+    fs.rmSync(path.join(ref, 'sample', 'from-tab'), { recursive: true })
+    await v(() => window.__studio.commands.run('dossier.open', ''))
+    await v(() => window.__studio.commands.run('dossier.refresh'))
     await v(() => window.__studio.commands.run('dossier.open', 'sample/impact'))
     await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="ready"]')
     const tab = await v(() => {
