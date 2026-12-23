@@ -81,7 +81,7 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
       b = button(
         { variant: "bare", cmd: "item.choose", args: it.id, attrs: { class: ITEM, role: "treeitem", "aria-level": "2", "aria-selected": "false", tabindex: "-1", data: { hook: "tree-item", item: it.id, kind: kind || undefined }, title: it.name + " · " + it.sub } },
         h("i", { data: { hook: "item-picture" }, class: PICTURE, "aria-hidden": "true" }, icon(ICONS[kind] ?? "user")),
-        h("span", { class: NAME }, it.name, h("em", { class: "truncate text-xs font-normal text-dim not-italic" }, it.sub)),
+        h("span", { class: NAME }, it.name, h("em", { class: "truncate text-xs font-normal text-dim not-italic group-data-[view=grid]/tree:line-clamp-2 group-data-[view=grid]/tree:whitespace-normal" }, it.sub)),
         count,
       );
     g.group.append(b);

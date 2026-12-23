@@ -339,6 +339,8 @@ try {
   assert.equal(grid.view, 'grid', 'Nhân vật opens as a grid')
   for (const id of ['hiyuki', 'tacet', 'w:xuyen-vu']) if (!report.items[id].skipped) assert(grid.pictures[id] > 2000, `${id}: no picture in the grid ` + JSON.stringify(grid))
   assert.equal(new Set(Object.values(grid.pictures).filter(Boolean)).size, Object.values(grid.pictures).filter(Boolean).length, 'two items with one picture')
+  // The line under a card's name tells two items apart, so all of it shows.
+  assert.deepEqual(await ev(() => [...document.querySelectorAll('#studio [data-hook="tree-item"] em')].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)).map((e) => e.textContent)), [], 'cut off in the grid')
   const focus = () => ev(() => document.activeElement?.dataset.item ?? document.activeElement?.textContent.trim())
   await page.focus('#studio [data-hook="tree-item"][data-item="hiyuki"]')
   const walk = []
