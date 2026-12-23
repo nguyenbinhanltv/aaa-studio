@@ -389,6 +389,7 @@ export function mount(session: ProjectSession) {
     host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
     read: () => read(),
     copyLink: (s) => copyLink(s),
+    instead: () => room.instead(),
     arenas: environment?.names,
     palette: () => effects?.palette?.(),
     choose: (it) => choose(it),

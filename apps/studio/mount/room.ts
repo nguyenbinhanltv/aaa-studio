@@ -122,11 +122,13 @@ export function practiceRoom(o: {
   /** A portrait of the item: the stand-in is seen whole, as its head would fill the picture, and the portrait comes back
    *  with the item unless another angle was chosen meanwhile. */
   let portrait = false;
+  /** The item is put away, and the stand-in stands there. */
+  const away = () => !!practice && sh.ws.peek() === "arena" && !own();
   /** UX13: who stands on stage in the Phòng tập: the project's fighter that is the item, else the stand-in, with the item
    *  put away until the workspace or the fighter changes. Asked at once on a change of either, since entering the fight
    *  can end in the same task. */
   function dress() {
-    const on = !!practice && sh.ws.peek() === "arena" && !own();
+    const on = away();
     if (on) {
       cast.show(null);
       // With the controls the fight's, who stands opposite is the fight's.
@@ -250,6 +252,8 @@ export function practiceRoom(o: {
     hud: (id: WorkspaceId) => hudOnPage(id === "arena" && hudShown.peek()),
     /** Another item came on stage: it fights as itself when it can. */
     own: () => standIn.set(false),
+    /** Who stands on the stage in place of the item ("" for nobody), for a note's words. */
+    instead: () => (away() ? STAND_IN.name : ""),
     opponents: OPPONENTS,
     /** The fight's own keys, for the guide: those of who fights, those of the fight, then the project's fight buttons that
      *  have one. */

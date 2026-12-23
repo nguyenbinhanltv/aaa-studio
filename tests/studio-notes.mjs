@@ -420,6 +420,13 @@ try {
   await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
   report.samples.push(await sample(one), await sample(next), await sample(one))
   assert.deepEqual(report.samples, [0, 1, 0, 1], 'whose the note on a sample is: ' + JSON.stringify([one, next, report.samples]))
+  // In the Phòng tập the item is put away: the note is about who stands there, with no clip of the item's.
+  await ran.evaluate(() => window.__studio.commands.run('ws.arena'))
+  await ran.waitForTimeout(800)
+  await ran.evaluate(() => window.__studio.commands.run('notes.open'))
+  report.names.arena = await line()
+  await ran.keyboard.press('Escape')
+  assert(/^Phòng tập · Đấu thủ tạm/.test(report.names.arena) && !/HIYUKI|Tacet|frame/.test(report.names.arena), 'whom a note in the Training room is about: ' + report.names.arena)
   // What agents read of the same notes.
   const md = fs.readFileSync(path.join(notesDir, 'notes.md'), 'utf-8'), part = (head) => md.split('\n## ').find((s) => s.startsWith(head)) ?? ''
   report.md = {
