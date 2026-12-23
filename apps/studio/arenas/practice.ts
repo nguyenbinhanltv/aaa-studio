@@ -61,7 +61,7 @@ export function practice(c: PracticeCtx) {
     // Studio v2 L1: commands of apps/studio/mount/room.ts (practice.opponent, practice.leave).
     chips.append(button({ variant: "outline", size: "sm", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }
-  const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", attrs: { title: t("Give the keyboard, mouse and camera back to the Studio (Esc)"), data: { act: "leave" } } }, t("Leave control "), h("kbd", null, "Esc"));
+  const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", args: true, attrs: { title: t("Give the keyboard, mouse and camera back to the Studio (Esc)"), data: { act: "leave" } } }, t("Leave control "), h("kbd", null, "Esc"));
   // The browser that says them is folded away in the fight: a narrow window breaks this line in two, never the buttons.
   const keys = h("p", { data: { hook: "practice-keys" }, class: "m-0 min-w-0 text-xs text-dim" });
   bar.append(h("strong", { class: "flex-none" }, t("Training room")), keys, chips, h("span", { class: "flex-none text-xs text-dim" }, t("Key "), h("kbd", null, "T"), t(" changes the opponent")), out);

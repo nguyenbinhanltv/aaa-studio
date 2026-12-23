@@ -444,11 +444,19 @@ try {
     const level = p.locator('#studio [data-ui="panel:audio"] input[type="number"]').first()
     await level.fill('61'); await level.press('Enter')
     r.volume.push(await e(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1')).master))
-    await p.keyboard.press('Escape')
+    // Esc takes what was opened last: a number half typed, the layer, then the fight. The bar's button leaves with it open.
+    const esc = async () => { await p.keyboard.press('Escape'); await w(300); return [await level.inputValue(), (await layer())[0], await e(() => window.__studio.practice.captured)] }
+    await level.fill('7')
+    r.volumeEsc = [await esc(), await esc(), await esc()]
+    assert.deepEqual(r.volumeEsc, [['61', true, true], ['61', false, true], ['61', false, false]], 'Esc with Bảng âm lượng open in the fight: ' + JSON.stringify(r.volumeEsc))
+    await fight(true)
+    await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
+    await p.click('#studio [data-act="leave"]')
     await p.waitForFunction(() => !window.__studio.practice.captured); await w(300)
     r.volume.push(await layer())
     await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
-    await fight(true); await fight(false)
+    await fight(true); await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !window.__studio.practice.captured); await w(300)
     r.volume.push(await layer())
     await p.click('#studio [data-ui="top"] [aria-controls="st-pop-audio"]')
     assert.deepEqual(r.volume, [[true, 'true'], 0.61, [false, 'false'], [true, 'true']], 'Bảng âm lượng in the fight')

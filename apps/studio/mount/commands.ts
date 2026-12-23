@@ -30,8 +30,8 @@ export function pageCommands(o: {
   tree: { clear(): boolean };
   moves: Pick<Moves, "last" | "of" | "run">;
   tl: Pick<Timeline, "clearFind" | "clip" | "pick">;
-  /** The Phòng tập's keys, before R. */
-  room: Command[];
+  /** The Phòng tập's keys, before R; `undraft`: Esc gives a number half typed back first, there too (true when it did). */
+  room(undraft: () => boolean): Command[];
 }): Command[] {
   const { sh, guide, tree, moves, tl } = o;
   const undraft = numberDrafts();
@@ -64,7 +64,7 @@ export function pageCommands(o: {
         }
       },
     },
-    ...o.room,
+    ...o.room(undraft),
     {
       id: "play.replay",
       title: t("Replay the chosen clip or move"),
