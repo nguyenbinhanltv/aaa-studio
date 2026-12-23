@@ -94,7 +94,7 @@ export function hud() {
     bar(2, hp / full, dt);
     if (oldHP !== hp) {
       oldHP = hp;
-      $("health").textContent = hp.toLocaleString("vi-VN") + " / " + full.toLocaleString("vi-VN");
+      $("health").textContent = [hp, full].map((n) => n.toLocaleString(document.documentElement.lang)).join(" / ");
     }
   }
   $("fighter").textContent = STAND_IN.name;

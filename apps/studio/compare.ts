@@ -14,7 +14,7 @@
 // U2.2: the entries are every effect source of the item, grouped: its game moves and the pure or resim sources (HIYUKI's
 // takes, the frame-contract sample; apps/studio/vfx/sources.ts). A source is played from its first frame on the bar, its
 // steps are its marks and its length, and "Thêm khung này" takes the frame the stopped bar stands at.
-import { t } from "./lang";
+import { t, when } from "./lang";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -152,7 +152,6 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   /** The baseline of a move: this version's, else one saved before L7 (old: shown, not compared). */
   const find = async (id: string) => (await get(key(id))) ?? (await get(`${host.item()}|${id}|${OLD_STEPS.join(",")}`));
   const old = (b: Baseline) => b.rev !== REV;
-  const when = (b: Baseline) => new Date(b.at).toLocaleString("vi-VN");
   let busy = false;
   /** A button in the head, as a command (Studio v2 L1): one run at a time, on the picked move, as a task of `total`
    *  items (Studio v2 L3b: a bar with "Dừng", checked between the items). */
@@ -269,7 +268,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
       return null;
     }
     if (old(base)) {
-      status.textContent = t("{id}: the old baseline of {base} was taken with the earlier frames, so it cannot be compared. Press Save baseline to save it again.", { id: name(id), base: when(base) });
+      status.textContent = t("{id}: the old baseline of {base} was taken with the earlier frames, so it cannot be compared. Press Save baseline to save it again.", { id: name(id), base: when(base.at) });
       draw(base.steps, base.frames.map((f) => [frameOf(f), null, null]), t("Old baseline"));
       table.set([]);
       return null;
@@ -279,7 +278,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     if (!now || stopped(job)) return null;
     const was = base.frames.map(frameOf);
     const diffs = now.map((f, i) => replay.compare(was[i], f));
-    status.textContent = t("{id} against the baseline saved {base}.", { id: name(id), base: when(base) });
+    status.textContent = t("{id} against the baseline saved {base}.", { id: name(id), base: when(base.at) });
     draw(base.steps, now.map((f, i) => [was[i], f, diffs[i]]));
     table.set(diffs.map((d, i) => ({ step: base.steps[i], ...d })));
     job?.step();
@@ -337,11 +336,10 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
         d.close();
         answer(yes);
       };
-      const when = new Date(old.at).toLocaleString("vi-VN");
       const d = dialog({
         kind: "alert",
         title: t("Replace the baseline?"),
-        description: t("{id} already has a baseline saved {when}. A new one replaces it; the old one is kept as the version before.", { id: name(id), when }),
+        description: t("{id} already has a baseline saved {when}. A new one replaces it; the old one is kept as the version before.", { id: name(id), when: when(old.at) }),
         name: "baseline-overwrite",
         className: "lab-overwrite",
         footer: [

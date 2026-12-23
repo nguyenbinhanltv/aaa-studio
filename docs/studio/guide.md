@@ -107,7 +107,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | F6 | Go to the next region (everywhere, even while typing) | Navigation |
 | Shift+F6 | Go to the previous region (everywhere, even while typing) | Navigation |
 | M | Mute or unmute (everywhere except while typing; in the Training room too) | Sound |
-| 1 … 3 | Shared stage stage, Ink wash stage stage, Old arena stage | Stage |
+| 1 … 3 | Shared stage, Ink wash stage, Old arena | Stage |
 | P | Capture the picture as a PNG | Testing |
 | T | Change the opponent in the fight (while the Training room has control) | Training room |
 | Esc | Leave control (while the Training room has control) | Training room |

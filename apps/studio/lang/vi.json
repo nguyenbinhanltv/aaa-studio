@@ -2868,7 +2868,6 @@
     "{id}: the two plays differ in {changed}% of the pixels (a still frame changes by {floor}% on its own): {x}.": "{id}: hai lần phát khác nhau {changed}% điểm ảnh (khung đứng yên tự đổi {floor}%): {x}.",
     "{id}: {x}, press Save baseline first.": "{id}: {x}, bấm Lưu ảnh mốc trước.",
     "{label} (key {key})": "{label} (phím {key})",
-    "{label} stage": "Sân {label}",
     "{label}: {frames} frames, {seconds} s, p50 {p50} ms, {mean} draw calls on average": "{label}: {frames} khung, {seconds} s, p50 {p50} ms, lệnh vẽ trung bình {mean}",
     "{matched}/{total} bones match ({matched2}%).": "Khớp {matched}/{total} xương ({matched2} %).",
     "{measure} different": "khác {measure}",

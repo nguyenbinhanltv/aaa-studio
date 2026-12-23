@@ -65,7 +65,7 @@ export function stageModes(o: {
     const was = stage.key;
     if (!setArena(to)) return false;
     const now = stage.key;
-    if (now !== was) history.push({ label: t("{label} stage", { label: stage.book.current.label }), by: "workspace", undo: () => setArena(was), redo: () => setArena(now) });
+    if (now !== was) history.push({ label: stage.book.current.label, by: "workspace", undo: () => setArena(was), redo: () => setArena(now) });
     remember();
     return true;
   }
@@ -133,7 +133,7 @@ export function stageModes(o: {
     // in the Phòng tập; elsewhere it gives the workspace's stage.
     { id: "scene.backdrop", title: t("Studio ground or arena (the stage's old names)"), group: t("Scene"), run: (b) => (b === "studio" || b === "arena") && pickArena(allowedKey(b)) },
     // Studio v3 N1: a test backdrop is the Phòng tập's; elsewhere every item stands on the shared stage.
-    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: t("{label} stage", { label: a.label }), group: t("Stage"), keys: [a.key], enabled: () => o.ws() === "arena", why: () => t("a test backdrop is chosen only in the Training room"), run: () => pickArena(a.id) })),
+    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: a.label, group: t("Stage"), keys: [a.key], enabled: () => o.ws() === "arena", why: () => t("a test backdrop is chosen only in the Training room"), run: () => pickArena(a.id) })),
     {
       id: "arena.ground",
       title: t("Shared stage: Light or Dark", "command"),
