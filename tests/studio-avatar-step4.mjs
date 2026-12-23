@@ -273,6 +273,17 @@ try {
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-step4.png') })
 
   // ---- readonly ----
+  // The figure stands beside the two frames from the first picture of it: it never shows without them, or under them.
+  await v(() => {
+    window.__jumps = []
+    const look = () => {
+      const f = window.__studio.avatar.proportion.figure(), side = document.querySelector('#studio [data-ui="avatar-views"]')
+      if (f && !side.checkVisibility()) window.__jumps.push('no frames')
+      else if (f && f.right > side.getBoundingClientRect().left) window.__jumps.push('under them')
+      window.__watch = requestAnimationFrame(look)
+    }
+    look()
+  })
   await run('avatar.pick', c)
   await run('avatar.step', 'proportion')
   await page.waitForFunction(() => window.__studio.avatar.proportion.state().status === 'ready', null, { timeout: 15000 })
@@ -280,6 +291,8 @@ try {
   s = await ps()
   report.readonly = { readOnly: s.readOnly, gizmo: s.gizmo }
   assert(s.readOnly && !s.gizmo.on, 'a step already passed is not read-only: ' + JSON.stringify(s))
+  report.jumps = await v(() => (cancelAnimationFrame(window.__watch), [...new Set(window.__jumps)]))
+  assert.deepEqual(report.jumps, [], 'the figure moved aside after it was drawn')
   report.whole.review = await whole()
   assert.deepEqual(report.whole.review.over, [], 'the figure of another character in Tự do')
   assert.equal(await enabled('avatar.propSet'), false)
