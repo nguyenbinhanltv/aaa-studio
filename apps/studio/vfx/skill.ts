@@ -18,6 +18,7 @@ import { h } from "../ui/dom";
 import { field, input, numberField, numbersField, pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
+import { takeNames } from "./browser";
 import { FLAT, POINTS, RATE, SCHEMA, flat, keep, own, rampFault, rampSteps, rateAt, stepper, stored, validate, type Ramp, type SkillPreset } from "./preset";
 import type { skillLayers } from "./layers";
 import { onTheme } from "../ui/theme";
@@ -74,6 +75,8 @@ export function skillWorkshop(host: SkillHost) {
   /** A move started: the curve runs over its `steps` (its source's frames). */
   function start(steps: number) {
     run = flat(ramp) || steps <= 0 ? null : { steps, dur: steps * STEP, g: 0, s: stepper(ramp, steps), frames: 0 };
+    // A fight's move comes on the bar right after this (mount/moves.ts runFx): the tab names it then.
+    queueMicrotask(() => presetsOf !== (host.source()?.id ?? "") && sync());
   }
   /** The time the game moves by this frame under the curve (after replay.step). */
   function each(raw: number, fixed: boolean) {
@@ -249,7 +252,14 @@ export function skillWorkshop(host: SkillHost) {
     lastOpen = r;
   });
   let lastOpen: { ok: boolean; reason?: string } | null = null;
-  const presetList = h("div", { class: "chips sk-presets" });
+  const presetList = h("div", { class: "sk-presets flex flex-col gap-3" });
+  /** The source on the bar, and how many takes had a name, when the presets were drawn. */
+  let presetsOf = "",
+    presetsNamed = 0;
+  /** The names of the sources that have been on the bar: the fight's moves are not in the takes' list. */
+  const names = new Map<string, string>();
+  /** A source's name; one not seen in this page yet goes by the last part of its id. */
+  const nameOf = (id: string) => takeNames.get(id) ?? names.get(id) ?? id.slice(id.lastIndexOf(":") + 1).replace(/_/g, " ");
   const add = (id: string, text: string, title: string, args?: unknown) => button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
   const section = (title: string, ...kids: (Node | null)[]) => h("section", { data: { hook: "skill-section" }, class: "sk-section flex flex-col gap-2" }, h("h3", { class: "m-0 text-xs font-semibold text-dim" }, title), ...kids);
   const CHIPS = "flex flex-wrap gap-2 [&>button]:w-auto";
@@ -401,16 +411,27 @@ export function skillWorkshop(host: SkillHost) {
     gainField.set(L.gain);
     if (document.activeElement !== seedBox) seedBox.value = String(host.replay.seed);
     const s = host.source(),
-      name = s ? s.name : named || t("No move chosen");
+      name = s ? s.name : named ? nameOf(named) : t("No move chosen");
+    if (s) names.set(s.id, s.name);
     if (sourceText.data !== name) sourceText.data = name;
+    if (presetsOf !== (s?.id ?? "") || presetsNamed !== takeNames.size) drawPresets();
     drawRamp();
   }
+  /** The presets under the move each was saved on, this move's first: another move's layers and curve are not this one's. */
   function drawPresets() {
-    presetList.replaceChildren();
-    for (const { name, old } of stored(current().source)) {
-      presetList.append(add("skill.preset", name, t("Apply this preset"), name));
-      if (!old) presetList.append(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
+    presetsOf = host.source()?.id ?? "";
+    presetsNamed = takeNames.size;
+    const groups = new Map<string, HTMLElement[]>([[t("Of this move"), []]]);
+    for (const { name, old, preset } of stored("")) {
+      const of = old ? t("From the Shader tab") : !preset.source ? t("Saved with no move chosen") : preset.source === presetsOf ? t("Of this move") : t("Of the move {name}", { name: nameOf(preset.source) });
+      if (!groups.has(of)) groups.set(of, []);
+      const chips = groups.get(of)!;
+      chips.push(add("skill.preset", name, t("Apply this preset"), name));
+      if (!old) chips.push(button({ variant: "bare", cmd: "skill.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
     }
+    presetList.replaceChildren(
+      ...[...groups].filter(([, chips]) => chips.length).map(([of, chips]) => h("div", { data: { hook: "skill-presets" }, class: "flex flex-col gap-1", role: "group", "aria-label": of }, h("p", { class: NOTE }, of), h("div", { class: "chips" }, chips))),
+    );
   }
   /** Save as a preset. One of that name (any move's) is replaced, and the history can put it back. */
   function save(name: string) {

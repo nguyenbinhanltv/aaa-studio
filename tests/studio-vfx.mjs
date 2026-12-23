@@ -172,12 +172,30 @@ try {
     await frames(page, 2)
     assert.equal(await v(() => window.__studio.replay.fixed()), false, 'still held after "▶ Tiếp"')
     assert.equal(await page.isVisible('#studio [data-ui="hold"]'), false, 'the hold chip stays after "▶ Tiếp"')
+    // The Kỹ năng tab names the strike, and a preset saved now is the strike's.
+    const preset = (name) => v((n) => window.__studio.commands.run('skill.savePreset', n), name)
+    assert.equal(await page.textContent('#studio [data-hook="skill-source"] strong'), src[0].name, 'the Kỹ năng tab does not name the strike')
+    await preset('c')
     // A clip with effects is pure: the bar scrubs. Back to HIYUKI, where the other parts run.
     await v(() => window.__studio.choose('hiyuki'))
     await page.waitForTimeout(800)
     await v((id) => window.__studio.vfx.pick(id), clips[0].id)
     await page.waitForTimeout(300)
     assert.equal(await page.getAttribute('#studio [data-hook="scrub"]', 'data-scrub'), 'pure')
+    // The Kỹ năng tab says whose each preset is before it is pressed: the move on the bar's first, the others under
+    // their moves' names, also after another move came on the bar.
+    await v(() => window.__studio.ui.show('tab:skill'))
+    const whose = () => page.$$eval('#studio [data-hook="skill-presets"]', (l) => l.map((g) => [g.querySelector('p').textContent, ...[...g.querySelectorAll('[data-cmd="skill.preset"]')].map((b) => b.textContent)]))
+    const [one, two] = clips.map((c) => c.name.replace(/ \([\d.,]+ s\)$/, ''))
+    await preset('a')
+    await v((id) => window.__studio.vfx.pick(id), clips[1].id)
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, clips[1].id, { timeout: 20000 })
+    await preset('b')
+    assert.deepEqual(await whose(), [['Của chiêu này', 'b'], ['Của chiêu ' + src[0].name, 'c'], ['Của chiêu ' + one, 'a']], 'the presets do not say whose they are')
+    await v((id) => window.__studio.vfx.pick(id), clips[0].id)
+    await page.waitForFunction((id) => window.__studio.vfx.active()?.id === id, clips[0].id, { timeout: 20000 })
+    assert.deepEqual(await whose(), [['Của chiêu này', 'a'], ['Của chiêu ' + src[0].name, 'c'], ['Của chiêu ' + two, 'b']], 'the presets keep the move before')
+    for (const n of ['a', 'b', 'c']) await v((x) => window.__studio.commands.run('skill.removePreset', x), n)
     report.sources = { game: src.length, clips: clips.length }
   }
 

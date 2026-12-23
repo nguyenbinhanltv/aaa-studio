@@ -29,6 +29,8 @@ const PARTS =
 /** A row's words: its name without the length the clip's own name carries ("Iai katana (9,9 s)"): the row has it. */
 const nameOf = (c: Clip) => (c.label ?? c.name).replace(/\s*\([\d.,]+ s\)$/, "");
 const last = (group: string) => group.split(" · ").at(-1)!;
+/** What the list calls each take it has shown, by source id: the Kỹ năng tab names a preset's move by it. */
+export const takeNames = new Map<string, string>();
 
 interface Move {
   clip: Clip;
@@ -127,6 +129,7 @@ export function takeBrowser() {
       ...(words ? [] : [h("small", { class: "flex-none text-xs font-normal text-dim tabular-nums" }, measure(c.dur, 1, "s"))]),
     );
     rows.set(id, b);
+    takeNames.set(id, nameOf(c));
     return b;
   }
   function moveRow(avatar: Takes, m: Move) {
