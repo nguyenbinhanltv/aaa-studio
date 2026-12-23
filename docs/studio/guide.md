@@ -390,7 +390,7 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 
 ## Performance and data tables
 
-- **Performance** (bottom panel, every workspace): FPS, p95 ms, draw calls, triangles, shaders, geometries, textures, updated 4 times a second. Each move clicked in the move list is measured from start to end: frame time (p95, maximum, number of frames over 17 ms), draw calls, triangles and **new shaders**. **Measure all** plays every move of the item in turn. **Download JSON** saves the table.
+- **Performance** (bottom panel, every workspace): FPS, p95 ms, draw calls, triangles, shaders, geometries, textures, updated 4 times a second. Each move clicked in the move list is measured from start to end: frame time (p95, maximum, number of frames over 17 ms), draw calls, triangles and **new shaders**. **Measure all** plays every move of the item in turn. **Download JSON** saves the table. In a workspace with no moves to press (**Character workshop**, **SFX library**, **VFX library**, **Training room**) only the live numbers show.
 - **The status bar strip** (a button in the Performance tab, command `perf.hud`, remembered per browser): FPS, draw calls, triangles, shaders and **estimated** GPU memory (geometry, textures, render targets, frame buffers), only for before-and-after comparison.
 - **Data tables** (Performance, Motion, Compare, the mark table): the header stays put while scrolling; click or press **Enter** on a column name to sort (number columns largest first); rows that need attention have a warning icon and a reason in words ("2 frames over 17 ms", "1 new shader"). Integers separate thousands with a thin space (12 345); measurements use a decimal point with a unit (16.7 ms).
 
