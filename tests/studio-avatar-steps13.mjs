@@ -13,7 +13,8 @@
 //             locked or not on view, and say so; the marked picture sent for the agent and removed with its marks; with
 //             marks only image-fix shows, with its count, and its input lists the numbered notes and the redo; the
 //             fix gives new versions of the marked images and ends their marks; prev and next go round; read-only
-//             while looking back; a note just written is saved when another character is chosen at once
+//             while looking back; a note just written is saved when another character is chosen at once; Esc goes back
+//             to the sheet, and drops a stroke being drawn
 //   mesh      the whole mesh stands between the strip and the step's frame;
 //             after the agent's models: the head and body FBX read through the engine (packages/avatar/models.mjs), a
 //             grey solid on the turntable of the shared stage, the file's vertices, triangles and materials; Thân,
@@ -278,6 +279,9 @@ try {
   await page.mouse.click(...pin)
   await frames()
   assert.equal((await early()).marks.length, 5, 'erase did not remove the pin')
+  // On an empty spot it says what it is for.
+  await page.mouse.click(...pin)
+  await page.locator('[data-hook="toast"]').filter({ hasText: 'Ở đây không có dấu nào. Bấm vào một dấu trên ảnh để xóa dấu đó.' }).waitFor({ timeout: 5000 })
   // Prev and next go round through the source and the images.
   assert.equal(await run('avatar.imagePrev'), 'head-front')
   assert.equal(await run('avatar.imagePrev'), 'source')
@@ -303,8 +307,31 @@ try {
   await page.keyboard.press('Shift+G')
   await frames()
   assert.deepEqual([opened, await holder()], ['avatar-art', 'body-left'], 'the keyboard is lost when an image opens or closes')
+  // Esc goes back to the sheet: at once from the image, from a note after a first one that leaves the box.
+  const esc = async () => {
+    await page.keyboard.press('Escape')
+    await frames()
+    return [(await early()).open, await holder()]
+  }
+  await page.keyboard.press('Enter')
+  await frames()
+  assert.deepEqual(await esc(), [null, 'body-left'], 'Esc on an open image')
   assert.equal(await run('avatar.image', 'head-front'), true)
   await frames()
+  await page.focus('#studio textarea[data-note]')
+  assert.deepEqual([await esc(), await esc()], [['head-front', 'BODY'], [null, 'head-front']], 'Esc in a note, then again')
+  // In the middle of a stroke it drops the stroke only.
+  assert.equal(await run('avatar.image', 'head-front'), true)
+  await run('avatar.markTool', 'ring')
+  await frames()
+  await measure()
+  await page.mouse.move(...at(0.2, 0.2))
+  await page.mouse.down()
+  await page.mouse.move(...at(0.6, 0.6), { steps: 4 })
+  const dropped = await esc()
+  await page.mouse.up()
+  await frames()
+  assert.deepEqual([dropped, (await early()).marks.length], [['head-front', 'avatar-art'], 5], 'Esc while a ring is drawn')
   // The marked picture for the agent.
   await page.waitForTimeout(1600)
   const overlays = await agent('overlays', a.id)

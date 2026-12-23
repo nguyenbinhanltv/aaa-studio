@@ -39,6 +39,9 @@ const TOOLS: [Tool, string][] = [
   ["erase", t("Delete a mark")],
 ];
 const NAV: Key[] = ["source", ...IMAGE_KEYS];
+/** What to say to a click that does nothing with the tool in use. */
+const DRAG = t("Hold the button and drag to draw. To mark one spot with a click, choose “Note”.");
+const NO_MARK = t("Nothing to delete here. Click a mark on the image to delete it.");
 const NOTE_LIMIT = 1000;
 const clone = (m: Marks): Marks => structuredClone(m);
 
@@ -143,7 +146,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
   };
   const list: Command[] = [
     { id: "avatar.image", title: t("Open an image to mark it"), group: GROUP, enabled: () => !whyHere(), why: whyHere, run: (k) => (typeof k === "string" && available().includes(k as Key) ? (sel.set(k as Key), true) : false) },
-    { id: "avatar.imageBack", title: t("Back to all images"), group: GROUP, keys: ["Shift+G"], enabled: () => !whyBig(), why: whyBig, run: () => (sel.set(""), true) },
+    // Esc (../../mount/commands.ts) in the middle of a stroke drops the stroke only.
+    { id: "avatar.imageBack", title: t("Back to all images"), group: GROUP, keys: ["Shift+G"], enabled: () => !whyBig(), why: whyBig, run: (by) => ((by === "Escape" && undraw()) || sel.set(""), true) },
     { id: "avatar.imagePrev", title: t("Previous image"), group: GROUP, keys: ["Shift+PageUp"], enabled: () => !whyBig(), why: whyBig, run: () => nav(-1) },
     { id: "avatar.imageNext", title: t("Next image"), group: GROUP, keys: ["Shift+PageDown"], enabled: () => !whyBig(), why: whyBig, run: () => nav(1) },
     { id: "avatar.markTool", title: t("Marking tools"), group: GROUP, enabled: () => !whyMark(), why: whyMark, run: (t) => (TOOLS.some(([id]) => id === t) ? (tool.set(t as Tool), t) : false) },
@@ -240,12 +244,13 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
   const view = h("div", { class: "av-images", data: { pane: "images" } }, sheet, large);
   box.append(view);
 
-  // The keyboard goes with the picture: onto the image it opened, and back to that image's place on the sheet.
+  // The keyboard goes with the picture: onto the image it opened, and back to that image's place on the sheet (also when
+  // nothing had it, as after Esc in a note).
   let last: Key | "" = "";
   effect(() => {
     const on = here(),
       k = big(),
-      held = k !== last && view.contains(document.activeElement);
+      held = k !== last && (view.contains(document.activeElement) || (!k && document.activeElement === document.body));
     view.hidden = !on;
     sheet.hidden = !!k;
     large.hidden = !k;
@@ -293,8 +298,20 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
 
   // ---- drawing (the kit's onDown, onMove, onUp) ----------------------------------------------------------------------
   let draft: { type: MarkType; color: string; points: number[][] } | null = null;
-  /** When a click was last told that a mark is dragged: not again while that message is still up. */
-  let told = -Infinity;
+  /** The stroke being drawn goes from the image; returns it. */
+  function undraw() {
+    const was = draft;
+    draft = null;
+    draftLayer.replaceChildren();
+    return was;
+  }
+  /** When each of these was last said: not again while that message is still up. */
+  const told = new Map<string, number>();
+  function tell(text: string) {
+    if (performance.now() - (told.get(text) ?? -Infinity) < 7000) return;
+    told.set(text, performance.now());
+    w.toast(text);
+  }
   const point = (e: PointerEvent) => {
     const r = svg.getBoundingClientRect(),
       vb = svg.viewBox.baseVal;
@@ -306,6 +323,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     const t = tool.peek();
     if (t === "erase") {
       if (g?.dataset.mark) removeMark(g.dataset.mark);
+      else tell(NO_MARK);
       return;
     }
     if (t === "select") return;
@@ -317,6 +335,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     draft = { type: t, color: color.peek(), points: [p, p] };
     svg.setPointerCapture(e.pointerId);
     e.preventDefault();
+    art.focus({ preventScroll: true }); // for Esc
   });
   // Chọn dấu waits for the click: the press itself puts the focus on the image.
   svg.addEventListener("click", (e) => {
@@ -333,22 +352,14 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     draftLayer.replaceChildren(markSvg(draft, 0));
   });
   const up = () => {
-    if (!draft) return;
-    const m = draft;
-    draft = null;
-    draftLayer.replaceChildren();
+    const m = undraw();
+    if (!m) return;
     const [a, b] = m.points;
     if (m.type === "pen" ? m.points.length > 2 : Math.hypot(b[0] - a[0], b[1] - a[1]) > 18) addMark({ type: m.type, color: m.color, points: m.type === "pen" ? m.points : [a, b] });
-    else if (performance.now() - told > 7000) {
-      told = performance.now();
-      w.toast(t("Hold the button and drag to draw. To mark one spot with a click, choose “Note”."));
-    }
+    else tell(DRAG);
   };
   svg.addEventListener("pointerup", up);
-  svg.addEventListener("pointercancel", () => {
-    draft = null;
-    draftLayer.replaceChildren();
-  });
+  svg.addEventListener("pointercancel", undraw);
   // The keyboard's way to mark: Enter puts a pin in the middle of the image.
   art.addEventListener("keydown", (e) => {
     // Not the Enter still held down that opened the image.

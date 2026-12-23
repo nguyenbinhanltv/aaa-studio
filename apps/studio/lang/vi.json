@@ -2422,6 +2422,7 @@
     "{n} characters": "{n} nhân vật",
     "{n} drawn marks": "{n} dấu",
     "Hold the button and drag to draw. To mark one spot with a click, choose “Note”.": "Giữ chuột và kéo để vẽ. Muốn đánh dấu một chỗ bằng một lần bấm, chọn “Ghi chú”.",
+    "Nothing to delete here. Click a mark on the image to delete it.": "Ở đây không có dấu nào. Bấm vào một dấu trên ảnh để xóa dấu đó.",
     "{shown}. Open it to look": "{shown}. Mở to để xem",
     "{shown}. Open it to mark": "{shown}. Mở to để đánh dấu",
     "{view} (looking back)": "{view} (xem lại)",

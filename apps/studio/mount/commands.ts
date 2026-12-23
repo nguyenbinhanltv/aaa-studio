@@ -23,7 +23,7 @@ function clearSearch() {
 
 /** Sound, undo and redo, the guide, Esc and R. */
 export function pageCommands(o: {
-  sh: Pick<Shell, "closeFloating">;
+  sh: Pick<Shell, "closeFloating" | "ws">;
   guide: ReturnType<typeof studioGuide>;
   notes(): Pick<ReturnType<typeof studioNotes>, "writing" | "close">;
   /** Esc empties the tree's search first. */
@@ -56,11 +56,12 @@ export function pageCommands(o: {
         // Studio v2 L4: Esc closes floating layers only ("Cảnh", "Âm thanh", the browser where it floats); panels stay.
         else if (sh.closeFloating()) return;
         // Nothing floating: the focus goes back to the stage. Already there, an effect tried on it gives way to the grid of
-        // Thư viện VFX (mount/library.ts says when).
+        // Thư viện VFX (mount/library.ts says when). In Xưởng nhân vật an image open large is the stage: it gives way to all
+        // the images.
         else {
           const at = document.activeElement as HTMLElement | null;
-          if (at && at !== document.body && at.tagName !== "CANVAS") at.blur?.();
-          else void commands.run("lib.grid", "Escape");
+          if (at && at !== document.body && at.tagName !== "CANVAS" && at.dataset.hook !== "avatar-art") at.blur?.();
+          else void commands.run(sh.ws.peek() === "charakuru" ? "avatar.imageBack" : "lib.grid", "Escape");
         }
       },
     },
