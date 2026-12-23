@@ -18,7 +18,7 @@
 // The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
 // `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`. Steps 1-3 (A4) are
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
-import { when, t } from "../lang";
+import { when, t, tn } from "../lang";
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
 import { keyText } from "../ui/keymap";
@@ -625,7 +625,7 @@ export function avatarWorkshop(o: {
 
   // ---- browser ----------------------------------------------------------------------------------------------------
   const count = h("span", { class: "av-count", "aria-live": "polite" });
-  text(count, () => (loaded() ? t("{n} characters", { n: list().length }) : t("Loading…")));
+  text(count, () => (loaded() ? tn("{n} character", "{n} characters", list().length) : t("Loading…")));
   const tools = h(
     "div",
     { data: { hook: "avatar-tools" }, class: "av-tools", role: "toolbar", "aria-label": t("Add a character") },

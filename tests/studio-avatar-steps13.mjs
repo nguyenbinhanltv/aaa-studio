@@ -566,6 +566,27 @@ try {
   say('gpu: geometries', m0.geometries, '->', m1.geometries, '· textures', m0.textures, '->', m1.textures, '· contexts', glBefore, '->', gl, '· idle childList', JSON.stringify(report.idle))
   assert.deepEqual(report.idle, { images: 0, candidates: 0 }, 'an idle step writes the DOM')
   await v(() => window.__studio.ui.show('ws:sfx'))
+
+  // ---- in English: the mesh on view and a count of one say it as English does ----
+  const english = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })).newPage()
+  await english.goto(demoURL(base + '?ws=charakuru&avatars=mock'))
+  await english.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  report.english = await english.evaluate(async () => {
+    const s = window.__studio, wait = () => new Promise((r) => setTimeout(r, 400))
+    await s.ready
+    await s.avatar.refresh()
+    const [keep, ...rest] = s.avatar.state().characters.toSorted((a, b) => (b.place === 'candidates') - (a.place === 'candidates'))
+    for (const c of rest) await s.commands.run('avatar.pick', c.id), await s.commands.run('avatar.delete', true)
+    for (await s.commands.run('avatar.pick', keep.id); s.avatar.early.state().meshes?.head.state !== 'ready'; ) await wait()
+    await wait()
+    const title = () => document.querySelector('#studio [data-pane="candidates"] h4').textContent
+    const head = title()
+    await s.commands.run('avatar.meshPart', 'body')
+    await wait()
+    return { place: keep.place, titles: [head, title()], count: document.querySelector('#studio [data-pane="workshop"] [aria-live]').textContent }
+  })
+  assert.deepEqual(report.english, { place: 'candidates', titles: ['Head mesh', 'Body mesh'], count: '1 character' }, 'the words in English')
+  await english.close()
   await page.close()
   assert.deepEqual(errors, [], 'page errors')
 } finally {

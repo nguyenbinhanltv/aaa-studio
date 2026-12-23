@@ -335,7 +335,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   ]);
   const remakes = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Build again") }, regen);
   const own = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("My mesh file") }, mine);
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, remakes, own);
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": t("Meshes") }, title, dl, remakes, own);
   w.stepTools.append(pane);
   effect(() => {
     const on = here(),
@@ -343,8 +343,8 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       s = status()[part()],
       r = E.ro();
     pane.hidden = !on || !f;
-    const t = `Mesh ${PART_NAMES[part()].toLowerCase()}`;
-    if (title.textContent !== t) title.textContent = t;
+    const name = part() === "head" ? t("Head mesh") : t("Body mesh");
+    if (title.textContent !== name) title.textContent = name;
     for (const [k, dd] of nums) {
       const v = s.stats ? num(s.stats[k]) : "—";
       if (dd.textContent !== v) dd.textContent = v;
