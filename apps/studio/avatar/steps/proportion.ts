@@ -30,6 +30,7 @@ import { offer } from "../../ui/palette";
 import { computed, effect, signal, type Read } from "../../ui/store";
 import { errorWords, fileBytes, type AvatarApi, type Character, type Early } from "../api";
 import type { Place } from "../steps";
+import { changeScope } from "../scope";
 import type { avatarStage } from "../stage";
 import {
   applyPlacement,
@@ -540,7 +541,7 @@ export function proportionStep(o: {
     const after = prop.peek();
     if (!g || !after || same(g.before, after)) return;
     void saveProp(g.id, after);
-    history.push({ label: g.label, undo: () => restoreProp(g.id, g.before), redo: () => restoreProp(g.id, after) });
+    history.push({ label: g.label, scope: changeScope(o, "proportion"), undo: () => restoreProp(g.id, g.before), redo: () => restoreProp(g.id, after) });
   }
   /** setPart: the part's values, kept only when they can be stored. */
   function setPart(which: Part, v: { scale: number; off: { x: number; y: number; z: number } }) {
@@ -560,7 +561,7 @@ export function proportionStep(o: {
     const after = tv.peek();
     if (!g || same(g.before, after)) return;
     void saveGuides(g.id, after);
-    history.push({ label: g.label, undo: () => restoreGuides(g.id, g.before), redo: () => restoreGuides(g.id, after) });
+    history.push({ label: g.label, scope: changeScope(o, "proportion"), undo: () => restoreGuides(g.id, g.before), redo: () => restoreGuides(g.id, after) });
   }
 
   /* ---------- actions ---------- */

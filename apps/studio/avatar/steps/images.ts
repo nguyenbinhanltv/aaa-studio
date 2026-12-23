@@ -21,6 +21,7 @@ import { pressed, textarea } from "../../ui/field";
 import { history } from "../../ui/history";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal } from "../../ui/store";
+import { changeScope } from "../scope";
 import { RUNNING } from "../steps";
 import { COLORS, IMAGE_KEYS, IMAGE_NAMES, markSvg, svgEl, TYPE_NAMES, VIEW_NAMES, viewHeight, WHOLE_COLOR, type ImageKey, type Mark, type Marks, type MarkType } from "./marks";
 import type { MeshSourceState } from "./mesh-source";
@@ -81,6 +82,13 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
 
   // ---- edits: each one an entry of the history -------------------------------------------------------------------
   let focusNote = "";
+  /** Registering a new image ends its marks: what was changed on the ones before is no longer there to take back. */
+  const pictures = () => IMAGE_KEYS.map(url).join();
+  function scope() {
+    const was = pictures();
+    return changeScope(w, "images", () => (pictures() === was ? undefined : t("images drawn again since")));
+  }
+  effect(() => (pictures(), history.moved()));
   function edit(label: string, change: (m: Marks) => void) {
     const id = E.id();
     if (!id || E.ro.peek()) return false;
@@ -89,7 +97,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     change(after);
     E.setMarks(after);
     const back = (m: Marks) => () => E.id() === id && !E.ro.peek() && E.setMarks(clone(m));
-    history.push({ label, undo: back(before), redo: back(after) });
+    history.push({ label, scope: scope(), undo: back(before), redo: back(after) });
     return true;
   }
   function addMark(m: Pick<Mark, "type" | "color" | "points">) {
@@ -370,7 +378,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
           n = l.items.find((x) => x.id === id);
         if (n) (n.note = v), E.setMarks(l);
       };
-      history.push({ label: t("The mark's note"), undo: put(old), redo: put(now) });
+      history.push({ label: t("The mark's note"), scope: scope(), undo: put(old), redo: put(now) });
     });
     const li = h("li", { class: "av-note", data: { hook: "avatar-note", mark: m.id } }, h("div", { class: "av-nh" }, num, open, del), box);
     li.addEventListener("pointerenter", () => hot.set(m.id));

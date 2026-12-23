@@ -9,7 +9,8 @@
 //   images    after the agent's images: the sheet with the source and 8 images; models asked only with all 8 and no
 //             marks; an image opens large; pen, ring, arrow and pin drawn with the mouse (a short drag is no ring),
 //             numbered in order, their notes in the Bước pane; a note saved; Làm lại cả ảnh at most once per image;
-//             erase; undo and redo (Ctrl+Z); the marked picture sent for the agent and removed with its marks; with
+//             erase; undo and redo (Ctrl+Z), which leave what was changed at a step that is past or
+//             locked or not on view, and say so; the marked picture sent for the agent and removed with its marks; with
 //             marks only image-fix shows, with its count, and its input lists the numbered notes and the redo; the
 //             fix gives new versions of the marked images and ends their marks; prev and next go round; read-only
 //             while looking back
@@ -83,6 +84,16 @@ try {
     await agent('begin', rid)
     await agent('complete', rid)
     await refresh()
+  }
+  // Ctrl+Z where the change cannot be taken back: it is left, and the one message says where it waits.
+  const leaves = async (where, saved) => {
+    const before = await saved()
+    await v(() => (document.activeElement?.blur(), document.querySelectorAll('[data-hook="toast"]').forEach((n) => n.remove())))
+    await page.keyboard.press('Control+z')
+    await page.waitForTimeout(600)
+    const said = await v(() => [...document.querySelectorAll('[data-hook="toast"] span')].map((n) => n.textContent))
+    assert(said.length === 1 && said[0].startsWith('Ở đây không còn gì để hoàn tác: ') && said[0].includes(' bước ở ' + where), `Ctrl+Z leaves what was changed at “${where}”: ` + JSON.stringify(said))
+    assert.deepEqual(await saved(), before, `Ctrl+Z changed what was made at “${where}”`)
   }
   const loaded = () => page.waitForFunction(() => window.__studio.avatar.early.state().loaded, null, { timeout: 10000 })
   await v(() => window.__studio.ui.show('panel:dock'))
@@ -292,6 +303,7 @@ try {
   assert(after['head-front'].url !== before['head-front'].url && after['head-left'].url === before['head-left'].url, 'image-fix changed the wrong images')
   await page.waitForTimeout(1600)
   report.fix = { text: fix.text, overlays: await agent('overlays', a.id) }
+  await leaves('ảnh đã được vẽ lại sau đó', async () => (await early()).marks)
   // Marks again, then Xóa mọi dấu: the marked picture goes too.
   await run('avatar.image', 'body-front')
   await run('avatar.markTool', 'pin')
@@ -403,8 +415,15 @@ try {
   await refresh()
   const list = await v(() => [...document.querySelectorAll('#studio [data-hook="request-steps"] li')].map((n) => n.textContent.trim()))
   assert(list.length === 5 && /Đo các ảnh/.test(list[0]) && !/Tripo/.test(list.join()), 'the work list without Tripo: ' + JSON.stringify(list))
+  const sourceNow = async () => (await early()).meshSource
+  await agent('begin', scripted.id)
+  await refresh()
+  await leaves('bước Ảnh đang khóa', sourceNow)
   await v((id) => window.__studio.avatar.api.cancelJob(id), scripted.id)
   await refresh()
+  await run('avatar.step', 'source')
+  await leaves('Ảnh', sourceNow)
+  await run('avatar.step', 'images')
   assert(await v(() => window.__studio.history.undo()), 'Ctrl+Z takes the source back')
   await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'tripo', null, { timeout: 5000 })
   // The saves take a while, as they do with a real file: the button pressed keeps the keyboard meanwhile and after.
@@ -455,6 +474,7 @@ try {
     regen: [...document.querySelectorAll('#studio [data-ask="regenerate"][data-part]')].filter((n) => n.checkVisibility()).length,
   }))
   assert.deepEqual(mineNow, { own: ['Đổi FBX đầu', 'Xoay 90°'], regen: 0 }, 'Kiểm mesh with my files')
+  await leaves('bước Ảnh đã qua', sourceNow)
   const key0 = (await early()).meshes.head.key
   await press('#studio [data-hook="mesh-turn"][data-part="head"]')
   await page.waitForFunction((k) => { const m = window.__studio.avatar.early.state().meshes.head; return m.key !== k && m.state === 'ready' }, key0, { timeout: 15000 })

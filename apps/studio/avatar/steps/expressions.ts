@@ -21,6 +21,7 @@ import { slider } from "../../ui/slider";
 import { effect } from "../../ui/store";
 import { switchControl } from "../../ui/toggle";
 import { errorWords } from "../api";
+import { changeScope } from "../scope";
 import { BLINKS, faceOrder, faceWords, GAZE, GAZE_RANGE, GAZE_WORDS, GROUP, put, putValue, section, VOWELS, when, type Gaze, type LateContext, type LateState } from "./state";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -50,6 +51,7 @@ export function expressionTools(s: LateState, c: LateContext) {
       history.push({
         label: t("Eye turn"),
         mergeKey: "avatar.gazeRange:" + id,
+        scope: changeScope(c, "expressions"),
         undo: () => void (c.chosen.peek()?.id === id && range(before, false)),
         redo: () => void (c.chosen.peek()?.id === id && range(next, false)),
       });

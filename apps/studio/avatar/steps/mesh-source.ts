@@ -14,6 +14,7 @@ import { history } from "../../ui/history";
 import { offer } from "../../ui/palette";
 import { computed, effect, signal } from "../../ui/store";
 import { errorWords, fileBytes, type Early } from "../api";
+import { changeScope } from "../scope";
 import { MESH_SOURCES, type MeshSource } from "../steps";
 import type { EarlyState, Workshop } from "./steps13";
 
@@ -42,10 +43,17 @@ export function meshSource(w: Workshop, E: EarlyState) {
   const off = (b: HTMLButtonElement) => (busy() && b === document.activeElement ? undefined : why());
   const fileWhy = () => why() ?? (source() !== "file" ? t("only when the meshes come from your own files") : undefined);
 
-  /** One save on the character on view: what waits goes first, the answer is the step's new data. */
-  async function save(change: (id: string) => Promise<Early>, failed: (words: string) => string) {
+  /** One save on the character on view, after the one before it (Ctrl+Z may come while a file is being saved). */
+  let last: Promise<unknown> = Promise.resolve();
+  function save(change: (id: string) => Promise<Early>, failed: (words: string) => string): Promise<boolean> {
     const id = E.id();
-    if (!id || busy.peek()) return false;
+    if (!id) return Promise.resolve(false);
+    const mine = last.then(() => send(id, change, failed));
+    last = mine;
+    return mine;
+  }
+  /** What waits goes first; the answer is the step's new data. */
+  async function send(id: string, change: (id: string) => Promise<Early>, failed: (words: string) => string) {
     busy.set(true);
     try {
       await E.flush();
@@ -88,10 +96,10 @@ export function meshSource(w: Workshop, E: EarlyState) {
   const setSource = (next: MeshSource) => save((id) => choice(id, next), (e) => t("Could not change where the meshes come from: {e}", { e }));
   async function choose(next: MeshSource) {
     const old = source.peek(),
-      id = E.id();
+      scope = changeScope(w, "images");
     if (next === old || !(await setSource(next))) return false;
-    const put = (v: MeshSource) => () => void (E.id() === id && !why() && setSource(v));
-    history.push({ label: t("Where the meshes come from"), undo: put(old), redo: put(next) });
+    const put = (v: MeshSource) => () => void setSource(v);
+    history.push({ label: t("Where the meshes come from"), scope, undo: put(old), redo: put(next) });
     return next;
   }
 

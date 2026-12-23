@@ -35,6 +35,7 @@ import { startTask, type Task } from "../ui/tasks";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Info, type Request } from "./api";
 import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
 import { requestFlow } from "./requests";
+import { changeScope } from "./scope";
 import { road, startCards } from "./start";
 import type { avatarStage } from "./stage";
 import { PROPORTION_NOTE, proportionStep } from "./steps/proportion";
@@ -129,6 +130,12 @@ export function avatarWorkshop(o: {
   /** The chosen character is locked: the agent works on it. */
   const locked = computed(() => running() && request()!.characterId === chosenId());
   const reviewing = computed(() => !!view() && !!place() && view() !== place());
+  const standing = { shown: o.shown, chosen, place, view, locked };
+  // Ctrl+Z takes back what was changed at the step on view (./scope.ts): the top bar's undo reads it again.
+  effect(() => {
+    void place(), view(), locked();
+    history.moved();
+  });
   /** Thông tin VRM names an author: Xuất VRM needs one (U0.5). */
   const hasAuthor = computed(() => !!info()?.author?.trim());
 
@@ -479,7 +486,7 @@ export function avatarWorkshop(o: {
     features.set(next);
     const id = c.id;
     // U4.4: the step belongs where the edit began, not where the page is when the save answers.
-    const scope = history.here();
+    const scope = changeScope(standing, "source");
     const ok = await attempt(t("Could not save the features"), () => api.patchEarly(id, { features: next }));
     if (!ok) return void features.set(before);
     if (record)
@@ -496,7 +503,7 @@ export function avatarWorkshop(o: {
     if (!c || !now || locked.peek() || now[key] === value) return;
     const before = now[key];
     const id = c.id;
-    const scope = history.here();
+    const scope = changeScope(standing, null);
     info.set({ ...now, [key]: value } as Info);
     const done = await attempt(t("Could not save the VRM details"), () => api.patchInfo(id, { [key]: value }));
     if (!done) return void info.set(now);
