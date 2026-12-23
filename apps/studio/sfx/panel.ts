@@ -385,10 +385,13 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
         const s = byId.get(String(id));
         if (!s) throw new Error("no such sound: " + String(id));
         variant.set(0);
+        // Chosen elsewhere while the words in the box leave it out: they were for another sound.
+        if (query.peek() && !finds(query.peek())(haystack.get(s.id)!)) query.set((search.value = ""));
         picked.set(s);
         showPicked(s);
         measureOrTell(s, 0);
-        list.querySelector<HTMLElement>(`[data-sfx="${CSS.escape(s.id)}"]`)?.scrollIntoView({ block: "nearest" });
+        // The list is drawn again in the next frame when the words went.
+        requestAnimationFrame(() => list.querySelector<HTMLElement>(`[data-sfx="${CSS.escape(s.id)}"]`)?.scrollIntoView({ block: "nearest" }));
         stop();
         if (autoOn && !output.isMuted) void commands.run("sfx.play");
       },

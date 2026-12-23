@@ -228,6 +228,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   function pick(c: Clip, single = false) {
     toShow ||= clip?.name !== c.name;
     clip = c;
+    // Chosen elsewhere (Ctrl+K, a link, a note) while the words in the box leave it out: they were for another clip.
+    const has = (all: Clip[]) => all.some((x) => x.name === c.name);
+    if (filter && has(host.clips()) && !has(shown())) filter = search.value = "";
     stopped = ran = ended = false;
     once = single;
     host.play(c.name);

@@ -294,7 +294,13 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
       }
       // The selected row is the tree's Tab stop, unless the focus is in the tree already.
       if (!box.contains(document.activeElement)) rove(rows.get(id)?.b);
-      if (id !== onStage) (onStage = id), (toShow = true);
+      if (id !== onStage) {
+        onStage = id;
+        toShow = true;
+        // Chosen elsewhere while the words in the box leave it out: they were for another item.
+        const r = rows.get(id);
+        if (find.value && r?.b.hidden && (!only || only.includes(r.kind))) (find.value = ""), draw();
+      }
       bring();
     },
     counts(open: (id: string) => number) {
