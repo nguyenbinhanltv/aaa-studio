@@ -18,6 +18,8 @@
 //              link names that frame
 //   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
 //              and a ring drawn over the picture lies where it was drawn
+//   stage      the card's line and the list, for a note written now or by an older Studio, call the stage what its buttons in
+//              the Cảnh layer do (Sân chung: Sáng, Sân chung: Tối); an old note goes back to its stage
 //   reload     F5 with words on the card asks and, stayed, keeps them; with an empty card, or once saved, it does not
 //   one card   Ctrl+Enter three times while the server is slow (1.2 s) sends and saves one note; a save still on its way
 //              when Esc is pressed asks nothing and saves, Ctrl+Enter on the question saves and takes the question away, and
@@ -52,7 +54,7 @@ const seed = (id, item, itemName, text, status = 'new') => ({ id, created: at, u
 const A = 'n20261222-080000-aaa', B = 'n20261222-080100-bbb', C = 'n20261222-080200-ccc', D = 'n20261222-080300-ddd'
 fs.writeFileSync(FILE, JSON.stringify([
   seed(A, 'hiyuki', 'HIYUKI · thử', 'cổ tay gập quá'),
-  seed(B, 'tacet', 'Tacet Construct · thử', 'vai lệch'),
+  { ...seed(B, 'tacet', 'Tacet Construct · thử', 'vai lệch'), backdrop: 'neutral-grid:dark', palette: 'Havoc' },
   seed(C, 'hiyuki', 'HIYUKI · thử', 'tóc xuyên vai'),
   seed(D, 'hiyuki', 'HIYUKI · thử', 'bóng chân trễ'),
 ], null, 2))
@@ -189,6 +191,10 @@ try {
   assert.deepEqual(await active(), { cmd: 'notes.go', note: B }, 'the arrows do not reach the Tacet note')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 5000 })
+  report.stage = {
+    back: await ev(() => window.__studio.snapshot().arena),
+    list: await ev((id) => document.querySelector(`[data-note="${id}"] [data-cmd="notes.go"] small`).textContent, B),
+  }
   // Enter on OK closes the fixed note on disk.
   await ev((id) => document.querySelector(`[data-note="${id}"] [data-cmd="notes.accept"]`).focus(), A)
   await page.keyboard.press('Enter')
@@ -359,6 +365,20 @@ try {
     await fit.keyboard.press('Escape')
     await fit.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
   }
+  for (const ground of ['light', 'dark']) {
+    report.stage[ground] = await fit.evaluate(async (g) => {
+      const { commands } = window.__studio
+      await commands.run('arena.ground', g)
+      await commands.run('notes.open')
+      const d = document.querySelector('[data-dialog="note"]'), line = document.getElementById(d.getAttribute('aria-describedby')).textContent
+      await commands.run('notes.close')
+      return { line: line.split(' fps) · ')[1], button: document.querySelector(`[data-cmd="arena.ground"][data-ground="${g}"]`).title }
+    }, ground)
+  }
+  assert.deepEqual(report.stage, {
+    back: 'neutral-grid:dark', list: 'Tacet Construct · thử · Sân chung: Tối',
+    light: { line: 'Sân chung: Sáng', button: 'Sân chung: Sáng' }, dark: { line: 'Sân chung: Tối', button: 'Sân chung: Tối' },
+  }, 'the stage in the words of a note: ' + JSON.stringify(report.stage))
   for (const [size, c] of Object.entries(report.card)) {
     assert.deepEqual({ ...c, off: c.off < 0.5, ringEnds: c.ringEnds > 0.93 }, { hidden: [], picture: true, scrolls: false, off: true, ratio: true, ringEnds: true }, `the note card at ${size}: ${JSON.stringify(c)}`)
   }

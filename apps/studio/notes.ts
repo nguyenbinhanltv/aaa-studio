@@ -27,6 +27,7 @@ import { keyText } from "./ui/keymap";
 import { offer } from "./ui/palette";
 import { effect, every, type Read } from "./ui/store";
 import { tokenColour } from "./ui/token-colour";
+import { modeLabel } from "./stagekit";
 import type { StudioState } from "./state";
 import { projectKey } from "./project/storage";
 
@@ -163,15 +164,16 @@ function newId() {
 }
 /** `arenas`: what the project calls its own arena keys (its environment capability). */
 export function whereText(n: Partial<Note>, arenas: Record<string, string> = {}) {
+  const shared = (m: "light" | "dark") => t("Shared stage: {m}", { m: modeLabel(m) });
   return [
     n.itemName,
     n.clip,
     n.t !== undefined ? n.t.toFixed(2) + " s" : "",
     n.frame !== undefined ? `frame ${n.frame} (${n.fps ?? 30} fps)` : "",
     n.speed !== undefined && n.speed !== 1 ? n.speed + "x" : "",
-    // The arena (Studio v2 A1, apps/studio/stage.ts): old notes say "studio" or "arena".
-    ({ studio: t("neutral grid"), "neutral-grid:dark": t("dark grid"), ...arenas } as Record<string, string>)[n.backdrop ?? ""] ?? "",
-    n.palette,
+    // The stage by the names the Cảnh layer gives it; the key is what a note keeps (apps/studio/stage.ts). The palette is
+    // kept too and not said: a project has one, and no part of the Studio names it.
+    ({ studio: shared("light"), "neutral-grid:dark": shared("dark"), ...arenas } as Record<string, string>)[n.backdrop ?? ""] ?? "",
   ]
     .filter(Boolean)
     .join(" · ");
