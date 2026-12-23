@@ -28,7 +28,10 @@
 //    view put back from a link or a note still names its shot. F6 comes to the picture, which says its keys; each turns or
 //    zooms a step, the arrows alone turn nothing, and where a page lies over the picture both are away.
 // 8. A character whose file is not on this computer (Tạ Hồi Yến, unless AAA_HOI_YEN_VRM gives it): the picture says so in
-//    Nhân vật, Hoạt ảnh and Kỹ năng VFX, with the way to Tài nguyên, and the Rig tab says it in place of zeros.
+//    Nhân vật, Hoạt ảnh and Kỹ năng VFX, with the way to Tài nguyên, and the Rig tab says it in place of zeros. The picture
+//    is the one place that says it: no message beside it when she is chosen, chosen again, opened from a link or left to
+//    after a fight; the clip list and Soi clip say where her clips are. Over the grid of Thư viện VFX, one message. An item
+//    or a clip that does not exist is still named.
 // 9. A .glb or .vrm dropped on the picture comes on stage as one opened from the sheet; another file is told what is taken,
 //    and the browser opens none of them itself.
 // No page error anywhere.
@@ -427,9 +430,38 @@ try {
   if (!hoiYen) {
     const card = () => ev(() => { const c = document.querySelector('#studio [data-ui="stage-missing"]'); return c.checkVisibility() ? [c.innerText.replace(/\s+/g, ' ').trim(), ...[...c.querySelectorAll('button')].map((b) => b.dataset.cmd)] : null })
     const rigTab = () => ev(() => { const p = document.querySelector('#studio [data-pane="rig"]'), m = p.querySelector('[data-hook="rig-missing"]'); return [m.hidden ? '' : m.textContent, p.querySelector('[data-fold="rig"]').checkVisibility(), p.querySelector('[data-cmd="rig.skeleton"]').title] })
-    await pick(page, 'ta-hoi-yen')
+    const toasts = (p = page) => p.evaluate(() => [...document.querySelectorAll('[data-hook="toast"] > span')].map((e) => e.textContent))
+    const quiet = () => page.waitForFunction(() => !document.querySelector('[data-hook="toast"]'), null, { timeout: 20000 })
+    await tab(page, 'ws:character'); await quiet()
+    const row = '#studio [data-hook="tree-item"][data-item="ta-hoi-yen"]'
+    await page.click(row); await page.waitForTimeout(1200)
+    const once = await toasts()
+    await page.click(row); await page.waitForTimeout(1200)
+    const told = (report.missingTold = { once, twice: await toasts() })
     const gone = (report.missing = { rows: {} })
     for (const ws of ['animation', 'vfx', 'library', 'character']) { await tab(page, 'ws:' + ws); await page.waitForTimeout(700); gone.rows[ws] = await card() }
+    await tab(page, 'ws:animation'); await tab(page, 'tab:clip')
+    told.clips = await ev(() => { const see = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()); return { list: see('#studio [data-part="clips"] [data-hook="clip-without"]').map((e) => e.textContent), search: see('#studio [data-part="clips"] input').length, facts: see('#studio [data-ui="clip-facts"] p').at(-1).textContent, bones: see('#studio [data-pane="clip"] :is(select, table, [data-hook="no-bones"])').length } })
+    // Leaving a fight puts her back on stage; the page of Thư viện VFX covers the picture.
+    await quiet()
+    await ev(() => window.__studio.practice.enter()); await page.waitForTimeout(600)
+    await ev(() => window.__studio.practice.leave()); await page.waitForTimeout(1500)
+    told.fight = [await ev(() => window.__studio.state().item), await toasts()]
+    await tab(page, 'ws:library')
+    for (let i = 0; i < 2; i++) { await ev(() => window.__studio.commands.run('item.choose', 'ta-hoi-yen')); await page.waitForTimeout(900) }
+    told.library = await toasts()
+    await tab(page, 'ws:character'); await quiet()
+    // What is not there at all is told, with her on stage and with another.
+    const skips = async (state) => { const r = await ev((s) => window.__studio.restore(s), state); const said = await toasts(); await quiet(); return [r.skipped, said] }
+    told.unknown = { item: await skips({ item: 'nobody' }), hers: await skips({ item: 'ta-hoi-yen', clip: 'idle' }), clip: await skips({ item: 'hiyuki', clip: 'nothing' }) }
+    await pick(page, 'ta-hoi-yen')
+    for (const q of ['item=ta-hoi-yen&ws=animation&clip=idle&t=0.5', 'item=ta-hoi-yen&ws=character', 'item=nobody&ws=animation']) {
+      const link = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+      await link.goto(demoURL(base + 'studio?' + q)); await link.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 }); await link.evaluate(() => window.__studio.ready); await link.waitForTimeout(700)
+      ;(told.links ??= []).push([await toasts(link), await link.evaluate(() => document.querySelector('[data-ui="stage-missing"]').checkVisibility())])
+      await link.close()
+    }
+    await tab(page, 'ws:character')
     await tab(page, 'tab:rig'); await page.waitForTimeout(1200)
     gone.rig = await rigTab()
     await pick(page, 'hiyuki'); await page.waitForTimeout(1200)
@@ -437,6 +469,13 @@ try {
     say('missing', JSON.stringify(gone))
     const what = 'Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng Xie-Huiyan-v2.vrm, lưu rồi mở lại.'
     assert.deepEqual(gone.rows, { animation: [what + ' Mở Tài nguyên', 'project.edit'], vfx: [what + ' Mở Tài nguyên', 'project.edit'], library: null, character: [what + ' Mở Tài nguyên', 'project.edit'] }, 'the empty stage does not say what is missing')
+    say('missing told', JSON.stringify(told))
+    assert.deepEqual([told.once, told.twice], [[], []], 'a message beside the picture that says it already')
+    assert.deepEqual(told.clips, { list: ['Các clip nằm trong file của mục này, mà file chưa tải được.'], search: 0, facts: 'Các clip nằm trong file của mục này, mà file chưa tải được.', bones: 0 }, 'an empty clip list with no word on it')
+    assert.deepEqual(told.fight, ['ta-hoi-yen', []], 'leaving a fight says it again')
+    assert.deepEqual(told.library, [what], 'the messages stack over the grid of Thư viện VFX')
+    assert.deepEqual(told.unknown, { item: [['item'], ['Không khôi phục được mục.']], hers: [['item', 'clip'], []], clip: [['clip'], ['Không khôi phục được clip.']] }, 'what a state could not bring back')
+    assert.deepEqual(told.links, [[[], true], [[], true], [['Không khôi phục được mục.'], false]], 'a link to her says it beside the picture, or one to nobody says nothing')
     assert.deepEqual(gone.rig, [what, false, what], 'the Rig tab counts zeros for a file that is not there')
     assert.deepEqual([gone.back[0], gone.back[1].slice(0, 2)], [null, ['', true]], 'the words stay with an item that is there')
   }

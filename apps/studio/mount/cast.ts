@@ -137,6 +137,15 @@ export function stageCast(o: {
   });
   const localOn = (it = item) => it.id.startsWith("local:") || saved.glb(it.id);
   const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? saved.stand(it.id) ?? null);
+  /** Why the item on stage is not there and what to do about it: its file did not come. Empty while it is, or is on its way. */
+  function missing() {
+    const who = own();
+    if (!who?.error || who.ready) return "";
+    const file = playable.get(item.id)?.entry.file;
+    if (file) return t("Could not load {name}. In Project, import exactly {file}, save, then open it again.", { name: item.name, file });
+    if (who === avatar) return t("The file {url} is missing: rebuild it by docs/production/assets.md", { url: AVATAR!.url });
+    return t("Could not load the VRM of {name}: {error}", { name: item.name, error: who.error });
+  }
   /** The item just chosen stands there: its file is read and its rest clip has started (choose() in ./onstage.ts). */
   const standing = async (it: Item) => {
     await own(it)?.load();
@@ -174,6 +183,7 @@ export function stageCast(o: {
     localOn,
     own,
     apart,
+    missing,
     /** Show the stand of `it` and put every other away (null: all of them). */
     show(it: Item | null) {
       stand.show((it && weaponOf(it)) ?? null);

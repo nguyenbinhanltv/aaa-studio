@@ -141,6 +141,8 @@ export interface InspectHost {
   clips(): Clip[];
   /** The item is loaded: what has no clip or bone now has none. */
   whole(): boolean;
+  /** The item's file did not come: its clips and bones are in it. */
+  lost(): boolean;
   /** The subject's body bones (apps/studio/rig.ts bones()). */
   bones(): T.Bone[];
   /** The game's clock (0 stops it). */
@@ -608,15 +610,15 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     offWhy(addBone, marks.bones.length >= MAX_BONES && t("{MAX_BONES} bones at most: remove one first", { MAX_BONES }));
   }
   /** The item has no skeleton (the boss, a weapon, an empty stage), and is not one still coming in. */
-  const bare = () => !host.bones().length && (!!host.clips().length || host.whole());
-  const ofBones = { enabled: () => !bare(), why: () => t("This item has no skeleton") };
+  const bare = () => !host.bones().length && (!!host.clips().length || host.whole() || host.lost());
+  const ofBones = { enabled: () => !bare(), why: () => (host.lost() ? t("Its file did not load") : t("This item has no skeleton")) };
   let bonesFor = "";
   function drawBones() {
     if (bonesFor === host.key()) return;
     const names = host.bones().map((b) => b.name);
     // The first tab of the workspace is open before the model is in: no bones yet, so ask again with the first clip.
     bonesFor = names.length ? host.key() : "";
-    noBones.hidden = !bare();
+    noBones.hidden = !bare() || host.lost();
     bonePart.hidden = feetPart.hidden = attachPart.hidden = bare();
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
   }
@@ -638,17 +640,17 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   // Written only when the clip or its rate changes (rule R2).
   let clipSeen: Clip | null | undefined,
     rateSeen = 0,
-    noneSeen = false;
+    noneSeen = "";
   function drawClip(c: Clip | null) {
     const rate = c ? fpsOf(c) : 0,
-      none = !c && !host.clips().length && host.whole();
+      none = c || host.clips().length ? "" : host.lost() ? t("Its clips are in its file, which did not load.") : host.whole() ? t("This item has no clip.") : "";
     if (c === clipSeen && rate === rateSeen && none === noneSeen) return;
     clipSeen = c;
     rateSeen = rate;
     noneSeen = none;
     if (host.shown.peek()) drawBones();
     clipName.textContent = c ? clipTitle(c) : t("No clip on the transport bar");
-    clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : none ? t("This item has no clip.") : t("Choose a clip in the list.");
+    clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : none || t("Choose a clip in the list.");
   }
   drawChips();
   drawLocks();

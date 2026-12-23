@@ -19,7 +19,7 @@ export function clipBar(o: {
   sh: Pick<Shell, "ws" | "tabs">;
   panes: Panes;
   host: Pick<ShellHost, "scene" | "rate">;
-  cast: Pick<Cast, "item" | "local" | "own">;
+  cast: Pick<Cast, "item" | "local" | "own" | "missing">;
   book: CharacterBook;
   playback: ReturnType<typeof subjects>;
   motion: ReturnType<typeof studioMotion>;
@@ -31,6 +31,8 @@ export function clipBar(o: {
   const { sh, host, cast, book, playback: measured, motion } = o;
   /** The item's file is read: what it has no clip or bone of now, it never has. */
   const whole = () => cast.own()?.ready ?? true;
+  /** Its file did not come: neither its clips nor its bones will. */
+  const lost = () => !!cast.missing();
   const insp = studioInspect(sh.tabs.inspector.pane("clip"), {
     scene: host.scene,
     tl: () => tl,
@@ -39,6 +41,7 @@ export function clipBar(o: {
     entry: () => book.characterOf(cast.item.id) ?? cast.local.entry(cast.item.id),
     clips: () => measured.clips(),
     whole,
+    lost,
     bones: () => o.bones(),
     rate: host.rate,
     now: () => measured.now(),
@@ -51,6 +54,7 @@ export function clipBar(o: {
     {
       clips: () => measured.clips(),
       whole,
+      lost,
       hidden: (name: string) => measured.hidden(name),
       play: (name: string) => measured.play(name),
       now: () => measured.now(),

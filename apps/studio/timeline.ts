@@ -31,6 +31,8 @@ export interface TimelineHost {
   clips(): Clip[];
   /** The item is loaded: with no clip in clips() it has none. */
   whole(): boolean;
+  /** The item's file did not come, and its clips are in it. */
+  lost(): boolean;
   /** Start a clip from its first frame. */
   play(name: string): void;
   /** A clip the list leaves out (an old note's). */
@@ -84,7 +86,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     none = emptyState({ compact: true, hidden: true, hook: "clip-none", say: noneText, actions: [button({ variant: "outline", size: "sm", cmd: "clip.clearFind" }, t("Clear the search"))] });
   none.setAttribute("role", "status");
   // A weapon, an empty stage or a model without animation: no list, so nothing to search either.
-  const without = emptyState({ compact: true, hidden: true, hook: "clip-without", say: t("This item has no clip.") });
+  // One whose file did not come has them, but not here.
+  const withoutText = document.createTextNode(""),
+    without = emptyState({ compact: true, hidden: true, hook: "clip-without", say: withoutText });
   list.prepend(search, none, without, rows);
   /** The clips the search keeps, each group's clips together (Studio U0.2: a group whose clips are not next to each
    *  other no longer gets a second header). Groups keep the order of their first clip; clips keep theirs. */
@@ -115,7 +119,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       if (clip?.name === c.name) b.setAttribute("aria-current", "true");
       rows.append(b);
     }
-    without.hidden = !!host.clips().length || !host.whole();
+    const lost = host.lost();
+    without.hidden = !!host.clips().length || !(lost || host.whole());
+    if (!without.hidden) withoutText.data = lost ? t("Its clips are in its file, which did not load.") : t("This item has no clip.");
     search.hidden = !without.hidden;
     none.hidden = !filter || !!rows.childElementCount || !without.hidden;
     if (!none.hidden) noneText.data = t("No clip matches “{text}”.", { text: filter });
