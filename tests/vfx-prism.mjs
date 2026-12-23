@@ -545,7 +545,7 @@ try {
     const after = await v(() => ({
       room: window.__studio.vfx.room(),
       stage: window.__studio.vfx.roomStage(),
-      panels: document.querySelectorAll('div[data-room]').length,
+      panels: document.querySelectorAll('[data-hook="room-panel"]').length,
       views: document.querySelectorAll('canvas[data-hook="view"]').length,
       canvases: document.querySelectorAll('canvas').length,
       rate: window.__studio.vfx.gameRate(),
@@ -561,7 +561,7 @@ try {
     // The shell is not wedged: a room opens (the game stops) and closes (the game gets its rate back).
     await v(() => window.__studio.vfx.open('eclipse'))
     check.equal(await v(() => window.__studio.vfx.gameRate()), 0, 'the game runs under an open room')
-    check.equal(await v(() => document.querySelectorAll('div[data-room]').length), 1, 'not one room panel after a failed open')
+    check.equal(await v(() => document.querySelectorAll('[data-hook="room-panel"]').length), 1, 'not one room panel after a failed open')
     await v(() => window.__studio.vfx.close())
     check.equal(await v(() => window.__studio.vfx.gameRate()), before.rate, 'closing the room does not give the game its rate back')
     report.fail = { toast: after.toast, rate: before.rate }
