@@ -102,10 +102,10 @@ export function characterPanel(
   const spine = h("textarea", { data: { hook: "spine-note" }, class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": t("Spine 4.1 notes (read only)") });
   const table = h("div", { class: "lab-scroll" });
   const hint = h("p", { class: HINT, data: { hook: "item-hint" } });
-  const file = h("input", { type: "file", accept: ".glb,.gltf,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": t("Choose a GLB or GLTF model") });
+  const file = h("input", { type: "file", accept: ".glb,.gltf,.vrm,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": t("Choose a GLB, GLTF or VRM model") });
   const localList = h("div", { class: "ch-local flex flex-col gap-2 empty:hidden" });
   // The sheet is drawn anew at every choice: its buttons keep the keyboard's place (ui/refill.ts), else this one takes it.
-  const openB = button({ variant: "secondary", size: "sm", cmd: "char.open", attrs: { title: t("Open a self-contained .glb or .gltf file on this machine: it is not uploaded or copied into the project, and goes when the page reloads") } }, icon("folder"), t("Open a model from this machine…"));
+  const openB = button({ variant: "secondary", size: "sm", cmd: "char.open", attrs: { title: t("Open a self-contained .glb, .gltf or .vrm file on this machine, or drop it on the picture: it is not uploaded or copied into the project, and goes when the page reloads") } }, icon("folder"), t("Open a model from this machine…"));
   const part = (title: string, ...body: Node[]) => h("section", { class: PART }, h("h4", { class: HEAD }, title), ...body);
   pane.append(
     h(
@@ -356,7 +356,7 @@ export function characterPanel(
   }
 
   commands.add(
-    { id: "char.open", title: t("Open a model from this machine (.glb, .gltf)"), group: t("Characters"), run: () => file.click() },
+    { id: "char.open", title: t("Open a model from this machine (.glb, .gltf, .vrm)"), group: t("Characters"), run: () => file.click() },
     { id: "char.drop", title: t("Remove a model opened from this machine"), group: t("Characters"), run: (id) => typeof id === "string" && remove(id) },
     { id: "char.assets", title: t("Read the model numbers and budgets again"), group: t("Characters"), run: (fresh) => fetchAssets(fresh === true) },
   );

@@ -1,6 +1,7 @@
-// Studio v2 A2: a model opened from this machine (.glb, or a .gltf with everything inside it). It is read through an object
+// Studio v2 A2: a model opened from this machine (.glb, .vrm, or a .gltf with everything inside it). It is read through an object
 // URL, never uploaded or copied into the project, loaded with the same GLTFLoader and meshopt decoder the game uses, put on a
 // spot of its own (hidden, beside the weapon stand and HIYUKI's), compiled with renderer.compileAsync, and only then shown.
+// A VRM is read as one (./vrm.ts): it faces the camera and has the Studio's look, and stands still, with no clip.
 // It lives until the page reloads; drop() gives back every geometry, texture and material it brought.
 // U2.3: a GLB model saved through Tài nguyên opens on the same spot under its project item (`model:<id>`, ./saved.ts); it
 // stays out of list() (Sổ nhân vật's "Model từ máy" and its Bỏ are for the models of this page only).
@@ -12,6 +13,8 @@ import { renderHooks } from "../renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { CharacterEntry } from "./registry";
+import { texturesOf } from "./model";
+import { isVrm, loadVrm, studioLook } from "./vrm";
 import { clipMixer, type ClipMixer } from "./mixer";
 import { STAND_FLOOR } from "../stagekit/palette";
 import type { Clip } from "../timeline";
@@ -57,9 +60,7 @@ function triangles(m: T.Mesh) {
 }
 
 /** Every texture a material holds. */
-function textures(m: T.Material) {
-  return Object.values(m).filter((v): v is T.Texture => v instanceof T.Texture);
-}
+const textures = (m: T.Material) => texturesOf(m).map(([, tex]) => tex);
 
 /** Why the loader gave up, in words that say what to do; its own message goes to the console. */
 function unread(e: unknown) {
@@ -106,19 +107,23 @@ export function localStand(scene: T.Scene, key: T.Light) {
   /** Read, place, compile; resolves with the new model, hidden until show(). `item` opens it under that project item
    *  (a model saved through Tài nguyên) in place of a new `local:<n>`. */
   async function open(file: File, item?: string): Promise<LocalModel> {
-    if (!/\.(glb|gltf)$/i.test(file.name)) throw new SaidError(t("only a self-contained .glb or .gltf is accepted"));
+    if (!/\.(glb|gltf|vrm)$/i.test(file.name)) throw new SaidError(t("only a self-contained .glb, .gltf or .vrm is accepted"));
     if (item && models.has(item)) throw new Error(t("{item} is already open", { item }));
     const url = URL.createObjectURL(file);
-    let gltf;
+    let root: T.Object3D,
+      animations: T.AnimationClip[] = [];
     try {
-      gltf = await loader.loadAsync(url);
+      const bytes = await file.arrayBuffer();
+      if (isVrm(bytes)) {
+        root = (await loadVrm(bytes, { trim: true, stage: true })).scene;
+        studioLook(root);
+      } else ({ scene: root, animations } = await loader.loadAsync(url));
     } catch (e) {
       throw unread(e);
     } finally {
       URL.revokeObjectURL(url);
     }
-    const root = gltf.scene;
-    const stats: LocalStats = { bytes: file.size, triangles: 0, joints: 0, meshes: 0, morphs: 0, clips: gltf.animations.length, texture: 0 };
+    const stats: LocalStats = { bytes: file.size, triangles: 0, joints: 0, meshes: 0, morphs: 0, clips: animations.length, texture: 0 };
     root.traverse((o) => {
       const m = o as T.Mesh;
       if (!m.isMesh) return;
@@ -153,7 +158,7 @@ export function localStand(scene: T.Scene, key: T.Light) {
     if (stats.texture > limits.maxTexture) over.push("texture");
     const id = item ?? `local:${++count}`;
     const entry: CharacterEntry = { id, name: file.name, kind: "local", item: id, files: [file.name], origin: item ? "repo" : "local", rigRoot: (root.getObjectByProperty("isBone", true) as T.Bone | undefined)?.name };
-    const clips = clipMixer(root, gltf.animations);
+    const clips = clipMixer(root, animations);
     clips.inPlace(still);
     const model: Loaded = { entry, stats, over, scale, root, clips, saved: !!item, size: { tall: box.max.y - box.min.y, wide: Math.max(0.6, box.max.x - box.min.x, box.max.z - box.min.z) } };
     models.set(id, model);

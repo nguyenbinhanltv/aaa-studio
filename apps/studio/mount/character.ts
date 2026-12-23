@@ -3,6 +3,7 @@
 import { t } from "../lang";
 import type * as T from "three";
 import type { Subject } from "../camera";
+import { modelDrop } from "../characters/drop";
 import { lodPanel, materialPanel } from "../characters/materials";
 import { readModel } from "../characters/model";
 import { characterPanel } from "../characters/panel";
@@ -130,6 +131,8 @@ export function characterWorkspace(o: {
       o.rows.remove(id);
     },
   });
+  // The same from a file dropped where the picture is an item's: Nhân vật, Hoạt ảnh and Kỹ năng VFX.
+  modelDrop({ cell: sh.viewport, on: () => !!workspace(sh.ws.peek()).items.length, open: chars.open });
   /** What the item costs a frame, in Hiệu năng while Nhân vật shows; `hide` are the buttons of the moves. */
   const cost = (perf: Perf, hide: HTMLElement[]) => perf.itemCost({
     on: o.inCharacter,

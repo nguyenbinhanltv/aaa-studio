@@ -29,6 +29,8 @@
 //    zooms a step, the arrows alone turn nothing, and where a page lies over the picture both are away.
 // 8. A character whose file is not on this computer (Tạ Hồi Yến, unless AAA_HOI_YEN_VRM gives it): the picture says so in
 //    Nhân vật, Hoạt ảnh and Kỹ năng VFX, with the way to Tài nguyên, and the Rig tab says it in place of zeros.
+// 9. A .glb or .vrm dropped on the picture comes on stage as one opened from the sheet; another file is told what is taken,
+//    and the browser opens none of them itself.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -37,6 +39,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { readGlb } from '../tools/studio/manifest.mjs'
+import { clipGlb } from './lib/clip-glb.mjs'
+import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 
 const outDir = buildDir('node tests/studio-character.mjs <buildDir>', true)
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
@@ -435,6 +439,32 @@ try {
     assert.deepEqual(gone.rows, { animation: [what + ' Mở Tài nguyên', 'project.edit'], vfx: [what + ' Mở Tài nguyên', 'project.edit'], library: null, character: [what + ' Mở Tài nguyên', 'project.edit'] }, 'the empty stage does not say what is missing')
     assert.deepEqual(gone.rig, [what, false, what], 'the Rig tab counts zeros for a file that is not there')
     assert.deepEqual([gone.back[0], gone.back[1].slice(0, 2)], [null, ['', true]], 'the words stay with an item that is there')
+  }
+  // ---- 9. a file dropped on the picture ----
+  {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-drop-')), cdp = await page.context().newCDPSession(page)
+    const files = { 'Hộp.glb': clipGlb(), 'Mẫu.vrm': sampleVRM({ name: 'Mẫu' }), 'ảnh.png': 'not a model' }
+    for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(tmp, name), bytes)
+    const veil = () => ev(() => document.querySelector('#studio [data-hook="model-drop"]')?.checkVisibility() ?? false)
+    report.drop = {}
+    for (const [ws, name] of [['animation', 'Hộp.glb'], ['vfx', 'Mẫu.vrm'], ['character', 'ảnh.png']]) {
+      await tab(page, 'ws:' + ws)
+      const [x, y] = await ev(() => { const r = window.__studio.ui.viewport(); return [r.x + 60, r.y + 90] })
+      const drag = (type) => cdp.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [path.join(tmp, name)], dragOperationsMask: 1 } })
+      await drag('dragEnter'); await drag('dragOver'); await page.waitForTimeout(150)
+      const over = await veil()
+      await drag('drop'); await page.waitForTimeout(2500)
+      const now = await ev(() => ({ item: document.title.split(' · ').at(-1), kind: window.__studio.state().item.split(':')[0], drawn: window.__studio.characters.model().meshes > 0, clips: window.__studio.tl.list().length, said: [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].at(-1)?.textContent ?? '' }))
+      report.drop[name] = { over, after: await veil(), ws: await ev(() => document.documentElement.dataset.studioWs), tabs: page.context().pages().length, ...now }
+    }
+    fs.rmSync(tmp, { recursive: true, force: true })
+    say('drop', JSON.stringify(report.drop))
+    const { 'Hộp.glb': glb, 'Mẫu.vrm': vrm, 'ảnh.png': png } = report.drop
+    assert.deepEqual([glb.over, glb.after, glb.ws, glb.item, glb.kind, glb.drawn, glb.clips], [true, false, 'animation', 'Hộp.glb', 'local', true, 2], 'a .glb dropped on the picture')
+    assert.deepEqual([vrm.over, vrm.after, vrm.ws, vrm.item, vrm.kind, vrm.drawn], [true, false, 'vfx', 'Mẫu.vrm', 'local', true], 'a .vrm dropped on the picture')
+    assert.deepEqual([png.item, png.said], ['Mẫu.vrm', 'Không mở được ảnh.png: chỉ nhận .glb, .gltf hoặc .vrm tự chứa'], 'another file dropped on the picture')
+    assert.deepEqual([glb.tabs, vrm.tabs, png.tabs], [1, 1, 1], 'the browser opened the dropped file itself')
+    await pick(page, 'hiyuki')
   }
   // ---- 7. the way back after turning and zooming the picture ----
   await tab(page, 'ws:character')
