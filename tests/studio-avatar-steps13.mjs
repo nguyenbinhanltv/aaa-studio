@@ -563,8 +563,16 @@ try {
   })
   const hold = () => v(() => void (window.__saves.held = new Promise((r) => (window.__saves.release = r))))
   const release = () => v(() => window.__saves.release())
-  const press = (sel) => page.focus(sel).then(() => page.keyboard.press('Enter'))
   const holds = (sel) => v((s) => document.activeElement === document.querySelector(s), sel)
+  // The buttons are drawn again a moment after Ctrl+Z: a key pressed between two drawings lands on the page.
+  const press = async (sel) => {
+    for (let i = 0; i < 20; i++) {
+      await page.focus(sel)
+      await frames()
+      if (await holds(sel)) break
+    }
+    await page.keyboard.press('Enter')
+  }
   await press('#studio [data-source="file"]')
   await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'file', null, { timeout: 5000 })
   await frames()
