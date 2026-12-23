@@ -21,7 +21,7 @@ import { renderHooks } from "./renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { fpsOf, type Clip, type timeline } from "./timeline";
-import { footLocks, type FootLock, type Sample, type studioMotion } from "./motion";
+import { clipTitle, footLocks, type FootLock, type Sample, type studioMotion } from "./motion";
 import type { CharacterEntry } from "./characters/registry";
 import type { MeasuredLocks } from "./ui/lanes";
 import { commands } from "./ui/commands";
@@ -641,7 +641,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     clipSeen = c;
     rateSeen = rate;
     if (host.shown.peek()) drawBones();
-    clipName.textContent = c ? (c.label ?? c.name.replace(/_/g, " ")) : t("No clip on the transport bar");
+    clipName.textContent = c ? clipTitle(c) : t("No clip on the transport bar");
     clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : t("Choose a clip in the list.");
   }
   drawChips();

@@ -191,6 +191,25 @@ try {
       assert(Number.isFinite(m.carry), `carry on ${c}`)
     }
     assert(rec.walk.travel > 10, 'the walk did not travel: ' + rec.walk.travel)
+    // The table names a clip as the clip list does, not by its code.
+    const named = () => page.evaluate(() => [...document.querySelectorAll('#studio [data-table="motion"] tbody tr')].map((r) => r.children[0].firstChild.textContent))
+    const listed = await page.evaluate((clips) => clips.map((c) => document.querySelector(`#studio [data-clip="${c}"] span`).textContent), CLIPS)
+    assert.deepEqual(await named(), [...listed].reverse(), 'the names in the Chuyển động table')
+    // Đo clip này on her 11 s walk shows a task that counts its frames; its Dừng ends it, with no row and no message.
+    await page.evaluate(() => window.__studio.tl.pick('walk'))
+    await section(page, 'Chuyển động')
+    await wait(500)
+    await page.click('#studio [data-ui="dock"] [data-cmd="motion.record"]')
+    await wait(2000)
+    const long = await page.evaluate(() => ({ tasks: window.__studio.tasks.list().map((t) => [t.label, t.kind, t.done, t.total]), bar: !!document.querySelector('#studio [data-hook="tasks"] [role=progressbar]')?.checkVisibility(), locked: ['motion.record', 'motion.scanAll'].map((id) => document.querySelector(`#studio [data-cmd="${id}"]`).getAttribute('aria-disabled')) }))
+    say('motion a long clip', JSON.stringify(long))
+    const [label, kind, done, total] = long.tasks[0] ?? []
+    assert(long.tasks.length === 1 && label === 'Đo ' + listed[0] && kind === 'exclusive' && done > 20 && done < total && total > 300, 'the task of Đo clip này: ' + JSON.stringify(long))
+    assert(long.bar && long.locked.every((x) => x === 'true'), 'Đo clip này runs without its bar, or its buttons stay on: ' + JSON.stringify(long))
+    await page.click('#studio [data-hook="tasks"] [data-cmd="task.cancel"]')
+    await wait(400)
+    const stopped = await page.evaluate(() => ({ tasks: window.__studio.tasks.list().length, off: document.querySelector('#studio [data-cmd="motion.record"]').getAttribute('aria-disabled'), toast: [...document.querySelectorAll('[data-hook="toast"]')].map((t) => t.textContent) }))
+    assert(!stopped.tasks && !stopped.off && !stopped.toast.some((x) => /Không đo được/.test(x)) && (await named()).length === CLIPS.length, 'Dừng on Đo clip này: ' + JSON.stringify(stopped))
     const spot = await page.evaluate(async (clips) => {
       const s = window.__studio, i = s.inspect, out = {}
       i.markers({ bones: [], feet: true })
@@ -772,6 +791,12 @@ try {
       return page.evaluate(() => document.querySelector('#studio [data-cmd="measure.dark"]').disabled)
     }
     assert.deepEqual([await dark('light'), await dark('dark'), await dark('light')], [false, true, false], 'Nền tối does not follow the stage')
+    // A reading taken on the light stage says so, also once the stage is dark, and names the clip as the list does.
+    await page.evaluate((c) => window.__studio.tl.pick(c), CLIP)
+    await page.evaluate(() => window.__studio.measure.move())
+    await dark('dark')
+    const read = await page.evaluate((c) => ({ name: document.querySelector(`#studio [data-clip="${c}"] span`).textContent, text: document.querySelector('#studio [data-ui="dock"] [data-pane="measure"], #studio [data-ui="dock"] [role=tabpanel]:not([hidden])').textContent }), CLIP)
+    assert(read.text.includes(read.name + ': ') && read.text.includes('đo trên nền sáng') && !read.text.includes(CLIP), 'what Số đo says of a reading on the light stage: ' + JSON.stringify(read))
     // Coverage on the dark backdrop: a move reads above its floor and has a lifetime.
     await page.evaluate(() => window.__studio.backdrop('arena'))
     await page.evaluate(() => window.__studio.measure.live(true))
