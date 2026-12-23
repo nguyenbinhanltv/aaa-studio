@@ -434,6 +434,13 @@ try {
       on: [...document.querySelectorAll('#studio [data-hook="library-filters"] [aria-pressed="true"]')].map((b) => b.dataset.filter),
       groups: Object.fromEntries([...document.querySelectorAll('#studio [data-cmd="lib.group"]')].map((b) => [b.dataset.group, Number(b.querySelector('small').textContent)]).filter(([g, n]) => n && g !== 'rooms')),
     }))
+    // The chips run on from one kind to the next: no line of its own for the one that did not fit, and the kinds stay apart.
+    const row = await v(() => {
+      const kinds = [...document.querySelectorAll('#studio [data-hook="library-filters"] [role="group"]')].map((g) => [...g.querySelectorAll('[data-filter]')].map((b) => b.getBoundingClientRect()))
+      const all = kinds.flat(), gaps = kinds.slice(1).map((k, i) => [k[0], kinds[i].at(-1)]).filter(([a, b]) => a.top === b.top).map(([a, b]) => Math.round(a.left - b.right))
+      return { kinds: kinds.length, lines: new Set(all.map((r) => r.top)).size, gaps, starts: [...new Set(all.map((r) => r.top))].map((top) => Math.min(...all.filter((r) => r.top === top).map((r) => r.left))) }
+    })
+    assert(row.kinds === 3 && row.lines <= 2 && row.gaps.length > 0 && row.gaps.every((g) => g >= 14) && new Set(row.starts).size === 1, 'the chips at 1366 x 768: ' + JSON.stringify(row))
     await chip('element:water')
     await chip('plays:on')
     const both = await left()

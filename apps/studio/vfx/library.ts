@@ -239,8 +239,10 @@ const frames = (n: number) => new Promise<void>((r) => (function go(k: number) {
 const GROUP =
   "vx-group flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg aria-pressed:bg-tint aria-pressed:font-medium aria-pressed:text-accent";
 const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
+/** The chips of every kind run on in one flow (their groups are `contents`), so a kind that breaks leaves no line of its own;
+ *  the last of a kind keeps the next one 16 px away. */
 const CHIP =
-  "vx-chip inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow";
+  "vx-chip last:mr-3 inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow";
 const NOTE = "m-0 text-xs text-dim";
 
 export function libraryPanel(ctx: LibraryCtx) {
@@ -348,11 +350,11 @@ export function libraryPanel(ctx: LibraryCtx) {
     clear = button({ variant: "ghost", size: "sm", cmd: "lib.filter.clear", attrs: { class: "h-6 min-h-6 w-auto" } }, t("Clear the filters")),
     filterRow = h(
       "div",
-      { class: "vx-filters flex flex-wrap items-center gap-x-4 gap-y-1.5", data: { hook: "library-filters" } },
+      { class: "vx-filters flex flex-wrap items-center gap-x-1 gap-y-1.5", data: { hook: "library-filters" } },
       ...(Object.keys(FILTERS) as Filter[]).map((kind) =>
         h(
           "div",
-          { class: "flex flex-wrap items-center gap-1", role: "group", "aria-label": FILTERS[kind].label },
+          { class: "contents", role: "group", "aria-label": FILTERS[kind].label },
           ...FILTERS[kind].values.flatMap(([value, label]) => {
             const n = effects.filter((c) => "fx" in c && FILTERS[kind].of(c.fx).includes(value)).length;
             if (!n) return [];
