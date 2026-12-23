@@ -2,8 +2,9 @@
 /* What the Studio's panels hold (/studio). Two themes (styles/tokens.css): solid panels
    around the stage, no blur, the same colours on every backdrop. Where the panels stand: styles/shell.css (L4). */
 /* Studio v3 B3: the fight's HUD is in the page only in the Phòng tập (legacy-game-arena/hud/page.ts); the Studio
-   says what happens in a toast, not in the game's banner. */
-html.studio-shell #notice {
+   says what happens in a toast, not in the game's banner. While the fight has the controls the banner is the fight's:
+   why a key does nothing, what T changed, a broken guard, a fall. */
+html.studio-shell:not(.studio-practice) #notice {
   display: none !important;
 }
 #studio {

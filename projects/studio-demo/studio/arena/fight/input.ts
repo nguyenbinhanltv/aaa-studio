@@ -6,6 +6,7 @@
 // Studio upgrade U4.6: the fight knows only its own keys (FIGHT_KEYS); every other key and button is looked up in the
 // action map of the fighter on stage (FighterData.actions) and pressed by the action's name.
 import { freeLook, type FreeLook } from "../../../../../packages/renderer/freelook";
+import { say } from "../../../../../packages/project-api/words";
 import type { cameraRig } from "../camera-rig";
 import { $, notice } from "../../../runtime/hud/dom";
 import type { FightState } from "../../../runtime/combat/fightstate";
@@ -111,7 +112,7 @@ export function fightInput(c: InputCtx): FightInput {
         rig.yaw -= dx * 0.005;
         rig.pitch = clamp(rig.pitch + dy * 0.004, -0.04, 0.96);
       },
-      notice,
+      notice: () => notice(look!.active ? say("Free look · Alt to release", "Nhìn tự do · bấm Alt để thả chuột") : say("Cursor released", "Đã thả chuột")),
     });
     canvas.onpointerdown = onDown;
     canvas.onpointerup = onUp;

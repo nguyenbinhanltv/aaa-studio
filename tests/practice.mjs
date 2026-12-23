@@ -103,9 +103,14 @@ try {
   const muteShows = () => ev(() => /M31 19L42 30/.test(document.getElementById('mute').innerHTML))
   const choose = async (id) => { await ev((id) => window.__studio.choose(id), id); await wait(900) }
   const until = async (fn, ms) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(50)) { const v = await fn(); if (v) return v } return null }
-  // The #notice line: emptied first, then waited for (the stand-in says it once per press).
+  // The #notice line: emptied first, then waited for (the stand-in says it once per press), on screen: in the upper half
+  // of the picture, clear of the fight's bar and not faded.
   const clearNotice = () => ev(() => { document.getElementById('notice').textContent = '' })
-  const noticeSays = (text, ms = 1500) => until(async () => (await ev(() => document.getElementById('notice').textContent)) === text, ms)
+  const shownNotice = () => ev(() => {
+    const n = document.getElementById('notice'), r = n?.getBoundingClientRect(), v = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect()
+    return n?.checkVisibility({ visibilityProperty: true }) && +n.style.opacity > 0.5 && r.top >= v.top && r.bottom < v.top + v.height / 2 && r.left >= v.left && r.right <= v.right ? n.textContent : null
+  })
+  const noticeSays = (text, ms = 1500) => until(async () => (await shownNotice()) === text, ms)
   assert(!page.requests.some(practiceJs), 'the practice chunk loads before the first enter')
 
   // ---- Outside captured control ----
@@ -246,6 +251,17 @@ try {
   assert(report.move.walk > 0.6 && report.move.run > report.move.walk * 1.5, 'WASD and Shift: ' + JSON.stringify(report.move))
   assert(report.echo.length > 0, 'Q did not bring the Echo out: ' + JSON.stringify({ vis0, vis1 }))
   assert.deepEqual(refused, { e: true, f: true, r: true }, 'E F R in the Phòng tập do not say the stand-in has no moves')
+  // The same line in a small window; Alt's two in Vietnamese; the lock leaves with Alt.
+  await page.setViewportSize({ width: 1024, height: 700 }); await wait(400)
+  await clearNotice()
+  await page.keyboard.press('e')
+  report.notices = [await noticeSays(REFUSED)]
+  await page.setViewportSize({ width: 1600, height: 900 }); await wait(400)
+  await page.keyboard.press('Alt')
+  report.notices.push(await noticeSays('Nhìn tự do · bấm Alt để thả chuột'))
+  await page.keyboard.press('Alt')
+  report.notices.push(await until(() => ev(() => !document.pointerLockElement), 1500))
+  assert.deepEqual(report.notices, [true, true, true], 'the fight\'s line at 1024 x 700, and of Alt')
   // The construct fights back (the Tacet chip): its warning comes, and the fight goes on while the keys are pressed.
   await page.click('#studio [data-hook="practice-bar"] [data-opponent="tacet"]')
   const fighting = await ev(() => document.getElementById('hud')?.dataset.boss === 'fights')
@@ -264,6 +280,7 @@ try {
   await page.waitForFunction(() => !window.__studio.practice.captured)
   await wait(600)
   const after = await snap()
+  assert.equal(await shownNotice(), null, 'the fight\'s line stays on screen after Esc')
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   report.leave = {
     clip: [before.clip, after.clip], t: [before.t, after.t], frames: +((after.t - before.t) / FRAME).toFixed(3),
