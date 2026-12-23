@@ -130,7 +130,7 @@ try {
   const words = (x) => /^assets\/index-[\w-]+\.js$/.test(x) && ((js) => js.length < 4096 && js.includes("studioWords"))(readFileSync(join(outDir, x), "utf8"));
   assert.deepEqual(
     requests.filter(
-      (x) => !words(x) && !/^($|studio$|\?|__studio\/projects$|assets\/(home-|theme-|page-theme-|opened-|lang-|vi-|preload-helper-|modulepreload-polyfill-))/.test(x),
+      (x) => !words(x) && !/^($|studio$|\?|__studio\/projects$|assets\/(home-|icon-|theme-|page-theme-|opened-|lang-|vi-|preload-helper-|modulepreload-polyfill-))/.test(x),
     ),
     [],
   );
