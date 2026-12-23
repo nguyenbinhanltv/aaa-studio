@@ -1,6 +1,6 @@
 # Model library: pictures, versions, rights
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. M1 is being built.** This is milestone P7 of the [roadmap](../roadmap.md): "thumbnails, dependency editing, rights controls and a browsable revision history".
+**Status: approved by the user on 2026-12-23, with the three proposals below. M1 to M4 are built; M5 waits for P10.** This is milestone P7 of the [roadmap](../roadmap.md): "thumbnails, dependency editing, rights controls and a browsable revision history".
 
 The library is the **Assets** window: the models a project saved, its packaged models, clips and sounds. It works, but every model looks the same in it, an old file cannot be brought back, and nobody can see what a model may be used for.
 
@@ -10,12 +10,12 @@ Read in the code and in this Mac's store on 2026-12-23.
 
 | | Today | Where |
 |---|---|---|
-| 1 | **A card shows an icon, not the model.** The Character screen does have pictures, but it photographs a model only after it stood on the stage, and keeps the picture in that one browser. The project page, another browser and the server have none | `apps/studio/project/panel.ts`, `apps/studio/characters/pictures.ts` |
-| 2 | **Every file ever saved is still kept, and the window does not say so.** **Replace the file** makes version 2 and version 1 stays in the store. The only way back is a backup, and only a reset makes one | `apps/api/catalog.ts` (`loadRevision`), `apps/api/editor.ts` |
-| 3 | **Delete keeps the file forever.** The model leaves the list; its bytes stay, and nothing can remove them | no code deletes a version or a file |
-| 4 | **Rights are stored and never shown.** Each version has a scope (private, test only, may be redistributed) and a proof. The Studio always writes "private" and "Local workspace only" | table `rights` |
-| 5 | **Publishing writes down the scope and does not check it.** A package could hold a private model once a person approved it | `apps/api/release.ts` (`candidate`, `publish`) |
-| 6 | **A VRM says what is allowed in the file itself** (author, licence address, redistribution, commercial use, modification, credit), and nothing reads it. A GLB says nothing | the VRM 1.0 `meta` block |
+| 1 | **A card showed an icon, not the model** (M1 changed this). The Character screen does have pictures, but it photographs a model only after it stood on the stage, and keeps the picture in that one browser. The project page, another browser and the server have none | `apps/studio/project/panel.ts`, `apps/studio/characters/pictures.ts` |
+| 2 | **Every file ever saved is still kept, and the window did not say so** (M2 changed this). **Replace the file** makes version 2 and version 1 stays in the store. The only way back was a backup, and only a reset makes one | `apps/api/catalog.ts` (`loadRevision`), `apps/api/editor.ts` |
+| 3 | **Delete kept the file forever** (M2 changed this). The model left the list; its bytes stayed, and nothing could remove them | no code deleted a version or a file |
+| 4 | **Rights were stored and never shown** (M3 changed this). Each version has a scope (private, test only, may be redistributed) and a proof. The Studio always wrote "private" and "Local workspace only" | table `rights` |
+| 5 | **Publishing refused a private file, but took one that is for testing only** (M3 changed this). Every file of a package was checked; "test only" passed the check | `apps/api/catalog.ts` (`readClosure`, `RIGHTS_DENIED`) |
+| 6 | **A VRM says what is allowed in the file itself** (author, licence address, redistribution, commercial use, modification, credit), and nothing read it (M3 reads the maker, the licence and redistribution). A GLB says nothing | the VRM 1.0 `meta` block |
 | 7 | **Characters finished in the workshop are not in Assets.** They have versions of their own, with a picker, in other tables | `apps/api/avatars.ts` (`avatar_versions`, `avatar_current`) |
 | 8 | **Links between versions work and are empty.** A version can name the versions it needs, and publishing follows them. No screen shows or sets one; this Mac's store has none | table `dependencies` |
 
@@ -34,13 +34,13 @@ Each round is one pull request with its own tests, and is useful alone.
 
 | Round | Contents | Done when |
 |---|---|---|
-| **M1 · Pictures** | The Studio draws a model once, whole body, three-quarter view, on a plain ground that suits both themes, and stores the picture beside the project's files under the model file's own SHA-256. It is made when a model is added or its file replaced, and for the models already there the first time the window opens in the Studio. The project page only shows pictures. A picture is derived: it is no version, a lost one is drawn again, and backups leave it out | Every saved model and finished character has a picture on the project page of a fresh browser; a replaced file changes its picture; adding five models at once stays usable |
-| **M2 · Versions** | The chosen model's versions, newest first, with **View**, **Use this version** and **Compare** (size, triangles, bones, clips, side by side). Going back adds no file: the project points at the older version, as the workshop's characters do. Deleted models stand in **Removed** with **Put back**. Whatever is in use is marked | Replace a file twice, go back to the first, reload: the first is on the stage and all three are listed. Two windows doing it at once are asked, as for any other clash |
-| **M3 · Rights** | The Rights card. A VRM's own terms fill it in when the file is added; for a GLB the user writes author, source and licence. A change is a new version of the record with the same file, so the list shows when it changed and from what. **May be shared** needs an author and a licence, and is refused when the file itself forbids redistribution. Publishing refuses a package that holds anything not marked **May be shared** | The rules hold in the API, not only in the window; the test package of finding 5 is refused; a model with no answer stays **Only here** |
-| **M4 · One list** | Finished characters stand in Assets beside the saved models, with the same card, versions and rights; the workshop stays the place to change them. A filter by rights. For each model, what in the project uses it: the saved view, notes, presets | A character finished in the workshop shows in Assets with the version in use; deleting a model names what would lose it |
+| **M1 · Pictures** · done | The Studio draws a model once, whole body, turned a little, on nothing, so the card's ground shows in both themes, and stores the picture beside the project's files under the model file's own SHA-256. It draws the missing ones, one after another, while this window is open in the Studio: after a model is added or its file replaced, and for the models already there. The packaged models have theirs too. The project page only shows pictures. A picture is derived: it is no version, a lost one is drawn again, and backups leave it out | Every saved and packaged model has a picture on the project page of a fresh browser; a replaced file gets its own; a file nothing can be drawn from keeps its icon |
+| **M2 · Versions** · done | The chosen model's versions, newest first, each with its picture and date, the one in use marked. Choosing an older one shows its picture, puts its size, triangles, bones and clips beside those of the one in use, and offers **View in 3D** and **Use this version**. Going back adds no file: the project points at the older version, as the workshop's characters do. Deleted models stand in **Removed** with **Put back** and **Delete for good** (proposal 1) | Replace a file twice, go back to the first, reload: the first is on the stage and all three are listed. Two windows doing it at once are asked, as for any other clash. Deleted for good, its files are gone from the disk, except one another model has too |
+| **M3 · Rights** · done | The Rights card. A VRM's own terms fill it in when the file is added; for a GLB the user writes author, source and licence. A change is a new version of the record with the same file, so the list shows when it changed and from what. **May be shared** needs an author and a licence, and is refused when the file itself forbids redistribution. Publishing refuses a package that holds anything not marked **May be shared**; today only a private file stops it. The connector's own test package keeps its way | The rules hold in the API, not only in the window; a real package with a "for testing" file in it is refused; a model with no answer stays **Only here** |
+| **M4 · One list** · done | Finished characters stand in Assets beside the saved models, with the same card, picture, versions and rights; the workshop stays the place to change them. A filter by rights. For each model, what in the project uses it: the saved view, notes, presets | A character finished in the workshop shows in Assets with the version in use; deleting a model names what would lose it |
 | **M5 · Goes with** | Link a model to what it needs: a clip file, a weapon, an outfit. Shown both ways, set by hand, checked for circles by the store as today. Publishing takes them along | A linked weapon travels with its character in a test package |
 
-M1 to M3 are what the user meets every day. M5 serves publishing to Tu Tiên (P10) and waits until that starts.
+M1 to M4 are what the user meets every day. M5 serves publishing to Tu Tiên (P10) and waits until that starts.
 
 ## Decided by the user (2026-12-23)
 
@@ -57,7 +57,7 @@ M1 to M3 are what the user meets every day. M5 serves publishing to Tu Tiên (P1
 
 ## Risks
 
-- **Drawing on the project page.** That page loads no 3D code. M1 therefore draws only inside the Studio; a model added on the project page has its icon until the Studio opens once.
+- **Drawing on the project page.** That page loads no 3D code. M1 therefore draws only inside the Studio; a model added on the project page has its icon until this window opens in the Studio once.
 - **Large files.** A 22 MiB model takes a moment to read. Pictures are drawn one at a time, after the save, and never hold it up.
 - **Two kinds of versions.** M4 shows both tables in one list and does not merge them: moving the workshop's versions would touch every character for no gain the user sees.
 

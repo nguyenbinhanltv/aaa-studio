@@ -22,7 +22,8 @@ export interface Project {
 }
 
 export interface ProjectResources {
-  assets: {id: string, category: string, source: string}[]
+  /** `sha256`: of the file; a model that names it has its picture in Assets. */
+  assets: {id: string, category: string, source: string, sha256?: string}[]
   cues: Record<string,string>
   pins: Record<string,string>
   levels?: (cues: Record<string,number>) => void

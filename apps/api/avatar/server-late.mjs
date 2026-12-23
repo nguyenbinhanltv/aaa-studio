@@ -14,7 +14,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {dataRoot,validId} from './store/paths.mjs';
-import {readProject,saveProject,fileIn,StoreError} from './store/project-folder.mjs';
+import {readProject,saveProject,saveLocked,withLock,FolderFiles,fileIn,StoreError} from './store/project-folder.mjs';
 import {characterFolder} from './store/characters.mjs';
 import {atomicWrite} from './store/atomic.mjs';
 import {isFinished} from './store/progress.mjs';
@@ -51,6 +51,24 @@ export function metadataOf(info){
  return {name:info.name,authors:[info.author],version:info.version,contactInformation:info.contact,
   avatarPermission:info.avatar,commercialUsage:info.commercial,modification:info.modify,creditNotation:info.credit};
 }
+// A one-field save from a screen. Those of one character run one after the other, each on what the one before it wrote:
+// two fields changed at once are both kept. Another writer's save (the agent's result) is waited for, for up to a second.
+const small=new Map();
+function change(folder,edit){
+ const run=(small.get(folder)??Promise.resolve()).then(async()=>{
+  for(let left=20;;left--)try{
+   return await withLock(folder,async()=>{
+    const {project,stamp}=await readProject(folder),out=edit(project);
+    await saveLocked(folder,project,new FolderFiles(folder),{expected:stamp,snapshot:false});
+    return out;
+   });
+  }catch(e){if(e.code!=='busy'||!left)throw e;await new Promise(r=>setTimeout(r,50));}
+ });
+ const over=run.catch(()=>{}).then(()=>{if(small.get(folder)===over)small.delete(folder);});
+ small.set(folder,over);
+ return run;
+}
+
 export function applyInfo(p,patch){
  const info={...infoOf(p)};
  for(const [k,v] of Object.entries(patch||{})){
@@ -122,18 +140,15 @@ export function createLateHandler({root=dataRoot()}={}){
    if(req.method!=='GET')await requestStore(root).assertWritable(id);
    if(action==='info'){
     if(req.method!=='PATCH')throw new ApiError('method_not_allowed');
-    const patch=await readJSON(req),{project:p,stamp}=await readProject(folder);
-    const info=applyInfo(p,patch);
-    await saveProject(folder,p,null,{expected:stamp,snapshot:false});
+    const patch=await readJSON(req),info=await change(folder,p=>applyInfo(p,patch));
     return sendJSON(res,200,{info}),true;
    }
    if(action==='gaze'){
     if(req.method!=='PATCH')throw new ApiError('method_not_allowed');
-    const {scale}=await readJSON(req),{project:p,stamp}=await readProject(folder);
+    const {scale}=await readJSON(req);
     if(!validGazeScale(scale))throw new ApiError('bad_request','視線の動く大きさは 50〜250% で指定してください。');
-    p.gazeScale=Math.round(scale*100)/100;
-    await saveProject(folder,p,null,{expected:stamp,snapshot:false});
-    return sendJSON(res,200,{gazeScale:p.gazeScale}),true;
+    const gazeScale=await change(folder,p=>p.gazeScale=Math.round(scale*100)/100);
+    return sendJSON(res,200,{gazeScale}),true;
    }
    if(action==='review'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');

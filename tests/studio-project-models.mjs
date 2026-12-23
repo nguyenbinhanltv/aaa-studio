@@ -12,8 +12,22 @@
 //   show      __studio.characters.show(model) puts a saved model on stage
 //   reload    a new page with ?ws=animation&item=model:<vrm> opens on the VRM with its walk; a plain reload lists both
 //   removed   a model taken out of the document is no row after a reload
+//   pictures  Tài nguyên in the Studio draws a picture of each model (a fresh store has none) and keeps it; the project
+//             page of another browser shows the same ones without any 3D; a replaced file gets its own; a file nothing can
+//             be drawn from keeps its icon, and the others are drawn all the same
+//   versions  a file replaced twice leaves three versions with their numbers side by side; an older one is looked at, then
+//             used and saved: after a reload it is on the stage and all three are still listed. A deleted model stands
+//             under Đã gỡ, comes back with its version, and deleted for good leaves neither its files nor its row
+//   rights    the card says what a model may be used for: a new one only here. A maker and a licence are asked for before
+//             it may be shared, and the save makes a version with the same file. A VRM's own terms fill in the names and
+//             shut "Được chia sẻ" when they forbid it. A replaced file starts at only here again. What was written for a
+//             file another window has replaced meanwhile is left out
+//   list      (M4) a character finished in the workshop stands beside the models with its picture, versions and rights;
+//             it opens on the stage and in the workshop, and is renamed and deleted only there. The list can be narrowed
+//             by rights. A model says what uses it (the view the project opens on, a note, a tool's data), and is
+//             deleted only after those are named
 // No page error. Writes <buildDir>/studio-project-models.json.
-//   node tests/studio-project-models.mjs <buildDir>
+//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list]   (stage: tree to removed; all without)
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -23,6 +37,8 @@ import { buildDir, launch } from './lib/studio-page.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
 
 const outDir = buildDir('node tests/studio-project-models.mjs <buildDir>', true)
+const part = process.argv[3]
+const does = (name) => !part || part === name
 if (!fs.existsSync(path.join(outDir, 'index.html'))) {
   console.error('no build in ' + outDir)
   process.exit(2)
@@ -81,88 +97,410 @@ try {
     return probe(item)
   }
 
-  // ---- tree
-  await open()
-  await page.waitForFunction(([a, b]) => window.__studio.characters.saved.list().includes(a) && window.__studio.characters.saved.list().includes(b), [VRM, GLB], { timeout: 20000 })
-  await ws('character')
-  await v(() => window.__studio.ui.show('panel:browser'))
-  same([await row('browser', VRM), await row('browser', GLB)], [true, true], 'tree: both saved models are rows in Nhân vật')
-  const group = await v((i) => document.querySelector(`[data-ui="browser"] [data-item="${i}"]`)?.closest('[role="group"]')?.getAttribute('aria-label'), VRM)
-  same(group, 'Model của dự án', 'tree: under "Model của dự án"')
-  await ws('animation')
-  await page.waitForSelector('[data-hook="picker"] select', { state: 'attached' }) // drawn in the next frame
-  await page.waitForFunction((a) => [...document.querySelectorAll('[data-hook="picker"] select option')].some((e) => e.value === a), VRM, { timeout: 10000 }).catch(() => {})
-  const picker = await v(([a, b]) => {
-    const all = [...document.querySelectorAll('[data-hook="picker"] select option')].map((e) => e.value)
-    return [all.includes(a), all.includes(b)]
-  }, [VRM, GLB])
-  same(picker, [true, true], "tree: both are in Hoạt ảnh's picker")
+  const cards = (on = page) =>
+    on.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-dialog="project"] [data-asset][data-hash]')].map((e) => [e.dataset.asset, e.querySelector('[data-picture="drawn"] img')?.src ?? 'icon'])))
+  const assets = async () => {
+    await v(() => void window.__studio.commands.run('project.edit'))
+    await page.waitForSelector('[data-dialog="project"] [data-asset]')
+  }
+  const drawn = (ids, on = page) =>
+    on
+      .waitForFunction((want) => want.every((id) => document.querySelector(`[data-dialog="project"] [data-asset="${id}"] [data-picture="drawn"] img`)?.naturalWidth === 384), ids, { timeout: 40000 })
+      .catch(async (e) => {
+        throw new Error('no picture: ' + JSON.stringify(await cards(on)).slice(0, 400) + ' ' + e.message)
+      })
+  if (does('stage')) {
+    // ---- tree
+    await open()
+    await page.waitForFunction(([a, b]) => window.__studio.characters.saved.list().includes(a) && window.__studio.characters.saved.list().includes(b), [VRM, GLB], { timeout: 20000 })
+    await ws('character')
+    await v(() => window.__studio.ui.show('panel:browser'))
+    same([await row('browser', VRM), await row('browser', GLB)], [true, true], 'tree: both saved models are rows in Nhân vật')
+    const group = await v((i) => document.querySelector(`[data-ui="browser"] [data-item="${i}"]`)?.closest('[role="group"]')?.getAttribute('aria-label'), VRM)
+    same(group, 'Model của dự án', 'tree: under "Model của dự án"')
+    await ws('animation')
+    await page.waitForSelector('[data-hook="picker"] select', { state: 'attached' }) // drawn in the next frame
+    await page.waitForFunction((a) => [...document.querySelectorAll('[data-hook="picker"] select option')].some((e) => e.value === a), VRM, { timeout: 10000 }).catch(() => {})
+    const picker = await v(([a, b]) => {
+      const all = [...document.querySelectorAll('[data-hook="picker"] select option')].map((e) => e.value)
+      return [all.includes(a), all.includes(b)]
+    }, [VRM, GLB])
+    same(picker, [true, true], "tree: both are in Hoạt ảnh's picker")
 
-  // ---- VRM
-  await ws('character')
-  let p = await onStage(VRM, 'vrm')
-  same([p.label, p.error], ['Mẫu dự án.vrm', ''], 'VRM: read as a VRM, no error')
-  const vrmModelNow = await v(() => window.__studio.characters.model())
-  ok(vrmModelNow.meshes > 0 && vrmModelNow.bones > 0, 'VRM: the model numbers come from the VRM ' + JSON.stringify({ meshes: vrmModelNow.meshes, bones: vrmModelNow.bones }))
-  same((await v(() => window.__studio.subject())).kind, 'stand', 'VRM: the subject is a VRM stand')
-  await ws('animation')
-  await page.waitForFunction(() => window.__studio.timeline.list().some((c) => c.name === 'walk'), null, { timeout: 10000 })
-  await v(() => window.__studio.commands.run('clip.play', 'walk'))
-  await page.waitForFunction(() => window.__studio.now().name === 'walk', null, { timeout: 10000 })
-  const w0 = (await v(() => window.__studio.now())).t
-  await page.waitForTimeout(600)
-  const w1 = (await v(() => window.__studio.now())).t
-  ok(w1 > w0 || w1 < w0 - 0.2, `VRM: the walk plays (${w0} → ${w1})`)
-  report.vrm = { probe: p, meshes: vrmModelNow.meshes, bones: vrmModelNow.bones, walk: [w0, w1] }
+    // ---- VRM
+    await ws('character')
+    let p = await onStage(VRM, 'vrm')
+    same([p.label, p.error], ['Mẫu dự án.vrm', ''], 'VRM: read as a VRM, no error')
+    const vrmModelNow = await v(() => window.__studio.characters.model())
+    ok(vrmModelNow.meshes > 0 && vrmModelNow.bones > 0, 'VRM: the model numbers come from the VRM ' + JSON.stringify({ meshes: vrmModelNow.meshes, bones: vrmModelNow.bones }))
+    same((await v(() => window.__studio.subject())).kind, 'stand', 'VRM: the subject is a VRM stand')
+    await ws('animation')
+    await page.waitForFunction(() => window.__studio.timeline.list().some((c) => c.name === 'walk'), null, { timeout: 10000 })
+    await v(() => window.__studio.commands.run('clip.play', 'walk'))
+    await page.waitForFunction(() => window.__studio.now().name === 'walk', null, { timeout: 10000 })
+    const w0 = (await v(() => window.__studio.now())).t
+    await page.waitForTimeout(600)
+    const w1 = (await v(() => window.__studio.now())).t
+    ok(w1 > w0 || w1 < w0 - 0.2, `VRM: the walk plays (${w0} → ${w1})`)
+    report.vrm = { probe: p, meshes: vrmModelNow.meshes, bones: vrmModelNow.bones, walk: [w0, w1] }
 
-  // ---- GLB
-  p = await onStage(GLB, 'glb')
-  same(p.error, '', 'GLB: read as a GLB, no error')
-  const sub = await v(() => window.__studio.subject())
-  same([sub.kind, sub.clips], ['model', 2], 'GLB: subject kind "model" with its two clips')
-  const listed = await v(() => [...document.querySelectorAll('[data-clip]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.clip))
-  ok(listed.some((t) => t.includes('Xoay')) && listed.some((t) => t.includes('Đi')), 'GLB: Hoạt ảnh lists Xoay and Đi ' + JSON.stringify(listed))
-  await v(() => window.__studio.commands.run('clip.play', 'Đi'))
-  await page.waitForFunction(() => window.__studio.now().name === 'Đi', null, { timeout: 10000 })
-  await v(() => window.__studio.timeline.seek(1))
-  const at1 = await v(() => window.__studio.now())
-  ok(Math.abs(at1.t - 1) < 0.05 && Math.abs(at1.dur - 2) < 1e-3, `GLB: Đi scrubs to 1 s of 2 (${at1.t} of ${at1.dur})`)
-  const still = await v(() => window.__studio.subject().root)
-  const spot = (await v(() => window.__studio.view())).at
-  ok(Math.hypot(still[0] - spot[0], still[2] - spot[2]) < 1e-3, 'GLB: Tại chỗ on holds the root on the spot ' + JSON.stringify({ still, spot }))
-  await v(() => window.__studio.timeline.setStill(false))
-  await v(() => window.__studio.timeline.seek(1))
-  const moved = await v(() => window.__studio.subject())
-  const carried = Math.hypot(moved.root[0] - spot[0], moved.root[2] - spot[2])
-  ok(carried > 0.9 && carried < 1.1 && moved.travels, `GLB: Tại chỗ off, Đi carries the root about 1 m at 1 s (${carried.toFixed(3)} m)`)
-  await v(() => window.__studio.timeline.setStill(true))
-  await ws('character')
-  same(await v((i) => window.__studio.characters.local().some((m) => m.entry.id === i), GLB), false, 'GLB: not in "Model từ máy" (this page\'s models)')
-  report.glb = { probe: p, clips: listed, scrub: at1, carried }
+    // ---- GLB
+    p = await onStage(GLB, 'glb')
+    same(p.error, '', 'GLB: read as a GLB, no error')
+    const sub = await v(() => window.__studio.subject())
+    same([sub.kind, sub.clips], ['model', 2], 'GLB: subject kind "model" with its two clips')
+    const listed = await v(() => [...document.querySelectorAll('[data-clip]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.clip))
+    ok(listed.some((t) => t.includes('Xoay')) && listed.some((t) => t.includes('Đi')), 'GLB: Hoạt ảnh lists Xoay and Đi ' + JSON.stringify(listed))
+    await v(() => window.__studio.commands.run('clip.play', 'Đi'))
+    await page.waitForFunction(() => window.__studio.now().name === 'Đi', null, { timeout: 10000 })
+    await v(() => window.__studio.timeline.seek(1))
+    const at1 = await v(() => window.__studio.now())
+    ok(Math.abs(at1.t - 1) < 0.05 && Math.abs(at1.dur - 2) < 1e-3, `GLB: Đi scrubs to 1 s of 2 (${at1.t} of ${at1.dur})`)
+    const still = await v(() => window.__studio.subject().root)
+    const spot = (await v(() => window.__studio.view())).at
+    ok(Math.hypot(still[0] - spot[0], still[2] - spot[2]) < 1e-3, 'GLB: Tại chỗ on holds the root on the spot ' + JSON.stringify({ still, spot }))
+    await v(() => window.__studio.timeline.setStill(false))
+    await v(() => window.__studio.timeline.seek(1))
+    const moved = await v(() => window.__studio.subject())
+    const carried = Math.hypot(moved.root[0] - spot[0], moved.root[2] - spot[2])
+    ok(carried > 0.9 && carried < 1.1 && moved.travels, `GLB: Tại chỗ off, Đi carries the root about 1 m at 1 s (${carried.toFixed(3)} m)`)
+    await v(() => window.__studio.timeline.setStill(true))
+    await ws('character')
+    same(await v((i) => window.__studio.characters.local().some((m) => m.entry.id === i), GLB), false, 'GLB: not in "Model từ máy" (this page\'s models)')
+    report.glb = { probe: p, clips: listed, scrub: at1, carried }
 
-  // ---- show
-  same(await v((m) => window.__studio.characters.show(m), vrmModel), true, 'show: characters.show puts a saved model on stage')
-  same(await v(() => window.__studio.state().item), VRM, 'show: the VRM is on stage')
+    // ---- show
+    same(await v((m) => window.__studio.characters.show(m), vrmModel), true, 'show: characters.show puts a saved model on stage')
+    same(await v(() => window.__studio.state().item), VRM, 'show: the VRM is on stage')
 
-  // ---- reload
-  await open(`ws=animation&item=${encodeURIComponent(VRM)}`)
-  p = await probe(VRM)
-  await page.waitForFunction((i) => window.__studio.characters.saved.probe(i)?.loaded && window.__studio.state().item === i, VRM, { timeout: 30000 })
-  await page.waitForFunction(() => window.__studio.timeline.list().some((c) => c.name === 'walk'), null, { timeout: 10000 })
-  same(await v(() => window.__studio.timeline.list().map((c) => c.name)), ['walk'], 'reload: the address opens the VRM in Hoạt ảnh with its walk')
-  await open()
-  await page.waitForFunction(([a, b]) => window.__studio.characters.saved.list().includes(a) && window.__studio.characters.saved.list().includes(b), [VRM, GLB], { timeout: 20000 })
-  await ws('character')
-  same([await row('browser', VRM), await row('browser', GLB)], [true, true], 'reload: both are rows again')
+    // ---- reload
+    await open(`ws=animation&item=${encodeURIComponent(VRM)}`)
+    p = await probe(VRM)
+    await page.waitForFunction((i) => window.__studio.characters.saved.probe(i)?.loaded && window.__studio.state().item === i, VRM, { timeout: 30000 })
+    await page.waitForFunction(() => window.__studio.timeline.list().some((c) => c.name === 'walk'), null, { timeout: 10000 })
+    same(await v(() => window.__studio.timeline.list().map((c) => c.name)), ['walk'], 'reload: the address opens the VRM in Hoạt ảnh with its walk')
+    await open()
+    await page.waitForFunction(([a, b]) => window.__studio.characters.saved.list().includes(a) && window.__studio.characters.saved.list().includes(b), [VRM, GLB], { timeout: 20000 })
+    await ws('character')
+    same([await row('browser', VRM), await row('browser', GLB)], [true, true], 'reload: both are rows again')
 
-  // ---- removed
-  const now = await localEditor()
-  await localEditor({ action: 'save', base: now.revision, state: { ...now.state, models: now.state.models.filter((m) => m.id !== glbModel.id) } })
-  await open()
-  await page.waitForFunction((a) => window.__studio.characters.saved.list().includes(a), VRM, { timeout: 20000 })
-  same(await v((b) => window.__studio.characters.saved.list().includes(b), GLB), false, 'removed: the GLB taken out is no item')
-  await ws('character')
-  same(await row('browser', GLB), false, 'removed: no row')
+    // ---- removed
+    const now = await localEditor()
+    await localEditor({ action: 'save', base: now.revision, state: { ...now.state, models: now.state.models.filter((m) => m.id !== glbModel.id) } })
+    await open()
+    await page.waitForFunction((a) => window.__studio.characters.saved.list().includes(a), VRM, { timeout: 20000 })
+    same(await v((b) => window.__studio.characters.saved.list().includes(b), GLB), false, 'removed: the GLB taken out is no item')
+    await ws('character')
+    same(await row('browser', GLB), false, 'removed: no row')
+  }
+  if (does('pictures')) {
+    // ---- pictures
+    // A GLB that is a file of the right kind and shows nothing.
+    const nothing = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [] }], scene: 0 }).padEnd(72, ' '))
+    const head = Buffer.alloc(20)
+    head.write('glTF', 0), head.writeUInt32LE(2, 4), head.writeUInt32LE(20 + nothing.length, 8), head.writeUInt32LE(nothing.length, 12), head.write('JSON', 16)
+    const empty = (await upload('Trống.glb', Buffer.concat([head, nothing]))).state.models.at(-1)
+    const box2 = (await upload('Hộp.glb', clipGlb())).state.models.at(-1)
+    await open()
+    await assets()
+    await drawn([vrmModel.id, box2.id])
+    const first = await cards()
+    same(first[empty.id], 'icon', 'pictures: a file that shows nothing keeps its icon')
+    ok(first[vrmModel.id] !== first[box2.id], 'pictures: each model has its own')
+    await page.waitForFunction((id) => document.querySelector(`[data-detail][data-of="${id}"] [data-picture="drawn"]`), vrmModel.id, { timeout: 5000 })
+    const kept = fs.readdirSync(path.join(home, 'projects', 'studio-demo', 'pictures'))
+    const held = (await localEditor()).modelHashes
+    ok([vrmModel.id, box2.id].every((id) => kept.includes(held[id])) && !kept.includes(held[empty.id]), 'pictures: kept in the store by the file ' + kept.length)
+    const other = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+    const home2 = await other.newPage()
+    home2.on('pageerror', (e) => errors.push(e.message))
+    await home2.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (...a) {
+        window.drew = true
+        return get.apply(this, a)
+      }
+    })
+    await home2.goto(origin + '/studio')
+    await home2.click('#manage-project')
+    await home2.waitForSelector('[data-dialog="project"] [data-asset]')
+    await drawn([vrmModel.id, box2.id], home2)
+    const there = await cards(home2)
+    same([there[vrmModel.id], there[box2.id], there[empty.id]], [first[vrmModel.id], first[box2.id], 'icon'], 'pictures: the project page of another browser shows the same')
+    same(await home2.evaluate(() => !!window.drew), false, 'pictures: the project page draws nothing itself')
+    await other.close()
+    // Thay tệp: the box becomes the VRM's file, whose picture is there already.
+    const before = await localEditor()
+    await localEditor({ action: 'save', base: before.revision, state: before.state, upload: { label: 'Hộp.glb', replace: box2.id, base64: Buffer.from(sampleVRM({ name: 'Khác' })).toString('base64') } })
+    await open()
+    await assets()
+    await drawn([box2.id])
+    ok((await cards())[box2.id] !== first[box2.id], 'pictures: a replaced file has its own picture')
+    report.pictures = kept.length
+  }
+  // ---- Tài nguyên, for the two parts below
+  const d = (rest) => page.locator('[data-dialog="project"] ' + rest)
+  /** Save the panel, and wait for the store to have it: what the panel says next depends on what stands on the stage. */
+  const save = async () => {
+    const { revision } = await localEditor()
+    await d('[data-save]').click()
+    for (let n = 0; n < 150 && (await localEditor()).revision === revision; n++) await page.waitForTimeout(100)
+    ok((await localEditor()).revision > revision, 'not saved: ' + (await d('[data-status]').textContent()))
+    await page.waitForFunction(() => !document.querySelector('[data-dialog="project"] [data-save]').disabled, null, { timeout: 15000 })
+  }
+  const says = (text) =>
+    page
+      .waitForFunction((t) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent.includes(t), text, { timeout: 15000 })
+      .catch(async (e) => {
+        throw new Error(`the panel does not say "${text}" but "${await v(() => document.querySelector('[data-dialog="project"] [data-status]')?.textContent)}"; dialogs ${await v(() => [...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].map((x) => x.dataset.dialog + ': ' + x.textContent.slice(0, 200)).join(' | '))}; ${e.message}`)
+      })
+  const put = async (label, bytes, replace) => {
+    const { revision, state } = await localEditor()
+    return localEditor({ action: 'save', base: revision, state, upload: { label, replace, base64: Buffer.from(bytes).toString('base64') } })
+  }
+  if (does('versions')) {
+    // ---- versions
+    const three = (await put('Ba bản.glb', clipGlb({ boxes: 2 }))).state.models.at(-1)
+    await put('Ba bản.glb', clipGlb({ boxes: 3 }), three.id)
+    await put('Ba bản.glb', clipGlb({ boxes: 4 }), three.id)
+    const files = (await localEditor({ action: 'versions', id: three.id })).versions
+    same(files.map((f) => f.rev), [3, 2, 1], 'versions: three in the store, newest first')
+    await open('model=' + three.id)
+    const stands = (triangles) => page.waitForFunction((n) => window.__studio.characters.model().triangles === n, triangles, { timeout: 15000 }).then(() => true, async (e) => { throw new Error(await v(() => window.__studio.characters.model().triangles) + ' triangles on the stage, not ' + triangles + ': ' + e.message) })
+    ok(await stands(48), 'versions: the newest is on the stage')
+    await assets()
+    await d(`[data-asset="${three.id}"]`).click()
+    await d('[data-version="1"]').waitFor({ timeout: 10000 })
+    same(await d('[data-version]').evaluateAll((all) => all.map((e) => [e.dataset.version, e.checked])), [['3', true], ['2', false], ['1', false]], 'versions: all listed, the one in use chosen')
+    same(await d('[data-compare] thead').count(), 0, 'versions: nothing to compare with itself')
+    same(await d('[data-use]').count(), 0, 'versions: the one in use is not offered')
+    await d('[data-version="3"]').focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    same(await v(() => document.activeElement.dataset.version), '1', 'versions: the arrow keys walk them, the focus stays')
+    same(await d('[data-compare] thead th').allTextContents(), ['Bản 3', 'Bản 1'], 'versions: two side by side')
+    ok(await d('[data-use]').evaluate((e) => {
+      const [b, box] = [e.getBoundingClientRect(), e.closest('.overflow-auto').getBoundingClientRect()]
+      return b.top >= box.top && b.bottom <= box.bottom
+    }), 'versions: the button to use it is in sight')
+    const figures = await d('[data-compare] tbody tr').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent)))
+    same(figures.map((r) => r[0]), ['Dung lượng', 'Tam giác', 'Xương', 'Clip', 'Quyền sử dụng'], 'versions: what is compared')
+    same(figures[1].slice(1), [String(files[0].triangles), String(files[2].triangles)], 'versions: the numbers of the files')
+    // Looked at: the older file is on the stage, and the project keeps the newest.
+    await d('[data-view]').click()
+    await page.waitForFunction(() => !document.querySelector('[data-dialog="project"]'), null, { timeout: 15000 })
+    ok(await stands(24), 'versions: the older one on the stage')
+    same((await localEditor()).state.models.find((m) => m.id === three.id).rev, 3, 'versions: a look changes nothing')
+    // Used and saved: no new version, and it is the one a reload shows.
+    await assets()
+    await d(`[data-asset="${three.id}"]`).click()
+    await d('[data-version="1"]').check()
+    await d('[data-use]').click()
+    await says('Chưa lưu')
+    same(await v(() => document.activeElement.dataset.version), '1', 'versions: the focus stays on the one now used')
+    await save()
+    const after = await localEditor()
+    same([after.state.models.find((m) => m.id === three.id).rev, after.modelHashes[three.id]], [1, files[2].hash], 'versions: the project uses the first')
+    await open('model=' + three.id)
+    ok(await stands(24), 'versions: the first is on the stage after a reload')
+    await assets()
+    await d(`[data-asset="${three.id}"]`).click()
+    await d('[data-version="1"]').waitFor({ timeout: 10000 })
+    same(await d('[data-version]').evaluateAll((all) => all.map((e) => [e.dataset.version, e.checked])), [['3', false], ['2', false], ['1', true]], 'versions: all three are still there')
+    // Deleted, put back, deleted for good. The project may open on it, and is then asked about (`list` reads the question).
+    const away = async () => {
+      await d('[data-remove]').click()
+      if (await d('[data-proceed]').isVisible()) await d('[data-proceed]').click()
+    }
+    await away()
+    await d('[data-bin]').click()
+    await d(`[data-asset="${three.id}"]`).click()
+    same(await d('[data-purge]').count(), 0, 'versions: not deleted for good before the save')
+    await save()
+    await d('[data-bin]').click()
+    await d(`[data-asset="${three.id}"]`).click()
+    await d('[data-purge]').waitFor({ timeout: 10000 })
+    same(await d('[data-detail] [data-picture]').getAttribute('data-shows'), files[2].hash, 'versions: a deleted model keeps its picture')
+    await d('[data-remove]').click()
+    await save()
+    same((await localEditor()).state.models.find((m) => m.id === three.id), { id: three.id, label: 'Ba bản.glb', rev: 1 }, 'versions: put back as it was')
+    await d(`[data-asset="${three.id}"]`).click()
+    await away()
+    await save()
+    await d('[data-bin]').click()
+    await d(`[data-asset="${three.id}"]`).click()
+    await d('[data-purge]').click()
+    await says('Xóa hẳn Ba bản.glb')
+    await d('[data-stay]').click()
+    same((await localEditor({ action: 'deleted' })).deleted.length > 0, true, 'versions: Cancel deletes nothing')
+    await d('[data-purge]').click()
+    await d('[data-proceed]').click()
+    await says('Đã xóa hẳn')
+    same((await localEditor({ action: 'deleted' })).deleted.some((m) => m.id === three.id), false, 'versions: gone for good')
+    const objects = fs.readdirSync(path.join(home, 'projects', 'studio-demo'), { recursive: true }).map(String)
+    ok(files.every((f) => !objects.some((o) => o.endsWith(f.hash))), 'versions: its files and pictures are gone from the disk')
+    same(await d(`[data-asset="${three.id}"]`).count(), 0, 'versions: no row is left')
+    report.versions = files.length
+  }
+  if (does('rights')) {
+    // ---- rights: the window opened by its address
+    const model = async (id) => {
+      const { modelRights, state, modelHashes } = await localEditor()
+      return { ...modelRights[id], rev: state.models.find((m) => m.id === id).rev, hash: modelHashes[id] }
+    }
+    const pick = (id) => d(`[data-asset="${id}"]`).click()
+    const card = (rest) => d('[data-rights] ' + rest)
+    await page.goto(origin + '/?project=studio-demo&manage')
+    await d(`[data-asset="${glbModel.id}"]`).waitFor({ timeout: 30000 })
+    await pick(glbModel.id)
+    same(await card('[data-scope]').textContent(), 'Chỉ dùng ở đây', 'rights: a new model is only for here')
+    await card('summary').click()
+    same(await card('[data-right]').evaluateAll((all) => all.map((e) => [e.dataset.right, e.checked, e.disabled])), [['private', true, false], ['local-test', false, false], ['redistributable', false, false]], 'rights: three answers')
+    // May be shared: the two names are asked for, at the field that lacks one.
+    const { rev, hash } = await model(glbModel.id)
+    await card('[data-right="redistributable"]').check()
+    same(await card('[aria-invalid]').count(), 2, 'rights: the maker and the licence are asked for')
+    await d('[data-save]').click()
+    await says('phải có tên người làm và giấy phép')
+    same(await v(() => 'author' in document.activeElement.dataset), true, 'rights: the focus is on the first one missing')
+    same((await model(glbModel.id)).scope, 'private', 'rights: nothing was saved')
+    await page.keyboard.type('Xưởng nhỏ')
+    await card('[data-licence]').fill('CC BY 4.0')
+    same(await card('[aria-invalid]').count(), 0, 'rights: nothing is missing any more')
+    await save()
+    same(await model(glbModel.id), { scope: 'redistributable', author: 'Xưởng nhỏ', source: '', licence: 'CC BY 4.0', forbids: false, rev: rev + 1, hash }, 'rights: a version of its own, the same file')
+    await d(`[data-version="${rev}"]`).check()
+    same(await d('[data-compare] tbody tr:last-child').evaluate((r) => [...r.children].map((c) => c.textContent)), ['Quyền sử dụng', 'Được chia sẻ', 'Chỉ dùng ở đây'], 'rights: the versions say what changed')
+    // Typed and taken back: no change is left to save.
+    await card('[data-source]').fill('x')
+    await card('[data-source]').fill('')
+    await save()
+    same((await model(glbModel.id)).rev, rev + 1, 'rights: no version for no change')
+    // A new file for it: written once it is in, and only for here again, with the maker kept.
+    await d('[data-file]').evaluate((e) => (e.value = ''))
+    const chooser = page.waitForEvent('filechooser')
+    await d('[data-replace]').click()
+    await (await chooser).setFiles({ name: 'Hộp mới.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(clipGlb({ boxes: 5 })) })
+    same(await card('[data-right]:disabled').count(), 3, 'rights: the leaving file is not written about')
+    await save()
+    const swapped = await model(glbModel.id)
+    same([swapped.scope, swapped.author, swapped.hash === hash], ['private', 'Xưởng nhỏ', false], 'rights: the new file is only for here')
+    // A VRM says who made it, and that it may not be passed on.
+    await pick(vrmModel.id)
+    same([await card('[data-author]').inputValue(), await card('[data-licence]').inputValue()], ['', 'https://vrm.dev/licenses/1.0/'], "rights: the VRM's own licence, and no maker while nobody is named")
+    same(await card('[data-right="redistributable"]').isDisabled(), true, 'rights: a file that forbids it cannot be shared')
+    await card('[data-right="local-test"]').check()
+    await save()
+    same((await model(vrmModel.id)).scope, 'local-test', 'rights: for testing')
+    // Another window replaces the file while this one writes about the old one.
+    await pick(glbModel.id)
+    await card('[data-right="redistributable"]').check()
+    await put('Hộp có clip.glb', clipGlb({ boxes: 6 }), glbModel.id)
+    await d('[data-save]').click()
+    await says('đã được bỏ ra')
+    same((await model(glbModel.id)).scope, 'private', 'rights: the newer file did not get what was written for the old one')
+    await d('[data-save]').click()
+    await page.waitForFunction(() => !document.querySelector('[data-dialog="project"] [data-save]').disabled, null, { timeout: 15000 })
+    same((await model(glbModel.id)).scope, 'private', 'rights: nor with the next save')
+    report.rights = 1
+  }
+  if (does('list')) {
+    // ---- list: a character finished in the workshop (its files made in code, the server's own routes), and two models
+    const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')
+    const { characterFolder } = await import('../apps/api/avatar/store/characters.mjs')
+    const { localIndex } = await import('../apps/api/avatar/studio.mjs')
+    const { addAvatarVersion } = await import('../apps/api/avatars.ts')
+    const sample = await import('./lib/avatar-sample.mjs')
+    const store = path.join(home, 'projects/studio-demo/avatars')
+    const call = async (method, route, body) => {
+      const r = await fetch(`${origin}/studio-api/v1/projects/studio-demo/${route}`, { method, headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
+      ok(r.ok, `${method} ${route}: ${r.status}`)
+      return r.json()
+    }
+    const { id: made } = await call('POST', 'avatars', { name: 'Kiếm khách' })
+    await updateCharacter(characterFolder(made, store), (p, f) => {
+      sample.models(p, f)
+      sample.materials(p, f)
+      sample.rig(p, f, sampleVRM({ name: 'Kiếm khách', expressions: false }))
+      sample.expressions(p, f, sampleVRM({ name: 'Kiếm khách' }))
+      p.app = { ...p.app, step: 'expressions' }
+    }, { root: store })
+    await call('PATCH', `avatars/${made}/info`, { name: 'Kiếm khách', author: 'Xưởng nhỏ', version: '1', contact: '', avatar: 'onlyAuthor', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' })
+    await call('POST', `avatars/${made}/review`, {})
+    await call('POST', `avatars/${made}/finish`, {})
+    // The finish answers before the index is written; the list of versions waits for it.
+    same((await call('GET', 'avatars/versions'))[0].versions.length, 1, 'list: finished in the workshop')
+    // Its second version, as an agent's change to a finished character keeps one.
+    await localIndex((s) => addAvatarVersion(s, 'studio-demo', made, sampleVRM({ name: 'Đổi màu tóc' })))
+    const listed = async () => (await localEditor({ action: 'characters' })).characters
+    same((await listed()).map((c) => [c.id, c.label, c.rev, c.versions, c.rights.scope]), [[made, 'Kiếm khách', 2, 2, 'private']], 'list: the store names the character')
+
+    await open()
+    await assets()
+    const row = d(`[data-asset="${made}"]`)
+    await row.waitFor({ timeout: 15000 })
+    same(await row.evaluate((e) => [e.dataset.kind, e.querySelector('[data-label]').textContent, e.lastElementChild.textContent]), ['local', 'Kiếm khách', 'Làm trong Xưởng'], 'list: it stands with the models')
+    await page.waitForFunction((id) => document.querySelector(`[data-asset="${id}"] img`), made, { timeout: 30000 })
+    checks++
+    await row.click()
+    await d('[data-version="1"]').waitFor({ timeout: 10000 })
+    same([await d('[data-version]').evaluateAll((all) => all.map((e) => [e.dataset.version, e.checked])), await d('[data-name]').isDisabled(), await d('[data-remove], [data-replace]').count()], [[['2', true], ['1', false]], true, 0], 'list: its versions; renamed and deleted in the workshop')
+    await d('[data-version="1"]').check()
+    same([await d('[data-use]').count(), await d('[data-elsewhere]').count(), await d('[data-compare] thead').count()], [0, 1, 1], 'list: an older version is compared here and put back in use on the character sheet')
+    await d('[data-version="2"]').check()
+    // Its rights, and the list narrowed by them.
+    await d('[data-rights] summary').click()
+    same(await d('[data-right="redistributable"]').isDisabled(), true, 'list: the file forbids passing it on')
+    await d('[data-right="local-test"]').check()
+    await save()
+    same((await listed())[0].rights.scope, 'local-test', 'list: its rights are kept')
+    same((await localEditor()).state.models.length, 2, 'list: the document names no more models than before')
+    const shown = () => d('[data-asset]').evaluateAll((all) => all.map((e) => e.dataset.asset))
+    await d('[data-by-rights]').selectOption('local-test')
+    same(await shown(), [made], 'list: only the ones for testing')
+    await d('[data-by-rights]').selectOption('private')
+    same((await shown()).sort(), [vrmModel.id, glbModel.id].sort(), 'list: only the ones for here')
+    await d('[data-by-rights]').selectOption('')
+
+    // On the stage, and in the workshop.
+    await row.click()
+    await d('[data-view]').click()
+    await page.waitForFunction((i) => window.__studio.state().item === i && window.__studio.characters.project.probe(i)?.loaded, 'avatar:' + made, { timeout: 30000 })
+    same(await v(() => window.__studio.ui.workspace().id), 'character', 'list: shown in Nhân vật')
+    await assets()
+    await row.click()
+    await d('[data-workshop]').click()
+    await page.waitForFunction((id) => window.__studio.avatar.state().chosen === id, made, { timeout: 20000 })
+    same(await v(() => window.__studio.ui.workspace().id), 'charakuru', 'list: opened in the workshop')
+    // From the project's page, where there is no stage, each leads to the Studio.
+    await page.goto(origin + '/?project=studio-demo&manage')
+    await row.waitFor({ timeout: 30000 })
+    await row.click()
+    await d('[data-workshop]').click()
+    await page.waitForFunction((id) => window.__studio?.avatar?.state().chosen === id, made, { timeout: 90000 })
+    checks++
+
+    // What uses a model: the view the project opens on, a note, a tool's data.
+    const { state, revision } = await localEditor()
+    await localEditor({ action: 'save', base: revision, state: { ...state, view: JSON.stringify({ ...JSON.parse(state.view || '{}'), item: GLB }) } })
+    const note = await fetch(origin + '/__studio/projects/studio-demo/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: { id: 'n20261223-080000-aaa', item: GLB, itemName: 'Hộp có clip', text: 'Sửa chân', status: 'new', created: '2026-12-23T08:00:00.000Z', updated: '2026-12-23T08:00:00.000Z', history: [] } }) })
+    ok(note.ok, 'list: a note about the model: ' + note.status)
+    await page.goto(origin + '/?project=studio-demo&manage')
+    await d(`[data-asset="${glbModel.id}"]`).waitFor({ timeout: 30000 })
+    await d(`[data-asset="${glbModel.id}"]`).click()
+    await page.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-uses]')?.textContent, null, { timeout: 10000 })
+    report.uses = await d('[data-uses]').textContent()
+    same(report.uses, 'Đang được dùng ở: góc nhìn khi mở dự án, 1 ghi chú chưa xong.', 'list: what uses it')
+    await d('[data-remove]').click()
+    same(await d('[data-status]').textContent(), 'Xóa Hộp có clip.glb? Model này đang được dùng ở: góc nhìn khi mở dự án, 1 ghi chú chưa xong.', 'list: deleting it names what uses it')
+    await d('[data-confirm] button').last().click()
+    same(await d(`[data-asset="${glbModel.id}"]`).count(), 1, 'list: still there when the answer is no')
+    await d(`[data-asset="${vrmModel.id}"]`).click()
+    same(await d('[data-uses]').textContent(), '', 'list: nothing uses the other')
+    await d('[data-remove]').click()
+    same(await d(`[data-asset="${vrmModel.id}"]`).count(), 0, 'list: and it goes without a question')
+    report.list = 1
+  }
   await page.close()
   same(errors, [], 'no page error')
 } finally {
@@ -170,5 +508,5 @@ try {
   await server.close()
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 3 })
 }
-fs.writeFileSync(path.join(outDir, 'studio-project-models.json'), JSON.stringify({ checks, ...report }, null, 1))
+fs.writeFileSync(path.join(outDir, `studio-project-models${part ? '-' + part : ''}.json`), JSON.stringify({ checks, ...report }, null, 1))
 say(`${checks} checks OK`)
