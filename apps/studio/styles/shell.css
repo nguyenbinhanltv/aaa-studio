@@ -265,7 +265,8 @@ html[data-studio-bar="off"].studio-shell #field {
 
 /* Studio v2 L9: from 2400 px the inspector is two columns wide (shell.ts) and the open tab's panel flows in two
    columns, read down the first and on in the second; the tab scrolls as before. A part with a few children (a row, a
-   field) stays whole; a longer one (a list) may go on in the next column between its items, which stay whole. */
+   field) stays whole; a longer one (a list) may go on in the next column between its items, which stay whole. A heading
+   goes with what is under it. */
 #studio[data-bp="ultra"] [data-ui="inspector"] .ui-tabpanel > section.sh-panel {
   display: block;
   columns: 2;
@@ -277,6 +278,9 @@ html[data-studio-bar="off"].studio-shell #field {
 #studio[data-bp="ultra"] [data-ui="inspector"] .ui-tabpanel > section.sh-panel > :not(:has(> :nth-child(4))),
 #studio[data-bp="ultra"] [data-ui="inspector"] .ui-tabpanel > section.sh-panel > * > * {
   break-inside: avoid;
+}
+#studio[data-bp="ultra"] [data-ui="inspector"] .ui-tabpanel > section.sh-panel :is(h2, h3, h4) {
+  break-after: avoid;
 }
 
 /* ---- Splitters (apps/studio/ui/splitter.ts): an 8 px hit area over the edge between two regions ---- */
