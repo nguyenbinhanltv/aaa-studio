@@ -700,6 +700,12 @@ try {
     // The import can be undone, and so can the reset.
     await cmd('pad.undo')
     assert.equal((await pad()).hash, start.hash)
+    // The same file dropped on the pad goes in too, and the browser does not open it in place of the Studio.
+    const cdp = await page.context().newCDPSession(page), onto = await page.locator('#studio canvas[data-hook="paint-pad"]').boundingBox(), was = (await pad()).changes
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: onto.x + onto.width / 2, y: onto.y + onto.height / 2, data: { items: [], files: [path.resolve(png)], dragOperationsMask: 19 } })
+    await page.waitForFunction((n) => window.__studio.vfx.pad().changes > n, was, { timeout: 10000 }).catch(() => {})
+    assert.deepEqual([(await pad()).hash, page.context().pages().length], [painted.hash, 1], id + ': a PNG dropped on the pad')
+    await cmd('pad.undo')
     await cmd('pad.undo')
     assert.equal((await pad()).hash, painted.hash)
     return { width: start.width, height: start.height, png: fs.statSync(png).size }

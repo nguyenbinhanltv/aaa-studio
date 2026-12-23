@@ -1122,7 +1122,7 @@
     "Remove a layer from the spec": "Bỏ một lớp khỏi spec",
     "Remove a speed point": "Bỏ một điểm tốc độ",
     "Remove this layer from the spec (not written until Save the spec)": "Bỏ lớp này khỏi spec (chưa ghi cho tới khi Lưu spec)",
-    "Replace the mask with a PNG file (can be undone)": "Thay mặt nạ bằng một tệp PNG (hoàn tác được)",
+    "Replace the mask with a PNG file, or drop one on the pad (can be undone)": "Thay mặt nạ bằng một tệp PNG, hoặc thả tệp lên bảng vẽ (hoàn tác được)",
     "Reset": "Đặt lại",
     "Rift-Shattering Slashes": "Chém rách không gian",
     "Riftblade Sweep": "Nhát quét không gian",

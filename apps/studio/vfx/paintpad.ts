@@ -237,11 +237,19 @@ export function paintPad(
     file.value = "";
     if (f) void load(f);
   };
-  const open = ctx.command("pad.import", t("Import PNG"), () => file.click(), t("Replace the mask with a PNG file (can be undone)"));
+  const open = ctx.command("pad.import", t("Import PNG"), () => file.click(), t("Replace the mask with a PNG file, or drop one on the pad (can be undone)"));
   const width = ctx.slider("pad.size", t("Brush size"), { min: 2, max: 68, value: size }, (v) => (size = v), t("The width of the stroke, in pixels of the mask"));
   const depth = ctx.slider("pad.shade", t("Strength", "ink"), { min: 10, max: 255, value: shade }, (v) => (shade = v), t("How dense the ink is: 255 is solid"));
   const pick = o.channels && ctx.choice("pad.channel", t("Channel"), o.channels.map((label, i) => ({ value: String(i), label })), "0", (v) => (channel = +v), t("The mask's colour channel the stroke adds to or erases from"));
   const root = h("div", { class: "vx-pad" }, heading, frame, h("div", { class: "chips" }, erase.root, back, reset, save, open, file), pick && pick.root, width.root, depth.root);
+  // A picture dropped on the pad goes in as one opened does; dropped, the browser would open it in place of the Studio.
+  root.addEventListener("dragover", (e) => e.dataTransfer?.types.includes("Files") && e.preventDefault());
+  root.addEventListener("drop", (e) => {
+    const f = e.dataTransfer?.files[0];
+    if (!f) return;
+    e.preventDefault();
+    void load(f);
+  });
   count();
 
   const listen = (c: HTMLCanvasElement, on: boolean) => {
