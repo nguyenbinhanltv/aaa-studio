@@ -140,6 +140,9 @@ export function vendorRoom(): VendorRoom {
         const ink = id === "comic-ink-arcs";
         stage.hold?.(ink ? "light" : null);
         stage.floor(!ink);
+        // Eteru's stones and spikes come up out of the ground and go back into it: its floor hides them there, as the
+        // scene's and the author's own do.
+        stage.solid?.(entry.from === "eteru");
         source = build(scene, gl, camera, () => ctx.view.draw());
         home();
         ctx.progress(null);
