@@ -2708,6 +2708,7 @@
     "Picture on the stage": "Hình trên sân",
     "This item has no skeleton, so it has no bone paths and no foot contacts.": "Mục này không có khung xương nên không có đường đi của xương và chân chạm đất.",
     "This item has no skeleton": "Mục này không có khung xương",
+    "This item has no skeleton, so these buttons are off.": "Mục này không có khung xương nên các nút ở đây đang tắt.",
     "This skeleton has no head bone": "Khung xương này không có xương đầu",
     "Bone traces": "Dấu xương",
     "Bone traces: on or off (with a list of bone names to set them)": "Dấu xương: bật hoặc tắt (kèm danh sách tên xương để đặt)",

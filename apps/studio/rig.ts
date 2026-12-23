@@ -513,9 +513,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const gazeText = document.createTextNode("");
   const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText));
   const shapes = h("div");
-  const away = h("p", { class: "mt-3 mb-0 text-sm text-dim", hidden: true, data: { hook: "rig-missing" } }),
+  const away = h("p", { class: "m-0 text-sm text-balance text-dim", hidden: true, data: { hook: "rig-missing" } }),
     numbers = h("details", { data: { fold: "rig" } }, h("summary", null, t("Rig numbers")), summary);
-  pane.append(seeName, head0, modeName, modeRow, away, weightRow, gazeRow, shapes, numbers);
+  pane.append(away, seeName, head0, modeName, modeRow, weightRow, gazeRow, shapes, numbers);
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
     ["rig.skeleton", t("Skeleton", "drawn"), t("Draw the skeleton over the body"), () => skeletonOn, setSkeleton],
     ["rig.sockets", t("Attachment points"), t("Axes at the hand bones, weapons and attachment points"), () => socketsOn, setSockets],
@@ -616,13 +616,16 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     return i;
   }
 
+  /** What the item was missing when the tab was drawn. */
+  let missing = "";
   function draw() {
     toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
     modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i][0] === mode)));
-    // Nothing to draw on an item with no skin: its switches are off, and the summary says so. One whose file did not come
-    // has no numbers either: the tab says what is missing in their place.
-    const none = !skins.length && (host.missing() || t("This item has no skeleton"));
-    away.textContent = host.missing();
+    // Nothing to draw on an item with no skin, or one whose file did not come: its switches are off and it has no numbers.
+    // The tab says why first.
+    missing = host.missing();
+    const none = !skins.length && (missing || t("This item has no skeleton"));
+    away.textContent = missing || (none ? t("This item has no skeleton, so these buttons are off.") : "");
     away.hidden = !away.textContent;
     numbers.hidden = !away.hidden;
     for (const b of [...toggleButtons, ...modeButtons]) offWhy(b, none);
@@ -691,7 +694,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     refresh();
   });
   // Its file is read, or does not come, after the item is on stage: look again while there is nothing to show.
-  every(shown, () => !skins.length && (find().length || host.missing() !== away.textContent) && refresh(true));
+  every(shown, () => !skins.length && (find().length || host.missing() !== missing) && refresh(true));
 
   return {
     /** The switches on the picture (UX7), and whether something they show is on. */

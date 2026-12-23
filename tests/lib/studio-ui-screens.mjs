@@ -172,6 +172,17 @@ export async function screens({ browser, base, errors, colorScheme }) {
     await page.evaluate(async () => { await window.__studio.ui.show('ws:character'); await window.__studio.choose('tacet'); await window.__studio.ui.show('tab:rig') })
     await page.waitForTimeout(700)
     await look('the Rig tab of an item with no skeleton')
+    // It says so before the buttons that are off for it, once, and shows no table of zeros.
+    const bare = await page.evaluate(async () => {
+      const pane = document.querySelector('#studio [data-pane="rig"]'), why = pane.querySelector('[data-hook="rig-missing"]'), first = pane.querySelector('[data-hook="rig-actions"]')
+      let drawn = 0
+      const watch = new MutationObserver((list) => (drawn += list.length))
+      watch.observe(pane, { childList: true, subtree: true, characterData: true })
+      await new Promise((done) => setTimeout(done, 1500))
+      watch.disconnect()
+      return { says: why.checkVisibility() && why.textContent.length > 20, first: why.getBoundingClientRect().bottom <= first.getBoundingClientRect().top, numbers: pane.querySelector('[data-fold="rig"]').checkVisibility(), drawn }
+    })
+    if (!bare.says || !bare.first || bare.numbers || bare.drawn) cut.set(`why the buttons are off: ${JSON.stringify(bare)}`, 'the Rig tab of an item with no skeleton')
     await page.evaluate(() => window.__studio.choose('hiyuki'))
     // Its weights, bone by bone: the select has room for the longest name.
     await page.evaluate(() => window.__studio.commands.run('rig.mode', 'weight'))
