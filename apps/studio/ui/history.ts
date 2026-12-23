@@ -6,6 +6,7 @@
 //   seal()        the gesture ended (the slider's change event, Enter in a number box)
 //   undo(), redo() Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y outside text fields (the commands are apps/studio/mount/undo.ts's)
 //   take(entry)   the "Hoàn tác" of a message: undoes that entry even when newer ones lie on top of it
+//   made, holds() the message's side of it (apps/studio/toast.ts): the entry pushed just now, and whether it is still done
 // While an entry is undone or redone, push() is ignored, so the code it calls may record as it always does.
 // 100 entries deep.
 //
@@ -41,9 +42,16 @@ type Open = Entry & { sealed?: boolean; scope: Scope };
 const done: Open[] = [],
   undone: Open[] = [];
 let replaying = false,
-  soon = false;
+  soon = false,
+  made: Entry | null = null;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
+/** The entry is the one just made, until the code that pushed it has finished. */
+function just(e: Entry) {
+  made = e;
+  queueMicrotask(() => (made = null));
+  return e;
+}
 
 const NOWHERE: Scope = { project: "", ws: "", item: "" };
 let where: () => Scope = () => NOWHERE;
@@ -94,13 +102,13 @@ export const history = {
       top.redo = e.redo;
       top.label = e.label;
       changed();
-      return top;
+      return just(top);
     }
     if (top) top.sealed = true;
     done.push(entry);
     if (done.length > DEPTH) done.shift();
     changed();
-    return entry;
+    return just(entry);
   },
   /** Close the open entry: the next push starts a new one, whatever its key. */
   seal() {
@@ -123,6 +131,12 @@ export const history = {
     changed();
     return true;
   },
+  /** The entry the code running now has pushed: a message it shows ("Đã xóa … · Hoàn tác") is about that step. */
+  get made() {
+    return made;
+  },
+  /** The entry is done and take() can undo it; false once it was undone, or left the bottom of the stack. */
+  holds: (e: Entry) => done.includes(e as Open),
   /** An entry is being undone or redone now. */
   get replaying() {
     return replaying;

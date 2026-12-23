@@ -10,7 +10,8 @@
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
 //             each in its workspace; 60 input events of one drag are 1 entry; Ctrl+Z in a text field is the field's own
-//   toasts    "Trả hết" and deleting a preset come back from the message's "Hoàn tác" (Chuyển động's "Xóa"
+//   toasts    "Trả hết" and deleting a preset come back from the message's "Hoàn tác", and the message goes when
+//             Ctrl+Z took the step back instead (Chuyển động's "Xóa"
 //             is no longer checked: since 2026-12-21 no item left has feet the motion lab finds, so its table stays empty)
 //             (Hiệu năng's "Xóa" is reported, not asserted: its table lives in perf.ts, which another round holds)
 //   baseline  "Lưu ảnh mốc" on a move with a baseline opens a dialog with the old one's date; Hủy leaves it byte for byte
@@ -224,8 +225,15 @@ export async function fields({ open, outDir, errors }) {
   await wait(2500)
   await undoToast('Đã xóa preset').click()
   report.toasts.preset = { gone, back: await ev(() => window.__studio.shader.presets().includes('l6-test')) }
-  await ev(() => window.__studio.shader.remove('l6-test'))
   assert(report.toasts.preset.gone && report.toasts.preset.back, 'Xóa preset, Hoàn tác: ' + JSON.stringify(report.toasts.preset))
+  // Taken back with Ctrl+Z instead: the message goes, as its button would do nothing.
+  await page.click('#studio [data-cmd="shader.removePreset"][aria-label="Xóa preset l6-test"]')
+  const offered = await undoToast('Đã xóa preset').count()
+  await ev(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+z')
+  report.toasts.stale = { offered, back: await ev(() => window.__studio.shader.presets().includes('l6-test')), left: await undoToast('Đã xóa preset').count() }
+  await ev(() => window.__studio.shader.remove('l6-test'))
+  assert.deepEqual(report.toasts.stale, { offered: 1, back: true, left: 0 }, 'Xóa preset, Ctrl+Z: ' + JSON.stringify(report.toasts.stale))
   await choose('tacet')
   // Hiệu năng's Xóa: recorded only (perf.ts belongs to an open round).
   await ev(() => window.__studio.ui.show('dock:performance'))
