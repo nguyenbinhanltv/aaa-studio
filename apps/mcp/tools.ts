@@ -1,8 +1,8 @@
 // What an agent can look at, tool by tool. Each says what it is for, what it takes and what it answers; the program that
-// serves them is server.ts, and docs/reference/mcp-tools.md is written from this list.
-//
-// None changes anything: ask() (api.ts) refuses an address that is not marked for looking.
+// serves them is server.ts, and docs/reference/mcp-tools.md is written from this list and the one of changes.ts, where the
+// tools are that change something.
 import { z } from 'zod'
+import { Told as ApiChange } from '../api/changes.ts'
 import { Refused, ask, here } from './api.ts'
 import { pages, readPage } from './pages.ts'
 
@@ -16,20 +16,24 @@ export interface Tool {
   /** It may answer with a picture. A program that takes the described data leaves pictures out, so these answers are
    *  sent as text and picture only. */
   pictures?: true
-  read: (args: any) => Promise<{ data: unknown; picture?: Buffer }>
+  /** It changes something: `sets` what is there, so that the same call again changes nothing, or `adds` something new. */
+  changes?: 'sets' | 'adds'
+  /** `by`: the program that calls, for what is written down. */
+  run: (args: any, by: string) => Promise<{ data: unknown; picture?: Buffer }>
 }
-const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
+export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
   name: string
   title: string
   description: string
   input: I
   output: O
   pictures?: true
-  read: (args: z.output<I>) => Promise<z.input<O> | { data: z.input<O>; picture?: Buffer }>
+  changes?: 'sets' | 'adds'
+  run: (args: z.output<I>, by: string) => Promise<z.input<O> | { data: z.input<O>; picture?: Buffer }>
 }): Tool => ({
   ...t,
-  read: async (args) => {
-    const said = await t.read(args)
+  run: async (args, by) => {
+    const said = await t.run(args, by)
     return 'data' in said ? (said as { data: unknown; picture?: Buffer }) : { data: said }
   },
 })
@@ -38,8 +42,8 @@ const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
 /** Named when this server was started. */
 let given: string | undefined
 export const useProject = (id?: string) => void (given = id)
-const project = z.string().max(64).optional().describe('The id of the project; left out, the one studio_start names as "project".')
-async function chosen(id?: string) {
+export const project = z.string().max(64).optional().describe('The id of the project; left out, the one studio_start names as "project".')
+export async function chosen(id?: string) {
   if (id ?? given) return (id ?? given)!
   const { projects } = await here()
   const shipped = projects.filter((p) => p.kind === 'package')
@@ -127,11 +131,11 @@ const whole = ({ groupVi, phases, ...c }: Clip): z.input<typeof Shown> => ({ ...
 const CLIPS = 150
 /** A link that opens the Studio there. The address is the usual one of npm run dev. */
 const STUDIO = (process.env.STUDIO ?? 'http://127.0.0.1:5173').replace(/\/$/, '')
-const link = (project: string, at: Record<string, string | undefined> = {}) => `${STUDIO}/?${new URLSearchParams(Object.entries({ project, ...at }).filter((e): e is [string, string] => e[1] !== undefined))}`
+export const link = (project: string, at: Record<string, string | undefined> = {}) => `${STUDIO}/?${new URLSearchParams(Object.entries({ project, ...at }).filter((e): e is [string, string] => e[1] !== undefined))}`
 
 // ---- Notes --------------------------------------------------------------------------------------------------------
 type Note = Awaited<ReturnType<typeof ask<'notes.list'>>>[number]
-const Told = z.strictObject({
+export const Told = z.strictObject({
   id: z.string(),
   status: z.enum(['new', 'working', 'fixed', 'done', 'reopened']).describe('"fixed" is an agent\'s word, "done" only the user\'s.'),
   text: z.string().describe('What the user wrote.'),
@@ -146,10 +150,18 @@ const Told = z.strictObject({
   open: z.string().describe('The link that opens the place it is about, once the Studio runs (npm run dev); "t" is in seconds.'),
 })
 const seconds = (frame: number, fps: number) => String(+(frame / fps).toFixed(4))
-const told = (project: string, n: Note): z.input<typeof Told> => ({
+export const told = (project: string, n: Note): z.input<typeof Told> => ({
   id: n.id, status: n.status, text: n.text, item: n.item, itemName: n.itemName, clip: n.clip, frame: n.frame, fps: n.fps, written: n.created, answer: n.reply, picture: !!n.shot,
   open: link(project, { item: n.item, clip: n.clip, t: n.clip && n.frame !== undefined ? seconds(n.frame, n.fps ?? 30) : undefined }),
 })
+
+// ---- Changes ------------------------------------------------------------------------------------------------------
+export const Change = z.strictObject({
+  ...ApiChange.shape,
+  id: z.string().describe('The level of a sound, "model:<id>", or the name of a preset; "note" for the project\'s note.'),
+})
+/** A change as the API tells it, with a model named as the stage names it. */
+export const inWords = (c: z.output<typeof ApiChange>) => ({ ...c, ...((c.change === 'model' || c.change === 'name') && { id: 'model:' + c.id }) })
 
 const iso = (ms: number) => new Date(ms).toISOString()
 
@@ -166,12 +178,13 @@ export const TOOLS: Tool[] = [
       notes: z.record(z.string(), z.number().int()).describe('The user\'s notes by state.'),
       saved: z.strictObject({ revision: z.number().int(), at: z.string(), by: z.string().nullable() }).nullable().describe('The last save; null for a project never saved.'),
       open: z.string().describe('The link that opens the project, once the Studio runs (npm run dev).'),
+      agents: z.enum(['look', 'edit']).optional().describe('"edit": the user lets agents change this project. "look": the tools that change something refuse. None for a project that is not edited here.'),
       next: z.string(),
     }),
-    async read(a) {
+    async run(a) {
       const [{ projects }, id] = await Promise.all([here(), chosen(a.project)])
       const info = await ask('capabilities', id)
-      const [c, h, notes] = await Promise.all([ask('contents', id), ask('history', id), info.editable ? ask('notes.list', id) : []])
+      const [c, h, notes, now] = await Promise.all([ask('contents', id), ask('history', id), info.editable ? ask('notes.list', id) : [], info.editable ? ask('changes.read', id) : undefined])
       const count: Record<string, number> = {}
       for (const n of notes) count[n.status] = (count[n.status] ?? 0) + 1
       const last = h.revisions[0]
@@ -182,7 +195,10 @@ export const TOOLS: Tool[] = [
         notes: count,
         saved: last ? { revision: last.revision, at: iso(last.at), by: last.by } : null,
         open: link(id),
-        next: 'read_page with page "docs/studio/agents.md" says how to do the usual tasks and what is never an agent\'s to do. These tools only look: a change goes through the scripts on that page, or the user makes it in the Studio.',
+        agents: now?.agents,
+        next:
+          'read_page with page "docs/studio/agents.md" says how to do the usual tasks and what is never an agent\'s to do. ' +
+          (now?.agents === 'edit' ? 'The user lets agents change this project; each change can be undone.' : 'These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it in the Studio, in the panel Assets: Agents, "May edit".'),
       }
     },
   }),
@@ -193,7 +209,7 @@ export const TOOLS: Tool[] = [
       'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model that is only for this computer. Use find when you know a word of the name, and describe_item for an item\'s clips.',
     input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
     output: z.strictObject({ project: z.string(), list: z.enum(LISTS), ...paged, groups: z.record(z.string(), z.number().int()).optional().describe('How many entries each group has, on the first page.'), entries: z.array(Entry) }),
-    async read(a) {
+    async run(a) {
       const id = await chosen(a.project)
       const all = listed(await ask('contents', id, { query: { only: API[a.list] } }), a.list)
       const groups: Record<string, number> = {}
@@ -212,7 +228,7 @@ export const TOOLS: Tool[] = [
       ...paged,
       found: z.array(z.strictObject({ list: z.enum([...LISTS, 'clips']), id: z.string().describe('Of a clip, its name.'), name: z.string().optional(), nameVi: z.string().optional(), group: z.string().optional(), about: z.string().optional().describe('Where the words were found, when not in a name.'), item: z.string().optional().describe('The item a clip belongs to.') })),
     }),
-    async read(a) {
+    async run(a) {
       const id = await chosen(a.project)
       const c = await ask('contents', id)
       const hits = [
@@ -247,7 +263,7 @@ export const TOOLS: Tool[] = [
       clips: z.array(Shown),
       open: z.string().describe('The link that opens it, once the Studio runs (npm run dev).'),
     }),
-    async read(a) {
+    async run(a) {
       const id = await chosen(a.project)
       const list: List = a.item.startsWith('model:') ? 'saved_models' : a.item.startsWith('avatar:') ? 'workshop_characters' : 'items'
       const found = listed(await ask('contents', id, { query: { only: API[list] } }), list).find((r) => r.e.id === a.item)
@@ -279,7 +295,7 @@ export const TOOLS: Tool[] = [
     description: 'The notes the user wrote in the Studio, the newest first, each with the item, clip and frame it is about and the last answer. A note tells what the user saw; what to do about it, the user decides in the conversation with you.',
     input: z.object({ status: z.enum(['waiting', 'new', 'working', 'fixed', 'done', 'reopened']).optional().describe('Left out: all. "waiting" is new and reopened together: those that wait for an answer.'), item: z.string().max(120).optional().describe('Only the notes about this item.'), page, project }),
     output: z.strictObject({ project: z.string(), ...paged, notes: z.array(Told) }),
-    async read(a) {
+    async run(a) {
       const id = await chosen(a.project)
       const { rows, ...n } = cut((await ask('notes.list', id, { query: { status: a.status === 'waiting' ? undefined : a.status, item: a.item } })).filter((x) => a.status !== 'waiting' || x.status === 'new' || x.status === 'reopened').reverse(), a.page, 30)
       return { project: id, ...n, notes: rows.map((x) => told(id, x)) }
@@ -297,7 +313,7 @@ export const TOOLS: Tool[] = [
       history: z.array(z.strictObject({ at: z.string(), by: z.string().describe('"user" for the user.'), status: z.string(), text: z.string().optional() })),
       shown: z.string().describe('Whether the picture is here, and why not.'),
     }),
-    async read(a) {
+    async run(a) {
       const id = await chosen(a.project)
       const n = (await ask('notes.list', id)).find((x) => x.id === a.note)
       if (!n) throw new Refused(`No note "${a.note}" in ${id}. list_notes gives the ids.`)
@@ -322,13 +338,55 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'project_history',
     title: 'When a project was saved',
-    description: 'The saves of a project, newest first: revision, time and who said they saved it. It does not tell what a save changed.',
+    description: 'The saves of a project, newest first: revision, time and who said they saved it. What an agent changed stands beside it, and undo_changes takes that revision; of a save of the user\'s it does not tell what changed.',
     input: z.object({ before: z.number().int().positive().optional().describe('"next" of the answer before, for older saves.'), project }),
-    output: z.strictObject({ project: z.string(), saves: z.array(z.strictObject({ revision: z.number().int(), at: z.string(), by: z.string().nullable().describe('"Studio" for the user\'s window; null when no name was given.'), action: z.string().nullable() })), next: z.number().int().nullable() }),
-    async read(a) {
+    output: z.strictObject({
+      project: z.string(),
+      saves: z.array(
+        z.strictObject({
+          revision: z.number().int(),
+          at: z.string(),
+          by: z.string().nullable().describe('"Studio" for the user\'s window; null when no name was given.'),
+          action: z.string().nullable().describe('"change" and "undo" are single changes of an agent and their undoing.'),
+          changes: z.array(Change).optional(),
+          undoes: z.number().int().optional().describe('The revision this one undid.'),
+        }),
+      ),
+      next: z.number().int().nullable(),
+    }),
+    async run(a) {
       const id = await chosen(a.project)
       const h = await ask('history', id, { query: { before: a.before } })
-      return { project: id, saves: h.revisions.map((r) => ({ ...r, at: iso(r.at) })), next: h.next }
+      return { project: id, saves: h.revisions.map((r) => ({ ...r, at: iso(r.at), changes: r.changes?.map(inWords) })), next: h.next }
+    },
+  }),
+  tool({
+    name: 'read_settings',
+    title: 'What can be changed, as it is now',
+    description: 'The project\'s note, the levels of its sounds, its presets by name and the files in its inbox: what the changing tools change. Name a preset to get its values.',
+    input: z.object({ preset: z.string().max(120).optional().describe('The name of a skill or shader preset.'), project }),
+    output: z.strictObject({
+      project: z.string(),
+      agents: z.enum(['look', 'edit']).describe('"edit": the user lets agents change this project.'),
+      note: z.string().describe('The project\'s note, one for the whole project. The user\'s notes on items are in list_notes.'),
+      levels: z.record(z.string(), z.number()).describe('The sounds that are not as made: 1 is as made, 0 silent, 2 twice as loud.'),
+      skillPresets: z.array(z.string()).describe('Presets of the look of one move: speed, layers, colours.'),
+      shaderPresets: z.array(z.string()).describe('Presets of held shader values.'),
+      preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown() })).optional(),
+      inbox: z.strictObject({
+        folder: z.string().describe('Put a .glb or .vrm file here for add_model.'),
+        files: z.array(z.strictObject({ name: z.string(), bytes: z.number().int(), tooLarge: z.literal(true).optional().describe('Above 22 MB.'), model: z.string().optional().describe('The saved model that has this very file.') })),
+      }),
+    }),
+    async run(a) {
+      const id = await chosen(a.project)
+      const s = await ask('changes.read', id)
+      const held = ([['skill', s.skillPresets], ['shader', s.shaderPresets]] as const).flatMap(([kind, all]) => (a.preset !== undefined && Object.hasOwn(all, a.preset) ? [{ kind, value: all[a.preset] }] : []))
+      if (a.preset !== undefined && !held.length) throw new Refused(`No preset "${a.preset}" in ${id}. Call this without a name for the list.`)
+      return {
+        project: id, agents: s.agents, note: s.note, levels: s.levels, skillPresets: Object.keys(s.skillPresets), shaderPresets: Object.keys(s.shaderPresets), ...(held.length && { preset: held }),
+        inbox: { ...s.inbox, files: s.inbox.files.map((f) => ({ ...f, ...(f.model && { model: 'model:' + f.model }) })) },
+      }
     },
   }),
   tool({
@@ -342,7 +400,7 @@ export const TOOLS: Tool[] = [
       characters: z.array(z.strictObject({ id: z.string(), name: z.string(), step: z.string().describe('source, images, candidates, proportion, rig, expressions, review or finished.'), changed: z.string(), error: z.string().optional() })),
       request: z.strictObject({ id: z.string(), character: z.string(), kind: z.string(), stage: z.string(), asked: z.string() }).nullable(),
     }),
-    async read(a) {
+    async run(a) {
       const id = await chosen(a.project)
       const { features } = await ask('capabilities', id)
       if (!(features as string[]).includes('avatar')) throw new Refused(`${id} has no character workshop.`)
@@ -367,7 +425,7 @@ export const TOOLS: Tool[] = [
       headings: z.array(z.strictObject({ heading: z.string(), characters: z.number().int() })).optional().describe('The page is long, or has no such heading: ask again with one of these.'),
       text: z.string().optional(),
     }),
-    async read(a) {
+    async run(a) {
       if (!a.page) return { pages: pages() }
       const got = readPage(a.page, a.heading)
       if (!got) throw new Refused(`No page "${a.page}". Call read_page without a page for the list.`)

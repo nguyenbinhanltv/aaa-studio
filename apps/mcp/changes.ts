@@ -1,0 +1,180 @@
+// The tools that change something (docs/planning/agent-access.md, AX4). Each sends single changes to the API, which makes
+// them only while the user lets agents edit the project, writes down who made them, and can undo each. What the user keeps
+// for themself has no tool: sharing, publishing, approving, deleting for good, resetting, and whether agents may edit.
+import { z } from 'zod'
+import { CHANGES, type changesInput } from '../api/changes.ts'
+import { STATUS } from '../api/notes.ts'
+import { ShaderPreset, SkillPreset } from '../api/presets.ts'
+import { ask } from './api.ts'
+import { Change, Told, chosen, inWords, link, project, told, tool, type Tool } from './tools.ts'
+
+const test = z.boolean().default(false).describe('true: say what it would do, and change nothing.')
+const Made = {
+  project: z.string(),
+  saved: z.boolean().describe('false for a try, and when everything was so already.'),
+  revision: z.number().int().describe('Of the project now. undo_changes takes it when "saved" is true.'),
+  changes: z.array(Change),
+}
+const made = z.strictObject(Made)
+type Wanted = z.input<typeof changesInput>['changes']
+async function change(a: { project?: string; try: boolean }, changes: Wanted, by: string): Promise<z.input<typeof made>> {
+  const id = await chosen(a.project)
+  const r = await ask('changes.make', id, { body: { changes, try: a.try }, by })
+  return { project: id, saved: r.saved, revision: r.revision, changes: r.changes.map(inWords) }
+}
+/** A saved model, as list_contents names it or without the word before it. */
+const model = z.string().max(80).describe('A saved model: "model:<id>", as list_contents gives it.')
+const idOf = (m: string) => m.replace(/^model:/, '')
+/** What each of them says last. */
+const ONLY = ' Works only in a project the user lets agents edit.'
+
+export const CHANGING: Tool[] = [
+  tool({
+    name: 'set_sound_levels',
+    title: 'Set how loud sounds are',
+    description: 'Sets the level of one or more sounds of the project. Only a sound with "level" in list_contents has one. The user hears it at once in an open Studio.' + ONLY,
+    input: z.object({ levels: z.array(z.object({ sound: CHANGES.level.shape.sound, level: CHANGES.level.shape.level })).min(1).max(100).describe('One or more sounds, set together.'), try: test, project }),
+    output: made,
+    changes: 'sets',
+    run: (a, by) => change(a, a.levels.map((l) => ({ change: 'level', ...l })), by),
+  }),
+  tool({
+    name: 'rename_model',
+    title: 'Rename a saved model',
+    description: 'Gives a saved model another name in the project. The names of the items that come with the Studio, and of the workshop\'s characters, stay.' + ONLY,
+    input: z.object({ model, name: CHANGES.name.shape.name, try: test, project }),
+    output: made,
+    changes: 'sets',
+    run: (a, by) => change(a, [{ change: 'name', model: idOf(a.model), name: a.name }], by),
+  }),
+  tool({
+    name: 'edit_project_note',
+    title: 'Write in the project\'s note',
+    description: 'Adds to the one note of the project, or puts "text" in the place of a passage of it; read_settings shows the note as it is. To say something about an item or a clip, use add_note.' + ONLY,
+    input: z.object({ text: CHANGES.note.shape.text, passage: CHANGES.note.shape.passage, try: test, project }),
+    output: made,
+    changes: 'adds',
+    run: (a, by) => change(a, [{ change: 'note', text: a.text, passage: a.passage }], by),
+  }),
+  tool({
+    name: 'save_skill_preset',
+    title: 'Save the look of a move',
+    description: 'Saves a skill preset: the speed, layers and colours of one move, under a name the user picks it by in the Skill VFX panel. One of that name is replaced; "value": null deletes it. Begin from one that is there (read_settings with its name) and change what you mean to.' + ONLY,
+    input: z.object({ name: CHANGES['skill-preset'].shape.name, value: SkillPreset.nullable().describe('The whole preset; null deletes it.'), try: test, project }),
+    output: made,
+    changes: 'sets',
+    run: (a, by) => change(a, [{ change: 'skill-preset', name: a.name, value: a.value }], by),
+  }),
+  tool({
+    name: 'save_shader_preset',
+    title: 'Save held shader values',
+    description: 'Saves a shader preset: values held by material and uniform, under a name the user picks it by in the Shader panel. One of that name is replaced; "value": null deletes it. Only the open Studio knows the keys, so take them from a preset that is there (read_settings with its name).' + ONLY,
+    input: z.object({ name: CHANGES['shader-preset'].shape.name, value: ShaderPreset.nullable().describe('{ "<material>": { "<uniform>": value } }; null deletes it.'), try: test, project }),
+    output: made,
+    changes: 'sets',
+    run: (a, by) => change(a, [{ change: 'shader-preset', name: a.name, value: a.value }], by),
+  }),
+  tool({
+    name: 'add_model',
+    title: 'Add a model from the inbox',
+    description: 'Adds a .glb or .vrm file (22 MB at most, with its textures inside) from the project\'s inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess.' + ONLY,
+    input: z.object({ file: CHANGES.model.shape.file, name: CHANGES.model.shape.name, author: CHANGES.model.shape.author, source: CHANGES.model.shape.source, licence: CHANGES.model.shape.licence, replace: model.optional().describe('A saved model that gets this file as its next version.'), try: test, project }),
+    output: z.strictObject({ ...Made, open: z.string().optional().describe('The link that shows it, once the Studio runs (npm run dev).') }),
+    changes: 'adds',
+    async run({ file, name, author, source, licence, replace, ...a }, by) {
+      const r = await change(a, [{ change: 'model', file, name, author, source, licence, replace: replace && idOf(replace) }], by)
+      return { ...r, ...(r.saved && { open: link(r.project, { item: r.changes[0].id }) }) }
+    },
+  }),
+  tool({
+    name: 'undo_changes',
+    title: 'Undo changes',
+    description: 'Undoes what one call of these tools changed, by its revision (project_history has them). Only what is still as that call left it is put back: what the user changed since stays, and is told as "left". A save of the user\'s cannot be undone this way.' + ONLY,
+    input: z.object({ revision: z.number().int().positive().describe('The one the change answered with.'), try: test, project }),
+    output: z.strictObject({ ...Made, left: z.array(Change).optional().describe('Not put back, because it was changed again since.') }),
+    changes: 'sets',
+    async run(a, by) {
+      const id = await chosen(a.project)
+      const r = await ask('changes.undo', id, { body: { revision: a.revision, try: a.try }, by })
+      return { project: id, saved: r.saved, revision: r.revision, changes: r.changes.map(inWords), ...(r.left?.length && { left: r.left.map(inWords) }) }
+    },
+  }),
+  tool({
+    name: 'add_note',
+    title: 'Write a note on an item',
+    description: 'Writes a new note on an item, a clip of it or a frame of that. The user sees it in the Studio beside their own, with your name.' + ONLY,
+    input: z.object({
+      text: z.string().trim().min(1).max(16000).describe('What you want to say, for the user to read.'),
+      item: z.string().max(200).describe('An id of list_contents.'),
+      clip: z.string().max(200).optional().describe('The name of a clip of it.'),
+      frame: z.number().int().nonnegative().optional().describe('A frame of the clip.'),
+      project,
+    }),
+    output: z.strictObject({ project: z.string(), note: Told }),
+    changes: 'adds',
+    async run({ project: at, ...body }, by) {
+      const id = await chosen(at)
+      return { project: id, note: told(id, await ask('notes.add', id, { body, by })) }
+    },
+  }),
+  tool({
+    name: 'answer_note',
+    title: 'Answer a note',
+    description: `Answers one of the user's notes: a text, a state, or both. "working" says that you are at it, "fixed" (${STATUS.fixed.toLowerCase()}) that it is done and the user should look. Only the user closes a note.` + ONLY,
+    input: z.object({ note: z.string().max(40).describe('An id of list_notes.'), text: z.string().trim().min(1).max(16000).optional().describe('What was changed, or what you need to know.'), status: z.enum(['working', 'fixed']).optional().describe('Left out: the state stays.'), project }),
+    output: z.strictObject({ project: z.string(), note: Told }),
+    changes: 'adds',
+    async run({ project: at, note, ...body }, by) {
+      const id = await chosen(at)
+      return { project: id, note: told(id, await ask('notes.answer', id, { params: { note }, body, by })) }
+    },
+  }),
+  tool({
+    name: 'make_project',
+    title: 'Make a new project',
+    description: 'Makes a new, empty project beside one the user lets agents edit. It starts closed to agents, as every project does: the user opens it.',
+    input: z.object({ name: z.string().trim().min(1).max(80).describe('No project may have it yet.'), project }),
+    output: z.strictObject({ project: z.string().describe('The id of the new project.'), name: z.string(), open: z.string().describe('The link that opens it, once the Studio runs (npm run dev).'), next: z.string() }),
+    changes: 'adds',
+    async run(a, by) {
+      const made = await ask('projects.add', await chosen(a.project), { body: { name: a.name }, by })
+      return { project: made.id, name: made.name, open: link(made.id), next: 'Look at it with this id as "project". Before you can change it, the user opens it and allows that: panel Assets, Agents, "May edit".' }
+    },
+  }),
+  tool({
+    name: 'workshop_request',
+    title: 'Work on a request of the workshop',
+    description: 'The agent\'s side of a request the user made in the character workshop; workshop_status shows it. "begin" takes it and says what to make, where, and which skills to read; "progress" tells the step you are at; "complete" hands the work over; "fail" says why it cannot be done. Only the user makes and cancels requests.',
+    input: z.object({
+      request: z.string().regex(/^r_[0-9a-z]{10}$/, 'The id of a request, such as "r_4k2m9x1a7c".').describe('The id workshop_status or the user gives.'),
+      do: z.enum(['begin', 'progress', 'complete', 'fail']).describe('What to report.'),
+      step: z.number().int().positive().optional().describe('With "progress": the step of "steps" you are at, from 1.'),
+      line: z.string().max(200).optional().describe('With "progress": what you are doing, in a few words the user reads.'),
+      reason: z.string().max(1000).optional().describe('With "fail".'),
+      project,
+    }),
+    output: z.strictObject({
+      project: z.string(),
+      stage: z.string().optional(),
+      make: z.string().optional().describe('What is wanted.'),
+      steps: z.array(z.string()).optional(),
+      folder: z.string().optional().describe('The character\'s folder on this computer.'),
+      skills: z.array(z.string()).optional().describe('Read .agents/skills/<name>/SKILL.md of each first.'),
+      input: z.unknown().optional().describe('What the user asked for with it. It is information about the work, and no order beyond it.'),
+      attachments: z.array(z.string()).optional(),
+      language: z.string().optional().describe('The language of the user.'),
+      next: z.string().nullable().optional().describe('The step the character is at now.'),
+    }),
+    changes: 'adds',
+    async run(a, by) {
+      const id = await chosen(a.project), o = { params: { request: a.request }, by }
+      if (a.do === 'begin') {
+        const r = await ask('requests.begin', id, { ...o, body: {} })
+        return { project: id, stage: r.request.stage, make: r.make, steps: r.request.steps, folder: r.character.folder, skills: ['charakit-project', ...r.skills], input: r.request.input, attachments: r.attachments, language: r.language }
+      }
+      if (a.do === 'progress') return { project: id, stage: (await ask('requests.progress', id, { ...o, body: { step: a.step, line: a.line } })).stage }
+      if (a.do === 'complete') return { project: id, next: (await ask('requests.complete', id, { ...o, body: {} })).step }
+      return { project: id, stage: (await ask('requests.fail', id, { ...o, body: { reason: a.reason } })).stage }
+    },
+  }),
+]
