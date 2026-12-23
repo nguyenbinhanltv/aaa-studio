@@ -13,7 +13,7 @@
 //             locked or not on view, and say so; the marked picture sent for the agent and removed with its marks; with
 //             marks only image-fix shows, with its count, and its input lists the numbered notes and the redo; the
 //             fix gives new versions of the marked images and ends their marks; prev and next go round; read-only
-//             while looking back
+//             while looking back; a note just written is saved when another character is chosen at once
 //   mesh      the whole mesh stands between the strip and the step's frame;
 //             after the agent's models: the head and body FBX read through the engine (packages/avatar/models.mjs), a
 //             grey solid on the turntable of the shared stage, the file's vertices, triangles and materials; Thân,
@@ -353,6 +353,22 @@ try {
   await run('avatar.marksClear')
   await page.waitForTimeout(1600)
   assert.deepEqual(await agent('overlays', a.id), {}, 'Xóa mọi dấu left a marked picture')
+  // A note just written, then another character at once: it is saved, and a request finds the marked picture.
+  await page.mouse.click(...at(0.4, 0.4))
+  await frames()
+  await page.keyboard.type('Áo dài')
+  const other = (await byName('Nhân vật mẫu B')).id
+  await run('avatar.pick', other)
+  await page.waitForFunction((id) => window.__studio.avatar.early.state().id === id, other, { timeout: 10000 })
+  const kept = await v((id) => window.__studio.avatar.api.getEarly(id).then((d) => d.marks.items.map((m) => m.note)), a.id)
+  await run('avatar.pick', a.id)
+  await loaded()
+  await v(() => window.__studio.avatar.early.flush())
+  report.left = { kept, overlays: Object.keys(await agent('overlays', a.id)) }
+  assert.deepEqual(report.left, { kept: ['Áo dài'], overlays: ['body-front'] }, 'a mark is lost with a quick change of character')
+  await run('avatar.marksClear')
+  await v(() => window.__studio.avatar.early.flush())
+  assert.deepEqual(await agent('overlays', a.id), {}, 'the marked picture is still there')
   await run('avatar.imageBack')
   say('images: sheet of 9, pen ring arrow pin, a note saved, whole once, undo, erase, round nav, marked picture, image-fix (5), clear')
 

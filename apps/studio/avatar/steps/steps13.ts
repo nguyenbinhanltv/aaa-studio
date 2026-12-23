@@ -97,12 +97,12 @@ export function earlyState(w: Workshop) {
   // Fetch when another character opens or this one changed on the server.
   function follow(c: { id: string }) {
     if (c.id !== forId) {
+      // Marks and notes that wait are saved now, on the character they were made on.
+      if (pend.marks && forId) void send(forId, version);
       forId = c.id;
       stamp = null;
       pend.marks = false;
       clearTimeout(timer);
-      answer(waiting.splice(0), false);
-      before = null;
       data.set(null);
       marks.set({ seq: 0, items: [] });
       failed.set(null);
@@ -169,6 +169,8 @@ export function earlyState(w: Workshop) {
       clearTimeout(timer);
       await send(forId, version);
     }
+    clearTimeout(overlayTimer);
+    drawing = drawing.then(() => draw(forId));
     await drawing;
   }
 
