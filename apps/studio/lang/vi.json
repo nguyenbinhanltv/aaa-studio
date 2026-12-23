@@ -2884,6 +2884,7 @@
     "{matched}/{total} bones match ({matched2}%).": "Khớp {matched}/{total} xương ({matched2} %).",
     "{measure} different": "khác {measure}",
     "{measure} from the baseline": "khác ảnh mốc {measure}",
+    "{name} cannot fight yet. The stand-in fighter stands here until you leave the Training room.": "{name} chưa đánh được. Đấu thủ tạm đứng thay cho tới khi bạn rời Phòng tập.",
     "{name} · attached from {label}": "{name} · gắn từ {label}",
     "{now} stage": "Sân {now}",
     "{n} / {n2} sounds": "{n} / {n2} âm",

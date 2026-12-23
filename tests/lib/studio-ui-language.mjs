@@ -95,11 +95,13 @@ export async function language({ browser, base, errors }) {
   // ---- words
   page.asked.length = 0
   await page.goto(base + 'studio')
-  assert.deepEqual([await page.evaluate(() => document.documentElement.lang), await page.textContent('[data-page-lang]')], ['en', 'English'])
+  // The project list's button names the language it changes to, in that language, as the front page's does.
+  const button = () => page.evaluate(() => { const b = document.querySelector('[data-page-lang]'); return [document.documentElement.lang, b.textContent, b.lang] })
+  assert.deepEqual(await button(), ['en', 'Tiếng Việt', 'vi'])
   await page.waitForLoadState('networkidle')
   assert.deepEqual(page.asked, [], 'English asked for the Vietnamese words')
   await Promise.all([page.waitForEvent('load'), page.click('[data-page-lang]')])
-  assert.equal(await page.textContent('[data-page-lang]'), 'Tiếng Việt')
+  assert.deepEqual(await button(), ['vi', 'English', 'en'])
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), KEY), 'vi')
 
   await page.context().close()

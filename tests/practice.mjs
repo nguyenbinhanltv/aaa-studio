@@ -25,7 +25,8 @@
 // says "Reset"; after Esc the focus is back on Vào trận when a key pressed it; Cho boss đánh flips; the arena row picks
 // the ink-wash stage; a workspace picked on the rail in the fight opens; Bảng âm lượng opens in the fight and closes with
 // it; the status bar offers only what works in the fight, Đặt lại trận đấu among it; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
-// its "Điều khiển trực tiếp" button do the same.
+// its "Điều khiển trực tiếp" button do the same. With HIYUKI open the room says that she cannot fight, and a portrait of
+// her shows the stand-in whole.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -442,6 +443,16 @@ try {
     await p.click(`${panel} [data-arena="neutral-grid"]`); await w(300)
     r.stage = { ink, back: await e(() => window.__studio.arena().id), fighterButton: await e((s) => !!document.querySelector(s + ' [data-cmd="practice.fighter"]'), panel) }
     assert.deepEqual(r.stage, { ink: 'ink-wash-stage', back: 'neutral-grid', fighterButton: false }, 'the arena row: ' + JSON.stringify(r.stage))
+    // HIYUKI has no fight: the room says so where the fighters are listed. A portrait of her shows the stand-in whole, not
+    // its head over all of the picture, and comes back with her, unless another angle was chosen there.
+    const look = async (ws, shot) => {
+      await e((id) => window.__studio.ui.show('ws:' + id), ws); await w(400)
+      if (shot) await e((s) => window.__studio.commands.run('camera.shot', s), shot)
+      return e(() => [window.__studio.snapshot().shot, document.querySelector('#studio [data-ui="camera"] select').value])
+    }
+    r.away = { says: await e(() => { const n = document.querySelector('#studio [data-hook="practice-away"]'); return n?.checkVisibility() ? n.textContent : null }) }
+    r.away.shots = [await look('animation', 'portrait'), await look('arena'), await look('animation'), await look('arena', 'back'), await look('animation', 'full'), await look('arena')]
+    assert.deepEqual(r.away, { says: 'HIYUKI chưa đánh được. Đấu thủ tạm đứng thay cho tới khi bạn rời Phòng tập.', shots: ['portrait', 'full', 'portrait', 'back', 'full', 'full'].map((s) => [s, s]) }, 'who is put away, and the portrait of her: ' + JSON.stringify(r.away))
     // Tạ Hồi Yến's model is private: without it her card is off and names the file to import, and with her as the item the
     // stand-in stands and fights.
     if (!vrm) {

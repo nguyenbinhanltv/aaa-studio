@@ -21,7 +21,7 @@ import type { Item, Shell } from "./parts";
 export function practiceRoom(o: {
   session: Pick<ProjectSession, "project" | "stage" | "caps" | "own">;
   sh: Pick<Shell, "ws" | "section" | "transport" | "pop">;
-  cast: Pick<Cast, "item" | "find" | "isBoss" | "show" | "fighterOf" | "playable">;
+  cast: Pick<Cast, "item" | "find" | "own" | "isBoss" | "show" | "fighterOf" | "playable">;
   host: Pick<ShellHost, "boss" | "dummy">;
   dummy: { readonly on: boolean };
   /** The id of the item on stage. */
@@ -103,6 +103,10 @@ export function practiceRoom(o: {
       fighters: practice?.fighters ?? [],
       opponents: OPPONENTS,
       fighter: roomFighter,
+      away: computed(() => {
+        const it = cast.find(o.onStage());
+        return it && cast.own(it) && !fighterOf.has(it.id) ? it.name : "";
+      }),
       lacks,
       opponent: against,
       hud: hudShown,
@@ -115,6 +119,9 @@ export function practiceRoom(o: {
   );
   // The fight's HUD is in the page only in the Phòng tập, and there only with "HUD trận đấu" on (W7).
   effect(() => hudOnPage(sh.ws() === "arena" && hudShown()));
+  /** A portrait of the item: the stand-in is seen whole, as its head would fill the picture, and the portrait comes back
+   *  with the item unless another angle was chosen meanwhile. */
+  let portrait = false;
   /** UX13: who stands on stage in the Phòng tập: the project's fighter that is the item, else the stand-in, with the item
    *  put away until the workspace or the fighter changes. Asked at once on a change of either, since entering the fight
    *  can end in the same task. */
@@ -130,6 +137,10 @@ export function practiceRoom(o: {
     }
     if (on === inRoom) return;
     inRoom = on;
+    const { cam, sync } = o.run();
+    if (on) portrait = cam.shot === "portrait";
+    if (portrait && cam.shot === (on ? "portrait" : "full")) cam.setShot(on ? "full" : "portrait");
+    sync();
     if (!on && !o.stage.workshop()) {
       cast.show(cast.item);
       if (isBoss()) host.boss?.show(cast.item.id);

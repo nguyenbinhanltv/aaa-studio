@@ -35,6 +35,8 @@ export function practicePanel(o: {
   opponents: PracticeCapability["opponents"];
   /** Who fights: a fighter's id, "" for the stand-in. */
   fighter: Read<string>;
+  /** The character on stage when it is no fighter: put away, and the stand-in stands there ("" for none). */
+  away: Read<string>;
   /** Why a fighter cannot fight now, in place of its weapon on the card: the project does not have its model. */
   lacks(id: string): string | undefined;
   opponent: Read<Opponent>;
@@ -71,7 +73,8 @@ export function practicePanel(o: {
     card("", "practice.standIn", o.standIn.name, o.standIn.sub),
     ...o.fighters.map((f) => card(f.id, f.command, f.name, f.weapon)),
   );
-  const help = note("");
+  const help = note(""),
+    away = h("p", { class: NOTE, data: { hook: "practice-away" } });
 
   // ---- Đối thủ ----
   const chips = h("div", { class: "flex flex-col gap-2", role: "group", "aria-label": t("Opponent") });
@@ -98,6 +101,7 @@ export function practicePanel(o: {
     "section",
     { class: "sh-panel st-pp flex flex-col gap-2 *:flex-none", data: { pane: "practice" }, "aria-label": t("Training room") },
     head(t("Fighter")),
+    away,
     list,
     help,
     head(t("Opponent")),
@@ -127,6 +131,8 @@ export function practicePanel(o: {
       b.querySelector("small")!.textContent = why ?? f.weapon;
     }
     help.textContent = keysOf(o.fighters, now);
+    away.hidden = !o.away();
+    away.textContent = away.hidden ? "" : t("{name} cannot fight yet. The stand-in fighter stands here until you leave the Training room.", { name: o.away() });
   });
   effect(() => sw.set(o.hud()));
   return { root };

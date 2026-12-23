@@ -134,6 +134,12 @@ try {
   await page.waitForTimeout(100)
   const found = await v(() => [...document.querySelectorAll('#studio [data-sfx]')].map((b) => b.dataset.sfx))
   assert(found.includes('slot:sfx_hit_light') && found.length < ids.length, 'search "trung nhe": ' + found.join(', '))
+  // A sound that is what was typed comes before the ones a move of that name only plays, the dodge's whoosh among them.
+  await search.fill('chém')
+  await page.waitForTimeout(100)
+  const slash = await v(() => [...document.querySelectorAll('#studio [data-sfx]')].map((b) => [b.dataset.sfx, b.closest('[data-group]').querySelector('h3').textContent]))
+  const named = slash.map(([, group]) => /chém/.test(group))
+  assert(named[0] && slash.some(([id]) => id === 'slot:sfx_dodge_whoosh') && named.lastIndexOf(true) < named.indexOf(false), 'search "chém": ' + slash.map((s) => s[0]).join(', '))
   await search.fill('')
   await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'who')
   await page.waitForTimeout(100)

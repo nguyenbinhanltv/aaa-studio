@@ -38,7 +38,7 @@ The Studio is a grid of fixed regions, rounded cards 8 px apart (4 px under 1280
 
 - **Resize:** drag the edge between a panel and the viewport. The edge takes **Tab**: arrows move it 8 px (**Shift**: 32 px), **Home** and **End** go to the smallest and largest size.
 - **Theme**: **System**, **Light** or **Dark**. The button at the foot of the rail goes to the next one; Ctrl+K has **Choose the theme: …** for each. The project page has the same button. Nothing reloads, other open tabs follow, and links never carry it. It colours the panels only: the 3D ground is **Backdrop** in the **Scene** layer, which follows the theme when **Follow the theme** is on there.
-- **Language**: **English** (the default) or **Tiếng Việt**. The button above the theme button switches and loads the page again on the same item, clip and frame; Ctrl+K has a row for each. The project page has the same button. The project's names and what you write stay as they are ([plan](../planning/languages.md)). This page names the buttons in English.
+- **Language**: **English** (the default) or **Tiếng Việt**. The button above the theme button switches and loads the page again on the same item, clip and frame; Ctrl+K has a row for each. The project page has a button too, which names the language it changes to. The project's names and what you write stay as they are ([plan](../planning/languages.md)). This page names the buttons in English.
 - **Panel layout**: shows or hides Browser, Tools and Inspector, puts names on the rail or takes them off (**Words in the sidebar**, remembered), and hides every panel. **Ctrl+\\** hides or shows every panel; **F6** and **Shift+F6** move focus to the next and previous region.
 - Sizes and which panels are open are remembered in the browser (`vesper_studio_layout_v2`).
 - Windows narrower than 1280 px: Browser becomes a 240 px floating layer, closed by default; **Panel layout** in the top bar opens it, **Esc** closes it.
@@ -310,7 +310,7 @@ The camera's bar lies on the picture, bottom right; the transport row under it i
 
 ## SFX library
 
-A list of every sound (`apps/studio/sfx/`, loaded the first time the workspace opens): synthesized sound slots, extra sounds, the foley bank, the cues of HIYUKI's sword. Search works without diacritics; **Group by** **Source** or **Who uses it**.
+A list of every sound (`apps/studio/sfx/`, loaded the first time the workspace opens): synthesized sound slots, extra sounds, the foley bank, the cues of HIYUKI's sword. Search works without diacritics and lists what is called that before what a move of that name plays; **Group by** **Source** or **Who uses it**.
 
 - **The picked sound** takes the main region: **Listen**, **Listen as in the fight** (Listen as in the fight; for the combat slots: the mixer's reverb, the pitch and loudness spread and the project's level), **Stop**, the variants, a large waveform with the playing position, the spectrum 20 Hz – 20 kHz, and the length, peak, loudness and spectral centroid. **All measurements** unfolds the rest: RMS, loudest 100 ms, LUFS (BS.1770), crest factor, left/right correlation. Measured in an `OfflineAudioContext`, not played through the speakers. Listening goes through the game's mixer, so **M** mutes it.
 - **By keyboard:** in the list **↑ ↓** move, **Enter** chooses, **Space** chooses and plays, and **Space** again stops; Space does the same with the focus on the main region. **Play when chosen** plays every sound as it is picked, remembered per browser.
@@ -335,7 +335,7 @@ The main region is one grid of picture cards: the 100 reference effects and the 
 
 ## Training room
 
-The card marked under **Fighter** is who stands on stage and who fights: Tạ Hồi Yến with Xuyên Vũ, or the stand-in. With any other item open (HIYUKI, a boss, a weapon) the stand-in is on stage and the item is put away until you leave the room. To start with Xuyên Vũ, open `?project=studio-demo&practice&item=ta-hoi-yen` after installing the [private model](../production/assets.md).
+The card marked under **Fighter** is who stands on stage and who fights: Tạ Hồi Yến with Xuyên Vũ, or the stand-in. With any other item open (HIYUKI, a boss, a weapon) the stand-in is on stage and the item is put away until you leave the room; the list says so for a character. A **Portrait** of the item becomes **Whole body** meanwhile. To start with Xuyên Vũ, open `?project=studio-demo&practice&item=ta-hoi-yen` after installing the [private model](../production/assets.md).
 
 For Tạ Hồi Yến, use **WASD** to run and **Shift** or right click to dash. Click once for a single cut. Click during the cut to queue the next one, or hold the left button for three cuts. An attack queued during the dash starts on landing. After a hit you can dash out at the cancel marker. The HUD shows each hit and the combo total. The three base values are 900, 1,100 and 1,800. A miss deals no damage. A broken opponent takes 42% more damage.
 
