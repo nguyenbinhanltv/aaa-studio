@@ -26,6 +26,7 @@ import type { CharacterEntry } from "./characters/registry";
 import type { MeasuredLocks } from "./ui/lanes";
 import { commands } from "./ui/commands";
 import { history } from "./ui/history";
+import { refill } from "./ui/refill";
 import { h } from "./ui/dom";
 import { emptyState } from "./ui/bits";
 import { button, offWhy } from "./ui/button";
@@ -574,17 +575,26 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   pane.append(h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts), noBones, bonePart, feetPart, attachPart);
   file.addEventListener("change", () => {
     const f = file.files?.[0];
-    if (f) void fill(loadClips(f));
+    if (f) void fill(loadClips(f), f.name);
     file.value = "";
   });
-  async function fill(p: Promise<ClipRef[]>) {
+  /** The source asked for last: with the arrows several are passed, and a big file comes in after a small one. */
+  let asked: Promise<ClipRef[]> | null = null;
+  async function fill(p: Promise<ClipRef[]>, name: string) {
+    asked = p;
+    drawReport();
     clipSelect.root.hidden = false;
     clipSelect.select.replaceChildren(h("option", { value: "" }, t("Reading…")));
     drawAttach();
     try {
       const refs = await p;
+      if (p !== asked) return;
+      // A sword or a boss has none. Without a word on it the box is empty and Gắn stays off for no reason to be seen.
+      clipSelect.root.hidden = !refs.length;
+      if (!refs.length) said.textContent = t("{name} has no clip.", { name });
       clipSelect.select.replaceChildren(...refs.map((r) => h("option", { value: r.id }, `${r.name} · ${r.dur.toFixed(2)} s`)));
     } catch (e) {
+      if (p !== asked) return;
       clipSelect.select.replaceChildren();
       clipSelect.root.hidden = true;
       toast(t("Could not read the clip: {error}", { error: (e as Error).message }));
@@ -593,11 +603,12 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   }
   function pickSource(v: string) {
     if (v === "file") file.click();
-    else if (v) void fill(loadClips(v));
+    else if (v) void fill(loadClips(v), sourceSelect.select.selectedOptions[0].textContent!);
   }
   function drawChips() {
-    chips.replaceChildren(
-      ...marks.bones.map((n, i) =>
+    refill(
+      chips,
+      marks.bones.map((n, i) =>
         h(
           "span",
           { role: "listitem", class: "inline-flex items-center gap-1 rounded-sm border border-solid border-line pl-1.5 text-xs before:size-2 before:rounded-pill before:bg-(--dot) before:content-['']", style: `--dot: var(${BONE_INKS[i % BONE_INKS.length]})` },
@@ -605,6 +616,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
           button({ variant: "ghost", size: "sm", cmd: "anim.markers.remove", args: n, label: t("Remove the trace of {n}", { n }), attrs: { class: "h-[22px] min-h-0 w-auto px-1.5" } }, "×"),
         ),
       ),
+      addBone,
     );
     chips.hidden = !marks.bones.length;
     offWhy(addBone, marks.bones.length >= MAX_BONES && t("{MAX_BONES} bones at most: remove one first", { MAX_BONES }));
@@ -634,7 +646,10 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   }
   function drawAttach() {
     offWhy(attachButton, !clipSelect.select.value && t("Choose a source and one of its clips first"));
+    // Bỏ gắn goes once it is done: the keyboard's place passes to the button beside it.
+    const had = !attached && detachButton.matches(":focus-visible");
     detachButton.hidden = !attached;
+    if (had) (attachButton.disabled ? sourceSelect.select : attachButton).focus();
     pane.dataset.attached = attached ? attached.ref.id : "";
   }
   // Written only when the clip or its rate changes (rule R2).

@@ -38,6 +38,9 @@
 //    key of the Studio's (H opens the guide, N a note); Space and the arrows are the box's; Ctrl, Alt, F6 and Esc still work.
 // 11. What a screen reader meets on the way through Hoạt ảnh and Nhân vật (the browser's accessibility tree): one picture, the
 //    named one; no part of the page and no control without a name; no bare number of a mark on the transport bar.
+// 12. By keyboard in Hoạt ảnh the focus stays where the work is: on the row of the clip Enter played (a click of the mouse
+//    leaves it to the stage), on the next trace when one is taken off, or on Thêm, and on Gắn after Bỏ gắn. A source with no
+//    clip in it says so.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -559,6 +562,40 @@ try {
   }
   say('read out', JSON.stringify(report.tree))
   for (const [ws, t] of Object.entries(report.tree)) assert.deepEqual(t, { pictures: ['Hình trên sân'], nameless: [], numbers: [] }, ws + ': unnamed or doubled for a screen reader')
+  // ---- 12. the keyboard's place in Hoạt ảnh ----
+  {
+    await tab(page, 'ws:animation'); await pick(page, 'hiyuki'); await tab(page, 'tab:clip')
+    const place = () => ev(() => { const a = document.activeElement; return a === document.body ? 'none' : (a.dataset.clip ?? a.dataset.cmd ?? a.tagName) + (a.getAttribute('aria-label')?.match(/ (\S+)$/)?.[1] ?? '') })
+    const press = async (sel, key = 'Enter') => { await page.focus(sel); await page.keyboard.press(key); await page.waitForTimeout(400); return place() }
+    const at = (report.place = {})
+    await page.focus('#studio [data-part="clips"] input'); await page.keyboard.type('đi'); await page.keyboard.press('ArrowDown')
+    const second = await ev(() => document.activeElement.dataset.clip)
+    await page.keyboard.press('Enter'); await page.waitForTimeout(500)
+    at.clip = [second, await ev(() => window.__studio.tl.clip), await place(), await ev(() => document.activeElement.getAttribute('aria-current'))]
+    await page.locator('#studio [data-clip]:not([aria-current])').filter({ visible: true }).first().click(); await page.waitForTimeout(300); at.mouse = await place()
+    await ev(() => window.__studio.commands.run('clip.clearFind'))
+    await ev(() => window.__studio.inspect.markers({ bones: ['hips', 'chest', 'head'] }))
+    const off = (n) => `#studio [data-cmd="anim.markers.remove"][aria-label$=" ${n}"]`
+    await page.keyboard.press('Tab')
+    at.traces = [await press(off('chest')), await press(off('head')), await press(off('hips'))]
+    // Every source of the list, chosen as a person does; the ones without a clip say so and show no empty box.
+    const source = page.locator('#studio [data-pane="clip"] select').filter({ has: page.locator('option[value="file"]') })
+    at.sources = {}
+    for (const v of await source.locator('option').evaluateAll((l) => l.map((o) => o.value).filter((x) => x && x !== 'file'))) {
+      await source.selectOption(v); await page.waitForFunction(() => !/Đang đọc/.test(document.querySelector('#studio [data-pane="clip"]').innerText), null, { timeout: 20000 }); await page.waitForTimeout(150)
+      at.sources[v] = await ev(() => { const p = document.querySelector('#studio [data-pane="clip"]'), box = [...p.querySelectorAll('select')].at(-1); return [box.checkVisibility() && box.options.length > 0, p.querySelector('p[role="status"]').textContent, p.querySelector('[data-cmd="anim.attach"]').disabled] })
+    }
+    await source.selectOption('hiyuki:HIYUKI'); await page.waitForFunction(() => !document.querySelector('#studio [data-cmd="anim.attach"]').disabled, null, { timeout: 20000 })
+    await page.keyboard.press('Tab')
+    at.attach = [await press('#studio [data-cmd="anim.attach"]'), await press('#studio [data-cmd="anim.detach"]')]
+    say('place', JSON.stringify(at))
+    assert.deepEqual(at.clip, [second, second, second, 'true'], 'Enter on a clip loses the keyboard\'s place in the list')
+    assert.equal(at.mouse, 'none', 'a click on a clip keeps the focus, so Space plays it again in place of holding it')
+    assert.deepEqual(at.traces, ['anim.markers.removehead', 'anim.markers.removehips', 'anim.markers.add'], 'taking a trace off loses the keyboard')
+    assert.deepEqual(Object.entries(at.sources).filter(([, [box, said, off]]) => (box ? said || off : !/ không có clip nào\.$/.test(said) || !off)).map(([v]) => v), [], 'a source with no clip shows an empty box, or says nothing')
+    assert(Object.values(at.sources).some(([box]) => box) && Object.values(at.sources).some(([box]) => !box), 'the sources are all alike')
+    assert.deepEqual(at.attach, ['anim.attach', 'anim.attach'], 'Bỏ gắn loses the keyboard')
+  }
   // ---- 7. the way back after turning and zooming the picture ----
   await tab(page, 'ws:character')
   const view = () => ev(() => { const s = document.querySelector('#studio [data-act="shot"]'), c = window.__studio.snapshot(); return { value: s.value, text: s.selectedOptions[0].textContent, listed: [...s.options].filter((o) => !o.hidden).map((o) => o.value), shot: c.shot, cam: c.cam } })

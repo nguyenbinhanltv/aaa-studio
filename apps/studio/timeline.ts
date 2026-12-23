@@ -12,6 +12,7 @@ import { select } from "./ui/select";
 import { slider } from "./ui/slider";
 import { history } from "./ui/history";
 import { finds, fold } from "./ui/find";
+import { refill } from "./ui/refill";
 /** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
 const SPEEDS: readonly (readonly [number, string])[] = [
@@ -104,10 +105,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     return [...by.values()].flat();
   };
   function drawList() {
-    rows.replaceChildren();
+    const list: HTMLElement[] = [];
     let group = "";
     for (const c of shown()) {
-      if (c.group && c.group !== group) rows.append(h("h4", { data: { hook: "clip-group" }, class: "st-clipgroup" }, (group = c.group)));
+      if (c.group && c.group !== group) list.push(h("h4", { data: { hook: "clip-group" }, class: "st-clipgroup" }, (group = c.group)));
       const b = button(
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: t("{dur} frames at {c} FPS", { dur: Math.round(c.dur * fpsOf(c)), c: fpsOf(c) }), data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
@@ -117,8 +118,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       b.classList.toggle("on", clip?.name === c.name);
       // The clip on the bar (Studio v2 L6): a selection, so aria-current, not a toggle.
       if (clip?.name === c.name) b.setAttribute("aria-current", "true");
-      rows.append(b);
+      list.push(b);
     }
+    // Enter on a row plays it and draws the list anew: the keyboard stays on that row.
+    refill(rows, list, search);
     const lost = host.lost();
     without.hidden = !!host.clips().length || !(lost || host.whole());
     if (!without.hidden) withoutText.data = lost ? t("Its clips are in its file, which did not load.") : t("This item has no clip.");

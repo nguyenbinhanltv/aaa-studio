@@ -678,6 +678,7 @@
     "{dur} frames at {c} FPS": "{dur} frame ở {c} FPS",
     "{fps} FPS · {calls} draw calls · {triangles} triangles · {programs} shaders · GPU ~{gpuBytes} MB estimated": "{fps} FPS · {calls} lệnh vẽ · {triangles} tam giác · {programs} shader · GPU ~{gpuBytes} MB ước lượng",
     "{frames} frames, {seconds} s; the root travels {travel} m; slide as drawn {slide}/{slide2} cm; fastest slide {fastest}/{fastest2} m/s": "{frames} khung, {seconds} s; gốc đi {travel} m; trượt như vẽ {slide}/{slide2} cm; trượt nhanh nhất {fastest}/{fastest2} m/s",
+    "{name} has no clip.": "{name} không có clip nào.",
     "{name}: {n} frames, no video for this clip": "{name}: {n} khung, không có video theo clip",
     "{name}: {n} frames, {video} frames of video": "{name}: {n} khung, video {video} khung",
     "{n} open notes": "{n} ghi chú chưa xong",
