@@ -560,8 +560,13 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       { class: SECTION },
       heading(t("Foot contacts", "heading"), feetToggle),
       table.root,
-      h("div", { class: "flex [&>button]:w-auto" }, bakeButton),
-      h("p", { class: "m-0 text-xs text-dim" }, t("Rings on the floor: green slides under {SLIDE_OK} cm, yellow under {SLIDE_BAD} cm, red from {SLIDE_BAD2} cm. A contact is a foot less than 2.5 cm above its lowest point and moving up or down slower than 0.3 m/s.", { SLIDE_OK, SLIDE_BAD, SLIDE_BAD2: SLIDE_BAD })),
+      // One part of three: in the two columns of a very wide window it stays whole.
+      h(
+        "div",
+        { class: "flex flex-col items-start gap-2 [&>button]:w-auto" },
+        bakeButton,
+        h("p", { class: "m-0 text-xs text-dim" }, t("Rings on the floor: green slides under {SLIDE_OK} cm, yellow under {SLIDE_BAD} cm, red from {SLIDE_BAD2} cm. A contact is a foot less than 2.5 cm above its lowest point and moving up or down slower than 0.3 m/s.", { SLIDE_OK, SLIDE_BAD, SLIDE_BAD2: SLIDE_BAD })),
+      ),
     ),
     attachPart = h("section", { class: SECTION }, heading(t("Attach another clip")), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said);
   pane.append(h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts), noBones, bonePart, feetPart, attachPart);

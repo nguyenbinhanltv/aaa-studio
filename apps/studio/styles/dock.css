@@ -22,6 +22,13 @@
 #studio .ui-table .ui-num {
   text-align: right;
 }
+/* The panel grows with the window; a table's row and a line of words only as far as the eye follows them. */
+#studio [data-ui="dock"] :is(.ui-table, .lab-table) {
+  max-width: 960px;
+}
+#studio [data-ui="dock"] .ui-tabpanel p {
+  max-width: 100ch;
+}
 /* The header row stays at the top of the dock panel while the rows scroll under it: it is solid, and its line is a
    shadow (a sticky cell's own border scrolls away). */
 #studio .ui-table thead th {
