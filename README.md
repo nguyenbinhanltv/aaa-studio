@@ -18,7 +18,7 @@ On macOS, run the same three commands with `npm` ([macOS notes](docs/operations/
 
 Open the address Vite prints. The path / opens the landing page, whose **Open the Studio** button leads to the project list; /studio opens that list directly, so bookmark it for daily use. On the card **Studio Demo** choose **Open the project** to enter the seven workspaces, or **Assets** to edit its catalog directly. In the Studio, **Project · Studio Demo** at the head of the rail opens the same panel, with **Save the project** and **Close the project**. A link without `?project=studio-demo` stops at the project page. See the [user guide](docs/studio/guide.md) and the [test suite](docs/development/testing.md).
 
-The SQLite asset store, the worker and MCP run on their own. See [local setup](docs/operations/local.md) to import, review, export and restore packages. Cloud is on hold.
+An agent opened in this folder, Claude Code or Codex, has the Studio's tools at once ([MCP](docs/operations/local.md#mcp)). The SQLite asset store and the worker run on their own. See [local setup](docs/operations/local.md) to import, review, export and restore packages. Cloud is on hold.
 
 Choose **Training room** to pick an opponent, change the backdrop and turn the HUD on or off. Press **Enter the fight** to take control. **Esc** or **Leave control** gives back the camera angle and the clip you were watching. **Alt+2** opens the **Character workshop**.
 

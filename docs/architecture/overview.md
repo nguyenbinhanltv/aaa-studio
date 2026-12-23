@@ -10,7 +10,7 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 | `apps/api` | The local backend: the SQLite Store in `apps/api/db.ts` with seven migrations `001`–`007`, catalog, release, jobs, editor (the project's working document), the character index (`avatars.ts`), backup, the loopback HTTP server and the admin page (`index.html`, `app.js`, `style.css`). `apps/api/client.ts` is the shared Node HTTP client. |
 | `apps/api/avatar` | The avatar (Charakuru) engine's backend, brought in from kit 2.0.0: the character folder store `store/` (atomic save with SHA-256 stamp and conflict check, `.charakit` export and import), the requests `requests/` (the request store, the 9 kinds, remake, request text), and the route handlers `server-*.mjs`. `server.mjs` serves the API only, on loopback, with `CHARAKURU_DATA_DIR` for the data folder. `studio.mjs` mounts the handlers per project under `/studio-api/v1/projects/<project>/avatars`, with the store in `AAA_HOME/projects/<project>/avatars`, for the Vite plugin (`tools/vite-avatars.ts`) and `server.ts` ([local architecture](local.md#characters)). Where each file came from: `packages/avatar/PROVENANCE.json` |
 | `apps/host` | The Studio on a server: `apps/host/server.ts` runs the public front page or the Studio with its store behind a login proxy, `apps/host/files.ts` serves a build. `tools/host-image.mjs`, `Dockerfile`, `k8s/` and `.github/workflows/studio.yml` bring it to the cluster. See [the deployment plan](../planning/deploy.md) |
-| `apps/mcp` | Read-only MCP adapter over stdio |
+| `apps/mcp` | The MCP server: what an agent sees of a project, reading only. See [MCP](local.md#mcp) |
 | `apps/worker` | Worker that takes file-check jobs over HTTP |
 | `apps/package.json` | The separate Node package for the three processes above (Node 24, `zod`, MCP SDK). How to run: [AAA Studio local](../operations/local.md) |
 | `packages/project-api` | Project registration, services, scene, audio and effect types shared by the editor and integrations |
@@ -132,7 +132,7 @@ Studio Demo's controls (`projects/studio-demo/studio/arena/hud/controls.ts`) are
 |---|---|---|
 | Bundled content | `projects/studio-demo` and `public/assets` | Changed only through Git and pipelines. The Studio does not write it |
 | Working document: notes, labels, cue levels, presets, views, uploaded GLB models | SQLite in AAA_HOME; each save is a private revision | `apps/api/editor.ts`, see below |
-| Notes with images | `AAA_HOME/projects/<id>/annotations` | `tools/vite-studio-notes.ts` |
+| Notes with images | `AAA_HOME/projects/<id>/annotations` | `apps/api/notes.ts` |
 | Per-project browser data | localStorage and IndexedDB, keys with a project prefix | `apps/studio/project/storage.ts` |
 
 **Saving the working document.** `apps/studio/project/session.ts` calls `/__studio/projects/<id>/editor`. The `tools/vite-project.ts` plugin takes this route in dev and preview, from the Studio page or a program on this computer, never from another site, and only with the header `X-Studio: 1`. The plugin calls `localEditor()` in `apps/api/editor.ts`: the function opens the Store directly, or calls the backend over HTTP with the owner key if `npm run local` holds the write lock. Each save names its base revision. A mismatched base returns 412. A repeated request id returns the revision already written. A reset first backs up the current document to `backups/`. Restore only accepts a revision that has a backup. Uploaded models are up to 22 MB and must not point to external URIs.

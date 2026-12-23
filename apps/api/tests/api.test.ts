@@ -6,8 +6,8 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { Store } from '../db.ts'
 import { client, keyPath } from '../client.ts'
 import { start } from '../server.ts'
@@ -97,10 +97,9 @@ test(
       await owner('reviews/' + bundle + '/decisions', { step, preview, decision: 'approved' })
     const release = await owner('releases', { bundle, version: 1 })
     const mcp = new Client({ name: 'test', version: '1' })
-    await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ['mcp/index.ts'], env }))
+    await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ['mcp/index.mjs', '--packages'], env }))
     try {
       const tools = (await mcp.listTools()).tools
-      assert.equal(tools.length, 8)
       assert.ok(tools.every((tool) => tool.annotations?.readOnlyHint))
       const args: Record<string, Record<string, unknown>> = {
         studio_capabilities: {},
@@ -113,10 +112,10 @@ test(
         job_status: { job: next.id },
       }
       for (const [name, params] of Object.entries(args)) {
-        const response = await mcp.callTool({ name, arguments: params })
+        const response = await mcp.callTool({ name, arguments: { project: 'alpha', ...params } })
         assert.ok(!response.isError, name + JSON.stringify(response.content))
       }
-      const fail = await mcp.callTool({ name: 'asset_inspect', arguments: { asset: '../beta', rev: 1 } })
+      const fail = await mcp.callTool({ name: 'asset_inspect', arguments: { project: 'alpha', asset: '../beta', rev: 1 } })
       assert.ok(fail.isError)
     } finally {
       await mcp.close()

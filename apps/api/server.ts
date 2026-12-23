@@ -12,7 +12,7 @@ import { authorizedProjects, context, editableProject, legacyProject, projectInf
 import { insertProject, projectKeyFile } from './projects.ts'
 import { contents, history, index, noteOn } from './contents.ts'
 import { author, editor } from './editor.ts'
-import { tellSaves } from './events.ts'
+import { hangUp, tellSaves } from './events.ts'
 import { answerNote, newNote, notesStore, signed } from './notes.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
@@ -311,7 +311,14 @@ export function configuredProjects(s?: Store) {
 }
 if (import.meta.main) {
   const s = new Store()
-  await start(s, configuredProjects(s))
+  const http = await start(s, configuredProjects(s))
+  // Started by another program (apps/mcp/api.ts): it ends with that one, after the calls that are under way.
+  process.once('disconnect', () => {
+    http.close(() => process.exit(0))
+    hangUp()
+    http.closeIdleConnections()
+    setTimeout(() => process.exit(0), 5000).unref()
+  })
   console.log('AAA Studio http://127.0.0.1:' + port())
   for (const p of configuredProjects(s)) console.log(p, keyPath('owner', p))
   for (const r of describeProjects(context(s)).filter((r) => r.status !== 'available'))

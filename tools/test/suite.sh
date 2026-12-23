@@ -163,6 +163,8 @@ run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ
 run node tests/api-calls.mjs # some 500 calls to the store's server and the Studio's answer as before, and as the table of addresses says (apps/api/routes)
 run node --test apps/api/tests/{contents,events,faults,notes,routes}.test.ts # the API's lists, its stream of saves, its refusals, the user's notes, the table of routes
 run node tools/studio/api-doc.mjs # docs/reference/http-api.md says what that table does
+run node tests/mcp.mjs # the MCP server as an agent's program sees it: tools, answers, notes, private models, the API it starts, a clone without packages
+run node tools/studio/mcp-doc.mjs # docs/reference/mcp-tools.md says what its tools are
 q node tests/project-registry.mjs # the one project registry: Vite, the API and the avatar routes give the same answer; a build with a wrong package stops
 run node tests/project-session.mjs # a project's lifecycle and the workspaces its capabilities open
 run node tests/e-sources.mjs # 14 seeded breaks of a project's sources manifest are caught
