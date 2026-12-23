@@ -9,7 +9,7 @@
 // in this browser like apps/studio/shaderlab.ts's presets (localStorage, at most 24) and go out and in as the lab's JSON;
 // the JSON of Cẩm Lý, Tam Ấn or Long Ấn gives its colours through adaptPalette(). The library's pages:
 // .agents/skills/aaa-combat-vfx/references/studio.md.
-import { num, t } from "../../lang";
+import { num, t, tn } from "../../lang";
 import * as T from "three";
 import { recipes, validate, adaptPalette, budget, caster, horizon, element, type Recipe } from "../../../../packages/vfx/library/prism.mjs";
 import { paintBrush } from "../../../../packages/vfx/library/brushes.mjs";
@@ -37,6 +37,8 @@ const LAYERS = [
   { id: "network", name: t("Light veins"), hint: t("Two lines of energy on the main figure.") },
   { id: "world", name: t("Scene change"), hint: t("The world of the ultimate: mountains, light rays, an eclipse.") },
 ];
+/** The rooms whose JSON has colours a recipe can take. */
+const COLOUR_ROOMS = "Cẩm Lý, Tam Ấn, Long Ấn"; // words: name
 const SHAPES = [
   { value: "silk", label: t("Silk") },
   { value: "flame", label: t("Fire") },
@@ -450,7 +452,7 @@ export function prismRoom(): LabHost {
           if (!keep([...items, snapshot()])) return;
           chosen = items.length - 1;
           list();
-          ctx.toast(t("{n} copies are kept in the browser.", { n: items.length }));
+          ctx.toast(tn("{n} copy is kept in the browser.", "{n} copies are kept in the browser.", items.length));
         },
         t("Keep the recipe, the six layers and the mask being drawn in this browser (24 at most)"),
       );
@@ -499,9 +501,9 @@ export function prismRoom(): LabHost {
             ctx.toast(t("Check the JSON and the limit of 24 copies."));
           }
         },
-        t("Load a JSON set of the Mixing Desk, or take the colours from the JSON of the rooms koi, trinity or wyrm"),
+        t("Load a JSON set of the Mixing Desk, or take the colours from the JSON of another room ({rooms})", { rooms: COLOUR_ROOMS }),
       );
-      note(t("Load a set, or take the colours from the JSON of the rooms koi, trinity or wyrm. Saved copies stay in this browser; export the set to take them with you."));
+      note(t("Load a set, or take the colours from the JSON of another room ({rooms}). Saved copies stay in this browser; export the set to take them with you.", { rooms: COLOUR_ROOMS }));
 
       items = store();
       list();

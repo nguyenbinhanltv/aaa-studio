@@ -39,12 +39,13 @@ export function libraryWorkspace(o: {
   const libBack = button({ variant: "secondary", size: "sm", cmd: "lib.grid", attrs: { class: "sh-back pointer-events-auto absolute top-3 left-3 z-2 shadow-float", title: t("Close the effect on view and go back to the grid") } }, icon("grid"), t("Back to the grid"));
   sh.over(libBack);
   let page: HTMLElement | null = null,
-    byEsc = false;
+    back = false;
   effect(() => {
     libBack.hidden = sh.ws() !== "library" || sh.mainNow() !== null;
-    // Back by Esc, the keyboard goes on from the card, as a dialog gives the focus back to what opened it.
-    if (byEsc && sh.mainNow() === "library") page?.querySelector<HTMLElement>('[data-hook="thumb-grid"]')?.focus({ preventScroll: true });
-    if (sh.mainNow() !== null) byEsc = false;
+    // Back by Esc or by the button, which goes with the picture, the keyboard goes on from the card, as a dialog gives the
+    // focus back to what opened it.
+    if (back && sh.mainNow() === "library") page?.querySelector<HTMLElement>('[data-hook="thumb-grid"]')?.focus({ preventScroll: true });
+    if (sh.mainNow() !== null) back = false;
     // The pointer turns and zooms the picture only while the picture shows.
     o.hints.hidden = sh.mainNow() !== null;
   });
@@ -91,7 +92,7 @@ export function libraryWorkspace(o: {
       async run(by) {
         const room = o.vfx()?.api.room()?.id;
         if (by === "Escape" && (sh.mainNow.peek() !== null || (room && room !== "vendor"))) return;
-        byEsc = by === "Escape";
+        back = true;
         await o.vfx()?.stop();
         sh.stage(false);
       },

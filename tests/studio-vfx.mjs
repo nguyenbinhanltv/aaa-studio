@@ -771,6 +771,7 @@ try {
     await page.click('#studio [data-cmd="room.sheet"][data-sheet="cuts"]')
     const sheet = await pad()
     assert.deepEqual([sheet.width, sheet.height, sheet.steps], [1024, 512, 0])
+    assert.equal(await page.locator('#studio [data-hook="room-head"]', { hasText: 'Bảng vẽ' }).textContent(), 'Bảng vẽ · Tấm cắt') // in English it said "w the slash sheet"
     await stroke(0.26, 0.05, 0.48, 0.45) // across the second cell of the top row: the drawing frame 21 shows
     assert.notEqual(await picture(), drawing, 'a stroke on the sheet does not change the impact drawing')
     assert.notEqual((await thumbs('room.tile'))[1], pictures[1], 'the tile does not show what was painted')

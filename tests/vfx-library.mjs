@@ -234,8 +234,11 @@ try {
   for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
   await wait(300)
   assert.equal(await v(() => window.__studio.vfx.room()?.id), 'eclipse', 'Esc closed a test room')
-  await page.click('#studio [data-cmd="lib.grid"]')
+  // Về lưới by keyboard: the button goes with the room, and the focus is on the grid, at the room's card.
+  await page.focus('#studio [data-cmd="lib.grid"]')
+  await page.keyboard.press('Enter')
   await page.waitForFunction(() => !window.__studio.vfx.room() && !document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
+  assert.deepEqual(await v(() => { const g = document.activeElement; return [g.dataset.hook, document.getElementById(g.getAttribute('aria-activedescendant'))?.dataset.room] }), ['thumb-grid', 'eclipse'], 'Về lưới drops the focus')
   assert(await v(() => !!document.querySelector('#studio [data-hook="card"][data-room="eclipse"] img')), "the room's card did not keep its last picture")
   await v(() => window.__studio.vfx.library().group(''))
   say('rooms', JSON.stringify(rooms))
