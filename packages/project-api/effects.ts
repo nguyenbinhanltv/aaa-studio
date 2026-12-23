@@ -139,6 +139,9 @@ export interface RoomInfo {
   /** The loop that moves it in; a room runs in the Studio once its loop is done. */
   loop: string
   ready: boolean
+  /** What its card shows until the room was opened in this browser: a cell, counted row by row, of one picture the rooms
+   *  share (tools/studio/vfx-thumbs.mjs --rooms makes it). Without one the card has an icon. */
+  picture?: { readonly sheet: string; columns: number; rows: number; cell: number }
 }
 
 /** What an effect entry may ask the Studio while it plays: start one of the item's clips on the timeline. */

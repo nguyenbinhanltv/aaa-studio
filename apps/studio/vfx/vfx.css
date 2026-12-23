@@ -161,7 +161,7 @@
 }
 
 /* The library's page (library.ts libraryPanel): its cards. One atlas (vendor/thumbs/00gamedevs.webp) behind every effect's
-   card, sized by the card's width; a room has its last picture, or an icon until it was opened. */
+   card, sized by the card's width; a room has its last picture, or its cell of the project's picture until it was opened. */
 #studio .vx-card {
   display: flex;
   flex-direction: column;
@@ -182,8 +182,6 @@
 }
 #studio .vx-card .vx-thumb.has-atlas {
   background-color: var(--st-picture);
-  background-image: var(--thumbs);
-  background-size: var(--atlas);
   background-repeat: no-repeat;
 }
 #studio .vx-card .vx-thumb > svg {

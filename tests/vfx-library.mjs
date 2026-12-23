@@ -4,7 +4,8 @@
 //            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; (UX11) at 1366 x 768 at least 12 cards are
 //            whole in the main region and a scroll of 120 frames has a median frame of at most 17.5 ms
 //   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, Về lưới
-//            brings the grid back, and the card keeps the room's last picture
+//            brings the grid back, and the card keeps the room's last picture. A room not opened yet has its cell of the
+//            project's one picture, at most 200 kB, asked for when the group shows; a room the project has none of, the icon
 //   card     choosing a card asks for nothing, Thử trên sân for exactly its one effect file; the inspector shows "MIT · © 2026 00GameDevs", the
 //            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
 //   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
@@ -225,8 +226,28 @@ try {
   say('search: impact-frame 2, "hoa than kiem"', accents, ', group screen 2')
 
   // ---- rooms (UX11): cards of the same grid ----
-  const rooms = await v(async () => ({ shown: await window.__studio.vfx.library().group('rooms'), all: (await window.__studio.vfx.rooms()).filter((r) => r.ready).length }))
+  // One room is left without its picture, as in a project that has made none.
+  const bare = 'materials', askedBefore = asked.paths.length
+  const rooms = await v(async (bare) => {
+    const all = (await window.__studio.vfx.rooms()).filter((r) => r.ready), pictured = all.filter((r) => r.picture).length
+    delete all.find((r) => r.id === bare).picture
+    return { shown: await window.__studio.vfx.library().group('rooms'), all: all.length, pictured }
+  }, bare)
   assert(rooms.shown > 0 && rooms.shown === rooms.all, 'the group Phòng thử: ' + JSON.stringify(rooms))
+  await wait(500)
+  const roomCards = await v(() => [...document.querySelectorAll('#studio [data-hook="card"][data-room]')].map((c) => {
+    const look = getComputedStyle(c.firstElementChild)
+    return { id: c.dataset.room, icon: !!c.querySelector('svg'), cell: look.backgroundImage === 'none' ? null : look.backgroundPosition }
+  }))
+  const sheet = asked.paths.slice(askedBefore).filter((p) => /\.(webp|png|jpe?g|avif|gif)$/.test(p))
+  assert.equal(rooms.pictured, rooms.all, 'rooms with no picture: run tools/studio/vfx-thumbs.mjs --rooms')
+  assert.equal(roomCards.length, rooms.all, 'every room card is in the DOM')
+  assert.deepEqual(roomCards.filter((c) => c.icon || !c.cell).map((c) => [c.id, c.icon, c.cell]), [[bare, true, null]], 'the only card with an icon and no picture')
+  assert.equal(new Set(roomCards.map((c) => c.cell)).size, rooms.all, 'two rooms show the same cell: ' + JSON.stringify(roomCards))
+  assert.equal(sheet.length, 1, 'the rooms asked for these images: ' + sheet)
+  const sheetBytes = (await (await page.request.get(base.replace(/\/$/, '') + sheet[0])).body()).length
+  assert(sheetBytes > 0 && sheetBytes <= 200 * 1024, "the rooms' picture " + sheetBytes + ' B')
+  say('room cards', roomCards.length, 'one picture', sheetBytes, 'B')
   await page.click('#studio [data-hook="card"][data-room="eclipse"]')
   await page.click('#studio [data-hook="card-facts"] [data-cmd="vfx.room.open"]')
   await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse' && document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })

@@ -242,16 +242,23 @@ export function libraryPanel(ctx: LibraryCtx) {
   // ---- The main region: search and grid ----
   const metaOf = (c: Card) =>
     "room" in c ? c.room.topics : [c.fx.group, `${c.fx.seconds} s`, costs.get(c.id) && t("{calls} draw calls", { calls: int(costs.get(c.id)!.calls) })].filter(Boolean).join(" · ");
+  /** Show one cell of a picture that many cards share. */
+  const showCell = (el: HTMLElement, sheet: string, cell: number, columns: number, rows: number) => {
+    const at = (n: number, of: number) => (of > 1 ? (n / (of - 1)) * 100 : 0) + "%";
+    el.classList.add("has-atlas");
+    el.style.backgroundImage = `url("${sheet}")`;
+    el.style.backgroundSize = `${columns * 100}% ${rows * 100}%`;
+    el.style.backgroundPosition = `${at(cell % columns, columns)} ${at(Math.floor(cell / columns), rows)}`;
+  };
   const thumbOf = (c: Card) => {
     const thumb = h("span", { class: "vx-thumb", "aria-hidden": "true" });
     if ("room" in c) {
-      const url = pictures.get(c.id);
-      thumb.append(url ? h("img", { class: "size-full object-cover", src: url, alt: "" }) : icon("sparkles"));
-    } else if (c.cell >= 0) {
-      thumb.classList.add("has-atlas");
-      const at = (n: number, of: number) => (of > 1 ? (n / (of - 1)) * 100 : 0) + "%";
-      thumb.style.backgroundPosition = `${at(c.cell % thumbs.columns, thumbs.columns)} ${at(Math.floor(c.cell / thumbs.columns), rows)}`;
-    }
+      const url = pictures.get(c.id),
+        p = c.room.picture;
+      if (url) thumb.append(h("img", { class: "size-full object-cover", src: url, alt: "" }));
+      else if (p) showCell(thumb, p.sheet, p.cell, p.columns, p.rows);
+      else thumb.append(icon("sparkles"));
+    } else if (c.cell >= 0) showCell(thumb, atlas, c.cell, thumbs.columns, rows);
     return thumb;
   };
   const grid = thumbGrid<Card>({
@@ -272,8 +279,6 @@ export function libraryPanel(ctx: LibraryCtx) {
     // A card already chosen opens: a second click, or Enter again.
     pick: (c) => void (c === picked ? openPicked() : commands.run("lib.pick", c.key)),
   });
-  grid.root.style.setProperty("--thumbs", `url("${atlas}")`);
-  grid.root.style.setProperty("--atlas", `${thumbs.columns * 100}% ${rows * 100}%`);
   const search = searchField({
     label: t("Find an effect or a test room"),
     placeholder: t("Find a name, a group or a test room…"),
@@ -563,7 +568,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   };
 }
 
-/** The pictures of the test rooms: the last frame each showed before it closed, kept in this browser. */
+/** The user's own pictures of the test rooms: the last frame each showed before it closed, kept in this browser. */
 function roomPictures() {
   const KEY = projectKey("roomPictures"),
     W = 336,
@@ -573,7 +578,7 @@ function roomPictures() {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     if (saved && typeof saved === "object") kept = Object.fromEntries(Object.entries(saved).filter(([, v]) => typeof v === "string" && v.startsWith("data:image/jpeg;")));
   } catch {
-    // Unreadable: the cards start with the icon.
+    // Unreadable: the cards start with the project's pictures.
   }
   return {
     get: (id: string): string | undefined => kept[id],
