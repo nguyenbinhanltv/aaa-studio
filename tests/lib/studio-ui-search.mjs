@@ -1,7 +1,8 @@
 // Every search box answers one query alike (apps/studio/ui/find.ts), for tests/studio-ui.mjs: a name typed as it is
 // written, without its marks, with spaces round and inside it, its words the other way round and in capitals finds the
 // same rows in the clip list, the item tree, the move list, Thư viện SFX, Thư viện VFX and Tài nguyên; an empty box
-// shows every row again. In each, ArrowDown goes to the first row found and Enter chooses it. A clip search that finds nothing says so and can be cleared. The clip list brings the clip on the bar into view when another one comes on it.
+// shows every row again. In each, ArrowDown goes to the first row found and Enter chooses it. A clip search that finds nothing says so and can be cleared. The clip list
+// and the move list bring the clip or move on the bar into view when another one comes on it.
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
 
@@ -94,15 +95,15 @@ export async function search({ browser, base, errors }) {
   // The clip list keeps the clip on the bar in view: one found and chosen, once the box is cleared; one that came from
   // Ctrl+K or a link; one chosen while the list was away. R and the user's own scrolling leave the list where it is.
   const names = await page.evaluate(() => [...document.querySelectorAll('[data-ui="browser"] [data-clip]')].map((e) => e.dataset.clip))
-  const inView = async () => {
+  const inView = async (rows = '[data-ui="browser"] [data-clip]') => {
     await page.waitForTimeout(300)
-    return page.evaluate(() => {
-      const row = document.querySelector('[data-ui="browser"] [data-clip][aria-current="true"]')
+    return page.evaluate((s) => {
+      const row = document.querySelector(s + '[aria-current="true"]')
       let box = row
       while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
       const a = row?.getBoundingClientRect(), b = box?.getBoundingClientRect()
       return !!a && !!b && a.top >= b.top - 1 && a.bottom <= b.bottom + 1
-    })
+    }, rows)
   }
   const play = (name) => page.evaluate((n) => window.__studio.commands.run('clip.play', n), name)
   const [first, far, farther] = [names[0], names[80], names.at(-1)]
@@ -129,6 +130,42 @@ export async function search({ browser, base, errors }) {
   await page.waitForFunction((n) => window.__studio.tl.clip === n, far, { timeout: 20000 })
   report.view.link = await inView()
   assert.deepEqual(report.view, { start: true, command: true, cleared: true, away: true, scrolledAway: false, link: true }, 'the clip on the bar in the clip list: ' + JSON.stringify(report.view))
+
+  // The move list of Kỹ năng VFX does the same: a move from Ctrl+K or a command, a part under its folded move, one in a
+  // group folded by hand, one chosen while the list was away, a link. Playing it again leaves the user's scrolling alone.
+  const TAKE = '[data-hook="take"]'
+  await page.evaluate(() => window.__studio.ui.show('ws:vfx'))
+  await page.locator(TAKE).first().waitFor({ timeout: 20000 })
+  const takes = await page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => ({ src: e.dataset.src, part: !!e.closest('[data-hook="move-parts"]') })), TAKE)
+  const [move, end, part] = [takes[0].src, takes.at(-1).src, takes.findLast((x) => x.part).src]
+  const take = (id) => page.evaluate((i) => window.__studio.commands.run('vfx.pick', i), id)
+  await take(move)
+  report.moves = { start: await inView(TAKE) }
+  await take(end)
+  report.moves.command = await inView(TAKE)
+  await take(part)
+  report.moves.part = await inView(TAKE)
+  await page.evaluate(() => document.querySelectorAll('[data-hook="takes"] details').forEach((d) => (d.open = false)))
+  await take(end)
+  report.moves.folded = await inView(TAKE)
+  await page.evaluate(() => document.querySelectorAll('[data-hook="takes"] details').forEach((d) => (d.open = true)))
+  await take(move)
+  await page.evaluate(() => window.__studio.ui.show('ws:sfx'))
+  await take(end)
+  await page.evaluate(() => window.__studio.ui.show('ws:vfx'))
+  report.moves.away = await inView(TAKE)
+  await take(move)
+  await page.evaluate((i) => document.querySelector(`[data-hook="take"][data-src="${i}"]`).scrollIntoView({ block: 'center' }), end)
+  await page.evaluate(() => (document.activeElement?.blur(), window.__studio.commands.run('fx.again')))
+  report.moves.scrolledAway = await inView(TAKE)
+  await take(end)
+  const link = await page.evaluate(() => window.__studio.link())
+  await page.goto(link)
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
+  await page.evaluate(() => window.__studio.ready)
+  await page.waitForFunction((s) => document.querySelector(s + '[aria-current="true"]'), TAKE, { timeout: 20000 })
+  report.moves.link = await inView(TAKE)
+  assert.deepEqual(report.moves, { start: true, command: true, part: true, folded: true, away: true, scrolledAway: false, link: true }, 'the move on the bar in the move list: ' + JSON.stringify(report.moves))
   await page.close()
   console.log('search ok:', JSON.stringify(Object.fromEntries(Object.entries(report).filter(([, r]) => r.all).map(([w, r]) => [w, `${Object.values(r.found)[0]}/${r.all}`]))))
   return report

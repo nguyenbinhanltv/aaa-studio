@@ -63,6 +63,16 @@ export function takeBrowser() {
   /** Each move's folded parts: its box, its button, and whether the user has it open. */
   const folds = new Map<string, { box: HTMLElement; button: HTMLButtonElement; open: boolean }>();
   let selected: HTMLButtonElement | undefined;
+  // Another move came on the bar (Ctrl+K, a link, Hoạt ảnh, not only a click on its row): its row is to be brought into
+  // view, now or when the list shows it next. The user's own scrolling is left alone.
+  let marked: string | undefined,
+    toShow = false;
+  const bring = () => {
+    if (!toShow || !selected?.checkVisibility()) return;
+    toShow = false;
+    selected.scrollIntoView({ block: "nearest" });
+  };
+  new ResizeObserver(bring).observe(root);
   /** The item the search box names. */
   let named = "";
   const show = (id: string, on: boolean) => {
@@ -166,6 +176,8 @@ export function takeBrowser() {
       filter();
     },
     mark(id?: string) {
+      toShow ||= id !== marked;
+      marked = id;
       const b = id ? rows.get(id) : undefined;
       if (b === selected) return;
       selected?.removeAttribute("aria-current");
@@ -178,6 +190,8 @@ export function takeBrowser() {
         folds.get(move)!.open = true;
         show(move, true);
       }
+      b.closest("details")!.open = true;
+      bring();
     },
   };
 }
