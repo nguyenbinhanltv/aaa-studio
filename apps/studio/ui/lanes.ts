@@ -94,6 +94,8 @@ export function timelineLanes(
     shown: Read<boolean>;
     /** Studio v2 A3: the foot locks measured on the clip on the bar (null: none); a new array when they change. */
     feet?(): MeasuredLocks | null;
+    /** Why the item has no clip to choose; "" when it has one, or may still get one. */
+    none?(): string;
   },
 ) {
   let clip: Clip | null = null,
@@ -159,7 +161,9 @@ export function timelineLanes(
     ],
     current: (m) => m.i === cursor,
   });
-  const empty = emptyState({ icon: icon("film"), say: t("Choose a clip in the clip list, or a move: its marks show here.") });
+  const choose = t("Choose a clip in the clip list, or a move: its marks show here."),
+    say = document.createTextNode(choose),
+    empty = emptyState({ hook: "lanes-empty", icon: icon("film"), say });
   // A clip with no marks says how to scrub above, and has none to go to.
   const forMarks = h("span", null, kbd(keyText("Ctrl+←")), " ", kbd(keyText("Ctrl+→")), t(" previous and next mark (on the picture) · click a mark to go to it · click or drag to scrub, "));
   const hint = h("p", { data: { hook: "lanes-hint" }, class: "ui-lanes-hint" }, forMarks, kbd("←"), " ", kbd("→"), t(" one frame (on the ruler)"));
@@ -229,7 +233,12 @@ export function timelineLanes(
       feet = now;
       draw();
     }
-    if (!clip || !host.shown.peek()) return;
+    if (!host.shown.peek()) return;
+    if (!clip) {
+      const why = host.none?.() || choose;
+      if (say.data !== why) say.data = why;
+      return;
+    }
     const t = host.t() ?? 0,
       f = frameOf(t);
     if (f === shownFrame) return;

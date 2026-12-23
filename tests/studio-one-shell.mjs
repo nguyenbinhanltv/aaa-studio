@@ -197,6 +197,11 @@ try {
   }
   same(sent, [], 'offers: a panel names a workspace the project does not have')
   same(twice, [], 'offers: a panel says one thing twice')
+  // The timeline asks for no clip where there is none to choose, and says what the clip list says.
+  await workspace('animation')
+  await run('ui.show', 'dock:timeline')
+  await page.waitForTimeout(300)
+  same(await v(() => ['lanes-empty', 'clip-without'].map((k) => document.querySelector(`#studio [data-hook="${k}"] p`).textContent)), ['Mục này không có clip nào.', 'Mục này không có clip nào.'], 'offers: the timeline without a clip')
   await workspace('character')
   const at = () => v(() => document.querySelector('#studio').dataset.ws)
   const before = await at()

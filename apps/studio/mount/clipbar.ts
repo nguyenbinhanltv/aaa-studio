@@ -3,6 +3,7 @@
 import type * as T from "three";
 import type { CharacterBook } from "../characters/registry";
 import { studioInspect } from "../inspect";
+import { t } from "../lang";
 import type { studioMotion } from "../motion";
 import type { ShellHost } from "../project/host";
 import type { subjects } from "../subject";
@@ -33,6 +34,8 @@ export function clipBar(o: {
   const whole = () => cast.own()?.ready ?? true;
   /** Its file did not come: neither its clips nor its bones will. */
   const lost = () => !!cast.missing();
+  /** Why there is no clip to choose, once that is known. */
+  const noClip = () => (measured.clips().length ? "" : lost() ? t("Its clips are in its file, which did not load.") : whole() ? t("This item has no clip.") : "");
   const insp = studioInspect(sh.tabs.inspector.pane("clip"), {
     scene: host.scene,
     tl: () => tl,
@@ -75,6 +78,7 @@ export function clipBar(o: {
     seek: (t) => tl.seek(t),
     shown: o.panes.shown("timeline"),
     feet: () => insp.feet() ?? null,
+    none: noClip,
   });
   return { insp, tl, lanes };
 }

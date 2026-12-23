@@ -148,7 +148,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `picker` | The one-row item picker. |
 | `clip-group` | A group's heading in the clip list. |
 | `timeline`, `scrub`, `rate` | The transport: the bar, its range input, the group of Tốc độ, Lặp and Tại chỗ. |
-| `lane`, `lane-label`, `lane-key`, `lane-track`, `lane-mark`, `lane-ruler`, `ruler`, `ruler-tick`, `lanes-none`, `lanes-hint` | **Dòng thời gian** and the plan of Hồ sơ (`apps/studio/ui/lanes.ts`): a lane (`data-kind`), its name, colour key, track and a mark on it; the ruler's own row, the ruler, a tick; the line of a clip without marks; the keys and what they do. |
+| `lane`, `lane-label`, `lane-key`, `lane-track`, `lane-mark`, `lane-ruler`, `ruler`, `ruler-tick`, `lanes-none`, `lanes-empty`, `lanes-hint` | **Dòng thời gian** and the plan of Hồ sơ (`apps/studio/ui/lanes.ts`): a lane (`data-kind`), its name, colour key, track and a mark on it; the ruler's own row, the ruler, a tick; the line of a clip without marks; what shows with no clip on the bar; the keys and what they do. |
 | `table-empty`, `flag`, `badge` | A table's row when it has none, the reason on a flagged row, a kit badge. |
 | `toast` | A message. |
 | `tasks` | The list of running tasks. |
