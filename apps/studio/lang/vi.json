@@ -1754,6 +1754,7 @@
     "Discard the request you edited?": "Bỏ lời nhờ đã sửa?",
     "Is {name} the head or the body?": "{name} là đầu hay thân?",
     "It needs a name.": "Cần một tên.",
+    "Reading the file…": "Đang đọc tệp…",
     "The FBX file was not taken: {off}.": "Chưa nhận tệp FBX: {off}.",
     "The head comes with the hair, the body with the clothes.": "Đầu gồm cả tóc, thân gồm cả quần áo.",
     "The picture was not taken: {off}.": "Chưa nhận ảnh: {off}.",

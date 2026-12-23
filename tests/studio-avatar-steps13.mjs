@@ -407,15 +407,29 @@ try {
   await refresh()
   assert(await v(() => window.__studio.history.undo()), 'Ctrl+Z takes the source back')
   await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'tripo', null, { timeout: 5000 })
-  assert.equal(await run('avatar.meshSource', 'file'), 'file')
+  // The saves take a while, as they do with a real file: the button pressed keeps the keyboard meanwhile and after.
+  await v(() => {
+    const api = window.__studio.avatar.api
+    for (const k of ['patchEarly', 'putModel']) {
+      const was = api[k]
+      api[k] = (...a) => new Promise((r) => setTimeout(r, 300)).then(() => was.apply(api, a))
+    }
+  })
+  const press = (sel) => page.focus(sel).then(() => page.keyboard.press('Enter'))
+  const holds = (sel) => v((s) => document.activeElement === document.querySelector(s), sel)
+  await press('#studio [data-source="file"]')
+  await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'file', null, { timeout: 5000 })
   await frames()
+  assert(await holds('#studio [data-source="file"]'), 'the choice pressed lost the keyboard')
   from = await pane()
   assert(from.on === 'file' && !from.ask && from.next.length === 1 && !from.next[0] && from.files.join() === 'Chưa chọn,Chưa chọn', 'my files: ' + JSON.stringify(from))
   await axe('images, my files')
   const give = (part, name, bad) => v(([part, name, bad]) => window.__studio.commands.run('avatar.meshFile', { part, file: new File([bad ? 'xin chào' : window.__fbx], name) }), [part, name, bad])
   assert.equal(await give('head', 'a.obj', true), false)
   assert(/Không dùng được tệp này cho đầu: Tệp này không đọc được/.test(await lastLog()), 'a file that is no FBX: ' + (await lastLog()))
-  assert.equal(await give('head', 'dau.fbx'), true)
+  const given = give('head', 'dau.fbx')
+  await filesAre('Đang đọc tệp…,Chưa chọn')
+  assert.equal(await given, true)
   assert.equal(await enabled('avatar.toMeshes'), false, 'on with one file')
   assert.equal(await give('body', 'than.fbx'), true)
   await frames()
@@ -436,9 +450,10 @@ try {
   }))
   assert.deepEqual(mineNow, { own: ['Đổi FBX đầu', 'Xoay 90°'], regen: 0 }, 'Kiểm mesh with my files')
   const key0 = (await early()).meshes.head.key
-  await page.click('#studio [data-hook="mesh-turn"][data-part="head"]')
+  await press('#studio [data-hook="mesh-turn"][data-part="head"]')
   await page.waitForFunction((k) => { const m = window.__studio.avatar.early.state().meshes.head; return m.key !== k && m.state === 'ready' }, key0, { timeout: 15000 })
   assert(/@0,0,90$/.test((await early()).meshes.head.key), 'the head is turned: ' + (await early()).meshes.head.key)
+  assert(await holds('#studio [data-hook="mesh-turn"][data-part="head"]'), 'the turn button lost the keyboard: a second press turns nothing')
   await axe('mesh check, my files')
   await finish((await ask('materials')).id)
   assert.equal((await st()).place, 'proportion', 'my files reach Tỉ lệ')

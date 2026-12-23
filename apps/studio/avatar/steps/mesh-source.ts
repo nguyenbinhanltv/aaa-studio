@@ -7,7 +7,7 @@
 // mesh (./mesh.ts) reads it for its buttons: a file is changed or turned there, the other two are built again.
 import { t } from "../../lang";
 import { h } from "../../ui/dom";
-import { button, WRAP } from "../../ui/button";
+import { button, offWhy, WRAP } from "../../ui/button";
 import { commands } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { history } from "../../ui/history";
@@ -35,7 +35,11 @@ export function meshSource(w: Workshop, E: EarlyState) {
   const files = computed(() => (E.data()?.candidates ?? {}) as Partial<Record<Part, { name?: string } | null>>);
   const both = computed(() => PARTS.every((p) => files()[p]));
   const busy = signal(false);
+  /** The part whose file is on its way: a large one takes seconds, and its row says so. */
+  const reading = signal<Part | null>(null);
   const why = () => (!here() ? t("only in the Images and Meshes steps") : E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : busy() ? t("a file is being saved") : undefined);
+  /** Why a button of these is off. The one pressed stays on while its save runs, or the keyboard would lose its place. */
+  const off = (b: HTMLButtonElement) => (busy() && b === document.activeElement ? undefined : why());
   const fileWhy = () => why() ?? (source() !== "file" ? t("only when the meshes come from your own files") : undefined);
 
   /** One save on the character on view: what waits goes first, the answer is the step's new data. */
@@ -78,7 +82,9 @@ export function meshSource(w: Workshop, E: EarlyState) {
   });
   async function upload(part: Part, file: Blob) {
     const name = (file as File).name ?? "";
+    reading.set(part);
     const ok = await save((id) => w.api.putModel(id, part, file, name), (e) => (part === "head" ? t("Could not use this file for the head: {e}", { e }) : t("Could not use this file for the body: {e}", { e })));
+    reading.set(null);
     if (ok) w.note(part === "head" ? t("The head mesh is now the file {name}.", { name }) : t("The body mesh is now the file {name}.", { name }));
     return ok;
   }
@@ -137,7 +143,7 @@ export function meshSource(w: Workshop, E: EarlyState) {
   const choices = MESH_SOURCES.map((s) => button({ variant: "outline", size: "sm", cmd: "avatar.meshSource", args: s, attrs: { data: { source: s }, title: SAYS[s] } }, NAMES[s]));
   const says = h("p", { class: "av-muted", "aria-live": "polite", data: { hook: "mesh-source" } });
   const rows = PARTS.map((p) => {
-    const name = h("dd", { data: { meshFile: p }, class: "truncate" });
+    const name = h("dd", { data: { meshFile: p }, class: "truncate", "aria-live": "polite" });
     const pick = button({ variant: "outline", size: "sm", cmd: "avatar.meshFile", args: p, attrs: { data: { pick: p } } }, PICK[p]);
     return { p, name, pick };
   });
@@ -147,23 +153,23 @@ export function meshSource(w: Workshop, E: EarlyState) {
   effect(() => {
     const s = source(),
       f = files(),
-      off = !!why();
+      now = reading();
     pane.hidden = !here() || w.view() !== "images" || !E.data();
     for (const b of choices) {
       pressed(b, b.dataset.source === s);
-      b.disabled = off;
+      offWhy(b, off(b));
     }
     if (says.textContent !== SAYS[s]) says.textContent = SAYS[s];
     own.hidden = s !== "file";
     for (const { p, name, pick } of rows) {
       const has = f[p],
-        said = has ? has.name || t("Received") : t("Not chosen yet"),
+        said = p === now ? t("Reading the file…") : has ? has.name || t("Received") : t("Not chosen yet"),
         words = has ? CHANGE[p] : PICK[p];
       if (name.textContent !== said) name.textContent = name.title = said;
       if (pick.textContent !== words) pick.textContent = words;
-      pick.disabled = off;
+      offWhy(pick, off(pick));
     }
   });
-  return { source, both, why, CHANGE };
+  return { source, both, off, reading, CHANGE };
 }
 export type MeshSourceState = ReturnType<typeof meshSource>;

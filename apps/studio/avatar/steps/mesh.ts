@@ -14,7 +14,7 @@
 import { num, t } from "../../lang";
 import * as T from "three";
 import { h } from "../../ui/dom";
-import { button, WRAP } from "../../ui/button";
+import { button, offWhy, WRAP } from "../../ui/button";
 import { commands, type Command } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
@@ -296,7 +296,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
         ? t("No meshes yet: the agent builds the head and body in the Images step.")
         : again
           ? t("The agent is building the {PART_NAMES} again; this is the old one.", { PART_NAMES: PART_NAMES[again].toLowerCase() })
-          : s.state === "loading"
+          : s.state === "loading" || from.reading() === part()
             ? t("Reading the {PART_NAMES} mesh…", { PART_NAMES: PART_NAMES[part()].toLowerCase() })
             : s.state === "error"
               ? t("Could not read the {PART_NAMES} mesh: {error}", { PART_NAMES: PART_NAMES[part()].toLowerCase(), error: s.error ?? "" })
@@ -348,7 +348,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     }
     for (const b of mine) {
       b.hidden = b.dataset.part !== part();
-      b.disabled = !!from.why();
+      offWhy(b, from.off(b));
     }
   });
 
