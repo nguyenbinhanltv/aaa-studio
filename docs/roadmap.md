@@ -12,10 +12,6 @@ Studio v3 is complete (startup and the error screen, the game removed from the p
 
 | Task | Done when |
 |---|---|
-| `merge-batch.sh` follows the PR-only rule | Merges the branches into a batch branch and runs the gate; does not touch `main`; prints the push and open-PR commands |
-| Code matches the docs | `compare.ps1` drops `-b:a` with AAC; file header comments no longer point to old loops |
-| **Xóa** (delete) on the **Hiệu năng** (performance) panel can be undone | Ctrl+Z after **Xóa** brings the rows back |
-| The VFX test room uses the main scene's color grading | The test room's frame corners match the main stage within the image-compare threshold |
 | The sweeper reaches the missing parts | It sweeps commands with parameters, actions inside tabs and direct controls; 0 errors |
 
 ### 2. Xưởng nhân vật
@@ -43,7 +39,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 
 ### 5. Studio upgrade
 
-The deep dive of every Studio feature (2026-12-22, [findings](research/studio-features.md)) produced the [upgrade plan](planning/studio-upgrade.md): U0 correctness quick wins, U1 feedback and safety, U2 tools that work on today's content, U3 an interface pass per workspace, U4 structure. A [redesign with light and dark themes](planning/studio-redesign.md) replaced U3 (approved 2026-12-22). Both are merged (2026-12-23), but for a music volume (U3.6); the rounds and what they left open are in the [loop state](studio-loop-state.md).
+The deep dive of every Studio feature (2026-12-22, [findings](research/studio-features.md)) produced the [upgrade plan](planning/studio-upgrade.md): U0 correctness quick wins, U1 feedback and safety, U2 tools that work on today's content, U3 an interface pass per workspace, U4 structure. A [redesign with light and dark themes](planning/studio-redesign.md) replaced U3 (approved 2026-12-22). Both are merged (2026-12-23); the rounds and what they left open are in the [loop state](studio-loop-state.md).
 
 Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 and P9 come after P7. P10 needs P7–P9. P11 comes last.
 
