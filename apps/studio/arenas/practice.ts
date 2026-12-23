@@ -37,7 +37,7 @@ export interface PracticeCtx {
   sync(): void;
   /** The Studio's state now, and back to one (apps/studio/state.ts). */
   snapshot(): StudioState;
-  restore(s: StudioState): Promise<unknown>;
+  restore(s: Partial<StudioState>): Promise<unknown>;
   /** Studio v3 W7: the opponent the Phòng tập's browser keeps (apps/studio/arenas/practice-panel.ts). */
   against(): Opponent;
   prepareFighter(): Promise<(() => PracticeFighter) | null | undefined>;
@@ -104,6 +104,8 @@ export function practice(c: PracticeCtx) {
     saved = null;
     practice.leave();
     mode.set(false);
+    // The workspace of before, or the one just picked on the rail (apps/studio/mount/router.ts).
+    const to = c.snapshot().ws;
     practice.capture(false);
     root.classList.remove("studio-practice");
     bar.hidden = true;
@@ -111,8 +113,10 @@ export function practice(c: PracticeCtx) {
     cam.attach();
     c.choose(s.state.item);
     // "Tại chỗ" last, after the position: it holds the fighter where she stands then.
-    const { still, ...rest } = s.state;
-    await c.restore({ ...rest, still: false });
+    const { still, ws, arena, tab, dock, ...rest } = s.state;
+    // Another workspace keeps its own stage and tabs, and opens once more: choosing the item leaves Xưởng nhân vật.
+    await c.restore({ ...rest, ...(to === ws && { ws, arena, tab, dock }), still: false });
+    if (to !== ws) await c.restore({ ws: to });
     if (s.looped) c.loop(s.looped);
     host.pos.fromArray(s.pos);
     tl.setStill(still);

@@ -22,8 +22,8 @@
 // is the one the fight faces on entering (#hud[data-boss=fights], the bar's chip pressed, the fighter's keys on
 // the bar); the fighter row names the stand-in;
 // "HUD trận đấu" off takes #hud out of the page, in and out of captured control, and on puts it back; Đặt lại trận đấu
-// says "Reset"; Cho boss đánh flips; the arena row picks the ink-wash stage;
-// the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and its "Điều khiển
+// says "Reset"; Cho boss đánh flips; the arena row picks the ink-wash stage; a workspace
+// picked on the rail in the fight opens; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and its "Điều khiển
 // trực tiếp" button do the same.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -378,6 +378,18 @@ try {
     await p.click(`${panel} [data-arena="neutral-grid"]`); await w(300)
     r.stage = { ink, back: await e(() => window.__studio.arena().id), fighterButton: await e((s) => !!document.querySelector(s + ' [data-cmd="practice.fighter"]'), panel) }
     assert.deepEqual(r.stage, { ink: 'ink-wash-stage', back: 'neutral-grid', fighterButton: false }, 'the arena row: ' + JSON.stringify(r.stage))
+    // The rail in the fight: the workspace picked opens (choosing the item again on the way out leaves Xưởng nhân vật).
+    r.rail = []
+    for (const to of ['animation', 'charakuru', 'library']) {
+      await e(() => window.__studio.ui.show('ws:arena'))
+      await e(() => window.__studio.practice.enter())
+      await p.waitForFunction(() => window.__studio.practice.captured)
+      await p.click(`#studio [data-ui="ws:${to}"]`)
+      await p.waitForFunction(() => !window.__studio.practice.captured)
+      await w(1200)
+      r.rail.push(await e(() => { const s = window.__studio.snapshot(); return [s.ws, s.item, s.arena, document.querySelectorAll('[data-hook="toast"]').length] }))
+    }
+    assert.deepEqual(r.rail, [['animation', 'hiyuki', 'studio', 0], ['charakuru', 'hiyuki', 'studio', 0], ['library', 'hiyuki', 'neutral-grid:dark', 0]], 'a workspace picked in the fight')
     await p.close()
   }
 
