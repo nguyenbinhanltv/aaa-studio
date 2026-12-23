@@ -18,7 +18,7 @@ The loop may merge its own PRs under this gate (user, 2026-12-22). Everything el
 
 Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the upgrade plan.
 
-The [interface redesign](planning/studio-redesign.md) (rounds UX1 to UX15, approved 2026-12-22) is merged: its modules are done, and **studio-split** and **one-shell** no longer wait for it. Of U3.6 a music volume is left.
+The [interface redesign](planning/studio-redesign.md) (rounds UX1 to UX15, approved 2026-12-22) is merged: its modules are done, and **studio-split** and **one-shell** no longer wait for it. The music volume of U3.6 followed on 2026-12-23.
 
 Every module below is merged (2026-12-23). The full gate passed on `main` at c61f6da4, 84 of 84 steps. What each round left open is under the follow-ups; a new round needs a new module here first.
 
@@ -38,7 +38,7 @@ Every module below is merged (2026-12-23). The full gate passed on `main` at c61
 | workspace-chrome | Workspace-aware controls, empty states, tools reachable at 1366 | U3.1, U3.4 | merged | UX4, UX9 | #28, #39 |
 | transport | Transport with the scrub first, a timeline that scrubs | U3.2, U3.3 | merged | 8 | #23 |
 | practice | Phòng tập panel and the leftover game strings | U3.5, U3.7 | merged | UX13 | #42 |
-| audio | Bảng âm lượng on the kit, the audition panel | U3.6 (without a music volume), U3.11 | merged | UX12 | #41 |
+| audio | Bảng âm lượng on the kit, the audition panel | U3.6, U3.11 | merged | UX12 | #41 |
 | vfx-library | Thư viện VFX layout | U3.8 | merged | UX11 | #40 |
 | assets | Tài nguyên and the project panel on the kit | U3.9 | merged | UX6 | #33 |
 | character-sheet | Sổ nhân vật and Hiệu năng | U3.10 | merged | UX7 | #37 |

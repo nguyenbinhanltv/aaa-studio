@@ -127,7 +127,7 @@ function voicesOf(e, fn) {
   voices = []
   lastSrc = null
   fn()
-  const bus = (n) => (n === e.sfxBus ? 'sfx' : n === e.loopBus ? 'loop' : n === e.detailBus ? 'detail' : n === e.voiceBus ? 'voice' : e.sends.includes(n) ? 'send' + e.sends.indexOf(n) : n.kind)
+  const bus = (n) => (n === e.sfxBus ? 'sfx' : n === e.loopBus ? 'loop' : n === e.detailBus ? 'detail' : n === e.voiceBus ? 'voice' : n === e.musicBus ? 'music' : e.sends.includes(n) ? 'send' + e.sends.indexOf(n) : n.kind)
   return voices.map((v) => ({ rate: v.playbackRate.value, gain: v.amp.gain.value, to: v.amp.outs.map(bus) }))
 }
 
@@ -307,7 +307,7 @@ try {
     const setTrack = e.attachStudioAudio({}, 'hiyuki-r1-loi-giang')
     ctx.createGain = createGain
     assert.equal(node.gain.value, 0.5, 'a soundtrack plays at its track level')
-    assert(node.outs.includes(e.sfxBus), 'into the SFX bus')
+    assert(node.outs.includes(e.musicBus) && !node.outs.includes(e.sfxBus), 'into the music bus alone')
     m.engine.setProjectLevels({ ...LEVELS, 'hiyuki-r1-loi-giang': 0.25 })
     assert.equal(node.gain.value, 0.25, 'a new level reaches a playing soundtrack')
     setTrack('hiyuki-r1-anh-liet')

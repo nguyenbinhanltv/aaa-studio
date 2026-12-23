@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Merge a batch of Studio round branches and run one full gate on the result. main moves only on green.
+# Merge a batch of Studio round branches and run one full gate on the result. main never moves here: a green batch
+# reaches it through a pull request the user merges (AGENTS.md).
 #   bash tools/studio/merge-batch.sh <name> [<branch>...]
 # <name> names the gate: the build goes to work/<name>, the log to work/logs/<name>.log.
 # Run it in the main checkout, on main, with a clean tree. It merges each branch (--no-ff) into
 # codex/studio-batch-<name>, runs
 #   bash tools/test/suite.sh <name>   (each browser test queues for a test slot by itself)
-# and on green fast-forwards main to the batch branch and deletes that branch. On red, main is where it was
-# and the batch branch stays: fix on it, then run this again with the name alone.
+# and on green prints the two commands that push the batch branch and open its pull request. On red it names the
+# branch to fix: fix on it, then run this again with the name alone. The batch branch stays either way.
 # A conflict stops the batch before the gate. Merge codex/studio-batch-<name> into the round's branch in its own
 # worktree, resolve there, then run this again with the branches still to merge.
 # Nothing here pushes. (The fallback for tests/team.mjs without Blender's raw export, tools/studio/team-noraw.mjs,
 # went with Qingxiao on 2026-12-21.)
 # Where other sessions share the main checkout (the Windows machine), run it instead in a worktree of its own
 # on codex/studio-batch-<name> (bash tools/studio/worktree.sh add batch-<name> makes codex/studio-batch-<name>):
-# the main checkout never switches branch, and on green main takes the batch with git merge (a fast-forward
-# when nobody committed meanwhile), which leaves other sessions' uncommitted files alone.
+# the main checkout never switches branch, so other sessions' uncommitted files stay as they are.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 2
 [ $# -ge 1 ] || { sed -n 2,4p "$0"; exit 2; }
@@ -59,14 +59,13 @@ if [ -n "$(git status --porcelain)" ]; then
   git status --short
   die "the gate changed tracked files; still on $BATCH, main unchanged"
 fi
-if [ $RC = 0 ] && [ -n "$OWN" ]; then
-  git -C "$MAIN" merge -q --no-edit -m "Merge $BATCH (Studio batch)" "$BATCH" || die "could not merge $BATCH into main in $MAIN"
-  echo "merge-batch: GREEN, main at $(git -C "$MAIN" rev-parse --short main); remove this worktree, then git branch -d $BATCH"
-elif [ $RC = 0 ]; then
-  git switch -q main && git merge -q --ff-only "$BATCH" && git branch -q -d "$BATCH" || die "could not fast-forward main to $BATCH"
-  echo "merge-batch: GREEN, main at $(git rev-parse --short HEAD)"
-else
-  [ -n "$OWN" ] || git switch -q main
-  echo "merge-batch: RED, main unchanged at $(git rev-parse --short HEAD). Fix on $BATCH, then: bash tools/studio/merge-batch.sh $NAME"
+TIP="$(git rev-parse --short "$BATCH")"
+[ -n "$OWN" ] || git switch -q main
+if [ $RC != 0 ]; then
+  echo "merge-batch: RED at $TIP, main unchanged. Fix on $BATCH, then: bash tools/studio/merge-batch.sh $NAME"
   exit 1
 fi
+echo "merge-batch: GREEN at $TIP, main unchanged. To send it to main:"
+echo "  git push -u origin $BATCH"
+echo "  gh pr create --base main --head $BATCH"
+echo "Once the pull request is merged, remove the batch's worktree if it has one, then: git branch -d $BATCH"
