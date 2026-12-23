@@ -1,6 +1,7 @@
 #!/bin/sh
 # Makes or replaces the Secret `studio-login` on the cluster. Run it yourself: sh k8s/secrets.sh
-# It asks for the two values of the GitHub OAuth app (Settings > Developer settings > OAuth Apps). What you type for the
+# It asks for the two values of your app on GitHub (Settings > Developer settings). An OAuth App works as it is; a GitHub App
+# also needs Account permissions > Email addresses > Read-only, or every sign-in ends in an error 500. What you type for the
 # client secret does not show, and neither value is printed, saved in a file or kept in the shell's history. The key of the
 # session cookie is made here, new each time: replacing the Secret signs everyone out.
 set -eu
