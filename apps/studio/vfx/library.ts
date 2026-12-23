@@ -7,7 +7,7 @@
 // cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
 // that ignores accents, the groups in the browser, the chosen card's details in the inspector, "Thử trên sân" and "Đặt vào
 // cảnh" (place.ts) for the effects of vfx-scene-ok.json.
-import { loadOther, otherWords, t } from "../lang";
+import { loadOther, num, otherWords, t } from "../lang";
 import * as T from "three";
 import { base, catalog, sceneOk } from "virtual:vfx-vendor";
 import type { VendorEntry, VendorSource } from "./adapters/vendor";
@@ -186,6 +186,9 @@ const FILTERS = {
   source: { label: t("Source"), of: (e: Entry): string[] => [e.from], values: Object.entries(SOURCES).map(([id, s]) => [id, s.name]) },
 };
 type Filter = keyof typeof FILTERS;
+const gpuLine = ([middle, most]: [number, number]) => t("{middle} ms, {most} ms at most", { middle: num(middle), most: num(most) });
+/** Over 2 ms of GPU time seen close, and no lighter version of it that is under (tools/studio/vfx-cost.mjs). */
+const heavy = (e: Entry) => !!e.gpu && e.gpu[1] > 2 && !e.sceneDetail;
 /** How long the effect plays, at the speed the user gave it. */
 const lengthOf = (e: Entry) => `${+(e.seconds / (tweakOf(e.id).rate ?? 1)).toFixed(2)} s`;
 const CELL = { width: 164, height: 92 },
@@ -518,6 +521,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     row(t("Original name"), e.name, "name");
     row(t("Length", "time"), `${lengthOf(e)} · ${e.group}`, "length");
     row(t("Its own cost"), cost ? costLine(cost) : viewing ? t("measuring…") : t("measured when it is tried on the stage"), "cost");
+    if (e.gpu) row(t("GPU, seen close"), gpuLine(e.gpu) + (e.sceneGpu ? "; " + t("lighter in the scene: {ms}", { ms: gpuLine(e.sceneGpu) }) : ""), "gpu");
     if (placed?.entry.id === c.id) row(t("In the scene"), placed.cost ? costLine(placed.cost) : t("measuring…"), "scene-cost");
     row(t("Licence"), SOURCES[e.from].licence, "licence");
     row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, SOURCES[e.from].site + " ↗"), "page");
@@ -561,10 +565,11 @@ export function libraryPanel(ctx: LibraryCtx) {
             button({ variant: "ghost", size: "sm", cmd: "lib.copy", attrs: { title: t("Copy the effect's name, anchor, offset and scale to the clipboard") } }, t("Copy the settings")),
           ),
           h("p", { class: NOTE }, t("In the Studio's scene the colours differ from trying it alone, because ACES and bloom are added.")),
-          !!c.fx.sceneDetail && h("p", { class: NOTE }, t("In the scene it plays with less smoke and fewer sparks, so that the fight stays smooth.")),
+          !!c.fx.sceneDetail && h("p", { class: NOTE }, t("In the scene it plays a lighter version, with less fine detail, so that the fight stays smooth.")),
         ),
       );
-    } else kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: this effect has not passed the test in the Studio's scene (tools/studio/vfx-scene-ok.json).")));
+    } else if (heavy(c.fx)) kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: even its lightest version takes more of the GPU than a fight leaves for one effect.")));
+    else kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: this effect has not passed the test in the Studio's scene (tools/studio/vfx-scene-ok.json).")));
     props.replaceChildren(...kids.filter((k): k is Node => !!k));
   }
 

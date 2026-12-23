@@ -56,6 +56,13 @@ console.log('66 material samples and shared.js as in their manifest.json')
   assert.equal(Object.keys(presets).length, 120)
   assert.doesNotMatch(JSON.stringify(presets), /https?:|=>|function|<\w|__proto__/, 'a preset holds numbers and words only')
   for (const e of list.assets) assert(e.id.startsWith('eteru-') && presets[e.preset] && e.page.endsWith('?fx=' + e.preset), e.id)
+  // Its measured cost (tools/studio/vfx-cost.mjs): what is over 2 ms seen close plays in the scene at a lighter level under it,
+  // or stays in the room.
+  const placed = new Set(JSON.parse(readFileSync(join(root, 'tools/studio/vfx-scene-ok.json'), 'utf8')).ok)
+  for (const e of list.assets) {
+    assert(e.gpu?.length === 2 && e.gpu[0] <= e.gpu[1], e.id + ': no measured GPU time')
+    assert(e.sceneDetail ? e.sceneGpu?.[1] <= 2 : !e.sceneGpu && (e.gpu[1] <= 2 || !placed.has(e.id)), e.id + ': over 2 ms in the scene')
+  }
   const { eteruCatalog, vfxVendor } = await import('../tools/vite-vfx-vendor.ts')
   const module = readFileSync(join(eteru, 'effect.mjs'), 'utf8')
   const { served, assets } = eteruCatalog(root)
