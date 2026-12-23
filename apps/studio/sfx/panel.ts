@@ -19,7 +19,7 @@ import { icon } from "../ui/icons";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
 import { finds, fold } from "../ui/find";
-import { searchField, selectField } from "../ui/field";
+import { noMatch, searchField, selectField } from "../ui/field";
 import { effect, signal } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
@@ -70,8 +70,8 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     onChange: (v) => groupBy.set(v as GroupBy),
   });
   const list = h("div", { class: "sfx-list", role: "region", "aria-label": t("Sounds") });
-  const none = emptyState({ compact: true, class: "sfx-empty", hidden: true, say: t("No sound matches.") });
-  o.browser.replaceChildren(search, groupSelect.root, count, none, list);
+  const none = noMatch({ hook: "sfx-none", cmd: "sfx.clearFind", class: "sfx-empty", say: (text) => t("No sound matches “{text}”.", { text }) });
+  o.browser.replaceChildren(search, groupSelect.root, count, none.root, list);
   const mark = (id: string | undefined) => {
     for (const b of list.querySelectorAll<HTMLElement>(".sfx-row")) b.setAttribute("aria-pressed", String(b.dataset.sfx === id));
   };
@@ -120,7 +120,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
       },
       fill,
     );
-    none.hidden = ordered.length > 0;
+    none.show(query().trim(), ordered.length);
     mark(picked.peek()?.id);
   });
   effect(() => mark(picked()?.id));
@@ -377,6 +377,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   /** The sound whose row has the focus. */
   const rowInFocus = () => (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".sfx-row")?.dataset.sfx ?? null;
   commands.add(
+    { id: "sfx.clearFind", title: t("Clear the sound search"), group: t("SFX library"), enabled: () => !!query.peek(), run: () => (query.set((search.value = "")), search.focus()) },
     {
       id: "sfx.pick",
       title: t("Choose a sound in the SFX library"),

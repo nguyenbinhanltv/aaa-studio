@@ -8,6 +8,7 @@ import { h, uid, type Props } from "./dom";
 import { slider } from "./slider";
 import { select } from "./select";
 import { button } from "./button";
+import { emptyState } from "./bits";
 import { icon } from "./icons";
 import { history } from "./history";
 
@@ -242,6 +243,24 @@ export function selectField(o: { label: string; class?: string; hook?: string } 
   const s = select({ size: "sm", ...o, label: undefined });
   s.select.id = uid("sel");
   return { root: h("div", { class: o.class ?? "ui-numfield", data: { hook: o.hook } }, label(o.label, s.select.id), s.root), select: s.select };
+}
+
+/** What stands in a list's place when its search finds nothing: the words that found nothing, and the button that clears
+ *  them (`cmd`). `show` takes the words in the box and how many rows are left; with no words it says `empty`, or nothing. */
+export function noMatch(o: { cmd: string; say(text: string): string; empty?: string; hook: string; class?: string }) {
+  const say = document.createTextNode(""),
+    clear = button({ variant: "outline", size: "sm", cmd: o.cmd }, t("Clear the search")),
+    root = emptyState({ compact: true, hidden: true, hook: o.hook, class: o.class, say, actions: [clear] });
+  root.setAttribute("role", "status");
+  return {
+    root,
+    show(words: string, left: number) {
+      const said = left ? "" : words ? o.say(words) : (o.empty ?? "");
+      root.hidden = !said;
+      clear.hidden = !words;
+      if (said && said !== say.data) say.data = said;
+    },
+  };
 }
 
 /** A search box: type=search, named; Enter takes the first match, ArrowDown goes to it, Esc is the Studio's (it clears

@@ -7,7 +7,7 @@ import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
 import { button, TOOL } from "./ui/button";
 import { emptyState } from "./ui/bits";
-import { searchField } from "./ui/field";
+import { noMatch, searchField } from "./ui/field";
 import { select } from "./ui/select";
 import { slider } from "./ui/slider";
 import { history } from "./ui/history";
@@ -83,14 +83,12 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   commands.add({ id: "clip.clearFind", title: t("Clear the clip search"), group: t("Timeline"), enabled: () => !!filter, run: () => (clear(), search.focus()) });
   const rows = h("div", { class: "st-clips" });
   // Nothing matches: which words, and a way out. They stay when another item comes on stage, whose clips have other names.
-  const noneText = document.createTextNode(""),
-    none = emptyState({ compact: true, hidden: true, hook: "clip-none", say: noneText, actions: [button({ variant: "outline", size: "sm", cmd: "clip.clearFind" }, t("Clear the search"))] });
-  none.setAttribute("role", "status");
+  const none = noMatch({ hook: "clip-none", cmd: "clip.clearFind", say: (text) => t("No clip matches “{text}”.", { text }) });
   // A weapon, an empty stage or a model without animation: no list, so nothing to search either.
   // One whose file did not come has them, but not here.
   const withoutText = document.createTextNode(""),
     without = emptyState({ compact: true, hidden: true, hook: "clip-without", say: withoutText });
-  list.prepend(search, none, without, rows);
+  list.prepend(search, none.root, without, rows);
   /** The clips the search keeps, each group's clips together (Studio U0.2: a group whose clips are not next to each
    *  other no longer gets a second header). Groups keep the order of their first clip; clips keep theirs. */
   const shown = () => {
@@ -126,8 +124,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     without.hidden = !!host.clips().length || !(lost || host.whole());
     if (!without.hidden) withoutText.data = lost ? t("Its clips are in its file, which did not load.") : t("This item has no clip.");
     search.hidden = !without.hidden;
-    none.hidden = !filter || !!rows.childElementCount || !without.hidden;
-    if (!none.hidden) noneText.data = t("No clip matches “{text}”.", { text: filter });
+    none.show(without.hidden ? filter : "", rows.childElementCount);
   }
 
   // ---- Bar ------------------------------------------------------------------
