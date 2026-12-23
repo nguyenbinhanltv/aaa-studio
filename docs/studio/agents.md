@@ -79,7 +79,7 @@ node tools/studio/look.mjs '?project=studio-demo&ws=library&item=hiyuki&clip=che
 
 ### 3. Read the user's notes, answer one, write one
 
-`list_notes` with `waiting` gives those nobody answered, each with the link to its place, and `read_note` the picture the user drew on. When the change is done, `answer_note` with the state `fixed` and what you changed, in which file; `working` says that you are at it. A note that needs no change gets `fixed` too, with the reason. Only the user moves a note to `done`. `add_note` writes one on an item, a clip and a frame of it. The Studio shows both at once, with your program's name.
+`list_notes` with `waiting` gives those nobody answered, each with the link to its place, and `read_note` the picture the user drew on. When the change is done, `answer_note` with the state `fixed` and what you changed, in which file; `working` says that you are at it. Write only what was really changed: when somebody else did it, or you do not know what it was, say that. A note that needs no change gets `fixed` too, with the reason. Only the user moves a note to `done`. `add_note` writes one on an item, a clip and a frame of it. The Studio shows both at once, with your program's name.
 
 From the command line, for an agent that has no tools:
 
