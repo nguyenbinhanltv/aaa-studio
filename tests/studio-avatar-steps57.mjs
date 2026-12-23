@@ -16,7 +16,7 @@
 //   motion    Chạy thử: walk runs, pauses (Shift+U) and goes on, Đứng chờ and Đứng yên; a VRMA added runs; a file that
 //             is not a VRMA is refused with the Vietnamese words; Hoàn tất asks first (Hủy keeps Chạy thử, U0.5)
 //   clear     in each of the four steps the whole figure stands between the strip and the step's frame, at 1024x700 and
-//             1366x768
+//             1366x768, all through the walk
 //   memory    going through Rig, Biểu cảm, Chạy thử and Đã xong three times leaves the renderer's geometries and
 //             textures where they were; one WebGL context; an idle Chạy thử writes no DOM; no page errors
 //   size      a file of over a megabyte is written the page's way: 1,2 MB in Vietnamese, 1.2 MB in English
@@ -352,18 +352,27 @@ try {
       await run('avatar.step', p)
       await loaded(p)
       await page.waitForTimeout(900)
-      const look = () => v(() => {
+      // Over `ms`: the least room there is above the head and under the feet.
+      const look = (ms = 0) => v((ms) => new Promise((done) => {
         const box = (ui) => document.querySelector(`#studio [data-ui="${ui}"]`).getBoundingClientRect()
-        const f = window.__studio.avatar.figure()
-        return { head: Math.round(f.top - box('avatar-steps').bottom), feet: Math.round(box('avatar-frame').top - f.bottom), height: Math.round(f.bottom - f.top), shot: document.querySelector('#studio [data-act="shot"]').value }
-      })
+        const end = performance.now() + ms
+        let head = Infinity, feet = Infinity
+        const step = () => {
+          const f = window.__studio.avatar.figure()
+          head = Math.min(head, Math.round(f.top - box('avatar-steps').bottom))
+          feet = Math.min(feet, Math.round(box('avatar-frame').top - f.bottom))
+          if (performance.now() < end) requestAnimationFrame(step)
+          else done({ head, feet, height: Math.round(f.bottom - f.top), shot: document.querySelector('#studio [data-act="shot"]').value })
+        }
+        step()
+      }), ms)
       if (p === 'expressions') {
         const close = (report.clear[`${p} ${width}, close`] = await look())
         assert(close.shot === 'portrait' && close.head >= 0 && close.height > 1000, `Biểu cảm does not open on the head at ${width}x${height}: ` + JSON.stringify(close))
         await run('camera.shot', 'full')
         await page.waitForTimeout(900)
       }
-      const at = await look()
+      const at = await look(p === 'review' || p === 'finished' ? 1500 : 0) // the whole walk, not one moment of it
       report.clear[`${p} ${width}`] = at
       assert(at.shot === 'full' && at.head >= 0 && at.feet >= 0 && at.height > 250, `the figure in ${p} at ${width}x${height}: ` + JSON.stringify(at))
     }
