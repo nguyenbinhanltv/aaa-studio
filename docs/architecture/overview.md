@@ -88,7 +88,7 @@ The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns gro
 
 - `Project`: the registry's metadata (`id`, `name`, `entry`, `ownPage`, `capabilities`, `qa`), safe to read before anything starts.
 - `Integration`: `resources()` (assets, cue names, pins) and `start(services)`.
-- `StudioServices`: `project`, `canvas` (made by the Studio), `boot` (`step`, `handOver`; `done` is kept for old integrations and does nothing), `commands`, `button`, `pinnedModel`, and the two ways to end `start()`: `mount(stage)` hands the Studio a stage of the project's own, `standalone()` keeps the page the project's (a test page). If `start()` returns having called neither, the Studio opens its neutral stage (`apps/studio/project/neutral.ts`: the shared renderer, a lit empty scene, no capability).
+- `StudioServices`: `project`, `canvas` (made by the Studio), `boot` (`step`, `handOver`; `done` is kept for old integrations and does nothing), `commands`, `button`, `pinnedModel`, `lacks` (a file the signed-in account of a hosted Studio does not have, so that the project leaves its item out; on a person's own computer never true), and the two ways to end `start()`: `mount(stage)` hands the Studio a stage of the project's own, `standalone()` keeps the page the project's (a test page). If `start()` returns having called neither, the Studio opens its neutral stage (`apps/studio/project/neutral.ts`: the shared renderer, a lit empty scene, no capability).
 - `ProjectStage`: `scene`, `canvas`, `lights` (`packages/core/lights.ts`), `view(frame, each)` (the Studio's camera and clocks, once a frame), `rate()`, and optional `suspend`, `resume`, `dispose`. It also carries the contributions below.
 - `Clip`, `SceneItem`, `CameraFrame`.
 

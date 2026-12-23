@@ -87,7 +87,7 @@ The server takes one of two stores from its environment. With both named it does
 | Store | Set |
 |---|---|
 | A folder | `AAA_HOME`, and `AAA_BACKUPS`, `AAA_PRIVATE` |
-| PostgreSQL and a bucket | `AAA_DATABASE_URL` (as `studio_app`, straight to the database), `AAA_S3_ENDPOINT`, `AAA_S3_BUCKET`, `AAA_S3_KEY`, `AAA_S3_SECRET`, `AAA_ACCOUNT` (a UUID) |
+| PostgreSQL and a bucket | `AAA_DATABASE_URL` (as `studio_app`, straight to the database), `AAA_S3_ENDPOINT`, `AAA_S3_BUCKET`, `AAA_S3_KEY`, `AAA_S3_SECRET`, and either `AAA_ACCOUNT` (a UUID: one account behind the login of today) or what [accounts](#accounts) need |
 
 The programs that make the tables and move the store sign in as `studio_migrate`, the owner of the tables, and take the same names from their environment. They are in the image:
 
@@ -98,6 +98,43 @@ The programs that make the tables and move the store sign in as `studio_migrate`
 An account that has projects already is never written to. The copy on the volume is read only.
 
 `GET /healthz` on the health port says that the program runs. `GET /readyz` says that the store answers; the log says which of the two servers does not.
+
+## Accounts
+
+**Not in use yet.** With `AAA_AUTH_SECRET` set the server signs people in itself and everybody works in an account of their own. The login beside it (oauth2-proxy) then has to go: the server listens on every interface, and accepts only its own address in `AAA_ORIGIN`. It needs the store on PostgreSQL.
+
+| Set | What it is |
+|---|---|
+| `AAA_AUTH_SECRET` | At least 32 random characters. They sign the cookies; another value signs everybody out |
+| `AAA_GOOGLE_ID`, `AAA_GOOGLE_SECRET` | The app at Google: Google Cloud console > APIs & Services > Credentials > OAuth client ID, type "Web application", with the redirect address `<AAA_ORIGIN>/auth/callback/google` |
+| `AAA_GITHUB_ID`, `AAA_GITHUB_SECRET` | The app at GitHub: Settings > Developer settings > OAuth Apps, with the callback address `<AAA_ORIGIN>/auth/callback/github` |
+| `AAA_CONTACT` | The e-mail address on the page about personal data, for everybody to read |
+
+One of the two pairs is enough; a button appears for each that is there.
+
+**The owner first.** The account the store was moved to has nobody yet. This prints an invitation for it, and only once:
+
+```bash
+node apps/api/invite.ts "<your name>" <account> --owner
+```
+
+It runs in the Studio's pod, where the environment is right. Open the link, sign in, and the page **People** is there.
+
+**Then everybody else,** on **People** (`/people`): make an invitation, give Premium, close an account, see how much each uses. An invitation is a link that works once, for 14 days. [How many accounts the disk carries](../planning/hosted-accounts.md#how-many-accounts) is a limit you keep yourself: at the 75 % alarm send no more.
+
+- **Closing** an account signs the person out and keeps their work. **Deleting** is theirs to do, on their account page; it takes everything at once, and the encrypted copies let go of it within 30 days.
+- **At night,** at two in Vietnam, the server tidies: what was deleted longer ago than the plan keeps it, older history, versions of files above their limit. The log has one line, `tidied: …`.
+- **Nobody can sign in any more** when Google or GitHub is away. Who is signed in stays so.
+
+## One account back to an earlier moment
+
+When one person's work is damaged and the others must not lose theirs: restore the database to that moment under another name, beside the real one ([how](hosted-data.md#the-database-to-a-moment) it comes back; with another name for the cluster the real one stays), then
+
+```bash
+AAA_FROM_URL=<the restored one> AAA_ACCOUNT=<account> node apps/api/bring-back.ts
+```
+
+signed in as `studio_migrate`, like the move. It says what would change. With `--write` it does it: the account's rows as they were, and the files deleted since. A file that is gone for good stops it before anything is written.
 
 ## Going back to an earlier version
 
