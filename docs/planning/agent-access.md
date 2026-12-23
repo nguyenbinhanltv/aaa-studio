@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 is done (2026-12-24); AX2 is being built.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1, AX2 and AX3 are done (2026-12-24); AX4 and AX5 are next.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -9,7 +9,7 @@ The goal, in the user's words: other agents know the project better and use it t
 
 ## What is there today
 
-Read in the code and tried on 2026-12-23 with an empty store.
+Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3; items 6 and 9 are open.
 
 | | Today | Where |
 |---|---|---|
@@ -40,7 +40,9 @@ A round is worth something when an agent that has never seen the project gets fu
 | T5 · Add a model from a file, with its rights | Yes, 190 KB, in two calls no page describes. The page that seems to describe it leads to another list, where the Studio does not show the model | one call |
 | T6 · Make a project and see that it opens | Yes, 130 KB. Seeing that it opens needs a browser driven by a script | two calls |
 
-**After AX1 (2026-12-24).** A fresh Claude Code agent did all six on an empty store after reading 25 KB, 16 KB of it the two pages meant for it; T2 without saving, which the Studio cannot do yet. Codex, reading only, named the right way for all six after 16 KB. Both saw the project's skills. What they stumbled over is corrected on [the page](../studio/agents.md), except what belongs to AX2: the note tool opens the store itself instead of asking the running Studio, and prints its states in Vietnamese.
+**After AX1 (2026-12-24).** A fresh Claude Code agent did all six on an empty store after reading 25 KB, 16 KB of it the two pages meant for it; T2 without saving, which the Studio cannot do yet. Codex, reading only, named the right way for all six after 16 KB. Both saw the project's skills. What they stumbled over is corrected on [the page](../studio/agents.md); the rest, in the note tool, came with AX2.
+
+**After AX3 (2026-12-24).** A fresh clone with its packages, an empty store with two notes on it, and two plain questions that named no tool: what the project contains (T1), and which notes wait, with what their picture shows (the reading half of T3). Claude Code answered both rightly with 6 calls of the new tools and 21 KB read, Codex with 6 calls. Neither opened a file or ran a command. On a clone without its packages Claude Code told the user the one command to run. An earlier trial changed the tools: a note carries its link, `waiting` is one word instead of two calls, an item says how many clips play at each frame rate, and the two lists that were taken for the characters on the stage have other names. Tried on macOS only, not on Windows.
 
 A script runs all six through MCP in the gate. Claude Code and Codex, each starting fresh, run them at the end of every round; the page records what they managed, how many calls they made and how much they read.
 
@@ -92,8 +94,7 @@ Each round is one pull request with its own tests, and is useful alone.
 
 ## Risks
 
-- **Two parts of MCP version 2 may still move**: serving skills is marked experimental. The files in `.claude/skills` do the same job, so nothing depends on it.
-- **Codex does not say which specification it speaks.** The library answers both the old and the new one; the trial at the end of AX3 proves it in both programs.
+- **Serving skills over MCP may still move**: the library marks it experimental. The files in `.claude/skills` do the same job, and without that part the tools are served all the same.
 - **One writer at a time.** The API and the development server share a lock on the store. AX2's test keeps both running while an agent writes.
 - **Too many tools make an agent choose badly.** The count is part of the test: about ten for reading, ten for changing, five for the window.
 - **The other computer runs Windows.** Every round is tried there or says that it was not.
