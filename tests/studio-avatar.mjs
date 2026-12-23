@@ -215,6 +215,7 @@ try {
   assert(imported && (await byName('Nhập thử')), 'import')
   // The same file again is taken; the two rows say when each was last changed (or its id), the others nothing more.
   const twinsOf = (name) => v((n) => [...document.querySelectorAll('#studio [data-avatar]')].filter((r) => r.querySelector('[data-hook="avatar-name"]').textContent === n).map((r) => r.querySelector('[data-hook="avatar-twin"]').textContent), name)
+  await frames() // its row is drawn in the next frame
   assert.deepEqual(await twinsOf('Nhập thử'), [''])
   const twice = await v(() => window.__studio.commands.run('avatar.import', new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], 'Nhập thử.charakit')))
   await frames()
