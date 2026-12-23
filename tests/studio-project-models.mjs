@@ -479,7 +479,7 @@ try {
     // What uses a model: the view the project opens on, a note, a tool's data.
     const { state, revision } = await localEditor()
     await localEditor({ action: 'save', base: revision, state: { ...state, view: JSON.stringify({ ...JSON.parse(state.view || '{}'), item: GLB }) } })
-    const note = await fetch(origin + '/__studio/projects/studio-demo/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: { id: 'n1', item: GLB, text: 'Sửa chân', status: 'open' } }) })
+    const note = await fetch(origin + '/__studio/projects/studio-demo/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: { id: 'n20261223-080000-aaa', item: GLB, itemName: 'Hộp có clip', text: 'Sửa chân', status: 'new', created: '2026-12-23T08:00:00.000Z', updated: '2026-12-23T08:00:00.000Z', history: [] } }) })
     ok(note.ok, 'list: a note about the model: ' + note.status)
     await page.goto(origin + '/?project=studio-demo&manage')
     await d(`[data-asset="${glbModel.id}"]`).waitFor({ timeout: 30000 })
