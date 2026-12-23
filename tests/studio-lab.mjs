@@ -718,6 +718,20 @@ try {
     say('ref readout', JSON.stringify({ ...readout, quiet }))
     assert(readout.fps === 60 && clipFrame === barFrame && clipFrame === 30, 'the readout\'s clip frame is not the transport\'s: ' + JSON.stringify(readout))
     assert.equal(quiet.childList, 0, 'a held reference video writes into the drawer: ' + JSON.stringify(quiet))
+    // To a screen reader each slider says its value with what it counts, the clip's own too, and the video has a name.
+    const spoken = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#studio [data-pane="reference"] input[type="range"], #studio [data-hook="scrub"]')].map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-valuetext')])))
+    const sliders = { held: await spoken(), video: await page.evaluate(() => [window.__studio.ref.video.getAttribute('aria-label'), document.querySelector('#studio [data-pane="reference"] [data-hook="ref-fps"]').textContent.trim()]) }
+    await page.focus('#studio [data-pane="reference"] input[aria-label="Cỡ khung (Cạnh)"]'); await page.keyboard.press('ArrowRight')
+    sliders.moved = (await spoken())['Cỡ khung (Cạnh)']
+    await page.keyboard.press('ArrowLeft')
+    await page.evaluate(() => { document.activeElement?.blur(); window.__studio.tl.stop(false) }); await wait(500)
+    sliders.playing = await spoken()
+    await page.evaluate(() => { window.__studio.tl.stop(true); window.__studio.tl.seek(0.5) }); await wait(400)
+    say('ref sliders', JSON.stringify(sliders))
+    assert.deepEqual(sliders.held, { 'Thời điểm trong clip': readout.bar.replace('\n', ' '), 'Độ mờ (Chồng)': '50%', 'Cỡ khung (Cạnh)': '34%', 'Tua video': `frame ${await page.evaluate(() => window.__studio.ref.state().videoFrame)}/120`, 'FPS của video': null }, 'a slider says a bare number')
+    assert.equal(sliders.moved, '36%', 'the frame size as it moves')
+    assert.deepEqual([sliders.playing['Thời điểm trong clip'], sliders.playing['Tua video']], [null, null], 'a slider is written to while the clip plays')
+    assert.deepEqual(sliders.video, ['Video tham khảo', 'FPS của video'], 'the names of the video and of its rate')
     // The video's rate: Enter with nothing typed keeps the one before, and Ctrl+Z takes a new one back.
     const rateBox = '#studio [data-pane="reference"] [data-hook="ref-fps"] input[type="number"]'
     const rates = []

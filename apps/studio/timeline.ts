@@ -423,6 +423,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // Two lines (U3.2): the seconds over the frame; read as one ("1.51 s frame 91/736") by the tests and a screen reader.
     const s = clip ? `${at.toFixed(2)} s\nframe ${f}/${Math.round(clip.dur * fpsOf(clip))}` : t("No clip chosen");
     if (timeText.data !== s) timeText.data = s;
+    // Held, the scrub says it too, not a bare number of seconds; playing, it is told nothing.
+    attr(scrub.root, "aria-valuetext", clip && (stopped || ended) ? s.replace("\n", " ") : null);
   }
   /** A mark on the track at `at` seconds, `kind` its data-tick; a click goes there. */
   function mark(kind: "swing" | "cut" | "stop" | "cancel" | "hit" | "phase" | "note", at: number, title: string) {

@@ -98,6 +98,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       max,
       step,
       value: get(),
+      say: show,
       onInput: (v) => {
         set(v);
         out.textContent = show(v);
@@ -172,14 +173,14 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   own.append(back, scrub, fwd, ownOut);
 
   const rate = numberField({
-    label: "FPS video",
+    label: t("Video FPS"),
     min: 1,
     max: 240,
     step: 1,
     value: fps,
     hook: "ref-fps",
     attrs: { title: t("Frames per second of the video (usually 30 or 60)") },
-    onInput: (v) => change("fps", Math.round(v), "FPS video"),
+    onInput: (v) => change("fps", Math.round(v), t("Video FPS")),
     onCommit: history.seal,
   });
   rate.root.addEventListener("keydown", quiet);
@@ -356,6 +357,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   }
   function say() {
     put(ownText, loaded ? String(frameAt(video.currentTime)) : "");
+    // Held, the video's slider says the frame, not a bare number of seconds; playing, it is told nothing.
+    const held = loaded && video.paused ? `frame ${frameAt(video.currentTime)}/${Math.round(video.duration * fps)}` : "";
+    if (held !== (scrub.getAttribute("aria-valuetext") ?? "")) held ? scrub.setAttribute("aria-valuetext", held) : scrub.removeAttribute("aria-valuetext");
     if (!loaded) {
       put(readText, "");
       return;
