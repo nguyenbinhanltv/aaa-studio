@@ -410,7 +410,7 @@ try {
   const sample = async (id) => {
     await ran.evaluate((i) => window.__studio.vfx.open('materials', { id: i }), id)
     await ran.waitForFunction((i) => window.__studio.vfx.room()?.state?.id === i, id, { timeout: 30000 })
-    await ran.waitForTimeout(700)
+    await ran.waitForTimeout(1300) // the list looks at what is on view once a second
     return (await whose()).view
   }
   report.samples = [await sample(one)]

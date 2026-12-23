@@ -1,6 +1,6 @@
 # VFX library: new sources
 
-**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V3 and V4 approved the same day. V1 to V4 are built; what they cost is [below](#what-v4-built). V5 to V7 wait for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
+**Status: V1 and V2 approved by the user on 2026-12-23, with the one run of Eteru's catalogue in a closed container without network. V3 to V6 approved the same day. V1 to V5 are built; what they cost is [below](#what-v4-built). V7 waits for the user.** The library's 98 reference effects of that day are strong in large spells and have almost nothing for the small things a fight shows every second. This plan adds the two effects 00GameDevs published since, and 120 presets of a second source, Eteru. What both sources hold, and how it was read: [VFX sources](../research/vfx-sources.md).
 
 ## What is there today
 
@@ -93,6 +93,27 @@ The lighter levels were compared with the full ones by eye. Throat of the Ocean 
 
 **Worth a second look when the next ones are chosen:** Heavy Slash and Katana Draw draw nearly the same crescent. Critical Hit is the faintest, a puff of soft stars without a flash.
 
+## What V5 built
+
+40 more, 80 of Eteru now: a shield rush and a thrown blade, three ways to turn a blow back, a double jump, a dash and bloody boot prints, two of water, three of weather, two fires, a fault line, a stone ridge and a cracked wall, three buffs, three states of a body, three rewards, five shots, two shields, a portal, four ultimates and a tree. **Ultimates** is the one new group.
+
+34 of the 40 stay under 2 ms as they are. Five more play lighter in the scene, compared by eye, and one stays in the room:
+
+| Effect | Full: middle, highest ms | In the scene: middle, highest ms |
+|---|---|---|
+| Shield Rush · Iron | 0.2, 3.8 | level 2: 0, 1.0 |
+| Fire Whirl | 3.6, 3.7 | level 2: 1.6, 1.6 |
+| Fault Line · Source | 1.8, 2.3 | level 1: 1.2, 1.7 |
+| Stone Ridge · Source | 2.2, 3.4 | level 3: 0.8, 1.5 |
+| Foundry Phoenix | 1.5, 2.7 | level 2: 0.5, 1.0 |
+| Grassfire | 5.6, 7.4 | room only |
+
+Grassfire was measured five times at its lightest level: 1.7, 2.1, 2.1, 2.2 and 2.5 ms at its highest, so it is over. Stone Ridge was over at level 2 in four of five; at level 3 it keeps its stones and loses most of its dust.
+
+**The room's floor** now hides what is under the ground for Eteru's effects, as the scene's floor does: the stones of Fault Line and Stone Ridge wait there and showed through the grid. For 00GameDevs' effects it stays open, since three of them reach below it on their author's page.
+
+**Worth a second look:** Ashfall is a thin veil of specks, the faintest of these. Open Chest is a burst of gold dust without a chest.
+
 ## How Eteru comes in
 
 1. **One module, many settings.** The module is 4.28 MB, 1.29 MB compressed, once for all effects. It loads when the first Eteru effect is tried, never at start. Each effect is then a few hundred bytes of settings.
@@ -124,7 +145,7 @@ The other 4,810 presets (colour variants, repeats of what the library has, looks
 
 ## To decide
 
-1. **The order**: V1, then V2, then the rest if V2 holds. V1 and V2 approved on 2026-12-23, V3 and V4 the same day with V2's numbers; V5 to V7 are asked again after V4.
+1. **The order**: V1, then V2, then the rest if V2 holds. V1 and V2 approved on 2026-12-23, V3 and V4 the same day with V2's numbers, V5 and V6 with V4's; V7 is asked again after V6.
 2. **Running Eteru's catalogue once in the closed container** to write the settings. Approved on 2026-12-23.
 3. **How many**: the 120 in three waves, or only the first 40. The first 40 approved on 2026-12-23 (V4), then a look.
 4. **On the server**: Eteru's effects behind the login, as the 98 are. Its licence allows it. Proposed: yes.

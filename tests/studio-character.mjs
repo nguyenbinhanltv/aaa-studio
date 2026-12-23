@@ -560,7 +560,9 @@ try {
     await page.focus(box); await page.keyboard.press('Space'); await page.waitForTimeout(300)
     keys.space = await now(); await page.keyboard.press('Escape'); await page.waitForTimeout(200)
     await page.focus(box); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(500); keys.arrow = await now()
-    assert.deepEqual([keys.space, keys.arrow.item, keys.arrow.box], [same, 'ta-hoi-yen', true], 'Space or an arrow is not the choice box\'s own')
+    // On a Mac an arrow opens the list as Space does, the system's own menu, which a script cannot walk: nothing moves.
+    const mac = await page.evaluate(() => /mac/i.test(navigator.platform))
+    assert.deepEqual([keys.space, keys.arrow], [same, mac ? same : { ...keys.arrow, item: 'ta-hoi-yen', box: true }], 'Space or an arrow is not the choice box\'s own')
     // The Studio's: Ctrl+K, Alt+4, F6, and Esc for an open layer.
     await page.keyboard.press('Control+k'); await page.waitForTimeout(300); keys.ctrl = await ev(() => window.__studio.palette.shown); await page.keyboard.press('Escape'); await page.waitForTimeout(300)
     await page.focus(box); await page.keyboard.press('F6'); keys.f6 = await ev(() => document.activeElement?.closest('#studio > [data-ui]')?.dataset.ui)
@@ -670,7 +672,7 @@ try {
   // The guide and Ctrl+K name the group of these commands in the page's language.
   report.view.groups = await ev(() => { const l = window.__studio.commands.list(); return [[...new Set(l.filter((c) => c.id.startsWith('camera.')).map((c) => c.group))], l.filter((c) => c.group === 'Camera').map((c) => c.id)] })
   assert.deepEqual(report.view.groups, [['Góc máy'], []], 'a group of commands left in English')
-  assert.deepEqual(said, ['application', 'Hình trên sân', 'HIYUKI', 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Ctrl+↑ ↓ lại gần hoặc ra xa'])
+  assert.deepEqual(said, ['application', 'Hình trên sân', 'HIYUKI', (await page.evaluate(() => /mac/i.test(navigator.platform))) ? '⌘⇧← → ↑ ↓ xoay góc nhìn, ⌘↑ ↓ lại gần hoặc ra xa' : 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Ctrl+↑ ↓ lại gần hoặc ra xa'])
   const each = {}
   for (const key of ['Control+Shift+ArrowLeft', 'Control+Shift+ArrowRight', 'Control+Shift+ArrowUp', 'Control+Shift+ArrowDown', 'Control+ArrowUp', 'Control+ArrowDown', 'ArrowLeft', 'ArrowUp']) {
     const a = (await view()).cam

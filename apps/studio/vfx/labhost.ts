@@ -72,6 +72,8 @@ export type LabId = "arts" | "bloom" | "brush" | "koi" | "moon" | "tempest" | "t
 export interface Dressing {
   /** Show or hide the floor and its grid (Huyết Hoa's "Lưới sàn" layer). */
   floor(on: boolean): void;
+  /** Whether the floor hides what lies under the ground, for what the room shows now (dress()'s `solid`). */
+  solid?(on: boolean): void;
   /** Lục thức's lab tinted its background with the spell's colour; the shared stage keeps its own. */
   tint(color: T.ColorRepresentation, amount: number): void;
   /** Tam Ấn's lab let its background be picked; only its frozen backdrop takes it (the test's own colour). */
@@ -349,6 +351,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
           kits.add(follow);
           d = {
             floor: (on) => own.floor(on),
+            solid: (on) => own.solid(on),
             tint() {},
             hold(m) {
               held = m;
