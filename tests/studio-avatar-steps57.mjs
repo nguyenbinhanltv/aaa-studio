@@ -5,6 +5,7 @@
 //             Tệp VRM shows the file's bones, swaying bones and 13 expressions; the export line asks for Tác giả;
 //             an expression from the grid shows on the preview; Xuất VRM (avatar.exportVrm, its button) is off with
 //             its reason until Thông tin VRM names an author (U0.5)
+//             The sliders of Rig and Biểu cảm say their value with its unit to a screen reader
 //             The checkboxes and switches of Đã xong, Rig and Biểu cảm keep their own size, their words whole in the pane
 //   rig       on Rig the bones show and hide (Shift+B); a joint slider turns the arm by its degrees, Về tư thế đầu
 //             puts it back; Lắc thử moves the swaying hair
@@ -97,6 +98,13 @@ try {
     assert(got.length === count && got.every((b) => b.width <= 36 && b.inside && b.shown), `${where}: a checkbox or its words: ` + JSON.stringify(got))
   }
 
+  /** The sliders of the pane say their value as it stands beside them, with its unit. */
+  const spoken = async (where, count) => {
+    const got = await v(() => [...document.querySelectorAll('#studio [data-ui="avatar-late"] input[type="range"]')].filter((r) => r.checkVisibility()).map((r) => [r.getAttribute('aria-label'), r.getAttribute('aria-valuetext'), r.parentElement.querySelector('output').textContent]))
+    ;(report.spoken ??= {})[where] = got
+    assert(got.length === count && got.every(([, said, shown]) => said === shown && /\d(°|%)$/.test(said)), `${where}: a slider does not say its unit: ` + JSON.stringify(got))
+  }
+
   const glBefore = await v(() => window.__gl.length)
   await v(() => window.__studio.ui.show('panel:inspector'))
   await v(() => window.__studio.ui.show('ws:charakuru'))
@@ -174,6 +182,7 @@ try {
   await run('avatar.rigShake')
   const hair = await most('hair', 900)
   assert(hair > 0.5, 'Lắc thử does not move the hair: ' + hair)
+  await spoken('rig', 5)
   report.rig = { bones: p.bonesShown, springs: p.springsShown, arm: p.leftUpperArm, hair }
   say('rig: bones', p.bonesShown, 'swaying', p.springsShown, '· arm', p.leftUpperArm + '°', '· hair swings', hair.toFixed(2) + '°')
 
@@ -198,6 +207,7 @@ try {
   await run('avatar.faceBlink')
   assert.notEqual(await run('avatar.gazeRange', 2), true, 'Độ xoay mắt is written while reviewing')
   assert.equal((await late()).gazeScale, 1)
+  await spoken('expressions', 2)
   report.faces = { full, half, eye }
   say('faces: surprised', full, 'at 100%,', half, 'at 50% · eye turns', eye + '°')
 

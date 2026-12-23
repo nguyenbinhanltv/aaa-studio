@@ -140,6 +140,11 @@ export const GROUP = t("Character workshop");
 export const put = (el: HTMLElement, s: string) => {
   if (el.textContent !== s) el.textContent = s;
 };
+/** A slider's value in words, in the column beside it and for a screen reader, which would say the bare number. */
+export const putValue = (range: HTMLInputElement, out: HTMLElement, s: string) => {
+  put(out, s);
+  if (range.getAttribute("aria-valuetext") !== s) range.setAttribute("aria-valuetext", s);
+};
 /** A titled group of a step's tools. */
 export const section = (key: string, title: string, ...kids: Node[]) => h("section", { class: "avl-sec", data: { late: key }, "aria-label": title }, h("h4", { class: "avl-title" }, title), ...kids);
 /** A command's enabled() and why() for the late steps: in the workspace, on one of `places`, with the VRM loaded. */
