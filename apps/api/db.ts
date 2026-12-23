@@ -16,6 +16,7 @@ import { dirname, join, resolve, parse } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
+import { refusalOf, type Code } from './faults.ts'
 
 export const home = () =>
   resolve(process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local'))
@@ -26,15 +27,16 @@ export const id = z
 export const digest = z.string().regex(/^[a-f0-9]{64}$/)
 export const hash = (data: Buffer | string) => createHash('sha256').update(data).digest('hex')
 export const fingerprint = (data: unknown) => hash(JSON.stringify(data))
+/** A refusal; its status and its words are those of its code (faults.ts). */
 export class Fault extends Error {
   status: number
-  constructor(code: string, status = 422) {
+  constructor(code: Code) {
     super(code)
-    this.status = status
+    this.status = refusalOf(code).status
   }
 }
-export function ensure(ok: unknown, code: string, status = 422): asserts ok {
-  if (!ok) throw new Fault(code, status)
+export function ensure(ok: unknown, code: Code): asserts ok {
+  if (!ok) throw new Fault(code)
 }
 export type Row = Record<string, any>
 export function guardPath(file: string) {
@@ -90,7 +92,7 @@ export class Store {
       this.lock.exec('begin exclusive')
     } catch {
       this.lock.close()
-      throw new Fault('WRITER_BUSY', 409)
+      throw new Fault('WRITER_BUSY')
     }
     try {
       this.db = new DatabaseSync(guardPath(join(this.root, 'studio.sqlite')))
@@ -146,7 +148,7 @@ export class Store {
   }
   one(sql: string, ...args: SQLInputValue[]): Row {
     const row = this.get(sql, ...args)
-    ensure(row, 'NOT_FOUND', 404)
+    ensure(row, 'NOT_FOUND')
     return row
   }
   all(sql: string, ...args: SQLInputValue[]): Row[] {
@@ -182,9 +184,9 @@ export class Store {
   }
   bytes(p: string, h: string) {
     const file = this.object(p, h)
-    ensure(existsSync(file), 'MISSING_ARTIFACT', 409)
+    ensure(existsSync(file), 'MISSING_ARTIFACT')
     const data = readFileSync(file)
-    ensure(hash(data) === h, 'CHECKSUM_FAILED', 409)
+    ensure(hash(data) === h, 'CHECKSUM_FAILED')
     return data
   }
   audit(p: string, event: string, subject: string, detail: unknown) {

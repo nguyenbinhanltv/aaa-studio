@@ -102,8 +102,8 @@ export const sameRights = (a: Rights, b: Rights) => fingerprint(a) === fingerpri
 /** "May be shared" needs a maker and a licence, and a file that allows it. */
 export function checkRights(s: Store, project: string, r: Rights, hash: string) {
   if (r.scope !== 'redistributable') return
-  ensure(!fileTerms(s, project, hash).forbids, 'RIGHTS_FORBIDDEN', 422)
-  ensure(r.author && r.licence, 'RIGHTS_INCOMPLETE', 422)
+  ensure(!fileTerms(s, project, hash).forbids, 'RIGHTS_FORBIDDEN')
+  ensure(r.author && r.licence, 'RIGHTS_INCOMPLETE')
 }
 /** What the store writes down as the proof of a scope (at most 300 characters, never empty). */
 export const proofOf = (r: Rights) => ([r.licence, r.author, r.source].filter(Boolean).join('; ') || 'Local workspace only').slice(0, 300)

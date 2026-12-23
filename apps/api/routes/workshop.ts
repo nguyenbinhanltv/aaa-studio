@@ -1,0 +1,545 @@
+// The addresses of the character workshop. avatar/studio.mjs hands a call to the engine only when it is in this table, on
+// the local API and on the Studio's server alike; the handlers are the engine's own (avatar/server-*.mjs).
+import { z } from 'zod'
+import { digest } from '../db.ts'
+import { AT, HASH, route, time, whole, type Route } from './route.ts'
+
+const A = '/studio-api/v1/projects/{project}/avatars'
+const at = (rest = '') => ({ api: A + rest, studio: A + rest })
+const C = 'c_4k2m9x1a'
+const R = 'r_7d3kq0z8pa'
+const M = 'm_0a1b2c3d4e'
+const URL = '/studio-api/v1/projects/my-game/avatars/' + C
+const DAY = '2026-12-24T09:30:00.000Z'
+
+const character = z.string().regex(/^c_[0-9a-z]{8}$/).describe('The id of the character.')
+const request = z.string().regex(/^r_[0-9a-z]{10}$/).describe('The id of the request.')
+const WHO = { character }
+const VERSION = { character, version: whole.describe('Its number, from 1.') }
+/** Read with either key of a person; a change needs the owner's. */
+const READ = { hosted: true, who: ['owner', 'read'] } as const
+const WRITE = { hosted: true, method: 'POST', who: ['owner'] } as const
+/** The steps that make a character run on the user's own computer, so a hosted Studio refuses them (code "hosted"). */
+const OWN = { method: 'POST', who: ['owner'] } as const
+const LIST = { group: 'Characters' } as const
+const STEPS = { group: 'Making a character' } as const
+const AGENT = { group: 'Requests to an agent' } as const
+const REST = { group: 'Motions and settings of the workshop' } as const
+
+export const STEP = ['source', 'images', 'candidates', 'proportion', 'rig', 'expressions', 'review'] as const
+export const KIND = ['images', 'image-fix', 'models', 'regenerate', 'materials', 'rig', 'expressions', 'expressions-redo', 'free'] as const
+const step = z.enum(STEP)
+const Job = z
+  .looseObject({ id: request, kind: z.enum(KIND), stage: z.string(), from: z.string(), to: z.string().nullable(), steps: z.array(z.string()), index: z.number().int(), line: z.string(), progress: z.number(), error: z.unknown() })
+  .meta({ id: 'WorkshopJob', description: 'How far an agent is with a request.' })
+const item = {
+  id: character,
+  name: z.string(),
+  updatedAt: z.string(),
+  step: z.string().describe('Where the character is: ' + STEP.join(', ') + ', or finished.'),
+  level: z.number().int(),
+  finished: z.boolean(),
+  job: Job.nullable(),
+  thumb: z.strictObject({ kind: z.string(), url: z.string().nullable() }),
+  error: z.string().optional().describe('Why the character cannot be opened.'),
+}
+const Item = z.strictObject(item).meta({ id: 'Character', description: 'A character as the workshop\'s list shows it.' })
+const info = z.strictObject({
+  name: z.string().max(200),
+  author: z.string().max(2000),
+  version: z.string().max(2000),
+  contact: z.string().max(2000),
+  avatar: z.enum(['onlyAuthor', 'onlySeparatelyLicensedPerson', 'everyone']),
+  commercial: z.enum(['personalNonProfit', 'personalProfit', 'corporation']),
+  modify: z.enum(['prohibited', 'allowModification', 'allowModificationRedistribution']),
+  credit: z.enum(['required', 'unnecessary']),
+})
+const Detail = z
+  .looseObject({
+    ...item,
+    info,
+    vrmSize: z.number().int(),
+    gazeScale: z.number(),
+    integrated: z.boolean().describe('The expressions are on the body.'),
+    files: z.looseObject({ source: z.string().nullable(), vrm: z.string().nullable() }),
+  })
+  .meta({ id: 'CharacterDetail', description: 'One character with its model information and the addresses of its files.' })
+const xyz = z.strictObject({ x: z.number(), y: z.number(), z: z.number() })
+const proportion = z.strictObject({ bodyScale: z.number(), bodyOff: xyz, headScale: z.number(), headOff: xyz })
+const picture = z.looseObject({ url: z.string(), width: z.number().nullable(), height: z.number().nullable() })
+const source = z.enum(['tripo', 'agent', 'file'])
+const Early = z
+  .looseObject({
+    id: character,
+    updatedAt: z.string().nullable(),
+    source: picture.nullable(),
+    features: z.string(),
+    meshSource: source,
+    images: z.record(z.string(), picture.nullable()),
+    marks: z.looseObject({ items: z.array(z.unknown()) }),
+    threeView: z.looseObject({}),
+    production: z.looseObject({ phase: z.string() }).nullable(),
+    candidates: z.looseObject({}).nullable(),
+    assembled: z.array(z.looseObject({ role: z.string() })),
+    placements: z.looseObject({}),
+    proportion,
+  })
+  .meta({ id: 'EarlySteps', description: 'Everything the first four steps of a character show and save.' })
+const Request = z
+  .looseObject({
+    id: request,
+    characterId: character,
+    kind: z.enum(KIND),
+    from: z.string(),
+    to: z.string().nullable(),
+    stage: z.string().describe('preview, copied, lock, run, failed, done …'),
+    steps: z.array(z.string()),
+    index: z.number().int(),
+    line: z.string(),
+    progress: z.number(),
+    error: z.unknown(),
+    input: z.unknown(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'WorkshopRequest', description: 'What the user asked an agent to do for a character.' })
+const Versions = z
+  .strictObject({
+    id: character,
+    name: z.string(),
+    status: z.string(),
+    current: z.number().int(),
+    versions: z.array(
+      z.strictObject({
+        version: z.number().int(),
+        hash: digest,
+        bytes: z.number().int(),
+        created: time,
+        url: z.string(),
+        levels: z.array(z.strictObject({ url: z.string(), distance: z.number(), triangles: z.number() })).optional(),
+      }),
+    ),
+  })
+  .meta({ id: 'FinishedCharacter', description: 'A finished character: each of its versions, newest first, and the one the project uses.' })
+const Settings = z.strictObject({
+  language: z.enum(['ja', 'en', 'ko', 'zh-CN']),
+  theme: z.enum(['light', 'dark']),
+  agent: z.enum(['claude', 'codex']).nullable(),
+  imageMode: z.enum(['tripo', 'custom']).nullable(),
+  onboardedVersion: z.string().nullable(),
+})
+const settings = Settings.extend({ dataDir: z.string() }).strict()
+const ok = z.strictObject({ ok: z.literal(true) })
+const text = (what: string) => z.string().describe(what)
+
+const row = { id: C, name: 'Knight', updatedAt: DAY, step: 'rig', level: 3, finished: false, job: null, thumb: { kind: 'none', url: null } }
+const about = { name: 'Knight', author: 'Maker', version: '1.0', contact: '', avatar: 'everyone', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' }
+const zero = { x: 0, y: 0, z: 0 }
+const early = {
+  id: C,
+  updatedAt: DAY,
+  source: { url: URL + '/files/assets/source/front.png', width: 1024, height: 1536 },
+  features: 'Long hair',
+  meshSource: 'tripo',
+  images: { 'head-front': null },
+  marks: { seq: 0, items: [] },
+  threeViews: {},
+  threeView: {},
+  production: null,
+  candidates: null,
+  assembled: [],
+  placements: {},
+  proportion: { bodyScale: 1, bodyOff: zero, headScale: 1, headOff: zero },
+}
+const asked = { id: R, characterId: C, kind: 'images', from: 'source', to: 'images', stage: 'copied', steps: ['Draw the head in 4 views', 'Register the images'], index: -1, line: '', progress: 0, error: null, input: { features: 'Long hair' }, createdAt: DAY, updatedAt: DAY }
+const versions = { id: C, name: 'Knight', status: 'active', current: 1, versions: [{ version: 1, hash: HASH, bytes: 904812, created: AT, url: URL + '/versions/1.vrm' }] }
+const BROKEN = ['broken', 'broken_file', 'missing_file'] as const
+const CHANGES = [...BROKEN, 'busy', 'conflict', 'locked'] as const
+
+export const WORKSHOP = {
+  // ---- Characters ----
+  'characters.list': route({
+    ...LIST, ...READ, ...at(), method: 'GET', agent: 'look',
+    does: 'The characters in the workshop, the last changed first.',
+    answer: z.array(Item),
+    example: { answer: [row] },
+  }),
+  'characters.create': route({
+    ...LIST, ...WRITE, ...at(), agent: 'edit',
+    does: 'Starts a new character.',
+    body: z.object({ name: z.string().optional().describe('1 to 200 characters; "New character 1" and so on when left out.') }),
+    status: 201,
+    answer: Item,
+    errors: ['invalid_name'],
+    example: { body: { name: 'Knight' }, answer: { ...row, step: 'source', level: 0 } },
+  }),
+  'characters.import': route({
+    ...LIST, ...WRITE, ...at('/import'), agent: 'never',
+    does: 'Adds the character in a .charakit file.',
+    body: { type: 'application/octet-stream', is: 'the .charakit file' },
+    status: 201,
+    answer: Item,
+    errors: ['invalid_kit'],
+    example: { answer: row },
+  }),
+  'characters.read': route({
+    ...LIST, ...READ, ...at('/{character}'), method: 'GET', agent: 'edit',
+    does: 'One character, with what the model says about its maker and the addresses of its files.',
+    params: WHO,
+    answer: Detail,
+    errors: ['broken'],
+    example: { params: { character: C }, answer: { ...row, info: about, vrmSize: 0, gazeScale: 1, integrated: false, files: { source: null, vrm: null, expressions: null } } },
+  }),
+  'characters.rename': route({
+    ...LIST, ...WRITE, ...at('/{character}'), method: 'PATCH', agent: 'edit',
+    does: 'Gives a character another name.',
+    params: WHO,
+    body: z.strictObject({ name: z.string() }),
+    answer: Item,
+    errors: ['invalid_name', ...CHANGES],
+    example: { params: { character: C }, body: { name: 'Knight' }, answer: row },
+  }),
+  'characters.delete': route({
+    ...LIST, ...WRITE, ...at('/{character}'), method: 'DELETE', agent: 'never',
+    does: 'Puts a character in the bin; restore brings it back.',
+    params: WHO,
+    answer: ok.extend({ id: character }).strict(),
+    errors: ['in_use', 'locked'],
+    example: { params: { character: C }, answer: { ok: true, id: C } },
+  }),
+  'characters.restore': route({
+    ...LIST, ...WRITE, ...at('/{character}/restore'), agent: 'edit',
+    does: 'Takes a character back out of the bin.',
+    params: WHO,
+    answer: Item,
+    errors: ['conflict'],
+    example: { params: { character: C }, answer: row },
+  }),
+  'characters.duplicate': route({
+    ...LIST, ...WRITE, ...at('/{character}/duplicate'), agent: 'edit',
+    does: 'Makes a copy of a character.',
+    params: WHO,
+    body: z.object({ name: z.string().optional() }),
+    status: 201,
+    answer: Item,
+    errors: ['invalid_name', ...BROKEN],
+    example: { params: { character: C }, body: {}, answer: { ...row, id: 'c_9z8y7x6w', name: 'Knight (copy)' } },
+  }),
+  'characters.picture': route({
+    ...LIST, ...WRITE, ...at('/{character}/thumbnail'), method: 'PUT', agent: 'edit',
+    does: 'Sets the picture of a character in the list.',
+    params: WHO,
+    query: { kind: z.enum(['custom', 'snapshot']).default('custom') },
+    body: { type: 'application/octet-stream', is: 'a picture (PNG, JPEG, WebP, GIF) or a short video (MP4, WebM), at most 100 MB' },
+    answer: Item,
+    errors: ['invalid_thumbnail', ...CHANGES],
+    example: { params: { character: C }, answer: { ...row, thumb: { kind: 'image', url: URL + '/files/thumb/custom.png?v=1' } } },
+  }),
+  'characters.file': route({
+    ...LIST, ...READ, ...at('/{character}/files/{path}'), method: 'GET', agent: 'edit',
+    does: 'A file of a character\'s folder; it takes a byte range.',
+    params: { character, path: text('The path inside the folder, for example project.json.') },
+    answer: { type: 'application/octet-stream', is: 'the file, under its own type' },
+    errors: ['missing_file'],
+    example: { params: { character: C, path: 'project.json' } },
+  }),
+  'characters.vrm': route({
+    ...LIST, ...READ, ...at('/{character}/export.vrm'), method: 'GET', agent: 'never',
+    does: 'Exports a finished character as a VRM.',
+    params: WHO,
+    answer: { type: 'model/gltf-binary', is: 'the VRM' },
+    errors: ['not_finished', 'no_vrm', ...BROKEN],
+    example: { params: { character: C } },
+  }),
+  'characters.kit': route({
+    ...LIST, ...READ, ...at('/{character}/export.charakit'), method: 'GET', agent: 'never',
+    does: 'Exports a character with everything it was made from, to import elsewhere.',
+    params: WHO,
+    answer: { type: 'application/octet-stream', is: 'the .charakit file' },
+    errors: [...BROKEN],
+    example: { params: { character: C } },
+  }),
+  'finished.list': route({
+    ...LIST, ...READ, ...at('/versions'), method: 'GET', agent: 'edit',
+    does: 'The finished characters with their versions.',
+    answer: z.array(Versions),
+    errors: ['store_busy'],
+    example: { answer: [versions] },
+  }),
+  'finished.vrm': route({
+    ...LIST, ...READ, ...at('/{character}/versions/{version}.vrm'), method: 'GET', agent: 'edit',
+    does: 'The VRM of one version; send its ETag in If-None-Match and an unchanged one answers 304.',
+    params: VERSION,
+    or: 304,
+    answer: { type: 'model/gltf-binary', is: 'the VRM' },
+    errors: ['store_busy'],
+    example: { params: { character: C, version: 1 } },
+  }),
+  'finished.pick': route({
+    ...LIST, ...WRITE, ...at('/{character}/versions/{version}/pick'), agent: 'edit',
+    does: 'From now on the project uses this version.',
+    params: VERSION,
+    answer: Versions,
+    errors: ['store_busy'],
+    example: { params: { character: C, version: 1 }, answer: versions },
+  }),
+  'finished.level': route({
+    ...LIST, ...READ, ...at('/{character}/versions/{version}/lod/{level}.glb'), method: 'GET', agent: 'edit',
+    does: 'A lighter model of one version for seeing it from afar, once pipelines/avatar/lod.mjs has made them.',
+    params: { ...VERSION, level: z.enum(['1', '2']) },
+    or: 304,
+    answer: { type: 'model/gltf-binary', is: 'the model' },
+    errors: ['store_busy'],
+    example: { params: { character: C, version: 1, level: '1' } },
+  }),
+
+  // ---- Making a character ----
+  'steps.read': route({
+    ...STEPS, ...READ, ...at('/{character}/early'), method: 'GET', agent: 'edit',
+    does: 'What the first four steps hold: the source picture, the drawn images, the marks, the model candidates and the proportions.',
+    params: WHO,
+    answer: Early,
+    errors: ['broken'],
+    example: { params: { character: C }, answer: early },
+  }),
+  'steps.save': route({
+    ...STEPS, ...OWN, ...at('/{character}/early'), method: 'PATCH', agent: 'edit',
+    does: 'Saves what the user set in those steps. Send at least one field.',
+    params: WHO,
+    body: z.strictObject({
+      features: z.string().optional().describe('What of the picture has to stay.'),
+      marks: z.unknown().optional().describe('Places on the images to change, with a note each.'),
+      proportion: proportion.optional(),
+      threeView: z.unknown().optional().describe('How the three-view guide is shown.'),
+      meshSource: source.optional().describe('Where the meshes come from; chosen in the images step.'),
+      turn: z.enum(['head', 'body']).optional().describe('Turns the user\'s own model a quarter.'),
+    }),
+    answer: Early,
+    errors: ['bad_stage', 'rigged_model', 'bad_model', ...CHANGES],
+    example: { params: { character: C }, body: { features: 'Long hair' }, answer: early },
+  }),
+  'steps.source': route({
+    ...STEPS, ...OWN, ...at('/{character}/early/source'), method: 'PUT', agent: 'edit',
+    does: 'Sets the source picture of a character.',
+    params: WHO,
+    headers: { 'X-Filename': 'the file\'s name, percent-encoded; optional' },
+    body: { type: 'application/octet-stream', is: 'a PNG, JPEG or WebP, at most 20 MB' },
+    answer: Early,
+    errors: ['invalid_image', ...CHANGES],
+    example: { params: { character: C }, answer: early },
+  }),
+  'steps.overlay': route({
+    ...STEPS, ...OWN, ...at('/{character}/early/overlay/{image}'), method: 'PUT', agent: 'never',
+    does: 'Keeps the picture of one image with the user\'s marks drawn on it, for the agent to look at.',
+    params: { character, image: z.enum(['head-front', 'head-left', 'head-right', 'head-back', 'body-front', 'body-left', 'body-right', 'body-back']) },
+    body: { type: 'image/png', is: 'the picture; an empty body removes it' },
+    answer: ok,
+    errors: [...CHANGES],
+    example: { params: { character: C, image: 'head-front' }, answer: { ok: true } },
+  }),
+  'steps.model': route({
+    ...STEPS, ...OWN, ...at('/{character}/early/model/{part}'), method: 'PUT', agent: 'edit',
+    does: 'Gives the user\'s own FBX as the head or the body.',
+    params: { character, part: z.enum(['head', 'body']) },
+    headers: { 'X-Filename': 'the file\'s name, percent-encoded; optional' },
+    body: { type: 'application/octet-stream', is: 'a binary FBX without bones, at most 256 MB' },
+    answer: Early,
+    errors: ['bad_stage', 'rigged_model', 'bad_model', ...CHANGES],
+    example: { params: { character: C, part: 'head' }, answer: early },
+  }),
+  'steps.models': route({
+    ...STEPS, ...OWN, ...at('/{character}/early/model'), agent: 'edit',
+    does: 'Goes on to the check of the meshes once the head and the body are there.',
+    params: WHO,
+    answer: Early,
+    errors: ['bad_stage', 'not_ready', ...CHANGES],
+    example: { params: { character: C }, answer: early },
+  }),
+  'steps.info': route({
+    ...STEPS, ...OWN, ...at('/{character}/info'), method: 'PATCH', agent: 'edit',
+    does: 'Changes what the model says about its maker and what others may do with it. Send only what changes.',
+    params: WHO,
+    body: info.partial(),
+    answer: z.strictObject({ info }),
+    errors: ['invalid_name', ...CHANGES],
+    example: { params: { character: C }, body: { author: 'Maker' }, answer: { info: about } },
+  }),
+  'steps.gaze': route({
+    ...STEPS, ...OWN, ...at('/{character}/gaze'), method: 'PATCH', agent: 'edit',
+    does: 'Sets how far the eyes turn: 0.5 to 2.5 times.',
+    params: WHO,
+    body: z.object({ scale: z.number().min(0.5).max(2.5) }),
+    answer: z.strictObject({ gazeScale: z.number() }),
+    errors: [...CHANGES],
+    example: { params: { character: C }, body: { scale: 1.2 }, answer: { gazeScale: 1.2 } },
+  }),
+  'steps.review': route({
+    ...STEPS, ...OWN, ...at('/{character}/review'), agent: 'never',
+    does: 'The user goes on from the expressions to trying the character out.',
+    params: WHO,
+    answer: ok.extend({ id: character, step: z.literal('review') }).strict(),
+    errors: ['bad_stage', 'not_ready', ...CHANGES],
+    example: { params: { character: C }, answer: { ok: true, id: C, step: 'review' } },
+  }),
+  'steps.finish': route({
+    ...STEPS, ...OWN, ...at('/{character}/finish'), agent: 'never',
+    does: 'The user calls the character finished: its VRM is kept as a new version, ready for the project.',
+    params: WHO,
+    answer: ok.extend({ id: character, finished: z.literal(true) }).strict(),
+    errors: ['bad_stage', 'not_ready', 'no_vrm', ...CHANGES],
+    example: { params: { character: C }, answer: { ok: true, id: C, finished: true } },
+  }),
+  'steps.remake': route({
+    ...STEPS, ...OWN, ...at('/{character}/remake'), agent: 'edit',
+    does: 'Goes back to an earlier step, here or in a copy.',
+    params: WHO,
+    body: z.object({ from: step, copy: z.boolean().optional(), name: z.string().optional().describe('Of the copy.') }),
+    status: 201,
+    or: 200,
+    answer: Item,
+    errors: ['bad_stage', 'invalid_name', ...CHANGES],
+    example: { params: { character: C }, body: { from: 'images', copy: true, name: 'Knight 2' }, answer: { ...row, id: 'c_9z8y7x6w', name: 'Knight 2', step: 'images', level: 1 } },
+  }),
+
+  // ---- Requests to an agent ----
+  'requests.create': route({
+    ...AGENT, ...OWN, ...at('/requests'), agent: 'never',
+    does: 'The user asks for a step to be made: the answer holds the text to hand to an agent. One request at a time.',
+    body: z.object({
+      characterId: character,
+      kind: z.enum(KIND),
+      input: z.unknown().optional().describe('What the kind asks for, for example {"note": "…"}.'),
+      id: request.optional().describe('Of the draft this comes from.'),
+      text: z.string().optional().describe('The text, when the user changed it.'),
+      preview: z.boolean().optional().describe('Only a draft to read.'),
+    }),
+    status: 201,
+    or: 200,
+    answer: z.strictObject({ request: Request, text: z.string() }),
+    errors: ['bad_stage', 'request_busy', 'locked', 'not_ready', ...BROKEN],
+    example: { body: { characterId: C, kind: 'images' }, answer: { request: asked, text: '[AAA Studio] Knight …' } },
+  }),
+  'requests.current': route({
+    ...AGENT, ...READ, ...at('/requests/current'), method: 'GET', agent: 'look',
+    does: 'The request in progress, or null.',
+    answer: Request.nullable(),
+    example: { answer: asked },
+  }),
+  'requests.attach': route({
+    ...AGENT, ...OWN, ...at('/requests/{request}/attachment'), method: 'PUT', agent: 'never',
+    does: 'Adds a picture of the screen to the request.',
+    params: { request },
+    body: { type: 'application/octet-stream', is: 'a PNG, JPEG or WebP' },
+    answer: ok.extend({ name: z.string() }).strict(),
+    example: { params: { request: R }, answer: { ok: true, name: 'screen.png' } },
+  }),
+  'requests.begin': route({
+    ...AGENT, ...OWN, ...at('/requests/{request}/begin'), agent: 'asked',
+    does: 'The agent takes the request, or takes it up again; the character is locked until it ends. A character\'s id works in place of the request\'s.',
+    params: { request: z.string().describe('The id of the request, or of the character.') },
+    body: z.object({ kind: z.enum(KIND).optional() }),
+    answer: z.looseObject({
+      request: Request,
+      resumed: z.boolean(),
+      character: z.strictObject({ id: character, name: z.string(), folder: z.string(), project: z.string() }),
+      title: z.string(),
+      skills: z.array(z.string()),
+      make: z.string(),
+      attachments: z.array(z.string()),
+      language: z.string(),
+    }),
+    errors: ['request_done', 'cancelled', 'request_busy', 'bad_stage', ...BROKEN],
+    example: {
+      params: { request: R },
+      body: {},
+      answer: { request: { ...asked, stage: 'lock' }, resumed: false, character: { id: C, name: 'Knight', folder: `<AAA_HOME>/projects/my-game/avatars/${C}`, project: `<AAA_HOME>/projects/my-game/avatars/${C}/project.json` }, title: 'Make the images', skills: ['character-images'], make: 'Make 8 images from the source picture …', attachments: [], language: 'en' },
+    },
+  }),
+  'requests.progress': route({
+    ...AGENT, ...OWN, ...at('/requests/{request}/progress'), agent: 'asked',
+    does: 'The agent says which step it is at.',
+    params: { request },
+    body: z.object({ step: z.unknown().optional(), steps: z.unknown().optional(), line: z.string().optional().describe('What it is doing, in a few words.') }),
+    answer: ok.extend({ stage: z.string(), index: z.number().int(), progress: z.number() }).strict(),
+    errors: ['request_done', 'cancelled', 'bad_stage'],
+    example: { params: { request: R }, body: { step: 1, line: 'Drawing the head' }, answer: { ok: true, stage: 'run', index: 0, progress: 0 } },
+  }),
+  'requests.complete': route({
+    ...AGENT, ...OWN, ...at('/requests/{request}/complete'), agent: 'asked',
+    does: 'The agent is done; the character goes on to the next step when everything that step needs is there.',
+    params: { request },
+    answer: ok.extend({ step: z.string().nullable() }).strict(),
+    errors: ['request_done', 'cancelled', 'bad_stage', 'not_ready', ...CHANGES],
+    example: { params: { request: R }, answer: { ok: true, step: 'images' } },
+  }),
+  'requests.fail': route({
+    ...AGENT, ...OWN, ...at('/requests/{request}/fail'), agent: 'asked',
+    does: 'The agent cannot do it, and says why.',
+    params: { request },
+    body: z.object({ reason: z.string().optional() }),
+    answer: ok.extend({ stage: z.string() }).strict(),
+    errors: ['request_done', 'cancelled', 'bad_stage'],
+    example: { params: { request: R }, body: { reason: 'The picture shows two people' }, answer: { ok: true, stage: 'failed' } },
+  }),
+  ...ends(),
+
+  // ---- Motions and settings ----
+  'motions.list': route({
+    ...REST, ...READ, ...at('/motions'), method: 'GET', agent: 'look',
+    does: 'The motions of the project to try a character with.',
+    answer: z.array(z.strictObject({ id: z.string(), name: z.string(), url: z.string(), createdAt: z.string() })),
+    example: { answer: [{ id: M, name: 'Wave', url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma`, createdAt: DAY }] },
+  }),
+  'motions.add': route({
+    ...REST, ...WRITE, ...at('/motions'), agent: 'edit',
+    does: 'Adds a motion.',
+    query: { name: z.string().optional() },
+    body: { type: 'application/octet-stream', is: 'the VRMA file' },
+    status: 201,
+    answer: z.strictObject({ id: z.string(), name: z.string(), url: z.string() }),
+    example: { query: { name: 'Wave' }, answer: { id: M, name: 'Wave', url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma` } },
+  }),
+  'motions.file': route({
+    ...REST, ...READ, ...at('/motions/{motion}.vrma'), method: 'GET', agent: 'edit',
+    does: 'The file of a motion.',
+    params: { motion: z.string().regex(/^m_[0-9a-f]{10}$/) },
+    answer: { type: 'model/gltf-binary', is: 'the VRMA' },
+    example: { params: { motion: M } },
+  }),
+  'settings.read': route({
+    ...REST, ...READ, ...at('/settings'), method: 'GET', agent: 'edit',
+    does: 'The workshop\'s settings in this project, and the folder its characters are in.',
+    answer: settings,
+    example: { answer: { language: 'en', theme: 'light', agent: 'claude', imageMode: null, onboardedVersion: null, dataDir: '<AAA_HOME>/projects/my-game/avatars' } },
+  }),
+  'settings.save': route({
+    ...REST, ...WRITE, ...at('/settings'), method: 'PATCH', agent: 'never',
+    does: 'Changes some of the settings.',
+    body: Settings.partial(),
+    answer: settings,
+    errors: ['invalid_setting'],
+    example: { body: { agent: 'claude' }, answer: { language: 'en', theme: 'light', agent: 'claude', imageMode: null, onboardedVersion: null, dataDir: '<AAA_HOME>/projects/my-game/avatars' } },
+  }),
+  'settings.open': route({
+    ...REST, ...OWN, ...at('/settings/open-folder'), agent: 'never',
+    does: 'Opens the folder of the characters in the file manager of this computer.',
+    answer: ok.extend({ dataDir: z.string() }).strict(),
+    example: { answer: { ok: true, dataDir: '<AAA_HOME>/projects/my-game/avatars' } },
+  }),
+  'workshop.app': route({
+    ...REST, ...READ, ...at('/app'), method: 'GET', agent: 'asked',
+    does: 'Which engine answers here; an agent that was given no address looks for it with this.',
+    answer: z.strictObject({ name: z.string(), version: z.string(), appRoot: z.string() }),
+    example: { answer: { name: 'charakuru', version: '2.0.0', appRoot: '<this repository>' } },
+  }),
+}
+/** The three ways a request leaves the screen: the same call but for its last word. */
+function ends() {
+  const end = (word: string, does: string, errors: Route['errors'] = []) =>
+    route({ ...AGENT, ...OWN, ...at(`/requests/{request}/${word}`), agent: 'never', does, params: { request }, answer: Request.nullable(), errors: ['bad_stage', ...errors], example: { params: { request: R }, answer: null } })
+  return {
+    'requests.cancel': end('cancel', 'The user stops the agent.', ['request_done']),
+    'requests.dismiss': end('dismiss', 'The user puts a request that ended away.'),
+    'requests.close': end('close', 'The user closes a request past its time limit.', ['request_done']),
+  }
+}

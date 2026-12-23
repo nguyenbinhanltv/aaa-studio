@@ -1,0 +1,187 @@
+// Every refusal of the API, in one place: the status a code answers with, what happened, and what to do about it. The
+// store's server (server.ts), the Studio's server (tools/vite-project.ts, project-scope.ts), the hosted one (apps/host)
+// and the workshop (avatar/server-api.mjs) answer from here, so a code has one status everywhere, and the page of the API
+// (docs/reference/http-api.md) lists the same words. The Studio shows its own words, in the reader's language, by code
+// (apps/studio/project/errors.ts, apps/studio/avatar/api.ts).
+//
+// No dependency, not even Node's: the Vite configuration bundles this file.
+export interface Refusal {
+  status: number
+  /** What happened. */
+  message: string
+  /** What the caller can do. */
+  hint: string
+}
+type Row = [status: number, message: string, hint: string]
+
+const FAULTS = {
+  // Who asks, and how.
+  BAD_ORIGIN: [403, 'The call did not come to this server by its own address, or came from a page of another site.', 'Call http://127.0.0.1:<port> itself, without an Origin header.'],
+  UNAUTHORIZED: [401, 'The call has no session key, or one this server did not give out.', 'Send "Authorization: Bearer <key>" with the key in <AAA_HOME>/sessions/<project>/<role>.key. The server writes new keys each time it starts.'],
+  FORBIDDEN: [403, 'This key, or this caller, may not make this call.', 'See who may make it in the description of the API. The Studio\'s own routes answer only this computer, and want the header X-Studio: 1.'],
+  BAD_METHOD: [405, 'This address does not take this method.', 'See its methods in the description of the API.'],
+  BAD_TYPE: [415, 'The body is not marked as JSON.', 'Send "Content-Type: application/json", with nothing after it.'],
+  BAD_INPUT: [422, 'The data does not have the form this address takes.', 'See fieldErrors for the fields. Compare with the example in the description of the API. A write with an owner key also needs the header Idempotency-Key.'],
+  BODY_LIMIT: [413, 'The body is larger than this address takes.', 'Send less in one call: one model at a time, or a smaller file.'],
+  BAD_ACTION: [422, 'A worker\'s attempt has no such action.', 'Use input, heartbeat, complete, fail or cancel.'],
+  NOT_FOUND: [404, 'There is nothing at this address, or no such thing in this project.', 'Ask the list first (assets, contents, history) and use an id from it.'],
+  KEY_CONFLICT: [409, 'This Idempotency-Key was used before, for another call.', 'Use a new key for a new write. Repeat a key only to repeat the very same call.'],
+  BASE_REQUIRED: [412, 'The write does not say which revision it follows.', 'Send If-Match: "<n>" with the same number as "base": the head you read, 0 for the first.'],
+  STALE_BASE: [412, 'Someone saved after you read: the revision you follow is not the newest.', 'Read again, put your change on top of what you read, and send it with the new revision.'],
+
+  // The store.
+  BUSY: [409, 'Another write is going on in the store.', 'Wait a moment and send the same call again.'],
+  WRITER_BUSY: [409, 'Another program holds the store: it has one writer at a time.', 'Go through the local API when it is running. A backup or an import ends by itself.'],
+  DISK_FULL: [507, 'The disk has less than 128 MB left, or is full.', 'Free some space, then send the call again. Nothing was written.'],
+  STORE_UNAVAILABLE: [503, 'The project store cannot be read just now.', 'Check the disk and the store\'s folder (AAA_HOME), then try again.'],
+  PROJECT_NOT_OPEN_IN_API: [503, 'The local API holds the store but has not opened this project.', 'Restart the local API (npm run local). With AAA_PROJECTS set, name the project there too.'],
+  INTERNAL: [500, 'Something went wrong in the server.', 'Try again. If it stays, see the server\'s output.'],
+  MISSING_ARTIFACT: [409, 'A file of this version is not in the store any more.', 'Restore the store from a backup (docs/operations/local.md).'],
+  CHECKSUM_FAILED: [409, 'A file in the store does not have the content it was saved with.', 'Restore the store from a backup (docs/operations/local.md).'],
+  UNSAFE_PATH: [422, 'A folder on the way to the store is a link.', 'Set AAA_HOME to a real folder.'],
+  USE_LOCAL_DIRECTORY_OUTSIDE_REPO: [422, 'The store may not lie inside the program\'s folder or on a network drive.', 'Set AAA_HOME to a folder on this computer, outside the repository.'],
+  SHORT_WRITE: [422, 'The disk did not take the whole file.', 'Check the disk, then try again.'],
+  SQLITE_CONFIG: [422, 'The database did not take its settings.', 'Check that the store\'s folder is on a normal local disk.'],
+  NEWER_SCHEMA: [422, 'The store was last opened by a newer version of the program.', 'Update the program.'],
+  MIGRATION_GAP: [422, 'The store lacks a step of its own history.', 'Restore the store from a backup.'],
+  MIGRATION_CHANGED: [422, 'A step of the store\'s history is not the one it was made with.', 'Restore the program\'s .sql files, or the store from a backup.'],
+
+  // Projects.
+  BAD_PROJECT_ID: [400, 'The project id is not valid.', 'Use a to z, 0 to 9, - and _, up to 64 characters. List the projects to see their ids.'],
+  PROJECT_NOT_FOUND: [404, 'This project is not on this computer.', 'List the projects to see their ids.'],
+  PROJECT_UNSUPPORTED: [404, 'The project has only project.json; its Studio part (studio/index.ts) is missing.', 'Add projects/<id>/studio/index.ts and name it as "integration".'],
+  PROJECT_INVALID: [422, 'The project.json of this project breaks a rule.', 'The sentence says which one. Correct the file.'],
+  PROJECT_NOT_AUTHORIZED: [403, 'The project is on this computer but not in the list that may be opened (AAA_PROJECTS).', 'Only the owner of the computer changes that list.'],
+  NOT_EDITABLE: [403, 'The project has data only (AAA_PROJECTS) and no Studio workspace to edit it in.', 'Use the catalogue\'s routes (assets, bundles, releases) for it.'],
+  CAPABILITY_MISSING: [404, 'The project does not have what this tool needs.', 'Name the capability in projects/<id>/project.json if the project should have it.'],
+  PROJECT_CREATE_FAILED: [503, 'The local API did not make the project.', 'Check that the local API answers, then try again.'],
+  PROFILE_CONFLICT: [409, 'The store knows this project id with another profile.', 'Use another id, or the store the project was made in.'],
+  PROJECT_CONFLICT: [409, 'What the store holds here is not a document of the Studio.', 'Nothing was overwritten. Check which store this is (AAA_HOME).'],
+  UNKNOWN_ITEM: [422, 'The project has no such item, or the item has no such clip.', 'Read the contents of the project and use the ids in it.'],
+
+  // The working document.
+  UNKNOWN_MODEL: [422, 'The list names a model, or a version of one, that the store does not hold.', 'Read the document again and use the ids and versions in it.'],
+  BAD_MODEL: [422, 'The saved file of this model cannot be read.', 'Upload the model again, or go back to an earlier version of it.'],
+  INVALID_GLB: [422, 'The file is not a GLB or VRM (glTF 2.0, binary).', 'Export it again as a binary .glb or .vrm.'],
+  EXTERNAL_URI: [422, 'The model points at files outside itself.', 'Export it with every buffer and texture inside the one file.'],
+  BAD_PICTURE: [422, 'The picture is not a PNG, JPEG or WebP.', 'Send one of those, up to 1 MB.'],
+  MODEL_IN_USE: [409, 'The project still uses this model, or a package, a review or a job does.', 'Take it out of the list first. Nothing was deleted.'],
+  MODEL_IN_BACKUP: [409, 'A copy kept before a reset needs this model.', 'It stays as long as that copy. Nothing was deleted.'],
+  RIGHTS_INCOMPLETE: [422, 'A model that may be shared needs its maker and its licence.', 'Give author and licence, or leave the scope as it was.'],
+  RIGHTS_FORBIDDEN: [422, 'The terms inside the model\'s own file do not allow sharing it.', 'Keep it on this computer (scope "local-test" or "private").'],
+  RIGHTS_STALE: [409, 'The rights were written for another file than the one the model has now.', 'Read the document again and look at the new file first.'],
+  BAD_EXTENSION: [422, 'A tool\'s part of the document is not valid.', 'A part is { version, data } under an id such as "effects.levels", and data is plain JSON.'],
+  EXTENSION_LIMIT: [413, 'The document has too many parts, or one of them is too large.', 'Up to 64 parts of 500,000 characters each.'],
+  EXTENSION_CONFLICT: [422, 'A part came twice with two different changes: in "extensions" and in its old field.', 'Send it once, in "extensions".'],
+  BACKUP_FAILED: [503, 'The copy that is kept before a reset could not be written.', 'The document is unchanged. Check the disk, then try again.'],
+  NO_BACKUP: [422, 'There is no copy of that revision.', 'Use one of the revisions in "backups" of the document.'],
+
+  // The catalogue.
+  RESERVED_ASSET: [422, 'This id belongs to the Studio.', 'Save the document and its models through the editor route, or use another id.'],
+  EMPTY_FILE: [422, 'A file of the version is empty.', 'Send its content as base64.'],
+  DUPLICATE_FILE: [422, 'Two files have the same name.', 'Give each file of a version, and of what it depends on, a name of its own.'],
+  DUPLICATE_DEPENDENCY: [422, 'The version names one dependency twice.', 'Name each dependency once.'],
+  DEPENDENCY_CYCLE: [422, 'The versions depend on each other in a circle.', 'Take one of the dependencies out.'],
+  MIXED_REVISIONS: [422, 'Two versions of one asset are needed at once.', 'Let everything depend on the same version.'],
+  MIXED_CONTRACT: [422, 'The versions were made for different contracts.', 'Save them again with the server that runs now.'],
+  RIGHTS_DENIED: [403, 'The rights of a file do not allow this.', 'Only a file with scope "redistributable" goes into a package; the user decides that.'],
+  STALE_CANDIDATE: [409, 'The asset has a newer version than the one named.', 'Name the newest version.'],
+
+  // Packages, jobs and the worker.
+  STALE_PREVIEW: [409, 'The decision is about another preview than the one the package has now.', 'Read the review again and decide on what it shows.'],
+  CONTENT_REQUIRED: [409, 'The content has not been approved yet.', 'The user approves the content first, then the publishing.'],
+  APPROVAL_REQUIRED: [409, 'The package has not been approved for publishing.', 'The user approves the content, then the publishing.'],
+  APPROVAL_CHANGED: [409, 'An approval changed while the package was being published.', 'Read the review again, then publish again.'],
+  VERSION_CONFLICT: [409, 'This is not the next version, or its number is taken.', 'Publish the number after the last one.'],
+  MANIFEST_MISMATCH: [409, 'The published package has another hash than the one named.', 'Use the hash the publishing answered with.'],
+  BAD_PATH: [422, 'A file of the package has a name that is not allowed.', 'Use a to z, 0 to 9, - and _, and one extension.'],
+  EXTRA_FILE: [422, 'The published folder holds a file the package does not name.', 'Restore the store from a backup.'],
+  CANCELLING: [409, 'The job is being stopped.', 'End the attempt with "cancel".'],
+  LEASE_LOST: [409, 'The attempt is over, or its time ran out.', 'Claim a job again.'],
+  WRONG_OUTPUT: [422, 'The report does not list the files the job was given.', 'Report each file with its name, SHA-256 and size.'],
+  WRONG_BYTES: [422, 'A size in the report is not the file\'s.', 'Report the size of the file as it came.'],
+
+  // The finished characters.
+  BAD_AVATAR: [422, 'A character has an id that is not one.', 'An id is c_ and eight letters or digits.'],
+  BAD_VERSION: [422, 'The version is not a whole number from 1.', 'Use a number from the list of versions.'],
+
+  // Only at the command line (backup.ts).
+  NEW_LOCAL_DIRECTORY_REQUIRED: [422, 'The target exists already, or is on a network drive.', 'Name a new folder on this computer.'],
+  PUBLISH_PENDING: [422, 'A package is being published.', 'Start the local API once so it ends, then try again.'],
+  BAD_BACKUP: [422, 'The folder is not a backup of this program.', 'Name a folder that a backup made.'],
+  BAD_BACKUP_PATH: [422, 'The backup names a file outside itself.', 'Use another backup.'],
+  BACKUP_CHECKSUM: [422, 'A file of the backup does not have the content it was saved with.', 'Use another backup.'],
+  BAD_BYTES: [422, 'A file has another size than the store says.', 'Restore the store from a backup.'],
+  INTEGRITY_FAILED: [422, 'The database is damaged.', 'Restore the store from a backup.'],
+  RESTORE_MISMATCH: [422, 'What was restored is not what the backup holds.', 'Use another backup.'],
+  NO_DATABASE: [422, 'There is no store here to copy.', 'Set AAA_HOME to the folder of the store.'],
+} satisfies Record<string, Row>
+
+/** The workshop's codes: the engine it is made of answers { error: { code, message, hint } }, in lower case. */
+const WORKSHOP = {
+  bad_request: [400, 'The request is not valid.', 'Compare the body with the example in the description of the API.'],
+  bad_model: [400, 'This file cannot be read as a model. Export a binary FBX (7.4 or newer) with one or more meshes.', 'Send the bytes of the FBX itself.'],
+  rigged_model: [400, 'This FBX has bones. Export the meshes without the skeleton.', 'The workshop makes the skeleton itself, in a later step.'],
+  invalid_name: [400, 'Enter a name of 1 to 200 characters.', 'Send { "name": "…" }.'],
+  invalid_setting: [400, 'This setting value is not valid.', 'Read the settings to see their names and values.'],
+  invalid_kit: [400, 'This file cannot be imported as a Charakuru kit (.charakit).', 'Send the bytes of a file that export.charakit gave.'],
+  invalid_image: [400, 'This picture cannot be read. Choose a PNG, JPEG or WebP picture of at most 8192 px a side.', 'Send the bytes of the picture itself.'],
+  invalid_thumbnail: [400, 'Choose an image (PNG, JPEG, WebP, GIF) or a video (MP4, WebM) for the thumbnail.', 'Send the bytes of the file itself.'],
+  invalid_project: [400, 'The character data to save is not valid.', 'Read the character again and change only what the step makes.'],
+  forbidden: [403, 'This file cannot be opened.', 'A character serves only the files it lists. A write from the Studio\'s server wants the header X-Studio: 1.'],
+  hosted: [403, 'This step runs on your own machine, not on the server.', 'Open the project in the Studio on your own machine.'],
+  not_found: [404, 'The character or file was not found.', 'List the characters and use an id from there.'],
+  method_not_allowed: [405, 'This operation is not supported.', 'See the methods of this address in the description of the API.'],
+  busy: [409, 'Another save is in progress. Please try again in a moment.', 'Send the same call again.'],
+  conflict: [409, 'The character was changed by another operation. Reload and try again.', 'Read the character again first.'],
+  in_use: [409, 'Some files are in use, so the character could not be deleted. Close other apps (such as Blender) and try again.', 'Nothing was deleted.'],
+  not_finished: [409, 'Only finished characters can be exported as VRM.', 'The user finishes the character in the workshop.'],
+  no_vrm: [409, 'There is no VRM to export yet.', 'The character needs its last step, and an author in its information.'],
+  missing_file: [409, 'A file of this character is missing.', 'Make the step again that made the file.'],
+  locked: [409, 'The agent is working on this character. It cannot be changed until the work is done or stopped.', 'Read requests/current to see the work.'],
+  request_busy: [409, 'Another character is being worked on. Wait until that work is done.', 'Read requests/current to see which one.'],
+  cancelled: [409, 'Stopped. The user stopped this request in the app.', 'Stop working on it.'],
+  request_done: [409, 'This request has already ended.', 'Stop working on it.'],
+  not_ready: [409, 'The result is not complete yet. Register what the next step needs, then complete again.', 'See the text of the request.'],
+  bad_stage: [409, 'This request cannot do that now.', 'Read the character, or requests/current, to see the step it is at.'],
+  too_large: [413, 'The file is too large.', 'Send a smaller file.'],
+  broken: [422, 'The character data cannot be read.', 'Restore the character from an export or a backup.'],
+  broken_file: [422, 'A file of this character is damaged.', 'Make the step again that made the file.'],
+  internal: [500, 'Something went wrong. Please try again.', 'If it stays, see the server\'s output.'],
+  store_busy: [503, 'The store is busy.', 'Send the same call again in a moment.'],
+  project_not_open_in_api: [503, 'The local API holds the store but has not opened this project. Start the API again with the same list of projects.', 'Restart it with npm run local. With AAA_PROJECTS set, name the project there too.'],
+} satisfies Record<string, Row>
+
+export type Code = keyof typeof FAULTS
+export type WorkshopCode = keyof typeof WORKSHOP
+
+const known = (code: unknown): code is Code => typeof code === 'string' && Object.hasOwn(FAULTS, code)
+const refusal = ([status, message, hint]: Row): Refusal => ({ status, message, hint })
+export const refusalOf = (code: Code) => refusal(FAULTS[code])
+/** A refusal of the workshop; the registry's decision on a project comes there in lower case. */
+export const workshopRefusal = (code: string): Refusal | undefined => {
+  const upper = code.toUpperCase()
+  return Object.hasOwn(WORKSHOP, code) ? refusal(WORKSHOP[code as WorkshopCode]) : known(upper) ? refusalOf(upper) : undefined
+}
+export const CODES = Object.keys(FAULTS) as Code[]
+export const WORKSHOP_CODES = Object.keys(WORKSHOP) as WorkshopCode[]
+
+export interface Failure extends Refusal {
+  code: Code
+  /** The fields a body or a query got wrong. */
+  fields: PropertyKey[][]
+}
+/** What an error means to the caller; undefined for one this table does not know. */
+export function failureOf(error: unknown): Failure | undefined {
+  const e = error as { name?: string; message?: string; code?: string; errcode?: number; said?: string; issues?: { path: PropertyKey[]; message: string }[] } | undefined
+  const as = (code: Code, message = refusalOf(code).message, fields: PropertyKey[][] = []): Failure => ({ ...refusalOf(code), code, message, fields })
+  if (e?.name === 'ZodError' && e.issues) {
+    const [first] = e.issues
+    return as('BAD_INPUT', `${refusalOf('BAD_INPUT').message} ${first.path.length ? first.path.join('.') + ': ' : ''}${first.message}.`, e.issues.map((i) => i.path))
+  }
+  if (error instanceof SyntaxError) return as('BAD_INPUT', 'The body is not JSON.')
+  if (known(e?.code)) return as(e.code, e.message)
+  if (known(e?.message)) return as(e.message, e.said)
+  if (e?.code === 'ENOSPC' || e?.errcode === 13) return as('DISK_FULL')
+  if (e?.errcode === 5) return as('BUSY')
+}

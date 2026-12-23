@@ -1,6 +1,6 @@
 # AAA Studio local architecture
 
-The Studio stores project data in SQLite and a file store on the machine. It needs no Docker, database server, cloud account or Internet. Running, backup and restore: [AAA Studio local](../operations/local.md). Data ownership: [data](../operations/data.md). The Studio as a whole: [architecture](overview.md). Cloud: [postponed](../planning/cloud.md).
+The Studio stores project data in SQLite and a file store on the machine. It needs no Docker, database server, cloud account or Internet. Running, backup and restore: [AAA Studio local](../operations/local.md). Data ownership: [data](../operations/data.md). The Studio as a whole: [architecture](overview.md). Every address with an example: [the HTTP API](../reference/http-api.md). Cloud: [postponed](../planning/cloud.md).
 
 ## Processes and writers
 
@@ -11,6 +11,9 @@ flowchart LR
   Agent[Agent CLI] -->|the address in the request| Vite
   Vite --> Editor[editor.ts]
   Vite --> Avatars[avatar/studio.mjs]
+  Vite --> Notes[notes.ts]
+  API --> Notes
+  Store -.->|events.ts: a save| UI
   Avatars -->|when the backend holds the write lock| API
   Avatars --> Store
   Console[Admin page] -->|loopback, owner key| API[server.ts]
@@ -23,13 +26,18 @@ flowchart LR
   R --> I[Game importer]
 ```
 
-In the diagram: the Studio in the browser calls the Vite plugin, for the working document and for the characters; the agent CLI calls back the address its request names; the admin page uses the owner key, MCP the read key and the worker the worker key, all over loopback; the editor and the character routes go through the API when the backend holds the write lock; the Store (SQLite and the file store) writes the release folder, which the game's importer reads.
+In the diagram: the Studio in the browser calls the Vite plugin, for the working document and for the characters; the agent CLI calls back the address its request names; the admin page uses the owner key, MCP the read key and the worker the worker key, all over loopback; the editor and the character routes go through the API when the backend holds the write lock; the Store (SQLite and the file store) writes the release folder, which the game's importer reads. The user's notes are files that the Vite plugin, the API and the command line all keep through `notes.ts`. A save in the Store reaches every open window through `events.ts`.
 
 | Component | File | Role |
 |---|---|---|
 | Project registry | `apps/api/registry.ts` | The one list of projects and the one policy ([Projects](#projects)). Vite, the API, the avatar routes, MCP, the worker and the command line all ask it |
 | Store | `apps/api/db.ts` | Opens `studio.sqlite`, runs migrations, reads and writes the file store. Every write goes through here |
 | HTTP backend | `apps/api/server.ts` | Listens on `127.0.0.1`, port `AAA_PORT` (default 47831). Serves the API and the admin page |
+| Table of routes | `apps/api/routes/` | Every address of the three servers, once ([HTTP API](#http-api)) |
+| Table of refusals | `apps/api/faults.ts` | Every code with its status, sentence and hint |
+| Contents and history | `apps/api/contents.ts` | What a project contains and when it was saved, for a caller that only reads |
+| Notes | `apps/api/notes.ts` | The notes the user writes in the Studio ([Notes](#notes)) |
+| Stream of saves | `apps/api/events.ts` | Tells each save to who listens ([Told at once](#two-windows)) |
 | Editor | `apps/api/editor.ts` | Working documents of local and installed projects. The `tools/vite-project.ts` plugin calls it in dev and preview |
 | Characters | `apps/api/avatar/studio.mjs`, `apps/api/avatars.ts` | The character workshop's routes for each project and their SQLite index ([Characters](#characters)). The `tools/vite-avatars.ts` plugin and `server.ts` mount them |
 | Node client | `apps/api/client.ts` | HTTP client with a session key, used by MCP, the worker and the editor |
@@ -41,13 +49,13 @@ In the diagram: the Studio in the browser calls the Vite plugin, for the working
 
 ## Projects
 
-One registry, `apps/api/registry.ts`, decides which projects exist and which a process may open. It has no dependency beyond Node, so the Vite config bundles it and a clone without `apps/node_modules` still builds. Its users: `tools/project-packages.ts` (Vite: build inputs, optional plugins, `studioRegistry()`), `tools/vite-project.ts` (editor and decision routes), `tools/project-scope.ts` (notes, QA, VFX jobs, asset budgets), `tools/vite-avatars.ts` and `apps/api/avatar/studio.mjs` (characters), `apps/api/packages.ts` and `server.ts` (the API's sessions), `apps/api/client.ts` (MCP and the worker) and `tools/project-cli.mjs` (command-line tools).
+One registry, `apps/api/registry.ts`, decides which projects exist and which a process may open. It has no dependency beyond Node, so the Vite config bundles it and a clone without `apps/node_modules` still builds. Its users: `tools/project-packages.ts` (Vite: build inputs, optional plugins, `studioRegistry()`), `tools/vite-project.ts` (editor and decision routes), `tools/project-scope.ts` (notes, QA, VFX jobs, asset budgets), `apps/api/notes.ts` and `apps/api/events.ts` (where the store is), `tools/vite-avatars.ts` and `apps/api/avatar/studio.mjs` (characters), `apps/api/packages.ts` and `server.ts` (the API's sessions), `apps/api/client.ts` (MCP and the worker) and `tools/project-cli.mjs` (command-line tools).
 
 | Status | What it is | Opened |
 |---|---|---|
 | installed | `projects/<id>/project.json` with `"integration": "studio/index.ts"`: trusted code checked into the repository | Yes, unless the allow list leaves it out. Has a working document |
 | local | A project made in this editor: `local-<uuid>`, a row of `editor_projects` in `AAA_HOME` | Yes. Data only; has a working document |
-| listed | An id the owner names in `AAA_PROJECTS` that is neither of the above (a character store, for example) | Yes, data only: catalog API and characters, no working document (`NOT_EDITABLE` in Vite, `FORBIDDEN` in the API) |
+| listed | An id the owner names in `AAA_PROJECTS` that is neither of the above (a character store, for example) | Yes, data only: catalog API and characters, no working document and no notes: `403`, with `NOT_EDITABLE`, except that the API says `FORBIDDEN` for the document |
 | not authorized | An installed package the allow list leaves out | No: `403 PROJECT_NOT_AUTHORIZED` on every route |
 | unsupported | `project.json` without an integration | No: `404 PROJECT_UNSUPPORTED` on every route, unless listed |
 | invalid | A manifest that claims an integration but breaks a rule; two packages with `"legacy": true` | No: `422 PROJECT_INVALID`; a build stops on it |
@@ -70,7 +78,17 @@ One registry, `apps/api/registry.ts`, decides which projects exist and which a p
 
 **Optional services follow capabilities.** `vite.config.ts` starts the VFX library plugin, its thumbnails, the VFX jobs and the asset budgets only when an installed package declares the capability. Without `vfx-library` the two virtual catalogues are empty and nothing under `vendor/` is read, so a project without VFX builds on a machine without `vendor/`; with it, a missing manifest or a wrong SHA-256 stops the build as before. Notes and QA (Studio's own) open for installed and local projects.
 
-**Routes.** `GET /__studio/projects/<id>` answers the decision (`{id, status, kind, editable, capabilities, code, message}`); `GET /__studio/registry` lists every project known here with its decision; `GET /__studio/projects` still lists only the local projects (`[{id, name}]`). The API's `capabilities` adds `kind`, `editable` and `features` (the declared capabilities).
+**Routes of the Studio's server** (`tools/vite-project.ts`), the same in dev, preview and on the hosted server. All ask for a call from this computer to its own address, and for the header `X-Studio: 1`; a refusal has the status, sentence and hint of its code in `apps/api/faults.ts`.
+
+| Address | GET | POST |
+|---|---|---|
+| `/__studio/registry` | Every project known here, with its decision | - |
+| `/__studio/projects` | The projects made in this editor: `[{id, name, models}]` | Makes one: `{name}` gives `{id, name}` |
+| `/__studio/projects/<id>` | The decision: `{id, status, kind, editable, capabilities, http, code, message}`, with the status of its code | - |
+| `/__studio/projects/<id>/editor` | The working document | A command of it: save, reset, restore, and what reads models |
+| `/__studio/projects/<id>/events` | Each save as it happens. Needs no header, because a page's `EventSource` cannot send one | - |
+
+Another method answers `BAD_METHOD` (405). The API's `capabilities` adds `kind`, `editable` and `features` (the declared capabilities).
 
 **Command line.** `tools/project-cli.mjs` `cliProject()` takes `--project <id>` or `AAA_PROJECT`, checks it with the same registry and the capabilities a tool needs, and gives write paths under `work/<id>/`. There is no hidden default project. Tools written before projects keep one documented fallback, the legacy package, and say on stderr which project they took: `tools/capture.mjs`, `tools/probe.mjs`, `tools/trace.mjs` (need `practice`), `tools/studio/golden.mjs`, `tools/studio/manifest.mjs` (and the catalog tools through `tools/studio/selected-package.mjs`), `tools/studio-note.mjs` (also local projects). MCP and the worker have no fallback: `AAA_PROJECT` is required.
 
@@ -78,14 +96,14 @@ Tests: `apps/api/tests/registry.test.ts` (manifest rules, every status, the poli
 
 ## Store
 
-- **Data root.** `AAA_HOME`, default `%LOCALAPPDATA%\AAAStudio\local`. The Store refuses a root inside the repo or on a UNC network path.
+- **Data root.** `AAA_HOME`, default `%LOCALAPPDATA%\AAAStudio\local`, on macOS and Linux `~/AAAStudio/local`. The Store refuses a root inside the repo or on a UNC network path.
 - **Connection.** `foreign_keys=ON`, `journal_mode=WAL`, `synchronous=FULL`, `busy_timeout=2500`. The Store checks FK and WAL again after turning them on. Each write transaction opens with `BEGIN IMMEDIATE`. A lock wait timeout returns `BUSY` (409, with `retryable`).
 - **Migrations.** Seven files, `001-catalog.sql`, `002-release.sql`, `003-jobs.sql`, `004-requests.sql`, `005-avatars.sql`, `006-avatar-current.sql`, `007-editor-projects.sql`, each in one transaction. `schema_migrations` stores a checksum after normalizing line endings. The Store refuses an edited migration (`MIGRATION_CHANGED`), a schema newer than the code (`NEWER_SCHEMA`) or a missing step (`MIGRATION_GAP`). Before upgrading an old store, the Store copies the DB to `before-v<N>-<uuid>.sqlite` with `VACUUM INTO`.
 - **Files.** Every path goes through `guardPath`: it refuses symlinks, junctions and paths with the wrong letter case. New files are created with the `wx` flag, mode 0600, and `fsync`. Overwrites use a temporary file and then a rename. Reading an object always checks its SHA-256 (`CHECKSUM_FAILED`, `MISSING_ARTIFACT`).
 
 ### Tables
 
-27 business tables, all `STRICT`, plus `schema_migrations`. Every project table uses a composite key that starts with `project`, so two projects with the same asset id cannot read each other's data.
+28 business tables, all `STRICT`, plus `schema_migrations`. Every project table uses a composite key that starts with `project`, so two projects with the same asset id cannot read each other's data.
 
 ```mermaid
 erDiagram
@@ -117,7 +135,7 @@ erDiagram
 |---|---|---|
 | `001-catalog.sql` | `projects`, `project_profiles`, `move_contracts`, `assets`, `asset_versions`, `rights`, `blobs`, `version_files`, `dependencies`, `import_map`, `audit_events` | A revision is unique per project, asset and hash. Rights are `private`, `local-test` or `redistributable`, with evidence. Dependencies point to a specific revision |
 | `002-release.sql` | `bundles`, `bundle_items`, `reviews`, `approvals`, `qa_runs`, `releases`, `release_pins` | A review decision is `approved` or `changes_requested`, append-only, never edited. A release is in the state `publishing`, `published` or `revoked` |
-| `003-jobs.sql` | `jobs`, `job_attempts`, `job_inputs`, `job_outputs`, `notes` | A job is unique per project and request key. An attempt stores the worker, the token hash and the lease expiry. Notes are tied to a revision and a frame |
+| `003-jobs.sql` | `jobs`, `job_attempts`, `job_inputs`, `job_outputs`, `notes` | A job is unique per project and request key. An attempt stores the worker, the token hash and the lease expiry. `notes` holds the remarks of the admin page on a revision and a frame, not the [notes of the user](#notes) |
 | `004-requests.sql` | `requests` | Results of write commands by `Idempotency-Key` |
 | `005-avatars.sql` | `avatars`, `avatar_versions` | One row per character of a project, tied to its asset: name, state (`active`, `broken`, `trashed`), step, level, finished, the request on it. A finished VRM is unique per character and hash, numbered from 1, and points to a blob |
 | `006-avatar-current.sql` | `avatar_current` | The version of each character the project uses, pointing to one of its `avatar_versions`; without a row, the newest is used |
@@ -135,13 +153,13 @@ erDiagram
   projects/<project>/releases/<name>/<version>/      manifest.json and the package files
   projects/<project>/published.json                  list of published releases
   projects/<project>/backups/<uuid>.json             copy taken before the working document is reset
-  projects/<project>/annotations/                    Studio notes and images
+  projects/<project>/annotations/                    the user's notes: notes.json, notes.md, shots/<note>.jpg
   projects/<project>/pictures/<sha256>               a model's picture, by the SHA-256 of its file; drawn again when lost, in no backup
   projects/<project>/avatars/c_xxxxxxxx/             one character: project.json and its files
   projects/<project>/avatars/settings.json  request.json  motions/  .trash/
 ```
 
-The notes in the tree, in order: the release being built; manifest.json and the bundle's files; the list of published releases; a copy taken before the working document is reset; Studio notes and images; one character's folder; the project's workshop settings, its one agent request, its motions and its deleted characters.
+The notes in the tree, in order: the release being built; manifest.json and the bundle's files; the list of published releases; a copy taken before the working document is reset; the user's notes, the same to read, and their pictures; the models' pictures; one character's folder; the project's workshop settings, its one agent request, its motions and its deleted characters.
 
 Objects are stored by SHA-256, once per project. The integration run creates its own store in `pilot/run-*` next to AAA_HOME.
 
@@ -159,6 +177,8 @@ Over HTTP, the create-revision command also needs an `If-Match` header equal to 
 ## Studio working document
 
 `tools/vite-project.ts` accepts installed packages and IDs from `editor_projects`. A read-only listing leaves an absent store untouched. If the local API owns the writer lock, the bridge uses the local create key for `POST /studio-api/v1/editor-projects`. The new project gets independent role keys. Project credentials and the create key stay on the machine. The per-project owner route handles saves and rejects stale revisions.
+
+A saver may say who it is in the header `X-Studio-By`: a name of at most 80 characters, percent-encoded. The Studio sends `Studio`. The name and the command stand in the metadata of the revision, `GET .../history` lists them, and a window tells them when another program saved. A name proves nothing: whoever has the key may write any. A save without one is stored exactly as before.
 
 `editor()` in `apps/api/editor.ts` saves the state of the selected project as a `private` revision of the `studio-editor` asset, in the file workspace.json. The shared document holds what every project has: the note, labels, removed catalog items, the view and the model list; the revision, backups and permissions are the store's. Each tool's data is a part of it ([document extensions](#document-extensions)).
 
@@ -181,14 +201,15 @@ A tool's data is a part, `extensions[id] = { version, data }`. The contract is `
 - **The server** checks only a part's id, its version (an integer from 1) and its size: at most 500,000 characters (a string's length, other data's JSON), at most 64 parts. It never reads the data and keeps every part it holds or is sent. A bad id or shape answers `BAD_EXTENSION` (422), a part or count over the limit `EXTENSION_LIMIT` (413); the whole save is refused and the document stays at its revision.
 - **The Studio** saves each registered tool's `capture()` and every other part exactly as it came, so a part whose tool is not installed on the page survives the save and comes back when the tool returns. A part that is too large or fails `valid()` keeps its saved value and the panel names it in Vietnamese after the save; a part saved by a newer version of its tool is kept and not overwritten.
 - **The Studio's own parts** (`apps/studio/project/parts.ts`): `cue-levels` (the project's level of each sound, 0 to 2, by key of its sound registry (Studio Demo: `projects/studio-demo/content/audio/registry.ts`), set in the project panel or Thư viện SFX and applied through `Integration.resources().levels` on every play path) and four that tools keep in this browser, mirrored to the browser key whether or not the tool's code is loaded: the presets `vfx.presets` (Kỹ năng VFX), `shader.presets` (Shader) and `prism.presets` (the Prism room), and `vfx.effects` (what was changed in the effects of Thư viện VFX). On a Studio page an opened document fills those keys, with this browser's unsaved presets on top, and a save reads them; the launcher reads them only for a project's first save.
-- **Format 1.** Before parts, `cue-levels` and the three presets were fields of workspace.json (`cues`, `presets`, `shaders`, `prism`). They stay the stored form of their parts at version 1: a document that uses no other part is written byte for byte as before and older builds still open it. Other parts, or one of the four at another version or with data a format 1 field cannot hold, go under `extensions` after the format 1 fields. Reading format 1 is the migration: each field becomes its part. The API still sends the four fields for older readers and accepts them on save: a field that is sent and differs from the held part replaces it at version 1, a field that is left out keeps the part, and a save without `extensions` keeps every part held. The Studio sends only `extensions`, and when an older editor server sends no `extensions` it reads and saves the four fields instead.
+- **Format 1.** Before parts, `cue-levels` and the three presets were fields of workspace.json (`cues`, `presets`, `shaders`, `prism`). They stay the stored form of their parts at version 1: a document that uses no other part is written byte for byte as before and older builds still open it. Other parts, or one of the four at another version or with data a format 1 field cannot hold, go under `extensions` after the format 1 fields. Reading format 1 is the migration: each field becomes its part. The API still sends the four fields for older readers and accepts them on save. Such a part arrives twice from a client that sends a whole answer back, so each side is compared with what is held and the side that was changed is kept: the field (at version 1) or the part. Both changed to different values is refused (`EXTENSION_CONFLICT`, 422), since nobody can tell which was meant. A field that is left out keeps the part, and a save without `extensions` keeps every part held. The Studio sends only `extensions`, and when an older editor server sends no `extensions` it reads and saves the four fields instead.
 - **Backups.** A reset copies the stored document (format 1 fields and `extensions`) to `backups/`; restore brings every part back exactly. No SQL migration was added: the order stays `001` to `007`.
 
 ### Two windows
 
 The store takes one save per revision, so two windows on one project meet at the save (U4.5, `apps/studio/project/session.ts`). `saveDocument()` is the one way the Studio saves: **Tài nguyên** and the **Thư viện SFX** both call it.
 
-- **Told at once.** A window that saved posts `{ type: 'saved', project, revision, from }` on the `BroadcastChannel` `aaa-project:<id>` (`apps/studio/project/windows.ts`). The others read the document again, take it with their unsaved work on top, and say what changed. The message never carries the document. The channel belongs to the project session (`session.own()`) or to the panel on the project page, and closes with it. Another browser or a tool is not on the channel: its save is found by the next `STALE_BASE`.
+- **Told at once.** A window that saved posts `{ type: 'saved', project, revision, from }` on the `BroadcastChannel` `aaa-project:<id>` (`apps/studio/project/windows.ts`). The others read the document again, take it with their unsaved work on top, and say what changed. The message never carries the document. The channel belongs to the project session (`session.own()`) or to the panel on the project page, and closes with it.
+- **Told by the store.** A program, another browser or another computer is not on the channel. `apps/api/events.ts` tells of its save: `GET .../events` on the local API, the Studio's server and the hosted one is a stream (Server-Sent Events) of `{project, revision, at, by}`, first the save there is, then each new one. It looks at the time and size of the store's file twice a second, only while somebody listens, and reads the file when they changed; so it hears every writer, through the API or beside it. One window of a browser has the stream, held by a Web Lock, because a browser keeps at most six lines to a server; it passes on what it hears by the channel, and the next window takes over when it closes. A window treats such a save as another window's: the same reading, joining and message, with the name of a program that gave one. While the line is down, the save is found by the next `STALE_BASE`.
 - **Rebase.** `rebase(base, mine, theirs)` in `apps/studio/project/rebase.ts` is a three-way join: `base` is the document the window's edits started from. One side's change is taken, the same change on both is no question, and two different changes of one field come back as a conflict with its name and both values. Nothing is settled without a choice: the dialog of `apps/studio/project/conflicts.ts` asks, and the save goes again from the store's revision, at most five times. The fields are the note, each asset's name, each removed asset, each model (its name, its version, and whether it is there), the view, and each part. A part is one value unless its extension sets `entries` (its data is a map, or the JSON text of one, whose entries stand alone); then each entry is a field. A model one window deleted and the other changed can still be kept: the store has its file.
 - **What is unsaved.** `unsaved()` names it: the view (`apps/studio/project/place.ts` says what counts as another place), each part whose tool holds other data than the document, and work a tool declares with `trackUnsaved()`. **Đóng dự án** asks when it is not empty.
 - **Kept in the browser.** An extension with `kept` reads its data from this browser (the presets). `synced` holds what that data started from, so an opened document no longer replaces a preset that was never saved: the two are joined, and the unsaved one stays unsaved. `left` holds the view of a page that went away unsaved, offered once when the project opens from the list. Both are browser data of the project (`projectKey()`), not part of the document; the saved format and the API are as before.
@@ -217,20 +238,33 @@ In `apps/api/jobs.ts`. There is currently only the `verify` runner: it checks th
 
 `apps/worker/index.ts` repeats claim every 1.5 s, writes reports to its own temporary folder, and stops when the job is cancelled. The `--once` flag runs one round.
 
+## Notes
+
+`apps/api/notes.ts` keeps the notes the user writes in the Studio, for the Vite plugin (`tools/vite-studio-notes.ts`), the API and `tools/studio-note.mjs`. In the project's `annotations/` folder, notes.json is the list, notes.md says the same to a reader, in English, and `shots/` has the picture of the moment of each note.
+
+- **Who wrote it.** Each entry of a note's `history` carries `by`. The Studio writes none, because only the user writes there, and the API then answers `user`. A program is `agent` unless it gives a name (`X-Studio-By`, or `--by` on the command line).
+- **Who closes it.** Through the API a program may set `working` or `fixed`. Only the user, in the Studio, sets a note to done or opens it again.
+- **Several writers.** A change reads, edits and writes the list while it holds the file notes.lock, and puts the new file in place whole. A lock left by a program that was stopped is taken after two seconds.
+
+These are not the rows of the table `notes`: those are remarks on a revision, written on the admin page, at `.../revision-remarks`. Their first address, `.../notes`, still answers.
+
 ## HTTP API
 
-Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates three random keys per project and writes them to `sessions/<project>/`. Projects come from the registry's policy ([Projects](#projects)): every installed package and local project, or the allow list in `AAA_PROJECTS` (or `AAA_PROJECT`) plus the local projects.
+`apps/api/routes/` is the one table of every address: who may call it, what it is for, what goes in, what comes out, its refusals and an example (`store.ts` for the local API, `workshop.ts` for the characters, `studio.ts` for what only the Studio's server has). Everything else reads it:
 
-| Key | May call |
-|---|---|
-| `read` | GET `capabilities`, `assets` (search, pagination), `assets/<asset>/versions/<rev>`, `reviews/<bundle>`, `releases/<name>/<version>` and `.../manifest`, `jobs/<id>`. POST `bundles/validate`, `plans` |
-| `owner` | Everything `read` can, plus GET `notes`. POST `assets/<asset>/versions`, `bundles/prepare`, `reviews/<bundle>/decisions`, `releases`, `releases/<name>/<version>/revoke`, `jobs` (returns 202 and `Location`), `jobs/<id>/cancel`, `notes`, `qa-runs`. GET and POST `editor`, for installed and local editor projects |
-| `worker` | Only POST `worker/claim` and `attempts/<job>/<input\|heartbeat\|complete\|fail\|cancel>` |
+- `server.ts` finds the row of a call, checks the key, the path, the query and the body by it, and has one function per row; `avatar/studio.mjs` lets through only the addresses in it.
+- `GET /studio-api/v1/openapi.json` gives it as OpenAPI 3.1 (`openapi.ts`), without a key.
+- [The page of the API](../reference/http-api.md) is written from it by `node tools/studio/api-doc.mjs --write`; without `--write` the script checks the page.
+- `tests/api-calls.mjs` calls the addresses of the store and the Studio's server (all but five, which it names), compares the answers with those recorded before the table was made, and checks each against its row.
 
-- The server checks that `Host` and `Origin` are exactly `127.0.0.1:<cổng>` (`<cổng>` = the port), accepts only GET and POST, JSON bodies up to 32 MB, a 30 s timeout, and sends a strict CSP. `/health` needs no key.
-- Owner write commands must have an `Idempotency-Key`. Results are stored in `requests`. Sending the same key again returns the old result. The same key with different content returns `KEY_CONFLICT`.
-- Errors return `{code, requestId, retryable, fieldErrors}`: 401 missing key, 403 wrong permission or wrong origin, 404 not found or outside the project, 409 conflict or busy, 412 wrong base revision, 413 body too large, 415 wrong type, 422 invalid data, 507 disk full.
-- The admin page (`apps/api/index.html`, `apps/api/app.js`, `apps/api/style.css`) is at the backend's `/`. The machine owner pastes the owner key to view the catalog, prepare bundles, review, release, submit jobs and write notes.
+A new address is a row and its function. A row also says what an agent may do with the call (`agent`: `look`, `edit`, `asked` or `never`); the server does not decide by it yet, because it knows keys, not who holds one.
+
+- **Keys.** On each start the server makes three random keys per project and writes them to `sessions/<project>/`: `read` looks, `owner` also changes, `worker` only takes jobs. `sessions/create.key` only makes projects. The projects come from the registry's policy ([Projects](#projects)): every installed package and local project, or the allow list in `AAA_PROJECTS` (or `AAA_PROJECT`) plus the local projects.
+- **Contents.** `GET .../contents` lists what a project has, by id. For an installed package the list is `projects/<id>/catalog/contents.json`, which `node tools/studio/contents.mjs <build> --write` reads from an open, hidden and muted page, because the clips and effects are code; the gate compares it with the build. Saved models and finished characters come from the store. A `private` one shows its id and its name, nothing more.
+- The server checks that `Host` and `Origin` are exactly `127.0.0.1:<cổng>` (`<cổng>` = the port), accepts only GET and POST, JSON bodies up to 32 MB, a 30 s timeout, and sends a strict CSP. `/health`, `/studio-api/v1` and the description need no key.
+- Owner write commands must have an `Idempotency-Key`, except those of the working document, which name a `request` instead. Results are stored in `requests`. Sending the same key again returns the old result. The same key with different content returns `KEY_CONFLICT`.
+- A refusal returns `{code, message, hint, requestId, retryable, fieldErrors}`: a stable code, what happened, and what to do. `apps/api/faults.ts` is the one table of codes. A code has the same status, sentence and hint on the local API, the development server and the hosted server; the workshop's codes (lower case, `{error: {code, message, hint}}`) are in the same file.
+- The admin page (`apps/api/index.html`, `apps/api/app.js`, `apps/api/style.css`) is at the backend's `/`. The machine owner pastes the owner key to view the catalog, prepare bundles, review, release, submit jobs and write remarks.
 
 ## Characters
 
@@ -244,41 +278,12 @@ Round A2 of the [character workshop plan](../planning/charakuru.md) puts each pr
 - **Request state across processes.** The request store re-reads **request.json** when it changed on disk, so Vite and the local API can serve a project one after the other.
 - **Time limit (round A7, not in the kit).** A request waiting on the agent (`copied`, `lock`, `run`) with no sign from it for `REQUEST_LIMIT_MS` (30 minutes; `apps/api/avatar/requests/store.mjs`) is stale: the request and the list's `job` carry `seenAt` (the copy, a begin, a resumed begin or a progress), `staleAt` and `stale`. Nothing ends by itself: the screen either cancels it (the character goes back as at begin) or closes it (`close`: ended as `expired`, what the agent saved stays, like a failure). A later report on a closed request gets the code `cancelled` ("Timed out…"), so `agent-session.mjs` stops with exit 2.
 
-Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are `{error: {code, message}}` with the engine's codes; the guards' refusals (403) use the same shape on Vite and the backend's `{code}` shape on the local API.
+Every route, under `/studio-api/v1/projects/<project>/avatars` (`<base>`), with what it takes and answers: [Characters and the three groups after it](../reference/http-api.md#characters). What that page does not say:
 
-| Method and path | Body | Answer |
-|---|---|---|
-| GET `<base>` | — | the characters, newest first: `{id, name, updatedAt, step, level, finished, thumb: {kind, url}, job}` |
-| POST `<base>` | `{name?}` | 201, the new character |
-| POST `<base>/import` | `.charakit` bytes | 201, the imported character (new id) |
-| GET, PATCH, DELETE `<base>/<id>` | PATCH `{name}` | GET adds `files: {source, vrm, expressions}`, `info`, `vrmSize`, `gazeScale`, `integrated`, `warnings`; DELETE moves it to `.trash` and answers `{ok, id}` |
-| POST `<base>/<id>/restore` | — | the character, back from `.trash` with everything its folder held (the one deleted last under this id); 404 when there is none, 409 when the id is in use |
-| POST `<base>/<id>/duplicate` | `{name?}` (the copy's name) | 201, the copy |
-| PUT `<base>/<id>/thumbnail?kind=custom\|snapshot` | image or video bytes | the character |
-| GET `<base>/<id>/files/<path>` | — | a file the character lists (Range supported) |
-| GET `<base>/<id>/export.vrm`, `<base>/<id>/export.charakit` | — | downloads |
-| POST `<base>/<id>/remake` | `{from, copy, name?}` | the character (201 for a copy) |
-| GET, PATCH `<base>/<id>/early` | `{features?, marks?, proportion?, threeView?, meshSource?, turn?}`; `meshSource` is `tripo`, `agent` or `file` (step Ảnh only), `turn` (`head` or `body`) turns the user's own file a quarter | the data of steps 1–4 |
-| PUT `<base>/<id>/early/source` | PNG, JPEG or WebP bytes; `X-Filename` (URL-encoded) | the data of steps 1–4 |
-| PUT `<base>/<id>/early/model/<head or body>` | binary FBX bytes, up to 256 MB; `X-Filename` | the data of steps 1–4; `bad_model` or `rigged_model` when it cannot be used. Mesh source `file` only |
-| POST `<base>/<id>/early/model` | `{}` | on to Kiểm mesh with the two files; `not_ready` without both |
-| PUT `<base>/<id>/early/overlay/<key>` | PNG bytes (empty removes) | `{ok}` |
-| PATCH `<base>/<id>/info` | part of the VRM information | `{info}` |
-| PATCH `<base>/<id>/gaze` | `{scale}` (0.5–2.5) | `{gazeScale}` |
-| POST `<base>/<id>/review`, `<base>/<id>/finish` | — | `{ok, id, step: "review"}`, `{ok, id, finished: true}` |
-| POST `<base>/requests` | `{characterId, kind, input?, id?, text?, preview?}` | `{request, text}`: 200 for a draft, 201 when copied |
-| GET `<base>/requests/current` | — | the request or `null` |
-| PUT `<base>/requests/<rid>/attachment` | PNG, JPEG or WebP bytes | `{ok, name}` |
-| POST `<base>/requests/<rid>/cancel`, `.../dismiss` | `{}` | `null` |
-| POST `<base>/requests/<rid>/close` | `{}` | `null`; only a stale request (`bad_stage` before the time limit) |
-| POST `<base>/requests/<rid>/begin`, `.../progress`, `.../complete`, `.../fail` | the agent's side | as `agent-session.mjs` prints |
-| GET, POST `<base>/motions`, GET `<base>/motions/<mid>.vrma` | POST: VRMA bytes, the name as the `name` query | the motions, `{id, name, url}` |
-| GET, PATCH `<base>/settings`, POST `<base>/settings/open-folder` | PATCH: `{language?, theme?, agent?, imageMode?, onboardedVersion?}` | the settings with `dataDir` |
-| GET `<base>/app` | — | `{name: "charakuru", version, appRoot}` |
-| GET `<base>/versions` | — | the characters with at least one finished VRM: `{id, name, status, current, versions: [{version, hash, bytes, created, url}]}`, versions newest first (read from SQLite, not the engine) |
-| GET `<base>/<id>/versions/<n>.vrm` | — | that version's VRM from `objects/`, `ETag` its hash (304 when unchanged) |
-| POST `<base>/<id>/versions/<n>/pick` | `{}` | the character as in `<base>/versions`, with `current` = n; 404 for a version it does not have |
-| GET `<base>/<id>/versions/<n>/lod/<1 or 2>.glb` | — | a lower level of that version, with an `ETag`; 404 until `pipelines/avatar/lod.mjs` made it. `<base>/versions` then lists the version's `levels` (URL, distance, triangles) |
+- An address that is not in the table answers 404 before the engine sees it. Refusals are `{error: {code, message, hint}}` on both servers; only a wrong key, `Host` or `Origin` on the local API answers in the API's own `{code}` form.
+- A character made, imported or copied gets a new id. **Restore** brings back the one deleted last under its id with everything its folder held: 404 when there is none, 409 when the id is in use again.
+- `<base>/versions` and what is below a version are read from SQLite, not from the engine's folders.
+- A lower level of a version (`lod/<1 or 2>.glb`) answers 404 until `pipelines/avatar/lod.mjs` has made it; `<base>/versions` then lists its `levels` (URL, distance, triangles).
 
 Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` ([operations](../operations/local.md#copying-the-kits-old-characters)). Tests: `tests/avatar-store.mjs` (two projects, the import, dev, preview and the local API, the index), `tests/avatar-versions.mjs` (the versions on the local API and in SQLite), `tests/avatar-requests.mjs` (every state of a request with a simulated agent, the time limit, the errors) and `tests/studio-guard.mjs` (the refusals).
 
@@ -290,7 +295,7 @@ Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` 
 
 `apps/api/backup.ts`:
 
-- **Snapshot** uses the SQLite Backup API and refuses while any release is still `publishing`. It copies objects, release folders, notes and the editor's copies with their hashes, then writes last-backup.json.
+- **Snapshot** uses the SQLite Backup API and refuses while any release is still `publishing`. It copies objects, release folders, the characters' folders (without a file that is just being written), notes with their pictures, and the editor's copies, with their hashes, then writes last-backup.json. Left out: the models' pictures (`pictures/`, drawn again), the keys, and what is being built in `staging/`.
 - **Restore** only goes into a new local folder that does not exist yet. It checks every file's hash, `integrity_check`, `foreign_key_check`, and compares the state with the backed-up copy.
 - **Check** reports free space, WAL size, the last backup, expired leases, missing objects and orphan objects, along with an integrity check.
 
@@ -298,8 +303,7 @@ Commands: [AAA Studio local](../operations/local.md).
 
 ## Current limits
 
-- Local projects and packages save their working document and character index in SQLite. Notes with screenshots stay under the project's annotations folder. Finished VRM versions have their own index.
-- The backup holds the character index and the finished VRM versions, not the character folders.
+- Local projects and packages save their working document and character index in SQLite. Notes with pictures are files in the project's `annotations/`. Finished VRM versions have their own index.
 - If the Vite server's own index write and an editor save meet on `writer.lock` in the same instant, one of them is skipped (the index catches up at the next change) or answers `STORE_UNAVAILABLE`.
 - The worker only has the `verify` runner. MCP has no write tools.
 - One Windows user, many projects. Isolation per project is logical: anyone who can read the DB file can read every project.

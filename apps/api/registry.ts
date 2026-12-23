@@ -2,7 +2,7 @@
 // (server.ts, editor.ts, packages.ts), the avatar routes (avatar/studio.mjs), MCP, the worker and the command line
 // (tools/project-cli.mjs) all ask it which projects exist, which may be opened and what each declares.
 //
-// No dependency beyond node: builtins, so the Vite config can bundle it and a fresh clone builds without apps/.
+// No dependency beyond node: builtins and faults.ts, so the Vite config can bundle it and a fresh clone builds without apps/.
 //
 // Words used throughout:
 //   installed      a trusted source package: projects/<id>/project.json with integration "studio/index.ts". Only
@@ -26,6 +26,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
+import { refusalOf, type Code } from './faults.ts'
 
 export const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)$/i
@@ -207,18 +208,20 @@ export function allowList(env: Env = process.env): string[] | null {
   return ids
 }
 
-const MESSAGES: Record<Exclude<Status, 'available'>, [number, string, string]> = {
-  'bad-id': [400, 'BAD_PROJECT_ID', 'The project id is not valid.'],
-  missing: [404, 'PROJECT_NOT_FOUND', 'This project is not on this computer.'],
-  unsupported: [404, 'PROJECT_UNSUPPORTED', 'The project has only project.json; its Studio part (studio/index.ts) is missing.'],
-  invalid: [422, 'PROJECT_INVALID', 'The project.json of this project breaks a rule.'],
-  'not-authorized': [403, 'PROJECT_NOT_AUTHORIZED', 'The project is on this computer but not in the list that may be opened (AAA_PROJECTS).'],
+/** The refusal of each decision; its status and sentence are in faults.ts. */
+const REFUSED: Record<Exclude<Status, 'available'>, Code> = {
+  'bad-id': 'BAD_PROJECT_ID',
+  missing: 'PROJECT_NOT_FOUND',
+  unsupported: 'PROJECT_UNSUPPORTED',
+  invalid: 'PROJECT_INVALID',
+  'not-authorized': 'PROJECT_NOT_AUTHORIZED',
 }
 
 /** Decide one id. Every endpoint that takes a project asks this, so they agree. */
 export function resolveProject(id: unknown, ctx: Context): Resolution {
   const answer = (status: Status, extra: Partial<Resolution> = {}): Resolution => {
-    const [http, code, message] = status === 'available' ? [200, 'OK', ''] : MESSAGES[status]
+    const code = status === 'available' ? 'OK' : REFUSED[status]
+    const { status: http, message } = code === 'OK' ? { status: 200, message: '' } : refusalOf(code)
     return { id: String(id), status, editable: false, capabilities: [], http, code, message, ...extra }
   }
   if (!validId(id)) return answer('bad-id')
@@ -229,14 +232,14 @@ export function resolveProject(id: unknown, ctx: Context): Resolution {
     return allow && !allow.includes(id) ? answer('not-authorized', meta) : answer('available', { ...meta, editable: true })
   }
   const problem = ctx.scan.problems.find((p) => p.id === id)
-  if (problem?.status === 'invalid') return answer('invalid', { message: MESSAGES.invalid[2] + ' ' + problem.reason })
+  if (problem?.status === 'invalid') return answer('invalid', { message: refusalOf('PROJECT_INVALID').message + ' ' + problem.reason })
   if (LOCAL.test(id)) {
     const row = (ctx.locals?.() ?? []).find((r) => r.id === id)
     return row ? answer('available', { kind: 'local', name: row.name, editable: true }) : answer('missing')
   }
   if (id.startsWith('local-')) return answer('missing')
   if (ctx.listed !== false && allow?.includes(id)) return answer('available', { kind: 'listed', name: id })
-  if (problem) return answer('unsupported', { message: MESSAGES.unsupported[2] + ' ' + problem.reason })
+  if (problem) return answer('unsupported', { message: refusalOf('PROJECT_UNSUPPORTED').message + ' ' + problem.reason })
   return answer('missing')
 }
 
@@ -263,6 +266,9 @@ export function describeProjects(ctx: Context) {
 export const homeDir = (env: Env = process.env) =>
   resolve(env.AAA_HOME || join(env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local'))
 
+/** The asset that holds a project's working document (editor.ts). */
+export const STATE = 'studio-editor'
+
 /** The projects made in this editor, from a store's studio.sqlite (read only; none when there is no store yet). */
 export function localProjectsAt(file: string): { id: string; name: string }[] {
   if (!existsSync(file)) return []
@@ -281,6 +287,13 @@ let repoRoot = fileURLToPath(new URL('../../projects/', import.meta.url))
 let repoScan: Scan | undefined
 export function repoPackages(): Scan {
   return (repoScan ??= scanPackages(repoRoot))
+}
+/** What a package contains (projects/<id>/catalog/contents.json, which tools/studio/contents.mjs writes from an open page):
+ *  its items with their clips, its effects, sounds and arenas. Undefined for a project made in the Studio. */
+export function packageContents(id: string) {
+  const { root, packages } = repoPackages()
+  const file = join(root, id, 'catalog', 'contents.json')
+  return packages.some((p) => p.id === id) && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
 }
 export function useProjectsRootForTests(root: string) {
   repoRoot = root

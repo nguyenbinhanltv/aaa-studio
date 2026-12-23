@@ -30,6 +30,7 @@ const WORDS: Record<string, string> = {
   BAD_INPUT: t("The store refused the data because a part of it has the wrong form. The project keeps the copy saved before."),
   EXTENSION_LIMIT: t("A tool's data is over its limit. The project keeps the copy saved before."),
   BAD_EXTENSION: t("A tool's data is not valid. The project keeps the copy saved before."),
+  EXTENSION_CONFLICT: t("A tool's data is not valid. The project keeps the copy saved before."),
   STORE_UNAVAILABLE: t("The project store answers but cannot open its data. Check the disk and the store's folder, then try again."),
   WRITER_BUSY: t("Another program is using the project store. Wait a moment and try again."),
   BUSY: t("Another program is using the project store. Wait a moment and try again."),

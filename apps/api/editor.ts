@@ -1,6 +1,7 @@
 // The caller selects an authorized project. Keep edits in private, immutable catalog revisions, never in Git or the demo seed.
 import { randomUUID } from 'node:crypto'
 import { statfsSync, readFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { Store, ensure, id, createFile, digest, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
@@ -12,8 +13,9 @@ import { characterRights, checkRights, fileTerms, proofOf, rights, rightsOf, sam
 // Default only for callers of the original single-project API: the package whose project.json says "legacy": true
 // (registry.ts). Every newer caller names its project.
 import { legacyProject } from './packages.ts'
+import { STATE } from './registry.ts'
 export const demoId = legacyProject() ?? ''
-const stateId = 'studio-editor'
+/** The asset whose versions are the working document's. */
 const positive = z.number().int().positive()
 const short = z.string().trim().min(1).max(120)
 const model = z.object({ id, label: short, rev: positive }).strict()
@@ -30,7 +32,7 @@ const measure = (data: unknown) => (typeof data === 'string' ? data.length : JSO
 function parts(input: unknown): Parts {
   ensure(input && typeof input === 'object' && !Array.isArray(input), 'BAD_EXTENSION')
   const entries = Object.entries(input)
-  ensure(entries.length <= PARTS, 'EXTENSION_LIMIT', 413)
+  ensure(entries.length <= PARTS, 'EXTENSION_LIMIT')
   const out: Parts = {}
   for (const [key, part] of entries) {
     ensure(partId.test(key) && part && typeof part === 'object' && !Array.isArray(part), 'BAD_EXTENSION')
@@ -39,7 +41,7 @@ function parts(input: unknown): Parts {
       Number.isInteger(version) && (version as number) >= 1 && (version as number) <= 1e6 && data !== undefined && !Object.keys(rest).length,
       'BAD_EXTENSION',
     )
-    ensure(measure(data) <= PART_LIMIT, 'EXTENSION_LIMIT', 413)
+    ensure(measure(data) <= PART_LIMIT, 'EXTENSION_LIMIT')
     out[key] = { version: version as number, data }
   }
   return out
@@ -86,7 +88,7 @@ const changes = z
     presets: legacy.presets.optional(),
     shaders: legacy.shaders.optional(),
     prism: legacy.prism.optional(),
-    extensions: z.unknown().optional(),
+    extensions: z.unknown().optional().describe('Every tool\'s part: { "<id>": { "version": 1, "data": … } }. Left out, the parts stay as they are.'),
   })
   .strict()
 type Doc = z.infer<z.ZodObject<typeof shared>> & { extensions: Parts }
@@ -121,7 +123,7 @@ function toStored(doc: Doc) {
 const view = (doc: Doc) => ({ ...toStored(doc), extensions: doc.extensions })
 // The same request id on a retry returns the revision it already wrote (the answer was lost, not the save).
 const request = z.string().uuid().optional()
-const write = z.discriminatedUnion('action', [
+export const documentCommand = z.discriminatedUnion('action', [
   z
     .object({
       action: z.literal('save'),
@@ -141,35 +143,46 @@ const write = z.discriminatedUnion('action', [
   z.object({ action: z.literal('restore'), base: positive, revision: positive, request }).strict(),
 ])
 const empty = () => fromStored({ note: '', removed: [], labels: {}, ...defaults, view: '', models: [] })
-const at = (s: Store, project: string, rev: number): Doc => {
+/** The working document at one of its revisions. */
+export const savedAt = (s: Store, project: string, rev: number): Doc => {
   if (!rev) return empty()
-  const entry = inspect(s, project, stateId, rev)
+  const entry = inspect(s, project, STATE, rev)
   ensure(
     entry.scope === 'private' &&
       entry.metadata.editor === true &&
       entry.files[0]?.name === 'workspace.json',
     'PROJECT_CONFLICT',
-    409,
   )
   return fromStored(JSON.parse(s.bytes(project, entry.files[0].hash).toString()))
 }
-/** The parts a save leaves: the ones it sends (or, from a client that sends none, the ones held), then each format 1
- *  field it sends that differs from the held value. */
+/** The parts a save leaves: the ones it sends or, from a client that sends none, the ones held. Four of them may also come
+ *  as format 1's field, because an answer gives them twice, and a client that sends a whole answer back has usually changed
+ *  one of the two. So each side is compared with what is held, and the side that was changed is kept: an old client that
+ *  knows only the fields, the Studio, which sends only parts, and a program that edits either form all save what they
+ *  meant. Refusing whenever the two differ would have broken the first of these. Only when both were changed, to different
+ *  values, can nobody tell which was meant: the save is refused. */
 function merge(held: Parts, input: z.infer<typeof changes>): Parts {
   const out = input.extensions === undefined ? { ...held } : parts(input.extensions)
-  const before = toStored({ ...input, extensions: out }) as Record<Field, unknown>
+  const before = toStored({ ...input, extensions: held }) as Record<Field, unknown>
   for (const [field, id] of Object.entries(LEGACY) as [Field, string][]) {
     const value = input[field]
-    if (value !== undefined && JSON.stringify(value) !== JSON.stringify(before[field])) out[id] = { version: 1, data: value }
+    if (value === undefined) continue
+    const sent = out[id]
+    if (sent) {
+      if (isDeepStrictEqual(value, before[field])) continue // the field is as it was read: the part says it all
+      if (sent.version === 1 && isDeepStrictEqual(value, sent.data)) continue
+      ensure(isDeepStrictEqual(sent, held[id]), 'EXTENSION_CONFLICT')
+    } else if (isDeepStrictEqual(value, defaults[field])) continue
+    out[id] = { version: 1, data: value }
   }
-  ensure(Object.keys(out).length <= PARTS, 'EXTENSION_LIMIT', 413)
+  ensure(Object.keys(out).length <= PARTS, 'EXTENSION_LIMIT')
   return out
 }
 function modelFile(s: Store, project: string, item: z.infer<typeof model>) {
   return s.bytes(project, modelHash(s, project, item))
 }
 function checkGlb(bytes: Buffer) {
-  ensure(bytes.length <= 22 * 1024 ** 2, 'BODY_LIMIT', 413)
+  ensure(bytes.length <= 22 * 1024 ** 2, 'BODY_LIMIT')
   ensure(
     bytes.length > 20 &&
       bytes.toString('ascii', 0, 4) === 'glTF' &&
@@ -185,12 +198,23 @@ function checkGlb(bytes: Buffer) {
     ensure(group === undefined || (Array.isArray(group) && group.every((e) => !e.uri)), 'EXTERNAL_URI')
   }
 }
-export function editor(s: Store, contract: string, input?: unknown, project: string = demoId) {
+/** Its newest revision; 0 before the first save. */
+export const headOf = (s: Store, project: string) => Number(s.get('select head from assets where project=? and asset=?', project, STATE)?.head ?? 0)
+/** Who saves, as the header X-Studio-By says it: a name a person reads in the project's history, no proof of anything. */
+export const author = z.string().max(400).transform((v, c) => {
+  try {
+    return decodeURIComponent(v).trim()
+  } catch {
+    c.addIssue({ code: 'custom', message: 'Not percent-encoded' })
+    return z.NEVER
+  }
+}).pipe(z.string().min(1).max(80).regex(/^[^\p{Cc}]+$/u)).optional()
+export function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
   id.parse(project)
-  const head = () =>
-    Number(s.get('select head from assets where project=? and asset=?', project, stateId)?.head ?? 0)
+  const saver = author.parse(by)
+  const head = () => headOf(s, project)
   const result = (revision: number) => {
-    const state = at(s, project, revision)
+    const state = savedAt(s, project, revision)
     const kept = s
       .all(
         "select detail, created from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
@@ -215,7 +239,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
   const library = modelCommand.safeParse(input)
   if (library.success)
     return models(s, project, library.data, {
-      models: (revision) => at(s, project, revision).models,
+      models: (revision) => savedAt(s, project, revision).models,
       head: head(),
       backups: s
         .all("select detail from audit_events where project=? and event='editor-reset'", project)
@@ -223,23 +247,23 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
     })
   const picture = pictureCommand.safeParse(input)
   if (picture.success) return pictures(s, project, picture.data)
-  const cmd = write.parse(input)
+  const cmd = documentCommand.parse(input)
   const disk = statfsSync(s.root)
-  ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL', 507)
+  ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL')
   return s.tx(() => {
     if (cmd.request && head() === cmd.base + 1) {
-      const last = inspect(s, project, stateId, head()).metadata
+      const last = inspect(s, project, STATE, head()).metadata
       if (last.request === cmd.request && last.action === cmd.action && last.base === cmd.base) return result(head())
     }
-    ensure(head() === cmd.base, 'STALE_BASE', 412)
-    const current = at(s, project, cmd.base)
+    ensure(head() === cmd.base, 'STALE_BASE')
+    const current = savedAt(s, project, cmd.base)
     const put = (asset: string, base: number, name: string, base64: string, r?: Rights) =>
       loadRevision(s, project, asset, contract, {
         base,
         source: 'local-editor',
         scope: r?.scope ?? 'private',
         proof: r ? proofOf(r) : 'Local workspace only',
-        metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...(cmd.request && asset === stateId && { request: cmd.request, action: cmd.action }) },
+        metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...(cmd.request && asset === STATE && { request: cmd.request, action: cmd.action }), ...(saver && asset === STATE && { by: saver, action: cmd.action }) },
         files: [{ name, base64 }],
       })
     let state = empty()
@@ -263,7 +287,7 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
           put(asset, latest(asset), 'model.vrm', s.bytes(project, file).toString('base64'), asked)
           continue
         }
-        ensure(modelHash(s, project, m) === file, 'RIGHTS_STALE', 409)
+        ensure(modelHash(s, project, m) === file, 'RIGHTS_STALE')
         if (sameRights(asked, rightsOf(s, project, inspect(s, project, asset, m.rev)))) continue
         checkRights(s, project, asked, file)
         const row = put(asset, latest(asset), 'model.glb', modelFile(s, project, m).toString('base64'), asked)
@@ -294,9 +318,9 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
         createFile(file, copy)
         ensure(hash(readFileSync(file)) === hash(Buffer.from(copy)), 'BACKUP_FAILED')
       } catch {
-        throw new Fault('BACKUP_FAILED', 503)
+        throw new Fault('BACKUP_FAILED')
       }
-      s.audit(project, 'editor-reset', stateId, { revision: cmd.base })
+      s.audit(project, 'editor-reset', STATE, { revision: cmd.base })
     } else {
       ensure(
         cmd.revision <= cmd.base &&
@@ -307,26 +331,26 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
           ),
         'NO_BACKUP',
       )
-      state = at(s, project, cmd.revision)
+      state = savedAt(s, project, cmd.revision)
       for (const m of state.models) modelFile(s, project, m)
     }
     const doc = toStored(state)
     stored.parse(doc)
     const data = Buffer.from(JSON.stringify(doc))
-    const row = put(stateId, cmd.base, 'workspace.json', data.toString('base64'))
+    const row = put(STATE, cmd.base, 'workspace.json', data.toString('base64'))
     return result(row.rev)
   })
 }
 
 // Dev/preview use the same owner-only operations. Never send a session key to the browser.
-export async function localEditor(input?: unknown, project: string = demoId) {
+export async function localEditor(input?: unknown, project: string = demoId, by?: string) {
   id.parse(project)
   let store: Store
   try {
     store = new Store()
   } catch (e) {
     if (!(e instanceof Fault) || e.message !== 'WRITER_BUSY') throw e
-    return client('owner', project)('editor', input)
+    return client('owner', project)('editor', input, by === undefined ? {} : { 'x-studio-by': by })
   }
   try {
     const contract = register(
@@ -335,7 +359,7 @@ export async function localEditor(input?: unknown, project: string = demoId) {
       { projectId: project, sdk: 1, profile: 'generic' },
       { projectId: project, schema: 1 },
     )
-    return editor(store, contract, input, project)
+    return editor(store, contract, input, project, by)
   } finally {
     store.close()
   }

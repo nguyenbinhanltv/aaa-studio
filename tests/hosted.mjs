@@ -61,6 +61,21 @@ const ask = (port, path, { method = 'GET', headers = {}, body } = {}) =>
     req.on('error', fail)
     req.end(body)
   })
+/** An answer that stays open: what it said so far, and when it ends. */
+const listen = (port, path) =>
+  new Promise((done, fail) => {
+    http.get({ host: '127.0.0.1', port, path, headers: { Host: 'studio.test' } }, (res) => {
+      let text = ''
+      res.on('data', (b) => (text += b))
+      done({
+        type: res.headers['content-type'], cache: res.headers['cache-control'], ended: new Promise((r) => res.once('close', r)),
+        async has(what) {
+          for (let i = 0; i < 100 && !text.includes(what); i++) await new Promise((r) => setTimeout(r, 50))
+          assert(text.includes(what), what + ' in ' + text)
+        },
+      })
+    }).on('error', fail)
+  })
 const answers = (host, port) =>
   new Promise((r) => {
     const s = net.connect({ host, port, timeout: 1500 }, () => (s.destroy(), r(true)))
@@ -176,9 +191,23 @@ async function serve() {
   }
   assert.equal((await ask(port, requests + '/current', { headers: own })).text, 'null')
 
+  // The line that tells of saves: for the Studio's own page, which cannot send a header with it, and no other site's.
+  const events = '/__studio/projects/studio-demo/events'
+  for (const headers of [{ Origin: 'https://evil.example' }, { 'Sec-Fetch-Site': 'cross-site' }, { Host: 'localhost' }]) assert.equal((await ask(port, events, { headers })).status, 403)
+  const line = await listen(port, events)
+  assert.deepEqual([line.type, line.cache], ['text/event-stream', 'private, no-store, no-transform'])
+  await line.has('"by":null')
+  const now = (await ask(port, editor, { headers: own })).json
+  assert.equal((await ask(port, editor, write({ action: 'save', base: now.revision, state: now.state }, { 'X-Studio-By': 'Helper' }))).status, 200)
+  await line.has('"by":"Helper"')
+
   // Stopped as the cluster stops it, and started again with the right private file: all of it is still there.
+  // Nor does the open line keep it.
+  const asked = Date.now()
   it.child.kill('SIGTERM')
   assert.equal(await it.ended, STOPPED, it.said)
+  await line.ended
+  assert(Date.now() - asked < 5000, `stopped after ${Date.now() - asked} ms`)
   if (hasModel) copyFileSync('public/' + HIYUKI, at('private', HIYUKI))
   // Now with a place for nightly copies: seven old ones are there, and one that was cut off.
   const old = [1, 2, 3, 4, 5, 6, 7].map((d) => `2026-01-0${d}T19-00-00Z`)

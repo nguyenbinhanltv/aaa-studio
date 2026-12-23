@@ -96,8 +96,8 @@ export function addAvatarVersion(s: Store, p: string, avatar: string, bytes: Uin
 
 /** Use this version of the character from now on (going back to an earlier one, or the one just finished). */
 export function pickAvatarVersion(s: Store, p: string, avatar: string, version: number) {
-  ensure(Number.isSafeInteger(version) && version > 0, 'BAD_VERSION', 422)
-  ensure(s.get('select 1 from avatar_versions where project=? and avatar=? and version=?', p, avatar, version), 'NOT_FOUND', 404)
+  ensure(Number.isSafeInteger(version) && version > 0, 'BAD_VERSION')
+  ensure(s.get('select 1 from avatar_versions where project=? and avatar=? and version=?', p, avatar, version), 'NOT_FOUND')
   s.run(
     'insert into avatar_current values(?,?,?) on conflict(project,avatar) do update set version=excluded.version',
     p,
@@ -110,7 +110,7 @@ export function pickAvatarVersion(s: Store, p: string, avatar: string, version: 
 /** The blob of one version: its hash, size and file under objects/. */
 export function avatarVersionFile(s: Store, p: string, avatar: string, version: number) {
   const v = s.get('select hash,bytes from avatar_versions where project=? and avatar=? and version=?', p, avatar, version)
-  ensure(v, 'NOT_FOUND', 404)
+  ensure(v, 'NOT_FOUND')
   return { hash: String(v.hash), bytes: Number(v.bytes), file: s.object(p, String(v.hash)) }
 }
 
