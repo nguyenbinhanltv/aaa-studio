@@ -202,6 +202,14 @@ try {
   await run('ui.show', 'dock:timeline')
   await page.waitForTimeout(300)
   same(await v(() => ['lanes-empty', 'clip-without'].map((k) => document.querySelector(`#studio [data-hook="${k}"] p`).textContent)), ['Mục này không có clip nào.', 'Mục này không có clip nào.'], 'offers: the timeline without a clip')
+  // Nor do the two tabs that measure one: they say why their buttons are off.
+  const asks = {}
+  for (const [tab, words] of [['motion', '[data-table="motion"] [data-hook="table-empty"]'], ['measure', '[data-hook="measure-status"]']]) {
+    await run('ui.show', 'dock:' + tab)
+    await page.waitForTimeout(500)
+    asks[tab] = await v((s) => document.querySelector('#studio ' + s)?.textContent.trim(), words)
+  }
+  same(asks, { motion: 'Mục này không có clip nào để đo.', measure: 'Mục này không có clip nào để đo.' }, 'offers: nothing to measure')
   await workspace('character')
   const at = () => v(() => document.querySelector('#studio').dataset.ws)
   const before = await at()
