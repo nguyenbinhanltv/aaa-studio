@@ -303,7 +303,8 @@ try {
     const look = getComputedStyle(c.firstElementChild)
     return { id: c.dataset.room, icon: !!c.querySelector('svg'), cell: look.backgroundImage === 'none' ? null : look.backgroundPosition }
   }))
-  const sheet = asked.paths.slice(before).filter((p) => /\.(webp|png|jpe?g|avif|gif)$/.test(p) && !images.includes(p)) // a search above may have shown rooms
+  // A search above may have shown rooms, and effects of the other source with their own sheet.
+  const sheet = asked.paths.slice(before).filter((p) => /\.(webp|png|jpe?g|avif|gif)$/.test(p) && !p.startsWith('/vfx-vendor/thumbs/'))
   assert.equal(rooms.pictured, rooms.all, 'rooms with no picture: run tools/studio/vfx-thumbs.mjs --rooms')
   assert.equal(roomCards.length, rooms.all, 'every room card is in the DOM')
   assert.deepEqual(roomCards.filter((c) => c.icon || !c.cell).map((c) => [c.id, c.icon, c.cell]), [[bare, true, null]], 'the only card with an icon and no picture')
