@@ -91,7 +91,7 @@ spec:
         env:
         - name: PORT
           value: "8080"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:dc4c208796d7858665fc50f52fb49e8bb1dedf5a
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:e7c96c3bfc3d3457cc791b57ba81ed1850571fb7
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -165,7 +165,7 @@ spec:
           value: "8080"
         - name: HEALTH_PORT
           value: "8081"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:dc4c208796d7858665fc50f52fb49e8bb1dedf5a
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:e7c96c3bfc3d3457cc791b57ba81ed1850571fb7
         livenessProbe:
           failureThreshold: 3
           httpGet:
