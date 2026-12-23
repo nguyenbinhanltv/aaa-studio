@@ -240,12 +240,18 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
   const view = h("div", { class: "av-images", data: { pane: "images" } }, sheet, large);
   box.append(view);
 
+  // The keyboard goes with the picture: onto the image it opened, and back to that image's place on the sheet.
+  let last: Key | "" = "";
   effect(() => {
     const on = here(),
-      k = big();
+      k = big(),
+      held = k !== last && view.contains(document.activeElement);
     view.hidden = !on;
     sheet.hidden = !!k;
     large.hidden = !k;
+    if (held && k && !last) art.focus({ preventScroll: true });
+    if (held && on && !k) view.querySelector<HTMLElement>(`button[data-image="${last}"]`)?.focus();
+    last = k;
   });
   effect(() => {
     const k = big();
@@ -339,7 +345,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
   });
   // The keyboard's way to mark: Enter puts a pin in the middle of the image.
   art.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || !markable()) return;
+    // Not the Enter still held down that opened the image.
+    if (e.key !== "Enter" || e.repeat || !markable()) return;
     e.preventDefault();
     const vb = svg.viewBox.baseVal;
     addMark({ type: "pin", color: color.peek(), points: [[500, Math.round(vb.height / 2)]] });
