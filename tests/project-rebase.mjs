@@ -86,10 +86,31 @@ assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed,
   assert.deepEqual(deleted.conflicts, [{ field: 'models.m1', label: 'Model Một', mine: 'Delete', theirs: 'Replace the file' }], 'deleted here, a new file there')
   assert.deepEqual(join({ models: [m2] }, { models: [m2, { ...m1, rev: 2 }] }, { choices: { 'models.m1': 'mine' } }).state.models, [m2])
   assert.deepEqual(join({ models: [m2] }, { models: [m2, { ...m1, rev: 2 }] }, { choices: { 'models.m1': 'theirs' } }).state.models, [m2, { ...m1, rev: 2 }])
-  const lost = join({ models: [{ ...m1, label: 'Một mới' }, m2] }, { models: [m2] })
-  assert.equal(lost.conflicts[0].only, 'theirs', 'the file is gone: said, with only their side to take')
-  assert.deepEqual(join({ models: [{ ...m1, label: 'Một mới' }, m2] }, { models: [m2] }, { choices: { 'models.m1': 'theirs' } }), { state: doc({ models: [m2] }), conflicts: [] })
+  // The store keeps a deleted model's versions: a name given here can still win.
+  const lost = [{ models: [{ ...m1, label: 'Một mới' }, m2] }, { models: [m2] }]
+  assert.deepEqual(join(...lost).conflicts, [{ field: 'models.m1', label: 'Model Một', mine: 'Rename it Một mới', theirs: 'Delete' }], 'renamed here, deleted there')
+  assert.deepEqual(join(...lost, { choices: { 'models.m1': 'theirs' } }), { state: doc({ models: [m2] }), conflicts: [] })
+  assert.deepEqual(join(...lost, { choices: { 'models.m1': 'mine' } }), { state: doc({ models: [m2, { ...m1, label: 'Một mới' }] }), conflicts: [] })
+  assert.deepEqual(join({ models: [m1, m2] }, { models: [m2] }), { state: doc({ models: [m2] }), conflicts: [] }, 'untouched here, deleted there')
   assert.deepEqual(join({ models: [m2] }, { models: [m2] }).conflicts, [], 'deleted on both sides')
+}
+
+// ---- models: a version gone back to, and a deleted model put back
+{
+  const b = doc({ models: [{ id: 'm1', label: 'Một', rev: 3 }] }), at = (rev, label = 'Một') => doc({ models: [{ id: 'm1', label, rev }] })
+  const go = (mine, theirs, choices) => rebase(b, mine, theirs, { choices })
+  assert.deepEqual(go(at(1), at(3, 'Một mới')), { state: at(1, 'Một mới'), conflicts: [] }, 'an older version here, a name there')
+  assert.deepEqual(go(at(3), at(1)), { state: at(1), conflicts: [] })
+  assert.deepEqual(go(at(1), at(1)), { state: at(1), conflicts: [] }, 'both went back to the same')
+  assert.deepEqual(go(at(1), at(4)).conflicts, [{ field: 'models.m1.rev', label: 'Version of the model Một', mine: 'Version 1', theirs: 'Version 4' }], 'an older version here, a new file there')
+  assert.deepEqual(go(at(1), at(2), { 'models.m1.rev': 'mine' }), { state: at(1), conflicts: [] })
+  assert.deepEqual(go(at(1), at(2), { 'models.m1.rev': 'theirs' }), { state: at(2), conflicts: [] })
+  assert.equal(go(doc({ models: [] }), at(1)).conflicts[0].theirs, 'Use version 1')
+  assert.equal(go(at(2, 'Tên'), doc({ models: [] })).conflicts[0].mine, 'Use version 2 and rename it Tên')
+  const none = doc({ models: [] })
+  assert.deepEqual(rebase(none, at(2), none), { state: at(2), conflicts: [] }, 'put back here')
+  assert.deepEqual(rebase(none, none, at(2)), { state: at(2), conflicts: [] }, 'put back there')
+  assert.deepEqual(rebase(none, at(2), at(3)), { state: at(3), conflicts: [] }, 'put back on both sides: as the store has it')
 }
 
 // ---- tools' parts: entry by entry where the tool says so, else as one value
@@ -132,11 +153,11 @@ assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed,
     extensions: { 'test.presets': part(JSON.stringify(map())) },
   })
   const start = ids.map((id) => ({ id, label: 'gốc', rev: 1 }))
-  // This window may rename and delete; the other one also puts new files in and adds models.
-  const edited = (files) => start.filter(() => rnd(4)).map((m) => ({ ...m, label: rnd(2) ? 'tên' + rnd(2) : m.label, rev: files && !rnd(3) ? 2 : 1 }))
+  // Each side may rename, delete, and change the version; the other one also adds a model.
+  const edited = () => start.filter(() => rnd(4)).map((m) => ({ ...m, label: rnd(2) ? 'tên' + rnd(2) : m.label, rev: rnd(3) ? 1 : 2 + rnd(2) }))
   let asked = 0
   for (let i = 0; i < 4000; i++) {
-    const b = make(start), m = make(edited(false)), t = make([...edited(true), ...(rnd(2) ? [{ id: 'new', label: 'Mới', rev: 1 }] : [])])
+    const b = make(start), m = make(edited()), t = make([...edited(), ...(rnd(2) ? [{ id: 'new', label: 'Mới', rev: 1 }] : [])])
     const r = rebase(b, m, t)
     const named = new Set(fields(r))
     const rule = (field, was, mine, theirs, got) => {
@@ -153,15 +174,15 @@ assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed,
       const [was, mine, theirs, got] = [b, m, t, r.state].map((d) => d.removed.includes(id))
       assert.equal(got, mine !== was ? mine : theirs, 'removed ' + id)
     }
-    // Whatever the answers, only models the store holds, at its revision; one it alone changed or added is there.
+    // A model is there as the rule says: its name and its version each on their own, its presence as one.
     for (const side of ['mine', 'theirs']) {
-      const done = rebase(b, m, t, { choices: Object.fromEntries(r.conflicts.map((c) => [c.field, c.only ?? side])) })
+      const done = rebase(b, m, t, { choices: Object.fromEntries(r.conflicts.map((c) => [c.field, side])) })
       assert.deepEqual(done.conflicts, [])
-      for (const x of done.state.models) assert.equal(t.models.find((y) => y.id === x.id)?.rev, x.rev)
-      for (const x of t.models) {
-        const mine = m.models.find((y) => y.id === x.id)
-        if (x.id === 'new' || mine) assert.ok(done.state.models.some((y) => y.id === x.id), 'model ' + x.id + ' is lost')
-        else assert.equal(done.state.models.some((y) => y.id === x.id), side === 'theirs' && named.has('models.' + x.id), 'deleted here ' + x.id)
+      const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+      const pick = (was, mine, theirs) => (eq(mine, theirs) || eq(theirs, was) ? mine : eq(mine, was) ? theirs : side === 'mine' ? mine : theirs)
+      for (const id of [...ids, 'new']) {
+        const [was, mine, theirs, got] = [b, m, t, done.state].map((d) => d.models.find((x) => x.id === id))
+        assert.deepEqual(got, mine && theirs ? { id, label: pick(was.label, mine.label, theirs.label), rev: pick(was.rev, mine.rev, theirs.rev) } : pick(was, mine, theirs), 'model ' + id)
       }
     }
   }

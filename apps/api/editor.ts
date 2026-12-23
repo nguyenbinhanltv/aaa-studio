@@ -6,6 +6,7 @@ import { Store, ensure, id, createFile, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
+import { heldModel, modelCommand, modelHash, models } from './models.ts'
 
 // Default only for callers of the original single-project API: the package whose project.json says "legacy": true
 // (registry.ts). Every newer caller names its project.
@@ -160,19 +161,6 @@ function merge(held: Parts, input: z.infer<typeof changes>): Parts {
   ensure(Object.keys(out).length <= PARTS, 'EXTENSION_LIMIT', 413)
   return out
 }
-function modelHash(s: Store, project: string, item: z.infer<typeof model>) {
-  const data = inspect(s, project, item.id, item.rev)
-  ensure(
-    item.id.startsWith('local-') &&
-      data.scope === 'private' &&
-      data.metadata.editor === true &&
-      data.files.length === 1 &&
-      data.files[0].name === 'model.glb',
-    'BAD_MODEL',
-    422,
-  )
-  return data.files[0].hash
-}
 function modelFile(s: Store, project: string, item: z.infer<typeof model>) {
   return s.bytes(project, modelHash(s, project, item))
 }
@@ -217,15 +205,15 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
     }
   }
   if (input === undefined) return result(head())
-  const fetchModel = z
-    .object({ action: z.literal('model'), id })
-    .strict()
-    .safeParse(input)
-  if (fetchModel.success) {
-    const m = at(s, project, head()).models.find((x) => x.id === fetchModel.data.id)
-    ensure(m, 'NOT_FOUND', 404)
-    return { base64: modelFile(s, project, m).toString('base64') }
-  }
+  const library = modelCommand.safeParse(input)
+  if (library.success)
+    return models(s, project, library.data, {
+      models: (revision) => at(s, project, revision).models,
+      head: head(),
+      backups: s
+        .all("select detail from audit_events where project=? and event='editor-reset'", project)
+        .map((row) => JSON.parse(row.detail).revision as number),
+    })
   const picture = pictureCommand.safeParse(input)
   if (picture.success) return pictures(s, project, picture.data)
   const cmd = write.parse(input)
@@ -252,7 +240,8 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
       const { note, removed, labels, view, models } = cmd.state
       state = { note, removed, labels, view, models, extensions: merge(current.extensions, cmd.state) }
       ensure(
-        state.models.every((m) => current.models.some((c) => m.id === c.id && m.rev === c.rev)) &&
+        // A version of the store's: the one in use, an older one gone back to, or a deleted model put back.
+        state.models.every((m) => heldModel(s, project, m)) &&
           new Set(state.models.map((m) => m.id)).size === state.models.length,
         'UNKNOWN_MODEL',
       )

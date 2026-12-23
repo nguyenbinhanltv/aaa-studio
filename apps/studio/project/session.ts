@@ -410,10 +410,32 @@ export function followWindows(told: (news: News) => void): () => void {
     }
   })
 }
-export async function modelBytes(id: string) {
-  const res = await request<{ base64: string }>({ action: 'model', id })
+/** A saved model's file: the version the store's document uses, or the one asked for. */
+export async function modelBytes(id: string, rev?: number) {
+  const res = await request<{ base64: string }>({ action: 'model', id, rev })
   return Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0))
 }
+/** One version of a saved model, with the numbers in its file (none for a file that says nothing sensible). */
+export interface ModelVersion {
+  rev: number
+  created: number
+  hash: string
+  bytes: number
+  triangles?: number
+  bones?: number
+  clips?: number
+}
+/** A saved model the document no longer names, as it was last: its file is there until it is deleted for good. */
+export interface DeletedModel extends Model {
+  hash: string
+  versions: number
+  bytes: number
+  inBackup: boolean
+}
+export const modelVersions = (id: string) => request<{ versions: ModelVersion[] }>({ action: 'versions', id }).then((r) => r.versions)
+export const deletedModels = () => request<{ deleted: DeletedModel[] }>({ action: 'deleted' }).then((r) => r.deleted)
+/** Delete a deleted model for good; the bytes that came free. */
+export const purgeModel = (id: string) => request<{ freed: number }>({ action: 'purge', id }).then((r) => r.freed)
 /** The pictures the store has of these model files, by SHA-256 (./pictures.ts). */
 export const modelPictures = (hashes: string[]) =>
   request<{ pictures: Record<string, string> }>({ action: 'pictures', hashes }).then((r) => r.pictures)
@@ -432,9 +454,15 @@ export async function pinnedModel(pin: { sha256: string; file: string; legacyLab
   if (hex !== pin.sha256) throw Error('STALE_BASE')
   return bytes.buffer
 }
-export async function showModel(item: Model) {
+/** Put a saved model on stage; `rev`: another version than the one in use, as a file that is only looked at. */
+export async function showModel(item: Model, rev = item.rev) {
   const api = studio()
   if (!api) throw Error('NO_STUDIO')
+  if (rev !== current?.state.models.find((m) => m.id === item.id)?.rev) {
+    const name = `${item.label.replace(/\.(glb|vrm)$/i, '')}, ${t('Version {version}', { version: rev })}.glb`
+    await api.characters.open(new File([await modelBytes(item.id, rev)], name, { type: 'model/gltf-binary' }))
+    return
+  }
   if (api.characters.show && await api.characters.show(item)) return
   const hash = current?.modelHashes?.[item.id]
   const pin = hash && (await resources()).pins[hash]
@@ -469,7 +497,7 @@ export async function resumeProject(): Promise<{ bare: boolean; kept: string[] }
   const bare = [...q.keys()].every((k) => k === 'project')
   const asked = q.get('model')
   const model = saved.state.models.find((m) => m.id === asked)
-  if (model) await showModel(model)
+  if (model) await showModel(model, Number(q.get('version')) || undefined)
   // A character finished in Xưởng nhân vật, as the data-only editor's addresses named it.
   else if (asked?.startsWith('avatar:')) await api.restore({ item: asked })
   else if (saved.state.view && bare) await api.restore(JSON.parse(saved.state.view))

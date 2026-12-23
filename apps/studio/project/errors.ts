@@ -15,6 +15,8 @@ const WORDS: Record<string, string> = {
   UNKNOWN_MODEL: t("A model in the list is no longer in the store. Close the panel, open it again, then save."),
   BAD_MODEL: t("The file of a model in the store cannot be read. The project keeps the copy saved before."),
   NOT_FOUND: t("This model is not in the store. Another window may have just deleted it."),
+  MODEL_IN_USE: t("The project uses this model again, or a package or a note needs it. Nothing was deleted."),
+  MODEL_IN_BACKUP: t("A backup of this project needs this model. Nothing was deleted."),
   CHECKSUM_FAILED: t("A file in the store is damaged (its checksum is wrong). Restore the store from a backup and try again."),
   INVALID_GLB: t("The GLB or VRM file is not valid."),
   EXTERNAL_URI: t("A model must hold all its data in one file."),

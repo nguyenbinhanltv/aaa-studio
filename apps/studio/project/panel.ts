@@ -1,6 +1,6 @@
-import { when, t } from '../lang'
+import { num, when, t, tn } from '../lang'
 import type { Project } from '../../../packages/project-api'
-import { emptyState } from '../ui/bits'
+import { badge, emptyState } from '../ui/bits'
 import { button } from '../ui/button'
 import { dialog } from '../ui/dialog'
 import { h } from '../ui/dom'
@@ -22,18 +22,23 @@ import { drawPictures, pictureOf, readPictures, type Pictured } from './pictures
 import {
   catchUp,
   connect,
+  deletedModels,
   discardUnsaved,
   draft,
   followWindows,
   lastSaved,
   modelBytes,
+  modelVersions,
+  purgeModel,
   replaceDocument,
   saveDocument,
   showModel,
   studio,
   unsaved,
   watchDocument,
+  type DeletedModel,
   type Model,
+  type ModelVersion,
 } from './session'
 
 // Tài nguyên (UX6, U3.9): the project's assets as a filtered grid with the chosen one's details beside it, models to
@@ -41,6 +46,9 @@ import {
 // project page and from the Studio, on the kit's dialog. Nothing is written before "Lưu trên máy".
 // U4.5: Đóng dự án asks when the Studio holds something the project does not (session.ts unsaved()), another window's
 // save shows here at once, and a save joins the two, asking about a field both changed (conflicts.ts).
+// M2 (docs/planning/model-library.md): the chosen model's versions with their pictures and numbers, an older one to look
+// at or go back to, and under Đã gỡ the deleted models, to put back or to delete for good. Going back and putting back
+// wait for the save like every edit here; only deleting for good is done at once, after a question.
 
 const KINDS: Record<string, { label: string; icon: IconName }> = {
   local: { label: t('Your models'), icon: 'user' },
@@ -55,8 +63,11 @@ const CARD =
   'pe-item group flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-panel p-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-selected:border-transparent aria-selected:bg-tint aria-selected:shadow-glow'
 const HEAD = 'm-0 text-sm font-semibold text-fg'
 
-/** `hash`: a model's file, which its picture goes by (./pictures.ts); `url`: where a packaged one is read from. */
-type Row = { id: string; name: string; label: string; kind: string; removed: boolean; model?: Model; hash?: string; url?: string }
+/** `hash`: a model's file, which its picture goes by (./pictures.ts); `url`: where a packaged one is read from, `rev`:
+ *  the version of a saved one. `gone`: a deleted model; `stored` once the store knows that it is. */
+type Row = { id: string; name: string; label: string; kind: string; removed: boolean; model?: Model; hash?: string; url?: string; rev?: number; gone?: Model & { stored?: DeletedModel } }
+/** A model file to show a picture of. */
+type Shown = Pick<Row, 'id' | 'hash' | 'url' | 'rev'>
 
 function encode(file: File) {
   return new Promise<string>((ok, fail) => {
@@ -67,6 +78,7 @@ function encode(file: File) {
   })
 }
 const dated = (ms: number) => when(ms, { dateStyle: 'short', timeStyle: 'short' })
+const size = (bytes: number) => (bytes >= 104858 ? num(bytes / 1048576, { maximumFractionDigits: 1 }) + ' MB' : num(Math.max(1, Math.round(bytes / 1024))) + ' KB')
 
 let isOpen = false
 export async function openProject(inStudio: boolean) {
@@ -183,6 +195,10 @@ export async function openProject(inStudio: boolean) {
   let queue: { file: File; replace?: string }[] = []
   let replacing: string | undefined
   let chosen = ''
+  /** The versions read since the last save, by model; the one looked at, of the chosen model. */
+  const versions = new Map<string, ModelVersion[]>()
+  let looked = { id: '', rev: 0 }
+  let deleted: DeletedModel[] = []
   /** What to stop when the panel goes: the document's news. */
   const stops: (() => void)[] = []
   // One id per pending write, kept across retries until it succeeds or the edits change.
@@ -250,9 +266,18 @@ export async function openProject(inStudio: boolean) {
   }
 
   // ---- the grid ----
+  /** The file of a saved model's version, as far as this window knows it. */
+  function hashOf({ id, rev }: Model) {
+    const doc = lastSaved()
+    return versions.get(id)?.find((v) => v.rev === rev)?.hash ?? (doc?.state.models.some((m) => m.id === id && m.rev === rev) ? doc.modelHashes?.[id] : deleted.find((m) => m.id === id && m.rev === rev)?.hash)
+  }
   const all = (): Row[] =>
     [
-      ...state.models.map((m) => ({ id: m.id, name: m.label, label: m.label, kind: 'local', removed: false, model: m, hash: lastSaved()?.modelHashes?.[m.id] })),
+      ...state.models.map((m) => ({ id: m.id, name: m.label, label: m.label, kind: 'local', removed: false, model: m, rev: m.rev, hash: hashOf(m) })),
+      // Deleted: here since the last save, and before, as the store tells.
+      ...[...from.models, ...deleted.filter((m) => !from.models.some((x) => x.id === m.id))]
+        .filter((m) => !state.models.some((x) => x.id === m.id))
+        .map((m) => ({ id: m.id, name: m.label, label: m.label, kind: 'local', removed: true, rev: m.rev, hash: hashOf(m), gone: { ...m, stored: deleted.find((x) => x === m) } })),
       ...catalog.assets.map((a) => {
         const name = a.source.split('/').pop()!
         const model = a.category === 'models' && /^public\/.+\.(glb|vrm)$/i.test(a.source) && { hash: a.sha256, url: a.source.slice('public'.length) }
@@ -262,16 +287,21 @@ export async function openProject(inStudio: boolean) {
   // By kind in the order of the tabs; the catalogue's own order inside a kind.
   const order = (r: Row) => (Object.keys(KINDS).indexOf(r.kind) + 1 || 99)
   const options = () => [...list.children] as HTMLElement[]
-  function rows() {
-    const every = all(),
-      live = every.filter((r) => !r.removed)
+  /** The tabs' numbers; false when the kind on show became empty and the cards were drawn again for another. */
+  function counts(every: Row[]) {
+    const live = every.filter((r) => !r.removed)
     const has = (id: string) => (id === 'removed' ? every.length - live.length : id === 'all' ? live.length : live.filter((r) => r.kind === id).length)
     for (const id of ['all', ...Object.keys(KINDS)]) kinds.tab(id)!.textContent = (KINDS[id]?.label ?? t('All')) + ' ' + has(id)
     kinds.tab('removed')!.textContent = t('Removed ({has})', { has: has('removed') })
     // Leaving a kind that just became empty calls this again through onChange.
     const was = kinds.value()
     kinds.available(['all', ...Object.keys(KINDS), 'removed'].filter((id) => id === 'all' || has(id) > 0))
-    if (kinds.value() !== was) return
+    return kinds.value() === was
+  }
+  function rows() {
+    const every = all()
+    if (!counts(every)) return
+    const was = kinds.value()
     const term = filter.value.trim().toLowerCase()
     const shown = every.filter(
       (r) =>
@@ -294,7 +324,7 @@ export async function openProject(inStudio: boolean) {
             data: { asset: r.id, kind: r.kind, hash: r.hash },
             on: { click: () => choose(r.id, true), dblclick: () => r.model && void view(r.model) },
           },
-          picture(r, 'h-14 group-aria-selected:bg-panel group-aria-selected:text-accent', 'aspect-3/4'),
+          picture(r, r.hash ? 'aspect-3/4' : 'h-14 group-aria-selected:bg-panel group-aria-selected:text-accent'),
           h('span', { class: 'truncate px-1 text-sm text-fg', data: { label: '' } }, r.label),
           h('span', { class: 'truncate px-1 pb-0.5 text-xs text-dim' }, KINDS[r.kind]?.label ?? r.kind),
         ),
@@ -304,26 +334,24 @@ export async function openProject(inStudio: boolean) {
     if (focused) options().find((e) => e.dataset.asset === chosen)?.focus()
     showDetail()
   }
-  /** A model's picture, or the icon of its kind until it has one. A model's place is as tall as its picture either way. */
-  function picture(r: Row, plain: string, tall: string) {
+  /** A model's picture, or the icon of its kind until it has one, in a place of the same size. */
+  function picture(r: Pick<Row, 'hash' | 'kind'>, place: string) {
     const src = pictureOf(r.hash)
     return h(
       'span',
-      { class: 'grid grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-lg bg-inset text-dim [&_svg]:size-5 ' + (r.hash ? tall : plain), 'aria-hidden': 'true', data: { picture: src ? 'drawn' : 'icon' } },
+      { class: 'grid grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-lg bg-inset text-dim [&_svg]:size-5 ' + place, 'aria-hidden': 'true', data: { shows: r.hash, picture: src ? 'drawn' : 'icon' } },
       src ? h('img', { class: 'size-full object-contain', src, alt: '' }) : icon(KINDS[r.kind]?.icon ?? 'folder'),
     )
   }
-  /** The pictures of the models here: read from the store, and in the Studio the missing ones drawn, in the cards' order. */
-  async function pictures() {
-    const models = all().filter((r) => r.hash)
+  /** The pictures of these model files: read from the store, and in the Studio the missing ones drawn, in this order. */
+  async function pictures(of: Shown[]) {
+    const models = of.filter((r) => r.hash)
     const seen = (hash: string) => {
-      for (const r of models)
-        if (r.hash === hash)
-          for (const old of box.root.querySelectorAll<HTMLElement>(`[data-asset="${r.id}"] [data-picture], [data-detail][data-of="${r.id}"] [data-picture]`)) {
-            const now = picture(r, '', '')
-            now.className = old.className
-            old.replaceWith(now)
-          }
+      for (const old of box.root.querySelectorAll<HTMLElement>(`[data-shows="${hash}"]`)) {
+        const now = picture({ hash, kind: 'local' }, '')
+        now.className = old.className
+        old.replaceWith(now)
+      }
     }
     await readPictures(models.map((r) => r.hash!))
     for (const r of models) if (pictureOf(r.hash)) seen(r.hash!)
@@ -335,8 +363,8 @@ export async function openProject(inStudio: boolean) {
             {
               hash: r.hash!,
               bytes: async () => {
-                if (r.model) return (await modelBytes(r.id)).buffer as ArrayBuffer
-                const file = await fetch(r.url!)
+                if (!r.url) return (await modelBytes(r.id, r.rev)).buffer as ArrayBuffer
+                const file = await fetch(r.url)
                 if (!file.ok) throw Error(r.url + ' ' + file.status)
                 return file.arrayBuffer()
               },
@@ -371,16 +399,16 @@ export async function openProject(inStudio: boolean) {
   })
 
   // ---- the chosen asset ----
-  async function view(model: Model) {
+  async function view(model: Model, rev = model.rev) {
     if (dirty) {
       status.textContent = t('Save before opening the model.')
       return
     }
     try {
       if (studio()) {
-        await showModel(model)
+        await showModel(model, rev)
         leave('panel')
-      } else location.assign('/?project=' + encodeURIComponent(activeProject()) + '&model=' + encodeURIComponent(model.id))
+      } else location.assign('/?project=' + encodeURIComponent(activeProject()) + '&model=' + encodeURIComponent(model.id) + (rev === model.rev ? '' : '&version=' + rev))
     } catch (e) {
       status.textContent = message(e, t('This model could not be opened: its file cannot be read. Use Replace file to put another one in.'))
     }
@@ -397,16 +425,17 @@ export async function openProject(inStudio: boolean) {
       if (card) card.title = card.querySelector('[data-label]')!.textContent = name.value
       change()
     }
-    const { model } = r
+    const { model, gone } = r
+    if (looked.id !== r.id) looked = { id: r.id, rev: r.rev ?? 0 }
     detail.dataset.of = r.id
     detail.replaceChildren(
       h('h3', { class: HEAD }, KINDS[r.kind]?.label ?? r.kind),
-      r.hash ? picture(r, '', 'h-56 bg-panel') : '',
+      r.hash ? h('div', data('look'), picture(r, 'h-56 bg-panel')) : '',
       field({ label: t('Name'), control: name, hint: r.name === r.label ? undefined : t('Original file: {name}', { name: r.name }) }).root,
       h(
         'div',
         { class: 'flex flex-wrap gap-2' },
-        model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model) }, t('View in 3D')),
+        model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model, looked.rev) }, t('View in 3D')),
         model && button({ variant: 'outline', size: 'sm', attrs: data('replace'), onClick: () => pick(model.id) }, t('Replace the file')),
         button(
           {
@@ -418,7 +447,8 @@ export async function openProject(inStudio: boolean) {
                 queue = queue.filter((u) => u.replace !== r.id)
                 state.models = state.models.filter((m) => m.id !== r.id)
                 showQueue()
-              } else state.removed = r.removed ? state.removed.filter((i) => i !== r.id) : [...state.removed, r.id]
+              } else if (gone) state.models.push({ id: gone.id, label: gone.label, rev: gone.rev })
+              else state.removed = r.removed ? state.removed.filter((i) => i !== r.id) : [...state.removed, r.id]
               rows()
               change()
               ;(detail.querySelector<HTMLElement>('[data-remove]') ?? filter).focus()
@@ -426,7 +456,135 @@ export async function openProject(inStudio: boolean) {
           },
           model ? t('Delete') : r.removed ? t('Put back') : t('Remove from the catalog'),
         ),
+        gone?.stored && !gone.stored.inBackup && button({ variant: 'destructive', size: 'sm', attrs: data('purge'), onClick: () => purge(gone.stored!) }, t('Delete for good')),
       ),
+      gone ? h('p', { class: 'm-0 text-xs text-dim', ...data('gone') }, kept(gone.stored)) : '',
+      model ? h('div', { class: 'flex flex-col gap-2 empty:hidden', ...data('versions') }) : '',
+    )
+    if (model) showVersions(model)
+  }
+  const kept = (m?: DeletedModel) =>
+    !m
+      ? t('Deleted when you save the project. After that it can still be put back.')
+      : tn('{n} version is still kept, {size}.', '{n} versions are still kept, {size}.', m.versions, { size: size(m.bytes) }) + (m.inBackup ? ' ' + t('A backup of this project needs it, so it cannot be deleted for good.') : '')
+  function purge(m: DeletedModel) {
+    ask(tn('Delete {name} for good? Its {n} version ({size}) cannot be brought back.', 'Delete {name} for good? Its {n} versions ({size}) cannot be brought back.', m.versions, { name: m.label, size: size(m.bytes) }), async () => {
+      busy = save.disabled = true
+      try {
+        const freed = await purgeModel(m.id)
+        status.textContent = t('{name} is deleted for good. {size} freed.', { name: m.label, size: size(freed) })
+      } catch (e) {
+        status.textContent = message(e)
+      } finally {
+        busy = save.disabled = false
+      }
+      await removed()
+      ;(options().find((e) => e.tabIndex === 0) ?? filter).focus()
+    })
+  }
+  /** Read the deleted models again. The cards are drawn again only where they show: a name may be being typed. */
+  async function removed() {
+    try {
+      deleted = await deletedModels()
+    } catch (e) {
+      console.warn('deleted models', e)
+      return
+    }
+    if (!box.opened) return
+    if (kinds.value() === 'removed') rows()
+    else counts(all())
+    void pictures(deleted)
+  }
+
+  // ---- the chosen model's versions ----
+  function showVersions(model: Model) {
+    const root = detail.querySelector<HTMLElement>('[data-versions]')!
+    const list = versions.get(model.id)
+    if (!list) {
+      void modelVersions(model.id).then(
+        (found) => {
+          versions.set(model.id, found)
+          if (!box.opened || detail.dataset.of !== model.id) return
+          showVersions(model)
+          void pictures(found.map((v) => ({ id: model.id, rev: v.rev, hash: v.hash })))
+        },
+        (e) => console.warn('model versions', e),
+      )
+      return
+    }
+    const used = list.find((v) => v.rev === model.rev),
+      seen = list.find((v) => v.rev === looked.rev) ?? used
+    if (!used || !seen) return
+    /** Drawn again with the same version under the keyboard. */
+    const again = (draw: () => void) => {
+      draw()
+      detail.querySelector<HTMLElement>(`[data-version="${looked.rev}"]`)?.focus()
+    }
+    const look = detail.querySelector('[data-look]')
+    look?.replaceChildren(picture({ hash: seen.hash, kind: 'local' }, 'h-56 bg-panel'))
+    const columns = seen === used ? [used] : [used, seen]
+    const figure = (name: string, of: (v: ModelVersion) => string) =>
+      h(
+        'tr',
+        {},
+        h('th', { scope: 'row', class: 'py-0.5 text-left font-normal text-dim' }, name),
+        ...columns.map((v) => h('td', { class: 'py-0.5 text-right text-fg ' + (of(v) === of(used) ? '' : 'font-semibold') }, of(v))),
+      )
+    const count = (n?: number) => (n === undefined ? '–' : num(n))
+    root.replaceChildren(
+      h('h4', { class: 'm-0 text-sm font-semibold text-fg' }, list.length > 1 ? t('Versions') : t('Version {version}', { version: used.rev })),
+      list.length > 1
+        ? h(
+            'div',
+            { class: 'flex max-h-64 flex-col gap-1 overflow-auto p-0.5', role: 'radiogroup', 'aria-label': t('Versions of {name}', { name: model.label }) },
+            ...list.map((v) =>
+              h(
+                'label',
+                { class: 'flex cursor-pointer items-center gap-2 rounded-lg p-1.5 text-sm hover:bg-hover has-checked:bg-panel' },
+                h('input', {
+                  type: 'radio',
+                  name: 'model-version',
+                  class: 'size-4 shrink-0 accent-accent',
+                  checked: v === seen,
+                  data: { version: v.rev },
+                  on: { change: () => again(() => ((looked = { id: model.id, rev: v.rev }), showVersions(model))) },
+                }),
+                picture({ hash: v.hash, kind: 'local' }, 'h-12 w-9 shrink-0 rounded-md!'),
+                h('span', { class: 'flex min-w-0 flex-1 flex-col' }, h('span', { class: 'text-fg' }, t('Version {version}', { version: v.rev })), h('span', { class: 'text-xs text-dim tabular-nums' }, dated(v.created))),
+                v === used && badge(t('In use'), 'secondary'),
+              ),
+            ),
+          )
+        : h('p', { class: 'm-0 text-xs text-dim tabular-nums' }, dated(used.created)),
+      h(
+        'table',
+        { class: 'w-full border-collapse text-xs tabular-nums', ...data('compare') },
+        columns.length > 1 && h('thead', {}, h('tr', {}, h('td', {}), ...columns.map((v) => h('th', { scope: 'col', class: 'py-0.5 text-right font-semibold text-fg' }, t('Version {version}', { version: v.rev }))))),
+        h(
+          'tbody',
+          {},
+          figure(t('Size', 'file'), (v) => size(v.bytes)),
+          figure(t('Triangles'), (v) => count(v.triangles)),
+          figure(t('Bones'), (v) => count(v.bones)),
+          figure(t('Clips'), (v) => count(v.clips)),
+        ),
+      ),
+      seen === used
+        ? ''
+        : button(
+            {
+              variant: 'outline',
+              size: 'sm',
+              attrs: { ...data('use'), class: 'self-start' },
+              onClick: () =>
+                again(() => {
+                  model.rev = seen.rev
+                  change()
+                  rows()
+                }),
+            },
+            t('Use this version'),
+          ),
     )
   }
 
@@ -497,8 +655,11 @@ export async function openProject(inStudio: boolean) {
     showLevel()
     queue = []
     showQueue()
+    versions.clear()
+    looked = { id: '', rev: 0 }
     rows()
-    void pictures()
+    void pictures(all())
+    void removed()
     const left = unsaved()
     status.textContent = left.length ? t('Not saved: {left}', { left: left.join(', ') }) : doc.revision ? t('Saved') : t('Ready to edit')
     preset.textContent = !catalog.assets.length
@@ -520,6 +681,29 @@ export async function openProject(inStudio: boolean) {
       }),
     )
   }
+  /** A question at the foot of the panel: Confirm goes on, Cancel leaves all as it is. */
+  function ask(words: string, go: () => void) {
+    const opener = document.activeElement
+    status.textContent = words
+    confirm.hidden = false
+    save.hidden = true
+    work.inert = true
+    const answered = () => {
+      confirm.hidden = true
+      save.hidden = false
+      work.inert = false
+    }
+    no.onclick = () => {
+      answered()
+      status.textContent = t('Cancelled.')
+      if (opener instanceof HTMLElement) opener.focus()
+    }
+    proceed.onclick = () => {
+      answered()
+      go()
+    }
+    no.focus()
+  }
   async function write(action: 'save' | 'reset' | 'restore', revision?: number, confirmed = false) {
     if (busy) return
     if (action !== 'save' && dirty) {
@@ -527,29 +711,12 @@ export async function openProject(inStudio: boolean) {
       return
     }
     if (action !== 'save' && !confirmed) {
-      const opener = document.activeElement,
-        lost = unsaved()
-      status.textContent =
+      const lost = unsaved()
+      ask(
         (action === 'reset' ? t('Back up, then reset this project?') : t('Replace what is here now with the backup?')) +
-        (lost.length ? t(' What is not saved will be lost: {lost}.', { lost: lost.join(', ') }) : '')
-      confirm.hidden = false
-      save.hidden = true
-      work.inert = true
-      const answered = () => {
-        confirm.hidden = true
-        save.hidden = false
-        work.inert = false
-      }
-      no.onclick = () => {
-        answered()
-        status.textContent = t('Cancelled.')
-        if (opener instanceof HTMLElement) opener.focus()
-      }
-      proceed.onclick = () => {
-        answered()
-        void write(action, revision, true)
-      }
-      no.focus()
+          (lost.length ? t(' What is not saved will be lost: {lost}.', { lost: lost.join(', ') }) : ''),
+        () => void write(action, revision, true),
+      )
       return
     }
     if (action === 'save') {

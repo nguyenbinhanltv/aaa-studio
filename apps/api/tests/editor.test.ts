@@ -5,14 +5,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdtempDisposableSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { Store, createFile, hash } from '../db.ts'
 import { init, start, configuredProjects } from '../server.ts'
 import { client, keyPath, project } from '../client.ts'
 import { editor, demoId, localEditor } from '../editor.ts'
 import { register } from '../catalog.ts'
 import { createProject, listProjects } from '../projects.ts'
-import { snapshot, restore } from '../backup.ts'
+import { snapshot, restore, verifyStore } from '../backup.ts'
 
 test('model pictures: by the file, replaceable, only pictures, out of a backup', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-pictures-'))
@@ -44,6 +44,79 @@ test('model pictures: by the file, replaceable, only pictures, out of a backup',
     assert.deepEqual(editor(other, init(other, demoId), { action: 'pictures', hashes: ['a'.repeat(64)] }), { pictures: {} })
   } finally {
     other.close()
+  }
+})
+
+test('model versions: listed with their numbers, gone back to, put back after a delete, deleted for good', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-versions-'))
+  const s = new Store(join(tmp.path, 'home'))
+  try {
+    const contract = init(s, demoId)
+    const ask = (input?: unknown) => editor(s, contract, input) as any
+    const save = (state: any, upload?: unknown) => ask({ action: 'save', base: ask().revision, state, ...(upload ? { upload } : {}) })
+    /** A GLB with a square of `n` triangles, one bone and `clips` clips; `name` makes its bytes its own. */
+    const glb = (name: string, n: number, clips = 0) => {
+      const json = Buffer.from(
+        JSON.stringify({
+          asset: { version: '2.0', generator: name }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }, {}],
+          meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }], accessors: [{ count: 4 }, { count: n * 3 }],
+          skins: [{ joints: [1] }], animations: Array.from({ length: clips }, () => ({})),
+        }),
+      )
+      const file = Buffer.concat([Buffer.alloc(20), json, Buffer.alloc((4 - (json.length % 4)) % 4, ' ')])
+      file.write('glTF', 0)
+      file.writeUInt32LE(2, 4)
+      file.writeUInt32LE(file.length, 8)
+      file.writeUInt32LE(file.length - 20, 12)
+      file.write('JSON', 16)
+      return file.toString('base64')
+    }
+    const [one, two, three] = [glb('một', 2), glb('hai', 5, 1), glb('ba', 7)]
+    let doc = save(ask().state, { label: 'Hộp', base64: one })
+    const { id } = doc.state.models[0]
+    doc = save(doc.state, { label: 'Hộp', replace: id, base64: two })
+    assert.equal(doc.state.models[0].rev, 2)
+    const listed = ask({ action: 'versions', id }).versions
+    assert.deepEqual(
+      listed.map((v: any) => [v.rev, v.hash, v.triangles, v.bones, v.clips]),
+      [[2, hash(Buffer.from(two, 'base64')), 5, 1, 1], [1, hash(Buffer.from(one, 'base64')), 2, 1, 0]],
+    )
+    assert.deepEqual(ask({ action: 'model', id, rev: 1 }), { base64: one })
+    assert.throws(() => ask({ action: 'model', id, rev: 3 }), /NOT_FOUND/)
+    // Back to the first: no new version, and the next file is still the third.
+    doc = save({ ...doc.state, models: [{ id, label: 'Hộp', rev: 1 }] })
+    assert.deepEqual([doc.state.models[0].rev, doc.modelHashes[id], ask({ action: 'versions', id }).versions.length], [1, hash(Buffer.from(one, 'base64')), 2])
+    doc = save(doc.state, { label: 'Hộp', replace: id, base64: three })
+    assert.equal(doc.state.models[0].rev, 3)
+    assert.throws(() => save({ ...doc.state, models: [{ id, label: 'Hộp', rev: 9 }] }), /UNKNOWN_MODEL/)
+    assert.throws(() => save({ ...doc.state, models: [{ id: 'studio-editor', label: 'Hộp', rev: 1 }] }), /UNKNOWN_MODEL/)
+    // Deleted: kept by its last name and version, and put back.
+    doc = save({ ...doc.state, models: [{ ...doc.state.models[0], label: 'Hộp lớn' }] })
+    assert.throws(() => ask({ action: 'purge', id }), /MODEL_IN_USE/)
+    doc = save({ ...doc.state, models: [] })
+    const bytes = [one, two, three].reduce((n, f) => n + Buffer.from(f, 'base64').length, 0)
+    assert.deepEqual(ask({ action: 'deleted' }).deleted, [{ id, label: 'Hộp lớn', rev: 3, hash: hash(Buffer.from(three, 'base64')), versions: 3, bytes, inBackup: false }])
+    doc = save({ ...doc.state, models: [{ id, label: 'Hộp lớn', rev: 3 }] })
+    assert.deepEqual(ask({ action: 'deleted' }).deleted, [])
+    // Another model holds the second file too: deleting this one for good leaves it that file.
+    doc = save(doc.state, { label: 'Bản sao', base64: two })
+    const copy = doc.state.models.find((m: any) => m.id !== id)
+    ask({ action: 'picture', hash: hash(Buffer.from(one, 'base64')), base64: Buffer.from('89504e470d0a1a0a00', 'hex').toString('base64') })
+    doc = save({ ...doc.state, models: [copy] })
+    const file = (glb: string) => existsSync(s.object(demoId, hash(Buffer.from(glb, 'base64'))))
+    assert.deepEqual([file(one), file(two), file(three)], [true, true, true])
+    assert.deepEqual(ask({ action: 'purge', id }), { freed: bytes - Buffer.from(two, 'base64').length })
+    assert.deepEqual([file(one), file(two), file(three)], [false, true, false])
+    assert.deepEqual(ask({ action: 'pictures', hashes: [hash(Buffer.from(one, 'base64'))] }), { pictures: {} })
+    assert.throws(() => ask({ action: 'purge', id }), /NOT_FOUND/)
+    assert.throws(() => save({ ...doc.state, models: [copy, { id, label: 'Hộp lớn', rev: 3 }] }), /UNKNOWN_MODEL/)
+    // A backup that needs the model keeps it.
+    ask({ action: 'reset', base: ask().revision })
+    assert.equal(ask({ action: 'deleted' }).deleted[0].inBackup, true)
+    assert.throws(() => ask({ action: 'purge', id: copy.id }), /MODEL_IN_BACKUP/)
+    verifyStore(s)
+  } finally {
+    s.close()
   }
 })
 
