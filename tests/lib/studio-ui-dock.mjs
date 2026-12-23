@@ -371,7 +371,10 @@ export async function dock({ open, browser, outDir, errors }) {
   // With no picture yet the buttons lie in one row; the narrow column is for beside the pictures.
   const tops = await p2.evaluate(() => [...new Set([...document.querySelectorAll('#studio [data-ui="dock"] [data-cmd^="compare."]')].filter((b) => b.checkVisibility()).map((b) => Math.round(b.getBoundingClientRect().top)))])
   assert.equal(tops.length, 1, 'the buttons of So sánh stand in rows of their own on a wide window: ' + tops)
+  const how = () => p2.evaluate(() => { const p = document.querySelector('#studio [data-pane="compare"] [aria-live]'); return p.checkVisibility() ? p.textContent : '' })
+  assert.equal(await how(), 'Chưa so. Bấm Lưu ảnh mốc, sửa, rồi So với ảnh mốc.', 'So sánh does not say how to begin')
   await p2.evaluate(() => window.__studio.compare.save('parry'))
+  assert(/đã lưu ảnh mốc/i.test(await how()), 'after Lưu ảnh mốc: ' + await how())
   const diffs = await p2.evaluate(() => window.__studio.compare.against('parry'))
   // Studio v2 L7: the move's own steps, as many as its baseline says.
   const steps = (await p2.evaluate(() => window.__studio.compare.info('parry'))).steps.length

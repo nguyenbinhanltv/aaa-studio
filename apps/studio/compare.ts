@@ -38,6 +38,8 @@ const DB = projectDatabase("baselines"),
 const OLD_STEPS = [15, 30, 45, 60],
   // U2.2: the picker's empty state and the reason its commands are off.
   NOTHING = t("This item has no move or effect source to compare"),
+  // What to do, until something was done: beside the buttons, and in the table of numbers.
+  HOW = t("Not compared yet. Press Save baseline, make your change, then Compare with baseline."),
   REST = 1500,
   // Under this share of pixels changed, a step is the same as its baseline (tests/studio-lab.mjs, part compare).
   SAME = 0.02;
@@ -139,7 +141,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     id: "compare",
     label: t("Difference from the baseline by step"),
     class: "lab-table",
-    empty: t("Not compared yet. Press Save baseline, make your change, then Compare with baseline."),
+    empty: HOW,
     columns: [
       { id: "step", label: t("Step"), title: t("Fixed 1/60 s steps since the move began"), num: true, value: (r) => r.step, cell: (r) => String(r.step) },
       { id: "t", label: t("Time"), title: t("Seconds since the move began"), num: true, value: (r) => r.step, cell: (r) => measure(r.step / 60, 2, "s") },
@@ -196,10 +198,13 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     return !!job?.signal.aborted;
   };
 
+  let listed: string | undefined;
   function entries() {
     const list = host.entries(),
-      was = pick.value;
-    if (pick.options.length !== list.length || [...pick.options].some((o, i) => o.value !== list[i]?.id)) {
+      was = pick.value,
+      ids = JSON.stringify(list.map((e) => e.id));
+    if (ids !== listed) {
+      listed = ids;
       // U2.2: one group per kind of entry (game moves, takes, test sources), in the order they come.
       const groups = new Map<string, HTMLElement>();
       pick.replaceChildren(
@@ -218,7 +223,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
       );
       for (const b of buttons) b.disabled = !list.length;
       if (!list.length) status.textContent = NOTHING + ".";
-      else if (status.textContent === NOTHING + ".") status.textContent = "";
+      else if (!status.textContent || status.textContent === NOTHING + ".") status.textContent = HOW;
     }
     const now = byHand === host.item() ? undefined : host.now?.();
     if (now && list.some((e) => e.id === now)) pick.value = now;
