@@ -2876,7 +2876,7 @@
     "{n} notes fixed, waiting for you{x}": "{n} ghi chú đã sửa, chờ bạn xem{x}",
     "{n} sounds": "{n} âm",
     "{n} new shaders": "{n} shader mới",
-    "{skipped} steps in {places}{x}": "{skipped} bước ở {places}{x}",
+    "{n} steps in {places}{x}": "{n} bước ở {places}{x}",
     "{n} frames over 17 ms": "{n} khung quá 17 ms",
     "{variants} variants": "{variants} biến thể",
     "{yaw}° across · {pitch}° up or down · {off}° off": "{yaw}° ngang · {pitch}° dọc · {off}° lệch",

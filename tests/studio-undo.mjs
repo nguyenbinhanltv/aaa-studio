@@ -9,6 +9,7 @@
 //   character another character of the workshop cannot undo the first one's field; the message names that character
 //   redo      back on the first character, Ctrl+Z undoes its two steps in order; an edit in Nhân vật leaves its redo,
 //             and Ctrl+Shift+Z there gives the field back
+//   english   the count of the steps elsewhere: "1 step", "2 steps"
 //   message   two deletes, each with a message and its Hoàn tác: Ctrl+Z takes the last one back and its message with it,
 //             the other message stays and its button still brings its character back
 //   refused   Ctrl+Shift+Z of a delete that the server refuses says only that, and the step stays to be done again
@@ -192,6 +193,31 @@ try {
   assert.deepEqual(await refused(), ['Đã làm lại: Xóa Nhân vật mẫu A'], 'the same step once the server takes it')
   assert(!(await names()).includes(a.name))
   say('refused:', JSON.stringify(report.refused))
+
+  // ---- english ----
+  const english = await browser.newPage({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })
+  english.on('pageerror', (e) => errors.push(e.message))
+  await english.goto(demoURL(base + '?ws=charakuru&avatars=mock'))
+  await english.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await english.evaluate(() => window.__studio.ready)
+  await english.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 15000 })
+  report.english = []
+  for (const text of ['Silver hair', 'Blue eyes']) {
+    await english.evaluate(async ([t, n]) => {
+      const st = window.__studio
+      st.ui.show('ws:charakuru')
+      await st.commands.run('avatar.pick', st.avatar.state().characters.find((c) => c.place === 'source').id)
+      const e = document.querySelector('#studio [data-field="features"]')
+      e.value = t
+      e.dispatchEvent(new Event('change'))
+      while (st.history.list().undo.length < n) await new Promise((r) => setTimeout(r, 50))
+      st.ui.show('ws:character')
+    }, [text, report.english.length + 1])
+    await english.waitForTimeout(600)
+    report.english.push(await english.evaluate(() => document.querySelector('#studio [data-cmd="history.undo"]').title))
+  }
+  assert.deepEqual(report.english, ['Nothing left to undo here (1 step in Character workshop)', 'Nothing left to undo here (2 steps in Character workshop)'], 'the count in English: ' + JSON.stringify(report.english))
+  await english.close()
 
   assert.deepEqual(errors, [], 'page errors: ' + errors.join(' | '))
   report.ok = true
