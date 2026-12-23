@@ -44,7 +44,7 @@
 //    clip in it says so.
 // 13. Long names at 1024x700 (a file of 100 letters, a character of 80, a clip of 60): nothing scrolls sideways, and each is whole
 //    on the sheet, on its card, in the grid, over its clips and in the message; in the list it is cut with "…" inside its row,
-//    whole while the row has the keyboard, and in the tooltip of the list's head.
+//    whole while the row has the keyboard, and in the tooltip of the list's head; in the picker it ends in "…", whole in its hint.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -744,10 +744,13 @@ try {
     await page.click('#studio [data-cmd="tree.view"]')
     await tab(page, 'ws:animation'); await tab(page, 'panel:browser'); await page.waitForTimeout(300)
     long.clips = [await whole('#studio [data-hook="clip-group"], #studio [data-clip] > span'), await sideways()]
+    // The picker over the clips has no room for it: it ends in "…" there, and its hint has the name whole.
+    long.picker = await page.evaluate(() => { const s = document.querySelector('#studio [data-hook="picker"] select'); return { dots: getComputedStyle(s).textOverflow, hint: s.title.includes(s.selectedOptions[0].text.replace(/ · .*/, '')) } })
     await tab(page, 'ws:character'); await tab(page, 'tab:book')
     await page.evaluate(() => window.__studio.commands.run('char.drop', 'local:2')); await page.waitForTimeout(500)
     long.message = await whole('[data-hook="toast"] > span')
     say('long names', JSON.stringify(long))
+    assert.deepEqual(long.picker, { dots: 'ellipsis', hint: true }, 'a long name in the picker')
     const [f, n, c] = [FILE, NAME, CLIP].map((x) => x.slice(0, 12))
     assert.deepEqual([long.sheet, long.cards], [[[f, true]], [[n, true], [f, true]]], 'a long name is cut on the sheet')
     assert.deepEqual(long.grid, [[[n, true], [f, true]], []], 'a long name is cut in the grid, or makes it scroll sideways')

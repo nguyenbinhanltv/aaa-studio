@@ -100,7 +100,7 @@
   @apply relative inline-flex w-fit;
 }
 .ui-select-el {
-  @apply h-8 min-w-32 cursor-pointer appearance-none rounded-lg border border-edge bg-panel py-0 pr-8 pl-3 font-sans text-sm text-fg transition-colors duration-150 hover:border-fg disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger;
+  @apply h-8 min-w-32 cursor-pointer appearance-none rounded-lg border border-edge bg-panel py-0 pr-8 pl-3 font-sans text-sm text-ellipsis text-fg transition-colors duration-150 hover:border-fg disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger;
 }
 .ui-select-el option,
 .ui-select-el optgroup {
