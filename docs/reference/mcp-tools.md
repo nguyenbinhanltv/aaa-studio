@@ -53,7 +53,7 @@ Looks for words in the ids and names of everything a project contains, clips too
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `words`, needed | string | All of them must fit, such as "parry" or "cầu lửa". |
+| `words`, needed | string | All of them must fit, such as "parry" or "cau lua" (fireball). |
 | `list` | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters", "clips" | Only in this list. |
 | `page` | integer | Long lists come in pages of 100; from 1. |
 | `project` | string | The id of the project; left out, the one studio_start names as "project". |

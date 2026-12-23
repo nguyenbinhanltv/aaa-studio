@@ -54,7 +54,7 @@ const page = z.number().int().positive().default(1).describe('Long lists come in
 const paged = { total: z.number().int(), page: z.number().int(), pages: z.number().int().describe('Ask for the next page while "page" is below this.') }
 function cut<T>(all: T[], n: number, size = PAGE) {
   const count = Math.max(1, Math.ceil(all.length / size))
-  if (n > count) throw new Refused(`There are ${count} pages.`)
+  if (n > count) throw new Refused(count === 1 ? 'There is only page 1.' : `There are ${count} pages.`)
   return { total: all.length, page: n, pages: count, rows: all.slice((n - 1) * size, n * size) }
 }
 /** The lists as an agent sees them, and as the API names them: two would be taken for the characters on the stage. */
@@ -206,7 +206,7 @@ export const TOOLS: Tool[] = [
     name: 'find',
     title: 'Find by name',
     description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last.',
-    input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "cầu lửa".'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
+    input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "cau lua" (fireball).'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
     output: z.strictObject({
       project: z.string(),
       ...paged,
