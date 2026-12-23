@@ -16,6 +16,8 @@
 //   end        a note written when a clip has just run out with Lặp off keeps the clip and its last frame, and Về chỗ
 //              ghi chú này goes back there; one written while the clip plays goes back to its frame and holds it, and its
 //              link names that frame
+//   names      the card's line calls a clip what the clip list does (Chào đón, not greet), and a note in a test room names the
+//              room as the Hiệu ứng tab does, not the item chosen before; it goes back to the room, on its frame
 //   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
 //              and a ring drawn over the picture lies where it was drawn
 //   stage      the card's line and the list, for a note written now or by an older Studio, call the stage what its buttons in
@@ -300,6 +302,8 @@ try {
   await ran.evaluate(() => { const s = window.__studio; if (s.tl.loop) s.commands.run('play.loop'); s.commands.run('clip.play', 'greet') })
   await ran.waitForFunction(() => /144\/144/.test(document.querySelector('[data-cmd="time.goto"]').textContent) && window.__studio.now().t === undefined, null, { timeout: 8000 })
   await ran.evaluate(() => window.__studio.commands.run('notes.open'))
+  const line = () => ran.evaluate(() => document.getElementById(document.querySelector('[data-dialog="note"]').getAttribute('aria-describedby')).textContent)
+  report.names = { clip: await line(), clipList: await ran.evaluate(() => document.querySelector('[data-clip="greet"] span').textContent) }
   await ran.locator('[data-dialog="note"] textarea').fill('tư thế cuối')
   await ran.keyboard.press('Control+Enter')
   await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
@@ -335,6 +339,23 @@ try {
   const theEnd = { clip: 'greet', frame: 144, bar: '2.40 s frame 144/144', button: 'Chạy' }
   assert.deepEqual(report.atEnd, { wrote: theEnd, back: theEnd, space: report.atEnd.space }, 'a note at the end of a clip: ' + JSON.stringify(report.atEnd))
   assert(report.atEnd.space > 5 && report.atEnd.space < 100, 'Space on the last frame: ' + JSON.stringify(report.atEnd))
+  // A note in a test room, and back to it from another workspace.
+  await ran.evaluate(() => window.__studio.commands.run('vfx.room.open', 'bloom'))
+  await ran.waitForFunction(() => window.__studio.snapshot().t > 0.2 && window.__studio.tl.clip === 'lib:bloom', null, { timeout: 30000 })
+  await ran.evaluate(() => window.__studio.commands.run('notes.open'))
+  report.names.room = await line()
+  await ran.locator('[data-dialog="note"] textarea').fill('cánh hoa thưa')
+  await ran.keyboard.press('Control+Enter')
+  await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
+  report.names.roomTitle = await ran.evaluate(() => document.querySelector('section[data-pane="effect"] h3')?.textContent)
+  await ran.evaluate(() => window.__studio.commands.run('ws.character'))
+  await ran.waitForFunction(() => !window.__studio.snapshot().room, null, { timeout: 8000 })
+  await ran.evaluate(() => window.__studio.commands.run('notes.go', window.__studio.notes.notes.at(-1).id))
+  await ran.waitForFunction(() => window.__studio.snapshot().room?.id === 'bloom', null, { timeout: 30000 })
+  await ran.waitForTimeout(900)
+  report.names.back = await ran.evaluate(() => Math.round(window.__studio.snapshot().t * 60) - window.__studio.notes.notes.at(-1).frame)
+  const { names } = report
+  assert(names.clip.includes(` · ${names.clipList} · 2.40 s · `) && names.roomTitle && names.room.startsWith(names.roomTitle + ' · ') && Math.abs(names.back) <= 1, 'the names in the line of a note: ' + JSON.stringify(names))
   await ran.close()
 
   // ---- the card fits the window ----

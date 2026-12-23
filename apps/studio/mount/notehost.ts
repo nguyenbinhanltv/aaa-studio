@@ -16,7 +16,7 @@ export function noteHost(o: {
   stage: Pick<Stage, "key">;
   cam: Pick<Camera, "state" | "restore">;
   panes: Panes;
-  tl: Pick<Timeline, "at" | "clip" | "fps" | "speed" | "pick" | "seek">;
+  tl: Pick<Timeline, "at" | "clip" | "current" | "fps" | "speed" | "pick" | "seek">;
   vfx: Pick<Player, "canvas" | "state" | "restore" | "rate">;
   /** The names of the project's arenas. */
   arenas: Record<string, string> | undefined;
@@ -52,6 +52,8 @@ export function noteHost(o: {
           item: cast.item.id,
           itemName: cast.item.name + " · " + cast.item.sub,
           clip: c.name,
+          // As the lists write it, without the length some names carry ("Iai katana (9.9 s)").
+          clipName: tl.clip === c.name ? tl.current?.label?.replace(/\s*\([\d.,]+ s\)$/, "") : undefined,
           t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
           frame: c.t !== undefined ? Math.round(c.t * fps) : undefined,
           fps: c.t !== undefined ? fps : undefined,

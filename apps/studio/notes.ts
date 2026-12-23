@@ -41,6 +41,8 @@ export interface Note {
   item: string;
   itemName: string;
   clip?: string;
+  /** What the lists call the clip, the move or the room ("Tử Đoạn" for Hiyuki_Violet). A note written before has none. */
+  clipName?: string;
   t?: number;
   frame?: number;
   /** The rate `frame` is counted at (Studio v2 L5: the clip's own). A note written before has none: 30. */
@@ -59,7 +61,7 @@ export interface Note {
   reply?: string;
   history?: { at: string; status: string; text?: string }[];
 }
-export type Where = Pick<Note, "item" | "itemName" | "clip" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "state">;
+export type Where = Pick<Note, "item" | "itemName" | "clip" | "clipName" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "state">;
 
 export interface NotesHost {
   canvas: HTMLCanvasElement;
@@ -166,8 +168,9 @@ function newId() {
 export function whereText(n: Partial<Note>, arenas: Record<string, string> = {}) {
   const shared = (m: "light" | "dark") => t("Shared stage: {m}", { m: modeLabel(m) });
   return [
-    n.itemName,
-    n.clip,
+    // A test room stands on its own: the item chosen before is not in it.
+    n.state?.room ? "" : n.itemName,
+    n.clipName ?? n.clip,
     n.t !== undefined ? n.t.toFixed(2) + " s" : "",
     n.frame !== undefined ? `frame ${n.frame} (${n.fps ?? 30} fps)` : "",
     n.speed !== undefined && n.speed !== 1 ? n.speed + "x" : "",
