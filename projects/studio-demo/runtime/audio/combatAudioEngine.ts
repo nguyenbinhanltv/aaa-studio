@@ -103,6 +103,8 @@ export class CombatAudioEngine {
   private sends: GainNode[] = []
 
   private live = false
+  /** Held silent for a while by somebody else than the user, whose own setting stays as it is. */
+  private hushed = false
   private hybrid = false
   private warmed = false
   private warming: Promise<void> | null = null
@@ -162,7 +164,7 @@ export class CombatAudioEngine {
     if (this.ctx) return this.ctx
     const c = new AudioContext()
     const masterGain = c.createGain()
-    masterGain.gain.value = this.mix.muted ? 0 : this.mix.master * MASTER_HEADROOM
+    masterGain.gain.value = this.isMuted ? 0 : this.mix.master * MASTER_HEADROOM
     masterGain.connect(c.destination)
 
     const glue = c.createDynamicsCompressor()
@@ -249,8 +251,15 @@ export class CombatAudioEngine {
     }
   }
 
+  /** Nothing sounds: the user's own setting, or hush(). */
   get isMuted(): boolean {
-    return this.mix.muted
+    return this.mix.muted || this.hushed
+  }
+
+  /** Silent while an agent uses the Studio (AudioCapability.hush): the setting, its button and what is stored stay. */
+  hush(on: boolean) {
+    this.hushed = on
+    this.applyBusGains()
   }
 
   getMixState(): AudioMixState {
@@ -269,7 +278,7 @@ export class CombatAudioEngine {
   private applyBusGains() {
     if (!this.ctx || !this.masterGain || !this.sfxBus || !this.loopBus) return
     const t = this.ctx.currentTime
-    this.masterGain.gain.setTargetAtTime(this.mix.muted ? 0 : this.mix.master * MASTER_HEADROOM, t, 0.02)
+    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : this.mix.master * MASTER_HEADROOM, t, 0.02)
     this.sfxBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
     this.loopBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
     this.voiceBus?.gain.setTargetAtTime(this.mix.voice, t, 0.025)
@@ -385,7 +394,7 @@ export class CombatAudioEngine {
     gain *= levelOf(slot)
     if (gain === 0) return SILENT_VOICE
     const spec: AudioSlotSpec | undefined = COMBAT_AUDIO_SLOTS[slot]
-    if (!spec || !this.live || this.mix.muted || !this.ctx || !this.sfxBus) return SILENT_VOICE
+    if (!spec || !this.live || this.isMuted || !this.ctx || !this.sfxBus) return SILENT_VOICE
 
     const nowMs = performance.now()
     if (!opts?.ignoreCooldown && spec.cooldownMs > 0) {
@@ -426,7 +435,7 @@ export class CombatAudioEngine {
    *  voice cap and pitch spread; the project's level is the asked name's. */
   playExtra(name: ExtraSound, rate = 1, gain = 1): AudioVoiceHandle {
     gain *= levelOf(name)
-    if (!this.live || this.mix.muted || !this.ctx || gain === 0) return SILENT_VOICE
+    if (!this.live || this.isMuted || !this.ctx || gain === 0) return SILENT_VOICE
     // A pool skips ahead one to three members each time, never repeating the last.
     const pool = POOLS[name]
     let pick: string = name
@@ -446,7 +455,7 @@ export class CombatAudioEngine {
    *  and, for a registry row, its reverb send (1 otherwise). */
   playBuffer(buffer: AudioBuffer, rate = 1, gain = 1, maxVoices = 4, tag = 'ext', when = 0, stroke?: StrokeMix, sound?: string): AudioVoiceHandle {
     gain *= levelOf(sound)
-    if (!this.live || this.mix.muted || !this.ctx || gain === 0) return SILENT_VOICE
+    if (!this.live || this.isMuted || !this.ctx || gain === 0) return SILENT_VOICE
     const row = sound === undefined ? undefined : rowOf(sound)
     return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', row?.reverb ?? 1, 0, when, undefined, 0, stroke)
   }
@@ -454,7 +463,7 @@ export class CombatAudioEngine {
   /** Dry dialogue follows the voice and master controls, with its own single voice; `sound` is the line's registry key. */
   playDialogue(buffer: AudioBuffer, gain: number, offset: number, sound?: string): AudioVoiceHandle {
     gain *= levelOf(sound)
-    if (!this.live || this.mix.muted || !this.ctx || offset >= buffer.duration || gain === 0) return SILENT_VOICE
+    if (!this.live || this.isMuted || !this.ctx || offset >= buffer.duration || gain === 0) return SILENT_VOICE
     return this.scheduleVoice('dialogue', buffer, 1, gain, 1, 'voice', rowOf(sound ?? '')?.reverb ?? 0, offset)
   }
 

@@ -6,6 +6,8 @@
 //   contents  every item, clip, effect and sound of the project's list, in answers a model can take in one piece
 //   notes     what waits for an answer, with its link and its picture; a picture with a private model stays here
 //   private   of a private model the id and the name, nothing else
+//   window    without a Studio, without an open window and with one: what the tools say, whom they ask, and that a picture
+//             of a private model, or of one the project does not know, is dropped here (tests/studio-agent.mjs has a real window)
 //   changes   refused until the user opens the project; then each kind is tried, made, told in the history with the
 //             program's name and undone, also while the user saves; a model comes from the inbox and stays private; a new
 //             project; a request of the workshop from its first step to its last
@@ -64,8 +66,10 @@ try {
   const a = await connect()
   const { tools } = await a.client.listTools()
   const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_skill_preset', 'save_shader_preset', 'place_effect', 'adjust_effect', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
-  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), CHANGE)
-  assert.ok(tools.length <= 23, `${tools.length} tools`)
+  const WINDOW = ['window_state', 'window_open', 'window_run', 'take_picture', 'window_cost']
+  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [...CHANGE, 'window_run'])
+  assert.deepEqual(tools.slice(-5).map((t) => t.name), WINDOW)
+  assert.ok(tools.length <= 28, `${tools.length} tools`)
   for (const t of tools) {
     assert.ok(t.title && t.description.length > 60, t.name + ' is not described')
     assert.equal(t.annotations.destructiveHint, false, t.name)
@@ -146,6 +150,44 @@ try {
   assert.deepEqual((await a.get('read_note', { note: written[2].id })).history.map((h) => [h.status, h.text]), [['new', undefined], ['fixed', 'Mended in the clip']])
   await a.get('workshop_status')
   say('private model and notes: ok')
+
+  // ---- The open window, here a stand-in that writes down what it is asked ----
+  const away = await a.call('window_state')
+  assert.match(away.refused, /The Studio does not run at .*npm run dev/)
+  const heard = []
+  let shown = 'hiyuki', open1 = [{ window: 'w1', project: P, busy: false }]
+  const standIn = createServer(async (req, res) => {
+    const body = []
+    for await (const part of req) body.push(part)
+    const send = (status, doc) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(doc))
+    if (req.url === '/__studio/windows') return send(200, open1)
+    const call = JSON.parse(Buffer.concat(body).toString())
+    heard.push(call)
+    if (call.args.command === 'x') return send(409, { error: 'The Studio has no command "x".' })
+    const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window' }
+    send(200, { window: 'w1', answer: call.does === 'run' ? { ran: call.args.command, window: at } : at, ...(call.does === 'picture' && { picture: jpeg.toString('base64') }) })
+  }).listen(0, '127.0.0.1')
+  await new Promise((ok) => standIn.once('listening', ok))
+  const w = await connect({ mode: 'auto', name: 'claude-code', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/` } })
+  assert.equal((await w.get('window_state')).item.id, 'hiyuki')
+  assert.equal((await w.get('window_run', { command: 'camera.shot', args: 'back' })).now.project, P)
+  assert.deepEqual(heard, [{ does: 'state', args: {}, by: 'Claude Code' }, { does: 'run', args: { command: 'camera.shot', args: 'back' }, by: 'Claude Code' }])
+  assert.match((await w.call('window_run', { command: 'x' })).refused, /no command "x"/)
+  const pictured = await w.call('take_picture', { item: 'hiyuki', clip: 'idle', frame: 20 })
+  assert.deepEqual([pictured.pictures.map((p) => p.data), heard.at(-1).project, heard.at(-1).args], [[jpeg.toString('base64')], P, { item: 'hiyuki', clip: 'idle', frame: 20 }])
+  // Asked for by name it is not even taken; found on the stage it is dropped.
+  const count = heard.length
+  for (const item of [secret, 'ta-hoi-yen', 'local:1']) assert.match((await w.call('take_picture', { item })).refused, /keeps this model to themself/)
+  assert.equal(heard.length, count)
+  for (shown of [secret, 'ta-hoi-yen', 'local:1']) {
+    const r = await w.call('take_picture')
+    assert.deepEqual([r.pictures.length, /^Not here: the user keeps/.test(r.data.shown)], [0, true], shown)
+  }
+  open1 = []
+  assert.match((await w.call('take_picture')).refused, /Name the "item"/)
+  standIn.closeAllConnections()
+  await new Promise((ok) => standIn.close(ok))
+  say('the open window: ok')
 
   // ---- What an agent changes ----
   const agent = await connect({ mode: 'auto', name: 'claude-code' })

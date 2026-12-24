@@ -356,6 +356,45 @@ async function sentModels(who, at) {
   await get('no such model', 'local-none')
 }
 
+/** A window that opens itself to agents, as the page does at a press of its switch, and is asked. */
+async function windowCalls(who, stranger) {
+  const W = '/__studio/windows'
+  const ask = (as, body) => newCall(who, 'POST', W + '/call', { as, body })
+  await newCall(who, 'GET', W, { as: 'none' })
+  await ask('no window', { does: 'state' })
+  await ask('nothing a window does', { does: 'dance' })
+  await newCall(who, 'POST', W, { body: {} })
+  await newCall(who, 'GET', W + '/line', { as: 'no project' })
+  await newCall(stranger, 'GET', W)
+  await newCall(stranger, 'POST', W + '/call', { body: { does: 'state' } })
+  await newCall(stranger, 'GET', W + '/line?project=' + P)
+  await newCall(who, 'POST', W + '/answer', { as: 'nobody waits', body: { call: 'x', answer: {} } })
+  const line = new AbortController()
+  const page = await fetch(who.origin + W + '/line?project=' + P, { signal: line.signal })
+  const heard = page.body.pipeThrough(new TextDecoderStream())[Symbol.asyncIterator]()
+  let text = ''
+  const until = async (event) => {
+    for (let m; ; text += (await heard.next()).value) if ((m = text.match(new RegExp(`event: ${event}\\ndata: (.*)\\n\\n`)))) return (text = text.replace(m[0], '')), JSON.parse(m[1])
+  }
+  const { window } = await until('window')
+  await newCall(who, 'GET', W, { as: 'one' })
+  await ask('another project', { does: 'state', project: 'nope' })
+  const first = ask('', { does: 'state', by: 'Codex', window })
+  const { call: id } = await until('call')
+  await newCall(who, 'POST', W + '/answer', { body: { call: id, answer: { project: P } } })
+  await first
+  const second = ask('refused in the window', { does: 'run', args: { command: 'x' } })
+  await newCall(who, 'POST', W + '/answer', { as: 'a refusal', body: { call: (await until('call')).call, error: 'The Studio has no command "x" here.' } })
+  await second
+  // The user ends it while one call runs and one waits: both hear so.
+  const both = [ask('stopped', { does: 'state' }), ask('stopped while it waited', { does: 'state' })]
+  await until('call')
+  line.abort()
+  for (const { status, doc } of await Promise.all(both)) if (status !== 409 || !/The user stopped you/.test(doc.error)) throw Error('a stopped call is told so: ' + JSON.stringify(doc))
+  await newCall(who, 'GET', W, { as: 'closed' })
+  await newCall(who, 'GET', W + '/line?project=' + P, { until: 'event: window' })
+}
+
 /** The workshop's calls under `at`; `folder` is where its characters lie, to finish one without the agent. */
 async function workshopCalls(who, at, folder) {
   const go = (method, rest, o) => call(who, method, at + rest, o)
@@ -510,10 +549,11 @@ import { studioNotes } from ${tool('vite-studio-notes.ts')}
 import { studioVfx } from ${tool('vite-studio-vfx.ts')}
 import { studioAssets } from ${tool('vite-studio-assets.ts')}
 import { studioQa } from ${tool('vite-studio-qa.ts')}
+import { studioWindow } from ${tool('vite-studio-window.ts')}
 const registry = studioRegistry(false)
 // The budgets answer on the development server only; here it is asked like the others.
 const assets = studioAssets()
-export default { logLevel: 'error', root: ${JSON.stringify(ROOT)}, plugins: [projectEditor(registry), projectScope(registry), studioNotes(), studioAvatars(registry), studioVfx(), studioQa(), { ...assets, apply: undefined, configurePreviewServer: assets.configureServer }] }
+export default { logLevel: 'error', root: ${JSON.stringify(ROOT)}, plugins: [projectEditor(registry), projectScope(registry), studioNotes(), studioAvatars(registry), studioVfx(), studioQa(), studioWindow(), { ...assets, apply: undefined, configurePreviewServer: assets.configureServer }] }
 `,
   )
   const server = await preview({ configFile: path.join(scratch, 'vite.config.mjs'), cacheDir: path.join(tmp, 'vite'), build: { outDir: path.join(scratch, 'dist') }, preview: { host: '127.0.0.1', port: 0 } })
@@ -584,6 +624,7 @@ async function theStudio() {
     await call(off, 'GET', at + 'qa/file?name=one.json')
     await call(off, 'GET', at + 'qa/none')
     await call(off, 'GET', at + 'nothing')
+    if (!WRITE) await windowCalls(bare, { ...off, name: 'studio another site', headers: { Origin: 'http://evil.invalid', 'X-Studio': '1' } })
 
     const avatars = `/studio-api/v1/projects/${P}/avatars`
     await workshopCalls(off, avatars, path.join(process.env.AAA_HOME, 'projects', P, 'avatars'))

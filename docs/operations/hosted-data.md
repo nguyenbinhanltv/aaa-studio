@@ -2,7 +2,7 @@
 
 PostgreSQL, SeaweedFS, their backups and the alarm: how they are installed, looked after and brought back. Why they are built this way is in [the plan](../planning/hosted-accounts.md).
 
-**Status, 2026-12-24: installed, and not in use yet.** The user said yes to [the list](#what-the-installation-changes) and did steps 1 to 3 below. All parts run, and the database sends its log to SeaweedFS. Still open: the first good base backup, the alarm on the user's phone and the three restores in the real cluster (steps 4 to 7). The Studio itself keeps running on its folder store until [the move](hosted.md#the-store-on-postgresql-and-seaweedfs).
+**Status, 2026-12-24: installed, and in use.** The user said yes to [the list](#what-the-installation-changes) and did steps 1 to 3 below. The database sends its log to SeaweedFS, and its first good base backup is of 16:07 that day. The Studio's store is in here since [the switch](hosted.md#the-day-of-the-switch). **Still open, before anybody is invited:** the alarm on the user's phone and the restores in the real cluster (steps 4, 6 and 7), and [the copies on the Mac](#the-copies-on-the-mac): until those run, nothing newer than the switch is outside the cluster.
 
 ## What is where
 
@@ -91,7 +91,7 @@ kubectl --context alandev -n aaa-studio scale deploy/studio --replicas 0
 ```
 
 1. To go to a moment before a mistake, add under `recovery` in `k8s/data-restore/kustomization.yaml`: `recoveryTarget: { targetTime: "2026-12-24T09:30:00Z" }`. Without it everything comes back that was sent.
-2. Delete what is there: `kubectl --context alandev -n aaa-studio delete cluster studio-db`. Its volumes stay behind as `Released`; delete them in Longhorn when all is well again.
+2. Delete what is there: `kubectl --context alandev -n aaa-studio delete clusters.postgresql.cnpg.io studio-db`. Its volumes stay behind as `Released`; delete them in Longhorn when all is well again.
 3. Bring it back: `kubectl --context alandev kustomize k8s/data-restore | kubectl --context alandev apply --server-side --force-conflicts -f -`
 4. When it is healthy, make a base backup at once: `kubectl --context alandev create -f k8s/data-restore/backup.yaml`. The new database writes its backups to `studio-db-2`, beside the old ones.
 5. Put the same `serverName: studio-db-2` into `k8s/data/postgres.yaml` in a pull request, before anybody presses Sync. The next restore reads from there and writes to `studio-db-3`.
@@ -109,7 +109,7 @@ The database goes on, and the one of before stands beside it for as long as it i
    kubectl kustomize k8s/data-beside | sed 's/MOMENT/2026-12-24T09:30:00Z/' | kubectl --context alandev apply -f -
    ```
 
-2. When `kubectl --context alandev -n aaa-studio get cluster studio-db-before` is healthy, ask what would change. The account's number stands on **People**, under the person's name:
+2. When `kubectl --context alandev -n aaa-studio get clusters.postgresql.cnpg.io studio-db-before` is healthy, ask what would change. The account's number stands on **People**, under the person's name:
 
    ```bash
    sh k8s/run.sh <account> 'node apps/api/bring-back.ts'
@@ -138,7 +138,7 @@ Those are the copies on the Mac, with the files of the owner alone. **For everyb
 
 `node tools/data-copies.mjs <account>` makes a copy: a dump of the whole database, then the files of that account that are not here yet. Everything is encrypted with [age](https://age-encryption.org) before it is written to the disk; the program `age` can open it too. A copy stays for 30 days, and the newest one always.
 
-`node tools/data-copies.mjs --install <account>` makes one every day at ten and at sign-in, or when the Mac wakes after that, and speaks up when none has come for three days. `log.txt` in the folder says what happened. Until the day of the switch there is nothing to copy.
+`node tools/data-copies.mjs --install <account>` makes one every day at ten and at sign-in, or when the Mac wakes after that, and speaks up when none has come for three days. `log.txt` in the folder says what happened.
 
 ## The copy of everything on R2
 

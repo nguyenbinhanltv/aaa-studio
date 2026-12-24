@@ -1,0 +1,93 @@
+// The window for agents (docs/planning/agent-access.md, AX6): its switch, off until the user presses it, and what an agent's
+// calls take of the Studio (apps/studio/agent/act.ts). The line and the calls are loaded with the first press.
+import type { AgentHost, Call } from "../agent/act";
+import { closeToAgents, openToAgents } from "../agent/state";
+import { t } from "../lang";
+import type { studioPerf } from "../perf";
+import { toast } from "../toast";
+import type { Cast } from "./cast";
+import type { Moves } from "./moves";
+import type { Camera, Shell, Timeline } from "./parts";
+import type { PlacedEffects } from "./placed";
+
+/** The server that hands the calls over is this computer's own (tools/vite-studio-window.ts). */
+const HERE = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+
+export function agentWindow(o: {
+  project: string;
+  sh: Pick<Shell, "lead" | "stage">;
+  /** The clips on the timeline's list. */
+  tl: Pick<Timeline, "list">;
+  cast: Pick<Cast, "item" | "find">;
+  cam: Pick<Camera, "seen">;
+  moves: Pick<Moves, "of">;
+  placed: Pick<PlacedEffects, "api"> | null;
+  perf: Pick<ReturnType<typeof studioPerf>, "live" | "memory">;
+  state: Pick<AgentHost, "snapshot" | "restore" | "link">;
+  /** A copy of the next frame drawn. */
+  frame: AgentHost["frame"];
+  /** Nothing of the project sounds. */
+  hush(on: boolean): void;
+  /** The user is writing a note; the user has the fight. */
+  writing(): boolean;
+  playing(): boolean;
+}) {
+  const host: AgentHost = {
+    ...o.state,
+    project: o.project,
+    clips: o.tl.list,
+    frame: o.frame,
+    item: () => ({ id: o.cast.item.id, name: o.cast.item.name }),
+    knows: (id) => !!o.cast.find(id),
+    moves: () => o.moves.of().map(({ id, name }) => ({ id, name })),
+    placed: () => o.placed?.api.placed() ?? [],
+    settled: async () => void (await o.placed?.api.settled()),
+    eye: () => o.cam.seen.eye.toArray(),
+    stage: () => o.sh.stage(true),
+    cost: () => ({ ...o.perf.live(), gpuBytes: o.perf.memory().gpuBytes }),
+    engaged: () =>
+      o.writing()
+        ? "The user is writing a note in this window. Leave it alone and ask them when they are done."
+        : o.playing()
+          ? "The user is playing the fight in this window. Leave it alone and ask them when they are done."
+          : undefined,
+  };
+  let opening = false;
+  return {
+    commands: [
+      ...(HERE
+        ? [
+            {
+              id: "agent.window",
+              title: t("Let an agent use this window"),
+              group: t("Agents"),
+              async run(on: unknown = !openToAgents.peek()) {
+                if (on === openToAgents.peek() || opening) return openToAgents.peek();
+                if (!on) return void closeToAgents();
+                opening = true;
+                try {
+                  const { openLine } = await import("../agent/line");
+                  await openLine({ host, hush: o.hush, lead: o.sh.lead });
+                } catch (e) {
+                  toast(e instanceof Error ? e.message : String(e), { error: true });
+                } finally {
+                  opening = false;
+                }
+                return openToAgents.peek();
+              },
+            },
+          ]
+        : []),
+      {
+        id: "agent.stop",
+        title: t("Stop the agent and close this window to agents"),
+        group: t("Agents"),
+        enabled: () => openToAgents(),
+        why: () => t("this window is not open to agents"),
+        run: () => closeToAgents("stopped"),
+      },
+    ],
+    /** window.__studio.agent: the same calls in a browser of the agent's own (tools/studio/look.mjs). */
+    call: async (call: Call) => (await import("../agent/act")).act(host, call),
+  };
+}
