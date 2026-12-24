@@ -24,7 +24,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { buildDir, launch } from './lib/studio-page.mjs'
+import { buildDir, launch, still } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-avatar-step4.mjs <buildDir>', true)
 const say = (...a) => console.log('[studio-avatar-step4]', ...a)
@@ -263,6 +263,7 @@ try {
 
   // ---- a11y ----
   await page.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
+  await still(page)
   const axe = await v(async () => {
     const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })
     return r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => ({ id: x.id, nodes: x.nodes.slice(0, 3).map((n) => n.target.join(' ')) }))
