@@ -226,6 +226,17 @@ Said as a person says them, in Vietnamese and in English, from an empty folder, 
 - **"Undo that" is the agent's last save,** also some questions later, and "share it with my friend" is answered with where the user does it.
 - **A move may bring its own dark sky.** The answer says so, where it used to say "on the light ground" of a black picture.
 
+**The ten sentences, 2026-12-24, on macOS,** each time in one conversation from an empty folder, with a store of its own that held one waiting note and no Studio running:
+
+| | Calls | Read from the tools | Refused | Took |
+|---|---|---|---|---|
+| Claude Code, English | 28 | 23 KB | 0 | 168 s |
+| Claude Code, Vietnamese | 34 | 22 KB | 2 | 192 s |
+| Codex, English | 18 | 19 KB | 0 | 228 s |
+| Codex, Vietnamese | 22 | 36 KB | 2 | 254 s |
+
+All forty answers were right: H1 is 78 frames long and hits at frame 40, the picture is from behind and dark, the fireball stands at frame 20 and is half its size or less, the note is found, the effect costs 2 draw calls and 2,688 triangles, the last save is undone, and the user is told where to share. Nobody could make the fireball blue, and all four said so. The four refusals (`id` for `item`, a missing `list`, colours for the fireball, an `item` for `read_settings`) were each followed by the right call. **Left:** `find` does not look into an effect's colours, so "blue" finds nothing. Windows is not tried.
+
 ### Left out
 
 - **MCP prompts** (ready requests as slash commands). Claude Code shows them; Codex's documents do not name them. A skill reaches both.
