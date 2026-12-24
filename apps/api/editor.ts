@@ -100,7 +100,7 @@ function fromStored(json: unknown): Doc {
   for (const [field, part] of Object.entries(LEGACY)) all[part] = { version: 1, data: fields[field as Field] }
   return { note, removed, labels, view, models, extensions: { ...all, ...(extensions === undefined ? {} : parts(extensions)) } }
 }
-function toStored(doc: Doc) {
+export function toStored(doc: Doc) {
   const rest = { ...doc.extensions }
   const fields: Record<Field, unknown> = { ...defaults }
   for (const [field, id] of Object.entries(LEGACY) as [Field, string][]) {

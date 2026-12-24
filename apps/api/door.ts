@@ -1,0 +1,142 @@
+// The line to the door of one delivery at the Studio online (apps/host/deliveries.ts), for the computer that sends
+// (sending.ts). Each call has its own connection, and an end: nothing here waits longer than its limits. The ticket is in one
+// header of these calls. It is in no error, so that no log can have it.
+import { request as http, type IncomingMessage } from 'node:http'
+import { request as https } from 'node:https'
+import { z } from 'zod'
+import type { Contents } from './delivery.ts'
+
+/** What the door says of a delivery. A newer site may tell more, which is not looked at. */
+const Told = z.object({
+  delivery: z.string(),
+  state: z.enum(['open', 'listed', 'agreed', 'done', 'ended']),
+  until: z.iso.datetime(),
+  account: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  /** The SHA-256 of the word that came with a browser of the account's person. An older site does not tell it. */
+  computer: z.string().nullish(),
+  /** The fingerprint of the list that stands there. */
+  listed: z.string().nullish(),
+  missing: z.array(z.string()).optional(),
+  project: z.string().optional(),
+  revision: z.number().optional(),
+  open: z.string().optional(),
+})
+export type Told = z.output<typeof Told>
+const Refusal = z.object({ code: z.string(), message: z.string(), hint: z.string().default('') })
+
+/** The door refused, in its own words. */
+export class DoorSays extends Error {
+  status: number
+  code: string
+  hint: string
+  /** How long it asks to wait, in milliseconds. */
+  after?: number
+  constructor(status: number, { code, message, hint }: z.output<typeof Refusal>, after?: number) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.hint = hint
+    this.after = after
+  }
+}
+/** No answer, half of one, or one that is not the door's: of something on the way, or of a site that is just starting. */
+export class LineBroke extends Error {}
+
+export interface Limits {
+  /** Without a byte moving, in milliseconds. */
+  quiet: number
+  /** For the answer, once all is sent: the site checks a file then, or puts the project in place. */
+  answer: number
+}
+interface Sent {
+  type: string
+  bytes: number
+  parts: AsyncIterable<Buffer> | Iterable<Buffer>
+  sent?(bytes: number): void
+}
+/** Small, so that on a slow line too something moves within the limit. */
+const SLICE = 64 * 1024
+const ANSWER = 1024 ** 2
+
+export class Door {
+  #at: string
+  #ticket: string
+  #limits: Limits
+  constructor(site: string, delivery: string, ticket: string, limits: Partial<Limits> = {}) {
+    this.#at = `${site}/api/v1/deliveries/${delivery}`
+    this.#ticket = ticket
+    this.#limits = { quiet: 60_000, answer: 5 * 60_000, ...limits }
+  }
+  how = (signal?: AbortSignal) => this.#ask('', undefined, signal)
+  list(list: Contents, signal?: AbortSignal) {
+    const body = Buffer.from(JSON.stringify(list))
+    return this.#ask('', { type: 'application/json', bytes: body.length, parts: [body] }, signal)
+  }
+  file = (hash: string, bytes: number, parts: AsyncIterable<Buffer>, { sent, signal }: { sent(bytes: number): void; signal: AbortSignal }) =>
+    this.#ask('/files/' + hash, { type: 'application/octet-stream', bytes, parts, sent }, signal)
+  finish = (signal?: AbortSignal) => this.#ask('/finish', { type: 'application/json', bytes: 0, parts: [] }, signal)
+
+  /** What `parts` throws comes out as it is; what the line does, as LineBroke. */
+  async #ask(path: string, body?: Sent, signal?: AbortSignal): Promise<Told> {
+    const to = this.#at + path
+    const req = (to.startsWith('https:') ? https : http)(to, {
+      method: body ? 'POST' : 'GET', agent: false, signal,
+      headers: { Authorization: 'Bearer ' + this.#ticket, Accept: 'application/json', ...(body && { 'Content-Type': body.type, 'Content-Length': body.bytes }) },
+    })
+    let timer: NodeJS.Timeout | undefined
+    const within = (limit: number) => {
+      clearTimeout(timer)
+      timer = setTimeout(() => req.destroy(Object.assign(Error(), { code: 'nothing moved' })), limit).unref()
+    }
+    let early = false
+    const answer = new Promise<IncomingMessage>((ok, fail) => req.on('error', fail).on('response', (res) => { early = true; ok(res) }))
+    void answer.catch(() => {}) // it is heard below, unless `parts` ends this first
+    try {
+      within(this.#limits.quiet)
+      let at = 0
+      for await (const part of body?.parts ?? []) {
+        for (let i = 0; i < part.length && !early; i += SLICE) {
+          const slice = part.subarray(i, i + SLICE)
+          // The door may refuse in the middle, and then takes no more of it.
+          await line(Promise.race([answer, new Promise<void>((ok, fail) => void req.write(slice, (e) => (e ? fail(e) : ok())))]))
+          within(this.#limits.quiet)
+          body?.sent?.((at += slice.length))
+        }
+        if (early) break
+      }
+      if (!early) {
+        req.end()
+        within(body ? this.#limits.answer : this.#limits.quiet)
+      }
+      const res = await line(answer)
+      return said(res, await line(read(res)))
+    } finally {
+      clearTimeout(timer)
+      req.destroy()
+    }
+  }
+}
+const line = <T>(work: Promise<T>) =>
+  work.catch((e) => {
+    throw e instanceof LineBroke ? e : new LineBroke(`The line broke: ${e.code ?? e.name}`)
+  })
+async function read(res: IncomingMessage) {
+  const parts: Buffer[] = []
+  let size = 0
+  for await (const part of res) {
+    if ((size += part.length) > ANSWER) throw new LineBroke('The answer is too long.')
+    parts.push(part)
+  }
+  try {
+    return JSON.parse(Buffer.concat(parts).toString())
+  } catch {
+    throw new LineBroke('The answer is not the door\'s.')
+  }
+}
+function said({ statusCode = 0, headers }: IncomingMessage, doc: unknown): Told {
+  const good = Told.safeParse(doc)
+  if (statusCode === 200 && good.success) return good.data
+  const no = Refusal.safeParse(doc), after = Number(headers['retry-after'])
+  if (statusCode >= 400 && no.success) throw new DoorSays(statusCode, no.data, after > 0 ? after * 1000 : undefined)
+  throw new LineBroke('The answer is not the door\'s.')
+}

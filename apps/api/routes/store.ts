@@ -194,6 +194,34 @@ const Changed = z
     left: z.array(Told).optional().describe('Of an undoing: what was not put back, because it was changed again since.'),
   })
   .meta({ id: 'Changed', description: 'What single changes did to the working document.' })
+const Sending = z
+  .strictObject({
+    project: z.string(),
+    state: z.enum(['look', 'account', 'listed', 'sending', 'stopped', 'done', 'ended']).describe('"look": nothing is on its way, this is what would go. "account": the user still has to show, through "link", whose account it goes to. "listed": the site has the list and waits for their yes. "sending": files go, or the list does. "stopped": see "why"; the next call without a ticket goes on. "done": it is there. "ended": nothing was made.'),
+    name: z.string(),
+    revision: z.number().int().describe('The saved revision that goes. What was saved later does not.'),
+    saved: z.string().describe('When it was saved, as text (ISO 8601); of a project that never was, when it was made.'),
+    bytes: count.describe('All that goes: the document, and each file once.'),
+    models: z.array(
+      z.strictObject({
+        id,
+        name: z.string(),
+        bytes: count,
+        onlyHere: z.boolean().describe('Marked "Only here": it goes to the user\'s own account and to nobody else.'),
+        cannot: z.string().optional().describe('Why it cannot go, in words.'),
+      }),
+    ),
+    stays: z.strictObject({ characters: count, notes: count }).describe('What of the project stays on this computer.'),
+    account: z.strictObject({ name: z.string(), email: z.string().describe('Shortened by the site.') }).optional().describe('Whose account it goes to; only once this computer knows that it is the user\'s.'),
+    other: z.literal(true).optional().describe('With "account": this computer sends to another account than the ticket\'s.'),
+    link: z.string().optional().describe('For the user to open: the page where they read what comes and say yes, or the project once it is there.'),
+    until: z.string().optional().describe('When the site stops waiting (ISO 8601).'),
+    sent: count.optional().describe('Bytes the site has, or that are on the line.'),
+    of: count.optional().describe('Bytes in all.'),
+    why: z.string().optional().describe('What stands in the way, or what ended it, in words.'),
+  })
+  .meta({ id: 'Sending', description: 'How it stands with sending a project to the user\'s account online.' })
+export type Stands = z.output<typeof Sending>
 
 // ---- Examples -------------------------------------------------------------------------------------------------------
 // What each of these is, so that one never stands for two things.
@@ -247,6 +275,8 @@ const state = {
 }
 const document = { project: GAME, revision: 8, state, modelHashes: { [MODEL]: MODEL_HASH }, modelRights: { [MODEL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [], backupTimes: [] }
 const { cues, presets, shaders, prism, ...sent } = state
+/** Of the project that comes with the Studio: it is looked at, and is no project to send. */
+const looked = { project: GAME, state: 'look', name: 'My game', revision: 8, saved: '2026-12-24T09:00:00.000Z', bytes: 192, models: [], stays: { characters: 0, notes: 0 }, why: 'This project comes with both Studios. Sending changes into it is not possible yet.' }
 const softer = { change: 'level', id: 'clang', name: 'Clang', how: 'changed', from: 0.8, to: 0.6 }
 const louder = { ...softer, from: 0.6, to: 0.8 }
 
@@ -318,6 +348,7 @@ export const STORE = {
       groups: z.record(z.string(), z.string()).describe('The groups that go into that address, with their names.'),
       keys: z.string().describe('The file that holds the read key of a project; on a hosted Studio, the page where a person makes one.'),
       projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.enum(['package', 'local', 'listed']), editable: z.boolean(), contents: z.string(), history: z.string() })),
+      sending: z.string().nullable().describe('The project that is on its way to the Studio online, or waits there for the user\'s yes; always null on a hosted Studio.'),
     }),
     example: {
       answer: {
@@ -328,6 +359,7 @@ export const STORE = {
         groups: { projects: 'Projects', notes: 'Notes of the user' },
         keys: '<AAA_HOME>/sessions/<project>/read.key',
         projects: [{ id: GAME, name: 'My game', kind: 'package', editable: true, contents: '/studio-api/v1/projects/my-game/contents', history: '/studio-api/v1/projects/my-game/history' }],
+        sending: null,
       },
     },
   }),
@@ -367,6 +399,18 @@ export const STORE = {
   }),
   'admin.script': route({ group: 'The server', method: 'GET', api: '/app.js', who: ['anyone'], agent: 'never', does: 'The script of the admin page.', answer: { type: 'text/javascript', is: 'the script' }, example: {} }),
   'admin.style': route({ group: 'The server', method: 'GET', api: '/style.css', who: ['anyone'], agent: 'never', does: 'The styles of the admin page.', answer: { type: 'text/css', is: 'the styles' }, example: {} }),
+  'online.open': route({
+    group: 'The server',
+    method: 'GET',
+    api: '/online/{link}',
+    who: ['anyone'],
+    agent: 'never',
+    does: 'Leads the user\'s browser to the page of the Studio online where they read what comes, so that this computer learns whose account it goes to.',
+    more: 'The user opens the "link" of a sending in the state "account" themselves. A good one answers 303 and leads on; one that no longer works, or a program that is no browser, gets this page.',
+    params: { link: z.string() },
+    answer: { type: 'text/html', is: 'a page that says that the link does not work any more' },
+    example: { params: { link: '4fJ2mT9xQ0aLr7VbYk3ZsA' } },
+  }),
 
   // ---- Projects ----
   'projects.create': route({
@@ -450,6 +494,33 @@ export const STORE = {
       next: z.number().int().nullable(),
     }),
     example: { query: { before: 9 }, answer: { project: GAME, revisions: [{ revision: 8, at: AT, by: 'Studio', action: 'save' }], next: null } },
+  }),
+  'sending.read': route({
+    group: 'Projects',
+    method: 'GET',
+    api: P + 'sending',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'How it stands with sending this project to the user\'s account online; with nothing on its way, what would go. It asks nobody and sends nothing.',
+    answer: Sending,
+    errors: ['NOT_EDITABLE', 'SEND_UNSAVED'],
+    example: { answer: looked },
+  }),
+  'sending.begin': route({
+    group: 'Projects',
+    method: 'POST',
+    api: P + 'sending',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'Sends this project to the user\'s account online, with a ticket of receive_project there. Without one it goes on with a sending that stopped, or says what would go.',
+    more: 'It answers as soon as the user is needed, within 20 seconds; the rest goes on by itself while the API runs, and with its next start. Nothing but the ticket leaves this computer before the user has shown whose account it is, and no file before their yes on the site. The site is the one this computer was connected with (tools/studio/connect.mjs); no call can name another.',
+    body: z.strictObject({
+      ticket: z.string().max(200).optional().describe('From receive_project, as it is.'),
+      without: z.array(id).max(200).optional().describe('Ids of models that stay on this computer.'),
+    }),
+    answer: Sending,
+    errors: ['NOT_EDITABLE', 'SEND_SHIPPED', 'SEND_UNSAVED', 'SEND_BUSY', 'SEND_TICKET', 'TICKET_USED', 'TICKET_REFUSED', 'SITE_OLDER', 'SITE_SILENT', 'UNKNOWN_MODEL', 'PROGRAM_LOOKS', 'PLAN_EDITS', 'ALL_PROJECTS', 'DISK_FULL'],
+    example: { body: {}, answer: looked },
   }),
 
   // ---- The working document ----

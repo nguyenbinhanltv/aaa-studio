@@ -3,6 +3,7 @@
 import { CLIENT_INFO_META_KEY, McpServer, type CallToolResult, type Implementation, type McpServerOptions } from '@modelcontextprotocol/server'
 import { ZodError } from 'zod'
 import { formOf, read } from '../api/form.ts'
+import { STUDIO } from '../api/version.ts'
 import { heard } from '../api/wrong.ts'
 import { pageText, pages } from './pages.ts'
 import { Refused, within, type Reach } from './reach.ts'
@@ -57,7 +58,7 @@ const taken = (t: Tool) => told(t.input, asks, { validate: (value) => ({ value }
 function wanted(t: Tool, args: unknown = {}) {
   try {
     if (typeof args === 'object' && args !== null && t.means) args = t.means(args as Record<string, unknown>)
-    return read(t.input, t.changes ? args : heard(formOf(t.input), args), t.example)
+    return read(t.input, t.changes ? args : heard(formOf(t.input), args), (args && t.exampleFor?.(args as Record<string, unknown>)) || t.example)
   } catch (e) {
     throw e instanceof ZodError ? new Refused(`${t.name} did nothing. ${(e as { said?: string }).said}`) : e
   }
@@ -65,7 +66,7 @@ function wanted(t: Tool, args: unknown = {}) {
 const text = (t: string): CallToolResult['content'][number] => ({ type: 'text', text: t })
 
 export function build(reach: Reach, tools: Tool[], options: McpServerOptions) {
-  const server = new McpServer({ name: 'aaa-studio', title: 'AAA Studio', version: '2.0.0' }, options)
+  const server = new McpServer({ name: 'aaa-studio', title: 'AAA Studio', version: STUDIO }, options)
   const call = <T>(work: () => Promise<T>) =>
     within(reach, async () => {
       await reach.count?.()
@@ -74,7 +75,7 @@ export function build(reach: Reach, tools: Tool[], options: McpServerOptions) {
   for (const t of tools)
     server.registerTool(
       t.name,
-      { title: t.title, description: t.description, inputSchema: taken(t), ...(!t.pictures && { outputSchema: told(t.output, answers, {}, DEEPEST) }), annotations: { ...(t.changes ? { destructiveHint: false, ...(t.changes === 'sets' && { idempotentHint: true }) } : { readOnlyHint: true }), openWorldHint: false } },
+      { title: t.title, description: t.description, inputSchema: taken(t), ...(!t.pictures && { outputSchema: told(t.output, answers, {}, DEEPEST) }), annotations: { ...(t.changes ? { destructiveHint: false, ...(t.changes === 'sets' && { idempotentHint: true }) } : { readOnlyHint: true }), openWorldHint: !!t.leaves } },
       async (args, ctx): Promise<CallToolResult> => {
         try {
           const given = wanted(t, args)
