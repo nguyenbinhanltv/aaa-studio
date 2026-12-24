@@ -24,14 +24,13 @@
 // No page error. Writes <buildDir>/studio-avatar-project.json and .png.
 //   node tests/studio-avatar-project.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
+import { agent } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-avatar-project.mjs <buildDir>', true)
-const ROOT = path.resolve(import.meta.dirname, '..')
 const say = (...a) => console.log('[studio-avatar-project]', ...a)
 const home = process.env.AAA_HOME // a temporary folder, from demo-url.mjs
 const P = 'studio-demo'
@@ -59,12 +58,6 @@ async function api(method, route, body) {
   })
   return { status: r.status, json: (r.headers.get('content-type') || '').includes('json') ? await r.json() : null }
 }
-const agent = (...args) =>
-  new Promise((done) =>
-    execFile(process.execPath, [path.join(ROOT, 'pipelines/avatar/agent-session.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 30000, env: process.env }, (e, out, err) =>
-      done({ code: e ? (e.code ?? 1) : 0, out, err }),
-    ),
-  )
 const info = (name) => ({ name, author: 'Vesper Studio', version: '1', contact: '', avatar: 'onlyAuthor', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' })
 const versions = async () => (await api('GET', `${base}/versions`)).json
 
@@ -340,7 +333,6 @@ try {
 } finally {
   await browser.close()
   await server.close()
-  fs.rmSync(home, { recursive: true, force: true, maxRetries: 3 })
 }
 fs.writeFileSync(path.join(outDir, 'studio-avatar-project.json'), JSON.stringify({ checks, ...report }, null, 1))
 console.log(`studio-avatar-project: ${checks} checks OK`)

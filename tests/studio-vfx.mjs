@@ -5,6 +5,7 @@
 //   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier jobs tour load
 //                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
+import { tempDir } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -13,15 +14,16 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show, twice } from './lib/studio-page.mjs'
+import { inRoom } from './lib/vfx-room.mjs'
 
 const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier jobs tour load)'
 const outDir = buildDir(USAGE, true)
 const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'dossier', 'jobs', 'tour', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
-process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
+process.env.STUDIO_NOTES_DIR = tempDir('studio-vfx-notes-') // before Vite reads its config
 // V5: the dossiers' root, a temp folder with one sample dossier (spec.sample.json, a brief, a log with one approval).
-process.env.STUDIO_VFX_REF = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-ref-'))
+process.env.STUDIO_VFX_REF = tempDir('studio-vfx-ref-')
 {
   const d = path.join(process.env.STUDIO_VFX_REF, 'sample', 'impact')
   fs.mkdirSync(d, { recursive: true })
@@ -69,6 +71,7 @@ try {
   // the sources part goes to the construct for them and comes back.
   const page = await open('studio?item=hiyuki')
   const v = (fn, arg) => page.evaluate(fn, arg)
+  const { leave, stroke } = inRoom(page)
   // The room canvas is drawn by the GPU, and on this machine (ANGLE on D3D11, NVIDIA) the same state drawn again
   // is not always the same picture. Measured on work/7, 30 drawings of each of 13 room frames: 1 level, in at most 91
   // of 508 624 pixels (Long Ấn's 2360 ms, twelve pictures in turn). And Long Ấn's flecks are points under a pixel
@@ -524,16 +527,6 @@ try {
     assert.deepEqual(odd, [], id + ': numbered names, or words at the edge of their button')
     return before
   }
-  /** Leave the room: one canvas fewer, the main renderer as before, and nothing left on the room's renderer. */
-  async function leave(id, before) {
-    await v(() => window.__studio.vfx.close())
-    await page.waitForTimeout(200)
-    assert.equal(await canvasCount(), before.canvases, id + ': closing the room left a canvas')
-    assert.equal(await v(() => window.__studio.vfx.programs()), before.programs, id + ': the main renderer linked programs for the room')
-    const left = await v(() => window.__studio.vfx.left())
-    assert.deepEqual(left, { room: id, geometries: 0, textures: 0 }, id + ': the room left geometries or textures on its renderer')
-    return left
-  }
   /** The room's picture at a frame (fractions allowed), with an outcome and the layers in `off` switched off. */
   const shot = (frame, outcome = 'hit', off = []) => v(([frame, outcome, off]) => {
     const x = window.__studio.vfx
@@ -641,16 +634,6 @@ try {
     report.arts = { spells: rows.length, left }
   }
 
-  /** A stroke on the paint pad with the mouse, between two points given as fractions of the pad's canvas. */
-  async function stroke(x0, y0, x1, y1) {
-    const pad = page.locator('#studio canvas[data-hook="paint-pad"]')
-    await pad.scrollIntoViewIfNeeded()
-    const b = await pad.boundingBox()
-    await page.mouse.move(b.x + b.width * x0, b.y + b.height * y0)
-    await page.mouse.down()
-    await page.mouse.move(b.x + b.width * x1, b.y + b.height * y1, { steps: 5 })
-    await page.mouse.up()
-  }
   const pad = () => v(() => window.__studio.vfx.pad())
   const picture = async () => (await v(() => window.__studio.vfx.probe())).hash
   const cmd = (id, arg) => v(([id, arg]) => window.__studio.commands.run(id, arg), [id, arg])
@@ -1740,5 +1723,4 @@ try {
 } finally {
   await browser.close()
   await new Promise((r) => server.httpServer.close(r))
-  fs.rmSync(process.env.STUDIO_VFX_REF, { recursive: true, force: true })
 }
