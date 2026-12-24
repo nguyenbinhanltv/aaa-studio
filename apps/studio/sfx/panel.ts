@@ -312,6 +312,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   // ---- doing ----
   const buffers = new Map<string, AudioBuffer>();
   let voice: AudioVoiceHandle | null = null;
+  /** When the sound that plays is over, by performance.now(): a voice does not say. */
+  let ends = 0;
+  const sounding = () => !!voice && performance.now() < ends;
   let measuring = 0;
   /** The line over the waveform while the take plays; `seconds` is how long it lasts. */
   let run = 0;
@@ -432,6 +435,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
         }
         stop();
         voice = output.play(b, s.gain ?? 1);
+        ends = performance.now() + b.duration * 1000;
         // The waveform shows the take picked: another one may have been chosen while this one rendered.
         if (s === picked.peek() && v === variant.peek()) follow(b.duration);
         return true;
@@ -461,6 +465,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
           return false;
         }
         voice = v;
+        // The fight draws the take and its pitch: as long as the one measured, and a little more. No line runs over the
+        // waveform, which may be of another take.
+        ends = performance.now() + (last?.seconds ?? 1) * 1100;
         return !!v;
       },
     },
@@ -478,7 +485,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
         if (id && id !== picked.peek()?.id) {
           await commands.run("sfx.pick", id);
           if (!autoOn) await commands.run("sfx.play");
-        } else await commands.run(head.hidden ? "sfx.play" : "sfx.stop");
+        } else await commands.run(sounding() ? "sfx.stop" : "sfx.play");
       },
     },
     {
