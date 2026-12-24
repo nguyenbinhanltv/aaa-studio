@@ -70,7 +70,7 @@ if (cmd === 'list') {
   const items = packageContents(notes.project)?.items
   const place = placeOf(items && !/^(model|avatar|skill):/.test(id) ? items : [{ id, name: id }], { item: id, clip: opt.clip, frame })
   if (!place) stop(`no item "${id}"${opt.clip ? ` with a clip "${opt.clip}"` : ''} in ${notes.project}: projects/${notes.project}/catalog/contents.json lists them`)
-  const note = await notes.change((all) => (all.push(newNote(place, text, by)), all.at(-1)))
+  const note = await notes.change((all) => (all.push(newNote(place, text, by, all)), all.at(-1)))
   console.log(note.id)
 } else if (cmd === 'set') {
   const [status, ...reply] = words
