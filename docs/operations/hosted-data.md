@@ -2,7 +2,7 @@
 
 PostgreSQL, SeaweedFS, their backups and the alarm: how they are installed, looked after and brought back. Why they are built this way is in [the plan](../planning/hosted-accounts.md).
 
-**Status, 2026-12-24: installed, and not in use yet.** The user said yes to [the list](#what-the-installation-changes) and did steps 1 to 3 below. All parts run, and the database sends its log to SeaweedFS. Still open: the first good base backup, the alarm on the user's phone and the three restores in the real cluster (steps 4 to 7). The Studio itself keeps running on its folder store until [the move](hosted.md#the-store-on-postgresql-and-seaweedfs).
+**Status, 2026-12-24: installed, and in use.** The user said yes to [the list](#what-the-installation-changes) and did steps 1 to 3 below. The database sends its log to SeaweedFS, and its first good base backup is of 16:07 that day. The Studio's store is in here since [the switch](hosted.md#the-day-of-the-switch). **Still open, before anybody is invited:** the alarm on the user's phone and the restores in the real cluster (steps 4, 6 and 7), and [the copies on the Mac](#the-copies-on-the-mac): until those run, nothing newer than the switch is outside the cluster.
 
 ## What is where
 
@@ -138,7 +138,7 @@ Those are the copies on the Mac, with the files of the owner alone. **For everyb
 
 `node tools/data-copies.mjs <account>` makes a copy: a dump of the whole database, then the files of that account that are not here yet. Everything is encrypted with [age](https://age-encryption.org) before it is written to the disk; the program `age` can open it too. A copy stays for 30 days, and the newest one always.
 
-`node tools/data-copies.mjs --install <account>` makes one every day at ten and at sign-in, or when the Mac wakes after that, and speaks up when none has come for three days. `log.txt` in the folder says what happened. Until the day of the switch there is nothing to copy.
+`node tools/data-copies.mjs --install <account>` makes one every day at ten and at sign-in, or when the Mac wakes after that, and speaks up when none has come for three days. `log.txt` in the folder says what happened.
 
 ## The copy of everything on R2
 
