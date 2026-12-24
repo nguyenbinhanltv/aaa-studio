@@ -116,7 +116,7 @@ One of the two pairs is enough; a button appears for each that is there.
 
 **Then everybody else,** on **People** (`/people`): make an invitation, give Premium, close an account, see how much each uses. An invitation is a link that works once, for 14 days.
 
-**Premium without money.** Nobody pays anything yet. An account gets Premium in four ways, one after the other when there are several:
+**Premium without money.** An account gets Premium in four ways, one after the other when there are several. The fifth is [to pay for it](#payment):
 
 | Way | How | How often |
 |---|---|---|
@@ -149,7 +149,7 @@ Part of accounts, and with them not in use yet. A person's programs work in thei
 - **What it can change:** names, sound levels, presets, notes and models, and a new project when it was given them all. Each change is told in the open Studio and can be undone there for as long as nobody changed the same thing since. Deleting for good, resetting, the rights of a model beyond **Only here**, the account and other people's projects have no address and no tool.
 - **Limits:** 300 calls a day on Free, 5,000 on Premium, 120 in a minute for everybody (`apps/api/plans.ts`). Vietnam's midnight begins a new day.
 - **To stop a program,** the person removes it on that page. Closing an account on **People** stops all of its programs at once, and opening it again lets them in again. "Sign out everywhere" ends browsers only, and the account page says so.
-- **Cloudflare must not ask programs to prove they are people.** Should a rule there show a "challenge", it has to leave out `/mcp`, `/api/v1`, `/auth/oauth2/token`, `/auth/oauth2/revoke` and `/.well-known/`. `node tools/host-check.mjs <the site>` asks all but the revoking as a program does.
+- **Cloudflare must not ask programs to prove they are people.** Should a rule there show a "challenge", it has to leave out `/mcp`, `/api/v1`, `/auth/oauth2/token`, `/auth/oauth2/revoke`, `/.well-known/` and `/payos`. `node tools/host-check.mjs <the site>` asks all but the revoking as a program does.
 - **The server reads one page on the Internet for each program,** again every hour while it is used: the address at which the program describes itself (`https://claude.ai/oauth/…`, `https://chatgpt.com/oauth/…`). When that does not answer, connected programs go on for 24 hours by what was read last. It never goes to an address inside the cluster: the library refuses them, and so does `k8s/network.yaml`.
 - **Wrong keys and tokens are not counted.** They cannot be guessed, and they use database connections apart from those of the sign-in. Should somebody send them in a flood, limit those same addresses in Cloudflare by the caller's address.
 - **A program asks to be connected again although nobody removed it:** two computers had the same token, and one of them renewed it with a copy that was already used. The library then ends that program for the person everywhere, as it would for a stolen token.
@@ -170,6 +170,39 @@ Part of accounts, and with them not in use yet. A person lets others into one of
 - **When the owner's Premium ends,** the people who edited look, after the 14 days of grace; with Premium they edit again. Links stay until their day.
 - **3 GB a day** go out through one link (`LINKS` in `apps/api/plans.ts`), then it answers "rests until tomorrow". The count is kept in memory: a restart begins it anew.
 - **Something shared that should not be:** close the account on **People**. All its links and the people it let in stop at once.
+
+### Payment
+
+Part of accounts, and with them not in use yet. A person pays ahead for 1 month (99,000 đ) or 12 (990,000 đ) by bank transfer: payOS shows a QR code for the app of their bank, and the money goes to your bank account. Nothing renews by itself. Without the three keys of payOS there is no price on any page.
+
+**To begin selling:**
+
+1. Ask an accountant how this income is declared, and whether the site has to be registered. Read payOS's terms.
+2. At payOS (`my.payos.vn`): make an account, link your bank account, make a payment channel. It has a Client ID, an API Key and a Checksum Key.
+3. `sh k8s/accounts/payos.sh` asks for the three and starts the Studio anew.
+4. Give the channel the webhook address `<AAA_ORIGIN>/payos`. payOS tries it at once with a sample. If it says that the address does not answer, the Checksum Key is another channel's, or Cloudflare keeps payOS out.
+5. **Pay once yourself,** because payOS has no test mode. On **People** make a code for one person with 90 % off. With a second account use it and pay for a month: 9,900 đ. Premium begins within a minute, and **People** lists the payment. Then give it back, as below.
+
+| Set | What it is |
+|---|---|
+| `AAA_PAYOS_CLIENT`, `AAA_PAYOS_KEY`, `AAA_PAYOS_CHECKSUM` | The three keys of the channel. With one or two of them the server does not start |
+
+**On People, "These need you"** lists money that gave no Premium:
+
+| What came | What you do |
+|---|---|
+| Too little, and the order's hour is over | **Begin Premium** all the same, or give it back |
+| Too much, or twice | Give back what is above the price. The Premium stays |
+| The right amount, but the server was full by then | Make room and **Begin Premium**, or give it back |
+| For an account that is deleted | Give it back |
+
+- **To give money back,** send it in the app of your bank; the bank's number of the transfer is in the list, and there you see who paid. Then press **I gave this back**. For a whole payment press **I gave it back, end its Premium**: it ends today, and what was to begin after it moves up. payOS cannot send money back.
+- **An order** can be paid for an hour and holds a place on the server for that time. An account has one at a time, and makes at most 20 in a day (`ORDER` in `apps/api/plans.ts`, with `PRICE`).
+- **A code with a percentage** lowers the price, once for each account. It is made where the other codes are.
+- **Somebody paid and has nothing:** ask them to open their account page. It asks payOS. So does the server at two at night, for the orders of the last four days.
+- **In the log,** `payOS tells of a payment for order …, which is not in the store` means that the database was brought back to an earlier moment. After a restore compare **People** with payOS's own list, and give Premium as a gift to who paid since.
+- **Cloudflare must not ask payOS to prove it is a person:** `/payos` belongs to the addresses named under [Programs](#programs).
+- **To stop selling:** delete the Secret `studio-payos` and restart the Studio. Who has paid keeps their Premium. Wait an hour after the last order first, because nobody hears payOS any more.
 
 ## The day of the switch
 

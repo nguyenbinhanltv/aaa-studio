@@ -1,6 +1,6 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The code of rounds H6 to H9 is done too, and comes into use on one day with the move ([what H6](#what-h6-built), [H7](#what-h7-built), [H8](#what-h8-built) and [H9 built](#what-h9-built)). The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The site still runs on its SQLite store; the installation and the move wait for the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
+**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The code of rounds H6 to H9 is done too, and comes into use on one day with the move ([what H6](#what-h6-built), [H7](#what-h7-built), [H8](#what-h8-built) and [H9 built](#what-h9-built)). So is the code of H10, payment ([what it built](#what-h10-built)): it sells nothing until the user gives the server the keys of payOS. The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The site still runs on its SQLite store; the installation and the move wait for the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
 
 This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
@@ -197,7 +197,7 @@ New tables:
 | `workshop_papers`, `motions` | The workshop's settings and its one request, and the motions of a project |
 | `studio_notes` | The notes people write in the Studio, one row each with its history in it |
 | `private_files` | Which account may load which file that is in no build, such as HIYUKI's model |
-| `orders`, `payments` | Only from the payment round on |
+| `orders`, `transfers` | What somebody wants to buy, and each bank transfer payOS told of ([H10](#what-h10-built)) |
 
 What people are, from `accounts` to `redemptions`, stands in a schema of its own, `people`: there the server has to find a person before it knows whose rows to open, so row security by `tenant` cannot be the lock. No table there holds anything of a project.
 
@@ -317,8 +317,8 @@ An account is Premium while one of its rows in `grants` is running. A trial, a g
 | Trial | 14 days, no card, once for each account |
 | Code | 1, 3, 6 or 12 months, with an end date and a number of uses, once for each account; for the first friends 6 months |
 | Referral | One month for both, once the new person has saved a project; at most 6 months for one account. The user makes the invitation and says whose friend it is for, so the Studio stays by invitation only |
-| Code for a lower price | With H10, when there is a price |
-| Price, decided | 99,000 đ a month or 990,000 đ a year |
+| Code for a lower price | 10, 20, 30, 50 or 90 % off, with an end date and a number of uses, once for each account (H10) |
+| Payment | 99,000 đ for a month or 990,000 đ for twelve, by bank transfer, paid ahead (H10) |
 
 The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody presses something that needs it. It never opens a dialog over work in progress.
 
@@ -594,6 +594,36 @@ What `tests/hosted-sharing.mjs` showed:
 - A removed link, one whose time is over, a removed member and a closed account find nothing at the next request.
 - In Chrome a visitor sees the first model on the stage at once, and no error.
 
+## What H10 built
+
+Premium that is paid for, by bank transfer through payOS. It is one row of `grants` more, as every other way is. Without payOS's three keys nothing of it is there: no price, no address. [How it is run](../operations/hosted.md#payment).
+
+| | Where |
+|---|---|
+| **payOS:** a page to pay on, what came for an order, cancelling, and the signature on each message and answer. Written against its documentation; its published example is one of the tests | `apps/api/payos.ts` |
+| **An order:** one at a time for an account, for 1 or 12 months, open for an hour. It holds a place on the server for that time, so nobody pays and then finds no room | `apps/api/orders.ts`, `apps/api/postgres/009-payment.sql` |
+| **The address `/payos`,** where payOS tells of a transfer. Only its signature opens it | `apps/host/people.ts` |
+| **The pages:** the two prices, the order and what was paid on a person's account; on the user's page the last payments, and first of all what waits for them | `apps/host/pages.ts` |
+| **Codes that lower the price,** beside those that give months | `apps/api/premium.ts` |
+
+- **When Premium begins:** when the transfers of an order reach its price, as payOS signed it. What a browser says when it comes back from paying is not read.
+- **payOS is asked as well,** because it does not say whether it repeats a message that nobody heard: when the person opens their account page while an order is open, and at night. Its answer has the same signature. This is more than the plan had, and gives nobody a second way in.
+- **payOS cannot give money back,** and this server never moves any. The user sends it back in the app of their bank and says so on **People**. Then that Premium ends, and what was to begin after it moves up.
+- **Kept:** the order's number, price, dates, and the bank's number of each transfer. Not who sent it, though payOS tells that. When an account is deleted, its orders that brought money stay without the name, because the user has to account for the money.
+
+What `tests/hosted-payment.mjs` showed, with a stand-in for payOS:
+
+| Tried | What happened |
+|---|---|
+| **Paid twice** | The same message ten times at once is one payment. A second transfer gives nothing more and waits for the user |
+| **Too little** | Premium waits. The rest, later, completes it. When the time is over first, the user begins it or gives the money back |
+| **Too late** | After the order was cancelled or had ended, the money counts all the same. Without a free place it waits for the user |
+| **Given back** | That Premium ends today, and a month paid for after it begins now |
+| **Forged** | A wrong key, a changed amount, no signature, two fields that read as one: refused, and not a row was written |
+| **payOS away, or silent** | The page opens all the same. What was paid meanwhile is found at the next look or at night |
+
+**Not tried: payOS itself.** It has no test mode, so the first real payment is the test: [how to make it a small one](../operations/hosted.md#payment). Three things its documentation leaves open are only seen then: whether it tells of every transfer that is too small or too large, whether its page takes the rest of a payment, and whether it repeats a message.
+
 ## Rounds
 
 Each round is one pull request or one approved change of the cluster. The letter H keeps them apart from the rounds of other plans.
@@ -610,11 +640,11 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H7 · API and MCP, reading** · code done 2026-12-24, in use with the switch (H6) | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
 | **H8 · Premium without money** · code done 2026-12-24, in use with the switch (H6) | Grants, trial, codes, referrals | Up and down between the plans loses nothing ([what it built](#what-h8-built)) |
 | **H9 · Editing and sharing** · code done 2026-12-24, in use with the switch (H6) | Agents may edit, links, people who may edit together | A person and an agent change one project at once and nothing is lost ([what it built](#what-h9-built)). Needs AX4 |
-| **H10 · Payment** | payOS with VietQR, paid ahead for 1 or 12 months | Paid twice, too little, too late, refunded, and a forged message are each tried |
+| **H10 · Payment** · code done 2026-12-24, sells when the user gives it payOS's keys | payOS with VietQR, paid ahead for 1 or 12 months | Paid twice, too little, too late, refunded, and a forged message are each tried ([what it built](#what-h10-built)) |
 
 H1 is the largest and is useful alone. H3 touches other files than H2 and can run beside it. Nothing touches the cluster before the user says so, and the user types every secret.
 
-**Payment.** Premium starts only when payOS's signed message arrives and the amount fits the order; the same message twice counts once. The browser's return page changes nothing. payOS offers a free package to private persons since 2026-01-23; its terms are to be read when signing up. Paddle or Polar could take cards from abroad; whether they pay out to Vietnam was not confirmed.
+**Payment.** Premium starts only when payOS's signed word arrives and the amount fits the order; the same message twice counts once. The browser's return page changes nothing. payOS offers a free package to private persons since 2026-01-23; its terms are to be read when signing up. Paddle or Polar could take cards from abroad; whether they pay out to Vietnam was not confirmed.
 
 ## What each part needs
 
@@ -645,7 +675,7 @@ New network paths, each with its own policy:
 | Private models | HIYUKI and Tạ Hồi Yến only in the user's account; a stranger's and a friend's request are both tried |
 | Personal data | Vietnam's law on personal data, in force since 2026-01-01, asks for consent and for a report within 72 hours of a leak. A privacy page in both languages says what is kept, where, for how long, and that copies leave the cluster |
 | Reports | An address for abuse and copyright, and a way to block an account or a file |
-| Tax | Sources disagree about the threshold. Ask an accountant before H10 |
+| Tax | Sources disagree about the threshold. Ask an accountant before payOS's keys go in, also whether a site that sells has to be registered |
 
 ### Rights of the three files
 

@@ -1,6 +1,6 @@
 // Who asks, on a hosted Studio that knows its people: the pages for signing in and for an account (pages.ts), and the
 // question every other address begins with. Programs without a browser have doors of their own (programs.ts), and so has a
-// project that is shared (sharing.ts). Nothing here takes an account's id from an address or a body but the owner's page, and that only from the owner.
+// project that is shared (sharing.ts). At /payos payOS tells of a payment (apps/api/orders.ts), and only its signature counts. Nothing here takes an account's id from an address or a body but the owner's page, and that only from the owner.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -9,7 +9,7 @@ import type { Home } from '../api/home.ts'
 import type { Person } from '../api/people.ts'
 import type { SignIn } from '../api/signin.ts'
 import type { Code } from '../api/faults.ts'
-import { CODES, days, graced, planOf, PLANS, REFERRAL } from '../api/plans.ts'
+import { CODES, days, graced, planOf, PLANS, PRICE, REFERRAL } from '../api/plans.ts'
 import { api } from '../../tools/vite-home'
 import { accountPage, gonePage, peoplePage, privacyPage, signInPage, styles, type Around, type Lang } from './pages'
 import { made, send } from './files'
@@ -34,11 +34,11 @@ const PROGRAM = /^\/assets\/[^/]+-[\w-]{8}\.[a-z0-9]+$/
 const YEAR = 365 * 24 * 3600
 /** So many bytes at one time; a third of them for one account. */
 const ARRIVING = 900e6
-/** Google and GitHub are where a form here ends up. */
-const RULES = "default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com https://github.com; frame-ancestors 'none'; base-uri 'none'"
+/** Google and GitHub are where a form here ends up, and payOS from the page that sells. */
+const rules = (sells = false) => `default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com https://github.com${sells ? ' https://pay.payos.vn' : ''}; frame-ancestors 'none'; base-uri 'none'`
 
 export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
-  const { auth, people, providers } = sign, premium = sign.premium(home)
+  const { auth, people, providers } = sign, premium = sign.premium(home), orders = sign.orders?.(premium)
   // Loaded while it runs, as everything of the store is (tools/vite-home.ts).
   const load = async <T>(name: string) => (await api(name)) as T
   /** What each call opens; `person`: whoever is signed in. */
@@ -63,15 +63,20 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     cookies(res, headers)
     return { person, id: response.session.id }
   }
-  const page = (res: ServerResponse, html: string, status = 200) => {
-    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': RULES, 'Referrer-Policy': 'same-origin' })
+  const page = (res: ServerResponse, html: string, status = 200, sells = false) => {
+    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': rules(sells), 'Referrer-Policy': 'same-origin' })
     res.end(html)
   }
   const go = (res: ServerResponse, to: string, status = 303) => void res.writeHead(status, { Location: to, 'Cache-Control': 'no-store' }).end()
-  async function form(req: IncomingMessage) {
-    let body = ''
-    for await (const part of req) if ((body += part).length > FORM) return
-    return new URLSearchParams(body)
+  async function words(req: IncomingMessage) {
+    const parts: Buffer[] = []
+    let bytes = 0
+    for await (const part of req as AsyncIterable<Buffer>) if ((bytes += parts[parts.push(part) - 1].length) > FORM) return
+    return Buffer.concat(parts).toString()
+  }
+  const form = async (req: IncomingMessage) => {
+    const body = await words(req)
+    return body === undefined ? undefined : new URLSearchParams(body)
   }
   /** Where to go after signing in: the Studio or a page of this file, whatever a link says. */
   const inside = (to?: string | null) => {
@@ -87,7 +92,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       url.searchParams.delete('lang')
     }
     // A link may carry an invitation or an error to the other language, and nothing else it was given.
-    const kept = url.pathname === '/connect' ? url.searchParams : new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to', 'code', 'project'].includes(k)).map(([k, v]) => [k, k === 'to' ? inside(v) : v]))
+    const kept = url.pathname === '/connect' ? url.searchParams : new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to', 'code', 'project', 'order'].includes(k)).map(([k, v]) => [k, k === 'to' ? inside(v) : v]))
     return { lang, here: url.pathname + (kept.size ? '?' + kept : ''), person }
   }
 
@@ -97,6 +102,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   // What is on its way in right now, for everybody ("") and for each account: it waits in memory or in /tmp, and /tmp has 1 GiB
   // (k8s/accounts). One account with many large files at once keeps nobody else out.
   const arriving = new Map<string, number>()
+  let forged = 0 // when a message was last refused
   const add = (who: string, bytes: number) => ((bytes += arriving.get(who) ?? 0) ? arriving.set(who, bytes) : arriving.delete(who))
   /** Whether the plan allows a body as large as this call has, and there is room for it now. */
   function arrive(person: Person, req: IncomingMessage, res: ServerResponse): Code | undefined {
@@ -128,7 +134,9 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
 
   async function account(req: IncomingMessage, res: ServerResponse, at: Around & { person: Person }, session: string) {
     let { person } = at
+    const asked = new URL(req.url!, origin).searchParams
     const show = async (error?: string, code?: string) => {
+      if (orders) await orders.look(person.id), (person = (await people.person(person.id)) ?? person)
       const { useOf } = await load<typeof import('../api/usage.ts')>('usage.ts')
       const brought = person.role !== 'owner' && (await premium.brought(person.id))
       if (brought && (await premium.friends(person.id))) person = (await people.person(person.id)) ?? person
@@ -139,10 +147,12 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
         bring: had.filter((h) => h.startsWith('referral')).length < REFERRAL.most,
         kept: person.plan === 'free' && grants.some((g) => g.ends && +graced(g.ends) > Date.now() - days(PLANS.premium.history.days)),
       }
-      page(res, accountPage({ ...at, person }, { use, identities, providers, sessions, session, ways, code, error }), error ? 400 : 200)
+      const own = orders ? await orders.of(person.id) : [], number = Number(asked.get('order')), one = orders && Number.isSafeInteger(number) && number > 0 ? await orders.one(number) : undefined
+      const sale = orders && { orders: own, now: own.find((o) => o.state === 'open') ?? (one?.account === person.id ? one : undefined), percent: code ? await orders.percent(person.id, code) : undefined, contact }
+      page(res, accountPage({ ...at, person }, { use, identities, providers, sessions, session, ways, sale, code, error }), error ? 400 : 200, !!sale)
     }
-    const asked = new URL(req.url!, origin).searchParams
-    if (req.method !== 'POST') return show(asked.get('error') ?? undefined, asked.get('code')?.slice(0, 40))
+    // On the way back from paying payOS adds words of its own, one of them "code". None of them is believed.
+    if (req.method !== 'POST') return show(asked.get('error') ?? undefined, asked.has('order') ? undefined : asked.get('code')?.slice(0, 40))
     const f = await form(req)
     const provider = f?.get('provider') as 'google' | 'github'
     switch (f?.get('do')) {
@@ -166,7 +176,18 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       case 'code': {
         const code = f.get('code')?.slice(0, 40)
         const why = f.get('do') === 'trial' ? await premium.trial(person.id) : await premium.use(person.id, code ?? '')
+        if (why === 'price') return (await orders?.percent(person.id, code!)) ? go(res, '/account?code=' + encodeURIComponent(code!)) : show('bad_code', code)
         return why ? show(why, code) : go(res, '/account')
+      }
+      case 'buy': {
+        const months = Number(f.get('months')), code = f.get('code')?.slice(0, 40) || undefined
+        if (!orders || !Object.hasOwn(PRICE, months)) return refuse(res, 'BAD_INPUT')
+        const it = await orders.buy(person.id, months, code)
+        return 'no' in it ? show(it.no, code) : go(res, it.to)
+      }
+      case 'cancel-order': {
+        const o = (await orders?.of(person.id))?.find((o) => o.state === 'open')
+        return o && (await orders!.cancel(o.number))?.state === 'open' ? show('again') : go(res, '/account' + (o ? '?order=' + o.number : ''))
       }
       case 'delete':
         if (person.role === 'owner') return refuse(res, 'FORBIDDEN')
@@ -193,10 +214,10 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   async function owner(req: IncomingMessage, res: ServerResponse, at: Around) {
     const { useOf } = await load<typeof import('../api/usage.ts')>('usage.ts')
     const show = async (more: { link?: string; code?: { word: string; link: string }; error?: string } = {}) => {
-      const [everybody, invites, codes] = await Promise.all([people.everybody(), people.invites(), premium.codes()])
+      const [everybody, invites, codes, payments] = await Promise.all([people.everybody(), people.invites(), premium.codes(), orders?.all()])
       const all = []
       for (const person of everybody) all.push({ person, use: await useOf(home(person.id).store) })
-      page(res, peoplePage(at, { people: all, invites, codes, ...more }), more.error ? 400 : 200)
+      page(res, peoplePage(at, { people: all, invites, codes, payments, ...more }), more.error ? 400 : 200)
     }
     if (req.method !== 'POST') return show()
     const f = (await form(req)) ?? new URLSearchParams(), what = f.get('do'), id = f.get('account') ?? '', note = f.get('note')?.trim().slice(0, 80), months = Number(f.get('months'))
@@ -208,13 +229,19 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       return show(invite ? { link: `${origin}/sign-in?invite=${invite}` } : { error: 'no_room' })
     }
     if (what === 'code' && note) {
-      const uses = Number(f.get('uses')), days = Number(f.get('days'))
-      if (!CODES.months.includes(months) || !CODES.days.includes(days) || !Number.isInteger(uses) || uses < 1 || uses > CODES.uses) return refuse(res, 'BAD_INPUT')
-      const word = await premium.code({ note, months, uses, days })
+      const uses = Number(f.get('uses')), days = Number(f.get('days')), percent = orders && months < 0 ? -months : undefined // off the price
+      if (!(percent ? CODES.percent.includes(percent) : CODES.months.includes(months)) || !CODES.days.includes(days) || !Number.isInteger(uses) || uses < 1 || uses > CODES.uses) return refuse(res, 'BAD_INPUT')
+      const word = await premium.code({ note, ...(percent ? { percent } : { months }), uses, days })
       return show({ code: { word, link: `${origin}/account?code=${word}` } })
     }
     if (what === 'withdraw') await people.withdraw(f.get('invite') ?? '')
     else if (what === 'withdraw-code') await premium.withdraw(f.get('code') ?? '')
+    else if (orders && ['begin', 'back', 'refund'].includes(what ?? '')) {
+      const number = Number(f.get('order'))
+      if (!Number.isSafeInteger(number)) return refuse(res, 'BAD_INPUT')
+      const why = what === 'begin' ? await orders.begin(number) : await orders.back(number, what === 'refund')
+      if (why) return show({ error: why })
+    }
     else if (!(await somebody(id))) return refuse(res, 'BAD_INPUT')
     else if (what === 'block' || what === 'unblock') await people.block(id, what === 'block')
     else if (what === 'premium' && [1, 6, 12].includes(months)) {
@@ -229,6 +256,13 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     const url = new URL(req.url ?? '/', origin), path = url.pathname, read = req.method === 'GET' || req.method === 'HEAD'
     if (path === '/people.css' && read) return send(req, res, css, 'public')
     if (await programs.program(req, res, url)) return
+    if (path === '/payos' && orders) {
+      if (req.method !== 'POST') return refuse(res, 'BAD_METHOD')
+      // Of the message only what payOS signed is believed. Whatever else is wrong with it, it has nothing to do with this server.
+      const ours = await orders.message((await words(req)) ?? '')
+      if (!ours && Date.now() - forged > 60000) (forged = Date.now()), say('somebody sent /payos a message that payOS did not sign')
+      return ours ? void res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"success":true}') : refuse(res, 'FORBIDDEN')
+    }
     const OURS = /^\/(?:sign-in|sign-out|privacy|account(?:\/export)?|people|programs|connect|sharing|(?:look|join)\/[^/]*)$/
     if (OURS.test(path) && !read) {
       // A form of these pages, never one of another site: a browser says where it comes from, and here it must.
@@ -244,7 +278,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       return go(res, to ?? '/sign-in?error=other', 302)
     }
     const who = await session(req, res)
-    if (path === '/privacy') return read ? page(res, privacyPage(around(req, res, url, who?.person), contact)) : refuse(res, 'BAD_METHOD')
+    if (path === '/privacy') return read ? page(res, privacyPage(around(req, res, url, who?.person), contact, !!orders)) : refuse(res, 'BAD_METHOD')
     if (path === '/sign-out') {
       if (read) return refuse(res, 'BAD_METHOD')
       if (who) await people.signOut(who.person.id, who.id)
@@ -290,8 +324,8 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       const { takeAway } = await load<typeof import('../api/export.ts')>('export.ts')
       res.writeHead(200, { 'Content-Type': 'application/x-tar', 'Content-Disposition': `attachment; filename="aaa-studio-${new Date().toISOString().slice(0, 10)}.tar"`, 'Cache-Control': 'private, no-store' })
       if (req.method === 'HEAD') return void res.end()
-      const [grants, links, members] = await Promise.all([premium.grants(person.id), sign.sharing.links(person.id), sign.sharing.members(person.id)])
-      return pipeline(Readable.from(takeAway(home(person.id), { ...person, premium: grants, sharing: { links, members } }), { objectMode: false }), res).catch(() => void res.destroy())
+      const [grants, links, members, payments] = await Promise.all([premium.grants(person.id), sign.sharing.links(person.id), sign.sharing.members(person.id), orders?.of(person.id)])
+      return pipeline(Readable.from(takeAway(home(person.id), { ...person, premium: grants, sharing: { links, members }, payments }), { objectMode: false }), res).catch(() => void res.destroy())
     }
     if (path === '/sharing') return shares.mine(req, res, url, { ...around(req, res, url, person), person })
     if (path.startsWith('/join/')) return shares.join(req, res, url, { ...around(req, res, url, person), person })
@@ -331,7 +365,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
         const { tidy } = await load<typeof import('../api/tidy.ts')>('tidy.ts')
         await sign.programs.tidy()
         await sign.sharing.tidy()
-        const sum: Record<string, number> = { 'months for friends': await premium.friends() }
+        const sum: Record<string, number> = { 'months for friends': await premium.friends(), ...(orders && { 'payments that nobody told of': await orders.night() }) }
         for (const person of await people.everybody()) {
           if (person.leaving) await erase(person.id)
           else for (const [what, n] of Object.entries(await tidy(home(person.id), planOf(person.plan), Date.now(), await premium.was(person.id)))) sum[what] = (sum[what] ?? 0) + n

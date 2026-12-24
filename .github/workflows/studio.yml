@@ -62,6 +62,7 @@ jobs:
       - run: node tests/hosted-accounts.mjs
       - run: node tests/hosted-programs.mjs
       - run: node tests/hosted-sharing.mjs
+      - run: node tests/hosted-payment.mjs
 
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

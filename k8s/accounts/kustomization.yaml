@@ -33,8 +33,8 @@ patches:
                   - { name: AAA_S3_BUCKET, value: studio-files }
                   - { name: AAA_S3_KEY, valueFrom: { secretKeyRef: { name: studio-files-s3, key: access-key } } }
                   - { name: AAA_S3_SECRET, valueFrom: { secretKeyRef: { name: studio-files-s3, key: secret-key } } }
-                # AAA_AUTH_SECRET, AAA_CONTACT and the apps at Google and GitHub: secrets.sh
-                envFrom: [{ secretRef: { name: studio-people } }]
+                # AAA_AUTH_SECRET, AAA_CONTACT and the apps at Google and GitHub: secrets.sh. Selling Premium, once it is there: payos.sh
+                envFrom: [{ secretRef: { name: studio-people } }, { secretRef: { name: studio-payos, optional: true } }]
                 ports: [{ name: http, containerPort: 8080 }]
                 readinessProbe: { httpGet: { path: /readyz, port: health } }
                 volumeMounts: [{ mountPath: /data, $patch: delete }]

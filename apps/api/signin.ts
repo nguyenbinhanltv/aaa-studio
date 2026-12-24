@@ -20,6 +20,8 @@ import { mcp } from '@better-auth/mcp'
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import type { Account } from './account.ts'
+import { Orders } from './orders.ts'
+import { Payos, payosOf, type PayosAt } from './payos.ts'
 import { People } from './people.ts'
 import { Premium } from './premium.ts'
 import { Programs } from './programs.ts'
@@ -37,6 +39,8 @@ export interface SignInAt {
   secret: string
   google?: { clientId: string; clientSecret: string }
   github?: { clientId: string; clientSecret: string }
+  /** Without it nothing is sold. */
+  payos?: PayosAt
 }
 /** What the environment says of it; undefined when nothing does: the Studio is then behind a login of somebody else's. */
 export function signInOf(origin: string, env = process.env): SignInAt | undefined {
@@ -49,7 +53,7 @@ export function signInOf(origin: string, env = process.env): SignInAt | undefine
   }
   const google = of('GOOGLE'), github = of('GITHUB')
   if (!google && !github) throw Error('AAA_AUTH_SECRET is set, but neither AAA_GOOGLE_ID nor AAA_GITHUB_ID')
-  return { origin, secret: env.AAA_AUTH_SECRET, google, github }
+  return { origin, secret: env.AAA_AUTH_SECRET, google, github, payos: payosOf(env) }
 }
 
 const times = { createdAt: 'created_at', updatedAt: 'updated_at' }
@@ -137,6 +141,11 @@ export function signIn(at: SignInAt, database: string) {
       account: { create: { before: noKeys }, update: { before: noKeys } },
     },
   })
-  return { auth, people, premium: (home: (id: string) => Account) => new Premium(pool, people, home), programs: new Programs(theirs, resource), sharing: new Sharing(pool), resource, providers: PROVIDERS.filter((p) => at[p]), close: () => Promise.all([pool.end(), theirs.end()]) }
+  return {
+    auth, people, resource, providers: PROVIDERS.filter((p) => at[p]), programs: new Programs(theirs, resource), sharing: new Sharing(pool),
+    premium: (home: (id: string) => Account) => new Premium(pool, people, home),
+    orders: at.payos && ((premium: Premium) => new Orders(pool, premium, new Payos(at.payos!), at.origin)),
+    close: () => Promise.all([pool.end(), theirs.end()]),
+  }
 }
 export type SignIn = ReturnType<typeof signIn>

@@ -4,6 +4,8 @@
 // So do the addresses where programs such as Claude describe themselves (tests/hosted-programs.mjs):
 //   PROGRAMS { <address>: { client_name, redirect_uris, … } }, without which they are asked where they are. One with "_down",
 //            a file's path, is read anew each time, and answers with the status that stands in that file, if it is there
+// And payOS (payos.mjs):
+//   PAYOS    where its stand-in listens
 import dns from 'node:dns/promises'
 import { EventEmitter } from 'node:events'
 import { existsSync, readFileSync } from 'node:fs'
@@ -24,6 +26,7 @@ globalThis.fetch = async (input, init) => {
     const { id: sub, email, name } = people[code()], now = Math.floor(Date.now() / 1000)
     return json({ access_token: 'never-kept', refresh_token: 'never-kept', token_type: 'Bearer', expires_in: 3600, id_token: `${part({ alg: 'none' })}.${part({ sub, email, name, email_verified: true, iss: 'https://accounts.google.com', aud: 'google-id', iat: now, exp: now + 3600 })}.x` })
   }
+  if (url.hostname === 'api-merchant.payos.vn' && process.env.PAYOS) return real(process.env.PAYOS + url.pathname, init)
   throw Error('this test does not know the address ' + url.href)
 }
 // The library reads them with https.request, after it asked for the address by itself.

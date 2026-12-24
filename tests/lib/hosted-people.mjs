@@ -1,5 +1,6 @@
 // People on a hosted Studio, for a test: a browser that keeps cookies and goes to Google or GitHub and back (their stand-ins:
-// sign-in.mjs), and Chrome at the real addresses over TLS. tests/hosted-accounts.mjs, tests/hosted-programs.mjs and tests/hosted-sharing.mjs use it.
+// sign-in.mjs), and Chrome at the real addresses over TLS. tests/hosted-accounts.mjs, tests/hosted-programs.mjs,
+// tests/hosted-sharing.mjs and tests/hosted-payment.mjs use it.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -63,13 +64,14 @@ export const browsers = (port, site, it) =>
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 /** Chrome (muted) at the real addresses. Every name leads to a server here that hands the request on, as the ingress does,
- *  and is Google, where `google` signs in; only this computer's own names stay what they are. `pictures`: a folder. */
-export async function inChrome({ site, at, google, pictures, to }, work) {
+ *  and is Google, where `google` signs in; only this computer's own names stay what they are. `pictures`: a folder; `others`: hosts that answer by themselves here. */
+export async function inChrome({ site, at, google, pictures, to, others = {} }, work) {
   const wrong = [], host = new URL(site).host
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=' + host, '-keyout', at('tls.key'), '-out', at('tls.crt')], { stdio: 'ignore' })
   const ingress = https.createServer({ key: readFileSync(at('tls.key')), cert: readFileSync(at('tls.crt')) }, (req, res) => {
     if (req.headers.host === 'accounts.google.com')
       return res.writeHead(302, { Location: `${site}/auth/callback/google?code=${google}&state=${encodeURIComponent(new URL(req.url, site).searchParams.get('state'))}` }).end()
+    if (others[req.headers.host]) return others[req.headers.host](req, res)
     if (req.headers.host !== host) return void (wrong.push('asks ' + req.headers.host), res.writeHead(404).end())
     req.pipe(http.request({ host: '127.0.0.1', port: to(req.url.split('?')[0]), path: req.url, method: req.method, headers: req.headers }, (up) => (res.writeHead(up.statusCode, up.headers), up.pipe(res))).on('error', () => res.destroy()))
   })
