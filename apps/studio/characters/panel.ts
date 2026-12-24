@@ -20,7 +20,7 @@ import { icon } from "../ui/icons";
 import { effect, every, type Read } from "../ui/store";
 import { toast } from "../toast";
 import { errorWords } from "../avatar/api";
-import { pressed } from "../ui/field";
+import { pressed, textarea } from "../ui/field";
 import { history } from "../ui/history";
 import { refill } from "../ui/refill";
 import { int } from "../ui/table";
@@ -100,7 +100,7 @@ export function characterPanel(
   const rows = h("dl", { class: ROWS, data: { hook: "item-facts" } });
   const stats = h("dl", { class: ROWS, data: { hook: "item-facts" } });
   const files = h("p", { class: HINT });
-  const spine = h("textarea", { data: { hook: "spine-note" }, class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": t("Spine 4.1 notes (read only)") });
+  const spine = textarea({ data: { hook: "spine-note" }, class: "ch-spine w-full text-xs", readonly: true, "aria-label": t("Spine 4.1 notes (read only)") });
   const table = h("div", { class: "lab-scroll" });
   const hint = h("p", { class: HINT, data: { hook: "item-hint" } });
   const file = h("input", { type: "file", accept: ".glb,.gltf,.vrm,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": t("Choose a GLB, GLTF or VRM model") });

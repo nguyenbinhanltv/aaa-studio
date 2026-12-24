@@ -17,6 +17,7 @@
 //             stays; Enter again writes nothing into it, so it is read once; the next key takes it away, Enter brings it back
 //   wheel     over a number box with the focus the wheel moves the panel: the number, the focus and a value half typed stay
 //   comma     0,4 typed and 0,25 pasted into a number box are 0.4 and 0.25 in a browser in English; 1,234.5 is 1234.5
+//   spelling  on a Vietnamese page no box has the browser's spelling marks, and a name's box no list of old entries
 //   undo      five edits (uniform number and colour in Kỹ năng VFX; blendshape, stage mode, speed by click in Nhân vật);
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
@@ -486,6 +487,20 @@ export async function fields({ open, outDir, errors }) {
   report.comma.after = (await wheelNow()).says
   say('a decimal comma', JSON.stringify(report.comma))
   assert.deepEqual(report.comma, { typed: '0.4', pasted: '0.25', thousands: '1234.5', after: says }, 'a decimal comma in a number box')
+
+  // ---- Spelling marks ----------------------------------------------------------------------------------------------
+  // A browser marks what its dictionaries lack: names, and nearly every word of a Vietnamese note.
+  const spelled = () => ev(() => [...document.querySelectorAll('input, textarea')].filter((e) => /^(text|search|textarea)$/.test(e.type) && e.spellcheck).map((e) => e.getAttribute('aria-label') || e.placeholder || e.outerHTML.slice(0, 90)))
+  await ev(() => { for (const id of ['ws:animation', 'tab:notes', 'ws:vfx', 'tab:skill', 'dock:dossier']) window.__studio.ui.show(id) })
+  await page.waitForSelector('#studio [data-hook="dossier-brief"]', { state: 'attached', timeout: 15000 })
+  await ev(() => window.__studio.commands.run('project.edit'))
+  await page.waitForSelector('[data-dialog="project"] [data-name]')
+  report.spelled = await spelled()
+  const oneLine = await page.locator('[data-dialog="project"] [data-name]').first().evaluate((e) => [e.spellcheck, e.autocomplete])
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-dialog="project"]', { state: 'detached' })
+  say('boxes with spelling marks', JSON.stringify(report.spelled), 'a name', JSON.stringify(oneLine))
+  assert.deepEqual([report.spelled, oneLine], [[], [false, 'off']], 'a box marks the spelling of a Vietnamese page, or lists what was typed before')
 
   // ---- The tree ------------------------------------------------------------------------------------------------
   // Studio v3 W4: in Nhân vật, which has the full tree (Hoạt ảnh has a one-row picker).

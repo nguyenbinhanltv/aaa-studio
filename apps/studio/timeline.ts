@@ -7,7 +7,7 @@ import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
 import { button, TOOL } from "./ui/button";
 import { emptyState } from "./ui/bits";
-import { noMatch, searchField } from "./ui/field";
+import { input, noMatch, searchField } from "./ui/field";
 import { select } from "./ui/select";
 import { slider } from "./ui/slider";
 import { history } from "./ui/history";
@@ -149,7 +149,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // Studio U3.2: the readout is a button (time.goto) that becomes a typed frame field in its place: no width of its
     // own. Its text is two lines, seconds over the frame, so the scrub keeps the row.
     label = button({ variant: "bare", cmd: "time.goto", attrs: { class: "st-tl-time w-24 flex-none cursor-pointer rounded-md border-0 bg-transparent px-1 py-0 text-center font-sans text-xs leading-[14px] whitespace-pre text-dim tabular-nums hover:bg-hover hover:text-fg", data: { act: "frame" } } }, timeText),
-    frameBox = h("input", { class: "ui-input st-tl-frame h-7 w-24 flex-none px-1.5 text-xs tabular-nums", type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": t("Go to frame"), hidden: true, data: { act: "frame-field" } }),
+    frameBox = input({ class: "st-tl-frame h-7 w-24 flex-none px-1.5 text-xs tabular-nums", inputmode: "numeric", "aria-label": t("Go to frame"), hidden: true, data: { act: "frame-field" } }),
     // UX5: one select. Its options carry [data-speed].
     speeds = select({
       size: "sm",

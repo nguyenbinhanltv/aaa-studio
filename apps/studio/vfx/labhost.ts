@@ -22,7 +22,7 @@ import { reported } from "../ui/errors";
 import { button } from "../ui/button";
 import { slider } from "../ui/slider";
 import { select } from "../ui/select";
-import { searchField } from "../ui/field";
+import { input as textBox, searchField } from "../ui/field";
 import { h } from "../ui/dom";
 import { trackUnsaved } from "../project/session";
 
@@ -476,7 +476,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
       },
       text(cmd, label, value, set, title, results) {
         const onInput = (text: string) => void commands.run(cmd, text);
-        const input = results ? searchField({ label, placeholder: "", onInput, results }) : h("input", { type: "text", class: "ui-input", "aria-label": label, on: { input: () => onInput(input.value) } });
+        const input = results ? searchField({ label, placeholder: "", onInput, results }) : textBox({ "aria-label": label, on: { input: () => onInput(input.value) } });
         Object.assign(input, { value, title: title ?? "" });
         input.dataset.cmd = cmd;
         roomValues.set(cmd, (to) => {

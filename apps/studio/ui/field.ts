@@ -4,6 +4,7 @@
 // Studio v2 L6: the inspector's rows (below): numberField (slider, number box, unit, reset), colorField, numbersField,
 // selectField, searchField, and pressed() for every toggle button (aria-pressed beside the old `.on`).
 import { t } from "../lang";
+import { langNow } from "../lang/setting";
 import { h, uid, type Props } from "./dom";
 import { slider } from "./slider";
 import { select } from "./select";
@@ -12,8 +13,10 @@ import { emptyState } from "./bits";
 import { icon } from "./icons";
 import { history } from "./history";
 
-export const input = (props: Props = {}) => h("input", { type: "text", ...props, class: "ui-input" + (props.class ? " " + props.class : "") });
-export const textarea = (props: Props = {}) => h("textarea", { rows: 3, ...props, class: "ui-input ui-textarea" + (props.class ? " " + props.class : "") });
+/** One line holds a name, a code or a path: no spelling marks under it, and no list of the browser's of what was typed before. */
+export const input = (props: Props = {}) => h("input", { type: "text", spellcheck: "false", autocomplete: "off", ...props, class: "ui-input" + (props.class ? " " + props.class : "") });
+/** Sentences: a browser checks them against the dictionaries it has, which marks nearly every word of a Vietnamese note red. */
+export const textarea = (props: Props = {}) => h("textarea", { rows: 3, spellcheck: langNow() === "vi" ? "false" : undefined, ...props, class: "ui-input ui-textarea" + (props.class ? " " + props.class : "") });
 export const label = (text: string, forId?: string) => h("label", { class: "ui-label", htmlFor: forId }, text);
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;

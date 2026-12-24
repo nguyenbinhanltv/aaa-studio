@@ -583,7 +583,7 @@ export function avatarWorkshop(o: {
   function ask(title: string, label: string, value: string, wrong: (v: string) => string | null) {
     return new Promise<string | undefined>((done) => {
       let out: string | undefined;
-      const box = input({ value, maxLength: 200, spellcheck: "false" });
+      const box = input({ value, maxLength: 200 });
       const f = field({ label, control: box });
       const ok = () => {
         const words = wrong(box.value.trim());
@@ -979,7 +979,7 @@ export function avatarWorkshop(o: {
   const infoFields: HTMLElement[] = [];
   let nameError: (words: string | null) => void = () => {};
   for (const [key, words] of INFO_TEXT) {
-    const box = input({ maxLength: key === "name" ? 200 : 2000, spellcheck: "false", data: { info: key } });
+    const box = input({ maxLength: key === "name" ? 200 : 2000, data: { info: key } });
     const f = field({ label: words, control: box });
     if (key === "name") nameError = f.error;
     box.addEventListener("change", () => {
