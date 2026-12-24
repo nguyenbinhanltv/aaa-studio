@@ -6,7 +6,7 @@ import { commands } from '../ui/commands'
 import { dialog } from '../ui/dialog'
 import { h } from '../ui/dom'
 import { field, input, searchField, textarea } from '../ui/field'
-import { finds, fold } from '../ui/find'
+import { finds, written as writtenOut } from '../ui/find'
 import { icon, type IconName } from '../ui/icons'
 import { select } from '../ui/select'
 import { slider } from '../ui/slider'
@@ -385,7 +385,7 @@ export async function openProject(inStudio: boolean) {
         r.removed === (was === 'removed') &&
         (was === 'all' || was === 'removed' || r.kind === was) &&
         (!byRights.select.value || scopeOf(r) === byRights.select.value) &&
-        wanted(fold([r.label, r.name, r.folder, KINDS[r.kind]?.label].join(' '))),
+        wanted(writtenOut([r.label, r.name, r.folder, KINDS[r.kind]?.label].join(' '))),
     )
     if (!shown.some((r) => r.id === chosen)) chosen = shown[0]?.id ?? ''
     const focused = list.contains(document.activeElement)

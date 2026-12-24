@@ -248,17 +248,17 @@ const NAMES: Record<string, string> = {
   "impact-frame-2": t("Impact Frame 2"),
 };
 
-/** Words that mean one thing to someone who searches, in both languages without accents: a card whose words have the first
- *  is found by them all, so "fire slash" and "chem lua" find Fire God Sword Descent. */
+/** Words that mean one thing to someone who searches, in both languages: a card whose words have the first is found by them
+ *  all, so "fire slash", "chém lửa" and "chem lua" find Fire God Sword Descent. */
 const MEANINGS: [RegExp, string][] = [
-  [/fire|flame|magma|molten/, "fire flame lua chay"],
-  [/sword|blade|slash|glaive/, "sword blade slash trail kiem chem vet nhat"],
-  [/\bice\b|frost|freeze/, "ice frost bang"],
-  [/lightning|thunder|electric|\barc\b/, "lightning thunder electric set loi dien"],
-  [/wind|gale|vortex|tornado/, "wind vortex tornado gio loc"],
-  [/smoke|fog|mist|steam|dust/, "smoke fog dust khoi suong bui"],
-  [/explo|burst|detonation|shatter/, "explosion burst no"],
-  [/shield|barrier|aegis|guard|bulwark/, "shield barrier khien chan"],
+  [/fire|flame|magma|molten/, "fire flame lửa cháy"], // words: both
+  [/sword|blade|slash|glaive/, "sword blade slash trail kiếm chém vệt nhát"], // words: both
+  [/\bice\b|frost|freeze/, "ice frost băng"], // words: both
+  [/lightning|thunder|electric|\barc\b/, "lightning thunder electric sét lôi điện"], // words: both
+  [/wind|gale|vortex|tornado/, "wind vortex tornado gió lốc"], // words: both
+  [/smoke|fog|mist|steam|dust/, "smoke fog dust khói sương bụi"], // words: both
+  [/explo|burst|detonation|shatter/, "explosion burst nổ"], // words: both
+  [/shield|barrier|aegis|guard|bulwark/, "shield barrier khiên chắn"], // words: both
 ];
 export const meaningsOf = (words: string) => MEANINGS.flatMap(([has, all]) => (has.test(words) ? [all] : [])).join(" ");
 

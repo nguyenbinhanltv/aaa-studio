@@ -18,7 +18,7 @@ import { badge, emptyState } from "../ui/bits";
 import { icon } from "../ui/icons";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
-import { finds, fold } from "../ui/find";
+import { finds, written } from "../ui/find";
 import { noMatch, searchField, selectField } from "../ui/field";
 import { effect, signal } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
@@ -47,8 +47,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
 
   const usesText = (s: Sound) => usesOf(s.key).map((u) => `${u.who} ${u.move}`).join(" ");
   /** What a sound is, and what a search looks through: that and the moves that play it. */
-  const called = new Map(sounds.map((s) => [s.id, fold([s.label, s.key, s.group, SOURCES[s.source]].join(" "))]));
-  const haystack = new Map(sounds.map((s) => [s.id, called.get(s.id)! + " " + fold(usesText(s))]));
+  const calledOf = (s: Sound) => [s.label, s.key, s.group, SOURCES[s.source]].join(" ");
+  const called = new Map(sounds.map((s) => [s.id, written(calledOf(s))]));
+  const haystack = new Map(sounds.map((s) => [s.id, written(calledOf(s) + " " + usesText(s))]));
   const whoOf = (s: Sound) => {
     if (s.cue) return [s.cue.owner + " · " + s.cue.group];
     if (s.sample) return [t("{SOURCES} (source of other sounds)", { SOURCES: SOURCES[s.source] })];

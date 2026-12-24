@@ -25,7 +25,7 @@ import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
 import { projectKey } from "../project/storage";
 import { onlyLook } from "../project/shared";
-import { finds, fold } from "../ui/find";
+import { finds, fold, written, type Written } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
 import { button, offWhy } from "../ui/button";
@@ -186,7 +186,7 @@ export function vendorRoom(): VendorRoom {
 
 type Entry = ReturnType<typeof list>[number];
 /** A card of the grid: a reference effect, or a test room of the project. `key` tells them apart ("room:<id>"). */
-type Card = { key: string; id: string; label: string; group: string; words: string[]; own: string; hay: string } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
+type Card = { key: string; id: string; label: string; group: string; words: string[]; own: Written; hay: Written } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
 /** V3: what the chips over the grid ask of an effect; one value of a kind at a time, "" for any. */
 const PLAYS = { once: t("Plays once"), on: t("Continuous") };
 const FILTERS = {
@@ -269,7 +269,7 @@ const NOTE = "m-0 text-xs text-dim";
 export function libraryPanel(ctx: LibraryCtx) {
   const cells = new Map(Object.values(THUMBS).flatMap((s) => s.effects.map((t) => [t.id, t.cell])));
   const effects: Card[] = ctx.reference
-    ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, words: [e.id, e.name, e.label, e.group], own: "", hay: "" }))
+    ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, words: [e.id, e.name, e.label, e.group], own: written(""), hay: written("") }))
     : [];
   const rooms: Card[] = ctx.rooms
     .filter((r) => r.ready)
@@ -281,15 +281,16 @@ export function libraryPanel(ctx: LibraryCtx) {
       room: r,
       cmd: ctx.casts.some((c) => c.id === r.id) ? "vfx.cast." + r.id : "vfx.room.open",
       words: [t("Test room"), r.id, r.title, r.range, r.topics],
-      own: "",
-      hay: "",
+      own: written(""),
+      hay: written(""),
     }));
   const cards = [...effects, ...rooms];
   /** What each card is found by: its own words, in both languages, and what they mean. */
   const index = () => {
     for (const c of cards) {
-      c.own = fold(c.words.flatMap((w) => [w, otherWords(w)]).join(" "));
-      c.hay = c.own + " " + meaningsOf(c.own);
+      const own = c.words.flatMap((w) => [w, otherWords(w)]).join(" ");
+      c.own = written(own);
+      c.hay = written(own + " " + meaningsOf(fold(own)));
     }
   };
   index();

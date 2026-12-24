@@ -12,7 +12,7 @@
 // item's `boost` adds to its score; locked items last), and marks the matched letters of each label. The rows are
 // moved, not rebuilt, and only when the order changes; an `idle` group (the palette's Vừa dùng) shows only while
 // nothing is typed.
-import { fold } from "./find";
+import { finds, fold, written, type Written } from "./find";
 import { t } from "../lang";
 import { h, uid } from "./dom";
 import { glyph, kbd } from "./bits";
@@ -85,7 +85,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
     spellcheck: "false",
     placeholder: o.placeholder ?? t("Type to search…"),
   });
-  type Row = { el: HTMLElement; item: CommandItem; text: string; group: HTMLElement; idle: boolean; typed: boolean; name: HTMLElement; label: Folded | null; keys: string; marked: string; at: number };
+  type Row = { el: HTMLElement; item: CommandItem; text: Written; group: HTMLElement; idle: boolean; typed: boolean; name: HTMLElement; label: Folded | null; keys: string; marked: string; at: number };
   const rows: Row[] = [];
   const build = (g: CommandGroup) => {
     const headId = uid("cmd-group");
@@ -106,7 +106,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
         item.hint ? h("span", { class: "ui-command-text" }, name, h("small", { class: "ui-command-hint" }, item.hint)) : name,
         item.shortcut && h("span", { class: "ui-command-shortcut" }, kbd(item.shortcut)),
       );
-      rows.push({ el, item, text: fold([item.label, ...(item.keywords ?? [])].join(" ")), group, idle: !!g.idle, typed: !!g.typed, name, label: null, keys: "", marked: "", at: rows.length });
+      rows.push({ el, item, text: written([item.label, ...(item.keywords ?? [])].join(" ")), group, idle: !!g.idle, typed: !!g.typed, name, label: null, keys: "", marked: "", at: rows.length });
       group.append(el);
     }
     return group;
@@ -166,8 +166,10 @@ export function command(o: { label: string; placeholder?: string; empty?: string
   }
   let flat = false;
   function filter(q: string) {
-    const words = fold(q).split(/\s+/).filter(Boolean);
-    if (o.ranked && words.length) rank(words);
+    const words = fold(q).split(/\s+/).filter(Boolean),
+      wanted = finds(q);
+    // A mark typed has to be there; the initials of a label ("dtc") have none.
+    if (o.ranked && words.length) rank(words, fold(q) === q.toLowerCase() ? () => true : wanted);
     else {
       if (flat) {
         // Back to the groups, each row in its place.
@@ -176,7 +178,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
         for (const r of rows) r.group.append(r.el);
       }
       for (const r of rows) {
-        const hide = (r.idle ? words.length > 0 : r.typed && !words.length) || !words.every((w) => r.text.includes(w));
+        const hide = (r.idle ? words.length > 0 : r.typed && !words.length) || !wanted(r.text);
         if (r.el.hidden !== hide) r.el.hidden = hide;
         if (o.ranked) mark(r, []);
       }
@@ -193,12 +195,12 @@ export function command(o: { label: string; placeholder?: string; empty?: string
     activate(null);
     activate(any[0] ?? null);
   }
-  function rank(words: string[]) {
+  function rank(words: string[], has: (text: Written) => boolean) {
     const phrase = words.join(" "),
       hits: { r: Row; score: number }[] = [];
     for (const r of rows) {
       let score = -1;
-      if (!r.idle) {
+      if (!r.idle && has(r.text)) {
         r.label ??= folded(r.item.label);
         r.keys ||= fold((r.item.keywords ?? []).join(" "));
         const marks: Range[] = [];
@@ -254,7 +256,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
       const keywords = words(r.item.id);
       if (!keywords) continue;
       r.item = { ...r.item, keywords };
-      r.text = fold([r.item.label, ...keywords].join(" "));
+      r.text = written([r.item.label, ...keywords].join(" "));
       r.keys = "";
     }
     if (input.value) filter(input.value);

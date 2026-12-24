@@ -11,7 +11,7 @@ import { input, noMatch, searchField } from "./ui/field";
 import { select } from "./ui/select";
 import { slider } from "./ui/slider";
 import { history } from "./ui/history";
-import { finds, fold } from "./ui/find";
+import { finds, written } from "./ui/find";
 import { refill } from "./ui/refill";
 /** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
@@ -95,7 +95,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     const by = new Map<string, Clip[]>(),
       wanted = finds(filter);
     for (const c of host.clips()) {
-      if (filter && !wanted(fold(c.name + " " + (c.label ?? "") + " " + (c.group ?? "")))) continue;
+      if (filter && !wanted(written(c.name + " " + (c.label ?? "") + " " + (c.group ?? "")))) continue;
       const g = by.get(c.group ?? "");
       if (g) g.push(c);
       else by.set(c.group ?? "", [c]);

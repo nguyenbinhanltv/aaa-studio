@@ -9,7 +9,7 @@ import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
 import { noMatch, searchField } from "../ui/field";
-import { finds, fold } from "../ui/find";
+import { finds, written } from "../ui/find";
 import { measure } from "../ui/table";
 import type { EffectsCapability } from "../../../packages/project-api/effects";
 import { glyph } from "../ui/bits";
@@ -102,7 +102,7 @@ export function takeBrowser() {
   function filter() {
     const query = find.value.trim(),
       wanted = finds(query);
-    const hit = (b: HTMLElement) => wanted(fold(b.title));
+    const hit = (b: HTMLElement) => wanted(written(b.title));
     for (const group of list.querySelectorAll<HTMLElement>("[data-group]")) {
       for (const b of group.querySelectorAll<HTMLElement>(":scope > .vx-list > .vx-take")) b.hidden = !hit(b);
       for (const move of group.querySelectorAll<HTMLElement>("[data-move]")) {
