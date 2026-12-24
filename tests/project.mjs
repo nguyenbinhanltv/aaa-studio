@@ -270,7 +270,7 @@ try {
   });
   await p.waitForFunction(() => !!window.__studio.skill?.current());
   await p.evaluate(() => window.__studio.skill.save("local-test"));
-  assert.ok(await p.locator('[data-cmd="project.edit"]').evaluate(button=>{
+  assert.ok(await p.locator('[data-ui="rail"] [data-cmd="project.edit"]').evaluate(button=>{
     const rect=button.getBoundingClientRect();
     return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
   }),"VFX controls must not cover the project menu");
