@@ -22,6 +22,7 @@ import {newWorkflow} from '../../../../packages/avatar/workflow.mjs';
 import {emptyLibrary} from '../../../../packages/avatar/images.mjs';
 import {legacyMarkers} from '../../../../packages/avatar/schema.mjs';
 import {safePath,unzip,crc32 as jsCrc32} from '../../../../packages/avatar/archive.mjs';
+import {openJson} from '../../json.ts';
 import {digest,hashFile} from './atomic.mjs';
 import {pruneProject,listedFiles,fileDescriptors} from './prune.mjs';
 import {StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE,MANAGED} from './paths.mjs';
@@ -33,7 +34,7 @@ const crc32=zlib.crc32?(b=>zlib.crc32(b)>>>0):jsCrc32;
 const u8=b=>b instanceof Uint8Array?b:new Uint8Array(b);
 
 export function parseProject(bytes){
- let p;try{p=JSON.parse(Buffer.from(bytes).toString('utf8'));}catch{throw new StoreError('broken','project.json を読み取れません。');}
+ let p;try{p=openJson(Buffer.from(bytes));}catch{throw new StoreError('broken','project.json を読み取れません。');}
  p.imageLibrary??=emptyLibrary();p.documents??=[];ignoreLegacyMarkers(p);
  try{validateProject(p);}catch(e){throw new StoreError('broken','project.json の内容が不正です: '+e.message);}
  return p;

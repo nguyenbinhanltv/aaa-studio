@@ -60,6 +60,8 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
     } catch (e) {
       // What the store has a word for, a busy one too. Broken JSON is ours: nothing a tool gets is sent on as text.
       const no = e instanceof SyntaxError ? undefined : failureOf(e)
+      // The store's own refusals are messages; a code comes from the database or the system, and the log has to know.
+      if (no && (e as { code?: string }).code) console.error('aaa-studio:', e)
       throw no && no.code !== 'INTERNAL' ? new Refused(`${no.message} ${no.hint} (${no.code})`) : e
     }
   }

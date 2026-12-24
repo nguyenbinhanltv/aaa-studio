@@ -195,13 +195,13 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - A new project is always closed to agents. The tick for it on the page waits until somebody misses it.
 - `apps/api/tests/delivery.test.ts` compares the document, the labels, the rights and the SHA-256 of each file with what was sent, on both stores; `tests/hosted-deliveries.mjs` plays the whole way on a server. The comparison of `move.ts` cannot be used: it is for a store moved as it is, with its own ids and times.
 
-**What a review of it changed** (four readers and two who tried to refute them; each finding held):
+**What two reviews of it changed** (six readers, and three who tried to refute them):
 
-- A file of 30 MB that is nothing but tiny objects would have ended the server for everybody. `apps/api/json.ts` counts a text's pieces before it is opened, for a delivery, for every model and for every save.
+- A file of 30 MB that is nothing but tiny objects would have ended the server for everybody. `apps/api/json.ts` counts a text's pieces before it is opened: for a delivery, a model, a save, a note, a motion and a workshop character.
 - The end of a delivery runs one at a time for an account, and the tickets use the connections of the programs, not those of the sign-in.
 - What the store would refuse in the end, such as a model to be shared without its maker, is refused with the list, before anybody is asked.
 - When the name is taken meanwhile, the project gets a number after it. Nothing is sent again for that.
-- When an account is deleted while a file is on its way, that file goes too, whichever way it came.
+- What was on its way when an account was deleted is looked for once more, half an hour later.
 - An agent cannot end a delivery the person has said yes to by opening another.
 
 ## Left out

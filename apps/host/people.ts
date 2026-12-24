@@ -4,7 +4,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { setTimeout as wait } from 'node:timers/promises'
 import type { Account } from '../api/account.ts'
 import type { Home } from '../api/home.ts'
 import type { Person } from '../api/people.ts'
@@ -110,6 +109,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     const plan = planOf(person.plan)
     if (!plan) return
     if (req.headers['transfer-encoding']) return 'BODY_LIMIT' // it does not say how large it is
+    if (res.destroyed) return 'BUSY' // its sender is gone already: nothing would ever take it off the count
     const bytes = Number(req.headers['content-length'] ?? 0), now = new Date().toISOString().slice(0, 10)
     if (bytes > plan.file) return 'PLAN_FILE'
     if (now !== day) sent.clear(), (day = now)
@@ -205,19 +205,16 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     refuse(res, 'BAD_INPUT')
   }
 
-  /** What a person asked for who left. A night does it again, should the server stop in the middle. A file that was on its way
-   *  at that moment is let come to its end, and then goes too: nothing new is taken for an account that is being left. */
+  /** What a person asked for who left. A night does it again, should the server stop in the middle. */
   async function erase(id: string) {
     try {
-      const { eraseAccount } = await load<typeof import('../api/tidy.ts')>('tidy.ts'), late = arriving.has(id)
+      const { eraseAccount } = await load<typeof import('../api/tidy.ts')>('tidy.ts')
       await eraseAccount(home(id))
-      if (late) {
-        while (arriving.has(id)) await wait(1000, undefined, { ref: false })
-        await wait(5000, undefined, { ref: false }) // one whose sender hung up may still be on its way to the file store
-        await eraseAccount(home(id))
-      }
       await people.forget(id)
       say('an account was deleted')
+      // A file or a save that was let in before may come to its end only now, and no night finds it: the account is not there
+      // any more. So once more, when nothing of that time can be on its way (a request may take a quarter of an hour).
+      setTimeout(() => void eraseAccount(home(id)).catch((e) => console.error('studio-host: what came late to a deleted account is still here:', e)), 30 * 60000).unref()
     } catch (e) {
       console.error('studio-host: an account could not be deleted yet:', e)
     }
@@ -383,8 +380,9 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
         for (const person of await people.everybody()) {
           if (person.leaving) await erase(person.id)
           else {
-            for (const [what, n] of Object.entries(await tidy(home(person.id), planOf(person.plan), Date.now(), await premium.was(person.id)))) sum[what] = (sum[what] ?? 0) + n
+            // First these: what they leave behind counts among the deleted files, which the next line holds to their part of the storage.
             sum['deliveries that came to nothing'] = (sum['deliveries that came to nothing'] ?? 0) + (await sign.deliveries.sweep(person.id, home(person.id)))
+            for (const [what, n] of Object.entries(await tidy(home(person.id), planOf(person.plan), Date.now(), await premium.was(person.id)))) sum[what] = (sum[what] ?? 0) + n
           }
         }
         return Object.entries(sum).map(([what, n]) => `${n} ${what}`).join(', ')

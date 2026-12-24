@@ -738,7 +738,7 @@ Answers: `delivery`, `state`, `name`, `account`, `until`, `page`, `ticket`, `mis
 
 - `state`: "open": waits for the list of what comes. "listed": waits for the user's yes on "page". "agreed": files come. "done": the project is there. "ended": nothing was made.
 - `account`: Whose account it goes to.
-- `until`: When it ends if nothing more comes.
+- `until`: When it ends. Until the user has said yes, another list gives it more time; from the yes on it has a day, and nothing changes that.
 - `page`: Where the user reads what comes, and says yes or no.
 - `ticket`: Shown once. With it a Studio brings this one delivery, and sees whose account it goes to. It opens nothing else.
 - `missing`: Files that are still to come.

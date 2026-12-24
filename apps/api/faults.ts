@@ -21,7 +21,7 @@ const FAULTS = {
   FORBIDDEN: [403, 'This key, or this caller, may not make this call.', 'See who may make it in the description of the API. The Studio\'s own routes answer only this computer, and want the header X-Studio: 1.'],
   BAD_METHOD: [405, 'This address does not take this method.', 'See its methods in the description of the API.'],
   BAD_TYPE: [415, 'The body is not marked as JSON.', 'Send "Content-Type: application/json", with nothing after it.'],
-  JSON_LIMIT: [413, 'The data is made of too many pieces, or they stand too deep in each other.', 'A project or a model of the Studio is far below this limit. Send less at once, or export the model with fewer nodes.'],
+  JSON_LIMIT: [413, 'The data is too much to open: its description is too large, is made of too many pieces, or they stand too deep in each other.', 'What the Studio itself makes is far below this limit. Send less at once, or export the model with fewer nodes and nothing extra.'],
   BAD_INPUT: [422, 'The data does not have the form this address takes.', 'See fieldErrors for the fields. Compare with the example in the description of the API. A write with an owner key also needs the header Idempotency-Key.'],
   BODY_LIMIT: [413, 'The body is larger than this address takes.', 'Send less in one call: one model at a time, or a smaller file.'],
   BAD_ACTION: [422, 'A worker\'s attempt has no such action.', 'Use input, heartbeat, complete, fail or cancel.'],
@@ -149,11 +149,11 @@ const FAULTS = {
   DELIVERY_OVER: [409, 'This delivery is over: the user said no or stopped it, or a new one took its place.', 'Nothing was made. Ask the user before you begin a new one.'],
   DELIVERY_GONE: [404, 'There is no such delivery in this account.', 'One that came to nothing is forgotten after a night, and no project was made. Ask the user before you begin a new one.'],
   DELIVERY_WAITS: [409, 'The user has not said yes to this delivery.', 'Give them the link "page" from the answer of the delivery, and go on when its state is "agreed".'],
-  DELIVERY_AGREED: [409, 'The user said yes to another list than this one.', 'Send what they agreed to, or begin a new delivery.'],
+  DELIVERY_AGREED: [409, 'The user said yes to another list than this one.', 'Send what they agreed to. For another list ask them to stop this delivery on its page, then begin a new one.'],
   DELIVERY_UNLISTED: [404, 'This file is not on the list of the delivery.', 'Send the files that "missing" names.'],
-  DELIVERY_FILE: [422, 'The file is not the one on the list: its size or its SHA-256 is another.', 'Send the file as it was when the list was made. If it has changed since, begin a new delivery.'],
+  DELIVERY_FILE: [422, 'The file is not the one on the list: its size or its SHA-256 is another.', 'Send the file as it was when the list was made. If it has changed since, ask the user to stop this delivery on its page, then begin a new one.'],
   DELIVERY_FILES: [409, 'Files of the list are not here yet.', 'Send the ones "missing" names, then finish again.'],
-  DELIVERY_MISMATCH: [422, 'The document names other models than the list the user saw.', 'Make the list from the same save as the document, and begin a new delivery.'],
+  DELIVERY_MISMATCH: [422, 'The document names other models than the list the user saw.', 'Ask the user to stop this delivery on its page. Then begin a new one, with the list and the document from the same save.'],
   DELIVERY_NEWER: [422, 'This Studio cannot read the project: it was saved by a newer one, or is damaged.', 'Tell the user that the Studio online is older than the one on their computer. Nothing was made.'],
 
   // A project of somebody else (sharing.ts).

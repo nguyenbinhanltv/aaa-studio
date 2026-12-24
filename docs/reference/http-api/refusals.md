@@ -57,6 +57,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `invalid_name` | 400 | Enter a name of 1 to 200 characters. | Send { "name": "…" }. |
 | `invalid_setting` | 400 | This setting value is not valid. | Read the settings to see their names and values. |
 | `invalid_thumbnail` | 400 | Choose an image (PNG, JPEG, WebP, GIF) or a video (MP4, WebM) for the thumbnail. | Send the bytes of the file itself. |
+| `JSON_LIMIT` | 413 | The data is too much to open: its description is too large, is made of too many pieces, or they stand too deep in each other. | What the Studio itself makes is far below this limit. Send less at once, or export the model with fewer nodes and nothing extra. |
 | `KEY_CONFLICT` | 409 | This Idempotency-Key was used before, for another call. | Use a new key for a new write. Repeat a key only to repeat the very same call. |
 | `LEASE_LOST` | 409 | The attempt is over, or its time ran out. | Claim a job again. |
 | `locked` | 409 | The agent is working on this character. It cannot be changed until the work is done or stopped. | Read requests/current to see the work. |

@@ -488,7 +488,7 @@ export const STORE = {
     headers: BY,
     body: command(documentCommand, 'save'),
     answer: Document,
-    errors: ['STALE_BASE', 'EXTENSION_CONFLICT', 'BAD_EXTENSION', 'EXTENSION_LIMIT', 'UNKNOWN_MODEL', 'INVALID_GLB', 'EXTERNAL_URI', 'RIGHTS_INCOMPLETE', 'RIGHTS_FORBIDDEN', 'RIGHTS_STALE', 'MISSING_ARTIFACT', 'DISK_FULL', 'WRITER_BUSY'],
+    errors: ['STALE_BASE', 'EXTENSION_CONFLICT', 'BAD_EXTENSION', 'EXTENSION_LIMIT', 'UNKNOWN_MODEL', 'INVALID_GLB', 'EXTERNAL_URI', 'JSON_LIMIT', 'RIGHTS_INCOMPLETE', 'RIGHTS_FORBIDDEN', 'RIGHTS_STALE', 'MISSING_ARTIFACT', 'DISK_FULL', 'WRITER_BUSY'],
     example: { body: { action: 'save', base: 7, request: 'e4b7c1a8-92d3-4f05-8a6b-1c3d5e7f9a20', state: sent }, answer: document },
   }),
   'document.reset': route({
@@ -637,7 +637,7 @@ export const STORE = {
     more: 'The body is the file itself, 90 MB at most. Sending the same file again changes nothing. A file no save names within a week may be taken away.',
     body: { type: 'model/gltf-binary', is: 'A GLB or VRM file with everything inside it.' },
     answer: z.strictObject({ hash: digest, bytes: z.number().int() }),
-    errors: ['INVALID_GLB', 'EXTERNAL_URI', 'DISK_FULL'],
+    errors: ['INVALID_GLB', 'EXTERNAL_URI', 'JSON_LIMIT', 'DISK_FULL'],
     example: { file: 'model.glb', answer: { hash: MODEL_HASH, bytes: 48213 } },
   }),
   'models.open': route({

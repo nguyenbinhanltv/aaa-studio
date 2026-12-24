@@ -8,18 +8,19 @@
 //             also when that happens while the project is being put in place
 //   files     another one, a longer one, one that breaks off, one that says no size: not kept
 //   limits    storage, projects: said before anything comes
-//   the end   what came to nothing is taken away at night, and what is done stays; the account takes all of it along, and a
+//   the end   what came to nothing is taken away by the server's night (tests/lib/clock.mjs), and what is done stays; the account takes all of it along, and a
 //             file that is on its way when the account is deleted goes with it
 //   pages     in Chrome (muted), three widths, two languages
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdtempDisposableSync } from 'node:fs'
+import { existsSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { ask, clean, image, killAll, ports, STOPPED } from './lib/hosted.mjs'
 import { agents, browsers, cookiesOf, inChrome, settings } from './lib/hosted-people.mjs'
@@ -56,10 +57,10 @@ process.once('exit', db.stop)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
 try {
   const run = async (args, more) => (await promisify(execFile)(process.execPath, args, { cwd: at('app'), env: { ...clean, AAA_DATABASE_URL: db.app, AAA_ORIGIN: SITE, ...more } })).stdout
-  const env = settings(SITE, db, PEOPLE, PROGRAMS)
+  const env = settings(SITE, db, PEOPLE, PROGRAMS), flag = at('night')
   await run(['apps/api/postgres.ts', 'migrate'], { AAA_DATABASE_URL: db.owner })
   const sql = new pg.Pool({ connectionString: db.owner, max: 2 }), rows = async (q, ...args) => (await sql.query(q, args)).rows
-  const it = start('studio', env), [{ port }] = await ports(it, 'Studio for')
+  const it = start('studio', { ...env, NIGHT_FLAG: flag, NODE_OPTIONS: `${env.NODE_OPTIONS} --import ${pathToFileURL(join(import.meta.dirname, 'lib/clock.mjs')).href}` }), [{ port }] = await ports(it, 'Studio for')
   const browser = browsers(port, SITE, it), { begin, allow, connect } = await agents(port, SITE)
   const inviteOf = (link) => new URL(link).searchParams.get('invite')
   const who = { chu: browser(), an: browser(), binh: browser(), cuc: browser() }, { chu, an, binh, cuc } = who
@@ -271,6 +272,8 @@ try {
     [(d) => an.form('/arriving/' + d.delivery, { do: 'stop' }), undefined, [409, 'DELIVERY_OVER']],
     [() => set('edits=false'), () => set('edits=true'), [403, 'PROGRAM_LOOKS']],
     [() => set(`projects='{${forest}}'`), () => set('projects=null'), [403, 'ALL_PROJECTS']],
+    [() => sql.query("update people.grants set ends=now()-interval '20 days', starts=now()-interval '40 days' where account=$1", [id.an]), () => premium('an'), [403, 'PLAN_EDITS']],
+    [(d) => sql.query("update people.deliveries set until=now()-interval '1 second' where id=$1", [d.delivery]), undefined, [409, 'DELIVERY_OVER']],
     [() => sql.query('update people.accounts set blocked_at=now() where id=$1', [id.an]), () => sql.query('update people.accounts set blocked_at=null where id=$1', [id.an]), [409, 'DELIVERY_OVER']],
   ]) {
     const d = await upTo('agreed')
@@ -319,20 +322,22 @@ try {
 
   // ---- The night: every version of what came to nothing goes, after an hour in which something could still be on its way.
   const left = { stopped: await projectOf(stopped), cut: await projectOf(cut), gone: await projectOf(gone) }
-  const night = () => run(['--input-type=module', '-e', `
-    import { openAccounts, serversOf } from './apps/api/account.ts'
-    import { signIn, signInOf } from './apps/api/signin.ts'
-    const accounts = openAccounts(serversOf()), sign = signIn(signInOf('${SITE}'), process.env.AAA_DATABASE_URL)
-    await sign.deliveries.tidy()
-    console.log(await sign.deliveries.sweep('${id.an}', accounts.of('${id.an}')))
-    await sign.close(); await accounts.close()`], env)
-  await night()
+  /** One night of the server; the number of deliveries it took away. */
+  const night = async () => {
+    const said = () => [...it.said.matchAll(/tidied: .*?(\d+) deliveries that came to nothing/g)], before = said().length
+    writeFileSync(flag, '')
+    for (let i = 0; i < 300 && said().length === before; i++) await new Promise((r) => setTimeout(r, 100))
+    assert.equal(said().length, before + 1, it.said)
+    assert(!existsSync(flag))
+    return Number(said().at(-1)[1])
+  }
+  assert.equal(await night(), 0)
   for (const project of Object.values(left)) assert((await objects(project)).length)
   const kept = (await objects(p)).sort()
-  await sql.query("update people.deliveries set until=now()-interval '61 minutes'") // the done ones too
+  await sql.query("update people.deliveries set until=now()-interval '61 minutes' where account=$1", [id.an]) // the done ones too
   await sql.query("update people.deliveries set done_at=now()-interval '31 days' where id=$1", [d.delivery])
   const nothing = (await rows("select id from people.deliveries where state<>'done' and account=$1", id.an)).length
-  assert.equal(await night(), nothing + '\n') // nothing of Bình's
+  assert.equal(await night(), nothing) // nothing of Bình's
   // They are gone as every deleted file is: the file store keeps them for its 30 days, should the database be brought back.
   for (const project of Object.values(left)) assert.deepEqual([await objects(project), (await objects(project, true)).length > 0], [[], true])
   assert.equal((await rows('select 1 from people.deliveries where account=$1', id.binh)).length > 0, true)
@@ -366,21 +371,21 @@ try {
   // ---- What the account takes along, and what is left of it: nothing.
   const tar = (await an.ask('/account/export')).bytes.toString()
   assert(/"arrived": \[[\s\S]*"Bến cảng"/.test(tar) && !tar.includes(ticket))
-  // She deletes it while a file is on its way: that one is let come to its end, and goes with the rest.
+  // She deletes it while a file is on its way: it comes to its end when she is gone, and goes with the second look.
   const slow = await upTo('agreed', claude2), [, shield] = small.files, [shieldHash, shieldBytes] = shield
   const sending = http.request({ host: '127.0.0.1', port, path: `/api/v1/deliveries/${slow.delivery}/files/${shieldHash}`, method: 'POST', headers: { Host: 'studio.test', Authorization: 'Bearer ' + slow.ticket, 'Content-Length': shieldBytes.length } })
   const answered = new Promise((done, no) => sending.on('error', no).on('response', (r) => (r.resume(), done(r.statusCode))))
   await new Promise((r) => sending.write(shieldBytes.subarray(0, 40), r))
   await new Promise((r) => setTimeout(r, 300))
   await an.form('/account', { do: 'delete', confirm: PEOPLE.an.email })
-  for (let i = 0; i < 100 && (await objects(id.an, true)).length; i++);
+  for (let i = 0; i < 100 && (await rows('select 1 from people.accounts where id=$1', id.an)).length; i++) await new Promise((r) => setTimeout(r, 100))
+  assert.deepEqual([await rows('select 1 from people.accounts where id=$1', id.an), await rows('select 1 from people.deliveries where account=$1', id.an)], [[], []])
   sending.end(shieldBytes.subarray(40))
   assert.equal(await answered, 401)
-  assert.equal((await rows('select 1 from people.accounts where id=$1', id.an)).length, 1) // not forgotten yet
-  for (let i = 0; i < 200 && (await rows('select 1 from people.accounts where id=$1', id.an)).length; i++) await new Promise((r) => setTimeout(r, 100))
-  assert.deepEqual([await rows('select 1 from people.accounts where id=$1', id.an), await rows('select 1 from people.deliveries where account=$1', id.an), await objects(id.an, true)], [[], [], []])
+  for (let i = 0; i < 20 && (await objects(id.an, true)).length; i++) await new Promise((r) => setTimeout(r, 500))
+  assert.deepEqual(await objects(id.an, true), [])
   assert(!new RegExp([ticket, his.ticket, 'aaat_'].join('|')).test(it.said), 'a ticket in the log')
-  assert(!/studio-host: |aaa-studio: /.test(it.said.replace(/studio-host: (?:Studio for|health on|an account was deleted).*/g, '')), it.said)
+  assert(!/studio-host: |aaa-studio: /.test(it.said.replace(/studio-host: (?:Studio for|health on|an account was deleted|tidied).*/g, '')), it.said)
   await sql.end()
   it.child.kill('SIGTERM')
   assert.equal(await it.ended, STOPPED, it.said)

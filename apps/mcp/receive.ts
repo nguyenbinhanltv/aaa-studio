@@ -28,7 +28,7 @@ const NEXT: Record<Stands['state'], string> = {
   done: 'It is here. Give the user the link "open". Agents only look at it until the user allows more: panel Assets, Agents, "May edit".',
   ended: 'Nothing was made: the user said no or stopped it, a new one took its place, or its time was over. Ask them before you begin again.',
 }
-const LOST = 'It waits for the list of what comes, from the Studio that has its ticket. A ticket is shown once: if it is lost, open a new delivery with "name", which ends this one.'
+const LOST = 'It waits for the list of what comes, from the Studio that has its ticket. A ticket is shown once: if it is lost, the program that opened this delivery opens a new one with "name", which ends this one.'
 export const RECEIVE = tool({
   name: 'receive_project',
   title: 'Bring a project from the user\'s computer',
@@ -44,7 +44,7 @@ export const RECEIVE = tool({
     state: z.enum(STATE).describe('"open": waits for the list of what comes. "listed": waits for the user\'s yes on "page". "agreed": files come. "done": the project is there. "ended": nothing was made.'),
     name: z.string(),
     account: z.string().describe('Whose account it goes to.'),
-    until: z.string().describe('When it ends if nothing more comes.'),
+    until: z.string().describe('When it ends. Until the user has said yes, another list gives it more time; from the yes on it has a day, and nothing changes that.'),
     page: z.string().describe('Where the user reads what comes, and says yes or no.'),
     ticket: z.string().optional().describe('Shown once. With it a Studio brings this one delivery, and sees whose account it goes to. It opens nothing else.'),
     missing: z.number().int().optional().describe('Files that are still to come.'),
