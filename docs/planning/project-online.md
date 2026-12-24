@@ -224,6 +224,21 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - A document or a model the server can never take ends the delivery at once, so another can be opened.
 - `save_preset` takes the place of two tools. A conversation that is older than the change hears that the old name is not there, and has to be started anew.
 
+## How AX15 is built
+
+Decided from the code on `main` at `66f4f31d`, before it is written.
+
+- **The questions are on the page, not in the agent's program.** Where both sides changed the same thing, the page of the delivery shows both values and the user picks one, in the same visit as the yes. So `receive_project` gets no `keep`: an answer that comes through an agent is not proven to be the user's. `try` falls away too, for nothing is written before the yes.
+- **The page says what will change.** For a project that is there already, the document (never a model) comes before the yes, because without it nothing can be compared. The account is proven by then. The page lists what is added, changed and taken away, by name.
+- **`receive_project` takes `project`** in place of `name`. The three yeses stay: the program may edit and has this project, the account has Premium, and the project is open to agents. For the last, the page of a new project gets the tick that AX13 left out: "Agents may change this project", off by default.
+- **Compared with what this computer sent last.** The list names that document (`since`), and the server believes it only when the project really got it. So two computers that send into one project do not take each other's changes back. Without a last one, what is missing is added and what differs is asked.
+- **Models are compared by their content,** since a version's number means something else in each store.
+- **One join.** Its rules go from `rebase.ts` to `packages/project-api/join.ts`, without words; the Studio's window and the server each give it their own. `tests/project-rebase.mjs` stays as the witness.
+- **When something changes online between the yes and the end,** it is joined again. What is new and only there stays; a new question goes back to the page.
+- **Undo** puts back what the delivery changed and nobody has changed since, by the same join the other way round.
+- **Studio Demo** goes into Studio Demo and nowhere else.
+- **Database:** `people.deliveries` gets whether it goes into a project that is there, the document's fingerprint, the comparison and the answers (migration `012`); one project can have several deliveries, one after the other.
+
 ## Left out
 
 - **Keeping both in step by itself.** It would send without a yes, and a mistake here would be a mistake there a moment later.
