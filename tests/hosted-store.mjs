@@ -7,7 +7,7 @@ import * as sample from './lib/avatar-sample.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -109,7 +109,7 @@ try {
   const account = randomUUID()
   const store = { AAA_ORIGIN: SITE, AAA_DATABASE_URL: db.app, AAA_S3_ENDPOINT: db.s3.endpoint, AAA_S3_BUCKET: db.s3.bucket, AAA_S3_KEY: db.s3.accessKey, AAA_S3_SECRET: db.s3.secretKey, AAA_ACCOUNT: account }
   const operator = (args, more) => promisify(execFile)(process.execPath, args, { cwd: at('app'), env: { ...clean, ...store, AAA_DATABASE_URL: db.owner, ...more } })
-  assert.match((await operator(['apps/api/postgres.ts', 'migrate'])).stdout, /version 4/)
+  assert.match((await operator(['apps/api/postgres.ts', 'migrate'])).stdout, RegExp(`version ${readdirSync('apps/api/postgres').length}\\s`))
   const move = (cmd, more) => operator(['apps/api/move.ts', cmd, at('backups', copy), at('private')], more)
   assert.match((await move('import')).stdout, /the same\s*$/)
   // A trial beside it, in an account of its own, says the same and changes nothing here.
