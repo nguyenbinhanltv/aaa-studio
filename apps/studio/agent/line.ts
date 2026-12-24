@@ -21,11 +21,12 @@ const LINGER = 4000;
 function mark() {
   const words = h("span", { class: "min-w-0 truncate max-[1200px]:sr-only", role: "status", data: { hook: "agent-words" } }),
     stop = button({ variant: "ghost", size: "sm", cmd: "agent.stop", attrs: { class: "flex-none", title: t("Stop the agent and close this window to agents (Esc)") } }, t("Stop"));
-  const root = h("div", { class: "flex min-w-0 max-w-80 items-center gap-1.5 rounded-pill border border-solid border-line bg-panel py-0.5 pr-0.5 pl-2.5 text-xs text-fg", role: "group", "aria-label": t("Agents"), data: { ui: "agent" } }, icon("bot"), words, stop);
+  // Lit while an agent works: under 1200 px the words are for a screen reader only, and the bar looked the same at rest.
+  const root = h("div", { class: "flex min-w-0 max-w-80 items-center gap-1.5 rounded-pill border border-solid border-line bg-panel py-0.5 pr-0.5 pl-2.5 text-xs text-fg data-[works=true]:border-accent data-[works=true]:bg-tint [&[data-works=true]>svg]:text-accent", role: "group", "aria-label": t("Agents"), data: { ui: "agent" } }, icon("bot"), words, stop);
   const off = effect(() => {
     const w = agentWorks(),
       now = w ? `${w.by}: ${w.what}` : t("Open to agents");
-    if (words.textContent !== now) words.textContent = words.title = now;
+    if (words.textContent !== now) words.textContent = root.title = now;
     root.dataset.works = String(!!w);
   });
   return { root, end: () => (off(), root.remove()) };
