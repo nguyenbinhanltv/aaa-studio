@@ -17,7 +17,7 @@ import { ShaderPreset, SkillPreset } from '../presets.ts'
 import { CAPABILITIES } from '../registry.ts'
 import { rights } from '../rights.ts'
 import { NOTES, SignedNote, note } from './studio.ts'
-import { AT, EDITOR, HASH, LOCAL, P, route, time, whole } from './route.ts'
+import { AT, GAME, EDITOR, GROUPS, HASH, LOCAL, P, VRM, route, time, whole, type GroupId } from './route.ts'
 
 const scope = z.enum(['private', 'local-test', 'redistributable'])
 const saved = z.strictObject({ saved: z.literal(true) })
@@ -195,47 +195,59 @@ const Changed = z
   .meta({ id: 'Changed', description: 'What single changes did to the working document.' })
 
 // ---- Examples -------------------------------------------------------------------------------------------------------
-const OTHER = '60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752'
+// What each of these is, so that one never stands for two things.
+const CONTRACT = 'cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf'
+const PROFILE = '7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70'
+const VERSION = '5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188'
+const BUNDLE = '1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc'
+const PREVIEW = '5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092'
+const RELEASED = 'a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829'
+/** A saved model and its file. */
+const MODEL = 'local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60'
+const MODEL_HASH = '9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4'
 const JOB = '6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11'
+const LEASE = 'c2a9e6d4-3b17-4d80-9f52-7a1e8b0c6d35'
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg=='
+const COMMIT = '4c1d5e0f9b1a4c1d5e0f9b1a4c1d5e0f9b1a4c1d'
 const SWORD = { asset: 'sword', rev: 3 }
-const file = { name: 'sword.glb', hash: HASH, bytes: 48213 }
+const file = { name: 'sword.glb', hash: HASH, bytes: 8 }
 const summary = {
-  projectId: 'my-game',
+  projectId: GAME,
   root: SWORD,
-  gameProfileHash: OTHER,
-  moveContractHash: OTHER,
+  gameProfileHash: PROFILE,
+  moveContractHash: CONTRACT,
   rigHash: null,
-  dependencies: [{ ...SWORD, hash: HASH, dependencies: [] }],
-  files: [{ id: 'sword/sword.glb', role: 'sword', path: 'sword.glb', bytes: 48213, sha256: HASH, scope: 'redistributable', required: true, dependencies: [] }],
+  dependencies: [{ ...SWORD, hash: VERSION, dependencies: [] }],
+  files: [{ id: 'sword/sword.glb', role: 'sword', path: 'sword.glb', bytes: 8, sha256: HASH, scope: 'redistributable', required: true, dependencies: [] }],
 }
-const candidate = { bundle: OTHER, summary, preview: HASH }
+const candidate = { bundle: BUNDLE, summary, preview: PREVIEW }
 const review = {
-  bundle: OTHER,
+  bundle: BUNDLE,
   summary,
-  steps: [{ step: 'content', preview: HASH }, { step: 'publish', preview: HASH }],
-  history: [{ seq: 1, project: 'my-game', bundle: OTHER, step: 'content', preview: HASH, actor: 'local-owner', decision: 'approved', created: AT }],
-  qa: [],
+  steps: [{ step: 'content', preview: PREVIEW }, { step: 'publish', preview: PREVIEW }],
+  history: [{ seq: 1, project: GAME, bundle: BUNDLE, step: 'content', preview: PREVIEW, actor: 'local-owner', decision: 'approved', created: AT }],
+  qa: [{ seq: 1, project: GAME, bundle: BUNDLE, result: JSON.stringify({ preview: PREVIEW, validation: 'passed' }), created: AT }],
 }
-const manifest = { ...summary, schema: 'tt-bundle/1', bundleId: 'sword', version: 1, studioCommit: '4c1d5e0', sourceFingerprint: HASH, exporterVersion: '1.0.0', sdkRange: '1.x', approvals: [1, 2] }
-const plan = { kind: 'verify', input: SWORD, revisionHash: HASH, contract: OTHER, files: [file], cost: 0 }
-const job = { project: 'my-game', id: JOB, request_key: 'check-sword-3', payload: plan, kind: 'verify', status: 'queued', attempt: 0, created: AT, report: null }
-const grant = { worker: 'worker-1', attempt: 1, token: JOB }
+const manifest = { ...summary, schema: 'tt-bundle/1', bundleId: 'sword', version: 1, studioCommit: COMMIT, sourceFingerprint: BUNDLE, exporterVersion: '1.0.0', sdkRange: '1.x', approvals: [1, 2] }
+const plan = { kind: 'verify', input: SWORD, revisionHash: VERSION, contract: CONTRACT, files: [file], cost: 0 }
+const job = { project: GAME, id: JOB, request_key: 'jobs-submit-1', payload: plan, kind: 'verify', status: 'queued', attempt: 0, created: AT, report: null }
+const grant = { worker: 'worker-1', attempt: 1, token: LEASE }
 const state = {
   note: 'Second pass on the sword',
   removed: [],
-  labels: { sword: 'Long sword' },
+  labels: { hero: 'Lead' },
   cues: {},
   presets: '',
   shaders: '',
   prism: '',
   view: '',
-  models: [{ id: LOCAL, label: 'Sword', rev: 1 }],
-  extensions: { 'effects.levels': { version: 1, data: { slash: 0.8 } } },
+  models: [{ id: MODEL, label: 'Sword', rev: 1 }],
+  extensions: { 'cue-levels': { version: 1, data: { clang: 0.8 } } },
 }
-const document = { project: 'my-game', revision: 8, state, modelHashes: { [LOCAL]: HASH }, modelRights: { [LOCAL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [5], backupTimes: [AT] }
+const document = { project: GAME, revision: 8, state, modelHashes: { [MODEL]: MODEL_HASH }, modelRights: { [MODEL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [], backupTimes: [] }
 const { cues, presets, shaders, prism, ...sent } = state
-const louder = { change: 'level', id: 'slash', name: 'Slash', how: 'changed', from: 0.8, to: 0.6 }
-const softer = { ...louder, from: 0.6, to: 0.8 }
+const softer = { change: 'level', id: 'clang', name: 'Clang', how: 'changed', from: 0.8, to: 0.6 }
+const louder = { ...softer, from: 0.6, to: 0.8 }
 
 const noteId = z.string().regex(NOTE_ID).describe('The id of the note.')
 const noteStatus = z.enum(Object.keys(STATUS) as (keyof typeof STATUS)[])
@@ -254,7 +266,7 @@ const remarks = <A extends string>(at: A) => ({
   does: 'The remarks on one version of an asset, written on the admin page. They are not the notes the user writes in the Studio.',
   query: NAMED,
   answer: z.array(z.strictObject({ seq: z.number().int(), project: z.string(), asset: id, rev: z.number().int(), frame: z.number().int(), body: z.string(), created: time })),
-  example: { query: SWORD, answer: [{ seq: 1, project: 'my-game', ...SWORD, frame: 12, body: 'The guard is too thin', created: AT }] },
+  example: { query: SWORD, answer: [{ seq: 1, project: GAME, ...SWORD, frame: 12, body: 'The guard is too thin', created: AT }] },
 }) as const
 const remark = <A extends string>(at: A) => ({
   group: 'Catalogue',
@@ -301,16 +313,20 @@ export const STORE = {
       name: z.literal('AAA Studio'),
       version: z.string().nullable().describe('The commit it runs from; null for a copy without Git.'),
       description: z.string().describe('The address of the whole description.'),
+      part: z.string().describe('The address of one group\'s part of it.'),
+      groups: z.record(z.string(), z.string()).describe('The groups that go into that address, with their names.'),
       keys: z.string().describe('The file that holds the read key of a project; on a hosted Studio, the page where a person makes one.'),
       projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.enum(['package', 'local', 'listed']), editable: z.boolean(), contents: z.string(), history: z.string() })),
     }),
     example: {
       answer: {
         name: 'AAA Studio',
-        version: '4c1d5e0f9b1a4c1d5e0f9b1a4c1d5e0f9b1a4c1d',
+        version: COMMIT,
         description: '/studio-api/v1/openapi.json',
+        part: '/studio-api/v1/openapi/{group}.json',
+        groups: { projects: 'Projects', notes: 'Notes of the user' },
         keys: '<AAA_HOME>/sessions/<project>/read.key',
-        projects: [{ id: 'my-game', name: 'My game', kind: 'package', editable: true, contents: '/studio-api/v1/projects/my-game/contents', history: '/studio-api/v1/projects/my-game/history' }],
+        projects: [{ id: GAME, name: 'My game', kind: 'package', editable: true, contents: '/studio-api/v1/projects/my-game/contents', history: '/studio-api/v1/projects/my-game/history' }],
       },
     },
   }),
@@ -321,9 +337,22 @@ export const STORE = {
     who: ['anyone'],
     agent: 'look',
     remote: true,
-    does: 'This description of the API, in OpenAPI 3.1.',
+    does: 'The description of the API in OpenAPI 3.1, all of it: several hundred KB.',
+    more: 'Ask for one group instead: description.group.',
     answer: z.looseObject({ openapi: z.string(), info: z.looseObject({}), paths: z.looseObject({}) }),
     example: { answer: { openapi: '3.1.0', info: { title: 'AAA Studio', version: '1' }, paths: {} } },
+  }),
+  'description.group': route({
+    group: 'The server',
+    method: 'GET',
+    api: '/studio-api/v1/openapi/{group}.json',
+    who: ['anyone'],
+    agent: 'look',
+    remote: true,
+    does: 'The part of that description with the calls of one group, whole in itself.',
+    params: { group: z.enum(Object.keys(GROUPS) as GroupId[]) },
+    answer: z.looseObject({ openapi: z.string(), info: z.looseObject({}), paths: z.looseObject({}) }),
+    example: { params: { group: 'notes' }, answer: { openapi: '3.1.0', info: { title: 'AAA Studio · Notes of the user', version: '1' }, paths: {} } },
   }),
   'admin.page': route({
     group: 'The server',
@@ -352,7 +381,7 @@ export const STORE = {
     body: projectInput,
     answer: NewProject,
     errors: ['PROJECT_CREATE_FAILED'],
-    example: { body: { name: 'My game' }, answer: { id: LOCAL, name: 'My game' } },
+    example: { body: { name: 'New game' }, answer: { id: LOCAL, name: 'New game' } },
   }),
   capabilities: route({
     group: 'Projects',
@@ -373,7 +402,7 @@ export const STORE = {
       editable: z.boolean().describe('It has a working document.'),
       features: z.array(z.enum(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])),
     }),
-    example: { answer: { project: 'my-game', contract: OTHER, version: 1, runners: ['verify'], storage: 'sqlite', access: 'read', kind: 'package', editable: true, features: ['vfx-library', 'avatar'] } },
+    example: { answer: { project: GAME, contract: CONTRACT, version: 1, runners: ['verify'], storage: 'sqlite', access: 'read', kind: 'package', editable: true, features: ['vfx-library', 'avatar'] } },
   }),
 
   contents: route({
@@ -389,10 +418,10 @@ export const STORE = {
     answer: Contents,
     errors: ['MISSING_ARTIFACT', 'CHECKSUM_FAILED', 'BAD_MODEL'],
     example: {
-      query: { item: 'knight' },
+      query: { item: 'ogre' },
       answer: {
-        project: 'my-game',
-        items: [{ id: 'knight', name: 'Knight', nameVi: 'Hiệp sĩ', kind: 'character', clips: [{ name: 'slash_01', label: 'Slash', labelVi: 'Chém', group: 'Sword', groupVi: 'Kiếm', fps: 60, frames: 72, seconds: 1.2, hits: [24, 41] }], moves: [] }], // words: both
+        project: GAME,
+        items: [{ id: 'ogre', name: 'Ogre', kind: 'boss', clips: [{ name: 'Ogre_Strike', fps: 30, frames: 38, seconds: 1.25, hits: [34] }], moves: [{ id: 'parry', name: 'Attack to parry', nameVi: 'Đòn đỡ được', fps: 60, frames: 96 }] }], // words: both
       },
     },
   }),
@@ -419,7 +448,7 @@ export const STORE = {
       ),
       next: z.number().int().nullable(),
     }),
-    example: { query: { before: 9 }, answer: { project: 'my-game', revisions: [{ revision: 8, at: AT, by: 'Studio', action: 'save' }], next: 8 } },
+    example: { query: { before: 9 }, answer: { project: GAME, revisions: [{ revision: 8, at: AT, by: 'Studio', action: 'save' }], next: null } },
   }),
 
   // ---- The working document ----
@@ -434,7 +463,7 @@ export const STORE = {
     does: 'The working document at its newest revision.',
     answer: Document,
     errors: ['PROJECT_CONFLICT', 'PROFILE_CONFLICT', 'CHECKSUM_FAILED', 'MISSING_ARTIFACT', 'BAD_MODEL'],
-    example: { answer: document },
+    example: { answer: { ...document, revision: 7 } },
   }),
   'document.events': route({
     group: 'Working document',
@@ -459,7 +488,7 @@ export const STORE = {
     body: command(documentCommand, 'save'),
     answer: Document,
     errors: ['STALE_BASE', 'EXTENSION_CONFLICT', 'BAD_EXTENSION', 'EXTENSION_LIMIT', 'UNKNOWN_MODEL', 'INVALID_GLB', 'EXTERNAL_URI', 'RIGHTS_INCOMPLETE', 'RIGHTS_FORBIDDEN', 'RIGHTS_STALE', 'MISSING_ARTIFACT', 'DISK_FULL', 'WRITER_BUSY'],
-    example: { body: { action: 'save', base: 7, request: JOB, state: sent }, answer: document },
+    example: { body: { action: 'save', base: 7, request: 'e4b7c1a8-92d3-4f05-8a6b-1c3d5e7f9a20', state: sent }, answer: document },
   }),
   'document.reset': route({
     ...editing,
@@ -469,7 +498,7 @@ export const STORE = {
     body: command(documentCommand, 'reset'),
     answer: Document,
     errors: ['STALE_BASE', 'BACKUP_FAILED', 'DISK_FULL', 'WRITER_BUSY'],
-    example: { body: { action: 'reset', base: 8 }, answer: { ...document, revision: 9, state: { ...state, note: '', labels: {}, models: [], extensions: {} }, modelHashes: {}, modelRights: {}, backups: [8, 5], backupTimes: [AT, AT] } },
+    example: { body: { action: 'reset', base: 8 }, answer: { ...document, revision: 9, state: { ...state, note: '', labels: {}, models: [], extensions: {} }, modelHashes: {}, modelRights: {}, backups: [8], backupTimes: [AT] } },
   }),
   'document.restore': route({
     ...editing,
@@ -479,7 +508,7 @@ export const STORE = {
     body: command(documentCommand, 'restore'),
     answer: Document,
     errors: ['STALE_BASE', 'NO_BACKUP', 'DISK_FULL', 'WRITER_BUSY'],
-    example: { body: { action: 'restore', base: 9, revision: 8 }, answer: { ...document, revision: 10 } },
+    example: { body: { action: 'restore', base: 9, revision: 8 }, answer: { ...document, revision: 10, backups: [8], backupTimes: [AT] } },
   }),
 
   // ---- What agents change ----
@@ -508,7 +537,7 @@ export const STORE = {
       }),
     }),
     errors: ['NOT_EDITABLE', 'NEWER_PART', 'BAD_EXTENSION'],
-    example: { answer: { project: 'my-game', revision: 8, agents: 'edit', note: 'Second pass on the sword', levels: { slash: 0.8 }, skillPresets: {}, shaderPresets: {}, placedEffects: { '5f0c2a71': { effect: 'spark', item: 'knight', clip: 'slash', frame: 12, offset: [0, 0, 0], scale: 1 } }, effects: { spark: { rate: 0.5 } }, inbox: { folder: '<AAA_HOME>/projects/my-game/inbox', files: [{ name: 'crate.glb', bytes: 48213 }] } } },
+    example: { answer: { project: GAME, revision: 11, agents: 'edit', note: 'Second pass on the sword', levels: { clang: 0.8 }, skillPresets: {}, shaderPresets: {}, placedEffects: { '5f0c2a71': { effect: 'flame', item: 'hero', clip: 'hero_slash', frame: 20, offset: [0, 0, 0], scale: 0.5 } }, effects: { 'flame-slash': { rate: 0.5 } }, inbox: { folder: '<AAA_HOME>/projects/my-game/inbox', files: [{ name: 'crate.glb', bytes: 48213 }] } } },
   }),
   'changes.make': route({
     group: AGENTS,
@@ -524,7 +553,7 @@ export const STORE = {
     body: changesInput,
     answer: Changed,
     errors: ['NOT_EDITABLE', 'UNKNOWN_SOUND', 'UNKNOWN_MODEL', 'UNKNOWN_PRESET', 'UNKNOWN_EFFECT', 'UNKNOWN_ITEM', 'NOT_PLACED', 'NO_SUCH_FRAME', 'TOO_MANY_PLACED', 'NO_SUCH_PASSAGE', 'NOT_IN_INBOX', 'INVALID_GLB', 'EXTERNAL_URI', 'NEWER_PART', 'BAD_EXTENSION', 'WRITER_BUSY'],
-    example: { body: { changes: [{ change: 'level', sound: 'slash', level: 0.6 }] }, answer: { project: 'my-game', revision: 9, saved: true, changes: [louder] } },
+    example: { body: { changes: [{ change: 'level', sound: 'slot:clang', level: 0.6 }] }, answer: { project: GAME, revision: 12, saved: true, changes: [softer] } },
   }),
   'changes.undo': route({
     group: AGENTS,
@@ -540,7 +569,7 @@ export const STORE = {
     body: undoInput,
     answer: Changed,
     errors: ['NOT_EDITABLE', 'NOT_FOUND', 'NOT_A_CHANGE', 'ALREADY_UNDONE', 'CHANGED_SINCE', 'UNKNOWN_MODEL', 'WRITER_BUSY'],
-    example: { body: { revision: 9 }, answer: { project: 'my-game', revision: 10, saved: true, changes: [softer], left: [] } },
+    example: { body: { revision: 12 }, answer: { project: GAME, revision: 13, saved: true, changes: [louder], left: [] } },
   }),
   'projects.add': route({
     group: AGENTS,
@@ -579,7 +608,7 @@ export const STORE = {
       ),
     }),
     errors: ['NEWER_PART', 'BAD_EXTENSION', 'WRITER_BUSY'],
-    example: { body: { action: 'agents', may: 'edit' }, answer: { may: 'edit', tools: true, changes: [{ revision: 9, at: AT, by: 'claude-code', changes: [louder], undo: true, undone: false }] } },
+    example: { body: { action: 'agents', may: 'edit' }, answer: { may: 'edit', tools: true, changes: [{ revision: 12, at: AT, by: 'my-program', changes: [softer], undo: true, undone: false }] } },
   }),
   'agents.undo': route({
     ...editing,
@@ -590,7 +619,7 @@ export const STORE = {
     body: command(agentCommand, 'undo'),
     answer: Changed,
     errors: ['NOT_FOUND', 'NOT_A_CHANGE', 'ALREADY_UNDONE', 'CHANGED_SINCE', 'UNKNOWN_MODEL', 'DISK_FULL', 'WRITER_BUSY'],
-    example: { body: { action: 'undo', revision: 9 }, answer: { project: 'my-game', revision: 10, saved: true, changes: [softer], left: [] } },
+    example: { body: { action: 'undo', revision: 12 }, answer: { project: GAME, revision: 13, saved: true, changes: [louder], left: [] } },
   }),
 
   // ---- Saved models ----
@@ -608,7 +637,7 @@ export const STORE = {
     body: { type: 'model/gltf-binary', is: 'A GLB or VRM file with everything inside it.' },
     answer: z.strictObject({ hash: digest, bytes: z.number().int() }),
     errors: ['INVALID_GLB', 'EXTERNAL_URI', 'DISK_FULL'],
-    example: { answer: { hash: HASH, bytes: 48213 } },
+    example: { file: 'model.glb', answer: { hash: MODEL_HASH, bytes: 48213 } },
   }),
   'models.open': route({
     group: 'Saved models',
@@ -624,7 +653,7 @@ export const STORE = {
     or: 304,
     answer: { type: 'model/gltf-binary', is: 'the file' },
     errors: ['NOT_FOUND', 'BAD_MODEL', 'CHECKSUM_FAILED', 'MISSING_ARTIFACT'],
-    example: { params: { model: LOCAL }, query: { rev: 1 } },
+    example: { params: { model: MODEL }, query: { rev: 1 } },
   }),
   'models.versions': route({
     ...editing,
@@ -634,7 +663,7 @@ export const STORE = {
     body: command(modelCommand, 'versions'),
     answer: z.strictObject({ versions: z.array(version) }),
     errors: ['NOT_FOUND'],
-    example: { body: { action: 'versions', id: LOCAL }, answer: { versions: [{ rev: 1, created: AT, hash: HASH, bytes: 48213, rights: { scope: 'private', author: '', source: '', licence: '' }, triangles: 1204, bones: 0, clips: 0, forbids: false }] } },
+    example: { body: { action: 'versions', id: MODEL }, answer: { versions: [{ rev: 1, created: AT, hash: MODEL_HASH, bytes: 48213, rights: { scope: 'private', author: '', source: '', licence: '' }, triangles: 1204, bones: 0, clips: 0, forbids: false }] } },
   }),
   'models.characters': route({
     ...editing,
@@ -643,7 +672,7 @@ export const STORE = {
     does: 'The characters finished in the workshop, each at the version in use.',
     body: command(modelCommand, 'characters'),
     answer: z.strictObject({ characters: z.array(named.extend({ hash: digest, versions: z.number().int(), rights: known }).strict()) }),
-    example: { body: { action: 'characters' }, answer: { characters: [{ id: 'c_4k2m9x1a', label: 'Knight', rev: 2, hash: HASH, versions: 2, rights: { scope: 'private', author: '', source: '', licence: '', forbids: true } }] } },
+    example: { body: { action: 'characters' }, answer: { characters: [{ id: 'c_4k2m9x1a', label: 'Knight', rev: 1, hash: VRM, versions: 1, rights: { scope: 'private', author: 'Maker', source: '', licence: 'https://vrm.dev/licenses/1.0/', forbids: true } }] } },
   }),
   'models.deleted': route({
     ...editing,
@@ -652,7 +681,7 @@ export const STORE = {
     does: 'The models taken out of the document that the store still holds. A save that names one again puts it back.',
     body: command(modelCommand, 'deleted'),
     answer: z.strictObject({ deleted: z.array(named.extend({ hash: digest, versions: z.number().int(), bytes: z.number().int(), inBackup: z.boolean() }).strict()) }),
-    example: { body: { action: 'deleted' }, answer: { deleted: [{ id: LOCAL, label: 'Sword', rev: 1, hash: HASH, versions: 1, bytes: 48213, inBackup: false }] } },
+    example: { body: { action: 'deleted' }, answer: { deleted: [{ id: MODEL, label: 'Sword', rev: 1, hash: MODEL_HASH, versions: 1, bytes: 48213, inBackup: false }] } },
   }),
   'models.file': route({
     ...editing,
@@ -662,7 +691,7 @@ export const STORE = {
     body: command(modelCommand, 'model'),
     answer: z.strictObject({ base64: z.string() }),
     errors: ['NOT_FOUND', 'BAD_MODEL', 'CHECKSUM_FAILED', 'MISSING_ARTIFACT'],
-    example: { body: { action: 'model', id: LOCAL, rev: 1 }, answer: { base64: 'Z2xURgIAAAA=' } },
+    example: { body: { action: 'model', id: MODEL, rev: 1 }, answer: { base64: 'Z2xURgIAAA…' } },
   }),
   'models.purge': route({
     ...editing,
@@ -672,7 +701,7 @@ export const STORE = {
     body: command(modelCommand, 'purge'),
     answer: z.strictObject({ freed: z.number().int().describe('Bytes given back.') }),
     errors: ['NOT_FOUND', 'MODEL_IN_USE', 'MODEL_IN_BACKUP'],
-    example: { body: { action: 'purge', id: LOCAL }, answer: { freed: 48213 } },
+    example: { body: { action: 'purge', id: MODEL }, answer: { freed: 48213 } },
   }),
   'pictures.read': route({
     ...editing,
@@ -681,7 +710,7 @@ export const STORE = {
     does: 'The small pictures of models, by the SHA-256 of their files; one that nobody drew yet is left out.',
     body: command(pictureCommand, 'pictures'),
     answer: z.strictObject({ pictures: z.record(digest, z.string().describe('A data: URL.')) }),
-    example: { body: { action: 'pictures', hashes: [HASH] }, answer: { pictures: { [HASH]: 'data:image/png;base64,iVBORw0KGgo=' } } },
+    example: { body: { action: 'pictures', hashes: [MODEL_HASH] }, answer: { pictures: { [MODEL_HASH]: 'data:image/png;base64,' + PNG } } },
   }),
   'pictures.save': route({
     ...editing,
@@ -691,7 +720,7 @@ export const STORE = {
     body: command(pictureCommand, 'picture'),
     answer: z.strictObject({ saved: digest }),
     errors: ['BAD_PICTURE'],
-    example: { body: { action: 'picture', hash: HASH, base64: 'iVBORw0KGgo=' }, answer: { saved: HASH } },
+    example: { body: { action: 'picture', hash: MODEL_HASH, base64: PNG }, answer: { saved: MODEL_HASH } },
   }),
 
   // ---- The catalogue ----
@@ -705,7 +734,7 @@ export const STORE = {
     does: 'The assets of the project by id, 50 at a time, each at its newest version.',
     query: { q: z.string().optional().describe('Only ids that hold this text.'), cursor: z.string().optional().describe('"next" of the page before.') },
     answer: z.strictObject({ items: z.array(z.strictObject({ asset: id, head: z.number().int(), hash: digest, created: time, scope })), next: id.nullable() }),
-    example: { query: { q: 'sword' }, answer: { items: [{ asset: 'sword', head: 3, hash: HASH, created: AT, scope: 'redistributable' }], next: null } },
+    example: { query: { q: 'sword' }, answer: { items: [{ asset: 'sword', head: 3, hash: VERSION, created: AT, scope: 'redistributable' }], next: null } },
   }),
   'assets.read': route({
     group: 'Catalogue',
@@ -717,7 +746,7 @@ export const STORE = {
     does: 'One version of an asset: its files by name, size and SHA-256, its rights and what it depends on.',
     params: NAMED,
     answer: Revision,
-    example: { params: SWORD, answer: { project: 'my-game', ...SWORD, hash: HASH, contract: OTHER, metadata: {}, created: AT, scope: 'redistributable', proof: 'Made for this game', files: [{ ...file, missing: false }], dependencies: [] } },
+    example: { params: SWORD, answer: { project: GAME, ...SWORD, hash: VERSION, contract: CONTRACT, metadata: {}, created: AT, scope: 'redistributable', proof: 'Made for this game', files: [{ ...file, missing: false }], dependencies: [] } },
   }),
   'assets.save': route({
     group: 'Catalogue',
@@ -735,8 +764,8 @@ export const STORE = {
     errors: ['BASE_REQUIRED', 'STALE_BASE', 'RESERVED_ASSET', 'EMPTY_FILE', 'DUPLICATE_FILE', 'DUPLICATE_DEPENDENCY', 'DEPENDENCY_CYCLE'],
     example: {
       params: { asset: 'sword' },
-      body: { base: 2, source: 'my-game', scope: 'redistributable', proof: 'Made for this game', files: [{ name: 'sword.glb', base64: 'Z2xURgIAAAA=' }] },
-      answer: { project: 'my-game', ...SWORD, hash: HASH, contract: OTHER, metadata: {}, created: AT, scope: 'redistributable', proof: 'Made for this game', files: [{ ...file, missing: false }], dependencies: [] },
+      body: { base: 2, source: 'Blender', scope: 'redistributable', proof: 'Made for this game', files: [{ name: 'sword.glb', base64: 'Z2xURgIAAAA=' }] },
+      answer: { project: GAME, ...SWORD, hash: VERSION, contract: CONTRACT, metadata: {}, created: AT, scope: 'redistributable', proof: 'Made for this game', files: [{ ...file, missing: false }], dependencies: [] },
     },
   }),
   'remarks.list': route(remarks('revision-remarks')),
@@ -792,8 +821,8 @@ export const STORE = {
     answer: SignedNote,
     errors: ['UNKNOWN_ITEM', 'NOT_EDITABLE'],
     example: {
-      body: { text: 'The left foot slides here', item: 'knight', clip: 'slash_01', frame: 24 },
-      answer: { id: note.id, created: note.created, updated: note.created, status: 'new', text: 'The left foot slides here', item: 'knight', itemName: 'Knight', clip: 'slash_01', clipName: 'Slash', frame: 24, fps: 60, t: 0.4, history: [{ at: note.created, status: 'new', by: 'agent' }] },
+      body: { text: 'The left foot slides here', item: 'hero', clip: 'hero_slash', frame: 24 },
+      answer: { id: 'n20261224-094500-q7d', created: note.created, updated: note.created, status: 'new', text: 'The left foot slides here', item: 'hero', itemName: 'Hero', clip: 'hero_slash', clipName: 'Slash down', frame: 24, fps: 60, t: 0.4, history: [{ at: note.created, status: 'new', by: 'my-program' }] },
     },
   }),
   'notes.answer': route({
@@ -814,7 +843,7 @@ export const STORE = {
     example: {
       params: { note: note.id },
       body: { status: 'fixed', text: 'The wrist stops at 40 degrees' },
-      answer: { ...note, status: 'fixed', reply: 'The wrist stops at 40 degrees', history: [{ ...note.history[0], by: 'user' }, { at: note.created, status: 'fixed', text: 'The wrist stops at 40 degrees', by: 'agent' }] },
+      answer: { ...note, status: 'fixed', reply: 'The wrist stops at 40 degrees', history: [{ ...note.history[0], by: 'user' }, { at: note.created, status: 'fixed', text: 'The wrist stops at 40 degrees', by: 'my-program' }] },
     },
   }),
 
@@ -853,7 +882,7 @@ export const STORE = {
     does: 'A package with every decision about it.',
     params: { bundle: digest.describe('"bundle" of the package.') },
     answer: Review,
-    example: { params: { bundle: OTHER }, answer: review },
+    example: { params: { bundle: BUNDLE }, answer: { ...review, history: [] } },
   }),
   'reviews.decide': route({
     group: 'Packages',
@@ -867,7 +896,7 @@ export const STORE = {
     body: decision,
     answer: Review,
     errors: ['STALE_PREVIEW', 'CONTENT_REQUIRED', 'RIGHTS_DENIED', 'STALE_CANDIDATE'],
-    example: { params: { bundle: OTHER }, body: { step: 'content', decision: 'approved', preview: HASH }, answer: review },
+    example: { params: { bundle: BUNDLE }, body: { step: 'content', decision: 'approved', preview: PREVIEW }, answer: review },
   }),
   'releases.publish': route({
     group: 'Packages',
@@ -880,7 +909,7 @@ export const STORE = {
     body: z.object({ bundle: digest, version: z.number().int().positive() }).strict(),
     answer: Release,
     errors: ['APPROVAL_REQUIRED', 'APPROVAL_CHANGED', 'VERSION_CONFLICT', 'RIGHTS_DENIED', 'STALE_PREVIEW', 'STALE_CANDIDATE', 'NOT_FOUND'],
-    example: { body: { bundle: OTHER, version: 1 }, answer: { hash: HASH, manifest } },
+    example: { body: { bundle: BUNDLE, version: 1 }, answer: { hash: RELEASED, manifest } },
   }),
   'releases.read': route({
     group: 'Packages',
@@ -893,7 +922,7 @@ export const STORE = {
     query: { hash: z.string().optional().describe('Answer only when the package still has this hash.') },
     answer: Release,
     errors: ['MANIFEST_MISMATCH', 'MISSING_ARTIFACT', 'CHECKSUM_FAILED', 'BAD_PATH', 'EXTRA_FILE'],
-    example: { params: { name: 'sword', version: 1 }, query: { hash: HASH }, answer: { hash: HASH, manifest } },
+    example: { params: { name: 'sword', version: 1 }, query: { hash: RELEASED }, answer: { hash: RELEASED, manifest } },
   }),
   'releases.manifest': route({
     group: 'Packages',
@@ -944,7 +973,7 @@ export const STORE = {
       .strict(),
     answer: saved,
     errors: ['NOT_FOUND'],
-    example: { body: { bundle: OTHER, replayId: 'replay-1', tick: 180, actorId: 'knight', cameraProfile: 'side', outcome: 'failed', expected: 'The hit lands', actual: 'The hit misses' }, answer: { saved: true } },
+    example: { body: { bundle: BUNDLE, replayId: 'replay-1', tick: 180, actorId: 'hero', cameraProfile: 'side', outcome: 'failed', expected: 'The hit lands', actual: 'The hit misses' }, answer: { saved: true } },
   }),
 
   // ---- Jobs ----

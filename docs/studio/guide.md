@@ -152,7 +152,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Shift+Q | Blink by itself: on or off | Character workshop |
 | Shift+U | Play or pause the motion | Character workshop |
 | Shift+M | Add a VRMA motion | Character workshop |
-| A | Ask an agent | Agents |
+| J | Ask an agent | Agents |
 <!-- keys:end -->
 
 - **In the item tree** (the whole tree is one **Tab** stop): **↑ ↓** move between rows; **→** opens a collapsed group or goes to the group's first row; **←** collapses the group or goes back to the group name; **Home End** first row, last row; type the first few letters of a name to jump to it (letters typed within one second add up); **Enter** or **Space** selects. **M** still mutes when focus is in the tree.
@@ -252,7 +252,7 @@ The camera's bar lies on the picture, bottom right; the transport row under it i
 
 ## Asking an agent
 
-**Ask an agent** (the button beside **Copy the link**, the key **A**, or Ctrl+K) writes a request for Claude Code or Codex about what is on view. Write what it should do, or press an example that fits the place. The box below shows the whole text as it is copied: "Use AAA Studio:" with your words ("AAA Studio online" on a hosted Studio), then the place by the names the agent's tools take: project, item, clip with its length and hits, the frame the timeline is held at, a move, and a short link. So "here" and "this" are enough in your words.
+**Ask an agent** (the button beside **Copy the link**, the key **J**, or Ctrl+K) writes a request for Claude Code or Codex about what is on view. Write what it should do, or press an example that fits the place. The box below shows the whole text as it is copied: "Use AAA Studio:" with your words ("AAA Studio online" on a hosted Studio), then the place by the names the agent's tools take: project, item, clip with its length and hits, the frame the timeline is held at, a move, and a short link. So "here" and "this" are enough in your words.
 
 **Copy the request**, or **Ctrl+Enter** in the box, copies it; paste it into a Claude Code or Codex session. The Studio sends nothing and switches no right on: while agents may only look at the project, the window says where to change that. What you wrote and did not copy is there again the next time. While a clip plays the text names no frame: hold it first. In **SFX library**, **Training room** and **Character workshop** the text is about the project.
 

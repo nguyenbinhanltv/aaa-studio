@@ -1,5 +1,5 @@
 // Look into a Studio that is running, without anyone's window: opens the address in a hidden, silent Chrome, runs a
-// piece of script against window.__studio, prints what it returns as JSON, and can save a picture (docs/studio/agents.md).
+// piece of script against window.__studio, prints what it returns as JSON, and can save a picture (docs/studio/agents/pictures.md).
 //   node tools/studio/look.mjs '?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30' --out work/look.png
 //   node tools/studio/look.mjs '?project=studio-demo' --run 'return studio.commands.list().map((c) => c.id)'
 //   --at <address>   the server (default: STUDIO, else http://127.0.0.1:5173, as npm run dev prints); this computer only

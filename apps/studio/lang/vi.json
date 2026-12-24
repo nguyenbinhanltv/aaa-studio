@@ -9,7 +9,7 @@
   },
   "agent": {
     "Ask an agent": "Hỏi agent",
-    "Ask an agent about what is on view, or to change it (A)": "Hỏi agent về chỗ đang xem, hoặc nhờ agent sửa (A)",
+    "Ask an agent about what is on view, or to change it (J)": "Hỏi agent về chỗ đang xem, hoặc nhờ agent sửa (J)",
     "Say what it should do. The Studio adds where you are, and you paste the whole into Claude Code or Codex.": "Viết việc cần làm. Studio ghi thêm chỗ bạn đang xem, bạn dán cả đoạn vào Claude Code hoặc Codex.",
     "What should it do?": "Agent cần làm gì?",
     "As you would ask a person (Ctrl+Enter to copy)": "Viết như nhờ một người (Ctrl+Enter để chép)",

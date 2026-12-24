@@ -201,7 +201,8 @@ export function askAgent(o: {
       id: "agent.ask",
       title: t("Ask an agent"),
       group: t("Agents"),
-      keys: ["A"],
+      // No letter of the fight (W A S D E Q F X R T): a hand that comes from the Training room would open this window.
+      keys: ["J"],
       enabled: () => !shared(),
       why: () => t("only the owner of this project lets agents in"),
       run: (about: unknown = {}) => ask((about ?? {}) as About),
