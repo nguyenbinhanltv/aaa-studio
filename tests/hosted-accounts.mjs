@@ -425,6 +425,8 @@ async function inChrome(port, invite, chu, hers) {
     }
     await page.locator('#create-problem', { hasText: 'Bạn đã có đủ số dự án' }).waitFor()
     assert.deepEqual(wrong.splice(0), ['409 /__studio/projects'])
+    // Nothing is drawn: this is about what she gets, and without a graphics card, as on GitHub, the first picture takes minutes.
+    await page.addInitScript(() => ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements'].forEach((draw) => (WebGL2RenderingContext.prototype[draw] = () => {})))
     await page.goto(`${SITE}/studio?project=${DEMO}`)
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
     await page.evaluate(() => window.__studio.ready)
