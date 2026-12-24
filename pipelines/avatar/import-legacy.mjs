@@ -11,9 +11,10 @@
 // twice. Afterwards the project's SQLite index is brought up to date, unless the local API holds the Store (then the
 // API does it when it next starts). Prints one JSON line per character: {from, to, name} or {from, skipped}.
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {characterFolder,importCharacter,listCharacters} from '../../apps/api/avatar/store/characters.mjs';
-import {readProject,kitBytes} from '../../apps/api/avatar/store/project-folder.mjs';
+import {readProject,writeKit} from '../../apps/api/avatar/store/project-folder.mjs';
 import {characterIn} from '../../apps/api/avatar/store/folders.mjs';
 import {validId} from '../../apps/api/avatar/store/paths.mjs';
 import {cliProject,orExit,projectArg,ProjectChoiceError} from '../../tools/project-cli.mjs';
@@ -65,7 +66,13 @@ for(const id of ids){
   const {project:p}=await readProject(folder);   // reads project.json only
   if(known.has(p.id)){console.log(JSON.stringify({from:id,skipped:`already copied as ${known.get(p.id)}`}));continue;}
   if(dry){console.log(JSON.stringify({from:id,name:p.name,dryRun:true}));continue;}
-  const to=await importCharacter(store,await kitBytes(folder));   // reads the listed files; checks every file's sha256 again
+  // Writes the listed files into a .charakit and reads it; checks every file's sha256 both times.
+  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'aaa-legacy-'));let to;
+  try{
+   const kit=path.join(temp,'kit'),h=await fs.open(kit,'wx');
+   try{await writeKit(folder,part=>h.appendFile(part));}finally{await h.close();}
+   to=await importCharacter(store,kit);
+  }finally{await fs.rm(temp,{recursive:true,force:true});}
   known.set(p.id,to);
   console.log(JSON.stringify({from:id,to,name:p.name}));
  }catch(e){failed=true;console.error(`${id}: ${e.message}`);}

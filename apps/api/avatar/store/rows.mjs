@@ -7,9 +7,12 @@
 // written before the rows that name them (keeping, ../../catalog.ts); then the work runs again, so it asks for the same files
 // each time. One that no row names any more goes after the transaction.
 import {AsyncLocalStorage} from 'node:async_hooks';
+import fs from 'node:fs/promises';
 import {Readable} from 'node:stream';
 import {keeping} from '../../catalog.ts';
 import {digest as sha256,id as projectId,nameOf} from '../../db.ts';
+import {MODEL_LIMIT} from '../../uploads.ts';
+import {hashFile} from './atomic.mjs';
 import {newId,StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE} from './paths.mjs';
 import {CharacterFiles} from './folders.mjs';
 
@@ -17,6 +20,8 @@ const PART=4*1024**2,WEEK=7*24*3600*1000;
 const COLUMNS={[PROJECT_FILE]:'state',[PREVIOUS_FILE]:'previous',[REQUEST_BASE_FILE]:'base'};
 // The files of a character that is not in the bin.
 const FILES='from character_files f join characters c on c.project=f.project and c.id=f.character and c.trashed is null where f.project=? and f.character=?';
+/** A file of this computer, for keep: read from the disk as it is sent. */
+const onDisk=async file=>({hash:await hashFile(file),bytes:(await fs.stat(file)).size,check:async()=>{},onDisk:work=>work(file)});
 const buffer=b=>Buffer.isBuffer(b)?b:Buffer.from(b.buffer,b.byteOffset,b.byteLength);
 
 // The answers of has and get are promises here.
@@ -66,6 +71,11 @@ class RowCharacter{
   const data=buffer(bytes);
   await this.shelf.change(async work=>this.#name(work,name,await work.keep(data),data.length));
  }
+ async unpack(name,packed){await this.shelf.change(async work=>this.#name(work,name,await work.keep(packed),packed.bytes));}
+ async take(name,source){
+  const file=await onDisk(source);
+  await this.shelf.change(async work=>this.#name(work,name,await work.keep(file),file.bytes));
+ }
  async copy(name,from){
   await this.shelf.change(async work=>{const f=await from.#hash(name);await this.#name(work,name,f.hash,f.bytes);});
  }
@@ -87,6 +97,8 @@ class RowCharacter{
 
 export class RowShelf{
  studio=true;
+ /** The largest file taken out of a .charakit: it stands in the temporary folder for a moment (kit.mjs). */
+ most=MODEL_LIMIT;
  #store;#inside=new AsyncLocalStorage();
  /** The characters of one project in an account's store. */
  constructor(store,project){this.#store=store;this.project=projectId.parse(project);}
@@ -97,7 +109,7 @@ export class RowShelf{
  async change(work){
   const open=this.#inside.getStore();
   if(open)return work(open);
-  const gone=new Set();
+  const gone=new Set(),written=new Set();
   const out=await keeping(this.#store,this.project,async(t,keep)=>{
    gone.clear();
    const mine={t,keep,gone};
@@ -105,7 +117,11 @@ export class RowShelf{
     await t.run('insert into projects values(?,?) on conflict do nothing',this.project,Date.now());
     return work(mine);
    });
-  },undefined,h=>this.fileOf(h));
+  },undefined,h=>this.fileOf(h),h=>written.add(h)).catch(async e=>{
+   // What was written for rows that are not there now takes room that nobody sees.
+   if(written.size)await this.#forget(written).catch(()=>{});
+   throw e;
+  });
   if(gone.size)await this.#forget(gone).catch(e=>console.warn(`${gone.size} files of the workshop were not taken away: ${e.message}`));
   return out;
  }
@@ -170,7 +186,9 @@ export class RowShelf{
   const m=await this.rows.get('select hash from motions where project=? and id=?',this.project,id);
   return m?this.rows.files.get(this.fileOf(m.hash)):null;
  }
- addMotion({id,name,createdAt},bytes){
-  return this.change(async({t,keep})=>{await t.run('insert into motions(project,id,name,hash,bytes,created) values(?,?,?,?,?,?)',this.project,id,name,await keep(buffer(bytes)),bytes.length,createdAt);});
+ /** `file`: its bytes, or its path on this computer. */
+ async addMotion({id,name,createdAt},file){
+  const given=typeof file==='string'?await onDisk(file):buffer(file),size=given.bytes??given.length;
+  return this.change(async({t,keep})=>{await t.run('insert into motions(project,id,name,hash,bytes,created) values(?,?,?,?,?,?)',this.project,id,name,await keep(given),size,createdAt);});
  }
 }
