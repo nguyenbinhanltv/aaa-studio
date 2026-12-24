@@ -212,6 +212,15 @@ try {
     return { mouth: mouth.map((m) => m[0]).join(''), rows: new Set(mouth.map((m) => m[1])).size, least: Math.round(Math.min(...next)) }
   })
   assert.deepEqual(report.groups, { mouth: 'AIUEO', rows: 1, least: 4 }, 'the groups of buttons: ' + JSON.stringify(report.groups))
+  // A heading stands nearer to what it heads than to the part before it (it was 6 px over it and 4 under).
+  report.heads = await v(() => {
+    const parts = [...document.querySelectorAll('#studio [data-ui="avatar-late"] section[data-late]')].filter((s) => s.checkVisibility() && s.querySelector('h4'))
+    return parts.slice(1).map((s, i) => {
+      const h = s.querySelector('h4').getBoundingClientRect(), next = s.querySelector('h4').nextElementSibling.getBoundingClientRect()
+      return [s.dataset.late, Math.round(h.top - parts[i].getBoundingClientRect().bottom), Math.round(next.top - h.bottom)]
+    })
+  })
+  assert(report.heads.length > 3 && report.heads.every(([, over, under]) => over >= under + 8), 'the room over and under the headings: ' + JSON.stringify(report.heads))
   assert(await run('avatar.face', 'surprised'))
   await frames()
   const full = (await probe()).morph

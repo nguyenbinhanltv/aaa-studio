@@ -119,6 +119,11 @@
   font-size: var(--st-text-md);
   font-weight: 600;
 }
+/* The parts of a step (steps13.css, proportion.css, late.css), each with its heading: more room over the heading than
+   under it, so that one sees what it heads. */
+#studio .av-pane :is(.av-sec, .av-prop-sec, .avl-sec, .av-pane-subtitle) {
+  margin-top: var(--st-space-4);
+}
 #studio .av-actions {
   display: flex;
   flex-direction: column;
