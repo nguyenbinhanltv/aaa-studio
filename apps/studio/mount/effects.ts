@@ -12,6 +12,7 @@ import { toast } from "../toast";
 import { lazyPart } from "../ui/lazy";
 import { computed, effect, type Read } from "../ui/store";
 import { skillLayers } from "../vfx/layers";
+import type { PlaceHost } from "../vfx/place";
 import { studioVfx } from "../vfx/player";
 import { skillWorkshop } from "../vfx/skill";
 import { stepsOf } from "../vfx/sources";
@@ -21,11 +22,12 @@ import type { moveList } from "./movelist";
 import type { playback } from "./playback";
 import type { Moves } from "./moves";
 import type { Panes } from "./panes";
+import { placedEffects } from "./placed";
 import type { Camera, Replay, Shader, Shell, Skill, Timeline } from "./parts";
 import type { effectRuns } from "./runs";
 
 export function effectPlayer(o: {
-  session: Pick<ProjectSession, "caps" | "declares">;
+  session: Pick<ProjectSession, "caps" | "declares" | "own">;
   sh: Pick<Shell, "ws" | "tabs" | "transport" | "viewport" | "playing">;
   host: Pick<ShellHost, "scene" | "canvas" | "tuning" | "tip" | "hilt" | "clips" | "playClip" | "seek" | "rate" | "pos" | "target">;
   cast: Pick<Cast, "item" | "isBoss" | "apart" | "avatarOn" | "avatar" | "showcase" | "own" | "localOn">;
@@ -79,26 +81,32 @@ export function effectPlayer(o: {
     return way.add(from).setY(from.y + 1);
   }
 
+  /** Where a scene source stands, and what a placed reference effect follows (Studio v2 V4). */
+  const place: PlaceHost = {
+    scene: host.scene,
+    device: () => perf.device,
+    at: () => subject.at,
+    tip: host.tip,
+    hilt: host.hilt,
+    bones: () => o.bones(),
+    now: () => ((n) => (n.t === undefined ? null : { t: n.t, name: n.name, still: o.tl()?.still }))(o.now()),
+    // V7: an effect that follows a move of the subject's own reads it ahead (apps/studio/vfx/follow.ts).
+    clip: () => ((c) => (c && c.name === o.now().name && o.playback.clips().some((x) => x.name === c.name) ? c : null))(o.tl()?.current),
+    seek: o.playback.seek,
+    target: aimed,
+  };
+  // The practice arena is the game's own: what a character does there it does with the game's effects.
+  const placed = session.declares("vfx-library")
+    ? placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.tl()?.fps ?? 30, cost: (r) => perf.cost(r), toast, own: session.own })
+    : null;
+
   // U2.2: the scrubbable source that started last (the player's began).
   let begun = "";
   // ---- Effect sources (Studio v2 V1) -------------------------------------------
   // U4.3: two hosts of at most ten members (tests/studio-vfx-hosts.mjs): the player's, then the test rooms'.
   const vfx = studioVfx(
     {
-      // Where a scene source stands, and what a placed reference effect follows (Studio v2 V4).
-      stage: {
-        scene: host.scene,
-        device: () => perf.device,
-        at: () => subject.at,
-        tip: host.tip,
-        hilt: host.hilt,
-        bones: () => o.bones(),
-        now: () => ((n) => (n.t === undefined ? null : { t: n.t, name: n.name, still: o.tl()?.still }))(o.now()),
-        // V7: an effect that follows a move of the subject's own reads it ahead (apps/studio/vfx/follow.ts).
-        clip: () => ((c) => (c && c.name === o.now().name && o.playback.clips().some((x) => x.name === c.name) ? c : null))(o.tl()?.current),
-        seek: o.playback.seek,
-        target: aimed,
-      },
+      stage: place,
       item: () => cast.item.id,
       moves: {
         list: () => moves.of(),
@@ -187,5 +195,5 @@ export function effectPlayer(o: {
       })),
     });
   }
-  return { vfx, skill, dossier };
+  return { vfx, skill, dossier, placed };
 }

@@ -10,6 +10,7 @@ import { computed, effect } from "../ui/store";
 import { tabName } from "../tabnames";
 import type { WorkspaceId } from "../workspaces";
 import type { Player, Shell } from "./parts";
+import type { PlacedEffects } from "./placed";
 
 /** Kéo để xoay, Cuộn để zoom: in the status bar while the picture shows; the wheel does nothing in a fight. */
 export function pointerHints() {
@@ -54,7 +55,7 @@ export function libraryWorkspace(o: {
     if (c.kind === "action" && c.place === "practice" && c.key)
       o.hints.append(button({ variant: "ghost", size: "sm", cmd: c.command.id, attrs: { class: "st-hint-fight", title: c.hint } }, c.label, h("kbd", null, c.key)));
   /** The grid of cards and rooms, once the player is there. */
-  function start(vfx: Player) {
+  function start(vfx: Player, placed: PlacedEffects | null) {
     // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
     return vfx.library({
       main: (page = sh.main("library", t("VFX library"))),
@@ -63,6 +64,7 @@ export function libraryWorkspace(o: {
       shown: computed(() => sh.ws() === "library"),
       casts,
       reference: session.declares("vfx-library"),
+      placed: async () => placed && (await placed.load()),
       stage: () => sh.stage(true),
     });
   }

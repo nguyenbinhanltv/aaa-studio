@@ -270,6 +270,8 @@ export function shotOf(e: { id: string; name: string; seconds: number; category:
   const view = VIEWS[e.id] ?? (e.id.startsWith("spell-indicator") ? [0, 16, 1.2, 0, 1.1] : [1, e.category === "beam" ? 13 : 11, time]);
   return [NAMES[e.id] ?? e.name, ...view] as Shot;
 }
+/** An effect's name in the language chosen, by its id: for whoever has no more of it than that and the name it came with. */
+export const effectName = (id: string, name: string) => SHOTS[id]?.[0] ?? NAMES[id] ?? name;
 /** gallery.mjs `groups`: the categories in Vietnamese. */
 export const GROUPS: Record<string, string> = {
   melee: t("Melee"),

@@ -6,7 +6,7 @@
 // The page of the "Thư viện VFX" workspace (libraryPanel, below; Studio v2 V4, in the main region since UX11): the
 // cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
 // that ignores accents, the groups in the browser, the chosen card's details in the inspector, "Thử trên sân" and "Đặt vào
-// cảnh" (place.ts) for the effects of vfx-scene-ok.json.
+// cảnh" for the effects of vfx-scene-ok.json: where one was placed is the project's (placed.ts, scene.ts).
 import { loadOther, otherWords, t } from "../lang";
 import * as T from "three";
 import { base, catalog, sceneOk } from "virtual:vfx-vendor";
@@ -17,19 +17,23 @@ import { ELEMENTS, elementsOf, goesOn, type Element } from "./tags";
 import { isTweaked, tweakOf } from "./tweaks";
 import { tweakPanel } from "./library-tweaks";
 import type { LabHost } from "./labhost";
-import { follower, followOf } from "./follow";
-import { ANCHORS, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
+import { followOf } from "./follow";
+import { ANCHORS, bestAnchor, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
+import { keepPlacement, newId, PER_CLIP, placements, SCALE, tooMany, type Placement } from "./placed";
+import { drawn, type SceneEffects } from "./scene";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
 import { projectKey } from "../project/storage";
 import { finds, fold } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
-import { button } from "../ui/button";
+import { button, offWhy } from "../ui/button";
 import { numberField, numbersField, searchField, selectField } from "../ui/field";
 import { emptyState } from "../ui/bits";
 import { icon } from "../ui/icons";
 import { commands } from "../ui/commands";
+import { history } from "../ui/history";
+import { fpsOf } from "../timeline";
 import { offer } from "../ui/palette";
 import { int } from "../ui/table";
 
@@ -54,7 +58,7 @@ const entries = catalog as VendorEntry[];
 
 /** The catalogue, for window.__studio.vfx.catalog(). */
 export const list = () =>
-  entries.map((e) => ({ ...e, origin: "vendor" as const, label: shotOf(e)[0], group: GROUPS[e.category] ?? e.category, note: REFERENCE, shot: shotOf(e)[3] }));
+  entries.map((e) => ({ ...e, origin: "vendor" as const, label: shotOf(e)[0], group: GROUPS[e.category] ?? e.category, note: REFERENCE, shot: shotOf(e)[3], follows: !!followOf(e) }));
 
 export interface VendorRoom extends LabHost {
   select(id: string): Promise<void>;
@@ -219,6 +223,14 @@ export interface LibraryCtx {
   /** The project uses the reference library: its cards are in the grid. */
   reference: boolean;
   place: PlaceHost;
+  /** The placed effects on the stage; null in a project without the reference library. */
+  scene: SceneEffects | null;
+  /** The item on the stage. */
+  item(): string;
+  /** Play one of its clips. */
+  play(clip: string): void;
+  /** Whether the timeline is held on a frame. */
+  held(): boolean;
   /** Play the clip on the stage from its start, unless it is held on a frame. */
   begin(): void;
   /** Open the reference room on one effect, or switch the open one. */
@@ -234,8 +246,6 @@ export interface LibraryCtx {
   roomCost(): EffectCost | null;
   /** The cost of an object in the Studio's scene. */
   cost(root: T.Object3D): EffectCost | null;
-  /** Run `fn` every frame with the frame's time (the player's tick), until the returned undo. */
-  ticker(fn: (raw: number) => void): () => void;
   toast(text: string): void;
 }
 
@@ -244,6 +254,9 @@ const frames = (n: number) => new Promise<void>((r) => (function go(k: number) {
 /** With a filter on, `data-left` marks the groups that still have effects: they stand out from those with none. */
 const GROUP =
   "vx-group flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg aria-pressed:bg-tint aria-pressed:font-medium aria-pressed:text-accent not-aria-pressed:data-left:font-medium not-aria-pressed:data-left:text-fg";
+/** One placed effect in the list of them. */
+const ROW =
+  "vx-placedrow flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-lg border-0 bg-transparent px-2 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:bg-tint aria-pressed:text-accent";
 const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
 /** The chips of every kind run on in one flow (their groups are `contents`), so a kind that breaks leaves no line of its own;
  *  the last of a kind keeps the next one 16 px away. */
@@ -293,10 +306,15 @@ export function libraryPanel(ctx: LibraryCtx) {
     picked: Card | null = null,
     /** U1.2: the card whose file did not load, and why. */
     failed: { id: string; reason: string } | null = null,
-    placed: (Placed & { stop(): void; cost: EffectCost | null }) | null = null;
+    /** The placed effect the controls are for, one of the chosen card's; null: they are for the next one. */
+    chosen: string | null = null;
   const anchor: Anchor = { kind: "pos", offset: [0, 0, 0], scale: 1 };
   /** The user chose where: until then the anchor is the best the subject has. */
   let anchored = false;
+  const placedNow = (): Placement | undefined => (chosen ? placements().get(chosen) : undefined);
+  /** The chosen one as it stands in the scene, once it is built. */
+  const standing = () => (chosen ? (ctx.scene?.get(chosen)?.p ?? null) : null);
+  const sceneCosts = new Map<string, EffectCost>();
 
   // ---- The main region: search and grid ----
   const metaOf = (c: Card) =>
@@ -497,7 +515,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   const followNote = h("p", { class: NOTE, data: { hook: "follows" } }),
     moveOption = [...anchorSelect.select.options].find((o) => o.value === "clip")!;
   const offset = numbersField({ label: t("Offset (m)"), value: anchor.offset, onInput: (v) => v.forEach((value, i) => value !== anchor.offset[i] && void commands.run("lib.anchor", { offset: i, value })) });
-  const scale = numberField({ label: t("Scale"), min: 0.1, max: 3, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }) });
+  const scale = numberField({ label: t("Scale"), ...SCALE, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }), onCommit: () => history.seal() });
   /** The anchors the subject on the stage has for the effect, and its bones. */
   function fillAnchors(e: Entry) {
     const names = socketsOf(ctx.place).map((b) => b.name),
@@ -510,9 +528,9 @@ export function libraryPanel(ctx: LibraryCtx) {
     for (const o of anchorSelect.select.options) o.disabled = !has[o.value as AnchorKind];
     anchorSelect.select.title = blade ? "" : t("Blade tip and Hilt are for a fighter with its sword on the stage");
     // The move itself is the best place for an effect that can follow it; one that cannot goes where the others do.
-    if (!anchored || (anchor.kind === "clip" && !has.clip)) {
+    if (!placedNow()?.anchor && (!anchored || (anchor.kind === "clip" && !has.clip))) {
       anchored = false;
-      anchor.kind = has.clip && ctx.place.clip?.() ? "clip" : blade ? "tip" : names.length ? "socket" : "pos";
+      anchor.kind = bestAnchor(ctx.place, has.clip).kind;
     }
     anchorSelect.select.value = anchor.kind;
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
@@ -527,7 +545,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   /** What an effect that follows the move does there, and what it found in the clip that plays. */
   function followsLine(e: Entry) {
     const kind = followOf(e)!,
-      n = placed?.entry.id === e.id ? placed.follow?.found : undefined;
+      n = placedNow()?.effect === e.id ? standing()?.follow?.found : undefined;
     if (n === null) return t("Play a move of this character: the effect follows it.");
     if (n === 0) return { blade: t("This clip has no swing to follow."), shots: "", steps: t("No foot comes down in this clip.") }[kind];
     if (n) return { blade: t("Swings it follows in this clip: {n}.", { n }), shots: t("Throws in this clip: {n}.", { n }), steps: t("Steps it follows in this clip: {n}.", { n }) }[kind];
@@ -537,11 +555,75 @@ export function libraryPanel(ctx: LibraryCtx) {
       steps: t("It comes where and when a foot lands in the clip that plays."),
     }[kind];
   }
+  /** What a clip is called: its label while it plays, its name otherwise. */
+  const clipWords = (name: string) => ((c) => (c?.name === name && c.label) || name)(ctx.place.clip?.());
+  /** From which frame of which clip the chosen one plays. What follows the move begins with the move. */
+  let start: { key: string; field: ReturnType<typeof numberField> } | null = null;
+  function whenRows(p: Placement): Node[] {
+    const now = ctx.scene!.now().clip,
+      names = [...new Set([p.clip, now].filter((n): n is string => !!n))];
+    const plays = selectField({
+      label: t("Plays on"),
+      hook: "placed-clip",
+      value: p.clip ?? "",
+      options: [...names.map((n) => ({ value: n, label: clipWords(n) })), { value: "", label: t("Every clip") }],
+      onChange: (v) => void commands.run("lib.start", { clip: v }),
+    }).root;
+    if (!p.clip || anchor.kind === "clip") return [plays];
+    // The bar tells how long its clip is; of another clip only that it is long enough for the frame chosen.
+    const c = ctx.place.clip?.(),
+      last = c?.name === p.clip ? Math.max(1, Math.round(c.dur * fpsOf(c)) - 1) : Math.max(60, p.frame),
+      key = `${chosen}|${p.clip}|${last}`;
+    if (start?.key !== key)
+      start = { key, field: numberField({ label: t("Starts at frame"), hook: "placed-frame", min: 0, max: last, step: 1, value: p.frame, onInput: (frame) => void commands.run("lib.start", { frame }), onCommit: () => history.seal() }) };
+    start.field.set(p.frame);
+    const here = button({ variant: "ghost", size: "sm", cmd: "lib.start", attrs: { title: t("The effect begins at the frame the timeline shows now") } }, t("Start at the frame shown"));
+    offWhy(here, c?.name !== p.clip && t("play its clip first"));
+    return [plays, start.field.root, here];
+  }
+  /** Everything placed on the item that stands on the stage, with its frame and clip. */
+  function placedList(): Node | null {
+    const mine = [...placements()].filter(([, p]) => p.item === ctx.item());
+    if (!ctx.scene || !mine.length) return null;
+    const { clip } = ctx.scene.now();
+    return h(
+      "div",
+      { class: "flex flex-col gap-1", role: "group", "aria-label": t("Effects placed on this character"), data: { hook: "placed-list" } },
+      h("h4", { class: HEAD }, t("Placed on this character")),
+      ...mine.map(([id, p]) => {
+        const label = ctx.scene!.labelOf(p.effect),
+          why = ctx.scene!.failed(id),
+          where = !p.clip ? t("every clip") : p.anchor === "clip" ? clipWords(p.clip) : t("{clip}, frame {n}", { clip: clipWords(p.clip), n: p.frame }),
+          // On the clip that plays, its frame says enough.
+          brief = p.clip && p.clip !== clip ? clipWords(p.clip) : p.clip && p.anchor !== "clip" ? t("frame {n}", { n: p.frame }) : where;
+        return h(
+          "div",
+          { class: "flex items-center gap-1", data: { placed: id } },
+          button(
+            { variant: "bare", cmd: "lib.placed", args: id, attrs: { class: ROW, "aria-pressed": String(id === chosen), title: why ?? `${label}: ${where}` } },
+            h("span", { class: "min-w-0 flex-1 truncate" }, label),
+            h("small", { class: "max-w-[60%] flex-none truncate text-xs tabular-nums " + (p.clip && p.clip !== clip ? "text-faint" : "text-dim") }, why ? t("not loaded") : brief),
+          ),
+          button({ variant: "ghost", size: "icon", cmd: "lib.unplace", args: id, label: t("Take {label} out of the scene", { label }), attrs: { class: "size-7 flex-none" } }, icon("trash")),
+        );
+      }),
+    );
+  }
   const heading = (c: Card, sub: string) => h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "vx-cardtitle m-0 text-lg font-semibold text-fg" }, c.label), h("p", { class: NOTE }, sub));
+  /** Draw the details again. The control in use keeps the keyboard; one that is gone hands it to what took its place. */
   function drawProps() {
+    const at = document.activeElement as HTMLElement | null,
+      inside = !!at && props.contains(at);
+    draw();
+    if (!inside || document.activeElement === at) return;
+    const { cmd, args } = at.dataset,
+      same = cmd && [...props.querySelectorAll<HTMLElement>(`[data-cmd="${cmd}"]`)].find((b) => b.dataset.args === args);
+    (props.contains(at) ? at : same || props.querySelector<HTMLElement>('[data-cmd="lib.unplace"], [data-cmd="lib.place"]'))?.focus({ preventScroll: true });
+  }
+  function draw() {
     const c = picked;
     if (!c) {
-      props.replaceChildren(emptyState({ icon: icon("library"), say: t("Choose a card to see its details and try it on the stage.") }));
+      props.replaceChildren(...[emptyState({ icon: icon("library"), say: t("Choose a card to see its details and try it on the stage.") }), placedList()].filter((n) => n !== null));
       return;
     }
     if ("room" in c) {
@@ -550,13 +632,15 @@ export function libraryPanel(ctx: LibraryCtx) {
         heading(c, c.room.summary ? t("Test room · {summary}", { summary: c.room.summary }) : t("Test room")),
         h("p", { class: "m-0 text-sm text-fg" }, t("In the room: {topics}.", { topics: c.room.topics })),
         ...(on ? [] : [h("div", null, button({ variant: "default", cmd: c.cmd, args: c.id }, t("Open the room")))]),
+        ...[placedList()].filter((n) => n !== null),
       );
       return;
     }
     const e = c.fx,
       cost = costs.get(c.id),
       viewing = ctx.room() === "vendor" && shownNow?.entry.id === c.id,
-      adjusts = !!e.colors && (viewing || placed?.entry.id === c.id);
+      p = placedNow(),
+      adjusts = !!e.colors && (viewing || !!p);
     const dl = h("dl", { class: "vx-facts m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" });
     const row = (k: string, v: Node | string, attr?: string) => dl.append(h("dt", { class: "text-dim" }, k), h("dd", { class: "m-0 min-w-0 wrap-anywhere text-fg", data: attr ? { fact: attr } : {} }, v));
     row(t("Original name"), e.name, "name");
@@ -564,7 +648,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     row(t("Its own cost"), cost ? costLine(cost) : viewing ? t("measuring…") : t("measured when it is tried on the stage"), "cost");
     if (e.gpu) row(t("GPU, seen close"), gpuLine(e.gpu), "gpu");
     if (e.sceneGpu) row(t("GPU, in the scene"), gpuLine(e.sceneGpu), "scene-gpu");
-    if (placed?.entry.id === c.id) row(t("In the scene"), placed.cost ? costLine(placed.cost) : t("measuring…"), "scene-cost");
+    if (p && sceneCosts.has(e.id)) row(t("In the scene"), costLine(sceneCosts.get(e.id)!), "scene-cost");
     row(t("Licence"), SOURCES[e.from].licence, "licence");
     row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, SOURCES[e.from].site + " ↗"), "page");
     row("sha256", h("code", null, sha12(e)), "sha");
@@ -585,10 +669,9 @@ export function libraryPanel(ctx: LibraryCtx) {
     ];
     tweaks.show(adjusts ? e : null);
     // "Đặt vào cảnh" exists only for the effects that passed tests/vfx-vendor-all.mjs in the Studio's scene.
-    if (OK.has(c.id)) {
+    if (OK.has(c.id) && ctx.scene) {
       fillAnchors(c.fx);
       scale.set(anchor.scale);
-      const on = placed?.entry.id === c.id;
       kids.push(
         h(
           "div",
@@ -599,20 +682,24 @@ export function libraryPanel(ctx: LibraryCtx) {
           followNote,
           offset.root,
           scale.root,
+          ...(p ? whenRows(p) : []),
           h(
             "div",
             { class: "flex flex-col gap-1" },
-            on
+            p
               ? button({ variant: "outline", size: "sm", cmd: "lib.unplace" }, t("Take it out of the scene"))
               : button({ variant: "secondary", size: "sm", cmd: "lib.place", attrs: { data: { act: "place" } } }, t("Place it in the scene")),
+            p && button({ variant: "ghost", size: "sm", cmd: "lib.place", args: { again: true }, attrs: { title: t("One more of the same effect, at the frame the timeline is held at") } }, t("Place it once more")),
             button({ variant: "ghost", size: "sm", cmd: "lib.copy", attrs: { title: t("Copy the effect's name, anchor, offset and scale to the clipboard") } }, t("Copy the settings")),
           ),
+          !p && h("p", { class: NOTE }, t("It begins at the frame the timeline is held at, or with the clip while that plays, and is saved with the project.")),
           h("p", { class: NOTE }, t("In the Studio's scene the colours differ from trying it alone, because ACES and bloom are added.")),
           !!c.fx.sceneDetail && h("p", { class: NOTE }, t("In the scene it plays a lighter version, with less fine detail, so that the fight stays smooth.")),
         ),
       );
     } else if (heavy(c.fx)) kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: even its lightest version takes more of the GPU than a fight leaves for one effect.")));
     else kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: this effect has not passed the test in the Studio's scene (tools/studio/vfx-scene-ok.json).")));
+    kids.push(placedList() ?? false);
     props.replaceChildren(...kids.filter((k): k is Node => !!k));
   }
 
@@ -623,6 +710,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     picked = c;
     failed = null;
     grid.select(c.key, true);
+    take(pickPlaced());
     drawProps();
     keep();
   }
@@ -682,7 +770,7 @@ export function libraryPanel(ctx: LibraryCtx) {
           shownNow.retune?.(tweak);
           ctx.relength(from);
         }
-        if (placed?.entry.id === e.id) placed.retune(tweak);
+        ctx.scene?.retune(e.id, tweak);
       });
     },
     settled(e) {
@@ -695,38 +783,102 @@ export function libraryPanel(ctx: LibraryCtx) {
     },
     toast: ctx.toast,
   });
-  function unplace() {
-    if (!placed) return;
-    placed.stop();
-    placed.dispose();
-    placed = null;
+  // ---- Effects placed on the character (placed.ts) ----
+  /** The chosen card's effect as it is placed on the item: one that plays now before the others. */
+  function pickPlaced(): string | null {
+    const c = picked;
+    if (!c || !("fx" in c)) return null;
+    const mine = [...placements()].filter(([, p]) => p.effect === c.id && p.item === ctx.item()),
+      clip = ctx.scene?.now().clip;
+    return (mine.find(([id]) => id === chosen) ?? mine.find(([, p]) => !p.clip || p.clip === clip) ?? mine[0])?.[0] ?? null;
+  }
+  /** The controls are for `id` from now on, and say what it has. */
+  function take(id: string | null) {
+    chosen = id;
+    const p = placedNow();
+    if (!p) return;
+    const best = bestAnchor(ctx.place, !p.frame && !!followOf(entries.find((e) => e.id === p.effect)!));
+    Object.assign(anchor, { kind: p.anchor ?? best.kind, bone: p.bone ?? best.bone, offset: [...p.offset], scale: p.scale });
+    offset.set(anchor.offset);
+  }
+  /** Something of the project's placed effects is another: a project opened, an agent's change, an undo, another clip. */
+  let own = false;
+  function changed() {
+    if (own) return;
+    take(pickPlaced());
     drawProps();
   }
-  async function place() {
-    const c = picked;
-    if (!c || !("fx" in c) || !OK.has(c.id)) return null;
-    unplace();
+  /** Keep a placed effect as it is now, with a step of the history. `quiet`: the controls show it already. */
+  function put(id: string, next: Placement | null, step: { label: string; mergeKey?: string }, quiet = false) {
+    const was = placements().get(id) ?? null,
+      go = (to: Placement | null) => () => keepPlacement(id, to);
+    own = quiet;
+    go(next)();
+    own = false;
+    history.push({ ...step, by: "workspace", undo: go(was), redo: go(next) });
+  }
+  const nameOfEffect = (id: string) => ctx.scene!.labelOf(placements().get(id)!.effect);
+  function unplace(id = chosen) {
+    if (!id || !placements().has(id)) return;
+    put(id, null, { label: t("{label} taken out of the scene", { label: nameOfEffect(id) }) });
+  }
+  /** Place the chosen effect: at the frame the timeline is held at, or with the clip while that plays. */
+  async function place(again = false) {
+    const c = picked,
+      { scene } = ctx;
+    if (!c || !("fx" in c) || !OK.has(c.id) || !scene) return null;
+    if (again) chosen = null;
     // The subject may have come, or changed, since the card was drawn.
     fillAnchors(c.fx);
     ctx.stage();
     await ctx.closeRoom();
-    const p = placeEffect(c.fx, await loadEffect(c.fx), ctx.place, anchor, follower(c.fx, ctx.place, anchor), () => fillAnchors(c.fx));
-    await p.warm();
-    placed = Object.assign(p, { stop: ctx.ticker(p.tick), cost: null as EffectCost | null });
-    // The effect plays from the clip's first frame: in the middle of a long clip nothing would show until it came round.
-    ctx.begin();
-    drawProps();
-    await frames(2);
-    if (placed === p) {
-      placed.cost = ctx.cost(p.group);
-      drawProps();
+    const clip = ctx.place.clip?.() ?? null,
+      { kind } = anchor,
+      held = clip && kind !== "clip" && ctx.held() ? Math.round((ctx.place.now?.()?.t ?? 0) * fpsOf(clip)) : 0,
+      was = placedNow(),
+      id = chosen ?? newId(),
+      next: Placement = {
+        ...(was ?? { effect: c.id, item: ctx.item(), ...(clip && kind !== "clip" && { clip: clip.name }), frame: held }),
+        ...(kind === "clip" && { frame: 0 }),
+        anchor: kind,
+        ...((kind === "socket" || kind === "clip") && anchor.bone && { bone: anchor.bone }),
+        offset: [...anchor.offset],
+        scale: anchor.scale,
+      };
+    if (tooMany(next, id)) {
+      ctx.toast(t("At most {n} effects play on one clip. Take one out first.", { n: PER_CLIP }));
+      return null;
     }
+    chosen = id;
+    put(id, next, { label: t("{label} placed in the scene", { label: c.label }) });
+    // Built when it is first on: out of sight, so nothing flickers.
+    await frames(2);
+    await scene.settled();
+    const p = scene.get(id)?.p;
+    if (!p) return null;
+    // While the clip plays it starts again: in the middle of a long one nothing would show until it came round.
+    ctx.begin();
+    void costOf(id, c.id);
     ctx.toast(
-      anchor.kind === "clip"
-        ? t("{label} follows the move. The colours differ from trying it alone because the scene has ACES and bloom.", { label: c.label })
-        : t("{label} placed at {ANCHORS}. The colours differ from trying it alone because the scene has ACES and bloom.", { label: c.label, ANCHORS: ANCHORS[anchor.kind] }),
+      kind === "clip"
+        ? t("{label} follows the move. Save the project to keep it.", { label: c.label })
+        : next.frame
+          ? t("{label} placed at {ANCHORS}, from frame {n}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind], n: next.frame })
+          : t("{label} placed at {ANCHORS}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind] }),
     );
     return p;
+  }
+  /** What it costs in the scene, taken once it draws: at its first frame most have nothing yet. */
+  async function costOf(id: string, effect: string) {
+    const p = ctx.scene?.get(id)?.p;
+    while (p && ctx.scene?.get(id)?.p === p) {
+      await frames(1);
+      const cost = drawn(p.stand) ? ctx.cost(p.group) : null;
+      if (!cost?.calls) continue;
+      sceneCosts.set(effect, cost);
+      if (chosen === id) drawProps();
+      return;
+    }
   }
   function setAnchor(a: { kind?: string; bone?: string; offset?: number; value?: number; scale?: number }) {
     if (a.kind && a.kind in ANCHORS) {
@@ -740,14 +892,45 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (a.offset !== undefined) anchor.offset[a.offset] = a.value ?? 0;
     if (a.scale !== undefined) scale.set((anchor.scale = a.scale));
     offset.set(anchor.offset);
+    const p = placedNow();
+    if (chosen && p) {
+      const chose = a.kind !== undefined || a.bone !== undefined,
+        // Its own best place stays its own until somebody chooses one.
+        where = chose || p.anchor ? { anchor: anchor.kind, ...((anchor.kind === "socket" || anchor.kind === "clip") && anchor.bone && { bone: anchor.bone }) } : {},
+        { anchor: _, bone: __, ...rest } = p;
+      put(chosen, { ...rest, ...where, ...(anchor.kind === "clip" && { frame: 0 }), offset: [...anchor.offset], scale: anchor.scale }, { label: t("Place on the character"), mergeKey: `lib.anchor:${chosen}:${a.offset ?? (a.scale !== undefined ? "scale" : "kind")}` }, !chose);
+    }
     if (picked && "fx" in picked) fillAnchors(picked.fx);
     keep();
+  }
+  /** From which frame of which clip the chosen one plays: `clip` "" is every clip; with neither, from the frame shown now. */
+  function setStart(a: { clip?: string; frame?: number } = {}) {
+    const p = placedNow();
+    if (!chosen || !p) return;
+    const c = ctx.place.clip?.(),
+      shown = c?.name === p.clip ? Math.round((ctx.place.now?.()?.t ?? 0) * fpsOf(c)) : p.frame,
+      { clip: was, ...rest } = p,
+      clip = a.clip ?? was,
+      next = { ...rest, ...(clip && { clip }), frame: clip && clip === was ? (a.frame ?? (a.clip === undefined ? shown : p.frame)) : 0 };
+    if (tooMany(next, chosen)) return ctx.toast(t("At most {n} effects play on one clip. Take one out first.", { n: PER_CLIP })), drawProps();
+    put(chosen, next, { label: t("When it plays"), mergeKey: a.frame === undefined ? undefined : `lib.start:${chosen}` }, a.frame !== undefined);
+  }
+  /** The controls for one of the placed effects, on its clip. */
+  function goTo(id: string) {
+    const p = placements().get(id),
+      c = p && cardOf(p.effect);
+    if (!p || !c) return;
+    if (p.clip && p.clip !== ctx.scene?.now().clip) ctx.play(p.clip);
+    chosen = id;
+    if (picked !== c) choose(c);
+    else take(id), drawProps();
   }
   /** The effect and where it goes on the character, to take into the game's code or a note. */
   async function copy() {
     const c = picked;
     if (!c || !("fx" in c)) return null;
-    const text = JSON.stringify({ effect: c.id, name: c.fx.name, anchor: anchor.kind, ...(anchor.kind === "socket" && { bone: anchor.bone }), offset: anchor.offset, scale: anchor.scale });
+    const p = placedNow(),
+      text = JSON.stringify({ effect: c.id, name: c.fx.name, ...(p?.clip && { clip: p.clip, frame: p.frame }), anchor: anchor.kind, ...(anchor.kind === "socket" && { bone: anchor.bone }), offset: anchor.offset, scale: anchor.scale });
     try {
       await navigator.clipboard.writeText(text);
       ctx.toast(t("The settings are copied."));
@@ -775,9 +958,11 @@ export function libraryPanel(ctx: LibraryCtx) {
     { id: "lib.filter.clear", title: t("Clear the library's filters"), group: g, enabled: () => Object.values(filters).some(Boolean), run: () => ((filters = {}), filter()) },
     { id: "lib.pick", title: t("Choose a reference effect or a test room"), group: g, run: (id) => pick(String(id)) },
     { id: "lib.room", title: t("Try the chosen effect on the stage"), group: g, enabled: () => effects.length > 0, run: (id) => view(String(id ?? picked?.id)) },
-    { id: "lib.place", title: t("Place the chosen effect in the scene, on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: place },
+    { id: "lib.place", title: t("Place the chosen effect in the scene, on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: (a) => place(!!(a as { again?: boolean } | undefined)?.again) },
+    { id: "lib.placed", title: t("Choose an effect placed on the character"), group: g, enabled: () => placements().size > 0, run: (id) => goTo(String(id)) },
+    { id: "lib.start", title: t("The clip and the frame the chosen effect begins at"), group: g, enabled: () => !!placedNow(), run: (a) => setStart((a ?? {}) as Parameters<typeof setStart>[0]) },
     { id: "lib.copy", title: t("Copy the settings of the chosen effect on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: copy },
-    { id: "lib.unplace", title: t("Take the effect out of the scene"), group: g, enabled: () => !!placed, run: unplace },
+    { id: "lib.unplace", title: t("Take the effect out of the scene"), group: g, enabled: () => placements().size > 0, run: (id) => unplace(typeof id === "string" ? id : undefined) },
     { id: "lib.anchor", title: t("Anchor, offset and scale of the effect in the scene"), group: g, run: (a) => setAnchor((a ?? {}) as Parameters<typeof setAnchor>[0]) },
   );
   inTurn = () => listed().flatMap((c) => ("fx" in c ? [c.id] : []));
@@ -791,6 +976,8 @@ export function libraryPanel(ctx: LibraryCtx) {
     follow();
   };
   putBack();
+  take(pickPlaced());
+  ctx.scene?.watch(changed);
   filter();
   grid.select((picked as Card | null)?.key ?? null, true);
   drawProps();
@@ -830,29 +1017,31 @@ export function libraryPanel(ctx: LibraryCtx) {
         if (a?.kind) anchored = true;
         return !!(await commands.run("lib.place"));
       },
-      placed: () =>
-        placed && {
-          id: placed.entry.id,
-          anchor: { ...anchor },
-          at: placed.group.getWorldPosition(new T.Vector3()).toArray(),
-          where: placed.where(),
-          /** How many times it follows something of the clip; null when it does not follow. */
-          follows: anchor.kind === "clip" ? (placed.follow?.found ?? null) : null,
-          /** The meshes it draws now. */
-          draws: drawn(placed.group),
-          lights: lightCount(ctx.place.scene),
-          cost: placed.cost,
-        },
+      /** The chosen placed effect as it stands in the scene; null when it does not. */
+      placed: () => {
+        const p = standing();
+        return (
+          p &&
+          ctx.scene!.list().find((x) => x.id === chosen)?.built && {
+            id: p.entry.id,
+            placement: chosen,
+            frame: placedNow()!.frame,
+            clip: placedNow()!.clip ?? null,
+            anchor: { ...p.anchor },
+            at: p.group.getWorldPosition(new T.Vector3()).toArray(),
+            where: p.where(),
+            /** How many times it follows something of the clip; null when it does not follow. */
+            follows: p.anchor.kind === "clip" ? (p.follow?.found ?? null) : null,
+            /** The meshes it draws now. */
+            draws: drawn(p.stand),
+            lights: lightCount(ctx.place.scene),
+            cost: sceneCosts.get(p.entry.id) ?? null,
+          }
+        );
+      },
       unplace: () => commands.run("lib.unplace"),
     },
   };
-}
-
-/** How many meshes under `root` are drawn. */
-function drawn(root: T.Object3D) {
-  let n = 0;
-  root.traverseVisible((o) => void ((o as T.Mesh).isMesh && n++));
-  return n;
 }
 
 /** The user's own pictures of the test rooms: the last frame each showed before it closed, kept in this browser. */

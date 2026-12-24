@@ -4,9 +4,10 @@
 import { z } from 'zod'
 import { CHANGES, type changesInput } from '../api/changes.ts'
 import { STATUS } from '../api/notes.ts'
+import { PLACING, SETTINGS } from '../api/placing.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
 import { ask } from './reach.ts'
-import { Change, Told, chosen, inWords, link, project, told, tool, type Tool } from './tools.ts'
+import { Change, Told, chosen, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
 
 const test = z.boolean().default(false).describe('true: say what it would do, and change nothing.')
 const Made = {
@@ -73,6 +74,44 @@ export const CHANGING: Tool[] = [
     output: made,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: 'shader-preset', name: a.name, value: a.value }], by),
+  }),
+  tool({
+    name: 'place_effect',
+    title: 'Put an effect on an item',
+    description: 'Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on.' + ONLY,
+    input: z.object({
+      effect: PLACING.effect,
+      item: PLACING.item,
+      clip: PLACING.clip,
+      frame: PLACING.frame,
+      place: z.enum(['bone', 'item', 'move']).nullable().optional().describe('"bone": it stays on a bone; "item": where the item stands; "move": along the swings, steps or throws of the move, for an effect with "follows" and without a frame, as the move says when. null or left out: the best place there is, the hand that holds the weapon as a rule.'),
+      bone: PLACING.bone.describe('For "bone". Only the open Studio knows the names; left out, the hand that holds the weapon.'),
+      offset: PLACING.offset,
+      scale: PLACING.scale,
+      placed: PLACING.placed,
+      remove: PLACING.remove,
+      try: test,
+      project,
+    }),
+    output: z.strictObject({ ...Made, open: z.string().optional().describe('The link that shows it at its frame, once the Studio runs (npm run dev).') }),
+    changes: 'sets',
+    async run({ project: at, try: only, place, ...c }, by) {
+      const anchor = place && ({ bone: 'socket', item: 'pos', move: 'clip' } as const)[place]
+      const r = await change({ project: at, try: only }, [{ change: 'placed-effect', ...c, ...(place !== undefined && { anchor }) }], by)
+      const on = r.changes[0]?.where
+      if (!r.saved || !on || c.remove) return r
+      const fps = on.clip && (await ask('contents', r.project, { query: { only: 'items' } })).items?.find((i) => i.id === on.item)?.clips.find((k) => k.name === on.clip)?.fps
+      return { ...r, open: link(r.project, { item: on.item, clip: on.clip, t: fps && on.frame !== undefined ? seconds(on.frame, fps) : undefined }) }
+    },
+  }),
+  tool({
+    name: 'adjust_effect',
+    title: 'Change the look of an effect',
+    description: 'Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. To make one placed effect larger, use the "scale" of place_effect.' + ONLY,
+    input: z.object({ effect: CHANGES.effect.shape.effect, settings: SETTINGS.nullable().describe('What it has in this project; null: the effect as made.'), try: test, project }),
+    output: made,
+    changes: 'sets',
+    run: (a, by) => change(a, [{ change: 'effect', effect: a.effect, settings: a.settings }], by),
   }),
   tool({
     name: 'add_model',

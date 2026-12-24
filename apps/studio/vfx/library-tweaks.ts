@@ -9,6 +9,7 @@ import { button } from "../ui/button";
 import { colorField, numberField } from "../ui/field";
 import { commands } from "../ui/commands";
 import { history } from "../ui/history";
+import { onKept } from "../project/storage";
 
 type NumberKey = Exclude<TweakKey, "colors">;
 
@@ -84,6 +85,13 @@ export function tweakPanel(o: {
     paint();
   }
   const changed = () => !!entry && isTweaked(entry.id);
+  // An agent, another window or a project that was opened may have changed them. Not while a slider is held: they are its own.
+  onKept((name) => {
+    if (name !== "effectTweaks" || !entry) return;
+    o.play(entry, tweakOf(entry.id));
+    paint();
+    o.settled(entry);
+  });
   commands.add(
     {
       id: "lib.tweak",

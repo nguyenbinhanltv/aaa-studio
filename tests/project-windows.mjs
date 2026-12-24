@@ -1,6 +1,6 @@
 // U4.5, project lifecycle v2: what closing would lose is asked or kept, a second window is told at once, and a save
 // joins what two windows changed (apps/studio/project/session.ts, rebase.ts, windows.ts, conflicts.ts, errors.ts).
-//   node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|errors|files|editor]
+//   node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor]
 // Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
 // windows are two pages of one browser context, so they share localStorage and the BroadcastChannel as two real windows
 // do; "another browser" is a save sent straight to the store.
@@ -18,6 +18,9 @@
 //   agents   the switch in Tài nguyên lets agents edit; what one changes is told in every window in words, with an Undo that
 //            puts it back, and stands in the panel's list with the same; unsaved work stays through both; what was changed
 //            again since has no Undo; switched off, the agent is refused; axe-core finds nothing in either theme
+//   placed   an effect placed at a frame of a clip, moved, undone and saved: another browser that opens the project shows it
+//            from that frame, on that clip only; one taken out in one browser leaves the other after the save; an effect's
+//            own colours follow too; a project saved before there were any opens as it was, and shows none
 //   errors   each refusal of the store is said in its own words, never as a code or as a lost connection
 //   files    four files chosen at once, two of them no model: those are left out by name with why, the others and the note
 //            are saved and shown; a file left out alone still saves the edits, and keeps the panel open when it was closing.
@@ -35,7 +38,7 @@ import { clipGlb } from './lib/clip-glb.mjs'
 import { launch, buildDir, still } from './lib/studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|errors|files|editor]', true)
+const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-windows-'))
@@ -556,6 +559,25 @@ try {
       assert.equal(await sets.first().getByRole('button', { name: /^Hoàn tác: .*ghi chú dự án.*Hai việc”; mức âm của/ }).count(), 1)
       say('the changes of one call stand one a line, for one Undo')
 
+      // An effect an agent places stands on the character in the open window at once, and goes with the Undo.
+      const onHer = async (many) => {
+        await b.waitForFunction(async (many) => (await window.__studio.vfx.settled()).length === many, many, { timeout: 15000 })
+        return b.evaluate(() => window.__studio.vfx.placed().map(({ effect, clip, frame }) => [effect, clip, frame]))
+      }
+      await b.evaluate(() => window.__studio.choose('hiyuki'))
+      const put = await ask('agent', 'changes', { changes: [{ change: 'placed-effect', effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20 }] })
+      assert.equal(put.status, 200, JSON.stringify(put.doc))
+      const putTold = await told(b, /Codex vừa đổi dự án: đặt hiệu ứng Cầu lửa lên HIYUKI: HYK_H1, từ khung 20/)
+      assert.deepEqual(await onHer(1), [['fireball', 'HYK_H1', 20]])
+      await putTold.getByRole('button', { name: 'Hoàn tác' }).click()
+      await told(b, 'Đã hoàn tác: gỡ hiệu ứng Cầu lửa khỏi HIYUKI')
+      assert.deepEqual(await onHer(0), [])
+      await ask('agent', 'changes', { changes: [{ change: 'effect', effect: 'eteru-haste-amber', settings: { rate: 2 } }] })
+      await told(b, /Codex vừa đổi dự án: màu và thông số của hiệu ứng /)
+      await ask('agent', 'changes', { changes: [{ change: 'effect', effect: 'eteru-haste-amber', settings: null }] })
+      await told(b, /Codex vừa đổi dự án: hiệu ứng .+ trở lại như bản gốc/)
+      say('an effect an agent places shows at once in the open window, and goes with the Undo')
+
       await a.addScriptTag({ path: AXE })
       for (const theme of ['light', 'dark']) {
         await a.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
@@ -589,6 +611,97 @@ try {
       await new Promise((ok) => api.close(ok))
       await store.close()
     }
+  }
+
+  if (wants('placed')) {
+    const CLIP = 'HYK_H1', FRAME = 20, FX = 'fireball'
+    const at = home + '&item=hiyuki'
+    const v = (p, fn, arg) => p.evaluate(fn, arg)
+    const settled = (p) => v(p, () => window.__studio.vfx.settled())
+    /** What shows, with the clip held on a frame. */
+    const heldAt = async (p, frame, clip = CLIP) => {
+      await v(p, async ([clip, frame]) => {
+        const s = window.__studio
+        await s.tl.pick(clip)
+        while (s.now().name !== clip) await new Promise((r) => requestAnimationFrame(r))
+        s.tl.seek(frame / s.tl.fps)
+      }, [clip, frame])
+      return (await settled(p)).map(({ effect, here, shows, seconds, draws }) => ({ effect, here, shows, seconds: seconds && +seconds.toFixed(3), draws: draws > 0 }))
+    }
+    const library = async (p) => {
+      await v(p, () => window.__studio.ui.show('ws:library'))
+      await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 30000 })
+    }
+    const held = async () => JSON.parse((await stored()).state.extensions['vfx.placed']?.data || '{}')
+
+    const one = await context(), a = await page(one, at)
+    assert.deepEqual([await v(a, () => window.__studio.vfx.placed()), (await stored()).state.extensions['vfx.placed']?.data ?? ''], [[], ''], 'a project of before has none')
+    // Placed at the frame the timeline is held at.
+    await heldAt(a, FRAME)
+    const fps = await v(a, () => window.__studio.tl.fps)
+    await library(a)
+    await v(a, (x) => window.__studio.vfx.library().pick(x), FX)
+    await a.click('#studio [data-cmd="lib.place"]')
+    await a.waitForFunction(() => window.__studio.vfx.library().placed(), null, { timeout: 30000 })
+    const first = await v(a, () => window.__studio.vfx.library().placed())
+    assert.deepEqual([first.clip, first.frame, first.anchor.kind], [CLIP, FRAME, 'socket'], JSON.stringify(first))
+    // Five frames later, by its field.
+    const field = a.locator('#studio [data-hook="placed-frame"] input[type="number"]')
+    await field.fill(String(FRAME + 5))
+    await field.press('Enter')
+    const frame = () => v(a, () => window.__studio.vfx.placed()[0]?.frame)
+    assert.equal(await frame(), FRAME + 5)
+    assert.equal(await v(a, () => document.activeElement?.closest('[data-hook]')?.dataset.hook), 'placed-frame', 'the field keeps the keyboard')
+    await v(a, () => window.__studio.commands.run('history.undo'))
+    assert.equal(await frame(), FRAME, 'one Undo')
+    await v(a, () => window.__studio.commands.run('history.undo'))
+    assert.deepEqual(await v(a, () => window.__studio.vfx.placed()), [], 'undone altogether')
+    await v(a, () => window.__studio.commands.run('history.redo'))
+    assert.equal(await frame(), FRAME)
+    const before = await heldAt(a, FRAME - 5), after = await heldAt(a, FRAME + 5)
+    assert.deepEqual([before[0].shows, after], [false, [{ effect: FX, here: true, shows: true, seconds: +(5 / fps).toFixed(3), draws: true }]])
+    await panel(a)
+    await check(a, 'Hiệu ứng đặt trên nhân vật')
+    await save(a)
+    await el(a, 'done').click()
+    assert.match(await a.locator('#studio [data-fact="scene-cost"]').innerText(), /^[1-9]\d* lệnh vẽ/, 'what it costs in the scene')
+    const [id] = Object.keys(await held())
+    assert.deepEqual(await held(), { [id]: { effect: FX, item: 'hiyuki', clip: CLIP, frame: FRAME, anchor: 'socket', bone: 'katana_gripR', offset: [0, 0, 0], scale: 1 } })
+    say('an effect placed at frame', FRAME, 'of', CLIP, 'is undone, redone and saved')
+
+    // Another browser: nothing of this one's is kept there.
+    const two = await context(), b = await page(two, at)
+    assert.deepEqual([(await heldAt(b, FRAME - 5))[0].shows, await heldAt(b, FRAME + 5)], [false, after], 'shown in another browser')
+    assert.deepEqual((await heldAt(b, 5, 'jog')).map((x) => [x.here, x.shows]), [[false, false]], 'not on another clip')
+    // Without the library's own page: its grid was never asked for.
+    assert.equal(await v(b, () => !!window.__studio.vfx.library()), false)
+    await library(b)
+    await heldAt(b, FRAME + 5)
+    const row = b.locator(`#studio [data-hook="placed-list"] [data-placed="${id}"]`)
+    assert.match(await row.innerText(), new RegExp('khung ' + FRAME))
+    say('another browser shows it from its frame, on its clip')
+
+    // A second one there, on every clip, with colours of its own; the first one goes.
+    await v(b, () => window.__studio.vfx.library().pick('eteru-haste-amber'))
+    await b.click('#studio [data-cmd="lib.place"]')
+    await b.waitForFunction(() => window.__studio.vfx.library().placed()?.id === 'eteru-haste-amber', null, { timeout: 30000 })
+    await v(b, () => window.__studio.commands.run('lib.tweak', { key: 'scale', value: 1.5 }))
+    await b.locator('#studio [data-hook="placed-clip"] select').selectOption('')
+    await row.getByRole('button', { name: /^Gỡ / }).click()
+    assert.deepEqual((await settled(b)).map((x) => [x.effect, x.clip ?? null, x.here]), [['eteru-haste-amber', null, true]])
+    await panel(b)
+    await save(b)
+    await told(a, 'Hiệu ứng đặt trên nhân vật')
+    const there = await heldAt(a, 3, 'jog')
+    assert.deepEqual([there.map((x) => x.effect), there[0].draws], [['eteru-haste-amber'], true], 'the first browser shows what the second saved')
+    assert.deepEqual(await v(a, () => JSON.parse(localStorage.getItem('studio-demo:vesper_studio_effect_tweaks_v1'))), { 'eteru-haste-amber': { scale: 1.5 } })
+    // The practice arena is the game's own.
+    await v(a, () => window.__studio.ui.show('ws:arena'))
+    await a.waitForTimeout(300)
+    assert.deepEqual(await v(a, () => window.__studio.vfx.placed().map((x) => x.shows)), [false], 'not in the practice arena')
+    say('what the second browser saves, the first one shows')
+    await one.close()
+    await two.close()
   }
 
   if (wants('errors')) {

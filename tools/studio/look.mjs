@@ -61,6 +61,7 @@ try {
   }
   if (opt.out) {
     step = 'taking the picture'
+    await page.evaluate(() => window.__studio.vfx?.settled?.()) // the effects placed on the item, where the project has some
     const box = opt.stage && (await page.evaluate(() => { const { x, y, width, height } = window.__studio.ui.viewport(); return { x, y, width, height } }))
     mkdirSync(dirname(resolve(opt.out)), { recursive: true })
     await page.screenshot({ path: opt.out, ...(box ? { clip: box, style: 'body * { visibility: hidden !important } canvas[data-ready] { visibility: visible !important }' } : {}) })

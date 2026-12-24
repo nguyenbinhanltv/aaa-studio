@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX4 are done (2026-12-24); AX5 is next, then AX6.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX5 are done (2026-12-24); AX6 is next.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -9,7 +9,7 @@ The goal, in the user's words: other agents know the project better and use it t
 
 ## What is there today
 
-Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3; items 6 and 9 are open (AX6, AX5).
+Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3, AX5 item 9; item 6 is open (AX6).
 
 | | Today | Where |
 |---|---|---|
@@ -92,6 +92,16 @@ Each round is one pull request with its own tests, and is useful alone.
 - **The switch is a rule for the tools, not a lock.** The Studio's own address on this computer asks for no key, so a program that ignores the page for agents could still save there. A lock needs a sign-in for the user's own window; nobody asked for one.
 - **An agent undoes its own calls, never an undoing.** What the user took back stays taken back. An undo leaves alone what was changed again since.
 - **A new project starts closed**, like every other, also when an agent made it.
+
+## What AX5 settled
+
+- **A placed effect** is one entry of the project's part `vfx.placed`: the effect, the item, a clip or every clip, the frame it begins at, where it holds on, how far from there, its size. The rules are written twice, for the Studio (`apps/studio/vfx/placed.ts`) and for the API (`apps/api/placing.ts`); `tests/mcp.mjs` holds them to each other.
+- **It shows wherever the character does,** in every workspace but the practice arena, which is the game's own. Its code and the effect's are asked for only when the project has one on the item on the stage.
+- **It runs on the clip's time,** so a held frame, a step back and a picture show the same. After a clip that does not loop it plays on to its own end.
+- **At most six on one clip, 200 in a project;** no more than twelve stand built at once.
+- **Following the move excludes a frame of its own:** the move says when.
+- **Two more tools, not ten:** `place_effect` places, moves and takes out; `adjust_effect` gives an effect other colours and numbers in the project. That makes thirteen that change something, over the ten the plan wished for.
+- **Not saved:** effects on a model that is not saved in the project; the stage's look and light, which stay the browser's.
 
 ## Rules that hold
 

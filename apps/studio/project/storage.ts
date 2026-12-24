@@ -25,6 +25,7 @@ const CONTENT = {
   skillPresets: 'studio_skill_presets_v1',
   prismPresets: 'vesper_prism_presets_v1',
   effectTweaks: 'vesper_studio_effect_tweaks_v1',
+  effectPlacements: 'vesper_studio_effect_placements_v1',
   stage: 'vesper_studio_stage_v1',
   stageTheme: 'vesper_studio_stage_theme_v1',
   dossier: 'vesper_studio_dossier',
@@ -56,6 +57,23 @@ export function manageOnPage(id: string) {
 export const projectTool = (tool: 'notes'|'vfx'|'assets'|'qa') => '/__studio/projects/' + encodeURIComponent(active) + '/' + tool
 export const projectKey = (name: keyof typeof CONTENT) => `${active}:${CONTENT[name]}`
 export const projectDatabase = (name: keyof typeof DATABASES) => `${active}:${DATABASES[name]}`
+
+/** What this browser keeps changed under a tool that shows it: a project was opened, or another window or an agent saved it. */
+const watching = new Set<(name: keyof typeof CONTENT) => void>()
+let others = false
+export function onKept(fn: (name: keyof typeof CONTENT) => void): () => void {
+  // The windows of one browser keep the same: what another one writes, this one finds there already, and is told by the browser.
+  if (!others) addEventListener('storage', ({ key }) => {
+    const name = (Object.keys(CONTENT) as (keyof typeof CONTENT)[]).find((n) => projectKey(n) === key)
+    if (name) tellKept(name)
+  })
+  others = true
+  watching.add(fn)
+  return () => void watching.delete(fn)
+}
+export const tellKept = (name: keyof typeof CONTENT) => {
+  for (const fn of [...watching]) fn(name)
+}
 
 const ADOPTED = `${DEMO}:adopted_v1`
 
