@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { keyPath, port, type Role } from '../api/client.ts'
+import { failureOf } from '../api/faults.ts'
 import { STORE, addressOf, isBytes, type Route } from '../api/routes/index.ts'
 import { openWindows } from './window.ts'
 import { ROWS, Refused, refuse, type Answer, type Reach, type RowName, type Sent } from './reach.ts'
@@ -30,17 +31,20 @@ async function answers() {
 }
 async function launch() {
   const end = Date.now() + START
-  // What the newest one that failed wrote; the next one may still be on its way when the time is up.
-  for (let last = ''; ; ) {
+  // What the newest one that failed wrote; the next one may still be on its way when the time is up. Not in the loop's head:
+  // each turn would have its own, and what a program writes at its end would reach only the turn that started it.
+  let last = ''
+  for (;;) {
     if (await answers()) return
-    if (Date.now() > end && child && !last) throw new Refused('The local API is still starting: the computer is busy. Try once more.')
-    if (Date.now() > end)
-      throw /WRITER_BUSY/.test(last) ? refuse('WRITER_BUSY') : new Refused('The local API does not start. Run "npm run local" in the repository to see why.' + (last && ' It said: ' + last))
+    const late = Date.now() > end, code = failureOf(Error(/Fault \[Error\]: (\w+)/.exec(last)?.[1]))?.code
+    if (code && (late || code !== 'WRITER_BUSY')) throw refuse(code) // who holds the store may let it go; nothing else changes by itself
+    if (late && child && !last) throw new Refused('The local API is still starting: the computer is busy. Try once more.')
+    if (late) throw new Refused('The local API does not start. Run "npm run local" in the repository to see why.' + (last && ' It said: ' + last.slice(-600)))
     if (!child) {
       // The channel is the string between the two: the API ends when this program does, however it ends (apps/api/server.ts).
       const started = (child = spawn(process.execPath, [fileURLToPath(new URL('../api/server.ts', import.meta.url))], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], windowsHide: true }))
       let wrote = ''
-      started.stderr!.on('data', (d) => (wrote = (wrote + d).slice(-600)))
+      started.stderr!.on('data', (d) => (wrote = (wrote + d).slice(-4000)))
       started.once('close', () => {
         last = wrote || last
         if (child === started) child = undefined

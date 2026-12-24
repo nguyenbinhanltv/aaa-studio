@@ -21,7 +21,7 @@
 //   settings  .mcp.json and .codex/config.toml start this server
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -491,6 +491,11 @@ try {
     await new Promise((ok) => other.close(ok))
     assert.match(refused, words)
   }
+  // One that ends at its start says why, in the words of the refusal and at once: a folder that is a link stays one.
+  symlinkSync(env.AAA_HOME, join(home, 'link'), 'junction')
+  const linked = await connect({ more: { AAA_HOME: join(home, 'link') } }), asked1 = Date.now()
+  assert.match((await linked.call('studio_start')).refused, /is a link\. Set AAA_HOME to a real folder\. \(UNSAFE_PATH\)/)
+  assert.ok(Date.now() - asked1 < 30_000, 'it was tried again and again')
   say('refusals and the API it starts: ok')
 
   // ---- A clone without its packages ----
