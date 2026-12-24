@@ -12,6 +12,8 @@
     "Ask an agent about what is on view, or to change it (A)": "Hỏi agent về chỗ đang xem, hoặc nhờ agent sửa (A)",
     "Say what it should do. The Studio adds where you are, and you paste the whole into Claude Code or Codex.": "Viết việc cần làm. Studio ghi thêm chỗ bạn đang xem, bạn dán cả đoạn vào Claude Code hoặc Codex.",
     "What should it do?": "Agent cần làm gì?",
+    "As you would ask a person (Ctrl+Enter to copy)": "Viết như nhờ một người (Ctrl+Enter để chép)",
+    "Copy the whole text (Ctrl+Enter)": "Chép cả đoạn (Ctrl+Enter)",
     "What is copied": "Đoạn sẽ chép",
     "write what it should do first": "viết việc cần làm trước đã",
     "only the owner of this project lets agents in": "chỉ chủ dự án cho agent vào được",

@@ -17,6 +17,7 @@ import { button, offWhy, WRAP } from "../ui/button";
 import type { Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { field, textarea } from "../ui/field";
+import { keyText } from "../ui/keymap";
 import { placements } from "../vfx/placed";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
@@ -149,7 +150,7 @@ export function askAgent(o: {
     }
     const { place, hints } = found,
       offers = examples(place);
-    const words = textarea({ rows: 2, maxLength: 4000, value: draft, data: { field: "ask-words" } }),
+    const words = textarea({ rows: 2, maxLength: 4000, value: draft, placeholder: keyText(t("As you would ask a person (Ctrl+Enter to copy)")), data: { field: "ask-words" } }),
       text = textarea({ readOnly: true, rows: 6, class: TEXT_BOX, spellcheck: "false", data: { field: "ask-text" } });
     const say = (hint: string) => h("p", { class: "m-0 text-xs text-dim" }, hint),
       notes = h("div", { class: "grid gap-1 empty:hidden", role: "status", data: { hook: "ask-hints" } }, ...hints.map(say));

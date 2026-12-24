@@ -4,7 +4,7 @@
 //   vi, en   the whole text for each kind of place: a clip held at a frame, one that plays, an effect of the library, one
 //            placed on a character, a room, a note, a workspace that is about the project, a model saved in the project;
 //            the examples that go with it. A model its user keeps to themself: its id, and nothing more of it anywhere
-//   window   by the keys alone: A, the words, one press, the clipboard; words not copied are there the next time; from the
+//   window   by the keys alone: A, the words, one press or Ctrl+Enter, the clipboard; words not copied are there the next time; from the
 //            palette; without a clipboard the text to copy by hand; no accessibility fault in either theme; how to connect,
 //            on this computer and on a hosted Studio
 import './lib/tmp.mjs'
@@ -233,6 +233,17 @@ try {
     await p.locator('[data-hook="title"] [data-cmd="agent.ask"]').click()
     assert.equal(await words.inputValue(), '', 'copied: the next request begins empty')
     const [one, two] = await p.locator('[data-example]').allTextContents()
+    // Ctrl+Enter in the box: nothing while it is empty, which says so, then the copy.
+    assert.match(await words.getAttribute('placeholder'), /Ctrl\+Enter|⌘/)
+    await words.press('ControlOrMeta+Enter')
+    assert.equal(await p.locator(ASK).getAttribute('data-stage'), 'preview', 'an empty request is copied')
+    await words.fill('chụp hình này')
+    await words.press('ControlOrMeta+Enter')
+    await p.locator(`${ASK}[data-stage="copied"]`).waitFor({ timeout: 5000 })
+    assert.match(await clipboard(), /^Dùng AAA Studio: chụp hình này\n/)
+    await p.keyboard.press('Escape')
+    await closed(p)
+    await p.locator('[data-hook="title"] [data-cmd="agent.ask"]').click()
     await p.locator('[data-example="0"]').click()
     await focused('[data-field="ask-words"]')
     await p.locator('[data-example="1"]').click()
