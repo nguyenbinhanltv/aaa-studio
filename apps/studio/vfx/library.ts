@@ -699,6 +699,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       );
     } else if (heavy(c.fx)) kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: even its lightest version takes more of the GPU than a fight leaves for one effect.")));
     else kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: this effect has not passed the test in the Studio's scene (tools/studio/vfx-scene-ok.json).")));
+    kids.push(h("div", null, button({ variant: "outline", size: "sm", cmd: "agent.ask", args: p ? { placed: chosen } : { effect: c.id }, attrs: { title: p ? t("Ask an agent to change this placed effect") : t("Ask an agent about this effect, or to place it") } }, t("Ask an agent"))));
     kids.push(placedList() ?? false);
     props.replaceChildren(...kids.filter((k): k is Node => !!k));
   }

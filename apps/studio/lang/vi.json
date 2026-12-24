@@ -58,7 +58,10 @@
     "Copy the command for {program}": "Chép lệnh cho {program}",
     "Copy @button": "Chép",
     "Then start a new conversation: one that is already running does not see the Studio.": "Sau đó mở cuộc trò chuyện mới: cuộc đang chạy không thấy Studio.",
-    "Examples": "Ví dụ"
+    "Examples": "Ví dụ",
+    "Ask an agent about this note, or to do what it asks": "Hỏi agent về ghi chú này, hoặc nhờ agent làm việc nó nêu",
+    "Ask an agent to change this placed effect": "Nhờ agent sửa hiệu ứng đã đặt này",
+    "Ask an agent about this effect, or to place it": "Hỏi agent về hiệu ứng này, hoặc nhờ agent đặt nó"
   },
   "frame": {
     " The rest of the project is still saved.": " Phần còn lại của dự án vẫn được lưu.",
