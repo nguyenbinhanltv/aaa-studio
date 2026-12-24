@@ -69,6 +69,8 @@ try {
   }
 } catch (e) {
   console.error('look: ' + e.message.split('\n')[0])
+  // Codex runs commands in a sandbox where Chrome closes as it starts.
+  if (step === 'starting Chrome') console.error('look: Chrome did not start. Inside a sandbox it cannot: ask the user to allow this command outside it, or give them the link and say you have no picture')
   code = 1
 }
 step = 'closing Chrome'

@@ -75,6 +75,8 @@ Any link gives a picture. `--stage` leaves out the panels and everything that li
 node tools/studio/look.mjs '?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30' --out work/look.png --stage
 ```
 
+In a sandbox, as Codex has one, Chrome closes as it starts. Ask the user to allow this command outside the sandbox; without that, give the link and say that you have no picture.
+
 An effect only begins at the frame it was placed on, so go some frames further in the link: `t` is in seconds, frame / frame rate. To try one without saving anything, place it in this hidden browser only. Here it begins at frame 20 of a clip of 60 frames a second, and is seen 30 frames later:
 
 ```bash
@@ -88,7 +90,7 @@ node tools/studio/look.mjs '?project=studio-demo&ws=library&item=hiyuki&clip=che
   return library.placed()'
 ```
 
-`kind` is where it holds on: `pos` (where the character stands), `socket` (a hand or grip, `bone` names another), `tip` and `hilt` (a sword), `clip` (follows the move). Only an effect marked `placeable` in the lists can be placed. **Look at the picture before you send it.** Many effects show nothing in their first half second or fly in from outside the view (`ice-shard` is empty at frame 30 and full at frame 90): try a later frame. `draws` in the answer of `placed()` counts what is drawn at that moment.
+`kind` is where it holds on: `pos` (where the character stands), `socket` (a hand or grip, `bone` names another), `tip` and `hilt` (a sword), `clip` (follows the move). Only an effect marked `placeable` in the lists can be placed. **Look at the picture before you send it.** Many effects show nothing in their first half second or fly in from outside the view (`ice-shard` is empty at frame 30 and full at frame 90): try a later frame. One that hides the character needs a smaller `scale`: `fireball` covers HIYUKI at 1. `draws` in the answer of `placed()` counts what is drawn at that moment.
 
 ### 3. Read the user's notes, answer one, write one
 
