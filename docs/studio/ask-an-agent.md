@@ -46,16 +46,16 @@ Start a new conversation afterwards: a running one does not see a new connection
 
 ## What to say
 
-One sentence is enough. Name the project when you have several, and the character, move or frame when you know it.
+One sentence is enough, in any language the agent speaks. Name the project when you have several, and the character, move or frame when you know it.
 
-| You want | Say | Nói |
-|---|---|---|
-| To know something | Use AAA Studio: how long is HIYUKI's move H1, and at which frame does it hit? | Dùng AAA Studio: đòn H1 của HIYUKI dài bao lâu, chém trúng ở khung nào? |
-| To see something | Use AAA Studio: take a picture of HIYUKI at frame 40 of H1, with the camera behind (`back`). | Dùng AAA Studio: chụp HIYUKI ở khung 40 của đòn H1, camera từ phía sau (`back`). |
-| An effect | Use AAA Studio: put a fireball on HIYUKI from frame 20 of H1 and save it. | Dùng AAA Studio: đặt quả cầu lửa lên HIYUKI từ khung 20 của đòn H1 rồi lưu. |
-| Sound | Use AAA Studio: turn the parry clang down to 80%. | Dùng AAA Studio: giảm tiếng đỡ đòn (keng) còn 80%. |
-| Your notes | Use AAA Studio: which of my notes has nobody answered? Do not answer them yet. | Dùng AAA Studio: ghi chú nào của tôi chưa ai trả lời? Đừng trả lời vội. |
-| To take it back | Undo what you just changed. | Hoàn tác thay đổi vừa rồi. |
+| You want | Say |
+|---|---|
+| To know something | Use AAA Studio: how long is HIYUKI's move H1, and at which frame does it hit? |
+| To see something | Use AAA Studio: take a picture of HIYUKI at frame 40 of H1, with the camera behind (`back`). |
+| An effect | Use AAA Studio: put a fireball on HIYUKI from frame 20 of H1 and save it. |
+| Sound | Use AAA Studio: turn the parry clang down to 80%. |
+| Your notes | Use AAA Studio: which of my notes has nobody answered? Do not answer them yet. |
+| To take it back | Undo what you just changed. |
 
 Three things to add when they matter:
 
