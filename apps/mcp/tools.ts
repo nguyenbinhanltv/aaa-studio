@@ -59,7 +59,9 @@ export async function chosen(id?: string) {
 
 // ---- Lists --------------------------------------------------------------------------------------------------------
 const PAGE = 100
-const page = z.number().int().positive().default(1).describe('Long lists come in pages of ' + PAGE + '; from 1.')
+/** Of what a word found, the best come first: the rest is seldom asked for. */
+const FOUND = 30
+const page = z.number().int().positive().default(1).describe('Long lists come in pages, from 1.')
 const paged = { total: z.number().int(), page: z.number().int(), pages: z.number().int().describe('Ask for the next page while "page" is below this.') }
 function cut<T>(all: T[], n: number, size = PAGE) {
   const count = Math.max(1, Math.ceil(all.length / size))
@@ -291,11 +293,12 @@ export const TOOLS: Tool[] = [
       const c = await ask('contents', id)
       const hits = [
         ...LISTS.flatMap((l) => (a.list && a.list !== l ? [] : listed(c, l)).map(({ x, e }) => ({ fit: fits(a.words, [e.id, x.id, x.name, x.nameVi], [x.group, x.groupVi, x.about, x.aboutVi, x.kind]), list: l as List | 'clips', id: e.id, name: e.name, nameVi: e.nameVi, group: e.group, about: e.about, placeable: e.placeable, size: e.size, level: e.level }))),
-        ...(a.list && a.list !== 'clips' ? [] : (c.items ?? [])).flatMap((i) => i.clips.map((k) => ({ fit: fits(a.words, [k.name, k.label, k.labelVi], [k.group, k.groupVi, i.id, i.name]), list: 'clips' as const, id: k.name, name: k.label, nameVi: k.labelVi, group: k.group, about: undefined, item: i.id }))),
+        // The name of an item finds the item; its clips too only where clips are asked for.
+        ...(a.list && a.list !== 'clips' ? [] : (c.items ?? []).filter((i) => a.list || !fits(a.words, [i.id, i.name], []))).flatMap((i) => i.clips.map((k) => ({ fit: fits(a.words, [k.name, k.label, k.labelVi], [k.group, k.groupVi, i.id, i.name]), list: 'clips' as const, id: k.name, name: k.label, nameVi: k.labelVi, group: k.group, about: undefined, item: i.id }))),
       ]
         .filter((h) => h.fit)
         .sort((x, y) => y.fit - x.fit)
-      const { rows, ...n } = cut(hits, a.page)
+      const { rows, ...n } = cut(hits, a.page, FOUND)
       return { project: id, ...n, found: rows.map(({ fit, about, ...h }) => ({ ...h, ...(fit === 1 && about && { about }) })) }
     },
   }),

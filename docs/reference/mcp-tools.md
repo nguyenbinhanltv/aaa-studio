@@ -36,7 +36,7 @@ One list of a project, with ids and how many there are: "items" (what stands on 
 |---|---|---|
 | `list`, needed | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters" | Which list. |
 | `group` | string | Only the groups whose name contains this, such as "Projectile". |
-| `page` | integer | Long lists come in pages of 100; from 1. |
+| `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Its id; left out, the one studio_start names. |
 
 For example `{"list":"effects","group":"Projectile"}`.
@@ -68,7 +68,7 @@ Looks for words in the ids and names of everything a project contains, clips too
 |---|---|---|
 | `words`, needed | string | All of them must fit, such as "parry" or "cau lua" (fireball). |
 | `list` | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters", "clips" | Only in this list. |
-| `page` | integer | Long lists come in pages of 100; from 1. |
+| `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Its id; left out, the one studio_start names. |
 
 For example `{"words":"cau lua"}`.
@@ -125,7 +125,7 @@ The notes the user wrote in the Studio, the newest first, each with the item, cl
 |---|---|---|
 | `status` | "waiting", "new", "working", "fixed", "done", "reopened" | Left out: all. "waiting" is new and reopened together: those that wait for an answer. |
 | `item` | string | Only the notes about this item. |
-| `page` | integer | Long lists come in pages of 100; from 1. |
+| `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Its id; left out, the one studio_start names. |
 
 For example `{"status":"waiting"}`.
@@ -208,7 +208,7 @@ The characters being made in the workshop, each with the step it has reached, an
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `page` | integer | Long lists come in pages of 100; from 1. |
+| `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Its id; left out, the one studio_start names. |
 
 Answers: `project`, `total`, `page`, `pages`, `characters`, `request`.

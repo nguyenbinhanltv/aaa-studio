@@ -162,6 +162,10 @@ try {
   assert.match((await a.call('describe_item', { item: 'hiyuki', clip: 'big H1' })).refused, /has no clip "big H1"\. Near it: HYK_H1 \(H1 · Heavy downward cut\)/)
   const strike = await a.get('describe_item', { item: 'tacet', clip: 'Strike_Parry', frame: 30 })
   assert.equal(new URL(strike.open).search, '?project=studio-demo&item=tacet&clip=Strike_Parry&t=1')
+  // The name of an item finds it, and not its hundred clips.
+  assert.ok((await a.get('find', { words: 'hiyuki' })).found.every((f) => f.list !== 'clips'))
+  assert.ok((await a.get('find', { words: 'hiyuki', list: 'clips' })).total > 50)
+  assert.ok((await a.get('find', { words: 'hiyuki h1' })).found.some((f) => f.id === 'HYK_H1'))
   // What can be placed says so, and how large it is; what cannot does not. A sound says what its level goes by.
   const listedEffects = await every('list_contents', { list: 'effects' }, 'entries')
   assert.deepEqual(listedEffects.map((e) => [e.placeable, e.size]), shipped.effects.map((e) => [e.placeable, e.size]))
