@@ -1,0 +1,225 @@
+# Projects
+
+<!-- Written by: node tools/studio/api-doc.mjs --write, from apps/api/routes. Change the table, not this page. -->
+
+A part of [the API](../http-api.md), which says where the keys are and how to call. For a program: `http://127.0.0.1:47831/studio-api/v1/openapi/projects.json`.
+
+## projects.create
+
+Makes a new, empty project. The local API takes the key in `<AAA_HOME>/sessions/create.key`, which can do nothing else, and at most 1 KB.
+
+- `POST /studio-api/v1/editor-projects`, with the key `create`
+- On the Studio's own server: `POST /__studio/projects`
+- An agent: never
+- Send `{ name: string }`
+- Get `{ id: string, name: string }`
+- Refused with `PROJECT_CREATE_FAILED`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/editor-projects
+Authorization: Bearer <create.key>
+Content-Type: application/json
+
+{"name":"New game"}
+```
+
+```json
+{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"New game"}
+```
+
+## capabilities
+
+What this project is and what your key may do in it.
+
+- `GET /studio-api/v1/projects/{project}/capabilities`, with the key `owner` or `read`
+- On a hosted Studio: `GET /api/v1/projects/{project}/capabilities`
+- An agent: look
+- Get `{ project: string, contract: sha256, version: 1, runners: string[], storage: "sqlite" | "postgresql", access: "owner" | "read" | "agent", kind: "package" | "local" | "listed", editable: boolean, features: ("vfx-library" | "vfx-jobs" | "asset-budgets" | "practice" | "avatar" | "audio")[] }`
+  - `storage`: Where the project is kept: on this computer, or on a hosted Studio.
+  - `editable`: It has a working document.
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/capabilities
+Authorization: Bearer <read.key>
+```
+
+```json
+{
+  "project": "studio-demo",
+  "contract": "cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf",
+  "version": 1,
+  "runners": ["verify"],
+  "storage": "sqlite",
+  "access": "read",
+  "kind": "package",
+  "editable": true,
+  "features": ["vfx-library","avatar"]
+}
+```
+
+## contents
+
+What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, and the models and characters saved in it. All of it is about 100 KB: ask for one list, or for one item.
+
+- `GET /studio-api/v1/projects/{project}/contents`, with the key `owner` or `read`
+- On a hosted Studio: `GET /api/v1/projects/{project}/contents`
+- An agent: look
+- Query `only` (may be left out): One of the lists. `"items" | "arenas" | "rooms" | "sounds" | "effects" | "models" | "characters"`
+- Query `item` (may be left out): One of "items", with its clips and moves. `string`
+- Get `Contents`
+- Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/contents?item=tacet
+Authorization: Bearer <read.key>
+```
+
+```json
+{
+  "project": "studio-demo",
+  "items": [
+    {
+      "id": "tacet",
+      "name": "Tacet Construct",
+      "kind": "boss",
+      "clips": [{"name":"Strike_Parry","fps":30,"frames":38,"seconds":1.25,"hits":[34]}],
+      "moves": [{"id":"parry","name":"Attack to parry","nameVi":"Đòn đỡ được","fps":60,"frames":96}]
+    }
+  ]
+}
+```
+
+## history
+
+When the working document was saved and who said they saved it, newest first, 50 at a time.
+
+- `GET /studio-api/v1/projects/{project}/history`, with the key `owner` or `read`
+- On a hosted Studio: `GET /api/v1/projects/{project}/history`
+- An agent: look
+- Query `before` (may be left out): "next" of the page before. `integer`
+- Get `{ project: string, revisions: ({ revision: integer, at: integer, by: string | null, action: "save" | "reset" | "restore" | "change" | "undo" | null, changes?: Change[], undoes?: integer })[], next: integer | null }`
+  - `revisions[].at`: Milliseconds since 1970.
+  - `revisions[].by`: "Studio" for its own page, else the name the program gave; null when it gave none.
+  - `revisions[].changes`: What an agent changed with this one, or what undoing one changed back.
+  - `revisions[].undoes`: The revision this one undid.
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/history?before=9
+Authorization: Bearer <read.key>
+```
+
+```json
+{
+  "project": "studio-demo",
+  "revisions": [{"revision":8,"at":1798000000000,"by":"Studio","action":"save"}],
+  "next": null
+}
+```
+
+## registry
+
+Every project this computer knows, also one that does not open, and why.
+
+- `GET /__studio/registry`, on the Studio's own server
+- An agent: look
+- Get `ProjectDecision[]`
+
+```http
+GET http://localhost:5173/__studio/registry
+X-Studio: 1
+```
+
+```json
+[
+  {
+    "id": "studio-demo",
+    "status": "available",
+    "editable": true,
+    "capabilities": ["vfx-library","avatar"],
+    "http": 200,
+    "code": "OK",
+    "message": "",
+    "kind": "package",
+    "name": "Studio Demo"
+  }
+]
+```
+
+## projects.list
+
+The projects made in the Studio, and no installed one; registry lists every project.
+
+- `GET /__studio/projects`, on the Studio's own server
+- An agent: look
+- Get `{ id: string, name: string, models: integer }[]`
+
+```http
+GET http://localhost:5173/__studio/projects
+X-Studio: 1
+```
+
+```json
+[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"New game","models":0}]
+```
+
+## projects.read
+
+Whether one project opens here, and why not. The status of the answer is that of its "code".
+
+- `GET /__studio/projects/{project}`, on the Studio's own server
+- An agent: look
+- Get `ProjectDecision`
+
+```http
+GET http://localhost:5173/__studio/projects/studio-demo
+X-Studio: 1
+```
+
+```json
+{
+  "id": "studio-demo",
+  "status": "available",
+  "editable": true,
+  "capabilities": ["vfx-library","avatar"],
+  "http": 200,
+  "code": "OK",
+  "message": "",
+  "kind": "package",
+  "name": "Studio Demo"
+}
+```
+
+## Shapes
+
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "effect", id: string, name?: string, where?: { effect: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+  - `id`: The sound's level, the model, the name of the preset, the id of the placed effect, or the effect; "note" for the project's note.
+  - `where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
+  - `from`: What it was: a level, a name, a version, or the words of the note.
+- **Clip**: One animation of an item. `{ name: string, label?: string, labelVi?: string, group?: string, groupVi?: string, fps: number, frames: integer, seconds: number, hits?: integer[], phases?: { frame: integer, label: string, labelVi?: string }[] }`
+  - `name`: What a link and the Studio call it.
+  - `hits`: The frames its blows land on.
+- **Contents**: What a project contains; the lists that were not asked for are left out. `{ project: string, items?: { id: string, name: string, nameVi?: string, kind: string, about?: string, aboutVi?: string, private?: true, clips: Clip[], moves: { id: string, name: string, nameVi?: string, fps: number, frames: integer }[] }[], arenas?: { id: string, name: string, nameVi?: string }[], rooms?: { id: string, name: string, nameVi?: string, about?: string, aboutVi?: string }[], sounds?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, level?: string }[], effects?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, from: string, seconds: number, placeable?: true, follows?: true, colors?: string[], fixed?: string[] }[], models?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[], characters?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[] }`
+  - `items`: What stands on the stage: characters, bosses, weapons.
+  - `items[].nameVi`: Its name in Vietnamese, where that differs.
+  - `items[].private`: Its model is not part of the Studio, so nothing more is told.
+  - `items[].moves`: Attacks that bring their own effects.
+  - `items[].moves[].nameVi`: Its name in Vietnamese, where that differs.
+  - `arenas[].nameVi`: Its name in Vietnamese, where that differs.
+  - `rooms`: Test rooms of effects.
+  - `rooms[].nameVi`: Its name in Vietnamese, where that differs.
+  - `sounds[].nameVi`: Its name in Vietnamese, where that differs.
+  - `sounds[].level`: The name under which the project saves its level, in the part "cue-levels".
+  - `effects`: The VFX library.
+  - `effects[].nameVi`: Its name in Vietnamese, where that differs.
+  - `effects[].placeable`: It can stand in the scene, on a character.
+  - `effects[].follows`: It can go with a move: along its swings, steps or throws.
+  - `effects[].colors`: Its colours as made. An effect that has them can have colours and numbers of its own in a project.
+  - `effects[].fixed`: Of those, the ones that change nothing in it: "turbulence", or "colors.0" for the first colour.
+  - `models`: Saved models: on the stage, the item "model:`<id>`". One with only a name is private.
+  - `characters`: Characters finished in the workshop: on the stage, the item "avatar:`<id>`". One with only a name is private.
+- **ProjectDecision**: What the one registry says of a project (apps/api/registry.ts). `{ id: string, status: string, editable: boolean, capabilities: ("vfx-library" | "vfx-jobs" | "asset-budgets" | "practice" | "avatar" | "audio")[], http: integer, code: string, message: string, kind?: "package" | "local" | "listed", name?: string }`
+  - `status`: "available", or why the project does not open.
+  - `editable`: It has a working document.
+  - `code`: "OK", or the code of the refusal.
+
+A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit. What a code means: [Refusals](refusals.md).

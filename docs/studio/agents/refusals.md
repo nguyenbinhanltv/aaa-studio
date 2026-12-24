@@ -21,4 +21,4 @@ On a server:
 | `KEY_REFUSED`, `TOKEN_REFUSED` (401) | The person removed you, or the key ended. Ask them to connect you again |
 | `CALLS_USED_UP`, `TOO_FAST` (429) | The day's or the minute's calls are used up. Say so, and go on after the time it names |
 
-Every code of the API is on [the page of the API](../../reference/http-api.md#refusals).
+Every code of the API is on [its own page](../../reference/http-api/refusals.md).

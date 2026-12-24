@@ -1,0 +1,243 @@
+# What agents change
+
+<!-- Written by: node tools/studio/api-doc.mjs --write, from apps/api/routes. Change the table, not this page. -->
+
+A part of [the API](../http-api.md), which says where the keys are and how to call. For a program: `http://127.0.0.1:47831/studio-api/v1/openapi/changes.json`.
+
+## changes.read
+
+What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox. The saved models are in the contents, the notes at studio-notes.
+
+- `GET /studio-api/v1/projects/{project}/settings`, with the key `owner` or `read`
+- On a hosted Studio: `GET /api/v1/projects/{project}/settings`
+- An agent: look
+- Get `{ project: string, revision: integer, agents: "look" | "edit", note: string, levels: { <string>: number }, skillPresets: { <string>: SkillPreset | any }, shaderPresets: { <string>: ShaderPreset | any }, placedEffects: { <string>: PlacedEffect | any }, effects: { <string>: EffectSettings | any }, inbox: { folder: string, files: { name: string, bytes: integer, tooLarge?: true, model?: id }[] } }`
+  - `agents`: "edit": the user lets agents change this project.
+  - `note`: The project's note.
+  - `levels`: The sounds that are not as made, by their "level".
+  - `skillPresets`: By name.
+  - `shaderPresets`: By name.
+  - `placedEffects`: The effects placed on items, by their ids.
+  - `effects`: The effects that have colours or numbers of their own here, by their ids.
+  - `inbox.folder`: Where a model is put for the change "model".
+  - `inbox.files[].tooLarge`: Above 90 MB.
+  - `inbox.files[].model`: The saved model that has this very file.
+- Refused with `NEWER_PART`, `BAD_EXTENSION`
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/settings
+Authorization: Bearer <read.key>
+```
+
+```json
+{
+  "project": "studio-demo",
+  "revision": 11,
+  "agents": "edit",
+  "note": "Second pass on the sword",
+  "levels": {"sfx_parry_clang":0.8},
+  "skillPresets": {},
+  "shaderPresets": {},
+  "placedEffects": {"5f0c2a71":{"effect":"fireball","item":"hiyuki","clip":"HYK_H1","frame":20,"offset":[0,0,0],"scale":0.5}},
+  "effects": {"eteru-heavy-slash":{"rate":0.5}},
+  "inbox": {"folder":"<AAA_HOME>/projects/studio-demo/inbox","files":[{"name":"crate.glb","bytes":48213}]}
+}
+```
+
+## changes.make
+
+Changes single things of the project, as one new revision of the working document. They are put on the newest document, so what the user saved in the meantime stays. All of them are made, or none. A model from the inbox is always private: only the user marks it "redistributable".
+
+- `POST /studio-api/v1/projects/{project}/changes`, with the key `agent`
+- On a hosted Studio: `POST /api/v1/projects/{project}/changes`
+- An agent: edit
+- Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out
+- Send `{ changes: ({ change: "level", sound: string, level: number | null } | { change: "name", model: id, name: string } | { change: "skill-preset", name: string, value: SkillPreset | null } | { change: "shader-preset", name: string, value: ShaderPreset | null } | { change: "note", text: string, passage?: string } | { change: "model", file: string, name: string, author: string, source: string, licence: string, replace?: id } | { change: "placed-effect", placed?: string, remove?: true, effect?: string, item?: string, clip?: string | null, frame?: integer, anchor?: "socket" | "pos" | "clip" | null, bone?: string | null, offset?: [number, number, number], scale?: number } | { change: "effect", effect: string, settings: { colors?: [string | null, string | null, string | null] | null, scale?: number | null, density?: number | null, turbulence?: number | null, rate?: number | null, seed?: integer | null } | null })[], try?: boolean }`
+  - `changes`: Made together, in this order, or not at all.
+  - `try`: true: say what it would do, and save nothing.
+- Get `Changed`
+- Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `NEWER_PART`, `NO_SUCH_PASSAGE`, `BAD_EXTENSION`, `EXTERNAL_URI`, `INVALID_GLB`, `NO_SUCH_FRAME`, `NOT_IN_INBOX`, `NOT_PLACED`, `TOO_MANY_PLACED`, `UNKNOWN_EFFECT`, `UNKNOWN_ITEM`, `UNKNOWN_MODEL`, `UNKNOWN_PRESET`, `UNKNOWN_SOUND`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/changes
+Authorization: Bearer <agent.key>
+Idempotency-Key: changes-make-1
+X-Studio-By: my-program
+Content-Type: application/json
+
+{"changes":[{"change":"level","sound":"slot:sfx_parry_clang","level":0.6}]}
+```
+
+```json
+{
+  "project": "studio-demo",
+  "revision": 12,
+  "saved": true,
+  "changes": [{"change":"level","id":"sfx_parry_clang","name":"Parry (clang)","how":"changed","from":0.8,"to":0.6}]
+}
+```
+
+## changes.undo
+
+Undoes what an agent changed with one revision, as a new revision. Only what is still as that revision left it is put back. What the user undid, only the user brings again.
+
+- `POST /studio-api/v1/projects/{project}/changes/undo`, with the key `agent`
+- On a hosted Studio: `POST /api/v1/projects/{project}/changes/undo`
+- An agent: edit
+- Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out
+- Send `{ revision: integer, try?: boolean }`
+  - `revision`: The revision the changes made.
+  - `try`: true: say what it would do, and save nothing.
+- Get `Changed`
+- Refused with `AGENTS_LOOK_ONLY`, `ALREADY_UNDONE`, `CHANGED_SINCE`, `KEY_CONFLICT`, `NOT_A_CHANGE`, `UNKNOWN_MODEL`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/changes/undo
+Authorization: Bearer <agent.key>
+Idempotency-Key: changes-undo-1
+X-Studio-By: my-program
+Content-Type: application/json
+
+{"revision":12}
+```
+
+```json
+{
+  "project": "studio-demo",
+  "revision": 13,
+  "saved": true,
+  "changes": [{"change":"level","id":"sfx_parry_clang","name":"Parry (clang)","how":"changed","from":0.6,"to":0.8}],
+  "left": []
+}
+```
+
+## projects.add
+
+Makes a new, empty project beside this one. It starts closed to agents, as every project: the user opens it.
+
+- `POST /studio-api/v1/projects/{project}/projects`, with the key `agent`
+- On a hosted Studio: `POST /api/v1/projects/{project}/projects`
+- An agent: edit
+- Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out
+- Send `{ name: string }`
+- Get `{ id: string, name: string }`
+- Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `NAME_TAKEN`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/projects
+Authorization: Bearer <agent.key>
+Idempotency-Key: projects-add-1
+X-Studio-By: my-program
+Content-Type: application/json
+
+{"name":"My other game"}
+```
+
+```json
+{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"My other game"}
+```
+
+## agents.may
+
+Whether agents may change this project, and their last ten sets of changes. With "may" the user says it anew.
+
+- `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
+- On the Studio's own server: `POST /__studio/projects/{project}/editor`
+- An agent: never
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Send `{ action: "agents", may?: "look" | "edit" }`
+  - `may`: Left out: only read it.
+- Get `{ may: "look" | "edit", tools: boolean, changes: ({ revision: integer, at: integer, by: string | null, changes: Change[], undo: boolean, undone: boolean })[] }`
+  - `tools`: Agents' tools reach this store; false on a server that knows no people.
+  - `changes[].at`: Milliseconds since 1970.
+  - `changes[].undo`: Something of it can still be put back.
+- Refused with `NEWER_PART`, `BAD_EXTENSION`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+Authorization: Bearer <owner.key>
+Content-Type: application/json
+
+{"action":"agents","may":"edit"}
+```
+
+```json
+{
+  "may": "edit",
+  "tools": true,
+  "changes": [
+    {
+      "revision": 12,
+      "at": 1798000000000,
+      "by": "my-program",
+      "changes": [{"change":"level","id":"sfx_parry_clang","name":"Parry (clang)","how":"changed","from":0.8,"to":0.6}],
+      "undo": true,
+      "undone": false
+    }
+  ]
+}
+```
+
+## agents.undo
+
+The user undoes what an agent changed with one revision, or what undoing one put back.
+
+- `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
+- On the Studio's own server: `POST /__studio/projects/{project}/editor`
+- An agent: never
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Send `{ revision: integer, try?: boolean, action: "undo" }`
+  - `revision`: The revision the changes made.
+  - `try`: true: say what it would do, and save nothing.
+- Get `Changed`
+- Refused with `ALREADY_UNDONE`, `CHANGED_SINCE`, `NOT_A_CHANGE`, `UNKNOWN_MODEL`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+Authorization: Bearer <owner.key>
+Content-Type: application/json
+
+{"action":"undo","revision":12}
+```
+
+```json
+{
+  "project": "studio-demo",
+  "revision": 13,
+  "saved": true,
+  "changes": [{"change":"level","id":"sfx_parry_clang","name":"Parry (clang)","how":"changed","from":0.6,"to":0.8}],
+  "left": []
+}
+```
+
+## Shapes
+
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "effect", id: string, name?: string, where?: { effect: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+  - `id`: The sound's level, the model, the name of the preset, the id of the placed effect, or the effect; "note" for the project's note.
+  - `where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
+  - `from`: What it was: a level, a name, a version, or the words of the note.
+- **Changed**: What single changes did to the working document. `{ project: string, revision: integer, saved: boolean, changes: Change[], left?: Change[] }`
+  - `revision`: The revision the document has now.
+  - `saved`: false for a try, and when everything was so already.
+  - `left`: Of an undoing: what was not put back, because it was changed again since.
+- **EffectSettings**: The colours and numbers an effect has in this project, where they differ from how it was made. `{ colors?: string[], scale?: number, density?: number, turbulence?: number, rate?: number, seed?: integer }`
+  - `colors`: Its three colours.
+- **PlacedEffect**: An effect of the library on an item of the project. `{ effect: string, item: string, clip?: string, frame: integer, anchor?: "clip" | "pos" | "tip" | "hilt" | "socket", bone?: string, offset: number[], scale: number }`
+  - `effect`: An id of "effects".
+  - `item`: The item it stands on: an id of "items", "model:`<id>`" or "avatar:`<id>`".
+  - `clip`: The one clip it plays on; without it, every clip of the item.
+  - `frame`: The frame of the clip it begins at, at the clip's own rate.
+  - `anchor`: Where: "clip" goes with the move, "pos" is where the item stands, "socket" is a bone; "tip" and "hilt" are the blade of the fight. Without it, the best place the item has.
+  - `bone`: The bone of "socket", or the one something is thrown from.
+  - `offset`: Metres from there: x, y (up), z.
+  - `scale`: 1 is as made.
+- **ShaderPreset**: Held values by the key of a material, then by the name of its uniform. `{ <string>: { <string>: number | string | number[] } }`
+- **SkillPreset**: The look of one move: its speed, its layers and its colours. `{ schema: "vesper-skill-preset", version: 1, source: string, seed: integer, ramp: [number, number][], layers: { <string>: { on: boolean, gain?: number } }, blade?: { <string>: number | [number, number, number] }, uniforms?: { <string>: number | string | number[] } }`
+  - `source`: The effect it is for: "game:`<character>`:`<move>`", as a saved preset has it.
+  - `seed`: The same number gives the same picture.
+  - `ramp`: The speed over the move as points [t, rate]: t from 0 to 1, rate 1 is as made. [[0, 1], [1, 1]] changes nothing.
+  - `layers`: The layers that are on; "gain" is for the shake of the camera.
+  - `blade`: Values of the shader the project tunes: a number or [r, g, b].
+  - `uniforms`: Held values by "`<material>`|`<uniform>`".
+
+A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit. What a code means: [Refusals](refusals.md).
