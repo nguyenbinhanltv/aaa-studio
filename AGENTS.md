@@ -4,7 +4,7 @@
 
 - **You use the Studio** (look at a character, a clip or an effect, take a picture, answer a note, change a project): read [Using the Studio as an agent](docs/studio/agents.md), then the one short page it names for your work, and nothing else.
 - **You write a program that calls it:** read [the API](docs/reference/http-api.md), then the page of the group of calls you need.
-- **You change its code, documents or content:** this page, then [the current state](docs/overview/current-state.md), then the skill below that fits. Claude Code lists the same skills through the small files in `.claude/skills`; edit a skill only in `.agents/skills`, then run `node tools/studio/skill-pointers.mjs --write`.
+- **You change the files of this repository** (code, documents, content): this page, then [the current state](docs/overview/current-state.md), then the skill below that fits. Claude Code lists the same skills through the small files in `.claude/skills`; edit a skill only in `.agents/skills`, then run `node tools/studio/skill-pointers.mjs --write`.
 
 ## Character design, animation and effects
 
@@ -35,7 +35,7 @@ Models of 5 MB or more (`HIYUKI.glb`) are not committed: they are listed in `.gi
 
 ## Where things stand
 
-`docs/overview/current-state.md` records the user's standing decisions, what is shipped, what is still open and how changes are tested. Read it before you change code, documents or content, and keep it current when asked to save state.
+`docs/overview/current-state.md` records the user's standing decisions, what is shipped, what is still open and how changes are tested. Read it before you change the code, documents or content of this repository, and keep it current when asked to save state. To use the Studio, also to change a project in it, you do not need it.
 
 ## Project organization
 
