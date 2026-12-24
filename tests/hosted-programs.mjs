@@ -501,7 +501,7 @@ try {
     // The same through the tools: the program that only looks is offered none that change something.
     const begun = begin(CODE, 'http://localhost:43210/callback'), token = (await begun.token(await allow(an, begun, { which: 'all', may: 'edit' }))).json.access_token
     const edits = await connect(token, 'auto'), offered = (await edits.client.listTools()).tools
-    assert.deepEqual(offered.map((t) => [t.name, t.annotations.readOnlyHint]), [...TOOLS, ...CHANGING].filter((t) => !['add_model', 'workshop_request'].includes(t.name)).map((t) => [t.name, !t.changes]))
+    assert.deepEqual(offered.map((t) => [t.name, !!t.annotations.readOnlyHint]), [...TOOLS, ...CHANGING].filter((t) => !['add_model', 'workshop_request'].includes(t.name)).map((t) => [t.name, !t.changes]))
     assert(edits.client.getInstructions().split('\n')[0].length <= 512 && /undo_changes takes one back/.test(edits.client.getInstructions()))
     const go = async (name, args) => { const r = await edits.call(name, { project: ofAn, ...args }); assert.equal(r.refused, undefined, name + ': ' + r.refused); return r.data }
     const started = await go('studio_start', {})

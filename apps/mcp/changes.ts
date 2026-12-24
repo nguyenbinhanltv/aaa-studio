@@ -9,7 +9,7 @@ import { ShaderPreset, SkillPreset } from '../api/presets.ts'
 import { ask } from './reach.ts'
 import { CLIP, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
 
-const test = z.boolean().default(false).describe('true: say what it would do, and change nothing.')
+const test = z.boolean().default(false).describe('true: only say what it would do.')
 const Made = {
   project: z.string(),
   saved: z.boolean().describe('false for a try, and when everything was so already.'),

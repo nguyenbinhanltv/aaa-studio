@@ -45,7 +45,7 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
 })
 
 // ---- The project a call means -------------------------------------------------------------------------------------
-export const project = z.string().max(64).optional().describe('The id of the project; left out, the one studio_start names as "project".')
+export const project = z.string().max(64).optional().describe('Its id; left out, the one studio_start names.')
 export async function chosen(id?: string) {
   const { project, account } = reached(), named = id ?? project
   if (named) return named
@@ -102,6 +102,8 @@ const Entry = z.strictObject({
   triangles: z.number().int().optional(),
   bones: z.number().int().optional(),
 })
+/** What there is of an item: it is no effect and no sound. */
+const ItemEntry = Entry.omit({ group: true, seconds: true, from: true, placeable: true, size: true, largest: true, follows: true, colors: true, fixed: true, level: true })
 const FIELDS = Object.keys(Entry.shape) as (keyof typeof Entry.shape)[]
 /** A line of a list: what tells one entry from another. */
 function entry(list: List, x: Record<string, unknown>): z.input<typeof Entry> {
@@ -155,7 +157,7 @@ function byWeight(clips: z.input<typeof Shown>[], room: number) {
   return pages
 }
 /** What a tool says of the clip it takes. */
-export const CLIP = 'The name of one of its clips, or what people call it where that fits only one, such as "slash_01" or "level slash".'
+export const CLIP = 'One of its clips, by its name or as people call it: "slash_01", "level slash".'
 /** The clip that is meant by its name or by what people call it; refused with those that fit when it is not one. */
 export function clipOf<C extends { name: string }>(item: string, clips: C[], said: string) {
   const r = clipNamed(clips, said)
@@ -312,7 +314,7 @@ export const TOOLS: Tool[] = [
     example: { item: 'knight', clip: 'slash_01' },
     output: z.strictObject({
       project: z.string(),
-      item: Entry,
+      item: ItemEntry,
       groups: z.record(z.string(), z.number().int()).optional().describe('How many clips each group has.'),
       rates: z.record(z.string(), z.number().int()).optional().describe('How many clips play at each number of frames a second.'),
       moves: z.array(z.strictObject({ id: z.string(), name: z.string(), nameVi: z.string().optional(), fps: z.number(), frames: z.number().int() })).optional().describe('Attacks that bring their own effects.'),

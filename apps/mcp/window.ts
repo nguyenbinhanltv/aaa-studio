@@ -74,16 +74,16 @@ function hidden(does: string, args: Record<string, unknown>, id: string): Promis
 }
 
 // ---- What they take and answer --------------------------------------------------------------------------------------
-const window = z.string().max(12).optional().describe('Which window, such as "w1", where the user opened several.')
-const which = z.string().max(64).optional().describe('Only a window with this project; left out, the window that is open to you, whatever its project.')
+const window = z.string().max(12).optional().describe('Such as "w1", where the user opened several.')
+const which = z.string().max(64).optional().describe('Only a window with this project; left out, any that is open to you.')
 const place = {
-  item: z.string().max(120).optional().describe('The id of an item, as list_contents gives it; left out, the one on the stage.'),
+  item: z.string().max(120).optional().describe('The id of an item; left out, the one on the stage.'),
   clip: z.string().max(120).optional().describe(CLIP + ' It stands still at "frame".'),
-  frame: z.number().int().nonnegative().optional().describe('The frame of the clip, at the clip\'s own frames a second; 0 when left out.'),
-  move: z.string().max(120).optional().describe('The id of a move with its effects, in place of a clip.'),
-  step: z.number().int().nonnegative().optional().describe('How far into the move, in steps of 1/60 s.'),
-  camera: z.enum(['full', 'portrait', 'back']).optional().describe('From where: "full" the whole body from the front, "portrait" close to the head, "back" the whole body from behind. Left out, as the window has it.'),
-  ground: z.enum(['light', 'dark']).optional().describe('What it stands on and before, with the light that goes with it. There is no other colour.'),
+  frame: z.number().int().nonnegative().optional().describe('Of the clip, at its own frames a second; 0 when left out.'),
+  move: z.string().max(120).optional().describe('A move with its effects, by its id, in place of a clip.'),
+  step: z.number().int().nonnegative().optional().describe('Into the move, in steps of 1/60 s.'),
+  camera: z.enum(['full', 'portrait', 'back']).optional().describe('"full": all of it from the front; "portrait": close to the head; "back": from behind. Left out, as the window has it.'),
+  ground: z.enum(['light', 'dark']).optional().describe('The stage and its light; there is no other colour.'),
 }
 const workspace = z.enum(['character', 'animation', 'vfx', 'sfx', 'library', 'arena', 'charakuru']).optional().describe('The workspace to show; left out, one that fits the place.')
 const Where = {

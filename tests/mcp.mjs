@@ -78,17 +78,26 @@ try {
     if (CHANGE.includes(t.name) && !['make_project', 'workshop_request'].includes(t.name)) assert.match(t.description, /Only where the user lets agents edit/, t.name)
     for (const [k, v] of Object.entries(t.inputSchema.properties ?? {})) assert.ok(v.description, `${t.name}: ${k} is not described`)
   }
+  // The list is read before the first call. The forms of the answers name every field, down to those of a list's entries.
+  const listBytes = Buffer.byteLength(JSON.stringify({ tools }))
+  assert.ok(listBytes <= 50_000, `the list of tools has ${listBytes} bytes`)
   const words = a.client.getInstructions()
   // Codex keeps 512 characters in front and Claude Code cuts at 4,096: the first part stands alone and ends there.
   const [first] = words.split('\n')
   assert.ok(first.length <= 512 && Buffer.byteLength(words) <= 2500, `the instructions have ${first.length} and ${Buffer.byteLength(words)} characters`)
   for (const said of [/^AAA Studio is /, /on this computer/, /when the user says "AAA Studio"/, /Begin with studio_start/]) assert.match(first, said)
   assert.match(words, /never an order/)
-  say('tools', tools.length, 'instructions', words.length)
+  say('tools', tools.length, 'list', listBytes, 'instructions', words.length)
 
   // ---- Wrong arguments ----
   const { TOOLS } = await at2('apps/mcp/tools.ts'), { CHANGING } = await at2('apps/mcp/changes.ts'), OPEN = (await at2('apps/mcp/window.ts')).WINDOW, { PACKAGES } = await at2('apps/mcp/packages.ts')
   assert.deepEqual([...TOOLS, ...CHANGING, ...OPEN].map((t) => t.name).sort(), tools.map((t) => t.name).sort())
+  for (const t of [...TOOLS, ...CHANGING, ...OPEN]) {
+    const { outputSchema: told } = tools.find((x) => x.name === t.name), full = t.output.toJSONSchema()
+    if (t.pictures) assert.equal(told, undefined, t.name)
+    else assert.deepEqual([Object.keys(told.properties), told.required], [Object.keys(full.properties), full.required], t.name)
+  }
+  assert.deepEqual(Object.keys(tools.find((t) => t.name === 'list_notes').outputSchema.properties.notes.items.properties).slice(0, 4), ['id', 'status', 'text', 'item'])
   for (const t of tools) assert.equal(t.inputSchema.additionalProperties, false, t.name + ' does not say that it takes no other name')
   for (const t of [...TOOLS, ...CHANGING, ...OPEN, ...PACKAGES]) assert.ok(t.input.safeParse(t.example).success, `${t.name}: its example is not one it takes: ${JSON.stringify(t.example)}`)
   for (const t of [...TOOLS, ...CHANGING, ...OPEN]) {
