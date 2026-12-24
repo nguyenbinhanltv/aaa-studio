@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "aaa-studio-online": { "type": "http", "url": "https://studio3d.alandev.io.vn/mcp" }
+  }
+}
