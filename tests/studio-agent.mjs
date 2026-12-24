@@ -1,5 +1,5 @@
 // An agent in a window of the Studio (docs/planning/agent-access.md, AX6): the switch, the calls, the end of them.
-//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|tools]
+//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|tools|own]
 // Port 14292 (or STUDIO_AGENT_PORT, to run parts beside each other), a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused.
 //   marks    each command the Studio has, in every workspace and effect room, says in apps/studio/agent/marks.ts whether an
 //            agent may look with it, change with it or not use it, and no mark is left of a command that went
@@ -15,9 +15,11 @@
 //            no speed; without a call it rests
 //   tools    the task T2 of the plan through the MCP server: an effect placed at frame 20 of a clip, saved, seen in the
 //            user's window, and in a hidden browser when none is open
+//   own      no Studio runs (AX12): the picture comes from one the tools start themselves, its link names the user's, and
+//            nothing goes on once the program has ended; without a browser there is the link in place of the picture
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
@@ -28,7 +30,7 @@ import { pathToFileURL } from 'node:url'
 import { markOf } from '../apps/studio/agent/marks.ts'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|tools]', true)
+const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|tools|own]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
@@ -66,6 +68,16 @@ const refused = async (does, args, words, status = 409) => {
 const until = async (what, is, ms = 10000) => {
   for (const end = Date.now() + ms; !(await is()); await new Promise((ok) => setTimeout(ok, 50))) assert.ok(Date.now() < end, what)
 }
+
+const alive = (pid) => {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+/** The MCP library's client, from the packages of apps/. */
+const at = (file) => import(pathToFileURL(join(repo, 'apps/node_modules/@modelcontextprotocol/client/dist', file)).href)
 
 let browser
 const clients = []
@@ -379,7 +391,6 @@ try {
   }
 
   if (wants('tools')) {
-    const at = (file) => import(pathToFileURL(join(repo, 'apps/node_modules/@modelcontextprotocol/client/dist', file)).href)
     const { Client } = await at('index.mjs'), { StdioClientTransport } = await at('stdio.mjs')
     const client = new Client({ name: 'codex-mcp-client', version: '1' })
     clients.push(client)
@@ -429,8 +440,46 @@ try {
     for (const tool of ['take_picture', 'window_open']) assert.match((await call(tool, { item: 'hiyuki', clip: 'sheathe' })).bad, /3 clips of hiyuki fit "sheathe"/)
     assert.equal((await good('window_open', { item: 'hiyuki', clip: 'heavy downward cut', frame: 40 })).data.clip.name, 'HYK_H1')
     assert.match((await call('take_picture', { item: 'ta-hoi-yen' })).bad, /keeps this model to themself/)
+    // A move that brings a dark sky with it: the light ground is set and does not show, and the answer says so.
+    const swung = await good('take_picture', { item: 'hiyuki', clip: 'HYK_H1', frame: 40, ground: 'light' })
+    assert.deepEqual([swung.data.ground, /in dark surroundings the move brings/.test(swung.data.shown)], ['light', true], swung.data.shown)
     await p.close()
     say('T2: placed, saved and seen in two calls, with a window and without')
+  }
+
+  if (wants('own')) {
+    // No Studio runs at the address: a picture all the same, from one of the agents' own, which ends with them (AX12).
+    const NOWHERE = 'http://127.0.0.1:9'
+    const { Client } = await at('index.mjs'), { StdioClientTransport } = await at('stdio.mjs')
+    const start = async (env) => {
+      const client = new Client({ name: 'claude-code', version: '1' }, {})
+      clients.push(client)
+      const line = new StdioClientTransport({ command: 'node', args: [join(repo, 'apps/mcp/index.mjs')], cwd: tmp.path, env: { ...process.env, STUDIO: NOWHERE, ...env }, stderr: 'ignore' })
+      await client.connect(line)
+      return { client, pid: line.pid, call: (name, args) => client.callTool({ name, arguments: args }, { timeout: 90000 }) }
+    }
+    // What this program started, as its children's command lines.
+    const children = (pid) => (process.platform === 'win32' ? '' : spawnSync('pgrep', ['-P', String(pid)]).stdout.toString()).split('\n').filter(Boolean)
+    const a = await start({})
+    const place = { item: 'hiyuki', clip: 'cheer', frame: 20, camera: 'back', ground: 'dark' }
+    // A busy computer may need longer for the first than an agent's program waits: it says so, and the second comes sooner.
+    let r = await a.call('take_picture', place)
+    if (r.isError) assert.match(r.content[0].text, /not ready in time.*Try once more.*The link to that place, for the user: http:\/\/127\.0\.0\.1:9\/\?/), (r = await a.call('take_picture', place))
+    assert.ok(!r.isError, r.content[0].text)
+    const data = JSON.parse(r.content[0].text)
+    assert.match(data.shown, /^Below: HIYUKI at frame 20 of cheer, from behind, all of it, on the dark ground\. Taken in a hidden browser.*The user's Studio does not run: for the link they start it first/)
+    assert.ok(data.open.startsWith(NOWHERE + '/?') && r.content.find((c) => c.type === 'image').data.length > 5000, data.open)
+    assert.match((await a.call('window_state', {})).content[0].text, /The Studio does not run at/)
+    const mine = children(a.pid)
+    await a.client.close()
+    for (let n = 0; n < 50 && mine.some((pid) => alive(+pid)); n++) await new Promise((done) => setTimeout(done, 100))
+    assert.deepEqual(mine.filter((pid) => alive(+pid)), [], 'something the program started goes on without it')
+    // No browser may start: the link, and nothing said about how it looks.
+    const b = await start({ CHROME_CHANNEL: 'chrome-canary' })
+    const blind = await b.call('take_picture', { item: 'hiyuki', clip: 'cheer', frame: 20 })
+    if (blind.isError) assert.match(blind.content[0].text, /did not take the picture\..*The link to that place, for the user: http:\/\/127\.0\.0\.1:9\/\?project=studio-demo&item=hiyuki&clip=cheer&t=0\.3333$/)
+    else say('own: this computer has Chrome Canary, so the refusal is not tried')
+    say('own: a picture without a Studio, the link without a browser, nothing left running')
   }
 
   assert.deepEqual(leaks, [], 'the page asked for something off this machine')

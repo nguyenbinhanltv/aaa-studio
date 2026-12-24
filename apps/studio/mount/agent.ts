@@ -26,6 +26,7 @@ export function agentWindow(o: {
   state: Pick<AgentHost, "snapshot" | "restore" | "link">;
   /** A copy of the next frame drawn. */
   frame: AgentHost["frame"];
+  dark: AgentHost["dark"];
   /** Nothing of the project sounds. */
   hush(on: boolean): void;
   /** The user is writing a note; the user has the fight. */
@@ -37,6 +38,7 @@ export function agentWindow(o: {
     project: o.project,
     clips: o.tl.list,
     frame: o.frame,
+    dark: o.dark,
     item: () => ({ id: o.cast.item.id, name: o.cast.item.name }),
     knows: (id) => !!o.cast.find(id),
     moves: () => o.moves.of().map(({ id, name }) => ({ id, name })),

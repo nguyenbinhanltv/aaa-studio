@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util'
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { local, stop } from './api.ts'
+import { stopStudio } from './studio.ts'
 import { CHANGE, DATA, FIND, HOW, build } from './build.ts'
 import { CHANGING } from './changes.ts'
 import { PACKAGES } from './packages.ts'
@@ -37,7 +38,7 @@ const skills = await loadSkills(fileURLToPath(new URL('../../.agents/skills', im
 const tools = opt.packages ? [...TOOLS, ...CHANGING, ...WINDOW, ...PACKAGES] : [...TOOLS, ...CHANGING, ...WINDOW]
 serveStdio(() => {
   const server = build(local(opt.project), tools, { instructions: INSTRUCTIONS, ...(skills && { extensions: [skills] }) })
-  server.server.onclose = stop
+  server.server.onclose = () => (stop(), stopStudio())
   return server
 })
 console.error('aaa-studio: ready')
