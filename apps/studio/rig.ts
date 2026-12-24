@@ -169,7 +169,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       was = mode;
     clear();
     skins = find();
-    held.clear();
+    letGo(skins);
     [skeletonOn, socketsOn, gazeOn] = [false, false, false];
     findHead();
     void warm();
@@ -178,6 +178,16 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     if (on[2]) setGaze(true);
     setMode(was);
     draw();
+  }
+  /** Every blendshape held on a mesh that is not one of `stay` goes back to the value it had. The same body read again keeps
+   *  its own: they were forgotten there and yet stayed on the face, with no button to give them back. */
+  function letGo(stay: Skin[] = []) {
+    for (const m of [...orig.keys()]) {
+      if (stay.some((s) => s.mesh === m)) continue;
+      for (const i of [...(held.get(m)?.keys() ?? [])]) set(m, i, null);
+      held.delete(m);
+      orig.delete(m);
+    }
   }
   const skeletons = () => [...new Set(skins.map((s) => s.skeleton))];
 
@@ -750,8 +760,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       setSockets(false);
       setGaze(false);
       setMode("base");
-      held.clear();
-      orig.clear();
+      letGo();
       seenKey = "";
       drawBar();
       if (shown.peek()) refresh();

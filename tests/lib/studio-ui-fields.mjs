@@ -24,7 +24,8 @@
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
 //             each in its workspace; 60 input events of one drag are 1 entry; Ctrl+Z in a text field is the field's own
 //   give back the button that gives a row's value back is off, and says so, while the value is as it was: blendshapes, the
-//             uniforms; on for the row that was set and for no other; pressed, the slider has the focus
+//             uniforms; on for the row that was set and for no other; pressed, the slider has the focus. Đọc lại keeps
+//             what is held, and its button; another item lets it go
 //   toasts    "Trả hết" and deleting a preset come back from the message's "Hoàn tác", and the message goes when
 //             Ctrl+Z took the step back instead (Chuyển động's "Xóa"
 //             is no longer checked: since 2026-12-21 no item left has feet the motion lab finds, so its table stays empty)
@@ -393,13 +394,24 @@ export async function fields({ open, outDir, errors }) {
   report.back.given = { ...(await backs('rig.release')), focus: await row.evaluate((s) => s === document.activeElement), value: await row.inputValue() }
   await page.keyboard.press('Control+z'); await wait(300)
   report.back.undone = await backs('rig.release')
-  await ev((a) => window.__studio.commands.run('rig.release', a), { mesh: morph.mesh, name: morph.shape })
+  // The same body read again: the value stayed on the face, and its button went off.
+  const value = () => ev(([m, s]) => window.__studio.rig.value(m, s), [morph.mesh, morph.shape])
+  await ev(() => window.__studio.commands.run('rig.reread')); await wait(400)
+  report.back.reread = { ...(await backs('rig.release')), value: await value() }
+  await ev((a) => window.__studio.commands.run('rig.release', a), { mesh: morph.mesh, name: morph.shape }); await wait(200)
+  report.back.free = await value()
+  await ev(([m, s]) => window.__studio.rig.hold(m, s, 0.9), [morph.mesh, morph.shape])
+  await choose('tacet'); await choose(morphItem); await wait(600)
+  report.back.away = [await value(), (await backs('rig.release')).on]
   say('give back', JSON.stringify(report.back))
   const { uniforms, shapes, set: one, given, undone: held } = report.back
   for (const [what, x] of Object.entries({ uniforms, shapes })) assert(!x.on.length && x.off > 0 && x.why === WHY, `${what} as they were, and yet a button to give one back: ` + JSON.stringify(x))
   assert.deepEqual([one.on, one.off], [[morph.shape], shapes.off - 1], 'one blendshape set: the buttons that are on')
   assert(!given.on.length && given.focus, 'given back by the keyboard: ' + JSON.stringify(given))
   assert.deepEqual(held.on, [morph.shape], 'Ctrl+Z holds it again, its button stays off')
+  const { reread, free, away } = report.back
+  assert(reread.on.length === 1 && reread.value > free, 'Đọc lại forgets a blendshape that is held, and leaves it on the face: ' + JSON.stringify(reread))
+  assert.deepEqual(away, [free, []], 'another item, and back: the blendshape is still held')
 
   // ---- "Hoàn tác" in the message --------------------------------------------------------------------------------
   const undoToast = (text) => page.locator('[data-ui="toasts"] [data-hook="toast"]', { hasText: text }).getByRole('button', { name: 'Hoàn tác' })
