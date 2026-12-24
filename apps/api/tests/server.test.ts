@@ -103,7 +103,7 @@ else {
       const { rows: words } = await c.query("select c.conrelid::regclass::text t, a.attname from pg_constraint c join pg_attribute a on a.attrelid=c.conrelid and a.attnum=any(c.conkey) where c.contype='p' and c.connamespace='public'::regnamespace and a.atttypid='text'::regtype and a.attcollation<>(select oid from pg_collation where collname='C')")
       assert.deepEqual(words, [], 'a key ordered as words, not as bytes')
       // Again changes nothing; two at once wait for each other.
-      assert.deepEqual(await Promise.all([migrate(owner), migrate(owner)]), [4, 4])
+      assert.deepEqual(await Promise.all([migrate(owner), migrate(owner)]), [5, 5])
     } finally {
       await c.end()
     }

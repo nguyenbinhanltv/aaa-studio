@@ -78,7 +78,8 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
     return Buffer.concat(parts).toString()
   }
   const answer = async (res: ServerResponse, r: Response) => {
-    res.writeHead(r.status, { ...Object.fromEntries([...r.headers].filter(([k]) => k !== 'set-cookie')), 'Cache-Control': 'no-store' })
+    r.headers.forEach((value, name) => name !== 'set-cookie' && res.setHeader(name, value))
+    res.writeHead(r.status, { 'Cache-Control': 'no-store' })
     if (!r.body) return void res.end()
     await pipeline(Readable.fromWeb(r.body as import('node:stream/web').ReadableStream), res).catch(() => void res.destroy())
   }

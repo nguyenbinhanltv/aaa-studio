@@ -2,7 +2,7 @@
 // Studio with a key or a token of an account (remote.ts). Each answer belongs to the row of the same name in routes/store.ts.
 import type { z } from 'zod'
 import { contractOf, inspect, list } from './catalog.ts'
-import { inboxOf, settings } from './changes.ts'
+import { settings } from './changes.ts'
 import { contents, history } from './contents.ts'
 import { ensure, fingerprint, type Store, type Tx } from './db.ts'
 import { headOf, savedAt } from './editor.ts'
