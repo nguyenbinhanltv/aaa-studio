@@ -2,6 +2,7 @@
 // and for a program that may edit those of changes.ts. Who calls, and what they may, was decided before
 // (apps/host/programs.ts, apps/api/remote.ts). It keeps no session: every request is answered by a server of its own.
 import { createMcpHandler } from '@modelcontextprotocol/server'
+import { ZodError } from 'zod'
 import { Fault } from '../api/db.ts'
 import { failureOf } from '../api/faults.ts'
 import { REMOTE, type Closed, type Remote, type RemoteName } from '../api/remote.ts'
@@ -58,7 +59,7 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
     try {
       return await work()
     } catch (e) {
-      const no = e instanceof Fault && failureOf(e)
+      const no = (e instanceof Fault || e instanceof ZodError) && failureOf(e)
       throw no ? new Refused(`${no.message} ${no.hint} (${no.code})`) : e
     }
   }

@@ -218,7 +218,8 @@ export function failureOf(error: unknown): Failure | undefined {
   const as = (code: Code, message = refusalOf(code).message, fields: PropertyKey[][] = []): Failure => ({ ...refusalOf(code), code, message, fields })
   if (e?.name === 'ZodError' && e.issues) {
     const [first] = e.issues
-    return as('BAD_INPUT', `${refusalOf('BAD_INPUT').message} ${first.path.length ? first.path.join('.') + ': ' : ''}${first.message}.`, e.issues.map((i) => i.path))
+    // Where the form was known, wrong.ts has said what to send instead (form.ts).
+    return as('BAD_INPUT', `${refusalOf('BAD_INPUT').message} ${e.said ?? `${first.path.length ? first.path.join('.') + ': ' : ''}${first.message}.`}`, e.issues.map((i) => i.path))
   }
   if (error instanceof SyntaxError) return as('BAD_INPUT', 'The body is not JSON.')
   if (known(e?.code)) return as(e.code, e.message)

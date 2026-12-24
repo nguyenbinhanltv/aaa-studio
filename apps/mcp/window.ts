@@ -101,6 +101,7 @@ export const WINDOW: Tool[] = [
       window,
       project: which,
     }),
+    example: { commands: 'camera' },
     output: z.object({
       ...Where,
       commands: z
@@ -125,6 +126,7 @@ export const WINDOW: Tool[] = [
     title: 'Open a place in the user\'s window',
     description: 'Shows an item in the user\'s window, at a frame of a clip or a step of a move, so that the user sees what you talk about. Answers where the window is then. It saves nothing.',
     input: z.object({ ...place, workspace, window, project: which }),
+    example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back' },
     output: z.object(Where),
     run: async ({ window, project, ...args }, by) => at(await inWindow('open', args, { window, project }, by)),
   }),
@@ -139,6 +141,7 @@ export const WINDOW: Tool[] = [
       window,
       project: which,
     }),
+    example: { command: 'camera.shot', args: 'back' },
     output: z.object({
       window: z.string().optional(),
       ran: z.string(),
@@ -162,6 +165,7 @@ export const WINDOW: Tool[] = [
     description:
       'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.',
     input: z.object({ ...place, hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
+    example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back' },
     output: z.object({ ...Where, shown: z.string().describe('Where it was taken, or why it is not here.') }),
     async run({ window, project, hidden: apart, ...args }, by) {
       const id = await chosen(project)
@@ -185,6 +189,7 @@ export const WINDOW: Tool[] = [
     title: 'What a frame costs',
     description: 'Measures the stage of the user\'s window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. To know what a placed effect costs, compare a frame where it shows with one before it begins; never take it out of the project for that.',
     input: z.object({ ...place, window, project: which }),
+    example: { item: 'knight', clip: 'slash_01', frame: 40 },
     output: z.object({
       window: z.string().optional(),
       frame: z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() }).describe('One frame; programs, geometries and textures are all the renderer holds.'),

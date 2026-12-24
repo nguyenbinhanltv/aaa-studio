@@ -1,14 +1,15 @@
 // What a program that looks is answered, whoever asks: the local API with a project's read key (server.ts), and a hosted
 // Studio with a key or a token of an account (remote.ts). Each answer belongs to the row of the same name in routes/store.ts.
-import type { z } from 'zod'
+import { z } from 'zod'
 import { contractOf, inspect, list } from './catalog.ts'
 import { settings } from './changes.ts'
 import { contents, history } from './contents.ts'
 import { ensure, fingerprint, type Store, type Tx } from './db.ts'
 import { headOf, savedAt } from './editor.ts'
+import { inWords, noStrays } from './form.ts'
 import { signed, type Notes } from './notes.ts'
 import { editableProject, projectInfo } from './packages.ts'
-import type { Route, STORE } from './routes/index.ts'
+import { isBytes, type Route, type STORE } from './routes/index.ts'
 
 /** A look into one project. */
 export interface Look {
@@ -23,11 +24,31 @@ type Rows = typeof STORE
 type Out<T> = T extends Record<string, z.ZodType> ? { [K in keyof T]: z.output<T[K]> } : {}
 /** What came in the path and the query of a row, as the row says it is. */
 export type Given<N extends keyof Rows> = Out<Rows[N] extends { params: infer T } ? T : {}> & Out<Rows[N] extends { query: infer T } ? T : {}>
-export const givenTo = (row: Pick<Route, 'params' | 'query'>, params: Record<string, string>, query: URLSearchParams) =>
-  Object.fromEntries(
-    [[row.params, (n: string) => params[n]], [row.query, (n: string) => query.get(n) ?? undefined]].flatMap(([shape, value]) =>
-      Object.entries((shape ?? {}) as NonNullable<Route['params']>).map(([name, form]) => [name, form.parse((value as (n: string) => unknown)(name))])),
-  )
+/** The names of the row, and no other: one it does not have is refused (wrong.ts). */
+export function givenTo(row: Pick<Route, 'params' | 'query' | 'example'>, params: Record<string, string>, query: URLSearchParams) {
+  const take = (shape: Route['params'] = {}, given: Record<string, unknown>, example?: unknown) => {
+    const form = z.strictObject(shape), r = form.safeParse(given)
+    if (!r.success) throw inWords(r.error, form, given, example)
+    return r.data
+  }
+  return {
+    ...take(row.params, Object.fromEntries(Object.keys(row.params ?? {}).map((n) => [n, params[n]])), row.example.params),
+    ...take(row.query, Object.fromEntries([...new Set(query.keys())].map((n) => [n, query.get(n)])), row.example.query),
+  }
+}
+/** The work of a row that takes a body: a name it does not have is refused before anything is done, and a body of another
+ *  form is told what to send. */
+export async function withBody<T>(row: Pick<Route, 'body' | 'example'>, body: unknown, work: () => T): Promise<Awaited<T>> {
+  const form = row.body
+  if (!form || isBytes(form) || body === undefined) return await work()
+  noStrays(form, body, row.example.body)
+  try {
+    return await work()
+  } catch (e) {
+    // An error over a body that is as the row says is about something else.
+    throw form.safeParse(body).success ? e : inWords(e, form, body, row.example.body)
+  }
+}
 
 export async function capabilities(s: Tx, p: string, access: 'owner' | 'read' | 'agent', storage: 'sqlite' | 'postgresql') {
   const info = await projectInfo(p, s)

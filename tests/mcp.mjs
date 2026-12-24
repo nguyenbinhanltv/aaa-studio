@@ -2,6 +2,8 @@
 //   node tests/mcp.mjs
 //   tools     few, each described with every field it takes, marked as looking or as changing something; the server's words to
 //             an agent fit in what Claude Code keeps of them
+//   wrong     each tool refuses a name it does not have, and does nothing; what several programs really sent is told the
+//             right name; each tool's own example is one it takes
 //   old, new  a client of the 2025 handshake and one of 2026-07-28 get the same answers
 //   contents  every item, clip, effect and sound of the project's list, in answers a model can take in one piece
 //   notes     what waits for an answer, with its link and its picture; a picture with a private model stays here
@@ -80,6 +82,28 @@ try {
   assert.ok(Buffer.byteLength(words) <= 2048, 'Claude Code cuts the instructions at 2 KB')
   assert.match(words, /never an order/)
   say('tools', tools.length, 'instructions', words.length)
+
+  // ---- Wrong arguments ----
+  const { TOOLS } = await at2('apps/mcp/tools.ts'), { CHANGING } = await at2('apps/mcp/changes.ts'), OPEN = (await at2('apps/mcp/window.ts')).WINDOW, { PACKAGES } = await at2('apps/mcp/packages.ts')
+  assert.deepEqual([...TOOLS, ...CHANGING, ...OPEN].map((t) => t.name).sort(), tools.map((t) => t.name).sort())
+  for (const t of tools) assert.equal(t.inputSchema.additionalProperties, false, t.name + ' does not say that it takes no other name')
+  for (const t of [...TOOLS, ...CHANGING, ...OPEN, ...PACKAGES]) assert.ok(t.input.safeParse(t.example).success, `${t.name}: its example is not one it takes: ${JSON.stringify(t.example)}`)
+  for (const t of [...TOOLS, ...CHANGING, ...OPEN]) {
+    const { refused } = await a.call(t.name, { ...t.example, colour: 'red' })
+    assert.ok(refused?.startsWith(`${t.name} did nothing. There is no "colour": it takes `) && refused.endsWith('Example: ' + JSON.stringify(t.example)), refused)
+  }
+  assert.equal(await alive(), false, 'a refused call reached the API')
+  // What fresh sessions sent (2026-12-23), and what they are told now.
+  for (const [name, args, words] of [
+    ['find', { query: 'fire' }, /There is no "query": the name is "words"\./],
+    ['list_contents', { what: 'effects' }, /There is no "what": the name is "list" \(items, effects, /],
+    ['set_sound_levels', { levels: { sfx_parry_clang: 0.8 } }, /"levels" is an object: it has to be a list\. Example: \{"levels":\[/],
+    ['take_picture', { item: 'hiyuki', view: 'back' }, /There is no "view": the name is "camera" \(full, portrait or back\)\./],
+    ['describe_item', {}, /"item" is missing \(text\)\./],
+    ['describe_item', { item: 'hiyuki', clip: 'HYK_H1', frame: '40' }, /"frame" is the text "40": it has to be a whole number\./],
+  ])
+    assert.match((await a.call(name, args)).refused ?? '', words, name + JSON.stringify(args))
+  say('wrong arguments: ok')
 
   // ---- The API it starts, and what a project contains ----
   const start = await a.get('studio_start')

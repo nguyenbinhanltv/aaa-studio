@@ -17,7 +17,7 @@ import { CHANGING, once } from './changing.ts'
 import { index } from './contents.ts'
 import { author, editor } from './editor.ts'
 import { hangUp, tellSaves } from './events.ts'
-import { LOOKING, capabilities, givenTo, type Given, type Look } from './looking.ts'
+import { LOOKING, capabilities, givenTo, withBody, type Given, type Look } from './looking.ts'
 import { takeModel } from './uploads.ts'
 import { notesStore } from './notes.ts'
 import { describeProjects } from './registry.ts'
@@ -138,7 +138,10 @@ async function answer(c: Call, method: string, path: string): Promise<{ row?: Ro
   if (mine && role === 'agent' && row.agent === 'edit') ensure((await mayEdit(s, p)) === 'edit', 'AGENTS_LOOK_ONLY')
   if (row?.api === P + 'editor') {
     ensure(mine && (await editableProject(s, p)), 'FORBIDDEN')
-    return { row, result: await editor(s, c.contract, method === 'POST' ? body : undefined, p, c.by) }
+    const work = () => editor(s, c.contract, method === 'POST' ? body : undefined, p, c.by)
+    // One address, a row for each action: of the one that was meant, for what is said about its body.
+    const of = method === 'POST' && find('api', method, addressOf(row.api, { project: p })).map((h) => ROUTES[h.name]).find((r) => (r.body as z.ZodObject).shape.action?.value === (body as { action?: unknown } | null)?.action)
+    return { row, result: await (of ? withBody(of, body, work) : work()) }
   }
   // An owner is told that an address is not there; the other keys, that they may not.
   if (method === 'GET' && role !== 'worker') ensure(row && mine, (row && row.refused) ?? 'NOT_FOUND')
@@ -146,7 +149,7 @@ async function answer(c: Call, method: string, path: string): Promise<{ row?: Ro
   const reply = async (t: Tx) => {
     ensure(row && mine, 'NOT_FOUND')
     const a = givenTo(row, hit.params, url.searchParams)
-    return (ANSWER[hit.name as Inside] as (c: Call<Tx>, a: unknown) => unknown)({ ...c, s: t }, a)
+    return withBody(row, body, () => (ANSWER[hit.name as Inside] as (c: Call<Tx>, a: unknown) => unknown)({ ...c, s: t }, a))
   }
   if (row && mine && !row.once) return { row, result: await reply(s) }
   // A write that is done once: the same key and the same content get the first answer again.

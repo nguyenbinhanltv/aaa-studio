@@ -5,10 +5,11 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {readSettings} from './store/settings.mjs';
 import {workshopRefusal} from '../faults.ts';
+import {noStrays} from '../form.ts';
 
 // Where the routes are mounted for the request being served. The engine's own server answers under /api; the Studio
 // (apps/api/avatar/studio.mjs) mounts them under /studio-api/v1/projects/<project>/avatars and names the address the
-// agent calls back (round A2). The URLs in the answers follow the mount.
+// agent calls back (round A2). The URLs in the answers follow the mount. `row`: the call's, in the table of addresses.
 const mount=new AsyncLocalStorage();
 export const withMount=(m,fn)=>mount.run(m,fn);
 export const charactersBase=()=>mount.getStore()?.characters??'/api/characters';
@@ -85,6 +86,11 @@ export function sendJSON(res,status,data){
  res.end(JSON.stringify(data));
 }
 export async function sendError(res,error,root){
+ // A name the row of the call does not have: for a program, so in no language of the workshop's.
+ if(error?.name==='ZodError'&&error.said){
+  const code=mount.getStore()?.row?.errors?.includes('invalid_setting')?'invalid_setting':'bad_request';
+  return refuse(res,code,workshopRefusal(code).message+' '+error.said);
+ }
  // A Fault of the store below (../db.ts) has its code as its message; ../faults.ts has the words.
  if(error?.status&&!error.code&&workshopRefusal(error.message))return refuse(res,error.message);
  const code=error?.code&&workshopRefusal(error.code)?error.code:'internal';
@@ -108,7 +114,11 @@ export async function readBody(req,limit){
 export async function readJSON(req,limit=64*1024){
  const bytes=await readBody(req,limit);
  if(!bytes.length)return {};
- try{return JSON.parse(bytes.toString('utf8'));}catch{throw new ApiError('bad_request');}
+ let body;try{body=JSON.parse(bytes.toString('utf8'));}catch{throw new ApiError('bad_request');}
+ // A name the row of the call does not have is refused, not dropped.
+ const row=mount.getStore()?.row;
+ if(row?.body)noStrays(row.body,body,row.example.body);
+ return body;
 }
 // Write to a response, waiting when its buffer is full.
 export function writer(res){

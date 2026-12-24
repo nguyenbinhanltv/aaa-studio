@@ -12,7 +12,7 @@ import { mayEdit } from './changes.ts'
 import { CHANGING, once } from './changing.ts'
 import { index } from './contents.ts'
 import { ensure, ensureRoom, Fault, fingerprint, id, Turns } from './db.ts'
-import { LOOKING, capabilities, givenTo, type Look } from './looking.ts'
+import { LOOKING, capabilities, givenTo, withBody, type Look } from './looking.ts'
 import { authorizedProjects, editableProject, projectInfo } from './packages.ts'
 import { NAMES, ROUTES, STORE, WORKSHOP, find, isWorkshop } from './routes/index.ts'
 import { openapi } from './routes/openapi.ts'
@@ -75,7 +75,7 @@ export function remote({ home, projects, origin, by, closed }: Reached) {
       return takeModel(s.files, p, file.parts, file.length)
     }
     const work = CHANGING[name as keyof typeof CHANGING] as (c: unknown, a: unknown) => Promise<unknown>
-    const go = () => work({ ...look, contract, body, by }, a)
+    const go = () => withBody(ROUTES[name], body, () => work({ ...look, contract, body, by }, a))
     if (key === undefined) return go()
     const called = id.parse(key)
     await ensureRoom(s)

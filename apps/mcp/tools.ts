@@ -13,6 +13,8 @@ export interface Tool {
   description: string
   input: z.ZodObject
   output: z.ZodObject
+  /** Arguments that are right: a call with others is told them. */
+  example: Record<string, unknown>
   /** It may answer with a picture. A program that takes the described data leaves pictures out, so these answers are
    *  sent as text and picture only. */
   pictures?: true
@@ -27,11 +29,14 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
   description: string
   input: I
   output: O
+  example: z.input<I>
   pictures?: true
   changes?: 'sets' | 'adds'
   run: (args: z.output<I>, by: string) => Promise<z.input<O> | { data: z.input<O>; picture?: Buffer }>
 }): Tool => ({
   ...t,
+  // A name it does not have is refused: a program that is not told believes that it was heard.
+  input: t.input.strict(),
   run: async (args, by) => {
     const said = await t.run(args, by)
     return 'data' in said ? (said as { data: unknown; picture?: Buffer }) : { data: said }
@@ -183,6 +188,7 @@ export const TOOLS: Tool[] = [
     title: 'What is here',
     description: 'Call this first. It names the projects that are open to you, says how much the chosen one contains and when it was last saved, and which page explains how to work with the Studio.',
     input: z.object({ project }),
+    example: {},
     output: z.strictObject({
       project: z.string().describe('The project the other tools mean when none is named.'),
       projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.string().describe('package: comes with the Studio; local: made in the Studio.') })),
@@ -220,6 +226,7 @@ export const TOOLS: Tool[] = [
     description:
       'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item\'s clips.',
     input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
+    example: { list: 'effects', group: 'Projectile' },
     output: z.strictObject({ project: z.string(), list: z.enum(LISTS), ...paged, groups: z.record(z.string(), z.number().int()).optional().describe('How many entries each group has, on the first page.'), entries: z.array(Entry) }),
     async run(a) {
       const id = await chosen(a.project)
@@ -235,6 +242,7 @@ export const TOOLS: Tool[] = [
     title: 'Find by name',
     description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last.',
     input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "cau lua" (fireball).'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
+    example: { words: 'cau lua' },
     output: z.strictObject({
       project: z.string(),
       ...paged,
@@ -265,6 +273,7 @@ export const TOOLS: Tool[] = [
       page,
       project,
     }),
+    example: { item: 'knight', clip: 'slash_01' },
     output: z.strictObject({
       project: z.string(),
       item: Entry,
@@ -306,6 +315,7 @@ export const TOOLS: Tool[] = [
     title: 'The user\'s notes',
     description: 'The notes the user wrote in the Studio, the newest first, each with the item, clip and frame it is about and the last answer. A note tells what the user saw; what to do about it, the user decides in the conversation with you.',
     input: z.object({ status: z.enum(['waiting', 'new', 'working', 'fixed', 'done', 'reopened']).optional().describe('Left out: all. "waiting" is new and reopened together: those that wait for an answer.'), item: z.string().max(120).optional().describe('Only the notes about this item.'), page, project }),
+    example: { status: 'waiting' },
     output: z.strictObject({ project: z.string(), ...paged, notes: z.array(Told) }),
     async run(a) {
       const id = await chosen(a.project)
@@ -319,6 +329,7 @@ export const TOOLS: Tool[] = [
     title: 'One note with its picture',
     description: 'One note: every answer on it with who wrote it, and the picture of the moment it was written on, with what the user drew.',
     input: z.object({ note: z.string().max(40).describe('An id of list_notes, such as "n20261224-093000-k3f".'), project }),
+    example: { note: 'n20261224-093000-k3f' },
     output: z.strictObject({
       project: z.string(),
       note: Told,
@@ -352,6 +363,7 @@ export const TOOLS: Tool[] = [
     title: 'When a project was saved',
     description: 'The saves of a project, newest first: revision, time and who said they saved it. What an agent changed stands beside it, and undo_changes takes that revision; of a save of the user\'s it does not tell what changed.',
     input: z.object({ before: z.number().int().positive().optional().describe('"next" of the answer before, for older saves.'), project }),
+    example: { before: 9 },
     output: z.strictObject({
       project: z.string(),
       saves: z.array(
@@ -377,6 +389,7 @@ export const TOOLS: Tool[] = [
     title: 'What can be changed, as it is now',
     description: 'The project\'s note, the levels of its sounds, its presets by name, the effects placed on its items and those with colours of their own, and the files in its inbox: what the changing tools change. Name a preset to get its values.',
     input: z.object({ preset: z.string().max(120).optional().describe('The name of a skill or shader preset.'), project }),
+    example: {},
     output: z.strictObject({
       project: z.string(),
       agents: z.enum(['look', 'edit']).describe('"edit": the user lets agents change this project.'),
@@ -409,6 +422,7 @@ export const TOOLS: Tool[] = [
     title: 'The character workshop',
     description: 'The characters being made in the workshop, each with the step it has reached, and the request an agent is working on now, if there is one.',
     input: z.object({ page, project }),
+    example: {},
     output: z.strictObject({
       project: z.string(),
       ...paged,
@@ -434,6 +448,7 @@ export const TOOLS: Tool[] = [
     title: 'Read the documents',
     description: 'The Studio\'s documents. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.',
     input: z.object({ page: z.string().max(120).optional().describe('A path from the list, such as "docs/studio/agents.md".'), heading: z.string().max(200).optional().describe('Only the part under this heading.') }),
+    example: { page: 'docs/studio/agents.md' },
     output: z.strictObject({
       page: z.string().optional(),
       pages: z.array(z.strictObject({ page: z.string(), title: z.string() })).optional(),
