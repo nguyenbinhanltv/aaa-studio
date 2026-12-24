@@ -4,6 +4,8 @@
 //             (perf.measureAll) first, "dtc" (initials) finds it in the first three, a locked row never comes before
 //             one that runs; the matched letters are marked (<mark class="ui-command-match">: "Đo", "tất", "cả"); Vừa
 //             dùng hides while typing; clearing the box gives the groups back, every row in place
+//   words     what a person types for a thing to do finds it, among the first three and not locked, in both languages:
+//             save, close or open the project, add a model, a screenshot, FPS, share
 //   moves     typing a space after the same words moves no row (0 childList records in the list); one keystroke's
 //             filter time is recorded, not blocking
 //   recents   a choice run with Enter comes back as "recent:camera.shot#portrait" (its argument, not its place), saved
@@ -63,6 +65,20 @@ export async function palette({ open, outDir }) {
   const typingGroups = await groups()
   const lockedFirst = rows.findIndex((r) => r.disabled), openLast = rows.findLastIndex((r) => !r.disabled)
   const initials = (await typed('dtc')).slice(0, 3).map((r) => r.id)
+  await typed('do tat ca')
+  // ---- words ----
+  report.words = {}
+  for (const [id, asked] of Object.entries({
+    'project.edit': ['luu du an', 'dong du an', 'mo du an', 'them model', 'save project', 'close project', 'open project', 'import model'],
+    'qa.shot': ['chup anh', 'screenshot'],
+    'perf.hud': ['fps'],
+    'link.copy': ['chia se', 'share'],
+  }))
+    for (const text of asked) {
+      const at = (await typed(text)).slice(0, 3).find((r) => r.id === id)
+      report.words[text] = at ? (at.disabled ? 'locked' : 'found') : 'nothing'
+    }
+  assert.deepEqual(Object.entries(report.words).filter(([, x]) => x !== 'found'), [], 'words that do not find what they ask for')
   await typed('do tat ca')
   // ---- moves: the same words again, with a space: no row moves ----
   const moved = await ev(async () => {

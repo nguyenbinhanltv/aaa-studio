@@ -95,7 +95,8 @@ export function shellCommands(o: {
   return [
     { id: "camera.shot", title: t("Camera angle"), group: t("Camera"), run: (s) => (cam.setShot(s as Shot), sync()) },
     { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
-    { id: "project.edit", title: t("Project · Assets"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async () => (await import("../project/panel")).openProject(true) },
+    // Its title says what is done there: Ctrl+K finds a command by these words ("save project" found nothing).
+    { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async () => (await import("../project/panel")).openProject(true) },
     { id: "ui.show", title: t("Open a workspace, tab, panel or floating layer"), group: t("Navigation"), run: (id) => showTarget(need(id)) },
     {
       id: "ui.toggle",

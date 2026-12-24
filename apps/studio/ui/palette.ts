@@ -48,7 +48,7 @@ export function find(cmd: string, names: Names) {
   finds.push({ cmd, ...names });
 }
 // Commands that take an argument but do something useful without one (a toggle given no side, a viewer on its list).
-const BARE = new Set(["scene.reduceFlash", "arena.ground", "skill.show"]);
+const BARE = new Set(["scene.reduceFlash", "arena.ground", "skill.show", "perf.hud"]);
 
 // Vừa dùng: { v: 2, rows: row ids, last first }. The plain array of before U3.12 held choices by their place in the
 // list, which may name another choice now, so it is not read.

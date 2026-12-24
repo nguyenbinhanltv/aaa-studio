@@ -460,7 +460,7 @@ export function mount(session: ProjectSession) {
       if (ws === "library") await libraryPart.open();
     },
   });
-  session.own(commands.add({ id: "link.copy", title: t("Copy a link to this exact place"), group: t("Navigation"), run: () => copyLink() }));
+  session.own(commands.add({ id: "link.copy", title: t("Copy a link to this exact place, to share it"), group: t("Navigation"), run: () => copyLink() }));
 
   // The address applied and the first item on stage (apps/studio/mount/startup.ts).
   const { ready, showSaved } = startUp({
