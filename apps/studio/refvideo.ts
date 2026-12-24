@@ -58,7 +58,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   video.playsInline = true;
   video.preload = "auto";
   video.hidden = true;
-  shell.prepend(video);
+  // Beside the game's canvas, not in #studio: a blend sees only what lies in its own stacking context, so Hiệu số had nothing
+  // to be blended with there.
+  shell.before(video);
 
   // ---- The drawer ----
   const file = h("input");
@@ -336,7 +338,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     empty.hidden = loaded;
     settings.hidden = readout.hidden = !loaded;
     if (had) (loaded ? openB : firstB).focus();
-    opacityRow.hidden = saved.mode !== "over";
+    // A difference is dark where the two agree only when it is whole.
+    const diff = saved.mode === "over" && saved.diff;
+    opacityRow.hidden = saved.mode !== "over" || diff;
     sizeRow.hidden = saved.mode !== "side";
     // Studio v2 L6: toggles say so with aria-pressed, beside the old class.
     for (const b of modes.querySelectorAll<HTMLElement>("[data-ref-mode]")) pressed(b, b.dataset.refMode === saved.mode);
@@ -350,8 +354,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     rate.set(fps);
     video.hidden = !loaded || !here || saved.mode === "off";
     video.classList.toggle("over", saved.mode === "over");
-    video.style.opacity = saved.mode === "over" ? String(saved.opacity) : "1";
-    video.style.mixBlendMode = saved.mode === "over" && saved.diff ? "difference" : "normal";
+    video.style.opacity = saved.mode === "over" && !diff ? String(saved.opacity) : "1";
+    video.style.mixBlendMode = diff ? "difference" : "normal";
     place();
     say();
   }

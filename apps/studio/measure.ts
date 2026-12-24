@@ -133,9 +133,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   // ---- Overlay on the stage, above the picture and the reference video, under the panels ----
   const over = h("canvas", { data: { hook: "measure-overlay" }, class: "lab-overlay", "aria-hidden": "true" });
   const og = over.getContext("2d")!;
-  const video = shell.querySelector("video.st-ref");
-  if (video) video.after(over);
-  else shell.prepend(over);
+  shell.prepend(over);
 
   let rulerOn = false,
     lineOn = false,

@@ -108,14 +108,14 @@
   max-width: 94vw;
 }
 /* The reference video (apps/studio/refvideo.ts): on the stage, under the panels, never in the way of a click. */
-#studio video.st-ref {
+video.st-ref {
   position: fixed;
   object-fit: contain;
   pointer-events: none;
   border-radius: var(--st-radius-md);
   background: var(--background);
 }
-#studio video.st-ref.over {
+video.st-ref.over {
   border-radius: 0;
   box-shadow: none;
   background: none;
