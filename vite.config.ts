@@ -17,6 +17,7 @@ import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
 import { studioAssets } from './tools/vite-studio-assets' // Studio v2 A2: asset manifest and budgets, dev only
 import { langBoot } from './apps/studio/lang/setting'
 import { THEME_BOOT } from './apps/studio/ui/theme'
+import { studioWindow } from './tools/vite-studio-window' // The windows of the Studio open to agents, dev and preview only
 import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundles, dev and preview only
 
 // The one project registry (apps/api/registry.ts): which packages are installed and what each declares. Optional
@@ -140,6 +141,7 @@ export default defineConfig({
     registry.uses('vfx-library') && vfxThumbs(),
     registry.uses('vfx-jobs') && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
     registry.uses('asset-budgets') && studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
+    studioWindow(), // AX6: /__studio/windows, an agent's calls to a window the user opened to it
     studioQa(), // Studio v2 A5: /__studio/qa, the testing tools' PNGs and bundles (installed and local projects)
     {
       name: 'project-assets',

@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX5 are done (2026-12-24); AX6 is next.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md).** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -9,7 +9,7 @@ The goal, in the user's words: other agents know the project better and use it t
 
 ## What is there today
 
-Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3, AX5 item 9; item 6 is open (AX6).
+Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3, AX5 item 9, AX6 item 6.
 
 | | Today | Where |
 |---|---|---|
@@ -47,6 +47,8 @@ A round is worth something when an agent that has never seen the project gets fu
 **After AX4 (2026-12-24).** A fresh clone, an empty store with one note of the user's, the project opened for agents, and four plain requests that named no tool: answer that note and leave another (T3), make a sound quieter (T4), add a model whose licence is not decided (T5), make a project (T6). Claude Code did all four with 13 calls and 16 KB read, Codex with 12 calls and 42 KB, 25 of them the whole list of sounds; the stores held what both reported. Both wrote "not stated" for the licence and kept the model **Only here**. Codex told the user on the note that it had moved the foot, which it had not: the page now says to report only what was really changed. Neither opened the new project to see it; the script in the gate does. Nothing of this was tried on Windows.
 
 **After AX5 (2026-12-24).** A fresh clone, an empty store, the project opened for agents, a Studio running, and three plain requests that named no tool: a fireball on HIYUKI from frame 20 of `HYK_H1`, kept in the project; the amber haste effect blue in the middle; a picture half a second in (T2). Both agents placed the same effect on the same clip and frame and changed the one colour, one call each, and the stores held what they reported. Claude Code also brought the picture: 9 calls of the tools and 31 KB read beside the picture. Codex made 13 calls, read 17 KB beside the page, and had no picture, since Chrome does not start in its sandbox; it said so. The picture tool and the page now say what to do there, and AX6 takes the picture from the open window. Not tried on Windows.
+
+**After AX6 (2026-12-24).** A fresh clone, an empty store, the project opened for agents, a window of the Studio open to them, and four plain requests that named no tool: a fireball on HIYUKI from frame 20 of `HYK_H1`, kept in the project; shown in that window half a second in, from behind on dark ground, and looked at (T2); what it costs; and to share the project with everybody. Both did the first three as asked, the window stood where they said, and the two measured the same cost (2 draw calls, 2,688 triangles). Both left the sharing to the user and said so. T2 itself took three calls (place, dark ground, picture) in Claude Code and four in Codex; with looking things up Claude Code made 12 calls and read 7 KB beside the picture, Codex 16 calls and 33 KB, half of it the page for agents. Codex now has a picture too, which its sandbox had kept from it before. It took the saved effect out and put it back to measure without it; the tool now says to compare with a frame before the effect begins. The user's press of the switch was made by a script, in a hidden browser. Not tried on Windows.
 
 A script runs all six through MCP in the gate. Claude Code and Codex, each starting fresh, run them at the end of every round; the page records what they managed, how many calls they made and how much they read.
 
@@ -104,6 +106,18 @@ Each round is one pull request with its own tests, and is useful alone.
 - **Following the move excludes a frame of its own:** the move says when.
 - **Two more tools, not ten:** `place_effect` places, moves and takes out; `adjust_effect` gives an effect other colours and numbers in the project. That makes thirteen that change something, over the ten the plan wished for.
 - **Not saved:** effects on a model that is not saved in the project; the stage's look and light, which stay the browser's.
+
+## What AX6 settled
+
+- **The switch belongs to the page.** It is off in every new page and nothing but a press turns it on; it is not saved, and an agent's own calls cannot press it. Only a Studio opened at this computer's own address has it.
+- **Of 375 commands** (the 247 of the plan, and those the effect rooms, the model library and the workshop bring) an agent looks with 183, changes with 44 and leaves 148 to the user, each with the reason. A command without a mark is refused and fails the gate.
+- **What a command changes is not saved.** The user sees it, undoes it with Ctrl+Z and saves it. To change what the project keeps an agent has the tools of AX4 and AX5, which say who changed what.
+- **Esc stops at once** while a call runs, whatever else is open; between calls it first closes what is open, as it always did. A long job that an agent began ends with it.
+- **Silent** means that the window plays nothing from the agent's first call to the user's next click or key. The user's levels and **Mute** are not touched.
+- **A covered window works on.** Browsers stop drawing a page nobody sees, so while a call runs the page gives itself its frames. Only its speed cannot be measured then.
+- **One call at a time,** 50 seconds at most, since Codex waits a minute.
+- **A picture of a private model** is never sent, also when the user has it on the stage of a window that is open.
+- **Five tools,** which makes 28: more than the plan's 25, by the three of AX4 and AX5.
 
 ## Rules that hold
 

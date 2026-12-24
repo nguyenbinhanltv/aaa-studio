@@ -157,6 +157,16 @@ export const told = (project: string, n: Note): z.input<typeof Told> => ({
   open: link(project, { item: n.item, clip: n.clip, t: n.clip && n.frame !== undefined ? seconds(n.frame, n.fps ?? 30) : undefined }),
 })
 
+/** The ids of what the user keeps to themself, a saved model's and a character's without the word before it. */
+const keptIds = (c: Awaited<ReturnType<typeof ask<'contents'>>>) => [...(c.items ?? []).filter((i) => i.private), ...(c.models ?? []).filter((m) => !m.scope), ...(c.characters ?? []).filter((m) => !m.scope)].map((m) => m.id)
+/** Whether what stands on the stage under an id is the user's own: a private model, or one the project does not know, such
+ *  as a file they opened. */
+export function privately(c: Awaited<ReturnType<typeof ask<'contents'>>>) {
+  const kept = new Set(keptIds(c))
+  const known = new Set([...(c.items ?? []).map((i) => i.id), ...(c.models ?? []).map((m) => 'model:' + m.id), ...(c.characters ?? []).map((m) => 'avatar:' + m.id)])
+  return (id: string) => !known.has(id) || kept.has(id) || kept.has(id.replace(/^(model|avatar):/, ''))
+}
+
 // ---- Changes ------------------------------------------------------------------------------------------------------
 export const Change = z.strictObject({
   ...ApiChange.shape,
@@ -321,7 +331,7 @@ export const TOOLS: Tool[] = [
       if (!n) throw new Refused(`No note "${a.note}" in ${id}. list_notes gives the ids.`)
       // A picture goes to whoever runs the agent's model, so one with a model the user keeps to themself stays here.
       const c = await ask('contents', id)
-      const mine = [...(c.items ?? []).filter((i) => i.private), ...(c.models ?? []).filter((m) => !m.scope), ...(c.characters ?? []).filter((m) => !m.scope)].map((m) => m.id)
+      const mine = keptIds(c)
       const all = JSON.stringify(n)
       const kept = mine.some((m) => all.includes(m))
       const picture = n.shot && !kept ? await ask('notes.picture', id, { params: { note: n.id } }) : undefined

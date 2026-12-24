@@ -1,0 +1,292 @@
+// What an agent can do in a window of the Studio (docs/planning/agent-access.md, AX6): see where it is, open a place in it,
+// run a command of the table (marks.ts), take a picture of the stage, measure what a frame costs. line.ts calls it for a
+// window the user opened to agents; a hidden browser of the agent's own calls it as __studio.agent(), for a picture when no
+// window is open (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
+import type { Clip } from "../../../packages/project-api/scene";
+import { loadOther, otherWords, t } from "../lang";
+import { agentWork } from "../project/session";
+import type { StudioState } from "../state";
+import { commands, type Command } from "../ui/commands";
+import { choicesOf } from "../ui/palette";
+import { tasks } from "../ui/tasks";
+import { roomChoices } from "../vfx/labhost";
+import { WORKSPACES, workspaceOf } from "../workspaces";
+import { frames } from "./frames";
+import { markOf } from "./marks";
+
+/** Why not, for the agent to read. */
+export class No extends Error {}
+
+export interface AgentHost {
+  project: string;
+  snapshot(): StudioState;
+  restore(s: Partial<StudioState>): Promise<{ applied: string[]; skipped: string[] }>;
+  link(): string;
+  /** The item on the stage, and whether there is an item of an id. */
+  item(): { id: string; name: string };
+  knows(id: string): boolean;
+  clips(): Clip[];
+  moves(): { id: string; name: string }[];
+  /** The effects placed on the item, and a promise for when they stand there. */
+  placed(): { id: string; effect: string; name: string; here: boolean; shows: boolean; draws: number }[];
+  settled(): Promise<unknown>;
+  /** Where the camera stands. */
+  eye(): number[];
+  /** A copy of the next frame drawn: the stage, without the panels and buttons over it. */
+  frame(): Promise<HTMLCanvasElement>;
+  /** Show the stage where the workspace has a page of its own over it. */
+  stage(): void;
+  cost(): { calls: number; triangles: number; programs: number; geometries: number; textures: number; gpuBytes: number; fps: number; p95: number; max: number };
+  /** What the user is at that an agent must not disturb. */
+  engaged(): string | undefined;
+}
+export interface Call {
+  does: "state" | "open" | "run" | "picture" | "cost";
+  args: Record<string, unknown>;
+}
+export interface Acted {
+  answer: unknown;
+  /** A JPEG, base64. */
+  picture?: string;
+}
+
+const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+const framesOf = (c: Clip) => Math.round(c.dur * (c.fps ?? 30));
+
+// ---- Where the window is --------------------------------------------------------------------------------------------
+function state(o: AgentHost) {
+  const s = o.snapshot(),
+    clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
+    fps = clip?.fps ?? s.fps ?? 30;
+  return {
+    project: o.project,
+    workspace: s.ws,
+    item: o.item(),
+    ...(s.clip && { clip: { name: s.clip, frame: Math.round((s.t ?? 0) * fps), frames: clip ? framesOf(clip) : undefined, fps, playing: !!s.run } }),
+    ...(s.fx && { move: { id: s.fx, step: s.step } }),
+    ...(s.src && { source: s.src }),
+    ...(s.room && { room: s.room.id }),
+    camera: s.shot,
+    stage: s.arena,
+    effects: o.placed().filter((p) => p.here).map(({ id, effect, name, shows, draws }) => ({ placed: id, effect, name, shows, meshes: draws })),
+    running: tasks.peek().map((x) => ({ name: x.label, done: x.done.peek(), of: x.total })),
+    seen: !document.hidden,
+    open: o.link(),
+  };
+}
+
+// ---- Commands -------------------------------------------------------------------------------------------------------
+const MOST = 40;
+const bare = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/g, "d").toLowerCase();
+function choices(id: string) {
+  const list = id.startsWith("room.") ? roomChoices(id) : choicesOf(id)?.map((c) => ({ takes: c.args, is: c.label }));
+  return list?.length ? { choices: list.slice(0, MOST), more: list.length > MOST ? list.length - MOST : undefined } : {};
+}
+const offBecause = (c: Command) => (c.enabled && !c.enabled() ? (c.why?.() ?? "not here, or not now") : undefined);
+/** The commands an agent may run whose id, name or group has the words, in either language: all of them, or as many as any
+ *  command has. */
+async function listed(words: string) {
+  await loadOther();
+  const all = bare(words).split(/\s+/).filter(Boolean);
+  const some = commands.all().flatMap((c) => {
+    const mark = markOf(c.id);
+    if (!mark || mark.use === "never") return [];
+    const of = bare([c.id, c.title, c.group, otherWords(c.title), otherWords(c.group)].join(" ")),
+      has = all.filter((w) => of.includes(w)).length;
+    return has || !all.length ? [{ c, mark, has }] : [];
+  });
+  const most = Math.max(0, ...some.map((x) => x.has)),
+    found = some.filter((x) => x.has === most);
+  return {
+    commands: found.slice(0, MOST).map(({ c, mark }) => ({
+      command: c.id,
+      does: c.title,
+      takes: mark.takes,
+      changes: mark.use === "edit" || undefined,
+      off: offBecause(c),
+      // The choices of a few are worth reading; those of forty are not.
+      ...(found.length <= 5 && choices(c.id)),
+    })),
+    more: found.length > MOST ? found.length - MOST : undefined,
+  };
+}
+/** What a command gave back, as far as it can be told. */
+function told(v: unknown) {
+  if (v === undefined || typeof v === "function") return undefined;
+  try {
+    const s = JSON.stringify(v);
+    return s === undefined ? undefined : s.length > 4000 ? s.slice(0, 4000) + " …" : (JSON.parse(s) as unknown);
+  } catch {
+    return undefined;
+  }
+}
+/** Where the commands are that a workspace brings when it is first shown. */
+const COMES: Record<string, string> = {
+  lib: "it comes with the workspace library",
+  sfx: "it comes with the workspace sfx",
+  avatar: "it comes with the workspace charakuru",
+  dossier: "it comes with the workspace vfx",
+  room: "it is there while its effect room is open (vfx.room.open)",
+  compare: "it comes with the panel lab:compare (ui.show)",
+};
+const PATIENCE = 20_000;
+async function run(o: AgentHost, a: Call["args"]) {
+  const id = text(a.command) ?? "",
+    c = commands.all().find((x) => x.id === id),
+    mark = markOf(id);
+  if (mark?.use === "never") throw new No(`"${id}"${c ? ` (${c.title})` : ""} is not for an agent. ${mark.why}`);
+  if (!c) throw new No(mark ? `"${id}" is not here yet: ${COMES[id.split(".")[0]] ?? "it comes with its workspace"}. Open that first.` : `The Studio has no command "${id}". The window's state lists them: "commands" takes words to look for.`);
+  if (!mark) throw new No(`"${id}" (${c.title}) is not marked for agents, so it stays with the user. Tell them what you would do with it.`);
+  if (mark.use === "edit" && (await agentWork()).may !== "edit")
+    throw new No(`"${id}" (${c.title}) changes the user's work, and they let agents only look at this project. They allow it in the Studio, in the panel Assets: Agents, "May edit". Tell them what you want to change.`);
+  const off = offBecause(c);
+  if (off) throw new No(`"${id}" (${c.title}) is off now: ${off}.`);
+  if (a.args === undefined && mark.needs) throw new No(`"${id}" (${c.title}) needs "args": ${mark.takes}.`);
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const LONG = Symbol("long");
+  const got = await Promise.race([commands.run(id, a.args), new Promise((done) => (late = setTimeout(done, PATIENCE, LONG)))]);
+  clearTimeout(late);
+  await frames(2);
+  return {
+    ran: id,
+    ...(got === LONG ? { still: "It is still running; the window's state says under \"running\" how far it is." } : { gave: told(got) }),
+    ...(got === false && { note: `It did nothing: look at "args". It takes: ${mark.takes ?? "nothing"}.` }),
+    ...(mark.use === "edit" && { saved: "Not saved: the user sees the change, can undo it with Ctrl+Z, and saves it themselves." }),
+    window: state(o),
+  };
+}
+
+// ---- A place --------------------------------------------------------------------------------------------------------
+/** Workspaces where the stage, and with it a clip, shows. */
+const STAGES = ["character", "animation", "vfx", "library"];
+const PLACE = ["item", "clip", "frame", "move", "step", "workspace", "camera"] as const;
+const placeNamed = (a: Call["args"]) => PLACE.some((k) => a[k] !== undefined);
+
+async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
+  const item = text(a.item),
+    clip = text(a.clip),
+    move = text(a.move),
+    camera = text(a.camera),
+    now = o.snapshot();
+  if (item && !o.knows(item)) throw new No(`There is no item "${item}" in ${o.project}. list_contents gives the ids.`);
+  if (a.frame !== undefined && !clip && !now.clip) throw new No('Name the "clip" the frame is of.');
+  if (clip && move) throw new No("Name a clip or a move, not both.");
+  const asked = text(a.workspace),
+    named = asked === undefined ? undefined : workspaceOf(asked);
+  if (asked !== undefined && !named) throw new No(`There is no workspace "${asked}". There are: ${WORKSPACES.map((w) => w.id).join(", ")}.`);
+  const timed = clip !== undefined || a.frame !== undefined,
+    here = STAGES.includes(now.ws) && !(timed && now.ws === "character");
+  const ws = named ?? (move ? "vfx" : here ? now.ws : timed ? "animation" : "character");
+  /** One step after another: when the user stops the agent, the rest is not done. */
+  const go = async (s: Partial<StudioState>) => {
+    stop?.throwIfAborted();
+    return o.restore(s);
+  };
+  await go({ ...(item && { item }), ws });
+  stop?.throwIfAborted();
+  if (item && o.item().id !== item) throw new No(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
+  if (camera) {
+    const { skipped } = await go({ shot: camera as StudioState["shot"] });
+    if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${choicesOf("camera.shot")?.map((c) => c.args).join(", ")}.`);
+  }
+  if (timed) {
+    const name = clip ?? now.clip!,
+      c = o.clips().find((x) => x.name === name);
+    if (!c) throw new No(`${o.item().id} has no clip "${name}". describe_item lists its clips.`);
+    const frame = count(a.frame) ?? 0;
+    if (frame > framesOf(c)) throw new No(`The clip "${name}" has the frames 0 to ${framesOf(c)}.`);
+    await go({ clip: name, t: frame / (c.fps ?? 30) });
+  }
+  if (move) {
+    if (!o.moves().some((m) => m.id === move)) throw new No(`${o.item().id} has no move "${move}". Its moves: ${o.moves().map((m) => m.id).join(", ") || "none"}.`);
+    await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
+  }
+  await o.settled();
+  await frames(2);
+}
+
+// ---- A picture ------------------------------------------------------------------------------------------------------
+const WIDEST = 1280;
+/** The camera goes to a new place in its own time; a picture on the way there shows nothing of use. */
+async function still(o: AgentHost) {
+  let was = "";
+  for (let n = 0; n < 90; n++) {
+    const now = [...o.eye(), innerWidth].map((x) => x.toFixed(3)).join();
+    if (now === was) return;
+    was = now;
+    await frames(3);
+  }
+}
+async function picture(o: AgentHost) {
+  if (o.snapshot().ws === "charakuru") throw new No("There is no picture of the Character workshop for an agent: what is made there is private. A character that is finished can be opened as an item.");
+  o.stage();
+  await o.settled();
+  await still(o);
+  const all = await o.frame(),
+    scale = Math.min(1, WIDEST / all.width);
+  const out = document.createElement("canvas");
+  out.width = Math.max(1, Math.round(all.width * scale));
+  out.height = Math.max(1, Math.round(all.height * scale));
+  const g = out.getContext("2d")!;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(all, 0, 0, out.width, out.height);
+  return out.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+// ---- What a frame costs -----------------------------------------------------------------------------------------------
+async function cost(o: AgentHost) {
+  // Two seconds of frames of this place, none of the one before.
+  if (!document.hidden) await new Promise((done) => setTimeout(done, 2000));
+  else await frames(3);
+  const { fps, p95, max, gpuBytes, ...frame } = o.cost();
+  return {
+    frame,
+    gpuMegabytes: Math.round(gpuBytes / 1e6),
+    ...(document.hidden
+      ? { speed: null, why: "The window is covered or in the background, where the browser draws no frames, so there is no speed to measure. Ask the user to bring it to the front." }
+      : { speed: { fps, slowest5percentMs: p95, slowestMs: max } }),
+    window: state(o),
+  };
+}
+
+/** `stop` ends an answer nobody waits for any more. */
+export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Promise<Acted> {
+  if (does !== "state") {
+    const at = o.engaged();
+    if (at) throw new No(at);
+  }
+  switch (does) {
+    case "state":
+      return { answer: { ...state(o), ...(text(args.commands) && (await listed(args.commands as string))) } };
+    case "open":
+      await open(o, args, stop);
+      return { answer: state(o) };
+    case "run":
+      return { answer: await run(o, args) };
+    case "picture":
+      if (placeNamed(args)) await open(o, args, stop);
+      return { picture: await picture(o), answer: state(o) };
+    case "cost":
+      if (placeNamed(args)) await open(o, args, stop);
+      return { answer: await cost(o) };
+    default:
+      throw new No(`There is nothing an agent does here called "${String(does)}".`);
+  }
+}
+
+/** What a call does, for the user to read in the top bar. */
+export function workWords(o: AgentHost, { does, args }: Call) {
+  switch (does) {
+    case "open":
+      return t("opens {place}", { place: [text(args.item) ?? o.item().name, text(args.clip) ?? text(args.move)].filter(Boolean).join(" · ") });
+    case "run":
+      return t("runs “{command}”", { command: commands.all().find((c) => c.id === args.command)?.title ?? String(args.command) });
+    case "picture":
+      return t("takes a picture");
+    case "cost":
+      return t("measures the frame");
+    default:
+      return t("looks at this window");
+  }
+}

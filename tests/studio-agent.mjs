@@ -1,0 +1,420 @@
+// An agent in a window of the Studio (docs/planning/agent-access.md, AX6): the switch, the calls, the end of them.
+//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|tools]
+// Port 14292 (or STUDIO_AGENT_PORT, to run parts beside each other), a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused.
+//   marks    each command the Studio has, in every workspace and effect room, says in apps/studio/agent/marks.ts whether an
+//            agent may look with it, change with it or not use it, and no mark is left of a command that went
+//   switch   off after every load, and nothing reaches the window then; on only by the user's press in Tài nguyên or the
+//            palette, no command an agent may run opens it; the bar says so in either theme; three windows at most; off again
+//            by the same switch, by a reload and by closing
+//   calls    a place, a command, a picture of the stage alone, a frame's cost; a command that changes work only once the user
+//            lets agents edit; the user's own commands refused with what to do instead; silent, without touching the mix the
+//            user set; left alone while the user writes a note
+//   stop     Esc in the middle of a call, with a card open too: the call and the one after it hear that the user stopped them,
+//            the long job it began ends, the window is closed to agents; Esc between two calls on the bare stage does the same
+//   covered  a window the browser draws no frames for opens a place and gives its picture all the same, and says why it has
+//            no speed; without a call it rests
+//   tools    the task T2 of the plan through the MCP server: an effect placed at frame 20 of a clip, saved, seen in the
+//            user's window, and in a hidden browser when none is open
+import './lib/tmp.mjs'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { once } from 'node:events'
+import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { markOf } from '../apps/studio/agent/marks.ts'
+import { buildDir, launch, still } from './lib/studio-page.mjs'
+
+const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|tools]', true)
+const parts = process.argv.slice(3)
+const wants = (part) => !parts.length || parts.includes(part)
+const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+const repo = resolve(import.meta.dirname, '..'), P = 'studio-demo', PORT = Number(process.env.STUDIO_AGENT_PORT || 14292)
+using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-agent-'))
+process.env.AAA_HOME = join(tmp.path, 'store')
+process.env.STUDIO_NOTES_DIR = join(tmp.path, 'notes')
+// For the API the MCP server starts: a free port the queue does not move (tests/lib/slot-ports.mjs).
+const free = createServer().listen(0, '127.0.0.1')
+await once(free, 'listening')
+process.env.AAA_PORT = String(free.address().port)
+await new Promise((ok) => free.close(ok))
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const say = (...a) => console.log('[studio-agent]', ...a)
+
+const post = async (path, body) => {
+  const r = await fetch(base + '__studio/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify(body) })
+  return { status: r.status, ...(await r.json()) }
+}
+const windows = async () => (await fetch(base + '__studio/windows')).json()
+const ask = (does, args = {}, more = {}) => post('windows/call', { does, args, by: 'Codex', ...more })
+/** An answer that has to be good. */
+const get = async (does, args, more) => {
+  const r = await ask(does, args, more)
+  assert.equal(r.status, 200, `${does} ${JSON.stringify(args)}: ${r.error}`)
+  return r
+}
+const refused = async (does, args, words, status = 409) => {
+  const r = await ask(does, args)
+  assert.equal(r.status, status, `${does} ${JSON.stringify(args)}: ${JSON.stringify(r).slice(0, 300)}`)
+  assert.match(r.error, words)
+}
+const until = async (what, is, ms = 10000) => {
+  for (const end = Date.now() + ms; !(await is()); await new Promise((ok) => setTimeout(ok, 50))) assert.ok(Date.now() < end, what)
+}
+
+let browser
+const clients = []
+try {
+  browser = await launch()
+  const errors = [], leaks = []
+  const page = async (at = '?project=studio-demo&ws=animation&item=hiyuki', before) => {
+    const p = await browser.newPage({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })
+    await p.route('**/*', (route) => {
+      const url = route.request().url()
+      return !url.startsWith(base) && /^https?:/.test(url) ? (leaks.push(url), route.abort()) : route.continue()
+    })
+    p.on('pageerror', (e) => errors.push(e.message))
+    if (before) await p.addInitScript(before)
+    await p.goto(base + at)
+    await ready(p)
+    return p
+  }
+  const ready = async (p) => {
+    await p.waitForFunction(() => window.__studio?.ready && document.querySelector('canvas[data-ready]'), null, { timeout: 60000 })
+    await p.evaluate(() => window.__studio.ready)
+  }
+  const run = (p, id, args) => p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
+  /** The user's press, from the palette or the panel; here by its command. */
+  const open = async (p) => assert.equal(await run(p, 'agent.window', true), true, 'the window did not open')
+  const mark = (p) => p.locator('[data-ui="agent"]')
+
+  if (wants('marks')) {
+    const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'apps/studio', 'packages', 'projects/studio-demo'], { cwd: repo, encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.ts') && !f.endsWith('agent/marks.ts'))
+    const source = files.map((f) => readFileSync(join(repo, f), 'utf8')).join('\n')
+    // The buttons of effect rooms, which need the room open to be asked for.
+    const seen = new Map([...source.matchAll(/\b(?:id|cmd): "((?:room|pad|dossier|lib|sfx|vfx|skill|anim)\.[\w.-]*\w)"/g)].map((m) => [m[1], 'the source']))
+    const p = await page('?project=studio-demo&ws=character&avatars=mock')
+    const take = async (where) => {
+      for (const id of await p.evaluate(() => window.__studio.commands.list().map((c) => c.id))) if (!seen.has(id)) seen.set(id, where)
+    }
+    for (const ws of ['charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena', 'character']) {
+      await run(p, 'ws.show', ws)
+      await p.waitForFunction(() => !document.querySelector('[data-lazy="loading"]'))
+      await take('the workspace ' + ws)
+    }
+    await run(p, 'ws.show', 'library')
+    const rooms = await p.evaluate(async () => { const v = await window.__studio.vfx.rooms(); return (Array.isArray(v) ? v : Object.values(v).flat()).map((r) => r.id ?? r) })
+    assert.ok(rooms.length > 10, `${rooms.length} rooms`)
+    for (const id of rooms) {
+      await run(p, 'vfx.room.open', id)
+      await p.waitForFunction((id) => window.__studio.snapshot().room?.id === id, id)
+      await take('the room ' + id)
+    }
+    // What a workspace brings with its own chunk is there now.
+    for (const id of ['lib.place', 'sfx.pick', 'avatar.pick']) assert.ok(seen.get(id), id + ' was not found')
+    const bare = [...seen].filter(([id]) => !markOf(id)).map(([id, where]) => `${id} (${where})`)
+    assert.deepEqual(bare, [], 'commands without a mark: say in apps/studio/agent/marks.ts what an agent may do with them')
+    // Those with names put together where they are made (`ws.${id}`) were seen in the page.
+    const marked = [...readFileSync(join(repo, 'apps/studio/agent/marks.ts'), 'utf8').matchAll(/\w+(?:\.\w+)+/g)].map((m) => m[0]).filter(markOf)
+    assert.ok(marked.length > 200, `${marked.length} marks read`)
+    const gone = marked.filter((id) => !seen.has(id) && !source.includes(`"${id}"`) && !source.includes(`'${id}'`))
+    assert.deepEqual(gone, [], 'marks of commands that are gone')
+    assert.deepEqual(marked.filter((id) => markOf(id).use === 'never' && !markOf(id).why), [])
+    say(`${seen.size} commands, each with its mark: ${['look', 'edit', 'never'].map((u) => `${[...seen.keys()].filter((id) => markOf(id).use === u).length} ${u}`).join(', ')}`)
+    await p.close()
+  }
+
+  if (wants('switch')) {
+    const p = await page()
+    assert.deepEqual(await windows(), [])
+    await refused('state', {}, /Only the user opens one/, 404)
+    for (const id of ['agent.window', 'agent.stop']) assert.equal(markOf(id).use, 'never')
+    // In Tài nguyên, beside "Được sửa".
+    await p.click('[data-cmd="project.edit"]')
+    const row = p.locator('[data-dialog="project"] [data-agents-window]')
+    await row.waitFor()
+    assert.equal(await row.getAttribute('aria-checked'), 'false')
+    await row.focus()
+    await p.keyboard.press('Space')
+    await mark(p).waitFor()
+    assert.equal(await row.getAttribute('aria-checked'), 'true')
+    assert.deepEqual((await windows()).map(({ project, busy }) => [project, busy]), [[P, false]])
+    await p.addScriptTag({ path: AXE })
+    for (const theme of ['light', 'dark']) {
+      await p.evaluate((t) => void (document.documentElement.dataset.theme = t), theme)
+      await p.waitForTimeout(250)
+      await still(p)
+      for (const part of ['[data-dialog="project"] [data-agents]', '[data-ui="agent"]']) {
+        const bad = await p.evaluate(async (at) => (await window.axe.run(at, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target}`)), part)
+        assert.deepEqual(bad, [], `${part} in ${theme}`)
+      }
+      if (process.env.STUDIO_AGENT_SHOTS) await p.screenshot({ path: join(process.env.STUDIO_AGENT_SHOTS, `agent-${theme}.png`) })
+    }
+    await row.click()
+    await until('the switch did not close it', async () => !(await windows()).length)
+    assert.equal(await mark(p).count(), 0)
+    await refused('state', {}, /Only the user opens one/, 404)
+    // Three windows; a fourth is told so and stays closed.
+    await p.keyboard.press('Escape')
+    await open(p)
+    const more = [await page(), await page(), await page()]
+    await open(more[0])
+    await open(more[1])
+    assert.equal(await run(more[2], 'agent.window', true), false)
+    await more[2].locator('[data-ui="toasts"] [data-hook="toast"]').filter({ hasText: 'ba cửa sổ khác' }).first().waitFor()
+    assert.equal((await windows()).length, 3)
+    await refused('state', {}, /Say which as "window"/)
+    const ids = (await windows()).map((w) => w.window)
+    assert.equal((await get('state', {}, { window: ids[1] })).window, ids[1])
+    // A reload and closing the window close the line; nothing opens it again.
+    await more[0].reload()
+    await ready(more[0])
+    await more[1].close()
+    await until('a reload or a closed window kept its line', async () => (await windows()).length === 1)
+    assert.equal(await mark(more[0]).count(), 0)
+    for (const w of [p, more[0], more[2]]) await w.close()
+    await until('a line outlived its window', async () => !(await windows()).length)
+    say('off until the user presses it, off again by itself; at most three')
+  }
+
+  if (wants('calls')) {
+    const p = await page()
+    const mix = () => p.evaluate(() => localStorage.getItem('vesper_audio_mix_v1'))
+    const before = await mix()
+    await open(p)
+    const clips = await p.evaluate(() => window.__studio.timeline.list().map(({ name, dur, fps = 30 }) => ({ name, frames: Math.round(dur * fps) })))
+    const clip = clips.find((c) => c.frames > 40)
+    const { answer: at } = await get('open', { item: 'hiyuki', clip: clip.name, frame: 20 })
+    assert.deepEqual([at.project, at.workspace, at.item.id, at.clip.name, at.clip.frame, at.clip.frames, at.clip.playing], [P, 'animation', 'hiyuki', clip.name, 20, clip.frames, false])
+    assert.match(await mark(p).textContent(), /Codex/)
+    assert.equal(await p.evaluate(() => window.__studio.snapshot().clip), clip.name)
+    assert.match(at.open, new RegExp(`clip=${clip.name}`))
+    await refused('open', { item: 'nobody' }, /There is no item "nobody"/)
+    await refused('open', { clip: 'none' }, /has no clip "none"/)
+    await refused('open', { clip: clip.name, frame: clip.frames + 1 }, new RegExp(`frames 0 to ${clip.frames}`))
+    await refused('open', { clip: clip.name, move: 'x' }, /not both/)
+    await refused('dance', {}, /"does" is one of/, 400)
+
+    const { answer: found } = await get('state', { commands: 'goc may' }) // Vietnamese words without their marks
+    assert.ok(found.commands.some((c) => c.command === 'camera.shot') && found.commands.every((c) => markOf(c.command).use !== 'never'))
+    const { answer: one } = await get('state', { commands: 'camera.shot' })
+    assert.deepEqual(one.commands.map((c) => c.command), ['camera.shot'])
+    assert.deepEqual(one.commands[0].choices.map((c) => c.takes), ['full', 'portrait', 'back'])
+    const { answer: ran } = await get('run', { command: 'camera.shot', args: 'portrait' })
+    assert.deepEqual([ran.ran, ran.window.camera, ran.saved], ['camera.shot', 'portrait', undefined])
+    await refused('run', { command: 'camera.shot' }, /needs "args"/)
+    await refused('run', { command: 'nothing.here' }, /has no command/)
+    await refused('run', { command: 'lib.place' }, /they let agents only look|is not here yet/)
+    for (const [command, words] of [['sfx.play', /stays silent/], ['project.edit', /Saving is the user's/], ['agent.window', /Only the user opens/], ['notes.save', /add_note/], ['qa.shot', /take_picture/], ['practice.enter', /user's to play/]])
+      await refused('run', { command }, words)
+
+    // The stage without what lies over it, as a JPEG.
+    const { picture } = await get('picture', {})
+    const jpeg = Buffer.from(picture, 'base64')
+    assert.deepEqual([...jpeg.subarray(0, 3)], [0xff, 0xd8, 0xff])
+    const [w, h, colours] = await p.evaluate(async (src) => {
+      const i = new Image()
+      i.src = 'data:image/jpeg;base64,' + src
+      await i.decode()
+      const c = new OffscreenCanvas(32, 32).getContext('2d')
+      c.drawImage(i, 0, 0, 32, 32)
+      const d = c.getImageData(0, 0, 32, 32).data
+      return [i.width, i.height, new Set(Array.from({ length: 1024 }, (_, n) => `${d[n * 4] >> 4},${d[n * 4 + 1] >> 4},${d[n * 4 + 2] >> 4}`)).size]
+    }, picture)
+    const canvas = await p.evaluate(() => { const r = document.querySelector('canvas[data-ready]').getBoundingClientRect(); return r.width / r.height })
+    assert.ok(Math.abs(w / h - canvas) < 0.02 && w <= 1280 && colours > 12, `${w}x${h}, ${colours} colours`)
+    // A workspace with a page of its own over the stage gives the stage too; the workshop gives none.
+    await run(p, 'ws.show', 'library')
+    assert.ok((await get('picture', {})).picture.length > 5000)
+    await run(p, 'ws.show', 'charakuru')
+    await refused('picture', {}, /private/)
+
+    const { answer: cost } = await get('cost', { item: 'hiyuki', clip: clip.name })
+    assert.ok(cost.frame.calls > 0 && cost.frame.triangles > 1000 && cost.gpuMegabytes > 0 && cost.speed.fps > 0, JSON.stringify(cost))
+
+    // What changes the user's work waits for "Được sửa".
+    await run(p, 'ws.show', 'library')
+    await p.waitForFunction(() => window.__studio.commands.has('lib.pick'))
+    const effect = JSON.parse(readFileSync(join(repo, 'projects/studio-demo/catalog/contents.json'), 'utf8')).effects[0].id
+    await get('run', { command: 'lib.pick', args: effect })
+    await refused('run', { command: 'lib.place' }, /they let agents only look at this project/)
+    assert.equal((await post(`projects/${P}/editor`, { action: 'agents', may: 'edit' })).may, 'edit')
+    await get('run', { command: 'lib.room', args: effect })
+    const { answer: placed } = await get('run', { command: 'lib.place' })
+    assert.match(placed.saved, /Not saved/)
+    await until('the effect was not placed', () => p.evaluate(() => window.__studio.vfx.placed().length === 1))
+    await run(p, 'history.undo')
+    await until('it could not be undone', () => p.evaluate(() => window.__studio.vfx.placed().length === 0))
+
+    // Silent since the first call, for the user too, until they press something; what they set stays.
+    await run(p, 'ws.show', 'sfx')
+    const sounds = () => p.evaluate(() => window.__studio.commands.run('sfx.play'))
+    await p.waitForFunction(() => window.__studio.commands.has('sfx.play'))
+    await get('run', { command: 'sfx.pick', args: JSON.parse(readFileSync(join(repo, 'projects/studio-demo/catalog/contents.json'), 'utf8')).sounds[0].id })
+    assert.equal(await sounds(), false)
+    assert.equal(await mix(), before)
+    await p.locator('[data-ui="status"]').click({ position: { x: 4, y: 4 } })
+    assert.notEqual(await sounds(), false)
+
+    // A note being written is not disturbed.
+    await run(p, 'ws.show', 'animation')
+    await run(p, 'notes.open')
+    await p.waitForFunction(() => window.__studio.notes.writing)
+    assert.equal((await ask('state')).status, 200)
+    await refused('open', { item: 'hiyuki' }, /writing a note/)
+    await p.close()
+    say('places, commands, pictures and costs, silent; the user\'s own stays theirs')
+  }
+
+  if (wants('stop')) {
+    const p = await page()
+    await open(p)
+    const clip = await p.evaluate(() => window.__studio.timeline.list().find((c) => c.dur > 8).name)
+    await get('open', { clip })
+    // A long job, and a call that takes two seconds.
+    await get('run', { command: 'motion.record' })
+    assert.equal((await get('state')).answer.running.length, 1)
+    const long = ask('cost'), next = ask('state')
+    await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'true')
+    await run(p, 'guide.toggle') // a card over the page has Esc for itself, but not while an agent works
+    await p.keyboard.press('Escape')
+    for (const r of [await long, await next]) {
+      assert.equal(r.status, 409)
+      assert.match(r.error, /The user stopped you/)
+    }
+    assert.deepEqual(await windows(), [])
+    await until('its long job went on', () => p.evaluate(() => window.__studio.tasks.list().length === 0))
+    assert.equal(await mark(p).count(), 0)
+    assert.equal(await p.evaluate(() => /native code/.test(window.requestAnimationFrame.toString())), true, 'the browser has its frames back')
+    await refused('state', {}, /Only the user opens one/, 404)
+    // Between two calls: Esc on the bare stage.
+    await run(p, 'guide.toggle')
+    await p.keyboard.press('Escape')
+    await open(p)
+    await get('state')
+    await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'false', null, { timeout: 8000 })
+    await p.evaluate(() => document.activeElement?.blur())
+    await p.keyboard.press('Escape')
+    await until('Esc between two calls did not close it', async () => !(await windows()).length)
+    // The button does the same.
+    await open(p)
+    await mark(p).locator('button').click()
+    await until('the button did not close it', async () => !(await windows()).length)
+    // Stopped in the middle of several steps: the ones that are left are not done.
+    await open(p)
+    const shot = await p.evaluate(() => window.__studio.snapshot().shot)
+    const steps = ask('open', { item: 'tacet', camera: 'back' })
+    await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'true')
+    await p.keyboard.press('Escape')
+    assert.equal((await steps).status, 409)
+    await until('the item that was on its way did not come', () => p.evaluate(() => window.__studio.snapshot().item === 'tacet'))
+    await p.waitForTimeout(800)
+    assert.equal(await p.evaluate(() => window.__studio.snapshot().shot), shot, 'the camera was moved after Esc')
+    await p.close()
+    say('Esc and the button stop it, whatever is open')
+  }
+
+  if (wants('covered')) {
+    // As Chrome does with a window another one covers: the page is hidden and is given no frame.
+    const p = await page(undefined, () => {
+      const ask = window.requestAnimationFrame.bind(window)
+      const held = []
+      window.covered = false
+      window.requestAnimationFrame = (f) => (window.covered ? held.push(f) : ask((now) => (window.covered ? held.push(f) : f(now))))
+      window.cover = (on) => {
+        window.covered = on
+        document.dispatchEvent(new Event('visibilitychange'))
+        if (!on) for (const f of held.splice(0)) ask(f)
+      }
+      Object.defineProperty(document, 'hidden', { get: () => window.covered })
+      // A computer with more to do: the clock of the covered window (apps/studio/agent/frames.ts) comes late.
+      window.Worker = class extends Worker {
+        postMessage(...m) {
+          if (window.slow && m[0] === 0) setTimeout(() => super.postMessage(...m), 700)
+          else super.postMessage(...m)
+        }
+      }
+    })
+    await open(p)
+    const clip = await p.evaluate(() => window.__studio.timeline.list()[1].name)
+    await p.evaluate(() => window.cover(true))
+    const { answer: at } = await get('open', { item: 'tacet' })
+    assert.deepEqual([at.item.id, at.seen], ['tacet', false])
+    const { picture, answer } = await get('picture', { item: 'hiyuki', clip, frame: 5 })
+    if (process.env.STUDIO_AGENT_SHOTS) writeFileSync(join(process.env.STUDIO_AGENT_SHOTS, 'covered.jpg'), Buffer.from(picture, 'base64'))
+    assert.ok(picture.length > 5000, `an empty picture, ${picture.length}`)
+    assert.deepEqual([answer.item.id, answer.clip.frame], ['hiyuki', 5])
+    await p.evaluate(() => (window.slow = true))
+    const { picture: late } = await get('picture')
+    assert.ok(late.length > picture.length / 2, `a frame that came late gave an empty picture, ${late.length} of ${picture.length}`)
+    await p.evaluate(() => (window.slow = false))
+    const { answer: cost } = await get('cost', {})
+    assert.equal(cost.speed, null)
+    assert.match(cost.why, /in the background/)
+    const drawn = () => p.evaluate(async () => { let n = 0; const go = () => (n++, requestAnimationFrame(go)); go(); await new Promise((r) => setTimeout(r, 400)); return n })
+    assert.equal(await drawn(), 1, 'a covered window without a call draws nothing')
+    await p.evaluate(() => window.cover(false))
+    assert.ok((await drawn()) > 5)
+    await p.close()
+    say('a covered window works for the agent, and rests without it')
+  }
+
+  if (wants('tools')) {
+    const at = (file) => import(pathToFileURL(join(repo, 'apps/node_modules/@modelcontextprotocol/client/dist', file)).href)
+    const { Client } = await at('index.mjs'), { StdioClientTransport } = await at('stdio.mjs')
+    const client = new Client({ name: 'codex-mcp-client', version: '1' })
+    clients.push(client)
+    await client.connect(new StdioClientTransport({ command: 'node', args: [join(repo, 'apps/mcp/index.mjs')], cwd: tmp.path, env: { ...process.env, STUDIO: base }, stderr: 'ignore' }))
+    const call = async (name, args = {}) => {
+      const r = await client.callTool({ name, arguments: args }, { timeout: 90000 })
+      return { bad: r.isError ? r.content[0].text : undefined, data: r.isError ? undefined : JSON.parse(r.content[0].text), picture: r.content.find((c) => c.type === 'image')?.data }
+    }
+    const good = async (name, args) => {
+      const r = await call(name, args)
+      assert.equal(r.bad, undefined, `${name}: ${r.bad}`)
+      return r
+    }
+    assert.match((await call('window_state')).bad, /Only the user opens one/)
+    await good('studio_start')
+    assert.equal((await post(`projects/${P}/editor`, { action: 'agents', may: 'edit' })).may, 'edit')
+    const p = await page()
+    const clip = await p.evaluate(() => window.__studio.timeline.list().find((c) => c.dur > 3 && c.name !== window.__studio.snapshot().clip).name)
+    const effect = JSON.parse(readFileSync(join(repo, 'projects/studio-demo/catalog/contents.json'), 'utf8')).effects[0].id
+    const place = { item: 'hiyuki', clip, frame: 20 }
+    const { data: made } = await good('place_effect', { ...place, effect })
+    assert.equal(made.saved, true)
+    // No window is open to it: a hidden browser, the user's window stays where it is.
+    const alone = await good('take_picture', { ...place, frame: 30 })
+    assert.match(alone.data.shown, /hidden browser/)
+    assert.deepEqual([alone.data.item.id, alone.data.clip.frame, alone.data.effects.length, alone.data.effects[0].shows, alone.data.window], ['hiyuki', 30, 1, true, undefined])
+    assert.ok(alone.picture.length > 5000)
+    assert.notEqual(await p.evaluate(() => window.__studio.snapshot().clip), clip)
+    // And in the user's window once it is open.
+    await open(p)
+    const { data, picture } = await good('take_picture', { ...place, frame: 30 })
+    assert.match(data.shown, /the user's window/)
+    assert.deepEqual([data.item.id, data.clip.name, data.clip.frame, data.effects.length, data.effects[0].shows], ['hiyuki', clip, 30, 1, true])
+    assert.ok(picture.length > 5000)
+    assert.match(await mark(p).textContent(), /Codex/)
+    assert.equal((await good('window_open', { move: undefined, camera: 'back' })).data.camera, 'back')
+    assert.equal((await good('window_run', { command: 'arena.ground', args: 'dark' })).data.ran, 'arena.ground')
+    assert.ok((await good('window_state', { commands: 'camera angle' })).data.commands.length)
+    assert.ok((await good('window_cost', {})).data.frame.calls > 0)
+    assert.match((await call('take_picture', { item: 'ta-hoi-yen' })).bad, /keeps this model to themself/)
+    await p.close()
+    say('T2: placed, saved and seen in two calls, with a window and without')
+  }
+
+  assert.deepEqual(leaks, [], 'the page asked for something off this machine')
+  assert.deepEqual(errors, [])
+  console.log('Studio agent OK')
+} finally {
+  for (const c of clients) await c.close()
+  await browser?.close()
+  await server.close()
+}
