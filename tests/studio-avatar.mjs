@@ -398,6 +398,11 @@ try {
   await drop('[data-avatar]', 'other', 'HIYUKI.glb')
   await says('Chưa nhận HIYUKI.glb: ở bước này chỉ thả được tệp .charakit')
   await run('avatar.step', 'images')
+  // Looking back: going back undoes the steps after, so it is offered, but nothing here is the page's main button.
+  await run('ui.show', 'tab:step')
+  await page.waitForFunction(() => document.querySelector('#studio [data-cmd="avatar.remake"]')?.checkVisibility(), null, { timeout: 5000 })
+  report.lookingBack = await v(() => [...document.querySelectorAll('#studio [data-ui="avatar-action"] button')].filter((e) => e.checkVisibility()).map((e) => [e.dataset.cmd, e.dataset.variant]))
+  assert.deepEqual(report.lookingBack, [['avatar.remake', 'outline']], 'the buttons of a step looked back on')
   const back = await run('avatar.remake', { copy: false })
   s = await st()
   assert(back === b.id && s.place === 'images' && s.viewing === 'images', 'remake: ' + JSON.stringify(s))
