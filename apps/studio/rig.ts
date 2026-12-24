@@ -505,8 +505,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const head0 = h("div", { class: "chips", data: { hook: "rig-actions" }, role: "group", "aria-labelledby": seeName.id });
   const modeRow = h("div", { class: "chips rig-modes", data: { hook: "rig-modes" }, role: "group", "aria-labelledby": modeName.id });
   const summary = h("dl", { class: "lab-now" });
-  // A short name: the names of the bones are long, and it stands under Weights.
-  const boneField = selectField({ label: t("Bone", "weights"), hook: "rig-bone", class: "ui-numfield lab-body [&>.ui-label]:flex-none", options: [], onChange: (v) => pickBone(v) });
+  // The names of the bones are long: the select has a line of its own, under its name.
+  const boneField = selectField({ label: t("Bone", "weights"), hook: "rig-bone", class: "ui-numfield lab-body flex-wrap [&>.ui-label]:basis-full", options: [], onChange: (v) => pickBone(v) });
   const boneSelect = boneField.select;
   boneSelect.title = t("Bone whose weights show");
   const weightRow = boneField.root;
