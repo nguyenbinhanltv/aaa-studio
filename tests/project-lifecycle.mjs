@@ -144,15 +144,18 @@ try {
   missing = false
   console.log('Cold launch without models and without the API, then retry, passed')
 
-  // A save the store wrote but whose answer was lost: the retry must not report another window or write twice.
+  // A save the store wrote but whose answer was lost: the retry must not report another window or write twice, also
+  // when the store's news of that very save came first and the retry starts from it.
   await el('note').fill('Vòng đời P6')
   await el('gain').press('ArrowLeft')
   await el('remove').click() // the first asset is the chosen one
   await el('file').setInputFiles('public/assets/dummy.glb')
   lose = true
+  const heard = p.waitForResponse(async (r) => r.url().endsWith('/editor') && r.request().method() === 'GET' && (await r.json()).revision === 1, { timeout: 15000 })
   await el('save').click()
   await check('Chưa kết nối')
   await pending()
+  await heard
   await el('save').click()
   await check('Đã lưu')
   let doc = await stored()
