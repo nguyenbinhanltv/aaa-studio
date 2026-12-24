@@ -240,7 +240,7 @@ All forty answers were right: H1 is 78 frames long and hits at frame 40, the pic
 ### Left out
 
 - **MCP prompts** (ready requests as slash commands). Claude Code shows them; Codex's documents do not name them. A skill reaches both.
-- **Keeping the two stores in step.** That is a matter of the projects, not of the agents.
+- **Bringing a project from one Studio to the other.** It has [a plan of its own](project-online.md), AX13 to AX17. Keeping both in step by itself stays out there too.
 - **More tools.** Each one makes the choice harder.
 
 ## Rules that hold
