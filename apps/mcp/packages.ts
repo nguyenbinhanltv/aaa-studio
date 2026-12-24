@@ -1,7 +1,7 @@
 // The tools for release packages, off unless the server is started with --packages: they answer what the store answers.
 import { z } from 'zod'
 import { id } from '../api/db.ts'
-import { ask, type RowName } from './api.ts'
+import { ask, type RowName } from './reach.ts'
 import { STORE } from '../api/routes/index.ts'
 import type { Tool } from './tools.ts'
 

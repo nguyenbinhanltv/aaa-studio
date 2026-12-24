@@ -49,7 +49,7 @@ export async function insertProject(s: Tx, input: unknown) {
   const { name } = projectInput.parse(input)
   const id = 'local-' + randomUUID()
   return s.tx(async (t) => {
-    await register(t, id, { projectId: id, sdk: 1, profile: 'generic' }, { projectId: id, schema: 1 })
+    await register(t, id)
     await t.run('insert into editor_projects(project,name) values(?,?)', id, name)
     return { id, name }
   })

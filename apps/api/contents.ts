@@ -1,8 +1,6 @@
 // What a program that only looks is told: which projects are open here, what one contains, and when it was saved.
 import { execFileSync } from 'node:child_process'
-import { join } from 'node:path'
 import { ensure, type Tx } from './db.ts'
-import type { LocalStore } from './local.ts'
 import { inspect } from './catalog.ts'
 import { headOf, savedAt } from './editor.ts'
 import { facts, finished, modelHash } from './models.ts'
@@ -22,15 +20,16 @@ function version() {
     }
   return commit
 }
-/** The first thing to ask: no key, so names and addresses only. */
-export const index = async (s: LocalStore, open: string[]) => ({
+/** The first thing to ask: names and addresses only, for here it takes no key. `base`: where the API begins; `keys`: where
+ *  its keys are. */
+export const index = async (s: Tx, open: string[], base: string, keys: string) => ({
   name: 'AAA Studio',
   version: version(),
-  description: '/studio-api/v1/openapi.json',
-  keys: join(s.root, 'sessions', '<project>', 'read.key'),
+  description: base + '/openapi.json',
+  keys,
   projects: await Promise.all(
     open.map(async (id) => {
-      const at = `/studio-api/v1/projects/${id}/`
+      const at = `${base}/projects/${id}/`
       const { name = id, kind = 'listed', editable } = await projectInfo(id, s)
       return { id, name, kind, editable, contents: at + 'contents', history: at + 'history' }
     }),

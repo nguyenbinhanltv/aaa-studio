@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { CHANGES, type changesInput } from '../api/changes.ts'
 import { STATUS } from '../api/notes.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
-import { ask } from './api.ts'
+import { ask } from './reach.ts'
 import { Change, Told, chosen, inWords, link, project, told, tool, type Tool } from './tools.ts'
 
 const test = z.boolean().default(false).describe('true: say what it would do, and change nothing.')

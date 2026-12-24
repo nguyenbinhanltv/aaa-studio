@@ -7,11 +7,19 @@
 //                    address proves nothing: a sign-in with it is refused.
 //   What is kept     name, address, picture's address, and which identity it was. Not the keys Google and GitHub give, not
 //                    the person's Internet address.
-import { betterAuth } from 'better-auth'
+//
+// It is also the OAuth server for the programs a person connects at /mcp (docs/planning/hosted-accounts.md, H7): Claude,
+// Codex. A program is known by the address where it describes itself (a client ID metadata document); none can register
+// here, and none has a secret. Its token opens /mcp alone, for an hour; the one that renews it, for 30 days without use.
+import { betterAuth, type BetterAuthPlugin } from 'better-auth'
 import { APIError } from 'better-auth/api'
+import { cimd } from '@better-auth/cimd'
+import { fetchClientMetadataResource } from '@better-auth/cimd/node'
+import { mcp } from '@better-auth/mcp'
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { People } from './people.ts'
+import { Programs } from './programs.ts'
 
 export const PROVIDERS = ['google', 'github'] as const
 export type Provider = (typeof PROVIDERS)[number]
@@ -44,12 +52,24 @@ const times = { createdAt: 'created_at', updatedAt: 'updated_at' }
 const noKeys = async <T extends object>(identity: T) => ({ data: { ...identity, accessToken: null, refreshToken: null, idToken: null } })
 const no = (code: string) => new APIError('FORBIDDEN', { code, message: code })
 
+const TABLES: Record<string, string> = { oauthClient: 'clients', oauthResource: 'resources', oauthClientResource: 'client_resources', oauthConsent: 'consents', oauthRefreshToken: 'refresh_tokens', oauthAccessToken: 'access_tokens', oauthClientAssertion: 'assertions' }
+/** The OAuth server's tables with our names: clientId is client_id. */
+function named<P extends BetterAuthPlugin>(plugin: P): P {
+  for (const [model, table] of Object.entries(plugin.schema ?? {})) {
+    if (!TABLES[model]) throw Error('The sign-in library has a table this server does not know: ' + model)
+    table.modelName = TABLES[model]
+    for (const [name, field] of Object.entries(table.fields)) field.fieldName = name.replace(/[A-Z]+/g, (c) => '_' + c.toLowerCase())
+  }
+  return plugin
+}
+
 /** `pool`: signed in as studio_app. */
 export function signIn(at: SignInAt, database: string) {
   // A pool of its own: the library names its tables without a schema.
   const pool = new pg.Pool({ connectionString: database, max: 5, options: '-c search_path=people', application_name: 'aaa-studio-sign-in', connectionTimeoutMillis: 10000, statement_timeout: 10000 })
   pool.on('error', (e) => console.error('postgres: an idle connection ended: ' + e.message))
   const people = new People(pool)
+  const resource = at.origin + '/mcp'
   const { google, github } = at
   const auth = betterAuth({
     database: pool,
@@ -69,6 +89,14 @@ export function signIn(at: SignInAt, database: string) {
       accountLinking: { enabled: true, disableImplicitLinking: true, allowDifferentEmails: true },
     },
     verification: { modelName: 'verifications', fields: { expiresAt: 'expires_at', ...times } },
+    plugins: [
+      named(mcp({
+        resource, loginPage: '/sign-in', consentPage: '/connect', scopes: ['read', 'offline_access'], grantTypes: ['authorization_code', 'refresh_token'],
+        // A token is a random word that is looked up at each call, so one that was taken away is dead at once.
+        disableJwtPlugin: true, storeClientSecret: 'encrypted',
+      })),
+      cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
+    ],
     advanced: {
       database: { generateId: 'uuid' },
       // The prefix __Host- asks a browser for exactly this: secure, the whole site, no other host. The library knows
@@ -101,6 +129,6 @@ export function signIn(at: SignInAt, database: string) {
       account: { create: { before: noKeys }, update: { before: noKeys } },
     },
   })
-  return { auth, people, providers: PROVIDERS.filter((p) => at[p]), close: () => pool.end() }
+  return { auth, people, programs: new Programs(pool, resource), resource, providers: PROVIDERS.filter((p) => at[p]), close: () => pool.end() }
 }
 export type SignIn = ReturnType<typeof signIn>

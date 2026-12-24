@@ -1,6 +1,13 @@
 // Google and GitHub for a test: a program started with `--import` this file asks them here, and not on the Internet. What a
 // person's browser would do there stands in the test (tests/hosted-accounts.mjs): the "code" that comes back is the person.
 //   PEOPLE   { <code>: { id, email, name } }, as JSON in the environment
+// So do the addresses where programs such as Claude describe themselves (tests/hosted-programs.mjs):
+//   PROGRAMS { <address>: { client_name, redirect_uris, … } }, without which they are asked where they are
+import dns from 'node:dns/promises'
+import { EventEmitter } from 'node:events'
+import https from 'node:https'
+import { syncBuiltinESMExports } from 'node:module'
+import { Readable } from 'node:stream'
 const people = JSON.parse(process.env.PEOPLE ?? '{}'), real = globalThis.fetch
 const json = (data) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })
 const part = (data) => Buffer.from(JSON.stringify(data)).toString('base64url')
@@ -17,3 +24,18 @@ globalThis.fetch = async (input, init) => {
   }
   throw Error('this test does not know the address ' + url.href)
 }
+// The library reads them with https.request, after it asked for the address by itself.
+const programs = JSON.parse(process.env.PROGRAMS || 'null')
+if (programs) dns.lookup = async () => [{ address: '93.184.215.14', family: 4 }]
+if (programs) https.request = (url, _, done) => {
+  const call = new EventEmitter()
+  call.destroy = () => call
+  call.end = () => {
+    const said = programs[String(url)]
+    const res = Readable.from([Buffer.from(JSON.stringify({ client_id: String(url), ...said }))], { objectMode: false })
+    setImmediate(done, Object.assign(res, { statusCode: said ? 200 : 404, headers: { 'content-type': 'application/json' } }))
+    return call
+  }
+  return call
+}
+syncBuiltinESMExports()

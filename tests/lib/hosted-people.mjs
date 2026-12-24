@@ -1,0 +1,108 @@
+// People on a hosted Studio, for a test: a browser that keeps cookies and goes to Google or GitHub and back (their stand-ins:
+// sign-in.mjs), and Chrome at the real addresses over TLS. tests/hosted-accounts.mjs and tests/hosted-programs.mjs use it.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import http from 'node:http'
+import https from 'node:https'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { chromium } from 'playwright-core'
+import { ask, own, write } from './hosted.mjs'
+
+/** The settings of a server with accounts, on the servers of studioServers(); `people` and `programs` as sign-in.mjs has them. */
+export const settings = (site, db, people, programs) => ({
+  AAA_ORIGIN: site, AAA_DATABASE_URL: db.app, AAA_S3_ENDPOINT: db.s3.endpoint, AAA_S3_BUCKET: db.s3.bucket, AAA_S3_KEY: db.s3.accessKey, AAA_S3_SECRET: db.s3.secretKey,
+  AAA_AUTH_SECRET: 'k'.repeat(16) + randomUUID(), AAA_GOOGLE_ID: 'google-id', AAA_GOOGLE_SECRET: 's', AAA_GITHUB_ID: 'github-id', AAA_GITHUB_SECRET: 's', AAA_CONTACT: 'owner@example.com',
+  PEOPLE: JSON.stringify(people), PROGRAMS: programs ? JSON.stringify(programs) : '', NODE_OPTIONS: '--import ' + pathToFileURL(join(import.meta.dirname, 'sign-in.mjs')).href,
+})
+export const formOf = (site) => ({ Origin: site, 'Accept-Language': 'vi', 'Content-Type': 'application/x-www-form-urlencoded' })
+
+/** A person's browser: it keeps cookies as one does, and follows nothing by itself. `it`: the program that answers at `port`. */
+export const browsers = (port, site, it) =>
+  function browser(agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/143.0.0.0 Safari/537.36') {
+    const jar = new Map()
+    const b = {
+      jar,
+      async ask(path, { headers, ...rest } = {}) {
+        const r = await ask(port, path, { ...rest, headers: { 'User-Agent': agent, ...(jar.size && { Cookie: [...jar].map(([k, v]) => k + '=' + v).join('; ') }), ...headers } })
+        for (const c of r.headers['set-cookie'] ?? []) {
+          const [pair, ...said] = c.split(/;\s*/), [name, value] = [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)]
+          if (name.startsWith('__Host-')) assert.deepEqual([said.includes('Secure'), said.includes('Path=/'), said.includes('HttpOnly'), said.includes('SameSite=Lax'), said.some((s) => /^Domain/i.test(s))], [true, true, true, true, false], c)
+          else assert.equal(name, 'lang', 'a cookie nobody knows: ' + c)
+          if (value && !said.includes('Max-Age=0')) jar.set(name, value)
+          else jar.delete(name)
+        }
+        return r
+      },
+      visit: (path) => b.ask(path, { headers: { 'Sec-Fetch-Mode': 'navigate', 'Accept-Language': 'vi,en;q=0.8' } }),
+      form: (path, fields, headers = {}) => b.ask(path, { method: 'POST', headers: { ...formOf(site), ...headers }, body: new URLSearchParams(fields).toString() }),
+      get: (path) => b.ask(path, { headers: own }),
+      async send(path, body, method = 'POST') {
+        const r = await b.ask(path, Buffer.isBuffer(body) ? { method, headers: { ...own, 'Content-Type': 'application/octet-stream' }, body } : { ...write(body), method })
+        assert(r.status < 300, `${method} ${path}: ${r.status} ${r.text}`)
+        return r.json
+      },
+      /** To Google or GitHub and back, as the person `code`. The answer is where it ends. */
+      async through(provider, code, fields, path = '/sign-in') {
+        const out = await b.form(path, { provider, ...fields })
+        assert.equal(out.status, 303, out.text)
+        const to = new URL(out.headers.location)
+        assert.equal(to.host, { google: 'accounts.google.com', github: 'github.com' }[provider])
+        assert.equal(to.searchParams.get('redirect_uri'), `${site}/auth/callback/${provider}`)
+        const back = await b.ask(`/auth/callback/${provider}?code=${code}&state=${encodeURIComponent(to.searchParams.get('state'))}`, { headers: { 'Sec-Fetch-Mode': 'navigate' } })
+        assert.equal(back.status, 302, back.text)
+        assert(!/error=other/.test(back.headers.location), it.said)
+        return back.headers.location
+      },
+    }
+    return b
+  }
+
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+/** Chrome (muted) at the real addresses. Every name leads to a server here that hands the request on, as the ingress does,
+ *  and is Google, where `google` signs in; only this computer's own names stay what they are. `pictures`: a folder. */
+export async function inChrome({ site, at, google, pictures, to }, work) {
+  const wrong = [], host = new URL(site).host
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=' + host, '-keyout', at('tls.key'), '-out', at('tls.crt')], { stdio: 'ignore' })
+  const ingress = https.createServer({ key: readFileSync(at('tls.key')), cert: readFileSync(at('tls.crt')) }, (req, res) => {
+    if (req.headers.host === 'accounts.google.com')
+      return res.writeHead(302, { Location: `${site}/auth/callback/google?code=${google}&state=${encodeURIComponent(new URL(req.url, site).searchParams.get('state'))}` }).end()
+    if (req.headers.host !== host) return void (wrong.push('asks ' + req.headers.host), res.writeHead(404).end())
+    req.pipe(http.request({ host: '127.0.0.1', port: to(req.url.split('?')[0]), path: req.url, method: req.method, headers: req.headers }, (up) => (res.writeHead(up.statusCode, up.headers), up.pipe(res))).on('error', () => res.destroy()))
+  })
+  await new Promise((r) => ingress.listen(0, '127.0.0.1', r))
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio', `--host-resolver-rules=MAP * 127.0.0.1:${ingress.address().port}, EXCLUDE localhost, EXCLUDE 127.0.0.1`] })
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'vi-VN', ignoreHTTPSErrors: true })
+    const page = await context.newPage()
+    page.on('pageerror', (e) => wrong.push(e.message))
+    page.on('response', (r) => r.status() >= 400 && wrong.push(r.status() + ' ' + new URL(r.url()).pathname))
+    page.on('console', (m) => m.type() === 'error' && /Content Security|Refused/.test(m.text()) && wrong.push(m.text()))
+    /** Nothing cut off, nothing axe objects to, at a phone's, a tablet's and a desk's width, in both languages. */
+    const look = async (name) => {
+      for (const lang of ['en', 'vi']) {
+        const at = new URL(page.url())
+        at.searchParams.set('lang', lang)
+        await page.goto(at.href)
+        for (const width of [360, 768, 1440]) {
+          await page.setViewportSize({ width, height: 900 })
+          assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main *, header *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.outerHTML.slice(0, 120))), [], `${name} ${lang} ${width}: cut off`)
+          if (pictures) await page.screenshot({ path: join(pictures, `${name}-${lang}-${width}.png`), fullPage: true })
+        }
+        await page.evaluate(AXE) // the pages allow no script; this one comes from outside
+        assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map((v) => v.id + ': ' + v.nodes.map((n) => n.html).join(' '))), [], `${name} ${lang}`)
+      }
+    }
+    await work({ page, context, look, wrong, ingress })
+    assert.deepEqual(wrong, [])
+  } finally {
+    await browser.close()
+    ingress.closeAllConnections()
+    ingress.close()
+  }
+}
+/** Give Chrome the cookies of a person's browser. */
+export const cookiesOf = (who, site) => [...who.jar].map(([name, value]) => ({ name, value, url: site, secure: true, httpOnly: name.startsWith('__Host-'), sameSite: 'Lax' }))

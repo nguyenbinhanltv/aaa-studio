@@ -1,20 +1,22 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import type { z } from 'zod'
 import { ensure, ensureRoom, fingerprint, id, type Store, type Tx } from './db.ts'
 import { atomic, guardPath, LocalStore } from './local.ts'
 import { failureOf, refusalOf } from './faults.ts'
-import { register, list, inspect, loadRevision, ref } from './catalog.ts'
+import { register, inspect, loadRevision, ref } from './catalog.ts'
 import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
 import { authorizedProjects, context, editableProject, legacyProject, projectInfo } from './packages.ts'
 import { insertProject, projectInput, projectKeyFile } from './projects.ts'
-import { changesInput, inboxOf, mayEdit, settings, undoInput } from './changes.ts'
-import { contents, history, index, noteOn } from './contents.ts'
-import { agentWork, author, editor, headOf, savedAt } from './editor.ts'
+import { changesInput, inboxOf, mayEdit, undoInput } from './changes.ts'
+import { index, noteOn } from './contents.ts'
+import { agentWork, author, editor } from './editor.ts'
 import { hangUp, tellSaves } from './events.ts'
+import { LOOKING, capabilities, givenTo, type Given, type Look } from './looking.ts'
 import { takeModel } from './uploads.ts'
 import { answerNote, newNote, notesStore, signed } from './notes.ts'
 import { describeProjects } from './registry.ts'
@@ -32,9 +34,7 @@ type Avatars = {
 }
 const avatars = (): Promise<Avatars> => import(new URL('./avatar/studio.mjs', import.meta.url).href)
 
-export function init(s: Tx, p: string) {
-  return register(s, p, { projectId: p, sdk: 1, profile: 'generic' }, { projectId: p, schema: 1 })
-}
+export const init = (s: Tx, p: string) => register(s, p)
 /** A call inside a project: whose it is, and what came with it. */
 interface Call<S extends Tx = LocalStore> {
   s: S
@@ -46,19 +46,18 @@ interface Call<S extends Tx = LocalStore> {
   key?: string
   base?: string
   by?: string
+  notes: Look['notes']
+  inbox: string
   /** Opens sessions for a project that was just made. */
   open(p: string): Promise<void>
 }
-type Rows = typeof STORE
-type Out<T> = T extends Record<string, z.ZodType> ? { [K in keyof T]: z.output<T[K]> } : {}
-type Given<N extends keyof Rows> = Out<Rows[N] extends { params: infer T } ? T : {}> & Out<Rows[N] extends { query: infer T } ? T : {}>
 /** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
-type Inside = Exclude<keyof Rows, 'health' | 'index' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}`>
+type Inside = Exclude<keyof typeof STORE, 'health' | 'index' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}`>
 
 /** Of the writes that are done once, those that save in steps of their own, or write files. The others and their entry in
  *  "requests" are one transaction, so they are given no more than that. */
 const OWN_TRANSACTION = ['assets.save', 'changes.make', 'changes.undo', 'projects.add', 'notes.add', 'notes.answer', 'bundles.prepare', 'releases.publish', 'releases.revoke'] as const
-type Within = Exclude<{ [N in Inside]: Rows[N] extends { once: true } ? N : never }[Inside], (typeof OWN_TRANSACTION)[number]>
+type Within = Exclude<{ [N in Inside]: (typeof STORE)[N] extends { once: true } ? N : never }[Inside], (typeof OWN_TRANSACTION)[number]>
 
 const remarks = ({ s, p }: Call<Tx>, { asset, rev }: { asset: string; rev: number }) =>
   s.all('select * from notes where project=? and asset=? and rev=? order by seq', p, asset, rev)
@@ -81,29 +80,8 @@ async function notes(s: LocalStore, p: string) {
 
 /** What answers each row of the table (routes/store.ts), with the parts of the path and the query as the row says they are. */
 const ANSWER: { [N in Inside]: (c: Call<N extends Within ? Tx : LocalStore>, a: Given<N>) => unknown } = {
-  async capabilities({ s, p, contract, role }) {
-    const info = await projectInfo(p, s)
-    return {
-      project: p,
-      contract,
-      version: 1,
-      runners: ['verify'],
-      storage: 'sqlite',
-      access: role,
-      kind: info.kind ?? 'listed',
-      editable: await editableProject(s, p),
-      features: info.capabilities,
-    }
-  },
-  contents: ({ s, p }, { only, item }) => contents(s, p, only, item),
-  history: ({ s, p }, { before }) => history(s, p, before),
-  async 'changes.read'({ s, p }) {
-    ensure(await editableProject(s, p), 'NOT_EDITABLE')
-    return s.look(async (t) => {
-      const head = await headOf(t, p)
-      return settings(t, p, await savedAt(t, p, head), head, s.folder(inboxOf(p)))
-    })
-  },
+  ...LOOKING,
+  capabilities: ({ s, p, role }) => capabilities(s, p, role as 'owner' | 'read' | 'agent', 'sqlite'),
   async 'changes.make'(c) {
     ensure(await editableProject(c.s, c.p), 'NOT_EDITABLE')
     return agentWork(c.s, c.contract, c.p, { action: 'change', ...changesInput.parse(c.body) }, writer(c), 'agent')
@@ -126,8 +104,6 @@ const ANSWER: { [N in Inside]: (c: Call<N extends Within ? Tx : LocalStore>, a: 
     await c.open(made.id)
     return made
   },
-  'assets.list': ({ s, p }, { q, cursor }) => list(s, p, q, cursor),
-  'assets.read': ({ s, p }, { asset, rev }) => inspect(s, p, asset, rev),
   async 'assets.save'({ s, p, contract, body, base }, { asset }) {
     ensure(!(await editableProject(s, p)) || (asset !== 'studio-editor' && !asset.startsWith('local-')), 'RESERVED_ASSET')
     ensure(base === '"' + String((body as any)?.base) + '"', 'BASE_REQUIRED')
@@ -137,22 +113,14 @@ const ANSWER: { [N in Inside]: (c: Call<N extends Within ? Tx : LocalStore>, a: 
   'remarks.add': remark,
   'remarks.old.list': remarks,
   'remarks.old.add': remark,
-  'notes.list': async ({ s, p }, { status, item }) => (await (await notes(s, p)).load()).filter((n) => (!status || n.status === status) && (!item || n.item === item)).map(signed),
-  async 'notes.picture'({ s, p }, { note }) {
-    const picture = await (await notes(s, p)).picture(note)
-    ensure(picture, 'NOT_FOUND')
-    return picture
-  },
   async 'notes.add'(c) {
-    const { s, p, body } = c
-    const { text, ...at } = STORE['notes.add'].body.parse(body)
-    const place = await noteOn(s, p, at), by = writer(c)
-    return (await notes(s, p)).change((all) => (all.push(newNote(place, text, by)), signed(all.at(-1)!)))
+    const { text, ...at } = STORE['notes.add'].body.parse(c.body)
+    const place = await noteOn(c.s, c.p, at), by = writer(c)
+    return (await c.notes()).change((all) => (all.push(newNote(place, text, by)), signed(all.at(-1)!)))
   },
   async 'notes.answer'(c, { note }) {
-    const { s, p, body } = c
-    const { status, text } = STORE['notes.answer'].body.parse(body), by = writer(c)
-    return (await notes(s, p)).change((all) => {
+    const { status, text } = STORE['notes.answer'].body.parse(c.body), by = writer(c)
+    return (await c.notes()).change((all) => {
       const n = all.find((x) => x.id === note)
       ensure(n, 'NOT_FOUND')
       return signed(answerNote(n, by, status, text))
@@ -201,9 +169,7 @@ async function answer(c: Call, method: string, path: string): Promise<{ row?: Ro
   else ensure(mine || role === 'owner', 'FORBIDDEN')
   const reply = async (t: Tx) => {
     ensure(row && mine, 'NOT_FOUND')
-    const given = (shape: Route['params'] = {}, value: (name: string) => unknown) =>
-      Object.entries(shape).map(([name, form]) => [name, form.parse(value(name))])
-    const a = Object.fromEntries([...given(row.params, (n) => hit.params[n]), ...given(row.query, (n) => url.searchParams.get(n) ?? undefined)])
+    const a = givenTo(row, hit.params, url.searchParams)
     return (ANSWER[hit.name as Inside] as (c: Call<Tx>, a: unknown) => unknown)({ ...c, s: t }, a)
   }
   if (row && mine && !row.once) return { row, result: await reply(s) }
@@ -282,7 +248,7 @@ export async function start(s: LocalStore, projects: string[], n = port()) {
       ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD')
       const [open] = find('api', req.method!, url)
       if (open?.name === 'health') return void res.end('{"ready":true}')
-      if (open?.name === 'index') return void res.end(JSON.stringify(await index(s, [...new Set([...sessions.values()].map((x) => x.p))])))
+      if (open?.name === 'index') return void res.end(JSON.stringify(await index(s, [...new Set([...sessions.values()].map((x) => x.p))], '/studio-api/v1', join(s.root, 'sessions', '<project>', 'read.key'))))
       if (open?.name === 'description') return void res.end(JSON.stringify(openapi()))
       const page = open && PAGE[open.name]
       if (page) {
@@ -333,7 +299,7 @@ export async function start(s: LocalStore, projects: string[], n = port()) {
         return void res.end(JSON.stringify(await takeModel(s.files, p, req, req.headers['content-length'])))
       }
       const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
-      const call = { s, p, contract, role, body, open: authorize, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string }
+      const call = { s, p, contract, role, body, notes: () => notes(s, p), inbox: s.folder(inboxOf(p)), open: authorize, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string }
       const reply = () => answer(call, req.method!, url.slice(prefix.length))
       const { row, result } = await (req.method === 'POST' ? s.inTurn(p, reply) : reply())
       if (row?.status) res.statusCode = row.status

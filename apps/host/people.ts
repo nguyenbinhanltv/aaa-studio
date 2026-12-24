@@ -1,5 +1,5 @@
 // Who asks, on a hosted Studio that knows its people: the pages for signing in and for an account (pages.ts), and the
-// question every other address begins with. Nothing here takes an account's id from an address or a body but the owner's
+// question every other address begins with. Programs without a browser have doors of their own (programs.ts). Nothing here takes an account's id from an address or a body but the owner's
 // page, and that only from the owner.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
@@ -12,6 +12,7 @@ import { planOf } from '../api/plans.ts'
 import { api } from '../../tools/vite-home'
 import { accountPage, gonePage, peoplePage, privacyPage, signInPage, styles, type Around, type Lang } from './pages'
 import { made, send } from './files'
+import { programDoors } from './programs'
 
 type Step = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
 export interface Doors {
@@ -25,8 +26,13 @@ export interface Doors {
 }
 const FORM = 10000
 const YEAR = 365 * 24 * 3600
-/** Google and GitHub are where a form here ends up. */
-const RULES = "default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com https://github.com; frame-ancestors 'none'; base-uri 'none'"
+/** Google and GitHub are where a form here ends up, or a program that is being connected. */
+const rules = (to = '') => `default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com https://github.com${to}; frame-ancestors 'none'; base-uri 'none'`
+/** An address as those rules name it: its origin, or for one they have no word for (a number in brackets, an app's own) its beginning. */
+const place = (to: string) => {
+  const { origin, protocol } = new URL(to)
+  return ' ' + (/^https?:\/\/[\w.-]+(?::\d+)?$/.test(origin) ? origin : protocol)
+}
 
 export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   const { auth, people, providers } = sign
@@ -53,8 +59,8 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     cookies(res, headers)
     return { person, id: response.session.id }
   }
-  const page = (res: ServerResponse, html: string, status = 200) => {
-    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': RULES, 'Referrer-Policy': 'same-origin' })
+  const page = (res: ServerResponse, html: string, status = 200, formsTo?: string) => {
+    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': rules(formsTo && place(formsTo)), 'Referrer-Policy': 'same-origin' })
     res.end(html)
   }
   const go = (res: ServerResponse, to: string, status = 303) => void res.writeHead(status, { Location: to, 'Cache-Control': 'no-store' }).end()
@@ -66,7 +72,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   /** Where to go after signing in: the Studio or a page of this file, whatever a link says. */
   const inside = (to?: string | null) => {
     const at = to && URL.canParse(to, origin) ? new URL(to, origin) : undefined
-    return at?.origin === origin && /^\/(?:studio(?:\/.*)?|account|people)$/.test(at.pathname) ? at.pathname + at.search : '/studio'
+    return at?.origin === origin && /^\/(?:studio(?:\/.*)?|account|people|programs|auth\/oauth2\/authorize)$/.test(at.pathname) ? at.pathname + (at.search && '?' + at.searchParams) : '/studio'
   }
 
   function around(req: IncomingMessage, res: ServerResponse, url: URL, person?: Person): Around {
@@ -77,9 +83,11 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       url.searchParams.delete('lang')
     }
     // A link may carry an invitation or an error to the other language, and nothing else it was given.
-    const kept = new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to'].includes(k)).map(([k, v]) => [k, k === 'to' ? inside(v) : v]))
+    const kept = url.pathname === '/connect' ? url.searchParams : new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to'].includes(k)).map(([k, v]) => [k, k === 'to' ? inside(v) : v]))
     return { lang, here: url.pathname + (kept.size ? '?' + kept : ''), person }
   }
+
+  const programs = programDoors({ sign, home, origin, headersOf, page, go, form })
 
   /** The way to Google or GitHub: the answer of the library names the address, and its cookie remembers this browser. */
   async function leave(res: ServerResponse, answer: Response, more: string[] = []) {
@@ -162,7 +170,8 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   async function open(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const url = new URL(req.url ?? '/', origin), path = url.pathname, read = req.method === 'GET' || req.method === 'HEAD'
     if (path === '/people.css' && read) return send(req, res, css, 'public')
-    const OURS = ['/sign-in', '/sign-out', '/privacy', '/account', '/account/export', '/people']
+    if (await programs.program(req, res, url)) return
+    const OURS = ['/sign-in', '/sign-out', '/privacy', '/account', '/account/export', '/people', '/programs', '/connect']
     if (OURS.includes(path) && !read) {
       // A form of these pages, never one of another site: a browser says where it comes from, and here it must.
       if (req.method !== 'POST') return refuse(res, 'BAD_METHOD')
@@ -204,10 +213,14 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     if (!who) {
       // A person who follows a link is asked to sign in; a call of the Studio's page is told so.
       const visit = read && (req.headers['sec-fetch-mode'] ? req.headers['sec-fetch-mode'] === 'navigate' : /text\/html/.test(req.headers.accept ?? ''))
-      return visit ? go(res, '/sign-in' + (inside(url.pathname + url.search) === '/studio' ? '' : '?to=' + encodeURIComponent(url.pathname + url.search)), 302) : refuse(res, 'SIGN_IN')
+      const to = inside(url.pathname + url.search)
+      return visit ? go(res, '/sign-in' + (to === '/studio' ? '' : '?to=' + encodeURIComponent(to)), 302) : refuse(res, 'SIGN_IN')
     }
     const { person } = who
     if (path === '/account') return account(req, res, { ...around(req, res, url, person), person }, who.id)
+    if (path === '/programs') return programs.mine(req, res, { ...around(req, res, url, person), person })
+    if (path === '/connect') return programs.connect(req, res, url, { ...around(req, res, url, person), person })
+    if (path === '/auth/oauth2/authorize' && read) return programs.authorize(req, res, url, { ...around(req, res, url, person), person })
     if (path === '/account/export') {
       if (!read) return refuse(res, 'BAD_METHOD')
       const { takeAway } = await load<typeof import('../api/export.ts')>('export.ts')
@@ -245,6 +258,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     async night() {
       return people.alone('night', async () => {
         const { tidy } = await load<typeof import('../api/tidy.ts')>('tidy.ts')
+        await sign.programs.tidy()
         const sum: Record<string, number> = {}
         for (const person of await people.everybody()) {
           if (person.leaving) await erase(person.id)

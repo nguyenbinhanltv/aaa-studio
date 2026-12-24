@@ -1,31 +1,19 @@
 // The local API as an agent's tools reach it: the addresses the table (apps/api/routes) marks for looking, with the
-// project's read key, and those it marks for changing, with the agent key. When no API answers, one is started for this program. It ends with the program, or after some
-// minutes without a call: while it runs it holds the store, and a backup would have to wait.
+// project's read key, and those it marks for changing, with the agent key. When no API answers, one is started for this
+// program. It ends with the program, or after some minutes without a call: while it runs it holds the store, and a backup
+// would have to wait.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import type { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import { keyPath, port, type Role } from '../api/client.ts'
-import { refusalOf, type Code } from '../api/faults.ts'
-import { STORE, WORKSHOP, addressOf, isBytes, type Route } from '../api/routes/index.ts'
-
-/** What an agent reads when a call did not go well: what happened, and what to do. */
-export class Refused extends Error {}
-const refuse = (code: Code) => {
-  const { message, hint } = refusalOf(code)
-  return new Refused(`${message} ${hint} (${code})`)
-}
+import { STORE, addressOf, isBytes, type Route } from '../api/routes/index.ts'
+import { ROWS, Refused, refuse, type Answer, type Reach, type RowName, type Sent } from './reach.ts'
 
 const IDLE = 5 * 60_000
 const START = 15_000
 const origin = () => 'http://127.0.0.1:' + port()
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
-
-const ROWS = { ...STORE, ...WORKSHOP }
-type Rows = typeof ROWS
-export type RowName = keyof Rows
-type Answer<N extends RowName> = Rows[N]['answer'] extends z.ZodType ? z.output<Rows[N]['answer']> : Buffer
 
 let child: ChildProcess | undefined
 let idle: NodeJS.Timeout | undefined
@@ -81,7 +69,7 @@ async function call(path: string, init: RequestInit) {
 }
 
 /** What is open here; no key is needed. */
-export async function here() {
+async function here() {
   const res = await call(STORE.index.api, {})
   const said = STORE.index.answer.safeParse(await res.json().catch(() => undefined))
   if (said.success) return said.data
@@ -108,8 +96,7 @@ async function unopened(project: string): Promise<Refused> {
     : new Refused(`The local API that runs keeps another store (${keys}). Set AAA_HOME to the same folder for this server, or stop that API.`)
 }
 
-/** Ask one address of the table by its name; `by` is the program that changes something. */
-export async function ask<N extends RowName>(name: N, project: string, o: { params?: Record<string, string | number>; query?: Record<string, string | number | undefined>; body?: unknown; by?: string } = {}): Promise<Answer<N>> {
+async function ask<N extends RowName>(name: N, project: string, o: Sent = {}): Promise<Answer<N>> {
   const row: Route = ROWS[name]
   const role: Role = row.agent === 'look' ? 'read' : 'agent'
   // Not a wall, the key is one: a tool that asks for more is a mistake of ours, found by its first test.
@@ -135,3 +122,12 @@ export async function ask<N extends RowName>(name: N, project: string, o: { para
   }
   return (isBytes(row.answer) ? Buffer.from(await res.arrayBuffer()) : row.answer.parse(await res.json())) as Answer<N>
 }
+
+/** The Studio of this computer. The page's address is the usual one of npm run dev. */
+export const local = (project?: string): Reach => ({
+  ask,
+  here,
+  studio: (process.env.STUDIO ?? 'http://127.0.0.1:5173').replace(/\/$/, '') + '/',
+  project,
+  lookOnly: 'These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it in the Studio, in the panel Assets: Agents, "May edit".',
+})
