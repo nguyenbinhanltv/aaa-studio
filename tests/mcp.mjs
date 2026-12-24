@@ -109,6 +109,7 @@ try {
   for (const [name, args, words] of [
     ['find', { words: 'fire', query: 'ice' }, /There is no "query"/],
     ['list_contents', { what: 'monsters' }, /"list" is the text "monsters": it has to be items, effects, /],
+    ['list_contents', { list: 'effects', query: 'ice' }, /use find: \{"words":"ice","list":"effects"\}/],
     ['set_sound_levels', { levels: 0.8 }, /"levels" is 0\.8: it has to be a list\. Example: \{"levels":\[/],
     ['set_sound_levels', { levels: { sfx_parry_clang: '80%' } }, /"levels\.0\.level" is the text "80%": it has to be a number or null\./],
     ['adjust_effect', { effect: 'eteru-haste-amber', settings: { colors: ['#0000ff'] } }, /"settings\.colors" has 1: it takes 3\./],

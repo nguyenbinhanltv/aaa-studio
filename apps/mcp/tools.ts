@@ -271,6 +271,12 @@ export const TOOLS: Tool[] = [
       'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library; those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item\'s clips.',
     input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
     example: { list: 'effects', group: 'Projectile' },
+    means(a) {
+      // Programs look for a word here too; the other tool does that, over all lists.
+      const word = ['words', 'query', 'search', 'q', 'text', 'name'].find((k) => typeof a[k] === 'string')
+      if (word) throw new Refused(`list_contents did nothing: it gives a whole list. To look for a word use find: ${JSON.stringify({ words: a[word], ...(typeof a.list === 'string' && { list: a.list }) })}`)
+      return a
+    },
     output: z.strictObject({ project: z.string(), list: z.enum(LISTS), ...paged, groups: z.record(z.string(), z.number().int()).optional().describe('How many entries each group has, on the first page.'), entries: z.array(Entry) }),
     async run(a) {
       const id = await chosen(a.project)
