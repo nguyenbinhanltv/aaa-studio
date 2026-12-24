@@ -1,15 +1,22 @@
-// A hosted Studio as the programs of an account see it (programs.ts): the rows of the table that are marked `remote`, all of
-// them for looking, in the projects the person gave the program. The personal API at /api/v1 and the tools at /mcp both ask
-// here (apps/host/programs.ts), so neither can open more than the other.
+// A hosted Studio as the programs of an account see it (programs.ts): the rows of the table that are marked `remote`, in the
+// projects the person gave the program. The personal API at /api/v1 and the tools at /mcp both ask here
+// (apps/host/programs.ts), so neither can open more than the other.
+//
+// A row that changes something opens when three things are so: the person let this program edit, the account has Premium, and
+// the project is open to agents (changes.ts, mayEdit). What is not the program's in any case has no row here: sharing,
+// publishing, deleting for good, resetting, and opening a project to agents.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Account } from './account.ts'
 import { register } from './catalog.ts'
+import { mayEdit } from './changes.ts'
+import { CHANGING, once } from './changing.ts'
 import { index } from './contents.ts'
-import { ensure, Fault } from './db.ts'
+import { ensure, ensureRoom, Fault, fingerprint, id, Turns } from './db.ts'
 import { LOOKING, capabilities, givenTo, type Look } from './looking.ts'
-import { authorizedProjects, projectInfo } from './packages.ts'
+import { authorizedProjects, editableProject, projectInfo } from './packages.ts'
 import { NAMES, ROUTES, STORE, WORKSHOP, find, isWorkshop } from './routes/index.ts'
 import { openapi } from './routes/openapi.ts'
+import { takeModel } from './uploads.ts'
 
 const ROWS = { ...STORE, ...WORKSHOP }
 type Rows = typeof ROWS
@@ -19,8 +26,28 @@ export const REMOTE = NAMES.filter((n): n is RemoteName => !!ROUTES[n].remote)
 export const BASE = '/api/v1'
 const TABLE = '/studio-api/v1'
 
-/** `projects`: the ones the person gave the program; null for all of them, also those made later. */
-export function remote({ home, projects, origin }: { home: Account; projects: string[] | null; origin: string }) {
+/** Why a program may not change anything. */
+export type Closed = 'PROGRAM_LOOKS' | 'PLAN_EDITS'
+export interface Reached {
+  home: Account
+  /** The ones the person gave the program; null for all of them, also those made later. */
+  projects: string[] | null
+  origin: string
+  /** Its name, as the person knows it: it stands beside what it changes. */
+  by: string
+  closed?: Closed
+}
+/** What comes with a call that changes something. */
+export interface Sent {
+  body?: unknown
+  /** The caller's name for the call: once done, the same call again gets the first answer. */
+  key?: string
+  file?: { parts: AsyncIterable<Buffer>; length?: string }
+}
+/** Two calls with the same name at once are one after the other. One server answers for an account (k8s/studio.yaml). */
+const turns = new Turns()
+
+export function remote({ home, projects, origin, by, closed }: Reached) {
   const s = home.store
   const open = async () => (await authorizedProjects(s)).filter((id) => !projects || projects.includes(id))
 
@@ -39,7 +66,23 @@ export function remote({ home, projects, origin }: { home: Account; projects: st
     return { ...all, items: all.items.filter((i) => !(i as { private?: true }).private) }
   }
 
-  async function ask(name: RemoteName, params: Record<string, string> = {}, query = new URLSearchParams()): Promise<unknown> {
+  async function change(name: RemoteName, p: string, look: Look, contract: string, a: unknown, { body, key, file }: Sent) {
+    if (closed) throw new Fault(closed)
+    if (name === 'projects.add') ensure(!projects, 'ALL_PROJECTS')
+    ensure((await mayEdit(s, p)) === 'edit', 'AGENTS_LOOK_ONLY')
+    if (name === 'models.send') {
+      ensure(file && (await editableProject(s, p)), 'NOT_EDITABLE')
+      return takeModel(s.files, p, file.parts, file.length)
+    }
+    const work = CHANGING[name as keyof typeof CHANGING] as (c: unknown, a: unknown) => Promise<unknown>
+    const go = () => work({ ...look, contract, body, by }, a)
+    if (key === undefined) return go()
+    const called = id.parse(key)
+    await ensureRoom(s)
+    return turns.take(s.tenant + '/' + p + '/' + called, () => once(s, p, called, fingerprint([name, a, body]), go))
+  }
+
+  async function ask(name: RemoteName, params: Record<string, string> = {}, query = new URLSearchParams(), sent: Sent = {}): Promise<unknown> {
     if (name === 'index') return index(s, await open(), BASE, origin + '/programs')
     if (name === 'description') return openapi(origin)
     const { project: p } = params
@@ -50,23 +93,29 @@ export function remote({ home, projects, origin }: { home: Account; projects: st
       ensure((await projectInfo(p, s)).capabilities.includes('avatar'), 'CAPABILITY_MISSING')
       return workshop(p, row.api!.split('/avatars')[1])
     }
-    await register(s, p)
+    const contract = await register(s, p)
     if (name === 'capabilities') return capabilities(s, p, 'read', 'postgresql')
     const look: Look = { s, p, notes: async () => home.notes(p, false), inbox: '' }
+    if (row.agent !== 'look') return change(name, p, look, contract, a, sent)
     if (name === 'contents') return contents(look, a as Parameters<typeof LOOKING.contents>[1])
-    // What an agent may change on a person's computer it only looks at here (docs/planning/hosted-accounts.md, H9).
-    if (name === 'changes.read') return { ...(await LOOKING['changes.read'](look)), agents: 'look' }
+    if (name === 'changes.read') {
+      const now = await LOOKING['changes.read'](look)
+      return closed ? { ...now, agents: 'look' } : now
+    }
     return (LOOKING[name as keyof typeof LOOKING] as (c: Look, a: unknown) => unknown)(look, a)
   }
   return {
     ask,
     open,
-    /** A call of the personal API, by its address. */
-    async call(path: string, query: URLSearchParams) {
+    closed,
+    /** Every project of the account, also those made later. */
+    all: !projects,
+    /** The row a call of the personal API means, and the parts of its address. */
+    row(method: string, path: string) {
       ensure(!/[\\%]|\.\./.test(path), 'NOT_FOUND')
-      const [hit] = find('api', 'GET', TABLE + path.slice(BASE.length).replace(/\/+$/, ''))
+      const [hit] = find('api', method, TABLE + path.slice(BASE.length).replace(/\/+$/, ''))
       if (!hit || !ROUTES[hit.name].remote) throw new Fault('NOT_FOUND')
-      return ask(hit.name as RemoteName, hit.params, query)
+      return { name: hit.name as RemoteName, params: hit.params }
     },
   }
 }

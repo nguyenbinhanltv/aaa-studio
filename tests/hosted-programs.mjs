@@ -9,6 +9,9 @@
 //   OAuth     a program that never saw this server finds the way, the person signs in, reads who asks and chooses; its token is
 //             for /mcp alone, is renewed, and ends when the person says so. Forged, stolen and repeated steps get nothing
 //   tools     two generations of MCP clients get the tools that look and the documents, and nothing of another account
+//   editing   takes three yeses: this program, Premium, this project. A write that is sent twice is done once; what is the
+//             person's own has no address and no tool. A person and programs change one project at once and nothing is lost,
+//             in the store and in an open Studio
 //   pages     in Chrome (muted), three widths, two languages; the way back to a program on this computer
 import './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
@@ -101,10 +104,12 @@ try {
   // ---- The personal API: every address that is marked for it, and only what is An's.
   const get = (path, secret = key, more = {}) => ask(port, path, { ...more, headers: { ...(secret && { Authorization: 'Bearer ' + secret }), ...more.headers } })
   const remote = NAMES.filter((n) => ROUTES[n].remote)
-  for (const n of remote) assert.deepEqual([ROUTES[n].method, ROUTES[n].agent], ['GET', 'look'], n)
+  const looking = remote.filter((n) => ROUTES[n].agent === 'look')
+  for (const n of looking) assert.equal(ROUTES[n].method, 'GET', n)
+  assert.deepEqual(remote.filter((n) => !looking.includes(n)).sort(), ['changes.make', 'changes.undo', 'models.send', 'notes.add', 'notes.answer', 'projects.add'])
   const there = (r, params, query) => addressOf(r.api.replace('/studio-api', '/api'), params, query)
   const fault = async (r) => { const { status, json } = await r; return [status, json.code] }
-  for (const n of remote) {
+  for (const n of looking) {
     const r = ROUTES[n]
     for (const project of r.api.includes('{project}') ? [DEMO, ofAn] : ['-']) {
       const { asset } = n === 'assets.read' ? (await get(`/api/v1/projects/${project}/assets`)).json.items[0] : {}
@@ -127,7 +132,7 @@ try {
   }
   const index = (await get('/api/v1')).json
   assert.deepEqual([index.projects.map((p) => p.id).sort(), index.keys], [[DEMO, ofAn].sort(), SITE + '/programs'])
-  assert.deepEqual(Object.keys((await get(index.description)).json.paths).sort(), remote.map((n) => ROUTES[n].api.replace('/studio-api', '/api')).sort())
+  assert.deepEqual(Object.entries((await get(index.description)).json.paths).flatMap(([at, how]) => Object.keys(how).map((m) => m.toUpperCase() + ' ' + at)).sort(), remote.map((n) => ROUTES[n].method + ' ' + ROUTES[n].api.replace('/studio-api', '/api')).sort())
   const inDemo = (await get(`/api/v1/projects/${DEMO}/contents`)).json
   assert(inDemo.items.some((i) => i.id === 'tacet') && !inDemo.items.some((i) => i.private), 'an item whose file this account has not')
   assert.deepEqual([(await get(`/api/v1/projects/${DEMO}/settings`)).json].map((s) => [s.note, s.agents, s.inbox]), [['bí mật của An', 'look', { folder: '', files: [] }]])
@@ -135,7 +140,7 @@ try {
   for (const n of NAMES.filter((n) => ROUTES[n].api?.startsWith('/studio-api/v1') && !ROUTES[n].remote)) {
     const r = ROUTES[n], path = there(r, { ...r.example.params, project: ofBinh, path: 'x' }, r.example.query)
     const said = await get(path, his, { method: r.method, ...(r.body && { body: '{}', headers: { 'Content-Type': 'application/json' } }) })
-    assert(r.method === 'GET' ? said.status === 404 || remote.some((m) => ROUTES[m].api === r.api) : said.status === 405, `${n}: ${said.status} ${said.text}`)
+    assert(r.method === 'GET' ? said.status === 404 || remote.some((m) => ROUTES[m].api === r.api) : said.status === (r.method === 'POST' ? 404 : 405), `${n}: ${said.status} ${said.text}`)
   }
   for (const path of ['/api/v1/../../account', '/api/v1/projects/%2e%2e/contents', `/api/v1/projects/${DEMO}%2fcontents`, '/api/v1/projects', '/api/v1x', '/api']) assert((await get(path)).status >= 400, path)
 
@@ -182,10 +187,10 @@ try {
   const post = (path, fields, headers = {}) => ask(port, path, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams(fields).toString() })
   const hello = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
   const knock = (headers = {}) => ask(port, '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers }, body: hello })
-  const closed = await knock(), pointer = /^Bearer resource_metadata="([^"]+)", scope="read"$/.exec(closed.headers['www-authenticate'])[1]
+  const closed = await knock(), pointer = /^Bearer resource_metadata="([^"]+)", scope="projects"$/.exec(closed.headers['www-authenticate'])[1]
   assert.deepEqual([closed.status, closed.json.code], [401, 'TOKEN_REFUSED'])
   const resource = (await ask(port, new URL(pointer).pathname)).json
-  assert.deepEqual([resource.resource, resource.scopes_supported], [MCP, ['read']])
+  assert.deepEqual([resource.resource, resource.scopes_supported], [MCP, ['projects']])
   const issuer = new URL(resource.authorization_servers[0])
   const server = (await ask(port, '/.well-known/oauth-authorization-server' + issuer.pathname)).json
   assert.equal(server.issuer, issuer.href)
@@ -194,7 +199,7 @@ try {
   /** What a program sends a person's browser to, and how it gets its token afterwards. */
   function begin(client, back, more = {}) {
     const verifier = randomBytes(32).toString('base64url'), state = randomUUID()
-    const q = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: back, scope: 'read offline_access', state, resource: MCP, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', ...more })
+    const q = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: back, scope: 'projects offline_access', state, resource: MCP, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', ...more })
     return { address: path(server.authorization_endpoint) + '?' + q, state, token: (code, more = {}) => post(path(server.token_endpoint), { grant_type: 'authorization_code', client_id: client, redirect_uri: back, code, code_verifier: verifier, resource: MCP, ...more }) }
   }
   const renew = (refresh_token, client = WEB, more = {}) => post(path(server.token_endpoint), { grant_type: 'refresh_token', client_id: client, refresh_token, resource: MCP, ...more })
@@ -233,7 +238,7 @@ try {
   const web = begin(WEB, BACK), ticket = await allow(an, web, { which: 'some', project: ofAn })
   assert.equal((await web.token(ticket, { code_verifier: 'x'.repeat(43) })).status, 400) // stolen on the way, without what only the program knows
   const again = begin(WEB, BACK), got = (await again.token(await allow(an, again, { which: 'some', project: ofAn }))).json
-  assert.deepEqual([got.token_type, got.scope, got.expires_in], ['Bearer', 'read offline_access', 3600])
+  assert.deepEqual([got.token_type, got.scope, got.expires_in], ['Bearer', 'projects offline_access', 3600])
   assert.equal((await withToken(got.access_token)).status, 200)
   const kept = JSON.stringify([await rows('select * from people.access_tokens'), await rows('select * from people.refresh_tokens')])
   assert(!kept.includes(got.access_token) && !kept.includes(got.refresh_token), 'the token itself is kept nowhere')
@@ -247,7 +252,7 @@ try {
   assert.equal((await withToken(got.access_token, { Origin: 'https://evil.example' })).status, 403)
   assert.match((await withToken('x')).headers['www-authenticate'], /error="invalid_token"/)
   for (const [m, p] of [['GET', '/mcp'], ['DELETE', '/mcp']]) assert.equal((await ask(port, p, { method: m, headers: { Authorization: 'Bearer ' + got.access_token } })).status, 405)
-  assert.equal((await ask(port, '/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + got.access_token, 'Content-Type': 'application/json' }, body: 'x'.repeat(100_001) })).status, 413)
+  assert.equal((await ask(port, '/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + got.access_token, 'Content-Type': 'application/json' }, body: 'x'.repeat(1_000_001) })).status, 413)
 
   // ---- What a forger tries.
   const forged = async (begun, who = an) => { const r = await who.visit(begun.address); return [r.status, r.headers.location ?? ''] }
@@ -255,7 +260,7 @@ try {
     const [status, to] = await forged(begun)
     assert.deepEqual([status, to], [400, ''], why)
   }
-  for (const more of [{ resource: 'https://evil.example/mcp' }, { scope: 'read write' }, { code_challenge_method: 'plain' }, { code_challenge: '' }]) {
+  for (const more of [{ resource: 'https://evil.example/mcp' }, { scope: 'projects write' }, { code_challenge_method: 'plain' }, { code_challenge: '' }]) {
     const [status, to] = await forged(begin(WEB, BACK, more))
     assert(status === 400 || (to.startsWith(BACK) && /[?&]error=/.test(to)), JSON.stringify([more, status, to]))
     // Bình never connected it: no link sends him anywhere.
@@ -341,7 +346,7 @@ try {
   await an.through('google', 'an')
   assert.equal((await withToken(newer.access_token)).status, 200)
   const listed = (await an.visit('/programs')).text
-  assert(/Claude Code<small>claude\.example, mọi dự án, dùng lần cuối/.test(listed) && /Agent &#60;b&#62;<small>agent\.example, Trò chơi của An, dùng lần cuối/.test(listed), listed)
+  assert(/Claude Code<small>claude\.example, mọi dự án, chỉ xem, dùng lần cuối/.test(listed) && /Agent &#60;b&#62;<small>agent\.example, Trò chơi của An, chỉ xem, dùng lần cuối/.test(listed), listed)
   await binh.form('/programs', { do: 'disconnect', client: WEB })
   assert.equal((await withToken(newer.access_token)).status, 200) // not his to end
   await chu.form('/people', { do: 'block', account: anId })
@@ -401,6 +406,8 @@ try {
   assert.equal((await twice.token(once)).status, 400)
   assert.equal((await withToken(good.access_token)).status, 401)
 
+  await editing()
+
   // ---- A night: what nobody needs goes, what is used stays.
   const { Programs } = await import(pathToFileURL(at('app/apps/api/programs.ts')).href)
   const pool = new pg.Pool({ connectionString: db.app })
@@ -421,7 +428,145 @@ try {
   await sql.end()
   it.child.kill('SIGTERM')
   assert.equal(await it.ended, STOPPED, it.said)
-  console.log(`hosted-programs ok: ${remote.length} addresses for a key, ${TOOLS.length} tools for a connected program, and nothing else; each only its own account and the projects chosen for it`)
+  console.log(`hosted-programs ok: ${remote.length} addresses for a key, ${TOOLS.length} tools for a connected program that looks and more for one that may edit, and nothing else; each only its own account and the projects chosen for it`)
+
+  /** Programs that change something, and a person who works in the same project meanwhile. */
+  async function editing() {
+    const { CHANGING } = await import('../apps/mcp/changes.ts')
+    await new Promise((r) => setTimeout(r, 60_100 - (Date.now() % 60_000))) // nobody may call more than 120 times in a minute
+    const P = `/api/v1/projects/${ofAn}/`, named = () => 'k-' + randomUUID()
+    const send = (path, body, { secret = key2, once = named(), type = 'application/json' } = {}) =>
+      get(path, secret, { method: 'POST', headers: { 'Content-Type': type, ...(once && { 'Idempotency-Key': once }) }, body: Buffer.isBuffer(body) ? body : JSON.stringify(body) })
+    const write = (text) => ({ changes: [{ change: 'note', text }] })
+    const stored = async () => (await an.get(editorOf(ofAn))).json
+    const may = (may) => an.send(editorOf(ofAn), { action: 'agents', may })
+    const keyId = (await rows('select id from people.keys where account=$1', anId))[0].id
+    const letKey = (may) => an.form('/programs', { do: 'let-key', key: keyId, may })
+
+    // Three yeses, and each refusal says which is missing.
+    assert.deepEqual(await fault(send(P + 'changes', write('x'))), [403, 'PROGRAM_LOOKS'])
+    assert.equal((await binh.form('/programs', { do: 'let-key', key: keyId, may: 'edit' })).status, 303)
+    assert.deepEqual(await rows('select edits from people.keys where id=$1', keyId), [{ edits: false }]) // not his to say
+    assert.equal((await letKey('edit')).status, 303)
+    assert.match((await an.visit('/programs')).text, /được sửa, hết hạn[\s\S]*Chỉ cho xem[\s\S]*Cần có Premium/)
+    assert.deepEqual(await fault(send(P + 'changes', write('x'))), [403, 'PLAN_EDITS'])
+    await sql.query("insert into people.grants(account,source,starts,ends) values($1,'gift',now(),now()+interval '30 days')", [anId])
+    assert.deepEqual(await fault(send(P + 'changes', write('x'))), [403, 'AGENTS_LOOK_ONLY'])
+    for (const [path, body, type] of [['models', glb, 'model/gltf-binary'], ['studio-notes', { item: 'x', text: 'x' }], ['projects', { name: 'x' }], ['changes/undo', { revision: 1 }]]) assert.deepEqual(await fault(send(P + path, body, { type })), [403, 'AGENTS_LOOK_ONLY'], path)
+    assert.equal((await get(P + 'settings', key2)).json.agents, 'look')
+    const opened = await may('edit')
+    assert.deepEqual([opened.may, opened.tools], ['edit', true])
+    assert.equal((await get(P + 'settings', key2)).json.agents, 'edit')
+
+    // Once done, the same call again is told the same; the two may also come together.
+    const twice = named(), [first, second] = await Promise.all([1, 2].map(() => send(P + 'changes', write('Khóa viết'), { once: twice })))
+    assert.deepEqual([first.status, first.json.saved, second.json], [200, true, first.json], first.text)
+    assert.deepEqual((await send(P + 'changes', write('Khóa viết'), { once: twice })).json, first.json)
+    assert.equal((await stored()).state.note, 'bí mật của An\n\nKhóa viết')
+    assert.deepEqual(await fault(send(P + 'changes', write('Khác'), { once: twice })), [409, 'KEY_CONFLICT'])
+    assert.deepEqual(await fault(send(P + 'changes', write('Khác'), { once: '' })), [422, 'BAD_INPUT'])
+    assert.deepEqual(await fault(send(P + 'changes', write('Khác'), { type: 'text/plain' })), [415, 'BAD_TYPE'])
+    assert.deepEqual(await fault(send(P + 'changes', write('x'.repeat(1_000_001)))), [413, 'BODY_LIMIT'])
+    assert.equal((await send(P + 'changes', Buffer.from('{'))).status, 422)
+    assert.deepEqual(await fault(send(P.replace(ofAn, ofBinh) + 'changes', write('x'))), [404, 'NOT_FOUND'])
+    // The person reads who it was, and takes it back; what they took back is theirs to bring again.
+    const [set] = (await an.send(editorOf(ofAn), { action: 'agents' })).changes
+    assert.deepEqual([set.by, set.revision, set.undo], ['Thử', first.json.revision, true])
+    assert.equal((await send(P + 'changes/undo', { revision: first.json.revision })).status, 200)
+    assert.equal((await stored()).state.note, 'bí mật của An')
+
+    // A model: its file, then the change that names it. It is private whatever the program says.
+    const sent = (await send(P + 'models', glb, { type: 'model/gltf-binary', once: '' })).json
+    assert.equal(sent.hash, createHash('sha256').update(glb).digest('hex'))
+    const model = (file) => send(P + 'changes', { changes: [{ change: 'model', file, name: 'Kiếm', author: 'An', source: 'not stated', licence: 'not stated' }] })
+    assert.deepEqual(await fault(model('f'.repeat(64) + '.glb')), [422, 'NOT_IN_INBOX'])
+    assert.deepEqual(await fault(model('kiem.glb')), [422, 'NOT_IN_INBOX'])
+    assert.equal((await model(sent.hash + '.glb')).status, 200)
+    const added = (await stored()).state.models.find((m) => m.label === 'Kiếm')
+    assert.equal((await an.send(editorOf(ofAn), { action: 'versions', id: added.id })).versions[0].rights.scope, 'private')
+    assert.deepEqual(await fault(send(P + 'models', Buffer.from('no model at all, only words'), { type: 'model/gltf-binary' })), [422, 'INVALID_GLB'])
+
+    // A note, an answer, a project of its own: only for a program that has them all.
+    const note = (await send(P + 'studio-notes', { item: 'model:' + added.id, text: 'Lưỡi kiếm bị cong' })).json
+    assert.deepEqual(note.history.map((e) => e.by), ['Thử'])
+    assert.equal((await send(P + `studio-notes/${note.id}/entries`, { status: 'fixed', text: 'Đã nắn' })).json.status, 'fixed')
+    const made = (await send(P + 'projects', { name: 'Rừng thử' })).json
+    assert.deepEqual((await get('/api/v1', key2)).json.projects.map((p) => p.id).includes(made.id), true)
+    assert.deepEqual(await fault(send(P.replace(ofAn, made.id) + 'changes', write('x'))), [403, 'AGENTS_LOOK_ONLY']) // closed, as every new one
+    const few = keyIn(await make(an, { which: 'some', project: ofAn, may: 'edit' }))
+    assert.deepEqual(await fault(send(P + 'projects', { name: 'Biển thử' }, { secret: few })), [403, 'ALL_PROJECTS'])
+
+    // The same through the tools: the program that only looks is offered none that change something.
+    const begun = begin(CODE, 'http://localhost:43210/callback'), token = (await begun.token(await allow(an, begun, { which: 'all', may: 'edit' }))).json.access_token
+    const edits = await connect(token, 'auto'), offered = (await edits.client.listTools()).tools
+    assert.deepEqual(offered.map((t) => [t.name, t.annotations.readOnlyHint]), [...TOOLS, ...CHANGING].filter((t) => !['add_model', 'workshop_request'].includes(t.name)).map((t) => [t.name, !t.changes]))
+    assert(Buffer.byteLength(edits.client.getInstructions()) <= 2048 && /undo_changes takes one back/.test(edits.client.getInstructions()))
+    const go = async (name, args) => { const r = await edits.call(name, { project: ofAn, ...args }); assert.equal(r.refused, undefined, name + ': ' + r.refused); return r.data }
+    const started = await go('studio_start', {})
+    assert.match(started.next, /lets agents change this project/)
+    assert.equal((await go('rename_model', { model: 'model:' + added.id, name: 'Kiếm dài', try: true })).saved, false)
+    const renamed = await go('rename_model', { model: 'model:' + added.id, name: 'Kiếm dài' })
+    assert.deepEqual([renamed.saved, (await stored()).state.models.find((m) => m.id === added.id).label], [true, 'Kiếm dài'])
+    assert.equal((await an.send(editorOf(ofAn), { action: 'agents' })).changes[0].by, 'Claude Code')
+    await go('undo_changes', { revision: renamed.revision })
+    await go('add_note', { item: 'model:' + added.id, text: 'Chuôi hơi ngắn' })
+    assert.match((await go('make_project', { name: 'Từ công cụ' })).open, new RegExp('^' + SITE + '/studio\\?project=local-'))
+    const look = (may) => an.form('/programs', { do: 'let-program', client: CODE, may })
+    await look('look')
+    assert.equal((await edits.call('rename_model', { project: ofAn, model: 'model:' + added.id, name: 'x' }).catch((e) => ({ refused: e.message }))).data, undefined)
+    const closed2 = await connect(token, 'auto')
+    assert.deepEqual((await closed2.client.listTools()).tools.length, TOOLS.length)
+    assert.match((await closed2.call('studio_start', { project: ofAn })).data.next, /only look[\s\S]*studio\.test\/programs, for this program/)
+    await look('edit')
+
+    // Everybody at once: two programs write in the note, the person saves the whole document again and again.
+    await new Promise((r) => setTimeout(r, 60_100 - (Date.now() % 60_000)))
+    const labels = {}
+    const person = async () => {
+      for (let i = 0; i < 8; i++)
+        for (;;) {
+          const { state, revision } = await stored()
+          labels[`label-${i}`] = 'Tên ' + i
+          const r = await an.ask(editorOf(ofAn), { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save', base: revision, state: { ...state, labels: { ...state.labels, [`label-${i}`]: 'Tên ' + i } } }) })
+          if (r.status === 200) break
+          assert.equal(r.json.code, 'STALE_BASE', r.text)
+        }
+    }
+    const byKey = async () => { for (let i = 0; i < 12; i++) assert.equal((await send(P + 'changes', write(`khóa ${i}.`))).status, 200) }
+    const byTool = async () => { for (let i = 0; i < 12; i++) await go('edit_project_note', { text: `công cụ ${i}.` }) }
+    await Promise.all([person(), byKey(), byTool()])
+    const { state } = await stored()
+    for (let i = 0; i < 12; i++) for (const who of ['khóa', 'công cụ']) assert(state.note.includes(`${who} ${i}.`), `${who} ${i} is lost`)
+    for (const [k, v] of Object.entries(labels)) assert.equal(state.labels[k], v)
+
+    // The same in the Studio itself: she types while the program renames, and saves.
+    await inChrome({ site: SITE, at, google: 'an', pictures: process.argv[2], to: () => port }, async ({ page, context, wrong }) => {
+      await context.addCookies(cookiesOf(an, SITE))
+      await page.goto(`${SITE}/studio?project=${ofAn}`)
+      await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+      await page.evaluate(() => window.__studio.ready)
+      await page.click('[data-cmd="project.edit"]')
+      const el = (name) => page.locator(`[data-dialog="project"] [data-${name}]`)
+      await el('agents-may').waitFor()
+      assert.deepEqual([await el('agents-may').getAttribute('aria-checked'), /Chương trình và khóa/.test(await el('agents').innerText())], ['true', true])
+      await el('note').fill('An đang gõ')
+      const [toast] = await Promise.all([page.locator('[data-ui="toasts"] > *').filter({ hasText: 'Claude Code vừa đổi dự án' }).first().waitFor(), go('rename_model', { model: 'model:' + added.id, name: 'Kiếm của Claude' })])
+      await page.waitForFunction(() => /Thay đổi của bạn vẫn còn/.test(document.querySelector('[data-dialog="project"] [data-status]').textContent))
+      if (process.argv[2]) await page.screenshot({ path: join(process.argv[2], 'studio-agents.png') })
+      await el('save').click()
+      await page.waitForFunction(() => /Đã lưu/.test(document.querySelector('[data-dialog="project"] [data-status]').textContent))
+      const { state } = await stored()
+      assert.deepEqual([state.note, state.models.find((m) => m.id === added.id).label], ['An đang gõ', 'Kiếm của Claude'])
+      assert.deepEqual(wrong.splice(0), [])
+    })
+    // Premium is over: what she opened stays as it is, and the programs look.
+    await sql.query('delete from people.grants where account=$1', [anId])
+    assert.deepEqual(await fault(send(P + 'changes', write('x'))), [403, 'PLAN_EDITS'])
+    await an.form('/programs', { do: 'disconnect', client: CODE })
+    for (const { id } of await rows('select id from people.keys where account=$1 and id<>$2', anId, keyId)) await an.form('/programs', { do: 'remove', key: id })
+    const back = begin(CODE, 'http://localhost:43210/callback')
+    await back.token(await allow(an, back))
+  }
 
   /** The pages, and the whole way of a program on this computer: Chrome asks, the person allows, the code arrives here. */
   async function inPages() {

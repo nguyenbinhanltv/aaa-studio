@@ -84,7 +84,30 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     return { lang, here: url.pathname + (kept.size ? '?' + kept : ''), person }
   }
 
-  const programs = programDoors({ sign, home, origin, headersOf, page, go, form })
+  // What an account sent today. It holds back who fills the disk by uploading and deleting; a restart forgets it.
+  const sent = new Map<string, number>()
+  let today = ''
+  // What is on its way in right now, for everybody ("") and for each account: it waits in memory or in /tmp, and /tmp has 1 GiB
+  // (k8s/accounts). One account with many large files at once keeps nobody else out.
+  const arriving = new Map<string, number>()
+  const add = (who: string, bytes: number) => ((bytes += arriving.get(who) ?? 0) ? arriving.set(who, bytes) : arriving.delete(who))
+  /** Whether the plan allows a body as large as this call has, and there is room for it now. */
+  function arrive(person: Person, req: IncomingMessage, res: ServerResponse): Code | undefined {
+    const plan = planOf(person.plan)
+    if (!plan) return
+    if (req.headers['transfer-encoding']) return 'BODY_LIMIT' // it does not say how large it is
+    const bytes = Number(req.headers['content-length'] ?? 0), day = new Date().toISOString().slice(0, 10)
+    if (bytes > plan.file) return 'PLAN_FILE'
+    if (day !== today) sent.clear(), (today = day)
+    const all = (sent.get(person.id) ?? 0) + bytes
+    if (all > 2 * plan.storage) return 'PLAN_TODAY'
+    if ((arriving.get('') ?? 0) + bytes > ARRIVING || (arriving.get(person.id) ?? 0) + bytes > ARRIVING / 3) return 'BUSY'
+    sent.set(person.id, all)
+    for (const who of ['', person.id]) add(who, bytes)
+    res.once('close', () => ['', person.id].forEach((who) => add(who, -bytes)))
+  }
+
+  const programs = programDoors({ sign, home, origin, headersOf, page, go, form, arrive })
 
   /** The way to Google or GitHub: the answer of the library names the address, and its cookie remembers this browser. */
   async function leave(res: ServerResponse, answer: Response, more: string[] = []) {
@@ -259,13 +282,6 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     next()
   }
 
-  // What an account sent today. It holds back who fills the disk by uploading and deleting; a restart forgets it.
-  const sent = new Map<string, number>()
-  let today = ''
-  // What is on its way in right now, for everybody ("") and for each account: it waits in memory or in /tmp, and /tmp has 1 GiB
-  // (k8s/accounts). One account with many large files at once keeps nobody else out.
-  const arriving = new Map<string, number>()
-  const add = (who: string, bytes: number) => ((bytes += arriving.get(who) ?? 0) ? arriving.set(who, bytes) : arriving.delete(who))
   return {
     enter: ((req, res, next) => void open(req, res, next).catch(next)) as Step,
     who(req: IncomingMessage) {
@@ -273,20 +289,9 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       if (!person) throw Error('nobody was asked who this is')
       return person
     },
-    /** Whether the plan allows a body as large as this call has, and there is room for it now. */
     body(req: IncomingMessage, res: ServerResponse): Code | undefined {
-      const person = asked.get(req), plan = person && planOf(person.plan)
-      if (!plan || req.method === 'GET' || req.method === 'HEAD') return
-      if (req.headers['transfer-encoding']) return 'BODY_LIMIT' // it does not say how large it is
-      const bytes = Number(req.headers['content-length'] ?? 0), day = new Date().toISOString().slice(0, 10)
-      if (bytes > plan.file) return 'PLAN_FILE'
-      if (day !== today) sent.clear(), (today = day)
-      const all = (sent.get(person.id) ?? 0) + bytes
-      if (all > 2 * plan.storage) return 'PLAN_TODAY'
-      if ((arriving.get('') ?? 0) + bytes > ARRIVING || (arriving.get(person.id) ?? 0) + bytes > ARRIVING / 3) return 'BUSY'
-      sent.set(person.id, all)
-      for (const who of ['', person.id]) add(who, bytes)
-      res.once('close', () => ['', person.id].forEach((who) => add(who, -bytes)))
+      const person = asked.get(req)
+      return person && req.method !== 'GET' && req.method !== 'HEAD' ? arrive(person, req, res) : undefined
     },
     /** For every account: what its plan does not keep, and what is left of one that was deleted. */
     async night() {

@@ -38,7 +38,8 @@ export interface Route {
   old?: string
   /** The hosted Studio answers at `studio` too. */
   hosted?: true
-  /** The personal API of a hosted Studio answers it at /api/v1 to a key of the account (remote.ts). Only for looking. */
+  /** A hosted Studio answers it to the programs of an account (remote.ts): at /api/v1, and through the tools at /mcp. One that
+   *  only looks may be called by each of them; any other by those the user lets edit. */
   remote?: true
   /** The keys the local API takes for it; none for an address only the Studio's server has. That one takes no key: it
    *  serves its own page and programs of this computer. */
@@ -95,7 +96,10 @@ export function errorsOf(r: Route, remote = false): { code: string; status: numb
   if (remote) {
     add('KEY_REFUSED', 'BAD_METHOD', 'CALLS_USED_UP', 'TOO_FAST', 'INTERNAL')
     if (project) add('NOT_FOUND')
-    if (r.params || r.query) add('BAD_INPUT')
+    if (r.params || r.query || r.body) add('BAD_INPUT')
+    if (r.agent !== 'look') add('PROGRAM_LOOKS', 'PLAN_EDITS', 'AGENTS_LOOK_ONLY', 'PLAN_STORAGE', 'BODY_LIMIT', 'BUSY')
+    if (r.once) add('BAD_TYPE', 'KEY_CONFLICT')
+    if (isBytes(r.body)) add('PLAN_FILE', 'PLAN_TODAY')
     return stated([...codes])
   }
   if (r.api) {

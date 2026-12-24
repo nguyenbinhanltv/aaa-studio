@@ -134,7 +134,7 @@ export const CHANGING: Tool[] = [
     title: 'Make a new project',
     description: 'Makes a new, empty project beside one the user lets agents edit. It starts closed to agents, as every project does: the user opens it.',
     input: z.object({ name: z.string().trim().min(1).max(80).describe('No project may have it yet.'), project }),
-    output: z.strictObject({ project: z.string().describe('The id of the new project.'), name: z.string(), open: z.string().describe('The link that opens it, once the Studio runs (npm run dev).'), next: z.string() }),
+    output: z.strictObject({ project: z.string().describe('The id of the new project.'), name: z.string(), open: z.string().describe('The link that opens it in the user\'s Studio.'), next: z.string() }),
     changes: 'adds',
     async run(a, by) {
       const made = await ask('projects.add', await chosen(a.project), { body: { name: a.name }, by })

@@ -24,7 +24,7 @@ import { homedir } from 'node:os'
 import { dirname, join, parse, relative, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
-import { ensure, Fault, hash, Open, safeName, Store, type Files, type Row, type Tx, type Value } from './db.ts'
+import { ensure, Fault, hash, Open, safeName, Store, Turns, type Files, type Row, type Tx, type Value } from './db.ts'
 
 export const home = () =>
   resolve(process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local'))
@@ -210,7 +210,7 @@ export class LocalStore extends Store {
   #lock: DatabaseSync
   /** What was asked last: the next one begins when it is done. */
   #last: Promise<unknown> = Promise.resolve()
-  #turns = new Map<string, Promise<unknown>>()
+  #turns = new Turns()
 
   /** WRITER_BUSY while another program holds it. */
   static async open(root = home()) {
@@ -287,16 +287,7 @@ export class LocalStore extends Store {
   }
   /** One write of a project at a time, its files and its rows: a file is not taken away for good while another write counts
    *  on it. For whoever answers calls (server.ts); a piece of work in here never asks for a turn of its own. */
-  async inTurn<T>(p: string, work: () => Promise<T>): Promise<T> {
-    const mine = (this.#turns.get(p) ?? Promise.resolve()).then(work)
-    const over = mine.catch(() => {})
-    this.#turns.set(p, over)
-    try {
-      return await mine
-    } finally {
-      if (this.#turns.get(p) === over) this.#turns.delete(p)
-    }
-  }
+  inTurn = <T>(p: string, work: () => Promise<T>) => this.#turns.take(p, work)
   async close() {
     await this.#next(() => {
       this.db.close()

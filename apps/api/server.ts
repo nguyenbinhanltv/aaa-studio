@@ -11,14 +11,15 @@ import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
 import { authorizedProjects, context, editableProject, legacyProject, projectInfo } from './packages.ts'
-import { insertProject, projectInput, projectKeyFile } from './projects.ts'
-import { changesInput, inboxOf, mayEdit, undoInput } from './changes.ts'
-import { index, noteOn } from './contents.ts'
-import { agentWork, author, editor } from './editor.ts'
+import { insertProject, projectKeyFile } from './projects.ts'
+import { inboxOf, mayEdit } from './changes.ts'
+import { CHANGING, once } from './changing.ts'
+import { index } from './contents.ts'
+import { author, editor } from './editor.ts'
 import { hangUp, tellSaves } from './events.ts'
 import { LOOKING, capabilities, givenTo, type Given, type Look } from './looking.ts'
 import { takeModel } from './uploads.ts'
-import { answerNote, newNote, notesStore, signed } from './notes.ts'
+import { notesStore } from './notes.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
 import { openapi } from './routes/openapi.ts'
@@ -78,29 +79,17 @@ async function notes(s: LocalStore, p: string) {
   return notesStore(p, p === legacyProject(), s.root)
 }
 
+/** The rows for agents, with the name of whoever writes. */
+const programs = Object.fromEntries(Object.entries(CHANGING).map(([name, work]) => [name, (c: Call, a: { note: string }) => work({ ...c, by: writer(c) }, a)])) as {
+  [N in keyof typeof CHANGING]: (c: Call, a: Given<N>) => ReturnType<(typeof CHANGING)[N]>
+}
 /** What answers each row of the table (routes/store.ts), with the parts of the path and the query as the row says they are. */
 const ANSWER: { [N in Inside]: (c: Call<N extends Within ? Tx : LocalStore>, a: Given<N>) => unknown } = {
   ...LOOKING,
   capabilities: ({ s, p, role }) => capabilities(s, p, role as 'owner' | 'read' | 'agent', 'sqlite'),
-  async 'changes.make'(c) {
-    ensure(await editableProject(c.s, c.p), 'NOT_EDITABLE')
-    return agentWork(c.s, c.contract, c.p, { action: 'change', ...changesInput.parse(c.body) }, writer(c), 'agent')
-  },
-  async 'changes.undo'(c) {
-    ensure(await editableProject(c.s, c.p), 'NOT_EDITABLE')
-    return agentWork(c.s, c.contract, c.p, { action: 'undo', ...undoInput.parse(c.body) }, writer(c), 'agent')
-  },
-  async 'projects.add'(c) {
-    const { s, p, body } = c
-    ensure(await editableProject(s, p), 'NOT_EDITABLE')
-    const same = (name: string) => name.trim().toLowerCase()
-    const { name } = projectInput.parse(body)
-    ensure(!describeProjects(await context(s)).some((x) => same(x.name ?? x.id) === same(name)), 'NAME_TAKEN')
-    const made = await s.tx(async (t) => {
-      const project = await insertProject(t, { name })
-      await t.audit(project.id, 'created', project.id, { by: writer(c), from: p })
-      return project
-    })
+  ...programs,
+  async 'projects.add'(c, a) {
+    const made = await programs['projects.add'](c, a)
     await c.open(made.id)
     return made
   },
@@ -113,19 +102,6 @@ const ANSWER: { [N in Inside]: (c: Call<N extends Within ? Tx : LocalStore>, a: 
   'remarks.add': remark,
   'remarks.old.list': remarks,
   'remarks.old.add': remark,
-  async 'notes.add'(c) {
-    const { text, ...at } = STORE['notes.add'].body.parse(c.body)
-    const place = await noteOn(c.s, c.p, at), by = writer(c)
-    return (await c.notes()).change((all) => (all.push(newNote(place, text, by)), signed(all.at(-1)!)))
-  },
-  async 'notes.answer'(c, { note }) {
-    const { status, text } = STORE['notes.answer'].body.parse(c.body), by = writer(c)
-    return (await c.notes()).change((all) => {
-      const n = all.find((x) => x.id === note)
-      ensure(n, 'NOT_FOUND')
-      return signed(answerNote(n, by, status, text))
-    })
-  },
   'bundles.validate': ({ s, p, body }) => bundle.candidate(s, p, ref.parse(body)),
   'bundles.prepare': ({ s, p, body }) => bundle.prepare(s, p, ref.parse(body)),
   'reviews.read': ({ s, p }, a) => bundle.review(s, p, a.bundle),
@@ -177,20 +153,12 @@ async function answer(c: Call, method: string, path: string): Promise<{ row?: Ro
   await ensureRoom(s)
   const key = id.parse(c.key)
   const payload = fingerprint([path, body])
-  const once = async (t: Tx) => {
-    const prior = await t.get('select * from requests where project=? and key=?', p, key)
-    if (prior) {
-      ensure(prior.payload === payload, 'KEY_CONFLICT')
-      const was = JSON.parse(prior.result)
+  const work = (t: Tx) =>
+    once(t, p, key, payload, () => reply(t), (was) => {
       if (hit?.name === 'releases.publish') return bundle.resolveRelease(t, p, was.manifest.bundleId, was.manifest.version, was.hash)
-      if (hit?.name === 'jobs.submit' || hit?.name === 'jobs.cancel') return queue.status(t, p, was.id)
-      return was
-    }
-    const result = await reply(t)
-    await t.run('insert into requests values(?,?,?,?)', p, key, payload, JSON.stringify(result))
-    return result
-  }
-  return { row, result: await (hit && (OWN_TRANSACTION as readonly string[]).includes(hit.name) ? once(s) : s.tx(once)) }
+      return hit?.name === 'jobs.submit' || hit?.name === 'jobs.cancel' ? queue.status(t, p, was.id) : was
+    })
+  return { row, result: await (hit && (OWN_TRANSACTION as readonly string[]).includes(hit.name) ? work(s) : s.tx(work)) }
 }
 async function json(req: IncomingMessage, limit: number) {
   ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE')

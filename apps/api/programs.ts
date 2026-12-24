@@ -6,16 +6,19 @@ import { Fault } from './db.ts'
 import type { Person } from './people.ts'
 import { A_MINUTE, planOf } from './plans.ts'
 
-/** Who calls without a browser, and which projects it was given; null for all of them. */
+/** Who calls without a browser, and what the person gave it: which projects, null for all of them, and whether it may edit. */
 export interface Program {
   account: string
   name: string
   projects: string[] | null
+  edits: boolean
 }
+type Gift = Pick<Program, 'projects' | 'edits'>
 export interface Key {
   id: string
   name: string
   projects: string[] | null
+  edits: boolean
   made: Date
   until: Date
   used: Date | null
@@ -24,6 +27,7 @@ export interface Connected {
   client: string
   name: string | null
   projects: string[] | null
+  edits: boolean
   since: Date
   used: Date | null
 }
@@ -56,9 +60,9 @@ export class Programs {
   }
 
   // Keys.
-  keys = (account: string) => this.#rows<Key>('select id,name,projects,made_at made,until,used_on used from people.keys where account=$1 and until>now() order by made_at', account)
+  keys = (account: string) => this.#rows<Key>('select id,name,projects,edits,made_at made,until,used_on used from people.keys where account=$1 and until>now() order by made_at', account)
   /** The key itself, told once. */
-  async make({ id, plan }: Person, { name, projects, days }: { name: string; projects: string[] | null; days: number }) {
+  async make({ id, plan }: Person, { name, projects, edits, days }: Gift & { name: string; days: number }) {
     const secret = KEY + randomBytes(32).toString('base64url'), most = planOf(plan)?.keys
     const c = await this.#pool.connect()
     try {
@@ -66,8 +70,8 @@ export class Programs {
       await c.query('begin')
       await c.query('select 1 from people.accounts where id=$1 for update', [id])
       const { rowCount } = await c.query(
-        `insert into people.keys(account,name,hash,projects,until) select $1,$2,$3,$4,now()+make_interval(days=>$5)
-         where $6::int is null or (select count(*) from people.keys where account=$1 and until>now())<$6`, [id, name, sha(secret, 'hex'), projects, days, most ?? null])
+        `insert into people.keys(account,name,hash,projects,edits,until) select $1,$2,$3,$4,$5,now()+make_interval(days=>$6)
+         where $7::int is null or (select count(*) from people.keys where account=$1 and until>now())<$7`, [id, name, sha(secret, 'hex'), projects, edits, days, most ?? null])
       await c.query('commit')
       if (!rowCount) throw new Fault('PLAN_KEYS')
       return secret
@@ -78,26 +82,28 @@ export class Programs {
       c.release()
     }
   }
+  letKey = (account: string, id: string, edits: boolean) => this.#rows('update people.keys set edits=$3 where account=$1 and id=$2', account, id, edits)
   remove = (account: string, id: string) => this.#rows('delete from people.keys where account=$1 and id=$2', account, id)
   async byKey(secret: string): Promise<Program | undefined> {
     if (!secret.startsWith(KEY)) return
     return (await this.#rows<Program>(
-      `with k as (select id,account,name,projects,used_on from people.keys where hash=$1 and until>now()),
+      `with k as (select id,account,name,projects,edits,used_on from people.keys where hash=$1 and until>now()),
          seen as (update people.keys set used_on=${TODAY} from k where keys.id=k.id and k.used_on is distinct from ${TODAY})
-       select account,name,projects from k`, sha(secret, 'hex')))[0]
+       select account,name,projects,edits from k`, sha(secret, 'hex')))[0]
   }
 
   // Programs connected by OAuth. The library writes these rows (signin.ts) and hands the tokens out; here they are looked up.
   connected = (account: string) =>
-    this.#rows<Connected>('select k.client_id client,c.name,k.projects,k.created_at since,k.used_on used from people.consents k join people.clients c using(client_id) where k.user_id=$1 order by k.created_at', account)
+    this.#rows<Connected>('select k.client_id client,c.name,k.projects,k.edits,k.created_at since,k.used_on used from people.consents k join people.clients c using(client_id) where k.user_id=$1 order by k.created_at', account)
   /** Whether somebody who was signed in ever began to connect it. */
   known = async (client: string) => (await this.#rows('select 1 from people.clients where client_id=$1 and disabled is not true', client)).length > 0
   /** What a program that asks says of itself, and what it was allowed before. */
   asks = async (account: string, client: string) =>
-    (await this.#rows<{ name: string | null; projects: string[] | null; known: boolean }>(
-      'select c.name,k.projects,k.id is not null known from people.clients c left join people.consents k on k.client_id=c.client_id and k.user_id=$2 where c.client_id=$1 and c.disabled is not true', client, account))[0]
+    (await this.#rows<{ name: string | null; projects: string[] | null; edits: boolean | null; known: boolean }>(
+      'select c.name,k.projects,k.edits,k.id is not null known from people.clients c left join people.consents k on k.client_id=c.client_id and k.user_id=$2 where c.client_id=$1 and c.disabled is not true', client, account))[0]
   /** What a person chose on the page where they allowed it; the consent itself is the library's, and for no project until this. */
-  give = (account: string, client: string, projects: string[] | null) => this.#rows('update people.consents set projects=$3 where user_id=$1 and client_id=$2', account, client, projects)
+  give = (account: string, client: string, { projects, edits }: Gift) => this.#rows('update people.consents set projects=$3,edits=$4 where user_id=$1 and client_id=$2', account, client, projects, edits)
+  letProgram = (account: string, client: string, edits: boolean) => this.#rows('update people.consents set edits=$3 where user_id=$1 and client_id=$2', account, client, edits)
   /** Its tokens end at once. A code that is on its way opens nothing either: a token counts only with the consent. One that it
    *  still brought goes when the program is allowed again (programDoors), or in the night. */
   disconnect = (account: string, client: string) =>
@@ -107,11 +113,11 @@ export class Programs {
   async byToken(token: string): Promise<Program | undefined> {
     return (await this.#rows<Program>(
       `with t as (
-         select k.id,k.user_id account,coalesce(c.name,c.client_id) as name,k.projects,k.used_on from people.access_tokens a
+         select k.id,k.user_id account,coalesce(c.name,c.client_id) as name,k.projects,k.edits,k.used_on from people.access_tokens a
          join people.consents k on k.user_id=a.user_id and k.client_id=a.client_id join people.clients c on c.client_id=a.client_id
-         where a.token=$1 and a.expires_at>now() and a.revoked is null and a.resources @> to_jsonb($2::text) and a.scopes @> '"read"' and c.disabled is not true),
+         where a.token=$1 and a.expires_at>now() and a.revoked is null and a.resources @> to_jsonb($2::text) and a.scopes @> '"projects"' and c.disabled is not true),
          seen as (update people.consents set used_on=${TODAY} from t where consents.id=t.id and t.used_on is distinct from ${TODAY})
-       select account,name,projects from t`, sha(token, 'base64url'), this.#resource))[0]
+       select account,name,projects,edits from t`, sha(token, 'base64url'), this.#resource))[0]
   }
 
   // How often they call.

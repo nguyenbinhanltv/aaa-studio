@@ -554,6 +554,8 @@
     "May edit": "Được sửa",
     "Claude, Codex and other agents of this computer may change names, sound levels, presets and notes, and add models. You can undo each change here.": "Claude, Codex và các agent khác trên máy này được đổi tên, mức âm thanh, preset, ghi chú và thêm model. Bạn hoàn tác được từng thay đổi ở đây.",
     "Claude, Codex and other agents of this computer only look at this project.": "Claude, Codex và các agent khác trên máy này chỉ được xem dự án.",
+    "Programs you let edit on the page Programs and keys may change names, sound levels, presets, notes and models here, while your account has Premium. You can undo each change here.": "Những chương trình bạn cho sửa trong trang Chương trình và khóa được đổi tên, mức âm thanh, preset, ghi chú và model ở đây, khi tài khoản của bạn có Premium. Bạn hoàn tác được từng thay đổi ở đây.",
+    "The programs connected to your account only look at this project.": "Các chương trình đã kết nối vào tài khoản của bạn chỉ được xem dự án này.",
     "Agents may edit this project from now on.": "Từ giờ agent được sửa dự án này.",
     "Agents only look at this project from now on.": "Từ giờ agent chỉ được xem dự án này.",
     "{by}, {at}": "{by}, {at}",

@@ -138,13 +138,15 @@ One of the two pairs is enough; a button appears for each that is there.
 
 ### Programs
 
-Part of accounts, and with them not in use yet. A person's programs look at their projects without a browser, in two ways, both on their page **Programs and keys** (`/programs`):
+Part of accounts, and with them not in use yet. A person's programs work in their projects without a browser, in two ways, both on their page **Programs and keys** (`/programs`):
 
 | Address | For | Opened by |
 |---|---|---|
-| `/mcp` | An agent: Claude, Claude Code, Codex. [The tools that look](../reference/mcp-tools.md) | The browser opens, the person signs in and chooses the projects. No key is copied |
+| `/mcp` | An agent: Claude, Claude Code, Codex. [The tools](../reference/mcp-tools.md) | The browser opens, the person signs in and chooses the projects. No key is copied |
 | `/api/v1` | A script of their own. [The calls marked for it](../reference/http-api.md) | A key made on the page, shown once |
 
+- **A program looks. It changes something only with three yeses:** the person let this program edit (when it was made or connected, or later on the same page), their account has Premium, and the project is open to agents (in the Studio: panel **Assets**, **Agents**, **May edit**). Each refusal says which one is missing. When Premium ends the program looks again, and nothing the person chose is lost.
+- **What it can change:** names, sound levels, presets, notes and models, and a new project when it was given them all. Each change is told in the open Studio and can be undone there for as long as nobody changed the same thing since. Deleting for good, resetting, the rights of a model beyond **Only here**, the account and other people's projects have no address and no tool.
 - **Limits:** 300 calls a day on Free, 5,000 on Premium, 120 in a minute for everybody (`apps/api/plans.ts`). Vietnam's midnight begins a new day.
 - **To stop a program,** the person removes it on that page. Closing an account on **People** stops all of its programs at once, and opening it again lets them in again. "Sign out everywhere" ends browsers only, and the account page says so.
 - **Cloudflare must not ask programs to prove they are people.** Should a rule there show a "challenge", it has to leave out `/mcp`, `/api/v1`, `/auth/oauth2/token`, `/auth/oauth2/revoke` and `/.well-known/`. `node tools/host-check.mjs <the site>` asks all but the revoking as a program does.

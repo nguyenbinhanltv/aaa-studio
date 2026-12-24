@@ -1,6 +1,6 @@
 // What an agent can look at, tool by tool. Each says what it is for, what it takes and what it answers; build.ts serves them,
 // and docs/reference/mcp-tools.md is written from this list and the one of changes.ts, where the tools are that change
-// something. A hosted Studio serves this list alone (hosted.ts), so what is said here has to be true in both places.
+// something. A hosted Studio serves them too (hosted.ts), so what is said here has to be true in both places.
 import { z } from 'zod'
 import { Told as ApiChange } from '../api/changes.ts'
 import { pages, readPage } from './pages.ts'
@@ -129,7 +129,7 @@ const short = ({ name, label, group, fps, frames, seconds, hits }: Clip): z.inpu
 const whole = ({ groupVi, phases, ...c }: Clip): z.input<typeof Shown> => ({ ...c, ...(phases && { phases: phases.map((p) => `${p.frame}: ${p.label}`) }) })
 const CLIPS = 150
 /** A link that opens the Studio there. */
-const OPENS = 'on the user\'s own computer, once the Studio runs (npm run dev)'
+const OPENS = 'on the user\'s own computer once the Studio runs (npm run dev), on a hosted Studio where they are signed in'
 export const link = (project: string, at: Record<string, string | undefined> = {}) => `${reached().studio}?${new URLSearchParams(Object.entries({ project, ...at }).filter((e): e is [string, string] => e[1] !== undefined))}`
 
 // ---- Notes --------------------------------------------------------------------------------------------------------
