@@ -50,7 +50,7 @@ Each project keeps its characters in `<AAA_HOME>\projects\<project>\avatars\` (r
 
 ### Copying the kit's old characters
 
-The kit's characters are copied, never moved: each goes through a `.charakit` built in memory from the kit's folder, which is only read. The copy gets a new folder id; the original keeps its own. A character already copied (same `project.json` id) is skipped, so the command can be run again. Stop `npm start` first, or the index is updated at its next start. From the repo root:
+The kit's characters are copied, never moved: each goes through a `.charakit` built in the temporary folder from the kit's folder, which is only read. The copy gets a new folder id; the original keeps its own. A character already copied (same `project.json` id) is skipped, so the command can be run again. Stop `npm start` first, or the index is updated at its next start. From the repo root:
 
 ```powershell
 node pipelines/avatar/import-legacy.mjs --project studio-demo --dry-run c_6omuh0o7 c_qels1j72 c_i34pcif2
