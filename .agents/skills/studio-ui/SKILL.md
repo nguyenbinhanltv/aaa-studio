@@ -134,12 +134,14 @@ One capture listener (`keymap.ts`) runs commands by their `keys` and `scope`:
 - `global`: anywhere but text fields, `viewport`: the stage or the transport has focus, `list`: a list or tree has
   focus, `text`: also inside text fields (Esc, F6, Ctrl+Enter), `captured`: also while the Phòng tập holds the
   controls (only M and Esc).
-- Single-character keys (Space, R, N, M, ?, 1 2 3) can be turned off by the user (`keys.single`, the guide's switch,
+- Single-character keys (Space, R, N, M, J, ?, 1 2 3) can be turned off by the user (`keys.single`, the guide's switch,
   WCAG 2.1.4); every action must also be reachable from Ctrl+K. A command whose run takes an argument needs an
   `offer(id, choices)` in `palette.ts` terms, or it shows locked ("dùng từ nút") in the palette. A long list of names
   goes in with `find(id, …)` instead (`apps/studio/finder.ts`): listed only while something is typed.
 - Before taking a key, list the existing ones: `node tools/studio/keys-doc.mjs <build>` compares the guide with the
   table in `docs/studio/guide.md`; `--write` rewrites that table after you add or change a key.
+  The fight's own keys (W A S D E Q F X R T) are not in it: no new command takes one, since a hand that comes from the
+  Phòng tập would press it (`tests/practice.mjs`).
 
 ## 9. Recipes
 

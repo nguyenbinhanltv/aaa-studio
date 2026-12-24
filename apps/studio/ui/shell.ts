@@ -148,7 +148,7 @@ export function studioShell(o: {
     // One line, so a long name is cut: the whole of it to the mouse, and by keyboard in the tree and on the sheet.
     about = h("p", { class: "m-0 truncate text-xs text-dim", on: { pointerenter: () => (about.title = `${name.textContent} ${sub.textContent}`.trim()) } }, name, " ", sub);
   const link = button({ variant: "ghost", size: "icon", cmd: "link.copy", label: t("Copy the link"), attrs: { title: t("Copy a link to this exact place: item, clip, frame, stage, camera") } }, icon("link"));
-  const ask = button({ variant: "ghost", size: "icon", cmd: "agent.ask", label: t("Ask an agent"), attrs: { title: t("Ask an agent about what is on view, or to change it (A)") } }, icon("bot"));
+  const ask = button({ variant: "ghost", size: "icon", cmd: "agent.ask", label: t("Ask an agent"), attrs: { title: t("Ask an agent about what is on view, or to change it (J)") } }, icon("bot"));
   const title = h("div", { data: { hook: "title" }, class: "st-title flex flex-none items-center gap-2 border-0 border-b border-solid border-line py-1.5 pr-2 pl-4" }, h("div", { class: "min-w-0 flex-1" }, crumb, about), ask, link);
   const switches = {} as Record<PanelId, HTMLButtonElement>;
   for (const [id, pic, label] of [["browser", "panelLeft", t("Browser")], ["dock", "panelBottom", t("Tools")], ["inspector", "panelRight", t("Inspector")]] as const) {
