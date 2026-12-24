@@ -31,7 +31,7 @@ Find pages by task. The [status](overview/current-state.md) records what is true
 - [HIYUKI: acting, voice and the sword sets](production/character/hiyuki.md)
 - [Characters](production/characters.md)
 - [Effects](production/vfx.md)
-- [Huyết Hoa](production/huyet-hoa.md)
+- [Sword, petal and moon effects: the room Huyết Hoa](production/huyet-hoa.md)
 
 ## Guides that live with the code
 
@@ -41,9 +41,9 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 |---|---|
 | Sample project | [Studio Demo](../projects/studio-demo/README.md) |
 | Swordplay | [Combat](../projects/studio-demo/pipelines/hiyuki-combat/README.md) · [Iai](../projects/studio-demo/pipelines/hiyuki-iai/README.md) · [Twin swords](../projects/studio-demo/pipelines/hiyuki-twin/README.md) |
-| Moves | [Ảnh Liệt](../projects/studio-demo/pipelines/hiyuki-anh-liet/README.md) · [Hỏa Luân](../projects/studio-demo/pipelines/hiyuki-hoa-luan/README.md) · [Lôi Giáng](../projects/studio-demo/pipelines/hiyuki-loi-giang/README.md) · [Lôi Trảm](../projects/studio-demo/pipelines/hiyuki-lightning/README.md) · [Thủy Trảm](../projects/studio-demo/pipelines/hiyuki-water/README.md) |
-| Effects | [Nhật thực](../projects/studio-demo/pipelines/eclipse-three/README.md) · [Twin Casts](../projects/studio-demo/pipelines/twin-casts/README.md) |
-| Audio | [Phòng nghe (listening room)](../projects/studio-demo/pipelines/audio/pilot/README.md) · [AivisSpeech](../pipelines/voice/aivis/README.md) · [VOICEVOX](../pipelines/voice/voicevox/README.md) · [Foley licenses](../LICENSES/foley.md) |
+| Moves | [Shadow Rend (Ảnh Liệt)](../projects/studio-demo/pipelines/hiyuki-anh-liet/README.md) · [Fire Wheel (Hỏa Luân)](../projects/studio-demo/pipelines/hiyuki-hoa-luan/README.md) · [Falling Thunder (Lôi Giáng)](../projects/studio-demo/pipelines/hiyuki-loi-giang/README.md) · [Lightning Slash (Lôi Trảm)](../projects/studio-demo/pipelines/hiyuki-lightning/README.md) · [Water Slash (Thủy Trảm)](../projects/studio-demo/pipelines/hiyuki-water/README.md) |
+| Effects | [Eclipse](../projects/studio-demo/pipelines/eclipse-three/README.md) · [Twin Casts](../projects/studio-demo/pipelines/twin-casts/README.md) |
+| Audio | [Listening room](../projects/studio-demo/pipelines/audio/pilot/README.md) · [AivisSpeech](../pipelines/voice/aivis/README.md) · [VOICEVOX](../pipelines/voice/voicevox/README.md) · [Foley licenses](../LICENSES/foley.md) |
 
 ## Development
 
@@ -71,7 +71,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [HIYUKI animation research and diagnostic tests](planning/animation-research.md)
 - [Upgrading the animation skill from Gait Motion](planning/gait-motion.md)
 - [Researching posts on X to upgrade the animation skill](planning/animation-research.md)
-- [Xưởng nhân vật (character workshop): turning Charakuru into a Studio feature](planning/charakuru.md)
+- [Character workshop: turning Charakuru into a Studio feature](planning/charakuru.md)
 - [Character sources: Tripo, Meshy and the agent-built route](planning/character-sources.md)
 - [Testing speed: why the gate is slow and the plan](planning/testing.md)
 - [Studio deep dive and upgrade plan](planning/studio-upgrade.md)
