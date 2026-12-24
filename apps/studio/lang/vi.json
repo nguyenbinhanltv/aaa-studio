@@ -708,6 +708,7 @@
     "Choose a clip in the list first": "Chọn một clip trong danh sách trước",
     "Choose a move or a clip first": "Chọn một chiêu hoặc một clip trước",
     "Choose a move or a clip, then press Measure the move.": "Chọn một chiêu hoặc một clip, rồi bấm Đo chiêu.",
+    "Press Measure the move: “{name}” plays again and is measured.": "Bấm Đo chiêu: “{name}” phát lại từ đầu và được đo.",
     "Choose an item": "Chọn mục",
     "Clear": "Xóa",
     "Clear the Motion table": "Xóa bảng Chuyển động",

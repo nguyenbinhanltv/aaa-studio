@@ -33,8 +33,8 @@ interface MeasureHost {
   now(): { name: string; t?: number };
   /** That clip's name as the clip list shows it. */
   title(name: string): string;
-  /** There is a move or a clip for again(). */
-  playable(): boolean;
+  /** The move or the clip again() plays, by its name in the lists; "" when there is none. */
+  chosen(): string;
   /** Why there is neither a move nor a clip to choose; "" when there is one. */
   none(): string;
   /** The tab is on screen. */
@@ -466,7 +466,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   const lineRow = h("div", { class: "mt-2 flex flex-wrap items-center gap-2 [&>button]:w-auto" }, lineInfo, setTallB);
 
   const runTitle = t("Play the chosen move or clip again and measure its coverage, rise and fall; with a reference video, measure the whole video too");
-  const noRun = () => (host.playable() ? undefined : host.none() || t("Choose a move or a clip first"));
+  const noRun = () => (host.chosen() ? undefined : host.none() || t("Choose a move or a clip first"));
   // It plays the clip on the stage, so it waits for the exclusive jobs (Đo clip này, Quét tất cả).
   commands.add(job({ id: "measure.run", title: runTitle, group, enabled: () => !noRun(), why: noRun, run: () => measureMove() }));
   const runB = button({ variant: "secondary", size: "sm", cmd: "measure.run", attrs: { title: runTitle, data: { act: "measure-run" } } }, icon("play"), t("Measure the move"));
@@ -487,10 +487,11 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   function offs() {
     offWhy(runB, noRun());
     offWhy(darkB, noDark());
-    // Until something is measured: how to begin, or why there is nothing to.
+    // Until something is measured: how to begin, with what is chosen, or why there is nothing to.
     if (lastResult || rec) return;
     const none = host.none(),
-      say = none ? none + "." : (busyWhy() ?? begin);
+      name = host.chosen(),
+      say = none ? none + "." : (busyWhy() ?? (name ? t("Press Measure the move: “{name}” plays again and is measured.", { name }) : begin));
     if (status.textContent !== say) status.textContent = say;
   }
   function sync() {

@@ -902,6 +902,8 @@ try {
     assert.deepEqual([await dark('light'), await dark('dark'), await dark('light')], [false, true, false], 'Nền tối does not follow the stage')
     // A reading taken on the light stage says so, also once the stage is dark, and names the clip as the list does.
     await page.evaluate((c) => window.__studio.tl.pick(c), CLIP)
+    // Before it is measured: the button and the clip that is chosen, not to choose one.
+    await page.waitForFunction((c) => document.querySelector('#studio [data-hook="measure-status"]').textContent === `Bấm Đo chiêu: “${document.querySelector(`#studio [data-clip="${c}"] span`).textContent}” phát lại từ đầu và được đo.`, CLIP, { timeout: 5000 })
     await page.evaluate(() => window.__studio.measure.move())
     await dark('dark')
     const read = await page.evaluate((c) => ({ name: document.querySelector(`#studio [data-clip="${c}"] span`).textContent, text: document.querySelector('#studio [data-ui="dock"] [data-pane="measure"], #studio [data-ui="dock"] [role=tabpanel]:not([hidden])').textContent }), CLIP)

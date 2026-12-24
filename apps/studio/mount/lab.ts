@@ -49,12 +49,13 @@ export function labTools(o: {
     where: () => `${cast.item.id}|${o.tl()?.clip}|${measured.now().t?.toFixed(3)}|${o.vfx()?.api.held() ?? ""}`,
   });
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).
+  const title = (name: string) => name && clipTitle(measured.hidden(name) ?? { name });
   const measure = studioMeasure(host.scene, host.canvas, o.panes.lab("measure"), o.shell, {
     at: () => subject.at,
     key: () => cast.item.id,
     now: () => measured.now(),
-    title: (name) => clipTitle(measured.hidden(name) ?? { name }),
-    playable: () => !!moves.last || !!o.tl()?.clip,
+    title,
+    chosen: () => moves.last?.name ?? title(o.tl()?.clip ?? ""),
     none: () => (moves.last || measured.clips().length ? "" : t("This item has no clip to measure")),
     shown: o.panes.shown("measure"),
     again() {
