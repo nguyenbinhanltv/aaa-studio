@@ -91,7 +91,7 @@ spec:
         env:
         - name: PORT
           value: "8080"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:64196d33e5f3c830547d7303aa7bbe58de7dbd32
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:9be0ef5d5bbc30c399bcfeff4323d16feaebb388
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -193,7 +193,7 @@ spec:
         - secretRef:
             name: studio-payos
             optional: true
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:64196d33e5f3c830547d7303aa7bbe58de7dbd32
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:9be0ef5d5bbc30c399bcfeff4323d16feaebb388
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -244,7 +244,7 @@ spec:
             secretKeyRef:
               key: uri
               name: studio-db-app
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:64196d33e5f3c830547d7303aa7bbe58de7dbd32
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:9be0ef5d5bbc30c399bcfeff4323d16feaebb388
         name: tables
         resources:
           limits:
@@ -303,6 +303,20 @@ spec:
             port:
               name: http
         path: /vi
+        pathType: Exact
+      - backend:
+          service:
+            name: landing
+            port:
+              name: http
+        path: /agents
+        pathType: Exact
+      - backend:
+          service:
+            name: landing
+            port:
+              name: http
+        path: /vi/agents
         pathType: Exact
       - backend:
           service:
