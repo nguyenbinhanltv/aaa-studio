@@ -4,7 +4,7 @@ import { t } from "../lang";
 import { inAccount } from "../project/session";
 import { toast } from "../toast";
 import { button } from "../ui/button";
-import type { Command } from "../ui/commands";
+import { commands, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { offer } from "../ui/palette";
 import { copyText } from "./window";
@@ -17,31 +17,35 @@ const PROGRAMS = {
 type Program = keyof typeof PROGRAMS;
 const ALL = Object.entries(PROGRAMS) as [Program, (typeof PROGRAMS)[Program]][];
 
-export function connectCommand(): Command {
+/** The command, once for the page: the panel Assets stands on the page of the projects too, without a Studio around it. */
+export function connectCommand() {
+  if (commands.has("agent.connect")) return;
   offer("agent.connect", () => ALL.map(([args, [name]]) => ({ args, label: name })));
-  return {
+  const command: Command = {
     id: "agent.connect",
     title: t("Copy the command that connects an agent"),
     group: t("Agents"),
     enabled: () => !inAccount(),
     why: () => t("here the page Programs and keys connects an agent"),
     async run(program) {
-      const command = PROGRAMS[program as Program]?.[1];
-      if (!command) return;
-      const ok = await copyText(command);
-      toast(ok ? t("The command is copied. Paste it into a terminal, in the folder of this repository.") : t("It could not be copied to the clipboard. The command: {command}", { command }));
-      return command;
+      const line = PROGRAMS[program as Program]?.[1];
+      if (!line) return;
+      const ok = await copyText(line);
+      toast(ok ? t("The command is copied. Paste it into a terminal, in the folder of this repository.") : t("It could not be copied to the clipboard. The command: {command}", { command: line }));
+      return line;
     },
   };
+  commands.add(command);
 }
 
 /** The words, folded under "How to connect an agent". */
 export function connectFold() {
+  connectCommand();
   const say = (text: string) => h("p", { class: "m-0 text-xs text-dim" }, text);
   return h(
     "details",
     { class: "text-sm", data: { fold: "connect" } },
-    h("summary", { class: "w-fit cursor-pointer rounded-sm text-fg focus-visible:outline-2 focus-visible:outline-focus" }, t("How to connect an agent")),
+    h("summary", { class: "-mx-1 min-h-6 w-fit cursor-pointer rounded-sm px-1 text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus" }, t("How to connect an agent")),
     h(
       "div",
       { class: "mt-2 grid gap-2" },

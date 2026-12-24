@@ -185,6 +185,7 @@ export function askAgent(o: {
     return true;
   }
 
+  connectCommand();
   return [
     {
       id: "agent.ask",
@@ -195,6 +196,5 @@ export function askAgent(o: {
       why: () => t("only the owner of this project lets agents in"),
       run: (about: unknown = {}) => ask((about ?? {}) as About),
     },
-    connectCommand(),
   ];
 }
