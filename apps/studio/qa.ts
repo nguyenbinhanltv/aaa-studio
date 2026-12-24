@@ -119,14 +119,21 @@ export function studioQa(c: QaCtx) {
   }
   /** A copy of the next drawn frame, at the drawing buffer's size; armed at once, so a fixed step started right after
    *  the call is the frame read. A room's canvas keeps its buffer: if the main scene draws nothing for half a second,
-   *  the canvas is read as it is. */
-  function nextFrame(): Promise<HTMLCanvasElement> {
+   *  the canvas is read as it is. The main canvas is empty then: with `drawn` only a drawn frame of it will do, however
+   *  late it comes on a busy computer; nobody waits for it longer than 50 s (tools/vite-studio-window.ts). */
+  function nextFrame(drawn = false): Promise<HTMLCanvasElement> {
     return new Promise((resolve) => {
       want.push(resolve);
       armed = true;
-      setTimeout(() => {
-        if (want.includes(resolve)) flush();
-      }, 500);
+      let checks = 100;
+      const late = () => {
+        const at = want.indexOf(resolve);
+        if (at < 0) return;
+        if (!drawn || c.canvas() !== host.canvas) flush();
+        else if (--checks) setTimeout(late, 500);
+        else want.splice(at, 1);
+      };
+      setTimeout(late, 500);
     });
   }
 

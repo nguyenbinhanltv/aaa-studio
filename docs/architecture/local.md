@@ -304,6 +304,7 @@ The server `aaa-studio` shows an agent what a project contains, and changes sing
 | `changes.ts` | The thirteen that change something |
 | `pages.ts` | The documents by path, a long one by its headings |
 | `packages.ts` | The eight tools for release packages, only with `--packages` |
+| `window.ts` | The five that work in a window the user opened to agents |
 | `api.ts` | The one way to the store: HTTP with the project's `read` key for the rows of the route table marked `look`, with its `agent` key for `edit` and `asked`; a row marked `never` has no way at all |
 
 - **It starts the API** (`apps/api/server.ts`) when none answers on `AAA_PORT`, as its child. The API ends with the server, also when that is killed, and after five minutes without a call. The Studio's dev server uses it while it runs, as it does any other. Two servers share one API; when the first ends, the second starts its own.
@@ -313,7 +314,9 @@ The server `aaa-studio` shows an agent what a project contains, and changes sing
 - **Whether agents may** is the last `agents` line of the project's `audit_events`; none means they only look. The API refuses the agent key everything marked `edit` until then (`AGENTS_LOOK_ONLY`). The steps of a workshop request need no switch, because the user made the request. The Studio's own address asks for no key, so the switch is a rule for the tools and no wall against a program of this computer.
 - **A model** comes from `projects/<project>/inbox` by its bare name, at most 90 MB, and is saved as `private` whatever the agent says.
 - **An answer** stays under 24,000 characters, about 6,000 tokens. Lists have pages. A refusal is a sentence that says what to do.
-- **Nothing writes.** `api.ts` refuses every row that is not `look`, and the key could not do more.
+- **An open window** ([`tools/vite-studio-window.ts`](../../tools/vite-studio-window.ts), only on the development and preview servers). A window whose switch is on holds one line open to the Studio's server (`/__studio/windows/line`); the server keeps the list of such windows in memory, hands one call at a time to the window and brings its answer back. A window that is not open to agents is in no list, so a call cannot reach it. The switch lives in the page alone: no setting, link or call turns it on. Esc, **Stop**, a reload or a closed tab end the line, and the call that waits is told so.
+- **In the page** (`apps/studio/agent/`) `act.ts` does the call, `marks.ts` says for every command whether an agent may look with it, change with it or not use it, and `frames.ts` keeps the picture moving while the window is covered. A command without a mark is refused.
+- **A picture** is the stage as JPEG, at most 1,280 pixels wide. `window.ts` drops it when the item is private or unknown to the project's lists, since a picture goes to whoever runs the agent's model.
 
 ## Backup and checks
 
@@ -329,5 +332,5 @@ Commands: [AAA Studio local](../operations/local.md).
 
 - Local projects and packages save their working document and character index in SQLite. Notes with pictures are files in the project's `annotations/`. Finished VRM versions have their own index.
 - If the Vite server's own index write and an editor save meet on `writer.lock` in the same instant, one of them is skipped (the index catches up at the next change) or answers `STORE_UNAVAILABLE`.
-- The worker only has the `verify` runner. MCP has no write tools yet ([plan](../planning/agent-access.md)).
+- The worker only has the `verify` runner.
 - One Windows user, many projects. Isolation per project is logical: anyone who can read the DB file can read every project.

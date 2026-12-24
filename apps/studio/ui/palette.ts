@@ -29,6 +29,8 @@ const offers = new Map<string, () => Choice[]>();
 export function offer(id: string, list: () => Choice[]) {
   offers.set(id, list);
 }
+/** Those choices as they are now; undefined for a command that offers none. */
+export const choicesOf = (id: string) => offers.get(id)?.();
 /** Something found by its name: what it is called, what it is, and the argument that opens it. */
 export interface Found {
   label: string;

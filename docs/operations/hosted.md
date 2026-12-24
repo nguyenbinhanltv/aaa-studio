@@ -2,6 +2,8 @@
 
 <https://studio3d.alandev.io.vn> on the user's k3s cluster, namespace `aaa-studio`. Why it is built this way is in [the plan](../planning/deploy.md). This page says how to run it. Commands run in the project folder on a machine whose `kubectl` has the context `alandev`.
 
+**Since 2026-12-24, 17:15 in Vietnam, the site runs with [accounts](#accounts) on [PostgreSQL and SeaweedFS](#the-store-on-postgresql-and-seaweedfs).** People sign in with GitHub, by invitation; Google has no app yet. Before that it was one person's, on a folder.
+
 The server has a store of its own. It does not sync with the store on your machine ([local operations](local.md)).
 
 ## A new version
@@ -13,6 +15,12 @@ node tools/host-check.mjs https://studio3d.alandev.io.vn
 ```
 
 It asks as a stranger. It must end with `0 wrong`.
+
+## Copies of the store
+
+They are made by [the data services](hosted-data.md#bringing-something-back): the database every night at half past one and its log all the time, older versions of a file for 30 days. All of that is on the disk of the cluster. Outside it there is a copy only when [the Mac makes one](hosted-data.md#the-copies-on-the-mac) or [R2 has one](hosted-data.md#the-copy-of-everything-on-r2).
+
+The four sections that follow are about **the folder store**, which the site used until the switch. They hold for a server that runs on a folder, and here for as long as [going back](#the-day-of-the-switch) is possible.
 
 ## The nightly copy
 
@@ -80,7 +88,7 @@ kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- sh -c
 
 ## The store on PostgreSQL and SeaweedFS
 
-**Not in use yet:** the site runs on the folder store above. The two servers behind it have [a page of their own](hosted-data.md). It comes on [the day of the switch](#the-day-of-the-switch), which waits for the cluster's side and the user's word.
+In use on the site since [the switch](#the-day-of-the-switch). The two servers behind it have [a page of their own](hosted-data.md).
 
 The server takes one of two stores from its environment. With both named it does not start:
 
@@ -101,7 +109,7 @@ An account that has projects already is never written to. The copy on the volume
 
 ## Accounts
 
-**Not in use yet.** With `AAA_AUTH_SECRET` set the server signs people in itself and everybody works in an account of their own. The login beside it (oauth2-proxy) then has to go: the server listens on every interface, and accepts only its own address in `AAA_ORIGIN`. It needs the store on PostgreSQL.
+In use on the site since [the switch](#the-day-of-the-switch). With `AAA_AUTH_SECRET` set the server signs people in itself and everybody works in an account of their own. The login beside it (oauth2-proxy) then has to go: the server listens on every interface, and accepts only its own address in `AAA_ORIGIN`. It needs the store on PostgreSQL.
 
 | Set | What it is |
 |---|---|
@@ -138,7 +146,7 @@ One of the two pairs is enough; a button appears for each that is there.
 
 ### Programs
 
-Part of accounts, and with them not in use yet. A person's programs work in their projects without a browser, in two ways, both on their page **Programs and keys** (`/programs`):
+A person's programs work in their projects without a browser, in two ways, both on their page **Programs and keys** (`/programs`):
 
 | Address | For | Opened by |
 |---|---|---|
@@ -157,7 +165,7 @@ Part of accounts, and with them not in use yet. A person's programs work in thei
 
 ### Sharing
 
-Part of accounts, and with them not in use yet. A person lets others into one of their projects on the page **Sharing** (`/sharing`; in the Studio: panel **Assets**, **Sharing**). Studio Demo cannot be shared: everybody has their own.
+A person lets others into one of their projects on the page **Sharing** (`/sharing`; in the Studio: panel **Assets**, **Sharing**). Studio Demo cannot be shared: everybody has their own.
 
 | | What they get | How many |
 |---|---|---|
@@ -173,7 +181,7 @@ Part of accounts, and with them not in use yet. A person lets others into one of
 
 ### Payment
 
-Part of accounts, and with them not in use yet. A person pays ahead for 1 month (99,000 đ) or 12 (990,000 đ) by bank transfer: payOS shows a QR code for the app of their bank, and the money goes to your bank account. Nothing renews by itself. Without the three keys of payOS there is no price on any page.
+**Sells nothing yet:** the site has no keys of payOS. A person pays ahead for 1 month (99,000 đ) or 12 (990,000 đ) by bank transfer: payOS shows a QR code for the app of their bank, and the money goes to your bank account. Nothing renews by itself. Without the three keys of payOS there is no price on any page.
 
 **To begin selling:**
 
@@ -206,6 +214,8 @@ Part of accounts, and with them not in use yet. A person pays ahead for 1 month 
 
 ## The day of the switch
 
+**Done on 2026-12-24.** The Studio was closed for a minute at 17:15. One project, one character and four files went over, and the comparison said `the same`. The owner signed in with GitHub and found everything there. Not done yet: the restores in the real cluster, which the user put after the switch and before the first friend, and step 10. The steps stay here for a server that still has to go over.
+
 From the folder store and the login for one to PostgreSQL, SeaweedFS and accounts, in one go. The site is closed for some minutes, in step 7 only. [The rehearsal](hosted-data.md#the-rehearsal) goes through the same steps with the same script.
 
 **Before that day:** [the data services](hosted-data.md#installing) are installed and their three restores practised, and the Studio on the site is a version that has these programs (`k8s/accounts` is on `main`, and it was deployed).
@@ -223,7 +233,7 @@ From the folder store and the login for one to PostgreSQL, SeaweedFS and account
 
 Before the first friend: [the copy of everything on R2](hosted-data.md#the-copy-of-everything-on-r2).
 
-**Going back.** The volume with the old store stays for 30 days. Revert the last commit on the branch `deploy`: Argo CD brings the old version, with its store as it was in step 7 and its login. What was saved since the switch is not in it, so do step 9 before anybody else works there. After 30 days the volume `studio-data`, the Secret `studio-login` and the old app at GitHub can go.
+**Going back.** The volume with the old store stays for 30 days, here until 2027-01-23. Put the file of the last version without accounts back on the branch `deploy` (right after the switch, revert its last commit; here it is the one of `Deploy e3a81268`): Argo CD brings the old version, with its store as it was in step 7 and its login. What was saved since the switch is not in it, so do step 9 before anybody else works there. After 30 days the volume `studio-data`, the Secret `studio-login` and the old app at GitHub can go.
 
 ## Going back to an earlier version
 
@@ -233,4 +243,4 @@ If the newer version changed the database, the earlier one refuses the store (`N
 
 ## Sign-in
 
-Only the GitHub account `nguyenbinhanltv` gets in; any other ends on an error page. To replace the app's keys on GitHub, or to sign everyone out, run `sh k8s/secrets.sh`, then restart as in step 3.
+Who has an invitation or an account gets in ([accounts](#accounts)). To replace the keys of the app at GitHub, or to add Google's, run `sh k8s/accounts/secrets.sh`; it restarts the Studio by itself.

@@ -71,6 +71,7 @@ For another program, or from another folder, give it this command, with the full
 
 - `--project <id>` after the path names the project the tools mean when a call names none; `AAA_PROJECT` does the same. Without either it is the installed one.
 - **The tools only look** until you allow more, project by project: panel **Assets**, **Agents**, **May edit** ([guide](../studio/guide.md)). What an agent changed is listed there with **Undo**.
+- **A window of the Studio** opens to agents with **Let an agent use this window**, in the same place, until you press **Esc** or close it. The tools look for it at `STUDIO`.
 - `--packages` adds the eight tools for release packages.
 - With a store or a port of your own, give the server the same `AAA_HOME` and `AAA_PORT` as the Studio. `STUDIO` is the address its links begin with, when that is not `http://127.0.0.1:5173`. Never copy a key into a configuration.
 - **It says that packages are missing:** run `npm --prefix apps ci --ignore-scripts` in the repository and start the program again.

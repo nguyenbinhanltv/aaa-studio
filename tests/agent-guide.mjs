@@ -59,12 +59,12 @@ try {
   await cli('set', note, 'fixed', 'the foot is held')
   assert.match(await cli('list', 'fixed'), new RegExp(note))
   assert.ok(text.includes(`the ${shipped.effects.length} reference effects`))
-  const { TOOLS } = await import('../apps/mcp/tools.ts'), { CHANGING } = await import('../apps/mcp/changes.ts')
+  const { TOOLS } = await import('../apps/mcp/tools.ts'), { CHANGING } = await import('../apps/mcp/changes.ts'), { WINDOW } = await import('../apps/mcp/window.ts')
   const named = new Set([...text.matchAll(/`(\w+_\w+|find)`/g)].map((m) => m[1]).filter((n) => n === n.toLowerCase()))
-  const all = [...TOOLS, ...CHANGING].map((t) => t.name)
+  const all = [...TOOLS, ...CHANGING, ...WINDOW].map((t) => t.name)
   assert.deepEqual([...named].filter((n) => !all.includes(n)), [], 'no such tools')
   // The workshop's requests bring their own words (apps/api/avatar/requests/text.mjs).
-  assert.deepEqual(CHANGING.map((t) => t.name).filter((n) => !named.has(n)), ['workshop_request'], 'tools the page leaves out')
+  assert.deepEqual([...CHANGING, ...WINDOW].map((t) => t.name).filter((n) => !named.has(n)), ['workshop_request'], 'tools the page leaves out')
 
   for (const [args, code, why] of [
     [['?project=nobody'], 1, /PROJECT_NOT_FOUND/],

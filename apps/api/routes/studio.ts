@@ -60,6 +60,8 @@ const RunningJob = z
   .looseObject({ state: z.enum(['idle', 'running', 'done', 'failed']), tool: z.string().optional(), args: z.array(z.string()).optional(), code: z.number().int().nullable().optional(), log: z.array(z.string()).optional() })
   .meta({ id: 'EffectJob', description: 'The one script that runs, or ran last.' })
 const NONE = 'No such dossier or file.'
+const WINDOWS = { group: 'Windows open to agents' } as const
+const window = z.string().regex(/^w\d+$/).describe('"w" and a number; a window has a new one each time it is opened to agents.')
 
 export const STUDIO = {
   registry: route({
@@ -182,6 +184,54 @@ export const STUDIO = {
     answer: z.strictObject({ manifest: z.unknown(), budgets: z.unknown() }),
     says: LOCALLY,
     example: { answer: { manifest: { schema: 'studio-manifest/1' }, budgets: null } },
+  }),
+  'windows.list': route({
+    ...WINDOWS, ...MINE, method: 'GET', studio: '/__studio/windows', agent: 'look',
+    does: 'The windows of the Studio the user opened to agents. Only the user opens one, in the window itself.',
+    answer: z.array(z.strictObject({ window, project: z.string(), busy: z.boolean().describe('An agent works in it now.') })),
+    says: LOCALLY,
+    example: { answer: [{ window: 'w1', project: 'my-game', busy: false }] },
+  }),
+  'windows.call': route({
+    ...WINDOWS, ...MINE, method: 'POST', studio: '/__studio/windows/call', agent: 'look',
+    does: 'Has an open window tell where it is, open a place, run a command, take a picture or measure a frame, and waits for its answer.',
+    more: 'What each takes is under the tools window_state, window_open, window_run, take_picture and window_cost. A window does one call at a time. The user ends it with Esc; a call that waits then answers 409, and is not to be tried again.',
+    body: z.object({
+      does: z.enum(['state', 'open', 'run', 'picture', 'cost']),
+      args: z.record(z.string(), z.unknown()).optional(),
+      by: z.string().max(80).optional().describe('The name of your program, for the user to read in the window.'),
+      window: window.optional().describe('Which one, where several are open.'),
+      project: z.string().optional().describe('Only a window with this project.'),
+    }),
+    answer: z.strictObject({ window, answer: z.unknown(), picture: z.string().optional().describe('A JPEG, base64.') }),
+    says: {
+      ...LOCALLY,
+      400: 'It names nothing a window does.',
+      404: 'No window is open to agents, or none with this project.',
+      409: 'The window did not do it, and why; the user stopped you; or several windows are open and the call names none.',
+      413: 'The call is longer than 256 KB.',
+      504: 'The window has not finished: it loads, or sleeps in the background.',
+    },
+    example: {
+      body: { does: 'open', args: { item: 'knight', clip: 'attack-light-1', frame: 20 }, by: 'Codex' },
+      answer: { window: 'w1', answer: { project: 'my-game', workspace: 'animation', item: { id: 'knight', name: 'Knight' }, clip: { name: 'attack-light-1', frame: 20, frames: 42, fps: 30, playing: false } } },
+    },
+  }),
+  'windows.line': route({
+    ...WINDOWS, ...MINE, method: 'GET', studio: '/__studio/windows/line', agent: 'never',
+    does: 'The line of a window the user opened to agents: the calls come down it.',
+    query: { project: z.string() },
+    answer: { type: 'text/event-stream', is: 'Server-Sent Events: `window` with its id, `call` with what to do, `drop` for a call nobody waits for any more' },
+    says: { ...LOCALLY, 400: 'It names no project.', 409: 'Three windows are open to agents already.' },
+    example: { query: { project: 'my-game' } },
+  }),
+  'windows.answer': route({
+    ...WINDOWS, ...MINE, method: 'POST', studio: '/__studio/windows/answer', agent: 'never',
+    does: 'A window answers a call.',
+    body: z.object({ call: z.string(), answer: z.unknown().optional(), picture: z.string().optional().describe('A JPEG, base64.'), error: z.string().optional() }),
+    answer: z.strictObject({ ok: z.literal(true) }),
+    says: { ...LOCALLY, 404: 'Nobody waits for this call.', 413: 'The answer is longer than 16 MB.' },
+    example: { body: { call: '6f1c2b7e-3a7d-4a51-9a55-0f3d6a3f8c11', answer: { project: 'my-game' } }, answer: { ok: true } },
   }),
   'pictures.ready': route({
     ...CHECK, ...HERE, ...tool('qa'), method: 'GET', agent: 'never',
