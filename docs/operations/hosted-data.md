@@ -2,7 +2,7 @@
 
 PostgreSQL, SeaweedFS, their backups and the alarm: how they are installed, looked after and brought back. Why they are built this way is in [the plan](../planning/hosted-accounts.md).
 
-**Status, 2026-12-24: written and rehearsed, not installed.** Nothing of this is in the cluster. The user reads [the list](#what-the-installation-changes), says yes, and does the installation with the steps below. The Studio itself keeps running on its folder store until [the move](hosted.md#the-store-on-postgresql-and-seaweedfs).
+**Status, 2026-12-24: installed, and not in use yet.** The user said yes to [the list](#what-the-installation-changes) and did steps 1 to 3 below. All parts run, and the database sends its log to SeaweedFS. Still open: the first good base backup, the alarm on the user's phone and the three restores in the real cluster (steps 4 to 7). The Studio itself keeps running on its folder store until [the move](hosted.md#the-store-on-postgresql-and-seaweedfs).
 
 ## What is where
 
@@ -42,13 +42,13 @@ Together: 2.1 GiB of memory asked for and at most 5.2 GiB; 236 GiB promised of t
 
 ## Installing
 
-Before: `multipathd` on the node is settled ([Longhorn's warning](https://longhorn.io/kb/troubleshooting-volume-with-multipath/)), and the pull request with these files is on `main`.
+Before: the pull request with these files is on `main`, and `multipathd` is off on the node, because it can take Longhorn's volumes for itself ([Longhorn's warning](https://longhorn.io/kb/troubleshooting-volume-with-multipath/)). On the node, when `sudo multipath -ll` prints nothing: `sudo systemctl disable --now multipathd.service multipathd.socket`. It is off when `sudo multipathd show status` prints nothing. Longhorn asks the same every 30 minutes; on 2026-12-24 its warning stayed all the same, why is not known, and all seven volumes were attached.
 
 1. Tell Argo CD about them: `kubectl --context alandev apply -f k8s/data/argocd.yaml`
-2. In Argo CD press Sync on `cnpg-operator`, and when it is green on `cnpg-backup-plugin`, then on `studio-data`. The pods of `studio-data` wait for the next step.
+2. In Argo CD press Sync on `cnpg-operator`, and when it is green on `cnpg-backup-plugin`, then on `studio-data`. Two pods of `studio-data` wait for the next step, and the first backup fails, because it starts before there are keys.
 3. Make the keys: `sh k8s/data/secrets.sh`. It prints none of them.
 4. Tell the alarm where to go: make a bot with Telegram's `@BotFather`, write to it once, and run `sh k8s/data/secrets.sh alarm`. It asks for the bot's token and the number of the chat.
-5. Look: `kubectl --context alandev -n aaa-studio get cluster,backup`. The cluster is "in healthy state" and the first backup is `completed` after some minutes.
+5. Look: `kubectl --context alandev -n aaa-studio get cluster,backup`. The cluster is "in healthy state". The next backup is the one of the night, at half past one, or one made now with `kubectl --context alandev create -f k8s/data-restore/backup.yaml`; it is good when it says `completed`.
 6. See one alarm arrive: scale `kube-state-metrics` to 0 for ten minutes, wait for "Prometheus gets no answer from longhorn", and scale it back.
 7. [Practise the three restores](#bringing-something-back) before anything of value is in there.
 
