@@ -412,22 +412,41 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   };
   /** UX7 (U3.10): in a workspace that plays no move, the cost of the item on stage in place of the moves' table: the
    *  same frame drawn with it and without it (cost()), again when the item changes. `noMoves`: where neither a move nor
-   *  an item is chosen the live numbers stand alone. `moves`: the project has Kỹ năng VFX, where each is measured. */
-  function itemCost(o: { on: Read<boolean>; noMoves: Read<boolean>; moves: boolean; now(): { key: string; name: string; roots: T.Object3D[]; bytes: number } | null; hide: HTMLElement[] }) {
-    const title = h("h4", { class: "m-0 text-sm font-semibold text-fg" }, t("Cost of the item")),
+   *  an item is chosen the live numbers stand alone. `moves`: the project has Kỹ năng VFX, where each is measured.
+   *  `item`: the id on stage; its numbers stand as dashes until they are measured, never as those of the one before. */
+  function itemCost(o: { on: Read<boolean>; item: Read<string>; name(): string; noMoves: Read<boolean>; moves: boolean; now(): { key: string; name: string; roots: T.Object3D[]; bytes: number } | null; hide: HTMLElement[] }) {
+    const title = h("h4", { class: "m-0 text-sm font-semibold text-fg" }),
       list = h("dl", { class: "m-0 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2" });
     itemBox.append(title, list, h("p", { class: "m-0 text-xs text-dim" }, t("Compares the same frame with and without this item, the shadow pass included. Measured again whenever the item changes, while Skeleton and the Rig modes are off.") + (o.moves ? " " + t("To measure each move, open Skill VFX.") : "")));
+    const cells = (
+      [
+        ["calls", t("Draw calls")],
+        ["triangles", t("Triangles per frame")],
+        ["programs", "Shader"],
+        ["bytes", t("Textures on the GPU")],
+      ] as const
+    ).map(([stat, k]) => {
+      const dd = h("dd", { class: "m-0 text-md font-semibold tabular-nums", data: { cost: stat } });
+      list.append(h("div", { class: "flex flex-col gap-0.5 rounded-xl bg-inset px-3 py-2" }, h("dt", { class: "text-xs text-dim" }, k), dd));
+      return dd;
+    });
+    const say = (name: string, values: string[] = []) => {
+      title.textContent = t("Cost of {name}", { name });
+      cells.forEach((dd, i) => (dd.textContent = values[i] ?? "–"));
+    };
     let done = "",
       last = "";
+    effect(() => {
+      o.item();
+      done = last = "";
+      say(o.name());
+    });
     function measureItem() {
       const n = o.now(),
         c = n && cost(n.roots);
       if (!n || !c) return null;
       done = n.key;
-      title.textContent = t("Cost of {name}", { name: n.name });
-      const tile = (stat: string, k: string, v: string) =>
-        h("div", { class: "flex flex-col gap-0.5 rounded-xl bg-inset px-3 py-2" }, h("dt", { class: "text-xs text-dim" }, k), h("dd", { class: "m-0 text-md font-semibold tabular-nums", data: { cost: stat } }, v));
-      list.replaceChildren(tile("calls", t("Draw calls"), int(c.calls)), tile("triangles", t("Triangles per frame"), int(c.triangles)), tile("programs", "Shader", int(c.programs)), tile("bytes", t("Textures on the GPU"), measure(n.bytes / 1048576, 1, "MB")));
+      say(n.name, [int(c.calls), int(c.triangles), int(c.programs), measure(n.bytes / 1048576, 1, "MB")]);
       return c;
     }
     effect(() => {

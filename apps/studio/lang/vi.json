@@ -2776,7 +2776,6 @@
     "To measure each move, open Skill VFX.": "Muốn đo từng chiêu, mở Kỹ năng VFX.",
     "Copy the address that opens the Studio at this note": "Sao chép địa chỉ mở Studio đúng chỗ ghi chú này",
     "Copy the note's link": "Sao chép liên kết của ghi chú",
-    "Cost of the item": "Chi phí của mục",
     "Cost of {name}": "Chi phí của {name}",
     "Could not load the VRM of {name}: {error}": "Không tải được VRM của {name}: {error}",
     "Could not load {name}. In Project, import exactly {file}, save, then open it again.": "Không tải được {name}. Trong Dự án, nhập đúng {file}, lưu rồi mở lại.",

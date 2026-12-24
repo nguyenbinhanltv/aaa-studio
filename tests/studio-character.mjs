@@ -143,6 +143,14 @@ const broken = (page) => page.evaluate(() => {
 try {
   // ---- 1. contract ----
   let page = await open(1366, 768)
+  // The tab is open from the start: the four numbers have their room before they are measured.
+  const costNow = () => ({
+    title: document.querySelector('#studio [data-hook="item-cost"] h4').textContent,
+    values: [...document.querySelectorAll('#studio [data-hook="item-cost"] dd')].map((d) => d.textContent),
+    top: Math.round(document.querySelector('#studio [data-hook="perf-now"]').getBoundingClientRect().top),
+  })
+  report.costFirst = await page.evaluate(costNow)
+  assert.deepEqual([report.costFirst.title, report.costFirst.values.length], ['Chi phí của HIYUKI', 4], 'the cost does not say whose it is, or keeps no room for its numbers: ' + JSON.stringify(report.costFirst))
   const ev = (fn, arg) => page.evaluate(fn, arg)
   await tab(page, 'panel:browser')
   await tab(page, 'dock:lod')
@@ -441,6 +449,14 @@ try {
   assert(digits(cost.tiles.calls) > 0 && digits(cost.tiles.triangles) > 1000 && cost.again.calls === digits(cost.tiles.calls), 'the item cost')
   assert.equal(cost.table, false, "the moves' table shows in Nhân vật")
   assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
+  // The moment another item stands there the numbers are not those of the one before.
+  await ev(() => window.__studio.choose('tacet').then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))) // The panels are written once a frame.
+  report.costNext = await ev(costNow)
+  assert.deepEqual([report.costNext.title, report.costNext.values], ['Chi phí của Tacet Construct', ['–', '–', '–', '–']], 'the cost of the item before stands beside this one: ' + JSON.stringify(report.costNext))
+  await page.waitForFunction(() => document.querySelector('#studio [data-cost="calls"]').textContent !== '–', null, { timeout: 15000 })
+  report.costThen = await ev(costNow)
+  assert.equal(report.costThen.top, report.costNext.top, 'the live numbers moved when the cost was measured')
+  await pick(page, 'hiyuki')
   await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
   // Where no move can be pressed the live numbers stand alone: no empty table that asks for one.

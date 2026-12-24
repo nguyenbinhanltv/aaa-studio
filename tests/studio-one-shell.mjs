@@ -234,6 +234,10 @@ try {
   const sheet = () => v(() => ['[data-hook="item-figures"]', '[data-fold="tech"]', '[data-cmd="char.open"]'].map((s) => document.querySelector('#studio [data-pane="book"] ' + s).checkVisibility()))
   await run('ui.show', 'tab:book')
   same(await sheet(), [false, false, true], 'stage: the sheet of an empty stage')
+  await v(() => window.__studio.ui.show('dock:performance'))
+  const costs = () => v(() => [document.querySelector('#studio [data-hook="item-cost"]').checkVisibility(), document.querySelector('#studio [data-hook="perf-now"]').checkVisibility()])
+  await page.waitForFunction(() => document.querySelector('#studio [data-hook="perf-now"]')?.checkVisibility(), null, { timeout: 15000 })
+  same(await costs(), [false, true], 'stage: nothing stands here, so Hiệu năng gives no cost of an item, and the live numbers alone')
   const decode = await decoder(browser)
   const picture = async () => {
     await page.waitForTimeout(500)
