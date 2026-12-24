@@ -15,6 +15,7 @@
 //             Ctrl+Z, only takes the digit; the number the box had as the focus came, typed again after Enter, is set by Tab
 //   error     a preset's name left empty, then Enter: the reason shows as an alert that the box is described by, the focus
 //             stays; Enter again writes nothing into it, so it is read once; the next key takes it away, Enter brings it back
+//   wheel     over a number box with the focus the wheel moves the panel: the number, the focus and a value half typed stay
 //   undo      five edits (uniform number and colour in Kỹ năng VFX; blendshape, stage mode, speed by click in Nhân vật);
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
@@ -440,6 +441,33 @@ export async function fields({ open, outDir, errors }) {
   say('baseline', JSON.stringify({ date: old?.date, same: old?.hash === after?.hash }))
   assert(old && text.includes(old.date), 'the dialog does not give the old date: ' + text)
   assert.deepEqual(after, old, 'Hủy changed the baseline')
+
+  // ---- The wheel over a box with the focus -------------------------------------------------------------------------
+  await ev((id) => window.__studio.choose(id), morphItem)
+  await ev(() => (window.__studio.ui.show('ws:character'), window.__studio.ui.show('tab:rig')))
+  await ev(() => document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true)))
+  const wheelBox = page.locator('#studio [data-pane="rig"] input[type="number"]').filter({ visible: true }).nth(4)
+  await wheelBox.click()
+  const wheelNow = () => wheelBox.evaluate((n) => {
+    let p = n.parentElement
+    while (p && !(p.scrollHeight - p.clientHeight > 100 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement
+    return { says: n.value, focus: document.activeElement === n, scrolled: Math.round(p.scrollTop), writes: !n.readOnly }
+  })
+  const wheel = async (by) => { await wheelBox.hover(); await page.mouse.wheel(0, by); await page.waitForTimeout(250); return wheelNow() }
+  report.wheel = { start: await wheelNow(), down: await wheel(80), up: await wheel(-40) }
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type('0.4')
+  report.wheel.half = await wheel(40)
+  await page.keyboard.press('Escape')
+  report.wheel.esc = await wheelNow()
+  say('wheel over a number', JSON.stringify(report.wheel))
+  const { says, scrolled } = report.wheel.start
+  assert.deepEqual([report.wheel.down, report.wheel.up, report.wheel.half], [
+    { says, focus: true, scrolled: scrolled + 80, writes: true },
+    { says, focus: true, scrolled: scrolled + 40, writes: true },
+    { says: '0.4', focus: true, scrolled: scrolled + 80, writes: true },
+  ], 'the wheel over a number box turned the number, or did not move the panel')
+  assert.equal(report.wheel.esc.says, says, 'Esc after the wheel lost the number before')
 
   // ---- The tree ------------------------------------------------------------------------------------------------
   // Studio v3 W4: in Nhân vật, which has the full tree (Hoạt ảnh has a one-row picker).

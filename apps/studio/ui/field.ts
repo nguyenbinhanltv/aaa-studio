@@ -187,7 +187,7 @@ export function numberField(o: NumberFieldOptions) {
 }
 
 /** What a number box says is what is set, for every number box of the page (the kit's and a room's own), but for a value
- *  half typed; leaving the box sets that, as Enter does. Returns what Esc calls: it puts back what the box said before the
+ *  half typed; leaving the box sets that, as Enter does. The wheel never changes it. Returns what Esc calls: it puts back what the box said before the
  *  first key, chosen, to type again, and sets nothing (false when nothing is half typed). */
 export function numberDrafts() {
   const isNumber = (n: EventTarget | null): n is HTMLInputElement => n instanceof HTMLInputElement && n.type === "number";
@@ -208,6 +208,17 @@ export function numberDrafts() {
   addEventListener("change", set, true);
   // The browser says no change when the number is the one the box had as the focus came, though Enter set another since.
   addEventListener("focusout", ({ target: n }) => isNumber(n) && n !== document.activeElement && drafts.has(n) && enter(n), true);
+  // The wheel over a box that has the focus turned its number, and the panel stood still. A box that takes no writing lets the
+  // wheel by to the panel: so it is for that one event, and the focus and a value half typed stay.
+  addEventListener(
+    "wheel",
+    ({ target: n }) => {
+      if (!isNumber(n) || n !== document.activeElement || n.readOnly) return;
+      n.readOnly = true;
+      setTimeout(() => (n.readOnly = false));
+    },
+    { capture: true, passive: true },
+  );
   return () => {
     const n = document.activeElement,
       was = n && drafts.get(n);
