@@ -37,9 +37,10 @@ let ids = 0;
 export const uid = (prefix: string) => `ui-${prefix}-${++ids}`;
 
 const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), summary';
-/** The elements Tab reaches inside `root`, in DOM order (shown ones only). */
+/** The elements Tab reaches inside `root`, in DOM order (shown ones only; what lies in a closed <details> has a place on the
+ *  page and takes no focus). */
 export const tabbables = (root: Element) =>
-  [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter((e) => !e.closest("[inert]") && e.getClientRects().length > 0 && e.tabIndex >= 0);
+  [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter((e) => !e.closest("[inert]") && e.getClientRects().length > 0 && e.checkVisibility() && e.tabIndex >= 0);
 
 interface Layer {
   el: Element;

@@ -11,13 +11,13 @@
 // Commands: avatar.stop (Shift+X), avatar.recopy, avatar.closeRequest, avatar.freeSkill, avatar.freeAttach.
 // The kit's behaviour the screen keeps: one request at a time; Rút lại on a copied request takes it back without
 // asking; stopping a working request puts the character back as it was at begin; a failure stays until it is closed.
+import { copyText, requestWindow, TEXT_BOX } from "../agent/window";
 import { int, SaidError, t, when } from "../lang";
 import { progress } from "../ui/bits";
 import { h } from "../ui/dom";
 import { keyText } from "../ui/keymap";
 import { button } from "../ui/button";
 import { commands, bind } from "../ui/commands";
-import { dialog } from "../ui/dialog";
 import { field, pressed, textarea } from "../ui/field";
 import { offer } from "../ui/palette";
 import { effect, signal, type Read } from "../ui/store";
@@ -50,29 +50,6 @@ const put = (el: HTMLElement, s: string) => {
 const clock = (iso: string | null | undefined) => (iso ? when(iso, { hour: "2-digit", minute: "2-digit" }) : "");
 /** The time limit in minutes, from the server's two times. */
 const limitOf = (r: Request) => (r.seenAt && r.staleAt ? Math.round((Date.parse(r.staleAt) - Date.parse(r.seenAt)) / 60000) : 0);
-
-/** Copy text: the Clipboard API, else a selected text box and execCommand (a page without clipboard rights). */
-async function copyText(text: string, host: HTMLElement) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Refused (no permission, not focused): try the old way below.
-  }
-  const box = h("textarea", { value: text, readOnly: true, class: "av-copy-buffer", "aria-hidden": "true", tabIndex: -1 });
-  const had = document.activeElement as HTMLElement | null;
-  host.append(box);
-  box.select();
-  let ok = false;
-  try {
-    ok = document.execCommand("copy");
-  } catch {
-    ok = false;
-  }
-  box.remove();
-  had?.focus();
-  return ok;
-}
 
 /** What is typed for the agent is about one character: another one chosen has its own words, kept while the page is
  *  open, and never those of the one before. */
@@ -120,105 +97,60 @@ export function requestFlow(c: RequestContext) {
   }
 
   // ---- the dialog ---------------------------------------------------------------------------------------------------
-  /** The request dialog: the draft's text to read and edit, then copied and waiting for the agent. */
+  /** The request dialog: the draft's text to read and edit, then copied and waiting for the agent. Its window is the one of
+   *  "Ask an agent" (apps/studio/agent/window.ts). */
   function open(characterId: string, kind: KindId, input: Record<string, unknown>, draft: { request: Request; text: string }) {
     const k = kindOf(kind);
     let made: string | null = null;
     const route = k.to && k.to !== k.from ? `${placeName(k.from)} → ${placeName(k.to)}` : t("{from} (the step stays)", { from: placeName(k.from) });
-    const box = textarea({ value: draft.text, rows: 10, spellcheck: "false", class: "av-request-text", data: { field: "request-text" } });
+    const box = textarea({ value: draft.text, rows: 10, spellcheck: "false", class: TEXT_BOX, data: { field: "request-text" } });
     const f = field({ label: t("Request to the agent"), control: box, hint: t("You can edit it before you copy it. Copy it, then paste it into Claude Code or Codex; the agent reports its progress here.") });
     const reset = button({ variant: "outline", size: "sm", onClick: () => ((box.value = draft.text), box.focus()), attrs: { data: { act: "reset-request" }, title: t("Put back the request as the server wrote it") } }, t("Reset the request"));
-    const problem = h("p", { data: { hook: "request-error" }, class: "av-request-error", role: "alert", hidden: true });
-    const draftView = h("div", { class: "av-request-body" }, h("p", { data: { hook: "request-route" }, class: "av-request-route" }, h("strong", null, t("Step: ")), route), f.root, h("div", { class: "av-request-row" }, reset), problem);
-    const waitLine = h("p", { class: "av-request-wait", role: "status" }, t("Waiting for the agent to take the job…"));
-    const manual = h("div", { class: "av-request-body", hidden: true });
-    const waitView = h(
-      "div",
-      { class: "av-request-body", hidden: true },
-      h("ol", { class: "av-request-how" }, h("li", null, t("The request is copied.")), h("li", null, t("Paste it into a Claude Code or Codex session."))),
-      waitLine,
-      manual,
-    );
-    const copyButton = button({ onClick: () => void copy(), attrs: { data: { act: "copy-request" } } }, t("Copy the request"));
-    // A request someone has written into is theirs: Hủy, Esc, the X and the overlay ask before it goes, as a note does.
-    const edited = () => !made && box.value !== draft.text && !!box.value.trim();
-    let asking = false;
-    const leave = () => {
-      if (!edited()) return d.close();
-      if (asking) return;
-      asking = true;
-      const a = dialog({
-        kind: "alert",
-        title: t("Discard the request you edited?"),
-        description: t("What you changed in the text will be lost."),
-        name: "request-discard",
-        footer: [
-          button({ variant: "outline", onClick: () => a.close(), attrs: { data: { cancel: "true" } } }, t("Keep writing")),
-          button({ variant: "destructive", onClick: () => (a.close(), d.close()), attrs: { data: { act: "discard-request" } } }, t("Discard the request")),
-        ],
-        onClose: () => (asking = false),
-      });
-      a.open();
-    };
-    const draftFoot = [button({ variant: "outline", onClick: leave }, t("Cancel")), copyButton];
-    const waitFoot = [
-      button({ variant: "outline", cmd: "avatar.stop", attrs: { data: { act: "withdraw" }, title: t("Withdraw the request: the agent can no longer take it") } }, t("Withdraw")),
-      button({ variant: "outline", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again")),
-      button({ onClick: () => d.close(), attrs: { data: { act: "hide" }, title: t("Close this box; the request still waits for the agent (see Progress)") } }, t("Close")),
-    ];
+    const problem = h("p", { data: { hook: "request-error" }, class: "m-0 text-sm text-danger", role: "alert", hidden: true });
     let watch = () => {};
-    const d = dialog({
+    const d = requestWindow({
       title: t("Ask the agent: {title}", { title: k.title }),
       description: k.makes,
       name: "request",
-      className: "av-request",
-      body: [draftView, waitView],
-      footer: draftFoot,
-      canClose() {
-        if (!edited()) return true;
-        leave();
-        return false;
+      body: [h("p", { data: { hook: "request-route" }, class: "m-0 text-sm" }, h("strong", null, t("Step: ")), route), f.root, h("div", { class: "flex justify-end" }, reset), problem],
+      // U0.5: the server keeps the request first; only a request it accepted reaches the clipboard, so a refused one
+      // (locked, another request live) is never pasted into an agent.
+      async take() {
+        problem.hidden = true;
+        const text = box.value.trim() ? box.value : draft.text;
+        try {
+          made = (await api.requestJob(characterId, kind, { id: draft.request.id, text, input })).request.id;
+          return text;
+        } catch (e) {
+          // The dialog stays on the draft with the reason (the kit's toast), so the user can try again or cancel.
+          const words = errorWords(e);
+          put(problem, t("Not asked yet: {words}", { words }));
+          problem.hidden = false;
+          c.note(t("Could not send the request: {words}", { words }));
+        }
+      },
+      async copied() {
+        if (kind === "free" && input.attach !== false) await sendPicture(made!);
+        await c.refresh();
+      },
+      after: {
+        say: h("p", { class: "m-0 text-sm text-dim", role: "status" }, t("Waiting for the agent to take the job…")),
+        buttons: [
+          button({ variant: "outline", cmd: "avatar.stop", attrs: { data: { act: "withdraw" }, title: t("Withdraw the request: the agent can no longer take it") } }, t("Withdraw")),
+          button({ variant: "outline", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again")),
+        ],
+        close: t("Close this box; the request still waits for the agent (see Progress)"),
+      },
+      // A request someone has written into is theirs: Hủy, Esc, the X and the overlay ask before it goes, as a note does.
+      own: {
+        name: "request-discard",
+        changed: () => box.value !== draft.text && !!box.value.trim(),
+        title: t("Discard the request you edited?"),
+        description: t("What you changed in the text will be lost."),
+        discard: t("Discard the request"),
       },
       onClose: () => watch(),
     });
-    d.content.dataset.stage = "preview";
-    const foot = () => d.content.querySelector<HTMLElement>(".ui-dialog-footer")!;
-
-    async function copy() {
-      copyButton.disabled = true;
-      problem.hidden = true;
-      const text = box.value.trim() ? box.value : draft.text;
-      // U0.5: the server keeps the request first; only a request it accepted reaches the clipboard, so a refused one
-      // (locked, another request live) is never pasted into an agent.
-      try {
-        const r = await api.requestJob(characterId, kind, { id: draft.request.id, text, input });
-        made = r.request.id;
-      } catch (e) {
-        // The dialog stays on the draft with the reason (the kit's toast), so the user can try again or cancel.
-        const words = errorWords(e);
-        put(problem, t("Not asked yet: {words}", { words }));
-        problem.hidden = false;
-        copyButton.disabled = false;
-        c.note(t("Could not send the request: {words}", { words }));
-        return;
-      }
-      const copied = await copyText(text, d.content);
-      if (kind === "free" && input.attach !== false) await sendPicture(made);
-      draftView.hidden = true;
-      waitView.hidden = false;
-      d.content.dataset.stage = "copied";
-      foot().replaceChildren(...waitFoot);
-      if (!copied) {
-        // The request is made either way: its text is here (and in Tiến trình) to copy by hand.
-        const again = textarea({ value: text, rows: 6, readOnly: true, class: "av-request-text", data: { field: "request-copy" } });
-        manual.replaceChildren(field({ label: t("Copy it by hand"), control: again, hint: keyText(t("It could not be copied to the clipboard. Select the text in the box, then press Ctrl+C.")) }).root);
-        manual.hidden = false;
-        again.select();
-      }
-      c.toast(copied ? t("The request is copied. Paste it to the agent to start.") : t("It could not be copied to the clipboard: copy the request by hand."));
-      await c.refresh();
-      if (copied) (waitFoot[1] as HTMLElement).focus();
-    }
     d.open();
     // The agent took it (lock), or it ended or was replaced: the dialog has nothing left to wait for.
     watch = effect(() => {
@@ -286,7 +218,7 @@ export function requestFlow(c: RequestContext) {
     const r = c.request.peek();
     if (!r || r.stage !== "copied") return false;
     const text = r.text ?? (await api.currentRequest().catch(() => null))?.text ?? "";
-    const ok = !!text && (await copyText(text, document.body));
+    const ok = !!text && (await copyText(text));
     c.toast(ok ? t("The request is copied again. Paste it to the agent.") : keyText(t("It could not be copied: select the request's text in Progress, then press Ctrl+C.")));
     return ok;
   }
@@ -299,7 +231,7 @@ export function requestFlow(c: RequestContext) {
     const stopB = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { data: { act: "stop" } } }, t("Stop the agent's job"));
     const recopyB = button({ variant: "outline", size: "sm", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again"));
     const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" }, title: t("End the overdue job and keep what the agent has saved") } }, t("Close the job"));
-    const text = textarea({ rows: 4, readOnly: true, class: "av-request-text", data: { field: "request-copied" } });
+    const text = textarea({ rows: 4, readOnly: true, data: { field: "request-copied" } });
     const textField = field({ label: t("Copied request"), control: text });
     // UX8: how far the agent is, beside the step's button (Tiến trình has the whole list of its steps).
     const bar = progress(t("The agent's progress in this step"), 100);
