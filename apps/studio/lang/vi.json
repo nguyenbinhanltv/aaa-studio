@@ -2993,6 +2993,7 @@
     "Choose a source and one of its clips first": "Chọn nguồn rồi chọn một clip của nguồn đó trước",
     "the stage does not show here": "ở đây không hiện sân",
     "{MAX_BONES} bones at most: remove one first": "Tối đa {MAX_BONES} xương: bỏ bớt một xương trước",
+    "This bone is in the list already: choose another one": "Xương này đã có trong danh sách: chọn xương khác",
     "Drag a value first: nothing is held yet": "Kéo một thông số trước: chưa giữ giá trị nào",
     "Play the move in fixed steps and save pictures at the hit frames, the marks and evenly spaced steps to its end": "Phát chiêu theo bước cố định và lưu ảnh ở các frame trúng đòn, các mốc và các bước cách đều tới hết chiêu",
     "Play through the fight's mixer: reverb, pitch spread and the project's Play level": "Phát qua bộ trộn của trận đấu: vang, lệch cao độ và Mức phát của dự án",

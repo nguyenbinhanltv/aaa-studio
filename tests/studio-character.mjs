@@ -635,6 +635,14 @@ try {
     const off = (n) => `#studio [data-cmd="anim.markers.remove"][aria-label$=" ${n}"]`
     await page.keyboard.press('Tab')
     at.traces = [await press(off('chest')), await press(off('head')), await press(off('hips'))]
+    // Thêm: off, and says why, for a bone that is in the list already; it answered a press with nothing. Off under the
+    // keyboard, it hands the place to the box of the bones.
+    const ADD = '#studio [data-cmd="anim.markers.add"]', bones = page.locator('#studio [data-pane="clip"] select').filter({ has: page.locator('option[value="hips"]') })
+    const add = () => ev((s) => { const b = document.querySelector(s); return b.disabled ? b.title : 'on' }, ADD)
+    await bones.selectOption('hips'); at.add = [await add()]
+    at.add.push(await press(ADD), await add())
+    await bones.selectOption('head'); at.add.push(await add())
+    await bones.selectOption('hips'); at.add.push(await press(off('hips')), await add())
     // Every source of the list, chosen as a person does; the ones without a clip say so and show no empty box.
     const source = page.locator('#studio [data-pane="clip"] select').filter({ has: page.locator('option[value="file"]') })
     at.sources = {}
@@ -661,6 +669,7 @@ try {
     assert.deepEqual(at.clip, [second, second, second, 'true'], 'Enter on a clip loses the keyboard\'s place in the list')
     assert.equal(at.mouse, 'none', 'a click on a clip keeps the focus, so Space plays it again in place of holding it')
     assert.deepEqual(at.traces, ['anim.markers.removehead', 'anim.markers.removehips', 'anim.markers.add'], 'taking a trace off loses the keyboard')
+    assert.deepEqual(at.add, ['on', 'SELECT', 'Xương này đã có trong danh sách: chọn xương khác', 'on', 'anim.markers.add', 'on'], 'Thêm for a bone not in the list, added, another one, the first taken off')
     assert.deepEqual(Object.entries(at.sources).filter(([, [box, said, off]]) => (box ? said || off : !/ không có clip nào\.$/.test(said) || !off)).map(([v]) => v), [], 'a source with no clip shows an empty box, or says nothing')
     assert(Object.values(at.sources).some(([box]) => box) && Object.values(at.sources).some(([box]) => !box), 'the sources are all alike')
     assert.deepEqual(at.attach, ['anim.attach', 'anim.attach'], 'Bỏ gắn loses the keyboard')
