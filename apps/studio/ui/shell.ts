@@ -53,6 +53,8 @@ interface Saved {
   inspector?: number;
   dock?: number;
   open?: Partial<Record<PanelId, boolean>>;
+  /** The bottom panel where it holds the numbers of Hiệu năng alone (the two libraries, the Phòng tập): a choice of its own. */
+  numbers?: boolean;
   /** The rail with its labels, when the user said which. */
   labels?: boolean;
 }
@@ -314,8 +316,15 @@ export function studioShell(o: {
     inspector: W >= 3440 ? 400 : W >= 1800 ? 360 : W < 1280 ? 280 : 304,
     dock: H >= 1000 ? 260 : 200,
   });
-  /** The user's choice, else the window's: the browser folds away under 1280 px, the dock opens from 1000 px high. */
-  const wanted = (p: PanelId) => (p === "browser" && windowSize().width < 1280 ? floated : (saved.open?.[p] ?? (p === "dock" ? windowSize().height >= 1000 : true)));
+  /** The workspace has a tool in the dock, not only the numbers every workspace has. */
+  const hasTool = () => workspace(ws).dock.some((id) => id !== "performance");
+  /** The user's choice, else the window's: the browser folds away under 1280 px, the dock opens from 1000 px high where it
+   *  holds a tool. For one line of numbers it took a quarter of a library's page. */
+  const wanted = (p: PanelId) => {
+    if (p === "browser" && windowSize().width < 1280) return floated;
+    if (p !== "dock") return saved.open?.[p] ?? true;
+    return hasTool() ? (saved.open?.dock ?? windowSize().height >= 1000) : !!saved.numbers;
+  };
   /** The transport row: the workspace's contract, and whether an effect or a room is on it now (UX5). */
   const barHeight = () => {
     const mode = workspace(ws).transport;
@@ -529,17 +538,19 @@ export function studioShell(o: {
     if (on) bare = false;
     if (p === "browser" && float) floated = on;
     else if (wanted(p) !== on) {
-      (saved.open ??= {})[p] = on;
+      if (p === "dock" && !hasTool()) saved.numbers = on;
+      else (saved.open ??= {})[p] = on;
       save();
     }
     layout();
   }
   function setWs(id: WorkspaceId) {
-    const was = barHeight();
+    const was = barHeight(),
+      dockWas = wanted("dock");
     ws = id;
     staged = false;
     showMain();
-    if (barHeight() !== was) layout();
+    if (barHeight() !== was || wanted("dock") !== dockWas) layout();
     railTabs.select(id);
     tellRail();
     const now = workspace(id);
