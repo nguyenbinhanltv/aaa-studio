@@ -122,6 +122,21 @@ One of the two pairs is enough; a button appears for each that is there.
 
 - **One person's work back** to an earlier moment, without touching the others': [the data page](hosted-data.md#one-account-alone).
 
+### Programs
+
+Part of accounts, and with them not in use yet. A person's programs look at their projects without a browser, in two ways, both on their page **Programs and keys** (`/programs`):
+
+| Address | For | Opened by |
+|---|---|---|
+| `/mcp` | An agent: Claude, Claude Code, Codex. [The tools that look](../reference/mcp-tools.md) | The browser opens, the person signs in and chooses the projects. No key is copied |
+| `/api/v1` | A script of their own. [The calls marked for it](../reference/http-api.md) | A key made on the page, shown once |
+
+- **Limits:** 300 calls a day on Free, 5,000 on Premium, 120 in a minute for everybody (`apps/api/plans.ts`). Vietnam's midnight begins a new day.
+- **To stop a program,** the person removes it on that page. Closing an account on **People** stops all of its programs at once, and opening it again lets them in again.
+- **Cloudflare must not ask programs to prove they are people.** Should a rule there show a "challenge", it has to leave out `/mcp`, `/api/v1`, `/auth/oauth2/token`, `/auth/oauth2/revoke` and `/.well-known/`. `node tools/host-check.mjs <the site>` asks all but the revoking as a program does.
+- **The server reads one page on the Internet for each new program:** the address at which the program describes itself (`https://claude.ai/oauth/…`, `https://chatgpt.com/oauth/…`). It never goes to an address inside the cluster: the library refuses them, and so does `k8s/network.yaml`.
+- **A restored database brings back what was removed since:** keys and programs that a person took away after that moment open again. After a restore tell everybody to look at their page.
+
 ## The day of the switch
 
 From the folder store and the login for one to PostgreSQL, SeaweedFS and accounts, in one go. The site is closed for some minutes, in step 7 only. [The rehearsal](hosted-data.md#the-rehearsal) goes through the same steps with the same script.

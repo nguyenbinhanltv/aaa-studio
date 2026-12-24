@@ -27,7 +27,7 @@ export const browsers = (port, site, it) =>
     const b = {
       jar,
       async ask(path, { headers, ...rest } = {}) {
-        const r = await ask(port, path, { ...rest, headers: { 'User-Agent': agent, ...(jar.size && { Cookie: [...jar].map(([k, v]) => k + '=' + v).join('; ') }), ...headers } })
+        const r = await ask(port, path, { ...rest, headers: { Host: new URL(site).host, 'User-Agent': agent, ...(jar.size && { Cookie: [...jar].map(([k, v]) => k + '=' + v).join('; ') }), ...headers } })
         for (const c of r.headers['set-cookie'] ?? []) {
           const [pair, ...said] = c.split(/;\s*/), [name, value] = [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)]
           if (name.startsWith('__Host-')) assert.deepEqual([said.includes('Secure'), said.includes('Path=/'), said.includes('HttpOnly'), said.includes('SameSite=Lax'), said.some((s) => /^Domain/i.test(s))], [true, true, true, true, false], c)

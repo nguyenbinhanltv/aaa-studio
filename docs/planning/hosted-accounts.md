@@ -325,8 +325,8 @@ The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody pre
 
 **API**, at `/api/v1` on the same address.
 
-- `Authorization: Bearer`, with a key the person makes on the account page. It is shown once; the database keeps a hash.
-- Scopes are read and edit, for all projects or for chosen ones. A key has an end date, 90 days unless chosen otherwise.
+- `Authorization: Bearer`, with a key the person makes on the page Programs and keys. It is shown once; the database keeps a hash.
+- A key looks, for all projects or for chosen ones; editing comes with H9. It has an end date, 90 days unless chosen otherwise.
 - The cookie of the page does not work here and a key does not work on the page, so another site cannot use a person's session.
 - Over the limit: 429, with the time to wait.
 - The routes, their descriptions and OpenAPI come from the one table that round AX2 of [agent access](agent-access.md) made ([PR 102](https://github.com/nguyenbinhanltv/aaa-studio/pull/102), merged on 2026-12-24). Each row says what an agent may do with it, and the server keeps to that.
@@ -335,8 +335,8 @@ The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody pre
 
 - A person adds the address to Claude or Codex. The browser opens, they sign in and choose what the program may do. No key is copied.
 - The server follows the authorization rules of the 2026-07-28 specification: it publishes where to sign in, a token names the server it is for, and one made for another server is refused. Programs are known by a client metadata document. Dynamic registration is deprecated in that version, so it is on only if a program people use still needs it, and then with a limit on calls.
-- The tools are those of AX3 and AX4. The server adds no tool of its own.
-- An agent only looks until the person opens a project for editing, and editing needs Premium.
+- The tools are those of AX3, and with H9 those of AX4. The server adds no tool of its own.
+- An agent only looks until H9. From then on it edits in a project the person has opened for it, and that needs Premium.
 - Never a tool: sharing, publishing, deleting for good, payments, account settings.
 
 ## Backups
@@ -494,6 +494,32 @@ The second part of the round is the cluster's side, rehearsed like H3's and not 
 
 **Left for later:** the real Google, GitHub and R2, which need the user's own accounts there; blocking one file, not only a person.
 
+## What H7 built
+
+Programs of a person look at their projects on the hosted server. Like the rest of the accounts it waits for [the day of the switch](../operations/hosted.md#the-day-of-the-switch); [how it is run](../operations/hosted.md#programs).
+
+| | Where |
+|---|---|
+| **The doors for programs:** `/api/v1`, `/mcp`, and the few addresses at which a program finds the way and gets its token. They answer before anybody is asked for a cookie, and a cookie opens none of them | `apps/host/programs.ts` |
+| **Two pages,** in both languages, without a script: Programs and keys, and the question before a program is connected. That one names the address the program comes from and where the answer goes, and warns when that is a program on this computer, which can call itself anything | `apps/host/pages.ts` |
+| **Keys, connected programs, and how often they call.** Of a key and of a token only a fingerprint is kept | `apps/api/programs.ts`, `apps/api/postgres/005-programs.sql` |
+| **What a program from outside may ask:** 13 addresses of the one table, each marked `remote`. Anything else is not there | `apps/api/routes`, `apps/api/remote.ts` |
+| **The same answers for both servers:** the local API and this one share the code that looks | `apps/api/looking.ts` |
+| **The same tools for both servers:** they reach the store over HTTP on a person's computer, and inside the server when hosted | `apps/mcp/reach.ts`, `apps/mcp/build.ts`, `apps/mcp/hosted.ts` |
+
+The authorization server is Better Auth's, with its packages for OAuth, MCP and client metadata documents at the same exact version. A program is known by the document at its own address. Dynamic registration stays off: neither Claude nor Codex needs it.
+
+`tests/hosted-programs.mjs` runs it from the folder of the image. What it showed:
+
+- Each of the 13 addresses and 10 tools answers with the account's own work, and with the projects chosen for the key or the program. Another person's project gets the answer of one that never was.
+- A key or a token that ended, was removed, or belongs to a closed account opens nothing, from the next call on.
+- A token is for `/mcp` alone and a key for `/api/v1` alone. A stolen code, a code used twice, another program's token, another server's address, a changed or repeated question: each gets nothing.
+- Of ten calls at the same moment with five left for the day, five are answered.
+
+**The real programs were tried too, by hand, on 2026-12-24:** Claude Code 2.1.332 on a Linux computer in a container and Codex 0.171.0 on the Mac, each with its own published document. Both signed in to a throwaway server without a change to it and called `/mcp` with their token; Codex listed the 10 tools and 53 documents. The Claude app and claude.ai call from Anthropic's servers, so they can only be tried when the site is there.
+
+**Left for later:** editing (H9). A plan that shrinks keeps the keys it has until they end; only new ones are refused.
+
 ## Rounds
 
 Each round is one pull request or one approved change of the cluster. The letter H keeps them apart from the rounds of other plans.
@@ -507,7 +533,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H4 · Characters and notes** · done 2026-12-24 | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
 | **H5 · The move** · code done 2026-12-24, the move is on the day of the switch (H6) | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64 | The comparison is clean and a restore of the new setup has been practised |
 | **H6 · Accounts** · done 2026-12-24 but for the switch, which waits for H3 and the user | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
-| **H7 · API and MCP, reading** | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
+| **H7 · API and MCP, reading** · code done 2026-12-24, in use with the switch (H6) | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
 | **H8 · Premium without money** | Grants, trial, codes, referrals | Up and down between the plans loses nothing |
 | **H9 · Editing and sharing** | Agents may edit, links, people who may edit together | A person and an agent change one project at once and nothing is lost. Needs AX4 |
 | **H10 · Payment** | payOS with VietQR, paid ahead for 1 or 12 months | Paid twice, too little, too late, refunded, and a forged message are each tried |
@@ -578,6 +604,7 @@ The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What i
 - The speed of the site's Internet line.
 - That a version of a file is really gone after 30 days. SeaweedFS has the rule and the worker for it; the first can be seen a month after the installation.
 - In the user's cluster no part of this was run. PostgreSQL, SeaweedFS and the services of H3 ran in containers on the Mac, the first two also on GitHub. Better Auth ran against stand-ins for Google and GitHub, never the real ones.
+- The Claude app and claude.ai against `/mcp`: they call from the Internet, and the site has no accounts yet.
 - The user's real store was not read by the program that moves it. The stores it was tried on were made by its tests.
 
 ## Sources

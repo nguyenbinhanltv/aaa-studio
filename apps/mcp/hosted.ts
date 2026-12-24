@@ -53,7 +53,9 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
 }
 
 const handler = createMcpHandler(({ authInfo }) => build(authInfo!.extra!.reach as Reach, TOOLS, { instructions: INSTRUCTIONS }), {
-  onerror: (e) => console.error('aaa-studio: /mcp:', e.message),
-  maxSubscriptions: 0, // nothing here changes while it runs, so there is nothing to wait for
+  // The tools and the documents do not change while it runs, so there is nothing to wait for. Each program that connects asks
+  // to be told of changes all the same, and goes on without.
+  maxSubscriptions: 0,
+  onerror: (e) => /^subscriptions\/listen refused/.test(e.message) || console.error('aaa-studio: /mcp:', e.message),
 })
 export const answer = (request: Request, reach: Reach) => handler.fetch(request, { authInfo: { token: '', clientId: '', scopes: ['read'], extra: { reach } } })

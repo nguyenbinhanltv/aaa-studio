@@ -31,7 +31,7 @@ const W = {
       'account_already_linked_to_different_user': 'This one belongs to another account here.', confirm: 'The address you typed is not the one of this account. Nothing was deleted.', choose: 'Tick a project, or choose all of them.', keys: 'You have as many keys as your plan allows. Remove one first.', other: 'The sign-in did not work. Try again.',
     } as Record<string, string>,
     programs: 'Programs and keys', programsText: 'Programs can look at your projects without a browser: an agent such as Claude or Codex, or a script of your own. They only look. Each one ends when you remove it here.',
-    agents: 'Connect an agent', agentsText: 'Give it this address. It opens this site, and you say yes there.', inApp: 'In the Claude app', inAppText: 'Settings, Connectors, Add custom connector.', thenMcp: 'then type /mcp in it and choose aaa-studio', connected: 'Connected', nobodyYet: 'None yet.', disconnect: 'Disconnect',
+    agents: 'Connect an agent', agentsText: 'Give it this address. It opens this site, and you say yes there.', inApp: 'In the Claude app', inAppText: 'Settings, Connectors, Add custom connector.', thenMcp: 'then type /mcp in it and choose aaa-studio-online', connected: 'Connected', nobodyYet: 'None yet.', disconnect: 'Disconnect',
     allProjects: 'all projects', usedOn: (d: string) => `last used ${d}`, usedNever: 'not used yet', keys: 'Keys for your own programs',
     keysText: 'A key opens the personal API and nothing else. Ask this address first: it names your projects and says where every call is described (OpenAPI).', yourKey: 'your key',
     keyMade: 'Your new key. It is shown once: keep it like a password, and never in a file you share.', keyFor: 'What it is for', lives: 'Ends after', inDays: (n: number) => (n === 365 ? '1 year' : `${n} days`), makeKey: 'Make a key',
@@ -74,7 +74,7 @@ const W = {
       'account_already_linked_to_different_user': 'Tài khoản này đang thuộc về một người khác ở đây.', confirm: 'Địa chỉ bạn gõ không phải địa chỉ của tài khoản này. Chưa có gì bị xóa.', choose: 'Bạn hãy đánh dấu một dự án, hoặc chọn tất cả.', keys: 'Bạn đã có đủ số khóa mà gói cho phép. Hãy gỡ bớt một khóa trước.', other: 'Đăng nhập không thành công. Bạn thử lại nhé.',
     } as Record<string, string>,
     programs: 'Chương trình và khóa', programsText: 'Chương trình có thể xem dự án của bạn mà không cần trình duyệt: một agent như Claude hay Codex, hoặc script của riêng bạn. Chúng chỉ xem. Bạn gỡ ở đây thì chương trình đó hết quyền ngay.',
-    agents: 'Kết nối một agent', agentsText: 'Đưa cho agent địa chỉ này. Nó sẽ mở trang này để bạn đồng ý.', inApp: 'Trong ứng dụng Claude', inAppText: 'Settings, Connectors, Add custom connector.', thenMcp: 'rồi gõ /mcp trong đó và chọn aaa-studio', connected: 'Đang kết nối', nobodyYet: 'Chưa có.', disconnect: 'Ngắt kết nối',
+    agents: 'Kết nối một agent', agentsText: 'Đưa cho agent địa chỉ này. Nó sẽ mở trang này để bạn đồng ý.', inApp: 'Trong ứng dụng Claude', inAppText: 'Settings, Connectors, Add custom connector.', thenMcp: 'rồi gõ /mcp trong đó và chọn aaa-studio-online', connected: 'Đang kết nối', nobodyYet: 'Chưa có.', disconnect: 'Ngắt kết nối',
     allProjects: 'mọi dự án', usedOn: (d: string) => `dùng lần cuối ${d}`, usedNever: 'chưa dùng', keys: 'Khóa cho chương trình của bạn',
     keysText: 'Khóa chỉ mở API cá nhân, không mở gì khác. Hãy gọi địa chỉ này trước: nó cho biết các dự án của bạn và nơi mô tả mọi lệnh gọi (OpenAPI).', yourKey: 'khóa của bạn',
     keyMade: 'Khóa mới của bạn. Khóa chỉ hiện một lần: hãy giữ như mật khẩu, đừng để trong file bạn chia sẻ.', keyFor: 'Dùng để làm gì', lives: 'Hết hạn sau', inDays: (n: number) => (n === 365 ? '1 năm' : `${n} ngày`), makeKey: 'Tạo khóa',
@@ -236,12 +236,14 @@ export interface ProgramsView {
   made?: string
   error?: string
 }
+/** What a person's programs call this server: not as .mcp.json names the one on this project's own computer. */
+const NAME = 'aaa-studio-online'
 export function programsPage(a: Around & { person: Person }, v: ProgramsView) {
   const { lang, person } = a, w = W[lang], plan = planOf(person.plan)
   const used = (d: Date | null) => (d ? w.usedOn(day(d, lang)) : w.usedNever)
   return page(a, w.programs, h`<p>${w.programsText}</p>${alarm(w, v.error)}
 <section><h2>${w.agents}</h2><p>${w.agentsText}</p><p class="link"><code>${v.resource}</code></p>
-<dl class="how"><div><dt>Claude Code</dt><dd><code>claude mcp add --transport http aaa-studio ${v.resource}</code> ${w.thenMcp}</dd></div><div><dt>Codex</dt><dd><code>codex mcp add aaa-studio --url ${v.resource}</code></dd></div><div><dt>${w.inApp}</dt><dd>${w.inAppText}</dd></div></dl>
+<dl class="how"><div><dt>Claude Code</dt><dd><code>claude mcp add --transport http ${NAME} ${v.resource}</code> ${w.thenMcp}</dd></div><div><dt>Codex</dt><dd><code>codex mcp add ${NAME} --url ${v.resource}</code></dd></div><div><dt>${w.inApp}</dt><dd>${w.inAppText}</dd></div></dl>
 <h3>${w.connected}</h3>${v.connected.length ? h`<ul class="rows">${v.connected.map((c) => h`<li><span>${c.name || new URL(c.client).host}<small>${new URL(c.client).host}, ${names(w, c.projects, v.all)}, ${used(c.used)}</small></span><form method="post" action="/programs"><input type="hidden" name="client" value="${c.client}"><button name="do" value="disconnect">${w.disconnect}</button></form></li>`)}</ul>` : h`<p class="small">${w.nobodyYet}</p>`}</section>
 <section><h2>${w.keys}</h2><p>${w.keysText}</p><p class="link"><code>curl -H "Authorization: Bearer &lt;${w.yourKey}&gt;" ${v.origin}/api/v1</code></p>${v.made && h`<p role="status">${w.keyMade}</p><p class="link"><code>${v.made}</code></p>`}
 ${v.keys.length > 0 && h`<ul class="rows">${v.keys.map((k) => h`<li><span>${k.name}<small>${names(w, k.projects, v.all)}, ${w.ends(day(k.until, lang))}, ${used(k.used)}</small></span><form method="post" action="/programs"><input type="hidden" name="key" value="${k.id}"><button name="do" value="remove">${w.remove}</button></form></li>`)}</ul>`}

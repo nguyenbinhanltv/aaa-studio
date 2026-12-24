@@ -81,7 +81,7 @@ try {
   // ---- Keys. Made on the page, shown once.
   const keyIn = (r) => /<code>(aaas_[\w-]{43})<\/code>/.exec(r.text)?.[1]
   const make = (who, fields) => who.form('/programs', { do: 'make', name: 'Thử', days: '90', which: 'all', ...fields })
-  assert.match((await an.visit('/programs')).text, /Chương trình và khóa[\s\S]*claude mcp add --transport http aaa-studio https:\/\/studio\.test\/mcp[\s\S]*Chưa có[\s\S]*0 trên 300/)
+  assert.match((await an.visit('/programs')).text, /Chương trình và khóa[\s\S]*claude mcp add --transport http aaa-studio-online https:\/\/studio\.test\/mcp[\s\S]*Chưa có[\s\S]*0 trên 300/)
   const key = keyIn(await make(an, { name: 'Máy <i>nhà</i>' }))
   assert(key)
   const page = (await an.visit('/programs')).text
@@ -157,8 +157,9 @@ try {
 
   // ---- Limits: of a day, by the clock of Vietnam, and of a minute.
   assert.equal(Number((await rows('select n from people.calls where account=$1', anId))[0].n) > 0, true)
-  await sql.query('update people.calls set n=299 where account=$1', [anId])
-  assert.equal((await get('/api/v1')).status, 200)
+  await sql.query('update people.calls set n=295 where account=$1', [anId])
+  const many = await Promise.all(Array.from({ length: 10 }, () => get('/api/v1')))
+  assert.deepEqual([200, 429].map((s) => many.filter((r) => r.status === s).length), [5, 5])
   const late = await get('/api/v1'), wait = Number(late.headers['retry-after'])
   assert.deepEqual([late.status, late.json.code], [429, 'CALLS_USED_UP'])
   const midnight = new Date(Date.now() + wait * 1000).toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' })
