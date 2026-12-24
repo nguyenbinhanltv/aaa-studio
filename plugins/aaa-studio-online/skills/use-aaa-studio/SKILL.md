@@ -20,7 +20,7 @@ There are two, each with its own projects. A project can be in both and differ.
 ## Begin
 
 1. Call `studio_start`: it names the projects, says whether you may change them, and which page explains how to work.
-2. Each tool says what it takes. When that is not enough, `read_page` with `docs/studio/agents.md` is the page for agents; you do not need the source code.
+2. Each tool says what it takes. When that is not enough, `read_page` with `docs/studio/agents.md` is the start for agents, and names one short page for each kind of work: read only the one you need. You do not need the source code.
 3. Use the ids the tools give, and do only what was asked. When you only answer a question, change nothing.
 
 **There is no `studio_start`?** Then nothing is connected. Do not search the disk, open a browser or write to the Studio's address instead. Tell the user how to connect, and that a new conversation is needed afterwards:
