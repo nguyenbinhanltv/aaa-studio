@@ -32,6 +32,8 @@ test('an error is told by its code; one nobody listed is not', () => {
   assert.match(f.message, /rev: /)
   assert.equal(failureOf(Object.assign(Error('full'), { code: 'ENOSPC' }))?.code, 'DISK_FULL')
   assert.equal(failureOf(Object.assign(Error('There is no key.'), { code: 'PROJECT_NOT_OPEN_IN_API' }))?.message, 'There is no key.')
+  // PostgreSQL's: a deadlock, a wait that took too long, a server that stops, a full disk; and one that is a mistake of ours.
+  assert.deepEqual(['40P01', '55P03', '57P01', 'ECONNREFUSED', '53100', '22021', '42P01'].map((code) => failureOf(Object.assign(Error('pg'), { code }))?.code), ['BUSY', 'BUSY', 'BUSY', 'BUSY', 'DISK_FULL', 'BAD_INPUT', undefined])
   assert.equal(failureOf(Error('constructor')), undefined)
   assert.equal(failureOf(new TypeError('x is not a function')), undefined)
 })

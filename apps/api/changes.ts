@@ -14,8 +14,8 @@ import { heldModel, modelHash } from './models.ts'
 import { ShaderPreset, SkillPreset } from './presets.ts'
 import { STATE, packageContents } from './registry.ts'
 import { rights } from './rights.ts'
+import { MODEL_LIMIT } from './uploads.ts'
 
-const MODEL_BYTES = 22 * 1024 ** 2
 const short = z.string().trim().min(1).max(120)
 const file = z
   .string()
@@ -80,7 +80,7 @@ export type Told = z.infer<typeof Told>
 export type May = 'look' | 'edit'
 /** What the user said last; an agent only looks until then. */
 export const mayEdit = async (s: Tx, p: string): Promise<May> =>
-  (await s.get("select json_extract(detail,'$.may') may from audit_events where project=? and event='agents' order by seq desc limit 1", p))?.may === 'edit' ? 'edit' : 'look'
+  (await s.get("select detail->>'may' may from audit_events where project=? and event='agents' order by seq desc limit 1", p))?.may === 'edit' ? 'edit' : 'look'
 
 // ---- One value of the document --------------------------------------------------------------------------------------
 type Kind = Change['change']
@@ -159,9 +159,9 @@ function told(p: string, key: Key, was: any, now: any): Told {
 
 // ---- The inbox ------------------------------------------------------------------------------------------------------
 /** Where files for a project are put, for add_model to take one by its name: no tool takes a path. */
-const inboxOf = (p: string) => nameOf(p, 'inbox')
+export const inboxOf = (p: string) => nameOf(p, 'inbox')
 /** The files in it by their names; one in a folder of its own is not among them, nor is a link. */
-const lying = async (s: Store, p: string) =>
+const lying = async (s: Tx, p: string) =>
   new Map((await s.files.list(inboxOf(p))).map((f) => [f.name.slice(inboxOf(p).length + 1), f] as const).filter(([name]) => !name.includes('/')))
 /** The files that changes ask for, by the name they are asked for by. */
 export async function inboxFiles(s: Store, p: string, changes: Change[]) {
@@ -173,24 +173,24 @@ export async function inboxFiles(s: Store, p: string, changes: Change[]) {
   for (const name of asked) {
     const found = there.get(name.normalize())
     ensure(found, 'NOT_IN_INBOX')
-    ensure(found.bytes <= MODEL_BYTES, 'BODY_LIMIT')
+    ensure(found.bytes <= MODEL_LIMIT, 'BODY_LIMIT')
     files.set(name, await s.files.get(found.name))
   }
   return files
 }
 /** What lies there, and which of it the project has already. */
-async function inbox(s: Store, p: string, doc: Doc) {
+async function inbox(s: Tx, p: string, doc: Doc) {
   const held = new Map<string, string>()
   for (const m of doc.models) held.set(await modelHash(s, p, m), m.id)
-  const files = []
+  const files: { name: string; bytes: number; tooLarge?: true; model?: string }[] = []
   for (const [name, { name: at, bytes }] of [...(await lying(s, p))].filter(([name]) => file.safeParse(name).success).slice(0, 100)) {
-    if (bytes > MODEL_BYTES) files.push({ name, bytes, tooLarge: true as const })
+    if (bytes > MODEL_LIMIT) files.push({ name, bytes, tooLarge: true })
     else {
       const model = held.size ? held.get(hash(await s.files.get(at))) : undefined
       files.push({ name, bytes, ...(model && { model }) })
     }
   }
-  return { folder: s.folder(inboxOf(p)) ?? inboxOf(p), files }
+  return files
 }
 
 // ---- The commands ---------------------------------------------------------------------------------------------------
@@ -252,14 +252,14 @@ const metadataOf = async (s: Tx, p: string, revision: number) => {
 }
 
 /** Whether agents may, said anew when `may` is given, and what they did last. */
-export async function agents(s: Store, p: string, may: May | undefined, desk: Reads) {
+export async function agents(s: Store, p: string, may: May | undefined, reads: (t: Tx) => Reads) {
   if (may)
     await s.tx(async (t) => {
       if (may !== (await mayEdit(t, p))) await t.audit(p, 'agents', STATE, { may })
     })
   if (may === 'edit') s.folder(inboxOf(p), true)
   // A hosted Studio (AAA_ORIGIN, apps/host) has no store of this computer behind it: no agent's tools reach it.
-  return { may: await mayEdit(s, p), tools: !process.env.AAA_ORIGIN, changes: await recent(s, p, desk) }
+  return s.look(async (t) => ({ may: await mayEdit(t, p), tools: !process.env.AAA_ORIGIN, changes: await recent(t, p, reads(t)) }))
 }
 /** Make changes, or undo a set of them, inside a transaction. `files`: the ones they ask for (inboxFiles). */
 export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'agents' }>, by: string | undefined, files: Map<string, Buffer>, desk: Desk) {
@@ -307,7 +307,7 @@ const RECENT = 10
 /** The newest sets of changes, for the user: what each did, whether it was undone, and whether undo still has something to
  *  put back. */
 async function recent(s: Tx, p: string, desk: Reads) {
-  const rows = await s.all("select rev, created, metadata from asset_versions where project=? and asset=? and json_extract(metadata,'$.changes') is not null order by rev desc limit ?", p, STATE, RECENT)
+  const rows = await s.all("select rev, created, metadata from asset_versions where project=? and asset=? and metadata->>'changes' is not null order by rev desc limit ?", p, STATE, RECENT)
   if (!rows.length) return []
   const now = await desk.at(await desk.head())
   const sets = rows.map(({ rev, created, metadata }) => ({ rev, created, ...JSON.parse(metadata) }))
@@ -322,8 +322,8 @@ async function recent(s: Tx, p: string, desk: Reads) {
   return out
 }
 
-/** What can be changed, as it is now: for an agent, which may not read the document itself. */
-export async function settings(s: Store, p: string, doc: Doc, revision: number) {
+/** What can be changed, as it is now: for an agent, which may not read the document itself. `folder`: where the inbox is. */
+export async function settings(s: Tx, p: string, doc: Doc, revision: number, folder: string) {
   return {
     project: p,
     revision,
@@ -332,6 +332,6 @@ export async function settings(s: Store, p: string, doc: Doc, revision: number) 
     levels: entries(doc, 'level') as Record<string, number>,
     skillPresets: entries(doc, 'skill-preset'),
     shaderPresets: entries(doc, 'shader-preset'),
-    inbox: await inbox(s, p, doc),
+    inbox: { folder, files: await inbox(s, p, doc) },
   }
 }

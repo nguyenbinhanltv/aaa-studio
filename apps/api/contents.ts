@@ -70,7 +70,7 @@ const PAGE = 50
 /** When the working document was saved and by whom, newest first; what it held then stays the store's. */
 export async function history(s: Tx, p: string, before?: number) {
   const rows = await s.all(
-    "select rev, created, json_extract(metadata,'$.by') by_whom, json_extract(metadata,'$.action') action, json_extract(metadata,'$.changes') changes, json_extract(metadata,'$.undoes') undoes from asset_versions where project=? and asset=? and rev<? order by rev desc limit ?",
+    "select rev, created, metadata->>'by' by_whom, metadata->>'action' action, metadata->>'changes' changes, metadata->>'undoes' undoes from asset_versions where project=? and asset=? and rev<? order by rev desc limit ?",
     p, STATE, before ?? Number.MAX_SAFE_INTEGER, PAGE + 1,
   )
   const revisions = rows.slice(0, PAGE).map((r) => ({ revision: Number(r.rev), at: Number(r.created), by: (r.by_whom as string) ?? null, action: (r.action as string) ?? null, ...(r.changes && { changes: JSON.parse(String(r.changes)) }), ...(r.undoes && { undoes: Number(r.undoes) }) }))

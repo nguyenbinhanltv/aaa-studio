@@ -92,14 +92,6 @@ type Row = { id: string; name: string; folder?: string; label: string; kind: str
 /** A model file to show a picture of. */
 type Shown = Pick<Row, 'id' | 'hash' | 'url' | 'rev'>
 
-function encode(file: File) {
-  return new Promise<string>((ok, fail) => {
-    const r = new FileReader()
-    r.onload = () => ok(String(r.result).split(',')[1])
-    r.onerror = () => fail(r.error)
-    r.readAsDataURL(file)
-  })
-}
 const dated = (ms: number) => when(ms, { dateStyle: 'short', timeStyle: 'short' })
 const size = (bytes: number) => (bytes >= 104858 ? num(bytes / 1048576, { maximumFractionDigits: 1 }) + ' MB' : num(Math.max(1, Math.round(bytes / 1024))) + ' KB')
 
@@ -1061,7 +1053,7 @@ export async function openProject(inStudio: boolean) {
             id: attempt.id,
             // The store takes a name of 120 characters.
             rights: written.size ? [...written].map(([id, r]) => ({ id, ...r })) : undefined,
-            upload: up && { label: up.file.name.slice(0, 120), base64: await encode(up.file), replace: up.replace },
+            upload: up && { label: up.file.name.slice(0, 120), file: up.file, replace: up.replace },
             names,
             ask: askConflicts,
           }).catch((e) => {

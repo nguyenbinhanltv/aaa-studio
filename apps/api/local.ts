@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import {
   closeSync,
+  copyFileSync,
   existsSync,
   fsyncSync,
   lstatSync,
@@ -23,7 +24,7 @@ import { homedir } from 'node:os'
 import { dirname, join, parse, relative, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
-import { ensure, Fault, hash, Store, Tx, type FileReads, type Files, type Row, type Value } from './db.ts'
+import { ensure, Fault, hash, Open, safeName, Store, type Files, type Row, type Tx, type Value } from './db.ts'
 
 export const home = () =>
   resolve(process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local'))
@@ -72,8 +73,7 @@ class Folders implements Files {
     this.root = root
   }
   #at(name: string) {
-    ensure(name.split('/').every((part) => part && part !== '.' && part !== '..' && !/[\\\0]/.test(part)), 'BAD_PATH')
-    return guardPath(join(this.root, name))
+    return guardPath(join(this.root, safeName(name)))
   }
   async has(name: string) {
     return existsSync(this.#at(name))
@@ -107,6 +107,29 @@ class Folders implements Files {
   async put(name: string, data: Buffer | string) {
     atomic(this.#at(name), data)
   }
+  async add(name: string, data: Buffer) {
+    const file = this.#at(name)
+    if (!existsSync(file)) atomic(file, data)
+  }
+  async take(name: string, path: string, sha256: string) {
+    const file = this.#at(name)
+    if (existsSync(file)) return
+    const tmp = file + '.' + randomUUID() + '.tmp'
+    mkdirSync(dirname(file), { recursive: true })
+    try {
+      copyFileSync(path, tmp)
+      const fd = openSync(tmp, 'r+')
+      try {
+        fsyncSync(fd)
+      } finally {
+        closeSync(fd)
+      }
+      ensure(hash(readFileSync(tmp)) === sha256, 'CHECKSUM_FAILED')
+      renameSync(tmp, file)
+    } finally {
+      rmSync(tmp, { force: true })
+    }
+  }
   async putAll(folder: string, files: Map<string, Buffer | string>) {
     const dir = this.#at(folder)
     const stage = this.#at([...folder.split('/').slice(0, 2), 'staging', randomUUID()].join('/'))
@@ -127,36 +150,12 @@ class Folders implements Files {
   }
 }
 
-/** The statements of an open transaction, or of a look at a store another program may hold. */
-class Rows extends Tx {
-  #db: DatabaseSync
-  #over = false
-  files: FileReads
-  constructor(db: DatabaseSync, files: FileReads) {
-    super()
-    this.#db = db
-    this.files = files
-  }
-  #prepare(sql: string) {
-    if (this.#over) throw Error('This transaction is over: something in it was not waited for')
-    return this.#db.prepare(sql)
-  }
-  async get(sql: string, ...args: Value[]): Promise<Row | undefined> {
-    return this.#prepare(sql).get(...args)
-  }
-  async all(sql: string, ...args: Value[]): Promise<Row[]> {
-    return this.#prepare(sql).all(...args)
-  }
-  async run(sql: string, ...args: Value[]) {
-    return Number(this.#prepare(sql).run(...args).changes)
-  }
-  async tx<T>(work: (t: Tx) => Promise<T>): Promise<T> {
-    return work(this)
-  }
-  end() {
-    this.#over = true
-  }
-}
+/** The statements of SQLite as the rules call them. */
+const statements = (db: DatabaseSync) => ({
+  get: async (sql: string, ...args: Value[]) => db.prepare(sql).get(...args) as Row | undefined,
+  all: async (sql: string, ...args: Value[]) => db.prepare(sql).all(...args) as Row[],
+  run: async (sql: string, ...args: Value[]) => Number(db.prepare(sql).run(...args).changes),
+})
 
 const MIGRATIONS = ['001-catalog.sql', '002-release.sql', '003-jobs.sql', '004-requests.sql', '005-avatars.sql', '006-avatar-current.sql', '007-editor-projects.sql']
 function migrate(db: DatabaseSync, root: string) {
@@ -193,8 +192,17 @@ function migrate(db: DatabaseSync, root: string) {
   }
 }
 
-/** Whose transaction the code that is running belongs to. */
-const inside = new AsyncLocalStorage<LocalStore>()
+/** The store's folder, made when it is not there. */
+function rootAt(given: string) {
+  const root = guardPath(given)
+  const repo = resolve(fileURLToPath(new URL('../../', import.meta.url)))
+  ensure(!root.toLowerCase().startsWith(repo.toLowerCase()) && !root.startsWith('\\\\'), 'USE_LOCAL_DIRECTORY_OUTSIDE_REPO')
+  mkdirSync(root, { recursive: true })
+  return root
+}
+/** The files alone, for one that is only added: it needs no turn, and no store that another program holds. */
+export const localFiles = (): Files => new Folders(rootAt(home()))
+
 export class LocalStore extends Store {
   root: string
   files: Files
@@ -210,13 +218,7 @@ export class LocalStore extends Store {
   }
   private constructor(given: string) {
     super()
-    this.root = guardPath(given)
-    const repo = resolve(fileURLToPath(new URL('../../', import.meta.url)))
-    ensure(
-      !this.root.toLowerCase().startsWith(repo.toLowerCase()) && !this.root.startsWith('\\\\'),
-      'USE_LOCAL_DIRECTORY_OUTSIDE_REPO',
-    )
-    mkdirSync(this.root, { recursive: true })
+    this.root = rootAt(given)
     this.files = new Folders(this.root)
     this.#lock = new DatabaseSync(guardPath(join(this.root, 'writer.lock')))
     try {
@@ -237,7 +239,7 @@ export class LocalStore extends Store {
   }
   /** One after the other, in the order they came: a transaction may wait for something, and nobody else's rows go into it. */
   #next<T>(work: () => T | Promise<T>): Promise<T> {
-    if (inside.getStore() === this) throw Error('A transaction is open here: use the Tx it gave, the store waits for its end')
+    this.outside()
     const mine = this.#last.then(work)
     this.#last = mine.catch(() => {})
     return mine
@@ -253,10 +255,10 @@ export class LocalStore extends Store {
   }
   async tx<T>(work: (t: Tx) => Promise<T>): Promise<T> {
     return this.#next(async () => {
-      const t = new Rows(this.db, this.files)
+      const t = new Open(statements(this.db), this.files)
       this.db.exec('BEGIN IMMEDIATE')
       try {
-        const result = await inside.run(this, () => work(t))
+        const result = await this.within(() => work(t))
         t.end()
         this.db.exec('COMMIT')
         return result
@@ -264,6 +266,17 @@ export class LocalStore extends Store {
         t.end()
         this.db.exec('ROLLBACK')
         throw e
+      }
+    })
+  }
+  /** Nobody else writes to this store, so its turn is enough. */
+  async look<T>(work: (t: Tx) => Promise<T>): Promise<T> {
+    return this.#next(async () => {
+      const t = new Open(statements(this.db), this.files)
+      try {
+        return await this.within(() => work(t))
+      } finally {
+        t.end()
       }
     })
   }
@@ -313,7 +326,7 @@ export async function withStore<T>(work: (s: LocalStore) => Promise<T>): Promise
 export async function peek<T>(root: string, work: (t: Tx) => Promise<T>): Promise<T> {
   const db = new DatabaseSync(guardPath(join(root, 'studio.sqlite')), { readOnly: true })
   try {
-    return await work(new Rows(db, new Folders(root)))
+    return await work(new Open(statements(db), new Folders(root)))
   } finally {
     db.close()
   }

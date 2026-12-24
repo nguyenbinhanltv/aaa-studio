@@ -448,11 +448,11 @@ export const STORE = {
     ...editing,
     agent: 'never',
     does: 'Saves the working document as a new revision; with "upload", also a new model, or a new version of one.',
-    more: `${ONCE} Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.`,
+    more: `${ONCE} "upload" names a file sent before by its "hash", or holds a small one as "base64". Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.`,
     headers: BY,
     body: command(documentCommand, 'save'),
     answer: Document,
-    errors: ['STALE_BASE', 'EXTENSION_CONFLICT', 'BAD_EXTENSION', 'EXTENSION_LIMIT', 'UNKNOWN_MODEL', 'INVALID_GLB', 'EXTERNAL_URI', 'RIGHTS_INCOMPLETE', 'RIGHTS_FORBIDDEN', 'RIGHTS_STALE', 'DISK_FULL', 'WRITER_BUSY'],
+    errors: ['STALE_BASE', 'EXTENSION_CONFLICT', 'BAD_EXTENSION', 'EXTENSION_LIMIT', 'UNKNOWN_MODEL', 'INVALID_GLB', 'EXTERNAL_URI', 'RIGHTS_INCOMPLETE', 'RIGHTS_FORBIDDEN', 'RIGHTS_STALE', 'MISSING_ARTIFACT', 'DISK_FULL', 'WRITER_BUSY'],
     example: { body: { action: 'save', base: 7, request: JOB, state: sent }, answer: document },
   }),
   'document.reset': route({
@@ -582,6 +582,21 @@ export const STORE = {
   }),
 
   // ---- Saved models ----
+  'models.send': route({
+    group: 'Saved models',
+    method: 'POST',
+    api: P + 'models',
+    studio: '/__studio/projects/{project}/models',
+    hosted: true,
+    who: ['owner'],
+    agent: 'never',
+    does: 'Takes the file of a model, as it is. The save that follows puts it in the project, by the SHA-256 this answers.',
+    more: 'The body is the file itself, 22 MiB at most. Sending the same file again changes nothing. A file no save names within a week may be taken away.',
+    body: { type: 'model/gltf-binary', is: 'A GLB or VRM file with everything inside it.' },
+    answer: z.strictObject({ hash: digest, bytes: z.number().int() }),
+    errors: ['INVALID_GLB', 'EXTERNAL_URI', 'DISK_FULL'],
+    example: { answer: { hash: HASH, bytes: 48213 } },
+  }),
   'models.versions': route({
     ...editing,
     group: 'Saved models',

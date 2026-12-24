@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync } from 'node:fs'
 import { LocalStore } from '../local.ts'
+import { localOnly, open } from './kept.ts'
 import { contents, history } from '../contents.ts'
 import { demoId, editor } from '../editor.ts'
 import { createProject } from '../projects.ts'
@@ -23,7 +24,7 @@ const glb = (name: string) => {
 
 test('contents: what the Studio ships and what the store holds; of a private model its id and its name, nothing more', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-contents-'))
-  const s = await LocalStore.open(join(tmp.path, 'home'))
+  const s = await open(join(tmp.path, 'home'))
   try {
     const contract = await init(s, demoId)
     const ask = async (input?: unknown) => editor(s, contract, input) as any
@@ -49,7 +50,7 @@ test('contents: what the Studio ships and what the store holds; of a private mod
 
 test('history: every save with the name it gave, newest first, 50 at a time; a name is checked', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-history-'))
-  const s = await LocalStore.open(join(tmp.path, 'home'))
+  const s = await open(join(tmp.path, 'home'))
   try {
     const contract = await init(s, demoId)
     const { state } = await editor(s, contract) as any
@@ -67,7 +68,7 @@ test('history: every save with the name it gave, newest first, 50 at a time; a n
   }
 })
 
-test('a project made in the Studio has empty lists until something is saved in it', async () => {
+test('a project made in the Studio has empty lists until something is saved in it', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-new-'))
   const was = process.env.AAA_HOME
   process.env.AAA_HOME = join(tmp.path, 'home')

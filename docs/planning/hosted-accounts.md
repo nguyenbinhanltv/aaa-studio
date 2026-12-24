@@ -1,6 +1,6 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
+**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Round H2 is done: the same store on PostgreSQL and SeaweedFS ([what it built](#what-h2-built)), used by nothing but its tests yet. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
 
 This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
@@ -27,17 +27,17 @@ After [H0](#what-h0-found), the same day:
 
 ## What stands in the way today
 
-Read in the code of `main` at `8e911e81`, before H1. H1 took away rows 2 and 4.
+Read in the code of `main` at `8e911e81`, before H1. H1 took away rows 2 and 4, H2 rows 3 and half of 7.
 
 | | Today | Where |
 |---|---|---|
 | 1 | One store for one person. Whoever passes the login can change every project and load the private models, so adding names to the login's list is not a way to share | `apps/host/server.ts`, `k8s/studio.yaml` |
 | 2 | *Gone with H1.* The database is called synchronously, on about 140 lines in 14 files. A PostgreSQL client is asynchronous, so every caller changes, not only `db.ts` | `apps/api/db.ts`, `apps/api/catalog.ts`, `apps/api/release.ts`, `apps/api/jobs.ts` |
-| 3 | One writer per store, held by `writer.lock`. Nothing in the code had to think about two writers | `apps/api/db.ts` |
+| 3 | *Gone with H2, on the server's store.* One writer per store, held by `writer.lock`. Nothing in the code had to think about two writers | `apps/api/db.ts` |
 | 4 | *Gone with H1.* Files are written while a transaction is open: a save stores the model and the document inside it | `editor` in `apps/api/editor.ts` |
 | 5 | Characters, notes and their pictures are folders, not rows. The character engine reads its files synchronously and replaces `project.json` by a rename | `apps/api/avatar/store/project-folder.mjs`, `apps/api/notes.ts` |
 | 6 | `studio-demo` is the same project ID for everyone, so a project ID alone cannot say whose row it is | `apps/api/registry.ts` |
-| 7 | A model travels as base64 inside JSON and may be 22 MB at most | `checkGlb` in `apps/api/editor.ts` |
+| 7 | *On its way in, gone with H2.* A model travels as base64 inside JSON and may be 22 MB at most | `checkGlb` in `apps/api/uploads.ts` |
 | 8 | The network policy lets the pods talk to nothing in the cluster | `k8s/network.yaml` |
 
 ## What H0 found
@@ -85,7 +85,7 @@ On a Mac (M4, other work running), the folder of `tools/host-image.mjs` on a tem
 | 10 models of 21 MiB at once | **323 MiB at most** (626 MiB of resident memory in another run) | The slowest took 0.9 s |
 | 100 open pages waiting for news of saves | 155 MiB | |
 
-A small document costs 3.7 KiB for each save, a new project 13 KiB. So neither processor nor memory limits the number of accounts. Only uploads need memory, because a model travels as base64 today; H2 ends that. How fast the site's own Internet line sends was not measured, and a first visit loads tens of megabytes.
+A small document costs 3.7 KiB for each save, a new project 13 KiB. So neither processor nor memory limits the number of accounts. Only uploads needed memory, because a model travelled as base64; H2 ended that. How fast the site's own Internet line sends was not measured, and a first visit loads tens of megabytes.
 
 ### How many accounts
 
@@ -180,7 +180,7 @@ The ports are asynchronous in both. The rules (revisions, rights, releases) are 
 
 ### Tables
 
-The 27 tables of today keep their names and rules. What changes in their form: times stay as milliseconds in `bigint` so that both adapters give the same answers; JSON text that is searched becomes `jsonb`; `insert or ignore` becomes `on conflict do nothing`. The files of PostgreSQL migrations live beside the SQLite ones under their own numbers, with the same checksum rule, and run as a job before a new version starts.
+The 27 tables of today keep their names and rules. What changes in their form: times stay as milliseconds in `bigint` so that both adapters give the same answers; JSON text that is searched becomes `json`, not `jsonb`, which would put its fields in another order and so change answers; words in keys are ordered by their bytes, as SQLite does; `tenant` stands first in every key and last among the columns, filled in by the database, so that the rules never name it. The PostgreSQL migrations are in `apps/api/postgres`, with their own numbers and the same checksum rule, and run as a job before a new version starts.
 
 New tables:
 
@@ -205,11 +205,13 @@ New tables:
 
 | Case | Rule |
 |---|---|
+| Any write | Each transaction that writes first takes a lock on its account (`pg_advisory_xact_lock`), so an account's writes stand in a line, on one server or on several, and two accounts never wait for each other. Reading waits for nobody. This is the rule the store had with `writer.lock`, now one per account, and the cases below rest on it |
 | Two saves of one document | The check that exists: raise `head` only where it is still the base. The second gets `STALE_BASE` and the Studio asks |
-| A character | Its revision is raised the same way; a request of an agent locks that one row |
-| The next number of a finished character | Lock the character's row, then count |
-| A job taken by a worker | `for update skip locked` |
-| Quota | Lock the account's row in `usage` in the same transaction that adds the file |
+| A character | Its revision is raised the same way |
+| The next number of a finished character, or of a release | Counted in the transaction that writes it |
+| A job taken by a worker | Taken only where it is still `queued` |
+| A file deleted while another save names it | The file goes inside a transaction that looks again whether a row names it |
+| Quota | The account's row in `usage` changes in the same transaction that adds the file |
 | Migrations | One advisory lock, so two pods cannot both migrate |
 
 ## Files in SeaweedFS
@@ -235,14 +237,17 @@ New tables:
 
 ```text
 studio-files/
-  t/<tenant>/p/<project>/objects/<sha256>            models, documents, finished VRMs
-  t/<tenant>/p/<project>/characters/<c_id>/<sha256>  a character's files, by content
-  t/<tenant>/p/<project>/shots/<note>.jpg            pictures of notes
-  t/<tenant>/p/<project>/releases/<name>/<version>/  release packages
-  t/<tenant>/private/<sha256>                        files listed in private_files
+  t/<tenant>/projects/<project>/objects/<sha256>            models, documents, finished VRMs
+  t/<tenant>/projects/<project>/pictures/<sha256>           a model's picture, by the SHA-256 of its file
+  t/<tenant>/projects/<project>/backups/<uuid>.json         copies taken before a reset
+  t/<tenant>/projects/<project>/releases/<name>/<version>/  release packages
+  t/<tenant>/projects/<project>/inbox/<name>                files an agent may add as models (H9)
+  t/<tenant>/projects/<project>/characters/<c_id>/<sha256>  a character's files, by content (H4)
+  t/<tenant>/projects/<project>/shots/<note>.jpg            pictures of notes (H4)
+  t/<tenant>/private/<sha256>                               files listed in private_files
 ```
 
-The tree in words: each account has its own prefix; under it, each project has its objects by SHA-256, its characters' files, its notes' pictures and its releases; private files of the account stand beside the projects.
+The tree in words: each account has its own prefix; under it the names are those of the folders in AAA_HOME: each project has its objects by SHA-256, its models' pictures, its copies from before a reset, its releases, and later its inbox, its characters' files and its notes' pictures; private files of the account stand beside the projects.
 
 Files are never shared between accounts, not even equal ones. Otherwise a person could learn that somebody else has a file by uploading it.
 
@@ -376,7 +381,29 @@ Nothing a person or a program can see has changed: the 507 recorded API calls an
 - A function that takes a `Tx` cannot write a file: the type has no way to. One that writes files takes a `Store`.
 - A forgotten `await` is the mistake this change invites, because a promise is always true. `ensure()` refuses one, and `apps/api/tests/promises.test.ts` looks for the rest in the code and its tests.
 - `apps/api/tests/store.test.ts` sends saves at the same moment: one is kept whole, the others are told `STALE_BASE`, and a disk that fails leaves no row.
-- **Left for later:** the characters' folders and the user's notes still go round the ports (H4). "Something was saved" (`apps/api/events.ts`) still watches SQLite's own counter; its counterpart for PostgreSQL comes with H2.
+- **Left for later:** the characters' folders and the user's notes still go round the ports (H4). "Something was saved" (`apps/api/events.ts`) still watches SQLite's own counter; its counterpart for PostgreSQL came with H2.
+
+## What H2 built
+
+The store a second time, for the server. The Studio does not use it yet: that is H5. On a person's computer one thing changed: a model's file goes to the store as it is.
+
+| | Where |
+|---|---|
+| **Rows in PostgreSQL.** A `ServerStore` is one account's. Every transaction sets the account, and the database keeps the rows of others out of it | `apps/api/postgres.ts`, the tables in `apps/api/postgres/001-tables.sql` |
+| **Files in a bucket.** S3 with signed requests. The server checks each file against its SHA-256, and one kept by its content is written once (`If-None-Match`) | `apps/api/bucket.ts` |
+| **One SQL.** The rules above are the same lines for both databases; what only SQLite understood was written in another way | `apps/api/*.ts` |
+| **"Something was saved".** The database tells it when a save's transaction ends, to every server that listens; after a lost line the server reads what it missed | `apps/api/saves.ts` |
+| **Models as files.** `POST .../models` takes the raw file by way of the temporary folder, and the save names it by its SHA-256. The base64 form stays for programs | `apps/api/uploads.ts` |
+| **What agents change.** The same lines on both: a set of changes is one transaction on the newest document, and the inbox is a folder of the store's own names, so on the server it is a place in the bucket. No tool reaches the server's store before H9 | `apps/api/changes.ts` |
+| **Leftover files.** `sweep()` removes files older than a week that no row names, after asking the database again. Nothing calls it before H5 | `apps/api/catalog.ts` |
+
+`node tests/server-store.mjs` starts PostgreSQL 18 and SeaweedFS 4.59 in containers, makes the roles as in the cluster and runs the rules' own tests on them, then those only this store needs. Both the gate and GitHub run it. What they showed:
+
+- Two accounts with the same project: in each table neither finds, changes or deletes a row of the other, a query with no account finds nothing, and the Studio's role cannot switch the rule off.
+- Two servers on one account: of four saves at once one is kept and three are told `STALE_BASE`; eight finished characters get the numbers 1 to 8; four jobs go to six workers once each; a model deleted for good while the other server puts it back never leaves a document that names a file that is gone.
+- On the Mac, in those containers, a save takes about 28 ms and a single read 1 ms. In the cluster this is measured again in H3.
+
+**Left for later:** session keys, the characters and the notes still need the local store (H4, H5), and a model still comes back as base64 (H5).
 
 ## Rounds
 
@@ -386,10 +413,10 @@ Each round is one pull request or one approved change of the cluster. The letter
 |---|---|---|
 | **H0 · Measure and decide** · done 2026-12-24 | Read the cluster: Kubernetes version, free disk and memory, whether the operator and SeaweedFS are there. Settle the open decisions and the rights below | The number of accounts the node carries is written here with how it was measured |
 | **H1 · Ports** · done 2026-12-24 | The store's database and file calls become asynchronous behind two ports, still on SQLite and folders | The full gate passes and every recorded API call answers as before; nothing visible changed |
-| **H2 · Adapters** | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
+| **H2 · Adapters** · done 2026-12-24 | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
 | **H3 · The cluster** | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
 | **H4 · Characters and notes** | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
-| **H5 · The move** | The user's hosted store goes to PostgreSQL and SeaweedFS; oauth2-proxy still in front, one account | The comparison is clean and a restore of the new setup has been practised |
+| **H5 · The move** | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64; oauth2-proxy still in front, one account | The comparison is clean and a restore of the new setup has been practised |
 | **H6 · Accounts** | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
 | **H7 · API and MCP, reading** | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
 | **H8 · Premium without money** | Grants, trial, codes, referrals | Up and down between the plans loses nothing |

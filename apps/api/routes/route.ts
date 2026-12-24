@@ -96,7 +96,7 @@ export function errorsOf(r: Route): { code: string; status: number }[] {
     if (project) add('NOT_FOUND', r.refused ?? 'FORBIDDEN')
   }
   if (r.params || r.query || r.body) add(isWorkshop(r) ? 'not_found' : 'BAD_INPUT')
-  if (r.body && !isWorkshop(r)) add('BAD_TYPE', 'BODY_LIMIT')
+  if (r.body && !isWorkshop(r)) add(...(isBytes(r.body) ? [] : ['BAD_TYPE']), 'BODY_LIMIT')
   if (r.once) add('BAD_INPUT', 'DISK_FULL', 'KEY_CONFLICT', 'BUSY')
   if (r.agent === 'edit') add('AGENTS_LOOK_ONLY')
   if (isWorkshop(r)) {

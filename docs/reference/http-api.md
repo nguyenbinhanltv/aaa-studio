@@ -76,6 +76,7 @@ An agent looks with the read key. It changes something with the agent key, in a 
 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
+| [models.send](#modelssend) | `POST /studio-api/v1/projects/{project}/models` | owner | never | Takes the file of a model, as it is. The save that follows puts it in the project, by the SHA-256 this answers. |
 | [models.versions](#modelsversions) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Every version of a saved model, or of a finished character, newest first, with what the file holds and its rights. |
 | [models.characters](#modelscharacters) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | The characters finished in the workshop, each at the version in use. |
 | [models.deleted](#modelsdeleted) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | The models taken out of the document that the store still holds. A save that names one again puts it back. |
@@ -400,13 +401,15 @@ GET /studio-api/v1/projects/my-game/events
 
 `POST /studio-api/v1/projects/{project}/editor`, on the Studio's server `POST /__studio/projects/{project}/editor`
 
-Saves the working document as a new revision; with "upload", also a new model, or a new version of one. A change nobody has seen is never lost: a save from an older revision is refused, and "request" (a UUID of yours) makes a save that is sent twice count once. Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.
+Saves the working document as a new revision; with "upload", also a new model, or a new version of one. A change nobody has seen is never lost: a save from an older revision is refused, and "request" (a UUID of yours) makes a save that is sent twice count once. "upload" names a file sent before by its "hash", or holds a small one as "base64". Send the whole "state": what is left out of it is refused, except "extensions" and the four old fields. A model may be marked "redistributable" only by the user.
 
 - Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it; optional
-- Send `{ action: "save", base: integer | 0, request?: uuid, state: { note: string, removed: id[], labels: { <id>: string }, view: string, models: { id: id, label: string, rev: integer }[], cues?: { <id>: number }, presets?: string, shaders?: string, prism?: string, extensions?: any }, upload?: { label: string, base64: base64, replace?: id }, rights?: ({ scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, id: id, hash: sha256 })[] }`
+- Send `{ action: "save", base: integer | 0, request?: uuid, state: { note: string, removed: id[], labels: { <id>: string }, view: string, models: { id: id, label: string, rev: integer }[], cues?: { <id>: number }, presets?: string, shaders?: string, prism?: string, extensions?: any }, upload?: { label: string, hash?: sha256, base64?: base64, replace?: id }, rights?: ({ scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, id: id, hash: sha256 })[] }`
   - `state.extensions`: Every tool's part: { "`<id>`": { "version": 1, "data": … } }. Left out, the parts stay as they are.
+  - `upload.hash`: Of a file sent before (POST .../models).
+  - `upload.base64`: Or the file itself, for a small one.
 - Get `Document`
-- Refused with `RIGHTS_STALE`, `STALE_BASE`, `EXTENSION_LIMIT`, `BAD_EXTENSION`, `EXTENSION_CONFLICT`, `EXTERNAL_URI`, `INVALID_GLB`, `RIGHTS_FORBIDDEN`, `RIGHTS_INCOMPLETE`, `UNKNOWN_MODEL`.
+- Refused with `MISSING_ARTIFACT`, `RIGHTS_STALE`, `STALE_BASE`, `EXTENSION_LIMIT`, `BAD_EXTENSION`, `EXTENSION_CONFLICT`, `EXTERNAL_URI`, `INVALID_GLB`, `RIGHTS_FORBIDDEN`, `RIGHTS_INCOMPLETE`, `UNKNOWN_MODEL`.
 
 ```http
 POST /studio-api/v1/projects/my-game/editor
@@ -575,6 +578,22 @@ POST /studio-api/v1/projects/my-game/editor
 {"action":"undo","revision":9}
 
 {"project":"my-game","revision":10,"saved":true,"changes":[{"change":"level","id":"slash","name":"Slash","how":"changed","from":0.6,"to":0.8}],"left":[]}
+```
+
+#### models.send
+
+`POST /studio-api/v1/projects/{project}/models`, on the Studio's server `POST /__studio/projects/{project}/models`
+
+Takes the file of a model, as it is. The save that follows puts it in the project, by the SHA-256 this answers. The body is the file itself, 22 MiB at most. Sending the same file again changes nothing. A file no save names within a week may be taken away.
+
+- Send A GLB or VRM file with everything inside it..
+- Get `{ hash: sha256, bytes: integer }`
+- Refused with `EXTERNAL_URI`, `INVALID_GLB`.
+
+```http
+POST /studio-api/v1/projects/my-game/models
+
+{"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}
 ```
 
 #### models.versions

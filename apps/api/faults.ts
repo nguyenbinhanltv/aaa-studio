@@ -196,4 +196,8 @@ export function failureOf(error: unknown): Failure | undefined {
   if (known(e?.message)) return as(e.message, e.said)
   if (e?.code === 'ENOSPC' || e?.errcode === 13) return as('DISK_FULL')
   if (e?.errcode === 5) return as('BUSY')
+  // PostgreSQL's own codes: a full disk; and somebody else first, no answer in time, or no database there just now.
+  if (e?.code === '53100') return as('DISK_FULL')
+  if (e?.code === '22021' || e?.code === '22P05') return as('BAD_INPUT') // a character it does not keep: NUL
+  if (/^(08...|40001|40P01|53300|55P03|57...)$/.test(e?.code ?? '') || ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'].includes(e?.code ?? '')) return as('BUSY')
 }

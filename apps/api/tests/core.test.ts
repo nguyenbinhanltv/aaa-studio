@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 import { hash } from '../db.ts'
 import { LocalStore } from '../local.ts'
+import { localOnly, open } from './kept.ts'
 import { init } from '../server.ts'
 import { inspect, loadRevision, list } from '../catalog.ts'
 import { prepare, decide, publish, resolveRelease, reconcile, revoke } from '../release.ts'
@@ -26,7 +27,7 @@ export function input(value = 1, base = 0, scope = 'local-test') {
   }
 }
 async function setup(t: TestContext, scope?: string) {
-  const s = await LocalStore.open(root()),
+  const s = await open(root()),
     contract = await init(s, p)
   t.after(() => s.close())
   const v = await loadRevision(s, p, r.asset, contract, input(1, 0, scope))
@@ -34,7 +35,7 @@ async function setup(t: TestContext, scope?: string) {
 }
 test('isolation, idempotence, lock, concurrent edits, rights and stale reviews', async (t) => {
   const { s, v, contract } = await setup(t)
-  await assert.rejects(async () => await LocalStore.open(s.root), /WRITER_BUSY/)
+  if (s instanceof LocalStore) await assert.rejects(LocalStore.open(s.root), /WRITER_BUSY/)
   assert.equal((await loadRevision(s, p, r.asset, contract, input())).hash, v.hash)
   assert.equal((await list(s, p)).items.length, 1)
   const b = await prepare(s, p, r)
@@ -92,6 +93,10 @@ test('interrupted publication, verified restore, corruption & revocation', async
   s.bytes = original
   await reconcile(s)
   const out = await resolveRelease(s, p, r.asset, 1)
+  if (!(s instanceof LocalStore)) {
+    await revoke(s, p, r.asset, 1)
+    return assert.rejects(resolveRelease(s, p, r.asset, 1), /NOT_FOUND/)
+  }
   const path = join(root(), 'backup'),
     dest = join(root(), 'restored')
   const baseline = await snapshot(s, path)
@@ -109,8 +114,9 @@ test('interrupted publication, verified restore, corruption & revocation', async
   writeFileSync(join(path, 'studio.sqlite'), 'bad')
   await assert.rejects(async () => restore(path, join(root(), 'invalid')), /BACKUP_CHECKSUM/)
 })
-test('a snapshot holds the characters, and a restore writes nowhere else', async (t) => {
+test('a snapshot holds the characters, and a restore writes nowhere else', localOnly, async (t) => {
   const { s } = await setup(t)
+  assert(s instanceof LocalStore)
   const own = 'projects/alpha/avatars/'
   const files = { 'c_00000001/project.json': '{}', 'c_00000001/documents/Áo dài.txt': 'x', '.trash/c_00000002/project.json': '{}', 'settings.json': '{}' }
   for (const [name, text] of Object.entries({ ...files, 'c_00000001/new.glb.0a1b2c3d.tmp': 'half' })) {
@@ -129,7 +135,7 @@ test('a snapshot holds the characters, and a restore writes nowhere else', async
     await assert.rejects(async () => restore(path, join(root(), 'bad')), /BAD_BACKUP_PATH/, bad)
   }
 })
-test('migrate schema 1 to current, reject busy writer', async () => {
+test('migrate schema 1 to current, reject busy writer', localOnly, async () => {
   const target = root(),
     path = join(target, 'studio.sqlite')
   const db = new DatabaseSync(path)
@@ -154,8 +160,9 @@ test('migrate schema 1 to current, reject busy writer', async () => {
     await s.close()
   }
 })
-test('restart and restore a crashed worker, preserve same-named assets in different projects', async (t) => {
+test('restart and restore a crashed worker, preserve same-named assets in different projects', localOnly, async (t) => {
   const { s } = await setup(t)
+  assert(s instanceof LocalStore)
   const other = await init(s, 'bravo')
   await loadRevision(s, 'bravo', r.asset, other, input(44))
   const j = await submit(s, p, 'crash', r)
