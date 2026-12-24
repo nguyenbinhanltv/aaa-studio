@@ -192,6 +192,18 @@ try {
     say('motion subject', JSON.stringify(subject))
     assert.equal(subject.kind, 'stand', 'HIYUKI is not measured as her stand')
     assert(subject.feet?.length === 2 && subject.clips > 0, 'no feet or clips on HIYUKI: ' + JSON.stringify(subject))
+    // Vết has nothing to draw before a recording: it is off and says so, here and in Ctrl+K. It lit up and drew nothing.
+    const trail = () => page.evaluate(() => {
+      const b = document.querySelector('#studio [data-ui="dock"] [data-cmd="motion.trail"]')
+      window.__studio.palette.open()
+      window.__studio.palette.find(b.textContent.trim())
+      const row = document.querySelector('[data-dialog="palette"] [data-hook="command-item"][data-id="motion.trail"]')
+      const out = { off: b.disabled, why: b.title, lit: b.getAttribute('aria-pressed') === 'true', locked: row?.getAttribute('aria-disabled') === 'true' }
+      window.__studio.palette.close()
+      return out
+    })
+    const noPath = await trail()
+    assert.deepEqual(noPath, { off: true, why: 'Đo một clip trước: chưa có đường đi nào để vẽ', lit: false, locked: true }, 'Vết with no clip measured')
     const CLIPS = ['walk', 'jog']
     const rec = await page.evaluate(async (clips) => {
       const s = window.__studio, out = {}
@@ -209,6 +221,16 @@ try {
       assert(Number.isFinite(m.carry), `carry on ${c}`)
     }
     assert(rec.walk.travel > 10, 'the walk did not travel: ' + rec.walk.travel)
+    // With a recording it can be pressed; the table cleared puts it out, and Hoàn tác lights it again.
+    const path = async (cmd) => {
+      if (cmd) await page.evaluate((c) => window.__studio.commands.run(c), cmd)
+      await wait(400)
+      return trail().then((x) => [x.off, x.lit])
+    }
+    const paths = [await path(), await path('motion.trail'), await path('motion.clear')]
+    await page.click('[data-hook="toast"] button:has-text("Hoàn tác")')
+    paths.push(await path(), await path('motion.trail'))
+    assert.deepEqual(paths, [[false, false], [false, true], [true, false], [false, true], [false, false]], 'Vết with a clip measured, pressed, the table cleared, brought back, pressed again')
     // The table names a clip as the clip list does, not by its code.
     const named = () => page.evaluate(() => [...document.querySelectorAll('#studio [data-table="motion"] tbody tr')].map((r) => r.children[0].firstChild.textContent))
     const listed = await page.evaluate((clips) => clips.map((c) => document.querySelector(`#studio [data-clip="${c}"] span`).textContent), CLIPS)
@@ -697,6 +719,21 @@ try {
     await page.evaluate(() => window.__studio.ref.match())
     const matched = await at(10)
     assert(matched.follow && matched.offsetFrames === 8 && matched.shown === 18, 'match: ' + JSON.stringify(matched))
+    // The bar between the steps, dragged with the mouse while the video follows: the video goes along and stays, off the
+    // clip as the steps leave it. It was put back on the next drawn frame.
+    await show(page, 'tab:reference')
+    const bar = await page.locator('#studio [data-pane="reference"] input[type="range"][aria-label="Tua video"]').boundingBox()
+    await page.mouse.move(bar.x + bar.width * 0.2, bar.y + bar.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(bar.x + bar.width * 0.6, bar.y + bar.height / 2, { steps: 5 })
+    await page.mouse.up()
+    await wait(300)
+    const dragged = { ...(await code()), of: await page.evaluate(() => { const r = window.__studio.ref; return Math.round(r.video.duration * r.state().fps) }) }
+    say('ref dragged', JSON.stringify(dragged))
+    assert(!dragged.follow && Math.abs(dragged.shown / dragged.of - 0.6) < 0.05 && dragged.videoFrame === dragged.shown, 'the bar of the video dragged to six tenths: ' + JSON.stringify(dragged))
+    await page.evaluate(() => { document.activeElement?.blur(); window.__studio.ref.follow(true) })
+    const rejoined = await at(10)
+    assert(rejoined.shown === 18, 'Theo clip does not take the video back: ' + JSON.stringify(rejoined))
     // Playing at half speed: the video plays at half speed and stays within two frames of the clip.
     await page.evaluate(() => { const tl = window.__studio.tl; tl.seek(0); tl.setSpeed(0.5); tl.stop(false) })
     await wait(700)
@@ -864,11 +901,22 @@ try {
     }
     assert.deepEqual([await dark('light'), await dark('dark'), await dark('light')], [false, true, false], 'Nền tối does not follow the stage')
     // A reading taken on the light stage says so, also once the stage is dark, and names the clip as the list does.
+    const PLAIN = 'greet'
+    await page.evaluate((c) => window.__studio.tl.pick(c), PLAIN)
+    // Before it is measured: the button and the clip that is chosen, not to choose one; and, on the light stage, that the
+    // coverage would be wrong. A move under a dark sky of its own stands on no light stage: nothing of it before or after.
+    const LIGHT = ' Nền đang sáng nên số phủ sẽ không đúng: hãy bấm Nền tối trước.'
+    const ready = (c, more) => page.waitForFunction(([c, more]) => document.querySelector('#studio [data-hook="measure-status"]').textContent === `Bấm Đo chiêu: “${document.querySelector(`#studio [data-clip="${c}"] span`).textContent}” phát lại từ đầu và được đo.${more}`, [c, more], { timeout: 5000 })
+    await ready(PLAIN, LIGHT)
     await page.evaluate((c) => window.__studio.tl.pick(c), CLIP)
+    await ready(CLIP, '')
+    const own = await page.evaluate(async () => (await window.__studio.measure.move(), [document.querySelector('#studio [data-hook="measure-status"]').textContent, document.querySelector('#studio [data-ground="light"]').getAttribute('aria-pressed')]))
+    assert(/: \d+ frame/.test(own[0]) && !own[0].includes('nền sáng') && own[1] === 'true', 'a move under its own dark sky, measured with the stage light: ' + JSON.stringify(own))
+    await page.evaluate((c) => window.__studio.tl.pick(c), PLAIN)
     await page.evaluate(() => window.__studio.measure.move())
     await dark('dark')
-    const read = await page.evaluate((c) => ({ name: document.querySelector(`#studio [data-clip="${c}"] span`).textContent, text: document.querySelector('#studio [data-ui="dock"] [data-pane="measure"], #studio [data-ui="dock"] [role=tabpanel]:not([hidden])').textContent }), CLIP)
-    assert(read.text.includes(read.name + ': ') && read.text.includes('đo trên nền sáng') && !read.text.includes(CLIP), 'what Số đo says of a reading on the light stage: ' + JSON.stringify(read))
+    const read = await page.evaluate((c) => ({ name: document.querySelector(`#studio [data-clip="${c}"] span`).textContent, text: document.querySelector('#studio [data-ui="dock"] [data-pane="measure"], #studio [data-ui="dock"] [role=tabpanel]:not([hidden])').textContent }), PLAIN)
+    assert(read.text.includes(read.name + ': ') && read.text.includes('đo trên nền sáng') && !read.text.includes(PLAIN), 'what Số đo says of a reading on the light stage: ' + JSON.stringify(read))
     // A number stands beside its name, not at the far edge of the panel.
     const apart = await page.evaluate(() => [...document.querySelectorAll('#studio [data-pane="measure"] table tr')].slice(1).map((tr) => {
       const [name, value] = [...tr.children].map((c) => { const r = document.createRange(); r.selectNodeContents(c); return r.getBoundingClientRect() })

@@ -128,7 +128,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   // Free mode: the video's own scrub and frame steps.
   const own = h("div", { class: "flex items-center gap-1 [&>button]:w-auto" }),
     back = button({ variant: "bare", cmd: "ref.step", args: -1, label: t("Video back 1 frame"), attrs: { class: TOOL, title: t("Video back 1 frame") } }, icon("stepBack")),
-    seekBar = slider({ label: t("Scrub the video"), look: "native", min: 0, max: 1, step: 0.001, onInput: (v) => seekVideo(v) }),
+    seekBar = slider({ label: t("Scrub the video"), look: "native", min: 0, max: 1, step: 0.001, onInput: (v) => (free(), seekVideo(v)) }),
     scrub = seekBar.root,
     fwd = button({ variant: "bare", cmd: "ref.step", args: 1, label: t("Video forward 1 frame"), attrs: { class: TOOL, title: t("Video forward 1 frame") } }, icon("stepForward"));
   scrub.addEventListener("keydown", quiet);
@@ -276,9 +276,13 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     shown = n;
     video.currentTime = (n + 0.5) / fps;
   }
+  /** The hand is on the video: it leaves the clip, which would put it back on the next drawn frame. */
+  function free() {
+    if (follow) setFollow(false);
+  }
   function stepVideo(by: number) {
     if (!loaded) return;
-    if (follow) setFollow(false);
+    free();
     video.pause();
     seekVideo((frameAt(video.currentTime) + by + 0.5) / fps);
     draw();

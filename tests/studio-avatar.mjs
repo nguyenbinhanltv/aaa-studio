@@ -116,6 +116,10 @@ try {
   assert(shell.stripInTop && shell.frame, 'the strip is not at the top of the viewport cell, or no frame: ' + JSON.stringify(shell))
   assert.deepEqual(shell.inspector, ['Bước', 'Thông tin VRM', 'Ghi chú'])
   assert.deepEqual(shell.dock, ['Tiến trình', 'Hiệu năng'])
+  // Nothing has happened yet: both halves of Tiến trình say so.
+  const progressPane = () => v(() => { const line = document.querySelector('#studio [data-hook="log-none"]'); return { says: !!line?.checkVisibility() && line.textContent, lines: line?.closest('section').querySelectorAll('li').length } })
+  await v(() => window.__studio.ui.show('dock:progress'))
+  assert.deepEqual(await progressPane(), { says: 'Chưa có gì. Việc bạn và agent làm ở đây được ghi lại cho tới khi tải lại trang.', lines: 0 }, 'an empty log says nothing')
   assert(!shell.brand && !shell.english, 'kit branding or an English toggle in the workspace')
   assert(!shell.alias, '__studio.charakuru is still there')
 
@@ -300,6 +304,8 @@ try {
   assert(working.progress === '43' && !working.main.length && working.inside, 'the progress beside the step: ' + JSON.stringify(working))
   await v(() => window.__studio.ui.show('dock:progress'))
   const dock = await v(() => ({ now: document.querySelector('#studio [data-hook="request-steps"] li[data-state="now"]')?.textContent, line: document.querySelector('#studio [data-hook="request-line"]')?.textContent, task: window.__studio.tasks.list()[0] }))
+  const logged = await progressPane()
+  assert(logged.lines > 0 && logged.says === false, 'the log says it is empty beside its lines: ' + JSON.stringify(logged))
   assert(/Trải UV/.test(dock.now) && dock.line === 'đang trải UV' && dock.task.done === 3, 'progress in the dock: ' + JSON.stringify(dock))
   await v(() => window.__studio.tasks.cancel(window.__studio.tasks.list()[0].id))
   await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })

@@ -171,7 +171,7 @@ export function skillWorkshop(host: SkillHost) {
     step: 0.05,
     value: L.gain,
     attrs: { data: { skill: "gain" } },
-    reset: { label: t("Back to 1"), cmd: "skill.gain", args: 1 },
+    reset: { label: t("Back to 1"), cmd: "skill.gain", args: 1, changed: () => L.gain !== 1 },
     onInput: (v) => change(t("Shake factor"), () => L.gain, (x) => L.setGain(x), v, "skill.gain"),
     onCommit: history.seal,
   });
@@ -210,7 +210,7 @@ export function skillWorkshop(host: SkillHost) {
         step: 0.005,
         value: 0,
         attrs: { data: { skill: "hold" } },
-        reset: { label: tune.hold.reset, cmd: "skill.hold", args: null },
+        reset: { label: tune.hold.reset, cmd: "skill.hold", args: null, changed: () => L.holding() !== null },
         onInput: (v) => L.hold(v),
         onCommit: history.seal,
       })

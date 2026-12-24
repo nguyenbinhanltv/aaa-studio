@@ -24,7 +24,11 @@ import { slider } from "../ui/slider";
 import { select } from "../ui/select";
 import { input as textBox, searchField } from "../ui/field";
 import { h } from "../ui/dom";
+import { int } from "../ui/table";
 import { trackUnsaved } from "../project/session";
+
+/** Every room counts its frames at this rate. */
+const ROOM_FPS = 60;
 
 /** A row of a room's panel: the inspector's (ui/field.ts), its control under its name. */
 const row = (label: string, title: string | undefined, ...control: Node[]) => h("label", { class: "ui-numfield vx-row", title }, h("span", { class: "ui-label" }, label), ...control);
@@ -121,6 +125,8 @@ export interface LabCtx {
   view: RoomView;
   /** A button that runs a command; `id` becomes its data-cmd. */
   command(id: string, label: string, run: () => void, title?: string): HTMLButtonElement;
+  /** A line of help. A moment it names ("1,420 ms") is a button that goes there. */
+  note(text: string): HTMLElement;
   /** A button with two states. The command's argument is the new state; with none it flips. */
   toggle(id: string, label: string, on: boolean, set: (on: boolean) => void, title?: string): { root: HTMLButtonElement; set(on: boolean): void };
   /** A slider in a row with its name and value. The command's argument is the new value. */
@@ -180,7 +186,7 @@ export interface RoomHost {
   rate(r?: number): number;
   /** A short message; `error` for a room that could not open or close cleanly, with **Thử lại** for one that could
    *  not open (apps/studio/toast.ts). */
-  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): void;
+  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): () => void;
   /** Sample the room's frames in the Lab's cost meter (apps/studio/perf.ts watch); returns the undo. */
   watch(scene: T.Scene): () => void;
   /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */
@@ -395,6 +401,12 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     // At the foot of the panel, and in sight there while the panel is longer than its view.
     const progress = h("output", { data: { hook: "progress" }, class: "vx-progress sticky -bottom-3 z-1 w-full bg-panel py-2" });
     progress.hidden = true;
+    const runs = (cmd: string, label: string, run: () => void, title?: string) => {
+      if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
+      roomRuns.get(cmd)!.set(label, run);
+      roomCommand(cmd, title ?? label);
+      return button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
+    };
     await room.mount(host.viewport, {
       get panel() {
         return into;
@@ -407,12 +419,19 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
       },
       view,
       command(cmd, label, run, title) {
-        if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
-        roomRuns.get(cmd)!.set(label, run);
-        roomCommand(cmd, title ?? label);
-        const b = button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
+        const b = runs(cmd, label, run, title);
         into.append(b);
         return b;
+      },
+      note(text) {
+        const at = (ms: string) => {
+          const n = Number(ms.replace(/\D/g, ""));
+          return runs("room.moment", ms, () => player.seek((n / 1000) * ROOM_FPS), t("Go to {ms} ms", { ms: int(n) }));
+        };
+        // In either language: "1,420 ms", "1 420 ms" with its narrow space.
+        const line = h("em", { class: "vx-note", data: { hook: "room-note" } }, ...text.split(/(\d[\d,\u202f]*\sms\b)/).map((s, i) => (i % 2 ? at(s) : s)));
+        into.append(line);
+        return line;
       },
       toggle(cmd, label, on, set, title) {
         const b = button({ variant: "bare", cmd, attrs: { title } }, label);

@@ -105,7 +105,7 @@ export function libraryWorkspace(o: {
   return { rooms: ROOMS, start, commands: list };
 }
 
-export function sfxWorkspace(o: { sh: Pick<Shell, "ws" | "section" | "main" | "tabs">; sounds: ProjectSession["caps"]["audio"]; own: ProjectSession["own"] }) {
+export function sfxWorkspace(o: { sh: Pick<Shell, "ws" | "section" | "main" | "tabs" | "seen">; sounds: ProjectSession["caps"]["audio"]; own: ProjectSession["own"] }) {
   const { sh } = o;
   // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
@@ -120,7 +120,7 @@ export function sfxWorkspace(o: { sh: Pick<Shell, "ws" | "section" | "main" | "t
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
       (o.sounds ? Promise.all([import("../sfx/panel"), o.sounds.sounds()]) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
-        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("sound"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: o.own }),
+        m.sfxLibrary({ browser: sfxPane, listed: sh.seen("browser"), inspector: sh.tabs.inspector.pane("sound"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: o.own }),
       ),
   });
 }

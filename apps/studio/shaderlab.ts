@@ -21,6 +21,7 @@ import { dialog } from "./ui/dialog";
 import { colorField, field, input, numberField, numbersField, selectField } from "./ui/field";
 import { history } from "./ui/history";
 import { toast } from "./toast";
+import { int } from "./ui/table";
 import { icon } from "./ui/icons";
 import { refill } from "./ui/refill";
 import { every, type Read } from "./ui/store";
@@ -309,7 +310,18 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   };
   const group = "Shader";
   commands.add(
-    { id: "shader.scan", title: t("Scan the shader materials"), group, run: () => scan() },
+    {
+      id: "shader.scan",
+      title: t("Scan the shader materials"),
+      group,
+      // It says what it found: the list is most often as it was.
+      run() {
+        const found = scan(),
+          on = found.filter((e) => e.visible).length;
+        toast(t("Scanned. Shader materials showing: {on}, hidden: {off}.", { on: int(on), off: int(found.length - on) }));
+        return found;
+      },
+    },
     {
       id: "shader.releaseAll",
       title: t("Give every uniform back to the game"),
@@ -452,7 +464,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       m = find(key);
     if (!m) return;
     const h0 = held.get(m);
-    const reset = (name: string) => ({ label: t("Give this uniform back to the game"), cmd: "shader.release", args: { key, name } });
+    const reset = (name: string) => ({ label: t("Give this uniform back to the game"), cmd: "shader.release", args: { key, name }, changed: () => !!held.get(m)?.has(name) });
     const all = uniforms(key).map((u) => ({ u, at: rank(u) })).sort((a, b) => a.at - b.at);
     // With none of the common ones, the rest is all there is: it shows open, in the list itself.
     const some = all.some((x) => x.at < FIRST.length);

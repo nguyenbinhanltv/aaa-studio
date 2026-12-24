@@ -4,6 +4,9 @@
 //             (perf.measureAll) first, "dtc" (initials) finds it in the first three, a locked row never comes before
 //             one that runs; the matched letters are marked (<mark class="ui-command-match">: "Đo", "tất", "cả"); Vừa
 //             dùng hides while typing; clearing the box gives the groups back, every row in place
+//   words     what a person types for a thing to do finds it, among the first three and not locked, in both languages:
+//             save, close or open the project, add a model, a screenshot, FPS, share, open a workspace or a panel; a
+//             place has one row (a workspace had four)
 //   moves     typing a space after the same words moves no row (0 childList records in the list); one keystroke's
 //             filter time is recorded, not blocking
 //   recents   a choice run with Enter comes back as "recent:camera.shot#portrait" (its argument, not its place), saved
@@ -63,6 +66,24 @@ export async function palette({ open, outDir }) {
   const typingGroups = await groups()
   const lockedFirst = rows.findIndex((r) => r.disabled), openLast = rows.findLastIndex((r) => !r.disabled)
   const initials = (await typed('dtc')).slice(0, 3).map((r) => r.id)
+  await typed('do tat ca')
+  // ---- words ----
+  report.words = {}
+  for (const [id, asked] of Object.entries({
+    'project.edit': ['luu du an', 'dong du an', 'mo du an', 'them model', 'save project', 'close project', 'open project', 'import model'],
+    'qa.shot': ['chup anh', 'screenshot'],
+    'perf.hud': ['fps'],
+    'link.copy': ['chia se', 'share'],
+    'ws.animation': ['hoat anh', 'mo hoat anh', 'animation', 'open animation'],
+    'ui.show#panel:audio': ['am luong', 'mo bang am luong', 'volume panel'],
+  }))
+    for (const text of asked) {
+      const at = (await typed(text)).slice(0, 3).find((r) => r.id === id)
+      report.words[text] = at ? (at.disabled ? 'locked' : 'found') : 'nothing'
+    }
+  assert.deepEqual(Object.entries(report.words).filter(([, x]) => x !== 'found'), [], 'words that do not find what they ask for')
+  report.once = (await typed('hoat anh')).filter((r) => /^(ws|ui)\./.test(r.id)).map((r) => r.id)
+  assert.deepEqual(report.once, ['ws.animation'], 'rows that open Hoạt ảnh')
   await typed('do tat ca')
   // ---- moves: the same words again, with a space: no row moves ----
   const moved = await ev(async () => {
@@ -231,7 +252,8 @@ export async function palette({ open, outDir }) {
     const rows = await p.evaluate(() => (window.__studio.palette.open(), window.__studio.palette.find('').map((r) => ({ ...r, says: document.querySelector(`[data-dialog="palette"] [data-id="${CSS.escape(r.id)}"]`).textContent }))))
     await p.evaluate(() => window.__studio.palette.close())
     const to = (cmd) => rows.filter((r) => r.id.startsWith(cmd + '#')).map((r) => r.id.slice(cmd.length + 1))
-    return { show: to('ui.show'), toggle: to('ui.toggle'), ws: to('ws.show'), locked: rows.filter((r) => /^ws\./.test(r.id) && r.disabled).map((r) => [r.id, r.says]) }
+    const ws = rows.filter((r) => /^ws\./.test(r.id))
+    return { show: to('ui.show'), twice: rows.filter((r) => /^(ui\.toggle|ws\.show)/.test(r.id)).length, ws: ws.filter((r) => !r.disabled).map((r) => r.id.slice(3)), locked: ws.filter((r) => r.disabled).map((r) => [r.id, r.says]) }
   }
   const demo = await leads(page)
   const made = await ev(() => fetch('/__studio/projects', { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Sân trống' }) }).then((r) => r.json()))
@@ -251,9 +273,9 @@ export async function palette({ open, outDir }) {
   await bare.close()
   report.project = { demo, empty }
   const ALL = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena'],
-    GONE = ['ws:vfx', 'ws:sfx', 'ws:library', 'ws:arena', 'tab:shader', 'tab:skill', 'tab:effect', 'tab:sound', 'tab:checks', 'dock:compare', 'dock:dossier']
-  assert.deepEqual([demo.ws, demo.locked, GONE.filter((id) => !demo.show.includes(id) || !demo.toggle.includes(id))], [ALL, [], []], 'Studio Demo misses a row: ' + JSON.stringify(demo))
-  assert.deepEqual([empty.ws, empty.show.filter((id) => GONE.includes(id)), empty.toggle.filter((id) => GONE.includes(id))], [ALL.slice(0, 3), [], []], 'a row leads to a workspace the project does not have: ' + JSON.stringify(empty))
+    GONE = ['tab:shader', 'tab:skill', 'tab:effect', 'tab:sound', 'tab:checks', 'dock:compare', 'dock:dossier']
+  assert.deepEqual([demo.ws, demo.locked, GONE.filter((id) => !demo.show.includes(id)), demo.twice], [ALL, [], [], 0], 'Studio Demo misses a row, or has one twice: ' + JSON.stringify(demo))
+  assert.deepEqual([empty.ws, empty.show.filter((id) => GONE.includes(id))], [ALL.slice(0, 3), []], 'a row leads to a workspace the project does not have: ' + JSON.stringify(empty))
   assert.deepEqual(empty.show, demo.show.filter((id) => !GONE.includes(id) && id !== 'panel:audio'), 'a tab the project has is not listed')
   assert.deepEqual(empty.locked.map(([id, says]) => [id, /Khóa: Dự án chưa có/.test(says)]), ALL.slice(3).map((id) => ['ws.' + id, true]), 'the four it does not have, locked with the reason: ' + JSON.stringify(empty.locked))
 

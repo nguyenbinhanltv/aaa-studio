@@ -11,6 +11,7 @@ import type { CharacterBook } from "../characters/registry";
 import type { studioPerf } from "../perf";
 import type { ShellHost } from "../project/host";
 import { studioRig } from "../rig";
+import type { Shot } from "../stagekit/shots";
 import { emptyState } from "../ui/bits";
 import { button } from "../ui/button";
 import { h } from "../ui/dom";
@@ -37,6 +38,8 @@ export function characterWorkspace(o: {
   /** The tree's rows. */
   rows: { add(it: Item): void; remove(id: string): void };
   choose(it: Item): void;
+  /** The camera's angle now. */
+  shot(): Shot;
   /** The project has Kỹ năng VFX: moves to press, and to measure. */
   hasMoves: boolean;
 }) {
@@ -72,6 +75,7 @@ export function characterWorkspace(o: {
     entry: () => book.characterOf(cast.item.id) ?? local.entry(cast.item.id),
     cell: sh.viewport,
     missing,
+    shot: o.shot,
   });
   // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
   // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),

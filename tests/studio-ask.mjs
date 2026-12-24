@@ -4,9 +4,9 @@
 //   vi, en   the whole text for each kind of place: a clip held at a frame, one that plays, an effect of the library, one
 //            placed on a character, a room, a note, a workspace that is about the project, a model saved in the project;
 //            the examples that go with it. A model its user keeps to themself: its id, and nothing more of it anywhere
-//   window   by the keys alone: J, the words, one press, the clipboard; words not copied are there the next time; from the
+//   window   by the keys alone: J, the words, one press or Ctrl+Enter, the clipboard; words not copied are there the next time; from the
 //            palette; without a clipboard the text to copy by hand; no accessibility fault in either theme; how to connect,
-//            on this computer and on a hosted Studio
+//            on this computer and on a hosted Studio; while agents may only look, one press to the switch
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
@@ -198,8 +198,15 @@ try {
   if (wants('window')) {
     const p = await page('?project=studio-demo&ws=animation&item=hiyuki&clip=HYK_H1&t=0.3333')
     const words = p.locator('[data-field="ask-words"]'), copy = p.locator(`${ASK} [data-act="copy-request"]`)
-    const clipboard = () => p.evaluate(() => navigator.clipboard.readText())
+    // Windows gives a line of the clipboard back with its own end.
+    const clipboard = () => p.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'))
     const focused = (is) => p.waitForFunction((is) => document.activeElement?.matches(is), is)
+    // What a fold holds is in sight when it opens, its title too: these stand at the foot of what scrolls, over the buttons.
+    const unfolds = (q, card) => q.waitForFunction((card) => {
+      const at = document.querySelector(card), fold = at.querySelector('[data-fold="connect"]'), foot = at.querySelector('[data-hook="dialog-footer"]')
+      const hit = (e, y) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + 20, r[y] + (y === 'top' ? 4 : -4))) }
+      return fold.open && hit(fold.querySelector('summary'), 'top') && hit(fold.lastElementChild, 'bottom') && !foot.contains(fold)
+    }, card, { timeout: 5000 })
     // ---- the keys alone
     await p.evaluate(() => navigator.clipboard.writeText('trước'))
     await p.keyboard.press('j')
@@ -225,13 +232,39 @@ try {
     await focused('[data-act="recopy"]')
     await p.evaluate(() => navigator.clipboard.writeText('khác'))
     await p.keyboard.press('Enter')
-    await p.waitForFunction(async (t) => (await navigator.clipboard.readText()) === t, whole)
+    await p.waitForFunction(async (t) => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n') === t, whole)
     await p.keyboard.press('Escape')
     await closed(p)
     // ---- an example takes the place of another, and stands after what the person wrote
     await p.locator('[data-hook="title"] [data-cmd="agent.ask"]').click()
     assert.equal(await words.inputValue(), '', 'copied: the next request begins empty')
     const [one, two] = await p.locator('[data-example]').allTextContents()
+    // Ctrl+Enter in the box: nothing while it is empty, which says so, then the copy.
+    assert.match(await words.getAttribute('placeholder'), /Ctrl\+Enter|⌘/)
+    await words.press('ControlOrMeta+Enter')
+    assert.equal(await p.locator(ASK).getAttribute('data-stage'), 'preview', 'an empty request is copied')
+    await words.fill('chụp hình này')
+    // In a window as low as a laptop's browser the dialog scrolls: its copy button is in sight all the same, and nothing
+    // the Tab key reaches is under it.
+    await p.setViewportSize({ width: 1366, height: 625 })
+    const over = () => p.evaluate((ask) => {
+      const card = document.querySelector(ask), foot = card.querySelector('[data-hook="dialog-footer"]'), at = document.activeElement
+      const copy = foot.querySelector('[data-act="copy-request"]').getBoundingClientRect(), hit = document.elementFromPoint(copy.left + copy.width / 2, copy.top + copy.height / 2)
+      const a = at.getBoundingClientRect(), f = foot.getBoundingClientRect()
+      return { scrolls: card.scrollHeight > card.clientHeight, copy: !!hit?.closest('[data-act="copy-request"]'), covered: foot.contains(at) || a.bottom <= f.top + 1 ? '' : at.outerHTML.slice(0, 80) }
+    }, ASK)
+    assert.deepEqual(await over(), { scrolls: true, copy: true, covered: '' })
+    for (let i = 0; i < 9; i++) {
+      await p.keyboard.press('Tab')
+      assert.deepEqual(await over(), { scrolls: true, copy: true, covered: '' })
+    }
+    await p.setViewportSize({ width: 1366, height: 768 })
+    await words.press('ControlOrMeta+Enter')
+    await p.locator(`${ASK}[data-stage="copied"]`).waitFor({ timeout: 5000 })
+    assert.match(await clipboard(), /^Dùng AAA Studio: chụp hình này\n/)
+    await p.keyboard.press('Escape')
+    await closed(p)
+    await p.locator('[data-hook="title"] [data-cmd="agent.ask"]').click()
     await p.locator('[data-example="0"]').click()
     await focused('[data-field="ask-words"]')
     await p.locator('[data-example="1"]').click()
@@ -241,6 +274,7 @@ try {
     assert.equal(await words.inputValue(), 'Nhanh lên. ' + one)
     // ---- how to connect, and no fault in either theme, before the copy and after
     await p.locator(`${ASK} [data-fold="connect"] summary`).click()
+    await unfolds(p, ASK)
     await p.locator(`${ASK} [data-cmd="agent.connect"]`).click()
     await p.waitForFunction(async () => (await navigator.clipboard.readText()) === 'node tools/studio/connect.mjs')
     await p.addScriptTag({ path: AXE })
@@ -282,6 +316,30 @@ try {
     await run(p, 'agent.ask')
     assert.equal(await p.locator(ASK).count(), 0)
     await p.context().close()
+    // ---- agents may only look: one press to the switch, and what was written waits
+    const q = await page('?project=studio-demo&ws=animation&item=hiyuki')
+    await run(q, 'agent.ask')
+    await q.locator('[data-field="ask-words"]').fill('đổi tên này')
+    await q.locator(`${ASK} [data-act="may-edit"]`).click()
+    await closed(q)
+    const may = q.locator('[data-dialog="project"] [data-agents-may]')
+    await may.waitFor()
+    await q.waitForFunction(() => document.activeElement?.matches('[data-agents-may]'))
+    const seen = await may.evaluate((e) => { let box = e.parentElement; while (box.scrollHeight <= box.clientHeight + 2 || !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement; const r = e.getBoundingClientRect(), p = box.getBoundingClientRect(); return r.top >= p.top && r.bottom <= p.bottom })
+    assert.deepEqual([await may.getAttribute('aria-checked'), seen], ['false', true], 'the switch, off and in view')
+    // By the keys: the fold under the switch, at the foot of the panel.
+    await q.locator('[data-dialog="project"] [data-fold="connect"] summary').focus()
+    await q.keyboard.press('Enter')
+    await unfolds(q, '[data-dialog="project"]')
+    await may.focus()
+    await q.keyboard.press('Space')
+    await q.waitForFunction(() => document.querySelector('[data-agents-may]').getAttribute('aria-checked') === 'true')
+    await q.keyboard.press('Escape')
+    await q.locator('[data-dialog="project"]').waitFor({ state: 'detached' })
+    await run(q, 'agent.ask')
+    assert.equal(await q.locator('[data-field="ask-words"]').inputValue(), 'đổi tên này')
+    await q.waitForTimeout(600)
+    assert.equal(await q.locator(`${ASK} [data-act="may-edit"]`).count(), 0, 'agents may edit, and the window still says they only look')
     say('window: the keys alone, the draft kept, examples, no clipboard, both themes, connecting here and on a hosted Studio')
   }
 

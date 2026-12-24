@@ -8,7 +8,7 @@ import { langNow } from "../lang/setting";
 import { h, uid, type Props } from "./dom";
 import { slider } from "./slider";
 import { select } from "./select";
-import { button } from "./button";
+import { button, offWhy } from "./button";
 import { emptyState } from "./bits";
 import { icon } from "./icons";
 import { history } from "./history";
@@ -83,6 +83,28 @@ const unchanged = (box: HTMLInputElement, v: number, digits: number) => box.valu
 /** Decimals that show a step: 0.01 shows 2, 0.005 shows 3, 1 shows 0. */
 const decimals = (step: number) => Math.min(4, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
 
+/** The button that gives a row's value back (to the game, to its default): a command, as every Studio button. `changed`
+ *  says whether there is something to give back: with nothing the button is off, so a list shows which rows were set. */
+interface Reset {
+  label: string;
+  cmd: string;
+  args?: unknown;
+  changed(): boolean;
+}
+/** The button of `reset` for the row named `name`, and what sees to it after each value; off, it hands the keyboard's place
+ *  to `home`. */
+function giveBack(name: string, reset: Reset | undefined, home: () => HTMLElement) {
+  if (!reset) return { button: null, see() {} };
+  const b = button({ variant: "bare", cmd: reset.cmd, args: reset.args, label: `${name}: ${reset.label}`, attrs: { class: "ui-reset", title: reset.label } }, icon("rotateCcw"));
+  const see = () => {
+    const had = b === document.activeElement;
+    offWhy(b, !reset.changed() && t("Not changed: there is nothing to give back"));
+    if (had && b.disabled) home().focus();
+  };
+  see();
+  return { button: b, see };
+}
+
 interface NumberFieldOptions {
   label: string;
   min: number;
@@ -93,8 +115,7 @@ interface NumberFieldOptions {
   unit?: string;
   /** Keep a typed value inside min..max (default); off, the slider shows the nearest end and the value is kept. */
   clamp?: boolean;
-  /** The button that gives the value back (to the game, to its default): a command, as every Studio button. */
-  reset?: { label: string; cmd: string; args?: unknown };
+  reset?: Reset;
   /** Class of the row (default "ui-numfield") and its data-hook; attributes of the slider (data-*). */
   class?: string;
   hook?: string;
@@ -127,6 +148,7 @@ export function numberField(o: NumberFieldOptions) {
       now = v;
       box.value = show(v);
       o.onInput(v);
+      reset.see();
     },
     onChange: () => o.onCommit?.(),
   });
@@ -160,6 +182,7 @@ export function numberField(o: NumberFieldOptions) {
       now = x;
       sl.set(x);
       o.onInput(x);
+      reset.see();
     }
     o.onCommit?.();
     if (moved) entered(box);
@@ -170,10 +193,8 @@ export function numberField(o: NumberFieldOptions) {
     commit();
   });
   box.addEventListener("change", commit);
-  const reset = o.reset
-    ? button({ variant: "bare", cmd: o.reset.cmd, args: o.reset.args, label: `${o.label}: ${o.reset.label}`, attrs: { class: "ui-reset", title: o.reset.label } }, icon("rotateCcw"))
-    : null;
-  const root = h("div", { class: o.class ?? "ui-numfield", data: { hook: o.hook } }, name, sl.root, box, unit, reset);
+  const reset = giveBack(o.label, o.reset, () => sl.root);
+  const root = h("div", { class: o.class ?? "ui-numfield", data: { hook: o.hook } }, name, sl.root, box, unit, reset.button);
   return {
     root,
     slider: sl.root,
@@ -185,6 +206,7 @@ export function numberField(o: NumberFieldOptions) {
       now = v;
       sl.set(v);
       tell(box, show(v), moved);
+      reset.see();
     },
   };
 }
@@ -247,20 +269,19 @@ export function numberDrafts() {
 }
 
 /** A colour well under its label; `onInput` on every pick, `onCommit` once the picker closes. */
-export function colorField(o: { label: string; value: string; class?: string; reset?: { label: string; cmd: string; args?: unknown }; onInput(hex: string): void; onCommit?(): void }) {
-  const well = h("input", { type: "color", class: "ui-color", id: uid("color"), value: o.value, on: { input: () => o.onInput(well.value), change: () => o.onCommit?.() } });
+export function colorField(o: { label: string; value: string; class?: string; reset?: Reset; onInput(hex: string): void; onCommit?(): void }) {
+  const well = h("input", { type: "color", class: "ui-color", id: uid("color"), value: o.value, on: { input: () => (o.onInput(well.value), reset.see()), change: () => o.onCommit?.() } });
   const name = h("label", { class: "ui-label", htmlFor: well.id, title: o.label }, o.label);
   const hex = h("output", { class: "ui-hex", htmlFor: well.id }, o.value);
   well.addEventListener("input", () => (hex.textContent = well.value));
-  const reset = o.reset
-    ? button({ variant: "bare", cmd: o.reset.cmd, args: o.reset.args, label: `${o.label}: ${o.reset.label}`, attrs: { class: "ui-reset", title: o.reset.label } }, icon("rotateCcw"))
-    : null;
+  const reset = giveBack(o.label, o.reset, () => well);
   return {
-    root: h("div", { class: o.class ?? "ui-numfield" }, name, well, hex, reset),
+    root: h("div", { class: o.class ?? "ui-numfield" }, name, well, hex, reset.button),
     well,
     set(v: string) {
       well.value = v;
       hex.textContent = well.value;
+      reset.see();
     },
   };
 }
@@ -311,7 +332,7 @@ export function searchField(o: { label: string; placeholder?: string; class?: st
 
 /** Two to four number boxes under one label (a vector: x y z w); each is named "<label> x". A value is set on Enter
  *  or on leaving its box, and `onInput` gets the whole vector. */
-export function numbersField(o: { label: string; value: number[]; class?: string; reset?: { label: string; cmd: string; args?: unknown }; onInput(v: number[]): void }) {
+export function numbersField(o: { label: string; value: number[]; class?: string; reset?: Reset; onInput(v: number[]): void }) {
   const AXES = ["x", "y", "z", "w"];
   let now = o.value.slice();
   const name = h("span", { class: "ui-label", id: uid("lbl"), title: o.label }, o.label);
@@ -326,23 +347,23 @@ export function numbersField(o: { label: string; value: number[]; class?: string
       now = now.slice();
       now[i] = x;
       o.onInput(now.slice());
+      reset.see();
       entered(box);
     };
     box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), commit()));
     box.addEventListener("change", commit);
     return box;
   });
-  const reset = o.reset
-    ? button({ variant: "bare", cmd: o.reset.cmd, args: o.reset.args, label: `${o.label}: ${o.reset.label}`, attrs: { class: "ui-reset", title: o.reset.label } }, icon("rotateCcw"))
-    : null;
+  const reset = giveBack(o.label, o.reset, () => boxes[0]);
   const group = h("div", { class: "ui-numbers", role: "group", "aria-labelledby": name.id }, boxes);
   return {
-    root: h("div", { class: o.class ?? "ui-numfield" }, name, group, reset),
+    root: h("div", { class: o.class ?? "ui-numfield" }, name, group, reset.button),
     boxes,
     set(v: number[]) {
       const was = now;
       now = v.slice();
       boxes.forEach((b, i) => tell(b, shown(v[i] ?? 0, 4), v[i] !== was[i]));
+      reset.see();
     },
   };
 }

@@ -1,4 +1,4 @@
-import { t } from "../lang"
+import { loadOther, otherWords, t } from "../lang"
 import type { Sound, AudioVoiceHandle } from "../../../packages/project-api/audio"
 // Studio v3 W5: the Thư viện SFX workspace, loaded when the workspace first opens (its own chunk; apps/studio/mount/library.ts
 // imports it then), over the project's sound library (its audio capability, packages/project-api/audio.ts). Three parts:
@@ -18,9 +18,9 @@ import { badge, emptyState } from "../ui/bits";
 import { icon } from "../ui/icons";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
-import { finds, fold } from "../ui/find";
+import { finds, written, type Written } from "../ui/find";
 import { noMatch, searchField, selectField } from "../ui/field";
-import { effect, signal } from "../ui/store";
+import { effect, signal, type Read } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
 import { onTheme } from "../ui/theme";
@@ -32,8 +32,9 @@ import type { SoundLibrary } from "../../../packages/project-api/audio"
 type GroupBy = "source" | "who";
 const NO_USE = t("No move plays it");
 
-/** `library`: the project's sound library (its audio capability), loaded by the caller. */
-export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; main: HTMLElement; library: SoundLibrary; shown(): boolean; own(cleanup: () => void): void }) {
+/** `library`: the project's sound library (its audio capability), loaded by the caller; `listed`: the browser, which holds
+ *  the list, is on screen. */
+export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; inspector: HTMLElement; main: HTMLElement; library: SoundLibrary; shown(): boolean; own(cleanup: () => void): void }) {
   const { output, catalogue, samplesOf, render, SOURCES, usesOf, performs, perform } = o.library;
   const sounds = catalogue();
   const byId = new Map(sounds.map((s) => [s.id, s]));
@@ -45,10 +46,22 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   const muted = signal(output.isMuted);
   output.subscribe((m) => muted.set(m.muted));
 
-  const usesText = (s: Sound) => usesOf(s.key).map((u) => `${u.who} ${u.move}`).join(" ");
-  /** What a sound is, and what a search looks through: that and the moves that play it. */
-  const called = new Map(sounds.map((s) => [s.id, fold([s.label, s.key, s.group, SOURCES[s.source]].join(" "))]));
-  const haystack = new Map(sounds.map((s) => [s.id, called.get(s.id)! + " " + fold(usesText(s))]));
+  /** What a sound is, and what a search looks through: that and the moves that play it; in both languages, as the VFX
+   *  library has it. An English page has the Vietnamese words once the search box is used. */
+  const called = new Map<string, Written>(),
+    haystack = new Map<string, Written>(),
+    known = signal(0);
+  const index = () => {
+    // "Kiếm Iai · Gió của nhát chém" is two names: each has its own other one.
+    const both = (words: string[]) => words.flatMap((w) => [w, ...w.split(" · ").map(otherWords)]).join(" ");
+    for (const s of sounds) {
+      const own = both([s.label, s.key, s.group, SOURCES[s.source]]);
+      called.set(s.id, written(own));
+      haystack.set(s.id, written(own + " " + both(usesOf(s.key).flatMap((u) => [u.who, u.move]))));
+    }
+    known.set(known.peek() + 1);
+  };
+  index();
   const whoOf = (s: Sound) => {
     if (s.cue) return [s.cue.owner + " · " + s.cue.group];
     if (s.sample) return [t("{SOURCES} (source of other sounds)", { SOURCES: SOURCES[s.source] })];
@@ -83,7 +96,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
       ...(s.variants > 1 ? [h("span", { class: "sfx-row-n", title: t("{variants} variants", { variants: s.variants }) }, "×" + s.variants)] : []),
     );
   type Group = { key: string; title: string; items: Sound[] };
+  search.addEventListener("focus", () => void loadOther().then((came) => came && index()), { once: true });
   effect(() => {
+    known();
     const wanted = finds(query());
     // A sound that is what was typed comes before one a move of that name plays: "chém" gives the cuts, then the dodge's
     // whoosh a slash mixes in. Enter takes the first.
@@ -235,7 +250,14 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     h("details", { data: { fold: "numbers" } }, h("summary", null, t("All measurements")), numbers),
     measured,
   );
-  const start = h("div", { class: "grid h-full place-items-center p-6" }, emptyState({ icon: icon("audioLines"), class: "sfx-empty", say: t("Choose a sound on the left. Arrows move between sounds, Enter chooses, Space plays.") }));
+  // Under 1280 px the list is folded away, and nothing on this page led to it.
+  const openList = button({ variant: "outline", cmd: "ui.show", args: "panel:browser" }, t("Open the list"));
+  const start = h("div", { class: "grid h-full place-items-center p-6" }, emptyState({ icon: icon("audioLines"), class: "sfx-empty", hook: "sfx-start", say: t("Choose a sound in the list. Arrows move between sounds, Enter chooses, Space plays."), actions: [openList] }));
+  effect(() => {
+    const listed = o.listed();
+    if (listed && document.activeElement === openList) search.focus();
+    openList.hidden = listed;
+  });
   o.main.replaceChildren(h("div", { class: "sfx-main @container h-full overflow-auto font-sans" }, start, stage));
   let last: Measurement | null = null;
   function sized(c: HTMLCanvasElement) {

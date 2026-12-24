@@ -6,6 +6,7 @@
 //   A press on the overlay closes a dialog or a sheet, not an alert. Dialogs stack: an alert over a sheet.
 // Replaces the browser's prompt and confirm boxes in loop L3b. The content element carries `data-dialog`, the
 // dialog's `name` when it has one: that is what a test looks for, not its class.
+import "./fold";
 import { t } from "../lang";
 import { h, layer, portal, tabbables, uid } from "./dom";
 import { glyph } from "./bits";

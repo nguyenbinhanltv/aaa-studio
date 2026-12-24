@@ -183,7 +183,7 @@ export function trinityRoom(): LabHost {
 
       // ---- 41-49: the presets, their settings and files. Every change is a whole preset through validate().
       const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
-      const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
+      const { note } = ctx;
       const hint = h("em", { data: { hook: "room-note" }, class: "vx-note" });
       head(t("Move settings"));
       const names = presets.map((p, i) =>

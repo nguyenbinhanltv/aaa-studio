@@ -79,9 +79,8 @@ export function targets({ sh, setWorkspace }: { sh: Pick<Shell, "ws" | "tabs" | 
     showTarget({ kind: "tab", panel: where, id });
     return true;
   };
-  /** The rows of ui.show and ui.toggle in Ctrl+K: the workspaces the project `has`, and the tabs one of those shows. */
+  /** The rows of ui.show in Ctrl+K: the tabs a workspace the project `has` shows, and the floating layers. The workspaces are commands of their own. */
   const uiChoices = (has: (id: WorkspaceId) => boolean) => [
-    ...WORKSPACES.filter((w) => has(w.id)).map((w) => ({ args: "ws:" + w.id, label: "Workspace " + w.label })),
     ...(["inspector", "dock"] as const).flatMap((p) => sh.tabs[p].ids().filter((id) => sh.tabs[p].where(id).some(has)).map((id) => ({ args: `${p === "inspector" ? "tab" : "dock"}:${id}`, label: t("{name} tab", { name: tabName(id) }) }))),
     { args: "panel:scene", label: t("Scene layer") },
     { args: "panel:audio", label: t("Volume panel") },

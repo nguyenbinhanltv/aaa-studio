@@ -38,10 +38,10 @@ try {
   }
   await modal.locator("select").selectOption(".5");
   await modal.locator("input").uncheck();
-  await modal.locator('[aria-label="Khung trước"]').click();
+  await modal.locator('[aria-label="Frame trước"]').click();
   const video = modal.locator("video");
   const before = await video.evaluate(v => v.currentTime);
-  await modal.locator('[aria-label="Khung sau"]').click();
+  await modal.locator('[aria-label="Frame sau"]').click();
   const state = await video.evaluate(v => [v.paused, v.loop, v.playbackRate, v.currentTime]);
   assert.deepEqual(state.slice(0, 3), [true, false, .5]);
   assert(Math.abs(state[3] - before - 1/60) < .0001);

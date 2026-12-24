@@ -179,10 +179,9 @@ html.studio-shell:not(.studio-practice) #notice {
   border-left: 3px solid var(--st-tick-note);
 }
 /* The words run beside the picture and on under it: in a column of their own a long note took twice the height. */
-#studio .sh-panel button.st-notecard-go {
+#studio .st-notecard-read {
   display: flow-root;
-  padding: 0;
-  min-height: var(--st-control-sm);
+  cursor: pointer;
 }
 #studio .st-notecard:hover {
   background: var(--accent);
@@ -224,17 +223,32 @@ html.studio-shell:not(.studio-practice) #notice {
 #studio .st-notecard-text > * + * {
   margin-top: 2px;
 }
+#studio .st-notecard-text > p {
+  margin-bottom: 0;
+}
+/* The line that names the place, 24 px high to press. */
+#studio .sh-panel button.st-notecard-go {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 0;
+}
+#studio .st-notecard-read:hover .st-notecard-go {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 #studio .st-notecard-body {
   white-space: pre-wrap;
   font-size: var(--st-text-xs);
 }
-#studio .st-notecard-text small {
+#studio .st-notecard-text :is(small, .st-reply) {
   font-weight: 400;
   letter-spacing: normal;
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
 }
-#studio .st-notecard-text small.st-reply {
+#studio .st-notecard-text .st-reply {
   color: var(--st-ok);
 }
 #studio .st-pill {
@@ -243,10 +257,12 @@ html.studio-shell:not(.studio-practice) #notice {
 }
 #studio .st-notecard-act {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 #studio .st-notecard-act button {
   width: auto;
+  white-space: nowrap;
   min-height: var(--st-control-sm);
   padding: 0 10px;
   border: 1px solid var(--st-border-strong);

@@ -7,7 +7,7 @@ import { commands } from '../ui/commands'
 import { dialog } from '../ui/dialog'
 import { h } from '../ui/dom'
 import { field, input, searchField, textarea } from '../ui/field'
-import { finds, fold } from '../ui/find'
+import { finds, written as writtenOut } from '../ui/find'
 import { icon, type IconName } from '../ui/icons'
 import { select } from '../ui/select'
 import { slider } from '../ui/slider'
@@ -103,7 +103,8 @@ const dated = (ms: number) => when(ms, { dateStyle: 'short', timeStyle: 'short' 
 const size = (bytes: number) => (bytes >= 104858 ? num(bytes / 1048576, { maximumFractionDigits: 1 }) + ' MB' : num(Math.max(1, Math.round(bytes / 1024))) + ' KB')
 
 let isOpen = false
-export async function openProject(inStudio: boolean) {
+/** `goTo`: the part it opens at, with the keyboard on its switch. */
+export async function openProject(inStudio: boolean, goTo?: 'agents') {
   if (isOpen) return
   isOpen = true
   const catalog = await resources().catch((e) => {
@@ -387,7 +388,7 @@ export async function openProject(inStudio: boolean) {
         r.removed === (was === 'removed') &&
         (was === 'all' || was === 'removed' || r.kind === was) &&
         (!byRights.select.value || scopeOf(r) === byRights.select.value) &&
-        wanted(fold([r.label, r.name, r.folder, KINDS[r.kind]?.label].join(' '))),
+        wanted(writtenOut([r.label, r.name, r.folder, KINDS[r.kind]?.label].join(' '))),
     )
     if (!shown.some((r) => r.id === chosen)) chosen = shown[0]?.id ?? ''
     const focused = list.contains(document.activeElement)
@@ -774,6 +775,10 @@ export async function openProject(inStudio: boolean) {
         )
       }),
     )
+    if (goTo !== 'agents' || agentPart.hidden) return
+    goTo = undefined
+    agentPart.scrollIntoView({ block: 'nearest' })
+    letAgents.root.focus()
   }
   async function takeBack(revision: number) {
     if (busy) return

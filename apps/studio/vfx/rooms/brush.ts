@@ -147,7 +147,7 @@ export function brushRoom(): LabHost {
       });
 
       // ---- The room's own controls: the ink, the impact drawing, the paint pad.
-      const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note", data: { hook: "room-note" } }, text));
+      const { note } = ctx;
       /** A small picture on a button: the ink's mask, an impact drawing. */
       const thumb = (b: HTMLElement, w: number, h: number) => {
         const c = document.createElement("canvas");

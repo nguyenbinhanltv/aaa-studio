@@ -8,12 +8,12 @@
 // Studio v2 L7: a baseline keeps the Studio's state (apps/studio/state.ts), its steps, the picture size, its date and the
 // version of the 16:9 frame (`rev`, apps/studio/replay.ts). The steps come from the move itself: the frames where it
 // hits and its marks, and steps spaced evenly to its end (host.plan scouts it once in fixed steps), in place of the old
-// fixed 15, 30, 45, 60. "Thêm khung này" adds the frame the move is held at. A baseline of another `rev` (all those
+// fixed 15, 30, 45, 60. "Thêm frame này" adds the frame the move is held at. A baseline of another `rev` (all those
 // saved before L7) is shown as old, with its date, and is not compared.
 // UX10: the picture is one step at a time, the baseline ("Ảnh mốc") and now under a divider.
 // U2.2: the entries are every effect source of the item, grouped: its game moves and the pure or resim sources (HIYUKI's
 // takes, the frame-contract sample; apps/studio/vfx/sources.ts). A source is played from its first frame on the bar, its
-// steps are its marks and its length, and "Thêm khung này" takes the frame the stopped bar stands at.
+// steps are its marks and its length, and "Thêm frame này" takes the frame the stopped bar stands at.
 import { t, when } from "./lang";
 import "./lab.css";
 import { commands } from "./ui/commands";
@@ -306,7 +306,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     job?.step();
     return diffs.map((d, i) => ({ step: base.steps[i], ...d }));
   }
-  /** "Thêm khung này": the step the move is held at joins its baseline, with its picture. */
+  /** "Thêm frame này": the step the move is held at joins its baseline, with its picture. */
   async function addFrame(id: string, job?: Task) {
     select(id);
     const step = host.heldAt(id);

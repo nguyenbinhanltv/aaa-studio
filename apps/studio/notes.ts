@@ -569,24 +569,32 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   function card(n: Note) {
     // The state is data-status only: as a class, "fixed" is Tailwind's position: fixed, and the card left the list.
     const el = h("div", { class: "st-notecard", data: { note: n.id, status: n.status } });
-    // The row's own button: Enter or a click goes back to where the note was written (notes.go). A note about an
-    // item that left the Studio has nowhere to go: its button stays, to be reached, and says so.
+    // The row's own button is the line that names the place: Enter or a click goes back to where the note was written
+    // (notes.go), and so does a click anywhere on the card; its words are text, to be selected and copied. A note about
+    // an item that left the Studio has nowhere to go: its button stays, to be reached, and says so.
+    const where = whereText(n, host.arenas).replace(/(\d) s\b/, "$1\u00a0s"),
+      said = "note-words-" + n.id;
     const go = button(
-      { variant: "bare", cmd: "notes.go", args: n.id, attrs: { class: "st-notecard-go", title: rank(n) === 1 ? t("This item is no longer in the Studio") : t("Go to where this note is") } },
+      { variant: "bare", cmd: "notes.go", args: n.id, attrs: { class: "st-notecard-go", title: rank(n) === 1 ? t("This item is no longer in the Studio") : t("Go to where this note is"), "aria-describedby": said } },
+      h("small", null, [n.history?.[0]?.by, where].filter(Boolean).join(" · ")),
     );
+    const read = h("div", { class: "st-notecard-read" });
+    read.addEventListener("click", (e) => {
+      if (go.contains(e.target as Node) || !getSelection()?.isCollapsed) return;
+      void commands.run("notes.go", n.id);
+    });
     const src = n.thumb ?? pictures.get(n.id) ?? (n.shot ? API + "/" + n.shot + "?v=" + encodeURIComponent(n.updated) : "");
     if (src) {
       const img = h("img", { alt: "" });
       img.src = src;
       img.loading = "lazy";
-      go.append(img);
+      read.append(img);
     }
-    const words = h("span", { class: "st-notecard-text" });
-    const where = whereText(n, host.arenas).replace(/(\d) s\b/, "$1\u00a0s");
-    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { data: { hook: "note-words" }, class: "st-notecard-body" }, n.text), h("small", null, [n.history?.[0]?.by, where].filter(Boolean).join(" · ")));
-    if (n.reply) words.append(h("small", { data: { hook: "note-reply" }, class: "st-reply" }, t("Fixed: {reply}", { reply: n.reply.replace(/^Đã sửa:\s*/, "") })));
-    go.append(words);
-    el.append(go);
+    const words = h("div", { class: "st-notecard-text" });
+    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("p", { id: said, data: { hook: "note-words" }, class: "st-notecard-body" }, n.text), go);
+    if (n.reply) words.append(h("p", { data: { hook: "note-reply" }, class: "st-reply" }, t("Fixed: {reply}", { reply: n.reply.replace(/^Đã sửa:\s*/, "") })));
+    read.append(words);
+    el.append(read);
     const act = h("div", { data: { hook: "note-actions" }, class: "st-notecard-act" });
     if (n.status === "fixed") {
       act.append(button({ variant: "bare", cmd: "notes.accept", args: n.id }, "OK"), button({ variant: "bare", cmd: "notes.reopen", args: n.id }, t("Not yet", "button")));

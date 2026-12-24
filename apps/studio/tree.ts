@@ -15,7 +15,7 @@ import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { glyph } from "./ui/bits";
 import { noMatch, searchField } from "./ui/field";
-import { finds, fold } from "./ui/find";
+import { finds, fold, written } from "./ui/find";
 import { icon, setIcon, type IconName } from "./ui/icons";
 import { projectKey } from "./project/storage";
 export interface Row {
@@ -233,7 +233,7 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
       wanted = finds(want),
       groups = new Set<string>();
     for (const { it, kind, b } of rows.values()) {
-      const hit = (!only || only.includes(kind)) && wanted(plain(it.name + " " + it.sub));
+      const hit = (!only || only.includes(kind)) && wanted(written(it.name + " " + it.sub));
       if (hit) groups.add(it.group);
       b.hidden = !hit || (!want && folded.includes(it.group));
     }
