@@ -4,7 +4,7 @@
 //   vi, en   the whole text for each kind of place: a clip held at a frame, one that plays, an effect of the library, one
 //            placed on a character, a room, a note, a workspace that is about the project, a model saved in the project;
 //            the examples that go with it. A model its user keeps to themself: its id, and nothing more of it anywhere
-//   window   by the keys alone: A, the words, one press, the clipboard; words not copied are there the next time; from the
+//   window   by the keys alone: J, the words, one press, the clipboard; words not copied are there the next time; from the
 //            palette; without a clipboard the text to copy by hand; no accessibility fault in either theme; how to connect,
 //            on this computer and on a hosted Studio
 import './lib/tmp.mjs'
@@ -202,7 +202,7 @@ try {
     const focused = (is) => p.waitForFunction((is) => document.activeElement?.matches(is), is)
     // ---- the keys alone
     await p.evaluate(() => navigator.clipboard.writeText('trước'))
-    await p.keyboard.press('a')
+    await p.keyboard.press('j')
     await focused('[data-field="ask-words"]')
     assert.equal(await copy.isDisabled() || (await copy.getAttribute('aria-disabled')) === 'true', true, 'nothing to copy yet')
     await p.keyboard.type('đặt một quả cầu lửa ở đây rồi lưu')

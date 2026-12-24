@@ -62,16 +62,16 @@ Answers: `project`, `list`, `total`, `page`, `pages`, `groups`, `entries`.
 
 ### find
 
-Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it, of a sound the "level" that set_sound_levels takes.
+Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it and adjust_effect give it other "colors", of a sound the "level" that set_sound_levels takes.
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `words`, needed | string | All of them must fit, such as "parry" or "cau lua" (fireball). |
+| `words`, needed | string | All of them must fit, such as "parry" or "ice lance". |
 | `list` | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters", "clips" | Only in this list. |
 | `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Its id; left out, the one studio_start names. |
 
-For example `{"words":"cau lua"}`.
+For example `{"words":"fireball"}`.
 
 Answers: `project`, `total`, `page`, `pages`, `found`.
 
@@ -80,6 +80,7 @@ Answers: `project`, `total`, `page`, `pages`, `found`.
 - `found.about`: Where the words were found, when not in a name.
 - `found.placeable`: The effect can stand in the scene, on a character: place_effect. The others cannot.
 - `found.size`: How wide and how high an effect is most of the time, in metres, at scale 1.
+- `found.colors`: The three colours of an effect that adjust_effect can change, as made.
 - `found.level`: The key of a sound's level, which set_sound_levels takes; without one the level cannot be changed.
 - `found.item`: The item a clip belongs to.
 
@@ -218,7 +219,7 @@ Answers: `project`, `total`, `page`, `pages`, `characters`, `request`.
 
 ### read_page
 
-The documents about using the Studio. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.
+The documents about using the Studio. Without a page: the list. Begin with "docs/studio/agents.md": it is short, and names the short page for each kind of work. A long page answers with its headings: ask again with one of them.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -389,7 +390,7 @@ Gives an effect of the library colours, a size, a density, a speed of its own in
 | `try` | boolean | true: only say what it would do. |
 | `project` | string | Its id; left out, the one studio_start names. |
 
-For example `{"effect":"fireball","settings":{"colors":["#66ccff",null,null]}}`.
+For example `{"effect":"eteru-haste-amber","settings":{"colors":["#66ccff",null,null]}}`.
 
 Answers: `project`, `saved`, `revision`, `changes`.
 
@@ -548,7 +549,7 @@ Where the Studio's window that the user opened to agents is: item, clip and fram
 
 For example `{"commands":"camera"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `effects`, `running`, `seen`, `open`, `commands`, `more`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `commands`, `more`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -559,6 +560,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 - `camera`: The angle chosen last; the user may have turned it since.
 - `view`: From where it is really seen, such as "from behind, all of it".
 - `ground`: light or dark; in the Training room also the id of another one.
+- `surroundings`: What a move has round it in place of the ground.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
@@ -570,7 +572,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 
 ### window_open
 
-Shows an item in the user's window, at a frame of a clip or a step of a move, so that the user sees what you talk about. Answers where the window is then. It saves nothing.
+Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. Answers where the window is then. It saves nothing.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -587,7 +589,7 @@ Shows an item in the user's window, at a frame of a clip or a step of a move, so
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `effects`, `running`, `seen`, `open`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -598,6 +600,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 - `camera`: The angle chosen last; the user may have turned it since.
 - `view`: From where it is really seen, such as "from behind, all of it".
 - `ground`: light or dark; in the Training room also the id of another one.
+- `surroundings`: What a move has round it in place of the ground.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
@@ -630,6 +633,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 - `now.camera`: The angle chosen last; the user may have turned it since.
 - `now.view`: From where it is really seen, such as "from behind, all of it".
 - `now.ground`: light or dark; in the Training room also the id of another one.
+- `now.surroundings`: What a move has round it in place of the ground.
 - `now.effects`: The effects placed on this item and clip; "shows" at this frame.
 - `now.running`: Long jobs, and how far they are.
 - `now.seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
@@ -637,7 +641,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 
 ### take_picture
 
-A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.
+A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved, also when the Studio does not run. Look at it before you say how something looks.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -654,7 +658,7 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `effects`, `running`, `seen`, `open`, `shown`, and the picture.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `shown`, `file`, and the picture.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -665,15 +669,17 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 - `camera`: The angle chosen last; the user may have turned it since.
 - `view`: From where it is really seen, such as "from behind, all of it".
 - `ground`: light or dark; in the Training room also the id of another one.
+- `surroundings`: What a move has round it in place of the ground.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
 - `open`: The link to this very place, for the user.
 - `shown`: What it shows, from where and on which ground, and where it was taken; or why it is not here.
+- `file`: The picture as a file on this computer. The user may not see the picture itself: give them this path.
 
 ### window_cost
 
-Measures the stage of the user's window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.
+Measures the stage: draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also the frames a second while it is seen; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -707,6 +713,7 @@ Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `without`, `adds`, `why`, `
 - `now.camera`: The angle chosen last; the user may have turned it since.
 - `now.view`: From where it is really seen, such as "from behind, all of it".
 - `now.ground`: light or dark; in the Training room also the id of another one.
+- `now.surroundings`: What a move has round it in place of the ground.
 - `now.effects`: The effects placed on this item and clip; "shows" at this frame.
 - `now.running`: Long jobs, and how far they are.
 - `now.seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.

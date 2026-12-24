@@ -187,6 +187,30 @@ Said as a person says them, in Vietnamese and in English, from an empty folder, 
 2. **The package for friends comes from this repository,** which is public already. Both programs can fetch only the package's folders, so nobody downloads the 190 MB. A repository of its own would have to be kept in step.
 3. **The site shows `/agents` to everybody.** It holds how to connect and what to say, which a friend's agent can read from one address. It names no project and no person, and connecting still needs an account.
 
+### What AX9 settled
+
+- **The key is J.** A was "walk left" in the Training room. No new command takes a key of the fight: W A S D E Q F X R T.
+- **The copied text names the place** by the names the tools take. A note's text is quoted on one line, for information, so that it cannot pass for the user's own words.
+- **A model the user keeps to themself** is named by its id alone, and one nobody has said anything about counts as kept.
+- **It switches nothing on.** When agents may only look, the window says so and where the user changes that.
+
+### What AX11 settled
+
+- **A start of 4 KB and nine short pages,** each complete in itself. An agent that has six different tasks reads as much as before; one with a single task reads far less.
+- **Every example of the API is run by a test,** as its page prints it. The first run found 83 that no longer fitted the answers.
+- **The API's description comes by group** at a path of its own, 10 to 47 KB instead of 372.
+
+### What AX12 settled
+
+- **Without a running Studio the tools start one of their own,** on a free port, seen by nobody, one for all pictures of a session. It ends five minutes after the last picture and with the agent's program. One for each picture was too slow on a busy computer.
+- **The link always names the user's Studio,** never the hidden one, which is gone when the user opens it.
+- **A picture is also a file.** The agent sees the picture; the user of a terminal does not. `file` is where it lies, in a temporary folder that only this user can read.
+- **A tool that only looks understands the usual other names** ("query" for "words", "view" for "camera"). Fresh sessions guessed them before they had seen the form. What is measured (a time, a size, a level) and every change still wants its own name.
+- **What a frame costs needs no window either.** Draw calls and triangles are the same in the hidden browser. A speed is not, and is not given.
+- **An effect says whether it takes other colours.** 120 of the 220 do. The fireball of the ten sentences does not: an agent makes it smaller, says that it cannot be blue, and offers one that can.
+- **"Undo that" is the agent's last save,** also some questions later, and "share it with my friend" is answered with where the user does it.
+- **A move may bring its own dark sky.** The answer says so, where it used to say "on the light ground" of a black picture.
+
 ### Left out
 
 - **MCP prompts** (ready requests as slash commands). Claude Code shows them; Codex's documents do not name them. A skill reaches both.

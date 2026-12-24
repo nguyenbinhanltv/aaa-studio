@@ -14,7 +14,7 @@ import { TOOLS, type Tool } from './tools.ts'
 
 /** The first 512 characters stand alone here too (server.ts). */
 const FIRST = (what: string) => `AAA Studio is the user's editor for game characters, motion, visual effects and sound; this is the one online, with their account. ${what} Use it when the user says "AAA Studio online"; if tools of the same name for their own computer are here too, plain "AAA Studio" means those. Begin with studio_start: it says which projects are open to you and what waits.`
-const PAGE = `${HOW} What the documents say about the inbox, the local API and commands is about a Studio on the user's own computer.`
+const PAGE = `${HOW} What is different here is on "docs/studio/agents/server.md": the inbox, the local API and the commands are for a Studio on the user's own computer.`
 const CHOSE = 'The user chose which projects you see and how often you may call.'
 export const LOOKS = `${FIRST('These tools look: at characters, clips, effects, sounds, notes and saves.')}
 

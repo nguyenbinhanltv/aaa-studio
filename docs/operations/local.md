@@ -63,7 +63,9 @@ node pipelines/avatar/import-legacy.mjs --project studio-demo c_6omuh0o7 c_qels1
 
 An agent opened in the repository has the Studio's tools at once: `.mcp.json` tells Claude Code and `.codex/config.toml` tells Codex to start the server `aaa-studio`. Both ask you once: Claude Code for the server, Codex whether the folder is trusted. Nothing else has to run; the server starts the API itself. What the tools are: [MCP tools](../reference/mcp-tools.md).
 
-For another program, or from another folder, give it this command, with the full path of the repository in place of `<repository>` (forward slashes on Windows too):
+For every other folder of this computer, run `node tools/studio/connect.mjs` once: it connects Claude Code and Codex with their own `mcp add`, and `--remove` takes that back ([what it does](../studio/ask-an-agent.md#connect-once)). AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS and STUDIO, when they are set as it runs, go into the entry.
+
+For another program, give it this command, with the full path of the repository in place of `<repository>` (forward slashes on Windows too):
 
 ```json
 { "mcpServers": { "aaa-studio": { "command": "node", "args": ["<repository>/apps/mcp/index.mjs"] } } }
@@ -79,7 +81,7 @@ For another program, or from another folder, give it this command, with the full
 
 ## HTTP
 
-Every call is on [its own page](../reference/http-api.md), the server is [server.ts](../../apps/api/server.ts), the client [client.ts](../../apps/api/client.ts), and a working example in [api.test.ts](../../apps/api/tests/api.test.ts). The prefix is `/studio-api/v1/projects/{project}`, with a separate bearer per project and role. Writes use JSON with a unique `Idempotency-Key`; an identical payload may be resent with the same key. Importing a revision needs `If-Match` in the form `"0"` matching the base. Code 412 means read the head again; for code 409, look at the specific error code. Revoke with POST `releases/{name}/{version}/revoke` and the body `{}`. Rights are checked on install or rollback. HTML builds already delivered and network-independent caches do not receive a later revocation.
+Every call is in [the reference of the API](../reference/http-api.md), the server is [server.ts](../../apps/api/server.ts), the client [client.ts](../../apps/api/client.ts), and a working example in [api.test.ts](../../apps/api/tests/api.test.ts). The prefix is `/studio-api/v1/projects/{project}`, with a separate bearer per project and role. Writes use JSON with a unique `Idempotency-Key`; an identical payload may be resent with the same key. Importing a revision needs `If-Match` in the form `"0"` matching the base. Code 412 means read the head again; for code 409, look at the specific error code. Revoke with POST `releases/{name}/{version}/revoke` and the body `{}`. Rights are checked on install or rollback. HTML builds already delivered and network-independent caches do not receive a later revocation.
 
 ## Verification
 

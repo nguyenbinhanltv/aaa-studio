@@ -12,10 +12,10 @@ import { mayEdit } from './changes.ts'
 import { CHANGING, once } from './changing.ts'
 import { index } from './contents.ts'
 import { ensure, ensureRoom, Fault, fingerprint, id, Turns } from './db.ts'
-import { LOOKING, capabilities, givenTo, withBody, type Look } from './looking.ts'
+import { LOOKING, capabilities, givenTo, withBody, type Given, type Look } from './looking.ts'
 import { authorizedProjects, editableProject, projectInfo } from './packages.ts'
 import { NAMES, ROUTES, STORE, WORKSHOP, find, isWorkshop } from './routes/index.ts'
-import { openapi } from './routes/openapi.ts'
+import { openapi, parts } from './routes/openapi.ts'
 import { takeModel } from './uploads.ts'
 
 const ROWS = { ...STORE, ...WORKSHOP }
@@ -83,8 +83,9 @@ export function remote({ home, projects, origin, by, closed }: Reached) {
   }
 
   async function ask(name: RemoteName, params: Record<string, string> = {}, query = new URLSearchParams(), sent: Sent = {}): Promise<unknown> {
-    if (name === 'index') return index(s, await open(), BASE, origin + '/programs')
+    if (name === 'index') return index(s, await open(), BASE, origin + '/programs', parts(true))
     if (name === 'description') return openapi(origin)
+    if (name === 'description.group') return openapi(origin, (givenTo(ROUTES[name], params, query) as Given<'description.group'>).group)
     const { project: p } = params
     // One that is not there and one the program was not given are the same to it.
     ensure((await open()).includes(p), 'NOT_FOUND')

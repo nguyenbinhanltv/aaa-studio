@@ -1,20 +1,35 @@
-// The page for agents that use the Studio (docs/studio/agents.md) does what it says: its commands and scripts are run as
-// they are printed there, against a development server with an empty store of its own.
+// The pages for agents that use the Studio (docs/studio/agents.md and the short ones in docs/studio/agents/) do what they
+// say: their commands and scripts are run as they are printed there, against a development server with an empty store.
 //   node tests/agent-guide.mjs          headless and muted; port 14283
-//   commands  every ```bash block of the page ends well: the clips, the effects, the sounds, two pictures, a note
-//   names     every tool the page names is one of the MCP server's, and none that changes something is left out; the page's
+//   pages     the start names every page, each names the start and stays short, and a link to a heading finds it
+//   commands  every ```bash block ends well: the clips, the effects, the sounds, two pictures, the camera's commands, a note
+//   names     every tool the pages name is one of the MCP server's, and none that changes something is left out; the
 //             count of effects is the list's. What those tools do is tried in tests/mcp.mjs
 //   refusals  look.mjs says why at once: no server, an unknown project, another computer; a script that never ends is
 //             given up at --limit, with the step it was at
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 
-const PAGE = 'docs/studio/agents.md'
-const text = readFileSync(PAGE, 'utf8')
+const START = 'docs/studio/agents.md', FOLDER = 'docs/studio/agents/'
+const PAGES = [START, ...readdirSync(FOLDER).sort().map((f) => FOLDER + f)]
+const read = (page) => readFileSync(page, 'utf8').replaceAll('\r\n', '\n')
+// An agent reads a page whole, and the start before every piece of work.
+for (const page of PAGES) {
+  const size = Buffer.byteLength(read(page)), most = page === START ? 5120 : 4300
+  assert.ok(size <= most, `${page} has ${size} bytes, more than ${most}: move something to the page of its own work`)
+  if (page !== START) assert.ok(read(START).includes(`](${page.slice('docs/studio/'.length)})`), `${START} does not name ${page}`)
+  if (page !== START) assert.ok(read(page).includes('](../agents.md)'), `${page} does not lead back to the start`)
+  for (const [, to, heading] of read(page).matchAll(/\]\(([^)#\s:]*)#([^)]+)\)/g)) {
+    const there = to ? posix.join(dirname(page), to) : page
+    const slugs = [...read(there).matchAll(/^#+ (.+)$/gm)].map(([, h]) => h.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-'))
+    assert.ok(slugs.includes(heading), `${page} points at #${heading}, which ${there} does not have`)
+  }
+}
+const text = PAGES.map(read).join('\n')
 const blocks = [...text.matchAll(/^```(\w+)\n([\s\S]*?)^```$/gm)].map(([, kind, body]) => ({ kind, body }))
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'agent-guide-'))
 process.env.AAA_HOME = join(tmp.path, 'store')
@@ -37,12 +52,12 @@ const ok = async (file, args) => {
 try {
   // The pictures go to the temporary folder instead of work/.
   const bash = blocks.filter((b) => b.kind === 'bash').flatMap((b) => b.body.trim().split(/\n(?=node )/))
-  assert.ok(bash.length >= 7, 'the page lost its commands')
+  assert.ok(bash.length >= 8, 'the pages lost their commands')
   // Vite prepares its packages on the first visit and reloads the page then: once, before the commands that count.
   await run(process.execPath, ['tools/studio/look.mjs', '?project=studio-demo&ws=library', '--run', 'return 1'])
   const outs = []
   for (const line of bash) outs.push(await ok('bash', ['-c', line.replaceAll(' work/', ` ${work}/`)]))
-  const [clips, effects, sounds] = outs.slice(0, 3).map((o) => o.trim().split('\n').map((l) => l.split(' | ')))
+  const [clips, effects, sounds] = outs.filter((_, i) => bash[i].includes('contents.json')).map((o) => o.trim().split('\n').map((l) => l.split(' | ')))
   assert.ok(clips.length > 100 && clips.every((c) => c.length === 5 && +c[3] > 0 && +c[4] > 0) && clips.some((c) => c[0] === 'tacet'), 'clips: ' + clips[0])
   assert.ok(effects.length === shipped.effects.length && effects.every((e) => e.length === 5 && !e.includes('undefined')), 'effects: ' + effects[0])
   const cues = sounds.map((x) => x[2]).filter((k) => k !== '-')
@@ -50,7 +65,8 @@ try {
   for (const picture of ['look.png', 'effect.png']) assert.ok(statSync(join(work, picture)).size > 20000, picture)
   const placed = JSON.parse(outs.find((o) => o.includes('"anchor"')))
   assert.deepEqual([placed.id, placed.anchor.kind], ['fireball', 'socket'])
-  say('commands', bash.length, 'clips', clips.length, 'effects', effects.length, 'sounds', sounds.length)
+  assert.ok(JSON.parse(outs.find((o) => o.includes('"camera.shot"'))).every((c) => c.startsWith('camera.')), 'the commands of the camera')
+  say('pages', PAGES.length, 'commands', bash.length, 'clips', clips.length, 'effects', effects.length, 'sounds', sounds.length)
 
   const note = outs.map((o) => o.trim()).find((o) => /^n\d{8}-\d{6}-\w{3}$/.test(o))
   assert.ok(note, 'the command that writes a note prints its id')
@@ -64,7 +80,7 @@ try {
   const all = [...TOOLS, ...CHANGING, ...WINDOW].map((t) => t.name)
   assert.deepEqual([...named].filter((n) => !all.includes(n)), [], 'no such tools')
   // The workshop's requests bring their own words (apps/api/avatar/requests/text.mjs).
-  assert.deepEqual([...CHANGING, ...WINDOW].map((t) => t.name).filter((n) => !named.has(n)), ['workshop_request'], 'tools the page leaves out')
+  assert.deepEqual([...CHANGING, ...WINDOW].map((t) => t.name).filter((n) => !named.has(n)), ['workshop_request'], 'tools the pages leave out')
 
   for (const [args, code, why] of [
     [['?project=nobody'], 1, /PROJECT_NOT_FOUND/],

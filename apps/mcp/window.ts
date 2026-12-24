@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { Refused, ask, reached } from './reach.ts'
 import { ownStudio } from './studio.ts'
-import { CLIP, chosen, clipIn, link, project, privately, seconds, tool, type Tool } from './tools.ts'
+import { CLIP, chosen, clipIn, link, onStage, project, privately, seconds, tool, type Tool } from './tools.ts'
 
 /** Codex waits a minute for a tool; the server in between gives up after 50 s. */
 const PATIENCE = 55_000
@@ -118,7 +118,11 @@ const windows = (): Promise<{ window: string; project: string }[]> =>
     if (!(e instanceof NoWindows)) throw e
     return []
   })
-const NAMED = new Refused('Name the "item": without a window of the user\'s there is none on the stage. list_contents gives the ids.')
+/** An item is needed there: without a window of the user's none stands on the stage. */
+function unnamed(contents: Parameters<typeof onStage>[0]) {
+  const there = onStage(contents)
+  return new Refused(there.length ? `Name the "item": without a window of the user's there is none on the stage. There: ${there.slice(0, 12).join(', ')}${there.length > 12 ? ' and more, in list_contents' : ''}.` : 'This project has nothing yet that stands on a stage, so there is no picture of it. studio_start has the link that opens it.')
+}
 
 // ---- What they take and answer --------------------------------------------------------------------------------------
 const window = z.string().max(12).optional().describe('Such as "w1", where the user opened several.')
@@ -256,9 +260,10 @@ export const WINDOW: Tool[] = [
       const id = await chosen(project)
       const open = (apart ? [] : await windows()).filter((w) => w.project === id && (!window || w.window === window))
       const own = !open.length
-      if (own && !args.item) throw NAMED
+      const contents = await ask('contents', id)
+      if (own && !args.item) throw unnamed(contents)
       // A picture goes to whoever runs the agent's model, so a model the user keeps to themself is in none.
-      const mine = privately(await ask('contents', id))
+      const mine = privately(contents)
       const KEPT = 'the user keeps this model to themself, so no picture of it leaves this computer. Give the user the link and ask what they see.'
       if (args.item && mine(args.item)) throw new Refused(`No picture: ${KEPT}`)
       if (own && args.clip) args.clip = await clipIn(id, args.item, args.clip)
@@ -306,7 +311,7 @@ export const WINDOW: Tool[] = [
         const { window: now, ...said } = r.answer
         return { window: r.window, ...said, now } as any
       }
-      if (!args.item) throw NAMED
+      if (!args.item) throw unnamed(await ask('contents', id))
       if (args.clip) args.clip = await clipIn(id, args.item, args.clip)
       const { window: now, without, ...said } = heeded(args, await hidden('cost', args, id)).answer
       return { ...said, speed: null, ...(without && { without: { ...without, speed: null } }), why: 'Measured in a hidden browser, with the project as it was last saved: the numbers of a frame are right, a speed would say nothing. For the speed the user opens a window to you.', now } as any

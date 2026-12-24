@@ -1,0 +1,8 @@
+{
+  "name": "aaa-studio-online",
+  "description": "Work in your projects on the AAA Studio site: look at characters, moves and effects, answer notes, make small changes",
+  "author": { "name": "AAA Studio" },
+  "homepage": "https://studio3d.alandev.io.vn/agents",
+  "repository": "https://github.com/nguyenbinhanltv/aaa-studio",
+  "license": "AGPL-3.0-only"
+}

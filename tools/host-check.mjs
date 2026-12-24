@@ -30,6 +30,12 @@ for (const path of ['/?fbclid=x', '/?utm_source=x']) check((await (await ask(pat
 const [robots, map] = await Promise.all(['/robots.txt', '/sitemap.xml'].map(async (path) => (await ask(path)).text()))
 check(robots.includes(`Sitemap: ${site}/sitemap.xml`), 'robots.txt does not name the sitemap')
 check(map.includes(`<loc>${site}/</loc>`) && map.includes(`<loc>${site}/vi</loc>`), 'the sitemap does not name both pages')
+// The page for agents names this site's tools, in both languages.
+for (const path of ['/agents', '/vi/agents']) {
+  const about = await ask(path), text = await about.text()
+  check(about.status === 200 && text.includes(`<link rel="canonical" href="${site}${path}">`) && text.includes(`${site}/mcp`), `${path} answers ${about.status}, not the public page for agents`)
+  check(robots.includes(`Allow: ${path}$`) && map.includes(`<loc>${site}${path}</loc>`), `robots.txt or the sitemap does not name ${path}`)
+}
 const files = [...new Set([...(page + vi).matchAll(/(?:src|href|poster)="(\/landing\/[^"?]+)"/g)].map((m) => m[1]))]
 check(files.length > 40, `the front page names ${files.length} files of its own`)
 await Promise.all(files.map(async (f) => {

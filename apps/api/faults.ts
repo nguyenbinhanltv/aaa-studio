@@ -1,7 +1,7 @@
 // Every refusal of the API, in one place: the status a code answers with, what happened, and what to do about it. The
 // store's server (server.ts), the Studio's server (tools/vite-project.ts, project-scope.ts), the hosted one (apps/host)
-// and the workshop (avatar/server-api.mjs) answer from here, so a code has one status everywhere, and the page of the API
-// (docs/reference/http-api.md) lists the same words. The Studio shows its own words, in the reader's language, by code
+// and the workshop (avatar/server-api.mjs) answer from here, so a code has one status everywhere, and the API's page of
+// refusals (docs/reference/http-api/refusals.md) lists the same words. The Studio shows its own words, in the reader's language, by code
 // (apps/studio/project/errors.ts, apps/studio/avatar/api.ts).
 //
 // No dependency, not even Node's: the Vite configuration bundles this file.
