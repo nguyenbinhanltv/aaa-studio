@@ -1,6 +1,6 @@
 # A project goes online, through agents
 
-**Status: a proposal of 2026-12-24, waiting for the user.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17. Nothing here is built.
+**Status: approved by the user on 2026-12-24; AX13 is under way.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17. Nothing here is built.
 
 ## What the user gets
 
@@ -163,12 +163,12 @@ From an empty folder, with both connections, in Vietnamese and English. A senten
 | Pictures and the open window | No | No. The project is on the computer as well, and the picture is taken there |
 | Sharing, inviting, publishing, deleting for good, paying, opening a project to agents | The user's, on the site | The same |
 
-## Open decisions
+## Decided by the user (2026-12-24)
 
-1. **Models marked Only here.** Proposed: they go along to the user's own account, each named in the question. Every added model starts with that mark, so leaving them out would send most projects empty.
-2. **Who may bring a project.** Proposed: accounts with Premium, as for every change by an agent. The other way: also Free, within its 2 projects and 500 MB, as a reason to come. That opens writing to programs of free accounts for the first time.
-3. **When both sides changed the same thing.** Proposed: ask each time. The other way: this computer wins, and the online version stays in the history.
-4. **The way back (AX17).** Proposed: yes, last. Without it, work done online cannot come home except by hand, and a character made online cannot get its Blender steps.
+1. **Models marked Only here go along** to the user's own account, each named in the question. Every added model starts with that mark, so leaving them out would send most projects empty.
+2. **Accounts with Premium bring projects,** as for every change by an agent.
+3. **When both sides changed the same thing, the user is asked each time.** Nothing is overwritten by itself.
+4. **The way back is built, last** (AX17).
 
 ## Left out
 
