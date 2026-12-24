@@ -127,7 +127,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   })
   const itemName = await ev(() => document.querySelector('#studio [data-hook="title"] strong').textContent)
   for (const [id, label] of ORDER) {
-    // The bottom panel's choice is its own where it holds Hiệu năng alone: asked for in each.
+    // Where the bottom panel holds no tool each workspace has its own choice: asked for in each.
     await ev((id) => (window.__studio.ui.show('ws:' + id), window.__studio.ui.show('panel:dock')), id); await wait(250)
     const p = await look()
     const c = p.contract
