@@ -1,0 +1,12 @@
+{
+  "name": "aaa-studio",
+  "interface": { "displayName": "AAA Studio" },
+  "plugins": [
+    {
+      "name": "aaa-studio-online",
+      "source": { "source": "local", "path": "./plugins/aaa-studio-online" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}
