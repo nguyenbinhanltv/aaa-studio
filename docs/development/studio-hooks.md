@@ -203,6 +203,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 - `canvas[data-ready]`: the first frame has been drawn; after that, `await __studio.ready` (`{ item, set }`).
 - `#studio[data-boot]`: the loading screen, its value the step (`gpu`, `cast`, `stage`, `warm`, `studio`); `data-boot-state="error"` when opening failed.
 - `<html>` carries `data-studio-ws` (the open workspace), `data-studio-item`, `data-studio-shot`, and, when a clip or move is on the timeline, `data-studio-clip`, `data-studio-fx`.
+- `<html data-account>` stands on the pages of a hosted Studio with accounts (`apps/host/server.ts`); `inAccount()` of `apps/studio/project/session.ts` reads it.
 - `<html data-shared>` is `look` or `edit` when the open project is somebody else's (`apps/studio/project/shared.ts`), and `data-owner` that person's name; both are missing in one's own.
 - `<html data-theme>` is `light` or `dark`, the interface theme on the page now, set by the script `vite.config.ts` puts first in every page's head. `localStorage.aaa_studio_theme_v1` holds the choice (none: follow the computer). Playwright's computer is light unless `colorScheme: 'dark'` is asked for.
 - `canvas[data-scene]` stays empty: the old game named its scene there, and tests check that no page starts one. `?teamQA` writes the fight to `canvas[data-team]` as JSON.
