@@ -1,6 +1,6 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The code of rounds H6, H7 and H8 is done too, and comes into use on one day with the move ([what H6](#what-h6-built), [H7](#what-h7-built) and [H8 built](#what-h8-built)). The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The site still runs on its SQLite store; the installation and the move wait for the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
+**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The code of rounds H6 to H9 is done too, and comes into use on one day with the move ([what H6](#what-h6-built), [H7](#what-h7-built), [H8](#what-h8-built) and [H9 built](#what-h9-built)). The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The site still runs on its SQLite store; the installation and the move wait for the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
 
 This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
@@ -295,7 +295,7 @@ The user chose these numbers on 2026-12-24. In the code they stand in one file, 
 | Bringing back deleted work | 7 days | 30 days |
 | MCP | Read, 300 calls a day | Read and edit, 5,000 calls a day |
 | API keys | 1, read | 5, read and edit |
-| Sharing a project (last round) | 1 link to look | Any number of links, 5 people who may edit |
+| Sharing a project | 1 link to look | 100 links to look, 5 people for a project who may edit |
 | Export of your data, deletion of your account | Yes | Yes |
 | Studio on your own computer | Yes, without limits | Yes, without limits |
 
@@ -573,6 +573,27 @@ What `tests/hosted-programs.mjs` showed:
 - Two programs changed one project 24 times while its person saved the whole document 8 times: every line and every name was there afterwards. In the open Studio a program renamed a model while a note was being typed there; both were kept.
 - A program's name stands at each change, and the person undoes it in the Studio. Another account's project gets the answer of one that never was, for a change as for a look.
 
+**Sharing** ([how it is run](../operations/hosted.md#sharing)):
+
+| | Where |
+|---|---|
+| **One home for each request.** Whose project an address means is settled at the door. Everything behind it gets that one home: the person's own, or the one project that is open to them, with what they may do in it. The addresses stay the same, so the Studio, the workshop and the table of routes know nothing of accounts | `apps/host/sharing.ts`, `apps/api/shared.ts` |
+| **A link to look,** without an account: 7, 30, 90 or 365 days. The browser keeps its code in a cookie, so it stands in no address of the Studio. It shows the document as it is now, without the notes, earlier versions, what was deleted, and the models marked **Only here** unless the person said so | The same, `apps/api/sharing.ts`, `apps/api/postgres/008-sharing.sql` |
+| **People who edit together:** an invitation for one person, 14 days, to one project. Each save and each note carries the name of who made it. The owner alone deletes for good, resets, says what a model may be used for, opens the project to agents and lets others in | The same |
+| **The page Sharing,** and the Studio as a guest finds it: what is not theirs to do is not offered, and a message says whose project it is | `apps/host/pages.ts`, `apps/studio/project/shared.ts` |
+
+- **What a guest adds counts for the owner's account,** and by the owner's plan. Without the owner's Premium the people who edited look, until it is back.
+- **Through one link at most 3 GB a day are read.** Then it rests until tomorrow, so that a link on a busy page does not take the line from everybody.
+- **A person's programs stay in the person's own projects.** A project somebody shares with them has no address there.
+- **A link always ends.** The first idea, one that stays until it is removed, was dropped: a forgotten one would stay open for ever.
+
+What `tests/hosted-sharing.mjs` showed:
+
+- Each address of the table that names a project was called by somebody with a link, with and without an account, by a stranger, and by a member for the owner's other project: 414 calls. Nothing changed, nothing hidden was told, and another project answers as one that never was.
+- Owner and member saved 12 models and 12 notes at the same time: all were there, each under its name. A member who writes a note's history anew changes nothing of what others wrote, and cannot write in their name.
+- A removed link, one whose time is over, a removed member and a closed account find nothing at the next request.
+- In Chrome a visitor sees the first model on the stage at once, and no error.
+
 ## Rounds
 
 Each round is one pull request or one approved change of the cluster. The letter H keeps them apart from the rounds of other plans.
@@ -588,7 +609,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H6 · Accounts** · done 2026-12-24 but for the switch, which waits for H3 and the user | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
 | **H7 · API and MCP, reading** · code done 2026-12-24, in use with the switch (H6) | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
 | **H8 · Premium without money** · code done 2026-12-24, in use with the switch (H6) | Grants, trial, codes, referrals | Up and down between the plans loses nothing ([what it built](#what-h8-built)) |
-| **H9 · Editing and sharing** | Agents may edit, links, people who may edit together | A person and an agent change one project at once and nothing is lost. Needs AX4 |
+| **H9 · Editing and sharing** · code done 2026-12-24, in use with the switch (H6) | Agents may edit, links, people who may edit together | A person and an agent change one project at once and nothing is lost ([what it built](#what-h9-built)). Needs AX4 |
 | **H10 · Payment** | payOS with VietQR, paid ahead for 1 or 12 months | Paid twice, too little, too late, refunded, and a forged message are each tried |
 
 H1 is the largest and is useful alone. H3 touches other files than H2 and can run beside it. Nothing touches the cluster before the user says so, and the user types every secret.

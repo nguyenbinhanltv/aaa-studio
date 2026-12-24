@@ -21,6 +21,7 @@ import type { Program } from '../api/programs.ts'
 import type { SignIn } from '../api/signin.ts'
 import { api } from '../../tools/vite-home'
 import { backPage, connectPage, notConnectedPage, programsPage, type Around } from './pages'
+import { signature } from './sharing'
 
 export interface Kit {
   sign: SignIn
@@ -54,7 +55,7 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form, ar
   const reachOf = async ({ person, program }: Caller) =>
     (await store()).remote({
       home: home(person.id), origin, projects: program.projects,
-      by: program.name.replace(/\p{Cc}/gu, ' ').trim().slice(0, 80) || 'A program',
+      by: signature(program.name, 'A program'),
       closed: !program.edits ? 'PROGRAM_LOOKS' : person.plan === 'free' ? 'PLAN_EDITS' : undefined,
     })
   // The tools stand beside the store's code and are loaded the same way (tools/vite-home.ts).

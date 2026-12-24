@@ -124,6 +124,8 @@ const FAULTS = {
   PLAN_CHARACTERS: [409, 'This account has as many characters in the workshop as its plan allows.', 'Delete one first. Nothing was made.'],
   PLAN_FILE: [413, 'The file is larger than the plan of this account allows.', 'Send a smaller file.'],
   PLAN_TODAY: [429, 'This account sent as much today as it may in one day.', 'Go on tomorrow. What was sent before is saved.'],
+  PLAN_LINKS: [409, 'This account has as many links to look as its plan allows.', 'Remove one on the page "Sharing" first.'],
+  PLAN_MEMBERS: [409, 'As many people edit this project, or are invited to, as the plan allows.', 'Remove one on the page "Sharing" first. Without Premium nobody else can be let in to edit.'],
   PLAN_KEYS: [409, 'This account has as many keys as its plan allows.', 'Remove one on the page "Programs and keys" first.'],
 
   // Its programs: the personal API and /mcp (programs.ts).
@@ -134,6 +136,11 @@ const FAULTS = {
   ALL_PROJECTS: [403, 'This program was given some projects, and a new one would not be among them.', 'Let the user make it, or give the program all projects on the page "Programs and keys".'],
   CALLS_USED_UP: [429, 'The programs of this account made all the calls its plan allows for one day.', 'Go on tomorrow: the count begins again at midnight in Vietnam (UTC+7). The page "Programs and keys" shows it.'],
   TOO_FAST: [429, 'The programs of this account call too often: more than 120 times in a minute.', 'Wait for the time in Retry-After, then go on more slowly.'],
+
+  // A project of somebody else (sharing.ts).
+  LOOK_ONLY: [403, 'This project is shared with you to look at.', 'Ask the person whose project it is to let you edit it with them.'],
+  OWNER_ONLY: [403, 'Only the person whose project this is can do this.', 'Ask them to do it.'],
+  LINK_BUSY: [429, 'So much was read through this link today that it rests until tomorrow.', 'Open it again tomorrow.'],
 
   // Only at the command line (backup.ts).
   NEW_LOCAL_DIRECTORY_REQUIRED: [422, 'The target exists already, or is on a network drive.', 'Name a new folder on this computer.'],

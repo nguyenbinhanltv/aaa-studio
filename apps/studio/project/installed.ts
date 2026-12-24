@@ -5,6 +5,7 @@ import {
   type ProjectResources,
 } from '../../../packages/project-api'
 import { t } from '../lang'
+import { markShared, type SharedRow } from './shared'
 import { activeProject } from './storage'
 
 const loaders: Record<string, () => Promise<Integration>> = {/* package loaders */}
@@ -16,16 +17,18 @@ export function resources() {
   return (pending ??=
     integration(activeProject())?.then((p) => p.resources()) ?? Promise.resolve(emptyResources()))
 }
-export async function localProjects(): Promise<Project[]> {
+export async function localProjects(): Promise<(Project & SharedRow)[]> {
   const response = await fetch('/__studio/projects', { headers: { 'X-Studio': '1' }, cache: 'no-store' })
   if (!response.ok) throw Error('PROJECT_LIST')
-  return (await response.json()).map((p: Project) => ({ ...p, entry: '/editor.html', capabilities: ['avatar'] }))
+  return (await response.json()).map((p: Project & SharedRow) => ({ ...p, entry: '/editor.html', capabilities: p.may === 'look' ? [] : ['avatar'] }))
 }
-/** A project made in the Studio, by its id: data only (its saved models, notes and characters of Xưởng nhân vật), no
+/** The project this page opens, made in the Studio, by its id: data only (its saved models, notes and characters of Xưởng nhân vật), no
  *  code. Undefined when the local store has none by that id. */
 export async function localProject(id: string): Promise<Project | undefined> {
   const list = await localProjects().catch((cause) => {
     throw Error(t('The projects cannot be read. Check the service that runs the store, then reload.'), { cause })
   })
-  return list.find((p) => p.id === id)
+  const found = list.find((p) => p.id === id)
+  if (found) markShared(found)
+  return found
 }

@@ -7,6 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import {toolProject} from './project-scope'
+import { failureOf } from '../apps/api/faults.ts'
 import type { HomeOf } from '../apps/api/home.ts'
 import { NOTE_ID, type Note } from '../apps/api/notes.ts'
 import { thisComputer } from './vite-home'
@@ -73,7 +74,8 @@ async function handle(homeOf: HomeOf, req: IncomingMessage, res: ServerResponse,
       return (notes[at] = { ...notes[at], ...n })
     }))
   } catch (e) {
-    send(res, 500, { error: String(e) })
+    const no = failureOf(e)
+    send(res, no?.status ?? 500, { error: String(e), ...(no && { code: no.code, message: no.message, hint: no.hint }) })
   }
 }
 

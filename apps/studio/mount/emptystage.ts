@@ -1,6 +1,7 @@
 // U4.8: what the picture says while the stage stands empty. A project that lists no items (one made in the Studio, or a
 // package that contributes none) has one row for its stage (STAGE_ITEM, ../workspaces.ts); this says where a model comes from.
 import { t } from "../lang";
+import { onlyLook, ownerName } from "../project/shared";
 import { BESIDE_LIST, emptyState } from "../ui/bits";
 import { button } from "../ui/button";
 import { h } from "../ui/dom";
@@ -22,7 +23,7 @@ export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast,
       emptyState({
         icon: icon("folder"),
         say: words,
-        actions: [button({ cmd: "project.edit" }, t("Open Assets"))],
+        actions: onlyLook() ? [] : [button({ cmd: "project.edit" }, t("Open Assets"))],
       }),
     ),
   );
@@ -30,7 +31,9 @@ export function emptyStage(o: { sh: Pick<Shell, "ws" | "over">; cast: Pick<Cast,
   const shown = computed(() => o.onStage() === STAGE_ITEM && ["character", "animation"].includes(o.sh.ws()));
   // The saved models and the workshop's characters come into the list later, on their own.
   const say = () => {
-    const text = o.cast.items.length > 1 ? t("The stage is empty. Add a GLB or VRM model in Assets and save, or choose an item that is here.") : t("The stage is empty. Add a GLB or VRM model in Assets and save.");
+    const text = onlyLook()
+      ? o.cast.items.length > 1 ? t("Choose an item to look at.") : t("{owner} shows no model here yet.", { owner: ownerName() })
+      : o.cast.items.length > 1 ? t("The stage is empty. Add a GLB or VRM model in Assets and save, or choose an item that is here.") : t("The stage is empty. Add a GLB or VRM model in Assets and save.");
     if (words.data !== text) words.data = text;
   };
   effect(() => {

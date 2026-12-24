@@ -5,9 +5,10 @@
 import tokens from '../studio/styles/tokens.css'
 import own from './pages.css'
 import type { Person } from '../api/people.ts'
-import { CODES, days, GRACE, isLarge, LIVES, NEARLY, PLACES, PLANS, planOf, REFERRAL, TRIAL, type Plan } from '../api/plans.ts'
+import { CODES, days, GRACE, isLarge, LINKS, LIVES, NEARLY, PLACES, PLANS, planOf, REFERRAL, TRIAL, type Plan } from '../api/plans.ts'
 import type { CodeRow } from '../api/premium.ts'
 import type { Connected, Key } from '../api/programs.ts'
+import type { Link, Member } from '../api/sharing.ts'
 import type { Use } from '../api/usage.ts'
 
 export const styles = tokens + own // no script here, so no theme to choose: the dark one, as the Studio before it is told
@@ -29,7 +30,7 @@ const W = {
       invite_needed: 'There is no account for this sign-in, and no invitation came with it. If you were sent a link, open it again.', blocked: 'This account is closed.',
       account_not_linked: 'There is an account with this e-mail address, made with the other button. Sign in with that one. You can add this one on the account page.',
       bad_invite: 'This invitation was used already, or its time is over. Ask for a new one.', agree: 'Tick the box to go on.', access_denied: 'The sign-in was stopped.',
-      'account_already_linked_to_different_user': 'This one belongs to another account here.', confirm: 'The address you typed is not the one of this account. Nothing was deleted.', choose: 'Tick a project, or choose all of them.', keys: 'You have as many keys as your plan allows. Remove one first.', other: 'The sign-in did not work. Try again.',
+      'account_already_linked_to_different_user': 'This one belongs to another account here.', confirm: 'The address you typed is not the one of this account. Nothing was deleted.', choose: 'Tick a project, or choose all of them.', keys: 'You have as many keys as your plan allows. Remove one first.', links: 'You have as many links as your plan allows. Remove one first.', members: 'As many people as your plan allows edit this project or are invited to. Remove one first.', other: 'The sign-in did not work. Try again.',
       had: 'You had this before. It works once for each account.', full: 'There is no room for one more Premium account right now. Nothing was used up; try again later.', bad_code: 'There is no such code, or it is used up, or its time is over. Look at it again.', no_end: 'This account has Premium without an end already.', no_room: 'There is no room for one more account: open invitations count too.',
     } as Record<string, string>,
     programs: 'Programs and keys', programsText: 'Programs can work with your projects without a browser: an agent such as Claude or Codex, or a script of your own. You say which projects, and whether each may only look or edit too. It ends when you remove it here.',
@@ -45,6 +46,15 @@ const W = {
     reads: 'What it reads goes to whoever makes it, and to the company whose model it uses.', before: 'You allowed it before. What you choose now takes its place.', allow: 'Allow', deny: 'No',
     allowed: 'Allowed', denied: 'Not allowed', goesBack: (n: string) => `Your answer is on its way to ${n}. It says there whether it is connected.`, backTo: (n: string) => `Back to ${n}`,
     notConnected: 'Not connected', notConnectedText: 'This did not work, or it took too long. Start again in the program that sent you here.', technical: (code: string) => `The reason it gave: ${code}`,
+    sharing: 'Sharing', sharingText: 'Let others into one of your projects. With a link they look at it, and with an invitation they edit it with you. It ends when you remove it here.', project: 'Project', noProject: 'You have no project yet. Make one in the Studio first.',
+    links: 'Links to look', linksText: 'Whoever has the link sees the project in the Studio, without an account. They cannot change it. They do not see your notes, earlier versions or what you deleted. To show a model the Studio sends its file to their browser, so they can keep a copy of it.',
+    everyModel: 'Also show the models marked "Only here"', everyText: 'Every new model has that mark until you change it in the Studio: panel Assets, Rights. Without the tick, those models are left out.', withAll: 'all models', noOnlyHere: 'without models marked "Only here"',
+    makeLink: 'Make a link', linkMade: 'Send this link. It is shown once. Whoever has it can look until it ends or you remove it.', openLinks: 'Your links',
+    members: 'People who edit with you', membersText: 'They see and change what is in the project: models, notes, characters, settings. They cannot delete for good, reset the project, change what a model may be used for or let others in. They can keep copies of the models, so invite people you trust. What they add counts for your storage.',
+    membersAccount: 'They need an account here. The owner of this Studio invites new people.', membersPremium: 'This needs Premium. Without it, people you let in earlier only look.', notYet: 'has not come yet',
+    withYou: 'Shared with you', ofWhom: (n: string) => `project of ${n}`, stop: 'Leave', openIt: 'Open',
+    linkOver: 'This link does not work any more', linkOverText: 'It was removed, or its time is over. Ask whoever sent it to you for a new one.',
+    joinTitle: (project: string, of: string) => `Edit ${project} with ${of}?`, joinText: (of: string) => `It is ${of}'s project. What you save there, ${of} has at once, with your name beside it. What you add stays in the project when you leave. You can leave on the page Sharing.`, joinDo: 'Join',
     plan: 'Plan', plans: { free: 'Free', premium: 'Premium', owner: 'Owner' }, until: (d: string) => `until ${d}`, noEnd: 'without an end', over: (d: string, stay: string) => `ended on ${d}; its limits stay until ${stay}`,
     more: 'Get Premium', trial: (n: number) => `Try it for ${n} days`, trialText: 'No card, once for each account. When it ends you are back on Free and lose nothing: what is above its limits stays, and you can read it, take it with you or delete it. You only cannot add to it.',
     haveCode: 'You have a code', useCode: 'Use the code', brought: (n: number) => `A friend brought you here. When you have saved your first project, each of you gets ${n === 1 ? 'a month' : `${n} months`} of Premium, within a day.`,
@@ -68,8 +78,8 @@ const W = {
     everybody: 'Accounts', since: (d: string) => `since ${d}`, blocked: 'closed', leaving: 'being deleted', block: 'Close', unblock: 'Open again', give: 'Give Premium', months: (n: number) => (n === 1 ? '1 month' : `${n} months`), endPremium: 'End Premium',
     room: (a: string, b: string) => `Used by everybody: ${a}. Promised: ${b}.`, language: 'Tiếng Việt',
     data: h`<p>The Studio on this site is run by one person, for friends who were invited. This page says what it keeps about you.</p>
-      <h2>What is kept</h2><ul><li>Your name, e-mail address and the address of your picture, as Google or GitHub gives them when you sign in. Never your password, and no key to your account there.</li><li>When you signed in last and with which browser, so that you can see it and end it. Not your Internet address.</li><li>What you make: projects, models, characters, notes.</li><li>The programs you connect and the keys you make: the name, for which projects, whether it may edit, the day of the last use, and for a month how many calls came on each day. Of a key only a fingerprint.</li><li>When and how you had Premium, and whose friend you came as, if you did. They see that by the month they get.</li></ul>
-      <h2>What for</h2><p>To let you in, and to keep your work for you. It is not sold, not used for advertising and not given to anybody. There is no tracking. The owner of the server sees your name, address, plan and how much you use. Their page does not open your projects. A program you connect yourself, such as Claude or Codex, reads the projects you choose, and changes them if you let it. What it reads goes to its maker. You end that on the page Programs and keys.</p>
+      <h2>What is kept</h2><ul><li>Your name, e-mail address and the address of your picture, as Google or GitHub gives them when you sign in. Never your password, and no key to your account there.</li><li>When you signed in last and with which browser, so that you can see it and end it. Not your Internet address.</li><li>What you make: projects, models, characters, notes.</li><li>The programs you connect and the keys you make: the name, for which projects, whether it may edit, the day of the last use, and for a month how many calls came on each day. Of a key only a fingerprint.</li><li>Whom you let into which project, and the day a link you made was last used. Of a link only a fingerprint. Of somebody who comes with a link and no account nothing else; their browser keeps the link in a cookie.</li><li>When and how you had Premium, and whose friend you came as, if you did. They see that by the month they get.</li></ul>
+      <h2>What for</h2><p>To let you in, and to keep your work for you. It is not sold, not used for advertising and not given to anybody. There is no tracking. The owner of the server sees your name, address, plan and how much you use. Their page does not open your projects. A program you connect yourself, such as Claude or Codex, reads the projects you choose, and changes them if you let it. What it reads goes to its maker. You end that on the page Programs and keys. Whoever you give a link to sees your name and that project. People who edit a project together see each other's names beside what they did. You end that on the page Sharing.</p>
       <h2>Where, and how long</h2><p>On the owner's own server in Vietnam. Encrypted copies leave it: to the owner's computer, and to Cloudflare, which carries this site and cannot read the copies. Your data stays until you delete it. Backups let go of it within about a month.</p>
       <h2>What you can do</h2><p>On the account page you can see it, download all of it and delete the account. You can take back your agreement at any time by deleting the account.</p>
       <h2>If something is wrong</h2><p>If work here is yours and should not be, or if you find a hole in the server, write to the owner:`,
@@ -83,7 +93,7 @@ const W = {
       invite_needed: 'Chưa có tài khoản nào cho lần đăng nhập này, và không có thư mời đi kèm. Nếu được gửi một liên kết, bạn mở lại liên kết đó.', blocked: 'Tài khoản này đã bị đóng.',
       account_not_linked: 'Đã có tài khoản dùng địa chỉ email này, tạo bằng nút kia. Bạn đăng nhập bằng nút đó, rồi thêm nút này trong trang Tài khoản.',
       bad_invite: 'Thư mời này đã được dùng hoặc đã hết hạn. Bạn hãy xin thư mới.', agree: 'Bạn cần đánh dấu vào ô đồng ý để tiếp tục.', access_denied: 'Lần đăng nhập đã bị dừng.',
-      'account_already_linked_to_different_user': 'Tài khoản này đang thuộc về một người khác ở đây.', confirm: 'Địa chỉ bạn gõ không phải địa chỉ của tài khoản này. Chưa có gì bị xóa.', choose: 'Bạn hãy đánh dấu một dự án, hoặc chọn tất cả.', keys: 'Bạn đã có đủ số khóa mà gói cho phép. Hãy gỡ bớt một khóa trước.', other: 'Đăng nhập không thành công. Bạn thử lại nhé.',
+      'account_already_linked_to_different_user': 'Tài khoản này đang thuộc về một người khác ở đây.', confirm: 'Địa chỉ bạn gõ không phải địa chỉ của tài khoản này. Chưa có gì bị xóa.', choose: 'Bạn hãy đánh dấu một dự án, hoặc chọn tất cả.', keys: 'Bạn đã có đủ số khóa mà gói cho phép. Hãy gỡ bớt một khóa trước.', links: 'Bạn đã có đủ số liên kết mà gói của bạn cho phép. Hãy gỡ bớt một liên kết trước.', members: 'Dự án này đã đủ số người cùng sửa hoặc được mời mà gói của bạn cho phép. Hãy gỡ bớt một người trước.', other: 'Đăng nhập không thành công. Bạn thử lại nhé.',
       had: 'Bạn đã dùng cái này rồi. Mỗi tài khoản chỉ dùng được một lần.', full: 'Hiện chưa còn chỗ cho thêm một tài khoản Premium. Bạn chưa mất gì, hãy thử lại sau.', bad_code: 'Không có mã này, hoặc mã đã dùng hết hay đã hết hạn. Bạn xem lại mã nhé.', no_end: 'Tài khoản này đã có Premium không thời hạn.', no_room: 'Hết chỗ cho thêm một tài khoản. Lời mời chưa dùng cũng được tính.',
     } as Record<string, string>,
     programs: 'Chương trình và khóa', programsText: 'Chương trình có thể làm việc với dự án của bạn mà không cần trình duyệt: một agent như Claude hay Codex, hoặc script của riêng bạn. Bạn chọn dự án nào, và mỗi chương trình chỉ xem hay được sửa nữa. Bạn gỡ ở đây thì chương trình đó hết quyền ngay.',
@@ -99,6 +109,15 @@ const W = {
     reads: 'Những gì chương trình đọc sẽ tới người làm ra nó, và tới công ty có model mà nó dùng.', before: 'Bạn đã cho phép chương trình này trước đây. Lựa chọn lần này thay cho lần trước.', allow: 'Cho phép', deny: 'Không',
     allowed: 'Đã cho phép', denied: 'Không cho phép', goesBack: (n: string) => `Câu trả lời của bạn đang tới ${n}. Chương trình đó sẽ cho biết đã kết nối hay chưa.`, backTo: (n: string) => `Quay lại ${n}`,
     notConnected: 'Chưa kết nối được', notConnectedText: 'Việc này không thành công hoặc đã quá lâu. Bạn hãy bắt đầu lại trong chương trình đã đưa bạn tới đây.', technical: (code: string) => `Lý do được báo: ${code}`,
+    sharing: 'Chia sẻ', sharingText: 'Cho người khác vào một dự án của bạn. Có liên kết thì họ xem được, có lời mời thì họ cùng sửa với bạn. Bạn gỡ ở đây thì họ hết quyền ngay.', project: 'Dự án', noProject: 'Bạn chưa có dự án nào. Hãy tạo một dự án trong Studio trước.',
+    links: 'Liên kết để xem', linksText: 'Ai có liên kết đều xem được dự án trong Studio, không cần tài khoản. Họ không sửa được gì. Họ không thấy ghi chú, các phiên bản cũ hay những gì bạn đã xóa. Để hiện một model, Studio gửi file của nó tới trình duyệt của họ, nên họ có thể giữ lại một bản.',
+    everyModel: 'Cho xem cả model “Chỉ dùng ở đây”', everyText: 'Model mới nào cũng mang dấu này cho tới khi bạn đổi trong Studio: bảng Tài nguyên, mục Quyền sử dụng. Nếu không đánh dấu vào đây, những model đó không hiện.', withAll: 'mọi model', noOnlyHere: 'không gồm model “Chỉ dùng ở đây”',
+    makeLink: 'Tạo liên kết', linkMade: 'Gửi liên kết này đi. Nó chỉ hiện một lần. Ai có liên kết đều xem được cho tới khi hết hạn hoặc bạn gỡ.', openLinks: 'Liên kết của bạn',
+    members: 'Người cùng sửa với bạn', membersText: 'Họ thấy và sửa được những gì trong dự án: model, ghi chú, nhân vật, thiết lập. Họ không xóa hẳn, không đặt lại dự án, không đổi quyền sử dụng của model và không cho người khác vào được. Họ có thể giữ bản sao của model, nên bạn chỉ mời người mình tin. Những gì họ thêm được tính vào dung lượng của bạn.',
+    membersAccount: 'Họ cần có tài khoản ở đây. Chủ Studio này là người mời người mới.', membersPremium: 'Cần có Premium. Không có Premium thì những người bạn đã cho vào trước đây chỉ xem.', notYet: 'chưa vào',
+    withYou: 'Được chia sẻ với bạn', ofWhom: (n: string) => `dự án của ${n}`, stop: 'Rời dự án', openIt: 'Mở',
+    linkOver: 'Liên kết này không còn dùng được', linkOverText: 'Liên kết đã bị gỡ hoặc đã hết hạn. Bạn hãy xin người gửi một liên kết mới.',
+    joinTitle: (project: string, of: string) => `Cùng sửa ${project} với ${of}?`, joinText: (of: string) => `Đây là dự án của ${of}. Những gì bạn lưu ở đó, ${of} có ngay, kèm tên bạn. Những gì bạn thêm vẫn ở lại dự án khi bạn rời đi. Bạn rời dự án ở trang Chia sẻ.`, joinDo: 'Tham gia',
     plan: 'Gói', plans: { free: 'Free', premium: 'Premium', owner: 'Chủ máy chủ' }, until: (d: string) => `đến ${d}`, noEnd: 'không có ngày kết thúc', over: (d: string, stay: string) => `đã hết ngày ${d}; hạn mức của gói còn giữ đến ${stay}`,
     more: 'Nhận Premium', trial: (n: number) => `Dùng thử ${n} ngày`, trialText: 'Không cần thẻ, mỗi tài khoản một lần. Hết hạn thì bạn về gói Free và không mất gì: phần vượt hạn mức vẫn còn, bạn vẫn xem, tải về hoặc xóa được, chỉ không thêm vào được.',
     haveCode: 'Bạn có mã', useCode: 'Dùng mã', brought: (n: number) => `Một người bạn đã rủ bạn vào đây. Khi bạn lưu dự án đầu tiên, trong vòng một ngày mỗi người được tặng ${n} tháng Premium.`,
@@ -122,8 +141,8 @@ const W = {
     everybody: 'Các tài khoản', since: (d: string) => `từ ${d}`, blocked: 'đã đóng', leaving: 'đang xóa', block: 'Đóng', unblock: 'Mở lại', give: 'Tặng Premium', months: (n: number) => `${n} tháng`, endPremium: 'Dừng Premium',
     room: (a: string, b: string) => `Mọi người đang dùng: ${a}. Đã hứa: ${b}.`, language: 'English',
     data: h`<p>Studio trên trang này do một người vận hành, cho những người bạn được mời. Trang này nói Studio lưu gì về bạn.</p>
-      <h2>Lưu những gì</h2><ul><li>Tên, địa chỉ email và địa chỉ ảnh đại diện của bạn, đúng như Google hoặc GitHub đưa khi bạn đăng nhập. Không bao giờ có mật khẩu, và không giữ khóa nào vào tài khoản của bạn ở đó.</li><li>Lần đăng nhập gần nhất và trình duyệt đã dùng, để bạn xem và kết thúc được. Không lưu địa chỉ Internet của bạn.</li><li>Những gì bạn làm: dự án, model, nhân vật, ghi chú.</li><li>Chương trình bạn kết nối và khóa bạn tạo: tên, dùng cho dự án nào, có được sửa hay không, ngày dùng gần nhất, và số lượt gọi mỗi ngày trong một tháng. Với khóa thì chỉ lưu dấu vân tay của nó.</li><li>Bạn có Premium khi nào và nhờ đâu, và ai đã rủ bạn vào, nếu có. Người đó biết việc này qua tháng Premium họ được tặng.</li></ul>
-      <h2>Để làm gì</h2><p>Để cho bạn vào và giữ công sức của bạn. Không bán, không dùng cho quảng cáo, không đưa cho ai. Không có theo dõi. Chủ máy chủ thấy tên, địa chỉ, gói và mức dùng của bạn. Trang của họ không mở được dự án của bạn. Chương trình do chính bạn kết nối, như Claude hay Codex, đọc được những dự án bạn chọn, và sửa được nếu bạn cho phép. Những gì nó đọc sẽ tới người làm ra nó. Bạn dừng việc đó trong trang Chương trình và khóa.</p>
+      <h2>Lưu những gì</h2><ul><li>Tên, địa chỉ email và địa chỉ ảnh đại diện của bạn, đúng như Google hoặc GitHub đưa khi bạn đăng nhập. Không bao giờ có mật khẩu, và không giữ khóa nào vào tài khoản của bạn ở đó.</li><li>Lần đăng nhập gần nhất và trình duyệt đã dùng, để bạn xem và kết thúc được. Không lưu địa chỉ Internet của bạn.</li><li>Những gì bạn làm: dự án, model, nhân vật, ghi chú.</li><li>Chương trình bạn kết nối và khóa bạn tạo: tên, dùng cho dự án nào, có được sửa hay không, ngày dùng gần nhất, và số lượt gọi mỗi ngày trong một tháng. Với khóa thì chỉ lưu dấu vân tay của nó.</li><li>Bạn cho ai vào dự án nào, và ngày gần nhất có người dùng liên kết bạn tạo. Với liên kết thì chỉ lưu dấu vân tay của nó. Ai vào bằng liên kết mà không có tài khoản thì không lưu gì thêm về họ; trình duyệt của họ giữ liên kết trong một cookie.</li><li>Bạn có Premium khi nào và nhờ đâu, và ai đã rủ bạn vào, nếu có. Người đó biết việc này qua tháng Premium họ được tặng.</li></ul>
+      <h2>Để làm gì</h2><p>Để cho bạn vào và giữ công sức của bạn. Không bán, không dùng cho quảng cáo, không đưa cho ai. Không có theo dõi. Chủ máy chủ thấy tên, địa chỉ, gói và mức dùng của bạn. Trang của họ không mở được dự án của bạn. Chương trình do chính bạn kết nối, như Claude hay Codex, đọc được những dự án bạn chọn, và sửa được nếu bạn cho phép. Những gì nó đọc sẽ tới người làm ra nó. Bạn dừng việc đó trong trang Chương trình và khóa. Ai có liên kết của bạn sẽ thấy tên bạn và dự án đó. Những người cùng sửa một dự án thấy tên nhau bên cạnh việc mỗi người đã làm. Bạn dừng việc đó trong trang Chia sẻ.</p>
       <h2>Ở đâu và bao lâu</h2><p>Trên máy chủ riêng của chủ máy chủ, ở Việt Nam. Có bản sao đã mã hóa rời khỏi máy chủ: tới máy tính của chủ máy chủ, và tới Cloudflare, nơi chuyển trang này và không đọc được các bản sao. Dữ liệu của bạn được giữ đến khi bạn xóa. Các bản sao lưu sẽ hết sau khoảng một tháng.</p>
       <h2>Bạn làm được gì</h2><p>Trong trang Tài khoản, bạn xem được, tải về được tất cả và xóa được tài khoản. Bạn rút lại sự đồng ý bất cứ lúc nào bằng cách xóa tài khoản.</p>
       <h2>Khi có gì không ổn</h2><p>Nếu ở đây có thứ thuộc về bạn mà không nên có, hoặc nếu bạn tìm thấy lỗ hổng của máy chủ, hãy viết cho chủ máy chủ:`,
@@ -149,7 +168,7 @@ function page(a: Around, title: string, body: Html, to?: string) {
   return (
     '<!doctype html>' +
     h`<html lang="${a.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${to && h`<meta http-equiv="refresh" content="0;url=${to}">`}<title>${title} · AAA Studio</title><link rel="stylesheet" href="/people.css">
-<header><a class="brand" href="${a.lang === 'vi' ? '/vi' : '/'}">AAA Studio</a><nav>${a.person && [h`<a href="/studio">${w.studio}</a><a href="/account">${w.account}</a><a href="/programs">${w.programs}</a>`, a.person.role === 'owner' && h`<a href="/people">${w.people}</a>`]}<a href="${other(a)}" lang="${a.lang === 'vi' ? 'en' : 'vi'}">${w.language}</a>${a.person && h`<form method="post" action="/sign-out"><button>${w.signOut}</button></form>`}</nav></header>
+<header><a class="brand" href="${a.lang === 'vi' ? '/vi' : '/'}">AAA Studio</a><nav>${a.person && [h`<a href="/studio">${w.studio}</a><a href="/account">${w.account}</a><a href="/programs">${w.programs}</a><a href="/sharing">${w.sharing}</a>`, a.person.role === 'owner' && h`<a href="/people">${w.people}</a>`]}<a href="${other(a)}" lang="${a.lang === 'vi' ? 'en' : 'vi'}">${w.language}</a>${a.person && h`<form method="post" action="/sign-out"><button>${w.signOut}</button></form>`}</nav></header>
 <main><h1>${title}</h1>${body}</main></html>`.html
   )
 }
@@ -304,3 +323,37 @@ ${v.keys.length > 0 && h`<ul class="rows">${v.keys.map((k) => h`<li><span>${k.na
 <form class="stack" method="post" action="/programs"><label>${w.keyFor}<input name="name" maxlength="80" required></label><label>${w.lives}<select name="days">${LIVES.map((n) => h`<option value="${n}"${n === 90 && h` selected`}>${w.inDays(n)}</option>`)}</select></label>${which(w, v.all)}${lets(w, plan === PLANS.free)}<button class="go" name="do" value="make">${w.makeKey}</button></form></section>
 <section><h2>${w.calls}</h2><dl>${bar(w, w.today, v.calls, plan?.calls, (n) => n.toLocaleString(lang))}</dl><p class="small">${w.callsText}</p></section>`)
 }
+
+export interface SharingView {
+  own: Named[]
+  links: Link[]
+  members: Member[]
+  /** What others share with this person to edit. */
+  theirs: { id: string; project: string; name: string; of: string; edits: boolean }[]
+  /** The project the page was opened for. */
+  project?: string
+  /** The address that was just made. */
+  link?: string
+  invitation?: string
+  error?: string
+}
+export function sharingPage(a: Around & { person: Person }, v: SharingView) {
+  const { lang, person } = a, w = W[lang], most = planOf(person.plan)?.members
+  const project = h`<label>${w.project}<select name="project">${v.own.map((p) => h`<option value="${p.id}"${p.id === v.project && h` selected`}>${p.name}</option>`)}</select></label>`
+  const act = (id: string, what: string, words: string) => h`<form method="post" action="/sharing"><input type="hidden" name="id" value="${id}"><button name="do" value="${what}">${words}</button></form>`
+  const made = (words: string, address?: string) => address && h`<p role="status">${words}</p><p class="link"><code>${address}</code></p>`
+  return page(a, w.sharing, h`<p>${w.sharingText}</p>${alarm(w, v.error)}
+<section><h2>${w.links}</h2><p>${w.linksText}</p>${made(w.linkMade, v.link)}
+${v.links.length > 0 && h`<h3>${w.openLinks}</h3><ul class="rows">${v.links.map((l) => h`<li><span>${l.note}<small>${names(w, [l.project], v.own)}, ${l.everyModel ? w.withAll : w.noOnlyHere}, ${w.ends(day(l.until, lang))}, ${l.used ? w.usedOn(day(l.used, lang)) : w.usedNever}</small></span>${act(l.id, 'unlink', w.remove)}</li>`)}</ul>`}
+${v.own.length ? h`<form class="stack" method="post" action="/sharing">${project}<label>${w.codeFor}<input name="note" maxlength="80" required></label><label>${w.lives}<select name="days">${LINKS.days.map((n) => h`<option value="${n}"${n === 30 && h` selected`}>${w.inDays(n)}</option>`)}</select></label><label class="tick"><input type="checkbox" name="every" value="yes"><span>${w.everyModel}<small>${w.everyText}</small></span></label><button class="go" name="do" value="link">${w.makeLink}</button></form>` : h`<p>${w.noProject}</p>`}</section>
+<section><h2>${w.members}</h2><p>${w.membersText}</p><p>${most === 0 ? w.membersPremium : w.membersAccount}</p>${made(w.made, v.invitation)}
+${v.members.length > 0 && h`<ul class="rows">${v.members.map((m) => h`<li><span>${m.name ?? m.note}<small>${m.name && `${m.note}, `}${names(w, [m.project], v.own)}${!m.name && `, ${w.notYet}, ${w.ends(day(m.until, lang))}`}</small></span>${act(m.id, 'remove', m.name ? w.remove : w.withdraw)}</li>`)}</ul>`}
+${most !== 0 && v.own.length > 0 && h`<form class="stack" method="post" action="/sharing">${project}<label>${w.forWhom}<input name="note" maxlength="80" required></label><button class="go" name="do" value="invite">${w.make}</button></form>`}</section>
+${v.theirs.length > 0 && h`<section><h2>${w.withYou}</h2><ul class="rows">${v.theirs.map((t) => h`<li><span><a href="/studio?project=${t.project}">${t.name}</a><small>${w.ofWhom(t.of)}, ${t.edits ? w.isEdit : w.isLook}</small></span>${act(t.id, 'leave', w.stop)}</li>`)}</ul></section>`}`)
+}
+export const joinPage = (a: Around, { of, name }: { of: string; name: string }) => {
+  const w = W[a.lang]
+  return page(a, w.joinTitle(name, of), h`<p>${w.joinText(of)}</p><form method="post" action="${a.here}"><button class="go" name="do" value="join">${w.joinDo}</button></form>`)
+}
+/** A link or an invitation that opens nothing. */
+export const overPage = (a: Around, what: 'look' | 'join') => page(a, W[a.lang].linkOver, h`<p>${what === 'look' ? W[a.lang].linkOverText : W[a.lang].errors.bad_invite}</p>`)

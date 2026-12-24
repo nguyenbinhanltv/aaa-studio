@@ -169,7 +169,8 @@ async function servers(wanted: Map<string, string>, origin: string) {
   if (who && !/^\S+@\S+$/.test(contact)) stop('AAA_CONTACT is not an e-mail address')
   const accounts = openAccounts(at), sign = who && signIn(who, at.database)
   const people = sign && doors({ sign, home: accounts.of, origin, contact, refuse, say })
-  const homeOf = people ? (req: IncomingMessage): Account => accounts.of(people.who(req).id) : (): Account => accounts.of(tenant)
+  const accountOf = people ? people.accountOf : (): Account => accounts.of(tenant)
+  const homeOf = people ? people.homeOf : (): Account => accounts.of(tenant)
   eachNight(async () => {
     if (people) return 'tidied: ' + ((await people.night()) ?? 'another server does it')
     const { tidy } = (await api('tidy.ts')) as typeof import('../api/tidy.ts')
@@ -179,8 +180,9 @@ async function servers(wanted: Map<string, string>, origin: string) {
   const own: Step = (req, res, next) => {
     const path = decode((req.url ?? '').split('?')[0])
     const want = wanted.get(path)
-    if (!want || (req.method !== 'GET' && req.method !== 'HEAD')) return next()
-    homeOf(req)
+    const account = accountOf(req)
+    if (!want || !account || (req.method !== 'GET' && req.method !== 'HEAD')) return next()
+    account
       .own(path.slice(1))
       .then((file) => (file?.hash === want ? sendKept(req, res, file, 'model/gltf-binary') : next()))
       .catch(next)

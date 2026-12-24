@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type pg from 'pg'
 import { Fault } from './db.ts'
-import type { Person } from './people.ts'
+import { inTurn, type Person } from './people.ts'
 import { A_MINUTE, planOf } from './plans.ts'
 
 /** Who calls without a browser, and what the person gave it: which projects, null for all of them, and whether it may edit. */
@@ -64,23 +64,12 @@ export class Programs {
   /** The key itself, told once. */
   async make({ id, plan }: Person, { name, projects, edits, days }: Gift & { name: string; days: number }) {
     const secret = KEY + randomBytes(32).toString('base64url'), most = planOf(plan)?.keys
-    const c = await this.#pool.connect()
-    try {
-      // One after the other: two at once would both see room for one.
-      await c.query('begin')
-      await c.query('select 1 from people.accounts where id=$1 for update', [id])
-      const { rowCount } = await c.query(
+    const { rowCount } = await inTurn(this.#pool, id, (c) =>
+      c.query(
         `insert into people.keys(account,name,hash,projects,edits,until) select $1,$2,$3,$4,$5,now()+make_interval(days=>$6)
-         where $7::int is null or (select count(*) from people.keys where account=$1 and until>now())<$7`, [id, name, sha(secret, 'hex'), projects, edits, days, most ?? null])
-      await c.query('commit')
-      if (!rowCount) throw new Fault('PLAN_KEYS')
-      return secret
-    } catch (e) {
-      await c.query('rollback').catch(() => {})
-      throw e
-    } finally {
-      c.release()
-    }
+         where $7::int is null or (select count(*) from people.keys where account=$1 and until>now())<$7`, [id, name, sha(secret, 'hex'), projects, edits, days, most ?? null]))
+    if (!rowCount) throw new Fault('PLAN_KEYS')
+    return secret
   }
   letKey = (account: string, id: string, edits: boolean) => this.#rows('update people.keys set edits=$3 where account=$1 and id=$2', account, id, edits)
   remove = (account: string, id: string) => this.#rows('delete from people.keys where account=$1 and id=$2', account, id)

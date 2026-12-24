@@ -13,9 +13,17 @@ export interface KeptFile {
   hash: string
   bytes: number
 }
+/** A project in the list. `of`: whose it is, when it is not the reader's own, and what they may do there (sharing.ts). */
+export interface Row {
+  id: string
+  name: string
+  models: number
+  of?: string
+  may?: 'look' | 'edit'
+}
 export interface Home {
   /** The projects made in the Studio, in the order they were made. */
-  projects(): Promise<{ id: string; name: string; models: number }[]>
+  projects(): Promise<Row[]>
   create(input: unknown): Promise<{ id: string; name: string }>
   /** One command to a project's working document (editor.ts); without one, the document. */
   editor(input: unknown, project: string, by: unknown): Promise<unknown>
@@ -25,6 +33,7 @@ export interface Home {
   /** Where the saves are heard of; the store's folder on a person's computer. */
   saves?: Source
   notes(project: string, legacy: boolean): Notes
-  workshop(req: IncomingMessage, res: ServerResponse, at: { project: string; rest: string; search: string }): Promise<void>
+  /** `only`: nothing but the finished characters with these files, to look at (shared.ts). */
+  workshop(req: IncomingMessage, res: ServerResponse, at: { project: string; rest: string; search: string; only?: ReadonlySet<string> }): Promise<void>
 }
 export type HomeOf = (req: IncomingMessage) => Home

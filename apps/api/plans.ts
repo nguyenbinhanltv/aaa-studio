@@ -16,10 +16,13 @@ export interface Plan {
   /** Calls of the account's programs on one day (programs.ts), and the keys it may have for them. */
   calls: number
   keys: number
+  /** Links to look at a project, all of them together; and people who may edit one with its owner (sharing.ts). */
+  links: number
+  members: number
 }
 export const PLANS = {
-  free: { projects: 2, storage: 500 * MB, file: 25 * MB, characters: 1, history: { last: 10 }, bin: 7, calls: 300, keys: 1 },
-  premium: { projects: 30, storage: 10 * GB, file: 90 * MB, characters: 20, history: { days: 90 }, bin: 30, calls: 5000, keys: 5 },
+  free: { projects: 2, storage: 500 * MB, file: 25 * MB, characters: 1, history: { last: 10 }, bin: 7, calls: 300, keys: 1, links: 1, members: 0 },
+  premium: { projects: 30, storage: 10 * GB, file: 90 * MB, characters: 20, history: { days: 90 }, bin: 30, calls: 5000, keys: 5, links: 100, members: 5 },
 } satisfies Record<string, Plan>
 /** The owner of the server is held to nothing, and nothing of theirs is tidied away. */
 export type PlanName = keyof typeof PLANS | 'owner'
@@ -49,4 +52,6 @@ export const NEARLY = 0.8
 export const A_MINUTE = 120
 /** How long a key can live, in days. */
 export const LIVES = [30, 90, 365]
+/** How long a link to look can live, in days, and what is read through one on a day at most. */
+export const LINKS = { days: [7, 30, 90, 365], bytes: 3 * GB }
 export const days = (n: number) => n * DAY

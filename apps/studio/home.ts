@@ -4,11 +4,12 @@ import type { Project } from '../../packages/project-api'
 import './ui/page-theme'
 import { projectErrorWords } from './project/errors'
 import { lastOpened, whenOpened } from './project/opened'
+import type { SharedRow } from './project/shared'
 
 // The project page (UX6): a card per project, the last opened one first, and the card that makes a new one. It loads
 // nothing of the Studio; the panel Tài nguyên comes when it is asked for.
 
-type Row = Project & { models?: number }
+type Row = Project & SharedRow & { models?: number }
 const installed: Project[] = import.meta.env.STUDIO_PACKAGES
 const message = document.querySelector<HTMLElement>('#home-hint')!
 const template = document.querySelector<HTMLTemplateElement>('#project-card')!
@@ -56,7 +57,9 @@ function row(p: Row) {
   if (id) twin.textContent = t('Project id: {id}', { id })
   const count = p.assets === undefined ? (p.models ? tn('{n} model', '{n} models', p.models) : t('No model yet')) : tn('{n} asset', '{n} assets', p.assets)
   const at = opened[p.id]
-  card.querySelector('[data-about]')!.textContent = count + ' · ' + (at ? t('Opened {at}', { at: whenOpened(at) }) : t('Not opened in this browser yet'))
+  const whose = p.of && (p.may === 'edit' ? t('{owner}’s, you may edit', { owner: p.of }) : t('{owner}’s, only to look at', { owner: p.of })) + ' · '
+  manage.hidden = p.may === 'look'
+  card.querySelector('[data-about]')!.textContent = (whose || '') + count + ' · ' + (at ? t('Opened {at}', { at: whenOpened(at) }) : t('Not opened in this browser yet'))
   launch.setAttribute('aria-label', t('Open the project {name}', { name: called }))
   manage.setAttribute('aria-label', t('Assets of {name}', { name: called }))
   const url = new URL(p.entry, location.origin)
@@ -85,7 +88,7 @@ let names: string[] = []
 const plain = (name: string) => name.trim().normalize('NFC').toLocaleLowerCase('vi')
 /** All cards, the last opened first; one main button on the page: open that project, or make the first one. */
 function show(projects: Row[]) {
-  names = projects.map((p) => plain(p.name))
+  names = projects.filter((p) => !p.of).map((p) => plain(p.name))
   const cards = projects
     .map((p, i) => ({ p, i }))
     .sort((a, b) => (opened[b.p.id] ?? 0) - (opened[a.p.id] ?? 0) || a.i - b.i)

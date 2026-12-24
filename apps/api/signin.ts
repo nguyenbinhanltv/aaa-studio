@@ -23,6 +23,7 @@ import type { Account } from './account.ts'
 import { People } from './people.ts'
 import { Premium } from './premium.ts'
 import { Programs } from './programs.ts'
+import { Sharing } from './sharing.ts'
 
 export const PROVIDERS = ['google', 'github'] as const
 export type Provider = (typeof PROVIDERS)[number]
@@ -136,6 +137,6 @@ export function signIn(at: SignInAt, database: string) {
       account: { create: { before: noKeys }, update: { before: noKeys } },
     },
   })
-  return { auth, people, premium: (home: (id: string) => Account) => new Premium(pool, people, home), programs: new Programs(theirs, resource), resource, providers: PROVIDERS.filter((p) => at[p]), close: () => Promise.all([pool.end(), theirs.end()]) }
+  return { auth, people, premium: (home: (id: string) => Account) => new Premium(pool, people, home), programs: new Programs(theirs, resource), sharing: new Sharing(pool), resource, providers: PROVIDERS.filter((p) => at[p]), close: () => Promise.all([pool.end(), theirs.end()]) }
 }
 export type SignIn = ReturnType<typeof signIn>

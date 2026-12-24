@@ -107,16 +107,17 @@ async function levelsOf(root,avatar,hash){
   return levels.filter(l=>Number.isFinite(l.distance)&&there.has(l.name)).map(l=>({...l,at:there.get(l.name).at}));
  }catch{return [];}
 }
-async function serveVersions(req,res,{project,m,index,root}){
+async function serveVersions(req,res,{project,m,index,root,only}){
  const base=baseOf(project),[,avatar,n,what]=m,version=Number(n),method=req.method;
  const want=what==='/pick'?'POST':'GET';
  if(method!==want&&!(want==='GET'&&method==='HEAD'))return refuse(res,'method_not_allowed');
  if(!index)return refuse(res,'store_busy');
  try{
   const out=await index(async s=>{
-   if(!avatar)return Promise.all((await avatarIndex(s,project)).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root)));
+   if(!avatar)return Promise.all((await avatarIndex(s,project)).map(r=>only?{...r,versions:r.versions.filter(v=>only.has(v.hash))}:r).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root)));
    if(want==='GET'){
     const {hash,bytes}=await avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];
+    if(only&&!only.has(hash))throw new Fault('NOT_FOUND');
     if(!level)return {kept:{files:s.files,name:objectOf(project,hash),hash,bytes}};
     const l=(await levelsOf(root,avatar,hash))[level-1];if(!l)throw new Fault('NOT_FOUND');
     const etag=`"${hash}-lod${level}-${Math.round(l.at)}"`;
@@ -147,14 +148,16 @@ function refusedByTable(method,project,rest){
 }
 
 /** Serve one request on this process. index(fn) runs fn with an open Store (or skips when none can be had); `root`: where the
- *  project's characters stand, a folder or a shelf (store/folders.mjs). */
-export async function serveAvatars(req,res,{project,rest='',search='',callback,index,root:at=avatarRoot(project)}){
+ *  project's characters stand, a folder or a shelf (store/folders.mjs). `only`: for somebody who looks at the project, the
+ *  finished versions with these files and nothing else. */
+export async function serveAvatars(req,res,{project,rest='',search='',callback,index,only,root:at=avatarRoot(project)}){
  const root=shelfOf(at);
  const no=refusedByTable(req.method,project,rest);
  if(no)return refuse(res,no);
  const m=VERSIONS.exec(rest);
+ if(only&&(!m||!['GET','HEAD'].includes(req.method)))return refuse(res,'look_only');
  // The versions are read once the writes that came before have reached the index (it follows each answer).
- if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index,root}));
+ if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index,root,only}));
  const write=!['GET','HEAD'].includes(req.method);
  if(!write)return serveEngine(req,res,{project,rest,search,callback,index,root});
  const job=serveEngine(req,res,{project,rest,search,callback,index,root});
