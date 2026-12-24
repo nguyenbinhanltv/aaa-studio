@@ -51,7 +51,7 @@ const W = {
     allowed: 'Allowed', denied: 'Not allowed', goesBack: (n: string) => `Your answer is on its way to ${n}. It says there whether it is connected.`, backTo: (n: string) => `Back to ${n}`,
     bringTitle: (n: string) => `Bring ${n} here?`, bringText: (p: string) => `${p} wants to bring a project from the Studio on your computer into your account here. It becomes a new project.`,
     bringSure: 'Say yes only if you asked for this yourself, just now. Files are taken only after your yes.', bringEmpty: (p: string) => `${p} is about to send the list of what comes. Then you read it here and decide.`,
-    calledThere: 'Its name there', contains: 'What comes', theDocument: 'The project itself: sounds, presets, effects, names', together: 'Together', madeWith: 'Saved with Studio', whoSends: 'Brought by', noModels: 'No model comes with it.',
+    calledThere: 'Its name there', contains: 'What comes', theDocument: 'The project itself: sounds, presets, effects, names', together: 'Together', madeWith: 'Saved with Studio', whoSends: 'Program', noModels: 'No model comes with it.',
     scopes: { private: 'Only here', 'local-test': 'For tests here only', redistributable: 'May be shared' } as Record<string, string>, stays: 'Models marked "Only here" keep that mark: nobody else sees them unless you choose so.', noMaker: 'maker not named',
     bringYes: 'Yes, bring it', bringNo: 'No', bringStop: 'Stop it', cameTitle: (n: string) => `${n} is here`, cameText: 'All of it arrived. Agents only look at it until you allow more in the Studio: panel Assets, Agents.', openProject: 'Open the project',
     comingTitle: (n: string) => `${n} is on its way`, comingText: (n: number) => (n === 0 ? 'You said yes, and every file is here. The project is made in a moment.' : `You said yes. ${n === 1 ? 'One file is' : `${n} files are`} still to come. You can close this page.`),
@@ -132,7 +132,7 @@ const W = {
     allowed: 'Đã cho phép', denied: 'Không cho phép', goesBack: (n: string) => `Câu trả lời của bạn đang tới ${n}. Chương trình đó sẽ cho biết đã kết nối hay chưa.`, backTo: (n: string) => `Quay lại ${n}`,
     bringTitle: (n: string) => `Đưa ${n} lên đây?`, bringText: (p: string) => `${p} muốn đưa một dự án từ Studio trên máy của bạn vào tài khoản này. Đó sẽ là một dự án mới.`,
     bringSure: 'Chỉ đồng ý nếu chính bạn vừa yêu cầu việc này. Tệp chỉ được nhận sau khi bạn đồng ý.', bringEmpty: (p: string) => `${p} sắp gửi danh sách những gì sẽ tới. Khi có danh sách, bạn đọc ở đây rồi quyết định.`,
-    calledThere: 'Tên trên máy của bạn', contains: 'Những gì sẽ tới', theDocument: 'Bản thân dự án: âm thanh, preset, hiệu ứng, tên', together: 'Tổng cộng', madeWith: 'Lưu bằng Studio', whoSends: 'Người gửi', noModels: 'Không có model nào đi kèm.',
+    calledThere: 'Tên trên máy của bạn', contains: 'Những gì sẽ tới', theDocument: 'Bản thân dự án: âm thanh, preset, hiệu ứng, tên', together: 'Tổng cộng', madeWith: 'Lưu bằng Studio', whoSends: 'Chương trình', noModels: 'Không có model nào đi kèm.',
     scopes: { private: 'Chỉ dùng ở đây', 'local-test': 'Chỉ để thử ở đây', redistributable: 'Được chia sẻ' } as Record<string, string>, stays: 'Model ghi “Chỉ dùng ở đây” vẫn giữ dấu đó: không ai khác thấy chúng, trừ khi bạn chọn.', noMaker: 'chưa ghi tác giả',
     bringYes: 'Đồng ý, đưa lên', bringNo: 'Không', bringStop: 'Dừng lại', cameTitle: (n: string) => `${n} đã ở đây`, cameText: 'Mọi thứ đã tới đủ. Agent chỉ xem được dự án này cho tới khi bạn cho phép sửa trong Studio: bảng Tài nguyên, mục Agent.', openProject: 'Mở dự án',
     comingTitle: (n: string) => `${n} đang được đưa lên`, comingText: (n: number) => (n === 0 ? 'Bạn đã đồng ý và mọi tệp đã tới. Dự án sẽ có ngay.' : `Bạn đã đồng ý. Còn ${n} tệp chưa tới. Bạn có thể đóng trang này.`),
@@ -362,16 +362,18 @@ export interface ArrivingView extends Delivery {
   left: number
   error?: string
 }
-/** Where the person says yes to a project that comes from their computer. What a program says of it is only text here. */
+/** Where the person says yes to a project that comes from their computer. What a program says of it is only text here, and
+ *  each name stands for itself: one written from right to left turns nothing around it. */
 export function arrivingPage(a: Around & { person: Person }, v?: ArrivingView) {
   const w = W[a.lang]
   if (!v) return page(a, w.noBring, h`<p>${w.noBringText}</p>`)
   const { list, name, program, state } = v, act = (what: string, words: string, more?: Html) => h`<button${more} name="do" value="${what}">${words}</button>`
+  const big = (bytes: number) => (bytes < 1e5 ? `< ${size(1e5, a.lang)}` : size(bytes, a.lang)) // never "0 MB" for something that comes
   const form = (inner: Html) => h`<form method="post" action="/arriving/${v.id}">${inner}</form>`
   const models = list?.models ?? [], sum = new Map([...(list ? [list.document] : []), ...models].map((f) => [f.hash, f.bytes]))
   const comes = list && h`<h2>${w.contains}</h2>
-<ul class="rows"><li><span>${w.theDocument}</span><small>${size(list.document.bytes, a.lang)}</small></li>${models.map((m) => h`<li><span>${m.label}<small>${w.scopes[m.rights.scope]}, ${m.rights.author || w.noMaker}${m.rights.licence && `, ${m.rights.licence}`}</small></span><small>${size(m.bytes, a.lang)}</small></li>`)}</ul>${!models.length && h`<p>${w.noModels}</p>`}
-<dl>${list.name !== name && h`<div><dt>${w.calledThere}</dt><dd>${list.name}</dd></div>`}<div><dt>${w.together}</dt><dd>${size([...sum.values()].reduce((x, y) => x + y, 0), a.lang)}</dd></div><div><dt>${w.madeWith}</dt><dd>${list.studio}</dd></div></dl>${models.some((m) => m.rights.scope === 'private') && h`<p class="small">${w.stays}</p>`}`
+<ul class="rows"><li><span>${w.theDocument}</span><small>${big(list.document.bytes)}</small></li>${models.map((m) => h`<li><span><bdi>${m.label}</bdi><small>${w.scopes[m.rights.scope]}, <bdi>${m.rights.author || w.noMaker}</bdi>${m.rights.licence && h`, <bdi>${m.rights.licence}</bdi>`}</small></span><small>${big(m.bytes)}</small></li>`)}</ul>${!models.length && h`<p>${w.noModels}</p>`}
+<dl>${list.name !== name && h`<div><dt>${w.calledThere}</dt><dd><bdi>${list.name}</bdi></dd></div>`}<div><dt>${w.together}</dt><dd>${big([...sum.values()].reduce((x, y) => x + y, 0))}</dd></div><div><dt>${w.madeWith}</dt><dd>${list.studio}</dd></div></dl>${models.some((m) => m.rights.scope === 'private') && h`<p class="small">${w.stays}</p>`}`
   const who = h`<dl><div><dt>${w.whoSends}</dt><dd>${program}</dd></div>${v.client && URL.canParse(v.client) && h`<div><dt>${w.comesFrom}</dt><dd><strong>${new URL(v.client).host}</strong></dd></div>`}</dl>`
   switch (state) {
     case 'open':

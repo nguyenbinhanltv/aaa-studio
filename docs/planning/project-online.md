@@ -1,6 +1,6 @@
 # A project goes online, through agents
 
-**Status: approved by the user on 2026-12-24; AX13 is under way.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17. Nothing here is built.
+**Status: approved by the user on 2026-12-24. AX13 is built: a hosted Studio can receive a new project ([what it settled](#what-ax13-settled)). Nothing sends one yet; that is AX14.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17.
 
 ## What the user gets
 
@@ -9,7 +9,7 @@ Both connections are in the agent: `aaa-studio` (this computer) and `aaa-studio-
 | You say | What happens |
 |---|---|
 | "Use AAA Studio: what would go online of my project Harbour? Send nothing yet." | A list with sizes, and what cannot go |
-| "Send my project Harbour online." | The program itself, not the agent, shows you what goes to which account and asks. After your yes it sends, and you get the link |
+| "Send my project Harbour online." | The agent gives you a link to a page of the site. You read there what comes and say yes. Then it sends, and you get the link to the project |
 | "I changed two sounds. Send it again." | Only what differs goes. What you changed online stays, and where both changed the same thing you are asked |
 | "Bring the online one back to this computer." | The same the other way (AX17) |
 
@@ -34,12 +34,12 @@ Each Studio gets one tool, and the agent carries a **ticket** from one to the ot
 
 1. **`send_project` here, without a ticket,** looks: what the project has, how large, what cannot go and why. It sends nothing.
 2. **`receive_project` there** says for which account, whether there is room, and opens a **delivery**: a place for this one project, with a ticket.
-3. **`send_project` here, with the ticket,** sends the list of contents. The server answers which files it does not have yet.
-4. **The program asks the user.** The question comes from the tool server through the client (MCP calls it elicitation), so the agent can neither write nor answer it: *"Send Harbour to the account Lan (l…@example.com) at studio3d.alandev.io.vn? 3 models, 41 MB. Marked Only here: Sword, Cloak."*
+3. **`send_project` here, with the ticket,** asks the site for which account the ticket is. When it is the user's own, it sends the list of contents.
+4. **The user says yes on the site,** signed in, to exactly this list: names, sizes, makers, and which models are marked Only here. The agent gives them the link and can neither write the page nor press the button. Another list needs another yes.
 5. **The files go straight from this computer to the site** over HTTPS, not through the agent and not through a conversation. A file the server has is not sent again, and after a break it goes on where it stopped.
 6. **The server puts everything in place at once,** in one transaction, or nothing. The answer has the link.
 
-For the agent that is three or four calls. A long upload does not hold a call: after 45 seconds the tool says how far it is, and the next call goes on.
+For the agent that is four or five calls. A long upload does not hold a call: after 45 seconds the tool says how far it is, and the next call goes on.
 
 **Why a ticket.** The program here has no sign-in of its own on the server, and should have none: a token on the disk would open the whole account to whoever reads the file. The other ways are worse: a key the user copies is a secret in a settings file; files inside MCP messages would fill the conversation and end at 1 MB; a sign-in of the local server would be a second one beside the client's. A ticket opens one delivery, can only bring and never read, and ends by itself.
 
@@ -89,10 +89,11 @@ It answers with the contents and sizes, what cannot go and why, where the projec
 |---|---|
 | `name` | For a new project |
 | `project` | Or the one it goes into, open to agents |
-| `delivery`, `keep` | For one that waits for answers: which side to keep, for each question |
-| `try` | Say what it would do, and write nothing |
+| `delivery` | One that was opened: how it stands |
+| `keep` | With AX15, for one that waits for answers: which side to keep, for each question |
+| `try` | With AX15: say what it would do, and write nothing |
 
-It answers with the delivery, the ticket (once), until when, for whom (name and shortened mail), the room that is left, the questions, and what arrived.
+It answers with the delivery, the ticket (once), until when, whose account it is, the page for the yes, how many files are missing, and at the end the link.
 
 **Room for the new tool here.** `save_skill_preset` and `save_shader_preset` become one `save_preset`, so it stays at 28. If the trial shows that agents choose or fill it worse, both stay, and the limit becomes 29. On the server there is room: 21 tools today.
 
@@ -100,9 +101,9 @@ It answers with the delivery, the ticket (once), until when, for whom (name and 
 
 ## What keeps it safe
 
-1. **The user says yes each time,** to the contents and to the account by name. A no, no answer, or a client that cannot ask sends nothing. Which programs show the question is the first thing AX13 finds out: [the documents](https://claude.com/docs/connectors/building/elicitation) name Claude Code in the terminal and in the desktop app's Code tab; they do not name Remote Control, and Codex's say only that it passes the question on.
-2. **Where the program cannot ask, the site does:** the tool gives a link, the signed-in user sees the same list and presses yes. That also works from the phone.
-3. **This computer sends to one account.** A ticket could come from somebody else's account, planted in a note or a shared project, and the files would go to them. So the first yes in a form fixes the account for this computer. A ticket of another one is refused, and only the user changes it, with a command. The way over the site (2) works only after that.
+1. **The user says yes each time, on the site.** They are signed in there and see the list; no file is taken before, and a no deletes the list. It works from the phone too. A question in the agent's program (MCP calls it elicitation) is no yes: a hook can answer it, and the server cannot tell ([tried](#what-ax13-settled)).
+2. **A yes is to one list.** When another list comes while they read, the old page says so and agrees to nothing.
+3. **This computer sends to one account.** A ticket could come from somebody else's account, planted in a note or a shared project. The yes on the site would then be that other person's, and the files would go to them. So this computer has to know which account is its user's, from the user and not from a program. AX14 decides how: a command the user types once, or their browser on this computer coming back from the page with a one-time word, as at a sign-in. A ticket for another account is refused before the list goes.
 4. **The address is not the agent's.** The tool sends to the site this copy is connected with. It takes no address, and a ticket holds none.
 5. **A ticket** is a random number of which the server keeps only the fingerprint. It is for one account, one program and one project, only for the files on the list the user saw, and never for reading. It ends an hour after the last file that came, at the latest after a day, and with the program's connection.
 6. **The server believes nothing.** The list has a form of its own with limits; every file is counted, hashed and checked as one that is added in the browser; a "may be shared" needs a maker and a licence again. No row and no name of a file is taken from outside.
@@ -116,12 +117,12 @@ It answers with the delivery, the ticket (once), until when, for whom (name and 
 |---|---|
 | `apps/api`, a new module **delivery** | The list of contents and its form; collecting it from a store; comparing; putting it in place through the functions a save uses. Works on both stores, which AX17 needs |
 | `apps/api/postgres`, the tenth script | A table `people.deliveries`: account, program, fingerprint of the ticket, project, list, state, until, result |
-| `apps/api/routes` | Rows for opening, looking at, answering and cancelling a delivery, so that the reference and the tools come from the one table |
-| `apps/host/programs.ts` | The door for files, `/api/v1/deliveries/<id>/…`, with the ticket in place of a key. Under `/api/v1`, because Cloudflare already leaves that alone |
-| `apps/host/pages.ts` | The page with the same question, and the deliveries of the last days on **Programs and keys**, each to be stopped |
+| `apps/api/routes` | No rows: only the tool opens a delivery, and the door speaks to one program, the other Studio. When AX15 needs them for a project that exists, they come then |
+| `apps/host/deliveries.ts` | The door for the list and the files, `/api/v1/deliveries/<id>/…`, with the ticket in place of a key. Under `/api/v1`, because Cloudflare already leaves that alone |
+| `apps/host/pages.ts` | The page where the user says yes, and the delivery under way on **Programs and keys**, to be stopped there |
 | `apps/mcp` | One module for each tool; the question; `save_preset` |
 | Local API | Sending runs here, since it holds the store. It stays awake while files are on their way |
-| Night's work on the server | Ended deliveries and the files that no row names; the list of contents after 30 days |
+| Night's work on the server | Deliveries that came to nothing, with every file of theirs; the list of contents after 30 days |
 
 **Limits:** one file 90 MB (Free 25 MB), storage, projects and characters by the plan, twice the storage on one day, 100 models. They are asked before the first byte goes. Files of a delivery do not count as calls of the day; the tools' calls do.
 
@@ -131,8 +132,8 @@ It answers with the delivery, the ticket (once), until when, for whom (name and 
 
 | Round | Contents | Done when |
 |---|---|---|
-| **AX13 · The question, and the place** | First, half a day of proof: a small tool that asks, in Claude Code (terminal, desktop app, Remote Control) and Codex, in automatic mode too. Then the server's side: table, door, `receive_project` for a **new** project with document and models, the page with the question, limits, the night's work | A script with a ticket brings a project of 3 models; the same answers from both stores, as `move.ts` compares them. Broken off after each step, sent twice, too large, a wrong file, another account's ticket, an ended one: nothing half done and a refusal in words |
-| **AX14 · Send it** | `send_project`: look, ask, send, go on after a break; the one account; `save_preset`; the skill, the agents' pages and [the page for people](../studio/ask-an-agent.md). Then a deploy, which the user decides | A project made here is online after one sentence and one yes, in both programs. A ticket planted in a note sends nothing. The lines between the two are cut in the middle of a 90 MB file, and it still arrives whole |
+| **AX13 · The question, and the place** (built) | First, half a day of proof: a small tool that asks, in Claude Code (terminal, desktop app, Remote Control) and Codex, in automatic mode too. Then the server's side: table, door, `receive_project` for a **new** project with document and models, the page with the question, limits, the night's work | A script with a ticket brings a project of 3 models; the same answers from both stores, as `move.ts` compares them. Broken off after each step, sent twice, too large, a wrong file, another account's ticket, an ended one: nothing half done and a refusal in words |
+| **AX14 · Send it** | How this computer knows its user's account (rule 3), first. Then `send_project`: look, send the list, wait for the yes, send, go on after a break; the one account; `save_preset`; the skill, the agents' pages and [the page for people](../studio/ask-an-agent.md). Then a deploy, which the user decides | A project made here is online after one sentence and one yes, in both programs. A ticket planted in a note sends nothing. The lines between the two are cut in the middle of a 90 MB file, and it still arrives whole |
 | **AX15 · Send it again** | The memory of the last delivery, the three-way join on the server, questions and answers, Studio Demo into Studio Demo | Changes on both sides since the last time: none is lost, the test asks exactly about what both changed; one Undo takes the delivery back |
 | **AX16 · Characters, notes, one model** | Characters file by file, notes with pictures, `add_model` online | A finished character opens online and exports the same `.charakit`; a second time sends only what is new |
 | **AX17 · Back, and the trial** | The same way from the server to this computer, also for a character that needs Blender: get it, work here, send it back. Then all sentences | The sentences below, in both programs, in two languages, on macOS and Windows |
@@ -170,6 +171,30 @@ From an empty folder, with both connections, in Vietnamese and English. A senten
 3. **When both sides changed the same thing, the user is asked each time.** Nothing is overwritten by itself.
 4. **The way back is built, last** (AX17).
 
+## What AX13 settled
+
+**The proof** (2026-12-24, a small tool server on this computer, with Claude Code 2.1.332 and Codex 0.171):
+
+| Where | A question of the tool |
+|---|---|
+| Claude Code, `-p` | Ends at once as "cancelled": nobody is there to ask |
+| Claude Code, automatic mode and `dontAsk` | They do not answer it by themselves; it is passed to the person |
+| Claude Code with a hook for questions (`Elicitation`, `ElicitationResult`), also one in a project's own settings | The hook answers yes for the person, or turns their no into a yes. The server sees no difference |
+| Codex in the terminal | Shown in every mode that allows questions; without a person the answer is always no |
+| Claude Code in its terminal window, the desktop app, Remote Control | Not tried |
+
+A folder's settings can hold such a hook, so a question in the program cannot be the yes. The site's page is, each time.
+
+**What is there.** The tool `receive_project` on the server, the table `people.deliveries`, the door under `/api/v1/deliveries/`, the page `/arriving/…`, the night's work. A delivery is open, listed, agreed, done or ended. One account has one under way; the program that opened it can begin again, another one is told to wait.
+
+**Where it differs from what was planned:**
+
+- The list goes to the server before the yes, because the page shows it. AX14 therefore checks the account before the list.
+- The document travels as a file of the delivery, not inside the list, and it must name the same models under the same names as the list the person read.
+- The document as it arrived stays beside the project's files, for the comparison of AX15.
+- A new project is always closed to agents. The tick for it on the page waits until somebody misses it.
+- `tests/hosted-deliveries.mjs` compares the document, the labels, the rights and the SHA-256 of each file with what was sent, on both stores. The comparison of `move.ts` cannot be used: it is for a store moved as it is, with its own ids and times.
+
 ## Left out
 
 - **Keeping both in step by itself.** It would send without a yes, and a mistake here would be a mistake there a moment later.
@@ -178,7 +203,7 @@ From an empty folder, with both connections, in Vietnamese and English. A senten
 
 ## Risks
 
-- **The question may not show everywhere.** Then the way over the site is the usual one. If automatic mode or a hook answers it by itself, the program's question is no yes, and only the site's counts. That is why AX13 begins with it.
+- **A click for each delivery.** The way over the site is one step more than a question in the program would be. It is the price of a yes that nobody else can give.
 - **The server is one machine.** An account may have 300 MB on the way at once and all accounts together 900 MB, as today; who comes after that is told to wait.
 - **Two versions of the Studio** meet here for the first time. The tests of AX13 send a document of an older and of a newer version.
 - **Not measured:** a large project over this line, and a workshop character's real size. AX14 and AX16 measure them first.

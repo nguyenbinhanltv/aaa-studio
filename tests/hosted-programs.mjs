@@ -408,7 +408,7 @@ try {
 
   /** Programs that change something, and a person who works in the same project meanwhile. */
   async function editing() {
-    const { CHANGING } = await import('../apps/mcp/changes.ts')
+    const [{ CHANGING }, { RECEIVE }] = await Promise.all([import('../apps/mcp/changes.ts'), import('../apps/mcp/receive.ts')])
     await new Promise((r) => setTimeout(r, 60_100 - (Date.now() % 60_000))) // nobody may call more than 120 times in a minute
     const P = `/api/v1/projects/${ofAn}/`, named = () => 'k-' + randomUUID()
     const send = (path, body, { secret = key2, once = named(), type = 'application/json' } = {}) =>
@@ -475,7 +475,7 @@ try {
     // The same through the tools: the program that only looks is offered none that change something.
     const begun = begin(CODE, 'http://localhost:43210/callback'), token = (await begun.token(await allow(an, begun, { which: 'all', may: 'edit' }))).json.access_token
     const edits = await connect(token, 'auto'), offered = (await edits.client.listTools()).tools
-    assert.deepEqual(offered.map((t) => [t.name, !!t.annotations.readOnlyHint]), [...TOOLS, ...CHANGING].filter((t) => !['add_model', 'workshop_request'].includes(t.name)).map((t) => [t.name, !t.changes]))
+    assert.deepEqual(offered.map((t) => [t.name, !!t.annotations.readOnlyHint]), [...TOOLS, ...CHANGING, RECEIVE].filter((t) => !['add_model', 'workshop_request'].includes(t.name)).map((t) => [t.name, !t.changes]))
     assert(edits.client.getInstructions().split('\n')[0].length <= 512 && /undo_changes takes one back/.test(edits.client.getInstructions()))
     const go = async (name, args) => { const r = await edits.call(name, { project: ofAn, ...args }); assert.equal(r.refused, undefined, name + ': ' + r.refused); return r.data }
     const started = await go('studio_start', {})

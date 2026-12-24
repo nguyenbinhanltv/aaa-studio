@@ -148,7 +148,7 @@ try {
 
   // ---- The yes. The person reads what comes, and what a program wrote is only text.
   const shown = await an.visit('/arriving/' + d.delivery)
-  assert.match(shown.text, /Claude Code[\s\S]*claude\.example[\s\S]*Kiếm &#60;b&#62;[\s\S]*Chỉ dùng ở đây[\s\S]*Áo choàng[\s\S]*Được chia sẻ, Lan &#60;i&#62;, CC BY[\s\S]*Harbour[\s\S]*Chỉ đồng ý nếu chính bạn/)
+  assert.match(shown.text, /Claude Code[\s\S]*claude\.example[\s\S]*Kiếm &#60;b&#62;[\s\S]*Chỉ dùng ở đây[\s\S]*Áo choàng[\s\S]*Được chia sẻ, <bdi>Lan &#60;i&#62;<\/bdi>, <bdi>CC BY<\/bdi>[\s\S]*Harbour[\s\S]*Chỉ đồng ý nếu chính bạn/)
   assert(!shown.text.includes('<b>') && !shown.text.includes(ticket))
   assert.match((await an.visit('/programs')).text, new RegExp(`Đang được đưa lên[\\s\\S]*Bến cảng[\\s\\S]*/arriving/${d.delivery}`))
   for (const r of [await binh.visit('/arriving/' + d.delivery), await an.visit('/arriving/' + randomUUID()), await an.visit('/arriving/x')]) assert.deepEqual([r.status, /Bến cảng|Kiếm/.test(r.text)], [404, false])
@@ -196,7 +196,7 @@ try {
   const p = again.project, stored = (await an.get(`/__studio/projects/${p}/editor`)).json
   assert.equal(again.open, `${SITE}/studio?project=${p}`)
   assert.deepEqual([stored.revision, stored.state.note, stored.state.cues, stored.state.view, stored.state.models.map((m) => [m.id, m.label, m.rev])], [again.revision, 'Ghi chú của Harbour', { parry: 0.4 }, '', list.models.map((m) => [m.id, m.label, 1])])
-  const file = await an.ask(`/__studio/projects/${p}/models/${list.models[1].id}/1`, { headers: { 'X-Studio': '1' } })
+  const file = await an.get(`/__studio/projects/${p}/models/${list.models[1].id}?rev=1`)
   assert.deepEqual([file.status, sha(file.bytes)], [200, list.models[1].hash])
   assert.deepEqual((await an.get('/__studio/projects')).json.filter((x) => x.name === 'Bến cảng').map((x) => x.id), [p])
   assert.equal((await good(door(d).file(s, sword))).state, 'done') // late, and nothing happens
@@ -266,7 +266,7 @@ try {
   const kept = (await objects(p)).sort()
   await sql.query("update people.deliveries set until=now()-interval '61 minutes' where state<>'done'")
   await sql.query("update people.deliveries set done_at=now()-interval '31 days' where id=$1", [d.delivery])
-  assert.equal((await night()).trim(), '5') // with the one whose ticket was lost, and nothing of Bình's
+  assert.equal((await night()).trim(), '4') // the three above and the one whose ticket was lost; nothing of Bình's
   for (const project of Object.values(left)) assert.deepEqual(await objects(project), [])
   assert.deepEqual((await objects(p)).sort(), kept)
   assert.deepEqual(await rows('select id from people.deliveries where state<>\'done\' and account=$1', id.an), [])
