@@ -1,4 +1,5 @@
 // The Studio's own parts of the working document (extensions.ts), registered when the session loads.
+import { MAPS } from '../../../packages/project-api/join'
 import { t } from '../lang'
 import { registerExtension, type DocumentExtension } from './extensions'
 import { resources } from './installed'
@@ -55,7 +56,7 @@ for (const [id, label, name] of MIRRORED) {
     empty: () => '',
     valid: (d): d is string => typeof d === 'string',
     // All are maps by name or id, but the Prism room's, which is a list in the order it was made, so one value.
-    entries: name === 'prismPresets' ? undefined : true,
+    entries: MAPS.has(id) || undefined,
     kept: true,
     apply(data, revision) {
       if (revision <= 0 || !studioPage() || data === (localStorage.getItem(key()) ?? '')) return

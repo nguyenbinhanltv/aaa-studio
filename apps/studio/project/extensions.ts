@@ -4,10 +4,10 @@
 // `extensions[id] = { version, data }`. The editor server stores a part without reading it (it checks the id, the version
 // and the size) and keeps parts no tool on the page knows, so a new tool registers here and edits neither the document
 // type nor the API schema. This file imports only the words, so tests run it in Node (tests/project-extensions.mjs).
+import type { Part, Parts } from "../../../packages/project-api/join";
 import { t } from "../lang";
 
-export type Part = { version: number; data: unknown }
-export type Parts = Record<string, Part>
+export type { Part, Parts }
 
 /** The most characters a part may take on the server (apps/api/editor.ts PART_LIMIT): a string's length, other data's JSON. */
 export const PART_LIMIT = 500000
