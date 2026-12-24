@@ -238,6 +238,21 @@ try {
     await words.press('ControlOrMeta+Enter')
     assert.equal(await p.locator(ASK).getAttribute('data-stage'), 'preview', 'an empty request is copied')
     await words.fill('chụp hình này')
+    // In a window as low as a laptop's browser the dialog scrolls: its copy button is in sight all the same, and nothing
+    // the Tab key reaches is under it.
+    await p.setViewportSize({ width: 1366, height: 625 })
+    const over = () => p.evaluate((ask) => {
+      const card = document.querySelector(ask), foot = card.querySelector('[data-hook="dialog-footer"]'), at = document.activeElement
+      const copy = foot.querySelector('[data-act="copy-request"]').getBoundingClientRect(), hit = document.elementFromPoint(copy.left + copy.width / 2, copy.top + copy.height / 2)
+      const a = at.getBoundingClientRect(), f = foot.getBoundingClientRect()
+      return { scrolls: card.scrollHeight > card.clientHeight, copy: !!hit?.closest('[data-act="copy-request"]'), covered: foot.contains(at) || a.bottom <= f.top + 1 ? '' : at.outerHTML.slice(0, 80) }
+    }, ASK)
+    assert.deepEqual(await over(), { scrolls: true, copy: true, covered: '' })
+    for (let i = 0; i < 9; i++) {
+      await p.keyboard.press('Tab')
+      assert.deepEqual(await over(), { scrolls: true, copy: true, covered: '' })
+    }
+    await p.setViewportSize({ width: 1366, height: 768 })
     await words.press('ControlOrMeta+Enter')
     await p.locator(`${ASK}[data-stage="copied"]`).waitFor({ timeout: 5000 })
     assert.match(await clipboard(), /^Dùng AAA Studio: chụp hình này\n/)
