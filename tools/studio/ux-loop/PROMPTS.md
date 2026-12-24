@@ -1,108 +1,108 @@
-# Studio UX Loop · Bộ prompt độc lập
+# Studio UX Loop · A kit of prompts of its own
 
-Mở Claude Code ở thư mục gốc của repo. Các lệnh dưới đây dùng đường dẫn tương đối nên có thể dán trực tiếp. Để sao chép bằng nút, mở [trang chọn prompt](index.html) từ máy của bạn. Khi dùng cho ứng dụng khác, giữ [quy trình](PLAYBOOK.md) và [bộ câu hỏi](LENSES.md) cạnh nhau rồi dùng đường dẫn tuyệt đối tới PLAYBOOK.md.
+Open Claude Code in the root folder of the repository. The commands below use relative paths, so they can be pasted as they are. To copy with a button, open the [page for choosing a prompt](index.html) from your computer. For another application, keep the [playbook](PLAYBOOK.md) and the [questions](LENSES.md) side by side and use the absolute path to PLAYBOOK.md.
 
-## Cách dùng
+## How to use it
 
-1. Mở Claude Code trong workspace đích, ưu tiên nhánh hoặc thư mục làm việc riêng. Cho phép đọc hai tệp prompt nếu Claude hỏi. Dán prompt 01 để khảo sát. Chọn 04 nếu muốn thử đúng một lần sửa.
-2. Chọn **một** trong hai cách chạy. Dán 02 vào phiên Claude Code để chạy mỗi 30 phút, hoặc tạo một tác vụ Local trên Claude Desktop trong thư mục đích với nội dung 03 và lịch Hourly. Đặt tên riêng để dễ tìm và hủy. Dùng thư mục làm việc riêng ổn định qua các lần chạy để đọc đúng bộ nhớ.
-3. Mỗi lần muốn chuyển hướng, dán một lệnh FOCUS. Chỉ thị này thay mục tiêu cho các lượt sau. Không tạo thêm vòng lặp. Lệnh AUDIT riêng chỉ quan sát một lần và không thay đổi lịch STEP. Nếu chỉ muốn khảo sát lâu dài, dùng nội dung lệnh 05 có thêm tiền tố /loop 30m thay cho lệnh 02.
-4. Dùng 11 để phản biện, 12 để xem tiến độ, 13 để tạm dừng, 14 để khôi phục bộ nhớ, 15 để dừng. Chỉ dùng lại lệnh 02 khi đã xác nhận không còn lịch trùng. Không dùng phím Esc để coi như đã hủy lịch cố định.
-5. Lịch có thể tiêu tốn quota dù không sửa mã. Có thể bắt đầu bằng 60 phút hoặc chạy theo ca. Phân biệt lượt có bằng chứng đã cải thiện với lượt chỉ khảo sát.
+1. Open Claude Code in the target workspace, preferably on a branch or in a working folder of its own. Allow it to read the two prompt files if Claude asks. Paste prompt 01 to survey. Choose 04 to try exactly one change.
+2. Choose **one** of two ways to run it. Paste 02 into the Claude Code session to run every 30 minutes, or make a Local task in Claude Desktop in the target folder with the text of 03 and an Hourly schedule. Give it a name of its own, so that it is easy to find and cancel. Use a working folder that stays the same between runs, so that the right memory is read.
+3. Whenever you want to change direction, paste a FOCUS command. It replaces the goal of the coming turns. Do not add another loop. A separate AUDIT command observes once and does not change the STEP schedule. If you only want a long survey, use the text of command 05 with /loop 30m in front, in place of command 02.
+4. Use 11 to argue against the changes, 12 to see progress, 13 to pause, 14 to restore the memory, 15 to stop. Use command 02 again only when you are sure that no duplicate schedule is left. Pressing Esc does not cancel a fixed schedule.
+5. A schedule can use up quota without changing any code. You can begin with 60 minutes, or run it in shifts. Tell a turn with evidence of an improvement from one that only surveyed.
 
-## Giới hạn vận hành
+## Limits
 
-Theo tài liệu Claude Code, lịch /loop có thời hạn, chạy trong phiên và đợi lượt đang thực hiện kết thúc. Bản 2.1.330 trở lên có thời hạn 30 ngày cho lịch lặp mới. Để chạy dài hạn trên máy cá nhân, dùng Scheduled tasks ở chế độ Local. Máy cần thức, ứng dụng cần mở và còn đủ quyền, quota. Đọc lại tài liệu nếu phiên bản thay đổi.
+By Claude Code's documents, a /loop schedule expires, runs inside the session and waits until the running turn has ended. From version 2.1.330 on, a new repeating schedule lasts 30 days. To run for long on your own computer, use Scheduled tasks in Local mode. The computer has to be awake, the application open, and rights and quota sufficient. Read the documents again when the version changes.
 
-- [Lệnh /loop](https://code.claude.com/docs/en/scheduled-tasks)
-- [Lịch cục bộ trong Claude Desktop](https://code.claude.com/docs/en/desktop-scheduled-tasks)
+- [The /loop command](https://code.claude.com/docs/en/scheduled-tasks)
+- [Local schedules in Claude Desktop](https://code.claude.com/docs/en/desktop-scheduled-tasks)
 
-## 01 · Khởi động và lập bản đồ
+## 01 · Start and draw the map
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Chạy một lượt INIT. Tự nhận diện sản phẩm, các nhóm người dùng và 5 hành trình chính từ bằng chứng sẵn có. Bắt đầu bằng tác vụ cốt lõi được lặp nhiều nhất. Chưa sửa mã. Trả về vị trí bộ nhớ và một mục nên xử lý đầu tiên.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Run one INIT turn. Find out by yourself, from the evidence at hand, what the product is, who its groups of users are and which 5 journeys matter most. Begin with the core task that is repeated most often. Do not change code yet. Return where the memory is and the one item to treat first.
 ```
 
-## 02 · Lặp tự động trong Claude Code
+## 02 · Repeat automatically in Claude Code
 
 ```text
-/loop 30m Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Chạy đúng một STEP cải thiện UI/UX cục bộ. Tiếp tục từ bộ nhớ, chỉ sửa một vấn đề đã tái hiện, so trước và sau, ghi kết quả rồi kết thúc lượt. Nếu đang khóa, tạm dừng hoặc không có tín hiệu mới, chỉ báo trạng thái.
+/loop 30m Read "tools/studio/ux-loop/PLAYBOOK.md" again. Run exactly one STEP that improves the UI/UX locally. Go on from the memory, change only one problem that was reproduced, compare before and after, write down the result and end the turn. If it is locked, paused or has no new signal, only report the status.
 ```
 
-## 03 · Lặp dài hạn bằng Claude Desktop
+## 03 · Repeat for long with Claude Desktop
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Đây là một lần chạy của lịch Studio UX Loop. Nếu chưa có trạng thái, chạy INIT. Nếu đã có, thực hiện đúng một STEP. Không tự tạo lịch. Giữ nguyên quyền hiện tại. Kết thúc sau khi cập nhật bộ nhớ.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. This is one run of the Studio UX Loop schedule. If there is no state yet, run INIT. If there is one, do exactly one STEP. Do not make a schedule yourself. Keep the present rights as they are. End after updating the memory.
 ```
 
-## 04 · Thử một lượt không tạo lịch
+## 04 · Try one turn without a schedule
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Chạy một STEP. Ưu tiên chi tiết làm gián đoạn tác vụ chính. Tôi cho phép sửa cục bộ một nguyên nhân nhỏ đã tái hiện, kèm test phù hợp. Giữ nguyên mọi thay đổi ngoài phạm vi. Không xuất bản.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Run one STEP. Prefer a detail that interrupts the main task. I allow you to change locally one small cause that was reproduced, with a fitting test. Leave every change outside this scope as it is. Do not publish.
 ```
 
-## 05 · Chỉ quan sát, không sửa
+## 05 · Only observe, change nothing
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Chạy AUDIT cho một luồng, chỉ đọc mã và kiểm tra với dữ liệu giả. Tìm thời điểm người dùng cần dừng lại để đoán thao tác tiếp theo. Ghi phát hiện, ảnh hoặc bước tái hiện và điều kiện nghiệm thu. Không sửa ứng dụng.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Run AUDIT for one flow; only read the code and check with made-up data. Find the moment at which the user has to stop and guess what to do next. Record the finding, a picture or the steps that reproduce it, and the condition for accepting a solution. Do not change the application.
 ```
 
-## 06 · Soi từng chi tiết thị giác
+## 06 · Look closely at every visual detail
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Đặt FOCUS cho 8 lượt tới vào nhóm K và L. Mỗi lượt chỉ chọn một chi tiết về phân cấp thị giác, đường căn, khoảng cách, chữ, trạng thái chọn hoặc tương phản. Chụp cùng vùng trước và sau. Nếu chỉ khác sở thích, giữ nguyên.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Set FOCUS for the next 8 turns to groups K and L. Each turn chooses only one detail of visual hierarchy, alignment, spacing, text, selected state or contrast. Take a picture of the same area before and after. If the difference is only a matter of taste, leave it.
 ```
 
-## 07 · Tăng tốc thao tác chuyên nghiệp
+## 07 · Speed up expert work
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Đặt FOCUS cho 6 lượt tới vào nhóm C, D, J và Q. Theo dõi một người dùng thành thạo lặp tác vụ nhiều lần. Mỗi lượt chọn một cú click thừa, lần phải rời bàn phím, lần mất lựa chọn hoặc phải tìm lại vị trí. Đo số thao tác và bảo toàn cách làm hiện tại.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Set FOCUS for the next 6 turns to groups C, D, J and Q. Follow a practised user who repeats a task many times. Each turn chooses one needless click, one moment of leaving the keyboard, one lost selection or one place that has to be found again. Measure the number of actions and keep the present way of working.
 ```
 
-## 08 · Soi một thành phần ở mọi trạng thái
+## 08 · Look at one component in every state
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Đặt FOCUS cho 10 lượt tới vào [TÊN MÀN HÌNH / THÀNH PHẦN]. Lập ma trận trạng thái thực sự có mặt. Lần lượt thử bình thường, hover, focus, đang bấm, đã chọn, vô hiệu, trống, đang chờ, lỗi, khôi phục. Một trạng thái mỗi lượt. Nếu hết trạng thái áp dụng, trả quyền chọn cho hệ thống.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Set FOCUS for the next 10 turns to [NAME OF SCREEN / COMPONENT]. Make a table of the states that really exist. Try one after another: normal, hover, focus, pressed, selected, disabled, empty, waiting, error, recovery. One state each turn. When no applicable state is left, go back to choosing by yourself.
 ```
 
-## 09 · Tìm lỗi trong tình huống khó
+## 09 · Find faults in difficult situations
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Đặt FOCUS cho 6 lượt tới vào nhóm I, M, N và O. Dùng dữ liệu thử và giả lập độ trễ. Mỗi lượt thử đúng một trường hợp hủy, nhấn hai lần, thử lại, đổi đối tượng, đóng giữa chừng hoặc phục hồi sau lỗi. Cấm chạm dữ liệu thật.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Set FOCUS for the next 6 turns to groups I, M, N and O. Use trial data and simulated delay. Each turn tries exactly one case of cancelling, pressing twice, trying again, changing the object, closing halfway or recovering from an error. Do not touch real data.
 ```
 
-## 10 · Tập trung canvas và timeline
+## 10 · Concentrate on canvas and timeline
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Đặt FOCUS cho 6 lượt tới vào nhóm G, H và P nếu ứng dụng có canvas hoặc timeline. Kiểm tra giật khi kéo, vị trí thả, zoom quanh con trỏ, đồng bộ khung, lớp che và khả năng đọc. Mỗi lượt chọn một tình huống, đo trước khi tối ưu.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Set FOCUS for the next 6 turns to groups G, H and P if the application has a canvas or a timeline. Check for stutter while dragging, where things land, zooming around the pointer, frames in step, covering layers and legibility. Each turn chooses one situation and measures before it optimises.
 ```
 
-## 11 · Phản biện các thay đổi gần đây
+## 11 · Argue against the recent changes
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Chạy REVIEW. Xem xét tối đa 10 lượt gần nhất như một reviewer độc lập. Tìm chỗ chuyển bất tiện từ người này sang người khác, thay đổi thẩm mỹ không có lợi ích hoặc chi phí hiệu năng bị bỏ sót. Tái kiểm một trường hợp có nguy cơ cao. Không tự sửa thêm.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Run REVIEW. Look at no more than the 10 latest turns like an independent reviewer. Find where an inconvenience moved from one person to another, where a change of looks has no benefit, or where a cost in speed was overlooked. Check one risky case again. Do not change anything more yourself.
 ```
 
-## 12 · Báo cáo tiến độ
+## 12 · Report progress
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Chạy STATUS. Cho biết đã kiểm tra bao nhiêu thao tác riêng biệt, đã xác minh bao nhiêu cải thiện, mục nào tốt sẵn, mục nào còn chặn và năm vùng chưa kiểm tra ưu tiên nhất. Không đếm số commit thay cho tiến bộ.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Run STATUS. Say how many separate actions were checked, how many improvements were verified, which items were good as they were, which are still blocked, and the five unexamined areas with the highest priority. Do not count commits as progress.
 ```
 
-## 13 · Tạm dừng
+## 13 · Pause
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Chạy PAUSE. Lưu tình trạng hiện tại, bao gồm mọi phép thử chưa kết thúc. Không bắt đầu lượt sửa mới. Lịch có thể còn thức dậy cho đến khi bị hủy.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Run PAUSE. Save the present situation, including every trial that has not ended. Do not start a new change. The schedule may go on waking up until it is cancelled.
 ```
 
-## 14 · Khôi phục sau khi đổi phiên
+## 14 · Restore after a change of session
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Chạy RESUME. Đọc lại trạng thái, kiểm tra diff và tiến trình cũ. Cho biết việc nào đã xong, việc nào phải xác minh và bước kế tiếp. Kiểm tra lịch đang có trong phiên trước khi đề nghị tạo lịch mới. Không tự đặt lịch.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Run RESUME. Read the state again and check the diff and old processes. Say what is done, what has to be verified and what the next step is. Check the schedules in the session before you suggest a new one. Do not set a schedule yourself.
 ```
 
-## 15 · Dừng và hủy đúng vòng lặp
+## 15 · Stop and cancel the right loop
 
 ```text
-Đọc lại "tools/studio/ux-loop/PLAYBOOK.md". Chạy STOP. Hủy đúng lịch /loop của Studio UX Loop trong phiên này có nội dung dẫn đến PLAYBOOK.md trên. Không hủy lịch khác. Nếu có nhiều lịch trùng, liệt kê ID để phân biệt. Nếu lịch thuộc Desktop, nói rõ tôi cần tắt tác vụ đó trong Scheduled. Báo công việc dở và trạng thái lịch sau khi kiểm tra.
+Read "tools/studio/ux-loop/PLAYBOOK.md" again. Run STOP. Cancel exactly the /loop schedule of Studio UX Loop in this session whose text leads to the PLAYBOOK.md above. Cancel no other schedule. If there are several duplicates, list their IDs so that they can be told apart. If the schedule belongs to Desktop, say plainly that I have to switch that task off in Scheduled. Report unfinished work and the state of the schedules after you checked.
 ```
