@@ -38,7 +38,12 @@ async function studio(path: string, body?: unknown) {
   if (!res.ok) throw new Refused(said.error ?? `The Studio answered ${res.status}.`)
   return said
 }
-const inWindow = (does: string, args: Record<string, unknown>, a: Asked, by: string): Promise<Said> => studio('/call', { does, args, by, window: a.window, project: a.project })
+const inWindow = async (does: string, args: Record<string, unknown>, a: Asked, by: string) => heeded(args, await studio('/call', { does, args, by, window: a.window, project: a.project }))
+/** A Studio started before it knew the grounds leaves the word out, and the picture would not be the one asked for. */
+function heeded(args: Record<string, unknown>, r: Said) {
+  if (args.ground && (r.answer.window ?? r.answer).ground !== args.ground) throw new Refused(`The Studio that runs is an older one and did not take "ground". Ask the user to start it again (npm run dev), or leave "ground" out.`)
+  return r
+}
 
 /** The same call in a browser nobody sees, with the project as it was saved last. */
 function hidden(does: string, args: Record<string, unknown>, id: string): Promise<Said> {
@@ -69,7 +74,8 @@ const place = {
   frame: z.number().int().nonnegative().optional().describe('The frame of the clip, at the clip\'s own frames a second; 0 when left out.'),
   move: z.string().max(120).optional().describe('The id of a move with its effects, in place of a clip.'),
   step: z.number().int().nonnegative().optional().describe('How far into the move, in steps of 1/60 s.'),
-  camera: z.enum(['full', 'portrait', 'back']).optional().describe('Where the camera stands: the whole body, close, or behind.'),
+  camera: z.enum(['full', 'portrait', 'back']).optional().describe('From where: "full" the whole body from the front, "portrait" close to the head, "back" the whole body from behind. Left out, as the window has it.'),
+  ground: z.enum(['light', 'dark']).optional().describe('What it stands on and before, with the light that goes with it. There is no other colour.'),
 }
 const workspace = z.enum(['character', 'animation', 'vfx', 'sfx', 'library', 'arena', 'charakuru']).optional().describe('The workspace to show; left out, one that fits the place.')
 const Where = {
@@ -81,13 +87,16 @@ const Where = {
   move: z.object({ id: z.string(), step: z.number().optional() }).optional().describe('The move that plays or is held.'),
   source: z.string().optional().describe('The effect source on the stage.'),
   room: z.string().optional().describe('The effect room that is open.'),
-  camera: z.unknown().optional(),
-  stage: z.unknown().optional(),
+  camera: z.string().optional().describe('The angle chosen last; the user may have turned it since.'),
+  view: z.string().optional().describe('From where it is really seen, such as "from behind, all of it".'),
+  ground: z.string().optional().describe('light or dark; in the Training room also the id of another one.'),
   effects: z.array(z.object({ placed: z.string(), effect: z.string(), name: z.string(), shows: z.boolean(), meshes: z.number().int() })).describe('The effects placed on this item and clip; "shows" at this frame.'),
   running: z.array(z.object({ name: z.string(), done: z.number(), of: z.number() })).describe('Long jobs, and how far they are.'),
   seen: z.boolean().describe('false: the window is covered or in the background. It still works for you; only its speed cannot be measured.'),
   open: z.string().describe('The link to this very place, for the user.'),
 }
+/** What a picture shows, for one that cannot be told by looking at it. */
+const shows = ({ item, clip, move, view, ground }: Said['answer']) => `${item.name}${clip ? ` at frame ${clip.frame} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, on the ${ground} ground` : ''}`
 const at = (r: Said) => ({ window: r.window, ...r.answer }) as any
 
 export const WINDOW: Tool[] = [
@@ -126,7 +135,7 @@ export const WINDOW: Tool[] = [
     title: 'Open a place in the user\'s window',
     description: 'Shows an item in the user\'s window, at a frame of a clip or a step of a move, so that the user sees what you talk about. Answers where the window is then. It saves nothing.',
     input: z.object({ ...place, workspace, window, project: which }),
-    example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back' },
+    example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
     output: z.object(Where),
     run: async ({ window, project, ...args }, by) => at(await inWindow('open', args, { window, project }, by)),
   }),
@@ -163,10 +172,10 @@ export const WINDOW: Tool[] = [
     pictures: true,
     title: 'Take a picture of the stage',
     description:
-      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.',
+      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.',
     input: z.object({ ...place, hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
-    example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back' },
-    output: z.object({ ...Where, shown: z.string().describe('Where it was taken, or why it is not here.') }),
+    example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
+    output: z.object({ ...Where, shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.') }),
     async run({ window, project, hidden: apart, ...args }, by) {
       const id = await chosen(project)
       const open = !apart && ((await studio('')) as { window: string; project: string }[]).filter((w) => w.project === id && (!window || w.window === window))
@@ -176,10 +185,10 @@ export const WINDOW: Tool[] = [
       const mine = privately(await ask('contents', id))
       const KEPT = 'the user keeps this model to themself, so no picture of it leaves this computer. Give the user the link and ask what they see.'
       if (args.item && mine(args.item)) throw new Refused(`No picture: ${KEPT}`)
-      const r = await (own ? hidden('picture', args, id) : inWindow('picture', args, { window, project: id }, by))
+      const r = await (own ? hidden('picture', args, id).then((said) => heeded(args, said)) : inWindow('picture', args, { window, project: id }, by))
       const kept = mine(r.answer.item.id)
       return {
-        data: { ...at(r), shown: kept ? `Not here: ${KEPT}` : own ? 'Below, from a hidden browser, with the project as it was last saved.' : 'Below, from the user\'s window.' },
+        data: { ...at(r), shown: kept ? `Not here: ${KEPT}` : `Below: ${shows(r.answer)}. Taken in ${own ? 'a hidden browser, with the project as it was last saved' : 'the user\'s window'}.` },
         picture: kept || !r.picture ? undefined : Buffer.from(r.picture, 'base64'),
       }
     },

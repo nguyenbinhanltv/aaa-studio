@@ -542,7 +542,7 @@ Where the Studio's window that the user opened to agents is: item, clip and fram
 
 For example `{"commands":"camera"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `stage`, `effects`, `running`, `seen`, `open`, `commands`, `more`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `effects`, `running`, `seen`, `open`, `commands`, `more`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -550,6 +550,9 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 - `move`: The move that plays or is held.
 - `source`: The effect source on the stage.
 - `room`: The effect room that is open.
+- `camera`: The angle chosen last; the user may have turned it since.
+- `view`: From where it is really seen, such as "from behind, all of it".
+- `ground`: light or dark; in the Training room also the id of another one.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
@@ -570,14 +573,15 @@ Shows an item in the user's window, at a frame of a clip or a step of a move, so
 | `frame` | integer | The frame of the clip, at the clip's own frames a second; 0 when left out. |
 | `move` | string | The id of a move with its effects, in place of a clip. |
 | `step` | integer | How far into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back" | Where the camera stands: the whole body, close, or behind. |
+| `camera` | "full", "portrait", "back" | From where: "full" the whole body from the front, "portrait" close to the head, "back" the whole body from behind. Left out, as the window has it. |
+| `ground` | "light", "dark" | What it stands on and before, with the light that goes with it. There is no other colour. |
 | `workspace` | "character", "animation", "vfx", "sfx", "library", "arena", "charakuru" | The workspace to show; left out, one that fits the place. |
 | `window` | string | Which window, such as "w1", where the user opened several. |
 | `project` | string | Only a window with this project; left out, the window that is open to you, whatever its project. |
 
-For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back"}`.
+For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `stage`, `effects`, `running`, `seen`, `open`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `effects`, `running`, `seen`, `open`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -585,6 +589,9 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 - `move`: The move that plays or is held.
 - `source`: The effect source on the stage.
 - `room`: The effect room that is open.
+- `camera`: The angle chosen last; the user may have turned it since.
+- `view`: From where it is really seen, such as "from behind, all of it".
+- `ground`: light or dark; in the Training room also the id of another one.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
@@ -614,6 +621,9 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 - `now.move`: The move that plays or is held.
 - `now.source`: The effect source on the stage.
 - `now.room`: The effect room that is open.
+- `now.camera`: The angle chosen last; the user may have turned it since.
+- `now.view`: From where it is really seen, such as "from behind, all of it".
+- `now.ground`: light or dark; in the Training room also the id of another one.
 - `now.effects`: The effects placed on this item and clip; "shows" at this frame.
 - `now.running`: Long jobs, and how far they are.
 - `now.seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
@@ -621,7 +631,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 
 ### take_picture
 
-A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.
+A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -630,14 +640,15 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 | `frame` | integer | The frame of the clip, at the clip's own frames a second; 0 when left out. |
 | `move` | string | The id of a move with its effects, in place of a clip. |
 | `step` | integer | How far into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back" | Where the camera stands: the whole body, close, or behind. |
+| `camera` | "full", "portrait", "back" | From where: "full" the whole body from the front, "portrait" close to the head, "back" the whole body from behind. Left out, as the window has it. |
+| `ground` | "light", "dark" | What it stands on and before, with the light that goes with it. There is no other colour. |
 | `hidden` | boolean | true: leave the user's window alone and use the hidden browser. |
 | `window` | string | Which window, such as "w1", where the user opened several. |
 | `project` | string | The id of the project; left out, the one studio_start names as "project". |
 
-For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back"}`.
+For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `stage`, `effects`, `running`, `seen`, `open`, `shown`, and the picture.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `effects`, `running`, `seen`, `open`, `shown`, and the picture.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -645,11 +656,14 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 - `move`: The move that plays or is held.
 - `source`: The effect source on the stage.
 - `room`: The effect room that is open.
+- `camera`: The angle chosen last; the user may have turned it since.
+- `view`: From where it is really seen, such as "from behind, all of it".
+- `ground`: light or dark; in the Training room also the id of another one.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
 - `open`: The link to this very place, for the user.
-- `shown`: Where it was taken, or why it is not here.
+- `shown`: What it shows, from where and on which ground, and where it was taken; or why it is not here.
 
 ### window_cost
 
@@ -662,7 +676,8 @@ Measures the stage of the user's window: draw calls, triangles, programs, textur
 | `frame` | integer | The frame of the clip, at the clip's own frames a second; 0 when left out. |
 | `move` | string | The id of a move with its effects, in place of a clip. |
 | `step` | integer | How far into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back" | Where the camera stands: the whole body, close, or behind. |
+| `camera` | "full", "portrait", "back" | From where: "full" the whole body from the front, "portrait" close to the head, "back" the whole body from behind. Left out, as the window has it. |
+| `ground` | "light", "dark" | What it stands on and before, with the light that goes with it. There is no other colour. |
 | `window` | string | Which window, such as "w1", where the user opened several. |
 | `project` | string | Only a window with this project; left out, the window that is open to you, whatever its project. |
 
@@ -679,6 +694,9 @@ Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `why`, `now`.
 - `now.move`: The move that plays or is held.
 - `now.source`: The effect source on the stage.
 - `now.room`: The effect room that is open.
+- `now.camera`: The angle chosen last; the user may have turned it since.
+- `now.view`: From where it is really seen, such as "from behind, all of it".
+- `now.ground`: light or dark; in the Training room also the id of another one.
 - `now.effects`: The effects placed on this item and clip; "shows" at this frame.
 - `now.running`: Long jobs, and how far they are.
 - `now.seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.

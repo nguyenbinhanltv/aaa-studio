@@ -43,6 +43,7 @@ export function agentWindow(o: {
     placed: () => o.placed?.api.placed() ?? [],
     settled: async () => void (await o.placed?.api.settled()),
     eye: () => o.cam.seen.eye.toArray(),
+    view: () => o.cam.seen,
     stage: () => o.sh.stage(true),
     cost: () => ({ ...o.perf.live(), gpuBytes: o.perf.memory().gpuBytes }),
     engaged: () =>

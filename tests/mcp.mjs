@@ -199,6 +199,10 @@ try {
   assert.match((await w.call('window_run', { command: 'x' })).refused, /no command "x"/)
   const pictured = await w.call('take_picture', { item: 'hiyuki', clip: 'idle', frame: 20 })
   assert.deepEqual([pictured.pictures.map((p) => p.data), heard.at(-1).project, heard.at(-1).args], [[jpeg.toString('base64')], P, { item: 'hiyuki', clip: 'idle', frame: 20 }])
+  assert.equal(pictured.data.shown, "Below: X. Taken in the user's window.")
+  // A Studio started before it knew the grounds: the picture would not be the one asked for.
+  assert.match((await w.call('take_picture', { item: 'hiyuki', ground: 'dark' })).refused, /older one and did not take "ground"/)
+  assert.match((await w.call('window_open', { ground: 'dark' })).refused, /older one/)
   // Asked for by name it is not even taken; found on the stage it is dropped.
   const count = heard.length
   for (const item of [secret, 'ta-hoi-yen', 'local:1']) assert.match((await w.call('take_picture', { item })).refused, /keeps this model to themself/)

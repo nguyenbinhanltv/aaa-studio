@@ -63,7 +63,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     ready = false,
     dragging: { x: number; y: number; id: number } | null = null;
   const look = new T.Vector3(),
-    seen = { eye: new T.Vector3(), target: new T.Vector3() };
+    seen = { eye: new T.Vector3(), target: new T.Vector3(), round: 0, tilt: 0 };
 
   /** Distance and look height of the current shot, before zoom: the subject fills the picture. */
   function framing() {
@@ -221,6 +221,9 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       );
       seen.eye.copy(eye);
       seen.target.copy(target);
+      // Where it goes, also while it is on its way: how far round from the front, and how high.
+      seen.round = yaw + (cut?.angle ?? 0);
+      seen.tilt = cut ? tilt : min(1.25, pitch + (shot === "full" ? subject.elevation?.() ?? 0 : 0));
       view.fov = 30;
       // Studio v2 L7: a cut, for the fight to take the lens at once too (fight/studio-ctl.ts).
       return cutting;
