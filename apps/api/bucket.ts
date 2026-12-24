@@ -83,9 +83,9 @@ export class Objects implements Files {
         const out = (at.startsWith('https:') ? https : http).request(at, { method, agent: false, signal, headers: sent })
         out.on('error', failed).once('response', (res) => {
           answered = true
-          textOf(res).then((said) => ok(new Response(said || null, { status: res.statusCode })), no).finally(() => out.destroy())
+          void textOf(res).then((said) => ok(new Response(said || null, { status: res.statusCode }))).catch(no).finally(() => out.destroy())
         })
-        pipeline(createReadStream(path), out).catch(failed)
+        void pipeline(createReadStream(path), out).catch(failed)
       })
       if (i === AGAIN || (r.status < 500 && r.status !== 429)) return r
       await wait(Math.random() * 50 * 2 ** i, undefined, { signal })
