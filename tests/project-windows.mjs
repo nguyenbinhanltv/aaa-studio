@@ -545,6 +545,17 @@ try {
       await saveElsewhere((s) => { for (const id in s.extensions['cue-levels'].data) if (s.extensions['cue-levels'].data[id] === 0.7) s.extensions['cue-levels'].data[id] = 0.8 })
       await a.waitForFunction(() => !document.querySelector('[data-agent-set] button'))
 
+      // Several changes at once stand one a line in the panel, for one Undo.
+      const two = await ask('agent', 'changes', { changes: [{ change: 'note', text: 'Hai việc' }, { change: 'level', sound: sounds[2].id, level: 0.5 }] })
+      assert.equal(two.status, 200, JSON.stringify(two.doc))
+      await a.waitForFunction(() => document.querySelector('[data-agent-set] button'))
+      const lines = await sets.first().locator('ul li').allInnerTexts()
+      assert.equal(lines.length, 2, JSON.stringify(lines))
+      assert.match(lines[0], /ghi chú dự án.*Hai việc”$/)
+      assert.match(lines[1], /^Mức âm của .+ → 50%$/)
+      assert.equal(await sets.first().getByRole('button', { name: /^Hoàn tác: .*ghi chú dự án.*Hai việc”; mức âm của/ }).count(), 1)
+      say('the changes of one call stand one a line, for one Undo')
+
       await a.addScriptTag({ path: AXE })
       for (const theme of ['light', 'dark']) {
         await a.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)

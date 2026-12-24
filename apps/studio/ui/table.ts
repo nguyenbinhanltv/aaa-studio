@@ -46,8 +46,8 @@ export function dataTable<R>(o: {
   title?(r: R): string;
   /** The row that is the current one (aria-current): the timeline's mark it stands on. */
   current?(r: R): boolean;
-  /** The one sentence an empty table shows. */
-  empty: string;
+  /** The one sentence an empty table shows; a text node for one that changes. */
+  empty: string | Text;
   /** More classes on the table: the Lab's tables keep .lab-table. */
   class?: string;
 }) {

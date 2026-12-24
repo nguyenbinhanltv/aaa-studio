@@ -16,6 +16,8 @@
 //   (the lists are counted with the construct on stage: HIYUKI, the first item, has no moves, so no .st-fx)
 //   requests  / then character, charakuru, animation, vfx, sfx, arena: nothing asked of the effect library or the vendor files;
 //             ?qa: none of those and no studio-* chunk;
+//   words     a number and a sentence can be selected, a tab and a row cannot, and a drag from the picture or a panel's edge takes
+//             no words;
 //   frames    p95 of every move of the construct (tacet) with every panel open and with all hidden, A/B/A/B:
 //             recorded and compared, never a gate.
 // Writes <buildDir>/studio-ui-shell.json.
@@ -37,6 +39,8 @@ const FIXED = { top: 48, transport: 40, status: 32 }
 const gapAt = (w) => (w < 1280 ? 4 : 8)
 const WORKSPACES = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena']
 const MIN = [560, 360]
+/** The picture's least height beside a dock the user opened in a low window. */
+const LOW = 240
 
 /** The regions' boxes and what else the grid checks read, in one look at the page. */
 const grid = (page) => page.evaluate(() => {
@@ -72,7 +76,7 @@ const grid = (page) => page.evaluate(() => {
 })
 
 /** The checks every layout must pass, whatever is open. */
-function sound(label, g) {
+function sound(label, g, low = MIN[1]) {
   const names = Object.keys(g.boxes)
   let overlap = 0
   for (const [i, a] of names.entries()) {
@@ -95,7 +99,7 @@ function sound(label, g) {
   }
   assert(free < 0.01, `${label}: ${free} px² are free beside the ${gap} px gaps: ${JSON.stringify(g.boxes)}`)
   const [vx, vy, vw, vh] = g.boxes.viewport
-  assert(vw >= MIN[0] && vh >= MIN[1], `${label}: the viewport is ${vw}x${vh}`)
+  assert(vw >= MIN[0] && vh >= low, `${label}: the viewport is ${vw}x${vh}`)
   assert.deepEqual(g.scroll, [g.W, g.H, 0, 0], `${label}: the page scrolls`)
   assert(!g.railScrolls && g.labels.length === WORKSPACES.length && g.labels.every((l) => l.fits && l.named && l.icon), `${label}: a rail label is cut: ${JSON.stringify(g.labels)}`)
   // Studio v2 L9: the canvas is the viewport cell, and __studio.ui.viewport() its box (its old name went in Studio v3 F2).
@@ -168,15 +172,26 @@ export async function shell({ open, browser, base, outDir, errors }) {
   }
 
   // Windows too small for every panel: panels give way (dock, browser, inspector, then the rail's labels) and the
-  // viewport keeps 560x360.
-  for (const [w, h] of [[900, 600], [800, 560]]) {
+  // viewport keeps 560x360; a dock asked for opens all the same, at its least height. 1092x614 is a 1366x768 screen at
+  // 125 % zoom.
+  for (const [w, h] of [[1092, 614], [900, 600], [800, 560]]) {
     const page = await open(w, h)
     const g = await grid(page)
     sound(`${w}x${h}`, g)
     await page.evaluate(() => window.__studio.ui.show('dock:performance')); await page.waitForTimeout(120)
     const g2 = await grid(page)
-    sound(`${w}x${h}, dock asked for`, g2)
+    sound(`${w}x${h}, dock asked for`, g2, LOW)
+    assert(g2.boxes.dock?.[3] >= 160, `${w}x${h}: the dock asked for did not open: ${JSON.stringify(g2.boxes)}`)
     report.small[`${w}x${h}`] = { regions: round(g.boxes), dockAskedFor: round(g2.boxes) }
+    await page.close()
+  }
+  // Too low even for that: it stays shut, and the message says what to do.
+  {
+    const page = await open(1024, 500)
+    await page.evaluate(() => window.__studio.ui.show('dock:performance')); await page.waitForTimeout(200)
+    const g = await grid(page)
+    report.small['1024x500'] = { dock: !!g.boxes.dock, says: await page.locator('[data-hook="toast"]').first().textContent() }
+    assert(!g.boxes.dock && g.boxes.viewport[3] >= MIN[1] && /quá nhỏ.*thu nhỏ trang/.test(report.small['1024x500'].says), 'a dock with no room: ' + JSON.stringify(report.small['1024x500']))
     await page.close()
   }
 
@@ -186,6 +201,14 @@ export async function shell({ open, browser, base, outDir, errors }) {
   const wait = (ms) => page.waitForTimeout(ms)
   const ui = (fn, id) => ev(([fn, id]) => window.__studio.ui[fn](id), [fn, id])
   const run = (id, args) => ev(([id, args]) => window.__studio.commands.run(id, args), [id, args])
+  // The frame rate changes every second: what stands beside it does not move for it.
+  report.fps = await ev(() => {
+    const n = document.querySelector('#studio [data-hook="status-fps"] #fps'), keys = document.querySelector('#studio [data-hook="status-keys"]'), was = n.textContent
+    const at = ['9', '60', '99', '100', '240'].map((v) => ((n.textContent = v), Math.round(keys.getBoundingClientRect().left * 10) / 10))
+    n.textContent = was
+    return { shown: keys.checkVisibility(), places: new Set(at).size }
+  })
+  assert.deepEqual(report.fps, { shown: true, places: 1 }, 'the row beside the frame rate moves with it: ' + JSON.stringify(report.fps))
   const muted = () => ev(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
   const mute = () => ev(() => {
     const b = document.getElementById('mute'), r = b.getBoundingClientRect(), pic = b.querySelector('svg')?.getBoundingClientRect()
@@ -511,6 +534,35 @@ export async function shell({ open, browser, base, outDir, errors }) {
     report.framesSummary = { moves: all.length, meanA: +mean(all.map((v) => mean(v.A))).toFixed(2), meanB: +mean(all.map((v) => mean(v.B))).toFixed(2), largestDelta: worst }
     say('frames p95 ms, panels open against hidden (recorded, not a gate):', JSON.stringify(report.framesSummary))
   }
+
+  // What is read can be selected, to copy it: a name, a sentence, a number, a message. What is pressed cannot, nor does a
+  // drag that begins on the picture or on a panel's edge take the words it passes.
+  await ev(() => window.__studio.choose('hiyuki'))
+  for (const id of ['ws:character', 'panel:browser', 'tab:book', 'dock:performance']) await ev((x) => window.__studio.ui.show(x), id)
+  await wait(500)
+  const selected = async (sel) => {
+    const e = page.locator(sel).filter({ visible: true }).first(), b = await e.boundingBox()
+    await ev(() => getSelection().removeAllRanges())
+    await page.mouse.click(b.x + Math.min(b.width / 2, 30), b.y + Math.min(b.height / 2, 8), { clickCount: 3 })
+    return ev(() => getSelection().toString().trim().length > 0)
+  }
+  const drag = async (from, to) => {
+    await ev(() => getSelection().removeAllRanges())
+    await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 8 }); await page.mouse.up()
+    return ev(() => getSelection().toString().trim())
+  }
+  const boxOf = (sel) => page.locator(sel).first().boundingBox()
+  const stageCell = await boxOf('#studio [data-ui="viewport"]'), side = await boxOf('#studio [data-ui="inspector"]')
+  report.words = {
+    number: await selected('#studio [data-hook="item-figures"] dd'),
+    sentence: await selected('#studio [data-hook="item-cost"] p'),
+    tab: await selected('#studio [data-ui="inspector"] [role="tab"]'),
+    row: await selected('#studio [role="treeitem"]'),
+    picture: await drag([stageCell.x + stageCell.width / 2, stageCell.y + 120], [side.x + side.width / 2, side.y + 260]),
+    edge: await drag([side.x - 4, side.y + 200], [side.x + 60, side.y + 260]),
+  }
+  await ev(() => getSelection().removeAllRanges())
+  assert.deepEqual(report.words, { number: true, sentence: true, tab: false, row: false, picture: '', edge: '' }, 'what can be selected: ' + JSON.stringify(report.words))
 
   await page.close()
   assert.deepEqual(errors, [], 'page errors')

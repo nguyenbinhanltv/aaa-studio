@@ -15,7 +15,7 @@ const BASE =
 const LOOK: Record<Exclude<ButtonVariant, "bare">, string> = {
   default: "border-transparent bg-fill text-fill-text hover:bg-fill-hover",
   secondary: "border-transparent bg-inset text-fg hover:bg-hover",
-  outline: "border-edge bg-transparent text-fg hover:bg-hover aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow",
+  outline: "border-edge bg-transparent text-fg hover:bg-hover aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow aria-pressed:hover:shadow-mark-hover",
   ghost: "border-transparent bg-transparent text-dim hover:bg-hover hover:text-fg",
   destructive: "border-transparent bg-danger-fill text-danger-text hover:opacity-90",
   link: "border-transparent bg-transparent text-fg underline-offset-4 hover:underline",
@@ -32,7 +32,7 @@ export const WRAP = "[&>button]:h-auto [&>button]:py-1 [&>button]:text-center [&
 
 /** A small tool on a bar (the transport row, the stage's camera): with variant "bare". Chosen is the tinted pill. */
 export const TOOL =
-  "inline-flex h-7 min-w-7 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-pill border-0 bg-transparent px-1.5 font-sans text-xs whitespace-nowrap text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:text-off aria-pressed:bg-tint aria-pressed:text-accent aria-expanded:bg-hover aria-expanded:text-fg";
+  "inline-flex h-7 min-w-7 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-pill border-0 bg-transparent px-1.5 font-sans text-xs whitespace-nowrap text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:text-off aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:hover:shadow-mark-hover aria-expanded:bg-hover aria-expanded:text-fg";
 
 export interface ButtonOptions {
   variant?: ButtonVariant;

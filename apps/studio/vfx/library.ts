@@ -190,7 +190,8 @@ const FILTERS = {
   source: { label: t("Source"), of: (e: Entry): string[] => [e.from], values: Object.entries(SOURCES).map(([id, s]) => [id, s.name]) },
 };
 type Filter = keyof typeof FILTERS;
-const gpuLine = ([middle, most]: [number, number]) => t("{middle} ms, {most} ms at most", { middle, most });
+/** A number stays on the line of its unit. */
+const gpuLine = ([middle, most]: [number, number]) => t("{middle} ms, {most} ms at most", { middle, most }).replaceAll(" ms", "\u00a0ms");
 /** Over 2 ms of GPU time seen close, and no lighter version of it that is under (tools/studio/vfx-cost.mjs). */
 const heavy = (e: Entry) => !!e.gpu && e.gpu[1] > 2 && !e.sceneDetail;
 /** How long the effect plays, at the speed the user gave it. */
@@ -247,7 +248,7 @@ const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
 /** The chips of every kind run on in one flow (their groups are `contents`), so a kind that breaks leaves no line of its own;
  *  the last of a kind keeps the next one 16 px away. */
 const CHIP =
-  "vx-chip last:mr-3 inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow";
+  "vx-chip last:mr-3 inline-flex h-6 min-h-6 w-auto flex-none cursor-pointer items-center rounded-pill border border-solid border-line bg-transparent px-2.5 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-transparent aria-pressed:bg-tint aria-pressed:text-accent aria-pressed:shadow-glow aria-pressed:hover:shadow-mark-hover";
 const NOTE = "m-0 text-xs text-dim";
 
 export function libraryPanel(ctx: LibraryCtx) {
@@ -561,7 +562,8 @@ export function libraryPanel(ctx: LibraryCtx) {
     row(t("Original name"), e.name, "name");
     row(t("Length", "time"), `${lengthOf(e)} · ${e.group}`, "length");
     row(t("Its own cost"), cost ? costLine(cost) : viewing ? t("measuring…") : t("measured when it is tried on the stage"), "cost");
-    if (e.gpu) row(t("GPU, seen close"), gpuLine(e.gpu) + (e.sceneGpu ? "; " + t("lighter in the scene: {ms}", { ms: gpuLine(e.sceneGpu) }) : ""), "gpu");
+    if (e.gpu) row(t("GPU, seen close"), gpuLine(e.gpu), "gpu");
+    if (e.sceneGpu) row(t("GPU, in the scene"), t("lighter: {ms}", { ms: gpuLine(e.sceneGpu) }), "scene-gpu");
     if (placed?.entry.id === c.id) row(t("In the scene"), placed.cost ? costLine(placed.cost) : t("measuring…"), "scene-cost");
     row(t("Licence"), SOURCES[e.from].licence, "licence");
     row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, SOURCES[e.from].site + " ↗"), "page");

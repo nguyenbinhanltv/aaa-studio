@@ -100,7 +100,7 @@
   @apply relative inline-flex w-fit;
 }
 .ui-select-el {
-  @apply h-8 min-w-32 cursor-pointer appearance-none rounded-lg border border-edge bg-panel py-0 pr-8 pl-3 font-sans text-sm text-fg transition-colors duration-150 hover:border-fg disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger;
+  @apply h-8 min-w-32 cursor-pointer appearance-none rounded-lg border border-edge bg-panel py-0 pr-8 pl-3 font-sans text-sm text-ellipsis text-fg transition-colors duration-150 hover:border-fg disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger;
 }
 .ui-select-el option,
 .ui-select-el optgroup {
@@ -186,7 +186,7 @@
   @apply h-10 min-w-10 px-4 text-md;
 }
 .ui-toggle[data-state="on"] {
-  @apply border-transparent bg-tint text-accent shadow-glow;
+  @apply border-transparent bg-tint text-accent shadow-glow hover:shadow-mark-hover;
 }
 .ui-toggle-group {
   @apply flex w-fit items-center gap-1 rounded-pill;
@@ -363,6 +363,12 @@
 /* The letters a ranked list matched, by weight and an underline, not by colour alone. */
 .ui-command-match {
   @apply bg-transparent font-semibold text-inherit underline underline-offset-2;
+}
+/* High contrast gives a <mark> the black of its yellow ground, and this one has no ground: it was black on black. */
+@media (forced-colors: active) {
+  .ui-command-match {
+    color: CanvasText;
+  }
 }
 /* The search opens over the top bar's field, as if the field grew (UX4). Its title is for assistive technology only. */
 .ui-palette {

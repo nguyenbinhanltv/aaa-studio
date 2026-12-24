@@ -60,6 +60,7 @@
   min-height: 24px;
   padding: 0 var(--st-space-3);
   border: 0;
+  border-radius: var(--st-radius-sm) var(--st-radius-sm) 0 0;
   background: none;
   color: inherit;
   font: inherit;
@@ -83,6 +84,20 @@
 #studio .ui-table th[aria-sort="ascending"] .ui-th svg,
 #studio .ui-table th[aria-sort="descending"] .ui-th svg {
   opacity: 1;
+}
+/* Under the pointer: the rows' own hover ground, which leaves the header's line. */
+#studio .ui-table .ui-th:hover {
+  background: var(--st-surface-2);
+  box-shadow: inset 0 -1px 0 var(--st-border-strong);
+  color: var(--foreground);
+}
+#studio .ui-table .ui-th:hover svg {
+  opacity: 1;
+}
+/* Which way: of the icon's two arrows (down, then up) only the one that holds is left. */
+#studio .ui-table th[aria-sort="ascending"] .ui-th svg path:first-child,
+#studio .ui-table th[aria-sort="descending"] .ui-th svg path:last-child {
+  visibility: hidden;
 }
 /* A row's name (the first cell is its header): words wrap, the numbers beside it do not. */
 #studio .ui-table tbody th {
@@ -348,9 +363,10 @@
   background: var(--st-tick-note);
 }
 /* A beat: its number in a violet frame (text and frame in the tick colour, readable on the lane). */
-#studio .ui-lane-mark[data-kind="phase"] {
+#studio .ui-lane-track .ui-lane-mark[data-kind="phase"] {
   width: 18px;
   margin-left: -9px;
+  text-align: center;
   color: var(--st-tick-phase);
   font: 700 var(--st-text-xs) / 1 var(--st-font);
 }
@@ -364,6 +380,11 @@
 #studio .ui-lane-key[data-kind="phase"] {
   width: 10px;
   height: 10px;
+}
+/* The lane's own ground behind the number: the playhead stands on a beat, on the first one as a clip opens. */
+#studio .ui-lane-mark[data-kind="phase"]::before {
+  z-index: -1;
+  background: var(--st-surface-2);
 }
 /* Studio v2 A3: a foot's planted stretch, measured (filled) or declared by the clip (hollow); the left foot on the
    lane's upper half in blue, the right on its lower half in orange and dashed, as the Chuyển động graph draws them. */
@@ -402,14 +423,12 @@
   outline: 1px solid var(--foreground);
   outline-offset: 2px;
 }
+/* Running text, its lines as far apart as a key cap is high: as a flex row the words left the keys they are about. */
 #studio .ui-lanes-hint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--st-space-3);
   margin: var(--st-space-4) 0;
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
+  line-height: var(--st-leading-lg);
 }
 /* The marks' table: a row's button goes to the mark; the row the keys stand on is lit. */
 #studio .ui-mark-go {

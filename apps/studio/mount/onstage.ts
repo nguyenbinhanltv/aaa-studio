@@ -50,13 +50,19 @@ export function itemStage(o: {
   /** Closes the last message about a file that did not come: a new one takes its place. */
   let unsay = () => {};
   const { title } = sh;
+  /** The browser's tab: what is open comes first, as on the project page, since a narrow tab shows no more of it. Where the
+   *  workspace shows no item its own name does. Studio v3 B1: index.html's title until an item is open. */
+  function pageTitle() {
+    const ws = workspace(sh.ws.peek());
+    document.title = [...(ws.items.length ? [cast.item.name] : []), ws.label, "AAA Studio"].join(" · ");
+  }
   function sync() {
     // In Xưởng nhân vật the bar names the character being made (apps/studio/avatar/workspace.ts).
     if (!o.inWorkshop()) {
       title.name.textContent = cast.item.name;
       title.sub.textContent = cast.item.sub;
     }
-    document.title = `AAA Studio · ${cast.item.name}`; // Studio v3 B1: index.html's title until an item is open
+    pageTitle();
     tree.select(cast.item.id);
     camera.draw(cam);
     modes.draw();
@@ -76,6 +82,7 @@ export function itemStage(o: {
   // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
   effect(() => {
     const ws = sh.ws();
+    if (o.onStage.peek()) pageTitle();
     if (playable.get(cast.item.id)?.stand.ready && !control.captured) {
       if ((ws === "animation" || ws === "arena") && !tl.clip) tl.pick(restClip(cast.item.id));
       if (ws === "character" && tl.clip) {

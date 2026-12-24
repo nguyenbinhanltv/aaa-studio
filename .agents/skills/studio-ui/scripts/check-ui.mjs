@@ -17,8 +17,9 @@
 //   setInterval     a setInterval() call (poll with every() of apps/studio/ui/store.ts, or react to a signal)
 //   prompt, confirm a native prompt() or confirm() (use the kit's dialog, apps/studio/ui/dialog.ts)
 //   terms           a string literal that is a word the glossary says not to use (references/terms.md, column
-//                   "Không dùng": the whole literal), or that holds one of the old game's English labels (its
-//                   "Chữ của game cũ" table: anywhere in the literal)
+//                   "Không dùng": the whole literal), or that holds one of the old game's English labels or a word
+//                   with another name in the Studio (its tables "Chữ của game cũ" and "Từ không dùng trong câu":
+//                   anywhere in the literal)
 // A line ending in the comment `check-ui: ok <why>` is let through; say why.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -60,7 +61,7 @@ walk(SRC)
 const rel = (p) => path.relative(SRC, p).split(path.sep).join('/')
 const mine = files.filter((p) => !SKIP.some((s) => rel(p).startsWith(s)))
 
-// The glossary: backticked words of the "Không dùng" column (whole literal) and of the old game's table (anywhere).
+// The glossary: backticked words of the "Không dùng" column (whole literal) and of the two tables that hold anywhere.
 const terms = fs.readFileSync(path.join(HERE, '../references/terms.md'), 'utf8')
 const exact = new Map(), anywhere = new Map()
 let table = ''
@@ -69,7 +70,7 @@ for (const line of terms.split('\n')) {
   if (head) table = head[1]
   if (!line.startsWith('|') || /^\|\s*-/.test(line)) continue
   const cells = line.split('|').slice(1, -1).map((c) => c.trim())
-  if (/Chữ của game cũ/.test(table)) {
+  if (/Chữ của game cũ|Từ không dùng trong câu/.test(table)) {
     for (const [, w] of cells[0].matchAll(/`([^`]+)`/g)) anywhere.set(w, cells[1] ?? '')
   } else if (cells.length >= 2) {
     const use = cells[0].replace(/`/g, '')

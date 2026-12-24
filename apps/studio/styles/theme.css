@@ -47,6 +47,7 @@
   --radius-2xl: 16px;
   --radius-pill: var(--st-radius-pill);
   --shadow-mark: var(--st-mark);
+  --shadow-mark-hover: var(--st-mark-hover);
   --shadow-glow: var(--st-glow);
   --shadow-float: var(--st-float);
 }

@@ -35,6 +35,8 @@ interface MeasureHost {
   title(name: string): string;
   /** There is a move or a clip for again(). */
   playable(): boolean;
+  /** Why there is neither a move nor a clip to choose; "" when there is one. */
+  none(): string;
   /** The tab is on screen. */
   shown: Read<boolean>;
   /** Play the move on stage again from its stance; false when there is none. */
@@ -466,13 +468,14 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   const lineRow = h("div", { class: "mt-2 flex flex-wrap items-center gap-2 [&>button]:w-auto" }, lineInfo, setTallB);
 
   const runTitle = t("Play the chosen move or clip again and measure its coverage, rise and fall; with a reference video, measure the whole video too");
-  const noRun = () => (host.playable() ? undefined : t("Choose a move or a clip first"));
+  const noRun = () => (host.playable() ? undefined : host.none() || t("Choose a move or a clip first"));
   // It plays the clip on the stage, so it waits for the exclusive jobs (Đo clip này, Quét tất cả).
   commands.add(job({ id: "measure.run", title: runTitle, group, enabled: () => !noRun(), why: noRun, run: () => measureMove() }));
   const runB = button({ variant: "secondary", size: "sm", cmd: "measure.run", attrs: { title: runTitle, data: { act: "measure-run" } } }, icon("play"), t("Measure the move"));
   lockWhileBusy(runB);
   tools.prepend(runB, h("span", { class: "mx-1 h-4 w-px bg-line", "aria-hidden": "true" }));
-  const status = h("p", { class: "st-soon" }, t("Choose a move or a clip, then press Measure the move."));
+  const begin = t("Choose a move or a clip, then press Measure the move."),
+    status = h("p", { data: { hook: "measure-status" }, class: "st-soon" }, begin);
   // As wide as its words: one or three columns of short numbers over the whole panel stood far from their names.
   const table = h("table", { class: "lab-table w-auto [&_:is(td,th)+:is(td,th)]:pl-8" });
   pane.append(tools, lineRow, status, table);
@@ -486,6 +489,11 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   function offs() {
     offWhy(runB, noRun());
     offWhy(darkB, noDark());
+    // Until something is measured: how to begin, or why there is nothing to.
+    if (lastResult || rec) return;
+    const none = host.none(),
+      say = none ? none + "." : begin;
+    if (status.textContent !== say) status.textContent = say;
   }
   function sync() {
     for (const [b, on] of [

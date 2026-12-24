@@ -16,7 +16,7 @@ import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { computed, effect, every, signal, type Read } from "../ui/store";
-import { workspace } from "../workspaces";
+import { STAGE_ITEM, workspace } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Panes } from "./panes";
 import type { Item, Shell } from "./parts";
@@ -37,6 +37,8 @@ export function characterWorkspace(o: {
   /** The tree's rows. */
   rows: { add(it: Item): void; remove(id: string): void };
   choose(it: Item): void;
+  /** The project has Kỹ năng VFX: moves to press, and to measure. */
+  hasMoves: boolean;
 }) {
   const { sh, host, cast, subject, book } = o;
   const { items: ITEMS, isBoss, weaponOf, own, localOn, stand, local, floors, made, saved } = cast;
@@ -128,9 +130,14 @@ export function characterWorkspace(o: {
   modelDrop({ cell: sh.viewport, on: () => !!workspace(sh.ws.peek()).items.length, place: () => workspace(sh.ws.peek()).label, open: chars.open });
   /** What the item costs a frame, in Hiệu năng while Nhân vật shows; `hide` are the buttons of the moves. */
   const cost = (perf: Perf, hide: HTMLElement[]) => perf.itemCost({
-    on: o.inCharacter,
-    // The Training room, the workshop and the two libraries have no move list, and nothing for Measure all.
-    noMoves: computed(() => o.inCharacter() || !workspace(sh.ws()).items.length),
+    // Nothing stands on an empty stage, and costs nothing.
+    on: computed(() => o.inCharacter() && o.onStage() !== STAGE_ITEM),
+    item: o.onStage,
+    name: () => cast.item.name,
+    moves: o.hasMoves,
+    // The Training room, the workshop and the two libraries have no move list, and nothing for Measure all; nor has any
+    // workspace of a project without Kỹ năng VFX.
+    noMoves: computed(() => !o.hasMoves || o.inCharacter() || !workspace(sh.ws()).items.length),
     now() {
       const m = modelNow();
       const roots = modelRoots().flatMap((r) => (floors.has(r) ? r.children.filter((o) => !isDisc(o)) : [r]));

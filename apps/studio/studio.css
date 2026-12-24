@@ -93,6 +93,9 @@ html.studio-shell:not(.studio-practice) #notice {
   box-shadow: var(--st-glow);
   color: var(--st-accent);
 }
+#studio .sh-panel .chips button:is(.on, [aria-pressed="true"]):not(:disabled):hover {
+  box-shadow: var(--st-mark-hover);
+}
 #studio .sh-panel .chips button:not(:disabled, .on, [aria-pressed="true"]):hover {
   background: var(--accent);
 }
@@ -108,6 +111,7 @@ html.studio-shell:not(.studio-practice) #notice {
   gap: 8px;
   min-height: 28px;
   padding: 0;
+  border-radius: var(--st-radius-sm);
   cursor: pointer;
   color: var(--foreground);
   font-size: var(--st-text-xs);
@@ -115,6 +119,13 @@ html.studio-shell:not(.studio-practice) #notice {
   letter-spacing: normal;
   text-transform: none;
   list-style: none;
+}
+/* The ground goes 4 px past the words on both sides, as shadows: a margin made a narrow panel scroll sideways. */
+#studio .sh-panel summary:hover {
+  background: var(--accent);
+  box-shadow:
+    calc(-1 * var(--st-space-2)) 0 0 var(--accent),
+    var(--st-space-2) 0 0 var(--accent);
 }
 #studio .sh-panel summary::-webkit-details-marker {
   display: none;
@@ -167,8 +178,9 @@ html.studio-shell:not(.studio-practice) #notice {
   background: var(--st-surface-2);
   border-left: 3px solid var(--st-tick-note);
 }
+/* The words run beside the picture and on under it: in a column of their own a long note took twice the height. */
 #studio .sh-panel button.st-notecard-go {
-  align-items: flex-start;
+  display: flow-root;
   padding: 0;
   min-height: var(--st-control-sm);
 }
@@ -200,17 +212,19 @@ html.studio-shell:not(.studio-practice) #notice {
   max-height: 96px;
   object-fit: contain;
   border-radius: var(--st-radius-sm);
-  flex: none;
+  float: left;
+  margin: 0 var(--st-space-4) var(--st-space-1) 0;
 }
 #studio .st-notecard-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
   overflow-wrap: anywhere;
 }
+#studio .st-notecard-text > * {
+  display: block;
+}
+#studio .st-notecard-text > * + * {
+  margin-top: 2px;
+}
 #studio .st-notecard-body {
-  margin: 0;
   white-space: pre-wrap;
   font-size: var(--st-text-xs);
 }
@@ -323,6 +337,8 @@ html.studio-shell:not(.studio-practice) #notice {
   /* A long message wraps inside the viewport instead of running off it. */
   max-width: min(560px, calc(var(--vp-width, 100vw) - 32px));
   overflow-wrap: anywhere;
+  /* The same words again come in anew (toast.ts): a press that is refused twice is seen twice. */
+  animation: ui-in var(--st-motion) ease-out;
 }
 .st-flash[data-kind="error"] {
   border-color: var(--destructive);

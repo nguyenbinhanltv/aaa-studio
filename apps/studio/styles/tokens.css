@@ -42,6 +42,8 @@
   --st-accent-fill-text: #ffffff;
   /* What is selected: a hairline of the accent round its tint; a pill also glows a little (UX3, after niji・journey). */
   --st-mark: inset 0 0 0 1px color-mix(in oklab, var(--st-accent) 24%, transparent);
+  /* The same line at full strength: a button that is on, under the pointer (a press turns it off). */
+  --st-mark-hover: inset 0 0 0 1px var(--st-accent);
   --st-glow: var(--st-mark), 0 10px 15px -3px color-mix(in oklab, var(--st-accent) 10%, transparent), 0 4px 6px -4px color-mix(in oklab, var(--st-accent) 10%, transparent);
   --st-overlay: #00000099;
   /* Under what floats: a dialog, a menu, the search box. A shadow does not show on a dark panel, so here a light line
@@ -109,6 +111,8 @@
   --st-accent-fill-text: #ffffff;
   /* What is selected: a hairline of the accent round its tint; a pill also glows a little (UX3, after niji・journey). */
   --st-mark: inset 0 0 0 1px color-mix(in oklab, var(--st-accent) 24%, transparent);
+  /* The same line at full strength: a button that is on, under the pointer (a press turns it off). */
+  --st-mark-hover: inset 0 0 0 1px var(--st-accent);
   --st-glow: var(--st-mark), 0 10px 15px -3px color-mix(in oklab, var(--st-accent) 8%, transparent), 0 4px 6px -4px color-mix(in oklab, var(--st-accent) 8%, transparent);
   --st-overlay: #1a1c2866;
   --st-float: 0 7px 21px 0 #1a1c281f, 0 1px 3px 0 #1a1c2814;

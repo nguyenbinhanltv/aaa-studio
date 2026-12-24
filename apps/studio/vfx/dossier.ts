@@ -147,7 +147,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const emptyWords = document.createTextNode("");
   const empty = emptyState({ compact: true, hidden: true, hook: "dossier-empty", class: "vx-dz-empty", say: emptyWords });
 
-  const briefArea = textarea({ rows: 10, data: { hook: "dossier-brief" }, class: "vx-dz-text", "aria-label": "brief.md", spellcheck: false });
+  const briefArea = textarea({ rows: 10, data: { hook: "dossier-brief" }, class: "vx-dz-text", "aria-label": "brief.md", spellcheck: "false" });
   const brief = h("section", { class: "vx-dz-part", data: { part: "brief" } }, h("h4", null, t("Brief (step 00)")), briefArea, h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.saveBrief", attrs: { title: t("Write brief.md; the copy before is kept as brief.r<n>.md") } }, t("Save the brief"))));
 
   const stepTable = dataTable<StepRow>({
@@ -356,7 +356,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     s ??= {};
     const keys = [...FIELDS, ...Object.keys(s).filter((k) => !FIELDS.includes(k))];
     const row = (label: string, value: unknown, key: string) => {
-      const area = textarea({ rows: 1, class: "vx-dz-json", spellcheck: false, "aria-label": label, data: { field: key } });
+      const area = textarea({ rows: 1, class: "vx-dz-json", spellcheck: "false", "aria-label": label, data: { field: key } });
       area.value = value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : JSON.stringify(value);
       area.rows = Math.min(6, Math.max(1, Math.ceil(area.value.length / 70)));
       area.addEventListener("input", () => validate());

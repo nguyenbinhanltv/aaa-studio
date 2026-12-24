@@ -19,7 +19,7 @@
 //             1366x768, all through the walk
 //   memory    going through Rig, Biểu cảm, Chạy thử and Đã xong three times leaves the renderer's geometries and
 //             textures where they were; one WebGL context; an idle Chạy thử writes no DOM; no page errors
-//   size      a file of over a megabyte is written the page's way: 1,2 MB in Vietnamese, 1.2 MB in English
+//   size      a file of over a megabyte has a decimal point in both languages, as every measure: 1.2 MB
 // Writes <buildDir>/studio-avatar-steps57.json and .png.
 //   node tests/studio-avatar-steps57.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -161,6 +161,13 @@ try {
   assert((await probe()).morph > 0.9, 'the preview does not wear the expression')
   assert.equal(await v(() => document.querySelector('#studio [data-late="face-list"] [data-face="happy"]').getAttribute('aria-pressed')), 'true')
   await boxes('finished', 1)
+  // A label of the facts and its number are apart: the longest one ran into it ("Xương đung đưa 3").
+  const words = await v(() => [...document.querySelectorAll('#studio [data-late="file-facts"] dt')].map((dt) => {
+    const r = document.createRange()
+    r.selectNodeContents(dt)
+    return dt.nextElementSibling.getBoundingClientRect().left - r.getBoundingClientRect().right
+  }))
+  assert(words.length > 4 && Math.min(...words) >= 10, 'a label runs into its number: ' + words.map(Math.round))
   report.finished = { clip: [t0, t1], legs, facts }
 
   // ---- rig ----
@@ -197,6 +204,14 @@ try {
   // The user goes on when they like: no line of what the step waits for, as the others have.
   const waits = () => v(() => [...document.querySelectorAll('#studio [data-hook="avatar-pane"] p')].filter((p) => p.checkVisibility() && /^Đi tiếp khi: /.test(p.textContent)).length)
   assert.equal(await waits(), 0, 'Biểu cảm says what it waits for')
+  // The mouth shapes, a letter each, are one row; and no two buttons of a group stand closer than 4 px, as elsewhere.
+  report.groups = await v(() => {
+    const list = [...document.querySelectorAll('#studio :is([data-late="face-list"], [data-late="face-mouth"], [data-late="face-gaze"]) [role="group"]')].map((g) => [...g.querySelectorAll('button')].map((b) => b.getBoundingClientRect()))
+    const next = list.flatMap((g) => g.flatMap((a, i) => g.slice(i + 1).flatMap((b) => (Math.abs(a.top - b.top) < 2 ? [b.left - a.right] : Math.abs(a.left - b.left) < 2 ? [b.top - a.bottom] : []))))
+    const mouth = [...document.querySelectorAll('#studio [data-late="face-mouth"] [role="group"] button')].map((b) => [b.textContent, Math.round(b.getBoundingClientRect().top)])
+    return { mouth: mouth.map((m) => m[0]).join(''), rows: new Set(mouth.map((m) => m[1])).size, least: Math.round(Math.min(...next)) }
+  })
+  assert.deepEqual(report.groups, { mouth: 'AIUEO', rows: 1, least: 4 }, 'the groups of buttons: ' + JSON.stringify(report.groups))
   assert(await run('avatar.face', 'surprised'))
   await frames()
   const full = (await probe()).morph
@@ -435,7 +450,7 @@ try {
     await p.waitForFunction(() => / MB$/.test(document.querySelector('#studio [data-late="file-facts"] [data-fact="size"]')?.textContent), null, { timeout: 15000 })
     report.size.push(await p.evaluate(() => document.querySelector('#studio [data-late="file-facts"] [data-fact="size"]').textContent))
   }
-  assert.deepEqual(report.size, ['1,2 MB', '1.2 MB'], 'the size of a file in Vietnamese and in English')
+  assert.deepEqual(report.size, ['1.2 MB', '1.2 MB'], 'the size of a file in Vietnamese and in English')
   await english.close()
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-avatar-steps57.json'), JSON.stringify(report, null, 2))

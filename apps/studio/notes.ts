@@ -353,7 +353,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   let modal: ReturnType<typeof dialog> | null = null,
     opening = false;
   /** The open card's own actions, for its buttons and Ctrl+Enter. */
-  let sheet: { save(): Promise<void>; unmark(): void; typed(): boolean; saving(): boolean } | null = null;
+  let sheet: { save(): Promise<void>; unmark(): void; ringed(): boolean; typed(): boolean; saving(): boolean } | null = null;
   let asking: ReturnType<typeof dialog> | null = null;
   /** Close the card. With words typed or rings drawn, ask first (U1.5): Esc, Hủy, the X and the overlay all come here. */
   function close() {
@@ -431,6 +431,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       if (Math.abs(m.w) + Math.abs(m.h) > 12) marks.push(m);
       from = null;
       paint();
+      offs();
     };
     const text = textarea({ class: "read-only:text-dim", placeholder: keyText(t("What needs fixing? (Ctrl+Enter to save)")), "aria-label": t("Note text") });
     const save = button({ cmd: "notes.save" }, t("Save")),
@@ -475,8 +476,14 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const lock = (on: boolean) => {
       saving = text.readOnly = hint.hidden = on;
       status.textContent = on ? t("Saving the note…") : "";
-      for (const b of [save, unmark, cancel]) offWhy(b, on && t("The note is being saved"));
+      offs();
     };
+    const offs = () => {
+      const busy = saving && t("The note is being saved");
+      for (const b of [save, cancel]) offWhy(b, busy);
+      offWhy(unmark, busy || (!marks.length && t("Nothing is ringed yet")));
+    };
+    offs();
     const commit = async () => {
       if (saving) return;
       if (!text.value.trim()) {
@@ -519,12 +526,14 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     // the dialog; typed keys stop at the portal, short of the fight.
     sheet = {
       save: commit,
+      ringed: () => marks.length > 0,
       typed: () => !!text.value.trim() || marks.length > 0,
       saving: () => saving,
       unmark() {
         if (saving) return;
         marks = [];
         paint();
+        offs();
       },
     };
   }
@@ -573,7 +582,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       go.append(img);
     }
     const words = h("span", { class: "st-notecard-text" });
-    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { class: "st-notecard-body" }, n.text), h("small", null, [n.history?.[0]?.by, whereText(n, host.arenas)].filter(Boolean).join(" · ")));
+      const where = whereText(n, host.arenas).replace(/(\d) s\b/, "$1\u00a0s");
+      words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { data: { hook: "note-words" }, class: "st-notecard-body" }, n.text), h("small", null, [n.history?.[0]?.by, where].filter(Boolean).join(" · ")));
     if (n.reply) words.append(h("small", { data: { hook: "note-reply" }, class: "st-reply" }, t("Fixed: {reply}", { reply: n.reply.replace(/^Đã sửa:\s*/, "") })));
     go.append(words);
     el.append(go);
@@ -679,7 +689,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   commands.add(
     { id: "notes.open", title: t("Note on this frame"), group, keys: ["N"], enabled: () => !onlyLook(), why: onlyLook, run: () => open() },
     { id: "notes.save", title: t("Save the note"), group, keys: ["Ctrl+Enter"], scope: ["global", "text"], dialog: true, enabled: () => !!sheet, run: () => sheet?.save() },
-    { id: "notes.unmark", title: t("Clear the ring on the picture"), group, dialog: true, enabled: () => !!sheet, run: () => sheet?.unmark() },
+    { id: "notes.unmark", title: t("Clear the ring on the picture"), group, dialog: true, enabled: () => !!sheet?.ringed(), run: () => sheet?.unmark() },
     { id: "notes.close", title: t("Cancel the note being written"), group, dialog: true, enabled: () => !!modal, run: close },
     {
       id: "notes.filter",

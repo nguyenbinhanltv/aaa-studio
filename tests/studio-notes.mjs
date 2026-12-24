@@ -449,6 +449,9 @@ try {
     await fit.waitForTimeout(250)
     // A ring drawn from corner to corner lies on the picture: its red reaches near the picture's lower edge.
     const pic = await fit.locator('[data-hook="note-picture"] canvas').first().boundingBox()
+    // The button that clears the ring is off, and says why, until there is one.
+    const clears = () => fit.evaluate(() => { const b = document.querySelector('[data-dialog="note"] [data-cmd="notes.unmark"]'); return [b.disabled, b.title, document.activeElement?.dataset.cmd ?? null] })
+    const ring = [await clears()]
     await fit.mouse.move(pic.x + 12, pic.y + 12)
     await fit.mouse.down()
     await fit.mouse.move(pic.x + pic.width - 12, pic.y + pic.height - 12, { steps: 4 })
@@ -470,7 +473,14 @@ try {
         ringEnds: +(low / ink.height).toFixed(2),
       }
     })
-    await fit.locator('[data-dialog="note"] [data-cmd="notes.unmark"]').click()
+    ring.push(await clears())
+    // By the keyboard: it goes off again, and the focus to the button after it.
+    await fit.locator('[data-dialog="note"] [data-cmd="notes.unmark"]').focus()
+    await fit.keyboard.press('Enter')
+    await fit.waitForTimeout(150)
+    ring.push(await clears())
+    assert.deepEqual(ring.map((x) => x.slice(0, 2)), [[true, 'Chưa khoanh gì'], [false, ''], [true, 'Chưa khoanh gì']], `the button that clears the ring at ${width}x${height}: ${JSON.stringify(ring)}`)
+    assert.equal(ring[2][2], 'notes.close', 'the focus after the ring is cleared')
     await fit.keyboard.press('Escape')
     await fit.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 3000 })
   }
@@ -488,6 +498,26 @@ try {
     back: 'neutral-grid:dark', list: 'Tacet Construct · thử · Sân chung: Tối',
     light: { line: 'Sân chung: Sáng', button: 'Sân chung: Sáng' }, dark: { line: 'Sân chung: Tối', button: 'Sân chung: Tối' },
   }, 'the stage in the words of a note: ' + JSON.stringify(report.stage))
+  // In the list the words of a long note run on under its picture, to the card's full width.
+  await fit.setViewportSize({ width: 1366, height: 768 })
+  await fit.evaluate(() => window.__studio.commands.run('notes.open'))
+  await fit.fill('[data-dialog="note"] textarea', 'Tay trái xuyên qua vạt áo ở đoạn quay người, nhất là khi bước chân thứ hai chạm đất; '.repeat(3))
+  await fit.keyboard.press('Control+Enter')
+  await fit.waitForSelector('[data-dialog="note"]', { state: 'detached' })
+  await fit.evaluate(() => window.__studio.ui.show('tab:notes'))
+  await fit.waitForFunction(() => [...document.querySelectorAll('[data-hook="note-words"]')].some((e) => e.textContent.length > 200 && e.checkVisibility()))
+  await fit.waitForTimeout(500)
+  report.run = await fit.evaluate(() => {
+    const words = [...document.querySelectorAll('[data-hook="note-words"]')].find((e) => e.textContent.length > 200), card = words.closest('button').getBoundingClientRect(), pic = words.closest('button').querySelector('img').getBoundingClientRect()
+    const r = document.createRange()
+    r.selectNodeContents(words)
+    // A line may be several boxes: where each starts, by its height on the page.
+    const starts = new Map()
+    for (const k of r.getClientRects()) if (k.width > 1) starts.set(Math.round(k.top), Math.min(k.left, starts.get(Math.round(k.top)) ?? Infinity))
+    const under = [...starts].filter(([top]) => top >= pic.bottom + 4)
+    return { beside: starts.size - under.length, under: under.length, fromTheEdge: under.every(([, left]) => left <= pic.left + 1), inside: pic.bottom <= card.bottom + 1 && r.getBoundingClientRect().bottom <= card.bottom + 1 }
+  })
+  assert(report.run.beside > 2 && report.run.under > 0 && report.run.fromTheEdge && report.run.inside, 'a long note in the list: ' + JSON.stringify(report.run))
   for (const [size, c] of Object.entries(report.card)) {
     assert.deepEqual({ ...c, off: c.off < 0.5, ringEnds: c.ringEnds > 0.93 }, { hidden: [], picture: true, scrolls: false, off: true, ratio: true, ringEnds: true }, `the note card at ${size}: ${JSON.stringify(c)}`)
   }
