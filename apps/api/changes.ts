@@ -190,7 +190,7 @@ function differing(a: string, b: string): [string, string] {
   while (end && /\S/.test(a.at(-end)!)) end--
   return [a.slice(start, a.length - end), b.slice(start, b.length - end)].map((t) => brief(t.trim())) as [string, string]
 }
-/** Two notes to choose from: whole when both are short, else what differs, with a mark where more of it stands. */
+/** Two notes side by side: whole when both are short, else what differs, with a mark where more of it stands. */
 export function choiceOf(a: string, b: string): [string, string] {
   if (a.length <= 200 && b.length <= 200) return [a, b]
   return differing(a, b).map((t, i) => (t === [a, b][i].trim() ? t : t ? `… ${t} …` : '…')) as [string, string]

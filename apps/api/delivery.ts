@@ -159,7 +159,12 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
     return { field: q.field, here, there, of: seen(q) }
   })
   const open = new Set(questions.map((q) => JSON.stringify(keyOf(q))))
-  return { state, asks, compared: (): Compared => ({ changes: tell(project, touched(theirs, state).filter((k) => !open.has(JSON.stringify(k))), theirs, state), asks, before: !!last }) }
+  const compared = (): Compared => {
+    const changes = tell(project, touched(theirs, state).filter((k) => !open.has(JSON.stringify(k))), theirs, state), note = changes.find((c) => c.change === 'note')
+    if (note) [note.from, note.to] = choiceOf(theirs.note, state.note).map((t) => t || undefined)
+    return { changes, asks, before: !!last }
+  }
+  return { state, asks, compared }
 }
 /** What came is joined with the project as it is now; nothing is written. */
 export async function compare(s: Store, project: string, c: Contents, since: Since | undefined, answers: Answers = {}): Promise<Compared> {

@@ -66,7 +66,6 @@ function value(w: Words, c: Told): Html {
 }
 function line(w: Words, c: Told): Html {
   const from = c.change === 'level' ? h`${percent(c.from) ?? w.asMade}` : c.from !== undefined && ['name', 'asset-name', 'note'].includes(c.change) ? h`“${b(c.from)}”` : undefined
-  // Of a note only the words that differ are told, so with none of them now the rest of it still stands.
   const now = c.change === 'note' && from && c.to === undefined ? h`${from}: ${w.removed}` : from ? w.to(from, value(w, c)) : value(w, c)
   return h`<li><span>${thing(w, c)}</span><small>${now}</small></li>`
 }
