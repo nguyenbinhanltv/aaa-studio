@@ -51,6 +51,7 @@ const W = {
     allowed: 'Allowed', denied: 'Not allowed', goesBack: (n: string) => `Your answer is on its way to ${n}. It says there whether it is connected.`, backTo: (n: string) => `Back to ${n}`,
     bringTitle: (n: string) => `Bring ${n} here?`, bringText: (p: string) => `${p} wants to bring a project from the Studio on your computer into your account here. It becomes a new project.`,
     bringSure: 'Say yes only if you asked for this yourself, just now. Files are taken only after your yes.', bringEmpty: (p: string) => `${p} is about to send the list of what comes. Then you read it here and decide.`,
+    bringFirst: 'The first time from a computer, your agent gives you a link that begins with http://127.0.0.1. Open that one, on the computer the project is on: the list comes only then.',
     calledThere: 'Its name there', contains: 'What comes', theDocument: 'The project itself: its note, sounds, presets, effects, names', together: 'Together', madeWith: 'Saved with Studio', whoSends: 'Program', noModels: 'No model comes with it.',
     scopes: { private: 'Only here', 'local-test': 'For testing', redistributable: 'May be shared' } as Record<string, string>, stays: 'Models marked "Only here" keep that mark: nobody else sees them unless you choose so.', noMaker: 'maker not named',
     bringYes: 'Yes, bring it', bringNo: 'No', bringStop: 'Stop it', cameTitle: (n: string) => `${n} is here`, cameText: 'All of it arrived. Agents only look at it until you allow more in the Studio: panel Assets, Agents.', openProject: 'Open the project',
@@ -134,6 +135,7 @@ const W = {
     allowed: 'Đã cho phép', denied: 'Không cho phép', goesBack: (n: string) => `Câu trả lời của bạn đang tới ${n}. Chương trình đó sẽ cho biết đã kết nối hay chưa.`, backTo: (n: string) => `Quay lại ${n}`,
     bringTitle: (n: string) => `Đưa ${n} lên đây?`, bringText: (p: string) => `${p} muốn đưa một dự án từ Studio trên máy của bạn vào tài khoản này. Đó sẽ là một dự án mới.`,
     bringSure: 'Chỉ đồng ý nếu chính bạn vừa yêu cầu việc này. Tệp chỉ được nhận sau khi bạn đồng ý.', bringEmpty: (p: string) => `${p} sắp gửi danh sách những gì sẽ tới. Khi có danh sách, bạn đọc ở đây rồi quyết định.`,
+    bringFirst: 'Lần đầu gửi từ một máy, agent đưa bạn liên kết bắt đầu bằng http://127.0.0.1. Hãy mở liên kết đó trên máy đang có dự án: khi đó danh sách mới tới.',
     calledThere: 'Tên trên máy của bạn', contains: 'Những gì sẽ tới', theDocument: 'Bản thân dự án: ghi chú, âm thanh, preset, hiệu ứng, tên', together: 'Tổng cộng', madeWith: 'Lưu bằng Studio', whoSends: 'Chương trình', noModels: 'Không có model nào đi kèm.',
     scopes: { private: 'Chỉ dùng ở đây', 'local-test': 'Để thử', redistributable: 'Được chia sẻ' } as Record<string, string>, stays: 'Model ghi “Chỉ dùng ở đây” vẫn giữ dấu đó: không ai khác thấy chúng, trừ khi bạn chọn.', noMaker: 'chưa ghi tác giả',
     bringYes: 'Đồng ý, đưa lên', bringNo: 'Không', bringStop: 'Dừng lại', cameTitle: (n: string) => `${n} đã ở đây`, cameText: 'Mọi thứ đã tới đủ. Agent chỉ xem được dự án này cho tới khi bạn cho phép sửa trong Studio: bảng Tài nguyên, mục Agent.', openProject: 'Mở dự án',
@@ -381,7 +383,7 @@ export function arrivingPage(a: Around & { person: Person }, v?: ArrivingView) {
   const who = h`<dl><div><dt>${w.whoSends}</dt><dd>${program}</dd></div>${v.client && URL.canParse(v.client) && h`<div><dt>${w.comesFrom}</dt><dd><strong>${new URL(v.client).host}</strong></dd></div>`}<div><dt>${w.intoAccount}</dt><dd><bdi>${person.name}</bdi>, ${person.email}</dd></div></dl>`
   switch (state) {
     case 'open':
-      return page(a, w.bringTitle(name), h`${alarm(w, v.error)}<p>${w.bringText(program)}</p>${who}<p role="status">${w.bringEmpty(program)}</p><div class="acts"><a class="button go" href="/arriving/${v.id}">${w.lookAgain}</a>${form(act('stop', w.bringStop))}</div>`)
+      return page(a, w.bringTitle(name), h`${alarm(w, v.error)}<p>${w.bringText(program)}</p>${who}<p role="status">${w.bringEmpty(program)}</p>${!v.computer && h`<p>${w.bringFirst}</p>`}<div class="acts"><a class="button go" href="/arriving/${v.id}">${w.lookAgain}</a>${form(act('stop', w.bringStop))}</div>`)
     case 'listed':
       return page(a, w.bringTitle(name), h`${alarm(w, v.error)}<p>${w.bringText(program)}</p>${who}${comes}${v.computer && h`<p>${w.remembers}</p>`}<p class="wrong">${w.bringSure}</p>
 ${form(h`<input type="hidden" name="listed" value="${v.listed}"><div class="acts">${act('yes', w.bringYes, h` class="go"`)}${act('stop', w.bringNo)}</div>`)}`)

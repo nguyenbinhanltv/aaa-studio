@@ -15,20 +15,21 @@ const CLICK = 10_000
 const AGAIN = 'call again with the same project'
 const NEXT: Record<Stands['state'], string> = {
   look: `Nothing was sent. Tell the user what would go and how large it is, which models are marked Only here, and what stays or cannot go. What is not saved in the Studio does not go. To send it, call receive_project of "aaa-studio-online" with a name, then this with the same project and its ticket. If receive_project is not there: connect with "node tools/studio/connect.mjs --online" in the repository, or the user gives this program "May edit" and all projects on the page "Programs and keys"; it needs Premium.`,
-  account: 'Give the user "link". They open it themselves, in the browser of this computer in which they use AAA Studio online, not on a phone: there they read what comes and say yes. Never open it yourself, and write its address nowhere. The site has no list yet.',
-  listed: `Give the user "link"; it works on their phone too. Only they can say yes. Then the files go by themselves; ${AGAIN} to see how far.`,
+  account: 'Tell the user which models go ("models"), and give them "link". They open it themselves, in the browser of this computer in which they use AAA Studio online, not on a phone: there they read what comes and say yes. Never open it yourself, and write its address nowhere. The site has no list yet.',
+  listed: `Tell the user which models go ("models"), and give them "link"; it works on their phone too. Only they can say yes. Then the files go by themselves; ${AGAIN} to see how far.`,
   sending: `It goes on by itself while this program is open and the computer is awake; otherwise with the next use of the Studio. ${AGAIN[0].toUpperCase() + AGAIN.slice(1)} to see how far.`,
   stopped: `Tell the user "why". When it is settled, ${AGAIN} and without a ticket.`,
   done: 'It is online. Give the user "link". Sending it again would make a second project.',
-  ended: 'Nothing was made: see "why". Ask the user before you begin again.',
+  ended: 'Tell the user "why", and ask them before you begin again.',
 }
-const OTHER = 'This ticket is not for the account this computer sends to. If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts, give them "link", for the browser of this computer.'
+const CANNOT = 'Nothing was sent. Tell the user "why". Models that cannot go have "cannot": when the user wants to send the rest without them, call receive_project of "aaa-studio-online" with a name, then this with its ticket and their ids in "without".'
+const NOT_THIS = 'Nothing was sent, and this project cannot be: tell the user "why". Do not call receive_project for it.'
 
 /** The one on its way, else the only one made here: never the one that came with the Studio, which others mean by default. */
-async function meant(named?: string) {
+async function meant(named?: string, ticket?: string) {
   if (named) return named
   const { projects, sending } = await here(), made = projects.filter((p) => p.kind === 'local')
-  if (sending) return sending
+  if (sending && !ticket) return sending // a ticket is for another one, or it is named
   if (made.length === 1) return made[0].id
   throw new Refused(made.length ? `Say which project. Made on this computer: ${made.map((p) => `${p.id} (${p.name})`).join(', ')}.` : 'No project was made on this computer yet, and the one that comes with the Studio is online already.')
 }
@@ -42,7 +43,7 @@ export const SEND = tool({
   input: z.object({
     project: z.string().max(64).optional().describe('The project to send. Left out: the one on its way, else the only one made here.'),
     ticket: z.string().max(200).optional().describe('From receive_project, as it is.'),
-    without: z.array(z.string().max(80)).max(200).optional().describe('Ids of models that stay here.'),
+    without: z.array(z.string().max(80)).max(200).optional().describe('Ids of models that stay here, for this ticket also in later calls that name none. To send all after all, begin with a new ticket.'),
   }),
   example: { project: 'local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11' },
   output: z.strictObject({
@@ -65,7 +66,7 @@ export const SEND = tool({
   changes: 'adds',
   leaves: true,
   async run({ project: named, ticket, without }, by) {
-    const began = Date.now(), id = await meant(named)
+    const began = Date.now(), id = await meant(named, ticket)
     const read = () => ask('sending.read', id), begin = () => ask('sending.begin', id, { body: { ticket, without }, by })
     let now = ticket || without ? await begin() : await read()
     if (now.state === 'stopped' && !ticket && !without) now = await begin()
@@ -78,11 +79,11 @@ export const SEND = tool({
     const { characters, notes } = now.stays, stays = [...many(characters, 'character'), ...many(notes, 'note')].join(' and ')
     return {
       project: now.project, state: now.state, name: now.name, revision: now.revision, saved: now.saved, bytes: now.bytes,
-      ...((now.state === 'look' || now.models.some((m) => m.cannot)) && { models: now.models.map(({ onlyHere, ...m }) => ({ ...m, ...(onlyHere && { onlyHere }) })) }),
+      ...((['look', 'account', 'listed'].includes(now.state) || now.models.some((m) => m.cannot)) && { models: now.models.map(({ onlyHere, ...m }) => ({ ...m, ...(onlyHere && { onlyHere }) })) }),
       ...(stays && { stays: `${stays} ${characters + notes === 1 ? 'stays' : 'stay'} on this computer for now.` }),
       ...(now.account && { account: `${now.account.name}, ${now.account.email}` }),
       link: now.link, until: now.until, sent: now.sent, of: now.of, why: now.why,
-      next: now.other ? OTHER : NEXT[now.state],
+      next: now.state !== 'look' || !now.why ? NEXT[now.state] : now.models.some((m) => m.cannot) ? CANNOT : NOT_THIS,
     }
   },
 })

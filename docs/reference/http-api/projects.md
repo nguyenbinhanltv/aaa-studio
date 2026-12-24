@@ -153,9 +153,9 @@ Sends this project to the user's account online, with a ticket of receive_projec
 - An agent: look
 - Send `{ ticket?: string, without?: id[] }`
   - `ticket`: From receive_project, as it is.
-  - `without`: Ids of models that stay on this computer.
+  - `without`: Ids of models that stay on this computer. They stay for this delivery, also when a later call leaves this out or empty; a new one begins with everything.
 - Get `Sending`
-- Refused with `TICKET_REFUSED`, `ALL_PROJECTS`, `PLAN_EDITS`, `PROGRAM_LOOKS`, `SEND_BUSY`, `SEND_SHIPPED`, `SEND_UNSAVED`, `SITE_OLDER`, `TICKET_USED`, `SEND_TICKET`, `UNKNOWN_MODEL`, `SITE_SILENT`
+- Refused with `TICKET_REFUSED`, `ALL_PROJECTS`, `PLAN_EDITS`, `PROGRAM_LOOKS`, `DELIVERY_AGREED`, `SEND_ACCOUNT`, `SEND_BUSY`, `SEND_SHIPPED`, `SEND_UNSAVED`, `SITE_OLDER`, `TICKET_USED`, `SEND_TICKET`, `UNKNOWN_MODEL`, `SITE_SILENT`
 
 ```http
 POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/sending
@@ -287,7 +287,7 @@ X-Studio: 1
   - `status`: "available", or why the project does not open.
   - `editable`: It has a working document.
   - `code`: "OK", or the code of the refusal.
-- **Sending**: How it stands with sending a project to the user's account online. `{ project: string, state: "look" | "account" | "listed" | "sending" | "stopped" | "done" | "ended", name: string, revision: integer, saved: string, bytes: integer, models: { id: id, name: string, bytes: integer, onlyHere: boolean, cannot?: string }[], stays: { characters: integer, notes: integer }, account?: { name: string, email: string }, other?: true, link?: string, until?: string, sent?: integer, of?: integer, why?: string }`
+- **Sending**: How it stands with sending a project to the user's account online. `{ project: string, state: "look" | "account" | "listed" | "sending" | "stopped" | "done" | "ended", name: string, revision: integer, saved: string, bytes: integer, models: { id: id, name: string, bytes: integer, onlyHere: boolean, cannot?: string }[], stays: { characters: integer, notes: integer }, account?: { name: string, email: string }, link?: string, until?: string, sent?: integer, of?: integer, why?: string }`
   - `state`: "look": nothing is on its way, this is what would go. "account": the user still has to show, through "link", whose account it goes to. "listed": the site has the list and waits for their yes. "sending": files go, or the list does. "stopped": see "why"; the next call without a ticket goes on. "done": it is there. "ended": nothing was made.
   - `revision`: The saved revision that goes. What was saved later does not.
   - `saved`: When it was saved, as text (ISO 8601); of a project that never was, when it was made.
@@ -297,7 +297,6 @@ X-Studio: 1
   - `stays`: What of the project stays on this computer.
   - `account`: Whose account it goes to; only once this computer knows that it is the user's.
   - `account.email`: Shortened by the site.
-  - `other`: With "account": this computer sends to another account than the ticket's.
   - `link`: For the user to open: the page where they read what comes and say yes, or the project once it is there.
   - `until`: When the site stops waiting (ISO 8601).
   - `sent`: Bytes the site has, or that are on the line.

@@ -182,21 +182,24 @@ function write(p, bin, args) {
   yours('That did not work; nothing else was tried.')
   return false
 }
+/** `connected`: a program goes to the wanted one now. `another`: one goes to another of that name, which stays. */
+let connected = false, another = false
 function connect(p, bin) {
   const entry = p.entry(bin)
-  if (isDeepStrictEqual(entry, want)) return console.log('  Connected already. Nothing to write.')
+  if (isDeepStrictEqual(entry, want)) return (connected = true), console.log('  Connected already. Nothing to write.')
   if (entry && !opt.replace) return yours(`Nothing written: there is another "${NAME}" already: ${shown(entry)}\n  Run this again with --replace to put this one in its place: ${shown(want)}`)
   if (!mayWrite(p)) return
   if (entry) console.log(`  In the place of: ${shown(entry)}`)
   if (entry && !write(p, bin, p.remove)) return
   if (!write(p, bin, p.add) || opt.try) return
   if (!isDeepStrictEqual(p.entry(bin), want)) return yours(`It is not there afterwards. Look with: ${p.bin} mcp list`)
+  connected = true
   console.log('  Connected, in every folder.' + (online ? ' ' + p.then : ''))
 }
 function takeBack(p, bin) {
   const entry = p.entry(bin)
   if (!entry) return console.log(`  There is no "${NAME}". Nothing to take back.`)
-  if (!mine(entry)) return yours(`Left as it is: "${NAME}" is not what this command adds: ${shown(entry)}\n  To remove it all the same: ${line(p.bin, p.remove)}`)
+  if (!mine(entry)) return (another = true), yours(`Left as it is: "${NAME}" is not what this command adds: ${shown(entry)}\n  To remove it all the same: ${line(p.bin, p.remove)}`)
   if (!mayWrite(p)) return
   if (online && !opt.try) run(bin, ['mcp', 'logout', NAME])
   if (write(p, bin, p.remove) && !opt.try) console.log('  Taken back.')
@@ -221,14 +224,16 @@ for (const p of here) {
 }
 
 // Where the projects of this computer go, and to whose account, is the store's to know.
-if (online && !opt.try) {
-  const { forget, setSite } = await import('../../apps/api/online.ts')
-  const store = process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local')
+if (online && !opt.try && (opt.remove ? !another : connected)) {
   try {
+    const { forget, setSite } = await import('../../apps/api/online.ts')
+    const store = process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local')
     if (opt.remove) forget(store)
     else setSite(store, new URL(want.url).origin)
   } catch (e) {
-    yours(`\nNo project can be sent there from this computer: ${e.message}`)
+    const why = e.code === 'ERR_UNKNOWN_FILE_EXTENSION' ? `that needs Node.js 24.14 or newer, as the Studio does, and this is ${process.versions.node}. Run this again with it` : e.message
+    console.log(`\n${opt.remove ? 'Which account is yours was not forgotten' : 'No project can be sent there from this computer yet'}: ${why}`)
+    if (!(opt.remove && e.code)) left++
   }
 }
 if (opt.remove) {

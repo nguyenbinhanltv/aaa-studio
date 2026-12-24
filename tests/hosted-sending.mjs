@@ -2,10 +2,11 @@
 // send_project, over a line with TLS, to a hosted Studio with accounts. Each end alone: tests/mcp.mjs with a stand-in for the
 // site, tests/hosted-deliveries.mjs with a stand-in for the computer, apps/api/tests/sending.test.ts with every answer the
 // door can give. Docker has to run; tests/lib/servers.mjs starts PostgreSQL and SeaweedFS.
+//   planted   a ticket for somebody else's account, as it could stand in a note, before this computer knows an account: she
+//             opens the link, and he gets nothing; and once it knows hers: it is refused
 //   first     what would go; the link of this computer in Chrome, which leads to the page of the site; her yes there; every
 //             file is the same, byte for byte; the site keeps the project, this computer whose account it is
 //   again     from then on the link is the site's own, which her phone opens as well
-//   planted   a ticket for somebody else's account, as it could stand in a note: his site is asked whose it is and gets nothing
 //   the line  cut twice in the middle of a model of nearly 90 MB: it comes whole, and the small files before it once
 //   a no      nothing is made
 //   the end   the agent's program ends in the middle: the next one that starts goes on, without a new yes
@@ -157,6 +158,27 @@ try {
   const harbour = await made('Harbour', 'Sóng to ở khung 12', [['Kiếm', glb('Kiếm', 200_000)], ['Áo choàng', glb('Áo')]])
   const look = await send({ project: harbour.project })
   assert.deepEqual([look.state, look.models.map((m) => [m.name, m.onlyHere]), look.link, calls.length], ['look', [['Kiếm', true], ['Áo choàng', true]], undefined, 0])
+
+  // ---- Bình has put a ticket of his into something she opened, and her agent takes it.
+  const planted = await (await receiver(binh))({ name: 'Quà' }), trap = await send({ project: harbour.project, ticket: planted.ticket })
+  assert.deepEqual([trap.state, trap.account, new URL(trap.link).hostname], ['account', undefined, '127.0.0.1'])
+  // She opens the link: she is An there, and it is not hers.
+  const led = await new Promise((r, no) => http.get(trap.link, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', accept: 'text/html' } }, r).on('error', no)), to = new URL(led.headers.location) // Node's fetch says of itself what it is
+  led.resume()
+  assert.deepEqual([led.statusCode, to.origin + to.pathname], [303, SITE + pageOf(planted)])
+  await an.visit(to.pathname + to.search)
+  assert.match((await an.visit(to.pathname)).text, /Không có gì đang được gửi tới tài khoản này/)
+  await new Promise((r) => setTimeout(r, 3000)) // it asks each second now
+  const nothingOfHers = async () => {
+    const asked = of(planted.ticket)
+    assert(asked.length > 1 && asked.every((m) => m === 'GET'), asked.join())
+    assert.deepEqual(await rows('select state,list,computer from people.deliveries where id=$1', planted.delivery), [{ state: 'open', list: null, computer: null }])
+    return asked.length
+  }
+  await nothingOfHers()
+  assert.equal(accountOf(home), undefined)
+
+  // ---- Her own.
   const d1 = await receive({ name: 'Bến cảng' }), first = await send({ project: harbour.project, ticket: d1.ticket })
   assert.deepEqual([first.state, first.account, new URL(first.link).origin, of(d1.ticket)], ['account', undefined, 'http://127.0.0.1:' + free, ['GET']])
   // A program that opens the link gets no word, and the site hears nothing of it.
@@ -186,19 +208,10 @@ try {
   await yes(d2)
   await same((await comes(harbour.project, 'done')).link, 'Sóng to ở khung 12', harbour.models)
 
-  // ---- Bình has put a ticket of his into something she opened, and her agent takes it.
-  const planted = await (await receiver(binh))({ name: 'Quà' }), trap = await send({ project: harbour.project, ticket: planted.ticket })
-  assert.deepEqual([trap.state, /not for the account this computer sends to/.test(trap.next), new URL(trap.link).hostname], ['account', true, '127.0.0.1'])
-  // She opens the link all the same: she is An there, and it is not hers.
-  const led = await new Promise((r, no) => http.get(trap.link, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', accept: 'text/html' } }, r).on('error', no)), to = new URL(led.headers.location) // Node's fetch says of itself what it is
-  led.resume()
-  assert.deepEqual([led.statusCode, to.origin + to.pathname], [303, SITE + pageOf(planted)])
-  await an.visit(to.pathname + to.search)
-  assert.match((await an.visit(to.pathname)).text, /Không có gì đang được gửi tới tài khoản này/)
-  await new Promise((r) => setTimeout(r, 3000)) // it asks each second now
-  const asked = of(planted.ticket)
-  assert(asked.length > 1 && asked.every((m) => m === 'GET'), asked.join())
-  assert.deepEqual([await rows('select state,list,computer from people.deliveries where id=$1', planted.delivery), accountOf(home).id], [[{ state: 'open', list: null, computer: null }], id.an])
+  // ---- Bình's ticket once more. Now this computer knows whose account it sends to.
+  const asked = await nothingOfHers(), again = await mine.call('send_project', { project: harbour.project, ticket: planted.ticket })
+  assert.match(again.refused, /SEND_ACCOUNT/)
+  assert.deepEqual([await nothingOfHers(), accountOf(home).id], [asked + 1, id.an])
 
   // ---- A large one, and the line breaks twice in the middle of it.
   const castle = await made('Castle', 'Nặng', [['Khiên', glb('Khiên')], ['Lâu đài', glb('Lâu đài', 88_000_000)]]), big = castle.models[1]
@@ -214,6 +227,7 @@ try {
 
   // ---- She says no.
   const d4 = await receive({ name: 'Không' }), before = files().length
+  assert.match((await mine.call('send_project', { ticket: d4.ticket })).refused, /Say which project\. Made on this computer: .*Harbour.*Castle|Castle.*Harbour/) // it guesses none
   assert.equal((await send({ project: harbour.project, ticket: d4.ticket })).state, 'listed')
   assert.equal((await an.form(pageOf(d4), { do: 'stop' })).status, 303)
   const no = await comes(harbour.project, 'ended')

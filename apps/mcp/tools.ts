@@ -16,8 +16,8 @@ export interface Tool {
   output: z.ZodObject
   /** Arguments that are right: a call with others is told them. */
   example: Record<string, unknown>
-  /** A better one for what such a call seems to mean. */
-  exampleFor?: (args: Record<string, unknown>) => Record<string, unknown> | undefined
+  /** Of several forms the one that such a call seems to mean: it says what is wrong, and shows its own example. */
+  formFor?: (args: Record<string, unknown>) => { input: z.ZodObject; example: Record<string, unknown> } | undefined
   /** Another form of the arguments that says the same, put into the one of `input`. */
   means?: (args: Record<string, unknown>) => Record<string, unknown>
   /** It may answer with a picture. A program that takes the described data leaves pictures out, so these answers are
@@ -37,7 +37,7 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
   input: I
   output: O
   example: z.input<I>
-  exampleFor?: (args: Record<string, unknown>) => z.input<I> | undefined
+  formFor?: Tool['formFor']
   means?: Tool['means']
   pictures?: true
   changes?: 'sets' | 'adds'

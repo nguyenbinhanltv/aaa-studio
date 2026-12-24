@@ -162,6 +162,7 @@ const FAULTS = {
   SEND_BUSY: [409, 'Another project is on its way.', 'Wait until it is there, or let the user stop it on the page "Programs and keys".'],
   SEND_TICKET: [422, 'This is no ticket of receive_project.', 'Call receive_project of the Studio online, and give the ticket as it is.'],
   TICKET_USED: [409, 'This ticket was used already, or it is somebody else\'s.', 'Open a new delivery with receive_project.'],
+  SEND_ACCOUNT: [409, 'This ticket is not for the account this computer sends to. Nothing was sent.', 'If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery.'],
   SITE_OLDER: [409, 'The Studio online is older than this one. Nothing was sent.', 'It has to be updated first.'],
   SITE_SILENT: [503, 'The Studio online does not answer. Nothing was sent.', 'Try again in a while.'],
 

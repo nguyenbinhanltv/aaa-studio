@@ -102,7 +102,7 @@ It answers with the delivery, the ticket (once), until when, whose account it is
 
 1. **The user says yes each time, on the site.** They are signed in there and see the list; no file is taken before, and a no deletes the list. It works from the phone too. A question in the agent's program (MCP calls it elicitation) is no yes: a hook can answer it, and the server cannot tell ([tried](#what-ax13-settled)).
 2. **A yes is to one list.** When another list comes while they read, the old page says so and agrees to nothing.
-3. **This computer sends to one account.** A ticket could come from somebody else's account, planted in a note or a shared project. The yes on the site would then be that other person's, and the files would go to them. So this computer has to know which account is its user's, from the user and not from a program. Their browser on this computer tells it, once ([how](#what-ax14-settled)). A ticket for another account gets no list.
+3. **This computer sends to one account.** A ticket could come from somebody else's account, planted in a note or a shared project. The yes on the site would then be that other person's, and the files would go to them. So this computer has to know which account is its user's, from the user and not from a program. Their browser on this computer tells it, once ([how](#what-ax14-settled)). From then on a ticket for another account is refused, and only the user's own command (`connect.mjs --online --remove`) makes this computer forget.
 4. **The address is not the agent's.** The tool sends to the site this copy is connected with. It takes no address, and a ticket holds none.
 5. **A ticket** is a random number of which the server keeps only the fingerprint. It is for one account, one program and one project, and only for the files on the list the user saw. All it tells is how that delivery stands and whose account it goes to: the id, the name and a shortened address. It waits an hour for a list and for the yes; from the yes on it has a day, so the computer may sleep in between. It also ends with the program's connection.
 6. **The server believes nothing.** The list has a form of its own with limits; every file is counted, hashed and checked as one that is added in the browser; a "may be shared" needs a maker and a licence again. No row and no name of a file is taken from outside.
@@ -209,7 +209,9 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 
 - A planted ticket therefore gets nothing: the user is signed in as themself, so their word never comes to the stranger's delivery. The page tells them that nothing is on its way to their account.
 - An account that waits for this proof is kept in memory alone, and never takes the place of a sending that is under way.
-- Asked for the word are only visits: a program that opens the address gets the page for a link that no longer works.
+- The word is only for a browser that opens the address as a page, which it says of itself in two headers (`Sec-Fetch-Mode`, `Sec-Fetch-Dest`; Safari does since 16.4). A program gets the page for a link that no longer works: with the word, an agent could be talked into carrying it to whoever planted the ticket.
+- Once an account is known, neither a ticket nor a visit changes it.
+- From the site this computer takes facts, never sentences: a code, for which it has its own words, and names cut to one short line. What the agent reads was written here. Nor can the site keep it busy: it goes at most 250 steps without a pause, and a wait lasts a second at least.
 
 **What is there.** The tool `send_project` here; in the local API `packing.ts` (what goes, checked by the rules of the other side first), `door.ts` (the line), `sending.ts` (one loop for the computer) and `online.ts`; two rows in the route table and the address `/online/<link>`.
 

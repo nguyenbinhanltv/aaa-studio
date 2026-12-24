@@ -38,6 +38,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `CHECKSUM_FAILED` | 409 | A file in the store does not have the content it was saved with. | Restore the store from a backup (docs/operations/local.md). |
 | `conflict` | 409 | The character was changed by another operation. Reload and try again. | Read the character again first. |
 | `CONTENT_REQUIRED` | 409 | The content has not been approved yet. | The user approves the content first, then the publishing. |
+| `DELIVERY_AGREED` | 409 | The user said yes to another list than this one. | Send what they agreed to. For another list ask them to stop this delivery on its page, then begin a new one. |
 | `DEPENDENCY_CYCLE` | 422 | The versions depend on each other in a circle. | Take one of the dependencies out. |
 | `DISK_FULL` | 507 | The disk has less than 128 MB left, or is full. | Free some space, then send the call again. Nothing was written. |
 | `DUPLICATE_DEPENDENCY` | 422 | The version names one dependency twice. | Name each dependency once. |
@@ -106,6 +107,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `RIGHTS_FORBIDDEN` | 422 | The terms inside the model's own file do not allow sharing it. | Keep it on this computer (scope "local-test" or "private"). |
 | `RIGHTS_INCOMPLETE` | 422 | A model that may be shared needs its maker and its licence. | Give author and licence, or leave the scope as it was. |
 | `RIGHTS_STALE` | 409 | The rights were written for another file than the one the model has now. | Read the document again and look at the new file first. |
+| `SEND_ACCOUNT` | 409 | This ticket is not for the account this computer sends to. Nothing was sent. | If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery. |
 | `SEND_BUSY` | 409 | Another project is on its way. | Wait until it is there, or let the user stop it on the page "Programs and keys". |
 | `SEND_SHIPPED` | 409 | This project comes with both Studios. Sending changes into it is not possible yet. | Send a project the user made in the Studio. |
 | `SEND_TICKET` | 422 | This is no ticket of receive_project. | Call receive_project of the Studio online, and give the ticket as it is. |

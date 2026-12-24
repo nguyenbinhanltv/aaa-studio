@@ -58,7 +58,8 @@ const taken = (t: Tool) => told(t.input, asks, { validate: (value) => ({ value }
 function wanted(t: Tool, args: unknown = {}) {
   try {
     if (typeof args === 'object' && args !== null && t.means) args = t.means(args as Record<string, unknown>)
-    return read(t.input, t.changes ? args : heard(formOf(t.input), args), (args && t.exampleFor?.(args as Record<string, unknown>)) || t.example)
+    const { input, example } = (args ? t.formFor?.(args as Record<string, unknown>) : undefined) ?? t
+    return read(input, t.changes ? args : heard(formOf(input), args), example)
   } catch (e) {
     throw e instanceof ZodError ? new Refused(`${t.name} did nothing. ${(e as { said?: string }).said}`) : e
   }

@@ -41,6 +41,8 @@ const CLOCK = {
   /** The site breaks a call off after a quarter of an hour: a file that needs so long never gets there. */
   slow: 14 * MINUTE,
   quiet: MINUTE, answer: 5 * MINUTE,
+  /** The least it is left alone when it asks for that. */
+  least: SECOND,
 }
 const TRIES = 10
 
@@ -94,17 +96,24 @@ const MEANS: Partial<Record<string, 'pause' | 'wait' | 'again' | 'ended'>> = {
 }
 /** It cannot go on without the user. */
 class Stop extends Error {}
-const meaning = (e: unknown) => (e instanceof LineBroke ? 'pause' : e instanceof DoorSays ? (MEANS[e.code] ?? (e.status >= 500 ? 'pause' : 'stopped')) : 'stopped')
+/** The door takes what comes, and says the same as before, or wants more than there is. */
+class Circle extends Stop {}
+/** The most steps without a pause: the list, a hundred models, the document, the end, and as many again for what is asked anew. */
+const STEPS = 250
+const meaning = (e: unknown) => (e instanceof LineBroke ? 'pause' : e instanceof Circle ? 'again' : e instanceof DoorSays ? (MEANS[e.message] ?? (e.status >= 500 ? 'pause' : 'stopped')) : 'stopped')
 const wordsOf = (e: unknown) => {
-  if (e instanceof DoorSays) return `${e.message} ${e.hint}`.trim()
   if (e instanceof Stop) return e.message
-  const known = failureOf(e)
-  if (!known) console.error('A sending stopped:', e)
-  return known ? `${known.message} ${known.hint}`.trim() : refusalOf('INTERNAL').message
+  const known = failureOf(e) // a code of the door is one of ours, or of a newer site
+  if (known) return `${known.message} ${known.hint}`.trim()
+  if (e instanceof DoorSays) return `The Studio online refused it (${e.message}), for a reason this older Studio does not know.`
+  console.error('A sending stopped:', e)
+  return refusalOf('INTERNAL').message
 }
 
 const ENDED = 'You said no or stopped it, a new one took its place, or its time was over. Nothing was made.'
 const NO_LINE = 'The Studio online does not answer just now. It is tried again by itself.'
+const NO_ROOM = 'The Studio online cannot take it just now. It is tried again by itself.'
+const LOOK_THERE = 'You had said yes to this delivery, and the Studio online tells no more how it ended. Look there whether the project has come before you send it again.'
 const OUT_OF_REACH = 'The Studio online could not be reached before the time of this delivery was over. Look there whether the project has come.'
 const OTHER_LIST = 'Another list stands there: somebody else has the ticket. Nothing of yours was sent. Press No on the page, then begin again.'
 const USED = `${refusalOf('TICKET_USED').message} ${refusalOf('TICKET_USED').hint}`
@@ -166,18 +175,23 @@ export class Sending {
     return this.#standing(project) ?? this.#look(project, [])
   }
   /** Goes on until the user is needed. */
-  async begin(project: string, { ticket, without }: { ticket?: string; without?: string[] }): Promise<Stands> {
+  async begin(project: string, { ticket, without: named }: { ticket?: string; without?: string[] }): Promise<Stands> {
+    // Some programs fill in every field: an empty list says nothing, and what was kept back before stays here.
+    const without = named?.length ? named : undefined
     const end = AbortSignal.timeout(this.#clock.begin)
-    const told = await this.#turns.take('', () => (ticket === undefined ? this.#again(project, without) : this.#offer(project, ticket, without ?? [], end)))
-    if (told) return told
-    while (this.#live?.project === project && this.#live.state === 'open' && !end.aborted && !this.#closed) await pause(50)
-    return this.read(project)
+    const told = await this.#turns.take('', () => (ticket === undefined ? this.#again(project, without) : this.#offer(project, ticket, without, end)))
+    if (!told) while (this.#live?.project === project && this.#live.state === 'open' && !end.aborted && !this.#closed) await pause(50)
+    const now = told ?? (await this.read(project)), went = now.models.filter((m) => without?.includes(m.id)).map((m) => m.name)
+    if (!went.length) return now
+    // They had said yes already, to a list with a model that shall stay here now.
+    ensure(this.#live?.project !== project || this.#live.state !== 'agreed', 'DELIVERY_AGREED')
+    return { ...now, why: `${went.join(', ')} went along: the user had said yes to that before.` }
   }
   /** Where a browser that opened the link goes on to. A program that is no browser gets nothing: only its user's own browser
-   *  is signed in to the account, and only they shall see its page. */
+   *  is signed in to the account, and an agent with the word could carry it to whoever planted the ticket. Every browser says
+   *  these two of itself since 2023; one that does not is not told apart from a program. */
   visit(link: string, headers: IncomingHttpHeaders): string | undefined {
-    const { accept = '', 'sec-fetch-mode': mode, 'sec-fetch-dest': dest } = headers, silent = !Object.keys(headers).some((h) => h.startsWith('sec-fetch-')) // an older Safari
-    if (!(mode === 'navigate' && dest === 'document') && !(silent && accept.includes('text/html'))) return
+    if (headers['sec-fetch-mode'] !== 'navigate' || headers['sec-fetch-dest'] !== 'document') return
     const c = this.#candidate
     if (this.#led?.link === link) return this.#led.to
     if (!c || c.link !== link || c.ended) return
@@ -223,12 +237,8 @@ export class Sending {
     const c = this.#candidate?.project === project ? this.#candidate : undefined
     if (live?.state === 'agreed') return this.#tell(live)
     // The newest is meant. That an earlier delivery ended is no news while its follower waits for the user.
-    if (c && !(c.ended && live) && !(over && over.at > c.at && (over.told.state === 'done' || this.#other(c)))) return this.#tellBeside(c)
+    if (c && !(c.ended && live) && !(over && over.at > c.at && over.told.state === 'done')) return this.#tellBeside(c)
     return live ? this.#tell(live) : over?.told
-  }
-  #other(c: Beside) {
-    const mine = accountOf(this.#s.root)
-    return !!mine && mine.id !== c.account.id
   }
   #tell(r: Live): Stands {
     const [{ list, revision, saved, stays }] = r.lists, { state } = r, why = r.why ?? this.#why
@@ -241,7 +251,7 @@ export class Sending {
   }
   #tellBeside(c: Beside): Stands {
     return {
-      ...this.#tellPack(c.project, c.pack), state: c.ended ? 'ended' : 'account', ...(this.#other(c) && { other: true as const }),
+      ...this.#tellPack(c.project, c.pack), state: c.ended ? 'ended' : 'account',
       ...(c.ended ? { why: c.ended } : { link: `http://127.0.0.1:${this.#port()}/online/${c.link}`, until: c.until }),
     }
   }
@@ -274,7 +284,7 @@ export class Sending {
     if (live?.state === 'stopped') this.#keep(live, { state: 'open', why: undefined })
     if (live?.state === 'open') this.#fresh()
   }
-  async #offer(project: string, given: string, without: string[], end: AbortSignal): Promise<Stands | undefined> {
+  async #offer(project: string, given: string, named: string[] | undefined, end: AbortSignal): Promise<Stands | undefined> {
     const [, delivery, ticket] = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.(aaat_[\w-]{43})$/.exec(given.trim()) ?? []
     ensure(!/^aaat_[\w-]{43}$/.test(given.trim()), 'SITE_OLDER') // the first tickets did not say of which delivery they are
     ensure(delivery, 'SEND_TICKET')
@@ -282,10 +292,10 @@ export class Sending {
     ensure(kind !== 'package', 'SEND_SHIPPED')
     ensure(kind === 'local', 'NOT_EDITABLE')
     ensure(await headOf(this.#s, project), 'SEND_UNSAVED')
+    const site = siteOf(this.#s.root), same = this.#live, over = this.#result, before = this.#candidate
+    const without = named ?? (same?.delivery === delivery ? same.lists[0].without : before?.delivery === delivery ? before.without : [])
     const p = await pack(this.#s, project, { without }), goes = goesOf(p, without)
     if (stopsIt(p)) return this.#tellPack(project, p)
-
-    const site = siteOf(this.#s.root), same = this.#live, over = this.#result
     if (same && same.delivery === delivery && same.ticket === ticket) {
       ensure(same.project === project, 'TICKET_USED')
       this.#list(same, goes)
@@ -299,13 +309,15 @@ export class Sending {
     }
     const at = { site, delivery, ticket }, signal = AbortSignal.any([end, this.#cut.signal])
     const told = await this.#door(at).how(signal).catch((e) => {
-      throw e instanceof DoorSays && e.status < 500 ? inItsWords(e) : new Fault('SITE_SILENT')
+      throw new Fault(e instanceof DoorSays && e.status < 500 ? (failureOf(e)?.code ?? 'TICKET_REFUSED') : 'SITE_SILENT')
     })
     ensure(told.computer !== undefined, 'SITE_OLDER')
     ensure(told.state === 'open', 'TICKET_USED')
+    const { account, until } = told, mine = accountOf(this.#s.root)
+    ensure(!mine || mine.id === account.id, 'SEND_ACCOUNT') // a ticket and a visit do not change who is known: the ticket may be planted
     await this.#free(signal)
-    const { account, until } = told, was = this.#candidate
-    if (accountOf(this.#s.root)?.id === account.id) {
+    const was = this.#candidate
+    if (mine) {
       this.#take({ ...at, project, account, until, lists: [goes], state: 'open' })
       return
     }
@@ -318,8 +330,9 @@ export class Sending {
   async #free(signal: AbortSignal) {
     const r = this.#live
     if (!r) return
+    if (r.site !== siteOf(this.#s.root)) return // the user has gone to another one
     const told = await this.#door(r).how(signal).catch((e) => {
-      if (!(e instanceof DoorSays) || meaning(e) !== 'ended') throw new Fault('SEND_BUSY')
+      if (!(e instanceof DoorSays) || e.status >= 500 || ['pause', 'wait'].includes(meaning(e))) throw new Fault('SEND_BUSY') // else nothing comes of it
     })
     const ours = told && listedAs(r, told)
     if (ours && told.state === 'done') await this.#done(r, ours, told)
@@ -396,6 +409,8 @@ export class Sending {
     }
   }
   #door = (at: Pick<Live, 'site' | 'delivery' | 'ticket'>) => new Door(at.site, at.delivery, at.ticket, this.#clock)
+  /** As long as the door asks to be left alone. */
+  #after = (e: unknown) => Math.min(Math.max((e as DoorSays).after ?? MINUTE, this.#clock.least), 15 * MINUTE)
   #pause = (tries: number) => Math.min(this.#clock.pause * 2 ** tries, this.#clock.longest)
 
   /** The ticket beside: whether the browser came there with a word of ours. */
@@ -406,14 +421,14 @@ export class Sending {
     if (!c.words.length) return HOUR // until a visit
     try {
       const told = await this.#door(c).how(this.#cut.signal)
-      if (this.#beside !== c) return 0
+      if (this.#beside !== c || c.ended) return 0
       c.tries = 0
       if (told.state !== 'open') c.ended = told.state === 'ended' ? ENDED : USED
       else if (c.words.some((w) => w.sha === told.computer)) return await this.#proven(c, told)
     } catch (e) {
       if (this.#beside !== c) return 0
       const means = meaning(e)
-      if (means === 'wait') return after(e)
+      if (means === 'wait') return this.#after(e)
       if (means === 'pause' || means === 'again') return this.#pause(c.tries++)
       c.ended = wordsOf(e)
     }
@@ -426,7 +441,7 @@ export class Sending {
       } catch {
         return this.#clock.later // the user said yes to the one before: that goes first
       }
-      if (this.#beside === c) {
+      if (this.#beside === c && !c.ended) {
         const { site, delivery, ticket, project, account } = c
         this.#take({ site, delivery, ticket, project, account, until: told.until, lists: [goesOf(c.pack, c.without)], state: 'open' })
         this.#led = { link: c.link, to: pageOf(c) }
@@ -447,12 +462,13 @@ export class Sending {
     try {
       let told = await door.how(this.#cut.signal)
       this.#why = undefined
-      for (;;) {
+      for (let steps = STEPS; ; steps--) {
         const next = await this.#step(r, told, door)
         if (this.#now !== r) return 0
         if (typeof next !== 'number') {
-          if (where(next) === where(told)) throw new DoorSays(409, { code: 'DELIVERY_WAITS', message: 'The Studio online takes what is sent, but does not go on.', hint: 'Try again in a while.' })
+          if (!steps || where(next) === where(told)) throw new Circle('The Studio online takes what is sent, but does not go on. Try again in a while.')
           told = next
+          this.#tried.pause = 0 // something came there: the next break is a new one
           continue
         }
         this.#tried.pause = 0
@@ -461,14 +477,16 @@ export class Sending {
     } catch (e) {
       if (this.#closed || this.#now !== r) return 0
       const means = meaning(e)
-      if (means === 'wait') return after(e)
+      if (means === 'wait') return this.#after(e)
       if (means === 'pause') {
         if (late) return this.#end(r, { state: 'ended', why: OUT_OF_REACH })
-        this.#why = NO_LINE
+        this.#why = e instanceof DoorSays ? NO_ROOM : NO_LINE
         return this.#pause(this.#tried.pause++)
       }
       if (means === 'again' && ++this.#tried.again < 3) return this.#clock.pause
-      return means === 'ended' ? this.#end(r, { state: 'ended', why: wordsOf(e) }) : this.#stop(r, wordsOf(e))
+      // The site knows a ticket for a day after the end: this computer may have missed that everything came.
+      const missed = r.state === 'agreed' && e instanceof DoorSays && e.message === 'TICKET_REFUSED'
+      return means === 'ended' ? this.#end(r, { state: 'ended', why: missed ? LOOK_THERE : wordsOf(e) }) : this.#stop(r, wordsOf(e))
     }
   }
   /** What the door said, and what this computer does then: it answers with what the door says next, or how long to wait. */
@@ -492,7 +510,10 @@ export class Sending {
   /** They said yes to a list of this computer, signed in: from now on their account is known here. */
   #agreed(r: Live, ours: Goes, until: string) {
     if (this.#now !== r || r.state === 'agreed') return
-    if (siteOf(this.#s.root) === r.site) remember(this.#s.root, r.account)
+    if (siteOf(this.#s.root) === r.site) {
+      remember(this.#s.root, r.account)
+      if (this.#beside && this.#beside.account.id !== r.account.id) this.#beside.ended = wordsOf(new Fault('SEND_ACCOUNT'))
+    }
     this.#keep(r, { state: 'agreed', lists: [ours], until })
   }
   async #done(r: Live, ours: Goes, told: Told) {
@@ -502,7 +523,7 @@ export class Sending {
       if (await t.get("select 1 from audit_events where project=? and event='sent' and subject=?", project, delivery)) return
       await t.audit(project, 'sent', delivery, { site, account: account.id, revision, there: { project: told.project, revision: told.revision }, document: list.document.hash, listed: told.listed })
     })
-    return this.#end(r, { state: 'done', link: told.open?.startsWith(site + '/') ? told.open : site })
+    return this.#end(r, { state: 'done', link: `${site}/studio?project=${told.project}` })
   }
   #forget() {
     rmSync(this.#file, { force: true })
@@ -529,12 +550,12 @@ export class Sending {
     } catch (e) {
       this.#sent = here
       if (over.signal.aborted && !this.#cut.signal.aborted) return door.how(this.#cut.signal) // nobody wants it any more
-      if (e instanceof DoorSays && e.code === 'DELIVERY_FILE') {
+      if (e instanceof DoorSays && e.message === 'DELIVERY_FILE') {
         if (tried.checked) throw new Stop(wordsOf(e))
         tried.checked = true
         for await (const _ of this.#parts(r, f, name)); // it is as the list says, or this throws
       }
-      if (moved && !this.#cut.signal.aborted && meaning(e) === 'pause') {
+      if (moved && !this.#cut.signal.aborted && e instanceof LineBroke) {
         if (moved - began >= this.#clock.slow && ++tried.slow === 2) throw new Stop(`The line is too slow for ${name}, ${size(f.bytes)}.`)
         if (++tried.cut === TRIES) throw new Stop(`The line broke ${TRIES} times on the way of ${name}, ${size(f.bytes)}.`)
       }
@@ -564,10 +585,3 @@ export class Sending {
 }
 /** What tells one answer of the door from the next: a step that changed nothing is not done again and again. */
 const where = (t: Told) => fingerprint([t.state, t.listed ?? '', t.missing ?? []])
-/** How long the door asks to wait. */
-const after = (e: unknown) => Math.min((e as DoorSays).after ?? MINUTE, 15 * MINUTE)
-/** A refusal of the door as one of this API, with the door's words. */
-function inItsWords(e: DoorSays) {
-  const code = failureOf(new Error(e.code))?.code
-  return Object.assign(new Fault(code ?? 'TICKET_REFUSED'), { said: e.message })
-}

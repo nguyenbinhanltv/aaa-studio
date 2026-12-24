@@ -123,7 +123,8 @@ try {
     ['place_effect', { effect: 'fireball', character: 'hiyuki', clip: 'idle', frame: 1 }, /There is no "character": the name is "item"/],
     ['save_preset', { kind: 'shader', name: 'Wet', value: { blade: 0.6 } }, /"value\.blade".*Example: \{"kind":"shader"/],
     ['save_preset', { kind: 'skill', name: 'Slow', value: { ...SLOW, seed: 1.5 } }, /"value\.seed".*Example: \{"kind":"skill"/],
-    ['save_preset', { kind: 'skill', name: 'Slow', value: { blade: { uGloss: 0.6 } } }, /a preset of the other kind/],
+    ['save_preset', { kind: 'skill', name: 'Slow', value: { blade: { uGloss: 0.6 } } }, /"value\..*Example: \{"kind":"skill"/],
+    ['save_preset', { kind: 'skill', name: 'Slow', value: { ...SLOW, version: 2 } }, /"value\.version" is 2: it has to be 1/],
     ['save_preset', { name: 'Slow', value: null }, /"kind" is missing/],
     ['describe_item', {}, /"item" is missing \(text\)\./],
     ['describe_item', { item: 'hiyuki', clip: 'HYK_H1', frame: '40' }, /"frame" is the text "40": it has to be a whole number\./],
@@ -518,8 +519,7 @@ try {
   // From now on no first link is needed; a stranger's ticket is told apart, and a no is said.
   const [mine2, second] = deliver(AN)
   assert.equal((await a.get('send_project', { project: made.project, ticket: second })).link, mine2.page)
-  const doubted = await a.call('send_project', { project: made.project, ticket: planted })
-  assert.match(doubted.refused ?? doubted.data.next, /SEND_BUSY|not for the account this computer sends to/)
+  assert.match((await a.call('send_project', { project: made.project, ticket: planted })).refused, /SEND_ACCOUNT/)
   assert.equal(binhs.list, undefined)
   mine2.state = 'ended'
   assert.equal((await a.get('send_project', { project: made.project })).state, 'ended')

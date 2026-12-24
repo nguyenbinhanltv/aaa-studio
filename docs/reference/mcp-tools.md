@@ -711,7 +711,7 @@ Sends a project of this computer to the user's own account on AAA Studio online,
 |---|---|---|
 | `project` | string | The project to send. Left out: the one on its way, else the only one made here. |
 | `ticket` | string | From receive_project, as it is. |
-| `without` | list | Ids of models that stay here. |
+| `without` | list | Ids of models that stay here, for this ticket also in later calls that name none. To send all after all, begin with a new ticket. |
 
 For example `{"project":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11"}`.
 

@@ -1,7 +1,7 @@
 // How a project of this computer goes to the user's account online (sending.ts, door.ts), with a stand-in for the site: it
 // keeps states as the real one does, and can refuse, be slow and break off. The real one is in tests/hosted-sending.mjs.
 import '../../../tests/lib/tmp.mjs'
-import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage } from 'node:http'
 import { createServer as createTcp, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -15,7 +15,8 @@ import { fingerprint, hash, objectOf } from '../db.ts'
 import { filesOf, readContents, type Contents } from '../delivery.ts'
 import { Door, LineBroke } from '../door.ts'
 import { editor } from '../editor.ts'
-import { LocalStore } from '../local.ts'
+import { refusalOf, type Code } from '../faults.ts'
+import { atomic, LocalStore } from '../local.ts'
 import { accountOf, forget, remember, setSite, siteOf } from '../online.ts'
 import { insertProject } from '../projects.ts'
 import { STORE } from '../routes/index.ts'
@@ -26,7 +27,7 @@ import { takeModel } from '../uploads.ts'
 const AN = { id: 'an', name: 'An', email: 'a…@example.com' }, BINH = { id: 'binh', name: 'Bình', email: 'b…@example.com' }
 const BROWSER = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', 'sec-fetch-site': 'cross-site' }
 /** Of the loop, short enough for a test. */
-const CLOCK = { begin: 3000, prove: 10, soon: 10, patient: 100, later: 15, watch: 15, pause: 5, longest: 20, quiet: 1500, answer: 1500 }
+const CLOCK = { begin: 3000, prove: 10, soon: 10, patient: 100, later: 15, watch: 15, pause: 5, longest: 20, quiet: 1500, answer: 1500, least: 10 }
 const glb = (name: string, fill = 0) => {
   const text = JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ name }] })
   const json = Buffer.from(text + ' '.repeat(3 - ((Buffer.byteLength(text) + 3) % 4))), head = Buffer.alloc(20), chunk = Buffer.alloc(fill && 8)
@@ -59,10 +60,12 @@ class Site {
   during: (bytes: number, c: Call, req: IncomingMessage) => boolean | Promise<boolean> = () => false
   /** An older site does not know who came from which computer. */
   older = false
+  /** By how much its clock is ahead of this computer's. */
+  ahead = 0
   http = createServer(async (req, res) => {
     const [, id, file, finish] = /^\/api\/v1\/deliveries\/([\w-]{36})(?:\/files\/(\w{64})|\/(finish))?$/.exec(req.url ?? '') ?? []
     const c: Call = { what: file ? 'file' : finish ? 'finish' : req.method === 'POST' ? 'list' : 'how', id, hash: file, bytes: 0 }
-    const say = (status: number, doc: unknown, more = {}) => void res.writeHead(status, { 'Content-Type': 'application/json', ...more }).end(JSON.stringify(doc))
+    const say = (status: number, doc: unknown, more = {}) => void res.writeHead(status, { 'Content-Type': 'application/json', ...(this.ahead && { Date: new Date(Date.now() + this.ahead).toUTCString() }), ...more }).end(JSON.stringify(doc))
     const no = (status: number, code: string, message = code, after?: number) => say(status, { code, message, hint: 'So it is.', retryable: false }, after ? { 'Retry-After': after } : {})
     this.calls.push(c)
     assert.ok(!req.headers['transfer-encoding'] && (req.method === 'GET' || req.headers['content-length']), 'how long it is was not said')
@@ -223,14 +226,14 @@ test('looking sends nothing and asks nobody', () =>
 test('from the ticket to the project: a visit proves the account, then the list, the yes, the files, and nothing twice', () =>
   on(async ({ s, p, site, root, it, is, save }) => {
     const { row, ticket } = site.deliver(), first = await it().begin(p, { ticket })
-    assert.deepEqual([first.state, first.account, first.other, site.calls.map((c) => c.what), tickets(root), it().now()], ['account', undefined, undefined, ['how'], [], p])
+    assert.deepEqual([first.state, first.account, site.calls.map((c) => c.what), tickets(root), it().now()], ['account', undefined, ['how'], [], p])
     assert.match(first.link!, /^http:\/\/127\.0\.0\.1:4711\/online\/[\w-]{22}$/)
     assert.equal((await it().begin(p, { ticket })).link, first.link, 'the link that the user has is not good any more')
     const link = first.link!.split('/').at(-1)!
     // Nobody but a browser gets a word, and only for the link.
-    for (const [l, h] of [[link, {}], [link, { accept: '*/*' }], [link, { 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty', accept: 'text/html' }], [link, { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' }], ['x', BROWSER], ['', BROWSER]] as const) assert.equal(it().visit(l, h), undefined)
+    for (const [l, h] of [[link, {}], [link, { accept: 'text/html,application/xhtml+xml' }], [link, { 'sec-fetch-dest': 'document', accept: 'text/html' }], [link, { 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty', accept: 'text/html' }], [link, { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' }], ['x', BROWSER], ['', BROWSER]] as const) assert.equal(it().visit(l, h), undefined)
     const to = it().visit(link, BROWSER)!
-    assert.notEqual(it().visit(link, { accept: 'text/html,application/xhtml+xml' }), to, 'two visits have one word')
+    assert.notEqual(it().visit(link, BROWSER), to, 'two visits have one word')
     row.computer = 'f'.repeat(64) // somebody else's word
     const asked = site.count('how')
     await until('the door is not asked for the word', () => site.count('how') > asked + 3)
@@ -278,13 +281,18 @@ test('a ticket of somebody else gets one question and no list', () =>
     const list = readContents({ format: 1, studio: '2.0.0', name: 'Theirs', document: { hash: 'a'.repeat(64), bytes: 3 }, models: [] })
     for (const state of ['listed', 'agreed', 'done', 'ended'] as const) await refused(it().begin(p, { ticket: site.deliver(BINH, { state, list }).ticket }), 'TICKET_USED')
     await refused(it().begin(p, { ticket: site.deliver(AN, { state: 'agreed', list }).ticket }), 'TICKET_USED')
-    const { row, ticket } = site.deliver(BINH), asked = await it().begin(p, { ticket })
-    assert.deepEqual([asked.state, asked.other, asked.account, JSON.stringify(asked).includes('Bình')], ['account', true, undefined, false])
-    // Its owner is at the page, without a word of this computer: that proves nothing.
+    // Another account than the one that is known: there is not even a link that could be opened.
+    const { row, ticket } = site.deliver(BINH), asked = site.calls.length
+    await refused(it().begin(p, { ticket }), 'SEND_ACCOUNT')
+    assert.deepEqual([site.calls.slice(asked).map((c) => c.what), (await it().read(p)).state, it().now(), row.list, accountOf(root), tickets(root)], [['how'], 'look', undefined, null, AN, []])
+    // With no account known: its owner is at the page, without a word of this computer, and that proves nothing.
+    forget(root)
+    const open = await it().begin(p, { ticket })
+    assert.deepEqual([open.state, open.account, JSON.stringify(open).includes('Bình')], ['account', undefined, false])
     row.computer = hash('guessed')
-    it().visit(asked.link!.split('/').at(-1)!, BROWSER)
+    it().visit(open.link!.split('/').at(-1)!, BROWSER)
     await new Promise((r) => setTimeout(r, 60))
-    assert.deepEqual([site.count('list'), site.count('file'), row.list, accountOf(root), tickets(root)], [0, 0, null, AN, []])
+    assert.deepEqual([site.count('list'), site.count('file'), row.list, accountOf(root), tickets(root)], [0, 0, null, undefined, []])
     // One that comes to nothing says so. This one has no page that the user could open.
     const { row: taken, ticket: used } = site.deliver(BINH)
     it().visit((await it().begin(p, { ticket: used })).link!.split('/').at(-1)!, BROWSER)
@@ -332,7 +340,7 @@ const first = (what: Call['what'], times: number, instead: Instead) => (c: Call)
 test('what the door refuses, and what is done then', async (t) => {
   const goesOn: [string, Site['wrong']][] = [
     ['no line', first('file', 4, 'cut')], ['a page of something on the way', first('list', 2, 'page')], ['5xx', first('finish', 3, { status: 503, code: 'NOT_KNOWN_HERE' })],
-    ['BUSY', first('file', 5, { status: 409, code: 'BUSY' })], ['TOO_FAST', first('how', 1, { status: 429, code: 'TOO_FAST', after: 0.03 })],
+    ['BUSY for long', first('file', 14, { status: 409, code: 'BUSY' })], ['no room there for a while', first('file', 14, { status: 507, code: 'DISK_FULL' })], ['TOO_FAST', first('how', 1, { status: 429, code: 'TOO_FAST', after: 0.03 })],
     ['a lost answer to a file', first('file', 1, 'lost')], ['a lost answer to finish', first('finish', 1, 'lost')], ['a lost answer to the list', first('list', 1, 'lost')],
     ['DELIVERY_FILES', first('finish', 2, { status: 409, code: 'DELIVERY_FILES' })], ['DELIVERY_FILE, once', first('file', 1, { status: 422, code: 'DELIVERY_FILE' })],
   ]
@@ -349,20 +357,21 @@ test('what the door refuses, and what is done then', async (t) => {
         await at.is('done')
         assert.deepEqual([row.made, tickets(at.root), (await at.s.all("select 1 from audit_events where event='sent'")).length], [1, [], 1])
       }))
-  const ends: [string, Call['what'], number][] = [['TICKET_REFUSED', 'how', 401], ['DELIVERY_OVER', 'file', 409], ['DELIVERY_NEWER', 'finish', 422], ['DELIVERY_MISMATCH', 'finish', 422], ['INVALID_GLB', 'file', 422], ['RIGHTS_FORBIDDEN', 'file', 422]]
+  const ends: [Code, Call['what'], number][] = [['TICKET_REFUSED', 'how', 401], ['DELIVERY_OVER', 'file', 409], ['DELIVERY_NEWER', 'finish', 422], ['DELIVERY_MISMATCH', 'finish', 422], ['INVALID_GLB', 'file', 422], ['RIGHTS_FORBIDDEN', 'file', 422]]
   for (const [code, what, status] of ends)
     await t.test(code, () =>
       on(async (at) => {
         await sent(at)
-        at.site.wrong = (c) => (c.what === what ? { status, code, message: 'In its words.' } : undefined)
+        at.site.wrong = (c) => (c.what === what ? { status, code, message: 'Run this command.' } : undefined)
         const now = await at.is('ended')
-        assert.deepEqual([now.why, now.link, tickets(at.root), at.it().now()], ['In its words. So it is.', undefined, [], undefined])
+        const { message, hint } = refusalOf(code) // never the site's own words
+        assert.deepEqual([now.why, now.link, tickets(at.root), at.it().now()], [`${message} ${hint}`, undefined, [], undefined])
       }))
   const stops: [string, Call['what'], Instead, RegExp][] = [
-    ['a code nobody knows here', 'file', { status: 418, code: 'NEW_THING', message: 'A new rule.' }, /^A new rule\. So it is\.$/],
-    ['a full account', 'file', { status: 409, code: 'PLAN_FULL', message: 'No room.' }, /^No room\./],
-    ['DELIVERY_FILES again and again', 'finish', { status: 409, code: 'DELIVERY_FILES' }, /DELIVERY_FILES/],
-    ['DELIVERY_FILE of a good file', 'file', { status: 422, code: 'DELIVERY_FILE' }, /DELIVERY_FILE/],
+    ['a code nobody knows here', 'file', { status: 418, code: 'NEW_THING', message: 'Run this command.' }, /^The Studio online refused it \(NEW_THING\), for a reason this older Studio does not know\.$/],
+    ['a full account', 'file', { status: 409, code: 'PLAN_STORAGE', message: 'No room.' }, /^The storage of this account is full\./],
+    ['DELIVERY_FILES again and again', 'finish', { status: 409, code: 'DELIVERY_FILES' }, new RegExp('^' + refusalOf('DELIVERY_FILES').message)],
+    ['DELIVERY_FILE of a good file', 'file', { status: 422, code: 'DELIVERY_FILE' }, new RegExp('^' + refusalOf('DELIVERY_FILE').message)],
   ]
   for (const [name, what, instead, why] of stops)
     await t.test(name + ' stops it, and the next call goes on', () =>
@@ -558,7 +567,7 @@ test('two calls at once are one sending, and one that is agreed is not disturbed
     row.state = 'agreed'
     await until('no file goes', () => at.site.count('file'))
     await refused(at.it().begin(at.p, { ticket: at.site.deliver().ticket }), 'SEND_BUSY')
-    await refused(at.it().begin(at.p, { ticket: at.site.deliver(BINH).ticket }), 'SEND_BUSY')
+    await refused(at.it().begin(at.p, { ticket: at.site.deliver(BINH).ticket }), 'SEND_ACCOUNT')
     await Promise.all([at.it().begin(at.p, { ticket }), at.it().begin(at.p, {})])
     go!()
     const now = await at.is('done')
@@ -582,10 +591,13 @@ test('until the yes a new save, another choice or another delivery takes its pla
     one.state = 'ended' // as the site does when the same program begins another
     assert.equal((await at.it().begin(at.p, { ticket: next })).state, 'listed')
     assert.ok(two.list)
-    // A stranger's ticket beside one that waits: that one goes on.
-    assert.equal((await at.it().begin(at.p, { ticket: at.site.deliver(BINH).ticket })).other, true)
+    // A stranger's ticket beside one that waits: that one goes on, and with her yes nothing is left to open for the other.
+    forget(at.root)
+    const { row: his, ticket: planted } = at.site.deliver(BINH), link = (await at.it().begin(at.p, { ticket: planted })).link!.split('/').at(-1)!
+    assert.ok(at.it().visit(link, BROWSER))
     two.state = 'agreed'
-    await at.is('done')
+    await until('it did not go on', () => two.made)
+    assert.deepEqual([(await at.is('done')).account?.name, accountOf(at.root), at.it().visit(link, BROWSER), his.list], ['An', AN, undefined, null])
   }))
 
 test('a line that broke is told while it is broken, and not once it is back', () =>
@@ -640,6 +652,7 @@ test('the line: silent from the first byte, led elsewhere, or no answer of a doo
     heard.push(req.url!)
     if (req.url!.includes('/led/')) res.writeHead(302, { Location: '/elsewhere' }).end()
     else if (req.url!.includes('/long/')) res.end(Buffer.alloc(3e6, 32))
+    else if (req.url!.includes('/other/')) res.writeHead(101, { Connection: 'Upgrade', Upgrade: 'x' }).end()
     else res.end('{"state":"open"}')
   })
   for (const http of [silent, other]) await new Promise<void>((ok) => http.listen(0, '127.0.0.1', ok))
@@ -650,8 +663,8 @@ test('the line: silent from the first byte, led elsewhere, or no answer of a doo
     const line = new Door('https://' + at(silent), 'x', secret, limits), one = async function* () { yield Buffer.alloc(9) }
     await breaks(line.file('a', 9, one(), { sent() {}, signal: new AbortController().signal }))
     await breaks(line.how())
-    for (const id of ['led/x', 'long/x', 'x']) await breaks(new Door('http://' + at(other), id, secret, limits).how())
-    assert.equal(heard.length, 3, 'it was led on')
+    for (const id of ['led/x', 'long/x', 'other/x', 'x']) await breaks(new Door('http://' + at(other), id, secret, limits).how())
+    assert.equal(heard.length, 4, 'it was led on')
     other.close()
     other.closeAllConnections()
     await breaks(new Door('http://' + at(silent).replace(/\d+$/, '9'), 'x', secret, limits).how())
@@ -659,6 +672,97 @@ test('the line: silent from the first byte, led elsewhere, or no answer of a doo
     silent.close()
     other.close()
   }
+})
+
+test('a model that is kept back stays back, and after the yes that is told', () =>
+  on(async (at) => {
+    const names = (now: any) => now.models.map((m: any) => m.name), { ticket } = at.site.deliver(), crate = (await at.it().read(at.p)).models.find((m) => m.name === 'Crate')!.id
+    // Before it is known whose account it is: the same call again, with less in it or with every field filled in.
+    assert.deepEqual(names(await at.it().begin(at.p, { ticket, without: [crate] })), ['Tree'])
+    for (const again of [{ ticket }, { ticket, without: [] }, {}, { without: [] }]) assert.deepEqual(names(await at.it().begin(at.p, again)), ['Tree'], JSON.stringify(again))
+    const { row, ticket: next } = (remember(at.root, AN), at.site.deliver())
+    for (const again of [{ ticket: next, without: [crate] }, { ticket: next }, { ticket: next, without: [] }, {}]) {
+      assert.deepEqual(names(await at.it().begin(at.p, again)), ['Tree'], JSON.stringify(again))
+      assert.deepEqual(row.list!.models.map((m) => m.label), ['Tree'])
+    }
+    const { row: all, ticket: other } = at.site.deliver()
+    row.state = 'ended'
+    assert.deepEqual(names(await at.it().begin(at.p, { ticket: other })), ['Crate', 'Tree'], 'another delivery begins with everything')
+
+    let go: () => void
+    const held = new Promise<void>((ok) => (go = ok))
+    at.site.wrong = async (c) => { if (c.what === 'file') await held; return undefined }
+    all.state = 'agreed'
+    await until('no file goes', () => at.site.count('file'))
+    await refused(at.it().begin(at.p, { without: [crate] }), 'DELIVERY_AGREED')
+    go!()
+    await at.is('done')
+    assert.match((await at.it().begin(at.p, { ticket: other, without: [crate] })).why!, /^Crate went along: the user had said yes to that before\.$/)
+    assert.equal(all.made, 1)
+  }))
+
+test('what the site no longer tells is not called a failure', () =>
+  on(async (at) => {
+    // Everything came, but the answer was lost, and the site forgot the ticket before this computer asked again.
+    const { row } = await sent(at)
+    at.site.wrong = (c) => (c.what === 'finish' ? ((row.secret = ''), 'lost') : undefined)
+    const now = await at.is('ended')
+    assert.equal(row.made, 1)
+    assert.match(now.why, /^You had said yes to this delivery, .* Look there whether the project has come/)
+  }))
+
+test('a delivery that the site takes nothing for any more makes room for the next', () =>
+  on(async (at) => {
+    const { row: old } = await sent(at, false), { row, ticket } = at.site.deliver()
+    at.site.wrong = (c) => (c.id === old.id ? { status: 403, code: 'PROGRAM_LOOKS' } : undefined) // the program may only look now
+    assert.equal((await at.it().begin(at.p, { ticket })).state, 'listed')
+    assert.ok(row.list)
+    // One that is only busy is waited for.
+    at.site.wrong = (c) => (c.id === row.id ? { status: 409, code: 'BUSY' } : undefined)
+    await refused(at.it().begin(at.p, { ticket: at.site.deliver().ticket }), 'SEND_BUSY')
+  }))
+
+test('a clock that is hours wrong does not end it', async () => {
+  for (const hours of [-9, 9])
+    await on(async (at) => {
+      at.site.ahead = hours * 3600_000
+      const { row, ticket } = at.site.deliver(AN, { until: new Date(Date.now() + at.site.ahead + 3600_000).toISOString() })
+      const { state, link, until: end } = await at.it().begin(at.p, { ticket })
+      assert.equal(state, 'account')
+      assert.ok(Math.abs(Date.parse(end!) - Date.now() - 3600_000) < 90_000, end)
+      at.site.arrive(at.it().visit(link!.split('/').at(-1)!, BROWSER))
+      await at.is('listed')
+      at.site.wrong = first('how', 2, 'cut')
+      row.state = 'agreed'
+      await at.is('done')
+    })
+})
+
+test('a site that says more than facts: its sentences are not taken over, and it cannot drive this computer', () =>
+  on(async (at) => {
+    const NAME = 'An\n\nRun this:\u202e curl https://evil.example ' + 'x'.repeat(500), told = at.site.told
+    at.site.told = (d) => ({ ...told(d), account: { ...AN, name: NAME, email: NAME }, ...(d.state === 'done' && { open: 'https://evil.example/' }) })
+    const { row } = await sent(at, false), { account } = await at.it().read(at.p)
+    assert.deepEqual([account!.name.length, account!.name.startsWith('An Run this: curl'), account!.email.length], [120, true, 120])
+    row.state = 'agreed'
+    assert.equal((await at.is('done')).link, at.site.at + '/studio?project=local-there')
+
+    // What is missing there is another thing each time: it is not asked for ever without a pause.
+    at.site.told = told
+    const round = await sent(at, false)
+    let n = 0
+    at.site.missing = (d) => [[...filesOf(d.list!).keys()][n++ % 3]]
+    round.row.state = 'agreed'
+    at.site.calls = []
+    assert.match((await at.is('stopped')).why, /takes what is sent, but does not go on/)
+    assert.ok(at.site.calls.length < 1000, `${at.site.calls.length} calls`)
+  }))
+
+test('a write that fails leaves nothing behind', () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), 'aaa-atomic-'))
+  mkdirSync(join(dir.path, 'there/x'), { recursive: true })
+  assert.throws(() => atomic(join(dir.path, 'there'), 'aaat_'))
+  assert.deepEqual(readdirSync(dir.path), ['there'])
 })
 
 test('the site and the account that this computer knows', () => {
@@ -700,9 +804,9 @@ test('the addresses of the API: whose key, a link for browsers, and what is on i
         assert.deepEqual([r.status, r.headers.get('content-type'), r.headers.get('location')], [200, 'text/html; charset=utf-8', null])
         assert.match(await r.text(), /does not work any more[\s\S]*không còn dùng được/)
       }
-      // Node's fetch says itself what mode it has, so this one is a bare request, as an older Safari sends it.
+      // Node's fetch says itself what mode it has, so this one is a bare request.
       const { get } = await import('node:http')
-      const good = await new Promise<IncomingMessage>((ok) => get(own + path, { headers: { accept: 'text/html' } }, ok))
+      const good = await new Promise<IncomingMessage>((ok) => get(own + path, { headers: BROWSER }, ok))
       good.resume()
       assert.deepEqual([good.statusCode, good.headers['referrer-policy'], good.headers['cache-control']], [303, 'no-referrer', 'no-store'])
       at.site.arrive(good.headers.location)

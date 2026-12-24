@@ -213,7 +213,6 @@ const Sending = z
     ),
     stays: z.strictObject({ characters: count, notes: count }).describe('What of the project stays on this computer.'),
     account: z.strictObject({ name: z.string(), email: z.string().describe('Shortened by the site.') }).optional().describe('Whose account it goes to; only once this computer knows that it is the user\'s.'),
-    other: z.literal(true).optional().describe('With "account": this computer sends to another account than the ticket\'s.'),
     link: z.string().optional().describe('For the user to open: the page where they read what comes and say yes, or the project once it is there.'),
     until: z.string().optional().describe('When the site stops waiting (ISO 8601).'),
     sent: count.optional().describe('Bytes the site has, or that are on the line.'),
@@ -516,10 +515,10 @@ export const STORE = {
     more: 'It answers as soon as the user is needed, within 20 seconds; the rest goes on by itself while the API runs, and with its next start. Nothing but the ticket leaves this computer before the user has shown whose account it is, and no file before their yes on the site. The site is the one this computer was connected with (tools/studio/connect.mjs); no call can name another.',
     body: z.strictObject({
       ticket: z.string().max(200).optional().describe('From receive_project, as it is.'),
-      without: z.array(id).max(200).optional().describe('Ids of models that stay on this computer.'),
+      without: z.array(id).max(200).optional().describe('Ids of models that stay on this computer. They stay for this delivery, also when a later call leaves this out or empty; a new one begins with everything.'),
     }),
     answer: Sending,
-    errors: ['NOT_EDITABLE', 'SEND_SHIPPED', 'SEND_UNSAVED', 'SEND_BUSY', 'SEND_TICKET', 'TICKET_USED', 'TICKET_REFUSED', 'SITE_OLDER', 'SITE_SILENT', 'UNKNOWN_MODEL', 'PROGRAM_LOOKS', 'PLAN_EDITS', 'ALL_PROJECTS', 'DISK_FULL'],
+    errors: ['NOT_EDITABLE', 'SEND_SHIPPED', 'SEND_UNSAVED', 'SEND_BUSY', 'SEND_TICKET', 'TICKET_USED', 'TICKET_REFUSED', 'SEND_ACCOUNT', 'SITE_OLDER', 'SITE_SILENT', 'UNKNOWN_MODEL', 'PROGRAM_LOOKS', 'PLAN_EDITS', 'ALL_PROJECTS', 'DELIVERY_AGREED', 'DISK_FULL'],
     example: { body: {}, answer: looked },
   }),
 

@@ -5,37 +5,37 @@ import { request as http, type IncomingMessage } from 'node:http'
 import { request as https } from 'node:https'
 import { z } from 'zod'
 import type { Contents } from './delivery.ts'
+import { STUDIO } from './version.ts'
 
-/** What the door says of a delivery. A newer site may tell more, which is not looked at. */
+/** A name as somebody else wrote it, in one line and of a length one can read. */
+const oneLine = z.string().transform((v) => v.replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 120))
+/** What the door says of a delivery. A newer site may tell more, which is not looked at. Nothing here is more than a fact:
+ *  what is told to the user and the agent in sentences is said by this computer. */
 const Told = z.object({
   delivery: z.string(),
   state: z.enum(['open', 'listed', 'agreed', 'done', 'ended']),
   until: z.iso.datetime(),
-  account: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  account: z.object({ id: z.string().max(200), name: oneLine, email: oneLine }),
   /** The SHA-256 of the word that came with a browser of the account's person. An older site does not tell it. */
   computer: z.string().nullish(),
   /** The fingerprint of the list that stands there. */
   listed: z.string().nullish(),
   missing: z.array(z.string()).optional(),
-  project: z.string().optional(),
+  project: z.string().regex(/^[\w-]{1,80}$/).optional(),
   revision: z.number().optional(),
-  open: z.string().optional(),
 })
 export type Told = z.output<typeof Told>
-const Refusal = z.object({ code: z.string(), message: z.string(), hint: z.string().default('') })
+const Refusal = z.object({ code: z.string().regex(/^[A-Z][A-Z_]{1,39}$/) })
 
-/** The door refused, in its own words. */
+/** The door refused. Its code, the message as in a Fault, is all that is taken from it: the words for it are this computer's
+ *  (faults.ts). */
 export class DoorSays extends Error {
   status: number
-  code: string
-  hint: string
   /** How long it asks to wait, in milliseconds. */
   after?: number
-  constructor(status: number, { code, message, hint }: z.output<typeof Refusal>, after?: number) {
-    super(message)
+  constructor(status: number, code: string, after?: number) {
+    super(code)
     this.status = status
-    this.code = code
-    this.hint = hint
     this.after = after
   }
 }
@@ -81,7 +81,7 @@ export class Door {
     const to = this.#at + path
     const req = (to.startsWith('https:') ? https : http)(to, {
       method: body ? 'POST' : 'GET', agent: false, signal,
-      headers: { Authorization: 'Bearer ' + this.#ticket, Accept: 'application/json', ...(body && { 'Content-Type': body.type, 'Content-Length': body.bytes }) },
+      headers: { Authorization: 'Bearer ' + this.#ticket, Accept: 'application/json', 'User-Agent': 'AAA-Studio/' + STUDIO, ...(body && { 'Content-Type': body.type, 'Content-Length': body.bytes }) },
     })
     let timer: NodeJS.Timeout | undefined
     const within = (limit: number) => {
@@ -89,7 +89,8 @@ export class Door {
       timer = setTimeout(() => req.destroy(Object.assign(Error(), { code: 'nothing moved' })), limit).unref()
     }
     let early = false
-    const answer = new Promise<IncomingMessage>((ok, fail) => req.on('error', fail).on('response', (res) => { early = true; ok(res) }))
+    // It may also close without a word, as after an answer that wants to go on in another protocol.
+    const answer = new Promise<IncomingMessage>((ok, fail) => req.on('error', fail).on('close', () => fail(Error('closed'))).on('response', (res) => { early = true; ok(res) }))
     void answer.catch(() => {}) // it is heard below, unless `parts` ends this first
     try {
       within(this.#limits.quiet)
@@ -135,8 +136,12 @@ async function read(res: IncomingMessage) {
 }
 function said({ statusCode = 0, headers }: IncomingMessage, doc: unknown): Told {
   const good = Told.safeParse(doc)
-  if (statusCode === 200 && good.success) return good.data
+  if (statusCode === 200 && good.success) {
+    // Told by this computer's clock, should that be wrong: what is over is found out here too (sending.ts).
+    const off = Math.round((Date.now() - Date.parse(headers.date ?? '')) / 60_000)
+    return Math.abs(off) < 5 || Number.isNaN(off) ? good.data : { ...good.data, until: new Date(Date.parse(good.data.until) + off * 60_000).toISOString() }
+  }
   const no = Refusal.safeParse(doc), after = Number(headers['retry-after'])
-  if (statusCode >= 400 && no.success) throw new DoorSays(statusCode, no.data, after > 0 ? after * 1000 : undefined)
+  if (statusCode >= 400 && no.success) throw new DoorSays(statusCode, no.data.code, after > 0 ? after * 1000 : undefined)
   throw new LineBroke('The answer is not the door\'s.')
 }
