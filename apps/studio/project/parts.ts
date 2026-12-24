@@ -2,7 +2,7 @@
 import { t } from '../lang'
 import { registerExtension, type DocumentExtension } from './extensions'
 import { resources } from './installed'
-import { projectKey } from './storage'
+import { projectKey, tellKept } from './storage'
 
 const studioPage = () => !!(window as unknown as { __studio?: unknown }).__studio
 let base = () => 0
@@ -35,12 +35,14 @@ registerExtension(cueLevels)
 // session mirrors those keys whether or not the tool's code is loaded on the page: a preset made on an earlier page is
 // saved, and a reset clears it. On a Studio page an opened document replaces them, and a save reads them; the launcher
 // reads them only for a project's first save. New tools keep their part through capture() and add no row here; the VFX
-// library's changed effects are the one row added since, because its code loads only with its workspace.
+// library's changed effects and the effects placed on the characters are the two rows added since, because their code loads
+// only when it is needed. A tool on the page hears of the new content through onKept (storage.ts).
 const MIRRORED = [
   ['vfx.presets', t('Skill VFX presets'), 'skillPresets'],
   ['shader.presets', 'Preset Shader', 'shaderPresets'],
   ['prism.presets', t('Pictures of the Prism room'), 'prismPresets'],
   ['vfx.effects', t('Changed effects of the VFX library'), 'effectTweaks'],
+  ['vfx.placed', t('Effects placed on the characters'), 'effectPlacements'],
 ] as const
 for (const [id, label, name] of MIRRORED) {
   // Read when used: the launcher names its project after this module loads (storage.ts manageOnPage).
@@ -52,13 +54,14 @@ for (const [id, label, name] of MIRRORED) {
     limit: 500000,
     empty: () => '',
     valid: (d): d is string => typeof d === 'string',
-    // The two preset lists are maps by name; the Prism room's is a list in the order it was made, so one value.
+    // All are maps by name or id, but the Prism room's, which is a list in the order it was made, so one value.
     entries: name === 'prismPresets' ? undefined : true,
     kept: true,
     apply(data, revision) {
-      if (revision <= 0 || !studioPage()) return
+      if (revision <= 0 || !studioPage() || data === (localStorage.getItem(key()) ?? '')) return
       if (data) localStorage.setItem(key(), data)
       else localStorage.removeItem(key())
+      tellKept(name)
     },
     capture: () => (studioPage() || base() === 0 ? localStorage.getItem(key()) ?? '' : undefined),
   })

@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX4 are done (2026-12-24); AX5 is next, then AX6.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX5 are done (2026-12-24); AX6 is next.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -9,7 +9,7 @@ The goal, in the user's words: other agents know the project better and use it t
 
 ## What is there today
 
-Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3; items 6 and 9 are open (AX6, AX5).
+Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3, AX5 item 9; item 6 is open (AX6).
 
 | | Today | Where |
 |---|---|---|
@@ -45,6 +45,8 @@ A round is worth something when an agent that has never seen the project gets fu
 **After AX3 (2026-12-24).** A fresh clone with its packages, an empty store with two notes on it, and two plain questions that named no tool: what the project contains (T1), and which notes wait, with what their picture shows (the reading half of T3). Claude Code answered both rightly with 6 calls of the new tools and 21 KB read, Codex with 6 calls. Neither opened a file or ran a command. On a clone without its packages Claude Code told the user the one command to run. An earlier trial changed the tools: a note carries its link, `waiting` is one word instead of two calls, an item says how many clips play at each frame rate, and the two lists that were taken for the characters on the stage have other names. Tried on macOS only, not on Windows.
 
 **After AX4 (2026-12-24).** A fresh clone, an empty store with one note of the user's, the project opened for agents, and four plain requests that named no tool: answer that note and leave another (T3), make a sound quieter (T4), add a model whose licence is not decided (T5), make a project (T6). Claude Code did all four with 13 calls and 16 KB read, Codex with 12 calls and 42 KB, 25 of them the whole list of sounds; the stores held what both reported. Both wrote "not stated" for the licence and kept the model **Only here**. Codex told the user on the note that it had moved the foot, which it had not: the page now says to report only what was really changed. Neither opened the new project to see it; the script in the gate does. Nothing of this was tried on Windows.
+
+**After AX5 (2026-12-24).** A fresh clone, an empty store, the project opened for agents, a Studio running, and three plain requests that named no tool: a fireball on HIYUKI from frame 20 of `HYK_H1`, kept in the project; the amber haste effect blue in the middle; a picture half a second in (T2). Both agents placed the same effect on the same clip and frame and changed the one colour, one call each, and the stores held what they reported. Claude Code also brought the picture: 9 calls of the tools and 31 KB read beside the picture. Codex made 13 calls, read 17 KB beside the page, and had no picture, since Chrome does not start in its sandbox; it said so. The picture tool and the page now say what to do there, and AX6 takes the picture from the open window. Not tried on Windows.
 
 A script runs all six through MCP in the gate. Claude Code and Codex, each starting fresh, run them at the end of every round; the page records what they managed, how many calls they made and how much they read.
 
@@ -92,6 +94,16 @@ Each round is one pull request with its own tests, and is useful alone.
 - **The switch is a rule for the tools, not a lock.** The Studio's own address on this computer asks for no key, so a program that ignores the page for agents could still save there. A lock needs a sign-in for the user's own window; nobody asked for one.
 - **An agent undoes its own calls, never an undoing.** What the user took back stays taken back. An undo leaves alone what was changed again since.
 - **A new project starts closed**, like every other, also when an agent made it.
+
+## What AX5 settled
+
+- **A placed effect** is one entry of the project's part `vfx.placed`: the effect, the item, a clip or every clip, the frame it begins at, where it holds on, how far from there, its size. The rules are written twice, for the Studio (`apps/studio/vfx/placed.ts`) and for the API (`apps/api/placing.ts`); `tests/mcp.mjs` holds them to each other.
+- **It shows wherever the character does,** in every workspace but the practice arena, which is the game's own. Its code and the effect's are asked for only when the project has one on the item on the stage.
+- **It runs on the clip's time,** so a held frame, a step back and a picture show the same. After a clip that does not loop it plays on to its own end.
+- **At most six on one clip, 200 in a project;** no more than twelve stand built at once.
+- **Following the move excludes a frame of its own:** the move says when.
+- **Two more tools, not ten:** `place_effect` places, moves and takes out; `adjust_effect` gives an effect other colours and numbers in the project. That makes thirteen that change something, over the ten the plan wished for.
+- **Not saved:** effects on a model that is not saved in the project; the stage's look and light, which stay the browser's.
 
 ## Rules that hold
 

@@ -505,7 +505,7 @@ export async function fields({ open, outDir, errors }) {
   })
   const wheel = async (by) => { await wheelBox.hover(); await page.mouse.wheel(0, by); await page.waitForTimeout(250); return wheelNow() }
   report.wheel = { start: await wheelNow(), down: await wheel(80), up: await wheel(-40) }
-  await page.keyboard.press('Control+a')
+  await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('0.4')
   report.wheel.half = await wheel(40)
   await page.keyboard.press('Escape')
@@ -521,17 +521,17 @@ export async function fields({ open, outDir, errors }) {
 
   // ---- A decimal comma ---------------------------------------------------------------------------------------------
   // This Chrome is in English, where a number box drops the comma: 0,4 was 04.
-  const comma = async (how) => { await wheelBox.focus(); await page.keyboard.press('Control+a'); await how(); const said = (await wheelNow()).says; await page.keyboard.press('Escape'); return said }
+  const comma = async (how) => { await wheelBox.focus(); await page.keyboard.press('ControlOrMeta+a'); await how(); const said = (await wheelNow()).says; await page.keyboard.press('Escape'); return said }
   const copied = async (text) => {
     await ev((text) => { const x = Object.assign(document.createElement('textarea'), { id: 'to-copy', value: text }); document.body.append(x); x.select() }, text)
-    await page.keyboard.press('Control+c')
+    await page.keyboard.press('ControlOrMeta+c')
     await ev(() => document.getElementById('to-copy').remove())
   }
   report.comma = { typed: await comma(() => page.keyboard.type('0,4')) }
   await copied('0,25')
-  report.comma.pasted = await comma(() => page.keyboard.press('Control+v'))
+  report.comma.pasted = await comma(() => page.keyboard.press('ControlOrMeta+v'))
   await copied('1,234.5')
-  report.comma.thousands = await comma(() => page.keyboard.press('Control+v'))
+  report.comma.thousands = await comma(() => page.keyboard.press('ControlOrMeta+v'))
   report.comma.after = (await wheelNow()).says
   say('a decimal comma', JSON.stringify(report.comma))
   assert.deepEqual(report.comma, { typed: '0.4', pasted: '0.25', thousands: '1234.5', after: says }, 'a decimal comma in a number box')

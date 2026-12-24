@@ -65,6 +65,7 @@ import { emptyStage } from "./mount/emptystage";
 import { sceneHandle, testHandle, uiHandle } from "./mount/handle";
 import { labTools } from "./mount/lab";
 import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
+import { placedEffects, type PlacedEffects } from "./mount/placed";
 import { pageLoader } from "./mount/loading";
 import { moveList } from "./mount/movelist";
 import { moveRunner } from "./mount/moves";
@@ -159,6 +160,8 @@ export function mount(session: ProjectSession) {
   let vfx: Player | null = null;
   // Studio v2 A4: the Kỹ năng tab (apps/studio/vfx/skill.ts), set up with the player.
   let skill: Skill | null = null;
+  // The effects placed on the project's characters (apps/studio/mount/placed.ts), of a project that uses the library.
+  let placed: PlacedEffects | null = null;
   let markKey = "";
   let shownSpeed = 1;
   // Fixed steps for the replay check (apps/studio/replay.ts): set up before the shell, used from the first frame.
@@ -168,6 +171,7 @@ export function mount(session: ProjectSession) {
     // Studio v2 A4: the speed curve of the move playing (apps/studio/vfx/skill.ts).
     raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
+    placed?.tick(raw);
     sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving());
     // The fight loop has already applied Mv.slowmo. The Hiyuki stand
     // expects wall seconds plus a rate for animation and audio. Fixed
@@ -363,11 +367,13 @@ export function mount(session: ProjectSession) {
     tl: () => tl,
     bones: () => rig.bones(),
     fight: () => fightFirst(),
+    placedEffects,
     setWorkspace,
   });
   vfx = player.vfx;
   skill = player.skill;
-  const libraryPart = library.start(vfx);
+  placed = player.placed;
+  const libraryPart = library.start(vfx, placed);
   player.dossier();
 
   // Loading an item or the fight in the page, behind a cover over the viewport (apps/studio/mount/loading.ts).
@@ -492,7 +498,7 @@ export function mount(session: ProjectSession) {
       shader,
       // Studio v2 L7: grab(), the picture in the 16:9 frame at 320x180, for the link and baseline checks.
       replay: { check: runs.check, fixed: () => replay.fixed, grab: () => replay.grab(), shot: runs.shot },
-      vfx: vfx.api,
+      vfx: Object.assign(vfx.api, placed?.api),
       compare,
       ref,
       measure,

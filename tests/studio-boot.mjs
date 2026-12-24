@@ -112,7 +112,7 @@ try {
         assert.deepEqual(k.oldPage, [], `at ${k.at} s the old HUD or panel shows`)
         assert.deepEqual(k.words, [], `at ${k.at} s no VESPER or Synchronizing on the page`)
         assert.ok(!k.loading, 'no #loading')
-        assert.match(k.title, /^AAA Studio/, `the tab title is the Studio's at ${k.at} s: ${k.title}`)
+        assert.match(k.title, /(^| · )AAA Studio$/, `the tab title is the Studio's at ${k.at} s: ${k.title}`)
       }
       assert.deepEqual(m.steps, ['Khởi tạo đồ họa', 'Tải nhân vật', 'Dựng sân', 'Làm nóng shader', 'Mở Studio'], 'the five steps')
       // Follow the steps to ready; the cast step's bytes stay written on its row once it is done.

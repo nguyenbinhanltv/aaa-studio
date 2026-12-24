@@ -7,7 +7,7 @@ import { resources } from './installed'
 import { undoAgent, type AgentChange } from './session'
 
 const percent = (level: AgentChange['from']) => (typeof level === 'number' ? num(Math.round(level * 100)) + '%' : t('as made'))
-function one(c: AgentChange, sounds: Record<string, string | undefined>): string {
+function one(c: AgentChange, sounds: Record<string, string | undefined>, effect: (id: string, name: string) => string): string {
   const name = c.name ?? c.id, from = String(c.from ?? ''), to = String(c.to ?? '')
   switch (c.change) {
     case 'level':
@@ -22,12 +22,24 @@ function one(c: AgentChange, sounds: Record<string, string | undefined>): string
       return c.how === 'removed' ? t('skill preset {name} deleted', { name }) : t('skill preset {name} saved', { name })
     case 'shader-preset':
       return c.how === 'removed' ? t('shader preset {name} deleted', { name }) : t('shader preset {name} saved', { name })
+    case 'placed-effect': {
+      const { effect: id = '', item = '', itemName = item, clip, frame = 0 } = c.where ?? {}, words = { name: effect(id, name), item: itemName }
+      if (c.how === 'removed') return t('effect {name} taken off {item}', words)
+      if (c.how === 'changed') return t('effect {name} on {item} moved or changed', words)
+      return clip ? t('effect {name} placed on {item}: {clip}, from frame {n}', { ...words, clip, n: frame }) : t('effect {name} placed on {item}, on every clip', words)
+    }
+    case 'effect': {
+      const own = effect(c.id, name)
+      return c.how === 'removed' ? t('effect {name} looks as made again', { name: own }) : t('colours and settings of the effect {name}', { name: own })
+    }
   }
 }
 /** Each change in words: the first few, and how many more. */
 export async function changeLines(changes: AgentChange[], most = 3): Promise<string[]> {
   const { cues } = await resources().catch(() => ({ cues: {} }))
-  const said = changes.slice(0, most).map((c) => one(c, cues))
+  // The effects' own names in the language chosen: a list of its own, asked for once there is one to say.
+  const { effectName } = changes.some((c) => c.change === 'effect' || c.change === 'placed-effect') ? await import('../vfx/shots').catch(() => ({ effectName: undefined })) : { effectName: undefined }
+  const said = changes.slice(0, most).map((c) => one(c, cues, effectName ?? ((_, name) => name)))
   if (changes.length > most) said.push(tn('{n} more', '{n} more', changes.length - most))
   return said
 }

@@ -598,7 +598,13 @@
     "This was changed again since, so there is nothing left to undo.": "Chỗ này đã bị đổi lại sau đó nên không còn gì để hoàn tác.",
     "This is undone already.": "Thay đổi này đã được hoàn tác rồi.",
     "A newer Studio saved a tool's data, and this one cannot undo changes in it. Update the Studio.": "Một bản Studio mới hơn đã lưu dữ liệu của công cụ này nên bản đang mở không hoàn tác được. Hãy cập nhật Studio.",
-    "{by} changed the project: {what}. {x}": "{by} vừa đổi dự án: {what}. {x}"
+    "{by} changed the project: {what}. {x}": "{by} vừa đổi dự án: {what}. {x}",
+    "effect {name} taken off {item}": "gỡ hiệu ứng {name} khỏi {item}",
+    "effect {name} on {item} moved or changed": "đổi hiệu ứng {name} trên {item}",
+    "effect {name} placed on {item}: {clip}, from frame {n}": "đặt hiệu ứng {name} lên {item}: {clip}, từ khung {n}",
+    "effect {name} placed on {item}, on every clip": "đặt hiệu ứng {name} lên {item}, ở mọi clip",
+    "effect {name} looks as made again": "hiệu ứng {name} trở lại như bản gốc",
+    "colours and settings of the effect {name}": "màu và thông số của hiệu ứng {name}"
   },
   "tools": {
     " · set 1 H of the video to convert to H": " · đặt 1 H của video để đổi ra H",
@@ -790,7 +796,8 @@
     "{n} presets not loaded: they need the Skill VFX workshop (A4).": "{n} preset chưa nạp: cần xưởng Kỹ năng VFX (A4).",
     "{place} takes no dropped file. Drop a .glb, .gltf or .vrm model in Character.": "{place} không nhận file thả vào. Hãy thả model .glb, .gltf hoặc .vrm ở Nhân vật.",
     "● Measuring {name}": "● Đang đo {name}",
-    "Changed effects of the VFX library": "Hiệu ứng đã chỉnh trong Thư viện VFX"
+    "Changed effects of the VFX library": "Hiệu ứng đã chỉnh trong Thư viện VFX",
+    "Effects placed on the characters": "Hiệu ứng đặt trên nhân vật"
   },
   "characters": {
     " over the default budget: {over}": " vượt ngân sách default: {over}",
@@ -1461,7 +1468,6 @@
     "{clip}: {n} parts": "{clip}: {n} đoạn",
     "{id} has no group to place in the scene": "{id} không có group để đặt vào cảnh",
     "{k} (shares its window)": "{k} (chung cửa sổ)",
-    "{label} placed at {ANCHORS}. The colours differ from trying it alone because the scene has ACES and bloom.": "{label} đặt ở {ANCHORS}. Màu khác khi thử riêng vì cảnh có ACES và bloom.",
     "{min} to {max} points, t from 0 to 1, rate from {min2} to {max2}.": "{min} đến {max} điểm, t từ 0 đến 1, rate từ {min2} đến {max2}.",
     "{name} has no changes.": "{name} không đổi.",
     "{name} · Dossier {key} · {said}": "{name} · Hồ sơ {key} · {said}",
@@ -1560,7 +1566,6 @@
     "Level-up and loot": "Lên cấp, nhặt đồ",
     "GPU, seen close": "GPU khi nhìn gần",
     "GPU, in the scene": "GPU trong cảnh",
-    "lighter: {ms}": "bản nhẹ: {ms}",
     "{middle} ms, {most} ms at most": "{middle} ms, cao nhất {most} ms",
     "It can only be tried alone on the stage: even its lightest version takes more of the GPU than a fight leaves for one effect.": "Chỉ thử riêng trên sân: ngay cả bản nhẹ nhất cũng tốn GPU hơn mức một trận đấu dành cho một hiệu ứng.",
     "In the scene it plays a lighter version, with less fine detail, so that the fight stays smooth.": "Trong cảnh nó chạy bản nhẹ hơn, bớt chi tiết nhỏ, để trận đấu vẫn mượt.",
@@ -1655,7 +1660,33 @@
     "The trail runs along the character's own blade, on each swing of the clip that plays.": "Vệt chém chạy dọc lưỡi vũ khí của nhân vật, ở mỗi nhát chém của clip đang phát.",
     "It leaves the hand at each blow of the clip that plays, and flies at the target dummy or five metres ahead.": "Rời tay ở mỗi cú đánh của clip đang phát, bay tới hình nộm hoặc tới điểm cách 5 m phía trước.",
     "It comes where and when a foot lands in the clip that plays.": "Hiện đúng chỗ và đúng lúc bàn chân chạm đất trong clip đang phát.",
-    "{label} follows the move. The colours differ from trying it alone because the scene has ACES and bloom.": "{label} bám theo động tác. Màu khác khi thử riêng vì cảnh có ACES và bloom."
+    "{label} is placed here, but it could not be loaded: {why}": "{label} được đặt ở đây nhưng không tải được: {why}",
+    "Plays on": "Phát trong",
+    "Every clip": "Mọi clip",
+    "every clip": "mọi clip",
+    "Starts at frame": "Bắt đầu ở khung",
+    "The effect begins at the frame the timeline shows now": "Hiệu ứng bắt đầu ở khung mà thanh thời gian đang dừng",
+    "Start at the frame shown": "Bắt đầu ở khung đang xem",
+    "play its clip first": "phát clip của nó trước",
+    "Effects placed on this character": "Các hiệu ứng đặt trên nhân vật này",
+    "Placed on this character": "Đã đặt trên nhân vật này",
+    "{clip}, frame {n}": "{clip}, khung {n}",
+    "not loaded": "chưa tải được",
+    "Take {label} out of the scene": "Gỡ {label} khỏi cảnh",
+    "One more of the same effect, at the frame the timeline is held at": "Thêm một hiệu ứng giống vậy, ở khung mà thanh thời gian đang dừng",
+    "Place it once more": "Đặt thêm một cái",
+    "It begins at the frame the timeline is held at, or with the clip while that plays, and is saved with the project.": "Hiệu ứng bắt đầu ở khung mà thanh thời gian đang dừng, hoặc cùng lúc với clip nếu clip đang phát. Nó được lưu cùng dự án.",
+    "{label} taken out of the scene": "Gỡ {label} khỏi cảnh",
+    "At most {n} effects play on one clip. Take one out first.": "Một clip phát tối đa {n} hiệu ứng. Hãy gỡ bớt một cái trước.",
+    "{label} placed in the scene": "Đặt {label} vào cảnh",
+    "{label} follows the move. Save the project to keep it.": "{label} bám theo động tác. Lưu dự án để giữ lại.",
+    "{label} placed at {ANCHORS}, from frame {n}. Save the project to keep it.": "{label} đặt ở {ANCHORS}, bắt đầu từ khung {n}. Lưu dự án để giữ lại.",
+    "{label} placed at {ANCHORS}. Save the project to keep it.": "{label} đặt ở {ANCHORS}. Lưu dự án để giữ lại.",
+    "Place on the character": "Vị trí trên nhân vật",
+    "When it plays": "Lúc hiệu ứng phát",
+    "Choose an effect placed on the character": "Chọn một hiệu ứng đã đặt trên nhân vật",
+    "The clip and the frame the chosen effect begins at": "Clip và khung mà hiệu ứng đang chọn bắt đầu",
+    "frame {n}": "khung {n}"
   },
   "rooms": {
     "0 ms Charge · 1,120 ms Seal opens · 1,880 ms Dissolve.": "0 ms Tụ lực · 1 120 ms Khai ấn · 1 880 ms Tan biến.",
@@ -3193,6 +3224,7 @@
     "{n} frames over 17 ms": "{n} khung quá 17 ms",
     "{variants} variants": "{variants} biến thể",
     "{yaw}° across · {pitch}° up or down · {off}° off": "{yaw}° ngang · {pitch}° dọc · {off}° lệch",
-    "▶ Go on": "▶ Tiếp"
+    "▶ Go on": "▶ Tiếp",
+    "The effects placed here could not be loaded: {why}": "Không tải được các hiệu ứng đặt ở đây: {why}"
   }
 }

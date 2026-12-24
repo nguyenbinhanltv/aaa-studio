@@ -569,7 +569,10 @@ export async function shell({ open, browser, base, outDir, errors }) {
   for (const id of ['ws:character', 'panel:browser', 'tab:book', 'dock:performance']) await ev((x) => window.__studio.ui.show(x), id)
   await wait(500)
   const selected = async (sel) => {
-    const e = page.locator(sel).filter({ visible: true }).first(), b = await e.boundingBox()
+    // The card's figures are written anew while the model's cost is measured: an element taken away meanwhile has no box.
+    let b = null
+    for (let i = 0; !b && i < 50; i++) (b = await page.locator(sel).filter({ visible: true }).first().boundingBox()) ?? (await wait(100))
+    assert(b, 'nothing to select at ' + sel)
     await ev(() => getSelection().removeAllRanges())
     await page.mouse.click(b.x + Math.min(b.width / 2, 30), b.y + Math.min(b.height / 2, 8), { clickCount: 3 })
     return ev(() => getSelection().toString().trim().length > 0)

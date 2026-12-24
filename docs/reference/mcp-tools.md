@@ -46,7 +46,10 @@ Answers: `project`, `list`, `total`, `page`, `pages`, `groups`, `entries`.
 - `entries.private`: The user keeps it to themself: nothing more is told.
 - `entries.clips`: How many clips it has; describe_item lists them.
 - `entries.from`: The library an effect comes from.
-- `entries.placeable`: The effect can stand in the scene, on a character.
+- `entries.placeable`: The effect can stand in the scene, on a character: place_effect.
+- `entries.follows`: The effect can go along the swings, steps or throws of a move.
+- `entries.colors`: The three colours of an effect that adjust_effect can change, as made.
+- `entries.fixed`: What adjust_effect changes nothing with in this effect; "colors.0" is its first colour.
 - `entries.level`: The key of a sound's level; without one the level cannot be changed.
 - `entries.scope`: Who may have it: local-test or redistributable.
 
@@ -88,7 +91,10 @@ Answers: `project`, `item`, `moves`, `total`, `page`, `pages`, `groups`, `rates`
 - `item.private`: The user keeps it to themself: nothing more is told.
 - `item.clips`: How many clips it has; describe_item lists them.
 - `item.from`: The library an effect comes from.
-- `item.placeable`: The effect can stand in the scene, on a character.
+- `item.placeable`: The effect can stand in the scene, on a character: place_effect.
+- `item.follows`: The effect can go along the swings, steps or throws of a move.
+- `item.colors`: The three colours of an effect that adjust_effect can change, as made.
+- `item.fixed`: What adjust_effect changes nothing with in this effect; "colors.0" is its first colour.
 - `item.level`: The key of a sound's level; without one the level cannot be changed.
 - `item.scope`: Who may have it: local-test or redistributable.
 - `moves`: Attacks that bring their own effects.
@@ -152,26 +158,29 @@ Answers: `project`, `saves`, `next`.
 
 - `saves.by`: "Studio" for the user's window; null when no name was given.
 - `saves.action`: "change" and "undo" are single changes of an agent and their undoing.
-- `saves.changes.id`: The level of a sound, "model:<id>", or the name of a preset; "note" for the project's note.
+- `saves.changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `saves.changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `saves.changes.from`: What it was: a level, a name, a version, or the words of the note.
 - `saves.undoes`: The revision this one undid.
 
 ### read_settings
 
-The project's note, the levels of its sounds, its presets by name and the files in its inbox: what the changing tools change. Name a preset to get its values.
+The project's note, the levels of its sounds, its presets by name, the effects placed on its items and those with colours of their own, and the files in its inbox: what the changing tools change. Name a preset to get its values.
 
 | Takes | Form | Meaning |
 |---|---|---|
 | `preset` | string | The name of a skill or shader preset. |
 | `project` | string | The id of the project; left out, the one studio_start names as "project". |
 
-Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`, `preset`, `inbox`.
+Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`, `placed`, `effects`, `preset`, `inbox`.
 
 - `agents`: "edit": the user lets agents change this project.
 - `note`: The project's note, one for the whole project. The user's notes on items are in list_notes.
 - `levels`: The sounds that are not as made: 1 is as made, 0 silent, 2 twice as loud.
 - `skillPresets`: Presets of the look of one move: speed, layers, colours.
 - `shaderPresets`: Presets of held shader values.
+- `placed`: The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".
+- `effects`: The effects that have colours or numbers of their own here: adjust_effect.
 - `inbox.folder`: Put a .glb or .vrm file here for add_model. A hosted Studio has none.
 - `inbox.files.tooLarge`: Above 90 MB.
 - `inbox.files.model`: The saved model that has this very file.
@@ -223,7 +232,8 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
-- `changes.id`: The level of a sound, "model:<id>", or the name of a preset; "note" for the project's note.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 
 ### rename_model
@@ -241,7 +251,8 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
-- `changes.id`: The level of a sound, "model:<id>", or the name of a preset; "note" for the project's note.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 
 ### edit_project_note
@@ -259,7 +270,8 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
-- `changes.id`: The level of a sound, "model:<id>", or the name of a preset; "note" for the project's note.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 
 ### save_skill_preset
@@ -277,7 +289,8 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
-- `changes.id`: The level of a sound, "model:<id>", or the name of a preset; "note" for the project's note.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 
 ### save_shader_preset
@@ -295,7 +308,61 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
-- `changes.id`: The level of a sound, "model:<id>", or the name of a preset; "note" for the project's note.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
+- `changes.from`: What it was: a level, a name, a version, or the words of the note.
+
+### place_effect
+
+Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on. Works only in a project the user lets agents edit.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `effect` | string | The id of an effect with "placeable". |
+| `item` | string | The item it stands on, by its id. |
+| `clip` | string or null | The name of the clip it plays on; null, or left out for a new one: every clip of the item. |
+| `frame` | integer | The frame of the clip it begins at; left out, the first. |
+| `place` | "bone", "item", "move" or null | "bone": it stays on a bone; "item": where the item stands; "move": along the swings, steps or throws of the move, for an effect with "follows" and without a frame, as the move says when. null or left out: the best place there is, the hand that holds the weapon as a rule. |
+| `bone` | string or null | For "bone". Only the open Studio knows the names; left out, the hand that holds the weapon. |
+| `offset` | list | Metres from there: x, y (up), z. |
+| `scale` | number | 1 is as made. |
+| `placed` | string | The id of an effect already placed, to change it: what you leave out stays as it is. Left out, one more is placed. |
+| `remove` | boolean | Takes the effect "placed" out; nothing else is given then. |
+| `try` | boolean | true: say what it would do, and change nothing. |
+| `project` | string | The id of the project; left out, the one studio_start names as "project". |
+
+Answers: `project`, `saved`, `revision`, `changes`, `open`.
+
+- `saved`: false for a try, and when everything was so already.
+- `revision`: Of the project now. undo_changes takes it when "saved" is true.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
+- `changes.from`: What it was: a level, a name, a version, or the words of the note.
+- `open`: The link that shows it at its frame, once the Studio runs (npm run dev).
+
+### adjust_effect
+
+Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. To make one placed effect larger, use the "scale" of place_effect. Works only in a project the user lets agents edit.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `effect`, needed | string | The id of an effect with "colors". |
+| `settings`, needed | object or null | What it has in this project; null: the effect as made. |
+| `settings.colors` | list or null | Its three colours, as "colors" of the effect lists them; null in place of one leaves it as it is. |
+| `settings.scale` | number or null | Its size; 1 is as made. |
+| `settings.density` | number or null | How much there is of it. |
+| `settings.turbulence` | number or null | How restless it is. |
+| `settings.rate` | number or null | Its speed. |
+| `settings.seed` | integer or null | Another number gives another variation. |
+| `try` | boolean | true: say what it would do, and change nothing. |
+| `project` | string | The id of the project; left out, the one studio_start names as "project". |
+
+Answers: `project`, `saved`, `revision`, `changes`.
+
+- `saved`: false for a try, and when everything was so already.
+- `revision`: Of the project now. undo_changes takes it when "saved" is true.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 
 ### add_model
@@ -317,7 +384,8 @@ Answers: `project`, `saved`, `revision`, `changes`, `open`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
-- `changes.id`: The level of a sound, "model:<id>", or the name of a preset; "note" for the project's note.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 - `open`: The link that shows it, once the Studio runs (npm run dev).
 
@@ -335,10 +403,12 @@ Answers: `project`, `saved`, `revision`, `changes`, `left`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
-- `changes.id`: The level of a sound, "model:<id>", or the name of a preset; "note" for the project's note.
+- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 - `left`: Not put back, because it was changed again since.
-- `left.id`: The level of a sound, "model:<id>", or the name of a preset; "note" for the project's note.
+- `left.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
+- `left.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `left.from`: What it was: a level, a name, a version, or the words of the note.
 
 ### add_note

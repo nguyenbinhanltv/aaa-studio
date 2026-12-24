@@ -50,7 +50,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { buildDir, launch, show } from './lib/studio-page.mjs'
+import { buildDir, launch, show, still } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-notes.mjs <buildDir>', true)
 const notesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
@@ -254,6 +254,7 @@ try {
   agent(D, 'fixed', 'đã chỉnh bóng')
   await page.waitForSelector(`${PANE} [data-note="${D}"][data-status="fixed"] [data-cmd="notes.accept"]`, { timeout: 5000 })
   await page.addScriptTag({ path: AXE })
+  await still(page)
   report.axe = await ev(async ([tags, sel]) => {
     const r = await window.axe.run({ include: [[sel]] }, { runOnly: { type: 'tag', values: tags } })
     return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 4) }))

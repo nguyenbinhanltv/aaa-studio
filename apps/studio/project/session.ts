@@ -446,10 +446,12 @@ export async function catchUp() {
 // ---- What agents change (apps/api/changes.ts) -----------------------------------------------------------------------
 /** One thing an agent changed: the level of a sound, a model's name, a preset, the note or a model. */
 export interface AgentChange {
-  change: 'level' | 'name' | 'skill-preset' | 'shader-preset' | 'note' | 'model'
+  change: 'level' | 'name' | 'skill-preset' | 'shader-preset' | 'note' | 'model' | 'placed-effect' | 'effect'
   id: string
   name?: string
   how: 'added' | 'changed' | 'removed'
+  /** Of a placed effect: its id in the library, the item it is on, its clip and the frame it begins at. */
+  where?: { effect: string; item: string; itemName?: string; clip?: string; frame?: number }
   from?: string | number
   to?: string | number
 }

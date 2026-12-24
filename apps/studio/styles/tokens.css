@@ -228,6 +228,8 @@
   --st-control-sm: 24px;
   --st-control-md: 28px;
   --st-control-lg: 32px;
+  /* What a workspace keeps at the stage's top edge (the workshop's steps set it): messages come up under it. */
+  --st-stage-top: 0px;
   --st-radius-sm: calc(var(--radius) - 4px);
   --st-radius-md: calc(var(--radius) - 2px);
   --st-radius-lg: var(--radius);

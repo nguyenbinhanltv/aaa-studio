@@ -24,7 +24,7 @@ AAA Studio is an editor for 3D characters, their motion, effects and sounds. It 
 | Look something up: characters, clips, effects, sounds, notes, projects, these documents | The **tools of the MCP server `aaa-studio`** ([list](../reference/mcp-tools.md)). Claude Code and Codex have them when they are opened in this repository and the user allowed them once; [other programs](../operations/local.md#mcp). Begin with `studio_start`. They need no running Studio |
 | Show the user something | A link: `/?project=studio-demo&ws=animation&item=hiyuki&clip=idle&t=0.5`. `describe_item` and `list_notes` give it ready; the parameters are in the [guide](guide.md#deep-links) |
 | See it yourself, or ask the open page something | `node tools/studio/look.mjs`: a hidden, silent browser of its own, never the user's window |
-| Change what a project saves: names, sound levels, presets, notes, a new model | The same tools, in a project the user lets agents edit (tasks 3 to 6) |
+| Change what a project saves: names, sound levels, presets, effects on a character, notes, a new model | The same tools, in a project the user lets agents edit (tasks 2 to 6) |
 | Make or change content (a model, motion, an effect) | The skills in `.agents/skills`; the result is code or a model file and goes through a pull request |
 
 ## What is never yours to do
@@ -65,7 +65,9 @@ node -e 'for (const s of JSON.parse(fs.readFileSync("projects/studio-demo/catalo
 
 `ta-hoi-yen` is a private model: only her name is told. A sound's `level` is the key of its volume in task 4; one without it has no volume of its own. Several sounds can fit what the user said (three have to do with a parry): choose by the name, and ask when it does not decide.
 
-### 2. Take a picture, with an effect on a character
+### 2. Put an effect on a character, and take a picture
+
+`place_effect` with the effect, the item, the clip and the frame the effect begins at: `find` gives the effect, `describe_item` the clip with its frames and the ones blows land on. It holds on to the hand with the weapon unless you say another `place`, and is saved with the project: the user sees it at once in an open Studio, and on every computer that has the project. Its answer has the link to that frame. `read_settings` lists what is placed, with the id that `place_effect` takes to move one or to take it out; `adjust_effect` gives an effect other colours, another size or speed. At most six effects play on one clip.
 
 Any link gives a picture. `--stage` leaves out the panels and everything that lies over the stage:
 
@@ -73,20 +75,22 @@ Any link gives a picture. `--stage` leaves out the panels and everything that li
 node tools/studio/look.mjs '?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30' --out work/look.png --stage
 ```
 
-An effect placed on HIYUKI, seen at frame 20 of a clip at 60 frames a second:
+In a sandbox, as Codex has one, Chrome closes as it starts. Ask the user to allow this command outside the sandbox; without that, give the link and say that you have no picture.
+
+An effect only begins at the frame it was placed on, so go some frames further in the link: `t` is in seconds, frame / frame rate. To try one without saving anything, place it in this hidden browser only. Here it begins at frame 20 of a clip of 60 frames a second, and is seen 30 frames later:
 
 ```bash
-node tools/studio/look.mjs '?project=studio-demo&ws=library&item=hiyuki&clip=cheer&t=0' --out work/effect.png --stage --run '
+node tools/studio/look.mjs '?project=studio-demo&ws=library&item=hiyuki&clip=cheer&t=0.3333' --out work/effect.png --stage --run '
   while (!studio.vfx.library()) await new Promise((done) => setTimeout(done, 100))
   const library = studio.vfx.library()
   await library.pick("fireball")
   await library.place({ kind: "socket", offset: [0, 0, 0], scale: 0.5 })
-  studio.timeline.seek(20 / 60)
+  studio.timeline.seek(50 / 60)
   await new Promise((done) => setTimeout(done, 500))
   return library.placed()'
 ```
 
-`kind` is where it holds on: `pos` (where the character stands), `socket` (a hand or grip, `bone` names another), `tip` and `hilt` (a sword), `clip` (follows the move). Only an effect marked `placeable` in the lists can be placed. **Look at the picture before you send it.** Many effects show nothing in their first half second or fly in from outside the view (`ice-shard` is empty at frame 30 and full at frame 90): try a later frame. What `placed()` says of the cost is no proof that something is drawn. **Two limits, so do not promise more:** an effect always starts at the clip's first frame, never at the one you show, and where it was placed is not saved with the project.
+`kind` is where it holds on: `pos` (where the character stands), `socket` (a hand or grip, `bone` names another), `tip` and `hilt` (a sword), `clip` (follows the move). Only an effect marked `placeable` in the lists can be placed. **Look at the picture before you send it.** Many effects show nothing in their first half second or fly in from outside the view (`ice-shard` is empty at frame 30 and full at frame 90): try a later frame. One that hides the character needs a smaller `scale`: `fireball` covers HIYUKI at 1. `draws` in the answer of `placed()` counts what is drawn at that moment.
 
 ### 3. Read the user's notes, answer one, write one
 
@@ -103,7 +107,7 @@ node tools/studio-note.mjs add hiyuki "The left foot slides here" --clip idle --
 
 ### 4. Change one saved value while the user works
 
-`set_sound_levels` with the sound and its level: 1 is as made, 0.8 is 80%. `rename_model`, `edit_project_note`, `save_skill_preset` and `save_shader_preset` change the other things a project keeps, and `read_settings` shows them as they are. Each call changes only what it names, on top of whatever the user saved last, so neither change is lost.
+`set_sound_levels` with the sound and its level: 1 is as made, 0.8 is 80%. `rename_model`, `edit_project_note`, `save_skill_preset`, `save_shader_preset`, `place_effect` and `adjust_effect` change the other things a project keeps, and `read_settings` shows them as they are. Each call changes only what it names, on top of whatever the user saved last, so neither change is lost.
 
 An open Studio tells the user at once what you changed, with **Undo**, and lists it in **Assets** under **Agents**. With `"try": true` you see what a change would do and nothing is saved. Tell the user what you changed. `undo_changes` takes one of your calls back by its `revision`; what the user changed since stays.
 

@@ -470,12 +470,14 @@ POST /studio-api/v1/projects/my-game/editor
 What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox. The saved models are in the contents, the notes at studio-notes.
 
 - On a hosted Studio: `GET /api/v1/projects/{project}/settings`.
-- Get `{ project: string, revision: integer, agents: "look" | "edit", note: string, levels: { <string>: number }, skillPresets: { <string>: SkillPreset | any }, shaderPresets: { <string>: ShaderPreset | any }, inbox: { folder: string, files: { name: string, bytes: integer, tooLarge?: true, model?: id }[] } }`
+- Get `{ project: string, revision: integer, agents: "look" | "edit", note: string, levels: { <string>: number }, skillPresets: { <string>: SkillPreset | any }, shaderPresets: { <string>: ShaderPreset | any }, placedEffects: { <string>: PlacedEffect | any }, effects: { <string>: EffectSettings | any }, inbox: { folder: string, files: { name: string, bytes: integer, tooLarge?: true, model?: id }[] } }`
   - `agents`: "edit": the user lets agents change this project.
   - `note`: The project's note.
   - `levels`: The sounds that are not as made, by their "level".
   - `skillPresets`: By name.
   - `shaderPresets`: By name.
+  - `placedEffects`: The effects placed on items, by their ids.
+  - `effects`: The effects that have colours or numbers of their own here, by their ids.
   - `inbox.folder`: Where a model is put for the change "model".
   - `inbox.files[].tooLarge`: Above 90 MB.
   - `inbox.files[].model`: The saved model that has this very file.
@@ -484,7 +486,7 @@ What an agent can change in the project, as it is now, whether the user lets age
 ```http
 GET /studio-api/v1/projects/my-game/settings
 
-{"project":"my-game","revision":8,"agents":"edit","note":"Second pass on the sword","levels":{"slash":0.8},"skillPresets":{},"shaderPresets":{},"inbox":{"folder":"<AAA_HOME>/projects/my-game/inbox","files":[{"name":"crate.glb","bytes":48213}]}}
+{"project":"my-game","revision":8,"agents":"edit","note":"Second pass on the sword","levels":{"slash":0.8},"skillPresets":{},"shaderPresets":{},"placedEffects":{"5f0c2a71":{"effect":"spark","item":"knight","clip":"slash","frame":12,"offset":[0,0,0],"scale":1}},"effects":{"spark":{"rate":0.5}},"inbox":{"folder":"<AAA_HOME>/projects/my-game/inbox","files":[{"name":"crate.glb","bytes":48213}]}}
 ```
 
 #### changes.make
@@ -496,11 +498,11 @@ Changes single things of the project, as one new revision of the working documen
 - On a hosted Studio: `POST /api/v1/projects/{project}/changes`.
 - Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
 - Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
-- Send `{ changes: ({ change: "level", sound: string, level: number | null } | { change: "name", model: id, name: string } | { change: "skill-preset", name: string, value: SkillPreset | null } | { change: "shader-preset", name: string, value: ShaderPreset | null } | { change: "note", text: string, passage?: string } | { change: "model", file: string, name: string, author: string, source: string, licence: string, replace?: id })[], try?: boolean }`
+- Send `{ changes: ({ change: "level", sound: string, level: number | null } | { change: "name", model: id, name: string } | { change: "skill-preset", name: string, value: SkillPreset | null } | { change: "shader-preset", name: string, value: ShaderPreset | null } | { change: "note", text: string, passage?: string } | { change: "model", file: string, name: string, author: string, source: string, licence: string, replace?: id } | { change: "placed-effect", placed?: string, remove?: true, effect?: string, item?: string, clip?: string | null, frame?: integer, anchor?: "socket" | "pos" | "clip" | null, bone?: string | null, offset?: [number, number, number], scale?: number } | { change: "effect", effect: string, settings: { colors?: [string | null, string | null, string | null] | null, scale?: number | null, density?: number | null, turbulence?: number | null, rate?: number | null, seed?: integer | null } | null })[], try?: boolean }`
   - `changes`: Made together, in this order, or not at all.
   - `try`: true: say what it would do, and save nothing.
 - Get `Changed`
-- Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `NEWER_PART`, `NO_SUCH_PASSAGE`, `BAD_EXTENSION`, `EXTERNAL_URI`, `INVALID_GLB`, `NOT_IN_INBOX`, `UNKNOWN_MODEL`, `UNKNOWN_PRESET`, `UNKNOWN_SOUND`.
+- Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `NEWER_PART`, `NO_SUCH_PASSAGE`, `BAD_EXTENSION`, `EXTERNAL_URI`, `INVALID_GLB`, `NO_SUCH_FRAME`, `NOT_IN_INBOX`, `NOT_PLACED`, `TOO_MANY_PLACED`, `UNKNOWN_EFFECT`, `UNKNOWN_ITEM`, `UNKNOWN_MODEL`, `UNKNOWN_PRESET`, `UNKNOWN_SOUND`.
 
 ```http
 POST /studio-api/v1/projects/my-game/changes
@@ -2256,8 +2258,9 @@ POST /__studio/projects/my-game/qa/file?name=2026-12-24%2Fknight-12.png
 
 A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit.
 
-- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model", id: string, name?: string, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
-  - `id`: The sound's level, the model, or the name of the preset; "note" for the project's note.
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "effect", id: string, name?: string, where?: { effect: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+  - `id`: The sound's level, the model, the name of the preset, the id of the placed effect, or the effect; "note" for the project's note.
+  - `where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
   - `from`: What it was: a level, a name, a version, or the words of the note.
 - **Changed**: What single changes did to the working document. `{ project: string, revision: integer, saved: boolean, changes: Change[], left?: Change[] }`
   - `revision`: The revision the document has now.
@@ -2275,7 +2278,7 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
 - **Clip**: One animation of an item. `{ name: string, label?: string, labelVi?: string, group?: string, groupVi?: string, fps: number, frames: integer, seconds: number, hits?: integer[], phases?: { frame: integer, label: string, labelVi?: string }[] }`
   - `name`: What a link and the Studio call it.
   - `hits`: The frames its blows land on.
-- **Contents**: What a project contains; the lists that were not asked for are left out. `{ project: string, items?: { id: string, name: string, nameVi?: string, kind: string, about?: string, aboutVi?: string, private?: true, clips: Clip[], moves: { id: string, name: string, nameVi?: string, fps: number, frames: integer }[] }[], arenas?: { id: string, name: string, nameVi?: string }[], rooms?: { id: string, name: string, nameVi?: string, about?: string, aboutVi?: string }[], sounds?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, level?: string }[], effects?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, from: string, seconds: number, placeable?: true }[], models?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[], characters?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[] }`
+- **Contents**: What a project contains; the lists that were not asked for are left out. `{ project: string, items?: { id: string, name: string, nameVi?: string, kind: string, about?: string, aboutVi?: string, private?: true, clips: Clip[], moves: { id: string, name: string, nameVi?: string, fps: number, frames: integer }[] }[], arenas?: { id: string, name: string, nameVi?: string }[], rooms?: { id: string, name: string, nameVi?: string, about?: string, aboutVi?: string }[], sounds?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, level?: string }[], effects?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, from: string, seconds: number, placeable?: true, follows?: true, colors?: string[], fixed?: string[] }[], models?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[], characters?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[] }`
   - `items`: What stands on the stage: characters, bosses, weapons.
   - `items[].nameVi`: Its name in Vietnamese, where that differs.
   - `items[].private`: Its model is not part of the Studio, so nothing more is told.
@@ -2289,6 +2292,9 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
   - `effects`: The VFX library.
   - `effects[].nameVi`: Its name in Vietnamese, where that differs.
   - `effects[].placeable`: It can stand in the scene, on a character.
+  - `effects[].follows`: It can go with a move: along its swings, steps or throws.
+  - `effects[].colors`: Its colours as made. An effect that has them can have colours and numbers of its own in a project.
+  - `effects[].fixed`: Of those, the ones that change nothing in it: "turbulence", or "colors.0" for the first colour.
   - `models`: Saved models: on the stage, the item "model:`<id>`". One with only a name is private.
   - `characters`: Characters finished in the workshop: on the stage, the item "avatar:`<id>`". One with only a name is private.
 - **Document**: The working document of a project: everything the Studio saves. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[] }`
@@ -2305,6 +2311,8 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
 - **EarlySteps**: Everything the first four steps of a character show and save. `{ id: string, updatedAt: string | null, source: { url: string, width: number | null, height: number | null, … } | null, features: string, meshSource: "tripo" | "agent" | "file", images: { <string>: { url: string, width: number | null, height: number | null, … } | null }, marks: { items: any[], … }, threeView: object, production: { phase: string, … } | null, candidates: object | null, assembled: { role: string, … }[], placements: object, proportion: { bodyScale: number, bodyOff: { x: number, y: number, z: number }, headScale: number, headOff: { x: number, y: number, z: number } }, … }`
   - `id`: The id of the character.
 - **EffectJob**: The one script that runs, or ran last. `{ state: "idle" | "running" | "done" | "failed", tool?: string, args?: string[], code?: integer | null, log?: string[], … }`
+- **EffectSettings**: The colours and numbers an effect has in this project, where they differ from how it was made. `{ colors?: string[], scale?: number, density?: number, turbulence?: number, rate?: number, seed?: integer }`
+  - `colors`: Its three colours.
 - **FinishedCharacter**: A finished character: each of its versions, newest first, and the one the project uses. `{ id: string, name: string, status: string, current: integer, versions: { version: integer, hash: sha256, bytes: integer, created: integer, url: string, levels?: { url: string, distance: number, triangles: number }[] }[] }`
   - `id`: The id of the character.
   - `versions[].created`: Milliseconds since 1970.
@@ -2321,6 +2329,15 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
   - `history[].by`: Left out for the user, in the Studio.
   - `shot`: The picture of the moment, `shots/<id>.jpg`.
 - **Package**: A version with everything it depends on, as one package. `{ bundle: sha256, summary: { projectId: string, root: { asset: id, rev: integer }, gameProfileHash: sha256, moveContractHash: sha256, rigHash: null, dependencies: { asset: id, rev: integer, hash: sha256, dependencies: { asset: id, rev: integer }[] }[], files: ({ id: string, role: string, path: string, bytes: integer, sha256: sha256, scope: "private" | "local-test" | "redistributable", required: boolean, dependencies: { asset: id, rev: integer }[] })[] }, preview: sha256 }`
+- **PlacedEffect**: An effect of the library on an item of the project. `{ effect: string, item: string, clip?: string, frame: integer, anchor?: "clip" | "pos" | "tip" | "hilt" | "socket", bone?: string, offset: number[], scale: number }`
+  - `effect`: An id of "effects".
+  - `item`: The item it stands on: an id of "items", "model:`<id>`" or "avatar:`<id>`".
+  - `clip`: The one clip it plays on; without it, every clip of the item.
+  - `frame`: The frame of the clip it begins at, at the clip's own rate.
+  - `anchor`: Where: "clip" goes with the move, "pos" is where the item stands, "socket" is a bone; "tip" and "hilt" are the blade of the fight. Without it, the best place the item has.
+  - `bone`: The bone of "socket", or the one something is thrown from.
+  - `offset`: Metres from there: x, y (up), z.
+  - `scale`: 1 is as made.
 - **Plan**: What a job would do: check that every file of a version is what the store says. `{ kind: "verify", input: { asset: id, rev: integer }, revisionHash: sha256, contract: sha256, files: { name: string, hash: sha256, bytes: integer }[], cost: 0 }`
 - **ProjectDecision**: What the one registry says of a project (apps/api/registry.ts). `{ id: string, status: string, editable: boolean, capabilities: ("vfx-library" | "vfx-jobs" | "asset-budgets" | "practice" | "avatar" | "audio")[], http: integer, code: string, message: string, kind?: "package" | "local" | "listed", name?: string }`
   - `status`: "available", or why the project does not open.
@@ -2439,6 +2456,7 @@ Any call may be refused because of who asks and how (`BAD_ORIGIN`, `UNAUTHORIZED
 | `NAME_TAKEN` | 409 | A project of this name is here already. | Use that one, or choose another name. |
 | `NEWER_PART` | 409 | This part of the document was saved by a newer version of the Studio. | Update the program. |
 | `NO_BACKUP` | 422 | There is no copy of that revision. | Use one of the revisions in "backups" of the document. |
+| `NO_SUCH_FRAME` | 422 | The clip has no such frame, or the effect has no clip to begin in: it plays on every clip, or goes with the move. | Name the clip with the frame. A clip has the frames 0 to "frames" less one; the contents of the project list them. |
 | `NO_SUCH_PASSAGE` | 409 | The note does not hold these words exactly once. | Read the settings of the project again and copy the passage as it stands, long enough to be the only one. |
 | `no_vrm` | 409 | There is no VRM to export yet. | The character needs its last step, and an author in its information. |
 | `NOT_A_CHANGE` | 422 | That revision was not made of single changes, so it cannot be undone this way. | The history of the project shows which revisions have "changes". |
@@ -2447,6 +2465,7 @@ Any call may be refused because of who asks and how (`BAD_ORIGIN`, `UNAUTHORIZED
 | `not_found` | 404 | The character or file was not found. | List the characters and use an id from there. |
 | `NOT_FOUND` | 404 | There is nothing at this address, or no such thing in this project. | Ask the list first (assets, contents, history) and use an id from it. |
 | `NOT_IN_INBOX` | 422 | There is no such file in the inbox of the project. | Put the file in the inbox folder, which the settings of the project name, and give its name alone. |
+| `NOT_PLACED` | 422 | No effect is placed under this id. | Read the settings of the project for the ids of the effects placed in it. |
 | `not_ready` | 409 | The result is not complete yet. Register what the next step needs, then complete again. | See the text of the request. |
 | `PROFILE_CONFLICT` | 409 | The store knows this project id with another profile. | Use another id, or the store the project was made in. |
 | `PROJECT_CONFLICT` | 409 | What the store holds here is not a document of the Studio. | Nothing was overwritten. Check which store this is (AAA_HOME). |
@@ -2475,7 +2494,9 @@ Any call may be refused because of who asks and how (`BAD_ORIGIN`, `UNAUTHORIZED
 | `store_busy` | 503 | The store is busy. | Send the same call again in a moment. |
 | `STORE_UNAVAILABLE` | 503 | The project store cannot be read just now. | Check the disk and the store's folder (AAA_HOME), then try again. |
 | `too_large` | 413 | The file is too large. | Send a smaller file. |
+| `TOO_MANY_PLACED` | 422 | Six effects play on this clip already, or the project holds 200 placed effects. | Take one out first, or place it on another clip. |
 | `UNAUTHORIZED` | 401 | The call has no session key, or one this server did not give out. | Send "Authorization: Bearer `<key>`" with the key in `<AAA_HOME>/sessions/<project>/<role>.key`. The server writes new keys each time it starts. |
+| `UNKNOWN_EFFECT` | 422 | The project has no such effect, or this effect cannot do that. | List the effects: one with "placeable" can stand on an item, one with "follows" can go with the move, one with "colors" can be adjusted. |
 | `UNKNOWN_ITEM` | 422 | The project has no such item, or the item has no such clip. | Read the contents of the project and use the ids in it. |
 | `UNKNOWN_MODEL` | 422 | The list names a model, or a version of one, that the store does not hold. | Read the document again and use the ids and versions in it. |
 | `UNKNOWN_PRESET` | 422 | There is no preset of that name to delete. | Read the settings of the project for the names. |

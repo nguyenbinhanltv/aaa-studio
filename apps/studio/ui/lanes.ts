@@ -166,7 +166,7 @@ export function timelineLanes(
     empty = emptyState({ hook: "lanes-empty", icon: icon("film"), say });
   // A clip with no marks says how to scrub above, and has none to go to.
   const forMarks = h("span", null, kbd(keyText("Ctrl+←")), " ", kbd(keyText("Ctrl+→")), t(" previous and next mark (on the picture) · click a mark to go to it · click or drag to scrub, "));
-  const hint = h("p", { data: { hook: "lanes-hint" }, class: "ui-lanes-hint" }, forMarks, kbd("←"), " ", kbd("→"), t(" one frame (on the ruler)"));
+  const hint = h("p", { data: { hook: "lanes-hint" }, class: "ui-lanes-hint" }, forMarks, h("span", { class: "whitespace-nowrap" }, kbd("←"), " ", kbd("→"), t(" one frame (on the ruler)")));
   pane.append(head, empty, grid, none, hint, table.root);
 
   const frameOf = (t: number) => Math.round(t * fps());

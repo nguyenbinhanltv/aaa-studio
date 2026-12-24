@@ -61,6 +61,7 @@ try {
   }
   if (opt.out) {
     step = 'taking the picture'
+    await page.evaluate(() => window.__studio.vfx?.settled?.()) // the effects placed on the item, where the project has some
     const box = opt.stage && (await page.evaluate(() => { const { x, y, width, height } = window.__studio.ui.viewport(); return { x, y, width, height } }))
     mkdirSync(dirname(resolve(opt.out)), { recursive: true })
     await page.screenshot({ path: opt.out, ...(box ? { clip: box, style: 'body * { visibility: hidden !important } canvas[data-ready] { visibility: visible !important }' } : {}) })
@@ -68,6 +69,8 @@ try {
   }
 } catch (e) {
   console.error('look: ' + e.message.split('\n')[0])
+  // Codex runs commands in a sandbox where Chrome closes as it starts.
+  if (step === 'starting Chrome') console.error('look: Chrome did not start. Inside a sandbox it cannot: ask the user to allow this command outside it, or give them the link and say you have no picture')
   code = 1
 }
 step = 'closing Chrome'

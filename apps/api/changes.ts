@@ -1,5 +1,5 @@
 // What an agent changes in a project, one thing at a time (docs/planning/agent-access.md, AX4): the level of a sound, a
-// preset, the project's note, the name of a saved model, a model from the inbox. A program that sent the whole document
+// preset, the project's note, the name of a saved model, a model from the inbox, an effect on a character (AX5). A program that sent the whole document
 // back would take the user's newer edits with it; a change is put on the newest document in one transaction, whoever
 // saved in between.
 //
@@ -10,7 +10,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { ensure, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import type { Doc } from './editor.ts'
-import { heldModel, modelHash } from './models.ts'
+import { finished, heldModel, modelHash } from './models.ts'
+import { PLACING, SETTINGS, adjusting, placing, type Effect, type Placed, type Where } from './placing.ts'
 import { ShaderPreset, SkillPreset } from './presets.ts'
 import { STATE, packageContents } from './registry.ts'
 import { rights } from './rights.ts'
@@ -48,8 +49,14 @@ export const CHANGES = {
     licence: licence.min(1).describe('Its licence, as you were told or the file says; "not stated" when you do not know.'),
     replace: id.optional().describe('A saved model whose file it takes the place of, as a new version.'),
   }),
+  'placed-effect': z.strictObject({ change: z.literal('placed-effect'), ...PLACING }),
+  effect: z.strictObject({
+    change: z.literal('effect'),
+    effect: z.string().max(120).describe('The id of an effect with "colors".'),
+    settings: SETTINGS.nullable().describe('What it has in this project, wherever it is shown: what you leave out stays, null is as made. null for all of it: the effect as made.'),
+  }),
 } as const
-const one = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model])
+const one = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model, CHANGES['placed-effect'], CHANGES.effect])
 type Change = z.infer<typeof one>
 
 const test = z.boolean().optional().describe('true: say what it would do, and save nothing.')
@@ -67,8 +74,9 @@ export type Work = z.infer<typeof agentCommand> | ({ action: 'change' } & z.infe
 export const Told = z
   .strictObject({
     change: z.enum(Object.keys(CHANGES) as (keyof typeof CHANGES)[]),
-    id: z.string().describe('The sound\'s level, the model, or the name of the preset; "note" for the project\'s note.'),
+    id: z.string().describe('The sound\'s level, the model, the name of the preset, the id of the placed effect, or the effect; "note" for the project\'s note.'),
     name: z.string().optional(),
+    where: z.strictObject({ effect: z.string(), item: z.string(), itemName: z.string().optional(), clip: z.string().optional(), frame: z.number().int().optional() }).optional().describe('Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.'),
     how: z.enum(['added', 'changed', 'removed']),
     from: z.union([z.string(), z.number()]).optional().describe('What it was: a level, a name, a version, or the words of the note.'),
     to: z.union([z.string(), z.number()]).optional(),
@@ -85,7 +93,7 @@ export const mayEdit = async (s: Tx, p: string): Promise<May> =>
 // ---- One value of the document --------------------------------------------------------------------------------------
 type Kind = Change['change']
 type Key = { change: Kind; id: string }
-const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets' } as const
+const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects' } as const
 const inPart = (kind: Kind): kind is keyof typeof PART => kind in PART
 
 /** A part that is a map by name, whichever way it is written down. */
@@ -128,6 +136,18 @@ function put(doc: Doc, { change, id }: Key, value: any): Doc {
 // ---- In words -------------------------------------------------------------------------------------------------------
 type Sound = { id: string; name: string; level?: string }
 const sounds = (p: string): Sound[] => packageContents(p)?.sounds ?? []
+const effects = (p: string): Effect[] => packageContents(p)?.effects ?? []
+type Item = { id: string; name: string; clips?: { name: string; frames: number }[] }
+const items = (p: string): Item[] => packageContents(p)?.items ?? []
+/** Whether an item has a clip: one of the project's own by its list, a saved model or a finished character as it is said,
+ *  for only the open Studio knows theirs. */
+const whereIn = (t: Tx, p: string, doc: Doc): Where => async (item, clip) => {
+  const [, kind, id] = /^(model|avatar):(.+)$/.exec(item) ?? []
+  if (kind) return (kind === 'model' ? doc.models : await finished(t, p)).some((x) => x.id === id) ? {} : undefined
+  const found = items(p).find((i) => i.id === item)
+  if (!found?.clips?.length || clip === undefined) return found && {}
+  return found.clips.find((c) => c.name === clip)
+}
 const brief = (text: string) => (text.length > 200 ? text.slice(0, 199) + '…' : text)
 /** What differs of two texts: the words between what they begin and end with alike. */
 function differing(a: string, b: string): [string, string] {
@@ -139,7 +159,7 @@ function differing(a: string, b: string): [string, string] {
   while (end && /\S/.test(a.at(-end)!)) end--
   return [a.slice(start, a.length - end), b.slice(start, b.length - end)].map((t) => brief(t.trim())) as [string, string]
 }
-function told(p: string, key: Key, was: any, now: any): Told {
+function told(p: string, key: Key, was: any, now: any, models: Doc['models'] = []): Told {
   const how = was === undefined ? 'added' : now === undefined ? 'removed' : 'changed'
   const say = (name: string | undefined, from: unknown, to: unknown) =>
     ({ ...key, ...(name !== undefined && { name }), how, ...(from !== undefined && { from }), ...(to !== undefined && { to }) }) as Told
@@ -152,6 +172,13 @@ function told(p: string, key: Key, was: any, now: any): Told {
       return say(now ?? was, was, now)
     case 'model':
       return say((now ?? was).label, was?.rev, now?.rev)
+    case 'placed-effect': {
+      const { effect, item, clip, frame }: Placed = now ?? was
+      const name = items(p).find((i) => i.id === item)?.name ?? models.find((m) => 'model:' + m.id === item)?.label
+      return { ...say(effects(p).find((e) => e.id === effect)?.name ?? effect, undefined, undefined), where: { effect, item, ...(name && { itemName: name }), ...(clip && { clip, frame }) } }
+    }
+    case 'effect':
+      return say(effects(p).find((e) => e.id === key.id)?.name, undefined, undefined)
     default:
       return say(key.id, undefined, undefined)
   }
@@ -215,7 +242,7 @@ export interface Desk extends Reads {
 }
 
 /** Put one change on the document; what it touched. */
-async function apply(p: string, doc: Doc, c: Change, nth: number, files: Map<string, Buffer>, desk: Desk, test: boolean): Promise<{ doc: Doc; key: Key }> {
+async function apply(t: Tx, p: string, doc: Doc, c: Change, nth: number, files: Map<string, Buffer>, desk: Desk, test: boolean, head: number): Promise<{ doc: Doc; key: Key }> {
   const to = (id: string, value: unknown) => {
     const key = { change: c.change, id }
     return { doc: put(doc, key, value), key }
@@ -239,6 +266,18 @@ async function apply(p: string, doc: Doc, c: Change, nth: number, files: Map<str
       ensure(!c.replace || doc.models.some((m) => m.id === c.replace), 'UNKNOWN_MODEL')
       const { id, ...entry } = await desk.model(nth, files.get(c.file)!, c.name, c, c.replace, test)
       return to(id, entry)
+    }
+    case 'placed-effect': {
+      const { change: _, ...asked } = c
+      const all = entries(doc, 'placed-effect') as Record<string, Placed>
+      // The same for a try and for the change itself, and when keeping() runs the work again.
+      const at = c.placed ?? hash([p, head, nth, JSON.stringify(c)].join('\n')).slice(0, 8)
+      const { [at]: was, ...others } = all
+      return to(at, await placing(was, asked, Object.values(others), effects(p), whereIn(t, p, doc)))
+    }
+    case 'effect': {
+      const was = read(doc, { change: 'effect', id: c.effect }) as Parameters<typeof adjusting>[0]
+      return to(c.effect, adjusting(was, c.settings, effects(p).find((e) => e.id === c.effect)))
     }
     default: {
       const key = { change: c.change, id: c.name }
@@ -275,7 +314,7 @@ export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'age
   let left: Told[] | undefined
   if (cmd.action === 'change')
     for (const [nth, c] of cmd.changes.entries()) {
-      const done = await apply(p, doc, c, nth, files, desk, !!cmd.try)
+      const done = await apply(t, p, doc, c, nth, files, desk, !!cmd.try, head)
       doc = done.doc
       keys.set(keyOf(done.key), done.key)
     }
@@ -290,7 +329,7 @@ export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'age
       const key = { change, id }
       const old = read(was, key), now = read(before, key)
       if (isDeepStrictEqual(now, old)) continue
-      if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now))
+      if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now, before.models))
       else {
         doc = put(doc, key, old)
         keys.set(keyOf(key), key)
@@ -301,7 +340,7 @@ export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'age
   }
   const changes = [...keys.values()].flatMap((key) => {
     const was = read(before, key), now = read(doc, key)
-    return isDeepStrictEqual(was, now) ? [] : [told(p, key, was, now)]
+    return isDeepStrictEqual(was, now) ? [] : [told(p, key, was, now, doc.models)]
   })
   const saved = !cmd.try && changes.length > 0
   const revision = saved ? await desk.write(doc, { action: cmd.action, changes, ...(by && { by }), ...(cmd.action === 'undo' && { undoes: cmd.revision }) }) : head
@@ -338,6 +377,8 @@ export async function settings(s: Tx, p: string, doc: Doc, revision: number, fol
     levels: entries(doc, 'level') as Record<string, number>,
     skillPresets: entries(doc, 'skill-preset'),
     shaderPresets: entries(doc, 'shader-preset'),
+    placedEffects: entries(doc, 'placed-effect'),
+    effects: entries(doc, 'effect'),
     inbox: { folder, files: await inbox(s, p, doc) },
   }
 }

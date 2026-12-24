@@ -484,6 +484,7 @@ try {
       on: [...document.querySelectorAll('#studio [data-hook="library-filters"] [aria-pressed="true"]')].map((b) => b.dataset.filter),
       groups: Object.fromEntries([...document.querySelectorAll('#studio [data-cmd="lib.group"]')].map((b) => [b.dataset.group, Number(b.querySelector('small').textContent)]).filter(([g, n]) => n && g !== 'rooms')),
     }))
+    await page.waitForFunction(() => document.querySelector('#studio [data-hook="library-filters"] [data-filter]')?.checkVisibility(), null, { timeout: 10000 })
     // The chips run on from one kind to the next: no line of its own for the one that did not fit, and the kinds stay apart.
     const row = await v(() => {
       const kinds = [...document.querySelectorAll('#studio [data-hook="library-filters"] [role="group"]')].map((g) => [...g.querySelectorAll('[data-filter]')].map((b) => b.getBoundingClientRect()))
@@ -554,7 +555,9 @@ try {
     assert(apart(first, blue) > 0.02, 'another main colour is the same picture')
     assert.equal(await v(() => window.__studio.vfx.programs()), programs, 'a colour links programs')
     await v(() => window.__studio.commands.run('history.undo'))
-    assert.equal(apart(first, await picture()), 0, 'undo gives another picture')
+    // A translucent pixel here and there is rounded differently by the GPU (tests/lib/studio-page.mjs, twice): one number of
+    // half a million was, once.
+    assert(apart(first, await picture()) < 0.0001, 'undo gives another picture')
     assert.equal(await kept(), null, 'an effect with nothing changed is kept')
     await v(() => window.__studio.commands.run('history.redo'))
     // The slider itself, by the keyboard: five steps of 5 % are one step back.
@@ -597,7 +600,7 @@ try {
     }, x)
     const rain = await facts('eteru-downpour'), snow = await facts('eteru-light-snow'), wall = await facts('eteru-curtain-of-fire'), camp = await facts('eteru-campfire')
     assert.deepEqual([rain.colours, rain.numbers, snow.colours], [3, ['scale', 'density', 'rate', 'seed'], 2], 'controls: ' + JSON.stringify([rain, snow]))
-    assert(eteru.assets.every((e) => e.gpu) && /ms/.test(rain.gpu) && !rain.scene && /^bản nhẹ: /.test(camp.scene), 'GPU: ' + rain.gpu + ' | ' + camp.gpu + ' | ' + camp.scene)
+    assert(eteru.assets.every((e) => e.gpu) && /ms/.test(rain.gpu) && !rain.scene && /^[\d.]+\sms/.test(camp.scene), 'GPU: ' + rain.gpu + ' | ' + camp.gpu + ' | ' + camp.scene)
     // Each time on one line of the card, a number with its unit.
     const lines = await v(async (ids) => {
       const bad = []
@@ -709,7 +712,7 @@ try {
   await page.click('#studio [data-cmd="lib.copy"]')
   await wait(200)
   const copied = await v(async () => [await navigator.clipboard.readText(), [...document.querySelectorAll('[data-hook="toast"]')].map((x) => x.textContent).at(-1)])
-  assert.deepEqual([JSON.parse(copied[0] || 'null'), copied[1]], [{ effect: id, name: 'Blazing Fireball', anchor: 'socket', bone: 'katana_gripR', offset: [0, 0, 0], scale: 1 }, 'Đã chép thông số.'], 'Chép thông số')
+  assert.deepEqual([JSON.parse(copied[0] || 'null'), copied[1]], [{ effect: id, name: 'Blazing Fireball', clip: CLIP, frame: 0, anchor: 'socket', bone: 'katana_gripR', offset: [0, 0, 0], scale: 1 }, 'Đã chép thông số.'], 'Chép thông số')
   await v(() => window.__studio.vfx.library().place({ kind: 'pos' }))
   const ground = await v(() => window.__studio.vfx.library().placed().at)
   await v(() => window.__studio.vfx.library().unplace())

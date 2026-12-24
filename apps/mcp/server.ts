@@ -15,7 +15,7 @@ export const INSTRUCTIONS = `AAA Studio is an editor for game characters, motion
 
 Begin with studio_start. Then find (by a word of a name) or list_contents, describe_item for clips and frames, list_notes with "waiting" for what the user wrote and nobody answered. Use the ids they give; do not guess one.
 
-To change something: set_sound_levels, rename_model, edit_project_note, save_skill_preset, save_shader_preset, add_model, add_note, answer_note, make_project. Change only what the user asked for. With "try" you see what a change would do; undo_changes takes one back. If a tool says the user lets agents only look, tell the user how to allow it and stop; do not look for another way.
+To change something: set_sound_levels, rename_model, edit_project_note, save_skill_preset, save_shader_preset, place_effect, adjust_effect, add_model, add_note, answer_note, make_project. Change only what the user asked for. With "try" you see what a change would do; undo_changes takes one back. If a tool says the user lets agents only look, tell the user how to allow it and stop; do not look for another way.
 
 How to do things in the Studio is on one page: read_page "docs/studio/agents.md".
 
