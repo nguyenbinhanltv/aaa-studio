@@ -285,7 +285,7 @@ async function studio() {
         const { status, message, hint } = workshopRefusal('hosted')!
         return json(res, status, { error: { code: 'hosted', message, hint } })
       }
-      const large = store.doors?.body(req)
+      const large = store.doors?.body(req, res)
       if (large) return refuse(res, large)
       if (STORE.test(address) && !EVENTS.test(req.url ?? '')) store.turn(res, next)
       else next()

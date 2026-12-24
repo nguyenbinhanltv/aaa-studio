@@ -90,7 +90,10 @@ export async function inChrome({ site, at, google, pictures, to }, work) {
         for (const width of [360, 768, 1440]) {
           await page.setViewportSize({ width, height: 900 })
           assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main *, header *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.outerHTML.slice(0, 120))), [], `${name} ${lang} ${width}: cut off`)
-          if (pictures) await page.screenshot({ path: join(pictures, `${name}-${lang}-${width}.png`), fullPage: true })
+          if (!pictures) continue
+          // As tall as the page: Chrome sometimes repeats the first screen when it is asked for all of a long one.
+          await page.setViewportSize({ width, height: Math.max(900, await page.evaluate(() => document.documentElement.scrollHeight)) })
+          await page.screenshot({ path: join(pictures, `${name}-${lang}-${width}.png`) })
         }
         await page.evaluate(AXE) // the pages allow no script; this one comes from outside
         assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map((v) => v.id + ': ' + v.nodes.map((n) => n.html).join(' '))), [], `${name} ${lang}`)

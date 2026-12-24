@@ -52,8 +52,9 @@ export class Premium {
   async #give(id: string, { source, days, months, once, code }: Give): Promise<No | undefined> {
     const before = await this.#large(), c = await this.#pool.connect()
     try {
+      // Before the transaction: its now() is the moment it began, and what was given while it waited would seem to begin later.
+      await c.query("select pg_advisory_lock(hashtextextended('premium',0))")
       await c.query('begin')
-      await c.query("select pg_advisory_xact_lock(hashtextextended('premium',0))")
       const all = await this.#people.everybody(c), me = all.find((p) => p.id === id), large = all.filter((p) => isLarge(p.plan, 0) || before.includes(p.id))
       if (!me || me.role === 'owner' || (me.plan === 'premium' && !me.until)) return await no(c, 'no_end')
       if (once && !(await c.query('insert into people.had(account,what) values($1,$2) on conflict do nothing', [id, once])).rowCount) return await no(c, 'had')
@@ -67,7 +68,7 @@ export class Premium {
       await c.query('rollback').catch(() => {})
       throw e
     } finally {
-      c.release()
+      await c.query("select pg_advisory_unlock(hashtextextended('premium',0))").then(() => c.release(), (e) => c.release(e)) // a line that broke lets go of it
     }
   }
 

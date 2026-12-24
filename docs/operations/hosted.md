@@ -114,10 +114,24 @@ One of the two pairs is enough; a button appears for each that is there.
 
 **The owner first.** The account the store was moved to has nobody yet. Step 8 of [the switch](#the-day-of-the-switch) prints an invitation for it. Open the link, sign in, and the page **People** is there.
 
-**Then everybody else,** on **People** (`/people`): make an invitation, give Premium, close an account, see how much each uses. An invitation is a link that works once, for 14 days. [How many accounts the disk carries](../planning/hosted-accounts.md#how-many-accounts) is a limit you keep yourself: at the 75 % alarm send no more.
+**Then everybody else,** on **People** (`/people`): make an invitation, give Premium, close an account, see how much each uses. An invitation is a link that works once, for 14 days.
+
+**Premium without money.** Nobody pays anything yet. An account gets Premium in four ways, one after the other when there are several:
+
+| Way | How | How often |
+|---|---|---|
+| A gift | On **People**, 1, 6 or 12 months | As often as you like |
+| A trial | The person presses it on their account page: 14 days | Once for each account |
+| A code | Made on **People**, under **Codes**: 1, 3, 6 or 12 months, for up to 50 people, to be used within 30, 90 or 365 days. It is shown once, with a link that fills it in. For the first friends: 6 months | Each code once for each account |
+| A friend | Make the invitation with **Friend of** set to the person who asked for it. When the friend has saved a first project, both get a month, within a day | At most 6 months for one account |
+
+- **The end of Premium loses nothing.** For 14 days its limits stay. After that the person keeps everything and can read, export and delete it, but not add to it. What was saved or deleted while they had Premium keeps Premium's 90 and 30 days.
+- **The server keeps to the disk by itself:** at most 10 large accounts and 60 in all (`PLACES` in `apps/api/plans.ts`, from [the count in the plan](../planning/hosted-accounts.md#how-many-accounts)). Large are yours, every one with Premium, and one that still holds more than Free allows. An open invitation counts as an account. Without a place an invitation is not made, and a trial or a code is refused without being used up. **People** shows both counts. At the 75 % alarm send no more invitations, whatever they say.
+- **A code that got into the wrong hands:** **Withdraw** it. Nobody else can use it then; who has used it keeps what they got.
 
 - **Closing** an account signs the person out and keeps their work. **Deleting** is theirs to do, on their account page; it takes everything at once, and the encrypted copies let go of it within about a month.
-- **At night,** at two in Vietnam, the server tidies: what was deleted longer ago than the plan keeps it, older history, versions of files above their limit. The log has one line, `tidied: …`.
+- **At night,** at two in Vietnam, the server tidies: what was deleted longer ago than the plan keeps it, older history, versions of files above their limit. It also gives the months for friends. The log has one line, `tidied: …`.
+- **Uploads:** at most 900 MB may be on their way in at one time, 300 MB of them for one account; more is told to wait a moment. They stand in `/tmp`, which has 1 GiB.
 - **Nobody can sign in any more** when Google or GitHub is away. Who is signed in stays so.
 
 - **One person's work back** to an earlier moment, without touching the others': [the data page](hosted-data.md#one-account-alone).

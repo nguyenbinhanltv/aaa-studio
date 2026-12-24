@@ -1,6 +1,6 @@
 // Who asks, on a hosted Studio that knows its people: the pages for signing in and for an account (pages.ts), and the
-// question every other address begins with. Programs without a browser have doors of their own (programs.ts). Nothing here takes an account's id from an address or a body but the owner's
-// page, and that only from the owner.
+// question every other address begins with. Programs without a browser have doors of their own (programs.ts). Nothing here
+// takes an account's id from an address or a body but the owner's page, and that only from the owner.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -26,6 +26,8 @@ export interface Doors {
 }
 const FORM = 10000
 const YEAR = 365 * 24 * 3600
+/** So many bytes at one time; a third of them for one account. */
+const ARRIVING = 900e6
 /** Google and GitHub are where a form here ends up. */
 const RULES = "default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com https://github.com; frame-ancestors 'none'; base-uri 'none'"
 
@@ -260,6 +262,10 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   // What an account sent today. It holds back who fills the disk by uploading and deleting; a restart forgets it.
   const sent = new Map<string, number>()
   let today = ''
+  // What is on its way in right now, for everybody ("") and for each account: it waits in memory or in /tmp, and /tmp has 1 GiB
+  // (k8s/accounts). One account with many large files at once keeps nobody else out.
+  const arriving = new Map<string, number>()
+  const add = (who: string, bytes: number) => ((bytes += arriving.get(who) ?? 0) ? arriving.set(who, bytes) : arriving.delete(who))
   return {
     enter: ((req, res, next) => void open(req, res, next).catch(next)) as Step,
     who(req: IncomingMessage) {
@@ -267,8 +273,8 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       if (!person) throw Error('nobody was asked who this is')
       return person
     },
-    /** Whether the plan allows a body as large as this call has. */
-    body(req: IncomingMessage): Code | undefined {
+    /** Whether the plan allows a body as large as this call has, and there is room for it now. */
+    body(req: IncomingMessage, res: ServerResponse): Code | undefined {
       const person = asked.get(req), plan = person && planOf(person.plan)
       if (!plan || req.method === 'GET' || req.method === 'HEAD') return
       if (req.headers['transfer-encoding']) return 'BODY_LIMIT' // it does not say how large it is
@@ -277,7 +283,10 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       if (day !== today) sent.clear(), (today = day)
       const all = (sent.get(person.id) ?? 0) + bytes
       if (all > 2 * plan.storage) return 'PLAN_TODAY'
+      if ((arriving.get('') ?? 0) + bytes > ARRIVING || (arriving.get(person.id) ?? 0) + bytes > ARRIVING / 3) return 'BUSY'
       sent.set(person.id, all)
+      for (const who of ['', person.id]) add(who, bytes)
+      res.once('close', () => ['', person.id].forEach((who) => add(who, -bytes)))
     },
     /** For every account: what its plan does not keep, and what is left of one that was deleted. */
     async night() {
