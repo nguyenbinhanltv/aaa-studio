@@ -225,8 +225,7 @@ if (opt.remove) {
   const say = online ? ' online' : ''
   console.log(`
 Now start a new conversation, in any folder, and say:
-  Use AAA Studio${say}: which characters are there?
-  Dùng AAA Studio${say}: có những nhân vật nào?`)
+  Use AAA Studio${say}: which characters are there?`)
   if (!online && here[0].at)
     console.log(`
 In this repository "claude mcp list" now warns that aaa-studio is defined in two scopes: here from .mcp.json, and for

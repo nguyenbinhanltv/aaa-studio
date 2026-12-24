@@ -68,7 +68,7 @@ async function here() {
   const it = await computer('here'), before = it.settings()
   ok(await it.connect('--try'), /Studio Demo/, /Would run: claude mcp add --scope user aaa-studio /, /Would run: codex mcp add aaa-studio /)
   assert.deepEqual(it.settings(), before, '--try wrote something')
-  ok(await it.connect(), /Use AAA Studio: /, /Dùng AAA Studio: /, /two scopes/)
+  ok(await it.connect(), /Use AAA Studio: /, /two scopes/)
   const store = { AAA_HOME: it.env.AAA_HOME, AAA_PORT: it.env.AAA_PORT }
   const [claude, codex] = await it.entries('aaa-studio')
   assert.deepEqual(claude, { type: 'stdio', command: 'node', args: [SERVER], env: store })
