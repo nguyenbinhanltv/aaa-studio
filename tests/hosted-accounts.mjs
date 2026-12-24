@@ -238,8 +238,10 @@ try {
   assert.equal((await an.get('/__studio/projects')).json.length, 3) // nothing is lost
   { const { state, revision } = (await an.get(editorOf(DEMO))).json; await an.send(editorOf(DEMO), { action: 'save', base: revision, state: { ...state, note: 'vẫn ghi được' } }) }
 
-  // ---- Premium without money, each way once. The trial.
+  // ---- Premium without money, each way once. Nothing is sold without the keys of payOS (tests/hosted-payment.mjs). The trial.
   const mine = async (who, path = '/account') => (await who.visit(path)).text
+  assert(!/990\.000|payOS/.test((await mine(binh)) + (await mine(chu, '/people')) + (await mine(binh, '/privacy'))))
+  assert.deepEqual([(await binh.form('/account', { do: 'buy', months: '1' })).status, (await nobody.ask('/payos', { method: 'POST', body: '{}' })).status, (await chu.form('/people', { do: 'code', note: 'x', months: '-20', uses: '1', days: '30' })).status], [422, 401, 422])
   const refused = async (r) => { const { status, text } = await r; return [status, /role="alert">([^<]+)</.exec(text)?.[1]] }
   assert.match(await mine(binh), /Gói: Free[\s\S]*Dùng thử 14 ngày/)
   assert.equal((await binh.form('/account', { do: 'trial' })).status, 303)

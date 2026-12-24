@@ -166,6 +166,7 @@ run node tests/server-store.mjs # the same rules on PostgreSQL and SeaweedFS, tw
 run node tests/hosted-store.mjs # the hosted Studio on both: an old store moved to an account, the same answers from two servers; needs Docker
 q node tests/hosted-accounts.mjs # people sign in there by invitation: two accounts and every address, the limits, the pages in Chrome; needs Docker
 q node tests/hosted-programs.mjs # their programs: keys for the API, OAuth and the tools for agents, what a forger tries; needs Docker
+q node tests/hosted-payment.mjs # Premium paid through payOS (a stand-in): too little, twice, too late, given back, forged; needs Docker
 q node tests/hosted-sharing.mjs # a project shared there: a link to look, people who edit together, and everybody else at every address; needs Docker
 run node tools/studio/api-doc.mjs # docs/reference/http-api.md says what that table does
 run node tests/mcp.mjs # the MCP server as an agent's program sees it: tools, answers, notes, private models, the API it starts, a clone without packages

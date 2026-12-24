@@ -78,6 +78,10 @@ if (signIn.status === 200) {
   const other = await ask('/sign-in', { ...form, headers: { ...form.headers, Origin: 'https://evil.example' }, body: 'provider=google' })
   check(other.status === 403, `/sign-in answers ${other.status} to a form of another site`)
   for (const path of ['/account', '/account/export', '/people', '/programs', '/connect', '/auth/get-session']) check((await ask(path)).status === 401, `${path} is open to someone who is not signed in`)
+  // Where payOS tells of a payment, when Premium is sold (docs/operations/hosted.md, "Payment"): only its signature opens it, and a
+  // "challenge" would keep it out too.
+  const paid = await ask('/payos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"code":"00","success":true,"data":{"orderCode":1,"amount":1},"signature":"x"}' })
+  check([401, 403].includes(paid.status) && /json/.test(paid.headers.get('content-type') ?? ''), `/payos answers ${paid.status} to a message nobody signed`)
   // The doors for programs (docs/operations/hosted.md, "Programs"): shut without a key, and a proxy that shows a program a
   // page for people first (a "challenge") would keep every one of them out.
   const key = await ask('/api/v1', { headers: { Authorization: 'Bearer aaas_' + 'x'.repeat(43) } })

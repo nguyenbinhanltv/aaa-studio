@@ -38,8 +38,13 @@ export const REFERRAL = { months: 1, most: 6 }
 /** What the server's disk has room for, all of them full ("How many accounts"): so many large ones, which are Premium or
  *  still hold what they made then, among so many in all. The owner's is one of the large, an open invitation one of all. */
 export const PLACES = { large: 10, all: 60 }
-/** What a code can be made for: months of Premium, at most so many people, so many days to use it. */
-export const CODES = { months: [1, 3, 6, 12], uses: 50, days: [30, 90, 365] }
+/** What a code can be made for: months of Premium or so many percent off its price, at most so many people, so many days to
+ *  use it. */
+export const CODES = { months: [1, 3, 6, 12], percent: [10, 20, 30, 50, 90], uses: 50, days: [30, 90, 365] }
+/** Premium's price in đồng, paid ahead, by the months it is for. An order can be paid for so many minutes, and an account
+ *  makes at most so many on a day. */
+export const PRICE: Record<number, number> = { 1: 99_000, 12: 990_000 }
+export const ORDER = { minutes: 60, day: 20 }
 export const isLarge = (plan: PlanName, bytes: number) => plan !== 'free' || bytes > PLANS.free.storage * OVER
 /** A full account can still save its document, so that it can be emptied: a small step may go a tenth over. */
 export const SMALL = 2 * MB

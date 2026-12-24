@@ -197,6 +197,8 @@ move('pause')
 says(/The Secret studio-people is missing/, move)
 const people = (input) => run('sh', ['k8s/accounts/secrets.sh'], { input, stdio: ['pipe', 'pipe', 'pipe'] })
 assert.throws(() => people('\n\nowner@example.com\n'), /one of the two is needed/)
+const payos = (input) => run('sh', ['k8s/accounts/payos.sh'], { input, stdio: ['pipe', 'pipe', 'pipe'] })
+assert.throws(() => payos('a\nb\nc\n'), /there are no accounts yet/)
 people('google-id\ngoogle-secret\n\nowner@example.com\n')
 says(/has no accounts yet/, move)
 writeFileSync(at('new.yaml'), release('accounts', 'mirror'))
@@ -221,6 +223,13 @@ const answers = () => visit(async (get) => {
 })
 await answers()
 done('the Studio with accounts runs, and knows its owner')
+// Premium is sold as soon as the keys of payOS are there, and not before.
+const sells = () => visit(async (get) => (await get('/payos')).status)
+assert.equal(await sells(), 401)
+payos('a\nb\nc\n')
+await ready('deployment', 'aaa-studio', 'studio')
+assert.equal(await sells(), 405) // it takes a message, and no visit
+done('with the keys of payOS it takes payments')
 
 /** Every key of the cluster is in its Secrets; none is written down here. */
 const secret = (name, ns = 'aaa-studio') => Object.fromEntries(Object.entries(JSON.parse(k('-n', ns, 'get', 'secret', name, '-o', 'json')).data).map(([n, v]) => [n, Buffer.from(v, 'base64').toString()]))
