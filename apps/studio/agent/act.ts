@@ -161,9 +161,9 @@ async function run(o: AgentHost, a: Call["args"]) {
 /** Workspaces where the stage, and with it a clip, shows. */
 const STAGES = ["character", "animation", "vfx", "library"];
 const PLACE = ["item", "clip", "frame", "move", "step", "workspace", "camera"] as const;
-export const placeNamed = (a: Call["args"]) => PLACE.some((k) => a[k] !== undefined);
+const placeNamed = (a: Call["args"]) => PLACE.some((k) => a[k] !== undefined);
 
-async function open(o: AgentHost, a: Call["args"]) {
+async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   const item = text(a.item),
     clip = text(a.clip),
     move = text(a.move),
@@ -178,10 +178,16 @@ async function open(o: AgentHost, a: Call["args"]) {
   const timed = clip !== undefined || a.frame !== undefined,
     here = STAGES.includes(now.ws) && !(timed && now.ws === "character");
   const ws = named ?? (move ? "vfx" : here ? now.ws : timed ? "animation" : "character");
-  await o.restore({ ...(item && { item }), ws });
+  /** One step after another: when the user stops the agent, the rest is not done. */
+  const go = async (s: Partial<StudioState>) => {
+    stop?.throwIfAborted();
+    return o.restore(s);
+  };
+  await go({ ...(item && { item }), ws });
+  stop?.throwIfAborted();
   if (item && o.item().id !== item) throw new No(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
   if (camera) {
-    const { skipped } = await o.restore({ shot: camera as StudioState["shot"] });
+    const { skipped } = await go({ shot: camera as StudioState["shot"] });
     if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${choicesOf("camera.shot")?.map((c) => c.args).join(", ")}.`);
   }
   if (timed) {
@@ -190,11 +196,11 @@ async function open(o: AgentHost, a: Call["args"]) {
     if (!c) throw new No(`${o.item().id} has no clip "${name}". describe_item lists its clips.`);
     const frame = count(a.frame) ?? 0;
     if (frame > framesOf(c)) throw new No(`The clip "${name}" has the frames 0 to ${framesOf(c)}.`);
-    await o.restore({ clip: name, t: frame / (c.fps ?? 30) });
+    await go({ clip: name, t: frame / (c.fps ?? 30) });
   }
   if (move) {
     if (!o.moves().some((m) => m.id === move)) throw new No(`${o.item().id} has no move "${move}". Its moves: ${o.moves().map((m) => m.id).join(", ") || "none"}.`);
-    await o.restore({ fx: move, step: Math.round(count(a.step) ?? 0) });
+    await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
   }
   await o.settled();
   await frames(2);
@@ -244,7 +250,8 @@ async function cost(o: AgentHost) {
   };
 }
 
-export async function act(o: AgentHost, { does, args }: Call): Promise<Acted> {
+/** `stop` ends an answer nobody waits for any more. */
+export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Promise<Acted> {
   if (does !== "state") {
     const at = o.engaged();
     if (at) throw new No(at);
@@ -253,15 +260,15 @@ export async function act(o: AgentHost, { does, args }: Call): Promise<Acted> {
     case "state":
       return { answer: { ...state(o), ...(text(args.commands) && (await listed(args.commands as string))) } };
     case "open":
-      await open(o, args);
+      await open(o, args, stop);
       return { answer: state(o) };
     case "run":
       return { answer: await run(o, args) };
     case "picture":
-      if (placeNamed(args)) await open(o, args);
+      if (placeNamed(args)) await open(o, args, stop);
       return { picture: await picture(o), answer: state(o) };
     case "cost":
-      if (placeNamed(args)) await open(o, args);
+      if (placeNamed(args)) await open(o, args, stop);
       return { answer: await cost(o) };
     default:
       throw new No(`There is nothing an agent does here called "${String(does)}".`);

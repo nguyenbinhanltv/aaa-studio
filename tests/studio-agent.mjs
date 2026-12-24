@@ -19,7 +19,9 @@ import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
+import { once } from 'node:events'
 import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -34,10 +36,14 @@ const repo = resolve(import.meta.dirname, '..'), P = 'studio-demo', PORT = Numbe
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-agent-'))
 process.env.AAA_HOME = join(tmp.path, 'store')
 process.env.STUDIO_NOTES_DIR = join(tmp.path, 'notes')
-process.env.AAA_PORT = String(PORT + 50)
+// For the API the MCP server starts: a free port the queue does not move (tests/lib/slot-ports.mjs).
+const free = createServer().listen(0, '127.0.0.1')
+await once(free, 'listening')
+process.env.AAA_PORT = String(free.address().port)
+await new Promise((ok) => free.close(ok))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' })
-const base = `http://127.0.0.1:${PORT}/`
+const base = server.resolvedUrls.local[0]
 const say = (...a) => console.log('[studio-agent]', ...a)
 
 const post = async (path, body) => {
@@ -299,6 +305,16 @@ try {
     await open(p)
     await mark(p).locator('button').click()
     await until('the button did not close it', async () => !(await windows()).length)
+    // Stopped in the middle of several steps: the ones that are left are not done.
+    await open(p)
+    const shot = await p.evaluate(() => window.__studio.snapshot().shot)
+    const steps = ask('open', { item: 'tacet', camera: 'back' })
+    await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'true')
+    await p.keyboard.press('Escape')
+    assert.equal((await steps).status, 409)
+    await until('the item that was on its way did not come', () => p.evaluate(() => window.__studio.snapshot().item === 'tacet'))
+    await p.waitForTimeout(800)
+    assert.equal(await p.evaluate(() => window.__studio.snapshot().shot), shot, 'the camera was moved after Esc')
     await p.close()
     say('Esc and the button stop it, whatever is open')
   }

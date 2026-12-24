@@ -92,7 +92,7 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
       let said: Partial<Acted> & { error?: string };
       try {
         const gone = new Promise<never>((_, no) => stop.signal.addEventListener("abort", () => no(new No("stopped"))));
-        said = await Promise.race([act(o.host, { does, args }), gone]);
+        said = await Promise.race([act(o.host, { does, args }, stop.signal), gone]);
       } catch (e) {
         if (!(e instanceof No)) console.error("agent", does, e);
         said = { error: e instanceof No ? e.message : `The Studio could not do it: ${e instanceof Error ? e.message : String(e)}` };

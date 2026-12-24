@@ -25,7 +25,7 @@ const ANSWER = 16 * 1024 * 1024
 const DOES = ['state', 'open', 'run', 'picture', 'cost']
 
 const CLOSED = 'The user stopped you, or closed this window to agents. Stop here and look for no other way in: tell the user how far you came and ask what they want.'
-const NONE = 'No window of the Studio is open to agents. Only the user opens one: in the Studio, panel Assets, Agents, "This window". Ask them; do not try to do it yourself.'
+const NONE = 'No window of the Studio is open to agents. Only the user opens one: in the Studio, panel Assets, Agents, "Let an agent use this window". Ask them; do not try to do it yourself.'
 
 interface Answer {
   status: number
