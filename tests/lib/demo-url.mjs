@@ -1,8 +1,5 @@
-import './tmp.mjs'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-process.env.AAA_HOME = mkdtempSync(join(tmpdir(), 'studio-game-test-'))
+import { tempDir } from './tmp.mjs'
+process.env.AAA_HOME = tempDir('studio-game-test-')
 
 // Explicit project selection for game scenarios. Launcher tests exercise / without a selection.
 export function demoURL(input) {

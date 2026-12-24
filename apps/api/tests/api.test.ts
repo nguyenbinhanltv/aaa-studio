@@ -1,9 +1,7 @@
-import '../../../tests/lib/tmp.mjs'
+import { tempDir } from '../../../tests/lib/tmp.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { join } from 'node:path'
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { Client } from '@modelcontextprotocol/client'
@@ -16,7 +14,7 @@ test(
   'loopback, concurrent claims, real worker, read-only SDK stdio and UI',
   { timeout: 90000 },
   async (t) => {
-    const root = mkdtempSync(join(tmpdir(), 'aaa-http-'))
+    const root = tempDir('aaa-http-')
     const s = await LocalStore.open(root)
     const server = await start(s, ['alpha', 'beta'], 0)
     t.after(async () => {

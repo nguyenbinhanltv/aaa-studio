@@ -13,15 +13,14 @@
 //             person's own has no address and no tool. A person and programs change one project at once and nothing is lost,
 //             in the store and in an open Studio
 //   pages     in Chrome (muted), three widths, two languages; the way back to a program on this computer
-import './lib/tmp.mjs'
+import { tempDir } from './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
@@ -31,8 +30,8 @@ import { studioServers } from './lib/servers.mjs'
 import { NAMES, ROUTES, addressOf, isBytes } from '../apps/api/routes/index.ts'
 
 const SITE = 'https://studio.test', DEMO = 'studio-demo', MCP = SITE + '/mcp'
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-programs-'))
-const at = (...p) => join(tmp.path, ...p)
+const tmp = tempDir('aaa-hosted-programs-')
+const at = (...p) => join(tmp, ...p)
 const PEOPLE = { chu: { id: 'g-1', email: 'owner@example.com', name: 'Chủ nhà' }, an: { id: 'g-2', email: 'an@example.com', name: 'An' }, binh: { id: 'g-3', email: 'binh@example.com', name: 'Bình' } }
 /** Programs as they describe themselves: one on a person's computer, one on a site of its own, one that only looks like it. */
 const CODE = 'https://claude.example/oauth/client.json', WEB = 'https://agent.example/oauth/client.json', BACK = 'https://agent.example/callback', UNKNOWN = 'https://nobody.example/client.json'
@@ -281,7 +280,7 @@ try {
   assert.equal(began[0].data.open, `${SITE}/studio?project=${ofAn}`)
   assert.match(began[0].data.next, /only look/)
   assert.equal((await rows('select n from people.calls'))[0].n, 2)
-  const [{ client, call }] = clients
+  const [{ call }] = clients
   for (const project of [DEMO, ofBinh, 'local-' + randomUUID()]) assert.match((await call('list_contents', { list: 'items', project })).refused, /^No project ".*" is open to you\. Open: [^(]*\(Trò chơi của An\)\. The user chooses them on https:\/\/studio\.test\/programs\.$/)
   assert.equal((await call('rename_model', {}).catch((e) => ({ refused: e.message }))).data, undefined)
   // All her projects, for the program on her computer: every tool answers, and says nothing of Bình's.
@@ -526,7 +525,7 @@ try {
       await el('agents-may').waitFor()
       assert.deepEqual([await el('agents-may').getAttribute('aria-checked'), /Chương trình và khóa/.test(await el('agents').innerText())], ['true', true])
       await el('note').fill('An đang gõ')
-      const [toast] = await Promise.all([page.locator('[data-ui="toasts"] > *').filter({ hasText: 'Claude Code vừa đổi dự án' }).first().waitFor(), go('rename_model', { model: 'model:' + added.id, name: 'Kiếm của Claude' })])
+      await Promise.all([page.locator('[data-ui="toasts"] > *').filter({ hasText: 'Claude Code vừa đổi dự án' }).first().waitFor(), go('rename_model', { model: 'model:' + added.id, name: 'Kiếm của Claude' })])
       await page.waitForFunction(() => /Thay đổi của bạn vẫn còn/.test(document.querySelector('[data-dialog="project"] [data-status]').textContent))
       if (process.argv[2]) await page.screenshot({ path: join(process.argv[2], 'studio-agents.png') })
       await el('save').click()

@@ -30,10 +30,10 @@
 //             view is empty, and the project opens again without a message
 // No page error. Writes <buildDir>/studio-project-models.json.
 //   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list]   (stage: tree to removed; all without)
+import { tempDir } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
@@ -45,7 +45,7 @@ if (!fs.existsSync(path.join(outDir, 'index.html'))) {
   console.error('no build in ' + outDir)
   process.exit(2)
 }
-process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = tempDir('studio-notes-')
 const home = process.env.AAA_HOME // a temporary folder, from demo-url.mjs
 const say = (...a) => console.log('[studio-project-models]', ...a)
 let checks = 0
@@ -533,7 +533,6 @@ try {
 } finally {
   await browser.close()
   await server.close()
-  fs.rmSync(home, { recursive: true, force: true, maxRetries: 3 })
 }
 fs.writeFileSync(path.join(outDir, `studio-project-models${part ? '-' + part : ''}.json`), JSON.stringify({ checks, ...report }, null, 1))
 say(`${checks} checks OK`)

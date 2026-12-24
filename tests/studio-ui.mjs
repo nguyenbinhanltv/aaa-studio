@@ -24,10 +24,10 @@
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
 // For three moves (the construct's two strikes, HIYUKI's clip Hiyuki_Loi_Giang looped): DOM mutations per second and CDP layout and style counts per
 // second, with the cost drawer closed and open. Frame times are not measured here: they are noise on a busy machine.
+import { tempDir } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { buildDir, closeLayers, launch, metrics, mutations, section, toggle } from './lib/studio-page.mjs'
 import { tokens } from './lib/studio-ui-tokens.mjs'
@@ -52,7 +52,7 @@ const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|toke
 const part = process.argv[3] || 'baseline'
 const colorScheme = process.argv[4] === 'dark' ? 'dark' : 'light'
 if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard', 'errors', 'tasks', 'palette', 'theme', 'links', 'language', 'screens', 'search'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard|errors|tasks|palette|theme|links] [dark]'); process.exit(2) }
-process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = tempDir('studio-notes-')
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
 const browser = await launch()

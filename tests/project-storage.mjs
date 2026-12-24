@@ -3,14 +3,13 @@
 // already wins, the old keys stay, app-wide preferences are neither moved nor copied, and the old IndexedDB of golden
 // baselines is copied into studio-demo's on first use without leaving an empty one behind where there was none.
 //   node tests/project-storage.mjs <buildDir>
+import { tempDir } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { launch, buildDir } from './lib/studio-page.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 
-process.env.STUDIO_NOTES_DIR = mkdtempSync(join(tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = tempDir('studio-notes-')
 const outDir = buildDir('node tests/project-storage.mjs <buildDir>', true)
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14275 } })

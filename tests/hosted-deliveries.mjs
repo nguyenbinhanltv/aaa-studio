@@ -11,14 +11,13 @@
 //   the end   what came to nothing is taken away by the server's night (tests/lib/clock.mjs), and what is done stays; the account takes all of it along, and a
 //             file that is on its way when the account is deleted goes with it
 //   pages     in Chrome (muted), three widths, two languages
-import './lib/tmp.mjs'
+import { tempDir } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
@@ -28,8 +27,8 @@ import { studioServers } from './lib/servers.mjs'
 import { PLANS } from '../apps/api/plans.ts'
 
 const SITE = 'https://studio.test'
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-deliveries-'))
-const at = (...p) => join(tmp.path, ...p)
+const tmp = tempDir('aaa-hosted-deliveries-')
+const at = (...p) => join(tmp, ...p)
 const PEOPLE = Object.fromEntries(['chu', 'an', 'binh', 'cuc'].map((n, i) => [n, { id: 'g-' + i, email: n + '@example.com', name: { chu: 'Chủ nhà', an: 'An', binh: 'Bình', cuc: 'Cúc' }[n] }]))
 const CODE = 'https://claude.example/oauth/client.json', OTHER = 'https://agent.example/oauth/client.json', LONG = 'https://long.example/oauth/client.json', BACK = 'http://localhost:43210/callback'
 const program = (client_name, client_uri) => ({ grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', client_name, client_uri, redirect_uris: ['http://localhost/callback'], application_type: 'native' })

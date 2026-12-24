@@ -44,10 +44,10 @@
 // After detach() the clip on the bar is the one before and __studio.tip() is within 0.001 m of it.
 // With Lặp off an attached clip that ran out stands at its last frame with Chạy, and play.toggle plays it again.
 // Undo after an attach detaches; the markers link 0 shader programs and change no light.
+import { tempDir } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 import { qaPart } from './lib/studio-workshops-qa.mjs' // Studio v2 A5: part qa, described in that file
@@ -59,7 +59,7 @@ const PARTS = { arena, character, inspect, skill: () => skillPart({ open, base, 
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p + '; usage: ' + usage); process.exit(2) }
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
-process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = tempDir('studio-notes-')
 const { preview } = await import('vite')
 const servers = []
 const serve = async (dir, port) => {

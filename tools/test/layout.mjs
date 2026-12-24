@@ -66,6 +66,12 @@ for (const f of all) {
     check(existsSync(target), f + ' references ' + m[1])
   }
   if (!/\.(?:ts|mjs|js)$/.test(f)) continue
+  // A temporary folder nobody removes: process.exit() skips `using`, and mkdtempSync removes nothing. The hosted tests left
+  // 340 MB a run that way until 2026-12-25. A folder made inside another temporary one goes with it.
+  if (/^(tests|apps\/api\/tests)\//.test(f) && f !== 'tests/lib/tmp.mjs') {
+    const kept = /\bmkdtempSync\([^\n]*tmpdir\(\)/.test(text) && !/\brmSync\(/.test(text), skipped = /\bmkdtempDisposableSync\(/.test(text) && /^process\.exit\(/m.test(text)
+    check(!kept && !skipped, f + ' leaves its temporary folder behind: make it with tempDir() of tests/lib/tmp.mjs')
+  }
   // Seeded trees for tools/test/project-boundary.mjs --self-test hold wrong imports on purpose.
   if (f.startsWith('tests/fixtures/boundary/')) continue
   // A fixture project is written to be installed as projects/<id>/: its imports must resolve from there.

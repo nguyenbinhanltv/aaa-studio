@@ -27,15 +27,15 @@
 // it; the status bar offers only what works in the fight, Đặt lại trận đấu among it; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
 // its "Điều khiển trực tiếp" button do the same. With HIYUKI open the room says that she cannot fight, and a portrait of
 // her shows the stand-in whole.
+import { tempDir } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/practice.mjs <buildDir>      (or DIST=<buildDir>)', true)
-process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = tempDir('studio-notes-')
 const vrm = process.env.AAA_HOI_YEN_VRM
 if (vrm) {
   // demo-url.mjs supplies an isolated project store.
@@ -99,7 +99,6 @@ try {
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const state = () => ev(() => window.__studio.state())
   const now = () => ev(() => window.__studio.now())
-  const captured = () => ev(() => window.__studio.practice.captured)
   const seen = (s) => page.isVisible(s)
   const muted = () => ev(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
   const muteShows = () => ev(() => /M31 19L42 30/.test(document.getElementById('mute').innerHTML))
