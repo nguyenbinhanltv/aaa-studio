@@ -6,7 +6,7 @@ Characters, clips, frames, effects and sounds, and a link for the user. Nothing 
 
 - `find` looks for a word of a name, in English or Vietnamese: the quickest way to one thing.
 - `list_contents` gives a whole list: `items`, `effects`, `sounds` and more.
-- `describe_item` gives an item's clips with frame rate, length and the frames its blows land on. Name the clip to get all about that one.
+- `describe_item` gives an item's clips with frame rate, length and the frames its blows land on; of an item with many clips first their groups. Name a `group` for its clips, or the `clip` for all about that one: its name, or what people call it, such as "H1".
 - `read_settings` shows what the project has changed, and `project_history` who saved when.
 
 Use the ids they give; do not guess one. `skill:<name>` is a reference video of a move, not a model. Of a private model only the id and the name are told.

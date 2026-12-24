@@ -1,7 +1,7 @@
 import { studioRegistry, projectPackages } from './tools/project-packages'
 import { projectScope } from './tools/project-scope'
 import { pageFor, type Pages } from './tools/project-route'
-import { frontPage, robots, sitemap, siteOf } from './tools/front-page'
+import { agentPages, frontPage, robots, sitemap, siteOf } from './tools/front-page'
 import { projectEditor } from './tools/vite-project'
 const editorOnly = process.env.VITE_EDITOR_ONLY === '1'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -83,7 +83,16 @@ function studioRoute(): Plugin {
       for (let dir = dirname(both); dir !== outDir && !readdirSync(dir).length; dir = dirname(dir)) rmdirSync(dir)
       if (!frontOnly) return
       writeFileSync(resolve(outDir, 'robots.txt'), robots(site))
-      if (site) writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap(site))
+      if (!site) return
+      writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap(site))
+      // The front page's icon and the look of the site's other plain pages (apps/host/pages.ts), under a name that changes with it.
+      const css = readFileSync('apps/studio/styles/tokens.css', 'utf8') + readFileSync('apps/host/pages.css', 'utf8')
+      const styles = `/landing/agents-${createHash('sha256').update(css).digest('hex').slice(0, 8)}.css`
+      writeFileSync(resolve(outDir, styles.slice(1)), css)
+      const look = `${/<link rel="icon"[^>]*>/.exec(html)![0]}\n    <link rel="stylesheet" href="${styles}">`
+      mkdirSync(resolve(outDir, 'vi'), { recursive: true })
+      const packaged = JSON.parse(readFileSync('plugins/aaa-studio-online/.mcp.json', 'utf8')).mcpServers['aaa-studio-online'].url
+      for (const { file, html } of agentPages(readFileSync('apps/host/agents.html', 'utf8'), look, site, packaged)) writeFileSync(resolve(outDir, file), html)
     },
   }
 }

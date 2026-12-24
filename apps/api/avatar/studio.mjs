@@ -139,12 +139,12 @@ async function serveVersions(req,res,{project,m,index,root,only}){
  }
 }
 
-/** What the table of addresses (../routes/workshop.ts) has at a path, by method; the engine sees nothing else. */
-const LISTED=Object.values(WORKSHOP).map(({method,api})=>({method,match:matcher(api)}));
-function refusedByTable(method,project,rest){
- const at=[baseOf(project),...rest.split('/').filter(Boolean)].join('/'),here=LISTED.filter(r=>r.match(at));
- if(here.some(r=>r.method===(method==='HEAD'?'GET':method)))return null;
- return here.length?'method_not_allowed':'not_found';
+/** What the table of addresses (../routes/workshop.ts) has at a path, by method; the engine sees nothing else. The address
+ *  with the fewest open parts goes first: "settings" is no character. */
+const LISTED=Object.values(WORKSHOP).map(row=>({row,open:row.api.split('{').length,match:matcher(row.api)})).sort((a,b)=>a.open-b.open);
+function rowOf(method,project,rest){
+ const at=[baseOf(project),...rest.split('/').filter(Boolean)].join('/'),here=LISTED.filter(r=>r.match(at)).map(r=>r.row);
+ return here.find(r=>r.method===(method==='HEAD'?'GET':method))??(here.length?'method_not_allowed':'not_found');
 }
 
 /** Serve one request on this process. index(fn) runs fn with an open Store (or skips when none can be had); `root`: where the
@@ -152,22 +152,22 @@ function refusedByTable(method,project,rest){
  *  finished versions with these files and nothing else. */
 export async function serveAvatars(req,res,{project,rest='',search='',callback,index,only,root:at=avatarRoot(project)}){
  const root=shelfOf(at);
- const no=refusedByTable(req.method,project,rest);
- if(no)return refuse(res,no);
+ const row=rowOf(req.method,project,rest);
+ if(typeof row==='string')return refuse(res,row);
  const m=VERSIONS.exec(rest);
  if(only&&(!m||!['GET','HEAD'].includes(req.method)))return refuse(res,'look_only');
  // The versions are read once the writes that came before have reached the index (it follows each answer).
  if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index,root,only}));
  const write=!['GET','HEAD'].includes(req.method);
- if(!write)return serveEngine(req,res,{project,rest,search,callback,index,root});
- const job=serveEngine(req,res,{project,rest,search,callback,index,root});
+ if(!write)return serveEngine(req,res,{project,rest,search,callback,index,root,row});
+ const job=serveEngine(req,res,{project,rest,search,callback,index,root,row});
  const all=Promise.all([writing.get(root),job]).catch(()=>{});
  writing.set(root,all);
  try{return await job;}finally{if(writing.get(root)===all)writing.delete(root);}
 }
 /** The writes of each store still being served or indexed. */
 const writing=new WeakMap();
-async function serveEngine(req,res,{project,rest,search,callback,index,root}){
+async function serveEngine(req,res,{project,rest,search,callback,index,root,row}){
  const base=baseOf(project),pathname=enginePath(rest);
  req.url=pathname+search;
  const write=!['GET','HEAD'].includes(req.method);
@@ -178,7 +178,7 @@ async function serveEngine(req,res,{project,rest,search,callback,index,root}){
   if(m)finished=m[1];
   else if(/^\/api\/requests\/r_[0-9a-z]{10}\/complete$/.test(pathname))finished=(await requestStore(root).current())?.characterId??null;
  }
- await withMount({characters:base,api:base,callback},async()=>{
+ await withMount({characters:base,api:base,callback,row},async()=>{
   for(const handle of engine(root))if(await handle(req,res,pathname))return;
   refuse(res,'not_found');
  });

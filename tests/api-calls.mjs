@@ -732,12 +732,13 @@ if (WRITE) {
 const STATUS = { NOT_FOUND: 404, BODY_LIMIT: 413, EXTENSION_LIMIT: 413, BAD_INPUT: 422, BAD_EXTENSION: 422, BAD_PICTURE: 422, EXTERNAL_URI: 422, INVALID_GLB: 422, NO_BACKUP: 422, RIGHTS_INCOMPLETE: 422, UNKNOWN_MODEL: 422 }
 /** Messages that were a code or a developer's word are a sentence now. */
 const NO_SENTENCE = ['NOT_FOUND', 'Method not allowed', 'local only']
-/** An error without what it may say on top of before. */
+/** An error without what it may say on top of before: a hint, the name of what is wrong, and what to send instead. */
 function less(now, was) {
   if (!now || !was || typeof now !== 'object' || typeof was !== 'object') return now
   if (now.error && typeof now.error === 'object') return { ...now, error: less(now.error, was.error) }
   const { hint, message, ...rest } = now
-  return message === undefined || !('message' in was) ? rest : { ...rest, message: NO_SENTENCE.includes(was.message) ? was.message : message }
+  if (rest.fieldErrors) rest.fieldErrors = rest.fieldErrors.slice(0, was.fieldErrors?.length).map((path, i) => (was.fieldErrors?.[i]?.length === 0 ? [] : path))
+  return message === undefined || !('message' in was) ? rest : { ...rest, message: NO_SENTENCE.includes(was.message) || message?.startsWith(was.message) ? was.message : message }
 }
 const before = new Map(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).map((c) => [c.name, c]))
 const wrong = [...shown.wrong]

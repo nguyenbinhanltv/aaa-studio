@@ -66,7 +66,7 @@ The large headline ("Make characters. Build moves. Fight.") stays: it is the pag
 
 S1 to S3 are one build and one deployment each, in this order. S4 can run beside them.
 
-**Where S1 is:** `tools/front-page.ts` cuts `projects/studio-demo/landing/page.html` into the two pages and writes `robots.txt` and the sitemap; `opensStudio` in `tools/project-route.ts` tells a Studio link from any other; `apps/host/server.ts` serves them. The ingress decides what is public, so `/vi` and `/sitemap.xml` are `Exact` there, never `Prefix`.
+**Where S1 is:** `tools/front-page.ts` cuts `projects/studio-demo/landing/page.html` into the two pages and writes `robots.txt` and the sitemap; `opensStudio` in `tools/project-route.ts` tells a Studio link from any other; `apps/host/server.ts` serves them. The ingress decides what is public, so `/vi` and `/sitemap.xml` are `Exact` there, never `Prefix`. The page for agents, `/agents` and `/vi/agents`, follows the same rules since 2026-12-24: one language an address, each naming the other, both in the sitemap and allowed in `robots.txt`.
 
 ## Only the user can do
 

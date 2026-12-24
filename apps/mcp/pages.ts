@@ -1,4 +1,5 @@
-// The project's documents, for an agent that reads them through MCP: docs/**.md by path, a long one by its headings.
+// The documents about using the Studio, for an agent that reads them through MCP: by path, a long one by its headings. How
+// the Studio is built and planned is in docs/ too; that is for who changes its code, and has the repository.
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -12,14 +13,23 @@ export interface Page {
 }
 const read = (page: string) => readFileSync(root + page, 'utf8')
 const titleOf = (text: string) => /^# (.+)$/m.exec(text)?.[1].trim() ?? ''
-/** Every page there is, the one to begin with first. Only these can be asked for. */
+/** What is offered: the pages for using it, and the references of the tools and of the API. */
+const OFFERED = /^docs\/(studio\/|reference\/(mcp-tools|http-api)(\.md$|\/))/
+/** Those, the one to begin with first. Only these can be asked for. */
 export function pages(): Page[] {
   const all = readdirSync(root + 'docs', { recursive: true, encoding: 'utf8' })
-    .filter((f) => f.endsWith('.md'))
     .map((f) => 'docs/' + f.replaceAll('\\', '/'))
+    .filter((f) => f.endsWith('.md') && OFFERED.test(f))
     .sort()
-  const first = ['docs/studio/agents.md', 'docs/studio/guide.md', 'docs/README.md']
+  const start = 'docs/studio/agents.md', beside = all.filter((p) => p.startsWith('docs/studio/agents/'))
+  const first = [start, ...beside, 'docs/studio/guide.md']
   return [...first, ...all.filter((p) => !first.includes(p))].map((page) => ({ page, title: titleOf(read(page)) }))
+}
+/** The page meant: by its path, or as a page links to it ("agents/effects.md"), where only one is called so. */
+export function pageNamed(said: string) {
+  const name = said.replace(/^studio:\/\//, '').replace(/#.*$/, '').replace(/^(\.{1,2}\/)+/, '')
+  const all = pages().map((p) => p.page), fits = all.filter((p) => p.endsWith('/' + name))
+  return all.includes(name) ? name : fits.length === 1 ? fits[0] : undefined
 }
 
 /** The sections of a page: each heading with all that stands under it, deeper headings too. */
@@ -39,9 +49,8 @@ function sections(text: string) {
 }
 const plain = (s: string) => s.toLowerCase().replace(/[`*_]/g, '').trim()
 
-/** A page or the part under one heading; too long, its headings with their sizes instead. */
-export function readPage(page: string, heading?: string): { text: string } | { headings: { heading: string; characters: number }[] } | undefined {
-  if (!pages().some((p) => p.page === page)) return undefined
+/** A page that pageNamed gave, or the part under one heading; too long, its headings with their sizes instead. */
+export function readPage(page: string, heading?: string): { text: string } | { headings: { heading: string; characters: number }[] } {
   const text = read(page)
   const all = sections(text)
   const wanted = heading === undefined ? undefined : (all.find((s) => plain(s.heading) === plain(heading)) ?? all.find((s) => plain(s.heading).includes(plain(heading))))
