@@ -225,6 +225,9 @@ try {
     return { mouth: mouth.map((m) => m[0]).join(''), rows: new Set(mouth.map((m) => m[1])).size, least: Math.round(Math.min(...next)) }
   })
   assert.deepEqual(report.groups, { mouth: 'AIUEO', rows: 1, least: 4 }, 'the groups of buttons: ' + JSON.stringify(report.groups))
+  // Độ mạnh names its one slider once: the heading had the same word under it. A screen reader still hears whose it is.
+  report.strength = await v(() => { const s = document.querySelector('#studio [data-late="face-strength"]'); return [s.innerText.match(/Độ mạnh/g)?.length, s.querySelector('input').getAttribute('aria-label')] })
+  assert.deepEqual(report.strength, [1, 'Độ mạnh'], 'the strength of an expression is named: ' + JSON.stringify(report.strength))
   // A heading stands nearer to what it heads than to the part before it (it was 6 px over it and 4 under).
   report.heads = await v(() => {
     const parts = [...document.querySelectorAll('#studio [data-ui="avatar-late"] section[data-late]')].filter((s) => s.checkVisibility() && s.querySelector('h4'))

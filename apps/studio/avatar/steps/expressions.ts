@@ -167,7 +167,7 @@ export function expressionTools(s: LateState, c: LateContext) {
   });
 
   const only = [
-    section("face-strength", t("Strength", "expression"), h("label", { class: "avl-slider" }, h("span", null, t("Strength", "expression")), strength.root, strengthOut)),
+    section("face-strength", t("Strength", "expression"), h("div", { class: "avl-slider avl-slider-alone" }, strength.root, strengthOut)),
     section("face-mouth", t("Mouth shapes"), vowels, say),
     section("face-blink", t("Blink"), h("label", { class: "avl-check" }, blinkSwitch.root, h("span", null, t("Blink by itself")))),
     section("face-gaze", t("Gaze"), dirs, h("label", { class: "avl-slider" }, h("span", null, t("Eye turn")), rangeSlider.root, rangeOut), rangeHint),
