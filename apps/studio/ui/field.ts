@@ -187,13 +187,26 @@ export function numberField(o: NumberFieldOptions) {
 }
 
 /** What a number box says is what is set, for every number box of the page (the kit's and a room's own), but for a value
- *  half typed; leaving the box sets that, as Enter does. The wheel never changes it. Returns what Esc calls: it puts back what the box said before the
- *  first key, chosen, to type again, and sets nothing (false when nothing is half typed). */
+ *  half typed; leaving the box sets that, as Enter does. The wheel never changes it, and a decimal comma is a point.
+ *  Returns what Esc calls: it puts back what the box said before the first key, chosen, to type again, and sets nothing
+ *  (false when nothing is half typed). */
 export function numberDrafts() {
   const isNumber = (n: EventTarget | null): n is HTMLInputElement => n instanceof HTMLInputElement && n.type === "number";
   const own = (e: Event) => /^history/.test((e as InputEvent).inputType); // the box's own Ctrl+Z and Ctrl+Y
   const enter = (n: HTMLInputElement) => n.dispatchEvent(new Event("change", { bubbles: true }));
   addEventListener("beforeinput", (e) => isNumber(e.target) && !own(e) && !drafts.has(e.target) && drafts.set(e.target, e.target.value), true);
+  // 0,5 as Vietnamese writes it: a browser in English dropped the comma, and 05 was set, or the most the box takes. A comma
+  // with a dot, or a second one, groups thousands: those the browser drops as before.
+  addEventListener(
+    "beforeinput",
+    (e) => {
+      const { data, target } = e;
+      if (!isNumber(target) || !data || !e.cancelable || !/^[^.,]*,[^.,]*$/.test(data)) return;
+      e.preventDefault();
+      document.execCommand("insertText", false, data.replace(",", "."));
+    },
+    true,
+  );
   // Undone back to what is set: nothing is half typed any more. Undone past it: that number is set.
   addEventListener("input", (e) => {
     const n = e.target;
