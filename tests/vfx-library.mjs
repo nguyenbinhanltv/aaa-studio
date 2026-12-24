@@ -591,7 +591,7 @@ try {
     }, x)
     const rain = await facts('eteru-downpour'), snow = await facts('eteru-light-snow'), wall = await facts('eteru-curtain-of-fire'), camp = await facts('eteru-campfire')
     assert.deepEqual([rain.colours, rain.numbers, snow.colours], [3, ['scale', 'density', 'rate', 'seed'], 2], 'controls: ' + JSON.stringify([rain, snow]))
-    assert(eteru.assets.every((e) => e.gpu) && /ms/.test(rain.gpu) && !rain.scene && /^bản nhẹ: /.test(camp.scene), 'GPU: ' + rain.gpu + ' | ' + camp.gpu + ' | ' + camp.scene)
+    assert(eteru.assets.every((e) => e.gpu) && /ms/.test(rain.gpu) && !rain.scene && /^[\d.]+\sms/.test(camp.scene), 'GPU: ' + rain.gpu + ' | ' + camp.gpu + ' | ' + camp.scene)
     // Each time on one line of the card, a number with its unit.
     const lines = await v(async (ids) => {
       const bad = []

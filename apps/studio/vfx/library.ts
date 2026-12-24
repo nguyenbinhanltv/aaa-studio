@@ -563,7 +563,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     row(t("Length", "time"), `${lengthOf(e)} · ${e.group}`, "length");
     row(t("Its own cost"), cost ? costLine(cost) : viewing ? t("measuring…") : t("measured when it is tried on the stage"), "cost");
     if (e.gpu) row(t("GPU, seen close"), gpuLine(e.gpu), "gpu");
-    if (e.sceneGpu) row(t("GPU, in the scene"), t("lighter: {ms}", { ms: gpuLine(e.sceneGpu) }), "scene-gpu");
+    if (e.sceneGpu) row(t("GPU, in the scene"), gpuLine(e.sceneGpu), "scene-gpu");
     if (placed?.entry.id === c.id) row(t("In the scene"), placed.cost ? costLine(placed.cost) : t("measuring…"), "scene-cost");
     row(t("Licence"), SOURCES[e.from].licence, "licence");
     row(t("Original page"), h("a", { class: "text-fg underline underline-offset-2 hover:no-underline", href: e.page, target: "_blank", rel: "noopener noreferrer" }, SOURCES[e.from].site + " ↗"), "page");
