@@ -2,7 +2,8 @@
 // hosted Studio (hosted.ts).
 import { CLIENT_INFO_META_KEY, McpServer, type CallToolResult, type Implementation, type McpServerOptions } from '@modelcontextprotocol/server'
 import { ZodError } from 'zod'
-import { read } from '../api/form.ts'
+import { formOf, read } from '../api/form.ts'
+import { heard } from '../api/wrong.ts'
 import { pageText, pages } from './pages.ts'
 import { Refused, within, type Reach } from './reach.ts'
 import type { Tool } from './tools.ts'
@@ -51,10 +52,11 @@ function told<S extends Tool['input'] | Tool['output']>(schema: S, keeps: Parame
 }
 /** Wrong arguments are for `wanted` to refuse, in words an agent can go on with; the library would only name the type. */
 const taken = (t: Tool) => told(t.input, asks, { validate: (value) => ({ value }) })
-/** The arguments of a call, read by the form of its tool. */
-function wanted(t: Tool, args: unknown) {
+/** The arguments of a call, read by the form of its tool. One that only looks also takes the names other tools have for the
+ *  same ("query" for "words"): programs that see a tool's name before its form guess them. */
+function wanted(t: Tool, args: unknown = {}) {
   try {
-    return read(t.input, args ?? {}, t.example)
+    return read(t.input, t.changes ? args : heard(formOf(t.input), args), t.example)
   } catch (e) {
     throw e instanceof ZodError ? new Refused(`${t.name} did nothing. ${(e as { said?: string }).said}`) : e
   }

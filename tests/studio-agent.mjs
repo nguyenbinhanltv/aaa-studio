@@ -20,12 +20,12 @@
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { markOf } from '../apps/studio/agent/marks.ts'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
@@ -468,7 +468,11 @@ try {
     assert.ok(!r.isError, r.content[0].text)
     const data = JSON.parse(r.content[0].text)
     assert.match(data.shown, /^Below: HIYUKI at frame 20 of cheer, from behind, all of it, on the dark ground\. Taken in a hidden browser.*The user's Studio does not run: for the link they start it first/)
-    assert.ok(data.open.startsWith(NOWHERE + '/?') && r.content.find((c) => c.type === 'image').data.length > 5000, data.open)
+    const taken = Buffer.from(r.content.find((c) => c.type === 'image').data, 'base64')
+    assert.ok(data.open.startsWith(NOWHERE + '/?') && taken.length > 5000, data.open)
+    // The same picture as a file, for a user whose program shows it to the agent alone.
+    assert.ok(/hiyuki-cheer-20-back.*\.jpg$/.test(data.file) && readFileSync(data.file).equals(taken), data.file)
+    rmSync(dirname(data.file), { recursive: true })
     assert.match((await a.call('window_state', {})).content[0].text, /The Studio does not run at/)
     const mine = children(a.pid)
     await a.client.close()

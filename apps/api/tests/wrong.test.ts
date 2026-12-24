@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { z } from 'zod'
-import { read } from '../form.ts'
+import { formOf, read } from '../form.ts'
 import { failureOf } from '../faults.ts'
 import { ROUTES, NAMES, isBytes } from '../routes/index.ts'
 import { givenTo, withBody } from '../looking.ts'
-import { closest } from '../wrong.ts'
+import { closest, heard } from '../wrong.ts'
 
 const said = (form: z.ZodType, given: unknown, example?: unknown) => {
   try {
@@ -27,6 +27,13 @@ test('a name nobody knows is refused, with the one that was meant and an example
   assert.equal(said(z.object({}), { a: 1 }), 'There is no "a": it takes nothing.')
   assert.deepEqual(['itemId', 'item_id', 'Items', 'character', 'itm'].map((n) => closest(n, ['clip', 'item'])), ['item', 'item', 'item', 'item', 'item'])
   assert.deepEqual(['dry_run', 'startFrame', 'size', 'colours', 'nonsense'].map((n) => closest(n, ['try', 'frame', 'scale', 'colors'])), ['try', 'frame', 'scale', 'colors', undefined])
+})
+
+test('a name that means the same is read as the right one, where that is certain', () => {
+  const form = formOf(z.object({ words: z.string(), list: z.string().optional(), camera: z.string().optional(), frame: z.number().optional(), scale: z.number().optional() }))
+  assert.deepEqual(heard(form, { query: 'ice', type: 'effects', view: 'back' }), { words: 'ice', list: 'effects', camera: 'back' })
+  // Not a number of another kind, not over a name that is there, not one of two, and not what nobody knows.
+  for (const same of [{ words: 'ice', time: 2, size: 2 }, { words: 'ice', query: 'fire' }, { query: 'ice', text: 'fire', q: 'x' }, { colour: 'red' }, 'ice', undefined]) assert.deepEqual(heard(form, same), same)
 })
 
 test('what is missing, or of another form, is told with what it has to be', () => {

@@ -3,6 +3,9 @@
 // picture is the one thing they can have without such a window: a hidden, silent browser of their own takes it then
 // (tools/studio/look.mjs). A hosted Studio has none of this.
 import { spawn } from 'node:child_process'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { Refused, ask, reached } from './reach.ts'
@@ -15,7 +18,9 @@ const LOOK = fileURLToPath(new URL('../../tools/studio/look.mjs', import.meta.ur
 const START = 'Start it from the repository with "npm run dev", in the background, or ask the user to; for another address set STUDIO for this server.'
 /** No window can be open to an agent there: no Studio, or one from before there were such windows. */
 class NoWindows extends Refused {}
-const off = () => new NoWindows(`The Studio does not run at ${reached().studio}. ${START}`)
+const off = () => new NoWindows(`The Studio does not run at ${reached().studio}. ${INSTEAD} ${START}`)
+/** What an agent that was asked to show something can do without a window. */
+const INSTEAD = 'To show the user something now, use take_picture: it takes the same item, clip, frame, camera and ground, and needs no window and no running Studio.'
 const OLDER = 'The Studio that runs is an older one. Ask the user to start it again (npm run dev).'
 
 interface Said {
@@ -39,6 +44,8 @@ async function studio(path: string, body?: unknown, patience = PATIENCE) {
   }
   const said = await res.json().catch(() => undefined)
   if (!said) throw res.status === 404 ? new NoWindows(OLDER) : off()
+  // No window is open to agents: only the user opens one (tools/vite-studio-window.ts).
+  if (res.status === 404 && said.error) throw new Refused(`${said.error} ${INSTEAD}`)
   if (!res.ok) throw new Refused(said.error ?? `The Studio answered ${res.status}.`)
   return said
 }
@@ -93,6 +100,16 @@ async function hidden(does: string, args: Record<string, unknown>, id: string): 
       done({ ...said, own })
     })
   })
+}
+
+/** The picture as a file the user can open: most programs show an agent's picture to the agent alone. The folder is this
+ *  user's own, one for each run of this program, and the system clears it away in time. */
+let folder: Promise<string> | undefined
+async function kept(picture: Buffer, r: Record<string, any>) {
+  const at = await (folder ??= mkdtemp(join(tmpdir(), 'aaa-studio-pictures-')))
+  const name = [r.item.id, ...(r.clip ? [r.clip.name, r.clip.frame] : r.move ? [r.move.id, r.move.step ?? 0] : []), r.camera, new Date().toISOString().slice(11, 23)]
+  const file = join(at, name.filter((x) => x !== undefined).join('-').replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 150) + '.jpg')
+  return writeFile(file, picture).then(() => file, () => undefined)
 }
 
 // ---- What they take and answer --------------------------------------------------------------------------------------
@@ -184,7 +201,7 @@ export const WINDOW: Tool[] = [
   tool({
     name: 'window_open',
     title: 'Open a place in the user\'s window',
-    description: 'Shows an item in the user\'s window, at a frame of a clip or a step of a move, so that the user sees what you talk about. Answers where the window is then. It saves nothing.',
+    description: 'Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. Answers where the window is then. It saves nothing.',
     input: z.object({ ...place, workspace, window, project: which }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
     output: z.object(Where),
@@ -226,7 +243,7 @@ export const WINDOW: Tool[] = [
       'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved, also when the Studio does not run. Look at it before you say how something looks.',
     input: z.object({ ...place, hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
-    output: z.object({ ...Where, shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.') }),
+    output: z.object({ ...Where, shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),
     async run({ window, project, hidden: apart, ...args }, by) {
       const id = await chosen(project)
       // Without a Studio there is no window, and the picture comes from one of our own.
@@ -256,10 +273,10 @@ export const WINDOW: Tool[] = [
           },
         )
       const r = await (own ? alone() : inWindow('picture', args, { window, project: id }, by))
-      const kept = mine(r.answer.item.id), ours = 'own' in r && r.own
+      const secret = mine(r.answer.item.id), ours = 'own' in r && r.own, picture = secret || !r.picture ? undefined : Buffer.from(r.picture, 'base64')
       return {
-        data: { ...at(r), shown: kept ? `Not here: ${KEPT}` : `Below: ${shows(r.answer)}. Taken in ${own ? 'a hidden browser, with the project as it was last saved' : 'the user\'s window'}.${ours ? ' The user\'s Studio does not run: for the link they start it first (npm run dev).' : ''}` },
-        picture: kept || !r.picture ? undefined : Buffer.from(r.picture, 'base64'),
+        data: { ...at(r), shown: secret ? `Not here: ${KEPT}` : `Below: ${shows(r.answer)}. Taken in ${own ? 'a hidden browser, with the project as it was last saved' : 'the user\'s window'}.${ours ? ' The user\'s Studio does not run: for the link they start it first (npm run dev).' : ''}`, file: picture && (await kept(picture, r.answer)) },
+        picture,
       }
     },
   }),

@@ -107,10 +107,12 @@ try {
   assert.equal(await alive(), false, 'a refused call reached the API')
   // What fresh sessions sent (2026-12-23), and what they are told now.
   for (const [name, args, words] of [
-    ['find', { query: 'fire' }, /There is no "query": the name is "words"\./],
-    ['list_contents', { what: 'effects' }, /There is no "what": the name is "list" \(items, effects, /],
+    ['find', { words: 'fire', query: 'ice' }, /There is no "query"/],
+    ['list_contents', { what: 'monsters' }, /"list" is the text "monsters": it has to be items, effects, /],
     ['set_sound_levels', { levels: { sfx_parry_clang: 0.8 } }, /"levels" is an object: it has to be a list\. Example: \{"levels":\[/],
-    ['take_picture', { item: 'hiyuki', view: 'back' }, /There is no "view": the name is "camera" \(full, portrait or back\)\./],
+    ['take_picture', { item: 'hiyuki', view: 'behind' }, /"camera" is the text "behind": it has to be full, portrait or back\./],
+    ['take_picture', { item: 'hiyuki', clip: 'idle', time: 1 }, /There is no "time": the name is "frame"/],
+    ['place_effect', { effect: 'fireball', character: 'hiyuki', clip: 'idle', frame: 1 }, /There is no "character": the name is "item"/],
     ['describe_item', {}, /"item" is missing \(text\)\./],
     ['describe_item', { item: 'hiyuki', clip: 'HYK_H1', frame: '40' }, /"frame" is the text "40": it has to be a whole number\./],
   ])
@@ -164,6 +166,8 @@ try {
   assert.equal(new URL(strike.open).search, '?project=studio-demo&item=tacet&clip=Strike_Parry&t=1')
   // The name of an item finds it, and not its hundred clips.
   assert.ok((await a.get('find', { words: 'hiyuki' })).found.every((f) => f.list !== 'clips'))
+  // The names other tools have for the same are read as this one's.
+  assert.deepEqual(await a.get('find', { query: 'hiyuki', type: 'items' }), await a.get('find', { words: 'hiyuki', list: 'items' }))
   assert.ok((await a.get('find', { words: 'hiyuki', list: 'clips' })).total > 50)
   assert.ok((await a.get('find', { words: 'hiyuki h1' })).found.some((f) => f.id === 'HYK_H1'))
   // What can be placed says so, and how large it is; what cannot does not. A sound says what its level goes by.
