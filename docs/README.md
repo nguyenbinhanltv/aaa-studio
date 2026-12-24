@@ -59,6 +59,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 
 - [Data and ownership](operations/data.md): Git, AAA_HOME, production sources, file cleanup
 - [The Studio on the server](operations/hosted.md): a new version, the nightly copy, going back
+- [The data services of the hosted Studio](operations/hosted-data.md): PostgreSQL, SeaweedFS, the alarms, bringing data back; not installed yet
 - [The local store](operations/local.md): API, admin page, MCP, worker, backups, on Windows and macOS
 - [Verification and handoff](operations/verification.md): commands to run, reports, latest evidence
 

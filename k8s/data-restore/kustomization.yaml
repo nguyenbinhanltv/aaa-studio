@@ -1,0 +1,16 @@
+# The same data services, with a database that comes back from the backups in SeaweedFS instead of an empty one. The steps are in
+# docs/operations/hosted-data.md; without a recoveryTarget it comes back to the last WAL file that was sent.
+resources: [../data]
+patches:
+  - target: { kind: Cluster, name: studio-db }
+    patch: |
+      - op: replace
+        path: /spec/bootstrap
+        value: { recovery: { source: before, database: studio, owner: studio_migrate } }
+      - op: add
+        path: /spec/externalClusters
+        value: [{ name: before, plugin: { name: barman-cloud.cloudnative-pg.io, parameters: { barmanObjectName: studio-postgres, serverName: studio-db } } }]
+      # What is written from now on goes beside the old backups, never into them.
+      - op: add
+        path: /spec/plugins/0/parameters/serverName
+        value: studio-db-2

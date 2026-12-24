@@ -24,7 +24,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 | P8 | A standalone worker for licensed pipelines, with reports and step-by-step review |
 | P9 | Grant MCP write access when approved, separate creating from publishing ([plan](planning/agent-access.md), approved 2026-12-23) |
 | P11 | Move data in groups with reconciliation, drop redundant sources once nothing depends on them |
-| P12 | The hosted Studio for friends: accounts, a free and a Premium plan, a personal API and MCP, on PostgreSQL (CloudNativePG) and SeaweedFS in the user's cluster ([plan](planning/hosted-accounts.md), 2026-12-24, under way: H0, H1, H2 and H4 are done, and the code of H5; the move of the site's store waits for H3) |
+| P12 | The hosted Studio for friends: accounts, a free and a Premium plan, a personal API and MCP, on PostgreSQL (CloudNativePG) and SeaweedFS in the user's cluster ([plan](planning/hosted-accounts.md), 2026-12-24, under way: H0, H1, H2 and H4 are done, the code of H5, and the files of H3, rehearsed; the installation in the cluster and the move of the site's store wait for the user) |
 
 ### 4. Code structure
 

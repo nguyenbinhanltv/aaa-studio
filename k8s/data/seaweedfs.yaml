@@ -1,0 +1,184 @@
+# The files of the hosted Studio and the backups of its database: SeaweedFS in one pod, for one node. Only its S3 door is open,
+# with a key for each program and one bucket for each key; master, volume server and filer listen inside the pod alone.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: seaweedfs
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: s3-only
+  namespace: seaweedfs
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aaa-studio } }, podSelector: { matchLabels: { files: "yes" } } }]
+      ports: [{ protocol: TCP, port: 8333 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aaa-studio } }, podSelector: { matchLabels: { cnpg.io/cluster: studio-db } } }]
+      ports: [{ protocol: TCP, port: 8333 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: studio-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ protocol: TCP, port: 9327 }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: seaweedfs
+  namespace: seaweedfs
+data:
+  # The filer's own records, on a volume of their own and not in PostgreSQL: PostgreSQL's backups lie in here.
+  filer.toml: |
+    [leveldb2]
+    enabled = true
+    dir = "/filer/records"
+  # At every start: the buckets, what they keep, then the program that carries it out. What is there already stays as it is.
+  keeper.sh: |
+    set -eu
+    shell() { weed shell -master=127.0.0.1:9333 -filer=127.0.0.1:8888; }
+    until echo cluster.check | shell >/dev/null 2>&1 && wget -qO /dev/null http://127.0.0.1:8333/healthz; do sleep 1; done
+    shell <<'END'
+    s3.bucket.create -name studio-files
+    s3.bucket.create -name studio-postgres
+    s3.bucket.versioning -name studio-files -enable
+    END
+    curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 --config - -T /etc/seaweedfs/old-versions.xml 'http://127.0.0.1:8333/studio-files?lifecycle' <<END
+    user = "$KEY:$SECRET"
+    END
+    until wget -qO /dev/null http://127.0.0.1:12535/health; do sleep 1; done
+    exec weed -logtostderr=true worker -admin=127.0.0.1:12535 -jobType=s3_lifecycle -workingDir=/tmp
+  # sh /etc/seaweedfs/undelete.sh <name>, in the keeper: a deleted file is there again as it was.
+  undelete.sh: |
+    set -eu
+    ask() { curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 --config - "$@" <<END
+    user = "$KEY:$SECRET"
+    END
+    }
+    at=http://127.0.0.1:8333/studio-files
+    # One entry a line: only the mark "deleted" may go, never a version, which holds the file itself.
+    id=$(ask "$at?prefix=$1&versions=" | tr -d '\n' | sed 's/<DeleteMarker>/\n&/g; s/<Version>/\n&/g' | sed -n "s|^<DeleteMarker><Key>$1</Key><VersionId>\([^<]*\)</VersionId><IsLatest>true</IsLatest>.*|\1|p")
+    [ -n "$id" ] || { echo "It is not deleted, or gone for good: $1" >&2; exit 1; }
+    ask -X DELETE "$at/$1?versionId=$id"
+  # What was deleted or replaced stays 30 days.
+  old-versions.xml: |
+    <LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule>
+      <ID>old-versions</ID><Filter><Prefix></Prefix></Filter><Status>Enabled</Status>
+      <NoncurrentVersionExpiration><NoncurrentDays>30</NoncurrentDays></NoncurrentVersionExpiration>
+      <Expiration><ExpiredObjectDeleteMarker>true</ExpiredObjectDeleteMarker></Expiration>
+    </Rule></LifecycleConfiguration>
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweedfs
+  namespace: seaweedfs
+  labels: { app: seaweedfs }
+spec:
+  selector: { app: seaweedfs }
+  ports:
+    - { name: s3, port: 8333, targetPort: s3 }
+    - { name: metrics, port: 9327, targetPort: metrics }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: seaweedfs
+  namespace: seaweedfs
+  labels: { app: seaweedfs }
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  serviceName: seaweedfs
+  replicas: 1
+  selector: { matchLabels: { app: seaweedfs } }
+  template:
+    metadata:
+      labels: { app: seaweedfs }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef # the version tests/server-store.mjs runs on
+          command: [weed]
+          args:
+            - -logtostderr=true
+            - server
+            - -ip=127.0.0.1
+            - -ip.bind=127.0.0.1
+            - -dir=/data
+            - -master.dir=/master
+            - -master.volumeSizeLimitMB=5000 # giving space back copies a whole volume, so it needs this much free
+            - -master.telemetry=false # its default tells its makers about the installation
+            - -volume.max=0 # as many as fit
+            - -volume.minFreeSpace=10 # per cent; below it the volume takes no more
+            - -filer
+            - -s3
+            - -s3.ip.bind=0.0.0.0
+            - -s3.config=/etc/s3/s3.json
+            - -metricsIp=0.0.0.0
+            - -metricsPort=9327
+          ports: [{ name: s3, containerPort: 8333 }, { name: metrics, containerPort: 9327 }]
+          startupProbe: { httpGet: { path: /healthz, port: s3 }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /healthz, port: s3 }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: s3 }, periodSeconds: 30, failureThreshold: 5 }
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: filer, mountPath: /filer }
+            - { name: master, mountPath: /master }
+            - { name: config, mountPath: /etc/seaweedfs, readOnly: true }
+            - { name: keys, mountPath: /etc/s3, readOnly: true }
+            - { name: tmp, mountPath: /tmp, subPath: server }
+        # Plans the work on old versions; the keeper does it. Neither can be reached from outside the pod.
+        - name: admin
+          image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+          command: [weed]
+          args: [-logtostderr=true, admin, "-master=127.0.0.1:9333", -ip=127.0.0.1, -dataDir=/tmp, -port.legacy=0]
+          resources: { requests: { cpu: 10m, memory: 48Mi }, limits: { memory: 256Mi } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts: [{ name: tmp, mountPath: /tmp, subPath: admin }]
+        - name: keeper
+          image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+          command: [sh, /etc/seaweedfs/keeper.sh]
+          env:
+            - { name: KEY, valueFrom: { secretKeyRef: { name: seaweedfs-s3, key: access-key } } }
+            - { name: SECRET, valueFrom: { secretKeyRef: { name: seaweedfs-s3, key: secret-key } } }
+          resources: { requests: { cpu: 10m, memory: 48Mi }, limits: { memory: 256Mi } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts: [{ name: tmp, mountPath: /tmp, subPath: keeper }, { name: config, mountPath: /etc/seaweedfs, readOnly: true }]
+      volumes:
+        - { name: config, configMap: { name: seaweedfs } }
+        - { name: keys, secret: { secretName: seaweedfs-s3, items: [{ key: s3.json, path: s3.json }] } } # secrets.sh
+        - { name: tmp, emptyDir: { sizeLimit: 1Gi } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], storageClassName: studio-keep, resources: { requests: { storage: 200Gi } } }
+    - metadata: { name: filer }
+      spec: { accessModes: [ReadWriteOnce], storageClassName: studio-keep, resources: { requests: { storage: 5Gi } } }
+    - metadata: { name: master }
+      spec: { accessModes: [ReadWriteOnce], storageClassName: studio-keep, resources: { requests: { storage: 1Gi } } }

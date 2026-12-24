@@ -1,0 +1,28 @@
+# Volumes that outlive their claim. The two classes of the cluster delete the data with the claim (docs/planning/hosted-accounts.md).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: studio-keep
+provisioner: driver.longhorn.io
+reclaimPolicy: Retain
+allowVolumeExpansion: true # a volume can grow, never shrink
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "1" # one node, one disk: a second copy on it protects from nothing
+  staleReplicaTimeout: "30"
+  fsType: ext4
+  recurringJobSelector: '[{"name":"studio-trim","isGroup":true}]'
+---
+# Longhorn does not take back what a program deleted by itself. Sundays at 20:00 UTC, three on Monday morning in Vietnam.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: studio-trim
+  namespace: longhorn-system
+spec:
+  name: studio-trim
+  task: filesystem-trim
+  cron: "0 20 * * 0"
+  groups: [studio-trim]
+  retain: 0
+  concurrency: 1

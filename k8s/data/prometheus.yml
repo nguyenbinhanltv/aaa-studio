@@ -1,0 +1,20 @@
+global: { scrape_interval: 60s, evaluation_interval: 60s }
+rule_files: [/etc/prometheus/alarms.yml]
+alerting:
+  alertmanagers: [{ static_configs: [{ targets: [alertmanager:9093] }] }]
+scrape_configs:
+  # The kubelet: how full each volume is, and the system's disk.
+  - &kubelet
+    job_name: volumes
+    scheme: https
+    authorization: { credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token }
+    tls_config: { ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt }
+    kubernetes_sd_configs: [{ role: node }]
+    metric_relabel_configs: [{ source_labels: [__name__], regex: kubelet_volume_stats_(used|capacity)_bytes, action: keep }]
+  - <<: *kubelet
+    job_name: disks
+    metrics_path: /metrics/cadvisor
+    metric_relabel_configs: [{ source_labels: [__name__, id], regex: container_fs_(usage|limit)_bytes;/, action: keep }, { source_labels: [device], regex: /dev/(loop.*|shm), action: drop }]
+  - { job_name: seaweedfs, static_configs: [{ targets: [seaweedfs.seaweedfs:9327] }] }
+  - { job_name: postgres, static_configs: [{ targets: [studio-db-metrics.aaa-studio:9187] }] }
+  - { job_name: longhorn, static_configs: [{ targets: [kube-state-metrics:8080] }] }
