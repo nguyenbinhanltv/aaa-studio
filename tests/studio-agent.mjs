@@ -419,6 +419,13 @@ try {
     assert.equal((await good('window_run', { command: 'arena.ground', args: 'dark' })).data.ran, 'arena.ground')
     assert.ok((await good('window_state', { commands: 'camera angle' })).data.commands.length)
     assert.ok((await good('window_cost', {})).data.frame.calls > 0)
+    // With the effect and without it, in one call; it is on the stage again after it.
+    const { data: paid } = await good('window_cost', { ...place, frame: 30, placed: data.effects[0].placed })
+    assert.ok(paid.adds.calls > 0 && paid.adds.triangles > 0 && paid.without.frame.calls === paid.frame.calls - paid.adds.calls, JSON.stringify(paid))
+    assert.deepEqual(paid.now.effects, data.effects)
+    assert.equal((await good('window_cost', { ...place, frame: 30 })).data.without, undefined)
+    assert.match((await call('window_cost', { ...place, frame: 5, placed: data.effects[0].placed })).bad, /does not show at this frame/)
+    assert.match((await call('window_cost', { ...place, frame: 30, placed: 'none' })).bad, new RegExp(`No effect "none" is placed on .* There: ${data.effects[0].placed} `))
     for (const tool of ['take_picture', 'window_open']) assert.match((await call(tool, { item: 'hiyuki', clip: 'sheathe' })).bad, /3 clips of hiyuki fit "sheathe"/)
     assert.equal((await good('window_open', { item: 'hiyuki', clip: 'heavy downward cut', frame: 40 })).data.clip.name, 'HYK_H1')
     assert.match((await call('take_picture', { item: 'ta-hoi-yen' })).bad, /keeps this model to themself/)

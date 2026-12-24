@@ -103,6 +103,9 @@ const Where = {
   seen: z.boolean().describe('false: the window is covered or in the background. It still works for you; only its speed cannot be measured.'),
   open: z.string().describe('The link to this very place, for the user.'),
 }
+const Now = z.object(Where).meta({ sameAs: 'As window_state answers.' })
+const Frame = z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() })
+const Speed = z.object({ fps: z.number(), slowest5percentMs: z.number(), slowestMs: z.number() }).nullable()
 /** What a picture shows, for one that cannot be told by looking at it. */
 const shows = ({ item, clip, move, view, ground }: Said['answer'], name = item.name) => `${name}${clip ? ` at frame ${clip.frame} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, on the ${ground} ground` : ''}`
 const at = (r: Said) => ({ window: r.window, ...r.answer }) as any
@@ -183,7 +186,7 @@ export const WINDOW: Tool[] = [
       note: z.string().optional(),
       still: z.string().optional().describe('It has not finished.'),
       saved: z.string().optional(),
-      now: z.object(Where).describe('Where the window is after it.'),
+      now: Now.describe('Where the window is after it.'),
     }),
     changes: 'sets',
     async run({ window, project, ...args }, by) {
@@ -222,16 +225,18 @@ export const WINDOW: Tool[] = [
   tool({
     name: 'window_cost',
     title: 'What a frame costs',
-    description: 'Measures the stage of the user\'s window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. To know what a placed effect costs, compare a frame where it shows with one before it begins; never take it out of the project for that.',
-    input: z.object({ ...place, window, project: which }),
-    example: { item: 'knight', clip: 'slash_01', frame: 40 },
+    description: 'Measures the stage of the user\'s window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.',
+    input: z.object({ ...place, placed: z.string().max(80).optional().describe('The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows.'), window, project: which }),
+    example: { item: 'knight', clip: 'slash_01', frame: 40, placed: 'a1b2c3d4' },
     output: z.object({
       window: z.string().optional(),
-      frame: z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() }).describe('One frame; programs, geometries and textures are all the renderer holds.'),
+      frame: Frame.describe('One frame; programs, geometries and textures are all the renderer holds, with "without" too.'),
       gpuMegabytes: z.number().describe('An estimate: compare before and after, not between computers.'),
-      speed: z.object({ fps: z.number(), slowest5percentMs: z.number(), slowestMs: z.number() }).nullable(),
+      speed: Speed,
+      without: z.object({ frame: Frame, speed: Speed }).optional().describe('The same frame without the effect "placed".'),
+      adds: z.object({ calls: z.number(), triangles: z.number() }).optional().describe('What the effect adds to the frame.'),
       why: z.string().optional().describe('Why there is no speed.'),
-      now: z.object(Where),
+      now: Now.describe('Where the window is.'),
     }),
     async run({ window, project, ...args }, by) {
       const r = await inWindow('cost', args, { window, project }, by)

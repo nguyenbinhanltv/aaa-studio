@@ -681,7 +681,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 
 ### window_cost
 
-Measures the stage of the user's window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. To know what a placed effect costs, compare a frame where it shows with one before it begins; never take it out of the project for that.
+Measures the stage of the user's window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -692,16 +692,20 @@ Measures the stage of the user's window: draw calls, triangles, programs, textur
 | `step` | integer | How far into the move, in steps of 1/60 s. |
 | `camera` | "full", "portrait", "back" | From where: "full" the whole body from the front, "portrait" close to the head, "back" the whole body from behind. Left out, as the window has it. |
 | `ground` | "light", "dark" | What it stands on and before, with the light that goes with it. There is no other colour. |
+| `placed` | string | The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows. |
 | `window` | string | Which window, such as "w1", where the user opened several. |
 | `project` | string | Only a window with this project; left out, the window that is open to you, whatever its project. |
 
-For example `{"item":"knight","clip":"slash_01","frame":40}`.
+For example `{"item":"knight","clip":"slash_01","frame":40,"placed":"a1b2c3d4"}`.
 
-Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `why`, `now`.
+Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `without`, `adds`, `why`, `now`.
 
-- `frame`: One frame; programs, geometries and textures are all the renderer holds.
+- `frame`: One frame; programs, geometries and textures are all the renderer holds, with "without" too.
 - `gpuMegabytes`: An estimate: compare before and after, not between computers.
+- `without`: The same frame without the effect "placed".
+- `adds`: What the effect adds to the frame.
 - `why`: Why there is no speed.
+- `now`: Where the window is.
 - `now.window`: The window that answered; none for the hidden browser.
 - `now.item`: What stands on the stage.
 - `now.clip`: The clip on the timeline.

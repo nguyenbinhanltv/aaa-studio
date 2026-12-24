@@ -28,8 +28,10 @@ export interface AgentHost {
   knows(id: string): boolean;
   clips(): Clip[];
   moves(): { id: string; name: string }[];
-  /** The effects placed on the item, and a promise for when they stand there. */
+  /** The effects placed on the item, one of them off the stage until what this gives back is called, and a promise for when
+   *  they stand there. */
   placed(): { id: string; effect: string; name: string; here: boolean; shows: boolean; draws: number }[];
+  without(id: string): () => void;
   settled(): Promise<unknown>;
   /** Where the camera stands; and from which side it looks, in radians round from the item's front and up. */
   eye(): number[];
@@ -257,17 +259,35 @@ async function picture(o: AgentHost) {
 }
 
 // ---- What a frame costs -----------------------------------------------------------------------------------------------
-async function cost(o: AgentHost) {
+async function measured(o: AgentHost, stop?: AbortSignal) {
   // Two seconds of frames of this place, none of the one before.
   if (!document.hidden) await new Promise((done) => setTimeout(done, 2000));
   else await frames(3);
+  stop?.throwIfAborted();
   const { fps, p95, max, gpuBytes, ...frame } = o.cost();
+  return { frame, gpuBytes, speed: document.hidden ? null : { fps, slowest5percentMs: p95, slowestMs: max } };
+}
+/** `placed`: the same place again without that effect, which stays in the project and is on the stage again afterwards. */
+async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal) {
+  const here = o.placed().filter((p) => p.here),
+    one = here.find((p) => p.id === placed);
+  if (placed && !one) throw new No(`No effect "${placed}" is placed on what the stage shows now. ${here.length ? `There: ${here.map((p) => `${p.id} (${p.name})`).join(", ")}.` : "There is none: name the item and the clip it is on."}`);
+  if (one && !one.shows) throw new No(`"${placed}" (${one.name}) does not show at this frame: name a "frame" of the clip after it begins.`);
+  const { gpuBytes, ...now } = await measured(o, stop);
+  let without: typeof now | undefined;
+  if (one) {
+    const back = o.without(one.id);
+    try {
+      without = (({ frame, speed }) => ({ frame, speed }))(await measured(o, stop));
+    } finally {
+      back();
+    }
+  }
   return {
-    frame,
+    ...now,
     gpuMegabytes: Math.round(gpuBytes / 1e6),
-    ...(document.hidden
-      ? { speed: null, why: "The window is covered or in the background, where the browser draws no frames, so there is no speed to measure. Ask the user to bring it to the front." }
-      : { speed: { fps, slowest5percentMs: p95, slowestMs: max } }),
+    ...(without && { without, adds: { calls: now.frame.calls - without.frame.calls, triangles: now.frame.triangles - without.frame.triangles } }),
+    ...(document.hidden && { why: "The window is covered or in the background, where the browser draws no frames, so there is no speed to measure. Ask the user to bring it to the front." }),
     window: state(o),
   };
 }
@@ -291,7 +311,7 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
       return { picture: await picture(o), answer: state(o) };
     case "cost":
       if (placeNamed(args)) await open(o, args, stop);
-      return { answer: await cost(o) };
+      return { answer: await cost(o, text(args.placed), stop) };
     default:
       throw new No(`There is nothing an agent does here called "${String(does)}".`);
   }

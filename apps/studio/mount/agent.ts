@@ -41,6 +41,7 @@ export function agentWindow(o: {
     knows: (id) => !!o.cast.find(id),
     moves: () => o.moves.of().map(({ id, name }) => ({ id, name })),
     placed: () => o.placed?.api.placed() ?? [],
+    without: (id) => o.placed?.api.without(id) ?? (() => {}),
     settled: async () => void (await o.placed?.api.settled()),
     eye: () => o.cam.seen.eye.toArray(),
     view: () => o.cam.seen,
