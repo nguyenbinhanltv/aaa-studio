@@ -2,7 +2,7 @@
 // "level slash", in either language and without accents. One that fits alone is taken; of several, all are offered. The tools
 // (apps/mcp) and the open window (apps/studio/agent/act.ts) read it here, so that a name means the same in both.
 
-/** Lower case and without accents, so that "cau lua" finds "Cầu lửa". */
+/** Lower case and without accents, so that a name is found however it is typed. */
 export const bare = (s: unknown) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase().trim()
 const asWritten = (s: unknown) => String(s ?? '').normalize('NFC').toLowerCase()
 const words = (s: unknown, fold = bare) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
@@ -19,7 +19,7 @@ export interface Named {
 export function clipNamed<C extends Named>(clips: readonly C[], said: string): { clip?: C; fit: C[]; near: C[] } {
   const exact = clips.find((c) => c.name === said)
   if (exact) return { clip: exact, fit: [exact], near: [] }
-  // As it is written first, then without accents: "Thu kiếm" is not "Thủ kiếm", but "thu kiem" may be either.
+  // As it is written first, then without accents: two names may differ by an accent alone, and typed without it either is meant.
   const folds = [asWritten, bare].map((fold) => ({
     asked: words(said, fold),
     names: clips.map((c) => {

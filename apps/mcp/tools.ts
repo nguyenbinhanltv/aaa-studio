@@ -255,7 +255,7 @@ export const TOOLS: Tool[] = [
         open: link(id),
         agents: now?.agents,
         next:
-          'read_page with page "docs/studio/agents.md" says how to do the usual tasks and what is never an agent\'s to do. ' +
+          'read_page with page "docs/studio/agents.md" says what is never an agent\'s to do, and names the short page for each kind of work. ' +
           (now?.agents === 'edit' ? 'The user lets agents change this project; each change can be undone.' : reached().lookOnly),
       }
     },
@@ -281,8 +281,8 @@ export const TOOLS: Tool[] = [
     name: 'find',
     title: 'Find by name',
     description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it, of a sound the "level" that set_sound_levels takes.',
-    input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "cau lua" (fireball).'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
-    example: { words: 'cau lua' },
+    input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "ice lance".'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
+    example: { words: 'fireball' },
     output: z.strictObject({
       project: z.string(),
       ...paged,
@@ -500,7 +500,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'read_page',
     title: 'Read the documents',
-    description: 'The documents about using the Studio. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.',
+    description: 'The documents about using the Studio. Without a page: the list. Begin with "docs/studio/agents.md": it is short, and names the short page for each kind of work. A long page answers with its headings: ask again with one of them.',
     input: z.object({ page: z.string().max(120).optional().describe('A path from the list, such as "docs/studio/agents.md".'), heading: z.string().max(200).optional().describe('Only the part under this heading.') }),
     example: { page: 'docs/studio/agents.md' },
     output: z.strictObject({

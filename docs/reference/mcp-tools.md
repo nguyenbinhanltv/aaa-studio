@@ -66,12 +66,12 @@ Looks for words in the ids and names of everything a project contains, clips too
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `words`, needed | string | All of them must fit, such as "parry" or "cau lua" (fireball). |
+| `words`, needed | string | All of them must fit, such as "parry" or "ice lance". |
 | `list` | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters", "clips" | Only in this list. |
 | `page` | integer | Long lists come in pages, from 1. |
 | `project` | string | Its id; left out, the one studio_start names. |
 
-For example `{"words":"cau lua"}`.
+For example `{"words":"fireball"}`.
 
 Answers: `project`, `total`, `page`, `pages`, `found`.
 
@@ -218,7 +218,7 @@ Answers: `project`, `total`, `page`, `pages`, `characters`, `request`.
 
 ### read_page
 
-The documents about using the Studio. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.
+The documents about using the Studio. Without a page: the list. Begin with "docs/studio/agents.md": it is short, and names the short page for each kind of work. A long page answers with its headings: ask again with one of them.
 
 | Takes | Form | Meaning |
 |---|---|---|
