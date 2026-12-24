@@ -114,7 +114,7 @@ export function timelineLanes(
     tracks.set(kind, track);
     return h("div", { class: "ui-lane", role: "group", "aria-label": label, data: { hook: "lane", kind } }, h("span", { data: { hook: "lane-label" }, class: "ui-lane-label" }, h("i", { class: "ui-lane-key", data: { hook: "lane-key", kind } }), label), track);
   });
-  const playhead = h("div", { class: "ui-playhead", "aria-hidden": "true" });
+  const playhead = h("div", { data: { hook: "playhead" }, class: "ui-playhead", "aria-hidden": "true" });
   // U3.3: the scrub, in frames, over the ruler and the tracks (under the marks, styles/dock.css). A drag sends many
   // input events between two frames: only the last is sought, once, in the next animation frame.
   let pending = -1;

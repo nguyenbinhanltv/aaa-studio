@@ -9,12 +9,14 @@
 //   canvas    the sound workspace's wave is drawn again in the new theme's colour
 //   palette   Ctrl+K offers the three choices
 //   contrast  in Windows' high contrast, dark and light, what is chosen, on or found has a ground of its own and words that
-//             read on it: the workspace, the tab, the clip, Lặp, the palette's row and the letters that matched
+//             read on it: the workspace, the tab, the clip, Lặp, the palette's row and the letters that matched; what is a
+//             ground and nothing else is drawn: a mark and its key, the playhead, a level's track, a bar that fills, a thumb
 // Writes <buildDir>/studio-ui-theme.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { demoURL } from './demo-url.mjs'
+import { decoder } from './stage-corners.mjs'
 
 const KEY = 'aaa_studio_theme_v1'
 
@@ -176,6 +178,22 @@ export async function theme({ open, browser, base, outDir, errors }) {
     const least = Math.min(...words.map((x) => { const [a, b] = [lum(getComputedStyle(x).color), lum(ground(x))].sort((p, q) => q - p); return (a + 0.05) / (b + 0.05) }))
     return { apart: ground(e) !== ground(e.parentElement), reads: !words.length || least >= 4.5 }
   }, sel)
+  // Is a part there in the picture? One pixel of it against one of the ground beside it, off by so many px.
+  const decode = await decoder(browser)
+  const drawn = async (parts) => {
+    const got = {}
+    for (const [name, sel, fx, fy, dx, dy] of parts) {
+      const e = page.locator(sel).filter({ visible: true }).first()
+      await e.evaluate((x) => x.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await page.waitForTimeout(150)
+      const at = await e.boundingBox(), img = await decode(await page.screenshot())
+      const pixel = (x, y) => { const i = (Math.floor(y) * img.w + Math.floor(x)) * 4; return img.data.slice(i, i + 3) }
+      const x = at.x + at.width * fx, y = at.y + at.height * fy, a = pixel(x, y), b = pixel(x + dx, y + dy)
+      got[name] = Math.max(...a.map((v, c) => Math.abs(v - b[c]))) > 100
+    }
+    return got
+  }
+  await ev(() => { const tl = window.__studio.tl; window.__studio.ui.show('dock:timeline'); tl.pick('Hiyuki_Violet'); tl.seek(0.5) })
   report.contrast = {}
   for (const colorScheme of ['dark', 'light']) {
     await page.emulateMedia({ colorScheme, forcedColors: 'active' })
@@ -195,6 +213,24 @@ export async function theme({ open, browser, base, outDir, errors }) {
     const good = { apart: true, reads: true }
     assert.deepEqual(got, { workspace: good, tab: good, clip: good, loop: good, row: good, found: true }, 'high contrast hides what is chosen or found, ' + colorScheme)
     await page.keyboard.press('Escape')
+    await page.waitForTimeout(300)
+    const lanes = await drawn([
+      ['mark', '#studio [data-hook="lane-mark"][data-kind="hit"]', 0.5, 0.5, 0, -11],
+      ['key', '#studio [data-hook="lane-key"][data-kind="hit"]', 0.5, 0.5, 0, -8],
+      ['playhead', '#studio [data-hook="playhead"]', 0.5, 0.5, 5, 0],
+    ])
+    await ev(() => window.__studio.ui.kit())
+    await page.waitForSelector('[data-kit="slider"] input[type="range"]')
+    await page.waitForTimeout(400)
+    const kit = await drawn([
+      ['level', '[data-kit="slider"] input[type="range"]', 0.1, 0.5, 0, -8],
+      ['switch', '[data-kit="toggle"] [role="switch"][aria-checked="true"]', 0.72, 0.5, -14, 0],
+      ['bar', '[data-kit="bits"] [role="progressbar"]', 0.1, 0.5, 0, 7],
+    ])
+    report.contrast[colorScheme + ' drawn'] = { ...lanes, ...kit }
+    assert.deepEqual(report.contrast[colorScheme + ' drawn'], { mark: true, key: true, playhead: true, level: true, switch: true, bar: true }, 'high contrast leaves out what is a ground alone, ' + colorScheme)
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-kit="slider"]', { state: 'hidden' })
   }
   await page.emulateMedia({ colorScheme: 'light', forcedColors: 'none' })
 

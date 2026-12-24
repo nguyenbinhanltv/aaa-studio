@@ -61,7 +61,9 @@ aside button:focus-visible {
     forced-color-adjust: none;
     color: HighlightText !important;
     background-color: Highlight !important;
-    & :not(img, canvas) {
+    border-color: Highlight !important;
+    box-shadow: none !important;
+    & :not(img, canvas, .ui-switch-thumb) {
       color: inherit !important;
       background-color: transparent !important;
     }
@@ -72,6 +74,45 @@ aside button:focus-visible {
       color: ButtonText !important;
       background-color: ButtonFace !important;
     }
+  }
+  /* What is a ground and nothing else: the marks of the timeline and of the bar, the playhead, a level's track, a bar that
+     fills, a switch's thumb. Each kind of mark has its own shape, so one colour does for all. */
+  :is(.ui-lane-mark, .ui-lane-key, .ui-playhead, .st-tl-mark, .st-tl-tick, .ui-slider, .ui-progress, .ui-switch-thumb) {
+    forced-color-adjust: none;
+    --foreground: CanvasText;
+    --muted-foreground: CanvasText;
+    --accent: Canvas;
+    --st-surface-1: Canvas;
+    --st-surface-2: Canvas;
+    --st-focus: CanvasText;
+    --st-highlight: Highlight;
+    --st-tick-hit: CanvasText;
+    --st-tick-swing: CanvasText;
+    --st-tick-cut: CanvasText;
+    --st-tick-stop: CanvasText;
+    --st-tick-cancel: CanvasText;
+    --st-tick-note: CanvasText;
+    --st-tick-phase: CanvasText;
+    --st-foot-l: CanvasText;
+    --st-foot-r: CanvasText;
+  }
+  .ui-slider::-webkit-slider-runnable-track {
+    box-shadow: 0 0 0 1px CanvasText;
+  }
+  .ui-slider::-moz-range-track {
+    box-shadow: 0 0 0 1px CanvasText;
+  }
+  .ui-progress {
+    outline: 1px solid CanvasText;
+  }
+  .ui-progress-bar {
+    background: Highlight !important;
+  }
+  .ui-switch-thumb {
+    background: CanvasText !important;
+  }
+  [aria-checked="true"] > .ui-switch-thumb {
+    background: HighlightText !important;
   }
 }
 }
