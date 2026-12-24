@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md). [AX8 to AX12](#next-one-sentence-is-enough), approved on 2026-12-24 with their three proposals, are done on macOS; the site's page and the tools on the server wait for a deploy, and the ten sentences for a try on Windows.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md). [AX8 to AX12](#next-one-sentence-is-enough), approved on 2026-12-24 with their three proposals, are done on macOS and on the site since the evening of 2026-12-24; the ten sentences wait for a try on Windows.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
