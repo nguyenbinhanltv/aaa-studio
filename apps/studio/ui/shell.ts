@@ -556,14 +556,14 @@ export function studioShell(o: {
     wsNow.set(id);
   }
   /** F6: the first control of the next region that has one (Shift+F6: the one before); in the browser and the rail the
-   *  list, not the button of the head before it. */
+   *  list, not the buttons of the head before it. */
   function focusRegion(by: 1 | -1) {
     const order = [top, rail, browser, viewport, transport, inspector, dock, status].filter((r) => !r.hidden && tabbables(r).length);
     if (!order.length) return;
     const at = order.findIndex((r) => r.contains(document.activeElement));
     const to = at < 0 ? (by > 0 ? 0 : order.length - 1) : (at + by + order.length) % order.length;
     const stops = tabbables(order[to]);
-    (stops.find((e) => e !== link && e !== project) ?? stops[0]).focus();
+    (stops.find((e) => e !== ask && e !== link && e !== project) ?? stops[0]).focus();
   }
 
   setWs(ws);
