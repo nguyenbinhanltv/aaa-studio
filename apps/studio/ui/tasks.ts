@@ -8,7 +8,7 @@
 // command is off (`job()`) and its button locked (progress.ts lockWhileBusy). A `background` task only reports work done
 // elsewhere (the agent's request in Xưởng nhân vật, which may run for many minutes): it shows a bar and Dừng, locks nothing.
 import { t } from "../lang";
-import { computed, signal, type Read, type Signal } from "./store";
+import { computed, effect, signal, type Read, type Signal } from "./store";
 import { commands, type Command } from "./commands";
 
 export type TaskKind = "exclusive" | "background";
@@ -32,6 +32,14 @@ export const tasks: Read<Task[]> = list;
 export const busy: Read<Task | null> = computed(() => list().find((t) => t.kind === "exclusive") ?? null);
 /** Why an exclusive job cannot start now, in a few words (a command's `why`, a locked button's title). */
 export const busyWhy = (task = busy()) => (task ? t("{label} is running: wait for it or press Stop.", { label: task.label }) : undefined);
+/** The line of a place that is still empty and asks for a press. While a job runs those buttons are locked: it says so then. */
+export function asks(line: string): Text {
+  const node = document.createTextNode(line);
+  effect(() => {
+    node.data = busyWhy() ?? line;
+  });
+  return node;
+}
 
 let next = 0;
 export function startTask(label: string, total: number, kind: TaskKind = "exclusive"): Task {

@@ -20,7 +20,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button, lookAs } from "./ui/button";
 import { effect, type Read } from "./ui/store";
-import { job, startTask, type Task } from "./ui/tasks";
+import { asks, job, startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
 import { dialog } from "./ui/dialog";
 import { dataTable, measure } from "./ui/table";
@@ -141,7 +141,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     id: "compare",
     label: t("Difference from the baseline by step"),
     class: "lab-table",
-    empty: HOW,
+    empty: asks(HOW),
     columns: [
       { id: "step", label: t("Step"), title: t("Fixed 1/60 s steps since the move began"), num: true, value: (r) => r.step, cell: (r) => String(r.step) },
       { id: "t", label: t("Time"), title: t("Seconds since the move began"), num: true, value: (r) => r.step, cell: (r) => measure(r.step / 60, 2, "s") },

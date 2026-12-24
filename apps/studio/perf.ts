@@ -6,7 +6,7 @@ import * as T from "three";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
-import { job } from "./ui/tasks";
+import { asks, job } from "./ui/tasks";
 import { h } from "./ui/dom";
 import { computed, effect, every, signal, text, type Read } from "./ui/store";
 import { button, offWhy } from "./ui/button";
@@ -359,7 +359,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     id: "perf",
     label: t("Measurements of each move"),
     class: "lab-table",
-    empty: t("No measurements yet. Press a move in the move list, or Measure all."),
+    empty: asks(t("No measurements yet. Press a move in the move list, or Measure all.")),
     columns: [
       // The item is in the row's tooltip: the name column stays short.
       { id: "move", label: t("Move"), value: (c) => c.label.split(" · ").slice(1).join(" · ") || c.label },

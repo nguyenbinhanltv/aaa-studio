@@ -32,7 +32,7 @@ import { emptyState } from "./ui/bits";
 import { button, offWhy } from "./ui/button";
 import { pressed, selectField } from "./ui/field";
 import { dataTable, int, measure as unit } from "./ui/table";
-import { job, startTask } from "./ui/tasks";
+import { asks, job, startTask } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
 import { effect, type Read } from "./ui/store";
 import { tokenColour } from "./ui/token-colour";
@@ -531,7 +531,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const table = dataTable<FootLock>({
     id: "footlocks",
     label: t("Foot contacts"),
-    empty: t("Turn on Foot lock and play the clip through once, or press Take every frame."),
+    empty: asks(t("Turn on Foot lock and play the clip through once, or press Take every frame.")),
     columns: [
       { id: "foot", label: t("Foot"), value: (l) => l.foot, cell: (l) => FOOT[l.foot] },
       { id: "from", label: t("From"), title: t("First frame of the contact"), num: true, value: (l) => l.from, cell: (l) => int(Math.round(l.from * fps())) },
