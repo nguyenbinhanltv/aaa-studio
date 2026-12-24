@@ -222,6 +222,15 @@ An agent looks with the read key. It changes something with the agent key, in a 
 | [pictures.ready](#picturesready) | `GET /__studio/projects/{project}/qa` | - | never | Tells the Studio that this server keeps its test pictures. |
 | [pictures.keep](#pictureskeep) | `POST /__studio/projects/{project}/qa/file` | - | never | Keeps a test picture or a test bundle of the Studio under `work/<project>/qa/`. |
 
+### Windows open to agents
+
+| Call | Address | Key | Agent | What it is for |
+|---|---|---|---|---|
+| [windows.list](#windowslist) | `GET /__studio/windows` | - | look | The windows of the Studio the user opened to agents. Only the user opens one, in the window itself. |
+| [windows.call](#windowscall) | `POST /__studio/windows/call` | - | look | Has an open window tell where it is, open a place, run a command, take a picture or measure a frame, and waits for its answer. |
+| [windows.line](#windowsline) | `GET /__studio/windows/line` | - | never | The line of a window the user opened to agents: the calls come down it. |
+| [windows.answer](#windowsanswer) | `POST /__studio/windows/answer` | - | never | A window answers a call. |
+
 ## Each call
 
 #### health
@@ -2216,6 +2225,83 @@ What each model of the project costs (triangles, textures, bones) beside its bud
 GET /__studio/projects/my-game/assets
 
 {"manifest":{"schema":"studio-manifest/1"},"budgets":null}
+```
+
+#### windows.list
+
+`GET /__studio/windows`, on the Studio's server
+
+The windows of the Studio the user opened to agents. Only the user opens one, in the window itself.
+
+- Get `{ window: string, project: string, busy: boolean }[]`
+- Refused with 403: The call did not come from the Studio's page or a program of this computer.
+
+```http
+GET /__studio/windows
+
+[{"window":"w1","project":"my-game","busy":false}]
+```
+
+#### windows.call
+
+`POST /__studio/windows/call`, on the Studio's server
+
+Has an open window tell where it is, open a place, run a command, take a picture or measure a frame, and waits for its answer. What each takes is under the tools window_state, window_open, window_run, take_picture and window_cost. A window does one call at a time. The user ends it with Esc; a call that waits then answers 409, and is not to be tried again.
+
+- Send `{ does: "state" | "open" | "run" | "picture" | "cost", args?: object, by?: string, window?: string, project?: string }`
+  - `by`: The name of your program, for the user to read in the window.
+  - `window`: Which one, where several are open.
+  - `project`: Only a window with this project.
+- Get `{ window: string, answer: any, picture?: string }`
+  - `window`: "w" and a number; a window has a new one each time it is opened to agents.
+  - `picture`: A JPEG, base64.
+- Refused with 400: It names nothing a window does.
+- Refused with 403: The call did not come from the Studio's page or a program of this computer.
+- Refused with 404: No window is open to agents, or none with this project.
+- Refused with 409: The window did not do it, and why; the user stopped you; or several windows are open and the call names none.
+- Refused with 413: The call is longer than 256 KB.
+- Refused with 504: The window has not finished: it loads, or sleeps in the background.
+
+```http
+POST /__studio/windows/call
+{"does":"open","args":{"item":"knight","clip":"attack-light-1","frame":20},"by":"Codex"}
+
+{"window":"w1","answer":{"project":"my-game","workspace":"animation","item":{"id":"knight","name":"Knight"},"clip":{"name":"attack-light-1","frame":20,"frames":42,"fps":30,"playing":false}}}
+```
+
+#### windows.line
+
+`GET /__studio/windows/line`, on the Studio's server
+
+The line of a window the user opened to agents: the calls come down it.
+
+- Get Server-Sent Events: `window` with its id, `call` with what to do, `drop` for a call nobody waits for any more.
+- Refused with 400: It names no project.
+- Refused with 403: The call did not come from the Studio's page or a program of this computer.
+- Refused with 409: Three windows are open to agents already.
+
+```http
+GET /__studio/windows/line?project=my-game
+```
+
+#### windows.answer
+
+`POST /__studio/windows/answer`, on the Studio's server
+
+A window answers a call.
+
+- Send `{ call: string, answer?: any, picture?: string, error?: string }`
+  - `picture`: A JPEG, base64.
+- Get `{ ok: true }`
+- Refused with 403: The call did not come from the Studio's page or a program of this computer.
+- Refused with 404: Nobody waits for this call.
+- Refused with 413: The answer is longer than 16 MB.
+
+```http
+POST /__studio/windows/answer
+{"call":"6f1c2b7e-3a7d-4a51-9a55-0f3d6a3f8c11","answer":{"project":"my-game"}}
+
+{"ok":true}
 ```
 
 #### pictures.ready

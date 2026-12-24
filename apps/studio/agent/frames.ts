@@ -1,0 +1,89 @@
+// A window nobody looks at draws no frames: the browser keeps back requestAnimationFrame of a tab in the background, and
+// Chrome of a window another one covers, as the user's terminal does while an agent works. Everything of the Studio
+// moves with those frames: a model being put on stage, an effect being built, the picture itself. So while a window is
+// open to agents its frames come from here: the browser's own as long as it is seen, and a worker's clock while it is
+// not and an agent's call runs. A window that is not seen and has no call rests, as before.
+const PACE = 16;
+
+export function ownFrames() {
+  const ask = window.requestAnimationFrame,
+    drop = window.cancelAnimationFrame;
+  const waiting = new Map<number, FrameRequestCallback>();
+  // Above every number the browser gives, so each finds its own again.
+  let next = 1e9,
+    asked = 0,
+    working = false,
+    clock: Worker | null = null,
+    ticking = false,
+    at = 0;
+  const run = (now: number) => {
+    // The two clocks differ by a moment: no frame is before the last one.
+    at = Math.max(at, now);
+    const all = [...waiting];
+    waiting.clear();
+    for (const [, f] of all)
+      try {
+        f(at);
+      } catch (e) {
+        reportError(e);
+      }
+  };
+  const shown = () => {
+    if (!asked) asked = ask.call(window, (now) => ((asked = 0), run(now)));
+  };
+  function tick() {
+    if (ticking || !working || !document.hidden) return;
+    if (!clock) {
+      const url = URL.createObjectURL(new Blob([`onmessage = () => setTimeout(postMessage, ${PACE}, 0)`], { type: "text/javascript" }));
+      clock = new Worker(url);
+      URL.revokeObjectURL(url);
+      clock.onmessage = () => {
+        ticking = false;
+        if (working && document.hidden) run(performance.now());
+        wake();
+      };
+    }
+    ticking = true;
+    clock.postMessage(0);
+  }
+  /** Whoever waits for a frame gets one, from where frames come now. */
+  function wake() {
+    if (!waiting.size) return;
+    // Asked of the browser too: it gives it when the window is seen again.
+    shown();
+    tick();
+  }
+  // Covered in the middle of a call: what waits for the browser's frame would wait for the user.
+  document.addEventListener("visibilitychange", wake);
+  window.requestAnimationFrame = (f) => {
+    waiting.set(++next, f);
+    wake();
+    return next;
+  };
+  window.cancelAnimationFrame = (id) => void (waiting.delete(id) || drop.call(window, id));
+  return {
+    /** An agent's call runs, or no longer. */
+    work(on: boolean) {
+      working = on;
+      if (on) wake();
+    },
+    /** The browser's own frames again. */
+    end() {
+      working = false;
+      clock?.terminate();
+      document.removeEventListener("visibilitychange", wake);
+      window.requestAnimationFrame = ask;
+      window.cancelAnimationFrame = drop;
+      for (const [, f] of waiting) ask.call(window, f);
+      waiting.clear();
+      if (asked) drop.call(window, asked);
+    },
+  };
+}
+
+/** Until `n` frames were drawn. */
+export const frames = (n = 1) =>
+  new Promise<void>((done) => {
+    const go = () => (n-- > 0 ? requestAnimationFrame(go) : done());
+    go();
+  });

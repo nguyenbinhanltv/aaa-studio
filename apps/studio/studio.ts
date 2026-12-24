@@ -33,6 +33,7 @@ import { httpAvatarApi } from "./avatar/api";
 import { mockAvatarApi } from "./avatar/mock";
 import { activeProject } from "./project/storage";
 import { skillRows, skillViewer } from "./skill-viewer";
+import { agentKey, closeToAgents } from "./agent/state";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/practice";
 import { bind, commands } from "./ui/commands";
@@ -53,6 +54,7 @@ import { shellHost, type ShellHost } from "./project/host";
 import { workspaceAccess } from "./project/capabilities";
 import { renderHooks } from "./renderhooks";
 // The parts mount() puts together (U4.2), each with its own state and a named list of what it takes from the others.
+import { agentWindow } from "./mount/agent";
 import { itemBrowser } from "./mount/browser";
 import { stageCast } from "./mount/cast";
 import { characterWorkspace } from "./mount/character";
@@ -328,7 +330,7 @@ export function mount(session: ProjectSession) {
   themeCommands();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, first: agentKey, shell });
   // The commands every page has (apps/studio/mount/commands.ts): sound, undo, the guide, Esc, the fight's keys, R.
   session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
   ref = studioRefVideo(refPane, shell, {
@@ -516,10 +518,22 @@ export function mount(session: ProjectSession) {
   // ---- Studio v2 A5: the Perf HUD and the testing tools (apps/studio/perfhud.ts, apps/studio/qa.ts) --------------------
   const hud = perfHud(perf, sh.status);
   const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
+  // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
+  const agent = agentWindow({
+    project: session.project.id,
+    sh, tl, cast, cam, moves, placed, perf,
+    state: { snapshot: () => read(), restore: (s) => stateApi.restore(s), link: () => stateApi.link() },
+    frame: qa.frame,
+    hush: (on) => session.caps.audio?.hush?.(on),
+    writing: () => notes.writing,
+    playing: () => control.captured,
+  });
+  session.own(commands.add(...agent.commands));
+  session.own(() => void closeToAgents());
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
   rows.chips();
   Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });
-  Object.assign((window as unknown as { __studio: object }).__studio, { qa });
+  Object.assign((window as unknown as { __studio: object }).__studio, { qa, agent: agent.call });
   Object.assign((window as unknown as { __studio: object }).__studio, testHandle({ hooks, faults }));
 
   // ---- Studio v2 A4: the Kỹ năng tab's test handle (apps/studio/vfx/skill.ts) ----------------------------------------

@@ -1,5 +1,6 @@
 // The shell's own commands; taken out of apps/studio/studio.ts (U4.2). mount() adds them beside those of the other parts,
 // in the order Ctrl+K lists them.
+import { closeToAgents } from "../agent/state";
 import { t } from "../lang";
 import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
@@ -56,6 +57,8 @@ export function pageCommands(o: {
         else if (tree.clear() || tl.clearFind() || clearSearch()) return;
         // Studio v2 L4: Esc closes floating layers only ("Cảnh", "Âm thanh", the browser where it floats); panels stay.
         else if (sh.closeFloating()) return;
+        // Between two calls of an agent too: while the window is open to it, Esc on the bare stage closes the window to it.
+        else if (closeToAgents("stopped")) return;
         // Nothing floating: the focus goes back to the stage. Already there, an effect tried on it gives way to the grid of
         // Thư viện VFX (mount/library.ts says when). In Xưởng nhân vật an image open large is the stage: it gives way to all
         // the images.
