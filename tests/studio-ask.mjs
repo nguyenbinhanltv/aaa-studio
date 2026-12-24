@@ -111,7 +111,8 @@ try {
     if (!wants(lang)) continue
     const w = WORDS[lang]
     const p = await page('?project=studio-demo&ws=animation&item=hiyuki&clip=HYK_H1&t=0.3333', { lang })
-    const inspector = p.locator('[data-ui="inspector"] [data-cmd="agent.ask"]')
+    // The effect's own button; the rows of the notes have one each.
+    const inspector = p.locator('[data-ui="inspector"] [data-cmd="agent.ask"]:not([data-note] *)')
     if (lang === 'vi' || !wants('vi')) for (const n of Object.values(NOTES)) {
       const r = await p.evaluate(async ([url, note]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) })).status, [`/__studio/projects/${P}/notes`, { created: at, updated: at, status: 'new', history: [{ at, status: 'new' }], ...n }])
       assert.equal(r, 200)
