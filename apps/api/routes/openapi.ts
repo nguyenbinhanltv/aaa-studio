@@ -164,7 +164,7 @@ function described(list: RouteName[], site?: string, group?: GroupId): Json {
     tags: [...new Set(list.map((n) => ROUTES[n].group))].map((name) => ({ name })),
     paths,
     components: {
-      securitySchemes: site ? { key: { type: 'http', scheme: 'bearer', description: `A key made on ${site}/programs. It opens the projects chosen there, for looking or for editing too.` } } : { session: { type: 'http', scheme: 'bearer', description: 'The key in <AAA_HOME>/sessions/<project>/<owner|read|worker>.key. The API writes new ones each time it starts.' } },
+      securitySchemes: site ? { key: { type: 'http', scheme: 'bearer', description: `A key made on ${site}/programs. It opens the projects chosen there, for looking or for editing too.` } } : { session: { type: 'http', scheme: 'bearer', description: 'The key in <AAA_HOME>/sessions/<project>/<owner|agent|read|worker>.key. The API writes new ones each time it starts.' } },
       schemas: shapes,
     },
     'x-refusals': Object.fromEntries(Object.entries(codes).sort(([a], [b]) => a.localeCompare(b))),
