@@ -8,6 +8,8 @@
 //   keep      a reload keeps the choice, and another open tab follows it; Theo máy leaves nothing behind in the storage
 //   canvas    the sound workspace's wave is drawn again in the new theme's colour
 //   palette   Ctrl+K offers the three choices
+//   contrast  in Windows' high contrast, dark and light, what is chosen, on or found has a ground of its own and words that
+//             read on it: the workspace, the tab, the clip, Lặp, the palette's row and the letters that matched
 // Writes <buildDir>/studio-ui-theme.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -161,6 +163,40 @@ export async function theme({ open, browser, base, outDir, errors }) {
   await page.waitForTimeout(200)
   report.canvas = { dark, light: await ink() }
   assert(report.canvas.dark && report.canvas.light && report.canvas.dark !== report.canvas.light, 'the wave kept its colour: ' + JSON.stringify(report.canvas))
+
+  // ---- contrast
+  await ev(() => (window.__studio.ui.show('ws:animation'), window.__studio.ui.show('tab:clip')))
+  await page.waitForSelector('#studio [data-cmd="clip.play"][aria-current="true"]')
+  const reads = (sel) => ev((sel) => {
+    const e = [...document.querySelectorAll(sel)].find((x) => x.checkVisibility())
+    if (!e) return 'not there: ' + sel
+    const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number), lum = (c) => { const [r, g, b] = rgb(c).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+    const ground = (x) => { for (; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if ((rgb(c)[3] ?? 1) > 0) return c } return getComputedStyle(document.body).backgroundColor }
+    const words = [e, ...e.querySelectorAll('*')].filter((x) => [...x.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) && x.checkVisibility())
+    const least = Math.min(...words.map((x) => { const [a, b] = [lum(getComputedStyle(x).color), lum(ground(x))].sort((p, q) => q - p); return (a + 0.05) / (b + 0.05) }))
+    return { apart: ground(e) !== ground(e.parentElement), reads: !words.length || least >= 4.5 }
+  }, sel)
+  report.contrast = {}
+  for (const colorScheme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme, forcedColors: 'active' })
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('khung')
+    await page.waitForSelector('[data-hook="command-match"]')
+    const got = {}
+    for (const [name, sel] of Object.entries({
+      workspace: '#studio [data-ui="rail"] [aria-selected="true"]',
+      tab: '#studio [data-ui="inspector"] [role="tab"][aria-selected="true"]',
+      clip: '#studio [data-cmd="clip.play"][aria-current="true"]',
+      loop: '#studio [data-ui="transport"] [aria-pressed="true"]',
+      row: '[role="option"][aria-selected="true"]',
+    })) got[name] = await reads(sel)
+    got.found = (await reads('[role="option"][aria-selected="false"] [data-hook="command-match"]')).reads
+    report.contrast[colorScheme] = got
+    const good = { apart: true, reads: true }
+    assert.deepEqual(got, { workspace: good, tab: good, clip: good, loop: good, row: good, found: true }, 'high contrast hides what is chosen or found, ' + colorScheme)
+    await page.keyboard.press('Escape')
+  }
+  await page.emulateMedia({ colorScheme: 'light', forcedColors: 'none' })
 
   // ---- keep
   await run('theme.set', 'dark')

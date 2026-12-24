@@ -50,4 +50,28 @@ aside button:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* Windows' high contrast drops every ground and shadow, and with them what is on, chosen or open: it takes the system's
+   own pair for a selection. A control inside a chosen row keeps its own look. */
+@media (forced-colors: active) {
+  :is(#studio, .ui-portal, .st-note) :is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"])) {
+    /* The keyboard's ring is drawn on that ground, inside it. */
+    --st-focus: HighlightText;
+    --st-focus-offset: -4px;
+    forced-color-adjust: none;
+    color: HighlightText !important;
+    background-color: Highlight !important;
+    & :not(img, canvas) {
+      color: inherit !important;
+      background-color: transparent !important;
+    }
+    & :is(button, input, select, textarea):not([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"])) {
+      --st-focus: var(--ring);
+      --st-focus-offset: 1px;
+      forced-color-adjust: auto;
+      color: ButtonText !important;
+      background-color: ButtonFace !important;
+    }
+  }
+}
 }
