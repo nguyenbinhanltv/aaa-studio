@@ -20,6 +20,8 @@ spec:
         paths:
           - { path: /, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
           - { path: /vi, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
+          - { path: /agents, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
+          - { path: /vi/agents, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
           - { path: /robots.txt, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
           - { path: /sitemap.xml, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
           - { path: /landing, pathType: Prefix, backend: { service: { name: landing, port: { name: http } } } }

@@ -36,6 +36,7 @@ export function placedEffects(o: SceneHost & { /** Stop with the project. */ own
      *  once those that belong on the stage now are there. */
     api: {
       placed: () => scene?.list() ?? [],
+      without: (id: string) => scene?.without(id) ?? (() => {}),
       async settled() {
         // One frame, so that the item and the clip just chosen are known.
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));

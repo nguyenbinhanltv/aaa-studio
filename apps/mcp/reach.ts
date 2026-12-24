@@ -30,6 +30,10 @@ export interface Reach {
   here(): Promise<Answer<'index'>>
   /** The address of the Studio's page, for a link. */
   studio: string
+  /** Which Studio it is, for the user may have two: "on this computer", or the address of a hosted one. */
+  where: string
+  /** What the windows show that the user opened to agents: what "here" means when they say it. */
+  shown(by: string): Promise<string>
   /** The project that is meant when none is named, if the program was started for one. */
   project?: string
   /** The projects come from one person's account: what they made is meant before what came with the Studio. */

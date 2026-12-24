@@ -1,8 +1,9 @@
 // The Studio on a server (docs/planning/deploy.md). Two programs from one file:
 //
 //   node server.mjs landing   the front page, for everyone. It holds a small build of its own and nothing else: no store,
-//                             no Studio, no secret. `/` is English and `/vi` Vietnamese. Every link of the page that
-//                             opens the Studio is `/?project=…`, and goes to /studio.
+//                             no Studio, no secret. `/` is English and `/vi` Vietnamese; `/agents` and `/vi/agents` say how
+//                             to connect an agent. Every link of the page that opens the Studio is `/?project=…`, and goes
+//                             to /studio.
 //   node server.mjs studio    the Studio and its project store. With AAA_AUTH_SECRET it asks people itself who they are
 //                             (people.ts) and everybody works in an account of their own. Without it, it is for the one
 //                             person a login proxy lets through, and listens on 127.0.0.1 only: the proxy runs in the
@@ -103,7 +104,7 @@ function landing() {
     // query is another site's note on its own link.
     if (path === '/' && query && opensStudio(query)) return void res.writeHead(302, { Location: '/studio?' + query, 'Cache-Control': 'no-store' }).end()
     if (path === '/healthz') return void res.writeHead(200, { 'Cache-Control': 'no-store' }).end('ok')
-    const file = files.get(path === '/' ? '/index.html' : path === '/vi' ? '/vi.html' : path)
+    const file = files.get(path === '/' ? '/index.html' : ['/vi', '/agents', '/vi/agents'].includes(path) ? path + '.html' : path)
     if (!file) return void res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('Not found')
     // Cloudflare keeps a text file for as long as the domain's browser setting says, `no-cache` or not: a crawler then
     // reads last year's rules. It does keep to `no-store`.
