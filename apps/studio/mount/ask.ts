@@ -88,7 +88,8 @@ export function askAgent(o: {
       if (!(await stand(note.item))) return { place, hints };
       place.note.says = note.text;
       if (note.clip && !note.state?.fx) {
-        place.clip = clipOf(note.clip, note.clipName);
+        // The clips at hand are those of who stands on the stage; another's may have the same names.
+        place.clip = note.item === o.read().item ? clipOf(note.clip, note.clipName) : { name: note.clip, label: note.clipName };
         place.frame = note.frame;
       }
       place.link = projectLink({ item: note.item, clip: place.clip?.name, t: place.clip && note.t });
