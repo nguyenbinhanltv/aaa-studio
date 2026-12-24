@@ -21,11 +21,13 @@ function version() {
   return commit
 }
 /** The first thing to ask: names and addresses only, for here it takes no key. `base`: where the API begins; `keys`: where
- *  its keys are. */
-export const index = async (s: Tx, open: string[], base: string, keys: string) => ({
+ *  its keys are; `groups`: the parts of the description. */
+export const index = async (s: Tx, open: string[], base: string, keys: string, groups: Record<string, string>) => ({
   name: 'AAA Studio',
   version: version(),
   description: base + '/openapi.json',
+  part: base + '/openapi/{group}.json',
+  groups,
   keys,
   projects: await Promise.all(
     open.map(async (id) => {

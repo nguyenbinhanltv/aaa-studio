@@ -2,11 +2,12 @@
 // the local API and on the Studio's server alike; the handlers are the engine's own (avatar/server-*.mjs).
 import { z } from 'zod'
 import { digest } from '../db.ts'
-import { AT, HASH, route, time, whole, type Route } from './route.ts'
+import { AT, VRM, route, time, whole, type Route } from './route.ts'
 
 const A = '/studio-api/v1/projects/{project}/avatars'
 const at = (rest = '') => ({ api: A + rest, studio: A + rest })
 const C = 'c_4k2m9x1a'
+const COPY = 'c_9z8y7x6w'
 const R = 'r_7d3kq0z8pa'
 const M = 'm_0a1b2c3d4e'
 const URL = '/studio-api/v1/projects/my-game/avatars/' + C
@@ -133,13 +134,14 @@ const settings = Settings.extend({ dataDir: z.string() }).strict()
 const ok = z.strictObject({ ok: z.literal(true) })
 const text = (what: string) => z.string().describe(what)
 
-const row = { id: C, name: 'Knight', updatedAt: DAY, step: 'rig', level: 3, finished: false, job: null, thumb: { kind: 'none', url: null } }
+const row = { id: C, name: 'Knight', updatedAt: DAY, step: 'rig', level: 0, finished: false, job: null, thumb: { kind: 'none', url: null } }
 const about = { name: 'Knight', author: 'Maker', version: '1.0', contact: '', avatar: 'everyone', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' }
+const HEAD = 'head_2f8e6d1a-7c35-4b90-9e14-a6d0b7c3f528', BODY = 'body_91c4a7e3-5d28-4f06-b3a9-0e7d2c6f8b15'
 const zero = { x: 0, y: 0, z: 0 }
 const early = {
   id: C,
   updatedAt: DAY,
-  source: { url: URL + '/files/assets/source/front.png', width: 1024, height: 1536 },
+  source: { url: URL + '/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png', width: 1024, height: 1536 },
   features: 'Long hair',
   meshSource: 'tripo',
   images: { 'head-front': null },
@@ -152,8 +154,8 @@ const early = {
   placements: {},
   proportion: { bodyScale: 1, bodyOff: zero, headScale: 1, headOff: zero },
 }
-const asked = { id: R, characterId: C, kind: 'images', from: 'source', to: 'images', stage: 'copied', steps: ['Draw the head in 4 views', 'Register the images'], index: -1, line: '', progress: 0, error: null, input: { features: 'Long hair' }, createdAt: DAY, updatedAt: DAY }
-const versions = { id: C, name: 'Knight', status: 'active', current: 1, versions: [{ version: 1, hash: HASH, bytes: 904812, created: AT, url: URL + '/versions/1.vrm' }] }
+const asked = { id: R, characterId: C, kind: 'models', from: 'images', to: 'candidates', stage: 'copied', steps: ['Send the 8 images to Tripo', 'Generate the head mesh', 'Generate the body mesh', 'Receive and register the models'], index: -1, line: '', progress: 0, error: null, input: {}, createdAt: DAY, updatedAt: DAY }
+const versions = { id: C, name: 'Knight', status: 'active', current: 1, versions: [{ version: 1, hash: VRM, bytes: 904812, created: AT, url: URL + '/versions/1.vrm' }] }
 const BROKEN = ['broken', 'broken_file', 'missing_file'] as const
 const CHANGES = [...BROKEN, 'busy', 'conflict', 'locked'] as const
 
@@ -172,7 +174,7 @@ export const WORKSHOP = {
     status: 201,
     answer: Item,
     errors: ['invalid_name'],
-    example: { body: { name: 'Knight' }, answer: { ...row, step: 'source', level: 0 } },
+    example: { body: { name: 'Knight' }, answer: { ...row, step: 'source' } },
   }),
   'characters.import': route({
     ...LIST, ...WRITE, ...at('/import'), agent: 'never',
@@ -181,7 +183,7 @@ export const WORKSHOP = {
     status: 201,
     answer: Item,
     errors: ['invalid_kit'],
-    example: { answer: row },
+    example: { file: 'knight.charakit', answer: { ...row, id: 'c_5n3p7w2t', name: 'Knight' } },
   }),
   'characters.read': route({
     ...LIST, ...READ, ...at('/{character}'), method: 'GET', agent: 'never',
@@ -224,7 +226,7 @@ export const WORKSHOP = {
     status: 201,
     answer: Item,
     errors: ['invalid_name', ...BROKEN],
-    example: { params: { character: C }, body: {}, answer: { ...row, id: 'c_9z8y7x6w', name: 'Knight (copy)' } },
+    example: { params: { character: C }, body: {}, answer: { ...row, id: COPY, name: 'Knight (copy)' } },
   }),
   'characters.picture': route({
     ...LIST, ...WRITE, ...at('/{character}/thumbnail'), method: 'PUT', agent: 'never',
@@ -234,7 +236,7 @@ export const WORKSHOP = {
     body: { type: 'application/octet-stream', is: 'a picture (PNG, JPEG, WebP, GIF) or a short video (MP4, WebM), at most 100 MB' },
     answer: Item,
     errors: ['invalid_thumbnail', ...CHANGES],
-    example: { params: { character: C }, answer: { ...row, thumb: { kind: 'image', url: URL + '/files/thumb/custom.png?v=1' } } },
+    example: { params: { character: C }, query: { kind: 'custom' }, file: 'picture.png', answer: { ...row, thumb: { kind: 'image', url: URL + '/files/thumb/custom.png?v=1' } } },
   }),
   'characters.file': route({
     ...LIST, ...READ, ...at('/{character}/files/{path}'), method: 'GET', agent: 'never',
@@ -327,7 +329,7 @@ export const WORKSHOP = {
     body: { type: 'application/octet-stream', is: 'a PNG, JPEG or WebP, at most 20 MB' },
     answer: Early,
     errors: ['invalid_image', ...CHANGES],
-    example: { params: { character: C }, answer: early },
+    example: { params: { character: C }, file: 'front.png', answer: early },
   }),
   'steps.overlay': route({
     ...STEPS, ...OWN, ...at('/{character}/early/overlay/{image}'), method: 'PUT', agent: 'never',
@@ -336,7 +338,7 @@ export const WORKSHOP = {
     body: { type: 'image/png', is: 'the picture; an empty body removes it' },
     answer: ok,
     errors: [...CHANGES],
-    example: { params: { character: C, image: 'head-front' }, answer: { ok: true } },
+    example: { params: { character: C, image: 'head-front' }, file: 'marks.png', answer: { ok: true } },
   }),
   'steps.model': route({
     ...STEPS, ...OWN, ...at('/{character}/early/model/{part}'), method: 'PUT', agent: 'never',
@@ -346,7 +348,7 @@ export const WORKSHOP = {
     body: { type: 'application/octet-stream', is: 'a binary FBX without bones, at most 256 MB' },
     answer: Early,
     errors: ['bad_stage', 'rigged_model', 'bad_model', ...CHANGES],
-    example: { params: { character: C, part: 'head' }, answer: early },
+    example: { params: { character: C, part: 'head' }, file: 'head.fbx', answer: { ...early, meshSource: 'file', production: { phase: 'candidates', selected: { head: HEAD } }, candidates: { head: { id: HEAD, name: 'head.fbx' } } } },
   }),
   'steps.models': route({
     ...STEPS, ...OWN, ...at('/{character}/early/model'), agent: 'never',
@@ -354,7 +356,7 @@ export const WORKSHOP = {
     params: WHO,
     answer: Early,
     errors: ['bad_stage', 'not_ready', ...CHANGES],
-    example: { params: { character: C }, answer: early },
+    example: { params: { character: C }, answer: { ...early, meshSource: 'file', production: { phase: 'candidates', selected: { head: HEAD, body: BODY } }, candidates: { head: { id: HEAD, name: 'head.fbx' }, body: { id: BODY, name: 'body.fbx' } } } },
   }),
   'steps.info': route({
     ...STEPS, ...OWN, ...at('/{character}/info'), method: 'PATCH', agent: 'never',
@@ -399,7 +401,7 @@ export const WORKSHOP = {
     or: 200,
     answer: Item,
     errors: ['bad_stage', 'invalid_name', ...CHANGES],
-    example: { params: { character: C }, body: { from: 'images', copy: true, name: 'Knight 2' }, answer: { ...row, id: 'c_9z8y7x6w', name: 'Knight 2', step: 'images', level: 1 } },
+    example: { params: { character: C }, body: { from: 'images', copy: true, name: 'Knight 2' }, answer: { ...row, id: COPY, name: 'Knight 2', step: 'images', level: 1, thumb: { kind: 'image', url: `/studio-api/v1/projects/my-game/avatars/${COPY}/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png` } } },
   }),
 
   // ---- Requests to an agent ----
@@ -418,7 +420,7 @@ export const WORKSHOP = {
     or: 200,
     answer: z.strictObject({ request: Request, text: z.string() }),
     errors: ['bad_stage', 'request_busy', 'locked', 'not_ready', ...BROKEN],
-    example: { body: { characterId: C, kind: 'images' }, answer: { request: asked, text: '[AAA Studio] Knight …' } },
+    example: { body: { characterId: C, kind: 'models' }, answer: { request: asked, text: '[AAA Studio] Knight …' } },
   }),
   'requests.current': route({
     ...AGENT, ...READ, ...at('/requests/current'), method: 'GET', agent: 'look', remote: true,
@@ -432,7 +434,7 @@ export const WORKSHOP = {
     params: { request },
     body: { type: 'application/octet-stream', is: 'a PNG, JPEG or WebP' },
     answer: ok.extend({ name: z.string() }).strict(),
-    example: { params: { request: R }, answer: { ok: true, name: 'screen.png' } },
+    example: { params: { request: R }, file: 'screen.png', answer: { ok: true, name: 'screen.png' } },
   }),
   'requests.begin': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/begin'),
@@ -453,7 +455,7 @@ export const WORKSHOP = {
     example: {
       params: { request: R },
       body: {},
-      answer: { request: { ...asked, stage: 'lock' }, resumed: false, character: { id: C, name: 'Knight', folder: `<AAA_HOME>/projects/my-game/avatars/${C}`, project: `<AAA_HOME>/projects/my-game/avatars/${C}/project.json` }, title: 'Make the images', skills: ['character-images'], make: 'Make 8 images from the source picture …', attachments: [], language: 'en' },
+      answer: { request: { ...asked, stage: 'lock' }, resumed: false, character: { id: C, name: 'Knight', folder: `<AAA_HOME>/projects/my-game/avatars/${C}`, project: `<AAA_HOME>/projects/my-game/avatars/${C}/project.json` }, title: 'Mesh check', skills: ['tripo-agent-workflow'], make: 'Generate one head and one body from the 8 images …', attachments: [`<AAA_HOME>/projects/my-game/avatars/${C}/work/requests/${R}/screen.png`], language: 'en' },
     },
   }),
   'requests.progress': route({
@@ -463,7 +465,7 @@ export const WORKSHOP = {
     body: z.object({ step: z.unknown().optional(), steps: z.unknown().optional(), line: z.string().optional().describe('What it is doing, in a few words.') }),
     answer: ok.extend({ stage: z.string(), index: z.number().int(), progress: z.number() }).strict(),
     errors: ['request_done', 'cancelled', 'bad_stage'],
-    example: { params: { request: R }, body: { step: 1, line: 'Drawing the head' }, answer: { ok: true, stage: 'run', index: 0, progress: 0 } },
+    example: { params: { request: R }, body: { step: 1, line: 'Generating the head' }, answer: { ok: true, stage: 'run', index: 0, progress: 0 } },
   }),
   'requests.complete': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/complete'),
@@ -471,7 +473,7 @@ export const WORKSHOP = {
     params: { request },
     answer: ok.extend({ step: z.string().nullable() }).strict(),
     errors: ['request_done', 'cancelled', 'bad_stage', 'not_ready', ...CHANGES],
-    example: { params: { request: R }, answer: { ok: true, step: 'images' } },
+    example: { params: { request: R }, answer: { ok: true, step: 'candidates' } },
   }),
   'requests.fail': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/fail'),
@@ -498,7 +500,7 @@ export const WORKSHOP = {
     body: { type: 'application/octet-stream', is: 'the VRMA file' },
     status: 201,
     answer: z.strictObject({ id: z.string(), name: z.string(), url: z.string() }),
-    example: { query: { name: 'Wave' }, answer: { id: M, name: 'Wave', url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma` } },
+    example: { query: { name: 'Wave' }, file: 'wave.vrma', answer: { id: M, name: 'Wave', url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma` } },
   }),
   'motions.file': route({
     ...REST, ...READ, ...at('/motions/{motion}.vrma'), method: 'GET', agent: 'never',

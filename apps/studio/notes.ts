@@ -592,6 +592,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       act.append(button({ variant: "bare", cmd: "notes.accept", args: n.id }, "OK"), button({ variant: "bare", cmd: "notes.reopen", args: n.id }, t("Not yet", "button")));
     }
     if (rank(n) === 0) act.append(button({ variant: "bare", cmd: "notes.link", args: n.id, attrs: { title: t("Copy the address that opens the Studio at this note") } }, t("Copy the link")));
+    if (rank(n) === 0) act.append(button({ variant: "bare", cmd: "agent.ask", args: { note: n.id }, attrs: { title: t("Ask an agent about this note, or to do what it asks") } }, t("Ask an agent")));
     // Nothing to go back to and nothing left to fix: the note can only be closed.
     if (rank(n) === 1) act.append(button({ variant: "bare", cmd: "notes.dismiss", args: n.id }, t("Close the note")));
     if (act.childElementCount) el.append(act);

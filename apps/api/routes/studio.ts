@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { digest } from '../db.ts'
 import { CAPABILITIES } from '../registry.ts'
-import { HASH, LOCAL, route } from './route.ts'
+import { GAME, LOCAL, route } from './route.ts'
 
 const T = '/__studio/projects/{project}/'
 const tool = (rest: string) => ({ studio: T + rest, old: '/__studio/' + rest })
@@ -28,7 +28,7 @@ const Decision = z
     name: z.string().optional(),
   })
   .meta({ id: 'ProjectDecision', description: 'What the one registry says of a project (apps/api/registry.ts).' })
-const mine = { id: 'my-game', status: 'available', editable: true, capabilities: ['vfx-library', 'avatar'], http: 200, code: 'OK', message: '', kind: 'package', name: 'My game' }
+const mine = { id: GAME, status: 'available', editable: true, capabilities: ['vfx-library', 'avatar'], http: 200, code: 'OK', message: '', kind: 'package', name: 'My game' }
 
 const Entry = z.looseObject({ at: day, status: z.string(), text: z.string().optional() })
 export const Note = z
@@ -49,7 +49,9 @@ export const Note = z
   })
   .meta({ id: 'Note', description: 'A note the user wrote in the Studio on an item, often on a clip and a frame of it.' })
 export const SignedNote = Note.extend({ history: z.array(Entry.extend({ by: z.string().describe('"user" for the user, in the Studio.') })) }).meta({ id: 'SignedNote', description: 'A note with who wrote each entry.' })
-export const note = { id: NOTE, created: DAY, updated: DAY, status: 'new', text: 'The wrist bends too far', item: 'knight', itemName: 'Knight', history: [{ at: DAY, status: 'new' }], shot: `shots/${NOTE}.jpg` }
+export const note = { id: NOTE, created: DAY, updated: DAY, status: 'new', text: 'The wrist bends too far', item: 'hero', itemName: 'Hero', history: [{ at: DAY, status: 'new' }], shot: `shots/${NOTE}.jpg` }
+
+const { updated, shot, ...sent } = note
 
 export const NOTES = { group: 'Notes of the user' } as const
 const VFX = { group: 'Effect dossiers' } as const
@@ -74,7 +76,7 @@ export const STUDIO = {
     group: 'Projects', ...HERE, method: 'GET', studio: '/__studio/projects', agent: 'look',
     does: 'The projects made in the Studio, and no installed one; registry lists every project.',
     answer: z.array(z.strictObject({ id: z.string(), name: z.string(), models: z.number().int().describe('How many models it has.') })),
-    example: { answer: [{ id: LOCAL, name: 'My game', models: 2 }] },
+    example: { answer: [{ id: LOCAL, name: 'New game', models: 0 }] },
   }),
   'projects.read': route({
     group: 'Projects', ...HERE, method: 'GET', studio: '/__studio/projects/{project}', agent: 'look',
@@ -97,7 +99,7 @@ export const STUDIO = {
     body: z.object({ note: Note, image: z.string().optional().describe('The picture of the moment: a data: URL of a JPEG.') }),
     answer: Note,
     says: { ...LOCALLY, 400: 'The note has no text or a wrong id, or the picture is not a JPEG.' },
-    example: { body: { note }, answer: note },
+    example: { body: { note: sent, image: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' }, answer: note },
   }),
   'notes.studio.picture': route({
     ...NOTES, ...HERE, ...tool('notes/shots/{note}.jpg'), method: 'GET', agent: 'look',
@@ -124,7 +126,7 @@ export const STUDIO = {
     query: { id: dossier },
     answer: z.looseObject({ id: dossier, dir: z.string(), brief: z.string().nullable(), spec: z.unknown(), log: z.string().nullable(), steps: z.array(z.looseObject({ step: z.string(), title: z.string(), state: z.string() })), stills: z.array(z.string()), files: z.array(z.string()) }),
     says: { ...LOCALLY, 400: 'The id is not <character>/<effect>.', 404: NONE },
-    example: { query: { id: 'knight/slash' }, answer: { id: 'knight/slash', dir: 'work/vfx-ref/knight/slash', brief: '# VFX brief …', spec: null, log: null, steps: [{ step: '00', title: 'Brief', state: 'none' }], stills: [], files: ['brief.md'] } },
+    example: { query: { id: 'knight/slash' }, answer: { id: 'knight/slash', dir: '<this repository>/work/vfx-ref/knight/slash', brief: '# VFX brief …', spec: null, log: null, steps: [{ step: '00', title: 'Brief', state: 'none' }], stills: [], files: ['brief.md'] } },
   }),
   'effects.create': route({
     ...VFX, ...MINE, ...tool('vfx/effect'), method: 'POST', agent: 'edit',
@@ -150,7 +152,7 @@ export const STUDIO = {
     body: { type: 'text/plain', is: 'the text' },
     answer: Kept,
     says: { ...LOCALLY, 400: 'spec.json is not JSON.', 403: 'The path leaves the dossier, or the tab does not write this file.', 404: NONE },
-    example: { query: { path: 'knight/slash/spec.json' }, answer: { path: 'knight/slash/spec.json', kept: 'spec.r1.json' } },
+    example: { query: { path: 'knight/slash/spec.json' }, file: 'spec.json', answer: { path: 'knight/slash/spec.json', kept: null } },
   }),
   'effects.still': route({
     ...VFX, ...MINE, ...tool('vfx/file'), method: 'POST', agent: 'edit',
@@ -159,7 +161,7 @@ export const STUDIO = {
     body: { type: 'image/png', is: 'the picture' },
     answer: Kept,
     says: { ...LOCALLY, 400: 'The file is not a PNG.', 403: 'The path leaves the dossier, or is no still.', 404: NONE },
-    example: { query: { path: 'knight/slash/pose-12.png' }, answer: { path: 'knight/slash/pose-12.png', kept: null, bytes: 48213 } },
+    example: { query: { path: 'knight/slash/pose-12.png' }, file: 'pose.png', answer: { path: 'knight/slash/pose-12.png', kept: null, bytes: 48213 } },
   }),
   'effects.job.read': route({
     ...VFX, ...MINE, ...tool('vfx/job'), method: 'GET', agent: 'look',
@@ -174,7 +176,7 @@ export const STUDIO = {
     body: z.object({ tool: z.enum(['capture', 'measure', 'compare', 'audit']), args: z.array(z.string()).max(40) }),
     answer: RunningJob,
     says: { ...LOCALLY, 400: 'A flag or a path is not one the script takes.', 409: 'Another script runs, or another program measures frames.' },
-    example: { body: { tool: 'audit', args: ['knight/slash/trace.json'] }, answer: { state: 'running', tool: 'audit', args: ['work/vfx-ref/knight/slash/trace.json'], code: null, log: [] } },
+    example: { body: { tool: 'audit', args: ['work/vfx-ref/knight/slash/trace.json'] }, answer: { state: 'running', tool: 'audit', args: ['work/vfx-ref/knight/slash/trace.json'], code: null, log: [] } },
   }),
 
   budgets: route({
@@ -183,14 +185,14 @@ export const STUDIO = {
     query: { fresh: z.literal('1').optional().describe('Measure again first.') },
     answer: z.strictObject({ manifest: z.unknown(), budgets: z.unknown() }),
     says: LOCALLY,
-    example: { answer: { manifest: { schema: 'studio-manifest/1' }, budgets: null } },
+    example: { answer: { manifest: { schema: 'studio-manifest/1' }, budgets: { default: { kind: 'model', maxTexture: 2048 } } } },
   }),
   'windows.list': route({
     ...WINDOWS, ...MINE, method: 'GET', studio: '/__studio/windows', agent: 'look',
     does: 'The windows of the Studio the user opened to agents. Only the user opens one, in the window itself.',
     answer: z.array(z.strictObject({ window, project: z.string(), busy: z.boolean().describe('An agent works in it now.') })),
     says: LOCALLY,
-    example: { answer: [{ window: 'w1', project: 'my-game', busy: false }] },
+    example: { answer: [{ window: 'w1', project: GAME, busy: false }] },
   }),
   'windows.call': route({
     ...WINDOWS, ...MINE, method: 'POST', studio: '/__studio/windows/call', agent: 'look',
@@ -213,8 +215,8 @@ export const STUDIO = {
       504: 'The window has not finished: it loads, or sleeps in the background.',
     },
     example: {
-      body: { does: 'open', args: { item: 'knight', clip: 'attack-light-1', frame: 20 }, by: 'Codex' },
-      answer: { window: 'w1', answer: { project: 'my-game', workspace: 'animation', item: { id: 'knight', name: 'Knight' }, clip: { name: 'attack-light-1', frame: 20, frames: 42, fps: 30, playing: false } } },
+      body: { does: 'open', args: { item: 'hero', clip: 'hero_slash', frame: 40 }, by: 'Codex' },
+      answer: { window: 'w1', answer: { project: GAME, workspace: 'animation', item: { id: 'hero', name: 'Hero' }, clip: { name: 'hero_slash', frame: 40, frames: 78, fps: 60, playing: false } } },
     },
   }),
   'windows.line': route({
@@ -223,7 +225,7 @@ export const STUDIO = {
     query: { project: z.string() },
     answer: { type: 'text/event-stream', is: 'Server-Sent Events: `window` with its id, `call` with what to do, `drop` for a call nobody waits for any more' },
     says: { ...LOCALLY, 400: 'It names no project.', 409: 'Three windows are open to agents already.' },
-    example: { query: { project: 'my-game' } },
+    example: { query: { project: GAME } },
   }),
   'windows.answer': route({
     ...WINDOWS, ...MINE, method: 'POST', studio: '/__studio/windows/answer', agent: 'never',
@@ -231,7 +233,7 @@ export const STUDIO = {
     body: z.object({ call: z.string(), answer: z.unknown().optional(), picture: z.string().optional().describe('A JPEG, base64.'), error: z.string().optional() }),
     answer: z.strictObject({ ok: z.literal(true) }),
     says: { ...LOCALLY, 404: 'Nobody waits for this call.', 413: 'The answer is longer than 16 MB.' },
-    example: { body: { call: '6f1c2b7e-3a7d-4a51-9a55-0f3d6a3f8c11', answer: { project: 'my-game' } }, answer: { ok: true } },
+    example: { body: { call: '6f1c2b7e-3a7d-4a51-9a55-0f3d6a3f8c11', answer: { project: GAME } }, answer: { ok: true } },
   }),
   'pictures.ready': route({
     ...CHECK, ...HERE, ...tool('qa'), method: 'GET', agent: 'never',
@@ -248,6 +250,6 @@ export const STUDIO = {
     body: { type: 'application/octet-stream', is: 'the PNG or the JSON, at most 64 MB' },
     answer: z.strictObject({ file: z.string(), bytes: z.number().int(), sha256: digest }),
     says: { ...LOCALLY, 400: 'The name is not of that form, or the file is not a PNG.' },
-    example: { query: { name: '2026-12-24/knight-12.png' }, answer: { file: 'work/my-game/qa/2026-12-24/knight-12.png', bytes: 48213, sha256: HASH } },
+    example: { query: { name: '2026-12-24/pose-12.png' }, file: 'picture.png', answer: { file: 'work/my-game/qa/2026-12-24/pose-12.png', bytes: 48213, sha256: '3b0c1d7e5f9a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f3a5b7c9d1e3f4a6b8c' } },
   }),
 }

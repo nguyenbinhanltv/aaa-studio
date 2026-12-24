@@ -151,7 +151,7 @@ A person's programs work in their projects without a browser, in two ways, both 
 | Address | For | Opened by |
 |---|---|---|
 | `/mcp` | An agent: Claude, Claude Code, Codex. [The tools](../reference/mcp-tools.md) | The browser opens, the person signs in and chooses the projects. No key is copied |
-| `/api/v1` | A script of their own. [The calls marked for it](../reference/http-api.md) | A key made on the page, shown once |
+| `/api/v1` | A script of their own. [The calls marked **hosted**](../reference/http-api.md#which-call-does-what) | A key made on the page, shown once |
 
 - **A program looks. It changes something only with three yeses:** the person let this program edit (when it was made or connected, or later on the same page), their account has Premium, and the project is open to agents (in the Studio: panel **Assets**, **Agents**, **May edit**). Each refusal says which one is missing. When Premium ends the program looks again, and nothing the person chose is lost.
 - **What it can change:** names, sound levels, presets, notes and models, and a new project when it was given them all. Each change is told in the open Studio and can be undone there for as long as nobody changed the same thing since. Deleting for good, resetting, the rights of a model beyond **Only here**, the account and other people's projects have no address and no tool.

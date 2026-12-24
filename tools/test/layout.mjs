@@ -43,7 +43,9 @@ const index = read('docs/README.md')
 const seen = new Map()
 for (const f of all) {
   if (f.endsWith('.md') && f !== 'docs/README.md') {
-    check(index.includes('](' + relative('docs', f).split(sep).join('/') + ')'), 'Unlisted document: ' + f)
+    // docs/x/y.md may be listed on docs/x.md, the first page of its folder, instead of in the index.
+    const first = dirname(f).split(sep).join('/') + '.md'
+    check(index.includes('](' + relative('docs', f).split(sep).join('/') + ')') || (existsSync(join(root, first)) && read(first).includes('](' + relative(dirname(first), f).split(sep).join('/'))), 'Unlisted document: ' + f)
     const digest = createHash('sha256').update(read(f).trim().replaceAll('\r\n', '\n')).digest('hex')
     check(!seen.has(digest), 'Duplicate document: ' + f + ' and ' + seen.get(digest))
     seen.set(digest, f)
