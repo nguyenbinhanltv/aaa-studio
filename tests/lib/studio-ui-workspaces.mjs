@@ -8,6 +8,7 @@
 //             inspector and dock tabs that show are its contract's, and the tree lists every row of its kinds and no
 //             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in Thư viện SFX or VFX); Hoạt ảnh
 //             and Nhân vật do not list the same rows
+//             the browser's tab is named after the item, where the workspace shows one, then the workspace
 //   transport (UX5) the row under the picture shows where the contract says so: not in Xưởng nhân vật and Thư viện SFX, and
 //             in Thư viện VFX only while an effect is on it (the sample on, then a clip)
 //   charakuru Xưởng nhân vật (round A3, docs/planning/charakuru.md) lists the project's characters in the browser,
@@ -104,6 +105,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       inspector: tabs('inspector'),
       dock: tabs('dock'),
       crumb: document.querySelector('#studio [data-hook="crumb"]')?.textContent,
+      page: document.title,
       row: shown(document.querySelector('#studio [data-ui="transport"]')),
       coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
       ck: (() => {
@@ -124,6 +126,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     }
   })
   await ev(() => window.__studio.ui.show('panel:dock')); await wait(120)
+  const itemName = await ev(() => document.querySelector('#studio [data-hook="title"] strong').textContent)
   for (const [id, label] of ORDER) {
     await ev((id) => window.__studio.ui.show('ws:' + id), id); await wait(250)
     const p = await look()
@@ -132,6 +135,9 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     say(id.padEnd(9), 'parts', p.parts.join(','), '· rows', p.rows.length, '· inspector', p.inspector.join(', '), '· dock', p.dock.join(', '), '· stage', c.stage)
     assert.equal(c.id, id, 'ui.workspace() is not ' + id)
     assert.equal(p.crumb, label, 'the browser is not headed ' + label)
+    // The browser's own tab: the item first where the workspace shows one, then the workspace, the product last.
+    const shows = ['character', 'animation', 'vfx'].includes(id)
+    assert.equal(p.page, (shows ? itemName + ' · ' : '') + label + ' · AAA Studio', "the name of the browser's tab in " + label)
     // UX5: the transport row, by the contract; without it the picture takes its 40 px.
     assert.equal(c.transport, TRANSPORT[id], id + ': the contract\'s transport')
     assert.equal(p.row, c.transport === 'always', `${id}: the transport row ${p.row ? 'shows' : 'is hidden'}`)

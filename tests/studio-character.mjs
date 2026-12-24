@@ -537,7 +537,7 @@ try {
       await drag('dragEnter'); await drag('dragOver'); await page.waitForTimeout(150)
       const over = await veil()
       await drag('drop'); await page.waitForTimeout(2500)
-      const now = await ev(() => ({ item: document.title.split(' · ').at(-1), kind: window.__studio.state().item.split(':')[0], drawn: window.__studio.characters.model().meshes > 0, clips: window.__studio.tl.list().length, said: [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].at(-1)?.textContent ?? '' }))
+      const now = await ev(() => ({ item: document.title.split(' · ')[0], kind: window.__studio.state().item.split(':')[0], drawn: window.__studio.characters.model().meshes > 0, clips: window.__studio.tl.list().length, said: [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].at(-1)?.textContent ?? '' }))
       report.drop[name] = { over, after: await veil(), ws: await ev(() => document.documentElement.dataset.studioWs), tabs: page.context().pages().length, ...now }
     }
     // Where nothing takes a file.
@@ -733,7 +733,7 @@ try {
     const long = (report.long = {})
     for (const [name, buffer] of [[NAME, Buffer.from(sampleVRM({ name: 'Mẫu' }))], [FILE, renamed(clipGlb(), CLIP)]]) {
       await page.setInputFiles('#studio input[type=file][data-local]', { name, mimeType: 'model/gltf-binary', buffer })
-      await page.waitForFunction((n) => document.title.endsWith(n), name, { timeout: 20000 })
+      await page.waitForFunction((n) => document.title.startsWith(n + ' · '), name, { timeout: 20000 })
     }
     await page.waitForTimeout(500)
     /** Of the elements of `sel` that show: the text, and whether any of it is out of sight (its own box, or one round it, cuts it). */
