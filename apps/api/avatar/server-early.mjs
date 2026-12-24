@@ -100,6 +100,8 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
      // Another source starts over: meshes of the old one do not stay behind in the images step.
      if('meshSource' in body&&body.meshSource!==meshSourceOf(p)){
       if(progressOf(p).step!=='images')throw new StoreError('bad_stage','モデルの作り方は画像の工程で選びます。');
+      // The Studio's Ctrl+Z gives the user's files again, which a server does not take: they would be lost.
+      if(p.production)ownComputer(root);
       MODELS.undo(p);p.app.meshSource=body.meshSource;
      }
      if('turn' in body){
