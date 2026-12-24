@@ -13,7 +13,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {characterFolder,importCharacter,listCharacters} from '../../apps/api/avatar/store/characters.mjs';
-import {readProject,readProjectBytes,writeKit} from '../../apps/api/avatar/store/project-folder.mjs';
+import {readProject,kitBytes} from '../../apps/api/avatar/store/project-folder.mjs';
+import {characterIn} from '../../apps/api/avatar/store/folders.mjs';
 import {validId} from '../../apps/api/avatar/store/paths.mjs';
 import {cliProject,orExit,projectArg,ProjectChoiceError} from '../../tools/project-cli.mjs';
 import {avatarRoot,localIndex,projectAccess,syncIndex} from '../../apps/api/avatar/studio.mjs';
@@ -22,13 +23,12 @@ const USAGE='Usage: node pipelines/avatar/import-legacy.mjs [--project <id>] [--
 // The project: --project, AAA_PROJECT or the legacy package, accepted when the avatar routes accept it (projectAccess:
 // installed packages, projects made in this editor, and the stores AAA_PROJECTS lists), so the copy lands where the
 // Studio will list it.
+const asked=orExit(()=>projectArg().id),access=asked?await projectAccess(asked):null;
 const picked=orExit(()=>{
  try{return cliProject({tool:'import-legacy',fallback:'legacy',local:true});}
  catch(e){
   if(!(e instanceof ProjectChoiceError))throw e;
-  const {id,rest}=projectArg();
-  const access=id?projectAccess(id):null;
-  if(access?.status==='available')return {id,args:rest};
+  if(access?.status==='available')return {id:asked,args:projectArg().rest};
   throw e;
  }
 });
@@ -53,7 +53,7 @@ if(path.resolve(store).toLowerCase()===source.toLowerCase()||path.basename(path.
 // The project.json ids already in the store.
 async function copiedIds(){
  const known=new Map();
- for(const c of await listCharacters(store))try{known.set(JSON.parse((await readProjectBytes(characterFolder(c.id,store))).toString('utf8')).id,c.id);}catch{}
+ for(const c of await listCharacters(store))try{known.set(JSON.parse((await characterIn(store,c.id).state()).toString('utf8')).id,c.id);}catch{}
  return known;
 }
 
@@ -65,9 +65,7 @@ for(const id of ids){
   const {project:p}=await readProject(folder);   // reads project.json only
   if(known.has(p.id)){console.log(JSON.stringify({from:id,skipped:`already copied as ${known.get(p.id)}`}));continue;}
   if(dry){console.log(JSON.stringify({from:id,name:p.name,dryRun:true}));continue;}
-  const chunks=[];
-  await writeKit(folder,async chunk=>{chunks.push(Buffer.from(chunk));},{project:p});   // reads the listed files
-  const to=await importCharacter(store,Buffer.concat(chunks));   // checks every file's sha256 again
+  const to=await importCharacter(store,await kitBytes(folder));   // reads the listed files; checks every file's sha256 again
   known.set(p.id,to);
   console.log(JSON.stringify({from:id,to,name:p.name}));
  }catch(e){failed=true;console.error(`${id}: ${e.message}`);}

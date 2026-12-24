@@ -38,6 +38,9 @@ export interface Route {
   old?: string
   /** The hosted Studio answers at `studio` too. */
   hosted?: true
+  /** A hosted Studio answers it to the programs of an account (remote.ts): at /api/v1, and through the tools at /mcp. One that
+   *  only looks may be called by each of them; any other by those the user lets edit. */
+  remote?: true
   /** The keys the local API takes for it; none for an address only the Studio's server has. That one takes no key: it
    *  serves its own page and programs of this computer. */
   who: readonly Who[]
@@ -85,18 +88,27 @@ export const isWorkshop = (r: Route) => !!r.api?.startsWith(WORKSHOP)
 
 /** Why the registry does not open a project; the workshop says it in small letters. */
 const UNOPENED: Code[] = ['BAD_PROJECT_ID', 'PROJECT_NOT_FOUND', 'PROJECT_UNSUPPORTED', 'PROJECT_INVALID', 'PROJECT_NOT_AUTHORIZED']
-/** Every code a row may answer with, and its status. */
-export function errorsOf(r: Route): { code: string; status: number }[] {
-  const codes = new Set<string>(r.errors)
+/** Every code a row may answer with, and its status; `remote`: on the personal API of a hosted Studio. */
+export function errorsOf(r: Route, remote = false): { code: string; status: number }[] {
+  const codes = new Set<string>(remote && isWorkshop(r) ? ['CAPABILITY_MISSING'] : r.errors)
   const project = [r.api, r.studio].some((a) => a?.includes('{project}'))
   const add = (...more: string[]) => more.forEach((c) => codes.add(c))
+  if (remote) {
+    add('KEY_REFUSED', 'BAD_METHOD', 'CALLS_USED_UP', 'TOO_FAST', 'INTERNAL')
+    if (project) add('NOT_FOUND')
+    if (r.params || r.query || r.body) add('BAD_INPUT')
+    if (r.agent !== 'look') add('PROGRAM_LOOKS', 'PLAN_EDITS', 'AGENTS_LOOK_ONLY', 'PLAN_STORAGE', 'BODY_LIMIT', 'BUSY')
+    if (r.once) add('BAD_TYPE', 'KEY_CONFLICT')
+    if (isBytes(r.body)) add('PLAN_FILE', 'PLAN_TODAY')
+    return stated([...codes])
+  }
   if (r.api) {
     add('BAD_ORIGIN', 'INTERNAL')
     if (!r.who.includes('anyone')) add('UNAUTHORIZED')
     if (project) add('NOT_FOUND', r.refused ?? 'FORBIDDEN')
   }
   if (r.params || r.query || r.body) add(isWorkshop(r) ? 'not_found' : 'BAD_INPUT')
-  if (r.body && !isWorkshop(r)) add('BAD_TYPE', 'BODY_LIMIT')
+  if (r.body && !isWorkshop(r)) add(...(isBytes(r.body) ? [] : ['BAD_TYPE']), 'BODY_LIMIT')
   if (r.once) add('BAD_INPUT', 'DISK_FULL', 'KEY_CONFLICT', 'BUSY')
   if (r.agent === 'edit') add('AGENTS_LOOK_ONLY')
   if (isWorkshop(r)) {
@@ -106,10 +118,12 @@ export function errorsOf(r: Route): { code: string; status: number }[] {
     if (!r.says) add('FORBIDDEN', 'STORE_UNAVAILABLE', 'BUSY')
     if (project && r.studio !== '/__studio/projects/{project}') add(...UNOPENED, 'PROJECT_NOT_OPEN_IN_API', 'NOT_EDITABLE', 'CAPABILITY_MISSING')
   }
-  return [...codes]
+  return stated([...codes])
+}
+const stated = (codes: string[]) =>
+  codes
     .map((code) => ({ code, status: (workshopRefusal(code) ?? refusalOf(code as Code)).status }))
     .sort((a, b) => a.status - b.status || a.code.localeCompare(b.code))
-}
 
 const quote = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** The parts of an address, or undefined when it is not this row's: `assets/{asset}/versions/{rev}` against a path. */

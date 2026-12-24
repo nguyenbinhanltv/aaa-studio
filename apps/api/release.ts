@@ -1,30 +1,17 @@
-import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, renameSync, mkdirSync, readdirSync } from 'node:fs'
-import { join, dirname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { z } from 'zod'
-import {
-  Store,
-  ensure,
-  id,
-  digest,
-  hash,
-  fingerprint,
-  atomic,
-  createFile,
-  guardPath,
-} from './db.ts'
+import { digest, ensure, fingerprint, hash, id, nameOf, type Store, type Tx } from './db.ts'
 import { readClosure, ref, type Ref } from './catalog.ts'
 
-export function candidate(s: Store, p: string, input: Ref) {
+export async function candidate(s: Tx, p: string, input: Ref) {
   const root = ref.parse(input)
-  const { items } = readClosure(s, p, root)
+  const { items } = await readClosure(s, p, root)
   const contract = items[0].contract
   ensure(
     items.every((i) => i.contract === contract),
     'MIXED_CONTRACT',
   )
-  const { profile } = s.one('select profile from move_contracts where project=? and hash=?', p, contract)
+  const { profile } = await s.one('select profile from move_contracts where project=? and hash=?', p, contract)
   const summary = {
     projectId: p,
     root,
@@ -48,48 +35,48 @@ export function candidate(s: Store, p: string, input: Ref) {
   const bundle = fingerprint(summary)
   return { bundle, summary, preview: fingerprint(['qa/1', bundle, summary.files]) }
 }
-export function prepare(s: Store, p: string, input: Ref) {
-  const result = candidate(s, p, input)
+export async function prepare(s: Tx, p: string, input: Ref) {
+  const result = await candidate(s, p, input)
   const { bundle, summary, preview } = result
-  s.tx(() => {
+  await s.tx(async (t) => {
     if (
-      !s.run(
-        'insert or ignore into bundles values(?,?,?,?)',
+      !(await t.run(
+        'insert into bundles values(?,?,?,?) on conflict do nothing',
         p,
         bundle,
         JSON.stringify(summary),
         Date.now(),
-      )
+      ))
     )
       return
     for (const d of summary.dependencies)
-      s.run('insert into bundle_items values(?,?,?,?)', p, bundle, d.asset, d.rev)
+      await t.run('insert into bundle_items values(?,?,?,?)', p, bundle, d.asset, d.rev)
     for (const step of ['content', 'publish'])
-      s.run('insert into reviews values(?,?,?,?)', p, bundle, step, preview)
-    s.run(
+      await t.run('insert into reviews values(?,?,?,?)', p, bundle, step, preview)
+    await t.run(
       'insert into qa_runs(project,bundle,result,created) values(?,?,?,?)',
       p,
       bundle,
       JSON.stringify({ preview, validation: 'passed' }),
       Date.now(),
     )
-    s.audit(p, 'prepare', bundle, { preview })
+    await t.audit(p, 'prepare', bundle, { preview })
   })
   return result
 }
-export function review(s: Store, p: string, b: string) {
-  const summary = JSON.parse(s.one('select summary from bundles where project=? and hash=?', p, b).summary)
+export async function review(s: Tx, p: string, b: string) {
+  const summary = JSON.parse((await s.one('select summary from bundles where project=? and hash=?', p, b)).summary)
   return {
     bundle: b,
     summary,
-    steps: s.all('select step,preview from reviews where project=? and bundle=?', p, b),
-    history: s.all('select * from approvals where project=? and bundle=? order by seq', p, b),
-    qa: s.all('select * from qa_runs where project=? and bundle=?', p, b),
+    steps: await s.all('select step,preview from reviews where project=? and bundle=?', p, b),
+    history: await s.all('select * from approvals where project=? and bundle=? order by seq', p, b),
+    qa: await s.all('select * from qa_runs where project=? and bundle=?', p, b),
   }
 }
-function current(s: Store, p: string, b: string) {
-  const r = review(s, p, b)
-  const result = candidate(s, p, r.summary.root)
+async function current(s: Tx, p: string, b: string) {
+  const r = await review(s, p, b)
+  const result = await candidate(s, p, r.summary.root)
   ensure(result.bundle === b && r.steps.every((x) => x.preview === result.preview), 'STALE_PREVIEW')
   const content = r.history.findLast((a) => a.step === 'content')
   const release = r.history.findLast((a) => a.step === 'publish')
@@ -106,15 +93,15 @@ export const decision = z
 function mayLeave(files: { scope: string }[]) {
   ensure(files.every((f) => f.scope === 'redistributable'), 'RIGHTS_DENIED')
 }
-export function decide(s: Store, p: string, b: string, input: unknown) {
+export async function decide(s: Tx, p: string, b: string, input: unknown) {
   const actor = 'local-owner'
   const d = decision.parse(input)
-  const c = current(s, p, b)
+  const c = await current(s, p, b)
   ensure(c.preview === d.preview, 'STALE_PREVIEW')
   if (d.step === 'publish') ensure(c.content?.decision === 'approved', 'CONTENT_REQUIRED')
   if (d.step === 'publish' && d.decision === 'approved') mayLeave(c.summary.files)
-  s.tx(() => {
-    s.run(
+  await s.tx(async (t) => {
+    await t.run(
       'insert into approvals(project,bundle,step,preview,actor,decision,created) values(?,?,?,?,?,?,?)',
       p,
       b,
@@ -124,64 +111,66 @@ export function decide(s: Store, p: string, b: string, input: unknown) {
       d.decision,
       Date.now(),
     )
-    s.audit(p, 'decision', b, { actor, ...d })
+    await t.audit(p, 'decision', b, { actor, ...d })
   })
   return review(s, p, b)
 }
-export function releaseDir(s: Store, p: string, name: string, v: number) {
-  return s.file(p, 'releases', id.parse(name), String(z.number().int().positive().parse(v)))
-}
-export function checkRelease(dir: string, expected: string) {
-  const raw = readFileSync(guardPath(join(dir, 'manifest.json')))
+/** The folder of a release. */
+export const releaseOf = (p: string, name: string, v: number) =>
+  nameOf(p, 'releases', id.parse(name), String(z.number().int().positive().parse(v)))
+export async function checkRelease(s: Tx, folder: string, expected: string) {
+  const raw = await s.files.get(folder + '/manifest.json')
   ensure(hash(raw) === expected, 'MANIFEST_MISMATCH')
   const m = JSON.parse(raw.toString())
   for (const f of m.files) {
     ensure(/^[a-z0-9_-]+\.[a-z0-9]+$/.test(f.path), 'BAD_PATH')
-    const file = guardPath(join(dir, f.path))
-    ensure(existsSync(file), 'MISSING_ARTIFACT')
-    const data = readFileSync(file)
+    const data = await s.files.get(folder + '/' + f.path)
     ensure(data.length === f.bytes && hash(data) === f.sha256, 'CHECKSUM_FAILED')
   }
-  ensure(readdirSync(dir).length === m.files.length + 1, 'EXTRA_FILE')
+  ensure((await s.files.list(folder)).length === m.files.length + 1, 'EXTRA_FILE')
   return m
 }
-export function resolveRelease(s: Store, p: string, name: string, v: number, expected?: string) {
-  const row = s.one(
+export async function resolveRelease(s: Tx, p: string, name: string, v: number, expected?: string) {
+  const row = await s.one(
     "select hash from releases where project=? and name=? and version=? and status='published'",
     p,
     name,
     v,
   )
   ensure(!expected || row.hash === expected, 'MANIFEST_MISMATCH')
-  return { hash: row.hash, manifest: checkRelease(releaseDir(s, p, name, v), row.hash) }
+  return { hash: row.hash, manifest: await checkRelease(s, releaseOf(p, name, v), row.hash) }
 }
-function updateIndex(s: Store, p: string) {
-  const releases = s.all(
+/** What a consumer of the releases reads. `without`: one that is about to be taken back. */
+async function updateIndex(s: Store, p: string, without?: { name: string; v: number }) {
+  const releases = await s.all(
     "select name,version,hash from releases where project=? and status='published' order by name,version",
     p,
   )
-  atomic(s.file(p, 'published.json'), JSON.stringify({ projectId: p, releases }))
+  await s.files.put(
+    nameOf(p, 'published.json'),
+    JSON.stringify({ projectId: p, releases: releases.filter((r) => !(r.name === without?.name && r.version === without?.v)) }),
+  )
 }
-export function publish(s: Store, p: string, b: string, v: number) {
-  const { summary, content, release } = current(s, p, b)
+export async function publish(s: Store, p: string, b: string, v: number) {
+  const { summary, content, release } = await current(s, p, b)
   ensure(
     content?.decision === 'approved' && release?.decision === 'approved' && release.seq > content.seq,
     'APPROVAL_REQUIRED',
   )
   const name = summary.root.asset
-  const dir = releaseDir(s, p, name, v)
-  const prior = s.get('select * from releases where project=? and name=? and version=?', p, name, v)
+  const folder = releaseOf(p, name, v)
+  const prior = await s.get('select * from releases where project=? and name=? and version=?', p, name, v)
   ensure(!prior || (prior.bundle === b && prior.status !== 'revoked'), 'VERSION_CONFLICT')
   if (prior?.status === 'published') {
-    const r = resolveRelease(s, p, name, v)
-    updateIndex(s, p)
+    const r = await resolveRelease(s, p, name, v)
+    await updateIndex(s, p)
     return r
   }
   mayLeave(summary.files)
   if (!prior)
     ensure(
       v ===
-        s.one('select coalesce(max(version),0)+1 n from releases where project=? and name=?', p, name).n,
+        (await s.one('select coalesce(max(version),0)+1 n from releases where project=? and name=?', p, name)).n,
       'VERSION_CONFLICT',
     )
   const approvals = [content.seq, release.seq]
@@ -205,43 +194,43 @@ export function publish(s: Store, p: string, b: string, v: number) {
     })
   ensure(fingerprint(JSON.parse(manifest).approvals) === fingerprint(approvals), 'APPROVAL_CHANGED')
   const h = hash(manifest)
-  if (!prior) s.run('insert into releases values(?,?,?,?,?,?,?)', p, name, v, b, h, manifest, 'publishing')
-  if (!existsSync(dir)) {
-    const stage = s.file(p, 'staging', randomUUID())
-    for (const f of summary.files) createFile(join(stage, f.path), s.bytes(p, f.sha256))
-    createFile(join(stage, 'manifest.json'), manifest)
-    checkRelease(stage, h)
-    mkdirSync(dirname(dir), { recursive: true })
-    renameSync(stage, dir)
+  // Somebody else may have taken this number since it was asked for.
+  if (!prior) ensure(await s.run('insert into releases values(?,?,?,?,?,?,?) on conflict do nothing', p, name, v, b, h, manifest, 'publishing'), 'VERSION_CONFLICT')
+  if (!(await s.files.has(folder + '/manifest.json'))) {
+    const files = new Map<string, Buffer | string>()
+    for (const f of summary.files) files.set(f.path, await s.bytes(p, f.sha256))
+    files.set('manifest.json', manifest)
+    await s.files.putAll(folder, files)
   }
-  checkRelease(dir, h)
-  s.tx(() => {
-    s.run("update releases set status='published' where project=? and name=? and version=?", p, name, v)
-    s.run('insert into release_pins values(?,?,?,?)', p, name, v, 'local-rollback')
-    s.audit(p, 'publish', name, { v, h, b })
+  await checkRelease(s, folder, h)
+  await s.tx(async (t) => {
+    await t.run("update releases set status='published' where project=? and name=? and version=?", p, name, v)
+    await t.run('insert into release_pins values(?,?,?,?)', p, name, v, 'local-rollback')
+    await t.audit(p, 'publish', name, { v, h, b })
   })
-  updateIndex(s, p)
+  await updateIndex(s, p)
   return resolveRelease(s, p, name, v)
 }
-export function revoke(s: Store, p: string, name: string, v: number) {
-  s.tx(() => {
+export async function revoke(s: Store, p: string, name: string, v: number) {
+  await s.one('select 1 from releases where project=? and name=? and version=?', p, name, v)
+  // The consumers' index first: when it cannot be written, nothing is revoked, and no consumer is told otherwise.
+  await updateIndex(s, p, { name, v })
+  await s.tx(async (t) => {
     ensure(
-      s.run("update releases set status='revoked' where project=? and name=? and version=?", p, name, v),
+      await t.run("update releases set status='revoked' where project=? and name=? and version=?", p, name, v),
       'NOT_FOUND',
     )
-    s.audit(p, 'revoke', name, { v })
-    // Fail closed if the consumer index cannot be updated.
-    updateIndex(s, p)
+    await t.audit(p, 'revoke', name, { v })
   })
   return { revoked: true }
 }
-export function reconcile(s: Store) {
-  for (const { project, bundle, version } of s.all("select * from releases where status='publishing'")) {
+export async function reconcile(s: Store) {
+  for (const { project, bundle, version } of await s.all("select * from releases where status='publishing'")) {
     try {
-      publish(s, project, bundle, version)
+      await publish(s, project, bundle, version)
     } catch {
-      s.audit(project, 'pending-review', bundle, { version })
+      await s.audit(project, 'pending-review', bundle, { version })
     }
   }
-  for (const { id } of s.all('select id from projects')) updateIndex(s, id)
+  for (const { id } of await s.all('select id from projects')) await updateIndex(s, id)
 }

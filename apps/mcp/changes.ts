@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { CHANGES, type changesInput } from '../api/changes.ts'
 import { STATUS } from '../api/notes.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
-import { ask } from './api.ts'
+import { ask } from './reach.ts'
 import { Change, Told, chosen, inWords, link, project, told, tool, type Tool } from './tools.ts'
 
 const test = z.boolean().default(false).describe('true: say what it would do, and change nothing.')
@@ -77,7 +77,7 @@ export const CHANGING: Tool[] = [
   tool({
     name: 'add_model',
     title: 'Add a model from the inbox',
-    description: 'Adds a .glb or .vrm file (22 MB at most, with its textures inside) from the project\'s inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess.' + ONLY,
+    description: 'Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the project\'s inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess.' + ONLY,
     input: z.object({ file: CHANGES.model.shape.file, name: CHANGES.model.shape.name, author: CHANGES.model.shape.author, source: CHANGES.model.shape.source, licence: CHANGES.model.shape.licence, replace: model.optional().describe('A saved model that gets this file as its next version.'), try: test, project }),
     output: z.strictObject({ ...Made, open: z.string().optional().describe('The link that shows it, once the Studio runs (npm run dev).') }),
     changes: 'adds',
@@ -134,7 +134,7 @@ export const CHANGING: Tool[] = [
     title: 'Make a new project',
     description: 'Makes a new, empty project beside one the user lets agents edit. It starts closed to agents, as every project does: the user opens it.',
     input: z.object({ name: z.string().trim().min(1).max(80).describe('No project may have it yet.'), project }),
-    output: z.strictObject({ project: z.string().describe('The id of the new project.'), name: z.string(), open: z.string().describe('The link that opens it, once the Studio runs (npm run dev).'), next: z.string() }),
+    output: z.strictObject({ project: z.string().describe('The id of the new project.'), name: z.string(), open: z.string().describe('The link that opens it in the user\'s Studio.'), next: z.string() }),
     changes: 'adds',
     async run(a, by) {
       const made = await ask('projects.add', await chosen(a.project), { body: { name: a.name }, by })

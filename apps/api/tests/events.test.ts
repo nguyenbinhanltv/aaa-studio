@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { keyPath, type Role } from '../client.ts'
-import { Store } from '../db.ts'
+import { LocalStore } from '../local.ts'
 import { demoId, editor } from '../editor.ts'
 import { hangUp, tellSaves, type Saved } from '../events.ts'
 import { init, start } from '../server.ts'
@@ -35,22 +35,22 @@ test('a stream tells the save there is, then each new one, whoever writes the st
   assert.deepEqual([early.headers.get('content-type'), early.headers.get('cache-control')], ['text/event-stream', 'private, no-store, no-transform'])
   const events = told(early)
 
-  let s = new Store(root)
-  const contract = init(s, demoId)
-  const save = (note: string, by?: string) => {
-    const { revision, state } = editor(s, contract) as any
-    editor(s, contract, { action: 'save', base: revision, state: { ...state, note } }, demoId, by)
+  let s = await LocalStore.open(root)
+  const contract = await init(s, demoId)
+  const save = async (note: string, by?: string) => {
+    const { revision, state } = await editor(s, contract) as any
+    await editor(s, contract, { action: 'save', base: revision, state: { ...state, note } }, demoId, by)
   }
-  save('one', 'Helper')
+  await save('one', 'Helper')
   const first = await next(events)
   assert.deepEqual([first.project, first.revision, first.by, Math.abs(Date.now() - first.at) < 10000], [demoId, 1, 'Helper', true])
   const began = Date.now()
-  save('two')
+  await save('two')
   assert.deepEqual([(await next(events)).by, Date.now() - began < 2000], [null, true])
   // Opened, written and closed by another program.
-  s.close()
-  s = new Store(root)
-  save('three', 'Someone%20%C4%91%C3%B3')
+  await s.close()
+  s = await LocalStore.open(root)
+  await save('three', 'Someone%20%C4%91%C3%B3')
   assert.deepEqual([(await next(events)).by], ['Someone đó']) // words: name
   // Who comes later is told where it stands.
   const late = told(await fetch(at))
@@ -61,16 +61,16 @@ test('a stream tells the save there is, then each new one, whoever writes the st
   hangUp()
   assert.deepEqual([(await events.next()).done, (await late.next()).done], [true, true])
   await closed
-  s.close()
+  await s.close()
 })
 
 test('the local API tells them to an owner and to who may read, of their own project only', { timeout: 20000 }, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-events-api-'))
   const root = join(tmp.path, 'home')
-  const s = new Store(root)
+  const s = await LocalStore.open(root)
   const http = await start(s, [demoId, 'alpha'], 0)
   const at = `http://127.0.0.1:${(http.address() as AddressInfo).port}/studio-api/v1/projects/`
-  const ask = (role: Role, p: string, path: string, of = p, init: RequestInit = {}) =>
+  const ask = async (role: Role, p: string, path: string, of = p, init: RequestInit = {}) =>
     fetch(at + of + '/' + path, { ...init, headers: { Authorization: 'Bearer ' + readFileSync(keyPath(role, p, root), 'utf8'), 'Content-Type': 'application/json', ...init.headers } })
   try {
     for (const [role, p, of, code] of [['worker', demoId, demoId, 'FORBIDDEN'], ['read', 'alpha', demoId, 'NOT_FOUND'], ['read', 'alpha', 'alpha', 'NOT_EDITABLE']] as const) {
@@ -89,6 +89,6 @@ test('the local API tells them to an owner and to who may read, of their own pro
     hangUp()
     http.closeAllConnections()
     await new Promise((ok) => http.close(ok))
-    s.close()
+    await s.close()
   }
 })

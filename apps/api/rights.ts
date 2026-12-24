@@ -1,9 +1,8 @@
 // What a saved model may be used for, and who made it (docs/planning/model-library.md, M3). A record belongs to one
 // version of the model: changing it makes a new version with the same file (editor.ts), so the list of versions says when
 // it changed. A new file starts at "private" whatever its own terms say; those only fill in the maker and the licence.
-import { closeSync, openSync, readSync } from 'node:fs'
 import { z } from 'zod'
-import { Store, ensure, fingerprint } from './db.ts'
+import { ensure, fingerprint, objectOf, type Tx } from './db.ts'
 import { inspect } from './catalog.ts'
 
 export const SCOPES = ['private', 'local-test', 'redistributable'] as const
@@ -19,18 +18,13 @@ export interface Terms {
 }
 
 /** The JSON of a stored GLB, read without the rest of the file; null when it is not one. */
-export function gltfHead(file: string): Record<string, any> | null {
-  const fd = openSync(file, 'r')
+export async function gltfHead(s: Tx, project: string, hash: string): Promise<Record<string, any> | null> {
+  const file = objectOf(project, hash)
+  const head = await s.files.part(file, 0, 20)
   try {
-    const head = Buffer.alloc(20)
-    readSync(fd, head, 0, 20, 0)
-    const text = Buffer.alloc(head.readUInt32LE(12))
-    readSync(fd, text, 0, text.length, 20)
-    return JSON.parse(text.toString())
+    return JSON.parse((await s.files.part(file, 20, head.readUInt32LE(12))).toString())
   } catch {
     return null
-  } finally {
-    closeSync(fd)
   }
 }
 
@@ -71,38 +65,37 @@ export function termsOf(doc: Record<string, any> | null): Terms {
 }
 /** By the file's hash: a file never changes. */
 const read = new Map<string, Terms>()
-export function fileTerms(s: Store, project: string, hash: string): Terms {
+export async function fileTerms(s: Tx, project: string, hash: string): Promise<Terms> {
   const key = project + '/' + hash
   let terms = read.get(key)
-  if (!terms) read.set(key, (terms = termsOf(gltfHead(s.object(project, hash)))))
+  if (!terms) read.set(key, (terms = termsOf(await gltfHead(s, project, hash))))
   return terms
 }
 
 /** The record of a version: as written, or for one nobody wrote, what its file says. */
-export function rightsOf(s: Store, project: string, v: { scope: string; metadata: any; files: { hash: string }[] }): Rights {
-  const written = v.metadata.rights
-  const { author, source, licence } = written ?? fileTerms(s, project, v.files[0].hash)
+export async function rightsOf(s: Tx, project: string, v: { scope: string; metadata: any; files: { hash: string }[] }): Promise<Rights> {
+  const { author, source, licence } = v.metadata.rights ?? (await fileTerms(s, project, v.files[0].hash))
   return { scope: v.scope as Rights['scope'], author, source, licence }
 }
 /** Of a character finished in the workshop: the record someone wrote for this file, kept as a revision of the character's
  *  asset with the same file (M4); until then it is only for here. */
-export function characterRights(s: Store, project: string, avatar: string, hash: string): Rights {
-  const { rev } = s.one(
+export async function characterRights(s: Tx, project: string, avatar: string, hash: string): Promise<Rights> {
+  const { rev } = await s.one(
     'select max(v.rev) rev from asset_versions v join version_files f using(project,asset,rev) where v.project=? and v.asset=? and f.hash=?',
     project,
     avatar,
     hash,
   )
-  if (rev) return rightsOf(s, project, inspect(s, project, avatar, Number(rev)))
-  const { author, source, licence } = fileTerms(s, project, hash)
+  if (rev) return rightsOf(s, project, await inspect(s, project, avatar, Number(rev)))
+  const { author, source, licence } = await fileTerms(s, project, hash)
   return { scope: 'private', author, source, licence }
 }
 export const sameRights = (a: Rights, b: Rights) => fingerprint(a) === fingerprint(b)
 
 /** "May be shared" needs a maker and a licence, and a file that allows it. */
-export function checkRights(s: Store, project: string, r: Rights, hash: string) {
+export async function checkRights(s: Tx, project: string, r: Rights, hash: string) {
   if (r.scope !== 'redistributable') return
-  ensure(!fileTerms(s, project, hash).forbids, 'RIGHTS_FORBIDDEN')
+  ensure(!(await fileTerms(s, project, hash)).forbids, 'RIGHTS_FORBIDDEN')
   ensure(r.author && r.licence, 'RIGHTS_INCOMPLETE')
 }
 /** What the store writes down as the proof of a scope (at most 300 characters, never empty). */

@@ -1,0 +1,5 @@
+# The copy of everything outside the cluster, encrypted, on Cloudflare R2: every night, from the day the first friend comes in.
+# Turned on by one line in k8s/kustomization.yaml, `components: [accounts, mirror]`, after sh k8s/mirror/secrets.sh.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources: [mirror.yaml]

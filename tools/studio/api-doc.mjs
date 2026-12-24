@@ -14,6 +14,7 @@ const cell = (s) => s.replaceAll('|', '\\|').replaceAll('\n', ' ')
 const prose = (s) => s.replace(/`[^`]*`|[\w/-]*(?:<[^>\s]+>[\w/-]*(?:\.\w+)?)+/g, (w) => (w[0] === '`' ? w : '`' + w + '`'))
 const anchor = (s) => s.toLowerCase().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-')
 const PROJECT = 'my-game'
+const REMOTE = NAMES.filter((n) => ROUTES[n].remote)
 
 // ---- A schema in a line, near to how TypeScript writes a type ---------------------------------------------------------
 const PATTERNS = { '^[a-f0-9]{64}$': 'sha256', '^[a-z0-9][a-z0-9_-]{0,63}$': 'id' }
@@ -71,9 +72,11 @@ say(
   '|---|---|---|---|',
   '| The local API: everything the store keeps | `npm run local` | `http://127.0.0.1:47831`, or the port in `AAA_PORT` | `Authorization: Bearer <key>` |',
   '| The Studio\'s own server: the page, and the tools of a project | `npm run dev`, `npm run preview` | `http://localhost:5173`, `http://localhost:4173` | `X-Studio: 1` |',
+  '| A hosted Studio with accounts: looking, and changing where the person allows it, at the ' + REMOTE.length + ' calls marked below | [On a server](../operations/hosted.md#programs) | `https://<the site>/api/v1` | `Authorization: Bearer <key>`, a key from its page **Programs and keys** |',
   '',
-  '- Both answer this computer only, by its own address, and never a page of another site. Neither is for the internet.',
-  '- **Keys.** The local API writes new keys each time it starts: `<AAA_HOME>/sessions/<project>/read.key` looks, `owner.key` also changes, `worker.key` only does jobs, and `<AAA_HOME>/sessions/create.key` only makes projects. A key opens one project. Never show a key or put it in an address.',
+  '- The first two answer this computer only, by its own address, and never a page of another site. Neither is for the internet.',
+  '- The third is one person\'s account on a server, and of it the projects the key is for. It has its own description at `/api/v1/openapi.json`. Over the limit it answers 429 with the seconds to wait in `Retry-After`.',
+  '- **Keys on your computer.** The local API writes new keys each time it starts: `<AAA_HOME>/sessions/<project>/read.key` looks, `owner.key` also changes, `worker.key` only does jobs, and `<AAA_HOME>/sessions/create.key` only makes projects. A key opens one project. Never show a key or put it in an address.',
   '- **JSON.** A body is JSON with exactly `Content-Type: application/json`, at most 32 MB, unless a call says otherwise.',
   '- **Writing once.** A write in the catalogue, of a package or of a job carries `Idempotency-Key`, a name of yours for it. The same call again gets the first answer again; the same name for something else is refused with `KEY_CONFLICT`.',
   '- **A refusal** has a status, a `code` that keeps its name, a `message` that says what happened and a `hint` that says what to do. The workshop puts the three under `error`; the Studio\'s tools give one sentence, `{"error": "…"}`. [All codes](#refusals) are at the end.',
@@ -104,6 +107,7 @@ for (const name of NAMES) {
   const r = ROUTES[name], { op, body, answer } = described(name)
   const where = r.api && r.studio && !isWorkshop(r) ? `${at(r, r.api)}, on the Studio's server ${at(r, r.studio)}` : at(r, r.api ?? r.studio) + (isWorkshop(r) ? ', on both servers' : r.api ? '' : ', on the Studio\'s server')
   say(`#### ${name}`, '', `${where}`, '', prose(r.does + (r.more ? ' ' + r.more : '')), '')
+  if (r.remote) say(`- On a hosted Studio: ${at(r, r.api.replace('/studio-api', '/api'))}.`)
   if (r.old) say(`- Also at \`${r.old}\`, for the package marked "legacy".`)
   for (const p of (op.parameters ?? []).filter((p) => p.name !== 'project' && !(p.name === 'X-Studio' && !r.headers?.['X-Studio'])))
     say(`- ${{ path: 'Path', query: 'Query', header: 'Header' }[p.in]} \`${p.name}\`${p.required ? '' : ' (may be left out)'}: ${[p.description && prose(p.description), p.in === 'header' ? '' : `\`${line(p.schema)}\``].filter(Boolean).join(' ')}`)

@@ -1,0 +1,225 @@
+# The alarm for the hosted Studio's data: Prometheus asks, Alertmanager tells the user. Nothing here can be reached from outside;
+# to look: kubectl --context alandev -n studio-monitoring port-forward deploy/prometheus 9090
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: studio-monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: closed
+  namespace: studio-monitoring
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus
+  namespace: studio-monitoring
+spec:
+  podSelector: { matchLabels: { app: prometheus } }
+  policyTypes: [Ingress, Egress]
+  egress:
+    - ports: [{ protocol: TCP, port: 6443 }, { protocol: TCP, port: 10250 }] # the Kubernetes API and the kubelet, on the node
+    - to: [{ podSelector: {} }]
+      ports: [{ protocol: TCP, port: 8080 }, { protocol: TCP, port: 9093 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aaa-studio } }, podSelector: { matchLabels: { cnpg.io/cluster: studio-db } } }]
+      ports: [{ protocol: TCP, port: 9187 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: seaweedfs } }, podSelector: { matchLabels: { app: seaweedfs } } }]
+      ports: [{ protocol: TCP, port: 9327 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: asked-by-prometheus
+  namespace: studio-monitoring
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [alertmanager, kube-state-metrics] }] }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ protocol: TCP, port: 8080 }, { protocol: TCP, port: 9093 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alarm-goes-out
+  namespace: studio-monitoring
+spec:
+  podSelector: { matchLabels: { app: alertmanager } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16] } }]
+      ports: [{ protocol: TCP, port: 443 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: state-asks-kubernetes
+  namespace: studio-monitoring
+spec:
+  podSelector: { matchLabels: { app: kube-state-metrics } }
+  policyTypes: [Egress]
+  egress:
+    - ports: [{ protocol: TCP, port: 6443 }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: prometheus, namespace: studio-monitoring }
+---
+# The figures of the node's disks and of the volumes, and nothing else of the cluster.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: studio-monitoring }
+rules:
+  - { apiGroups: [""], resources: [nodes], verbs: [get, list, watch] }
+  - { apiGroups: [""], resources: [nodes/metrics], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: studio-monitoring }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: studio-monitoring }
+subjects: [{ kind: ServiceAccount, name: prometheus, namespace: studio-monitoring }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: kube-state-metrics, namespace: studio-monitoring }
+---
+# How full Longhorn's disk is stands in its own records: the kubelet does not report that disk, and Longhorn's address for figures
+# would also let the asker change its volumes. When the nightly copy of everything last worked stands in the record of its job.
+# Both are asked for in both namespaces, because the program asks every namespace the same.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: studio-monitoring-records }
+rules:
+  - { apiGroups: [longhorn.io], resources: [nodes], verbs: [get, list, watch] }
+  - { apiGroups: [batch], resources: [cronjobs], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: studio-monitoring, namespace: longhorn-system }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: studio-monitoring-records }
+subjects: [{ kind: ServiceAccount, name: kube-state-metrics, namespace: studio-monitoring }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: studio-monitoring, namespace: aaa-studio }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: studio-monitoring-records }
+subjects: [{ kind: ServiceAccount, name: kube-state-metrics, namespace: studio-monitoring }]
+---
+# It looks up what kinds of records there are before it reads those of Longhorn.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: studio-monitoring-kinds }
+rules:
+  - { apiGroups: [apiextensions.k8s.io], resources: [customresourcedefinitions], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: studio-monitoring-kinds }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: studio-monitoring-kinds }
+subjects: [{ kind: ServiceAccount, name: kube-state-metrics, namespace: studio-monitoring }]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: prometheus, namespace: studio-monitoring }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn # figures only: nothing is lost when they are
+  resources: { requests: { storage: 10Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: alertmanager, namespace: studio-monitoring }
+spec:
+  selector: { app: alertmanager }
+  ports: [{ port: 9093 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: kube-state-metrics, namespace: studio-monitoring }
+spec:
+  selector: { app: kube-state-metrics }
+  ports: [{ port: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: prometheus, namespace: studio-monitoring, labels: { app: prometheus } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: prometheus } }
+  template:
+    metadata: { labels: { app: prometheus } }
+    spec:
+      serviceAccountName: prometheus
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+          args: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/data, --storage.tsdb.retention.time=60d, --storage.tsdb.retention.size=8GB]
+          ports: [{ name: http, containerPort: 9090 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: http } }
+          resources: { requests: { cpu: 20m, memory: 256Mi }, limits: { memory: 768Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: config, mountPath: /etc/prometheus }, { name: data, mountPath: /data }]
+      volumes:
+        - { name: config, configMap: { name: prometheus } }
+        - { name: data, persistentVolumeClaim: { claimName: prometheus } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: alertmanager, namespace: studio-monitoring, labels: { app: alertmanager } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: alertmanager } }
+  template:
+    metadata: { labels: { app: alertmanager } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+          args: [--config.file=/etc/alertmanager/alertmanager.yml, --storage.path=/data, --cluster.listen-address=]
+          ports: [{ name: http, containerPort: 9093 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: http } }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: config, mountPath: /etc/alertmanager, readOnly: true }, { name: data, mountPath: /data }]
+      volumes:
+        - { name: config, secret: { secretName: alertmanager } } # where the alarm goes: secrets.sh
+        - { name: data, emptyDir: { sizeLimit: 64Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: kube-state-metrics, namespace: studio-monitoring, labels: { app: kube-state-metrics } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: kube-state-metrics } }
+  template:
+    metadata: { labels: { app: kube-state-metrics } }
+    spec:
+      serviceAccountName: kube-state-metrics
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0@sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
+          args: [--resources=cronjobs, '--metric-allowlist=^kube_cronjob_(created|status_last_successful_time)$,^longhorn_disk_', --custom-resource-state-config-file=/etc/longhorn.yml, '--namespaces=longhorn-system,aaa-studio']
+          ports: [{ name: http, containerPort: 8080 }]
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: config, mountPath: /etc/longhorn.yml, subPath: longhorn.yml, readOnly: true }]
+      volumes:
+        - { name: config, configMap: { name: prometheus } }

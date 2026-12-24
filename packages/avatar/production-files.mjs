@@ -4,7 +4,7 @@ import {beginProduction,resetRig,textureStamp,validateProduction,validTripoRecor
 
 export async function registerDocument(p,files,name,bytes,prefix='documents/production/'+crypto.randomUUID()+'/') {
   const path=prefix+safePath(name),d={path,filename:name.split('/').pop(),sha256:await sha256(bytes)};
-  if(files.has(path))throw Error('保存先が重複しています。');
+  if(await files.has(path))throw Error('保存先が重複しています。');
   p.documents??=[];p.documents.push(d);files.set(path,bytes);return d;
 }
 export async function registerModel(p,files,input){

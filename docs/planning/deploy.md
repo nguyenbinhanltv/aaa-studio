@@ -2,7 +2,7 @@
 
 The user asked for this plan on 2026-12-23: the Studio on their own k3s cluster, namespace `aaa-studio`, at `https://studio3d.alandev.io.vn`. **Status: done on 2026-12-23.** The site runs, with the user's data and backups. How to run it is in [the Studio on the server](../operations/hosted.md).
 
-What comes after it, more than one person on this site with PostgreSQL and SeaweedFS in the cluster, is planned in [the hosted Studio for friends](hosted-accounts.md). Nothing of that is built.
+What comes after it, more than one person on this site with PostgreSQL and SeaweedFS in the cluster, is planned in [the hosted Studio for friends](hosted-accounts.md). Nothing of that is in the cluster yet.
 
 This is a smaller job than [Cloud](cloud.md), which stays on hold: one user, one server process, the same SQLite store. No PostgreSQL, no S3, no accounts of our own. The approval lifts two lines for this deployment only: "Do not turn on remote services or change cluster configuration" in the [roadmap](../roadmap.md), and "Out of scope" in [AAA Studio local](../operations/local.md).
 

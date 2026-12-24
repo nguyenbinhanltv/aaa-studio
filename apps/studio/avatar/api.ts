@@ -251,6 +251,12 @@ const ERROR_WORDS: Record<string, string> = {
   DISK_FULL: t("The disk is full."),
   BUSY: t("The project's server is busy. Try again in a moment."),
   INTERNAL: t("The project's server had an error. Try again."),
+  // A hosted Studio with accounts (apps/api/usage.ts, apps/host/people.ts).
+  SIGN_IN: t("You are signed out. Open the Studio again in another tab and sign in; then try again here."),
+  PLAN_STORAGE: t("Your account's storage is full, so nothing was saved. Delete models for good, or characters you do not need."),
+  PLAN_CHARACTERS: t("You have as many characters in the workshop as your plan allows. Delete one first."),
+  PLAN_FILE: t("The file is larger than your plan allows."),
+  PLAN_TODAY: t("You have sent as much today as your account may in a day. Go on tomorrow; what was saved stays."),
   // The project registry's answers (apps/api/registry.ts, tools/vite-project.ts, tools/project-scope.ts, packages/project-api).
   // They may come in either case; wordsOf() finds them both ways.
   BAD_PROJECT_ID: t("The project's id is not valid."),

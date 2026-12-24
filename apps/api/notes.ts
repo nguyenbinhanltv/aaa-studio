@@ -1,7 +1,8 @@
 // The notes the user writes in the Studio, and what is answered on them: one list per project in its private folder,
 // AAA_HOME/projects/<id>/annotations (the legacy package: $STUDIO_NOTES_DIR when set), as notes.json, notes.md (the same
 // to read, by item) and shots/<id>.jpg (the frame a note was written on). The Studio's server (tools/vite-studio-notes.ts),
-// the local API (server.ts) and the command line (tools/studio-note.mjs) keep them here, maybe at the same moment.
+// the local API (server.ts) and the command line (tools/studio-note.mjs) keep them here, maybe at the same moment. On the
+// server they are rows: notes-rows.ts, which answers to the same Notes.
 //
 // Nothing but Node: the Vite configuration bundles this file.
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -79,7 +80,16 @@ function replace(file: string, data: string) {
   renameSync(next, file)
 }
 
-export function notesStore(id: string, legacy = false, home = homeDir()) {
+export interface Notes {
+  load(): Promise<Note[]>
+  /** Read, change and write as one step: whoever does the same at that moment waits, and nothing is lost. */
+  change<T>(edit: (notes: Note[]) => T): Promise<T>
+  /** The picture a note was written on, or undefined. */
+  picture(note: string): Promise<Buffer | undefined>
+  /** The name it has in the note from now on. */
+  keepPicture(note: string, jpeg: Buffer): Promise<string>
+}
+export function notesStore(id: string, legacy = false, home = homeDir()): Notes & { dir: string } {
   if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) throw Error('Invalid project')
   const dir = resolve((legacy && process.env.STUDIO_NOTES_DIR) || resolve(home, 'projects', id, 'annotations'))
   const shots = resolve(dir, 'shots')
@@ -92,7 +102,7 @@ export function notesStore(id: string, legacy = false, home = homeDir()) {
     if (!Array.isArray(notes)) throw Error('Invalid annotations')
     return notes
   }
-  /** Read, change and write as one step: another program that does the same waits its turn, some milliseconds. */
+  /** Another program that does the same waits its turn, some milliseconds. */
   function change<T>(edit: (notes: Note[]) => T): T {
     mkdirSync(shots, { recursive: true })
     for (const end = Date.now() + 5000; ; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10)) {
@@ -116,17 +126,20 @@ export function notesStore(id: string, legacy = false, home = homeDir()) {
       rmSync(lock, { force: true })
     }
   }
-  /** The picture a note was written on, or undefined. */
-  const picture = (note: string) => {
-    const at = resolve(shots, note + '.jpg')
-    return NOTE_ID.test(note) && existsSync(at) ? readFileSync(at) : undefined
+  return {
+    dir,
+    load: async () => load(),
+    change: async (edit) => change(edit),
+    async picture(note) {
+      const at = resolve(shots, note + '.jpg')
+      return NOTE_ID.test(note) && existsSync(at) ? readFileSync(at) : undefined
+    },
+    async keepPicture(note, jpeg) {
+      mkdirSync(shots, { recursive: true })
+      writeFileSync(resolve(shots, note + '.jpg'), jpeg)
+      return `shots/${note}.jpg`
+    },
   }
-  const keepPicture = (note: string, jpeg: Buffer) => {
-    mkdirSync(shots, { recursive: true })
-    writeFileSync(resolve(shots, note + '.jpg'), jpeg)
-    return `shots/${note}.jpg`
-  }
-  return { dir, load, change, picture, keepPicture }
 }
 
 /** What can be written on, as the project's contents name it. */
@@ -147,9 +160,12 @@ export function placeOf(items: Listed[], { item, clip, frame, fps = 30 }: { item
     ...(clip && { clip, ...(listed?.label && { clipName: listed.label }), ...(frame !== undefined && { frame, fps: rate, t: frame / rate }) }),
   }
 }
-export function newNote(place: NonNullable<ReturnType<typeof placeOf>>, text: string, by: string): Note {
+/** `all`: the notes there are. Two of the same second may draw the same three signs, so it draws until the name is new. */
+export function newNote(place: NonNullable<ReturnType<typeof placeOf>>, text: string, by: string, all: Note[]): Note {
   const at = new Date().toISOString(), digits = at.replace(/\D/g, '')
-  const id = `n${digits.slice(0, 8)}-${digits.slice(8, 14)}-${randomBytes(2).toString('hex').slice(0, 3)}`
+  let id: string
+  do id = `n${digits.slice(0, 8)}-${digits.slice(8, 14)}-${randomBytes(2).toString('hex').slice(0, 3)}`
+  while (all.some((n) => n.id === id))
   return { id, created: at, updated: at, status: 'new', text, ...place, history: [{ at, status: 'new', by }] }
 }
 /** An entry on a note: a new state, an answer, or both. */

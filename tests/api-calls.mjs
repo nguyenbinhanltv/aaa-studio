@@ -82,21 +82,22 @@ async function call(server, method, at, { as = '', body, raw, type, headers = {}
 const newCall = (server, method, at, o) => !WRITE && call(server, method, at, { ...o, fresh: true })
 
 // ---- The store's server -----------------------------------------------------------------------------------------------
-const { Store } = await from('apps/api/db.ts')
+// Code from before H1 has the store of a person's computer in db.ts, opened by "new" (commit 1a270ff0 and older).
+const openStore = fs.existsSync(path.join(ROOT, 'apps/api/local.ts')) ? async () => (await from('apps/api/local.ts')).LocalStore.open() : async () => new (await from('apps/api/db.ts')).Store()
 const { start } = await from('apps/api/server.ts')
 const { keyPath } = await from('apps/api/client.ts')
 const { chooseParts, glb, png } = files()
 const close = (s) => new Promise((ok) => (s.closeAllConnections?.(), s.close(ok)))
 
 async function storeServer() {
-  const store = new Store()
+  const store = await openStore()
   const http = await start(store, [P, 'alpha'], 0)
   const origin = 'http://127.0.0.1:' + http.address().port
   const key = (role, p) => fs.readFileSync(keyPath(role, p, process.env.AAA_HOME), 'utf8')
   /** An owner's write names itself, so a repeat is the same write. */
   const as = (role, p = 'alpha') => ({ kind: 'store', name: `store ${role}${p === 'alpha' ? '' : '@' + p}`, origin: origin + '/studio-api/v1/projects/' + p + '/', headers: { Authorization: 'Bearer ' + key(role, p) } })
   const nobody = { kind: 'store', name: 'store nobody', origin, headers: {} }
-  return { store, http, origin, as, nobody, key, stop: async () => (await close(http), store.close()) }
+  return { store, http, origin, as, nobody, key, stop: async () => (await close(http), await store.close()) }
 }
 
 async function theStore() {
@@ -171,7 +172,7 @@ async function theStore() {
     const publish = write({ as: 'version 1', body: { bundle, version: 1 } })
     const { hash } = (await call(owner, 'POST', 'releases', publish)).doc
     await call(owner, 'POST', 'releases', { ...publish, as: 'version 1 again' })
-    for (const at of ['releases/sample/1', 'releases/sample/1/manifest', `releases/sample/1?hash=${hash}`, 'releases/sample/1?hash=' + 'c'.repeat(64), 'releases/sample/2', 'releases/sample', 'releases/sample/x']) await call(read, 'GET', at, { as: at.includes('ccc') ? 'another hash' : '' })
+    for (const at of ['releases/sample/1', 'releases/sample/1/manifest', `releases/sample/1?hash=${hash}`, 'releases/sample/1?hash=' + 'c'.repeat(64), 'releases/sample/2', 'releases/sample', 'releases/sample/x']) await call(read, 'GET', at, { as: at.endsWith('c'.repeat(64)) ? 'another hash' : '' })
     await call(read, 'POST', 'releases/sample/1/revoke', write({ body: {} }))
     await call(owner, 'POST', 'releases/sample/1/revoke', write({ body: {} }))
     await call(owner, 'POST', 'releases/sample/7/revoke', write({ body: {} }))
@@ -221,6 +222,7 @@ async function theStore() {
     await call(api.as('worker', P), 'POST', 'editor', { body: { action: 'characters' } })
     await call(doc, 'GET', 'capabilities')
     await editorCalls(doc, 'editor')
+    if (!WRITE) await sentModels(doc, '')
     const look = api.as('read', P)
     for (const at of ['contents', 'contents?only=effects', 'contents?item=hiyuki', 'contents?item=nobody', 'contents?only=nothing', 'history', 'history?before=3', 'history?before=x']) await newCall(look, 'GET', at)
     // The user's notes: one from the Studio, with a picture, and what a program writes beside it.
@@ -329,6 +331,29 @@ async function editorCalls(who, at) {
   await save('taken out', { models: [] })
   await send('purge', { action: 'purge', id: short })
   await call(who, 'GET', at, { as: 'at the end' })
+}
+/** A model sent as the file it is, and the save that names it (H2). */
+async function sentModels(who, at) {
+  const send = (as, raw) => newCall(who, 'POST', at + 'models', { as, raw, type: 'model/gltf-binary' })
+  const sent = await send('', Buffer.from(glb, 'base64'))
+  await send('no GLB', Buffer.from('AQID', 'base64'))
+  await send('with a file outside', Buffer.from(chooseParts.external, 'base64'))
+  await send('too large', Buffer.alloc(91e6))
+  const { state, revision } = (await newCall(who, 'GET', at + 'editor', { as: 'before a file is named' })).doc
+  const save = (as, upload) => newCall(who, 'POST', at + 'editor', { as, body: { action: 'save', base: revision, state, upload: { label: 'Tệp', ...upload } } })
+  await save('names a file that was not sent', { hash: 'a'.repeat(64) })
+  await save('names a file and holds one', { hash: sent.doc.hash, base64: glb })
+  const { id } = (await save('names the file', { hash: sent.doc.hash })).doc.state.models.at(-1)
+  // The Studio's own server also sends a model's file as it is (H5).
+  if (!at.startsWith('/__studio')) return
+  const get = (as, rest, o) => newCall(who, 'GET', at + 'models/' + rest, { as, ...o })
+  const etag = `"${sent.doc.hash}"`
+  await get('a file', id)
+  await get('a file, its first version', id + '?rev=1')
+  await get('a file the page has', id, { headers: { 'If-None-Match': etag } })
+  await get('a version that is none', id + '?rev=0')
+  await get('a version that is not there', id + '?rev=9')
+  await get('no such model', 'local-none')
 }
 
 /** The workshop's calls under `at`; `folder` is where its characters lie, to finish one without the agent. */
@@ -571,6 +596,7 @@ async function theStudio() {
     try {
       const on = studio('studio over the store')
       await editorCalls(on, at + 'editor')
+      if (!WRITE) for (const who of [off, on]) await sentModels({ ...who, name: who.name + ', the store held' }, at)
       await call(on, 'POST', '/__studio/projects', { body: { name: 'Ba' } })
       await call(on, 'GET', avatars)
       await call(on, 'GET', avatars + '/c_none0000')

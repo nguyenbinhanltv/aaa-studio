@@ -1,0 +1,55 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--foreground); font: 400 16px/1.6 system-ui, "Segoe UI", "Noto Sans", sans-serif; }
+a { color: var(--st-accent); text-underline-offset: 4px; }
+:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 20px 24px; }
+.brand { margin-right: auto; color: var(--foreground); font-weight: 700; font-size: 18px; text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+nav a, nav button { display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: var(--muted-foreground); font: inherit; text-decoration: none; cursor: pointer; }
+nav a:hover, nav button:hover { color: var(--foreground); }
+main { max-width: 640px; margin: 0 auto; padding: 32px 24px 96px; }
+h1 { margin: 0 0 16px; font-size: 36px; line-height: 1.15; overflow-wrap: anywhere; }
+h2 { margin: 0 0 12px; font-size: 20px; }
+h3 { margin: 24px 0 8px; font-size: 16px; }
+article h3 { margin-top: 0; }
+p { margin: 0 0 12px; }
+ul { margin: 0 0 16px; padding-left: 20px; }
+main > h2 { margin-top: 32px; }
+section { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+section > form + form { margin-top: 24px; }
+section > form + p { margin-top: 16px; }
+article { margin-top: 16px; padding: 20px; border-radius: 12px; background: var(--card); overflow-wrap: anywhere; }
+small, .small { color: var(--muted-foreground); font-size: 14px; }
+small { display: block; }
+.wrong { padding: 12px 16px; border-radius: 8px; background: var(--secondary); color: var(--destructive); }
+main button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--secondary); color: var(--foreground); font: inherit; font-weight: 600; font-size: 15px; line-height: 1.2; text-decoration: none; cursor: pointer; }
+main button:hover, .button:hover { background: var(--accent); }
+main .go { background: var(--st-accent-fill); color: var(--st-accent-fill-text); }
+main .go:hover { background: var(--st-accent-fill-hover); }
+main .danger { background: var(--st-danger-fill); color: var(--destructive-foreground); }
+.doors { display: grid; gap: 12px; max-width: 360px; margin: 24px 0; }
+.doors button { min-height: 48px; }
+.tick { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+.tick input { flex: none; width: 20px; height: 20px; margin: 3px 0 0; }
+.stack { display: grid; gap: 12px; justify-items: start; }
+label { display: grid; gap: 6px; width: 100%; }
+label.tick { display: flex; }
+input:not([type="checkbox"], [type="radio"]), select { width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--st-border-strong); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; }
+.rows { padding: 0; list-style: none; }
+.rows li > span { flex: 1 1 13em; }
+.rows form { flex: none; }
+.rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+dl { margin: 0 0 16px; }
+dl > div { display: grid; grid-template-columns: 9em 1fr; gap: 4px 16px; padding: 6px 0; }
+dt { color: var(--muted-foreground); }
+dd { margin: 0; }
+meter { display: block; width: 100%; height: 12px; margin-top: 4px; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; }
+.acts form { display: flex; gap: 8px; }
+.acts select { width: auto; }
+code { font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+fieldset { width: 100%; margin: 8px 0; padding: 0; border: 0; }
+legend { margin-bottom: 8px; padding: 0; }
+.some { margin-left: 32px; }
+.link code { display: block; padding: 12px; border-radius: 8px; background: var(--secondary); overflow-wrap: anywhere; user-select: all; }
+@media (max-width: 480px) { dl > div { grid-template-columns: 1fr; } h1 { font-size: 30px; } }

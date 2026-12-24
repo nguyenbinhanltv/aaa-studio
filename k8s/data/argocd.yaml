@@ -1,0 +1,52 @@
+# The data services of the hosted Studio in Argo CD. Applied once by hand, by the user: kubectl apply -f k8s/data/argocd.yaml
+# None of them syncs by itself: Argo CD shows what would change, and it changes when the user presses Sync. Nothing here is
+# ever pruned by itself either. In this order: the operator, its backup plugin, then studio-data (docs/operations/hosted-data.md).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cnpg-operator
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://cloudnative-pg.github.io/charts
+    chart: cloudnative-pg
+    targetRevision: 0.30.0 # CloudNativePG 1.31.0
+    helm:
+      releaseName: cnpg
+      valuesObject:
+        resources: { requests: { cpu: 100m, memory: 100Mi }, limits: { memory: 200Mi } }
+  destination: { server: https://kubernetes.default.svc, namespace: cnpg-system }
+  syncPolicy: { syncOptions: [CreateNamespace=true, ServerSideApply=true] } # its definitions are too large for the usual way
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cnpg-backup-plugin
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://cloudnative-pg.github.io/charts
+    chart: plugin-barman-cloud
+    targetRevision: 0.9.0 # Barman Cloud plugin 0.16.0; needs cert-manager
+    helm:
+      releaseName: barman-cloud
+      valuesObject:
+        resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+  destination: { server: https://kubernetes.default.svc, namespace: cnpg-system }
+  syncPolicy: { syncOptions: [ServerSideApply=true] }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: studio-data
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nguyenbinhanltv/aaa-studio.git
+    targetRevision: main
+    path: k8s/data
+  destination: { server: https://kubernetes.default.svc, namespace: aaa-studio }
+  syncPolicy: { syncOptions: [ServerSideApply=true] }

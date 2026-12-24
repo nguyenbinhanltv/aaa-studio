@@ -1,7 +1,8 @@
 // /api/settings: app settings and opening the data folder.
 import fs from 'node:fs/promises';
 import {spawn} from 'node:child_process';
-import {dataRoot,charactersDir} from './store/paths.mjs';
+import {dataRoot} from './store/paths.mjs';
+import {shelfOf} from './store/folders.mjs';
 import {readSettings,patchSettings} from './store/settings.mjs';
 import {sendJSON,sendError,readJSON,ApiError} from './server-api.mjs';
 
@@ -13,18 +14,16 @@ export function openInFileManager(dir){
 }
 
 export function createSettingsHandler({root=dataRoot(),openFolder=openInFileManager}={}){
- let queue=Promise.resolve();   // one settings write at a time
  return async function handle(req,res,pathname){
   if(pathname!=='/api/settings'&&pathname!=='/api/settings/open-folder')return false;
   try{
    if(pathname==='/api/settings'&&req.method==='GET')return sendJSON(res,200,await readSettings(root)),true;
    if(pathname==='/api/settings'&&req.method==='PATCH'){
-    const changes=await readJSON(req);
-    const result=queue.then(()=>patchSettings(root,changes));queue=result.catch(()=>{});
-    return sendJSON(res,200,await result),true;
+    return sendJSON(res,200,await patchSettings(root,await readJSON(req))),true;
    }
    if(pathname==='/api/settings/open-folder'&&req.method==='POST'){
-    const dir=charactersDir(root);await fs.mkdir(dir,{recursive:true});
+    const {dir}=shelfOf(root);if(!dir)throw new ApiError('not_found');
+    await fs.mkdir(dir,{recursive:true});
     await openFolder(dir);
     return sendJSON(res,200,{ok:true,dataDir:dir}),true;
    }

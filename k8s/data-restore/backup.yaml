@@ -1,0 +1,8 @@
+# A base backup now, not tonight: kubectl create -f k8s/data-restore/backup.yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Backup
+metadata: { generateName: studio-db-now-, namespace: aaa-studio }
+spec:
+  cluster: { name: studio-db }
+  method: plugin
+  pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }

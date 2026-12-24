@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync } from 'node:fs'
-import { Store } from '../db.ts'
+import { LocalStore } from '../local.ts'
+import { localOnly, open } from './kept.ts'
 import { contents, history } from '../contents.ts'
 import { demoId, editor } from '../editor.ts'
 import { createProject } from '../projects.ts'
@@ -21,65 +22,65 @@ const glb = (name: string) => {
   return file.toString('base64')
 }
 
-test('contents: what the Studio ships and what the store holds; of a private model its id and its name, nothing more', () => {
+test('contents: what the Studio ships and what the store holds; of a private model its id and its name, nothing more', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-contents-'))
-  const s = new Store(join(tmp.path, 'home'))
+  const s = await open(join(tmp.path, 'home'))
   try {
-    const contract = init(s, demoId)
-    const ask = (input?: unknown) => editor(s, contract, input) as any
-    const add = (label: string) => ask({ action: 'save', base: ask().revision, state: ask().state, upload: { label, base64: glb(label) } })
-    add('Secret sword')
-    const { state, modelHashes } = add('Open shield')
+    const contract = await init(s, demoId)
+    const ask = async (input?: unknown) => editor(s, contract, input) as any
+    const add = async (label: string) => ask({ action: 'save', base: (await ask()).revision, state: (await ask()).state, upload: { label, base64: glb(label) } })
+    await add('Secret sword')
+    const { state, modelHashes } = await add('Open shield')
     const [secret, shield] = state.models
-    ask({ action: 'save', base: 2, state, rights: [{ id: shield.id, hash: modelHashes[shield.id], scope: 'local-test', author: 'Maker', source: 'here', licence: 'CC0' }] })
-    const all = contents(s, demoId) as any
+    await ask({ action: 'save', base: 2, state, rights: [{ id: shield.id, hash: modelHashes[shield.id], scope: 'local-test', author: 'Maker', source: 'here', licence: 'CC0' }] })
+    const all = await contents(s, demoId) as any
     assert.deepEqual(all.models, [{ id: secret.id, name: 'Secret sword' }, { id: shield.id, name: 'Open shield', rev: 2, scope: 'local-test', triangles: 2, bones: 0, clips: 0 }])
     assert.ok(!JSON.stringify(all).includes(modelHashes[secret.id]))
     // The one shipped character whose model is private has its name here and no clips.
     for (const i of all.items.filter((i: any) => i.private)) assert.deepEqual(Object.keys(i).sort(), ['clips', 'id', 'kind', 'moves', 'name', 'private'])
     assert.ok(all.items.some((i: any) => i.private && !i.clips.length))
-    assert.deepEqual(Object.keys(contents(s, demoId, 'effects')), ['project', 'effects'])
-    const [item] = (contents(s, demoId, undefined, all.items[0].id) as any).items
+    assert.deepEqual(Object.keys(await contents(s, demoId, 'effects')), ['project', 'effects'])
+    const [item] = (await contents(s, demoId, undefined, all.items[0].id) as any).items
     assert.ok(item.clips.length && item.clips.every((c: any) => c.fps && c.frames === Math.round(c.frames)))
-    assert.throws(() => contents(s, demoId, undefined, 'nobody'), /NOT_FOUND/)
+    await assert.rejects(async () => contents(s, demoId, undefined, 'nobody'), /NOT_FOUND/)
   } finally {
-    s.close()
+    await s.close()
   }
 })
 
-test('history: every save with the name it gave, newest first, 50 at a time; a name is checked', () => {
+test('history: every save with the name it gave, newest first, 50 at a time; a name is checked', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-history-'))
-  const s = new Store(join(tmp.path, 'home'))
+  const s = await open(join(tmp.path, 'home'))
   try {
-    const contract = init(s, demoId)
-    const { state } = editor(s, contract) as any
-    const save = (base: number, by?: string) => editor(s, contract, { action: 'save', base, state: { ...state, note: String(base) } }, demoId, by)
-    save(0)
-    save(1, 'Studio')
-    save(2, encodeURIComponent('Trợ lý'))
-    assert.deepEqual((history(s, demoId).revisions as any[]).map((r) => [r.revision, r.by, r.action]), [[3, 'Trợ lý', 'save'], [2, 'Studio', 'save'], [1, null, null]])
-    for (const bad of ['', '%', 'x'.repeat(81), 'a%0Ab']) assert.throws(() => save(3, bad))
-    for (let i = 3; i < 60; i++) save(i, 'Studio')
-    const first = history(s, demoId), second = history(s, demoId, first.next!)
+    const contract = await init(s, demoId)
+    const { state } = await editor(s, contract) as any
+    const save = async (base: number, by?: string) => editor(s, contract, { action: 'save', base, state: { ...state, note: String(base) } }, demoId, by)
+    await save(0)
+    await save(1, 'Studio')
+    await save(2, encodeURIComponent('Trợ lý'))
+    assert.deepEqual(((await history(s, demoId)).revisions as any[]).map((r) => [r.revision, r.by, r.action]), [[3, 'Trợ lý', 'save'], [2, 'Studio', 'save'], [1, null, null]])
+    for (const bad of ['', '%', 'x'.repeat(81), 'a%0Ab']) await assert.rejects(async () => save(3, bad))
+    for (let i = 3; i < 60; i++) await save(i, 'Studio')
+    const first = await history(s, demoId), second = await history(s, demoId, first.next!)
     assert.deepEqual([first.revisions.length, first.next, second.revisions.length, second.next], [50, 11, 10, null])
   } finally {
-    s.close()
+    await s.close()
   }
 })
 
-test('a project made in the Studio has empty lists until something is saved in it', async () => {
+test('a project made in the Studio has empty lists until something is saved in it', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-new-'))
   const was = process.env.AAA_HOME
   process.env.AAA_HOME = join(tmp.path, 'home')
   try {
     const { id } = (await createProject({ name: 'New' })) as { id: string }
-    const s = new Store()
+    const s = await LocalStore.open()
     try {
-      init(s, id)
-      assert.deepEqual(contents(s, id), { project: id, items: [], arenas: [], rooms: [], sounds: [], effects: [], models: [], characters: [] })
-      assert.deepEqual(history(s, id), { project: id, revisions: [], next: null })
+      await init(s, id)
+      assert.deepEqual(await contents(s, id), { project: id, items: [], arenas: [], rooms: [], sounds: [], effects: [], models: [], characters: [] })
+      assert.deepEqual(await history(s, id), { project: id, revisions: [], next: null })
     } finally {
-      s.close()
+      await s.close()
     }
   } finally {
     if (was === undefined) delete process.env.AAA_HOME

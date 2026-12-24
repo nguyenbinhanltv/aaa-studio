@@ -38,6 +38,7 @@ import type {StageParts} from "./arena/fight/studio-host"
 import {studio} from "./services"
 import {ALL,BOSSES,STRIKES,CHARACTERS,EQUIPMENT,WEAPONS,vrms,fighters,opponents} from "./characters"
 import {AVATAR,avatarStand} from "./avatar"
+import {TA_HOI_YEN} from "../content/characters/ta-hoi-yen"
 import {KATANA_CLIP} from "../content/characters/hiyuki-katana"
 import {needs} from "../content/items"
 export async function start(services: StudioServices) {
@@ -68,6 +69,9 @@ export async function start(services: StudioServices) {
   // Studio v3 B2: the fight's slot, made before the cast so scene.children keeps one order whenever it loads; bound by
   // the stage's frame (fight/frame.ts), which owns what it is built from.
   const fightSlot = itemSlot<Fight>(scene, "fight");
+  // The two characters whose files are in no build: whoever has none of them on a hosted Studio does not get the item.
+  const [noAvatar, noYen] = await Promise.all([services.lacks(AVATAR.url), services.lacks(TA_HOI_YEN)]);
+  const there = (id: string) => !(noAvatar && id === AVATAR.id) && !(noYen && id === TA_HOI_YEN.id);
   boot.step("cast");
   const cast = await actors(scene),
     { hero } = cast;
@@ -81,10 +85,10 @@ export async function start(services: StudioServices) {
   const parts: StageParts = {
     contributions: {
       characters: {
-        items: ALL, book: CHARACTERS,
+        items: ALL.filter(i => there(i.id)), book: CHARACTERS.filter(c => there(c.id)),
         equipment: {entries: EQUIPMENT, models: WEAPONS},
-        vrms: vrms(studio.pinnedModel),
-        showcase: {...AVATAR, clip: KATANA_CLIP, stand: avatarStand, complete: name => name.startsWith("Hiyuki_") || name === "ue_katana_iai"},
+        vrms: noYen ? [] : vrms(studio.pinnedModel),
+        showcase: noAvatar ? undefined : {...AVATAR, clip: KATANA_CLIP, stand: avatarStand, complete: name => name.startsWith("Hiyuki_") || name === "ue_katana_iai"},
       },
       effects: {
         moves: FX, rooms: ROOMS, casts, unlockAudio: unlock,
@@ -92,7 +96,7 @@ export async function start(services: StudioServices) {
         palette: () => theme.name,
         layers: {list: LAYERS, tune: TUNE},
         // HIYUKI's katana takes, listed in the Kỹ năng VFX when she is on stage.
-        takes: [{item: AVATAR.id, name: AVATAR.name, complete: wholeTake}],
+        takes: noAvatar ? [] : [{item: AVATAR.id, name: AVATAR.name, complete: wholeTake}],
         videos: {sets, clips, chapter: say("Eclipse · part by part", "Eclipse · từng phần"), folder: "/assets/studio-skills/"},
         async castRoom(id) {
           if (id === "huyet-hoa") return (await import("./effects/rose")).huyetHoaRoom()

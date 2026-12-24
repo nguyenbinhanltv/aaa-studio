@@ -117,6 +117,31 @@ const FAULTS = {
   BAD_AVATAR: [422, 'A character has an id that is not one.', 'An id is c_ and eight letters or digits.'],
   BAD_VERSION: [422, 'The version is not a whole number from 1.', 'Use a number from the list of versions.'],
 
+  // What an account of the hosted Studio may hold (plans.ts).
+  SIGN_IN: [401, 'Nobody is signed in.', 'Open /sign-in in the browser and sign in.'],
+  PLAN_STORAGE: [409, 'The storage of this account is full.', 'Delete models for good or characters that are not needed, then send the call again. Nothing was saved.'],
+  PLAN_PROJECTS: [409, 'This account has as many projects as its plan allows.', 'The account page shows the plan and what is in use. Nothing was made.'],
+  PLAN_CHARACTERS: [409, 'This account has as many characters in the workshop as its plan allows.', 'Delete one first. Nothing was made.'],
+  PLAN_FILE: [413, 'The file is larger than the plan of this account allows.', 'Send a smaller file.'],
+  PLAN_TODAY: [429, 'This account sent as much today as it may in one day.', 'Go on tomorrow. What was sent before is saved.'],
+  PLAN_LINKS: [409, 'This account has as many links to look as its plan allows.', 'Remove one on the page "Sharing" first.'],
+  PLAN_MEMBERS: [409, 'As many people edit this project, or are invited to, as the plan allows.', 'Remove one on the page "Sharing" first. Without Premium nobody else can be let in to edit.'],
+  PLAN_KEYS: [409, 'This account has as many keys as its plan allows.', 'Remove one on the page "Programs and keys" first.'],
+
+  // Its programs: the personal API and /mcp (programs.ts).
+  KEY_REFUSED: [401, 'The key is not one of this Studio, was removed, or its time is over.', 'Send "Authorization: Bearer <key>" with a key from the page "Programs and keys". A key opens /api/v1 and nothing else.'],
+  TOKEN_REFUSED: [401, 'The program is not connected to an account of this Studio, or not any more.', 'Connect it again. A key for /api/v1 does not open this address.'],
+  PROGRAM_LOOKS: [403, 'The user lets this program only look.', 'Tell the user what you want to change. They let it edit on the page "Programs and keys".'],
+  PLAN_EDITS: [403, 'Programs may edit only in an account with Premium.', 'Tell the user what you want to change. The account page shows the ways to Premium.'],
+  ALL_PROJECTS: [403, 'This program was given some projects, and a new one would not be among them.', 'Let the user make it, or give the program all projects on the page "Programs and keys".'],
+  CALLS_USED_UP: [429, 'The programs of this account made all the calls its plan allows for one day.', 'Go on tomorrow: the count begins again at midnight in Vietnam (UTC+7). The page "Programs and keys" shows it.'],
+  TOO_FAST: [429, 'The programs of this account call too often: more than 120 times in a minute.', 'Wait for the time in Retry-After, then go on more slowly.'],
+
+  // A project of somebody else (sharing.ts).
+  LOOK_ONLY: [403, 'This project is shared with you to look at.', 'Ask the person whose project it is to let you edit it with them.'],
+  OWNER_ONLY: [403, 'Only the person whose project this is can do this.', 'Ask them to do it.'],
+  LINK_BUSY: [429, 'So much was read through this link today that it rests until tomorrow.', 'Open it again tomorrow.'],
+
   // Only at the command line (backup.ts).
   NEW_LOCAL_DIRECTORY_REQUIRED: [422, 'The target exists already, or is on a network drive.', 'Name a new folder on this computer.'],
   PUBLISH_PENDING: [422, 'A package is being published.', 'Start the local API once so it ends, then try again.'],
@@ -196,4 +221,8 @@ export function failureOf(error: unknown): Failure | undefined {
   if (known(e?.message)) return as(e.message, e.said)
   if (e?.code === 'ENOSPC' || e?.errcode === 13) return as('DISK_FULL')
   if (e?.errcode === 5) return as('BUSY')
+  // PostgreSQL's own codes: a full disk; and somebody else first, no answer in time, or no database there just now.
+  if (e?.code === '53100') return as('DISK_FULL')
+  if (e?.code === '22021' || e?.code === '22P05') return as('BAD_INPUT') // a character it does not keep: NUL
+  if (/^(08...|40001|40P01|53300|55P03|57...)$/.test(e?.code ?? '') || ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'].includes(e?.code ?? '')) return as('BUSY')
 }
