@@ -160,9 +160,12 @@ export function placeOf(items: Listed[], { item, clip, frame, fps = 30 }: { item
     ...(clip && { clip, ...(listed?.label && { clipName: listed.label }), ...(frame !== undefined && { frame, fps: rate, t: frame / rate }) }),
   }
 }
-export function newNote(place: NonNullable<ReturnType<typeof placeOf>>, text: string, by: string): Note {
+/** `all`: the notes there are. Two of the same second may draw the same three signs, so it draws until the name is new. */
+export function newNote(place: NonNullable<ReturnType<typeof placeOf>>, text: string, by: string, all: Note[]): Note {
   const at = new Date().toISOString(), digits = at.replace(/\D/g, '')
-  const id = `n${digits.slice(0, 8)}-${digits.slice(8, 14)}-${randomBytes(2).toString('hex').slice(0, 3)}`
+  let id: string
+  do id = `n${digits.slice(0, 8)}-${digits.slice(8, 14)}-${randomBytes(2).toString('hex').slice(0, 3)}`
+  while (all.some((n) => n.id === id))
   return { id, created: at, updated: at, status: 'new', text, ...place, history: [{ at, status: 'new', by }] }
 }
 /** An entry on a note: a new state, an answer, or both. */

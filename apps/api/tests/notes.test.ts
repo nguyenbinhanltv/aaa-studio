@@ -36,10 +36,10 @@ test('programs that write at once lose nothing, and one that was stopped holds n
   writeFileSync(join(dir, 'notes.lock'), '')
   utimesSync(join(dir, 'notes.lock'), 1, 1)
   const place = placeOf([{ id: 'knight', name: 'Knight' }], { item: 'knight' })!
-  await store.change((all) => all.push(newNote(place, 'the first', 'me')))
+  await store.change((all) => all.push(newNote(place, 'the first', 'me', all)))
   const write = `import { newNote, notesStore } from ${JSON.stringify(join(root, 'apps/api/notes.ts'))}
     const s = notesStore('studio-demo', false, ${JSON.stringify(tmp.path)})
-    for (let i = 0; i < 25; i++) await s.change((all) => all.push(newNote({ item: 'knight', itemName: 'Knight' }, 'x', 'p')))`
+    for (let i = 0; i < 25; i++) await s.change((all) => all.push(newNote({ item: 'knight', itemName: 'Knight' }, 'x', 'p', all)))`
   await Promise.all(Array.from({ length: 4 }, () => node(process.execPath, ['--input-type=module', '-e', write])))
   assert.equal((await store.load()).length, 101)
   assert.deepEqual(readdirSync(dir).sort(), ['notes.json', 'notes.md', 'shots'])
@@ -90,6 +90,12 @@ test('the command line lists, adds and answers in English, in the store or throu
   await assert.rejects(cli(tmp.path, 'list', '--at', 'https://example.com', ...P), /only a Studio on this computer/)
 })
 
+test('two notes of the same second never have the same name', () => {
+  const all: Note[] = []
+  for (let i = 0; i < 1000; i++) all.push(newNote({ item: 'knight', itemName: 'Knight' }, 'x', 'p', all))
+  assert.equal(new Set(all.map((n) => n.id)).size, 1000) // of 4096 names in a second
+})
+
 test('the notes of a project on either store: many at once are all kept, a picture has its name in the note', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
   const s = await open(join(tmp.path, 'home'))
@@ -98,7 +104,7 @@ test('the notes of a project on either store: many at once are all kept, a pictu
     const other = s instanceof LocalStore ? notesStore('p-two', false, s.root) : rowNotes(s, 'p-two')
     assert.deepEqual([await notes.load(), await notes.picture('n20261224-093000-k3f')], [[], undefined])
     const place = { item: 'knight', itemName: 'Knight' }
-    const written = await Promise.all(Array.from({ length: 12 }, (_, i) => notes.change((all) => (all.push(newNote(place, 'số ' + i, 'user')), all.at(-1)!))))
+    const written = await Promise.all(Array.from({ length: 12 }, (_, i) => notes.change((all) => (all.push(newNote(place, 'số ' + i, 'user', all)), all.at(-1)!))))
     assert.deepEqual((await notes.load()).map((n) => n.text).sort(), written.map((n) => n.text).sort())
     const [first, second] = await notes.load(), jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
     const shot = await notes.keepPicture(first.id, jpeg)
