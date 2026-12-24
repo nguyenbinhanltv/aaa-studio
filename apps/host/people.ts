@@ -26,13 +26,8 @@ export interface Doors {
 }
 const FORM = 10000
 const YEAR = 365 * 24 * 3600
-/** Google and GitHub are where a form here ends up, or a program that is being connected. */
-const rules = (to = '') => `default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com https://github.com${to}; frame-ancestors 'none'; base-uri 'none'`
-/** An address as those rules name it: its origin, or for one they have no word for (a number in brackets, an app's own) its beginning. */
-const place = (to: string) => {
-  const { origin, protocol } = new URL(to)
-  return ' ' + (/^https?:\/\/[\w.-]+(?::\d+)?$/.test(origin) ? origin : protocol)
-}
+/** Google and GitHub are where a form here ends up. */
+const RULES = "default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com https://github.com; frame-ancestors 'none'; base-uri 'none'"
 
 export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   const { auth, people, providers } = sign
@@ -59,8 +54,8 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     cookies(res, headers)
     return { person, id: response.session.id }
   }
-  const page = (res: ServerResponse, html: string, status = 200, formsTo?: string) => {
-    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': rules(formsTo && place(formsTo)), 'Referrer-Policy': 'same-origin' })
+  const page = (res: ServerResponse, html: string, status = 200) => {
+    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': RULES, 'Referrer-Policy': 'same-origin' })
     res.end(html)
   }
   const go = (res: ServerResponse, to: string, status = 303) => void res.writeHead(status, { Location: to, 'Cache-Control': 'no-store' }).end()

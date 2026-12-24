@@ -516,7 +516,18 @@ The authorization server is Better Auth's, with its packages for OAuth, MCP and 
 - A token is for `/mcp` alone and a key for `/api/v1` alone. A stolen code, a code used twice, another program's token, another server's address, a changed or repeated question: each gets nothing.
 - Of ten calls at the same moment with five left for the day, five are answered.
 
-**The real programs were tried too, by hand, on 2026-12-24:** Claude Code 2.1.332 on a Linux computer in a container and Codex 0.171.0 on the Mac, each with its own published document. Both signed in to a throwaway server without a change to it and called `/mcp` with their token; Codex listed the 10 tools and 53 documents. The Claude app and claude.ai call from Anthropic's servers, so they can only be tried when the site is there.
+**A second reading for security** (by another agent, 2026-12-24) found two faults of middle weight and a few small ones. Each was mended, and the test fails without the mending:
+
+- An "allow" whose last step failed left a consent for *all* projects. A consent now opens no project until the person's choice is written, and what an earlier time left over goes first.
+- A program whose address did not answer for a while lost its connection. For 24 hours it now goes by what was read there last.
+- The question showed `cursor://claude.ai/…` as "claude.ai". It now says that this is a program on this computer.
+- A link with a mistake in it sent a signed-in person on to any program's address. Only a program the person connected is answered now.
+- The encrypted answer to a renewal, which the library keeps for half a minute, stayed for up to 30 days. It goes with the next renewal, or in the night.
+- The programs have database connections of their own, so a flood of wrong keys keeps nobody from signing in.
+
+After yes or no a page of ours sends the browser on to the program. Before, the form led there directly, and the page's rules had to name every address on the way.
+
+**The real programs were tried too, by hand, on 2026-12-24:** Claude Code 2.1.332 on a Linux computer in a container and Codex 0.171.0 on the Mac, each with its own published document. Both signed in to a throwaway server without a change to it and called `/mcp` with their token; Codex listed the 10 tools and 53 documents. (That was before the page that sends the browser on; since then only the test's Chrome went that way.) The Claude app and claude.ai call from Anthropic's servers, so they can only be tried when the site is there.
 
 **Left for later:** editing (H9). A plan that shrinks keeps the keys it has until they end; only new ones are refused.
 

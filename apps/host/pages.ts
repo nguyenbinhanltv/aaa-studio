@@ -39,6 +39,7 @@ const W = {
     connect: (n: string) => `Connect ${n}?`, connectText: (n: string) => `${n} wants to look at your work in this Studio.`, comesFrom: 'It comes from', goesTo: 'Your answer goes to', ownComputer: 'a program on the computer you are using',
     startedIt: 'Go on only if you started this yourself, just now, in a program on this computer. Any program on it can say that it is called so.', may: 'What it can do', maysee: 'Look at your projects: what is in them, your notes with their pictures, when they were saved, and the list of the workshop.', maynot: 'It cannot change, share or delete anything, nor open your account.',
     reads: 'What it reads goes to whoever makes it, and to the company whose model it uses.', before: 'You allowed it before. What you choose now takes its place.', allow: 'Allow', deny: 'No',
+    allowed: 'Allowed', denied: 'Not allowed', goesBack: (n: string) => `Your answer is on its way to ${n}. It says there whether it is connected.`, backTo: (n: string) => `Back to ${n}`,
     notConnected: 'Not connected', notConnectedText: 'This did not work, or it took too long. Start again in the program that sent you here.', technical: (code: string) => `The reason it gave: ${code}`,
     plan: 'Plan', plans: { free: 'Free', premium: 'Premium', owner: 'Owner' }, until: (d: string) => `until ${d}`, noEnd: 'without an end', over: (d: string, stay: string) => `ended on ${d}; its limits stay until ${stay}`,
     storage: 'Storage', projects: 'Projects', characters: 'Characters', of: (a: string, b: string) => `${a} of ${b}`,
@@ -47,7 +48,7 @@ const W = {
     keeps: (bin: number, history: string) => `Deleted models and characters can be brought back for ${bin} days. Of a project's history ${history} stay. Of files that are gone the server keeps copies for up to 30 days, at most half as much as your storage; above that the oldest go first.`,
     last: (n: number) => `the last ${n} versions`, days: (n: number) => `the versions of the last ${n} days`,
     ways: 'How you sign in', add: (p: string) => `Add ${p}`, remove: 'Remove',
-    sessions: 'Where you are signed in', here: 'this browser', seen: (d: string) => `last used ${d}`, end: 'Sign out there', endAll: 'Sign out everywhere', unknown: 'Unknown browser',
+    sessions: 'Where you are signed in', here: 'this browser', seen: (d: string) => `last used ${d}`, end: 'Sign out there', endAll: 'Sign out everywhere', programsStay: 'Programs you connected and keys you made go on until you remove them on the page Programs and keys.', unknown: 'Unknown browser',
     take: 'Take your work with you', takeText: 'One file with everything: projects with their history, models, characters, notes.', download: 'Download everything',
     leave: 'Delete the account', leaveText: 'Your projects, models, characters and notes are deleted at once and nobody can bring them back. The encrypted backups let go of them within about a month. Download your work first.',
     leaveConfirm: (mail: string) => `Type ${mail} to confirm`, leaveDo: 'Delete everything', gone: 'Your account is deleted', goneText: 'What you made is being erased now. You can close this page.',
@@ -82,6 +83,7 @@ const W = {
     connect: (n: string) => `Kết nối ${n}?`, connectText: (n: string) => `${n} muốn xem những gì bạn làm trong Studio này.`, comesFrom: 'Chương trình đến từ', goesTo: 'Câu trả lời của bạn được gửi tới', ownComputer: 'một chương trình trên máy bạn đang dùng',
     startedIt: 'Chỉ tiếp tục nếu chính bạn vừa bắt đầu việc này, trong một chương trình trên máy này. Chương trình nào trên máy cũng có thể tự nhận tên đó.', may: 'Chương trình làm được gì', maysee: 'Xem dự án của bạn: bên trong có gì, ghi chú kèm ảnh, các lần lưu, và danh sách trong xưởng nhân vật.', maynot: 'Không sửa, chia sẻ hay xóa được gì, cũng không mở được tài khoản của bạn.',
     reads: 'Những gì chương trình đọc sẽ tới người làm ra nó, và tới công ty có model mà nó dùng.', before: 'Bạn đã cho phép chương trình này trước đây. Lựa chọn lần này thay cho lần trước.', allow: 'Cho phép', deny: 'Không',
+    allowed: 'Đã cho phép', denied: 'Không cho phép', goesBack: (n: string) => `Câu trả lời của bạn đang tới ${n}. Chương trình đó sẽ cho biết đã kết nối hay chưa.`, backTo: (n: string) => `Quay lại ${n}`,
     notConnected: 'Chưa kết nối được', notConnectedText: 'Việc này không thành công hoặc đã quá lâu. Bạn hãy bắt đầu lại trong chương trình đã đưa bạn tới đây.', technical: (code: string) => `Lý do được báo: ${code}`,
     plan: 'Gói', plans: { free: 'Free', premium: 'Premium', owner: 'Chủ máy chủ' }, until: (d: string) => `đến ${d}`, noEnd: 'không có ngày kết thúc', over: (d: string, stay: string) => `đã hết ngày ${d}; hạn mức của gói còn giữ đến ${stay}`,
     storage: 'Dung lượng', projects: 'Dự án', characters: 'Nhân vật', of: (a: string, b: string) => `${a} trên ${b}`,
@@ -90,7 +92,7 @@ const W = {
     keeps: (bin: number, history: string) => `Model và nhân vật đã xóa khôi phục được trong ${bin} ngày. Lịch sử dự án giữ ${history}. Với file đã mất, máy chủ giữ bản sao tối đa 30 ngày và không quá một nửa dung lượng của bạn; vượt mức đó thì bản cũ nhất bị bỏ trước.`,
     last: (n: number) => `${n} phiên bản gần nhất`, days: (n: number) => `các phiên bản trong ${n} ngày gần nhất`,
     ways: 'Cách bạn đăng nhập', add: (p: string) => `Thêm ${p}`, remove: 'Gỡ',
-    sessions: 'Nơi bạn đang đăng nhập', here: 'trình duyệt này', seen: (d: string) => `dùng lần cuối ${d}`, end: 'Đăng xuất ở đó', endAll: 'Đăng xuất mọi nơi', unknown: 'Trình duyệt không rõ',
+    sessions: 'Nơi bạn đang đăng nhập', here: 'trình duyệt này', seen: (d: string) => `dùng lần cuối ${d}`, end: 'Đăng xuất ở đó', endAll: 'Đăng xuất mọi nơi', programsStay: 'Chương trình bạn đã kết nối và khóa bạn đã tạo vẫn dùng được cho tới khi bạn gỡ trong trang Chương trình và khóa.', unknown: 'Trình duyệt không rõ',
     take: 'Mang dữ liệu đi', takeText: 'Một file chứa tất cả: dự án kèm lịch sử, model, nhân vật, ghi chú.', download: 'Tải tất cả',
     leave: 'Xóa tài khoản', leaveText: 'Dự án, model, nhân vật và ghi chú của bạn bị xóa ngay, không ai khôi phục được. Các bản sao lưu đã mã hóa sẽ hết trong vòng 30 ngày. Bạn nên tải dữ liệu về trước.',
     leaveConfirm: (mail: string) => `Gõ ${mail} để xác nhận`, leaveDo: 'Xóa tất cả', gone: 'Đã xóa tài khoản', goneText: 'Những gì bạn đã làm đang được xóa. Bạn có thể đóng trang này.',
@@ -120,11 +122,12 @@ export interface Around {
   person?: Person
 }
 const other = ({ lang, here }: Around) => here + (here.includes('?') ? '&' : '?') + 'lang=' + (lang === 'vi' ? 'en' : 'vi')
-function page(a: Around, title: string, body: Html) {
+/** `to`: where the browser goes on by itself. */
+function page(a: Around, title: string, body: Html, to?: string) {
   const w = W[a.lang]
   return (
     '<!doctype html>' +
-    h`<html lang="${a.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} · AAA Studio</title><link rel="stylesheet" href="/people.css">
+    h`<html lang="${a.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${to && h`<meta http-equiv="refresh" content="0;url=${to}">`}<title>${title} · AAA Studio</title><link rel="stylesheet" href="/people.css">
 <header><a class="brand" href="${a.lang === 'vi' ? '/vi' : '/'}">AAA Studio</a><nav>${a.person && [h`<a href="/studio">${w.studio}</a><a href="/account">${w.account}</a><a href="/programs">${w.programs}</a>`, a.person.role === 'owner' && h`<a href="/people">${w.people}</a>`]}<a href="${other(a)}" lang="${a.lang === 'vi' ? 'en' : 'vi'}">${w.language}</a>${a.person && h`<form method="post" action="/sign-out"><button>${w.signOut}</button></form>`}</nav></header>
 <main><h1>${title}</h1>${body}</main></html>`.html
   )
@@ -175,7 +178,7 @@ ${part !== undefined && part >= NEARLY && h`<p class="wrong">${part >= 1 ? w.ful
     return h`<li><span>${NAMES[p]}</span>${(!has || v.identities.length > 1) && h`<form method="post" action="/account"><input type="hidden" name="provider" value="${p}"><button name="do" value="${has ? 'unlink' : 'link'}">${has ? w.remove : w.add(NAMES[p])}</button></form>`}</li>`
   })}</ul></section>
 <section><h2>${w.sessions}</h2><ul class="rows">${v.sessions.toSorted((a, b) => +(b.id === v.session) - +(a.id === v.session)).map((s) => h`<li><span>${browser(s.agent, w.unknown)}<small>${s.id === v.session ? w.here : w.seen(day(s.seen, lang))}</small></span>${s.id !== v.session && h`<form method="post" action="/account"><input type="hidden" name="session" value="${s.id}"><button name="do" value="end">${w.end}</button></form>`}</li>`)}</ul>
-<form method="post" action="/account"><button name="do" value="end-all">${w.endAll}</button></form></section>
+<form method="post" action="/account"><button name="do" value="end-all">${w.endAll}</button></form><p class="small">${w.programsStay}</p></section>
 <section><h2>${w.take}</h2><p>${w.takeText}</p><p><a class="button" href="/account/export">${w.download}</a></p></section>
 <section><h2>${w.leave}</h2>${person.role === 'owner' ? h`<p>${w.ownerStays}</p>` : h`<p>${w.leaveText}</p><form class="stack" method="post" action="/account"><label>${w.leaveConfirm(person.email)}<input name="confirm" type="email" autocomplete="off" required></label><button class="danger" name="do" value="delete">${w.leaveDo}</button></form>`}</section>`)
 }
@@ -216,11 +219,19 @@ export interface ConnectView {
   error?: string
 }
 export function connectPage(a: Around, v: ConnectView) {
-  const w = W[a.lang], from = new URL(v.client).host, to = new URL(v.back), here = /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(to.hostname), name = v.name || from
+  const w = W[a.lang], from = new URL(v.client).host, to = new URL(v.back), name = v.name || from
+  // An address that is no site's (cursor://…) opens a program on this computer, whatever name stands in it.
+  const site = /^https?:$/.test(to.protocol), here = !site || /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(to.hostname)
   return page(a, w.connect(name), h`<p>${w.connectText(name)}</p>${alarm(w, v.error)}
-<dl><div><dt>${w.comesFrom}</dt><dd><strong>${from}</strong></dd></div><div><dt>${w.goesTo}</dt><dd><strong>${here ? w.ownComputer : to.host || to.protocol}</strong></dd></div></dl>
+<dl><div><dt>${w.comesFrom}</dt><dd><strong>${from}</strong></dd></div><div><dt>${w.goesTo}</dt><dd><strong>${!here ? (to.protocol === 'https:' ? to.host : to.origin) : site ? w.ownComputer : `${w.ownComputer} (${to.protocol})`}</strong></dd></div></dl>
 ${here && h`<p class="wrong">${w.startedIt}</p>`}<h2>${w.may}</h2><ul><li>${w.maysee}</li><li>${w.maynot}</li><li>${w.reads}</li></ul>${v.known && h`<p>${w.before}</p>`}
 <form class="stack" method="post" action="/connect"><input type="hidden" name="query" value="${v.query}">${which(w, v.all, v.projects)}<div class="acts"><button class="go" name="do" value="allow">${w.allow}</button><button name="do" value="deny">${w.deny}</button></div></form>`)
+}
+/** The answer goes back with the browser. A form that leads to another site would need each address on the way named in the
+ *  rules of the page; a page that goes on by itself does not. */
+export const backPage = (a: Around, { name, client, to, accept }: { name: string | null; client: string; to: string; accept: boolean }) => {
+  const w = W[a.lang], who = name || new URL(client).host
+  return page(a, accept ? w.allowed : w.denied, h`<p>${w.goesBack(who)}</p><p><a class="button" href="${to}">${w.backTo(who)}</a></p>`, to)
 }
 export const notConnectedPage = (a: Around, code: string) => page(a, W[a.lang].notConnected, h`<p>${W[a.lang].notConnectedText}</p><p class="small">${W[a.lang].technical(code)}</p>`)
 

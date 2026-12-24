@@ -1,6 +1,7 @@
 -- The programs a person lets into their account (docs/planning/hosted-accounts.md, H7): keys for the personal API, made on
 -- the page "Programs and keys", and programs such as Claude and Codex that were connected there by OAuth, for /mcp.
--- Of a key and of a token only the SHA-256 is here. "projects" is empty for all of them, also those made later.
+-- Of a key and of a token only the SHA-256 is here (but see refresh_tokens). "projects" is null for all of them, also those
+-- made later.
 create table people.keys(
   id uuid primary key default gen_random_uuid(), account uuid not null references people.accounts on delete cascade,
   name text not null, hash text not null unique, projects text[] check(cardinality(projects) > 0),
@@ -27,12 +28,15 @@ create table people.resources( -- one: /mcp
 create table people.client_resources(
   id uuid primary key default gen_random_uuid(), client_id text not null references people.clients(client_id) on delete cascade,
   resource_id text not null references people.resources(identifier) on delete cascade, metadata jsonb, created_at timestamptz, unique(client_id, resource_id));
--- What a person allowed a program; "projects" is ours, chosen on the page where they allowed it.
+-- What a person allowed a program; "projects" is ours, chosen on the page where they allowed it. The library makes the row and
+-- does not know the column: until the choice is written there (Programs.give) it is no project at all.
 create table people.consents(
   id uuid primary key default gen_random_uuid(), client_id text not null references people.clients(client_id) on delete cascade,
   user_id uuid not null references people.accounts on delete cascade, reference_id text, resources jsonb, requested_user_info_claims jsonb, scopes jsonb not null,
-  created_at timestamptz not null, updated_at timestamptz not null, projects text[] check(cardinality(projects) > 0), used_on date, unique(user_id, client_id));
+  created_at timestamptz not null, updated_at timestamptz not null, projects text[] default '{}', used_on date, unique(user_id, client_id));
 create index consents_to on people.consents(client_id);
+-- "rotation_replay_response" is the answer to the last renewal, encrypted: for half a minute the same question gets it again,
+-- after that Programs.forget takes it away.
 create table people.refresh_tokens(
   id uuid primary key default gen_random_uuid(), token text not null unique, client_id text not null references people.clients(client_id) on delete cascade,
   session_id uuid references people.sessions on delete set null, user_id uuid not null references people.accounts on delete cascade, reference_id text,

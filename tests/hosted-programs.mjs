@@ -15,7 +15,7 @@ import * as sample from './lib/avatar-sample.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { mkdtempDisposableSync, readFileSync } from 'node:fs'
+import { mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -28,16 +28,19 @@ import { studioServers } from './lib/servers.mjs'
 import { NAMES, ROUTES, addressOf, isBytes } from '../apps/api/routes/index.ts'
 
 const SITE = 'https://studio.test', DEMO = 'studio-demo', MCP = SITE + '/mcp'
+using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-programs-'))
+const at = (...p) => join(tmp.path, ...p)
 const PEOPLE = { chu: { id: 'g-1', email: 'owner@example.com', name: 'Chủ nhà' }, an: { id: 'g-2', email: 'an@example.com', name: 'An' }, binh: { id: 'g-3', email: 'binh@example.com', name: 'Bình' } }
 /** Programs as they describe themselves: one on a person's computer, one on a site of its own, one that only looks like it. */
 const CODE = 'https://claude.example/oauth/client.json', WEB = 'https://agent.example/oauth/client.json', BACK = 'https://agent.example/callback', UNKNOWN = 'https://nobody.example/client.json'
+/** One whose address does not always answer, and that wants the person's answer in a program with an address of its own kind. */
+const APP = 'https://app.example/client.json', APP_BACK = 'cursor://claude.ai/callback'
 const told = { grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' }
 const PROGRAMS = {
   [CODE]: { ...told, client_name: 'Claude Code', client_uri: 'https://claude.example', redirect_uris: ['http://localhost/callback', 'http://127.0.0.1/callback'], application_type: 'native' },
   [WEB]: { ...told, client_name: 'Agent <b>', client_uri: 'https://agent.example', redirect_uris: [BACK] },
+  [APP]: { ...told, client_name: 'App', client_uri: 'https://app.example', redirect_uris: [APP_BACK], application_type: 'native', _down: at('down') },
 }
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-programs-'))
-const at = (...p) => join(tmp.path, ...p)
 const apps = createRequire(new URL('../apps/package.json', import.meta.url)), pg = apps('pg')
 const { Client, StreamableHTTPClientTransport } = await import(new URL('../apps/node_modules/@modelcontextprotocol/client/dist/index.mjs', import.meta.url).href)
 const glb = readFileSync('tests/fixtures/projects/minimal/content/triangle.glb')
@@ -195,6 +198,8 @@ try {
     return { address: path(server.authorization_endpoint) + '?' + q, state, token: (code, more = {}) => post(path(server.token_endpoint), { grant_type: 'authorization_code', client_id: client, redirect_uri: back, code, code_verifier: verifier, resource: MCP, ...more }) }
   }
   const renew = (refresh_token, client = WEB, more = {}) => post(path(server.token_endpoint), { grant_type: 'refresh_token', client_id: client, refresh_token, resource: MCP, ...more })
+  /** Where the page after yes or no sends the browser on to. */
+  const onward = (r) => new URL(/http-equiv="refresh" content="0;url=([^"]+)"/.exec(r.text)[1].replaceAll('&#38;', '&'))
   const field = (r) => /name="query" value="([^"]+)"/.exec(r.text)[1].replaceAll('&#38;', '&')
   const withToken = (token, more) => knock({ Authorization: 'Bearer ' + token, ...more })
 
@@ -210,18 +215,18 @@ try {
   const question = await stranger.visit(asked.headers.location)
   assert.match(question.text, /Kết nối Agent &#60;b&#62;\?[\s\S]*agent\.example/)
   assert(!question.text.includes('Trò chơi của Bình') && question.text.includes('Trò chơi của An'))
-  assert.match(question.headers['content-security-policy'], /form-action 'self' https:\/\/accounts\.google\.com https:\/\/github\.com https:\/\/agent\.example;/)
+  assert.match(question.headers['content-security-policy'], /form-action 'self' https:\/\/accounts\.google\.com https:\/\/github\.com; frame-ancestors 'none'/)
   assert.match((await stranger.visit(asked.headers.location + '&lang=en')).text, /Connect Agent[\s\S]*Your answer goes to/)
   // No; then yes, for one project.
-  const denied = new URL((await stranger.form('/connect', { query: field(question), do: 'deny' })).headers.location)
+  const denied = onward(await stranger.form('/connect', { query: field(question), do: 'deny' }))
   assert.deepEqual([denied.origin + denied.pathname, denied.searchParams.get('error'), denied.searchParams.get('state')], [BACK, 'access_denied', away.state])
   assert.deepEqual(await rows('select 1 from people.consents'), [])
   /** Ask, and say yes on the page. */
   async function allow(who, begun, fields = { which: 'all' }) {
     const r = await who.visit((await who.visit(begun.address)).headers.location)
     const out = await who.form('/connect', { query: field(r), do: 'allow', ...fields })
-    assert.equal(out.status, 303, out.text)
-    const to = new URL(out.headers.location)
+    assert.equal(out.status, 200, out.text)
+    const to = onward(out)
     assert.deepEqual([to.searchParams.get('state'), to.searchParams.get('iss')], [begun.state, server.issuer])
     return to.searchParams.get('code')
   }
@@ -253,6 +258,8 @@ try {
   for (const more of [{ resource: 'https://evil.example/mcp' }, { scope: 'read write' }, { code_challenge_method: 'plain' }, { code_challenge: '' }]) {
     const [status, to] = await forged(begin(WEB, BACK, more))
     assert(status === 400 || (to.startsWith(BACK) && /[?&]error=/.test(to)), JSON.stringify([more, status, to]))
+    // Bình never connected it: no link sends him anywhere.
+    assert.deepEqual(await forged(begin(WEB, BACK, more), binh), [400, ''])
   }
   // The page does not open by itself, also for a program that was allowed; and what stood on it cannot be changed.
   for (const prompt of ['none', 'login', '']) assert.match((await forged(begin(WEB, BACK, prompt ? { prompt } : {})))[1], /^\/connect\?/, prompt)
@@ -345,6 +352,49 @@ try {
   assert.equal((await withToken(newer.access_token)).status, 401)
   assert.equal((await renew(newer.refresh_token)).status, 400)
   assert.equal((await withToken(whole.access_token)).status, 200) // the other one goes on
+
+  // ---- A program whose address does not answer.
+  const down = (status) => (status ? writeFileSync(at('down'), String(status)) : rmSync(at('down')))
+  const app = begin(APP, APP_BACK), asksApp = await an.visit((await an.visit(app.address)).headers.location)
+  assert.match(asksApp.text, /một chương trình trên máy bạn đang dùng \(cursor:\)[\s\S]*Chỉ tiếp tục nếu chính bạn/) // not "claude.ai"
+  // She takes it back before the program fetched its token; what it still gets opens nothing.
+  const kept2 = await allow(an, app)
+  await an.form('/programs', { do: 'disconnect', client: APP })
+  const left = (await app.token(kept2)).json
+  assert(left.access_token)
+  assert.equal((await withToken(left.access_token)).status, 401)
+  // Now for one project, and the last step fails: nothing is opened by what was left over.
+  const consent = async (fields) => {
+    const r = await an.visit((await an.visit(begin(APP, APP_BACK).address)).headers.location)
+    down(403)
+    const { status } = await an.form('/connect', { query: field(r), do: 'allow', ...fields })
+    down()
+    await new Promise((r) => setTimeout(r, 1100)) // after a mistake the library reads the same address again only a second later
+    return status
+  }
+  const projectsOf = async () => (await rows('select projects from people.consents where client_id=$1', APP)).map((r) => r.projects)
+  assert.equal(await consent({ which: 'some', project: ofAn }), 400)
+  assert.deepEqual(await projectsOf(), [[]])
+  assert.deepEqual([(await withToken(left.access_token)).status, (await renew(left.refresh_token, APP)).status], [401, 400])
+  // Allowed for all, then for one: that holds, although the step after it fails.
+  const appBegun = begin(APP, APP_BACK), appGot = (await appBegun.token(await allow(an, appBegun))).json
+  assert.deepEqual(await projectsOf(), [null])
+  assert.equal(await consent({ which: 'some', project: ofAn }), 400)
+  assert.deepEqual(await projectsOf(), [[ofAn]])
+  // While its address is out of order it stays connected; the last that was read there has to be good.
+  await an.visit(begin(APP, APP_BACK).address)
+  down(503)
+  const still = (await renew(appGot.refresh_token, APP)).json
+  down()
+  assert.equal((await withToken(still.access_token)).status, 200)
+  // The answer to a renewal is kept, encrypted, for half a minute.
+  const answers2 = () => rows('select 1 from people.refresh_tokens where rotation_replay_response is not null')
+  assert.equal((await answers2()).length > 0, true)
+  await sql.query("update people.refresh_tokens set rotation_replay_expires_at=now()-interval '1 second' where rotation_replay_expires_at is not null")
+  await renew('x', APP)
+  assert.deepEqual(await answers2(), [])
+  await an.form('/programs', { do: 'disconnect', client: APP })
+
   // A code that is used twice was stolen by somebody: what it gave ends.
   const twice = begin(CODE, 'http://127.0.0.1:43210/callback'), once = await allow(an, twice), good = (await twice.token(once)).json
   assert.equal((await withToken(good.access_token)).status, 200)
