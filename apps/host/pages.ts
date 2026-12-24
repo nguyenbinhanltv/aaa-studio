@@ -38,7 +38,7 @@ const W = {
     ways: 'How you sign in', add: (p: string) => `Add ${p}`, remove: 'Remove',
     sessions: 'Where you are signed in', here: 'this browser', seen: (d: string) => `last used ${d}`, end: 'Sign out there', endAll: 'Sign out everywhere', unknown: 'Unknown browser',
     take: 'Take your work with you', takeText: 'One file with everything: projects with their history, models, characters, notes.', download: 'Download everything',
-    leave: 'Delete the account', leaveText: 'Your projects, models, characters and notes are deleted at once and nobody can bring them back. The encrypted backups let go of them within 30 days. Download your work first.',
+    leave: 'Delete the account', leaveText: 'Your projects, models, characters and notes are deleted at once and nobody can bring them back. The encrypted backups let go of them within about a month. Download your work first.',
     leaveConfirm: (mail: string) => `Type ${mail} to confirm`, leaveDo: 'Delete everything', gone: 'Your account is deleted', goneText: 'What you made is being erased now. You can close this page.',
     ownerStays: 'This account runs the server. It cannot be deleted here.',
     invite: 'Invite', forWhom: 'For whom', make: 'Make an invitation', made: 'Send this link. It is shown once, works once and ends in 14 days.', open: 'Open invitations', ends: (d: string) => `ends ${d}`, withdraw: 'Withdraw',
@@ -47,7 +47,7 @@ const W = {
     data: h`<p>The Studio on this site is run by one person, for friends who were invited. This page says what it keeps about you.</p>
       <h2>What is kept</h2><ul><li>Your name, e-mail address and the address of your picture, as Google or GitHub gives them when you sign in. Never your password, and no key to your account there.</li><li>When you signed in last and with which browser, so that you can see it and end it. Not your Internet address.</li><li>What you make: projects, models, characters, notes.</li></ul>
       <h2>What for</h2><p>To let you in, and to keep your work for you. It is not sold, not used for advertising and not given to anybody. There is no tracking. The owner of the server sees your name, address, plan and how much you use. Their page does not open your projects.</p>
-      <h2>Where, and how long</h2><p>On the owner's own server in Vietnam. Encrypted copies leave it: to the owner's computer, and to Cloudflare, which carries this site and cannot read the copies. Your data stays until you delete it. Backups let go of it within 30 days.</p>
+      <h2>Where, and how long</h2><p>On the owner's own server in Vietnam. Encrypted copies leave it: to the owner's computer, and to Cloudflare, which carries this site and cannot read the copies. Your data stays until you delete it. Backups let go of it within about a month.</p>
       <h2>What you can do</h2><p>On the account page you can see it, download all of it and delete the account. You can take back your agreement at any time by deleting the account.</p>
       <h2>If something is wrong</h2><p>If work here is yours and should not be, or if you find a hole in the server, write to the owner:`,
   },
@@ -173,6 +173,6 @@ export function peoplePage(a: Around, { people, invites, link }: PeopleView) {
 <form class="stack" method="post" action="/people"><label>${w.forWhom}<input name="note" maxlength="80" required></label><button class="go" name="do" value="invite">${w.make}</button></form>
 ${invites.length > 0 && h`<h3>${w.open}</h3><ul class="rows">${invites.map((i) => h`<li><span>${i.note}<small>${w.ends(day(i.until, lang))}</small></span><form method="post" action="/people"><input type="hidden" name="invite" value="${i.hash}"><button name="do" value="withdraw">${w.withdraw}</button></form></li>`)}</ul>`}</section>
 <section><h2>${w.everybody}</h2><p class="small">${w.room(size(people.reduce((sum, p) => sum + p.use.bytes, 0), lang), size(promised, lang))}</p>
-${people.map(({ person: p, use }) => h`<article><h3>${p.name}</h3><p>${p.email}<br>${w.plans[p.plan]}${p.plan === 'premium' && ` ${end(w, lang, p)}`}, ${w.since(day(p.created, lang))}${p.leaving ? `, ${w.leaving}` : p.blocked ? `, ${w.blocked}` : ''}</p>${figures(w, lang, use, planOf(p.plan))}
+${people.map(({ person: p, use }) => h`<article><h3>${p.name}</h3><p>${p.email}<br>${w.plans[p.plan]}${p.plan === 'premium' && ` ${end(w, lang, p)}`}, ${w.since(day(p.created, lang))}${p.leaving ? `, ${w.leaving}` : p.blocked ? `, ${w.blocked}` : ''}<br><small>${p.id}</small></p>${figures(w, lang, use, planOf(p.plan))}
 ${p.role !== 'owner' && !p.leaving && h`<div class="acts">${act(p.id, 'premium', w.give, h`<select name="months" aria-label="${w.give}">${[1, 6, 12].map((n) => h`<option value="${n}">${w.months(n)}</option>`)}</select>`)}${p.plan === 'premium' && act(p.id, 'end-premium', w.endPremium)}${act(p.id, p.blocked ? 'unblock' : 'block', p.blocked ? w.unblock : w.block)}</div>`}</article>`)}</section>`)
 }

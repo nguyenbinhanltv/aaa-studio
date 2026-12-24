@@ -29,6 +29,8 @@ spec:
     roles:
       # As the Studio signs in: it owns nothing, and the rules of the accounts hold for it.
       - { name: studio_app, ensure: present, login: true, connectionLimit: 30, passwordSecret: { name: studio-db-studio } }
+      # For the nightly copy of everything (k8s/mirror): it reads every account and can change nothing.
+      - { name: studio_copies, ensure: present, login: true, connectionLimit: 3, bypassrls: true, inRoles: [pg_read_all_data], passwordSecret: { name: studio-db-copies } }
   plugins:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true

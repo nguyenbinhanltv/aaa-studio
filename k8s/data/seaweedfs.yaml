@@ -20,7 +20,7 @@ spec:
   ingress:
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aaa-studio } }, podSelector: { matchLabels: { files: "yes" } } }]
       ports: [{ protocol: TCP, port: 8333 }]
-    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aaa-studio } }, podSelector: { matchLabels: { cnpg.io/cluster: studio-db } } }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aaa-studio } }, podSelector: { matchExpressions: [{ key: cnpg.io/cluster, operator: In, values: [studio-db, studio-db-before] }] } }] # the second: k8s/data-beside
       ports: [{ protocol: TCP, port: 8333 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: studio-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
       ports: [{ protocol: TCP, port: 9327 }]

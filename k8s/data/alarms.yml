@@ -28,6 +28,11 @@ groups:
         expr: cnpg_pg_stat_archiver_seconds_since_last_archival > 1800 or cnpg_collector_pg_wal_archive_status{value="ready"} > 10
         for: 10m
         annotations: { summary: 'PostgreSQL cannot send its WAL to SeaweedFS. When the WAL volume is full the database stops.' }
+      - alert: NoCopyOutside
+        # From the day the job is there; one that never worked counts from the day it was made.
+        expr: time() - (kube_cronjob_status_last_successful_time{cronjob="mirror"} or kube_cronjob_created{cronjob="mirror"}) > 26 * 3600
+        for: 30m
+        annotations: { summary: 'No copy of everything has left the cluster for more than a day: a lost disk would now cost what people made since.' }
   - name: alive
     rules:
       - alert: DoesNotAnswer

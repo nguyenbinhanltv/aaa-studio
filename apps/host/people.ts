@@ -77,7 +77,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       url.searchParams.delete('lang')
     }
     // A link may carry an invitation or an error to the other language, and nothing else it was given.
-    const kept = new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to'].includes(k)))
+    const kept = new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to'].includes(k)).map(([k, v]) => [k, k === 'to' ? inside(v) : v]))
     return { lang, here: url.pathname + (kept.size ? '?' + kept : ''), person }
   }
 

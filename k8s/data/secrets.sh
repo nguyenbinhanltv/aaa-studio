@@ -60,15 +60,19 @@ if there seaweedfs seaweedfs-s3; then echo 'The keys of SeaweedFS are there alre
     pair seaweedfs seaweedfs-s3 "$admin" "$admin_secret" | sed "s|^data: { |&s3.json: $(b64 "$json"), |"
   } | k apply -f - >&2
 fi
-if there aaa-studio studio-db-studio; then echo 'The password of studio_app is there already.' >&2; else
-  k apply -f - >&2 <<YAML
+password() { # Secret, role
+  if there aaa-studio "$1"; then echo "The password of $2 is there already." >&2; else
+    k apply -f - >&2 <<YAML
 apiVersion: v1
 kind: Secret
-metadata: { name: studio-db-studio, namespace: aaa-studio, labels: { cnpg.io/reload: "true" } }
+metadata: { name: $1, namespace: aaa-studio, labels: { cnpg.io/reload: "true" } }
 type: kubernetes.io/basic-auth
-data: { username: $(b64 studio_app), password: $(b64 "$(new 32)") }
+data: { username: $(b64 "$2"), password: $(b64 "$(new 32)") }
 YAML
-fi
+  fi
+}
+password studio-db-studio studio_app
+password studio-db-copies studio_copies
 # Without the user's own, Alertmanager still starts, and shows the alarms only to who asks it.
 there studio-monitoring alertmanager || k apply -f - >&2 <<YAML
 apiVersion: v1

@@ -94,17 +94,25 @@ kind: ServiceAccount
 metadata: { name: kube-state-metrics, namespace: studio-monitoring }
 ---
 # How full Longhorn's disk is stands in its own records: the kubelet does not report that disk, and Longhorn's address for figures
-# would also let the asker change its volumes.
+# would also let the asker change its volumes. When the nightly copy of everything last worked stands in the record of its job.
+# Both are asked for in both namespaces, because the program asks every namespace the same.
 apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata: { name: studio-monitoring, namespace: longhorn-system }
+kind: ClusterRole
+metadata: { name: studio-monitoring-records }
 rules:
   - { apiGroups: [longhorn.io], resources: [nodes], verbs: [get, list, watch] }
+  - { apiGroups: [batch], resources: [cronjobs], verbs: [get, list, watch] }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: { name: studio-monitoring, namespace: longhorn-system }
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: studio-monitoring }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: studio-monitoring-records }
+subjects: [{ kind: ServiceAccount, name: kube-state-metrics, namespace: studio-monitoring }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: studio-monitoring, namespace: aaa-studio }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: studio-monitoring-records }
 subjects: [{ kind: ServiceAccount, name: kube-state-metrics, namespace: studio-monitoring }]
 ---
 # It looks up what kinds of records there are before it reads those of Longhorn.
@@ -208,7 +216,7 @@ spec:
       containers:
         - name: kube-state-metrics
           image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0@sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
-          args: [--custom-resource-state-only, --custom-resource-state-config-file=/etc/longhorn.yml, --namespaces=longhorn-system]
+          args: [--resources=cronjobs, '--metric-allowlist=^kube_cronjob_(created|status_last_successful_time)$,^longhorn_disk_', --custom-resource-state-config-file=/etc/longhorn.yml, '--namespaces=longhorn-system,aaa-studio']
           ports: [{ name: http, containerPort: 8080 }]
           resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }

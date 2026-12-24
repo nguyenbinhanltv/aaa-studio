@@ -95,6 +95,8 @@ else {
     using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-move-'))
     const { s, id, gone, own } = await filled(join(tmp.path, 'home'))
     const copy = join(tmp.path, 'copy')
+    // One that nobody opened yet: the first comparison opens it on the server, and the second is as clean.
+    await s.run('insert into projects(id,created) values(?,?)', 'not-opened', 1)
     await snapshot(s, copy)
     const before = { list: await listed(s), doc: (await studioEditor(s, undefined, demoId, undefined)) as any }
     await s.close()
@@ -102,7 +104,7 @@ else {
     const tenant: string = randomUUID(), [admin, store] = account(tenant)
     const env = { ...process.env, AAA_DATABASE_URL: owner, AAA_ACCOUNT: tenant, AAA_S3_ENDPOINT: bucket.endpoint, AAA_S3_BUCKET: bucket.bucket, AAA_S3_KEY: bucket.accessKey, AAA_S3_SECRET: bucket.secretKey }
     const move = (cmd: string) => promisify(execFile)(process.execPath, ['apps/api/move.ts', cmd, copy], { cwd: join(import.meta.dirname, '../../..'), env })
-    await assert.rejects(move('compare'), /DIFFERENT projects: 3 rows, 0 on the server/)
+    await assert.rejects(move('compare'), /DIFFERENT projects: 4 rows, 0 on the server/)
     assert.match((await move('import')).stdout, /more: 0[\s\S]*the same\s*$/)
     assert.match((await move('import')).stdout, /nothing is written[\s\S]*the same\s*$/)
 

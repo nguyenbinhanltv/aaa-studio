@@ -11,6 +11,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import https from 'node:https'
+import net from 'node:net'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,7 +38,7 @@ const glb = (name, size = 0) => {
 const pg = createRequire(new URL('../apps/package.json', import.meta.url))('pg')
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 
-const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'))), studioServers()])
+const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers()])
 process.once('exit', db.stop)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
 try {
@@ -81,6 +82,7 @@ try {
     await again.ended
     assert.match(await program(['apps/api/move.ts', 'import', at('copy', copy), at('private')], { AAA_DATABASE_URL: db.owner, AAA_ACCOUNT: account }), /the same\s*$/)
   }
+  const lost = (await program(['apps/api/invite.ts', 'Chủ nhà', account, '--owner'])).trim()
   const first = (await program(['apps/api/invite.ts', 'Chủ nhà', account, '--owner'])).trim()
 
   const it = start('studio', env)
@@ -162,6 +164,7 @@ try {
   const inviteOf = (link) => new URL(link).searchParams.get('invite')
   const chu = browser()
   assert(first.startsWith(SITE + '/sign-in?invite='))
+  assert.match((await browser().visit(new URL(lost).pathname + new URL(lost).search)).text, /đã được dùng hoặc đã hết hạn/) // the newer one took its place
   assert.match((await chu.visit(new URL(first).pathname + new URL(first).search)).text, /Bạn được mời[\s\S]*type="checkbox"/)
   const unread = await chu.form('/sign-in', { provider: 'google', invite: inviteOf(first) })
   assert.deepEqual([unread.status, /đánh dấu|Tick the box/.test(unread.text)], [400, true]) // agreed to nothing yet
@@ -170,6 +173,7 @@ try {
   assert.deepEqual((await chu.get('/__studio/projects')).json.map((p) => p.name), ['Có từ trước'])
   assert((await chu.get(hers)).bytes.equals(her))
   assert.equal((await rows('select id from people.accounts'))[0].id, account)
+  await assert.rejects(program(['apps/api/invite.ts', 'Người khác', account, '--owner']), /has its person already/)
   for (const to of ['https://evil.example/studio', '//evil.example/studio', '/studio/../account/export', '/sign-out', 'javascript:alert(1)'])
     assert.equal(new URL((await chu.visit('/sign-in?to=' + encodeURIComponent(to))).headers.location, SITE).href, SITE + '/studio', to)
 
@@ -360,13 +364,26 @@ process.exit()
 async function inChrome(port, invite, chu, hers) {
   const pictures = process.argv[2], wrong = []
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=studio.test', '-keyout', at('tls.key'), '-out', at('tls.crt')], { stdio: 'ignore' })
+  const front = start('landing', {}), [{ port: landing }] = await ports(front, 'front page')
+  const open = [...readFileSync('k8s/ingress.yaml', 'utf8').matchAll(/path: (\S+), pathType: (Exact|Prefix), backend: \{ service: \{ name: landing/g)].map(([, path, type]) => (at) => at === path || (type === 'Prefix' && at.startsWith(path + '/')))
   const ingress = https.createServer({ key: readFileSync(at('tls.key')), cert: readFileSync(at('tls.crt')) }, (req, res) => {
     if (req.headers.host === 'accounts.google.com')
       return res.writeHead(302, { Location: `${SITE}/auth/callback/google?code=mai&state=${encodeURIComponent(new URL(req.url, SITE).searchParams.get('state'))}` }).end()
     if (req.headers.host !== 'studio.test') return void (wrong.push('asks ' + req.headers.host), res.writeHead(404).end())
-    req.pipe(http.request({ host: '127.0.0.1', port, path: req.url, method: req.method, headers: req.headers }, (up) => (res.writeHead(up.statusCode, up.headers), up.pipe(res))).on('error', () => res.destroy()))
+    req.pipe(http.request({ host: '127.0.0.1', port: open.some((is) => is(req.url.split('?')[0])) ? landing : port, path: req.url, method: req.method, headers: req.headers }, (up) => (res.writeHead(up.statusCode, up.headers), up.pipe(res))).on('error', () => res.destroy()))
   })
   await new Promise((r) => ingress.listen(0, '127.0.0.1', r))
+  // What the operator asks as a stranger after a deploy (tools/host-check.mjs), by way of a proxy that leads every name here.
+  const plain = http.createServer((_, res) => res.writeHead(308, { Location: SITE }).end())
+  const proxy = http.createServer().on('connect', ({ url }, socket) => {
+    const to = net.connect((url.endsWith(':443') ? ingress : plain).address().port, '127.0.0.1', () => (socket.write('HTTP/1.1 200 OK\r\n\r\n'), to.pipe(socket).pipe(to)))
+    for (const s of [to, socket]) s.on('error', () => (to.destroy(), socket.destroy()))
+  })
+  await Promise.all([plain, proxy].map((s) => new Promise((r) => s.listen(0, '127.0.0.1', r))))
+  const by = `http://127.0.0.1:${proxy.address().port}`
+  const { stdout } = await promisify(execFile)(process.execPath, ['tools/host-check.mjs', SITE], { env: { ...process.env, NODE_USE_ENV_PROXY: '1', HTTP_PROXY: by, HTTPS_PROXY: by, NO_PROXY: '', NODE_TLS_REJECT_UNAUTHORIZED: '0' } }).catch((e) => { throw Error(e.stdout + e.stderr) })
+  assert.match(stdout, / 0 wrong/)
+  for (const s of [plain, proxy]) (s.closeAllConnections(), s.close())
   const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio', `--host-resolver-rules=MAP * 127.0.0.1:${ingress.address().port}`] })
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'vi-VN', ignoreHTTPSErrors: true })

@@ -1,18 +1,20 @@
 // The data services of the hosted Studio (k8s/data, docs/operations/hosted-data.md) in a K3s of this test's own, in a container:
-// the files as Argo CD would apply them, a store moved in, and that store deleted and brought back from each of the three
-// layers of backups. By hand, not in the gate: it needs Docker, helm and kubectl, and fetches about 1.5 GB of images.
-//   node tests/cluster.mjs          about seven minutes
+// the files as Argo CD would apply them, the Studio of today beside them, the day of its switch to accounts
+// (k8s/accounts/move.sh), and then its store deleted and brought back from each of the three layers of backups, and one account
+// alone. By hand, not in the gate: it needs Docker, helm and kubectl, and fetches about 1.7 GB of images.
+//   node tests/cluster.mjs          about ten minutes
 //   node tests/cluster.mjs --keep   leave the cluster running, and use it again the next time
-// Not as on the real cluster: there is no Longhorn here, so the volumes are folders and the weekly trim is left out.
+// Not as on the real cluster: there is no Longhorn here, so the volumes are folders and the weekly trim is left out; no Argo CD,
+// only its record of the Studio, and this test applies what it would; and nothing leaves for Google, GitHub or R2.
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { image, killAll, own, ports, SITE, write, ask } from './lib/hosted.mjs'
+import { image, own, SITE, write, ask } from './lib/hosted.mjs'
 
 const NAME = 'aaa-test-cluster', K3S = 'rancher/k3s:v1.37.4-k3s1', CERTS = 'v1.21.3'
 const keep = process.argv.includes('--keep')
@@ -42,7 +44,6 @@ async function forward(ns, to, port) {
   return { port: at, stop: () => (forwards.delete(child), child.kill()) }
 }
 function clean() {
-  killAll()
   for (const c of forwards) c.kill()
   if (keep) return console.log('left running: ' + NAME)
   try { execFileSync('docker', ['rm', '-f', '-v', NAME], { stdio: 'ignore' }) } catch { /* there was none */ }
@@ -107,6 +108,20 @@ apply(LONGHORN.join('\n---'))
 await until('Longhorn\'s record', () => apply(DISK))
 apply(k('kustomize', 'k8s').split(/^---\n/m).filter((d) => /^kind: (Namespace|NetworkPolicy)$/m.test(d)).join('---\n'))
 await ready('deployment', 'cert-manager', 'cert-manager-webhook')
+apply(`
+apiVersion: v1
+kind: Namespace
+metadata: { name: argocd }
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata: { name: applications.argoproj.io }
+spec:
+  group: argoproj.io
+  scope: Namespaced
+  names: { kind: Application, plural: applications, singular: application, listKind: ApplicationList }
+  versions: [{ name: v1alpha1, served: true, storage: true, schema: { openAPIV3Schema: { type: object, x-kubernetes-preserve-unknown-fields: true } } }]`)
+await until('Argo CD\'s record', () => k('apply', '-f', 'k8s/argocd.yaml'))
 done('the cluster runs')
 
 // ---- The files, in the order of the page: the operator, its plugin, the services, then the Secrets.
@@ -127,12 +142,34 @@ const healthy = () => until('the database', () => k('-n', 'aaa-studio', 'get', '
 await healthy()
 done('PostgreSQL runs')
 
-// ---- A store of folders, filled as the page fills it, and the night's copy of it.
+// ---- The Studio of today beside them: a folder on a volume, and the login. Its image is the folder the real one is made from.
 const at = (...p) => join(home, ...p)
-for (const f of ['app', 'home', 'backups', 'copies', 'key.txt']) rmSync(at(f), { recursive: true, force: true })
-const it = image(at('app'))('studio', { AAA_ORIGIN: SITE, AAA_HOME: at('home') })
+for (const f of ['app', 'k8s', 'copies', 'key.txt']) rmSync(at(f), { recursive: true, force: true })
+image(at('app'))
+// The private model is this test's own.
+const catalog = (f) => at('app/projects/studio-demo/catalog', f), her = Buffer.from('glTF of her'), [source] = JSON.parse(readFileSync(catalog('sources.json'), 'utf8')).optional
+const assets = JSON.parse(readFileSync(catalog('assets.json'), 'utf8'))
+assets.assets.find((a) => a.source === source).sha256 = createHash('sha256').update(her).digest('hex')
+writeFileSync(catalog('assets.json'), JSON.stringify(assets))
+const base = readFileSync('Dockerfile', 'utf8').split('\n').filter((l) => l.startsWith('FROM ')).at(-1), IMAGE = 'ghcr.io/nguyenbinhanltv/aaa-studio:RELEASE'
+run('docker', ['build', '-q', '-t', IMAGE, '-f', '-', at('app')], { input: `${base}\nWORKDIR /app\nCOPY . ./\nENV NODE_ENV=production\nUSER 10001:10001\nENTRYPOINT ["node", "server.mjs"]\nCMD ["studio"]\n` })
+run('sh', ['-c', `docker save ${IMAGE} | docker exec -i ${NAME} ctr -n k8s.io images import -`])
+run('docker', ['rmi', IMAGE])
+/** What the Deploy workflow would write to the branch `deploy`, at this test's address. */
+const release = (...components) => {
+  rmSync(at('k8s'), { recursive: true, force: true })
+  cpSync('k8s', at('k8s'), { recursive: true })
+  const without = readFileSync('k8s/kustomization.yaml', 'utf8').replace(/^components:.*\n/m, '') // the line of the real site
+  writeFileSync(at('k8s/kustomization.yaml'), without + (components.length ? `components: [${components}]\n` : ''))
+  return k('kustomize', at('k8s')).replaceAll('https://studio3d.alandev.io.vn', SITE)
+}
+k('-n', 'aaa-studio', 'create', 'secret', 'generic', 'studio-login', '--from-literal=client-id=x', '--from-literal=client-secret=x', '--from-literal=cookie-secret=' + 'k'.repeat(32))
+const today = release()
+assert(!/studio-people|postgres/.test(today))
+apply(today)
+await ready('deployment', 'aaa-studio', 'studio')
 {
-  const [{ port }] = await ports(it, 'Studio for')
+  const { port, stop } = await forward('aaa-studio', 'deploy/studio', 8080)
   const send = async (path, body) => {
     const r = await ask(port, path, Buffer.isBuffer(body) ? { method: 'POST', headers: { ...own, 'Content-Type': 'application/octet-stream' }, body } : { ...write(body), method: 'POST' })
     assert(r.status < 300, `${path}: ${r.status} ${r.text}`)
@@ -145,37 +182,62 @@ const it = image(at('app'))('studio', { AAA_ORIGIN: SITE, AAA_HOME: at('home') }
   const doc = (await ask(port, editor, { headers: own })).json
   await send(editor, { action: 'save', base: doc.revision, state: { ...doc.state, note: 'như cũ' }, upload: { label: 'Lớn', hash } })
   await send('/studio-api/v1/projects/studio-demo/avatars', { name: 'Một' })
-  it.child.kill('SIGTERM')
-  await it.ended
+  stop()
 }
-run(process.execPath, ['apps/api/backup.ts', at('backups')], { cwd: at('app'), env: { ...env, AAA_HOME: at('home') } })
-done('a store is filled and copied')
+done('the Studio of today runs, with work in it')
 
-// ---- Into the cluster, with the programs of the image.
-const account = randomUUID(), other = randomUUID()
-const secret = (name, ns = 'aaa-studio') => Object.fromEntries(Object.entries(JSON.parse(k('-n', ns, 'get', 'secret', name, '-o', 'json')).data).map(([n, v]) => [n, Buffer.from(v, 'base64').toString()]))
-async function store(use) {
-  const [db, s3] = await Promise.all([forward('aaa-studio', 'svc/studio-db-rw', 5432), forward('seaweedfs', 'svc/seaweedfs', 8333)])
-  const url = (name) => { const s = secret(name); return `postgres://${s.username}:${encodeURIComponent(s.password)}@127.0.0.1:${db.port}/studio` }, key = secret('studio-files-s3')
-  const more = { ...env, AAA_S3_ENDPOINT: 'http://127.0.0.1:' + s3.port, AAA_S3_BUCKET: 'studio-files', AAA_S3_KEY: key['access-key'], AAA_S3_SECRET: key['secret-key'], AAA_ACCOUNT: account }
-  const node = (as, ...args) => run(process.execPath, args, { cwd: at('app'), env: { ...more, AAA_DATABASE_URL: url(as) } })
-  try { return await use(node, s3.port) } finally { db.stop(); s3.stop() }
+// ---- The day of the switch, as the page tells it. It refuses until everything is there, and when the move goes wrong the
+// Studio of today is open again.
+const move = (...args) => run('sh', ['-c', 'sh k8s/accounts/move.sh "$@" 2>&1', 'move', ...args], { env: { ...env, MANIFEST: at('new.yaml') } })
+const says = (what, work) => assert.throws(work, (e) => (assert.match(e.stdout, what), true))
+writeFileSync(at('new.yaml'), today)
+says(/Argo CD still looks after/, move)
+move('pause')
+says(/The Secret studio-people is missing/, move)
+const people = (input) => run('sh', ['k8s/accounts/secrets.sh'], { input, stdio: ['pipe', 'pipe', 'pipe'] })
+assert.throws(() => people('\n\nowner@example.com\n'), /one of the two is needed/)
+people('google-id\ngoogle-secret\n\nowner@example.com\n')
+says(/has no accounts yet/, move)
+writeFileSync(at('new.yaml'), release('accounts', 'mirror'))
+says(/does not have .*NOT moved/s, move)
+await ready('deployment', 'aaa-studio', 'studio')
+run('sh', ['-c', `kubectl --context rehearsal -n aaa-studio exec -i deploy/studio -c studio -- sh -c 'mkdir -p "$(dirname "$1")" && cat > "$1"' x "/data/private/${source.replace(/^public\//, '')}"`], { input: her })
+const moved = move(), account = /The account's number.*: (\S+)$/m.exec(moved)[1], other = randomUUID()
+assert.match(moved, /^the same$/m)
+assert.equal(k('-n', 'argocd', 'get', 'application', 'aaa-studio', '-o', 'jsonpath={.spec.syncPolicy.automated.selfHeal}'), 'true')
+done('the store is moved, and the same')
+apply(readFileSync(at('new.yaml'), 'utf8'))
+await ready('deployment', 'aaa-studio', 'studio')
+const visit = async (use) => {
+  const { port, stop } = await forward('aaa-studio', 'svc/studio', 80)
+  try { return await use((path) => ask(port, path)) } finally { stop() }
 }
-const same = () => store((node) => assert.match(node('studio-db-studio', 'apps/api/move.ts', 'compare', at('backups')), /the same$/))
+const invitation = k('-n', 'aaa-studio', 'exec', 'deploy/studio', '-c', 'studio', '--', 'node', 'apps/api/invite.ts', 'The owner', account, '--owner')
+const answers = () => visit(async (get) => {
+  assert.deepEqual([(await get('/__studio/projects')).status, (await get('/sign-in')).status], [401, 200])
+  assert.match((await get(invitation.replace(SITE, ''))).text, /You are invited/)
+  return true
+})
+await answers()
+done('the Studio with accounts runs, and knows its owner')
+
+/** Every key of the cluster is in its Secrets; none is written down here. */
+const secret = (name, ns = 'aaa-studio') => Object.fromEntries(Object.entries(JSON.parse(k('-n', ns, 'get', 'secret', name, '-o', 'json')).data).map(([n, v]) => [n, Buffer.from(v, 'base64').toString()]))
+async function files(use) {
+  const { port, stop } = await forward('seaweedfs', 'svc/seaweedfs', 8333)
+  try { return await use('http://127.0.0.1:' + port) } finally { stop() }
+}
+const inCluster = (command) => run('sh', ['-c', 'sh k8s/run.sh "$@" 2>&1', 'run', account, command])
+const compare = 'node apps/api/move.ts compare "$(ls -d /data/backups/2*Z | tail -1)" /data/private'
+const same = () => assert.match(inCluster(compare), /^the same$/m)
 const sql = (text) => k('-n', 'aaa-studio', 'exec', 'studio-db-1', '-c', 'postgres', '--', 'psql', '-d', 'studio', '-Atc', text)
 const late = () => assert.equal(sql(`select id from projects where tenant = '${other}'`), 'late')
-if (sql("select count(*) from pg_class where relname = 'projects'") !== '0') throw Error('this cluster was used before: remove the container ' + NAME)
-await store((node) => {
-  node('studio-db-app', 'apps/api/postgres.ts', 'migrate')
-  assert.match(node('studio-db-app', 'apps/api/move.ts', 'import', at('backups')), /the same$/)
-})
-done('the store is in the cluster')
 
 // ---- Who may do what: each key its own bucket, each pod only what its label says.
 const { AwsClient } = createRequire(new URL('../apps/package.json', import.meta.url))('aws4fetch')
-const as = (name) => { const s = secret(name); return new AwsClient({ accessKeyId: s['access-key'], secretAccessKey: s['secret-key'], service: 's3', region: 'us-east-1', retries: 0 }) }
-const objects = await store(async (_, port) => {
-  const s3 = 'http://127.0.0.1:' + port, status = async (who, path, init) => (await as(who).fetch(s3 + path, init)).status
+const as = (name, ns) => { const s = secret(name, ns); return new AwsClient({ accessKeyId: s['access-key'], secretAccessKey: s['secret-key'], service: 's3', region: 'us-east-1', retries: 0 }) }
+const objects = await files(async (s3) => {
+  const status = async (who, path, init) => (await as(who).fetch(s3 + path, init)).status
   assert.deepEqual(await Promise.all([
     status('studio-files-s3', '/studio-files?list-type=2'), status('studio-files-s3', '/studio-postgres?list-type=2'), status('studio-files-s3', '/studio-files?versioning', { method: 'PUT', body: '<VersioningConfiguration><Status>Suspended</Status></VersioningConfiguration>' }),
     status('studio-postgres-s3', '/studio-postgres?list-type=2'), status('studio-postgres-s3', '/studio-files?list-type=2'),
@@ -201,12 +263,12 @@ done('keys and policies keep each to its own')
 
 // ---- Layer two: a deleted file.
 const file = objects.find((o) => o.startsWith(`t/${account}/`))
-await store(async (_, port) => assert.equal((await as('studio-files-s3').fetch(`http://127.0.0.1:${port}/studio-files/${file}`, { method: 'DELETE' })).status, 204))
-await assert.rejects(same)
+await files(async (s3) => assert.equal((await as('studio-files-s3').fetch(`${s3}/studio-files/${file}`, { method: 'DELETE' })).status, 204))
+assert.throws(same)
 k('-n', 'seaweedfs', 'exec', 'seaweedfs-0', '-c', 'keeper', '--', 'sh', '/etc/seaweedfs/undelete.sh', file)
-await same()
+same()
 assert.throws(() => k('-n', 'seaweedfs', 'exec', 'seaweedfs-0', '-c', 'keeper', '--', 'sh', '/etc/seaweedfs/undelete.sh', file), /not deleted/)
-await same()
+same()
 done('a deleted file is back from its versions')
 
 // ---- Layer one: the database is deleted. It comes back from a base backup and the WAL after it, up to the last row.
@@ -226,23 +288,56 @@ await drop()
 done('the database and its volumes are deleted')
 apply(data('k8s/data-restore'))
 await healthy()
-await same()
+same()
 late()
 await backup()
 assert.match(k('-n', 'aaa-studio', 'get', 'objectstore', 'studio-postgres', '-o', 'jsonpath={.status.serverRecoveryWindow}'), /studio-db-2/) // beside the old ones
+await until('the Studio', answers)
 done('the database is back from SeaweedFS')
+
+// ---- One account alone, from the database as it was a moment ago, beside the real one. The other account goes on.
+const [server] = [...readFileSync('k8s/data-beside/before.yaml', 'utf8').matchAll(/serverName: (\S+?) /g)].map((m) => m[1])
+sql(`insert into people.accounts(id,name,email,email_verified,agreed_at) values('${account}','Owner','owner@example.com',true,now())`)
+const moment = sql(`select to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS"Z"')`)
+await sleep(2000)
+sql(`delete from studio_notes where tenant='${account}'; update editor_projects set name='kaputt' where tenant='${account}'; insert into projects(id, created, tenant) values('later', 2, '${other}')`)
+const wal2 = sql('select pg_walfile_name(pg_switch_wal())')
+await until('the last WAL', () => sql('select last_archived_wal from pg_stat_archiver') >= wal2)
+assert.throws(same)
+apply(k('kustomize', 'k8s/data-beside').replace('MOMENT', moment).replace(`serverName: ${server}`, 'serverName: studio-db-2'))
+await until('the database of before', () => k('-n', 'aaa-studio', 'get', 'cluster', 'studio-db-before', '-o', 'jsonpath={.status.phase}') === 'Cluster in healthy state', 420)
+assert.match(inCluster('node apps/api/bring-back.ts'), /editor_projects: '1 → 1'/)
+assert.throws(same)
+inCluster('node apps/api/bring-back.ts --write')
+same()
+assert.equal(sql(`select string_agg(id,',' order by created) from projects where tenant = '${other}'`), 'late,later')
+k('delete', '-k', 'k8s/data-beside', '--timeout=120s')
+sql(`delete from projects where id='later' and tenant='${other}'`)
+done('one account is back, and the other did not change')
 
 // ---- Layer three: a copy on this machine, then nothing is left in the cluster.
 const copies = (...args) => run(process.execPath, ['tools/data-copies.mjs', ...args])
 copies('key', at('key.txt'))
 copies(account)
 assert.match(copies(account), / 0 of them new/)
+// The same out of the cluster every night. Here "outside" is another bucket, because nothing leaves this machine.
+const keeper = secret('seaweedfs-s3', 'seaweedfs'), OUT = 'studio-elsewhere'
+await files(async (s3) => {
+  assert.equal((await as('seaweedfs-s3', 'seaweedfs').fetch(`${s3}/${OUT}`, { method: 'PUT' })).status, 200)
+  run('sh', ['k8s/mirror/secrets.sh'], { input: `http://seaweedfs.seaweedfs:8333\n${OUT}\n${keeper['access-key']}\n${keeper['secret-key']}\n`, env: { ...env, ANY_ADDRESS: 'yes' } })
+  k('-n', 'aaa-studio', 'create', 'job', 'mirror-now', '--from=cronjob/mirror')
+  await until('the copy outside', () => k('-n', 'aaa-studio', 'get', 'job', 'mirror-now', '-o', 'jsonpath={.status.succeeded}') === '1')
+  assert.match(k('-n', 'aaa-studio', 'logs', 'job/mirror-now'), /^copy \S+: the database, \d+ bytes, and \d+ files/m)
+  const listed = run(process.execPath, ['tools/data-copies.mjs', 'list'], { env: { ...env, AAA_COPIES_ENDPOINT: s3, AAA_COPIES_BUCKET: OUT, AAA_COPIES_KEY: keeper['access-key'], AAA_COPIES_SECRET: keeper['secret-key'] } })
+  assert.match(listed, /^\S+Z$/)
+})
+done('the nightly copy of everything leaves the cluster')
 const plain = [account, 'như cũ', 'PGDMP', 'glTF']
 for (const f of readdirSync(at('copies'), { recursive: true, withFileTypes: true })) if (f.isFile() && f.name.endsWith('.age')) {
   const bytes = readFileSync(join(f.parentPath, f.name))
   assert(bytes.subarray(0, 21).toString() === 'age-encryption.org/v1' && !plain.some((p) => bytes.includes(p)), f.name + ' is not encrypted')
 }
-const last = readdirSync(at('copies')).filter((n) => n.startsWith('20')).sort().at(-1)
+const last = copies('list').split('\n').at(-1)
 assert.throws(() => copies('restore', last, at('key.txt')), /not empty/)
 await drop()
 k('delete', 'namespace', 'seaweedfs', '--timeout=180s')
@@ -252,8 +347,12 @@ run('sh', ['k8s/data/secrets.sh'])
 await ready('statefulset', 'seaweedfs', 'seaweedfs')
 await healthy()
 copies('restore', last, at('key.txt'))
-await same()
+same()
 late()
+// SeaweedFS has new keys, and a program reads its own when it starts.
+k('-n', 'aaa-studio', 'rollout', 'restart', 'deployment/studio')
+await ready('deployment', 'aaa-studio', 'studio')
+await answers()
 done('everything is back from the copy on this machine')
 
 // ---- The alarm: the disk above is 80 % full. And what secrets.sh writes for Telegram is what Alertmanager reads; it is caught

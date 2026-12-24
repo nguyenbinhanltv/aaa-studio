@@ -362,11 +362,13 @@ The three layers protect from different things. The first two lie on the same di
 
 There is one store to move, that of the server. The stores on the user's computers stay.
 
-1. Put the site in maintenance and take a last snapshot with `apps/api/backup.ts`, which now holds the character folders too. HIYUKI's model is in no snapshot: take it from the private folder and check it against the catalogue's SHA-256.
+1. Close the site and take a last snapshot with `apps/api/backup.ts`, which now holds the character folders too. HIYUKI's model is in no snapshot: take it from the private folder and check it against the catalogue's SHA-256.
 2. `apps/api/move.ts import` reads the snapshot, never the live store. It writes the objects first and checks each SHA-256, then all rows for the user's account in one transaction. The commands are in [operations](../operations/hosted.md#the-store-on-postgresql-and-seaweedfs).
 3. Compare, which the import does by itself and `move.ts compare` does again: every row, every file read back from the bucket, and the answers of both stores to what the page reads of each project.
-4. Open both characters, save, reload, restore an earlier version.
-5. Switch the ingress. The old volume stays untouched for 30 days.
+4. Bring the new version up. The old volume stays for 30 days, with that last snapshot in it.
+5. Open both characters, save, reload, restore an earlier version.
+
+The move and the switch to accounts are one day, not two: with nobody invited but the owner, the site is as closed as behind the login of today, and it is away only once. [The steps](../operations/hosted.md#the-day-of-the-switch) are a script, `k8s/accounts/move.sh`, and the rehearsal goes through it.
 
 **Going back** is the earlier image with the old volume. What was saved after the switch is then missing from it, so the comparison comes before the site opens again. The import can be repeated: a run that was stopped is started again, and one on an account that has projects writes nothing and only compares. A rehearsal uses a database and a bucket of its own, which are deleted whole afterwards.
 
@@ -442,7 +444,7 @@ The server that the site runs can stand on PostgreSQL and a bucket, and a progra
 
 `tests/hosted-store.mjs` runs all of it from the folder of the image: a store is filled through its addresses, its nightly copy is moved, and 38 addresses answer on two new servers as they did on the old one. Then the two work on the account together: of two saves on one revision one is kept and the other is told, a save on one is heard on the other, and one stops while the other goes on. `apps/api/tests/move.test.ts` moves a store with something of everything, such as releases, approvals, jobs and finished characters, works on in the new place, and finds each kind of difference.
 
-**Left for later:** the readiness check, the environment and the policy of the Studio's pod are part of the change of the cluster (H3 and the day of the move).
+**Left for later:** the readiness check, the environment and the policy of the Studio's pod, which came with [H6](#what-h6-built).
 
 ## What H3 built
 
@@ -455,7 +457,7 @@ The rehearsal and a look at the real node found what reading had not:
 - **A deleted file has two entries,** the mark and the version. The first script for bringing one back removed the wrong one, which is why there is a script and a test for it.
 - **After a restore there is no base backup** until night. The steps make one at once.
 
-**Left for later:** the mirror of all files on R2 (H6, before the first friend), the daily job on the Mac and the Studio's pod on the new store (both on the day of the move).
+**Left for later:** the mirror of all files on R2, the daily job on the Mac and the Studio's pod on the new store, which came with [H6](#what-h6-built).
 
 ## What H6 built
 
@@ -481,7 +483,16 @@ People sign in to the hosted server themselves, each to an account with a plan. 
 - An account that was brought back is what it was, with its files, while the other went on working and did not change.
 - In Chrome, from the link of an invitation into the Studio; a friend sees Studio Demo without HIYUKI and Tạ Hồi Yến. The four pages at three widths, in both languages, have nothing cut off and no accessibility fault.
 
-**Left for later:** the real Google and GitHub, which need the user's two apps; the copy of all files outside the cluster and the files of the switch, which are the second part of this round; blocking one file, not only a person.
+The second part of the round is the cluster's side, rehearsed like H3's and not installed:
+
+| | Where |
+|---|---|
+| **The Studio's pod with accounts:** the tables brought up to date before it starts, the readiness check, the two network labels, no login beside it. One line turns it on | `k8s/accounts` |
+| **The day of the switch** as a script that refuses while something is missing and opens the old Studio again when the move fails | `k8s/accounts/move.sh` |
+| **The copy of everything outside the cluster,** every night, encrypted for a key the cluster does not have, with an alarm when it stays away | `k8s/mirror`, `apps/api/mirror.ts`, `apps/api/copies.ts` |
+| **A database beside the real one,** for one account's return | `k8s/data-beside` |
+
+**Left for later:** the real Google, GitHub and R2, which need the user's own accounts there; blocking one file, not only a person.
 
 ## Rounds
 
@@ -494,8 +505,8 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H2 · Adapters** · done 2026-12-24 | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
 | **H3 · The cluster** · files done 2026-12-24, the installation waits for the user | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
 | **H4 · Characters and notes** · done 2026-12-24 | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
-| **H5 · The move** · code done 2026-12-24, the move waits for H3 | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64; oauth2-proxy still in front, one account | The comparison is clean and a restore of the new setup has been practised |
-| **H6 · Accounts** · code done 2026-12-24, the switch waits for H3 and H5 | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
+| **H5 · The move** · code done 2026-12-24, the move is on the day of the switch (H6) | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64 | The comparison is clean and a restore of the new setup has been practised |
+| **H6 · Accounts** · done 2026-12-24 but for the switch, which waits for H3 and the user | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
 | **H7 · API and MCP, reading** | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
 | **H8 · Premium without money** | Grants, trial, codes, referrals | Up and down between the plans loses nothing |
 | **H9 · Editing and sharing** | Agents may edit, links, people who may edit together | A person and an agent change one project at once and nothing is lost. Needs AX4 |

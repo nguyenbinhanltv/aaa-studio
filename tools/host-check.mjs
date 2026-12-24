@@ -65,9 +65,23 @@ for (const round of [1, 2])
   })))
 const write = await ask('/__studio/projects', { method: 'POST', headers: { ...forged, 'Content-Type': 'application/json' }, body: '{"name":"x"}' })
 check(write.status === 401, `a write answers ${write.status}`)
-const start = await ask('/oauth2/start?rd=https://evil.example/')
-const to = start.headers.get('location') ?? ''
-check(start.status === 302 && to.startsWith('https://github.com/login/oauth/authorize?') && to.includes(encodeURIComponent(site + '/oauth2/callback')) && !decodeURIComponent(decodeURIComponent(to)).includes('evil.example'), 'the sign-in does not go to GitHub and back here')
+// Two ways to sign in: the login for one account beside the Studio, or, with accounts, the Studio's own page.
+const signIn = await ask('/sign-in?to=https://evil.example/')
+if (signIn.status === 200) {
+  const text = await signIn.text(), form = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: site } }
+  const providers = [...text.matchAll(/name="provider" value="(google|github)"/g)].map((m) => m[1])
+  check(providers.length && !text.includes('evil.example'), 'the sign-in page offers no way in, or would lead elsewhere')
+  for (const provider of providers) {
+    const r = await ask('/sign-in', { ...form, body: new URLSearchParams({ provider, to: 'https://evil.example/' }).toString() }), to = r.headers.get('location') ?? ''
+    check(r.status === 303 && to.startsWith({ google: 'https://accounts.google.com/', github: 'https://github.com/login/oauth/authorize?' }[provider]) && to.includes(encodeURIComponent(`${site}/auth/callback/${provider}`)) && !decodeURIComponent(decodeURIComponent(to)).includes('evil.example'), `the sign-in does not go to ${provider} and back here`)
+  }
+  const other = await ask('/sign-in', { ...form, headers: { ...form.headers, Origin: 'https://evil.example' }, body: 'provider=google' })
+  check(other.status === 403, `/sign-in answers ${other.status} to a form of another site`)
+  for (const path of ['/account', '/account/export', '/people', '/auth/get-session']) check((await ask(path)).status === 401, `${path} is open to someone who is not signed in`)
+} else {
+  const start = await ask('/oauth2/start?rd=https://evil.example/'), to = start.headers.get('location') ?? ''
+  check(start.status === 302 && to.startsWith('https://github.com/login/oauth/authorize?') && to.includes(encodeURIComponent(site + '/oauth2/callback')) && !decodeURIComponent(decodeURIComponent(to)).includes('evil.example'), 'the sign-in does not go to GitHub and back here')
+}
 
 // One line for each kind of answer: when the Studio is down, every address says the same thing.
 const kinds = new Map()
