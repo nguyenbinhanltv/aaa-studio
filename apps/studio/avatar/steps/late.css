@@ -58,10 +58,15 @@
 }
 .avl-row,
 .avl-faces,
-.avl-list {
+.avl-list,
+.avl-letters {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-  gap: var(--st-space-1);
+  gap: var(--st-space-2);
+}
+/* The mouth shapes are a letter each: all five in one row. */
+.avl-letters {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .avl-hint {
   margin: 0;
@@ -75,7 +80,7 @@
 .avl-facts {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: var(--st-space-1) var(--st-space-3);
+  gap: var(--st-space-1) var(--st-space-5);
   margin: 0;
   font-size: var(--st-text-sm);
   line-height: var(--st-leading-sm);

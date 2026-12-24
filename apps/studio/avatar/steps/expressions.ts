@@ -128,7 +128,7 @@ export function expressionTools(s: LateState, c: LateContext) {
   });
 
   // ---- Khẩu hình
-  const vowels = h("div", { class: "avl-row", role: "group", "aria-label": t("Mouth shapes") });
+  const vowels = h("div", { class: "avl-letters", role: "group", "aria-label": t("Mouth shapes") });
   effect(() => keyed(vowels, VOWELS.filter((v) => (s.facts()?.expressions ?? []).includes(v)), (v) => v, faceButton));
   effect(() => {
     const now = s.face();
