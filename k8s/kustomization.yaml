@@ -10,3 +10,4 @@ configMapGenerator:
   # The logo over the button of the sign-in page (docs/planning/logo.md).
   - name: sign-in
     files: [logo.svg=sign-in.svg]
+components: [accounts]
