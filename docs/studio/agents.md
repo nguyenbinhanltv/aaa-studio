@@ -19,7 +19,7 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 | Add a model from a file; make a project | [agents/models.md](agents/models.md) |
 | A Studio on a server | [agents/server.md](agents/server.md) |
 | Something said no | [agents/refusals.md](agents/refusals.md) |
-| Write a program of your own | [The HTTP API](../reference/http-api.md) |
+| Write a program of your own | [The HTTP API](../reference/http-api.md), then the page of one group of calls |
 | Make a model, motion or effect | The skills in `.agents/skills`; the result goes through a pull request |
 
 `read_page` takes the whole path, such as `docs/studio/agents/notes.md`.
