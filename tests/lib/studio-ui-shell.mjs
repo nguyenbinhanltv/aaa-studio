@@ -16,6 +16,8 @@
 //   (the lists are counted with the construct on stage: HIYUKI, the first item, has no moves, so no .st-fx)
 //   requests  / then character, charakuru, animation, vfx, sfx, arena: nothing asked of the effect library or the vendor files;
 //             ?qa: none of those and no studio-* chunk;
+//   words     a number and a sentence can be selected, a tab and a row cannot, and a drag from the picture or a panel's edge takes
+//             no words;
 //   frames    p95 of every move of the construct (tacet) with every panel open and with all hidden, A/B/A/B:
 //             recorded and compared, never a gate.
 // Writes <buildDir>/studio-ui-shell.json.
@@ -532,6 +534,35 @@ export async function shell({ open, browser, base, outDir, errors }) {
     report.framesSummary = { moves: all.length, meanA: +mean(all.map((v) => mean(v.A))).toFixed(2), meanB: +mean(all.map((v) => mean(v.B))).toFixed(2), largestDelta: worst }
     say('frames p95 ms, panels open against hidden (recorded, not a gate):', JSON.stringify(report.framesSummary))
   }
+
+  // What is read can be selected, to copy it: a name, a sentence, a number, a message. What is pressed cannot, nor does a
+  // drag that begins on the picture or on a panel's edge take the words it passes.
+  await ev(() => window.__studio.choose('hiyuki'))
+  for (const id of ['ws:character', 'panel:browser', 'tab:book', 'dock:performance']) await ev((x) => window.__studio.ui.show(x), id)
+  await wait(500)
+  const selected = async (sel) => {
+    const e = page.locator(sel).filter({ visible: true }).first(), b = await e.boundingBox()
+    await ev(() => getSelection().removeAllRanges())
+    await page.mouse.click(b.x + Math.min(b.width / 2, 30), b.y + Math.min(b.height / 2, 8), { clickCount: 3 })
+    return ev(() => getSelection().toString().trim().length > 0)
+  }
+  const drag = async (from, to) => {
+    await ev(() => getSelection().removeAllRanges())
+    await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 8 }); await page.mouse.up()
+    return ev(() => getSelection().toString().trim())
+  }
+  const boxOf = (sel) => page.locator(sel).first().boundingBox()
+  const stageCell = await boxOf('#studio [data-ui="viewport"]'), side = await boxOf('#studio [data-ui="inspector"]')
+  report.words = {
+    number: await selected('#studio [data-hook="item-figures"] dd'),
+    sentence: await selected('#studio [data-hook="item-cost"] p'),
+    tab: await selected('#studio [data-ui="inspector"] [role="tab"]'),
+    row: await selected('#studio [role="treeitem"]'),
+    picture: await drag([stageCell.x + stageCell.width / 2, stageCell.y + 120], [side.x + side.width / 2, side.y + 260]),
+    edge: await drag([side.x - 4, side.y + 200], [side.x + 60, side.y + 260]),
+  }
+  await ev(() => getSelection().removeAllRanges())
+  assert.deepEqual(report.words, { number: true, sentence: true, tab: false, row: false, picture: '', edge: '' }, 'what can be selected: ' + JSON.stringify(report.words))
 
   await page.close()
   assert.deepEqual(errors, [], 'page errors')

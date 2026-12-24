@@ -17,6 +17,14 @@ body {
 #studio :is(code, kbd, samp) {
   font-family: var(--st-mono);
 }
+/* The game's page lets nothing be selected, so that a drag on the picture selects nothing (apps/studio/style.css). What is
+   read here can be, to copy an error, a measure or a path; what is pressed cannot. */
+:is(#studio, .ui-portal, [data-ui="toasts"]) :is(p, h3, h4, h5, dt, dd, td, li, pre, code, samp, output, [role="status"], [role="alert"], [data-hook="toast"]):not(:is(button, label, summary, [role="option"], [role="treeitem"]) *) {
+  user-select: text;
+}
+:is(#studio, .ui-portal, [data-ui="toasts"]) :is(button, label, summary, [role="option"], [role="treeitem"]) {
+  user-select: none;
+}
 
 /* One ring for every control, reached by keyboard: 2 px of --ring, 1 px off the edge. */
 #studio :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible,
