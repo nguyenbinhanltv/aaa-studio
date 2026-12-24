@@ -20,12 +20,13 @@ import { icon } from "../ui/icons";
 import { effect, every, type Read } from "../ui/store";
 import { toast } from "../toast";
 import { errorWords } from "../avatar/api";
-import { pressed } from "../ui/field";
+import { pressed, textarea } from "../ui/field";
 import { history } from "../ui/history";
 import { refill } from "../ui/refill";
 import { int } from "../ui/table";
 import type { CharacterBook, CharacterEntry } from "./registry";
 import { largestTexture, lodLevels, type ModelStats } from "./model";
+import { STAGE_ITEM } from "../workspaces";
 import { HEAVY_BYTES, type LocalModel, type localStand } from "./local";
 import type { RigInfo } from "../rig";
 import type { projectCharacters } from "./project";
@@ -99,7 +100,7 @@ export function characterPanel(
   const rows = h("dl", { class: ROWS, data: { hook: "item-facts" } });
   const stats = h("dl", { class: ROWS, data: { hook: "item-facts" } });
   const files = h("p", { class: HINT });
-  const spine = h("textarea", { data: { hook: "spine-note" }, class: "ch-spine ui-input ui-textarea w-full text-xs", readonly: true, rows: 3, "aria-label": t("Spine 4.1 notes (read only)") });
+  const spine = textarea({ data: { hook: "spine-note" }, class: "ch-spine w-full text-xs", readonly: true, "aria-label": t("Spine 4.1 notes (read only)") });
   const table = h("div", { class: "lab-scroll" });
   const hint = h("p", { class: HINT, data: { hook: "item-hint" } });
   const file = h("input", { type: "file", accept: ".glb,.gltf,.vrm,model/gltf-binary,model/gltf+json", hidden: true, data: { local: "" }, "aria-label": t("Choose a GLB, GLTF or VRM model") });
@@ -107,6 +108,20 @@ export function characterPanel(
   // The sheet is drawn anew at every choice: its buttons keep the keyboard's place (ui/refill.ts), else this one takes it.
   const openB = button({ variant: "secondary", size: "sm", cmd: "char.open", attrs: { title: t("Open a self-contained .glb, .gltf or .vrm file on this machine, or drop it on the picture: it is not uploaded or copied into the project, and goes when the page reloads") } }, icon("folder"), t("Open a model from this machine…"));
   const part = (title: string, ...body: Node[]) => h("section", { class: PART }, h("h4", { class: HEAD }, title), ...body);
+  const tech = h(
+    "details",
+    { data: { fold: "tech" } },
+    h("summary", null, t("Technical")),
+    h(
+      "div",
+      { class: "mt-2 flex flex-col gap-5" },
+      rows,
+      stats,
+      files,
+      part(t("Model budgets"), hint, table),
+      part(t("Spine 4.1 · reference"), spine, h("p", { class: HINT }, t("Notes only: there is no Spine runtime and no dependency. The comparison table is in {SPINE_DOC}.", { SPINE_DOC }))),
+    ),
+  );
   pane.append(
     h(
       "div",
@@ -120,20 +135,7 @@ export function characterPanel(
         localList,
         h("div", null, openB, file),
       ),
-      h(
-        "details",
-        { data: { fold: "tech" } },
-        h("summary", null, t("Technical")),
-        h(
-          "div",
-          { class: "mt-2 flex flex-col gap-5" },
-          rows,
-          stats,
-          files,
-          part(t("Model budgets"), hint, table),
-          part(t("Spine 4.1 · reference"), spine, h("p", { class: HINT }, t("Notes only: there is no Spine runtime and no dependency. The comparison table is in {SPINE_DOC}.", { SPINE_DOC }))),
-        ),
-      ),
+      tech,
     ),
   );
 
@@ -170,8 +172,11 @@ export function characterPanel(
   function drawAbout() {
     const e = entryNow();
     rows.replaceChildren();
+    // Nothing stands on an empty stage: no numbers to come, and nothing technical.
+    const bare = o.item() === STAGE_ITEM;
+    figures.hidden = tech.hidden = bare;
     if (!e) {
-      about.replaceChildren(h("p", { class: HINT }, t("This item is not in the character book.")));
+      about.replaceChildren(h("p", { class: HINT }, bare ? t("The stage is empty. A model's name and numbers show here once it is on stage.") : t("This item is not in the character book.")));
       fill(versions, "");
       fill(gear, "");
       files.textContent = spine.value = "";

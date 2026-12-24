@@ -1,5 +1,6 @@
 // The measuring tools of what plays: Chuyển động, Shader and Số đo, each in its tab; taken out of apps/studio/studio.ts (U4.2).
 import type { Subject } from "../camera";
+import { t } from "../lang";
 import { studioMeasure } from "../measure";
 import { clipTitle, studioMotion } from "../motion";
 import type { ShellHost } from "../project/host";
@@ -54,6 +55,7 @@ export function labTools(o: {
     now: () => measured.now(),
     title: (name) => clipTitle(measured.hidden(name) ?? { name }),
     playable: () => !!moves.last || !!o.tl()?.clip,
+    none: () => (moves.last || measured.clips().length ? "" : t("This item has no clip to measure")),
     shown: o.panes.shown("measure"),
     again() {
       if (moves.last) {

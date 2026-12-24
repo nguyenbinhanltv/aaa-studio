@@ -65,7 +65,7 @@ All sword sets share the rig, sword and scabbard on the HIYUKI stage, run at 60 
 
 ### Iai
 
-Clip `ue_katana_iai`, label **Iai katana (9,9 s)**, group **Tuyết Mai · Kiếm**: 297 frames at 30 Hz, sword in the right hand. The line 「凍れ。」 starts at f128. The effects are in `projects/studio-demo/content/characters/hiyuki-katana/` (`fx.ts`, `prims.ts`, the dummy in `dummy.ts`, marks in `timing.ts`). The sound is a synthesized cue in `sfx-cues.ts`, rendered from the same table in the browser and offline with `node projects/studio-demo/pipelines/audio/hiyuki-katana.mjs`. On localhost, the audition panel (`audition.ts`) lets you compare the local katana takes; without that pack the Studio uses CC0 Foley and synthesized sound.
+Clip `ue_katana_iai`, label **Iai katana (9.9 s)**, group **Tuyết Mai · Kiếm**: 297 frames at 30 Hz, sword in the right hand. The line 「凍れ。」 starts at f128. The effects are in `projects/studio-demo/content/characters/hiyuki-katana/` (`fx.ts`, `prims.ts`, the dummy in `dummy.ts`, marks in `timing.ts`). The sound is a synthesized cue in `sfx-cues.ts`, rendered from the same table in the browser and offline with `node projects/studio-demo/pipelines/audio/hiyuki-katana.mjs`. On localhost, the audition panel (`audition.ts`) lets you compare the local katana takes; without that pack the Studio uses CC0 Foley and synthesized sound.
 
 ### Five Twin sets, Lôi Trảm and Thủy Trảm
 

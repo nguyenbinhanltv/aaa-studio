@@ -8,7 +8,7 @@
         {"name":"walk","label":"Walk","labelVi":"Đi bộ","group":"Movement","groupVi":"Di chuyển","fps":60,"frames":672,"seconds":11.2},
         {"name":"jog","label":"Jog","labelVi":"Chạy nhẹ","group":"Movement","groupVi":"Di chuyển","fps":60,"frames":168,"seconds":2.8},
         {"name":"walk_jog","label":"Walk → Jog → Walk","labelVi":"Đi bộ → Chạy nhẹ → Đi bộ","group":"Movement","groupVi":"Di chuyển","fps":60,"frames":392,"seconds":6.533},
-        {"name":"ue_katana_iai","label":"Iai katana (9.9 s)","labelVi":"Iai katana (9,9 s)","group":"Tuyết Mai · Sword","groupVi":"Tuyết Mai · Kiếm","fps":30,"frames":296,"seconds":9.867},
+        {"name":"ue_katana_iai","label":"Iai katana (9.9 s)","group":"Tuyết Mai · Sword","groupVi":"Tuyết Mai · Kiếm","fps":30,"frames":296,"seconds":9.867},
         {"name":"greet","label":"Greeting","labelVi":"Chào đón","group":"Expressions","groupVi":"Biểu cảm","fps":60,"frames":144,"seconds":2.4},
         {"name":"idle_saya","label":"Touch the scabbard","labelVi":"Chạm vỏ kiếm","group":"Expressions","groupVi":"Biểu cảm","fps":60,"frames":288,"seconds":4.8},
         {"name":"listen","label":"Listening","labelVi":"Lắng nghe","group":"Expressions","groupVi":"Biểu cảm","fps":60,"frames":120,"seconds":2},

@@ -24,7 +24,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { buildDir, launch } from './lib/studio-page.mjs'
+import { buildDir, launch, still } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-avatar-step4.mjs <buildDir>', true)
 const say = (...a) => console.log('[studio-avatar-step4]', ...a)
@@ -263,6 +263,7 @@ try {
 
   // ---- a11y ----
   await page.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
+  await still(page)
   const axe = await v(async () => {
     const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })
     return r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => ({ id: x.id, nodes: x.nodes.slice(0, 3).map((n) => n.target.join(' ')) }))
@@ -273,6 +274,17 @@ try {
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-step4.png') })
 
   // ---- readonly ----
+  // The figure stands beside the two frames from the first picture of it: it never shows without them, or under them.
+  await v(() => {
+    window.__jumps = []
+    const look = () => {
+      const f = window.__studio.avatar.proportion.figure(), side = document.querySelector('#studio [data-ui="avatar-views"]')
+      if (f && !side.checkVisibility()) window.__jumps.push('no frames')
+      else if (f && f.right > side.getBoundingClientRect().left) window.__jumps.push('under them')
+      window.__watch = requestAnimationFrame(look)
+    }
+    look()
+  })
   await run('avatar.pick', c)
   await run('avatar.step', 'proportion')
   await page.waitForFunction(() => window.__studio.avatar.proportion.state().status === 'ready', null, { timeout: 15000 })
@@ -280,6 +292,8 @@ try {
   s = await ps()
   report.readonly = { readOnly: s.readOnly, gizmo: s.gizmo }
   assert(s.readOnly && !s.gizmo.on, 'a step already passed is not read-only: ' + JSON.stringify(s))
+  report.jumps = await v(() => (cancelAnimationFrame(window.__watch), [...new Set(window.__jumps)]))
+  assert.deepEqual(report.jumps, [], 'the figure moved aside after it was drawn')
   report.whole.review = await whole()
   assert.deepEqual(report.whole.review.over, [], 'the figure of another character in Tự do')
   assert.equal(await enabled('avatar.propSet'), false)

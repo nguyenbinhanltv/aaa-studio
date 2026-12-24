@@ -8,11 +8,11 @@ import { t } from "../lang";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
-import { searchField } from "../ui/field";
+import { noMatch, searchField } from "../ui/field";
 import { finds, fold } from "../ui/find";
 import { measure } from "../ui/table";
 import type { EffectsCapability } from "../../../packages/project-api/effects";
-import { emptyState, glyph } from "../ui/bits";
+import { glyph } from "../ui/bits";
 import type { Clip } from "../timeline";
 
 
@@ -26,7 +26,7 @@ const VERSION =
 const PARTS =
   "inline-flex h-7 min-h-7 w-auto flex-none cursor-pointer items-center gap-0.5 rounded-pill border-0 bg-transparent px-1 py-0 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus [&>svg]:size-3.5 [&>svg]:transition-transform aria-expanded:[&>svg]:rotate-180";
 
-/** A row's words: its name without the length the clip's own name carries ("Iai katana (9,9 s)"): the row has it. */
+/** A row's words: its name without the length the clip's own name carries ("Iai katana (9.9 s)"): the row has it. */
 const nameOf = (c: Clip) => (c.label ?? c.name).replace(/\s*\([\d.,]+ s\)$/, "");
 const last = (group: string) => group.split(" · ").at(-1)!;
 /** What the list calls each take it has shown, by source id: the Kỹ năng tab names a preset's move by it. */
@@ -59,8 +59,8 @@ function sort(takes: Clip[], whole: (name: string) => boolean) {
 export function takeBrowser() {
   const find = searchField({ label: t("Find a move"), onInput: () => filter(), results: () => [...rows.values()] });
   const list = h("div", { data: { hook: "takes" }, class: "vx-takes flex flex-col gap-3" });
-  const empty = emptyState({ compact: true, hidden: true, say: t("No move matches.") });
-  const root = h("div", { data: { hook: "takes-panel" }, class: "vx-swords flex flex-col gap-3", hidden: true }, find, list, empty);
+  const empty = noMatch({ hook: "move-none", cmd: "vfx.clearFind", say: (text) => t("No move matches “{text}”.", { text }) });
+  const root = h("div", { data: { hook: "takes-panel" }, class: "vx-swords flex flex-col gap-3", hidden: true }, find, list, empty.root);
   const rows = new Map<string, HTMLButtonElement>();
   /** Each move's folded parts: its box, its button, and whether the user has it open. */
   const folds = new Map<string, { box: HTMLElement; button: HTMLButtonElement; open: boolean }>();
@@ -83,6 +83,7 @@ export function takeBrowser() {
     if (f.box.hidden === on) f.box.hidden = !on;
     f.button.setAttribute("aria-expanded", String(on));
   };
+  commands.add({ id: "vfx.clearFind", title: t("Clear the move search"), group: t("Effect sources"), enabled: () => !!find.value, run: () => ((find.value = ""), filter(), find.focus()) });
   commands.add({
     id: "vfx.parts",
     title: t("Open or close the parts of a move"),
@@ -115,7 +116,7 @@ export function takeBrowser() {
       }
       group.hidden = ![...group.querySelectorAll<HTMLElement>(".vx-list > *")].some((x) => !x.hidden);
     }
-    empty.hidden = !!list.querySelector("[data-group]:not([hidden])");
+    empty.show(query, list.querySelectorAll("[data-group]:not([hidden])").length);
   }
 
   function row(avatar: Takes, c: Clip, look = TAKE, words?: string) {

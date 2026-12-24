@@ -34,6 +34,34 @@ const outOfButtons = (page) =>
     return out
   })
 
+/** Folding headings that look the same under the mouse, each tried once (`tried`: their words). */
+const deafFolds = async (page, tried) => {
+  const out = [], folds = page.locator('#studio summary:visible')
+  for (let i = 0, n = await folds.count(); i < n; i++) {
+    const fold = folds.nth(i), words = (await fold.textContent()).trim(), ground = () => fold.evaluate((e) => getComputedStyle(e).backgroundColor)
+    if (tried.has(words)) continue
+    tried.add(words)
+    await page.mouse.move(1, 1)
+    const before = await ground()
+    await fold.hover({ timeout: 5000 })
+    if ((await ground()) === before) out.push(`"${words.slice(0, 40)}" does not answer the mouse`)
+  }
+  await page.mouse.move(1, 1)
+  return out
+}
+/** Words under a heading that are heavier than it, at its size or over: they would read as the heading. */
+const heavyWords = (page) =>
+  page.evaluate(() => {
+    const out = []
+    let head = null
+    for (const e of document.querySelectorAll('#studio *, [data-dialog] *')) {
+      if (![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || !e.checkVisibility()) continue
+      const s = getComputedStyle(e), of = e.closest('[data-ui], [data-dialog]')
+      if (e.closest('h1, h2, h3, h4, h5, summary')) head = { of, words: e.textContent.trim(), weight: +s.fontWeight, size: parseFloat(s.fontSize) }
+      else if (head?.of === of && !e.closest('button, [role="tab"], label, input, select, td, th') && +s.fontWeight > head.weight && parseFloat(s.fontSize) >= head.size) out.push(`"${e.textContent.trim().slice(0, 40)}" is heavier than its heading "${head.words.slice(0, 40)}"`)
+    }
+    return out
+  })
 /** Checkboxes and switches of the kit that a rule of their panel has bent: beside a copy that stands outside the Studio. */
 const bentBoxes = (page) =>
   page.evaluate(() => {
@@ -66,7 +94,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
     await page.evaluate(() => window.__studio.ready)
     if (lang === 'en') await loadAxe(page)
-    const foreign = new Map(), cut = new Map(), barred = []
+    const foreign = new Map(), cut = new Map(), barred = [], folds = new Set()
     let views = 0
     const vietnamese = (text) => new RegExp(MARKED + '|' + PLAIN, 'iu').test(text.replace(new RegExp(NAMES + '|' + MEANT, 'gu'), ''))
     const look = async (at) => {
@@ -115,7 +143,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
       // Counts are grouped by a narrow space (12 345, apps/studio/lang/index.ts int): in Vietnamese a dot there reads as a decimal.
       // Not the name of a material (tripo_mat_01a28d91.002), nor the fight's own HUD (12.000 / 12.000).
       if (lang === 'vi') for (const t of seen.texts) if (!/^[\d.,]+ \/ [\d.,]+$/.test(t) && /(?<![\w.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.,]*\d|\s?s\b)/.test(t) && !cut.has('a count grouped by a dot: ' + t)) cut.set('a count grouped by a dot: ' + t, at)
-      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page))]) if (!cut.has(c)) cut.set(c, at)
+      for (const c of [...seen.cuts, ...(await outOfButtons(page)), ...(await offForNoReason(page)), ...(await bentBoxes(page)), ...(await heavyWords(page)), ...(await deafFolds(page, folds))]) if (!cut.has(c)) cut.set(c, at)
     }
     const tabs = async (at, region) => {
       const all = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
@@ -144,7 +172,48 @@ export async function screens({ browser, base, errors, colorScheme }) {
     await page.evaluate(async () => { await window.__studio.ui.show('ws:character'); await window.__studio.choose('tacet'); await window.__studio.ui.show('tab:rig') })
     await page.waitForTimeout(700)
     await look('the Rig tab of an item with no skeleton')
+    // It says so before the buttons that are off for it, once, and shows no table of zeros.
+    const bare = await page.evaluate(async () => {
+      const pane = document.querySelector('#studio [data-pane="rig"]'), why = pane.querySelector('[data-hook="rig-missing"]'), first = pane.querySelector('[data-hook="rig-actions"]')
+      let drawn = 0
+      const watch = new MutationObserver((list) => (drawn += list.length))
+      watch.observe(pane, { childList: true, subtree: true, characterData: true })
+      await new Promise((done) => setTimeout(done, 1500))
+      watch.disconnect()
+      return { says: why.checkVisibility() && why.textContent.length > 20, first: why.getBoundingClientRect().bottom <= first.getBoundingClientRect().top, numbers: pane.querySelector('[data-fold="rig"]').checkVisibility(), drawn }
+    })
+    if (!bare.says || !bare.first || bare.numbers || bare.drawn) cut.set(`why the buttons are off: ${JSON.stringify(bare)}`, 'the Rig tab of an item with no skeleton')
     await page.evaluate(() => window.__studio.choose('hiyuki'))
+    // Its weights, bone by bone: the select has room for the longest name.
+    await page.evaluate(() => window.__studio.commands.run('rig.mode', 'weight'))
+    await page.waitForFunction(() => document.querySelector('#studio [data-hook="rig-bone"]')?.checkVisibility(), null, { timeout: 20000 })
+    await page.waitForTimeout(400)
+    await look('the Rig tab, weights')
+    const names = await page.evaluate(() => {
+      const s = document.querySelector('#studio [data-hook="rig-bone"] select'), g = getComputedStyle(s), pen = document.createElement('canvas').getContext('2d')
+      pen.font = g.font
+      const room = s.clientWidth - parseFloat(g.paddingLeft) - parseFloat(g.paddingRight)
+      return { of: s.options.length, cut: [...s.options].filter((o) => pen.measureText(o.text).width > room + 1).map((o) => o.text) }
+    })
+    if (names.of < 20 || names.cut.length) cut.set(`${names.cut.length} of ${names.of} names of bones are longer than the select: ${names.cut[0]}`, 'the Rig tab, weights')
+    await page.evaluate(() => window.__studio.commands.run('rig.mode', 'base'))
+    // A button that is on answers the mouse, as one that is off does: a press turns it off. One of each kind of button.
+    for (const [ws, tab, id] of [['character', 'tab:rig', 'rig.sockets'], ['animation', null, 'play.loop'], ['animation', null, 'anim.markers.feet'], ['library', null, 'lib.filter'], ['arena', null, 'arena.hitstop']]) {
+      await page.evaluate(([ws, tab]) => { window.__studio.ui.show('ws:' + ws); if (tab) window.__studio.ui.show(tab) }, [ws, tab])
+      const toggle = page.locator(`#studio [data-cmd="${id}"]:visible`).first(), is = () => toggle.evaluate((e) => e.getAttribute('aria-pressed') === 'true'), looks = () => toggle.evaluate((e) => getComputedStyle(e).boxShadow + getComputedStyle(e).backgroundColor)
+      await toggle.waitFor({ timeout: 20000 })
+      const off = !(await is())
+      if (off) await toggle.click()
+      if (!(await is())) cut.set(`${id} does not go on`, ws)
+      await page.mouse.move(1, 1)
+      await page.waitForTimeout(300)
+      const before = await looks()
+      await toggle.hover()
+      await page.waitForTimeout(300)
+      if ((await looks()) === before) cut.set(`${id}, on, does not answer the mouse`, ws)
+      if (off) await toggle.click()
+      await page.mouse.move(1, 1)
+    }
     // HIYUKI's own tools stand under the clip list (shut in a window under 1280 px) while a combat clip or an R1 move is on
     // the bar.
     await page.setViewportSize({ width: 1366, height: 768 })
@@ -179,7 +248,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
         for (const step of await page.evaluate(() => [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].filter((b) => !b.disabled).map((b) => b.dataset.step))) {
           await page.evaluate((x) => window.__studio.commands.run('avatar.step', x), step)
           await page.waitForTimeout(200)
-          for (const c of [...(await outOfButtons(page)), ...(await bentBoxes(page))]) if (!cut.has(c)) cut.set(c, `${size} workshop step ${step}`)
+          for (const c of [...(await outOfButtons(page)), ...(await bentBoxes(page)), ...(await heavyWords(page))]) if (!cut.has(c)) cut.set(c, `${size} workshop step ${step}`)
           // The strip of steps shows its eight entries whole: none is scrolled out of it.
           const strip = await page.evaluate(() => {
             const all = [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')], k = all[0].closest('ol').getBoundingClientRect()

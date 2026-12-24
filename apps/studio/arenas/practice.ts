@@ -63,9 +63,12 @@ export function practice(c: PracticeCtx) {
   }
   const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", args: true, attrs: { title: t("Give the keyboard, mouse and camera back to the Studio (Esc)"), data: { act: "leave" } } }, t("Leave control "), h("kbd", null, "Esc"));
   // The browser that says them is folded away in the fight: a narrow window breaks this line in two, never the buttons.
+  // The row is 40 px high, two lines and no more: under 940 px what is said elsewhere (the room's name on the rail, the T
+  // key in the hint of the two opponents) makes room for it, and the hint has what still does not fit.
+  const NARROW = " @max-[940px]/transport:hidden";
   const help = h("span", { class: "mr-2" }),
-    keys = h("p", { data: { hook: "practice-keys" }, class: "m-0 min-w-0 text-xs text-dim" }, help, ...(practice.keys ?? []).flatMap(([key, what]) => [" ", h("span", { class: "mr-2 whitespace-nowrap" }, h("kbd", null, key), " " + what)]));
-  bar.append(h("strong", { class: "flex-none" }, t("Training room")), keys, chips, h("span", { class: "flex-none text-xs text-dim" }, t("Key "), h("kbd", null, "T"), t(" changes the opponent")), out);
+    keys = h("p", { data: { hook: "practice-keys" }, class: "m-0 line-clamp-2 min-w-0 text-xs text-dim" }, help, ...(practice.keys ?? []).flatMap(([key, what]) => [" ", h("span", { class: "mr-2 whitespace-nowrap" }, h("kbd", null, key), " " + what)]));
+  bar.append(h("strong", { class: "flex-none" + NARROW }, t("Training room")), keys, chips, h("span", { class: "flex-none text-xs text-dim" + NARROW }, t("Key "), h("kbd", null, "T"), t(" changes the opponent")), out);
   c.shell.append(bar);
 
   /** Show who stands opposite; `tell` hands it to the fight too (a pick while the controls are the fight's). */
@@ -94,6 +97,7 @@ export function practice(c: PracticeCtx) {
     stage.view(null, c.each);
     face(against);
     help.textContent = keysOf(practice.fighters, start ? original : "");
+    keys.title = keys.textContent!.replace(/\s+/g, " ").trim();
     mode.set(true);
     // Studio v2 G8: the fight's keys and mouse listen only from here to leave() (fight/input.ts).
     practice.capture(true);

@@ -343,11 +343,13 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   const drawn = h("div", { class: "my-3 flex flex-col gap-1", hidden: true }, key, graph);
   // Studio v2 L5: one row per recording, newest first until a column is sorted (apps/studio/ui/table.ts).
   const SKATE = 15;
+  const begin = t("No clip measured yet. Press Measure this clip, or Scan every clip."),
+    said = document.createTextNode(begin);
   const table = dataTable<Motion>({
     id: "motion",
     label: t("Foot slide of each clip"),
     class: "lab-table",
-    empty: t("No clip measured yet. Press Measure this clip, or Scan every clip."),
+    empty: said,
     columns: [
       // Studio v3 F2: a clip with no name of its own shows its code, which is not words.
       { id: "clip", label: "Clip", value: (m) => m.title, cell: (m) => (m.title === clipTitle({ name: m.clip }) ? h("span", { translate: "no", lang: "en" }, m.title) : m.title) },
@@ -406,7 +408,14 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   }, noScan);
   for (const b of [record1, scanAll]) lockWhileBusy(b);
   // They follow the item and the clip on the bar while the tab is on screen.
-  const offs = () => (offWhy(record1, noRecord()), offWhy(scanAll, noScan()));
+  const offs = () => {
+    offWhy(record1, noRecord());
+    offWhy(scanAll, noScan());
+    // The empty table asks for a press only where one can measure something.
+    const none = noScan(),
+      say = none ? none + "." : begin;
+    if (said.data !== say) said.data = say;
+  };
   effect(() => {
     if (host.shown()) offs();
   });

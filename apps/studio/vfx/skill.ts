@@ -232,7 +232,7 @@ export function skillWorkshop(host: SkillHost) {
   const W = 240,
     H = 96;
   const plot = h("canvas", { class: "sk-ramp static inset-auto block h-24 w-60 max-w-full cursor-crosshair touch-none rounded-lg border border-solid border-line bg-ground", width: W * 2, height: H * 2, tabIndex: -1, "aria-hidden": "true", title: t("Drag a point; click an empty place to add one (8 at most); double-click a middle point to remove it") });
-  const rampBox = input({ data: { skill: "ramp" }, spellcheck: "false", autocomplete: "off" });
+  const rampBox = input({ data: { skill: "ramp" } });
   const rampField = field({ label: t("Speed curve (t:rate)"), control: rampBox, hint: t("{min} to {max} points, t from 0 to 1, rate from {min2} to {max2}.", { min: POINTS.min, max: POINTS.max, min2: RATE.min, max2: RATE.max }) });
   const steps = h("output", { class: "sk-steps text-xs text-dim tabular-nums", data: { skill: "steps" } });
   const commitRamp = () => {

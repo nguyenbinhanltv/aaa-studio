@@ -4,15 +4,19 @@
 // Studio v2 L6: the inspector's rows (below): numberField (slider, number box, unit, reset), colorField, numbersField,
 // selectField, searchField, and pressed() for every toggle button (aria-pressed beside the old `.on`).
 import { t } from "../lang";
+import { langNow } from "../lang/setting";
 import { h, uid, type Props } from "./dom";
 import { slider } from "./slider";
 import { select } from "./select";
 import { button } from "./button";
+import { emptyState } from "./bits";
 import { icon } from "./icons";
 import { history } from "./history";
 
-export const input = (props: Props = {}) => h("input", { type: "text", ...props, class: "ui-input" + (props.class ? " " + props.class : "") });
-export const textarea = (props: Props = {}) => h("textarea", { rows: 3, ...props, class: "ui-input ui-textarea" + (props.class ? " " + props.class : "") });
+/** One line holds a name, a code or a path: no spelling marks under it, and no list of the browser's of what was typed before. */
+export const input = (props: Props = {}) => h("input", { type: "text", spellcheck: "false", autocomplete: "off", ...props, class: "ui-input" + (props.class ? " " + props.class : "") });
+/** Sentences: a browser checks them against the dictionaries it has, which marks nearly every word of a Vietnamese note red. */
+export const textarea = (props: Props = {}) => h("textarea", { rows: 3, spellcheck: langNow() === "vi" ? "false" : undefined, ...props, class: "ui-input ui-textarea" + (props.class ? " " + props.class : "") });
 export const label = (text: string, forId?: string) => h("label", { class: "ui-label", htmlFor: forId }, text);
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -186,13 +190,26 @@ export function numberField(o: NumberFieldOptions) {
 }
 
 /** What a number box says is what is set, for every number box of the page (the kit's and a room's own), but for a value
- *  half typed; leaving the box sets that, as Enter does. Returns what Esc calls: it puts back what the box said before the
- *  first key, chosen, to type again, and sets nothing (false when nothing is half typed). */
+ *  half typed; leaving the box sets that, as Enter does. The wheel never changes it, and a decimal comma is a point.
+ *  Returns what Esc calls: it puts back what the box said before the first key, chosen, to type again, and sets nothing
+ *  (false when nothing is half typed). */
 export function numberDrafts() {
   const isNumber = (n: EventTarget | null): n is HTMLInputElement => n instanceof HTMLInputElement && n.type === "number";
   const own = (e: Event) => /^history/.test((e as InputEvent).inputType); // the box's own Ctrl+Z and Ctrl+Y
   const enter = (n: HTMLInputElement) => n.dispatchEvent(new Event("change", { bubbles: true }));
   addEventListener("beforeinput", (e) => isNumber(e.target) && !own(e) && !drafts.has(e.target) && drafts.set(e.target, e.target.value), true);
+  // 0,5 as Vietnamese writes it: a browser in English dropped the comma, and 05 was set, or the most the box takes. A comma
+  // with a dot, or a second one, groups thousands: those the browser drops as before.
+  addEventListener(
+    "beforeinput",
+    (e) => {
+      const { data, target } = e;
+      if (!isNumber(target) || !data || !e.cancelable || !/^[^.,]*,[^.,]*$/.test(data)) return;
+      e.preventDefault();
+      document.execCommand("insertText", false, data.replace(",", "."));
+    },
+    true,
+  );
   // Undone back to what is set: nothing is half typed any more. Undone past it: that number is set.
   addEventListener("input", (e) => {
     const n = e.target;
@@ -207,6 +224,17 @@ export function numberDrafts() {
   addEventListener("change", set, true);
   // The browser says no change when the number is the one the box had as the focus came, though Enter set another since.
   addEventListener("focusout", ({ target: n }) => isNumber(n) && n !== document.activeElement && drafts.has(n) && enter(n), true);
+  // The wheel over a box that has the focus turned its number, and the panel stood still. A box that takes no writing lets the
+  // wheel by to the panel: so it is for that one event, and the focus and a value half typed stay.
+  addEventListener(
+    "wheel",
+    ({ target: n }) => {
+      if (!isNumber(n) || n !== document.activeElement || n.readOnly) return;
+      n.readOnly = true;
+      setTimeout(() => (n.readOnly = false));
+    },
+    { capture: true, passive: true },
+  );
   return () => {
     const n = document.activeElement,
       was = n && drafts.get(n);
@@ -242,6 +270,24 @@ export function selectField(o: { label: string; class?: string; hook?: string } 
   const s = select({ size: "sm", ...o, label: undefined });
   s.select.id = uid("sel");
   return { root: h("div", { class: o.class ?? "ui-numfield", data: { hook: o.hook } }, label(o.label, s.select.id), s.root), select: s.select };
+}
+
+/** What stands in a list's place when its search finds nothing: the words that found nothing, and the button that clears
+ *  them (`cmd`). `show` takes the words in the box and how many rows are left; with no words it says `empty`, or nothing. */
+export function noMatch(o: { cmd: string; say(text: string): string; empty?: string; hook: string; class?: string }) {
+  const say = document.createTextNode(""),
+    clear = button({ variant: "outline", size: "sm", cmd: o.cmd }, t("Clear the search")),
+    root = emptyState({ compact: true, hidden: true, hook: o.hook, class: o.class, say, actions: [clear] });
+  root.setAttribute("role", "status");
+  return {
+    root,
+    show(words: string, left: number) {
+      const said = left ? "" : words ? o.say(words) : (o.empty ?? "");
+      root.hidden = !said;
+      clear.hidden = !words;
+      if (said && said !== say.data) say.data = said;
+    },
+  };
 }
 
 /** A search box: type=search, named; Enter takes the first match, ArrowDown goes to it, Esc is the Studio's (it clears

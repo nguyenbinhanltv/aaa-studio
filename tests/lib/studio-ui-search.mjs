@@ -18,6 +18,9 @@ const BOXES = [
 ]
 const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
 
+/** The lists that say nothing matches, by the hook of their words. */
+const NONE = { 'ws:character': 'tree-none', 'ws:animation': 'clip-none', 'ws:vfx': 'move-none', 'ws:sfx': 'sfx-none' }
+
 export async function search({ browser, base, errors }) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   page.on('pageerror', (e) => errors.push(e.message))
@@ -66,6 +69,17 @@ export async function search({ browser, base, errors }) {
       assert.deepEqual([await esc(), await box.inputValue()], [all, ''], `${where}: Esc does not empty the box`)
       await esc()
       assert.equal(await box.evaluate((e) => e === document.activeElement), false, `${where}: Esc in the empty box does not leave it`)
+    }
+    // Nothing matches: a list beside the stage says which words, and its button empties the box and goes back to it.
+    if (NONE[where]) {
+      const none = page.locator(`#studio [data-hook="${NONE[where]}"]`), left = await count('zzqqx')
+      const says = (await none.isVisible()) ? await none.locator('p').textContent() : null
+      const out = await none.locator('button').count()
+      if (says && out) await none.locator('button').click()
+      await page.waitForTimeout(200)
+      const cleared = await page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).length, rows)
+      report[where].none = { left, says, out, cleared, gone: !(await none.isVisible()), focus: await box.evaluate((e) => e === document.activeElement) }
+      assert(left === 0 && out === 1 && says?.includes('“zzqqx”') && cleared === all && report[where].none.gone && report[where].none.focus, `${where}: nothing matches: ${JSON.stringify(report[where].none)}`)
     }
     await count('')
     if (where === 'ws:character') await page.evaluate(() => window.__studio.choose('hiyuki'))

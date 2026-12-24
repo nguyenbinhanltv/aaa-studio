@@ -114,6 +114,8 @@ export function lodPanel(pane: HTMLElement, o: Common) {
     o,
     (m) => [m.meshes, m.triangles, lodLevels(m)].join("|"),
     (m) => {
+      // Said once, as in Materials: no table without a model.
+      table.root.hidden = !m.meshes;
       if (!m.meshes) {
         hint.textContent = t("No model on stage yet.");
         table.set([]);

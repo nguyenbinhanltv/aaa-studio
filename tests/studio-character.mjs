@@ -44,7 +44,7 @@
 //    clip in it says so.
 // 13. Long names at 1024x700 (a file of 100 letters, a character of 80, a clip of 60): nothing scrolls sideways, and each is whole
 //    on the sheet, on its card, in the grid, over its clips and in the message; in the list it is cut with "…" inside its row,
-//    whole while the row has the keyboard, and in the tooltip of the list's head.
+//    whole while the row has the keyboard, and in the tooltip of the list's head; in the picker it ends in "…", whole in its hint.
 // No page error anywhere.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -143,6 +143,14 @@ const broken = (page) => page.evaluate(() => {
 try {
   // ---- 1. contract ----
   let page = await open(1366, 768)
+  // The tab is open from the start: the four numbers have their room before they are measured.
+  const costNow = () => ({
+    title: document.querySelector('#studio [data-hook="item-cost"] h4').textContent,
+    values: [...document.querySelectorAll('#studio [data-hook="item-cost"] dd')].map((d) => d.textContent),
+    top: Math.round(document.querySelector('#studio [data-hook="perf-now"]').getBoundingClientRect().top),
+  })
+  report.costFirst = await page.evaluate(costNow)
+  assert.deepEqual([report.costFirst.title, report.costFirst.values.length], ['Chi phí của HIYUKI', 4], 'the cost does not say whose it is, or keeps no room for its numbers: ' + JSON.stringify(report.costFirst))
   const ev = (fn, arg) => page.evaluate(fn, arg)
   await tab(page, 'panel:browser')
   await tab(page, 'dock:lod')
@@ -441,6 +449,14 @@ try {
   assert(digits(cost.tiles.calls) > 0 && digits(cost.tiles.triangles) > 1000 && cost.again.calls === digits(cost.tiles.calls), 'the item cost')
   assert.equal(cost.table, false, "the moves' table shows in Nhân vật")
   assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
+  // The moment another item stands there the numbers are not those of the one before.
+  await ev(() => window.__studio.choose('tacet').then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))) // The panels are written once a frame.
+  report.costNext = await ev(costNow)
+  assert.deepEqual([report.costNext.title, report.costNext.values], ['Chi phí của Tacet Construct', ['–', '–', '–', '–']], 'the cost of the item before stands beside this one: ' + JSON.stringify(report.costNext))
+  await page.waitForFunction(() => document.querySelector('#studio [data-cost="calls"]').textContent !== '–', null, { timeout: 15000 })
+  report.costThen = await ev(costNow)
+  assert.equal(report.costThen.top, report.costNext.top, 'the live numbers moved when the cost was measured')
+  await pick(page, 'hiyuki')
   await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
   // Where no move can be pressed the live numbers stand alone: no empty table that asks for one.
@@ -521,7 +537,7 @@ try {
       await drag('dragEnter'); await drag('dragOver'); await page.waitForTimeout(150)
       const over = await veil()
       await drag('drop'); await page.waitForTimeout(2500)
-      const now = await ev(() => ({ item: document.title.split(' · ').at(-1), kind: window.__studio.state().item.split(':')[0], drawn: window.__studio.characters.model().meshes > 0, clips: window.__studio.tl.list().length, said: [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].at(-1)?.textContent ?? '' }))
+      const now = await ev(() => ({ item: document.title.split(' · ')[0], kind: window.__studio.state().item.split(':')[0], drawn: window.__studio.characters.model().meshes > 0, clips: window.__studio.tl.list().length, said: [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].at(-1)?.textContent ?? '' }))
       report.drop[name] = { over, after: await veil(), ws: await ev(() => document.documentElement.dataset.studioWs), tabs: page.context().pages().length, ...now }
     }
     // Where nothing takes a file.
@@ -717,7 +733,7 @@ try {
     const long = (report.long = {})
     for (const [name, buffer] of [[NAME, Buffer.from(sampleVRM({ name: 'Mẫu' }))], [FILE, renamed(clipGlb(), CLIP)]]) {
       await page.setInputFiles('#studio input[type=file][data-local]', { name, mimeType: 'model/gltf-binary', buffer })
-      await page.waitForFunction((n) => document.title.endsWith(n), name, { timeout: 20000 })
+      await page.waitForFunction((n) => document.title.startsWith(n + ' · '), name, { timeout: 20000 })
     }
     await page.waitForTimeout(500)
     /** Of the elements of `sel` that show: the text, and whether any of it is out of sight (its own box, or one round it, cuts it). */
@@ -744,10 +760,13 @@ try {
     await page.click('#studio [data-cmd="tree.view"]')
     await tab(page, 'ws:animation'); await tab(page, 'panel:browser'); await page.waitForTimeout(300)
     long.clips = [await whole('#studio [data-hook="clip-group"], #studio [data-clip] > span'), await sideways()]
+    // The picker over the clips has no room for it: it ends in "…" there, and its hint has the name whole.
+    long.picker = await page.evaluate(() => { const s = document.querySelector('#studio [data-hook="picker"] select'); return { dots: getComputedStyle(s).textOverflow, hint: s.title.includes(s.selectedOptions[0].text.replace(/ · .*/, '')) } })
     await tab(page, 'ws:character'); await tab(page, 'tab:book')
     await page.evaluate(() => window.__studio.commands.run('char.drop', 'local:2')); await page.waitForTimeout(500)
     long.message = await whole('[data-hook="toast"] > span')
     say('long names', JSON.stringify(long))
+    assert.deepEqual(long.picker, { dots: 'ellipsis', hint: true }, 'a long name in the picker')
     const [f, n, c] = [FILE, NAME, CLIP].map((x) => x.slice(0, 12))
     assert.deepEqual([long.sheet, long.cards], [[[f, true]], [[n, true], [f, true]]], 'a long name is cut on the sheet')
     assert.deepEqual(long.grid, [[[n, true], [f, true]], []], 'a long name is cut in the grid, or makes it scroll sideways')

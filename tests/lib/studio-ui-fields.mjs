@@ -15,6 +15,9 @@
 //             Ctrl+Z, only takes the digit; the number the box had as the focus came, typed again after Enter, is set by Tab
 //   error     a preset's name left empty, then Enter: the reason shows as an alert that the box is described by, the focus
 //             stays; Enter again writes nothing into it, so it is read once; the next key takes it away, Enter brings it back
+//   wheel     over a number box with the focus the wheel moves the panel: the number, the focus and a value half typed stay
+//   comma     0,4 typed and 0,25 pasted into a number box are 0.4 and 0.25 in a browser in English; 1,234.5 is 1234.5
+//   spelling  on a Vietnamese page no box has the browser's spelling marks, and a name's box no list of old entries
 //   undo      five edits (uniform number and colour in Kỹ năng VFX; blendshape, stage mode, speed by click in Nhân vật);
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
@@ -440,6 +443,64 @@ export async function fields({ open, outDir, errors }) {
   say('baseline', JSON.stringify({ date: old?.date, same: old?.hash === after?.hash }))
   assert(old && text.includes(old.date), 'the dialog does not give the old date: ' + text)
   assert.deepEqual(after, old, 'Hủy changed the baseline')
+
+  // ---- The wheel over a box with the focus -------------------------------------------------------------------------
+  await ev((id) => window.__studio.choose(id), morphItem)
+  await ev(() => (window.__studio.ui.show('ws:character'), window.__studio.ui.show('tab:rig')))
+  await ev(() => document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true)))
+  const wheelBox = page.locator('#studio [data-pane="rig"] input[type="number"]').filter({ visible: true }).nth(4)
+  await wheelBox.click()
+  const wheelNow = () => wheelBox.evaluate((n) => {
+    let p = n.parentElement
+    while (p && !(p.scrollHeight - p.clientHeight > 100 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement
+    return { says: n.value, focus: document.activeElement === n, scrolled: Math.round(p.scrollTop), writes: !n.readOnly }
+  })
+  const wheel = async (by) => { await wheelBox.hover(); await page.mouse.wheel(0, by); await page.waitForTimeout(250); return wheelNow() }
+  report.wheel = { start: await wheelNow(), down: await wheel(80), up: await wheel(-40) }
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('0.4')
+  report.wheel.half = await wheel(40)
+  await page.keyboard.press('Escape')
+  report.wheel.esc = await wheelNow()
+  say('wheel over a number', JSON.stringify(report.wheel))
+  const { says, scrolled } = report.wheel.start
+  assert.deepEqual([report.wheel.down, report.wheel.up, report.wheel.half], [
+    { says, focus: true, scrolled: scrolled + 80, writes: true },
+    { says, focus: true, scrolled: scrolled + 40, writes: true },
+    { says: '0.4', focus: true, scrolled: scrolled + 80, writes: true },
+  ], 'the wheel over a number box turned the number, or did not move the panel')
+  assert.equal(report.wheel.esc.says, says, 'Esc after the wheel lost the number before')
+
+  // ---- A decimal comma ---------------------------------------------------------------------------------------------
+  // This Chrome is in English, where a number box drops the comma: 0,4 was 04.
+  const comma = async (how) => { await wheelBox.focus(); await page.keyboard.press('ControlOrMeta+a'); await how(); const said = (await wheelNow()).says; await page.keyboard.press('Escape'); return said }
+  const copied = async (text) => {
+    await ev((text) => { const x = Object.assign(document.createElement('textarea'), { id: 'to-copy', value: text }); document.body.append(x); x.select() }, text)
+    await page.keyboard.press('ControlOrMeta+c')
+    await ev(() => document.getElementById('to-copy').remove())
+  }
+  report.comma = { typed: await comma(() => page.keyboard.type('0,4')) }
+  await copied('0,25')
+  report.comma.pasted = await comma(() => page.keyboard.press('ControlOrMeta+v'))
+  await copied('1,234.5')
+  report.comma.thousands = await comma(() => page.keyboard.press('ControlOrMeta+v'))
+  report.comma.after = (await wheelNow()).says
+  say('a decimal comma', JSON.stringify(report.comma))
+  assert.deepEqual(report.comma, { typed: '0.4', pasted: '0.25', thousands: '1234.5', after: says }, 'a decimal comma in a number box')
+
+  // ---- Spelling marks ----------------------------------------------------------------------------------------------
+  // A browser marks what its dictionaries lack: names, and nearly every word of a Vietnamese note.
+  const spelled = () => ev(() => [...document.querySelectorAll('input, textarea')].filter((e) => /^(text|search|textarea)$/.test(e.type) && e.spellcheck).map((e) => e.getAttribute('aria-label') || e.placeholder || e.outerHTML.slice(0, 90)))
+  await ev(() => { for (const id of ['ws:animation', 'tab:notes', 'ws:vfx', 'tab:skill', 'dock:dossier']) window.__studio.ui.show(id) })
+  await page.waitForSelector('#studio [data-hook="dossier-brief"]', { state: 'attached', timeout: 15000 })
+  await ev(() => window.__studio.commands.run('project.edit'))
+  await page.waitForSelector('[data-dialog="project"] [data-name]')
+  report.spelled = await spelled()
+  const oneLine = await page.locator('[data-dialog="project"] [data-name]').first().evaluate((e) => [e.spellcheck, e.autocomplete])
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-dialog="project"]', { state: 'detached' })
+  say('boxes with spelling marks', JSON.stringify(report.spelled), 'a name', JSON.stringify(oneLine))
+  assert.deepEqual([report.spelled, oneLine], [[], [false, 'off']], 'a box marks the spelling of a Vietnamese page, or lists what was typed before')
 
   // ---- The tree ------------------------------------------------------------------------------------------------
   // Studio v3 W4: in Nhân vật, which has the full tree (Hoạt ảnh has a one-row picker).

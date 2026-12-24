@@ -93,12 +93,29 @@ export async function dock({ open, browser, outDir, errors }) {
   const p95 = (await column('perf', 1)).map((s) => parseFloat(s))
   const sorts = async () => (await table('perf')).heads.map((x) => x.sort)
   assert.deepEqual(await sorts(), ['none', 'descending', 'none', 'none', 'none', 'none', 'none'], 'aria-sort after a click on p95')
+  // Seen as well as said: the arrows left in each heading, by the way they point (both where the column is not sorted).
+  const arrows = () => ev(() => [...document.querySelectorAll('#studio [data-table="perf"] thead th')].map((th) => [...th.querySelectorAll('svg path')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => { const [head, tail] = [p.getPointAtLength(p.getTotalLength() / 2), p.getPointAtLength(0)]; return head.y > tail.y ? 'down' : 'up' }).sort().join()))
+  report.arrows = [await arrows()]
   assert.deepEqual(p95, [...p95].sort((a, b) => b - a), 'p95 not from the largest down: ' + p95)
   await page.focus('#studio [data-table="perf"] th[data-col="move"] button'); await page.keyboard.press('Enter'); await wait(100)
   assert.deepEqual(await sorts(), ['ascending', 'none', 'none', 'none', 'none', 'none', 'none'], 'aria-sort after Enter on Chiêu')
+  report.arrows.push(await arrows())
+  assert.deepEqual(report.arrows.map((a) => a.slice(0, 3)), [['down,up', 'down', 'down,up'], ['up', 'down,up', 'down,up']], 'the arrows of the headings do not say which way the table is sorted')
   await page.keyboard.press('Enter'); await wait(100)
   assert.equal((await sorts())[0], 'descending', 'a second Enter turns the order round')
   await ev(() => document.activeElement?.blur())
+  // A heading answers the mouse, the sorted one too, and keeps the header's line.
+  report.headHover = []
+  for (const col of ['move', 'max']) {
+    const th = page.locator(`#studio [data-table="perf"] th[data-col="${col}"] button`), looks = () => th.evaluate((e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.boxShadow, s.borderBottomLeftRadius] })
+    await page.mouse.move(1, 1); await wait(100)
+    const [before] = await looks()
+    await th.hover(); await wait(100)
+    const [over, line, corner] = await looks()
+    report.headHover.push({ col, answers: over !== before, line: line !== 'none', corner })
+  }
+  await page.mouse.move(1, 1)
+  assert(report.headHover.every((x) => x.answers && x.line && x.corner === '0px'), 'a heading of a table under the mouse: ' + JSON.stringify(report.headHover))
   const flagged = (await table('perf')).flagged
   report.flagged = flagged
   assert(flagged.length > 0, 'no flagged row although a frame was held for 60 ms')
@@ -196,7 +213,7 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.equal(tp.shotButtons, 0, 'shot buttons are left in the row')
   assert.deepEqual([tp.onPicture, tp.cameraInRow], [3, 0], 'the shots, Xoay and Cảnh do not lie on the picture')
   assert.deepEqual(tp.group, ['speed', 'loop', 'still'], 'speed, Lặp and Tại chỗ are not one group')
-  assert.deepEqual(tp.speeds, [['1', '1x'], ['0.5', '0,5x'], ['0.25', '0,25x']], 'the speeds')
+  assert.deepEqual(tp.speeds, [['1', '1x'], ['0.5', '0.5x'], ['0.25', '0.25x']], 'the speeds')
   const speed = () => ev(() => [window.__studio.tl.speed, document.querySelector('#studio select[data-act="speed"]').value])
   await page.selectOption('#studio select[data-act="speed"]', '0.25'); await wait(100)
   assert.deepEqual(await speed(), [0.25, '0.25'], 'the speed select does not run play.speed')
@@ -331,6 +348,19 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.equal(await ev(() => [...document.querySelectorAll('#studio [data-hook="lane-mark"]')].filter((b) => b.tabIndex >= 0).length), 0, 'a lane mark is a Tab stop')
   await ev(() => document.activeElement?.blur())
 
+  // The keys under the lanes stand on the line of the words that say what they do.
+  const keysOf = () => ev(() => [...document.querySelectorAll('#studio [data-hook="lanes-hint"] kbd')].filter((k) => k.checkVisibility()).map((k) => {
+    let words = k.nextSibling
+    while (words && !(words.nodeType === 3 && words.data.trim())) words = words.nextSibling
+    const r = document.createRange(), at = words.data.search(/\S/)
+    r.setStart(words, at)
+    r.setEnd(words, at + 1)
+    const a = k.getBoundingClientRect(), b = r.getBoundingClientRect()
+    return { key: k.textContent, beside: b.top < a.bottom && b.bottom > a.top }
+  }))
+  report.laneHint = { marks: await keysOf() }
+  assert(report.laneHint.marks.length === 4 && report.laneHint.marks.every((k) => k.beside), 'a key left the words it is about: ' + JSON.stringify(report.laneHint))
+
   // An idle clip (no combat mark): no empty combat lane, one line that says so, the ruler still scrubs.
   await ev(() => window.__studio.choose('hiyuki')); await wait(1500)
   const idle = await ev(() => {
@@ -352,6 +382,17 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(report.idle.lanes.every((l) => l.marks > 0), 'an idle clip shows an empty lane: ' + JSON.stringify(report.idle))
   assert(report.idle.ruler && report.idle.scrub, 'an idle clip has no ruler to scrub')
   assert.equal(report.idle.none, report.idle.lanes.length === 0, 'the "no marks" line does not match the lanes')
+  report.laneHint.idle = (await keysOf()).length
+  assert.equal(report.laneHint.idle, report.idle.none ? 2 : 4, 'the keys that go to a mark, on a clip with none')
+  // The number of a beat stands in the middle of its box, on the lane's ground (the playhead starts on the first).
+  await ev(() => { window.__studio.tl.pick(window.__studio.tl.list().find((c) => c.phases?.length > 2).name); window.__studio.tl.seek(0) }); await wait(400)
+  report.beats = await ev(() => [...document.querySelectorAll('#studio [data-hook="lane-mark"][data-kind="phase"]')].map((b) => {
+    const r = document.createRange()
+    r.selectNodeContents(b)
+    const t = r.getBoundingClientRect(), k = b.getBoundingClientRect(), box = getComputedStyle(b, '::before')
+    return { n: b.textContent, off: Math.round(Math.hypot((t.left + t.right - k.left - k.right) / 2, (t.top + t.bottom - k.top - k.bottom) / 2) * 10) / 10, inside: t.width <= parseFloat(box.width) - 4, ground: box.backgroundColor === getComputedStyle(b.parentElement).backgroundColor }
+  }))
+  assert(report.beats.length > 2 && report.beats.every((b) => b.off <= 1 && b.inside && b.ground), 'the number of a beat in its box: ' + JSON.stringify(report.beats))
   // Back where the lanes part left the page (Compare opens its address again).
   await ev(() => window.__studio.choose('tacet')); await wait(1200)
   await ev(() => { window.__studio.tl.pick('Strike_Parry'); window.__studio.tl.seek(34 / 30) }); await wait(400)

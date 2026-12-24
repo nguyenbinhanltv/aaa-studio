@@ -142,7 +142,9 @@ try {
 
   // ---- webgl and memory ----
   const mem = () => v(() => ({ ...window.__studio.perf.memory(), spot: window.__studio.avatar.stage() }))
-  // Every step's content once, so programs and the stage's own buffers are made, then measured around three rounds.
+  // Every step's content once, so programs and the stage's own buffers are made, then measured around three rounds. On a
+  // busy computer a step can be left before its model came: round again until the count is the same twice. One that grows
+  // at every round never is, and grows on below.
   const c = (await byName('Nhân vật mẫu C')).id
   await run('avatar.pick', c)
   const round = async () => {
@@ -154,8 +156,13 @@ try {
     await page.waitForFunction(() => !window.__studio.avatar.stage().loading, null, { timeout: 20000 })
     await page.waitForTimeout(200)
   }
-  await round()
-  const m0 = await mem()
+  let m0 = null
+  for (let i = 0, same = false; i < 5 && !same; i++) {
+    await round()
+    const m = await mem()
+    same = m.geometries === m0?.geometries && m.textures === m0?.textures
+    m0 = m
+  }
   for (let i = 0; i < 3; i++) await round()
   const m1 = await mem()
   report.memory = { before: { geometries: m0.geometries, textures: m0.textures, spot: m0.spot }, after: { geometries: m1.geometries, textures: m1.textures, spot: m1.spot } }
@@ -398,6 +405,11 @@ try {
   await drop('[data-avatar]', 'other', 'HIYUKI.glb')
   await says('Chưa nhận HIYUKI.glb: ở bước này chỉ thả được tệp .charakit')
   await run('avatar.step', 'images')
+  // Looking back: going back undoes the steps after, so it is offered, but nothing here is the page's main button.
+  await run('ui.show', 'tab:step')
+  await page.waitForFunction(() => document.querySelector('#studio [data-cmd="avatar.remake"]')?.checkVisibility(), null, { timeout: 5000 })
+  report.lookingBack = await v(() => [...document.querySelectorAll('#studio [data-ui="avatar-action"] button')].filter((e) => e.checkVisibility()).map((e) => [e.dataset.cmd, e.dataset.variant]))
+  assert.deepEqual(report.lookingBack, [['avatar.remake', 'outline']], 'the buttons of a step looked back on')
   const back = await run('avatar.remake', { copy: false })
   s = await st()
   assert(back === b.id && s.place === 'images' && s.viewing === 'images', 'remake: ' + JSON.stringify(s))

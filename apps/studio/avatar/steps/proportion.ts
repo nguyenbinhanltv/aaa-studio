@@ -773,7 +773,8 @@ export function proportionStep(o: {
   o.viewport.append(freeTag, views, tip);
   effect(() => {
     const on = ready();
-    views.hidden = !on;
+    // The two frames stand while the model is still read: shown after it, they pushed the figure aside once it was drawn.
+    views.hidden = !on && !(active() && status() === "loading");
     freeTag.hidden = !on;
     if (on) queueMicrotask(measureViews);
   });

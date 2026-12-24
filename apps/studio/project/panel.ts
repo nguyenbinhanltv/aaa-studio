@@ -11,7 +11,7 @@ import { select } from '../ui/select'
 import { slider } from '../ui/slider'
 import { tabs } from '../ui/tabs'
 import { switchControl } from '../ui/toggle'
-import { changeWords, undoWords } from './agents'
+import { changeLines, undoWords } from './agents'
 import { localProjects, resources } from './installed'
 import { KEPT, projectLink } from './links'
 import { ownerName, shared } from './shared'
@@ -205,7 +205,7 @@ export async function openProject(inStudio: boolean) {
   const backups = h(
     'details',
     { class: 'text-sm', hidden: !!shared() },
-    h('summary', { class: 'min-h-6 cursor-pointer rounded-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus' }, t('Backups and restore')),
+    h('summary', { class: '-mx-1 min-h-6 cursor-pointer rounded-sm px-1 font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus focus-visible:-outline-offset-2' }, t('Backups and restore')),
     h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, t('A reset makes a backup, then puts the assets and settings back as they were at first.')), reset, restore),
   )
   const work = h(
@@ -658,7 +658,7 @@ export async function openProject(inStudio: boolean) {
       h(
         'details',
         { class: 'text-sm', open: rightsOpen, on: { toggle: (e: Event) => (rightsOpen = (e.target as HTMLDetailsElement).open) } },
-        h('summary', { class: 'min-h-6 cursor-pointer rounded-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus' }, t('Rights') + ': ', answer),
+        h('summary', { class: '-mx-1 min-h-6 cursor-pointer rounded-sm px-1 font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus focus-visible:-outline-offset-2' }, t('Rights') + ': ', answer),
         h(
           'div',
           { class: 'mt-2 flex flex-col gap-3' },
@@ -723,7 +723,7 @@ export async function openProject(inStudio: boolean) {
       letAgents.set(may === 'look')
       return
     }
-    const said = await Promise.all(work.changes.map((c) => changeWords(c.changes, 5)))
+    const said = await Promise.all(work.changes.map((c) => changeLines(c.changes, 5)))
     if (!box.opened) return
     const on = work.may === 'edit'
     agentPart.hidden = !work.tools || !!shared()
@@ -740,11 +740,18 @@ export async function openProject(inStudio: boolean) {
     if (agentSets.contains(document.activeElement)) letAgents.root.focus()
     agentSets.replaceChildren(
       ...work.changes.map((c, i) => {
-        const what = said[i][0].toUpperCase() + said[i].slice(1)
+        // One change a line, so what the Undo takes back is read at a glance; a long note keeps its rest in the hint.
+        const lines = said[i].map((w) => w[0].toUpperCase() + w.slice(1)),
+          what = said[i].join('; ')
         return h(
           'li',
           { class: 'flex items-start gap-2 text-xs', data: { agentSet: String(c.revision) } },
-          h('span', { class: 'min-w-0 flex-1 text-fg wrap-anywhere' }, what, h('span', { class: 'block text-dim' }, t('{by}, {at}', { by: c.by ?? t('An agent'), at: dated(c.at) }))),
+          h(
+            'div',
+            { class: 'min-w-0 flex-1 text-fg wrap-anywhere' },
+            h('ul', { class: 'm-0 flex list-none flex-col gap-1 p-0' + (lines.length > 1 ? ' [&>li]:border-0 [&>li]:border-l-2 [&>li]:border-solid [&>li]:border-line [&>li]:pl-2' : '') }, ...lines.map((w) => h('li', null, h('span', { class: 'line-clamp-3', title: w.length > 90 ? w : undefined }, w)))),
+            h('span', { class: 'block text-dim' }, t('{by}, {at}', { by: c.by ?? t('An agent'), at: dated(c.at) })),
+          ),
           c.undo ? button({ variant: 'outline', size: 'sm', label: t('Undo: {label}', { label: what }), onClick: () => void takeBack(c.revision) }, t('Undo')) : c.undone && h('span', { class: 'text-dim' }, t('Undone')),
         )
       }),

@@ -94,6 +94,8 @@ export function timelineLanes(
     shown: Read<boolean>;
     /** Studio v2 A3: the foot locks measured on the clip on the bar (null: none); a new array when they change. */
     feet?(): MeasuredLocks | null;
+    /** Why the item has no clip to choose; "" when it has one, or may still get one. */
+    none?(): string;
   },
 ) {
   let clip: Clip | null = null,
@@ -112,7 +114,7 @@ export function timelineLanes(
     tracks.set(kind, track);
     return h("div", { class: "ui-lane", role: "group", "aria-label": label, data: { hook: "lane", kind } }, h("span", { data: { hook: "lane-label" }, class: "ui-lane-label" }, h("i", { class: "ui-lane-key", data: { hook: "lane-key", kind } }), label), track);
   });
-  const playhead = h("div", { class: "ui-playhead", "aria-hidden": "true" });
+  const playhead = h("div", { data: { hook: "playhead" }, class: "ui-playhead", "aria-hidden": "true" });
   // U3.3: the scrub, in frames, over the ruler and the tracks (under the marks, styles/dock.css). A drag sends many
   // input events between two frames: only the last is sought, once, in the next animation frame.
   let pending = -1;
@@ -159,17 +161,12 @@ export function timelineLanes(
     ],
     current: (m) => m.i === cursor,
   });
-  const empty = emptyState({ icon: icon("film"), say: t("Choose a clip in the clip list, or a move: its marks show here.") });
-  const hint = h(
-    "p",
-    { class: "ui-lanes-hint" },
-    kbd(keyText("Ctrl+←")),
-    kbd(keyText("Ctrl+→")),
-    t(" previous and next mark (on the picture) · click a mark to go to it · click or drag to scrub, "),
-    kbd("←"),
-    kbd("→"),
-    t(" one frame (on the ruler)"),
-  );
+  const choose = t("Choose a clip in the clip list, or a move: its marks show here."),
+    say = document.createTextNode(choose),
+    empty = emptyState({ hook: "lanes-empty", icon: icon("film"), say });
+  // A clip with no marks says how to scrub above, and has none to go to.
+  const forMarks = h("span", null, kbd(keyText("Ctrl+←")), " ", kbd(keyText("Ctrl+→")), t(" previous and next mark (on the picture) · click a mark to go to it · click or drag to scrub, "));
+  const hint = h("p", { data: { hook: "lanes-hint" }, class: "ui-lanes-hint" }, forMarks, h("span", { class: "whitespace-nowrap" }, kbd("←"), " ", kbd("→"), t(" one frame (on the ruler)")));
   pane.append(head, empty, grid, none, hint, table.root);
 
   const frameOf = (t: number) => Math.round(t * fps());
@@ -186,6 +183,7 @@ export function timelineLanes(
     cursor = -1;
     shownFrame = -2;
     none.hidden = !c || list.length > 0;
+    forMarks.hidden = !list.length;
     table.root.hidden = !c || !list.length;
     if (!c) {
       head.textContent = "";
@@ -235,7 +233,12 @@ export function timelineLanes(
       feet = now;
       draw();
     }
-    if (!clip || !host.shown.peek()) return;
+    if (!host.shown.peek()) return;
+    if (!clip) {
+      const why = host.none?.() || choose;
+      if (say.data !== why) say.data = why;
+      return;
+    }
     const t = host.t() ?? 0,
       f = frameOf(t);
     if (f === shownFrame) return;

@@ -141,7 +141,7 @@ export function effectPlayer(o: {
       watch: (s) => perf.watch(s),
       toRoom() {
         if (sh.ws.peek() !== "library") o.setWorkspace("library");
-        sh.playing(true);
+        sh.playing(true, vfx.arriving());
       },
     },
   );

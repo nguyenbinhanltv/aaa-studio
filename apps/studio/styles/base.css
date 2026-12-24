@@ -17,6 +17,14 @@ body {
 #studio :is(code, kbd, samp) {
   font-family: var(--st-mono);
 }
+/* The game's page lets nothing be selected, so that a drag on the picture selects nothing (apps/studio/style.css). What is
+   read here can be, to copy an error, a measure or a path; what is pressed cannot. */
+:is(#studio, .ui-portal, [data-ui="toasts"]) :is(p, h3, h4, h5, dt, dd, td, li, pre, code, samp, output, [role="status"], [role="alert"], [data-hook="toast"]):not(:is(button, label, summary, [role="option"], [role="treeitem"]) *) {
+  user-select: text;
+}
+:is(#studio, .ui-portal, [data-ui="toasts"]) :is(button, label, summary, [role="option"], [role="treeitem"]) {
+  user-select: none;
+}
 
 /* One ring for every control, reached by keyboard: 2 px of --ring, 1 px off the edge. */
 #studio :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible,
@@ -48,6 +56,71 @@ aside button:focus-visible {
     animation-duration: 0ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Windows' high contrast drops every ground and shadow, and with them what is on, chosen or open: it takes the system's
+   own pair for a selection. A control inside a chosen row keeps its own look. */
+@media (forced-colors: active) {
+  :is(#studio, .ui-portal, .st-note) :is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"])) {
+    /* The keyboard's ring is drawn on that ground, inside it. */
+    --st-focus: HighlightText;
+    --st-focus-offset: -4px;
+    forced-color-adjust: none;
+    color: HighlightText !important;
+    background-color: Highlight !important;
+    border-color: Highlight !important;
+    box-shadow: none !important;
+    & :not(img, canvas, .ui-switch-thumb) {
+      color: inherit !important;
+      background-color: transparent !important;
+    }
+    & :is(button, input, select, textarea):not([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"])) {
+      --st-focus: var(--ring);
+      --st-focus-offset: 1px;
+      forced-color-adjust: auto;
+      color: ButtonText !important;
+      background-color: ButtonFace !important;
+    }
+  }
+  /* What is a ground and nothing else: the marks of the timeline and of the bar, the playhead, a level's track, a bar that
+     fills, a switch's thumb. Each kind of mark has its own shape, so one colour does for all. */
+  :is(.ui-lane-mark, .ui-lane-key, .ui-playhead, .st-tl-mark, .st-tl-tick, .ui-slider, .ui-progress, .ui-switch-thumb) {
+    forced-color-adjust: none;
+    --foreground: CanvasText;
+    --muted-foreground: CanvasText;
+    --accent: Canvas;
+    --st-surface-1: Canvas;
+    --st-surface-2: Canvas;
+    --st-focus: CanvasText;
+    --st-highlight: Highlight;
+    --st-tick-hit: CanvasText;
+    --st-tick-swing: CanvasText;
+    --st-tick-cut: CanvasText;
+    --st-tick-stop: CanvasText;
+    --st-tick-cancel: CanvasText;
+    --st-tick-note: CanvasText;
+    --st-tick-phase: CanvasText;
+    --st-foot-l: CanvasText;
+    --st-foot-r: CanvasText;
+  }
+  .ui-slider::-webkit-slider-runnable-track {
+    box-shadow: 0 0 0 1px CanvasText;
+  }
+  .ui-slider::-moz-range-track {
+    box-shadow: 0 0 0 1px CanvasText;
+  }
+  .ui-progress {
+    outline: 1px solid CanvasText;
+  }
+  .ui-progress-bar {
+    background: Highlight !important;
+  }
+  .ui-switch-thumb {
+    background: CanvasText !important;
+  }
+  [aria-checked="true"] > .ui-switch-thumb {
+    background: HighlightText !important;
   }
 }
 }

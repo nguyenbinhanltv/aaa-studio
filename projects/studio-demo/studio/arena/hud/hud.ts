@@ -5,7 +5,7 @@
 // 2026-12-20, R0). Loading the module touches nothing on the page: hud() returns the two calls the fight's frame makes,
 // draw() and roster(). Studio v3 B3: the elements it fills are page.ts's, found through `$`
 // (projects/studio-demo/runtime/hud/dom.ts) whether the HUD is in the page or not.
-import { say } from "../../../../../packages/project-api/words";
+import { int, say } from "../../../../../packages/project-api/words";
 import * as T from "three";
 import { $, note } from "../../../runtime/hud/dom";
 import type { PracticeFighter } from "../../../../../packages/project-api/practice";
@@ -94,7 +94,7 @@ export function hud() {
     bar(2, hp / full, dt);
     if (oldHP !== hp) {
       oldHP = hp;
-      $("health").textContent = [hp, full].map((n) => n.toLocaleString(document.documentElement.lang)).join(" / ");
+      $("health").textContent = [hp, full].map(int).join(" / ");
     }
   }
   $("fighter").textContent = STAND_IN.name;

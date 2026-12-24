@@ -105,7 +105,8 @@ export function studioGuide(place: () => { label: string; room: boolean; capture
     sw.root,
     h("span", null, t("Turn off single-key shortcuts"), h("small", { class: "block text-xs text-dim" }, keyText(t("R, N, M, ?, 1 2 3…: when off, only keys with Ctrl, Alt, F6, Esc, the arrows and the search box (Ctrl+K) are left")).replace("Ctrl, Alt", keyText("Ctrl+, Alt+").replaceAll("+", "")))),
   );
-  const cols = h("div", { class: "grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-x-8 gap-y-5" });
+  // Columns that fill from the top: in rows a group of one key left a hole as high as the group beside it.
+  const cols = h("div", { class: "columns-[300px] gap-x-8 [&>*]:mb-5 [&>*]:break-inside-avoid" });
   const section = (name: string, rows: Row[], src: string) => {
     // Where the keys work, once under the name when it is the same for all of them; the rows keep it, unseen, for the
     // search and for the key table of the documents.

@@ -11,7 +11,7 @@
 // Sizes follow the window (plan section 6, "Theo cỡ màn hình"); the browser, the inspector and the dock are sized
 // by a splitter (ui/splitter.ts) and opened or closed, and what the user chose is kept in localStorage under
 // vesper_studio_layout_v2. When the viewport would fall under 560 x 360 the rail's labels and the dock give way first,
-// then the browser and the inspector.
+// then the browser and the inspector; an open dock at its least height leaves it down to 560 x 240.
 // The rail holds the seven workspaces (Studio v3 W1); each one's contract (apps/studio/workspaces.ts) decides which
 // parts of the browser and which tabs of the inspector and the dock show. Everything stays in the DOM in every
 // workspace, hidden when not used.
@@ -43,7 +43,9 @@ const TOP = 48,
   TRANSPORT = 40,
   STATUS = 32,
   MIN_W = 560,
-  MIN_H = 360;
+  MIN_H = 360,
+  // With the dock open in a low window: a 1366 x 768 screen at 125 % zoom has 614 px, and the dock could not be opened.
+  LOW_H = 240;
 const LIMIT = { browser: [200, 420], inspector: [280, 520], dock: [160, 0.6] } as const;
 const KEY = "vesper_studio_layout_v2";
 interface Saved {
@@ -157,7 +159,8 @@ export function studioShell(o: {
     help = corner?.querySelector<HTMLElement>("#help");
   if (fps) {
     fps.nextSibling?.remove(); // The word after it in the page.
-    status.append(h("span", { class: "order-last tabular-nums" }, fps, " FPS"));
+    // Room for three figures: between 99 and 100 the row beside it moved 7 px, many times a minute.
+    status.append(h("span", { data: { hook: "status-fps" }, class: "order-last min-w-[7ch] text-right tabular-nums" }, fps, " FPS"));
   }
   if (corner) {
     // The page's own <aside>: here a group of the bar, not one more part of the page with no name.
@@ -279,13 +282,15 @@ export function studioShell(o: {
 
   // ---- Main pages ----
   // UX11: a workspace may have a page of its own over the picture (its contract's `main`): it shows while nothing plays
-  // on the stage there (playing) and nobody asked for the stage (staged).
+  // on the stage there (playing) and nobody asked for the stage (staged). While what is to play still comes in (coming) it
+  // stays: the stage below shows the item, which has no part in it.
   const mains = new Map<MainPage, HTMLElement>(),
     mainNow = signal<MainPage | null>(null);
-  let staged = false;
+  let staged = false,
+    coming = false;
   function showMain() {
     const id = workspace(ws).main,
-      on = id && !playing && !staged && !captured ? id : null;
+      on = id && (!playing || coming) && !staged && !captured ? id : null;
     for (const [k, el] of mains) if (el.hidden !== (k !== on)) el.hidden = k !== on;
     flag(root, "main", on ?? "");
     mainNow.set(on);
@@ -352,7 +357,9 @@ export function studioShell(o: {
     let dk = on("dock") ? clamp(saved.dock ?? d.dock, LIMIT.dock[0], dockMax()) : 0;
     const barPx = barHeight();
     const tall = H - TOP - barPx - STATUS - (dk && size.gap);
-    if (dk && tall - dk < MIN_H) dk = tall - LIMIT.dock[0] >= MIN_H ? tall - MIN_H : 0;
+    // The dock gives way to the picture down to its own least height, then the picture to the dock, which is only open in a
+    // low window when the user asked for it.
+    if (dk && tall - dk < MIN_H) dk = tall - LIMIT.dock[0] >= LOW_H ? Math.max(LIMIT.dock[0], tall - MIN_H) : 0;
     let ins = on("inspector") ? cols * clamp(saved.inspector ?? d.inspector, LIMIT.inspector[0], LIMIT.inspector[1]) : 0;
     let br = on("browser") && !float ? clamp(saved.browser ?? d.browser, LIMIT.browser[0], LIMIT.browser[1]) : 0;
     const wide = () => W - size.rail - size.gap - withGap(br) - withGap(ins);
@@ -631,10 +638,12 @@ export function studioShell(o: {
       staged = on;
       showMain();
     },
-    /** An effect or a room is on the timeline, or no longer: Thư viện VFX has the transport row, and the picture, only then. */
-    playing(on: boolean) {
-      if (playing === on) return;
+    /** An effect or a room is on the timeline, or no longer: Thư viện VFX has the transport row, and the picture, only then.
+     *  `arriving`: it has the row, and is not in the picture yet. */
+    playing(on: boolean, arriving = false) {
+      if (playing === on && coming === arriving) return;
       playing = on;
+      coming = arriving;
       layout();
     },
     focusRegion,

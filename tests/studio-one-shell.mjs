@@ -8,7 +8,7 @@
 //              keys), N writes a note that lands in the one Ghi chú list and in this project's notes alone, Ctrl+Z and
 //              Ctrl+Shift+Z walk the one history; nothing of the old page (its bar, its lists, its footer) is there
 //   offers     the rail shows Nhân vật, Xưởng nhân vật and Hoạt ảnh; the others are off with a reason, a link to one opens
-//              the default; no Bảng âm lượng and no sound key in a project without sound
+//              the default, and no panel names one; no Bảng âm lượng and no sound key in a project without sound
 //   demo       the page asks for no file or chunk of Studio Demo
 //   stage      an empty project says where a model comes from; Sáng and Tối draw the shared stage's own backdrop (a stage
 //              without the project's arenas stayed near black), and the page's ground keeps the theme's; Góc máy puts the
@@ -174,6 +174,43 @@ try {
   const offered = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.ui.slice(3)))
   same(offered, ['character', 'charakuru', 'animation'], 'offers: the rail')
   same(await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-hook="rail-label"]')].some((e) => e.textContent === 'Thư viện')), false, 'offers: no heading over nothing')
+  // No panel sends the user to a workspace the project does not have, or says one thing twice.
+  const closed = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"][hidden]')].map((e) => e.getAttribute('aria-label') || e.textContent.trim()))
+  ok(closed.length === 4, 'offers: the workspaces it does not have: ' + closed)
+  const sent = [],
+    twice = []
+  for (const ws of offered) {
+    await workspace(ws)
+    await run('ui.show', 'panel:dock')
+    for (const region of ['inspector', 'dock']) {
+      const tabs = page.locator(`#studio [data-ui="${region}"] [role="tab"]:visible`)
+      for (let i = 0, n = await tabs.count(); i < n; i++) {
+        await tabs.nth(i).click()
+        await page.waitForTimeout(150)
+        const words = await v((r) => [...document.querySelectorAll(`#studio [data-ui="${r}"] [role="tabpanel"]`)].filter((e) => e.checkVisibility()).map((e) => e.innerText).join(' '), region)
+        const tab = `${ws}, ${(await tabs.nth(i).textContent()).trim()}`
+        for (const name of closed) if (words.includes(name)) sent.push(`${tab}: ${name}`)
+        const lines = words.split('\n').map((l) => l.trim()).filter((l) => l.length > 14)
+        for (const line of new Set(lines.filter((l, k) => lines.indexOf(l) !== k))) twice.push(`${tab}: ${line}`)
+      }
+    }
+  }
+  same(sent, [], 'offers: a panel names a workspace the project does not have')
+  same(twice, [], 'offers: a panel says one thing twice')
+  // The timeline asks for no clip where there is none to choose, and says what the clip list says.
+  await workspace('animation')
+  await run('ui.show', 'dock:timeline')
+  await page.waitForTimeout(300)
+  same(await v(() => ['lanes-empty', 'clip-without'].map((k) => document.querySelector(`#studio [data-hook="${k}"] p`).textContent)), ['Mục này không có clip nào.', 'Mục này không có clip nào.'], 'offers: the timeline without a clip')
+  // Nor do the two tabs that measure one: they say why their buttons are off.
+  const asks = {}
+  for (const [tab, words] of [['motion', '[data-table="motion"] [data-hook="table-empty"]'], ['measure', '[data-hook="measure-status"]']]) {
+    await run('ui.show', 'dock:' + tab)
+    await page.waitForTimeout(500)
+    asks[tab] = await v((s) => document.querySelector('#studio ' + s)?.textContent.trim(), words)
+  }
+  same(asks, { motion: 'Mục này không có clip nào để đo.', measure: 'Mục này không có clip nào để đo.' }, 'offers: nothing to measure')
+  await workspace('character')
   const at = () => v(() => document.querySelector('#studio').dataset.ws)
   const before = await at()
   await page.keyboard.press('Alt+7')
@@ -193,6 +230,14 @@ try {
   // ---- stage ----
   await open(plain(second))
   ok(await page.isVisible('[data-ui="stage-empty"]'), 'stage: an empty project says where a model comes from')
+  // Its sheet has no number to wait for: words, and the button that opens a model.
+  const sheet = () => v(() => ['[data-hook="item-figures"]', '[data-fold="tech"]', '[data-cmd="char.open"]'].map((s) => document.querySelector('#studio [data-pane="book"] ' + s).checkVisibility()))
+  await run('ui.show', 'tab:book')
+  same(await sheet(), [false, false, true], 'stage: the sheet of an empty stage')
+  await v(() => window.__studio.ui.show('dock:performance'))
+  const costs = () => v(() => [document.querySelector('#studio [data-hook="item-cost"]').checkVisibility(), document.querySelector('#studio [data-hook="perf-now"]').checkVisibility()])
+  await page.waitForFunction(() => document.querySelector('#studio [data-hook="perf-now"]')?.checkVisibility(), null, { timeout: 15000 })
+  same(await costs(), [false, true], 'stage: nothing stands here, so Hiệu năng gives no cost of an item, and the live numbers alone')
   const decode = await decoder(browser)
   const picture = async () => {
     await page.waitForTimeout(500)
@@ -241,6 +286,7 @@ try {
   await wait((id) => window.__studio.state().item === id && window.__studio.characters.model().triangles === 12, BOX, 'the box on stage')
   await wait(() => document.querySelector('[data-hook="item-figures"] [data-stat="triangles"]')?.textContent === '12', null, "Sổ nhân vật's figures")
   ok(await page.isHidden('[data-ui="stage-empty"]'), 'models: the hint goes')
+  same(await sheet(), [true, true, true], 'models: its sheet has the numbers')
   await workspace('animation')
   same(await v(() => [...document.querySelectorAll('[data-clip]')].map((e) => e.dataset.clip).sort()), ['Xoay', 'Đi'], 'models: its clips')
   await page.click('[data-clip="Đi"]')

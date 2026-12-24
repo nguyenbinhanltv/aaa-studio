@@ -6,7 +6,7 @@
 //   ids       no tab, pane or panel id has a Vietnamese letter; a link, a snapshot and ui.show with a tab's old Vietnamese
 //             name open the tab (L0)
 //   words     nothing asks for the Vietnamese words in English; without them the interface still opens, in English
-//   said      no command says a word twice ("Shared stage stage"), and the fight's health is written the page's way
+//   said      no command says a word twice ("Shared stage stage"), and the fight's health is written as every other number
 //   fits      the button's name is not cut and the rail stays inside the window, in both languages; the search box finds
 //             a command by its name in either
 import assert from 'node:assert/strict'
@@ -76,7 +76,8 @@ export async function language({ browser, base, errors }) {
   // ---- said
   assert.deepEqual(await twice(page), [], 'a command that says a word twice, in English')
   const hp = await health(page)
-  assert.match(hp, /^\d{1,3}(,\d{3})+ \/ \d{1,3}(,\d{3})+$/, 'the health of the fight on an English page: ' + hp)
+  // One way in both languages (int() of packages/project-api/words.ts): never the dot of Vietnamese, nor a comma here alone.
+  assert.match(hp, /^\d{1,3}(\u202f\d{3})+ \/ \d{1,3}(\u202f\d{3})+$/, 'the health of the fight on an English page: ' + hp)
 
   // ---- ids: the page is English here, and an old Vietnamese name still opens its tab
   const ids = await page.evaluate(() => [...window.__studio.ui.list(), ...[...document.querySelectorAll('#studio [data-ui], #studio [data-pane], #studio [data-tab]')].flatMap((e) => [e.dataset.ui, e.dataset.pane, e.dataset.tab].filter(Boolean))])

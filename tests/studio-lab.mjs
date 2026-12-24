@@ -833,7 +833,7 @@ try {
     assert(painted.n > 50 && painted.ruler > 50, 'no ruler in --st-ink-ruler on the overlay: ' + JSON.stringify(painted))
     // A line one character height long reads 1 H, and its metres are that height.
     const ln = await page.evaluate((px) => window.__studio.measure.line(true, [300, 600, 300, 600 - px]), tall.px)
-    assert(/^1,00 H/.test(ln.text) && ln.text.includes(tall.m.toFixed(2).replace('.', ',')), 'a line of 1 H reads ' + ln.text)
+    assert(/^1\.00 H/.test(ln.text) && ln.text.includes(tall.m.toFixed(2)), 'a line of 1 H reads ' + ln.text)
     await page.evaluate(() => { window.__studio.measure.line(false); window.__studio.measure.ruler(false) })
     // Nền tối follows the stage, whatever turns it: usable on the light one, off on the dark one.
     await show(page, 'ws:animation')
@@ -894,7 +894,7 @@ try {
     assert(onVideo.video > 100, 'a line on the video ' + JSON.stringify(onVideo))
     await page.evaluate(() => window.__studio.measure.setTall())
     const again = await page.evaluate(([x, y0, y1]) => window.__studio.measure.line(true, [x, y0, x, y1]), [x, y0, y1])
-    assert(/1,00 H/.test(again.text) && (await page.evaluate(() => window.__studio.ref.info().tall)) === onVideo.video, 'the video H ' + again.text)
+    assert(/1\.00 H/.test(again.text) && (await page.evaluate(() => window.__studio.ref.info().tall)) === onVideo.video, 'the video H ' + again.text)
     if (process.env.SHOTS) {
       await page.evaluate(() => window.__studio.measure.ruler(true))
       await section(page, 'Số đo')

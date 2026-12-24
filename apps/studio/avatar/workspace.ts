@@ -583,7 +583,7 @@ export function avatarWorkshop(o: {
   function ask(title: string, label: string, value: string, wrong: (v: string) => string | null) {
     return new Promise<string | undefined>((done) => {
       let out: string | undefined;
-      const box = input({ value, maxLength: 200, spellcheck: "false" });
+      const box = input({ value, maxLength: 200 });
       const f = field({ label, control: box });
       const ok = () => {
         const words = wrong(box.value.trim());
@@ -887,7 +887,8 @@ export function avatarWorkshop(o: {
   ownWords(redoBox, chosen);
   const agentButtons = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Ask the agent") });
   const flowButtons = h("div", { class: "flex gap-2 [&>*]:min-w-0 [&>*]:flex-1 " + WRAP, role: "group", "aria-label": t("Change step") });
-  const remakeButton = button({ cmd: "avatar.remake", attrs: { title: t("Go back to the step on show (Shift+R)") } }, t("Go back to this step"));
+  // It undoes the steps after: never the main button of a page one only looks back on.
+  const remakeButton = button({ variant: "outline", cmd: "avatar.remake", attrs: { title: t("Go back to the step on show (Shift+R)") } }, t("Go back to this step"));
   // Why the step's main button is off, or what it brings: words on screen, not only the button's title.
   const doNote = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite", data: { why: "step-action" } });
   const roadmap = road();
@@ -979,7 +980,7 @@ export function avatarWorkshop(o: {
   const infoFields: HTMLElement[] = [];
   let nameError: (words: string | null) => void = () => {};
   for (const [key, words] of INFO_TEXT) {
-    const box = input({ maxLength: key === "name" ? 200 : 2000, spellcheck: "false", data: { info: key } });
+    const box = input({ maxLength: key === "name" ? 200 : 2000, data: { info: key } });
     const f = field({ label: words, control: box });
     if (key === "name") nameError = f.error;
     box.addEventListener("change", () => {

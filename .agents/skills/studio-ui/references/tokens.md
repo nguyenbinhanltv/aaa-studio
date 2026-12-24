@@ -35,7 +35,7 @@ colour alone: a tick, a flag or a state also has a shape, an icon or words.
 | A panel's body | `--st-surface-1` (= `--card`) |
 | Inputs, panel heads | `--st-surface-2` (= `--secondary`) |
 | Hover | `--accent` |
-| The selected row | `--st-surface-3` with `--st-mark` (a hairline of the accent); a pill, a chip or a tab takes `--st-glow` instead |
+| The selected row | `--st-surface-3` with `--st-mark` (a hairline of the accent); a pill, a chip or a tab takes `--st-glow` instead; a button that is on (`aria-pressed`) takes `--st-mark-hover` under the pointer |
 | The main button (one a region) | `--st-accent-fill`, `--st-accent-fill-hover`, words `--st-accent-fill-text` |
 | Under white words (delete, an error badge) | `--st-danger-fill` |
 | Error, passed, warning | `--destructive`, `--st-ok`, `--st-warn` (4.5:1 as words) |
@@ -62,6 +62,9 @@ colour alone: a tick, a flag or a state also has a shape, an icon or words.
 - No `text-transform: uppercase` and no letter-spacing on Vietnamese labels: stacked marks (ệ, ữ) collide and read badly.
   A 24 px button and a table row must fit those marks (`tests/studio-ui.mjs` part `tokens` measures it).
 - Solid surfaces: no `backdrop-filter`, no glass. A floating layer is `--popover` with a border.
+- Windows' high contrast drops every ground and shadow. What is on or chosen shows there by its ARIA state
+  (`aria-pressed`, `aria-selected`, `aria-checked`, `aria-current`; `styles/base.css`), so a state drawn by a class alone
+  is lost. `tests/studio-ui.mjs <build> theme` checks it.
 - A new token goes into `tokens.css` with a comment saying what it is for and what contrast it meets, a colour in both
   blocks; then use it.
 - Check: `node .agents/skills/studio-ui/scripts/check-ui.mjs`, then `node tests/studio-ui.mjs <build> tokens` and `tokens dark`
