@@ -45,7 +45,7 @@ The user can open one window of the Studio to you: panel **Assets**, **Agents**,
 - `window_state` says where the window is: item, clip and frame, effects, camera, long jobs. With `commands` it finds the Studio's commands by a word (`camera`, `ground`, `loop`) and says what each takes; `window_run` runs one. A command is for looking, for changing or not for you; one that changes something needs **May edit** as well, is not saved, and is undone by the user with Ctrl+Z. To change what the project keeps, use the tools of tasks 2 to 6.
 - `window_open` shows an item at a frame of a clip or a step of a move. The user is looking: take them where the talk is, not on a tour.
 - `take_picture` brings the picture of a place in one call. With no window open it takes it in a hidden browser, from the project as it was saved last. A picture of a private model does not come; give the user the link.
-- `window_cost` measures a frame: draw calls, triangles, memory, speed.
+- `window_cost` measures a frame: draw calls, triangles, memory, speed. What a placed effect costs is the difference to a frame before it begins.
 - The window is silent while you work in it. It is the user's: they may move something between two of your calls, so each answer says where the window is now.
 
 ## A Studio on a server

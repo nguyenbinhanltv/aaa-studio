@@ -605,7 +605,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 
 ### window_cost
 
-Measures the stage of the user's window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. To know what an effect costs, measure with it and without it.
+Measures the stage of the user's window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. To know what a placed effect costs, compare a frame where it shows with one before it begins; never take it out of the project for that.
 
 | Takes | Form | Meaning |
 |---|---|---|

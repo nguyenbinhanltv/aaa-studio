@@ -183,7 +183,7 @@ export const WINDOW: Tool[] = [
   tool({
     name: 'window_cost',
     title: 'What a frame costs',
-    description: 'Measures the stage of the user\'s window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. To know what an effect costs, measure with it and without it.',
+    description: 'Measures the stage of the user\'s window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. To know what a placed effect costs, compare a frame where it shows with one before it begins; never take it out of the project for that.',
     input: z.object({ ...place, window, project: which }),
     output: z.object({
       window: z.string().optional(),
