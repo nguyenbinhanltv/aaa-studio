@@ -16,6 +16,8 @@
 //   (the lists are counted with the construct on stage: HIYUKI, the first item, has no moves, so no .st-fx)
 //   requests  / then character, charakuru, animation, vfx, sfx, arena: nothing asked of the effect library or the vendor files;
 //             ?qa: none of those and no studio-* chunk;
+//   docks     at 1920x1080 the bottom panel starts open where it holds a tool, not where it holds Hiệu năng or the agent's
+//             progress alone; asked for there it opens in that workspace, and no choice touches another's;
 //   words     a number and a sentence can be selected, a tab and a row cannot, and a drag from the picture or a panel's edge takes
 //             no words;
 //   frames    p95 of every move of the construct (tacet) with every panel open and with all hidden, A/B/A/B:
@@ -196,6 +198,33 @@ export async function shell({ open, browser, base, outDir, errors }) {
   }
 
   // ---- places: the seven workspaces ----
+  // On a first visit in a tall window the bottom panel is open where it holds a tool, and closed where it holds the numbers of
+  // Hiệu năng or the agent's progress alone: there it is a choice of its own, which stays, and leaves the others as they are.
+  {
+    const page = await open(1920, 1080)
+    const ids = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena']
+    const docks = async () => {
+      const r = {}
+      for (const id of ids) {
+        await page.evaluate((x) => window.__studio.ui.show('ws:' + x), id)
+        r[id] = await page.evaluate(() => document.querySelector('#studio [data-ui="dock"]').dataset.open === 'true')
+      }
+      return r
+    }
+    const tools = { character: true, animation: true, vfx: true }, quiet = { charakuru: false, sfx: false, library: false, arena: false }
+    report.docks = { first: await docks() }
+    await page.evaluate(() => { window.__studio.ui.show('ws:sfx'); window.__studio.ui.show('dock:performance') })
+    report.docks.asked = await docks()
+    await page.evaluate(() => { window.__studio.ui.show('ws:animation'); window.__studio.ui.toggle('panel:dock') })
+    report.docks.closed = await docks()
+    assert.deepEqual(report.docks, {
+      first: { ...tools, ...quiet },
+      asked: { ...tools, ...quiet, sfx: true },
+      closed: { character: false, animation: false, vfx: false, ...quiet, sfx: true },
+    }, 'where the bottom panel is open: ' + JSON.stringify(report.docks))
+    await page.close()
+  }
+
   const page = await open(1366, 768)
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const wait = (ms) => page.waitForTimeout(ms)
@@ -244,9 +273,8 @@ export async function shell({ open, browser, base, outDir, errors }) {
   })
   // The construct on stage, so each list (items, clips, moves) has rows: since 2026-12-21 only it has moves.
   await ev(() => window.__studio.choose('tacet')); await wait(600)
-  await ui('show', 'panel:dock'); await wait(120)
   for (const ws of WORKSPACES) {
-    await ui('show', 'ws:' + ws); await wait(200)
+    await ui('show', 'ws:' + ws); await ui('show', 'panel:dock'); await wait(200)
     const p = await places(), lists = await tablists()
     assert.equal(p.rail, 'ws:' + ws, 'the rail does not mark ' + ws)
     assert(lists.length >= 3 && lists.every((l) => l.stops === 1 && l.selected && l.shown), ws + ': a tablist without exactly one Tab stop: ' + JSON.stringify(lists))
@@ -383,7 +411,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
   const full = await grid(page)
   // UX5: a workspace with nothing to play has no transport row, and nothing is left free in its place.
   const wsWas = await ev(() => document.documentElement.dataset.studioWs)
-  await ui('show', 'ws:charakuru'); await wait(200)
+  await ui('show', 'ws:charakuru'); await ui('show', 'panel:dock'); await wait(200)
   const still = await grid(page)
   sound('no transport row', still)
   assert(!still.boxes.transport && still.boxes.viewport[3] === full.boxes.viewport[3] + FIXED.transport, 'Xưởng nhân vật: ' + JSON.stringify(still.boxes))

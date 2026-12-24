@@ -168,6 +168,19 @@ try {
     return dt.nextElementSibling.getBoundingClientRect().left - r.getBoundingClientRect().right
   }))
   assert(words.length > 4 && Math.min(...words) >= 10, 'a label runs into its number: ' + words.map(Math.round))
+  // On a wide screen the pane has two columns, and both begin at one height.
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  await page.waitForFunction(() => document.querySelector('#studio').dataset.bp === 'ultra', null, { timeout: 5000 })
+  await page.waitForTimeout(300)
+  report.columns = await v(() => {
+    const heads = [...document.querySelectorAll('#studio [data-hook="avatar-pane"] :is(h3, h4)')].filter((h) => h.checkVisibility()).map((h) => h.getBoundingClientRect())
+    const second = heads.filter((r) => r.left > heads[0].left + 100).sort((a, b) => a.top - b.top)[0]
+    return second ? Math.round(second.top + second.height / 2 - heads[0].top - heads[0].height / 2) : null
+  })
+  await page.setViewportSize(size)
+  await page.waitForTimeout(300)
+  assert(report.columns !== null && Math.abs(report.columns) <= 2, 'the two columns of the pane begin at two heights: ' + report.columns)
   report.finished = { clip: [t0, t1], legs, facts }
 
   // ---- rig ----
@@ -212,6 +225,18 @@ try {
     return { mouth: mouth.map((m) => m[0]).join(''), rows: new Set(mouth.map((m) => m[1])).size, least: Math.round(Math.min(...next)) }
   })
   assert.deepEqual(report.groups, { mouth: 'AIUEO', rows: 1, least: 4 }, 'the groups of buttons: ' + JSON.stringify(report.groups))
+  // Độ mạnh names its one slider once: the heading had the same word under it. A screen reader still hears whose it is.
+  report.strength = await v(() => { const s = document.querySelector('#studio [data-late="face-strength"]'); return [s.innerText.match(/Độ mạnh/g)?.length, s.querySelector('input').getAttribute('aria-label')] })
+  assert.deepEqual(report.strength, [1, 'Độ mạnh'], 'the strength of an expression is named: ' + JSON.stringify(report.strength))
+  // A heading stands nearer to what it heads than to the part before it (it was 6 px over it and 4 under).
+  report.heads = await v(() => {
+    const parts = [...document.querySelectorAll('#studio [data-ui="avatar-late"] section[data-late]')].filter((s) => s.checkVisibility() && s.querySelector('h4'))
+    return parts.slice(1).map((s, i) => {
+      const h = s.querySelector('h4').getBoundingClientRect(), next = s.querySelector('h4').nextElementSibling.getBoundingClientRect()
+      return [s.dataset.late, Math.round(h.top - parts[i].getBoundingClientRect().bottom), Math.round(next.top - h.bottom)]
+    })
+  })
+  assert(report.heads.length > 3 && report.heads.every(([, over, under]) => over >= under + 8), 'the room over and under the headings: ' + JSON.stringify(report.heads))
   assert(await run('avatar.face', 'surprised'))
   await frames()
   const full = (await probe()).morph

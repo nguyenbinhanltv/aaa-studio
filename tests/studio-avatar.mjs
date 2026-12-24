@@ -75,9 +75,9 @@ try {
 
   // ---- webgl (before) ----
   const glBefore = await v(() => window.__gl.length)
-  await v(() => window.__studio.ui.show('panel:dock'))
   await v(() => window.__studio.ui.show('panel:inspector'))
   await v(() => window.__studio.ui.show('ws:charakuru'))
+  await v(() => window.__studio.ui.show('panel:dock')) // Closed here until asked for, whatever the other workspaces have.
   await page.waitForFunction(() => window.__studio.avatar.state().loaded && window.__studio.avatar.state().chosen, null, { timeout: 15000 })
   await page.waitForTimeout(300)
 

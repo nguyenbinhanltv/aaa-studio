@@ -11,6 +11,7 @@
 import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import { show, toggle, section, has, drawers } from './lib/studio-page.mjs'
+import { decoder } from './lib/stage-corners.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -778,6 +779,24 @@ try {
     const again = { ...(await inPane()), offset: await page.evaluate(() => window.__studio.ref.state().offsetFrames) }
     assert(again.focus === 'ref.open' && again.shown && again.offset === matched.offsetFrames, 'the video opened again: ' + JSON.stringify(again))
     say('ref place', JSON.stringify({ seenIn, taken, again }))
+    // Hiệu số by its pixels, on a held frame: in the video's box each colour is the video's less the stage's. The video lay in a
+    // stacking context of its own, and the button changed nothing.
+    await page.evaluate((c) => { const s = window.__studio; s.tl.pick(c); s.tl.stop(true); s.tl.seek(0.5) }, CLIP)
+    const decode = await decoder(browser)
+    const pictureOf = async (set) => {
+      await page.evaluate(set)
+      await wait(500)
+      const box = await page.locator('#studio [data-ui="viewport"]').boundingBox(), img = await decode(await page.screenshot())
+      // Points at the left and right edge at half the height, clear of the figure.
+      return [0.04, 0.96].map((x) => { const i = (Math.round(box.y + box.height / 2) * img.w + Math.round(box.x + box.width * x)) * 4; return img.data.slice(i, i + 3) })
+    }
+    const bare = await pictureOf(() => window.__studio.ref.mode('off')), film = await pictureOf(() => { window.__studio.ref.mode('over'); window.__studio.ref.video.style.opacity = '1' })
+    const diff = await pictureOf(() => window.__studio.commands.run('ref.diff'))
+    const wrong = diff.flatMap((c, k) => c.map((v, i) => Math.abs(v - Math.abs(film[k][i] - bare[k][i]))))
+    say('difference', JSON.stringify({ stage: bare, film, diff, off: Math.max(...wrong) }))
+    assert(Math.max(...wrong) <= 12, 'Hiệu số is not the video less the stage: ' + JSON.stringify({ stage: bare, film, diff }))
+    await page.evaluate(() => { window.__studio.commands.run('ref.diff'); window.__studio.ref.mode('side') })
+    await wait(300)
     // A file that is no video leaves the one in use where it was; Khớp frame này is one step of the history.
     await page.evaluate((c) => { const tl = window.__studio.tl; tl.pick(c); tl.stop(true); tl.seek(0.5) }, CLIP)
     await wait(300)

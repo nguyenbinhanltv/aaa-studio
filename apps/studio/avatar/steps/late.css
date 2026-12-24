@@ -50,6 +50,10 @@
   font-size: var(--st-text-sm);
   line-height: var(--st-leading-sm);
 }
+/* The only slider of its part, under a heading that names it. */
+.avl-slider-alone {
+  grid-template-columns: 1fr 3.5rem;
+}
 .avl-out {
   color: var(--muted-foreground);
   font-family: var(--st-mono);

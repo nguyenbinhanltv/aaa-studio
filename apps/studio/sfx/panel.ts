@@ -216,11 +216,11 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   const trouble = h("div", { data: { hook: "sfx-fail" }, class: "flex empty:hidden flex-wrap items-center gap-3 text-sm text-fg", role: "alert" });
   const measured = h("p", { data: { hook: "sfx-measured" }, class: "sfx-dock-title m-0 text-xs text-dim" });
   const wave = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas", "aria-label": t("Waveform"), role: "img" });
-  const spec = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas sfx-spectrum", "aria-label": t("Spectrum"), role: "img" });
+  const spec = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas", "aria-label": t("Spectrum"), role: "img" });
   const head = h("i", { data: { hook: "sfx-playhead" }, class: "sfx-playhead", hidden: true, "aria-hidden": "true" });
   const facts = h("dl", { class: "sfx-facts m-0 grid grid-cols-2 gap-3 @min-[560px]:grid-cols-4" });
   const numbers = h("table", { data: { hook: "sfx-numbers" }, class: "sfx-numbers" });
-  const plot = (name: string, ...kids: Node[]) => h("figure", { class: "m-0 flex min-h-0 flex-col gap-1" }, h("figcaption", { class: "text-xs text-dim" }, name), ...kids);
+  const plot = (name: string, ...kids: Node[]) => h("figure", { class: "m-0 flex min-h-0 flex-col gap-1" }, h("figcaption", { class: "text-xs text-dim" }, name), h("div", { class: "sfx-plot" }, ...kids));
   const levels = soundLevels(o.own, (key) => sounds.find((s) => !s.sample && s.key === key)?.label ?? key);
   const stage = h(
     "div",
@@ -229,7 +229,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     actions,
     muteNote,
     trouble,
-    h("div", { data: { hook: "sfx-plots" }, class: "sfx-plots" }, plot(t("Waveform"), h("div", { class: "relative" }, wave, head)), plot(t("Spectrum, 20 Hz to 20 kHz"), spec)),
+    h("div", { data: { hook: "sfx-plots" }, class: "sfx-plots" }, plot(t("Waveform"), wave, head), plot(t("Spectrum, 20 Hz to 20 kHz"), spec)),
     levels.root,
     facts,
     h("details", { data: { fold: "numbers" } }, h("summary", null, t("All measurements")), numbers),
@@ -312,6 +312,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   // ---- doing ----
   const buffers = new Map<string, AudioBuffer>();
   let voice: AudioVoiceHandle | null = null;
+  /** When the sound that plays is over, by performance.now(): a voice does not say. */
+  let ends = 0;
+  const sounding = () => !!voice && performance.now() < ends;
   let measuring = 0;
   /** The line over the waveform while the take plays; `seconds` is how long it lasts. */
   let run = 0;
@@ -432,6 +435,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
         }
         stop();
         voice = output.play(b, s.gain ?? 1);
+        ends = performance.now() + b.duration * 1000;
         // The waveform shows the take picked: another one may have been chosen while this one rendered.
         if (s === picked.peek() && v === variant.peek()) follow(b.duration);
         return true;
@@ -461,6 +465,9 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
           return false;
         }
         voice = v;
+        // The fight draws the take and its pitch: as long as the one measured, and a little more. No line runs over the
+        // waveform, which may be of another take.
+        ends = performance.now() + (last?.seconds ?? 1) * 1100;
         return !!v;
       },
     },
@@ -478,7 +485,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
         if (id && id !== picked.peek()?.id) {
           await commands.run("sfx.pick", id);
           if (!autoOn) await commands.run("sfx.play");
-        } else await commands.run(head.hidden ? "sfx.play" : "sfx.stop");
+        } else await commands.run(sounding() ? "sfx.stop" : "sfx.play");
       },
     },
     {

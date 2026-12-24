@@ -149,6 +149,9 @@ export async function skillPart({ open, base, report }) {
   // U2.5: the fight's item shows its layers and shake; no blade style, no Kiếm section.
   r.sections = await ev(() => [...document.querySelectorAll('#studio [data-ui="inspector"] [data-hook="skill-pane"] [data-hook="skill-section"]')].map((x) => [x.querySelector('h3').textContent, x.checkVisibility()]))
   assert.deepEqual(r.sections.filter(([n]) => n === 'Lớp' || n === 'Kiếm'), [['Lớp', true], ['Kiếm', false]], 'sections on the construct: ' + JSON.stringify(r.sections))
+  // A part of one box has the box's label for its heading, and no other over it that says the same.
+  r.once = await ev(() => { const pane = document.querySelector('#studio [data-ui="inspector"] [data-hook="skill-pane"]'), box = pane.querySelector('[data-skill="seed"]'); return [[...pane.querySelectorAll('h3, h4, label')].filter((e) => e.textContent.trim() === 'Seed').length, box.labels.length] })
+  assert.deepEqual(r.once, [1, 1], 'Seed is said more than once, or its box has no label: ' + r.once)
   await ev(() => window.__studio.skill.hold(null))
 
   // ---- Presets: the browser's own, the Shader tab's old ones ----

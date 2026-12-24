@@ -222,6 +222,22 @@ try {
 
   // ---- mute ----
   await page.click('#studio [data-sfx="slot:sfx_hit_light"]')
+  // On this tall screen the two pictures take the height there is: 86 px stood empty under each. The dock opened and closed
+  // gives and takes some of it.
+  const plots = () => v(() => [...document.querySelectorAll('#studio [data-hook="sfx-plots"] figure')].map((f) => { const c = f.querySelector('canvas'), k = c.getBoundingClientRect(); return { empty: Math.round(f.getBoundingClientRect().bottom - k.bottom), tall: Math.round(k.height), drawn: Math.round(c.height / devicePixelRatio) } }))
+  report.plots = { before: await plots() }
+  await v(() => window.__studio.ui.toggle('panel:dock'))
+  await page.waitForTimeout(400)
+  report.plots.after = await plots()
+  await v(() => window.__studio.ui.toggle('panel:dock'))
+  await page.waitForTimeout(400)
+  report.plots.back = await plots()
+  const all = Object.values(report.plots).flat()
+  assert(all.every((x) => x.empty <= 1 && x.tall === x.drawn), 'room left under the pictures of a sound, or a picture not drawn anew: ' + JSON.stringify(report.plots))
+  assert(report.plots.before[0].tall !== report.plots.after[0].tall && report.plots.back[0].tall === report.plots.before[0].tall, 'the waveform keeps its height when the dock opens: ' + JSON.stringify(report.plots))
+  // Its spreads are percents, written as everywhere: no space before the sign.
+  report.percents = await v(() => document.querySelector('#studio [data-pane="sound"]').innerText.match(/[\d.]+\s?%/g))
+  assert(report.percents?.length > 1 && report.percents.every((x) => !/\s/.test(x)), 'percents of a sound: ' + JSON.stringify(report.percents))
   const engineMuted = () => v(() => window.__studio.commands.run('sfx.stop').then(() => document.querySelector('#studio [data-hook="sfx-stage"] [data-hook="sfx-note"][role="status"]').textContent))
   const wasMuted = (await engineMuted()) !== ''
   if (!wasMuted) await page.click('#mute')
@@ -259,6 +275,17 @@ try {
   await page.waitForFunction(() => !document.querySelector('#studio [data-hook="sfx-playhead"]').hidden, null, { timeout: 10000 })
   await run('sfx.stop')
   assert.equal(await run('sfx.perform'), true, 'Nghe như trong trận did not play sfx_hit_heavy')
+  await run('sfx.stop')
+  // Space stops that way of listening too: it stopped it and played the original over again. Once it is over, Space plays.
+  await page.click('#studio [data-sfx="slot:sfx_parry_clang"]')
+  await page.waitForFunction(() => /Đỡ đòn/.test(document.querySelector('#studio [data-hook="sfx-measured"]').textContent), null, { timeout: 10000 })
+  await v(() => { window.__plays = 0; const S = AudioBufferSourceNode.prototype, start = S.start; S.start = function (...a) { window.__plays++; return start.apply(this, a) } })
+  await run('sfx.perform')
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(300)
+  assert.deepEqual([await v(() => window.__plays), await playing()], [1, false], 'Space while the sound of the fight plays: another one started')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => !document.querySelector('#studio [data-hook="sfx-playhead"]').hidden, null, { timeout: 10000 })
   await run('sfx.stop')
   await page.click('#studio [data-sfx="foley:punch0"]')
   assert.equal(await v(() => window.__studio.commands.list().find((c) => c.id === 'sfx.perform').enabled), false, 'Nghe như trong trận is on for a Foley region')

@@ -6,6 +6,7 @@
 //   names the job, the buttons of Lấy mọi frame and Chuỗi frame are aria-disabled with that reason, and running
 //   qa.sequence starts no second task. The top bar shows the task ([data-ui="tasks-top"]: the label, n / N and Dừng) while
 //   the bottom panel is closed and hides it while the panel is open; its Dừng stops the job and every lock lifts.
+//   A table that is empty says that the job runs, not to press a button that is locked.
 //   (A background task, the agent's request, locks nothing: tests/studio-kit.mjs and tests/studio-avatar-requests.mjs.)
 // U1.7, the hold (apps/studio/vfx/player.ts): in Kỹ năng VFX, "back to frame 30" on the construct's parry holds the
 //   fight, and the transport shows [data-ui="hold"] "Đang giữ khung 30" with Tiếp (vfx.resume on). Leaving for Nhân vật
@@ -80,6 +81,13 @@ export async function tasks({ open, outDir }) {
   assert.equal(report.dockOpen, 'true', 'ui.show panel:dock did not open the bottom panel')
   assert.equal(await visible(TOP), false, 'the top-bar task shows with the bottom panel open')
   assert.equal(await visible('#studio [data-hook="tasks"] [role=progressbar]'), true, "the bottom panel's bar is not there")
+  // An empty table asks for a press on a button that is locked now: it says what runs instead.
+  const lines = () => ev(() => Object.fromEntries(['footlocks', 'compare', 'motion'].map((id) => [id, document.querySelector(`#studio [data-table="${id}"] [data-hook="table-empty"]`)?.textContent])))
+  await ev(() => window.__studio.ui.show('dock:motion'))
+  await wait(700)
+  report.lines = { during: await lines(), running: await ev(() => window.__studio.tasks.list().length) }
+  assert.equal(report.lines.running, 1, 'Đo tất cả ended before the tables were read')
+  for (const [id, line] of Object.entries(report.lines.during)) assert.match(line ?? '', id === 'motion' ? /Đang chạy Đo tất cả|không có/ : /^Đang chạy Đo tất cả: chờ xong hoặc bấm Dừng\.$/, id + ' while a job runs: ' + line)
   await ev(() => window.__studio.ui.toggle('panel:dock'))
   await page.waitForSelector(TOP, { state: 'visible', timeout: 5000 })
   // Its Dừng stops the job; every lock lifts.
@@ -93,6 +101,8 @@ export async function tasks({ open, outDir }) {
   await page.waitForFunction(() => window.__studio.tasks.list().length === 0, null, { timeout: 30000 })
   await frames(2)
   assert.equal(await visible(TOP), false, 'the top-bar task stays after the job')
+  report.lines.after = await lines()
+  assert.match(report.lines.after.footlocks, /^Bật Khóa chân/, 'the empty table still speaks of the job: ' + report.lines.after.footlocks)
   report.after = await cmds()
   assert.equal(report.after['perf.measureAll'], true, 'Đo tất cả stays off after the job: ' + JSON.stringify(report.after))
   assert.equal(report.after['qa.sequence'], true, 'Chuỗi frame stays off after the job')

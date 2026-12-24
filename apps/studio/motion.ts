@@ -10,7 +10,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button, offWhy } from "./ui/button";
 import { icon } from "./ui/icons";
-import { job, startTask, type Task } from "./ui/tasks";
+import { busyWhy, job, startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
 import { effect, every, type Read } from "./ui/store";
 import { dataTable, measure as unit } from "./ui/table";
@@ -361,7 +361,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         title: t("The share of frames with the left and the right foot planted, %"),
         num: true,
         value: (m) => m.feet[0].planted + m.feet[1].planted,
-        cell: (m) => `${Math.round(m.feet[0].planted * 100)}/${Math.round(m.feet[1].planted * 100)}\u00a0%`,
+        cell: (m) => `${Math.round(m.feet[0].planted * 100)}/${Math.round(m.feet[1].planted * 100)}%`,
       },
       { id: "carry", label: t("Travel"), title: t("The common speed of the two planted feet (the travel the clip does not hold), m/s"), num: true, value: (m) => m.carry, cell: (m) => unit(m.carry, 2, "m/s") },
     ],
@@ -411,9 +411,9 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   const offs = () => {
     offWhy(record1, noRecord());
     offWhy(scanAll, noScan());
-    // The empty table asks for a press only where one can measure something.
+    // The empty table asks for a press only where one can measure something, and while no job locks the buttons.
     const none = noScan(),
-      say = none ? none + "." : begin;
+      say = none ? none + "." : (busyWhy() ?? begin);
     if (said.data !== say) said.data = say;
   };
   effect(() => {
